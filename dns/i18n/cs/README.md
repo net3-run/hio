@@ -4,6 +4,8 @@ DNS vrstva pro vyhledávání v hio. V jedn Jadrovém asynchronním běhovém pr
 
 Dotazová zpráva se zapisuje do pevného zásobníkového pole, odpověď se parsová přímo na původní zprávě. Výsledky parsování se ukládají do cache podle TTL v jádru runtime; souběžné dotazy se stejným názvem odešlou jen jedinou síťovou zprávou. Dvoustavové domény se podle RFC 8305 řeší paralelně pro `A` i `AAAA`, poté se připojení spouští závodem se střídavým seznamem adres.
 
+Ve výchozím stavu se používá pouze UDP. Po zapnutí vlastnosti `tcp` se přidávají `resolve_auto`, `connect_happy` a `connect_happy_with`; zkrácené odpovědi se automaticky přepínají na TCP dotazy.
+
 ## Benchmark výkonu
 
 ${ ./bench.md }
@@ -203,7 +205,9 @@ Vrací `ResolveFuture`: při shodu v tabulce hostů s jednou adresou se přesko�
 
 `connect_happy` stejně přes `Resolver::resolve_auto` řeší dvoustavové adresy, proto zkrácenou UDP odpověď nejdřív doplní TCP cestou a teprve pak vstoupí do závodů připojení.
 
-`Resolver::new` používá systémové hodiny a výchozí cache; `Resolver::with_cache` přijímá vlastní cache, což usnadňuje testování nebo sdílení stávajících výsledků.
+`connect_happy_with` je obecná forma stejného toku: kromě rozlučovače, domény a portu přijímá i `dial: FnMut(SocketAddr) -> Future<Output = IoResult<Conn>>`, kde volající určuje způsob navázání spojení; vítěz se vrací spolu se svou adresou. `connect_happy` je vestavěný `dial`, který pomocí `NetCore` otevře a převezme TCP proud.
+
+Hodiny v `Resolver<D, C = SystemClock>` lze nahradit. `Resolver::new` používá systémové hodiny a výchozí cache; `Resolver::with_cache` přijímá `Rc<DnsCache<C>>` s vlastními hodinami, což usnadňuje testování nebo sdílení stávajících výsledků; `core`, `cfg` a `cache` obsahují odkazy na síťové jádro, konfiguraci a cache.
 
 ## Rozhraní kódu a dekódu
 
@@ -217,7 +221,7 @@ Vrací `ResolveFuture`: při shodu v tabulce hostů s jednou adresou se přesko�
 
 ## Cache rozhraní
 
-`DnsCache` ukládá seznamy adres podle klíče `QueryKey`. `insert` zapisuje podle souborového TTL, `get` načte a obnoví LRU pořadí, `evict_expired` okamžitě uklidí expirované záznamy. Pokud je cache vytvořena v kontextu jádra runtime, automaticky se registruje úklidný hák s frekvencí 1 Hz.
+`DnsCache<C = SystemClock>` ukládá seznamy adres podle klíče `QueryKey`. `new` používá systémové hodiny, `with_clock` přijímá vlastní hodiny; obě volají `enable_reclaim` a registrují uvolňovací hák s frekvencí 1 Hz při vstupu do kontextu jádra. Háček drží slabý odkaz přes `hio_exec::WeakReclaim`, neprodlužuje životnost cache a při `Drop` se odregistruje. `insert` zapisuje s TTL v sekundách, `get` načte a obnoví pořadí LRU, `evict_expired` okamžitě uklidí expirované položky; `now_ns`, `len` a `is_empty` slouží k monitorování.
 
 ## Rozhraní závodů
 
@@ -227,7 +231,7 @@ Vrací `ResolveFuture`: při shodu v tabulce hostů s jednou adresou se přesko�
 
 `race_connect` postupně spouští pokusy o připojení daným intervalem; po návratu prvního úspěšného výsledku se zruší zbývající úkoly.
 
-`connect_happy` je k dispozici při zapnuté vlastnosti `tcp`; spojuje resoluting, střídání adres a závod připojení v jednom volání a vrací vítězný stream a vzdálenou adresu.
+`connect_happy_with` je dostupné při zapnuté vlastnosti `tcp`, kombinuje resoluci, prokládání adres a soutěž o spojení do jediného volání; `dial` poskytuje volající, vráceno je vítězné spojení s adresou protějšku. `connect_happy` je jeho vestavěná TCP verze, která přímo vrací `D::Sock`.
 
 ## Detaily benchmarku výkonu
 

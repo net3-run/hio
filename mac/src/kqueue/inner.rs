@@ -6,7 +6,9 @@ use std::task::Waker;
 #[cfg(feature = "net")]
 use std::{
   cell::RefCell,
+  io,
   os::fd::OwnedFd,
+  ptr,
   rc::{Rc, Weak},
 };
 
@@ -18,6 +20,8 @@ use hio_slab::{DeferQueue, ReadyKey};
 use hio_trait::DriverCfg;
 #[cfg(feature = "net")]
 use ihash::HashMap;
+#[cfg(feature = "net")]
+use libc::{EINTR, EV_DELETE, EVFILT_READ, EVFILT_WRITE, KEVENT_FLAG_NONE, c_int, kevent64};
 #[cfg(any(feature = "net", test))]
 use libc::EV_RECEIPT;
 use libc::kevent64_s;
@@ -352,5 +356,48 @@ impl DriverInner {
     change_li.truncate(write);
     *dead_change_cnt = 0;
     *receipt_stage_cnt -= receipt_removed;
+  }
+
+  /// Removes any committed `EVFILT_READ` / `EVFILT_WRITE` filters for `fd`
+  /// synchronously so a detached descriptor stops waking the main `kqueue`.
+  #[cfg(feature = "net")]
+  pub(crate) fn delete_fd_filters(&self, fd: RawFd) {
+    let changes = [EVFILT_READ, EVFILT_WRITE].map(|filter| kevent64_s {
+      ident: fd as u64,
+      filter,
+      flags: EV_DELETE | EV_RECEIPT,
+      fflags: 0,
+      data: 0,
+      udata: 0,
+      ext: [0; 2],
+    });
+    let mut receipts = [kevent64_s {
+      ident: 0,
+      filter: 0,
+      flags: 0,
+      fflags: 0,
+      data: 0,
+      udata: 0,
+      ext: [0; 2],
+    }; 2];
+    loop {
+      // SAFETY: `changes` and `receipts` hold two initialized `kevent64_s`
+      // entries each, and `self.kq_fd` is our open loop kqueue descriptor.
+      let res = unsafe {
+        kevent64(
+          self.kq_fd,
+          changes.as_ptr(),
+          changes.len() as c_int,
+          receipts.as_mut_ptr(),
+          receipts.len() as c_int,
+          KEVENT_FLAG_NONE,
+          ptr::null(),
+        )
+      };
+      if res < 0 && io::Error::last_os_error().raw_os_error() == Some(EINTR) {
+        continue;
+      }
+      break;
+    }
   }
 }

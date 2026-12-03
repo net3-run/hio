@@ -4,6 +4,8 @@ Couche de résolution DNS de hio. Elle effectue les requêtes de noms de domaine
 
 Les paquets de requête sont écrits dans un tampon pile fixe ; les réponses sont analysées in situ sur le même tampon. Les résultats d'analyse sont mis en cache par TTL au sein du noyau, et les requêtes concurrentes pour un même nom ne génèrent qu'un seul paquet réseau. Pour les hôtes bipiles, les types `A` et `AAAA` sont résolus en parallèle conformément à la RFC 8305, puis la liste d'adresses entrelacées est utilisée pour la course de connexion.
 
+Par défaut, seul UDP est utilisé. Une fois la fonctionnalité `tcp` activée, `resolve_auto`, `connect_happy` et `connect_happy_with` sont ajoutés ; les réponses tronquées passent automatiquement en requête TCP.
+
 ## Évaluation des performances
 
 ${ ./bench.md }
@@ -203,7 +205,9 @@ Elle renvoie un `ResolveFuture` : une correspondance dans le tableau de hôtes �
 
 `connect_happy` résout également les adresses bipiles via `Resolver::resolve_auto` ; une réponse UDP tronquée est d'abord complétée par une requête TCP avant d'entrer dans la course de connexion.
 
-`Resolver::new` utilise l'horloge système et le cache par défaut ; `Resolver::with_cache` accepte un cache personnalisé, pratique pour les tests ou le partage de résultats existants.
+`connect_happy_with` est la forme générique du même flux : outre le résolveur, le nom de domaine et le port, elle accepte `dial: FnMut(SocketAddr) -> Future<Output = IoResult<Conn>>`, laissant à l'appelant la décision de la méthode de création de la connexion ; le gagnant est renvoyé avec son adresse. `connect_happy` n'est que le `dial` intégré utilisant `NetCore` pour ouvrir et prendre en main le flux TCP.
+
+L'horloge de `Resolver<D, C = SystemClock>` est remplaçable. `Resolver::new` utilise l'horloge système et le cache par défaut ; `Resolver::with_cache` accepte un `Rc<DnsCache<C>>` avec une horloge personnalisée, pratique pour les tests ou le partage de résultats existants ; `core`, `cfg` et `cache` empruntent respectivement le noyau réseau, la configuration et le cache.
 
 ## Interface d'encodage/décodage
 
@@ -217,7 +221,7 @@ Elle renvoie un `ResolveFuture` : une correspondance dans le tableau de hôtes �
 
 ## Interface de cache
 
-`DnsCache` utilise `QueryKey` comme clé pour stocker les listes d'adresses. `insert` écrit avec un TTL en secondes, `get` lit et met à jour l'ordre LRU, et `evict_expired` purge immédiatement les entrées expirées. Si le cache est créé dans un contexte de noyau, un hook de récupération à 1 Hz est enregistré automatiquement.
+`DnsCache<C = SystemClock>` conserve des listes d'adresses indexées par `QueryKey`. `new` utilise l'horloge système, `with_clock` accepte une horloge personnalisée ; les deux appellent `enable_reclaim` pour enregistrer un hook de réclamation à 1 Hz lorsqu'un contexte de noyau est déjà établi. Le hook détient une référence faible via `hio_exec::WeakReclaim`, ne prolonge pas la durée de vie du cache, et est désenregistré lors de `Drop`. `insert` écrit avec un TTL en secondes, `get` lit et actualise l'ordre LRU, `evict_expired` purge immédiatement les entrées expirées ; `now_ns`, `len` et `is_empty` servent à l'observation.
 
 ## Interface de course
 
@@ -227,7 +231,7 @@ Elle renvoie un `ResolveFuture` : une correspondance dans le tableau de hôtes �
 
 `race_connect` lance les tentatives de connexion une à une à l'intervalle indiqué ; dès que le premier résultat réussi est renvoyé, les autres tâches sont annulées.
 
-`connect_happy` est disponible lorsque la fonctionnalité `tcp` est activée ; il regroupe la résolution, l'entrelacement des adresses et la course de connexion en un seul appel, et renvoie le flux vainqueur ainsi que l'adresse de l'autre extrémité.
+`connect_happy_with` est disponible lorsque la fonctionnalité `tcp` est activée ; elle regroupe la résolution, l'entrelacement des adresses et la course de connexion en un seul appel, l'appelant fournissant `dial`, et renvoie la connexion gagnante ainsi que l'adresse de l'autre côté. `connect_happy` est sa version TCP intégrée, renvoyant directement `D::Sock`.
 
 ## Détails de l'évaluation des performances
 

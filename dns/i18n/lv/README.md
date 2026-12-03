@@ -4,6 +4,8 @@ hio DNS atrisināšanas slānis. Viencolu nesinhronajā izpildē tas veic domēn
 
 Izpētes ziņojums tiek rakstīts fiksētajā stosu buferī, atbildi izšifrē uz tā paša ziņojuma; izšifrēšanas rezultāti pēc TTL tiek kešoti kodolā, vienāda nosaukuma paralēlās izpētes nosūta tikai vienu tīkla ziņojumu. Dubultās kārtas domēni pēc RFC 8305 paralēli izpēta `A` un `AAAA`, pēc tam ar savītu adresu sarakstu sacenšas savienojuma izveidē.
 
+Pēc noklusējuma tiek izmantots tikai UDP. Pēc `tcp` funkcijas ieslēgšanas tiek pievienots `resolve_auto`, `connect_happy` un `connect_happy_with`; nogrieztas atbildes automātiski tiek pārvērstas par TCP vaicājumiem.
+
 ## Veiktspējas novērtējums
 
 ${ ./bench.md }
@@ -203,7 +205,9 @@ Tas atgriež `ResolveFuture`: vienas adreses saimnieku saraksta trāpiene izlai�
 
 `connect_happy` arī caur `Resolver::resolve_auto` izpēta dubultās kārtas adreses, tāpēc apgrieztās UDP atbildes vispirms papildina ar TCP, pēc tam ienāk savienojuma izveides sacensībā.
 
-`Resolver::new` izmanto sistēmas pulksteni un noklusējuma kešu; `Resolver::with_cache` pieņem pielāgotu kešu, ērtai testēšanai vai esošo rezultātu koplietošanai.
+`connect_happy_with` ir tā paša procesa vispārīgā forma: papildus rezolventam, domēnam un portam tā pieņem arī `dial: FnMut(SocketAddr) -> Future<Output = IoResult<Conn>>`, izsauces puse nosaka, kā izveidot savienojumu, un uzvarētājs tiek atgriezts kopā ar tā adresi. `connect_happy` ir tikai iebūvētais `dial`, kas ar `NetCore` atver un pārņem TCP plūsmu.
+
+`Resolver<D, C = SystemClock>` laika zīme ir aizstājama. `Resolver::new` izmanto sistēmas laika zīmi un noklusējuma kešu; `Resolver::with_cache` pieņem `Rc<DnsCache<C>>` ar pielāgotu laika zīmi, kas atvieglo testēšanu vai esošo rezultātu kopīgošanu; `core`, `cfg` un `cache` atsevišķi aizņem tīkla kodolu, konfigurāciju un kešu.
 
 ## Kodēšanas un dekodēšanas interfeiss
 
@@ -217,7 +221,7 @@ Tas atgriež `ResolveFuture`: vienas adreses saimnieku saraksta trāpiene izlai�
 
 ## Keša interfeiss
 
-`DnsCache` ar `QueryKey` kā atslēgu saglabā adresu sarakstus. `insert` raksta ar sekundēm mērītu TTL, `get` lasa un atjauno LRU secību, `evict_expired` nekavējoties notīra nokalpušus ierakstus. Kešu izveidojot, ja jau ir ienākt kodola kontekstā, automātiski tiek reģistrēts 1 Hz atgūšanas āķis.
+`DnsCache<C = SystemClock>` ar `QueryKey` kā atslēgu saglabā adreses sarakstu. `new` izmanto sistēmas laika zīmi, `with_clock` pieņem pielāgotu laika zīmi; abi, atrodoties kodola kontekstā, izsauc `enable_reclaim`, reģistrējot 1 Hz atgūšanas āķi. Āķis caur `hio_exec::WeakReclaim` tur vāju atsauci, kas neizgaro keša mūžu, un `Drop` laikā tiek atreģistrēts. `insert` raksta ar sekundju līmeņa TTL, `get` lasa un atjaunina LRU secību, `evict_expired` nekavējoties notīra nobeigušos ierakstus; `now_ns`, `len` un `is_empty` lieto novērošanai.
 
 ## Sacensību interfeiss
 
@@ -227,7 +231,7 @@ Tas atgriež `ResolveFuture`: vienas adreses saimnieku saraksta trāpiene izlai�
 
 `race_connect` ar dotu intervālu secīgi sāk savienojuma mēģinājumus, pēc pirmā veiksmīgā rezultāta atgriešanas atceļ pārējos uzdevumus.
 
-`connect_happy` ir pieejams, iekļaujot `tcp` funkciju, apvieno izpēti, adreses savijšanu un savienojuma izveides sacensību vienā izsaukumā, atgriež uzvarētās plūsmas un pretīnīga galam adreses.
+`connect_happy_with` ir pieejams, ieslēdzot `tcp` funkciju: tas apvieno rezolušanu, adreses sapīšanu un savienojumu sacensību vienā izsaukumā, kur `dial` nodrošina izsauces puse, un atgriež uzvarētā savienojumu kopā ar pretējās puses adresi. `connect_happy` ir tā iebūvētā TCP versija, kas tieši atgriež `D::Sock`.
 
 ## Veiktspējas novērtējuma detaļas
 

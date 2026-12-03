@@ -335,8 +335,11 @@ Sadalot pirmo buferi, sargs vispirms tur žetonu, ja otra sadalīšana panikā, 
 
 `LocalBuf` un `LocalBufMut` pieder tikai vienam datumam, atsauce skaitītājs glabāts `Cell<u32>`, tips marķēts kā ne `Send` un ne `Sync`.
 
-`LocalBuf` ir trīs uzglabāšanas veidi: slodzes, kas nepārsniedz 23 baitus (`INLINE_CAP`), tiek novietotas vērtības iekšpusē; statiskā slodze aizgūst `&'static [u8]`; lielākās slodzes tiek ievietotas koplietošanas blokos. Koplietošanas blokiem ir divu veidu galviņas: parstais bloks ievieto 16 baitu `RcShared` un slodzi vienā piešķīrumā, atdalītā galviņa `DetachedShared` tiek piešķirta atsevišķi un norāda uz precīza izmēra neapstrādātu bloku. Tikai `LocalBuf` implementē `Clone`: iebūvētā slodze tiek kopēta baiti pa baiti, statiskā slodze tiek koplietota, koplietošanas bloka atsauces skaitītājam tiek pievienots viens.
+`LocalBuf` ir trīs uzglabāšanas veidi: apjomi, kas nepārsniedz `INLINE_CAP` (23 baitus), tiek uzglabāti vērtības iekšpusē; statiskais apjoms izlieto `&'static [u8]`; lielāki apjomi tiek ievietoti kopīgajā blokā. Kopīgajam blokam ir divu veidu virsraksti: parastajā blokā 16 baitu `RcShared` un apjoms tiek ievietoti tajā pašā piešķīrumā, atdalītais virsraksts `DetachedShared` tiek piešķirts atsevišķi, norādot uz precīza izmēra neapstrādātu bloku. Tikai `LocalBuf` realizē `Clone`: iekšējais apjoms tiek kopēts bajts-pēc-baitas, statiskais apjoms tiek koplietots, kopīgajam blokam atsaču skaitlis pieaug par vienu.
 
+`LocalBuf` realizē `Deref<Target = [u8]>` un `AsRef<[u8]>`, `LocalBufMut` papildus pievieno `DerefMut` un `AsMut<[u8]>`.
+
+- `INLINE_CAP`: iekšējā apjoma augšējā robeža, konstante 23.
 - `new` / `from_static`: tukša vērtība neprasa piešķiršanu, statiskā slodze netiek kopota.
 - `copy_from_slice`: slodzi kopīo iebūvētajā vērtībā vai parstajā koplietošanas blokā.
 - `from_vec`: slodzes, kas nepārsniedz `INLINE_CAP`, tiek kopīgas iebūvēti; lielākās slodzes tieši pārņem `Vec` kaudzes piešķīrumu — ne kopīo, ne pārsniedz; tukšais vektors tiek apstrādāts kā parasta kopīšana un pats atbrīvojas.
@@ -349,6 +352,7 @@ Sadalot pirmo buferi, sargs vispirms tur žetonu, ja otra sadalīšana panikā, 
 
 `LocalBufMut` nav iebūvēta ceļa un neimplementē `Clone`: `with_cap` pie `cap > 0` tieši piešķir precīzi `cap` baitu neapstrādātu bloku bez galviņas, nepiesakar nevienu galviņu, tādēļ 4 KiB pieprasījums precīzi trāpa piešķirēja 4 KiB izmēra klasē; `cap == 0` tāpat kā `new` nekas nepiešķir. Ekskluzīvā iznīcināšana tieši atbrīvo neapstrādāto bloku.
 
+- `new` / `with_cap` / `with_shared_cap`: izveido tukšu vērtību, piešķir tieši `cap` baitu neapstrādātu bloku, vai vienreizēji piešķir kopīgo virsrakstu un apjomu, sekojošajam `freeze` tieši pārņemot.
 - `len` / `cap` / `is_empty` / `remaining_mut`: redzamais garums, kapacitāte, tukšuma pārbaude un atlikušais rakstāmais.
 - `as_slice` / `as_mut_slice` / `truncate` / `set_len`: redzamo baitu lasīšana/rakstīšana un garuma korekcija, `set_len` ir `unsafe`.
 - `clear`: noslēpj visus baitus un, ja tas ir vienīgais īpašnieks, tukšo prefiksu pie bloka sākuma atgriež kapacitātē; atdalītās galviņas bloks vienlaikus atdalās no galviņas un tiek atjaunots kā galviņas bez stāvoklis.
@@ -386,7 +390,7 @@ Sadalot pirmo buferi, sargs vispirms tur žetonu, ja otra sadalīšana panikā, 
 - `new` / `with_cfg` / `cfg`: izveidot pulciņu un lasīt vai iestatīt stratēģiju.
 - `alloc` / `alloc_for`: izmantot norādīto līmeņa vai mazāko derīgā izmēra bloku, pēdējais nullei un pārāk lieliem izmēriem atgriež `None`.
 - `trim_idle_rss`: pieņem monotoni nanosekunžu skaitījumu, ar veselu eksponentu svara pārvietoto vidējo aprēķina augstā līmeņa, atceļ tukšo arenas attēlojumu vai uz vietas izmet mērāmo lappusi, atgriež atgūto skaitu.
-- `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: aktīvie bloki, attēlotos arenas un attēlojošo baitu skaits.
+- `live_block_cnt` / `total_live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: aktīvo bloku, kartēto lapu apgabalu un kartēto baitu skaits vienā līmenī vai kopumā.
 - Klonēšana tikai pievieno roktāvu skaitītāju; pēdējā roktāva atbrīvošanas laikā pilnīgi tukšas arenas tiek nekavējoties attēlošanas atceltas, aizņemtās arenas tiek atbrīvotas, kad atgriež pēdējo bloku.
 - `PoolInner` ievieš `ReclaimHook`, `BufPool` `on_reclaim` pārsūta uz `trim_idle_rss`.
 - `reclaim_weak`: atgriež koplietoša rezerves stāvoklim saistošu `Weak<dyn ReclaimHook>`. Hook pastāv līdz lappušu bloku apgabalam, reģistrējot atgūšanas hooku, nav nepieciešams turēt `Rc<BufPool>`, kas eksistē tikai `Weak` dēļ.
@@ -408,7 +412,7 @@ Sadalot pirmo buferi, sargs vispirms tur žetonu, ja otra sadalīšana panikā, 
 - `write_all`: raksta visu inicializēto prefiksu; pirmajā kārā tāpat tieši nodod buferi, pilnībā uzrakstīts gadījumā tieši atgriežas; saņēmējs, kas neuzņem nevienu baitu, ziņo `WriteZero`.
 - `write_vec_all`: pēc `total_len` uzraksta visu vektoru; daļējas rakstīšanas gadījumā iekšējais kursors slēp pieņemtos baitus, nākamajā ritā turpina no pareizās pozīcijas; atgriež `(rezultāts, pieņemto baitu skaits, oriģinālais vektors)`, kļūdu gadījumā dod rakstīto priekšpusi, izsaukējs ar to nosaka, vai var atkārtoti nospēlēt visu.
 - `read_exact_at`: ar `&self` no `off` sekojoši adresēta lasīšana, nobīde pārvietojas ar progresu; nobīžu summa, kas pārsniedz `u64`, raksta `BufError::OffsetOverflow`.
-- `write_all_at`: ar `&mut self` ekskluzīvi adresēta rakstīšana, izvairās no rakstīšanas sajaukšanas uz tā paša roktāva.
+- `write_all_at`: ar `&self` norādot pozīciju un rakstot visu inicializēto prefiksu, atļaujot paralēlu rakstīšanu nepārklājošos segmentos uz viena un tā paša roktura.
 
 Katra metodes kļūdas gadījumā buferis tiek atgriezts kopā ar kļūdu.
 

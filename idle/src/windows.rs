@@ -52,7 +52,7 @@ impl WakeSlot {
 /// Page of 64 single-core waker slots sharing one weak reference to [`WinIdleInner`].
 struct WakePage {
   /// Fixed array of 64 inline wake slots indexed by `SlabKey::index() % PAGE_SLOT_CNT`.
-  slots: [WakeSlot; PAGE_SLOT_CNT],
+  slot_li: [WakeSlot; PAGE_SLOT_CNT],
   /// Owning idle set state, cleared once the set drops.
   owner: Weak<RefCell<WinIdleInner>>,
 }
@@ -61,7 +61,7 @@ impl WakePage {
   /// Builds an unpinned page bound to `owner`.
   fn new(owner: Weak<RefCell<WinIdleInner>>) -> Self {
     Self {
-      slots: from_fn(|_| WakeSlot::new()),
+      slot_li: from_fn(|_| WakeSlot::new()),
       owner,
     }
   }
@@ -174,12 +174,12 @@ impl WinIdleInner {
     while self.wake_page_li.len() <= page_idx {
       let page = Rc::new(WakePage::new(Weak::clone(owner)));
       let page_ptr = Rc::as_ptr(&page);
-      for slot in &page.slots {
+      for slot in &page.slot_li {
         slot.page.set(page_ptr);
       }
       self.wake_page_li.push(page);
     }
-    let slot = &self.wake_page_li[page_idx].slots[local_idx];
+    let slot = &self.wake_page_li[page_idx].slot_li[local_idx];
     slot.key.set(key.to_u64());
     ptr::from_ref(slot)
   }
@@ -188,7 +188,7 @@ impl WinIdleInner {
   fn clear_wake_slot(&self, key: SlabKey) {
     let idx = key.index() as usize;
     if let Some(page) = self.wake_page_li.get(idx / PAGE_SLOT_CNT) {
-      let slot = &page.slots[idx % PAGE_SLOT_CNT];
+      let slot = &page.slot_li[idx % PAGE_SLOT_CNT];
       if slot.key.get() == key.to_u64() {
         slot.key.set(0);
       }
@@ -242,6 +242,15 @@ fn drive_probe(
   ProbeStep::Ready(false)
 }
 
+/// Enqueues `key` for readiness delivery if not already queued.
+#[inline]
+fn queue_ready(ready_queue: &mut VecDeque<SlabKey>, key: SlabKey, entry: &mut ParkedWin) {
+  if !entry.queued {
+    entry.queued = true;
+    ready_queue.push_back(key);
+  }
+}
+
 impl IdlePollDriver for WinDriver {
   type IdleSet = WinIdleSet;
   type IdleSock = WinIdleSock;
@@ -263,12 +272,12 @@ impl IdlePollDriver for WinDriver {
     sock: Self::Sock,
     token: u64,
   ) -> IdleParkResult<Self::Sock, Self::IdleSock> {
-    let mut probe = match self.arm_zero_recv(&sock) {
+    let probe = match self.arm_zero_recv(&sock) {
       Ok(probe) => probe,
       Err(err) => return Err((sock, err)),
     };
     let owner = Rc::downgrade(&set.inner);
-    let (key, slot_ptr) = {
+    let (key, waiter) = {
       let mut inner = set.inner.borrow_mut();
       let key = inner.slab.insert(ParkedWin {
         probe: None,
@@ -278,57 +287,29 @@ impl IdlePollDriver for WinDriver {
         ready_hup: None,
       });
       let slot_ptr = inner.bind_wake_slot(&owner, key);
-      (key, slot_ptr)
-    };
-    let waker = make_waker(slot_ptr);
-    let mut cx = Context::from_waker(&waker);
-    let waiter = match probe.poll(&mut cx) {
-      Poll::Pending => {
-        let mut inner = set.inner.borrow_mut();
-        if let Some(entry) = inner.slab.get_mut(key) {
-          entry.probe = Some(probe);
-        }
-        None
-      }
-      Poll::Ready(res) => {
-        let mut inner = set.inner.borrow_mut();
-        let WinIdleInner {
-          slab,
-          ready_queue,
-          waiter,
-          ..
-        } = &mut *inner;
-        if let Some(entry) = slab.get_mut(key) {
-          let hup_opt = match res {
-            Err(_) => Some(true),
-            Ok(()) => match ZeroRecvProbe::peek_hup(&entry.sock) {
-              Some(hup) => Some(hup),
-              None => match self.arm_zero_recv(&entry.sock) {
-                Ok(next) => match drive_probe(self, &entry.sock, next, &waker) {
-                  ProbeStep::Pending(pending) => {
-                    entry.probe = Some(pending);
-                    None
-                  }
-                  ProbeStep::Ready(hup) => Some(hup),
-                },
-                Err(_) => Some(true),
-              },
-            },
-          };
-          if let Some(hup) = hup_opt {
-            entry.ready_hup = Some(hup);
-            if !entry.queued {
-              entry.queued = true;
-              ready_queue.push_back(key);
-            }
-            waiter.take()
-          } else {
+      let waker = make_waker(slot_ptr);
+      let WinIdleInner {
+        slab,
+        ready_queue,
+        waiter,
+        ..
+      } = &mut *inner;
+      let ready_waiter = if let Some(entry) = slab.get_mut(key) {
+        match drive_probe(self, &entry.sock, probe, &waker) {
+          ProbeStep::Pending(pending) => {
+            entry.probe = Some(pending);
             None
           }
-        } else {
-          None
+          ProbeStep::Ready(hup) => {
+            entry.ready_hup = Some(hup);
+            queue_ready(ready_queue, key, entry);
+            waiter.take()
+          }
         }
-      }
+      } else {
+        None
+      };
+      (key, ready_waiter)
     };
     if let Some(waiter) = waiter {
       waiter.wake();
@@ -383,7 +364,7 @@ impl IdlePollDriver for WinDriver {
         } else if let Some(probe) = entry.probe.take() {
           let idx = key.index() as usize;
           let slot_ptr =
-            ptr::from_ref(&wake_page_li[idx / PAGE_SLOT_CNT].slots[idx % PAGE_SLOT_CNT]);
+            ptr::from_ref(&wake_page_li[idx / PAGE_SLOT_CNT].slot_li[idx % PAGE_SLOT_CNT]);
           let waker = make_waker(slot_ptr);
           match drive_probe(self, &entry.sock, probe, &waker) {
             ProbeStep::Pending(pending) => {

@@ -4,6 +4,8 @@ hio se DNS-ontleedlaag. Dit voltooi domeinnaamopslae binne 'n enkerk-asinkrone s
 
 Navraagbekke word in 'n vaste stelselgrootte geskrif, en antwoorde word op die oorspronklike bepek ontleed; ontledingsresultate word volgens TTL in-kern gebu, en concurrente navrae met dieselfde naam stuur slegs een netwerkbepek. Dubbelstapel domeine word parallel as `A` en `AAAA` ontled volgens RFC 8305, waarna 'n afwisselende adreslys vir 'n verbindingwedloop gebruik word.
 
+By verstek word slegs UDP gebruik. Sodra die `tcp`-eieenskap geaktiveer is, word `resolve_auto`, `connect_happy` en `connect_happy_with` bygevoeg; afgekapte antwoorde word outomaties na 'n TCP-vraag omgeskakel.
+
 ## Prestasie-evaluasie
 
 ${ ./bench.md }
@@ -203,7 +205,9 @@ Dit gee `ResolveFuture` terug: 'n enkel-adres gaellys-tref slaan naamnormalisasi
 
 `connect_happy` ontled dubbelstapel adresse ook via `Resolver::resolve_auto`, dus volg 'n afgekapte UDP-antwoord eers die TCP-pad voordat dit in die verbindingwedloop binnedring.
 
-`Resolver::new` gebruik die stelselklok en die standaard-bu; `Resolver::with_cache` aanvaar 'n aangepasde bu, handig vir toetse of om bestaande resultate te deel.
+`connect_happy_with` is die algemene vorm van dieselfde stroom: behalwe die ontleder, domein en poort, aanvaar dit ook `dial: FnMut(SocketAddr) -> Future<Output = IoResult<Conn>>`, waardeur die aanroeper bepaal hoe die verbinding tot stand gebring word; die wenner word saam met sy adres teruggegee. `connect_happy` is bloot die ingeboude `dial` wat `NetCore` gebruik om 'n TCP-stroom oop te maak en te bestuur.
+
+Die klok van `Resolver<D, C = SystemClock>` kan vervang word. `Resolver::new` gebruik die stelselklok en die verstekbuffer; `Resolver::with_cache` aanvaar 'n `Rc<DnsCache<C>>` met 'n aangepasde klok, wat toetse of die hergebruik van bestaande resultate vergemaklik; `core`, `cfg` en `cache` len die netwerkkerkern, konfigurasie en buffer onderskeidelik.
 
 ## Kodeer/ontkodeer-koppelvlak
 
@@ -217,7 +221,7 @@ Dit gee `ResolveFuture` terug: 'n enkel-adres gaellys-tref slaan naamnormalisasi
 
 ## Bukoppelvlak
 
-`DnsCache` gebruik `QueryKey` as sleutel om adreslyste te stoor. `insert` skryf met sekonde-TTL, `get` lees en vernuwe die LRU-volgorde, `evict_expired` skuif oorgeleë items onmiddellik. By skepping van die bu, as reeds in kernkonteks, word 'n 1 Hz-opruimhaak outomaties geregistreer.
+`DnsCache<C = SystemClock>` stoor adreslyste met `QueryKey` as sleutel. `new` gebruik die stelselklok; `with_clock` aanvaar 'n aangepasde klok; beide roep `enable_reclaim` aan om 'n 1 Hz-herwinningshaak te registreer wanneer hulle reeds in 'n kerkernkonteks is. Die haak hou 'n swak verwysing via `hio_exec::WeakReclaim` en verleng nie die lewensduur van die buffer nie; dit word by `Drop` opgehef. `insert` skryf met 'n sekonde-TTL, `get` lees en vernu die LRU-ordening, `evict_expired` skuif verouderde inskrywings onmiddellik uit; `now_ns`, `len` en `is_empty` word vir waarneming gebruik.
 
 ## Wedloopkoppelvlak
 
@@ -227,7 +231,7 @@ Dit gee `ResolveFuture` terug: 'n enkel-adres gaellys-tref slaan naamnormalisasi
 
 `race_connect` begin verbindingpogings een vir een met 'n gespesifiseerde interval; nadat die eerste suksesvolle resultaat terugkeer, word die res van die taken opgehef.
 
-`connect_happy` is beskikbaar wanneer die `tcp`-kenmerk geaktfiveer is; dit kombineer ontleding, adresafwisseling en verbindingwedloop in 'n enkele aanroep, en terug die wenner stroom en die ander kant se adres.
+`connect_happy_with` is beskikbaar wanneer die `tcp`-eieenskap geaktiveer is; dit kombineer ontleding, adresafwisseling en die verbindingsras tot 'n enkele aanroep, waar die aanroeper `dial` verskaf; die wenner se verbinding en die oorkantse adres word teruggegee. `connect_happy` is die ingeboude TCP-weergawe daarvan en gee direk `D::Sock` terug.
 
 ## Prestasie-evaluasiedetaille
 

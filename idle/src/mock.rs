@@ -2,7 +2,7 @@
 //!
 //! Each parked socket keeps its [`MockSock`] inside a [`PagedGenSlab`], so
 //! unparking or closing leaves zero leftover endpoint references and waits scan
-//! only the parked entries using [`MockDriver::sock_idle_state`].
+//! only live parked entries using [`MockDriver::sock_idle_state`].
 
 use std::{future::poll_fn, task::Poll};
 
@@ -30,10 +30,8 @@ pub struct MockIdleSock {
 
 /// Batch watch state of one mock loop.
 pub struct MockIdleSet {
-  /// Reclaimable table of parked mock sockets in insertion order.
+  /// Reclaimable table of parked mock sockets.
   slab: PagedGenSlab<ParkedMock>,
-  /// Tracked live keys for deterministic scan order during `idle_wait`.
-  key_li: Vec<SlabKey>,
 }
 
 impl IdlePollDriver for MockDriver {
@@ -43,7 +41,6 @@ impl IdlePollDriver for MockDriver {
   fn idle_set_new(&self) -> IoResult<Self::IdleSet> {
     Ok(MockIdleSet {
       slab: PagedGenSlab::new(),
-      key_li: Vec::new(),
     })
   }
 
@@ -63,24 +60,18 @@ impl IdlePollDriver for MockDriver {
       token,
       armed: true,
     });
-    set.key_li.push(key);
     Ok(MockIdleSock { key })
   }
 
   fn idle_unpark(&self, set: &mut Self::IdleSet, idle: Self::IdleSock) -> IoResult<Self::Sock> {
-    if let Some(pos) = set.key_li.iter().position(|key| *key == idle.key) {
-      set.key_li.swap_remove(pos);
-    }
-    let Some(parked) = set.slab.remove(idle.key) else {
-      return Err(IoError::closed());
-    };
-    Ok(parked.sock)
+    set
+      .slab
+      .remove(idle.key)
+      .map(|parked| parked.sock)
+      .ok_or_else(IoError::closed)
   }
 
   fn idle_close(&self, set: &mut Self::IdleSet, idle: Self::IdleSock) {
-    if let Some(pos) = set.key_li.iter().position(|key| *key == idle.key) {
-      set.key_li.swap_remove(pos);
-    }
     let _ = set.slab.remove(idle.key);
   }
 
@@ -94,13 +85,10 @@ impl IdlePollDriver for MockDriver {
     }
     poll_fn(|cx| {
       let mut cnt = 0usize;
-      for &key in &set.key_li {
+      for (_, entry) in set.slab.iter_mut() {
         if cnt >= out.len() {
           break;
         }
-        let Some(entry) = set.slab.get_mut(key) else {
-          continue;
-        };
         if !entry.armed {
           continue;
         }

@@ -4,6 +4,8 @@ De DNS-resolutielayer van hio. Deze voert domeinnaamopvragingen uit in een singl
 
 Query-pakketten worden in een vaste stackbuffer geschreven; antwoorden worden in het oorspronkelijke pakket geparsed. Geparste resultaten worden per TTL in de kernel gecached; concurrente queries met dezelfde naam zorgen voor slechts één netwerkbericht. Dual-stack domeinen worden parallel opgelost als `A` en `AAAA` volgens RFC 8305, waarna de connectiewedstrijd met een geïntervallen adreslijst plaatsvindt.
 
+Standaard wordt uitsluitend UDP gebruikt. Na het inschakelen van de `tcp`-feature worden `resolve_auto`, `connect_happy` en `connect_happy_with` toegevoegd; ingekorte antwoorden schakelen automatisch over naar een TCP-query.
+
 ## Prestatie-evaluatie
 
 ${ ./bench.md }
@@ -203,7 +205,9 @@ Het geeft een `ResolveFuture` terug: een hosttabelfit met één adres slaat name
 
 `connect_happy` resoluteert eveneens via `Resolver::resolve_auto` voor dual-stack adressen, dus een getrunceerd UDP-antwoord wordt eerst via TCP aangevuld alvorens in de connectiewedstrijd te stappen.
 
-`Resolver::new` gebruikt de systeemklok en de standaardcache; `Resolver::with_cache` accepteert een aangepaste cache, handig voor testing of delen van bestaande resultaten.
+`connect_happy_with` is de generieke vorm van dezelfde workflow: naast de resolver, domeinnaam en poort accepteert deze ook `dial: FnMut(SocketAddr) -> Future<Output = IoResult<Conn>>`, zodat de aanroeper bepaalt hoe de verbinding wordt opgebouwd; de winnaar wordt samen met het betreffende adres teruggegeven. `connect_happy` is slechts de ingebouwde `dial` die met `NetCore` een TCP-stroom opent en overneemt.
+
+De klok in `Resolver<D, C = SystemClock>` is vervangbaar. `Resolver::new` gebruikt de systeemklok en de standaardcache; `Resolver::with_cache` accepteert een `Rc<DnsCache<C>>` met een aangepaste klok, wat handig is voor tests of om bestaande resultaten te delen; `core`, `cfg` en `cache` lenen respectievelijk de netwerkcore, de configuratie en de cache.
 
 ## Codec-interface
 
@@ -217,7 +221,7 @@ Het geeft een `ResolveFuture` terug: een hosttabelfit met één adres slaat name
 
 ## Cache-interface
 
-`DnsCache` bewaart adreslijsten met `QueryKey` als sleutel. `insert` schrijft met een TTL in seconden, `get` leest en vernieuwt de LRU-volgorde, `evict_expired` ruimt verlopen entries direct op. Als de cache in een kernelcontext wordt aangemaakt, wordt automatisch een ophaalhaak van 1 Hz geregistreerd.
+`DnsCache<C = SystemClock>` bewaart adressenlijsten met `QueryKey` als sleutel. `new` gebruikt de systeemklok, `with_clock` accepteert een aangepaste klok; beide roepen `enable_reclaim` aan om een 1 Hz-opruimhaak te registreren zodra zich in een corecontext bevindt. De haak houdt een zwakke referentie via `hio_exec::WeakReclaim` en verlengt de levensduur van de cache niet; bij `Drop` wordt de registratie ingetrokken. `insert` schrijft op basis van een TTL in seconden, `get` leest en ververs de LRU-volgorde, `evict_expired` ruimt verlopen vermeldingen direct op; `now_ns`, `len` en `is_empty` dienen ter observatie.
 
 ## Wedstrijd-interface
 
@@ -227,7 +231,7 @@ Het geeft een `ResolveFuture` terug: een hosttabelfit met één adres slaat name
 
 `race_connect` start connectiepogingen één voor één op het opgegeven interval; na het eerste succesvolle resultaat worden de resterende taken geannuleerd.
 
-`connect_happy` is beschikbaar met de `tcp`-feature en bundelt resolutie, adresintervallen en connectiewedstrijd in één aanroep; het geeft de winnende stream en het tegenpartijadres terug.
+`connect_happy_with` is beschikbaar bij inschakeling van de `tcp`-feature en combineert resolutie, adressen-afwisseling en verbijkingswedstrijd in één aanroep, waarbij de aanroeper de `dial` levert; het resultaat is de winnende verbinding met het tegenpartijadres. `connect_happy` is de ingebouwde TCP-versie ervan en geeft rechtstreeks `D::Sock` terug.
 
 ## Details van de prestatie-evaluatie
 

@@ -2,27 +2,32 @@
 
 use std::{
   future::Future,
-  net::SocketAddr,
   pin::pin,
   rc::Rc,
   task::{Context, Poll, Waker},
 };
 
 use hio_idle::{IdleEvent, IdlePollDriver, IdleTcpSet, idle_set};
-use hio_net::{NetCore, Unbound};
+use hio_net::NetCore;
 use hio_tcp::TcpStream;
-use hio_trait::{Domain, DriverCfg, IoDriver, NetDriver, SockCfg, SockType, TcpDriver};
-
-/// Listener backlog used by every test listener.
-const BACKLOG: i32 = 128;
+use hio_trait::{DriverCfg, IoDriver, TcpDriver};
 
 #[cfg(feature = "mock")]
 mod mock_suite {
+  use std::net::SocketAddr;
+
   use hio_exec::{Executor, spawn_local, yield_now};
   use hio_mock::MockDriver;
-  use hio_trait::{AsyncReadManaged, AsyncReadRent, AsyncWriteRent, ErrorKind, IoError};
+  use hio_net::Unbound;
+  use hio_trait::{
+    AsyncReadManaged, AsyncReadRent, AsyncWriteRent, Domain, ErrorKind, IoError, NetDriver, SockCfg,
+    SockType,
+  };
 
   use super::*;
+
+  /// Listener backlog used by every mock test listener.
+  const BACKLOG: i32 = 128;
 
   /// Loop steps one mock future may spend before the test fails.
   const STEP_MAX: usize = 8_000_000;
@@ -554,10 +559,11 @@ mod real_loop {
     verify_driver_idle(&driver);
     verify_ipv6_round_trip(&driver);
 
-    // Parking must not leak staged changes on the main kqueue.
+    // Parking must not leak staged changes or leave knotes on the main kqueue,
+    // both before and after `submit_wait` has committed filters to the kernel.
     let core = NetCore::new(Rc::clone(&driver));
     let (_client, server) = open_std_pair(&core);
-    let mut set = idle_set(core).expect("idle set");
+    let mut set = idle_set(core.clone()).expect("idle set");
     let idle = set
       .park(server, 55)
       .map_err(|(_, err)| err)
@@ -565,6 +571,29 @@ mod real_loop {
     let _ = driver.submit_wait(Some(Duration::from_millis(1)));
     assert_eq!(driver.pending_change_cnt(), 0);
     set.close(idle);
+
+    let (mut client_committed, server_committed) = open_std_pair(&core);
+    let _ = driver.submit_wait(Some(Duration::from_millis(1)));
+    assert_eq!(driver.pending_change_cnt(), 0);
+
+    let idle_committed = set
+      .park(server_committed, 56)
+      .map_err(|(_, err)| err)
+      .expect("park server after commit");
+    client_committed.write_all(b"m").expect("write payload");
+    let mut out = [IdleEvent {
+      token: 0,
+      hup: false,
+    }; 4];
+    let cnt = block_on_real(driver.as_ref(), set.wait_ready(&mut out)).expect("wait committed");
+    assert_eq!(cnt, 1);
+    assert_eq!(out[0].token, 56);
+    assert_eq!(driver.pending_change_cnt(), 0);
+
+    let mut server_committed = set.unpark(idle_committed).expect("unpark committed");
+    let (res, buf) = block_on_real(driver.as_ref(), server_committed.read(vec![0u8; 4]));
+    assert_eq!(res.expect("read committed"), 1);
+    assert_eq!(buf[0], b'm');
   }
 
   #[cfg(target_os = "windows")]

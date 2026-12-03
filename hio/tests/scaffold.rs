@@ -72,11 +72,17 @@ const TLS_FORWARD_LI: [&str; 4] = [
 ];
 /// Items the `tls` feature must not activate.
 const TLS_FORBID_LI: [&str; 4] = ["dep:hio_req", "dep:hio_tcp", "dep:hio_net", "hio_linux/tcp"];
-/// Lower backend manifests that must never carry `idle-poll` feature gates.
-const NO_IDLE_POLL_MANIFEST_LI: [(&str, &str); 4] = [
+/// Lower backend and protocol manifests that must never carry `idle-poll` feature gates.
+const NO_IDLE_POLL_MANIFEST_LI: [(&str, &str); 10] = [
   ("hio_linux", MANIFEST_LINUX),
   ("hio_uring", MANIFEST_URING),
   ("hio_linux_sys", MANIFEST_LINUX_SYS),
+  ("hio_epoll", include_str!("../../epoll/Cargo.toml")),
+  ("hio_mac", include_str!("../../mac/Cargo.toml")),
+  ("hio_win", include_str!("../../win/Cargo.toml")),
+  ("hio_reactor", include_str!("../../reactor/Cargo.toml")),
+  ("hio_mock", include_str!("../../mock/Cargo.toml")),
+  ("hio_tcp", include_str!("../../tcp/Cargo.toml")),
   ("hio_tls", MANIFEST_TLS),
 ];
 

@@ -4,6 +4,8 @@ Ang DNS resolution layer ng hio. Tinatapos nito ang domain name queries sa loob 
 
 Isinulat ang query packet sa fixed na stack buffer; ang response ay naipapares sa orihinal na packet. Ang resulta ng pag-parse ay naka-cache ayon sa TTL sa loob ng core, at ang mga concurrent query na magkaparehong pangalan ay isang beses lamang ang ipinadala na network packet. Ang dual-stack domain ay parallel na ipinapares ang `A` at `AAAA` ayon sa RFC 8305, at ginagaya ang connection gamit ang interleaved na listahan ng address.
 
+UDP lamang ang default. Kapag na-enable ang `tcp` feature, idaragdad ang `resolve_auto`, `connect_happy`, at `connect_happy_with`; ang truncated response ay awtomatikong lilipat sa TCP query.
+
 ## Pagsusuri sa Pagganap
 
 ${ ./bench.md }
@@ -203,7 +205,9 @@ Ang `Resolver::resolve_auto` ay available kapag na-enable ang `tcp` feature. Una
 
 Ang `connect_happy` ay parehong nagre-resolve ng dual-stack address via `Resolver::resolve_auto`, kaya ang truncated na UDP response ay unang kumumpleto sa TCP bago pumasok sa connection racing.
 
-Ang `Resolver::new` ay gumagamit ng system clock at default cache; ang `Resolver::with_cache` ay tumatanggap ng custom cache—para sa testing o pag-share ng existing result.
+Ang `connect_happy_with` ay ang generic form ng parehong proseso: buhat ang resolver, domain, at port, tinatanggap rin ang `dial: FnMut(SocketAddr) -> Future<Output = IoResult<Conn>>`, kung saan ang caller ang magdedecide kung paano i-establish ang koneksyon; ang manalo ay ibinubalik kasama ang kanyang address. Ang `connect_happy` ay ang built-in `dial` na gumagamit ng `NetCore` para buksan at kunin ang TCP stream.
+
+Ang clock ng `Resolver<D, C = SystemClock>` ay maaaring palitan. Ang `Resolver::new` ay gumagamit ng system clock at default cache; ang `Resolver::with_cache` ay tinatanggap ang `Rc<DnsCache<C>>` na may custom clock, madaling gamitin para sa testing o pag-share ng mga existing na resulta; ang `core`, `cfg`, at `cache` ay borrow ng network core, config, at cache, respektibong.
 
 ## Codec Interface
 
@@ -217,7 +221,7 @@ Ang `parse_resolv_conf` at `parse_host_file` ay pure text parsing functions—hi
 
 ## Cache Interface
 
-Ang `DnsCache` ay naglilipat ng address list gamit ang `QueryKey` bilang key. Ang `insert` ay isinusulat sa second-level TTL; ang `get` ay nababasa at naa-refresh ang LRU order; ang `evict_expired` ay agad na naglilinis ng expired entries. Kapag gawa ang cache sa loob ng core context, awtomatikong naka-register ang 1 Hz reclamation hook.
+Ang `DnsCache<C = SystemClock>` ay nag-iimbak ng list ng address gamit ang `QueryKey` bilang key. Ang `new` ay gumagamit ng system clock, ang `with_clock` ay tinatanggap ang custom clock; parehong ang dalawa ay tumatawag sa `enable_reclaim` upang i-register ang 1 Hz reclaim hook kapag nasa loob na ng core context. Ang hook ay nagbabanta ng weak reference gamit ang `hio_exec::WeakReclaim`, hindi pinapahaba ang lifetime ng cache, at unregistered kapag `Drop`. Ang `insert` ay isinusulat gamit ang second-level TTL, ang `get` ay binabasa at inu-refresh ang LRU order, ang `evict_expired` ay agad na inaalisan ang mga expired entry; ang `now_ns`, `len`, at `is_empty` ay ginagamit para sa observation.
 
 ## Racing Interface
 
@@ -227,7 +231,7 @@ Ang `race_resolve` ay parallel na nagre-resolve ng parehong address family. Kapa
 
 Ang `race_connect` ay isang-isang naglalakad ng connection attempts sa given interval; pagkatapos ang unang successful result na ibinalik, na-cancel ang remaining tasks.
 
-Ang `connect_happy` ay available kapag naka-enable ang `tcp` feature—nagsasama ng resolution, address interleaving, at connection racing sa isang tawag, na ibinabalik ang winning stream at peer address.
+Ang `connect_happy_with` ay available kapag na-enable ang `tcp` feature, pagsasama ng resolution, address interleaving, at connection racing sa isang tawag; ang caller ang nagbibigay ng `dial`, ibinubalik ang manalinging koneksyon at address ng peer. Ang `connect_happy` ay ang built-in TCP version nito, direktang ibinubalik ang `D::Sock`.
 
 ## Mga Detalye ng Pagsusuri sa Pagganap
 

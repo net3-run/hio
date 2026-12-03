@@ -131,7 +131,7 @@ impl<D: IdlePollDriver> IdleTcpSet<D> {
     token: u64,
   ) -> IdleParkResult<TcpStream<D>, IdleTcp<D>> {
     let (core, sock) = match stream.into_raw_sock() {
-      Ok(parts) => parts,
+      Ok((core, sock)) => (core, sock),
       Err(stream) => return Err((stream, IoError::new(ErrorKind::WouldBlock))),
     };
     match core.driver().idle_park(&mut self.set, sock, token) {

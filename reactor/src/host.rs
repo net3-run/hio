@@ -109,6 +109,13 @@ pub trait ReactorHost: Sized {
   /// `registered` reports whether the kernel already accepted the interest.
   fn unregister_sock(inner: &mut Self::Inner, key: ReadyKey, fd: Option<RawFd>, registered: bool);
 
+  /// Releases the registration of a socket whose descriptor stays open after
+  /// leaving this loop.
+  #[inline]
+  fn detach_sock(inner: &mut Self::Inner, key: ReadyKey, fd: RawFd, registered: bool) {
+    Self::unregister_sock(inner, key, Some(fd), registered);
+  }
+
   /// Queues a release for the next turn of the loop that owns `owner`.
   ///
   /// The descriptor travels with the entry, so it stays open until the queued

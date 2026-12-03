@@ -55,7 +55,7 @@ pub(crate) struct UnixIdleSet<S, P> {
   ///
   /// Declared before `poller` so every parked socket descriptor closes before
   /// the poller descriptor itself closes.
-  entries: PagedGenSlab<ParkedUnix>,
+  slot_slab: PagedGenSlab<ParkedUnix>,
   /// Nested poller fd adopted as a driver socket so `tcp_readable` awaits it.
   poller: S,
   /// Phantom marker binding the backend poller operations.
@@ -67,7 +67,7 @@ impl<S, P> UnixIdleSet<S, P> {
   #[inline]
   pub(crate) fn new(poller: S) -> Self {
     Self {
-      entries: PagedGenSlab::new(),
+      slot_slab: PagedGenSlab::new(),
       poller,
       _ops: PhantomData,
     }
@@ -88,25 +88,25 @@ pub(crate) fn park_unix<S: AsRawFd, P: UnixPoller>(
     return Err((sock, IoError::closed()));
   }
 
-  let key = set.entries.insert(ParkedUnix {
+  let key = set.slot_slab.insert(ParkedUnix {
     fd: None,
     domain,
     token,
   });
   if let Err(err) = P::register(set_fd, raw_fd, key.to_u64()) {
-    let _ = set.entries.remove(key);
+    let _ = set.slot_slab.remove(key);
     return Err((sock, err));
   }
   match detach(sock) {
     Ok((owned_fd, _)) => {
-      if let Some(entry) = set.entries.get_mut(key) {
+      if let Some(entry) = set.slot_slab.get_mut(key) {
         entry.fd = Some(owned_fd);
       }
       Ok(UnixIdleSock { key })
     }
     Err((back, err)) => {
       P::unregister(set_fd, raw_fd);
-      let _ = set.entries.remove(key);
+      let _ = set.slot_slab.remove(key);
       Err((back, err))
     }
   }
@@ -118,7 +118,7 @@ pub(crate) fn unpark_unix<S: AsRawFd, P: UnixPoller>(
   idle: UnixIdleSock,
   adopt: impl FnOnce(OwnedFd, Domain) -> IoResult<S>,
 ) -> IoResult<S> {
-  let Some(parked) = set.entries.remove(idle.key) else {
+  let Some(parked) = set.slot_slab.remove(idle.key) else {
     return Err(IoError::closed());
   };
   let Some(fd) = parked.fd else {
@@ -133,7 +133,7 @@ pub(crate) fn close_unix<S: AsRawFd, P: UnixPoller>(
   set: &mut UnixIdleSet<S, P>,
   idle: UnixIdleSock,
 ) {
-  let Some(parked) = set.entries.remove(idle.key) else {
+  let Some(parked) = set.slot_slab.remove(idle.key) else {
     return;
   };
   if let Some(fd) = parked.fd {
@@ -160,7 +160,7 @@ fn drain_live<S: AsRawFd, P: UnixPoller>(
     }
     for &(raw_key, hup) in &scratch[..raw_cnt] {
       let key = SlabKey::from_u64(raw_key);
-      let Some(entry) = set.entries.get(key) else {
+      let Some(entry) = set.slot_slab.get(key) else {
         continue;
       };
       out[emitted] = IdleEvent {

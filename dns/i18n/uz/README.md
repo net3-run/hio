@@ -4,6 +4,8 @@ hio DNS yechish qatlami. U domen so'rovlarni bir yadroli asinxron ish muhitida b
 
 So'rov paketlari o'zgarmas stak buferiga yoziladi, javoblar bir xil paket ustida joyida tahlil qilinadi; natijalar TTL asosida yadro ichida keshga saqlanadi, bir xil nomdagi parallel so'rovlar faqat bitta tarmoq paketi yuboradi. Ikki to'plamli domenlar RFC 8305 bo'yicha `A` va `AAAA` ni parallel tahlil qiladi, so'ng almashinuvchi manzil ro'yxati bilan ulanishni yarishda o'rnatadi.
 
+Standart holatda faqat UDP ishlatiladi. `tcp` xususiyati yoqilgach `resolve_auto`, `connect_happy` va `connect_happy_with` qoʻshiladi, kesilgan javoblar avtomaton TCP soʻrovlariga oʻtkaziladi.
+
 ## Ishlash samaradorligi baholash
 
 ${ ./bench.md }
@@ -203,7 +205,9 @@ U `ResolveFuture` qaytaradi: yagona manzil tizim ro'yxati mos kelganda nom norma
 
 `connect_happy` ham `Resolver::resolve_auto` orqali ikki to'plamli manzillarni tahlil qiladi, shuning uchun kesilgan UDP javoblar avval TCP orqali to'ldiriladi, so'ng ulanish yarishiga kiradi.
 
-`Resolver::new` tizim soati va standart keshdan foydalanadi; `Resolver::with_cache` maxsus keshni qabul qiladi, test yoki mavjud natijalarni baham ko'rish uchun qulay.
+`connect_happy_with` shu jarayonning umumiy koʻrinishidir: rezolyutor, domen va portdan tashqari `dial: FnMut(SocketAddr) -> Future<Output = IoResult<Conn>>` ni ham qabul qiladi, ulanish qanday oʻrnatilishini chaqiruvchi tomon hal qiladi, gʻolib oʻz manzili bilan birga qaytariladi. `connect_happy` esa `NetCore` orqali TCP oqimini ochib boshqarib oladigan ichki `dial`dir.
+
+`Resolver<D, C = SystemClock>` soati almashtirilishi mumkin. `Resolver::new` tizim soati va standart keshdan foydalanadi; `Resolver::with_cache` maxsus soatga ega `Rc<DnsCache<C>>` ni qabul qiladi, bu testlar yoki mavjud natijalarni baham koʻrish uchun qulay; `core`, `cfg` va `cache` mos ravishda tarmoq yadrosi, sozlamalar va keshni ijaraga oladi.
 
 ## Kodlash/dekodlash interfeysi
 
@@ -217,7 +221,7 @@ U `ResolveFuture` qaytaradi: yagona manzil tizim ro'yxati mos kelganda nom norma
 
 ## Kesh interfeysi
 
-`DnsCache` `QueryKey` ni kalit sifatida manzil ro'yxatini saqlaydi. `insert` sekund darajasidagi TTL bilan yozadi, `get` o'qib LRU tartibni yangilaydi, `evict_expired` muddati o'tgan yozuvlarni darhol tozalaydi. Kesh yaratilganda agar allaqachon yadro kontekstiga kirilgan bo'lsa, 1 Hz to'plash iligi avtomatik ro'yxatdan o'tkaziladi.
+`DnsCache<C = SystemClock>` manzil roʻyxatini `QueryKey` kalit boʻyicha saqlaydi. `new` tizim soatidan foydalanadi, `with_clock` maxsus soatni qabul qiladi; ikkalasi ham yadro kontekstiga kirilganda `enable_reclaim` orqali 1 Hz qayta tiklash ganchoqini roʻyxatdan oʻtkazadi. Ganchoq `hio_exec::WeakReclaim` orqali zaif havola ushlab turadi, kesh umrini uzaytirmaydi, `Drop` da roʻyxatdan chiqariladi. `insert` soniya darajasidagi TTL boʻyicha yozadi, `get` oʻqib LRU tartibini yangilaydi, `evict_expired` muddati oʻtgan yozuvlarni darhol tozalaydi; `now_ns`, `len` va `is_empty` kuzatish uchun xizmat qiladi.
 
 ## Yarish interfeysi
 
@@ -227,7 +231,7 @@ U `ResolveFuture` qaytaradi: yagona manzil tizim ro'yxati mos kelganda nom norma
 
 `race_connect` berilgan oralik bilan ulanish urinmalarini navbat bilan boshlaydi, birinchi muvaffaqiyatli natija qaytgach qolgan vazifalarni bekor qiladi.
 
-`connect_happy` `tcp` xususiyati yoqilganda mavjud; tahlil, manzil almashinuvi va ulanish yarishini bitta chaqiruvga birlashtiradi, g'olib oqim va qarshi tomon manzilini qaytaradi.
+`connect_happy_with` `tcp` xususiyati yoqilganda ishlaydi, soʻrovni, manzil almashinuvini va ulanish poygasini bitta chaqiruvga birlashtiradi, chaqiruvchi `dial` ni taʼminlaydi, gʻolib ulanish va qarshi tomon manzilini qaytaradi. `connect_happy` uning ichki TCP versiyasi boʻlib, toʻgʻridan-toʻgʻri `D::Sock` ni qaytaradi.
 
 ## Ishlash samaradorligi baholash tafsilotlari
 

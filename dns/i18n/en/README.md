@@ -4,6 +4,8 @@ hio's DNS resolution layer. It performs domain name queries in a single-core asy
 
 Query packets are written into a fixed stack buffer; responses are parsed in place on the same packet. Results are cached in-core by TTL, so concurrent queries for the same name emit only one network packet. Dual-stack domains resolve `A` and `AAAA` in parallel per RFC 8305, then race connections using an interleaved address list.
 
+By default, only UDP is used. Enabling the `tcp` feature adds `resolve_auto`, `connect_happy`, and `connect_happy_with`; truncated responses automatically fall back to TCP queries.
+
 ## Performance Benchmark
 
 ${ ./bench.md }
@@ -203,7 +205,9 @@ It returns `ResolveFuture`: a single-address host-table hit skips name normaliza
 
 `connect_happy` also resolves dual-stack addresses via `Resolver::resolve_auto`, so a truncated UDP response is first completed over TCP before entering the connection race.
 
-`Resolver::new` uses the system clock and a default cache; `Resolver::with_cache` accepts a custom cache for testing or sharing existing results.
+`connect_happy_with` is the generic form of the same flow: in addition to the resolver, hostname, and port, it accepts `dial: FnMut(SocketAddr) -> Future<Output = IoResult<Conn>>`, letting the caller decide how to establish the connection; the winner is returned along with its address. `connect_happy` is simply the built-in `dial` that opens and takes over a TCP stream via `NetCore`.
+
+The clock in `Resolver<D, C = SystemClock>` is replaceable. `Resolver::new` uses the system clock and a default cache; `Resolver::with_cache` accepts an `Rc<DnsCache<C>>` with a custom clock, useful for testing or sharing existing results; `core`, `cfg`, and `cache` borrow the network core, configuration, and cache, respectively.
 
 ## Codec API
 
@@ -217,7 +221,7 @@ It returns `ResolveFuture`: a single-address host-table hit skips name normaliza
 
 ## Cache API
 
-`DnsCache` stores address lists keyed by `QueryKey`. `insert` writes with a per-second TTL, `get` reads and refreshes LRU order, and `evict_expired` immediately removes stale entries. If the cache is created inside a core context, a 1 Hz reaper hook is registered automatically.
+`DnsCache<C = SystemClock>` stores address lists keyed by `QueryKey`. `new` uses the system clock, while `with_clock` accepts a custom clock; both call `enable_reclaim` to register a 1 Hz reclaim hook when already inside a core context. The hook holds a weak reference via `hio_exec::WeakReclaim` and does not extend the cache lifetime; it is deregistered on `Drop`. `insert` writes with a per-second TTL, `get` reads and refreshes LRU order, `evict_expired` immediately purges expired entries; `now_ns`, `len`, and `is_empty` are for observability.
 
 ## Racing API
 
@@ -227,7 +231,7 @@ It returns `ResolveFuture`: a single-address host-table hit skips name normaliza
 
 `race_connect` initiates connection attempts one at a time at the given interval; the first successful result cancels the remaining tasks.
 
-`connect_happy` is available when the `tcp` feature is enabled; it combines resolution, address interleaving, and connection racing into a single call, returning the winning stream and peer address.
+`connect_happy_with` is available when the `tcp` feature is enabled, composing resolution, address interleaving, and connection racing into a single call where the caller supplies `dial` and the winning connection with its peer address is returned. `connect_happy` is its built-in TCP variant, returning `D::Sock` directly.
 
 ## Performance Evaluation Details
 

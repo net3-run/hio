@@ -4,6 +4,8 @@ DNS vrstva riešenia v hio. V jednom jadre asynchrónneho runtime vykonáva dota
 
 Dotazové pakety sa zapisujú do pevného zásobníkového buffera; odpoveď sa dešifruje na mieste v pôvodnom pakete. Výsledky riešenia sa kešuju s TTL; súbežné dotazy s rovnakým menom odosielajú len jeden sieťový paket. Dvojsťackové domény sa podľa RFC 8305 riešia paralelne pre typy `A` a `AAAA`, po čom sa striedaný zoznam adries používa pre súťažné ustanovenie spojení.
 
+Štandardne sa používa iba UDP. Po povolení funkcie `tcp` sa pridajú `resolve_auto`, `connect_happy` a `connect_happy_with`; odstrihnuté odpovede sa automaticky menia na TCP dotazy.
+
 ## Hodnotenie výkonnosti
 
 ${ ./bench.md }
@@ -203,7 +205,9 @@ Vráti `ResolveFuture`: zásah v tabuľke hostov s jednou adresou preskočí nor
 
 `connect_happy` taktiež rieši dvojsťackové adresy cez `Resolver::resolve_auto`, preto zkrátená UDP odpoveď najprv doplní cez TCP a až potom vstupuje do súťažného ustanovenia spojení.
 
-`Resolver::new` používa systémové hodiny a výchozí keš; `Resolver::with_cache` prijme vlastný keš, čo uľahčí testovanie alebo zdieľanie existujúcich výsledkov.
+`connect_happy_with` je všeobecná forma toho istého procesu: okrem riešiteľa, domény a portu tiež prijíma `dial: FnMut(SocketAddr) -> Future<Output = IoResult<Conn>>`, volajúca strana rozhoduje, ako sa nadviaže spojenie, víťaz sa vráta spolu so svojou adresou. `connect_happy` je len zabudovaný `dial`, ktorý pomocou `NetCore` otvorí a prevzme TCP prúd.
+
+`Resolver<D, C = SystemClock>` – hodiny sa dajú nahradiť. `Resolver::new` používa systémové hodiny a predvolanú vyrovnávaciu pamäť; `Resolver::with_cache` prijíma `Rc<DnsCache<C>>` s vlastnými hodinami, čo uľahčuje testovanie alebo zdieľanie existujúcich výsledkov; `core`, `cfg` a `cache` požičiavajú sieťové jadro, konfiguráciu a vyrovnávaciu pamäť.
 
 ## Rozhranie kódovania a dekódovania
 
@@ -217,7 +221,7 @@ Vráti `ResolveFuture`: zásah v tabuľke hostov s jednou adresou preskočí nor
 
 ## Rozhranie keša
 
-`DnsCache` uchováva zoznamy adries s kľúčom `QueryKey`. `insert` zapíše s sekundovým TTL, `get` načíta a obnoví LRU poradie, `evict_expired` okamžite odstráni expirované položky. Ak pri vytvorení keša už existuje jadrový kontext, automaticky sa zaregistruje zberací hák s frekvenciou 1 Hz.
+`DnsCache<C = SystemClock>` ukladá zoznamy adries s kľúčom `QueryKey`. `new` používa systémové hodiny, `with_clock` prijíma vlastné hodiny; obidva, keď sa už nachádzajú v jadrovej kontexte, volajú `enable_reclaim` a registrujú 1 Hz hook na uvoľňovanie. Hook drží slabú referenciu cez `hio_exec::WeakReclaim`, nepredlžuje životnosť vyrovnávacej pamäte a pri `Drop` sa odhlásí. `insert` zapisuje s sekundovým TTL, `get` číta a osvieži poradie LRU, `evict_expired` okamžite vyčistí expirované položky; `now_ns`, `len` a `is_empty` slúžia na monitorovanie.
 
 ## Rozhranie súťaže
 
@@ -227,7 +231,7 @@ Vráti `ResolveFuture`: zásah v tabuľke hostov s jednou adresou preskočí nor
 
 `race_connect` spúšťa pokusy o spojenie po jednom v danom intervale; po vrátení prvého úspešného výsledku zruší zvyšné úlohy.
 
-`connect_happy` je dostupný pri povolenom feature `tcp`; zlúči riešenie, striedanie adries a súťažné ustanovenie spojení do jedného volania a vráti víťazný stream a adresu protistrany.
+`connect_happy_with` je dostupný po povolení funkcie `tcp`; spája riešenie, striedanie adries a závod pri nadväzovaní spojenia do jediného volania, volajúca strana poskytuje `dial`, vráti sa víťazné spojenie spolu s adresou protistrany. `connect_happy` je jeho zabudovaná TCP verzia, ktorá priamo vráti `D::Sock`.
 
 ## Podrobnosti hodnotenia výkonnosti
 

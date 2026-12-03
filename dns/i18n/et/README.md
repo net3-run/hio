@@ -4,6 +4,8 @@ hio DNS lahutuskiht. Ühesüdame asünkroonnemajandises viib see domeenipäringu
 
 Päringupakett kirjutatakse fikseeritud paaklubasse, vastus dekodeeritakse originaalpakettis; dekodeerimistulemus salvestatakse TTL-puhvris tuues ja samaaegsed samanimelised päringud saadetakse ainult ühe võrgupakettina. Kahepaakne domeniin dekodeeritakse RFC 8305 järgi paralleelselt `A` ja `AAAA`-na ning seejärel luuakse ühendus vahelduva järjekorra aadressilistiga konkureerival teel.
 
+Vaikimisi kasutatakse ainult UDP-d. Kui `tcp` funktsioon on lubatud, lisatakse `resolve_auto`, `connect_happy` ja `connect_happy_with`, ning katkestatud vastused suunatakse automaatselt TCP-uurimistele.
+
 ## Jõudluse hindamine
 
 ${ ./bench.md }
@@ -203,7 +205,9 @@ Tagastab `ResolveFuture`: üksik-aadressi hosti tabeli kohalolek jätab vahele n
 
 `connect_happy` dekodeerib samuti kahepaakse aadressi `Resolver::resolve_auto` kaudu, seega lõikatud UDP-vastus täidub esmalt TCP-teega enne ühenduse loomise konkureerimisse sisenemist.
 
-`Resolver::new` kasutab süsteemikella ja vaikimisi puhvrit; `Resolver::with_cache` aktsepteerib kohandatud puhvrit, mis hõlbustab teste või juba olemasolevate tulemuste jagamist.
+`connect_happy_with` on sama protsessi üldine vorm: lisaks lahendajale, domeeninimele ja pordile aktsepteerib ta ka `dial: FnMut(SocketAddr) -> Future<Output = IoResult<Conn>>`, kus kutsuja otsustab, kuidas ühendus luuakse, ning võitja tagastatakse koos oma aadressiga. `connect_happy` on lihtsalt sisse ehitatud `dial`, mis kasutab `NetCore`-i TCP-voolu avamiseks ja üle võtmiseks.
+
+`Resolver<D, C = SystemClock>` kell on asendatav. `Resolver::new` kasutab süsteemikella ja vaikimisi cache'i; `Resolver::with_cache` aktsepteerib `Rc<DnsCache<C>>` kohandatud kellaga, mis sobib testimiseks või olemasolevate tulemuste jagamiseks; `core`, `cfg` ja `cache` laenutavad vastavalt võrgu tuum, seadistuse ja cache.
 
 ## Kodeerimis- ja dekodeerimiseliiides
 
@@ -217,7 +221,7 @@ Tagastab `ResolveFuture`: üksik-aadressi hosti tabeli kohalolek jätab vahele n
 
 ## Puhvri liides
 
-`DnsCache` hoiab aadressiliste `QueryKey`-võtmega. `insert` kirjutab sekunditasemel TTL-iga, `get` loeb ja värskendab LRU-järjekorda, `evict_expired` puhastab aegunud kirjed viivitamatult. Puhvri loomisel, kui juba tuu kontekstis, registreeritakse automaatselt 1 Hz kogumiskood.
+`DnsCache<C = SystemClock>` salvestab aadressilistad `QueryKey` võtmega. `new` kasutab süsteemikella, `with_clock` aktsepteerib kohandatud kella; mõlemad kutsub `enable_reclaim`-i tagasivanumise hüppiku registreerimiseks sagedusega 1 Hz, kui juba tuu kontekstis. Hüppik hoiab nõrga viitena `hio_exec::WeakReclaim` kaudu, ei toota cache eluiga, `Drop`-il tühistab. `insert` kirjutab sekunditasemelise TTL-i, `get` loeb ja uuendab LRU järjekorda, `evict_expired` puhastab aegunud kirjed kohe; `now_ns`, `len` ja `is_empty` on jälgimiseks.
 
 ## Konkureerimise liides
 
@@ -227,7 +231,7 @@ Tagastab `ResolveFuture`: üksik-aadressi hosti tabeli kohalolek jätab vahele n
 
 `race_connect` käivitab ühenduseproove määratud vahelite kaupa üksteise järel; esimese edukalt tagasitulemi järel tühistatakse ülejäänud ülesanded.
 
-`connect_happy` on kasutatav, kui `tcp`-omadus on lubatud; see ühendab dekodeerimise, aadresside vaheldumise ja ühenduse loomise konkureerimise üheks helunduseks, tagastades võitnud voo ja vastaspoolse aadressi.
+`connect_happy_with` on kättesaadav, kui `tcp` funktsioon on lubatud; see ühendab lahendamise, aadresside vaheldumise ja ühenduse luumise võidu üheks kutsuks, kus kutsuja pakub `dial`-i, ning tagastab võitnud ühenduse ja vastaspoola aadressi. `connect_happy` on selle sisse ehitatud TCP-versioon, mis tagastab otse `D::Sock`.
 
 ## Jõudluse hindamise üksikasjad
 

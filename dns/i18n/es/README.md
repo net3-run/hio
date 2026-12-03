@@ -4,6 +4,8 @@ La capa de resolución DNS de hio. Realiza la consulta de nombres de dominio en 
 
 Los paquetes de consulta se escriben en un buffer fijo de pila y las respuestas se analizan in situ sobre el paquete original; los resultados se cachean por TTL dentro del núcleo, de modo que las consultas concurrentes del mismo nombre solo emiten un paquete de red. Los dominos dual-stack se resuelven en paralelo `A` y `AAAA` según RFC 8305, y luego se intercalan listas de direcciones para competir en el establecimiento de la conexión.
 
+Por defecto solo se usa UDP. Al habilitar la función `tcp` se añaden `resolve_auto`, `connect_happy` y `connect_happy_with`; las respuestas truncadas pasan automáticamente a consulta TCP.
+
 ## Evaluación de rendimiento
 
 ${ ./bench.md }
@@ -203,7 +205,9 @@ Devuelve `ResolveFuture`: un acierto en la tabla de hosts de dirección única o
 
 `connect_happy` también resuelve direcciones dual-stack a través de `Resolver::resolve_auto`, por lo que una respuesta UDP truncada se completa primero por TCP antes de entrar en la carrera de conexión.
 
-`Resolver::new` usa el reloj del sistema y la caché predeterminada; `Resolver::with_cache` acepta una caché personalizada, útil para pruebas o para compartir resultados existentes.
+`connect_happy_with` es la forma genérica del mismo flujo: además del resolver, el dominio y el puerto, acepta `dial: FnMut(SocketAddr) -> Future<Output = IoResult<Conn>>`, lo que permite al llamador decidir cómo establecer la conexión; el ganador se devuelve junto con su dirección. `connect_happy` es simplemente el `dial` integrado que abre y toma el control de la corriente TCP mediante `NetCore`.
+
+El reloj de `Resolver<D, C = SystemClock>` es reemplazable. `Resolver::new` utiliza el reloj del sistema y la caché por defecto; `Resolver::with_cache` acepta un `Rc<DnsCache<C>>` con reloj personalizado, lo que facilita las pruebas o el reparto de resultados ya existentes; `core`, `cfg` y `cache` prestan respectivamente el núcleo de red, la configuración y la caché.
 
 ## Interfaz de codificación y descodificación
 
@@ -217,7 +221,7 @@ Devuelve `ResolveFuture`: un acierto en la tabla de hosts de dirección única o
 
 ## Interfaz de caché
 
-`DnsCache` almacena listas de direcciones con `QueryKey` como clave. `insert` escribe con TTL a nivel de segundos, `get` lee y actualiza el orden LRU, y `evict_expired` limpia de inmediato las entradas caducadas. Si la caché se crea cuando ya se está en un contexto de núcleo, se registra automáticamente un gancho de limpieza a 1 Hz.
+`DnsCache<C = SystemClock>` almacena listas de direcciones usando `QueryKey` como clave. `new` emplea el reloj del sistema; `with_clock` acepta un reloj personalizado; ambos invocan `enable_reclaim` para registrar un gancho de recolección a 1 Hz cuando ya se ha entrado en el contexto de núcleo. El gancho se mantiene mediante una referencia débil a través de `hio_exec::WeakReclaim`, lo que no prolonga la vida de la caché; se desregistra en `Drop`. `insert` escribe con TTL a nivel de segundo, `get` lee y actualiza el orden LRU, `evict_expired` limpia inmediatamente las entradas vencidas; `now_ns`, `len` y `is_empty` se usan para observación.
 
 ## Interfaz de carrera
 
@@ -227,7 +231,7 @@ Devuelve `ResolveFuture`: un acierto en la tabla de hosts de dirección única o
 
 `race_connect` arranca intentos de conexión uno a uno con el intervalo indicado; cuando se devuelve el primer resultado exitoso, se cancelan las demás tareas.
 
-`connect_happy` está disponible cuando el rasgo `tcp` está activado; compone resolución, intercalado de direcciones y carrera de conexión en una sola llamada y devuelve el flujo ganador junto con la dirección del extremo remoto.
+`connect_happy_with` está disponible al habilitar la función `tcp`, y une resolución, intercalación de direcciones y carrera de conexión en una sola llamada; el llamador proporciona `dial` y se devuelve la conexión ganadora junto con la dirección del extremo. `connect_happy` es su versión TCP integrada y devuelve directamente `D::Sock`.
 
 ## Detalle de la evaluación de rendimiento
 

@@ -4,6 +4,8 @@ hio 的 DNS 解析層。它在單核非同步執行環境中完成網域查詢�
 
 查詢封包寫入固定的堆疊緩衝區，回應在原封包上解析；解析結果依 TTL 快取於核心內，同名稱之並行查詢僅發送一次網路封包。雙棧網域依 RFC 8305 並行解析 `A` 與 `AAAA`，再以交錯的地址清單競速建連。
 
+預設只走 UDP。開啟 `tcp` 特性後增加 `resolve_auto`、`connect_happy` 與 `connect_happy_with`，截斷回應自動改為 TCP 查詢。
+
 ## 效能評測
 
 ${ ./bench.md }
@@ -203,7 +205,9 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 `connect_happy` 同樣經由 `Resolver::resolve_auto` 解析雙棧地址，因此截斷的 UDP 回應會先補走 TCP，再進入建連競速。
 
-`Resolver::new` 使用系統時鐘和預設快取；`Resolver::with_cache` 接受自訂快取，便於測試或共享既有結果。
+`connect_happy_with` 是同一流程的通用形式：除了解析器、域名與 port，還接受 `dial: FnMut(SocketAddr) -> Future<Output = IoResult<Conn>>`，由呼叫方決定如何建立連線，贏家連同其位址一起返回。`connect_happy` 只是用 `NetCore` 開啟並接管 TCP 流的內建 `dial`。
+
+`Resolver<D, C = SystemClock>` 的時鐘可替換。`Resolver::new` 使用系統時鐘和預設快取；`Resolver::with_cache` 接受自訂時鐘的 `Rc<DnsCache<C>>`，便於測試或共享既有結果；`core`、`cfg` 與 `cache` 分別借用網路核心、配置與快取。
 
 ## 編解碼介面
 
@@ -217,7 +221,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## 快取介面
 
-`DnsCache` 以 `QueryKey` 為鍵儲存地址清單。`insert` 依秒級 TTL 寫入，`get` 讀取並刷新 LRU 次序，`evict_expired` 立即清除過期項目。快取建立時若已進入核心內容，會自動註冊 1 Hz 回收鉤子。
+`DnsCache<C = SystemClock>` 以 `QueryKey` 為鍵保存位址列表。`new` 使用系統時鐘，`with_clock` 接受自訂時鐘；兩者在已進入核心上下文時都會呼叫 `enable_reclaim` 註冊 1 Hz 回收掛鉤。掛鉤經 `hio_exec::WeakReclaim` 持有弱引用，不會延長快取壽命，`Drop` 時註銷。`insert` 按秒級 TTL 寫入，`get` 讀取並刷新 LRU 次序，`evict_expired` 立即清理過期條目；`now_ns`、`len` 與 `is_empty` 用於觀測。
 
 ## 競速介面
 
@@ -227,7 +231,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 `race_connect` 依指定間隔逐個啟動連線嘗試，首個成功結果回傳後取消其餘任務。
 
-`connect_happy` 在開啟 `tcp` 特性時可用，將解析、地址交錯與建連競速合成一次呼叫，回傳獲勝的串流與對端地址。
+`connect_happy_with` 在開啟 `tcp` 特性時可用，把解析、位址交錯與建立連線競速合成為一次呼叫，由呼叫方提供 `dial`，返回獲勝的連線與對端位址。`connect_happy` 是它的內建 TCP 版本，直接返回 `D::Sock`。
 
 ## 效能評測明細
 

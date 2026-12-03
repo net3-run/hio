@@ -108558,3 +108558,670 @@ UEwryT-uxAqeTz14rGVIcw | മത്സരാത്രി | സെൻസോ എണ
 t1paUul9KttojSNjrViw6Q | bytes | 6 | 1.5 |
 2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
 5GLvxNU3BNYm7UD4al2bqA 1-ൽ കൂടുതൽ എന്ന അർത്ഥം hio കൂടുതൽ വേഗതയുള്ളതാണ്
+@bench.md/hu/WacIueRvk9099eGWl0g3vQ
+RKtUzDNyELuGY0jx576nkQ A hio_buf 7 összehasonlítható szcenáriót fed le, geometriai átlagú gyorsítási arány ×1,4.
+GsfKi9DPINstpzsgHsLEhg ![hio_buf versenytársakhoz képesti geometriai átlagos gyorsítási aránya](https://x-0.kdns.fr/c0J_yZ7O5j_k7sfSCz1tePxctKxmtUNwlbclG14qb_k)
+UEwryT-uxAqeTz14rGVIcw | Versenytárs | Szcenáriók száma | Geometriai átlagú gyorsítási arány |
+t1paUul9KttojSNjrViw6Q | bytes | 6 | 1.5 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA 1-nél nagyobb érték azt jelenti, hogy a hio gyorsabb.
+@README.md/lv/P0YDIoKFr6-uVU5_XuqHkg
+dOZTkDp0xuEJ4lp68JdmLQ # hio_buf
+3GYdNWzWz8APzVWjVw4Fng hio darbības laika buferu pamatne, kas viendkodola notikumu ciklam nodrošina izlīdzinātu uzglabāšanu, kompaktus skatus, neatomārus lokālus īpašniekus, lappušu izlīdzinātu lappušu bloku rezervuāru un no iepakojšanas atbrīvotus lasīšanas-rakstīšanas kombinētājus.
+ZNE2gIc8eYp2S3ePgMXGrA Pabeigta veida lasīšanas-rakstīšanas izsaukumos, kamēr kodols tur buferi, lietotāja režīmā nedrīkst palikt ekskluzīvi rādītāji, un pēc atgriešanas buferis jāatgriež nemainīgā veidā. `hio_buf` fiksē šos ierobežojumus kā tipus: adrese dzīves ciklā ir stabila, īpašumtiesības tiek pilnībā pārsniegtas un atjaunotas, neizdošanās vai atcelšana neizraisa atlaižu noplūdi.
+hSPAURM6WzjoR7hZLeSyMA # Veiktspējas novērtējums
+Gg9tu7ev0fmbvOYk-7djzg ${ ./bench.md }
+_80e2-l1a72VuFQgP6SQvA # Galvenās īpašības
+4wTCQXRKlOBmUGD4ChhJfA Pārdošana neatstāj aliasus: žetons tur visa bloka īpašumu, kodola lietošanas laikā nav karajošu atsaucešu.
+zA_D10rINNRJXKL_zE8grQ Stabila adrese: iekļautā slodze pirms nodošanas kodolam tiek pacelta kopīgā blokā, žetona pārvietošana neiznīcina rādinātāju.
+ZX847SwBiBn7ZL9_jtQaGQ Kompakts skats: nobīdes tiek saglabātas `u32`, atkārtota sadalīšana neprasa piešķiršanu.
+BCar5YEkxUAkdq1LSbaMPA Neatomāri skaitītāji: viendatā ar parastiem veseliem skaitļiem tiek uzturēts īpašnieku skaits, izvairoties no atomārām komandām.
+8bbSUwtwbQ6-hnbjiSnTyA Kompakts maināms īpašnieks: `LocalBufMut` ar marķētu `Backing` ieliek "kailu atlaide" un "koplietošo galvuku" 32 baitu ietvarā; priekšējās robežas atpakaļņemšana vairs neprasa atsevišķu pamatadreses lauku.
+1NGKKx4kIA5OFNfk1jUKug Vienas atlaides saspraudes: `LocalBufMut::with_shared_cap` tieši atlaista galvuku un slodzi, pēc tam `freeze` tikai pārsniedz esošo galvuku, izlaižot otro atlaide.
+XZn-4l92k0ZlidcxrxJpiA Aktīvo bloku statistika: `BufPool::total_live_block_cnt` apkopo piecu izmēra klašu aktīvo bloku skaitu.
+wze2Aoqp0lXvK-rzQB1lhg Pulciņa nulles kopēšana: sasaldēšana tikai pārdod īpašumu, bloks tiek atgriezts, kad atbrīvo pēdējo skatu.
+eZKwmkcKy8MEZyl06aGW1Q Brīvo atgūšana: saskaņā ar aktīvo augsto līmeni tiek lemts, vai atcelt attēlojumu, vai uz vietas izmest mērāmo lappusi.
+ya7bBmlsYwHm7YyXqAQ-5A Lappušu izmēra vienādāšana: `page_byte` lasa procesa pamatlappušu, `io_align` ņem lielāko no pamatlappušu un `ALIGN_4K`, `page_round_up` / `page_round_down` izmanto lappušu bloku kartēšanai un atpakaļņemšanas pārsniedzumam; Apple Silicon 16 KiB lappušu netiek uzskatītas par 4 KiB.
+tNyhnlIY12ZZh7yi9yL1zQ Kļūda nezaudē buferi: kombinētājs atdod kļūdu kopā ar buferi.
+lH-vzEuTcacYw_LSsxDF7g Neobligais `bytes`: nodrošina `Bytes` un `BytesMut` apvalkus.
+I7HDcM1u52HgSyzTQSHn2Q Pēc nokludināšanas `no_std` + `alloc`: kompilējam pat bez operētājsistēmas mērķa, `std` tikai pievieno standarta bibliotēkas kļūdu pārrakstīšanu.
+FUjSdWX5QRplGnSFU0CTbw # Failu izkārtojums
+h-0SE9_QPds5cmhEM1Gkkw `src/lib.rs`: moduļu eksports, visi publiski tipi importēti no crate saknes.
+ilUxf7Dvf-gVDQltqRjwGQ `src/error.rs`: `BufError` un pārvēršana uz `io::Error`.
+sI9FH8GIUZNo4LgmgkehuQ `src/sys.rs`: privātas sistēmas izsaukumi un lappušu izmēra kešatmiņa, lielā lappuša norāde, lappušu bloku kartēšana un atlaišana, pastāvīgo lappušu atmetšana.
+CFIHVI22D_NzCxAtKOkjGA `src/raw.rs`: `IoPair`, kā arī neobligās `bytes` atkarības ietvaros `ByteBuf` un `ByteBufMut`.
+anh-LyqgomOULbGbB9rLDg `src/aligned.rs`: `ALIGN_4K` un `AlignedBuf`.
+G3thR0rJ3_uC6mOEssb8hQ `src/slice.rs`: `Slice` un lasīšanas/rakstīšanas puses sadalīšanas paplašinājuma īpašības `IoBufExt`, `IoBufMutExt`.
+zRELvJLvrh61apeUxb1DiA `src/local/`: `LocalBuf`, `LocalBufMut` un tokeni `LocalRaw`, `LocalMutRaw`.
+dafrsySC2wf0WybrNlMMwg `src/pool/`: `BufPool`, `PoolCfg`, `PooledBuf`, `PooledRaw`, `SizeClass` un `CLASS_CNT`.
+Ks-PXJgFywv3xaiCLaEE8Q `src/managed.rs`: `ManagedBufPool` un `ManagedBuf`, tīkla aizmugres daļas pārvaldīto saņemšanas buferu atkārtota lietošana; `new` konstruējot analizē `buf_len` izmēra klasē un kešatmiņo, `acquire` tieši izmanto šo klasi, pārsniedzot maksimālo klasi, ziņo par neatbalstītu.
+thjFo38aC4qTc-a4ESyE1A `src/comb.rs`: četri kombinētāju īpašumi, kā arī `copy_managed` un `copy_managed_pooled`.
+F_8gaOOpdcSv7iHAk9JmHg `examples/buf_basic.rs`: pilns darbojošs demonstrējums.
+BXoO_HU2cZBOVow1rNM8zA # Lietošana un saskarne
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+KPxHlW6WwSCV1myu13LXuQ //! `hio_buf` kodola apskate: izlīdzināta uzglabāšana un kompakti skati, neatomāri lokālie īpašnieki,
+hlrpMIW6jhF9YLJYdr_ymA //! lappušu izlīdzināta lappušu bloku rezerve, kā arī aizdevuma tipa straumes kombinētāji,
+9gbI5V7_8YKYjDsRNELc0A //! viss apdzīvots ar vienkāršu vienfaila izpildītāju uz fragmentāciju simulētās pārsūtīšanas.
+nSw0a2_7JpcPIFsYnAIvMg use std::{
+PChS3HIjARhm-A9k6gz2ZQ future::Future,
+9ZCB-GX0g_Ra5kdJYDgx4w io::{self, Error, ErrorKind},
+vdQcJwngJWpCyWX7Exj70Q pin::pin,
+ewRFWTALUT4DTovrrYPRVA ptr::copy_nonoverlapping,
+VRwkLnX5GsP_mCc7PPKiUA slice::from_raw_parts,
+AnQZmfN3eATi8fDyzj7PWg task::{Context, Poll, Waker},
+5mbAAiHoKrMu2YJOUFU-_w use hio_buf::{
+lPVSyBCzonv2A-FBx5QvOA ALIGN_4K, AlignedBuf, BufPool, IoBufExt, IoBufMutExt, IoPair, LocalBuf, LocalBufMut, PoolCfg,
+BaWAyOWbLLYuFDor6dBD2g PooledBuf, ReadRentExt, SizeClass, WriteRentExt, copy_managed_pooled,
+oHXjAa8RI7fSsWXsZCUSEA use hio_trait::{
+WTpfca3_k0jk8uYZVcE_mw AsyncReadManaged, AsyncReadRent, AsyncWriteRent, BufResult, IoBuf, IoBufMut, IoSliceRaw,
+3kh18q-pMDT5scRhVyZmwQ IoVecBuf, IoVecBufMut, SetLen,
+NPLNtRcTP3wc_Kk8LXG0kA /// Pašreizējā šķēlenī novada `fut` līdz pabeigšanai.
+gr3HzjBFC6qmHrelsQeRiw /// Katrs apakšā esošais simulētais pārsūtījums beidzas negaidot pamodināšanu — viena aizsteigas cilpa ir pietiekama.
+f5ZSWgiLnUHXjTPZagXl-w fn block_on<F: Future>(fut: F) -> F::Output {
+62GnbCG0RfNFzYaRBn3zOw let mut fut = pin!(fut);
+sJsOwDwspCQOcre6PmW6bw let mut cx = Context::from_waker(Waker::noop());
+BJx_PDIHhT35WYV1u_-KnQ loop {
+LzI1m5VcveugKVQCNS9B8Q if let Poll::Ready(out) = fut.as_mut().poll(&mut cx) {
+8LJD7QTRCEhPLp3HCyEb6g return out;
+nVN9ciPI8NDtogoGt-5Onw /// Fragmenta avots: viena `read` izdod ne vairāk kā `frag` baitus.
+dYZJwNFxqFi3Zc2wwnMXpw struct FragRead {
+A7tf13RG1fR2YPoqqMZuQA payload: &'static [u8],
+YlMDYewkw1NwNlP-B-Wfkg pos: usize,
+wYNJSoBrGPjULKts1xsRiQ frag: usize,
+v2bFM-nNEPOgU86UA0me2g impl FragRead {
+hM7uxxDjp4v5X3FRznyb8g fn new(payload: &'static [u8], frag: usize) -> Self {
+dEQbVKVC8ozkGSV9pw1yAw Self {
+N0718XqOjAotNlaaDh333A payload,
+htJDktIgzqUXs5nx8kREJA pos: 0,
+Gdoogp_j_pzqORHCM5Zwbw frag,
+79sh2rM7gVJF7ImXZ1teug impl AsyncReadRent for FragRead {
+dmaF6pF3jlCCY6tWgddyfw async fn read<B: IoBufMut>(&mut self, mut buf: B) -> BufResult<usize, B> {
+dWImc2UAwBEnKO_il6bB7g let take = (self.payload.len() - self.pos)
+1Lvz9G-Gm1rcZocEbOCnwA .min(self.frag)
+uwqWJ9GBmz3cDBaYwHcknA .min(buf.buf_cap());
+FSeglt-ht7apoGbfQfPXPQ let head = buf.as_uninit().as_mut_ptr().cast::<u8>();
+ae7OgK9iVhwM95ki7VfKwg // Drošība: no slodzes `pos` ir `take` lasāmi baiti,
+I7fyYxpzVVcsllUjuiTvsQ // mērķa buferis satur `buf_cap()` rakstāmus baitus.
+pDuqR1Sj_pKAuYyXlYk-sg unsafe { copy_nonoverlapping(self.payload[self.pos..].as_ptr(), head, take) };
+hxqXvYf4Y2F7Sq-uAkzjPg // Drošība: augstāk minētā kopija precīzi inicializēja pirmos `take` baitus.
+8tLHmAYfTMAsbHAtR8hpdA unsafe { SetLen::set_len(&mut buf, take) };
+rTliaRQwmp-wiWNjoVO75w self.pos += take;
+np7cca7FDPk9THvUj9ZVTQ (Ok(take), buf)
+6_G62sO9J1paE52k2DInvw async fn read_vec<B: IoVecBufMut>(&mut self, buf: B) -> BufResult<usize, B> {
+wuu9T89KfBNoNlF59CXgBw Err(Error::new(ErrorKind::Unsupported, "read_vec unused")),
+dBaAFbjH61K8pU490ol3xw buf,
+ZwKl3d69TU0OE3t_l50Pag /// Fragmenta galamērķis: viena `write` saņem ne vairāk kā `frag` baitus.
+C7ZBr2kauALAti-8dniNmw struct FragSink {
+lFu9cNahQG-JcOaDKOj82w out: Vec<u8>,
+wYNJSoBrGPjULKts1xsRiQ frag: usize,
+ODeVEoevQTmOV7ZV44iLIQ impl FragSink {
+1a0pUb7PvtgTNzxdBa55uA fn new(frag: usize) -> Self {
+dEQbVKVC8ozkGSV9pw1yAw Self {
+Jt84er6pluCqBnSmVYAwiQ out: Vec::new(),
+Gdoogp_j_pzqORHCM5Zwbw frag,
+bmWjtXN2C2_e2TtfYqrpAQ impl AsyncWriteRent for FragSink {
+ODVxkhsNgE-Cyu5fh0RBbg async fn write<B: IoBuf>(&mut self, buf: B) -> BufResult<usize, B> {
+ug2hNrRvbQ1-RbAd8Vq9bQ let take = buf.buf_len().min(self.frag);
+5DkyZ6jCQCUhb7GUX6we3g self.out.extend_from_slice(&buf.as_init()[..take]);
+np7cca7FDPk9THvUj9ZVTQ (Ok(take), buf)
+8Hgrn5Neq6w9dzSjTr55GA async fn write_vec<B: IoVecBuf>(&mut self, buf: B) -> BufResult<usize, B> {
+_tV7HEHcLljHIEdPv8j85w let mut table = [IoSliceRaw::EMPTY; 2];
+KOQmukllsVjx8OHd7kOF9A let (raw, cnt) = buf.into_raw_vec(&mut table);
+lwehZAxArVQotiZ6kyftww let mut left = self.frag;
+P7aZ_1TiuagrzlkIGn3Amg let mut done = 0;
+UCgHcTLWRCychXIATe3jRA for entry in &table[..cnt] {
+yO3dKwtdDBOK_7ppKdJsLA if left == 0 {
+RD4wEnhGzN0pEaRLziPG7w break;
+a9r6RuDL0mgt4OujqA9j8A let take = entry.len.min(left);
+ycgH_2fBO40A1E9t7kk4KA if take == 0 {
+w468E0PLXUKYdbou34bucw continue;
+gR4clUccM3dev-cNrjvCGg // Drošība: sadalīšanai katrs paša buferis atbilst derīgam tabulas ierakstam,
+GFbVEUUuF7L07JqdLQU4hg // `take` joprojām atrodas šajā lasāmajā intervālā.
+cOrRio9Bwd3-CSh2zT4v5Q let part = unsafe { from_raw_parts(entry.ptr, take) };
+ChmKaVNDIOsehxgDIXc_mg self.out.extend_from_slice(part);
+go079RFIu3FJKdYw_o95ng done += take;
+G_axAXQQYcP1z1jHSvId0g left -= take;
+Q-_8R_fJ2xXl77DwAUlJFQ // Drošība: `raw` ir vienīgais atzīme, kuru šajā izsaukumā neatjaunoja.
+XXSdISvcWLfajHBji9KG8A (Ok(done), unsafe { B::from_raw(raw) })
+2k3ykElBa0N5ERw-W_Yhkg async fn flush(&mut self) -> io::Result<()> {
+IiaUsE3iirBwE11e74ZaEA Ok(())
+DFmPbOPArt4E0u_V46eLZg async fn shutdown(&mut self) -> io::Result<()> {
+IiaUsE3iirBwE11e74ZaEA Ok(())
+Wf1jYd_VSAbTeVbYyk7DIg /// Pārvaldīto avotu: `fill_buf` aizdod logu ar ne vairāk kā `frag` baitiem.
+b80Qj5lz_Y_8JIc1Y_wnPA struct FragReader {
+A7tf13RG1fR2YPoqqMZuQA payload: &'static [u8],
+YlMDYewkw1NwNlP-B-Wfkg pos: usize,
+wYNJSoBrGPjULKts1xsRiQ frag: usize,
+CWWGu-_ux_ANcWUbaGVPvg impl FragReader {
+hM7uxxDjp4v5X3FRznyb8g fn new(payload: &'static [u8], frag: usize) -> Self {
+dEQbVKVC8ozkGSV9pw1yAw Self {
+N0718XqOjAotNlaaDh333A payload,
+htJDktIgzqUXs5nx8kREJA pos: 0,
+Gdoogp_j_pzqORHCM5Zwbw frag,
+3wDNIeKO3odd4HXz_MmqDQ impl AsyncReadManaged for FragReader {
+jBqXdn2awWqsqPpULJLJfQ async fn fill_buf(&mut self) -> io::Result<&[u8]> {
+XfxHbSxjG0u42q2QU9t-Mg let end = (self.pos + self.frag).min(self.payload.len());
+gxnuCEoLpG5_MFfNBQYnlw Ok(&self.payload[self.pos..end])
+jUpoKAAymQ5sbta7oG3FZw fn consume(&mut self, amt: usize) {
+nU8Tbl4o38L6saVUeaCk2Q self.pos += amt;
+53yoarXKcgMFjPUtlkeeYw fn main() {
+3ChdKAIpD0O4tzgYqi2Z3A // Izlīdzināta uzglabāšana un kompakti skati. `slice_mut` atver rakstāmo logu,
+qTOtTj1FljnhUJq7lWfRdw // `read_exact` to piepilda, `into_inner` atgriež īpašnieku, pēc tam `slice`
+Td61BkxaX4SRTL16xHyapA // izlasa inicializēto priekšpusi bez atkārtotas atlaides.
+AX_ZXU7CdD-aKzXdF1YV0g let aligned = AlignedBuf::with_cap(ALIGN_4K);
+vP2SLDjPzUtbdI987vzY0Q assert_eq!(aligned.as_ptr() as usize % ALIGN_4K, 0);
+gxuhVaZJ_GaRPpjCglm_CA let mut stream = FragRead::new(b"aligned slice demo", 4);
+RlcSW3-9kxbSTiofkz6tNA let win = aligned.slice_mut(0..8);
+r2V9CNx629OuJUnWZOzaiw let (res, win) = block_on(stream.read_exact(win));
+RnxEJyd2_PTP_KfrMeaJ-Q res.unwrap();
+MmKt1H1RVMwXei3-n5Avog let aligned = win.into_inner();
+hiQLz5FydMTCcWBE99UMVA assert_eq!(aligned.as_slice(), b"aligned ");
+qWIYzkriIucM8U-K9aLFSA // Divi paša buferi tiek apvienoti vienā izkliedētās sakopas vektorā, ko izmanto vienā izsaukumā.
+lkzoBP-DkN1cgF09OwiUyA let head = aligned.slice(..7);
+1UoVDx-zXZNoLw9QXtaFTg let tail = LocalBuf::from_static(b" demo");
+G9vm5ivAWJ_dwjPkXhLgyA let pair = IoPair::new(head, tail);
+35asuYcfHqUdRhhW6RiLLw let mut sink = FragSink::new(4);
+9U-8dB5gCtuJwKxqOclyZQ let (res, cnt, pair) = block_on(sink.write_vec_all(pair));
+RnxEJyd2_PTP_KfrMeaJ-Q res.unwrap();
+BUA5jmhb9dtRMgsyBYXpOA assert_eq!(cnt, 12);
+qqEoiJcvDi6Gt9As-wfkkQ assert_eq!(sink.out.as_slice(), b"aligned demo");
+OGMLxXg9YTWbS8lLk03aPw let (head, tail) = pair.into_inner();
+IyLCXWrvECzQXE5J86WFgA assert_eq!(head.as_init(), b"aligned");
+465ov0bmvacPHCxWjOqfsA assert_eq!(tail.as_slice(), b" demo");
+l7PhknPJSKaQhR1NK6Obgw // Lokāls īpašnieks. Sasprauda priekšpusa un sasprauds galss daļa kopā izmanto to pašu atlaide,
+BZCwDExj2FpT4x1MhLBbGQ // griežumi neizraisa kopēšanu, bloks tiek atgriezts, kļūstot par vienīgo īpašnieku.
+Qr5qnbM084IgPH5Lsfv8hg let mut local = LocalBufMut::with_cap(64);
+N3WIV7OyWH4Mdd1WGZlTZQ local.put_slice(b"hello world");
+hOIIpfubkbp6xYrnn-0bwg let head = local.split_to_frozen(5);
+ODuyWwEwj5IXGH_Q80LdEQ let tail = local.freeze();
+7i_8Nu_edxak7eDnPA4OYw assert_eq!(head.as_slice(), b"hello");
+yuzGAldW7OjCmopr3O5bEw assert_eq!(LocalBuf::slice(&tail, 1..).as_slice(), b"world");
+5-PgZ2V1ShWg7guHX5woxQ let mut seed = LocalBufMut::with_cap(64);
+I3fvNCVJUSbF1W72a8G1TQ seed.put_slice(b"reuse me: this payload outlives the inline slot");
+E5Fl_5HVh5B2Ch7KiMNmsg let frozen = seed.freeze();
+pVVRhGgRE6PoQ8ZbQWg2-Q let view = LocalBuf::slice(&frozen, ..4);
+oRJoGAVp0AfboRSslLicwg let frozen = frozen.try_into_mut().unwrap_err();
+QemyQypXjaYq4yL5z1640Q drop(view);
+zRbQ0j7Zk6jr2E0H3SDDRg let mut again = frozen.try_into_mut().unwrap();
+QgWgXXw3LeLRSvfC7h6C3A again.clear();
+SBhFVubx333l-7jmTP26FA again.put_slice(b"rewritten");
+tFFqU9N2eUh_9ZsP213HCw assert_eq!(again.as_slice(), b"rewritten");
+jw6eR9ejF52Yxo6ipji2-Q // Lappušu bloku rezervuārs. Paņem mazāko piemērotās klases bloku, piepilda ar fragmentu lasīšanu un saspraud bez kopēšanas;
+dHuVdSNgLvrrdaxIfPYLjQ // sasprauda skata iznīcināšana atgriež bloku, brīvo lappušu bloku apgabalu nākamajā apgriezienā tiek atkartēts.
+u9LEkG3wous1QVNMEdmq5Q let pool = BufPool::with_cfg(PoolCfg::new().with_idle_tick_min(1));
+41WtIpP3jzzm7paY81Af7g let block: PooledBuf = pool.alloc_for(2048).expect("a 2 KB block fits");
+-hT2gv-sxRFxzUcpzRDNUw assert_eq!(block.class(), SizeClass::K2);
+52ZYaG469Yjflg1FzXBbUw assert_eq!(pool.live_block_cnt(SizeClass::K2), 1);
+QWwPWGcfCyEhi8U0sMbvcA let mut stream = FragRead::new(b"pooled block", 3);
+syasnq-DbqhU4gWzGCwydA let win = block.slice_mut(0..12);
+r2V9CNx629OuJUnWZOzaiw let (res, win) = block_on(stream.read_exact(win));
+RnxEJyd2_PTP_KfrMeaJ-Q res.unwrap();
+Gjd9f0NvdLmpVSw0nk-5Nw let block = win.into_inner();
+Mzen4k7N8V4wwoFbMFnfsA let frozen = block.freeze();
+qn7zgMfSzbslnvAxRHFeJA assert_eq!(frozen.as_slice(), b"pooled block");
+52ZYaG469Yjflg1FzXBbUw assert_eq!(pool.live_block_cnt(SizeClass::K2), 1);
+DEJWrY5naOvvIfcjt9M8Tg drop(frozen);
+LnaWm_ecpEUMSfczESksUA assert_eq!(pool.live_block_cnt(SizeClass::K2), 0);
+B9cEJHYPI7VI_4VNxiBTHg let reclaimed = pool.trim_idle_rss(1);
+VvjpkpRrtT0czy8jYC-ImQ assert_eq!(reclaimed, 1);
+KCBeNcs6z-y_1FV3V27xaA assert_eq!(pool.live_arena_cnt(SizeClass::K2), 0);
+YpSCLrsz1jOdiiC-QBiKsQ println!("pool reclaimed {reclaimed} idle arena");
+TtTy9CV-Y6Y8jfpxXesWZw // Aizdevuma tipa kombinētājs. `read_exact` piepilda fragmenta avotu, `write_all` iztukšo fragmenta galamērķi,
+ffdIxF1wzA4sEGeqE5nW2Q // `copy_managed_pooled` ļauj pārvaldītā lasītāja logam plūst caur to pašu rezervēto bloku.
+Cp9kYjb8_o5gXUEvXGxFgQ let payload = b"fragmented rental transport";
+wxIFhYdGJUire2SZEGUJtA let mut src = FragRead::new(payload, 3);
+tFGjz4T4ZVzIsZKxkxyBFw let (res, out) = block_on(src.read_exact(LocalBufMut::with_cap(payload.len())));
+RnxEJyd2_PTP_KfrMeaJ-Q res.unwrap();
+PwjXq9wgXsvFNTOK6a82wQ assert_eq!(out.as_slice(), payload);
+35asuYcfHqUdRhhW6RiLLw let mut sink = FragSink::new(4);
+oNwECgehVWzJV2jrqrRBCA let (res, back) = block_on(sink.write_all(out.freeze()));
+RnxEJyd2_PTP_KfrMeaJ-Q res.unwrap();
+aQd8BUGrFWW3hfSoedvEFQ assert_eq!(sink.out.as_slice(), payload);
+SLnliXOTaZlKwLNcK_SUSQ assert_eq!(back.as_slice(), payload);
+S-4jLkvh4QqfcSawmLxhkA let mut reader = FragReader::new(payload, 5);
+35asuYcfHqUdRhhW6RiLLw let mut sink = FragSink::new(4);
+0gjR3nDR6egSMYC9iIA7YQ let pool = BufPool::new();
+xlR9z7Y5a5c8UoAK5JrlZg let total = block_on(copy_managed_pooled(&mut reader, &mut sink, &pool)).unwrap();
+y13FFGBtK0Em2x_BcEQ_0Q assert_eq!(total, payload.len() as u64);
+aQd8BUGrFWW3hfSoedvEFQ assert_eq!(sink.out.as_slice(), payload);
+8V93Kv5Dl-CpXjqlzbUPUg assert_eq!(pool.live_block_cnt(SizeClass::K1), 0);
+pGQ_xO72u7uw1nCHh7zLzQ println!("copied {total} byte through a pooled block");
+j9puHgaNvpb1sY_XsgqlVw ```
+LiakJBkZXl0bRG1Uz_W8jw Pilnveida darbināms demonstrējums ir skatāms [examples/buf_basic.rs](https://atomgit.com/net3/hio/blob/main/buf/examples/buf_basic.rs).
+chuYXfB1PfdE_QTkVw4REw # Saskarne
+1l9ETxPjRX2ylbgAt1lf8g # Izlīdzināta glabāšana
+TXPFEJBb3cn9rb-beoLaJQ `AlignedBuf` sākuma adrese ir izlīdzināta pēc `ALIGN_4K` (4096 baitiem), struktūra aizņem 24 baitus, paredzēta tiešai lasīšanai/rakstīšanai; tā ekskluzīvi tur visu piešķirto bloku, to var pārvietot starp datu, bet rakstāmos baitus nedeļ.
+0KbGUfSh1aQxtVjUsmrMCg `try_with_cap` / `with_cap`: piešķir `cap` baitus, redzamais garums ir nulle; ja izkārtojums to nespēj izteikt, pirmā atgriež `BufError::CapOverflow`, otrā panikā.
+iPTKxvWMCrprvV1tTo65ag `with_zeroed`: piešķir `cap` baitus un nulles inicializē, redzamais garums ir vienāds ar kapacitāti.
+ifcMlWi12-f5EQlvSxGZpQ `from_slice`: piešķir un kopē `src`, redzamais garums ir vienāds ar sagriežuma garumu.
+qSFvWv82CQY9UliDnIG2EA `cap` / `len` / `is_empty`: kapacitāte, redzamais garums un tukšuma pārbaude.
+skiHAWHsv-zozgiiJA4Ddg `as_ptr` / `as_mut_ptr` / `as_slice` / `as_mut_slice`: pirmā bāta adrese un redzamais prefikss.
+oXcpLWog-QAMh_6ODAHauQ `clear` / `truncate` / `set_len`: slēpt visus baitus, saīsināt, mainīt redzamo garumu; `set_len` ir `unsafe`, pārsniedzot kapacitāti saīsinot līdz tām.
+uXoQ2HNQUKQvoXva_bI1Ew Tukša vērtība izmanto karajo rādinātāju ar adresi `ALIGN_4K`, nulle garuma sagriezums joprojām ir derīgs; `Deref`, `AsRef` un `AsMut` visi norāda uz redzamo prefiksu. `IoBuf` žetons ir adrese, kapacitāte un garums, `IoBufMut` kodolam nodo arī visu kapacitāti.
+ejBAoDP_r1mbjKR6ZFTfGg # Kompakts skats
+6oABlLAbg-R1ZKEgtS6L5w `Slice<B>` saglabā `start..end` uz apakšējā bufera, divas nobīdes tiek saspiegtas `u32` formātā, `Slice<Vec<u8>>` 64 bitu mērķī ir tieši 32 baiti, 32 bitu mērķī 20 baiti, atkārtots griežums nenotiek.
+MeGT-S4c0EBfc8iPPFZ9pQ `Slice::new` / `new_mut`: atbilstoši inicializētajam prefiksam un rakstāmajai kapacitātei pārbauda diapazonu; ārpus robežām atgriež `BufError::SliceOutOfBound`, ja beigu nobīde neiet `u32`, atgriež `CapOverflow`.
+-IiENwlehnIX29xC1dINgw `into_inner` / `as_inner` / `as_inner_mut`: atgriezt vai aizizmantot īpašnieku, pēdējie divi iziet no skata.
+xv3GlyXbQBl5Lhn7ohoLqA `start` / `end` / `range`: skata absolūtās nobīdes apakšējā bufērā.
+R1iJbVlNPHOS1pVBKWfwlg `flatten`: divu slāņu skati tiek apvienoti vienā, nobīdes ir attiecībā pret ārējo buferi.
+00ugPmMMcpdzA_VEH8hG5A `IoBufExt::try_slice` / `slice`: katram lasāmajam buferim izveidot skatu, `slice` ārpus robežām panikā.
+hscJoMzTy16RjXfizmLM9g `IoBufMutExt::try_slice_mut` / `slice_mut`: katram rakstāmajam buferim izveidot rakstāmo skatu.
+Yr9uMH9aWrQcM7RU1qNShQ `Slice` īsteno `IoBuf`, `IoBufMut` un `SetLen`: sadalīšanas laikā apakšējā adrese tiek pārcelta uz redzamo sākumu, žetons tur visu piešķirto bloku, atjaunošanas laikā pēc žetona tiek atjaunots tas pats skats.
+CQWpWtL-ovekUj0V0OLyYw # Divu segmentu vektors
+fjtAC6AdvqYGmLgMDHzNZA `IoPair<A, B>` ir divu buferu pāris, lauki ir publiski, viena izsaukumā var iesniegt divus segmentus.
+YHiwWZMlDRd0hFwEnzUAhA `new` / `into_inner`: apvalks un divu īpašnieku atgriešana.
+hxLmU5obGSGoi1z_VqyzzA `IoVecBuf`: `vec_len` vienmēr ir 2, `total_len` ir divu inicializēto garumu summa, `into_raw_vec` raksta ne vairāk kā divas ierakstvienas.
+R8SPEUIO3kYoZ6gGqW8opw `IoVecBufMut`: `total_cap` ir divu kapacitāšu summa, `into_raw_mut_vec` raksta ne vairāk kā divas rakstāmas ierakstvienas, `set_vec_len` vispirms aizpilda pirmo segmentu, pēc tam sadala otro.
+0rAhvUGS9ZYxv3KEcxLUqw Sadalot pirmo buferi, sargs vispirms tur žetonu, ja otra sadalīšana panikā, sargs atjauno pirmo, neiznīcinot un neatbrīvojot divreiz.
+XqxMgPaqfu5kHqElM1adyw # Lokāls īpašnieks
+po1Yrjh1EqsO4ZmjJQ4ikg `LocalBuf` un `LocalBufMut` pieder tikai vienam datumam, atsauce skaitītājs glabāts `Cell<u32>`, tips marķēts kā ne `Send` un ne `Sync`.
+Uhv5CEQc7mY5lkCNNc5OBw `LocalBuf` ir trīs uzglabāšanas veidi: apjomi, kas nepārsniedz `INLINE_CAP` (23 baitus), tiek uzglabāti vērtības iekšpusē; statiskais apjoms izlieto `&'static [u8]`; lielāki apjomi tiek ievietoti kopīgajā blokā. Kopīgajam blokam ir divu veidu virsraksti: parastajā blokā 16 baitu `RcShared` un apjoms tiek ievietoti tajā pašā piešķīrumā, atdalītais virsraksts `DetachedShared` tiek piešķirts atsevišķi, norādot uz precīza izmēra neapstrādātu bloku. Tikai `LocalBuf` realizē `Clone`: iekšējais apjoms tiek kopēts bajts-pēc-baitas, statiskais apjoms tiek koplietots, kopīgajam blokam atsaču skaitlis pieaug par vienu.
+y-BzNaxcgODHUwDX27CG8g `LocalBuf` realizē `Deref<Target = [u8]>` un `AsRef<[u8]>`, `LocalBufMut` papildus pievieno `DerefMut` un `AsMut<[u8]>`.
+76nZyNyXI3bMgG8jMIQAjQ `INLINE_CAP`: iekšējā apjoma augšējā robeža, konstante 23.
+rRizPo4I1dcdkf7g8EBl9w `new` / `from_static`: tukša vērtība neprasa piešķiršanu, statiskā slodze netiek kopota.
+2V_ACGpGeA7gkaMnlYbKFA `copy_from_slice`: slodzi kopīo iebūvētajā vērtībā vai parstajā koplietošanas blokā.
+G5rrPgnjUCSqXjhi0e6S6Q `from_vec`: slodzes, kas nepārsniedz `INLINE_CAP`, tiek kopīgas iebūvēti; lielākās slodzes tieši pārņem `Vec` kaudzes piešķīrumu — ne kopīo, ne pārsniedz; tukšais vektors tiek apstrādāts kā parasta kopīšana un pats atbrīvojas.
+8BBsIgIYwYhSGwRP7bVL0A `len` / `is_empty` / `as_slice`: redzamie baiti.
+059C-3kGELZGGnaJw4IhYw `slice`: iekļautā slodze tiek kopota jaunā iekļautajā vērtībā; statiskā un kopīgā bloka slodze tiek dalīta bez kopēšanas, kopīgais bloks vispirms tiek pievienots, pēc tam pārcelts rādinātājs.
+FwawxNg9K8hKcaXDMba8Hw `split_to` / `split_off`: norādītajā vietā sadalīt redzamos baitus divās daļās, kopīgais bloks tikai pievieno atsauces un pārvieto rādinātāju, iekļautā slodze tiek kopota uz vietas.
+mVMy0onX-QX311A54zqPfA `try_into_mut`: ir veiksmīgs tikai tad, ja slodze ir parstais koplietošanas bloks vai atdalītās galviņas bloks un `ref_cnt == 1`; iebūvētās, statiskās, tādas, kurām joprojām ir citi īpašnieki, kā arī puša bloki tiek atgriezti nemainīti. Atdalītās galviņas bloks vienlaikus atdalās no galviņas un tiek atjaunots kā galviņas bez rakstāmais buferis saskaņā ar sākotnējo bāzes adresi un kapacitāti. Veiksmīga gadījumā `len > 0` no `ptr` līdz bloka beigām ir rakstāms, `len == 0` tieši atgriež prefiksu.
+j1ixPPM-iah6Pkfr02j9SA `LocalBuf` `IoBuf::into_raw` pirms žetona pārvietošanas pacel nulle iekļauto slodzi kopīgajā blokā, rādinātājs, kas nodots kodolam, netiek iznīcināts; tukša iekļautā atgriež nulle garuma karajo adresi. Žetons `LocalRaw` pilnībā satur sākotnējo vērtību, `from_raw` tieši atgriež.
+mck8SM6WMCiw37WCL7WdcA `LocalBufMut` nav iebūvēta ceļa un neimplementē `Clone`: `with_cap` pie `cap > 0` tieši piešķir precīzi `cap` baitu neapstrādātu bloku bez galviņas, nepiesakar nevienu galviņu, tādēļ 4 KiB pieprasījums precīzi trāpa piešķirēja 4 KiB izmēra klasē; `cap == 0` tāpat kā `new` nekas nepiešķir. Ekskluzīvā iznīcināšana tieši atbrīvo neapstrādāto bloku.
+N-357ZUco1EaB_KyRwR1dQ `new` / `with_cap` / `with_shared_cap`: izveido tukšu vērtību, piešķir tieši `cap` baitu neapstrādātu bloku, vai vienreizēji piešķir kopīgo virsrakstu un apjomu, sekojošajam `freeze` tieši pārņemot.
+DfEwzPX4Lo1PICz-QANKlw `len` / `cap` / `is_empty` / `remaining_mut`: redzamais garums, kapacitāte, tukšuma pārbaude un atlikušais rakstāmais.
+lh7a_UWFIGVOzUIucvozxA `as_slice` / `as_mut_slice` / `truncate` / `set_len`: redzamo baitu lasīšana/rakstīšana un garuma korekcija, `set_len` ir `unsafe`.
+gKCcTZBoPD3D35qFFAo8Ng `clear`: noslēpj visus baitus un, ja tas ir vienīgais īpašnieks, tukšo prefiksu pie bloka sākuma atgriež kapacitātē; atdalītās galviņas bloks vienlaikus atdalās no galviņas un tiek atjaunots kā galviņas bez stāvoklis.
+Tg-S5HA6BKI0srpVg56ZMA `reserve`: ja atlikušā kapacitāte ir pietiekama, nekas nepiešķir; ja tas ir vienīgais īpašnieks un viss bloks ir pietiekams, prefiksu pārvieto pie bloka sākuma un atgriež prefiksu; citādi piešķir jaunu neapstrādātu bloku, kapacitāte ir maksimālā no `len + additional`, `GROW_MIN` (64) un divkāršās vecās kapacitātes, pēc tam kopīo prefiksu.
+clh7OPfXqPXkAJlmHVHa6Q `put_slice` / `put_u8`: vispirms nodrošina vietu, pēc tam pievieno.
+8O43uOl9ZYTZgnDMiXoO2Q `split_to_frozen` / `freeze`: saslēdz pirmos `at` baitus vai visu segmentu kā nolasāmu `LocalBuf`, koplieto to pašu bloku ar mainīgo vērtību, un diapazoni nekļūst; neapstrādāts bloks pirmo reizi, kad tiek koplietots, papildina ar atdalīto galviņu, `freeze` slodzēm, kas nepārsniedz `INLINE_CAP`, pāriet uz iebūvēto kopīšanu un atbrīvo neapstrādāto bloku.
+thynktiyXeVdMRONUp5faA `LocalMutRaw` ir žetons, kas nodots kodolam; `LocalBufMut` `into_raw` nodo tā redzamo prefiksu, `into_raw_mut` nodo visu kapacitāti.
+aHRXTSnk5QgpQuBPLF8kZw # Lappušu izmērs un izlīdzināšana
+hpVN9ss8k-5ljLJAhOvSEA `ALIGN_4K` (4096) ir tikai tiešās I/O minimālā izlīdzināšana, kas nav vienāda ar kodola pamatlappušu: Apple Silicon pamatlappuse ir 16 KiB, daļēji arm64 Linux — 64 KiB. `PageArena` kartēšanas garumam, `discard_range` atpakaļņemšanas pārsniedzumam un aizmugres daļas `F_NOCACHE`/tiešās rakstīšanas nobīdei visiem jāaprēķina pēc pamatlappušu.
+90OkjziEpjwpJFudkKW-iw `page_byte`: pašreizējā procesa pamatlappuse; Unix to nosaka `sysconf(_SC_PAGESIZE)`; ar `feature = "std"` izmanto `OnceLock`, lai kešatmiņotu tikai vienu reizi, `no_std + alloc` katra reizi vaicā, neizmantojot `OnceLock`; Windows, Miri un kailais mērķis atgriežas pie `ALIGN_4K`.
+ZgMzYflj3y5bymOIzx0RVw `io_align`: `ALIGN_4K.max(page_byte())` — tiešai I/O un aprakstītāja līmeņa kešatmiņas bez pārsūtījumiem vienoti izmanto šo graudu.
+CQVGhipulZc51C4qfDcfDw `page_round_up` / `page_round_down`: garums tiek noapaļots uz augšu/uz leju pilnā pamatlappuse; uz augšu noapaļojot pārplūdu, piesātināšana līdz `usize::MAX`, atlaide joprojām tiek noraidīta ar izkārtojuma pārbaudi.
+OH4E6uyFHRjjZhs9OmnQjQ `PageArena`: `try_new` kapacitāti noapaļo uz augšu pilnā pamatlappuse, `len` vienmēr ir pamatlappušu daudzkārtīgs; `discard_range` iekšā saraujas tikai pilnā pamatlappuse, lappušu pārsniedze nekļūdīgi neskar vēl dzīvo apakšlappušu datus.
+WStAm_ubq8sIP2oB1miA0Q # Lappuses bloku pulciņš
+qS0VLlNrEWjpKS8Dm1j-uA `SizeClass` ir piecu līmeņu bloku lielumi, `CLASS_CNT` ir 5.
+IHaApBKvEK_fHy9NneYqog `K1` / `K2` / `K4` / `K16` / `K64`: `block_size` attiecīgi ir 1, 2, 4, 16 un 64 KB.
+qbkplLSeeZWgCpgV-iUMiQ `block_per_arena`: pirmie trīs līmeņi katrā arenas ir 64 bloki, `K16` ir 32 bloki, `K64` ir 16 bloki.
+NmQrIETJD4934Jk-A_6W-Q `arena_byte_len`: bloka lielums reizināts ar bloku skaitu, vienmēr ir 4 KB veselais daudzkāršojums.
+AaYFspzrby3fvltxzjNjcQ `for_size`: mazākais līmenis, kas var saturēt šo izmēru, nulle vai vairāk par 64 KB atgriež `None`.
+wJMnvvwNPet7-jLJyS_JLA `PoolCfg` apraksta atgūšanas stratēģiju, `new` noklusējumā neatstāj arenas, atgūta tikai pēc diviem secīgi tukšiem takšiem.
+Lyn9nLHisew3wdSHv9eOQg `with_min_keep_arena` / `min_keep_arena`: minimālais tukšo arenas skaits katrā līmenī.
+PiMLHnfYGYiKPgWBxvUi7Q `with_idle_tick_min` / `idle_tick_min`: cik secīgi tukšie takši pirms atļaujamas atgūšanas.
+3fITQLDW4CAxx8BfeCtYDw `BufPool` vienā kodolī satur piecu līmeņu lapu bloku zonas, katru lapu bloku zonu tieši kartē no kodola, bloku stāvoklis tiek saspiests `u64` bitkartē: pirmo 64 lapu bloku zonu pieejamības biti ir iebūvēti kaudzē, pārējie tiek novietoti papildu bitkartē. Piešķiršana un atgriešana ir iebūvēti karstie ceļi; atgriešanas laikā pieejamības bits tiek rakstīts tikai tad, ja lapu bloku zona pāriet no pilnas uz tādu, kur ir tukši bloki, pārējās situācijās bitkarte netiek skarta. Kaudzes stāvoklis tiek uzglabāts `UnsafeCell`, katrā darbā vienā un tajā pašā izsaukumā tiek ņemts tikai viens ekskluzīvs aizguvis un tas tūliņ beidzas, ne rodas aizguvis konflikts, ne arī maksā par `RefCell` izpildes laika pārbaudēm; `handle_cnt` tiek novietots struktūras pirmajā laukā, koplieto pirmo kešrindu ar `Rc` skaitītāju un pirmās kaudzes karstajiem laukiem, atgriešanas ceļš vispirms to izlasa, pēc tam nosaka, vai skart tukšo stāvokli.
+BtJGKXMT9SpKDD6b8jGGWg `new` / `with_cfg` / `cfg`: izveidot pulciņu un lasīt vai iestatīt stratēģiju.
+AKGSp4N_Xf3X3cuS6Id5Tw `alloc` / `alloc_for`: izmantot norādīto līmeņa vai mazāko derīgā izmēra bloku, pēdējais nullei un pārāk lieliem izmēriem atgriež `None`.
+0YP4S5j4Be_xIOySqBiLiQ `trim_idle_rss`: pieņem monotoni nanosekunžu skaitījumu, ar veselu eksponentu svara pārvietoto vidējo aprēķina augstā līmeņa, atceļ tukšo arenas attēlojumu vai uz vietas izmet mērāmo lappusi, atgriež atgūto skaitu.
+ciR_zUYxl8EQa1t2SrsMeQ `live_block_cnt` / `total_live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: aktīvo bloku, kartēto lapu apgabalu un kartēto baitu skaits vienā līmenī vai kopumā.
+dpITRB996STQYkPq2MalOA Klonēšana tikai pievieno roktāvu skaitītāju; pēdējā roktāva atbrīvošanas laikā pilnīgi tukšas arenas tiek nekavējoties attēlošanas atceltas, aizņemtās arenas tiek atbrīvotas, kad atgriež pēdējo bloku.
+6qNl-MPQuiPuqdBY1KOkVg `PoolInner` ievieš `ReclaimHook`, `BufPool` `on_reclaim` pārsūta uz `trim_idle_rss`.
+hqlbtrEhboSIZ-y8BbLxNw `reclaim_weak`: atgriež koplietoša rezerves stāvoklim saistošu `Weak<dyn ReclaimHook>`. Hook pastāv līdz lappušu bloku apgabalam, reģistrējot atgūšanas hooku, nav nepieciešams turēt `Rc<BufPool>`, kas eksistē tikai `Weak` dēļ.
+bPbsw38w49G0T40mPlMzrw `PooledBuf` ir izmantots rakstāmais bloks, dekonstruēšana, sasaldēšana vai žetona atbrīvošana atgriež bloku atpakaļ arenā.
+00Uhi98GcK0Zdy_iG1IT6g `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: redzamais garums, bloka lielums, līmenis un garuma korekcija.
+zNX-hmlI127mGUyogrwaKA `as_slice` / `as_mut_slice` / `set_len`: redzamie baiti un `unsafe` garuma korekcija.
+8PX1JkYzxYKfbxhrOPwwIA `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: visa bloka neinitializēts skats un pirmā baita adrese, netiek saīsināts ar `len`; izsaukumi, kas saglabā headroom/tailroom, ar `len` nulli var tieši adresēt jebkuru nobīdi, nav jākešatmiņo pamatadrese pats.
+au85xZ9py9T7EvnvjQ6XhA `open_mut`: pēc vajadzības paparina redzamo garumu līdz `offset + need` un atgriež rakstāmu šķēlienu, izlaižot atkārtotu nulļošanu pilnībā inicializētiem blokiem; pēc vajadzības nulleina nerakstīto reģiona galu tikai tad, ja iepriekš, rakstot caur neinitializētu skatu, tika bojāta visa bloka semantika.
+cG0AHPPhS-m1ElWBxOSDCg `freeze`: sasaldē redzamos baitus `LocalBuf`, virsotne tiek nomainīta ar bloka virsotni ar pielāgotu atbrīvošanas atgriezenisko saiti; pat ja visi pulciņa roktāvi tiek atbrīvoti, pēdējā skata dekonstruēšanas laikā bloks tiek atgriezts pareizajā arenā, tukša vērtība tiek atgriezta tieši.
+YCWuDBhM0WpwD_g1jfbKSA Īsteno `IoBuf`, `IoBufMut` un `SetLen`; žetons `PooledRaw` tur visu bloku.
+NfRfJpaMVyKLy-6EyzxoSA # Kombinētāji
+ZOTfGJJKOcojm0b_kZomLQ `ReadRentExt`, `WriteRentExt`, `ReadAtRentExt` un `WriteAtRentExt` automātiski īstenojami visām atbilstošām plūsmām, atgriežot natīvus `impl Future`, bez kastēšanas.
+YaFMlTBbTVqy4ZneVLSQWQ `read_exact`: aizpilda `0..buf_cap()`; pirmajā kārā buferi tieši nodod plūksmai, neieviež `Slice`, pilnīgi aizpildītu gadījumā tieši atgriežas, tikai daļēja lasīšana vai `Interrupted` ieiet turpinājuma ciklā; kapacitāte nulle tieši ir veiksmīga, pārsniedzot `u32::MAX` tiek noraidīts pirms nodošanas; avota priekšlaicīga beiga ziņo `UnexpectedEof`, plūksma, kas samazina buferi, ziņo `InvalidData`.
+BSx_Uq0SX4YJWa4_PInNYw `write_all`: raksta visu inicializēto prefiksu; pirmajā kārā tāpat tieši nodod buferi, pilnībā uzrakstīts gadījumā tieši atgriežas; saņēmējs, kas neuzņem nevienu baitu, ziņo `WriteZero`.
+SErNmvbWxizqNPnH65gL2g `write_vec_all`: pēc `total_len` uzraksta visu vektoru; daļējas rakstīšanas gadījumā iekšējais kursors slēp pieņemtos baitus, nākamajā ritā turpina no pareizās pozīcijas; atgriež `(rezultāts, pieņemto baitu skaits, oriģinālais vektors)`, kļūdu gadījumā dod rakstīto priekšpusi, izsaukējs ar to nosaka, vai var atkārtoti nospēlēt visu.
+JmiZrzrdENCMq9CmYi8Myg `read_exact_at`: ar `&self` no `off` sekojoši adresēta lasīšana, nobīde pārvietojas ar progresu; nobīžu summa, kas pārsniedz `u64`, raksta `BufError::OffsetOverflow`.
+k07O8Y4apyCEKs6FcaPdEg `write_all_at`: ar `&self` norādot pozīciju un rakstot visu inicializēto prefiksu, atļaujot paralēlu rakstīšanu nepārklājošos segmentos uz viena un tā paša roktura.
+kzx86e17HWNffNFajPmYxg Katra metodes kļūdas gadījumā buferis tiek atgriezts kopā ar kļūdu.
+DLhnK_pQIbU6BWL4mxDecQ # Pārvaldīta kopēšana
+L68sJCFX13luO2RUJzlEig `copy_managed` un `copy_managed_pooled` kopēj pārvaldītā lasītāja katru izmantoto logu uz rakstītāju, logs vispirms tiek kopots uz starpproduktu, pēc tam `consume` atcelts, un tikai tad nodots rakstīšanai, tādējādi rakstīšana nelietoj lasītāja cikliskā buferi.
+y4q-ITHYSCBWdpfg6CPh2Q Abi kopā izmanto to pašu ciklu: pagaidu bufera kapacitāte tiek pārcelti tikai jauna loga gadījumā, citā gadījumā tiek atkārtoti izmantots; logs vispirms tiek neizmainīti kopēts pagaidu bufērī ar `set_len`, pēc tam `consume` izslēdz.
+yrkHzSgPsYLwhs0iGTMwCA `copy_managed`: pirmajā ritā atlaista fiksēta 64 KB bez galviņa `LocalBufMut` pagaidu buferis.
+rb5zWVqZhYFN-AFnIfH0Dg `copy_managed_pooled`: pirmajā kārtā no pulciņa ņem mazāko derīgo bloku logs izmēram, logs izaugot, līdz `K64`, visus līmeņus pārsniedzot raksta `InvalidInput`; starpprodukta bloks nāk no pulciņa, kļūdas vai atcelšanas gadījumā tiek atgriezts tieši.
+04hsi1xZodmT3-7jMjytBQ Abi atgriež kopējo rakstītāja pieņemto baitu skaitu, skaitīšanas pārsniegums `u64` raksta `InvalidData`.
+8ahGbc3hY8CASZM3yRN8lQ Abu atšķirība ir tikai starpprodukta avots: pirmais pats izveido kļājs bloku, otrs lieto pulciņa bloku.
+YwGC61PiPBuce3LGiOs4EQ # Neobligi bāta roktāvi
+DkI0hl3h0eM3OVtnV-jXSg Ieslēgt neobligu `bytes` atkarību, `ByteBuf` apvalks neatmaināmu `Bytes`, `ByteBufMut` apvalks `BytesMut`, abi ir `#[repr(transparent)]`.
+815YrYv7NGCi6J8Svq-mCQ `ByteBuf`: `new`, `into_inner`, `as_inner`, un divvirzienu pārvēršana ar `Bytes`; īsteno `IoBuf`, žetons ir `Bytes`.
+0WRCajtdeCk4-_ikOzd0-g `ByteBufMut`: `new`, `with_cap`, `into_inner`, `as_inner`, `as_inner_mut`, `freeze`; īsteno `IoBuf`, `IoBufMut` un `SetLen`, rakstāmā adrese aptver visu kapacitāti.
+tA23ZZlj9wBszk_tJgd2Ng # Funkcijas un kompilācijas vadīšana
+IbwZ13g_pjQFzdcrcXQTAw Pēc nokludināšanas ieslēgts `std`; izslēdzot, kompilē ar `#![no_std]` + `alloc`, izmantojams `aarch64-unknown-none`, `x86_64-unknown-none` un citos bez operētājsistēmas mērķos.
+-MxO-5B-z9asO_auuUT47Q `default = ["std"]`: saglabā saimnieka uzvedību nemainīgu.
+6-AVvPMdyzrLjNP6LPbr0w `std`: tikai pievieno `std::io::Error` pārrakstīšanu un pārsūta `hio_trait/std`, `thiserror/std` un iespējamo `bytes/std`.
+yv-MfG0D9OFCWQSdZ2B-6w `bytes`: iespējo `ByteBuf` un `ByteBufMut`; pats `bytes` izslēdz nokludinātās funkcijas, tāpēc ir pieejams arī `no_std`.
+0UTdH_Ult6r3VZZb1YY2lg Unix `libc` atkarība izslēdz nokludinātās funkcijas, `--no-default-features` `#![no_std]` būvs tādēļ ir pieejams.
+33NHb8l53DH1eXEsc6nuWw Bez `std` `BufError` joprojām var pārrakstīt uz `hio_trait::IoError`, tikai `std::io::Error` pārrakstīšana tiek vadīta. Kailā mērķa lappušu bloku atlaide iet caur globālā atbrīvoja `alloc_zeroed`, atlaišana iet caur `dealloc`, `discard_chunk` atgriež `false`.
+poKragILYLYgze79K3O9rw # Kļūdas
+7VqfcHP6nea_10nFP_VZUQ `BufError` trīs varianti: `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` un `OffsetOverflow { off, delta }`. Ar `std` iespējots, pārrakstīšana uz `io::Error` vienoti atbilst `InvalidInput`; ar jebkuru funkciju kombināciju var pārrakstīt uz `hio_trait::IoError`.
+GNakZMKWONZNsIWmoFjxLQ # Snieguma izvērtēšanas sīkratījums
+CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }
+@README.md/or/P0YDIoKFr6-uVU5_XuqHkg
+dOZTkDp0xuEJ4lp68JdmLQ # hio_buf
+3GYdNWzWz8APzVWjVw4Fng hio runtime ke buffer foundation layer, single-core event loop ke liye aligned storage, compact view, non-atomic local owner, page-aligned page block pool, matra box-free read/write combinator provide karata.
+ZNE2gIc8eYp2S3ePgMXGrA Completion-type read/write calls kernel buffer hold karibina, user-space exclusively pointer chhara rakhata nahi, return buffer as-is phir wapas dila jai. `hio_buf` in constraints ni types ma solidify karata: address lifecycle ke doura stable, ownership wholly hand-off re-rebuild, failure ba cancel ma allocation leak nahi hoi.
+hSPAURM6WzjoR7hZLeSyMA # ପ୍ରଦର୍ଶନ ମୂଲ୍ୟାଙ୍କନ
+Gg9tu7ev0fmbvOYk-7djzg ${ ./bench.md }
+_80e2-l1a72VuFQgP6SQvA # ମୌଳିକ ବୈଶିଷ୍ଟ୍ୟ
+4wTCQXRKlOBmUGD4ChhJfA ହାତକୁ ହାତ୍ ଦେବାରେ ଟାଇଅଲେସ୍ ଅସ୍ତିତ୍ୱ ନାହିଁ: ଟୋକେନ୍ ସମ୍ପୂର୍ଣ୍ଣ ବ୍ଲକ୍ ମଳିକି ଦେଖିରଖେ, କର୍ଣେଲ୍ ବ୍ୟବହାର ସମୟରେ ଲଙ୍ଘନ ରେଫରେନ୍ସ ନାହିଁ।
+zA_D10rINNRJXKL_zE8grQ ପତ୍ରାବଲୀ ସ୍ଥିରତା: ଇନଲାଇନ୍ ଲୋଡ୍ କର୍ଣେଲକୁ ଦିଆଯିବା ପୂର୍ବରୁ ସେୟାର୍ଡ୍ ବ୍ଲକ୍କୁ ଉଠାଯାଏ, ଟୋକେନ୍ ଖସାଇଲେ ପଏଣ୍ଟର ଅକ୍ଷମ ହୁଏ ନାହିଁ।
+ZX847SwBiBn7ZL9_jtQaGQ କମ୍ପାକ୍ଟ ଭ୍ୟୁ: ଅଫ୍ସେଟ୍ `u32` ରେ ସୂଚିତ, ପୁନଃ ଅବଗଣନା ଆଉ ଆଲୋକେସନ୍ କରେ ନାହିଁ।
+BCar5YEkxUAkdq1LSbaMPA ନନ-ଆଟମିକ୍ ଗଣନା: ଡିନଗ୍ରୀ କୋର୍ ଭିତରେ ସାଧାରଣ ପୂର୍ଣ୍ଣସଂଖ୍ୟାରେ ମଳିକି ସଂଖ୍ୟା ରଖାଯାଏ, ଆଟମିକ୍ ଇନ୍ସଟ୍ରକ୍ସନ୍ ବାଦ୍ ଦିଆଯାଏ।
+8bbSUwtwbQ6-hnbjiSnTyA Compact mutable owner: `LocalBufMut` tagged `Backing` le "raw allocation" aru "shared header" ni 32 bytes ma compress karata, frontier reclaim ekei separate base-address field ebi nahi.
+1NGKKx4kIA5OFNfk1jUKug Single-allocation freeze: `LocalBufMut::with_shared_cap` directly header aru payload allocate karata, tarah `freeze` sirf existing header hand-off karata, second allocation bachata.
+XZn-4l92k0ZlidcxrxJpiA Active block count: `BufPool::total_live_block_cnt` pañca size-class ke in-use block ni total karata.
+wze2Aoqp0lXvK-rzQB1lhg ପୁଲ୍-ଆଧାରିତ ଜିରୋ-କପି: ଫ୍ରିଜ୍ କେବଳ ମଳିକି ସ୍ଥାନାନ୍ତର କରେ, ବ୍ଲକ୍ ଶେଷ ଭ୍ୟୁ ମୁକ୍ତ ହେଲେ ଫେରାଇ ଦିଆଯାଏ।
+eZKwmkcKy8MEZyl06aGW1Q ନିଷ୍କ୍ରିୟ ପୁନଃପ୍ରାପ୍ତି: ସକ୍ରିୟ ଉଚ୍ଚ ଜଳସ୍ତର ଅନୁଯାୟୀ ମ୍ୟାପିଂ ହଟାଇବା କିମ୍ବା ସ୍ଥାନୀୟ ଦିଗରେ ପ୍ରେସିଡେଣ୍ଟ ପେଜ୍ ଝଡ଼ି ଦେବା ନିର୍ଣ୍ଣୟ କରାଯାଏ।
+ya7bBmlsYwHm7YyXqAQ-5A Page size unified: `page_byte` process base page read karata, `io_align` base page aru `ALIGN_4K` ke bade wala ni leata, `page_round_up` / `page_round_down` page-block mapping aru reclaim span ke liye; Apple Silicon ke 16 KiB page ko 4 KiB ma samjha nahi jai.
+tNyhnlIY12ZZh7yi9yL1zQ ବିଫଳତାରେ ବଫର ହରାଇ ହେବ ନାହିଁ: କମ୍ବିନର୍ ତ୍ରୁଟି ଏବଂ ବଫରକୁ ଏକାସାଙ୍ଗରେ ଫେରାଇ ଦିଏ।
+lH-vzEuTcacYw_LSsxDF7g ବିକଳ୍ପ `bytes`: `Bytes` ଏବଂ `BytesMut` ର ଅବରାପ ପ୍ରଦାନ କରେ।
+I7HDcM1u52HgSyzTQSHn2Q Default `no_std` + `alloc`: no-OS target ma ehi compile hoi, `std` sirf stdlib error conversion add karata.
+FUjSdWX5QRplGnSFU0CTbw # ଫାଇଲ୍ ବ୍ୟବସ୍ଥା
+h-0SE9_QPds5cmhEM1Gkkw `src/lib.rs`: ମଡ୍ୟୁଲ୍ ଏକ୍ସପୋର୍ଟ, ସମସ୍ତ ସ୍ପଷ୍ଟ ପ୍ରକାର crate ମୂଳରୁ ଆମଦାନି କରାଯାଏ।
+ilUxf7Dvf-gVDQltqRjwGQ `src/error.rs`: `BufError` ଏବଂ `io::Error` ପ୍ରତି ରୂପାନ୍ତର।
+sI9FH8GIUZNo4LgmgkehuQ `src/sys.rs`: private syscall aru page-size cache, huge-page hint, page-block mapping aru release, resident page discard.
+CFIHVI22D_NzCxAtKOkjGA `src/raw.rs`: `IoPair`, ଏବଂ ବିକଳ୍ପ `bytes` ନିର୍ଭରତା ତଳେ `ByteBuf` ଏବଂ `ByteBufMut`।
+anh-LyqgomOULbGbB9rLDg `src/aligned.rs`: `ALIGN_4K` ଏବଂ `AlignedBuf`।
+G3thR0rJ3_uC6mOEssb8hQ `src/slice.rs`: `Slice` ଏବଂ ରିଡ୍-ରାଇଟ୍ ଦୁଇ ପାର୍ଶ୍ୱର ଅବଗଣନା ପ୍ରସାରଣ ଚରିତ୍ର `IoBufExt`, `IoBufMutExt`।
+zRELvJLvrh61apeUxb1DiA `src/local/`：`LocalBuf`, `LocalBufMut` ଏବଂ ଟୋକେନ୍ `LocalRaw`, `LocalMutRaw`।
+dafrsySC2wf0WybrNlMMwg `src/pool/`：`BufPool`, `PoolCfg`, `PooledBuf`, `PooledRaw`, `SizeClass` ଏବଂ `CLASS_CNT`।
+Ks-PXJgFywv3xaiCLaEE8Q `src/managed.rs`: `ManagedBufPool` aru `ManagedBuf`, network backend ke managed receive buffer reuse ke liye; `new` construction ma `buf_len` ni size-class ma resolve aru cache karata, `acquire` directly sei tier ma block borrow karata, max tier se par jaa eile unsupported report karata.
+thjFo38aC4qTc-a4ESyE1A `src/comb.rs`: ଚାରୋଟି କମ୍ବିନର୍ ଚରିତ୍ର, ଏବଂ `copy_managed` ଏବଂ `copy_managed_pooled`।
+F_8gaOOpdcSv7iHAk9JmHg `examples/buf_basic.rs`: ସମ୍ପୂର୍ଣ୍ଣ ଚାଲିଯିବାର ଦେମୋ।
+BXoO_HU2cZBOVow1rNM8zA # ବ୍ୟବହାର ଓ ଇଣ୍ଟରଫେସ୍
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+KPxHlW6WwSCV1myu13LXuQ //! `hio_buf` ke core e walk-through: aligned storage aru compact view, non-atomic local owner,
+hlrpMIW6jhF9YLJYdr_ymA //! page-aligned page-block pool, aru leasing-style stream combinator,
+9gbI5V7_8YKYjDsRNELc0A //! sab shah sharded simulated transport e simple single-file executor le drive.
+nSw0a2_7JpcPIFsYnAIvMg use std::{
+PChS3HIjARhm-A9k6gz2ZQ future::Future,
+9ZCB-GX0g_Ra5kdJYDgx4w io::{self, Error, ErrorKind},
+vdQcJwngJWpCyWX7Exj70Q pin::pin,
+ewRFWTALUT4DTovrrYPRVA ptr::copy_nonoverlapping,
+VRwkLnX5GsP_mCc7PPKiUA slice::from_raw_parts,
+AnQZmfN3eATi8fDyzj7PWg task::{Context, Poll, Waker},
+5mbAAiHoKrMu2YJOUFU-_w use hio_buf::{
+lPVSyBCzonv2A-FBx5QvOA ALIGN_4K, AlignedBuf, BufPool, IoBufExt, IoBufMutExt, IoPair, LocalBuf, LocalBufMut, PoolCfg,
+BaWAyOWbLLYuFDor6dBD2g PooledBuf, ReadRentExt, SizeClass, WriteRentExt, copy_managed_pooled,
+oHXjAa8RI7fSsWXsZCUSEA use hio_trait::{
+WTpfca3_k0jk8uYZVcE_mw AsyncReadManaged, AsyncReadRent, AsyncWriteRent, BufResult, IoBuf, IoBufMut, IoSliceRaw,
+3kh18q-pMDT5scRhVyZmwQ IoVecBuf, IoVecBufMut, SetLen,
+NPLNtRcTP3wc_Kk8LXG0kA /// Current thread ma `fut` ni complete e drive karata.
+gr3HzjBFC6qmHrelsQeRiw /// Niche ke ehi simulated transport wait wake-up ki nahi, ek busy-loop ehi kafi.
+f5ZSWgiLnUHXjTPZagXl-w fn block_on<F: Future>(fut: F) -> F::Output {
+62GnbCG0RfNFzYaRBn3zOw let mut fut = pin!(fut);
+sJsOwDwspCQOcre6PmW6bw let mut cx = Context::from_waker(Waker::noop());
+BJx_PDIHhT35WYV1u_-KnQ loop {
+LzI1m5VcveugKVQCNS9B8Q if let Poll::Ready(out) = fut.as_mut().poll(&mut cx) {
+8LJD7QTRCEhPLp3HCyEb6g return out;
+nVN9ciPI8NDtogoGt-5Onw /// Shard source: ek `read` ma max `frag` bytes hand-off.
+dYZJwNFxqFi3Zc2wwnMXpw struct FragRead {
+A7tf13RG1fR2YPoqqMZuQA payload: &'static [u8],
+YlMDYewkw1NwNlP-B-Wfkg pos: usize,
+wYNJSoBrGPjULKts1xsRiQ frag: usize,
+v2bFM-nNEPOgU86UA0me2g impl FragRead {
+hM7uxxDjp4v5X3FRznyb8g fn new(payload: &'static [u8], frag: usize) -> Self {
+dEQbVKVC8ozkGSV9pw1yAw Self {
+N0718XqOjAotNlaaDh333A payload,
+htJDktIgzqUXs5nx8kREJA pos: 0,
+Gdoogp_j_pzqORHCM5Zwbw frag,
+79sh2rM7gVJF7ImXZ1teug impl AsyncReadRent for FragRead {
+dmaF6pF3jlCCY6tWgddyfw async fn read<B: IoBufMut>(&mut self, mut buf: B) -> BufResult<usize, B> {
+dWImc2UAwBEnKO_il6bB7g let take = (self.payload.len() - self.pos)
+1Lvz9G-Gm1rcZocEbOCnwA .min(self.frag)
+uwqWJ9GBmz3cDBaYwHcknA .min(buf.buf_cap());
+FSeglt-ht7apoGbfQfPXPQ let head = buf.as_uninit().as_mut_ptr().cast::<u8>();
+ae7OgK9iVhwM95ki7VfKwg // SAFETY: Payload e `pos` se `take` bytes readable,
+I7fyYxpzVVcsllUjuiTvsQ // target buffer `buf_cap()` bytes writable hold karata.
+pDuqR1Sj_pKAuYyXlYk-sg unsafe { copy_nonoverlapping(self.payload[self.pos..].as_ptr(), head, take) };
+hxqXvYf4Y2F7Sq-uAkzjPg // SAFETY: Upper copy e exactly first `take` bytes initialize kari.
+8tLHmAYfTMAsbHAtR8hpdA unsafe { SetLen::set_len(&mut buf, take) };
+rTliaRQwmp-wiWNjoVO75w self.pos += take;
+np7cca7FDPk9THvUj9ZVTQ (Ok(take), buf)
+6_G62sO9J1paE52k2DInvw async fn read_vec<B: IoVecBufMut>(&mut self, buf: B) -> BufResult<usize, B> {
+wuu9T89KfBNoNlF59CXgBw Err(Error::new(ErrorKind::Unsupported, "read_vec unused")),
+dBaAFbjH61K8pU490ol3xw buf,
+ZwKl3d69TU0OE3t_l50Pag /// Shard destination: ek `write` ma max `frag` bytes receive.
+C7ZBr2kauALAti-8dniNmw struct FragSink {
+lFu9cNahQG-JcOaDKOj82w out: Vec<u8>,
+wYNJSoBrGPjULKts1xsRiQ frag: usize,
+ODeVEoevQTmOV7ZV44iLIQ impl FragSink {
+1a0pUb7PvtgTNzxdBa55uA fn new(frag: usize) -> Self {
+dEQbVKVC8ozkGSV9pw1yAw Self {
+Jt84er6pluCqBnSmVYAwiQ out: Vec::new(),
+Gdoogp_j_pzqORHCM5Zwbw frag,
+bmWjtXN2C2_e2TtfYqrpAQ impl AsyncWriteRent for FragSink {
+ODVxkhsNgE-Cyu5fh0RBbg async fn write<B: IoBuf>(&mut self, buf: B) -> BufResult<usize, B> {
+ug2hNrRvbQ1-RbAd8Vq9bQ let take = buf.buf_len().min(self.frag);
+5DkyZ6jCQCUhb7GUX6we3g self.out.extend_from_slice(&buf.as_init()[..take]);
+np7cca7FDPk9THvUj9ZVTQ (Ok(take), buf)
+8Hgrn5Neq6w9dzSjTr55GA async fn write_vec<B: IoVecBuf>(&mut self, buf: B) -> BufResult<usize, B> {
+_tV7HEHcLljHIEdPv8j85w let mut table = [IoSliceRaw::EMPTY; 2];
+KOQmukllsVjx8OHd7kOF9A let (raw, cnt) = buf.into_raw_vec(&mut table);
+lwehZAxArVQotiZ6kyftww let mut left = self.frag;
+P7aZ_1TiuagrzlkIGn3Amg let mut done = 0;
+UCgHcTLWRCychXIATe3jRA for entry in &table[..cnt] {
+yO3dKwtdDBOK_7ppKdJsLA if left == 0 {
+RD4wEnhGzN0pEaRLziPG7w break;
+a9r6RuDL0mgt4OujqA9j8A let take = entry.len.min(left);
+ycgH_2fBO40A1E9t7kk4KA if take == 0 {
+w468E0PLXUKYdbou34bucw continue;
+gR4clUccM3dev-cNrjvCGg // SAFETY: Split ba ehi owned buffer e ek valid entry,
+GFbVEUUuF7L07JqdLQU4hg // `take` ehi readable range e rahi.
+cOrRio9Bwd3-CSh2zT4v5Q let part = unsafe { from_raw_parts(entry.ptr, take) };
+ChmKaVNDIOsehxgDIXc_mg self.out.extend_from_slice(part);
+go079RFIu3FJKdYw_o95ng done += take;
+G_axAXQQYcP1z1jHSvId0g left -= take;
+Q-_8R_fJ2xXl77DwAUlJFQ // SAFETY: `raw` sei call e ehi unreleased token.
+XXSdISvcWLfajHBji9KG8A (Ok(done), unsafe { B::from_raw(raw) })
+2k3ykElBa0N5ERw-W_Yhkg async fn flush(&mut self) -> io::Result<()> {
+IiaUsE3iirBwE11e74ZaEA Ok(())
+DFmPbOPArt4E0u_V46eLZg async fn shutdown(&mut self) -> io::Result<()> {
+IiaUsE3iirBwE11e74ZaEA Ok(())
+Wf1jYd_VSAbTeVbYyk7DIg /// Managed source: `fill_buf` max `frag` bytes ke window lend karata.
+b80Qj5lz_Y_8JIc1Y_wnPA struct FragReader {
+A7tf13RG1fR2YPoqqMZuQA payload: &'static [u8],
+YlMDYewkw1NwNlP-B-Wfkg pos: usize,
+wYNJSoBrGPjULKts1xsRiQ frag: usize,
+CWWGu-_ux_ANcWUbaGVPvg impl FragReader {
+hM7uxxDjp4v5X3FRznyb8g fn new(payload: &'static [u8], frag: usize) -> Self {
+dEQbVKVC8ozkGSV9pw1yAw Self {
+N0718XqOjAotNlaaDh333A payload,
+htJDktIgzqUXs5nx8kREJA pos: 0,
+Gdoogp_j_pzqORHCM5Zwbw frag,
+3wDNIeKO3odd4HXz_MmqDQ impl AsyncReadManaged for FragReader {
+jBqXdn2awWqsqPpULJLJfQ async fn fill_buf(&mut self) -> io::Result<&[u8]> {
+XfxHbSxjG0u42q2QU9t-Mg let end = (self.pos + self.frag).min(self.payload.len());
+gxnuCEoLpG5_MFfNBQYnlw Ok(&self.payload[self.pos..end])
+jUpoKAAymQ5sbta7oG3FZw fn consume(&mut self, amt: usize) {
+nU8Tbl4o38L6saVUeaCk2Q self.pos += amt;
+53yoarXKcgMFjPUtlkeeYw fn main() {
+3ChdKAIpD0O4tzgYqi2Z3A // Aligned storage aru compact view. `slice_mut` writable window kholata,
+qTOtTj1FljnhUJq7lWfRdw // `read_exact` e fill karata, `into_inner` owner wapas dii, tarah `slice`
+Td61BkxaX4SRTL16xHyapA // initialized prefix read karata, second allocation ebi.
+AX_ZXU7CdD-aKzXdF1YV0g let aligned = AlignedBuf::with_cap(ALIGN_4K);
+vP2SLDjPzUtbdI987vzY0Q assert_eq!(aligned.as_ptr() as usize % ALIGN_4K, 0);
+gxuhVaZJ_GaRPpjCglm_CA let mut stream = FragRead::new(b"aligned slice demo", 4);
+RlcSW3-9kxbSTiofkz6tNA let win = aligned.slice_mut(0..8);
+r2V9CNx629OuJUnWZOzaiw let (res, win) = block_on(stream.read_exact(win));
+RnxEJyd2_PTP_KfrMeaJ-Q res.unwrap();
+MmKt1H1RVMwXei3-n5Avog let aligned = win.into_inner();
+hiQLz5FydMTCcWBE99UMVA assert_eq!(aligned.as_slice(), b"aligned ");
+qWIYzkriIucM8U-K9aLFSA // Dui owned buffer e ek scatter-gather vector ma merge, single call ke liye.
+lkzoBP-DkN1cgF09OwiUyA let head = aligned.slice(..7);
+1UoVDx-zXZNoLw9QXtaFTg let tail = LocalBuf::from_static(b" demo");
+G9vm5ivAWJ_dwjPkXhLgyA let pair = IoPair::new(head, tail);
+35asuYcfHqUdRhhW6RiLLw let mut sink = FragSink::new(4);
+9U-8dB5gCtuJwKxqOclyZQ let (res, cnt, pair) = block_on(sink.write_vec_all(pair));
+RnxEJyd2_PTP_KfrMeaJ-Q res.unwrap();
+BUA5jmhb9dtRMgsyBYXpOA assert_eq!(cnt, 12);
+qqEoiJcvDi6Gt9As-wfkkQ assert_eq!(sink.out.as_slice(), b"aligned demo");
+OGMLxXg9YTWbS8lLk03aPw let (head, tail) = pair.into_inner();
+IyLCXWrvECzQXE5J86WFgA assert_eq!(head.as_init(), b"aligned");
+465ov0bmvacPHCxWjOqfsA assert_eq!(tail.as_slice(), b" demo");
+l7PhknPJSKaQhR1NK6Obgw // Local owner. Frozen prefix aru frozen tail ehi same allocation share karanti,
+BZCwDExj2FpT4x1MhLBbGQ // slice e copy ebi, block e unique owner bani eile reclaim.
+Qr5qnbM084IgPH5Lsfv8hg let mut local = LocalBufMut::with_cap(64);
+N3WIV7OyWH4Mdd1WGZlTZQ local.put_slice(b"hello world");
+hOIIpfubkbp6xYrnn-0bwg let head = local.split_to_frozen(5);
+ODuyWwEwj5IXGH_Q80LdEQ let tail = local.freeze();
+7i_8Nu_edxak7eDnPA4OYw assert_eq!(head.as_slice(), b"hello");
+yuzGAldW7OjCmopr3O5bEw assert_eq!(LocalBuf::slice(&tail, 1..).as_slice(), b"world");
+5-PgZ2V1ShWg7guHX5woxQ let mut seed = LocalBufMut::with_cap(64);
+I3fvNCVJUSbF1W72a8G1TQ seed.put_slice(b"reuse me: this payload outlives the inline slot");
+E5Fl_5HVh5B2Ch7KiMNmsg let frozen = seed.freeze();
+pVVRhGgRE6PoQ8ZbQWg2-Q let view = LocalBuf::slice(&frozen, ..4);
+oRJoGAVp0AfboRSslLicwg let frozen = frozen.try_into_mut().unwrap_err();
+QemyQypXjaYq4yL5z1640Q drop(view);
+zRbQ0j7Zk6jr2E0H3SDDRg let mut again = frozen.try_into_mut().unwrap();
+QgWgXXw3LeLRSvfC7h6C3A again.clear();
+SBhFVubx333l-7jmTP26FA again.put_slice(b"rewritten");
+tFFqU9N2eUh_9ZsP213HCw assert_eq!(again.as_slice(), b"rewritten");
+jw6eR9ejF52Yxo6ipji2-Q // Page-block pool. Smallest suitable tier e ek block lea, shard read le fill karu copy-free freeze;
+dHuVdSNgLvrrdaxIfPYLjQ // Frozen view drop eile block wapas, idle page-block region next trim ma unmap.
+u9LEkG3wous1QVNMEdmq5Q let pool = BufPool::with_cfg(PoolCfg::new().with_idle_tick_min(1));
+41WtIpP3jzzm7paY81Af7g let block: PooledBuf = pool.alloc_for(2048).expect("a 2 KB block fits");
+-hT2gv-sxRFxzUcpzRDNUw assert_eq!(block.class(), SizeClass::K2);
+52ZYaG469Yjflg1FzXBbUw assert_eq!(pool.live_block_cnt(SizeClass::K2), 1);
+QWwPWGcfCyEhi8U0sMbvcA let mut stream = FragRead::new(b"pooled block", 3);
+syasnq-DbqhU4gWzGCwydA let win = block.slice_mut(0..12);
+r2V9CNx629OuJUnWZOzaiw let (res, win) = block_on(stream.read_exact(win));
+RnxEJyd2_PTP_KfrMeaJ-Q res.unwrap();
+Gjd9f0NvdLmpVSw0nk-5Nw let block = win.into_inner();
+Mzen4k7N8V4wwoFbMFnfsA let frozen = block.freeze();
+qn7zgMfSzbslnvAxRHFeJA assert_eq!(frozen.as_slice(), b"pooled block");
+52ZYaG469Yjflg1FzXBbUw assert_eq!(pool.live_block_cnt(SizeClass::K2), 1);
+DEJWrY5naOvvIfcjt9M8Tg drop(frozen);
+LnaWm_ecpEUMSfczESksUA assert_eq!(pool.live_block_cnt(SizeClass::K2), 0);
+B9cEJHYPI7VI_4VNxiBTHg let reclaimed = pool.trim_idle_rss(1);
+VvjpkpRrtT0czy8jYC-ImQ assert_eq!(reclaimed, 1);
+KCBeNcs6z-y_1FV3V27xaA assert_eq!(pool.live_arena_cnt(SizeClass::K2), 0);
+YpSCLrsz1jOdiiC-QBiKsQ println!("pool reclaimed {reclaimed} idle arena");
+TtTy9CV-Y6Y8jfpxXesWZw // Leasing-style combinator. `read_exact` shard source fill karata, `write_all` shard destination drain karata,
+ffdIxF1wzA4sEGeqE5nW2Q // `copy_managed_pooled` e managed reader ke window e same pooled block se flow karata.
+Cp9kYjb8_o5gXUEvXGxFgQ let payload = b"fragmented rental transport";
+wxIFhYdGJUire2SZEGUJtA let mut src = FragRead::new(payload, 3);
+tFGjz4T4ZVzIsZKxkxyBFw let (res, out) = block_on(src.read_exact(LocalBufMut::with_cap(payload.len())));
+RnxEJyd2_PTP_KfrMeaJ-Q res.unwrap();
+PwjXq9wgXsvFNTOK6a82wQ assert_eq!(out.as_slice(), payload);
+35asuYcfHqUdRhhW6RiLLw let mut sink = FragSink::new(4);
+oNwECgehVWzJV2jrqrRBCA let (res, back) = block_on(sink.write_all(out.freeze()));
+RnxEJyd2_PTP_KfrMeaJ-Q res.unwrap();
+aQd8BUGrFWW3hfSoedvEFQ assert_eq!(sink.out.as_slice(), payload);
+SLnliXOTaZlKwLNcK_SUSQ assert_eq!(back.as_slice(), payload);
+S-4jLkvh4QqfcSawmLxhkA let mut reader = FragReader::new(payload, 5);
+35asuYcfHqUdRhhW6RiLLw let mut sink = FragSink::new(4);
+0gjR3nDR6egSMYC9iIA7YQ let pool = BufPool::new();
+xlR9z7Y5a5c8UoAK5JrlZg let total = block_on(copy_managed_pooled(&mut reader, &mut sink, &pool)).unwrap();
+y13FFGBtK0Em2x_BcEQ_0Q assert_eq!(total, payload.len() as u64);
+aQd8BUGrFWW3hfSoedvEFQ assert_eq!(sink.out.as_slice(), payload);
+8V93Kv5Dl-CpXjqlzbUPUg assert_eq!(pool.live_block_cnt(SizeClass::K1), 0);
+pGQ_xO72u7uw1nCHh7zLzQ println!("copied {total} byte through a pooled block");
+j9puHgaNvpb1sY_XsgqlVw ```
+LiakJBkZXl0bRG1Uz_W8jw Complete runnable demo e dekhie [examples/buf_basic.rs](https://atomgit.com/net3/hio/blob/main/buf/examples/buf_basic.rs).
+chuYXfB1PfdE_QTkVw4REw # ଇଣ୍ଟରଫେସ୍
+1l9ETxPjRX2ylbgAt1lf8g # ଅଲାଇନ୍ଡ୍ ସ୍ଟୋରେଜ୍
+TXPFEJBb3cn9rb-beoLaJQ `AlignedBuf` ର ଆରମ୍ଭ ପତ୍ରାବଲୀ `ALIGN_4K` (4096 ବାଇଟ୍) ଅନୁଯାୟୀ ଅଲାଇନ୍ଡ୍, ଗଠନ 24 ବାଇଟ୍ ଅସ୍ତିତ୍ୱ ରଖେ, ସିଧାସଳଖ ରିଡ୍-ରାଇଟ୍ ପାଇଁ; ଏହା ସମ୍ପୂର୍ଣ୍ଣ ବ୍ଲକ୍ ଆଲୋକେସନ୍ ଏକାକୀ ଦେଖିରଖେ, ଦ୍ରୌତଠାକୁ ଘୁଞ୍ଚାଇ ହୁଏ, କିନ୍ତୁ ଲେଖାଯିବାଯୋଗ୍ୟ ବାଇଟ୍ ସେୟାର୍ କରେ ନାହିଁ।
+0KbGUfSh1aQxtVjUsmrMCg `try_with_cap` / `with_cap`: `cap` ବାଇଟ୍ ଆଲୋକେସନ୍ କରେ, ଦୃଷ୍ଟାତ୍ମକ ଦୈର୍ଘ୍ୟ ଶୂନ୍ୟ; ଲେଆଉଟ୍ ଅଭିବ୍ୟକ୍ତ କରିପାରିଲେ ନାହିଁ ବେଳେ ପ୍ରଥମଟି `BufError::CapOverflow` ଫେରାଏ, ଦ୍ୱିତୀୟଟି ସିଧା ପ୍ୟାଣିକ୍ କରେ।
+iPTKxvWMCrprvV1tTo65ag `with_zeroed`: `cap` ବାଇଟ୍ ଆଲୋକେସନ୍ କରି ଶୂନ୍ୟ ଆରମ୍ଭ କରେ, ଦୃଷ୍ଟାତ୍ମକ ଦୈର୍ଘ୍ୟ ଧାରଣ ସହ ସମାନ।
+ifcMlWi12-f5EQlvSxGZpQ `from_slice`: ଆଲୋକେସନ୍ କରି `src` କପି କରେ, ଦୃଷ୍ଟାତ୍ମକ ଦୈର୍ଘ୍ୟ ସ୍ଲାଇସ୍ ଦୈର୍ଘ୍ୟ ସହ ସମାନ।
+qSFvWv82CQY9UliDnIG2EA `cap` / `len` / `is_empty`: ଧାରଣ, ଦୃଷ୍ଟାତ୍ମକ ଦୈର୍ଘ୍ୟ ଓ ଶୂନ୍ୟ ପରୀକ୍ଷା।
+skiHAWHsv-zozgiiJA4Ddg `as_ptr` / `as_mut_ptr` / `as_slice` / `as_mut_slice`: ପ୍ରଥମ ବାଇଟ୍ ପତ୍ରାବଲୀ ଏବଂ ଦୃଷ୍ଟାତ୍ମକ ଆଗଭାଗ।
+oXcpLWog-QAMh_6ODAHauQ `clear` / `truncate` / `set_len`: ସମସ୍ତ ବାଇଟ୍ ଲୁଚାଇବା, କାଟିବା, ଦୃଷ୍ଟାତ୍ମକ ଦୈର୍ଘ୍ୟ ସେଟ୍; `set_len` `unsafe` ଅଟେ, ଧାରଣ ଅତିକ୍ରମ କଲେ ଧାରଣ ପର୍ଯ୍ୟନ୍ତ କାଟି ହୁଏ।
+uXoQ2HNQUKQvoXva_bI1Ew ଖାଲି ମୂଲ୍ୟ `ALIGN_4K` ପତ୍ରାବଲୀ ବିଶିଷ୍ଟ ଲଙ୍ଘନ ପଏଣ୍ଟର ବ୍ୟବହାର କରେ, ଶୂନ୍ୟ ଦୈର୍ଘ୍ୟ ସ୍ଲାଇସ୍ ଆଉବୁ ବୈଧ; `Deref`, `AsRef` ଏବଂ `AsMut` ସମସ୍ତେ ଦୃଷ୍ଟାତ୍ମକ ଆଗଭାଗକୁ ଇତ୍ସେଷ୍ଟ କରନ୍ତି। `IoBuf` ଟୋକେନ୍ ହେଉଛି ପତ୍ରାବଲୀ, ଧାରଣ ଏବଂ ଦୈର୍ଘ୍ୟ, `IoBufMut` ଅତିରିକ୍ତ ଭାବେ ସମ୍ପୂର୍ଣ୍ଣ ଧାରଣ କର୍ଣେଲକୁ ଦିଏ।
+ejBAoDP_r1mbjKR6ZFTfGg # କମ୍ପାକ୍ଟ ଭ୍ୟୁ
+6oABlLAbg-R1ZKEgtS6L5w `Slice<B>` underlying buffer ke upar `start..end` store karata, dui offset `u32` ma pack, `Slice<Vec<u8>>` 64-bit target e exactly 32 bytes, 32-bit target e 20 bytes, re-split ma allocation ebi.
+MeGT-S4c0EBfc8iPPFZ9pQ `Slice::new` / `new_mut`: ଯଥାକ୍ରମେ ଆରମ୍ଭିତ ଆଗଭାଗ ଓ ଲେଖାଯିବାଯୋଗ୍ୟ ଧାରଣ ଅନୁଯାୟୀ ପରିସର ପରୀକ୍ଷା କରେ; ସୀମା ଅତିକ୍ରମରେ `BufError::SliceOutOfBound` ଫେରାଏ, ଅନ୍ତିମ ଅଫ୍ସେଟ୍ `u32` ରେ ଫିଟ୍ ନ ହେଲେ `CapOverflow` ଫେରାଏ।
+-IiENwlehnIX29xC1dINgw `into_inner` / `as_inner` / `as_inner_mut`: ମଳିକି ଫେରାଇ ନେବା କିମ୍ବା ଉଦ୍ଧୃତ, ପଛ ଧରା ଦୁଇଟି ଭ୍ୟୁରୁ ବାହାରେ।
+xv3GlyXbQBl5Lhn7ohoLqA `start` / `end` / `range`: ଭ୍ୟୁର ତଳସ୍ତର ବଫର ଭିତରେ ପରମ ଅଫ୍ସେଟ୍।
+R1iJbVlNPHOS1pVBKWfwlg `flatten`: do-layer view e ek layer ma merge karata, offset outermost buffer ke relative.
+00ugPmMMcpdzA_VEH8hG5A `IoBufExt::try_slice` / `slice`: ପ୍ରତ୍ୟେକ ପଢ଼ିବାର ବଫର ପାଇଁ ଭ୍ୟୁ କାଟି ଦିଏ, `slice` ସୀମା ଅତିକ୍ରମରେ ପ୍ୟାଣିକ୍ କରେ।
+hscJoMzTy16RjXfizmLM9g `IoBufMutExt::try_slice_mut` / `slice_mut`: ପ୍ରତ୍ୟେକ ଲେଖାଯିବାର ବଫର ପାଇଁ ଲେଖାଯିବାଯୋଗ୍ୟ ଭ୍ୟୁ କାଟି ଦିଏ।
+Yr9uMH9aWrQcM7RU1qNShQ `Slice` `IoBuf`, `IoBufMut` ଏବଂ `SetLen` ଚାଲାଇରେ: ବିଚ୍ଛିନ୍ନକରଣରେ ତଳସ୍ତର ପତ୍ରାବଲୀକୁ ଦୃଷ୍ଟାତ୍ମକ ଆରମ୍ଭକୁ ଅଗ୍ରସ୍ଥାନ ଦିଏ, ଟୋକେନ୍ ସମ୍ପୂର୍ଣ୍ଣ ବ୍ଲକ୍ ଆଲୋକେସନ୍ ଦେଖିରଖେ, ପୁନଃସ୍ଥାପନରେ ଟୋକେନ ଅନୁଯାୟୀ ସେହି ଭ୍ୟୁ ପୁନଃନିର୍ମିତ ହୁଏ।
+CQWpWtL-ovekUj0V0OLyYw # ଦ୍ୱି-ସେଗମେଣ୍ଟ ଭେକ୍ଟର
+fjtAC6AdvqYGmLgMDHzNZA `IoPair<A, B>` ହେଉଛି ଦୁଇଟି ବଫରର ଦ୍ୱିତୀୟ ପ୍ରକାର, ଫିଲ୍ଡଗୁଡ଼ିକ ସ୍ପଷ୍ଟ, ଏକ ବାର କଲରେ ଦୁଇଟି ସେଗମେଣ୍ଟ ଦାଖଲ।
+YHiwWZMlDRd0hFwEnzUAhA `new` / `into_inner`: ଅବରାପ ଏବଂ ଦୁଇଟି ମଳିକି ଫେରାଇ ନେବା।
+hxLmU5obGSGoi1z_VqyzzA `IoVecBuf`: `vec_len` ସର୍ବଦା 2, `total_len` ଦୁଇଟି ଆରମ୍ଭିତ ଦୈର୍ଘ୍ୟର ସମଷ୍ଟି, `into_raw_vec` ସର୍ବାଧିକ ଦୁଇଟି ଏଣ୍ଟ୍ରି ଲେଖେ।
+R8SPEUIO3kYoZ6gGqW8opw `IoVecBufMut`: `total_cap` ଦୁଇଟି ଧାରଣର ସମଷ୍ଟି, `into_raw_mut_vec` ସର୍ବାଧିକ ଦୁଇଟି ଲେଖାଯିବାଯୋଗ୍ୟ ଏଣ୍ଟ୍ରି ଲେଖେ, `set_vec_len` ପ୍ରଥମ ସେଗମେଣ୍ଟ ପୂର୍ଣ୍ଣ କରି ପରେ ଦ୍ୱିତୀୟ ସେଗମେଣ୍ଟ ଆଲୋକେସନ୍ କରେ।
+0rAhvUGS9ZYxv3KEcxLUqw ପ୍ରଥମ ବଫର ବିଚ୍ଛିନ୍ନକରଣ ପରେ ପ୍ରଥମେ ଗାର୍ଡ ଟୋକେନ୍ ଦେଖିରଖେ, ଦ୍ୱିତୀୟ ବିଚ୍ଛିନ୍ନକରଣରେ ପ୍ୟାଣିକ୍ ହେଲେ ଗାର୍ଡ ପ୍ରଥମକୁ ପୁନଃସ୍ଥାପନ କରେ, ନେତୁତା କିମ୍ବା ଦ୍ୱିତୀୟ ମୁକ୍ତି ନହୁଏ।
+XqxMgPaqfu5kHqElM1adyw # ଲୋକାଲ୍ ମଳିକି
+po1Yrjh1EqsO4ZmjJQ4ikg `LocalBuf` ଏବଂ `LocalBufMut` କେବଳ ଗୋଟିଏ କୋର୍ କୁ ଅବଶ୍ଛିପ୍ତ, ରେଫରେନ୍ସ ଗଣନା `Cell<u32>` ରେ, ପ୍ରକାରଟି ନିମନ୍ତେ ଚିହ୍ନଟ: ଏହା `Send` ମଧ୍ୟା ନାହିଁ, `Sync` ମଧ୍ୟା ନାହିଁ।
+Uhv5CEQc7mY5lkCNNc5OBw `LocalBuf` ର ତିନି ପ୍ରକାରର ସ୍ଟୋରେଜ୍ ଉପାୟ ଅଛି: `INLINE_CAP` (୨୩ ବାଇଟ୍) ଠାରୁ କମ୍ ପେଲୋଡ୍ ମୂଲ୍ୟ ଭିତରେ ରହେ; ଷ୍ଟାଟିକ୍ ପେଲୋଡ୍ `&'static [u8]` ଦ୍ୱାରା ବ୍ୟବହୃତ ହୁଏ; ଅଧିକ ବଡ଼ ପେଲୋଡ୍ ଶେୟାରଡ୍ ବ୍ଲକ୍‌ରେ ରହେ। ଶେୟାରଡ୍ ବ୍ଲକ୍ ଦୁଇ ପ୍ରକାରର ହେଡ୍ ଥାଏ: ସାଧାରଣ ବ୍ଲକ୍ ୧୬ ବାଇଟ୍ `RcShared` ଏବଂ ପେଲୋଡ୍‌କୁ ଗୋଟିଏ ଆଲୋକେସନ୍‌ରେ ରଖେ, ଅଲଗା ହେଡ୍ `DetachedShared` ଆଲଗା ଭାବେ ଆଲୋକେଟ୍ ହୁଏ ଏବଂ ସଂକ୍ରାନ୍ତ ଆକାରର ଏକ ରଘ୍ ବ୍ଲକ୍‌କୁ ସୂଚିତ କରେ। କେବଳ `LocalBuf` `Clone` ଅବଲମ୍ବନ କରେ: ଇନଲାଇନ୍ ପେଲୋଡ୍ ବାଇଟ୍-ଦ୍ୱାରା-ବାଇଟ୍ କପି ହୁଏ, ଷ୍ଟାଟିକ୍ ପେଲୋଡ୍ ଶେୟାର୍ ହୁଏ, ଶେୟାରଡ୍ ବ୍ଲକ୍‌ର ପ୍ରତିଲିପି ଗୋଟିଏ ବଢ଼େ।
+y-BzNaxcgODHUwDX27CG8g `LocalBuf` `Deref<Target = [u8]>` ଏବଂ `AsRef<[u8]>` ଅବଲମ୍ବନ କରେ, `LocalBufMut` ଆହୁରି `DerefMut` ଏବଂ `AsMut<[u8]>` ଅବଲମ୍ବନ କରେ।
+76nZyNyXI3bMgG8jMIQAjQ `INLINE_CAP`: ଇନଲାଇନ୍ ପେଲୋଡ୍‌ର ସର୍ବାଧିକ ସୀମା, ଧ୍ରୁବ ୨୩।
+rRizPo4I1dcdkf7g8EBl9w `new` / `from_static`: ଖାଲି ମୂଲ୍ୟ ଆଲୋକେସନ୍ ନାହିଁ, ସ୍ଥିର ଲୋଡ୍ କପି ନାହିଁ।
+2V_ACGpGeA7gkaMnlYbKFA `copy_from_slice`: ପେଲୋଡ୍‌କୁ ଇନଲାଇନ୍ ମୂଲ୍ୟ କିମ୍ବା ସାଧାରଣ ସାମୁହାଁ ବ୍ଲକ୍‌ରେ କପି କରେ।
+G5rrPgnjUCSqXjhi0e6S6Q `from_vec`: `INLINE_CAP` ଆଗୁଆ ପେଲୋଡ୍ ଇନଲାଇନ୍ କପି ହୁଏ; ବୃହତ୍ତର ପେଲୋଡ୍ `Vec` ର ହିଆପ୍ ଅଲୋକେସନ୍‌କୁ ସିଧାସଳଖ ହସ୍ତାନ୍ତର କରେ, କପି କିମ୍ବା ପୁନଃ-ଅଲୋକେସନ୍ ନାହିଁ; ଖାଲି ଭେକ୍ଟର ସାଧାରଣ କପି ଭାବେ ଧରି ନିଜେ ମୁକ୍ତ ହୁଏ।
+8BBsIgIYwYhSGwRP7bVL0A `len` / `is_empty` / `as_slice`: ଦୃଷ୍ଟାତ୍ମକ ବାଇଟ୍।
+059C-3kGELZGGnaJw4IhYw `slice`: ଇନଲାଇନ୍ ଲୋଡ୍ ନୂତନ ଇନଲାଇନ୍ ମୂଲ୍ୟରେ କପି ହୁଏ; ସ୍ଥିର ଓ ସେୟାର୍ଡ୍ ବ୍ଲକ୍ ଜିରୋ-କପି ସେୟାର୍ଡ୍, ସେୟାର୍ଡ୍ ବ୍ଲକ୍ ପ୍ରଥମେ ଏକ ବର୍ଦ୍ଧିତ ଫଳରେ ପଏଣ୍ଟର ଅଗ୍ରସ୍ଥାନ।
+FwawxNg9K8hKcaXDMba8Hw `split_to` / `split_off`: ନିର୍ଦ୍ଧିଷ୍ଟ ସ୍ଥାନରେ ଦୃଷ୍ଟାତ୍ମକ ବାଇଟ୍ ଦୁଇରେ ବିଭକ୍ତ, ସେୟାର୍ଡ୍ ବ୍ଲକ୍ କେବଳ ରେଫରେନ୍ସ ବର୍ଦ୍ଧିତ ଓ ପଏଣ୍ଟର ସ୍ଥାନାନ୍ତର, ଇନଲାଇନ୍ ଲୋଡ୍ ସ୍ଥାନରେ କପି।
+mVMy0onX-QX311A54zqPfA `try_into_mut`: କେବଳ ପେଲୋଡ୍ ସାଧାରଣ ସାମୁହାଁ ବ୍ଲକ୍ କିମ୍ବା ବିଚ୍ଛିନ୍ନ ହେଡର୍ ବ୍ଲକ୍ ଏବଂ `ref_cnt == 1` ହେଲେ ସଫଳ ହୁଏ; ଇନଲାଇନ୍, ଇତରସ୍ଥାୟୀ, ଅନ୍ୟ ମାଲିକ ଅଛି, ଏବଂ ପୁଲ୍‌କୃତ ବ୍ଲକ୍ ସମସ୍ତେ ଯେମିତି ଅଛି ସେମିତି ଫେରାଯାଏ। ବିଚ୍ଛିନ୍ନ ହେଡର୍ ବ୍ଲକ୍ ଏକସାରେ ହେଡର୍‌ଠାରୁ ବିଚ୍ଛିନ୍ନ ହୁଏ, ମୂଳ ମୂଳଦିଆ ଓ କ୍ଷମତାରେ ହେଡର୍‌ହୀନ୍ ଲେଖନୀୟ ବଫର ଭାବେ ପୁନରୁଦ୍ଧାରିତ ହୁଏ। ସଫଳତା ସମୟରେ `len > 0` ହେଲେ `ptr` ରୁ ବ୍ଲକ୍ ମଧ୍ୟ ପର୍ଯ୍ୟନ୍ତ ଲେଖନୀୟ, `len == 0` ହେଲେ ପ୍ରୀଫିକ୍ସ ସିଧାସଳଖ ପୁନଃପ୍ରାପ୍ତ ହୁଏ।
+j1ixPPM-iah6Pkfr02j9SA `LocalBuf` ର `IoBuf::into_raw` ଖାଲି ନଥିବା ଇନଲାଇନ୍ ଲୋଡ୍ ପ୍ରଥମେ ସେୟାର୍ଡ୍ ବ୍ଲକ୍କୁ ଉଠାଏ, ଟୋକେନ୍ ଖସାଇଲେ କର୍ଣେଲକୁ ଦିଆଯାଇଥି
+mck8SM6WMCiw37WCL7WdcA `LocalBufMut` ର କୌଣସି ଇନଲାଇନ୍ ପଥ ନାହିଁ, `Clone` ମଧ୍ୟ ଅବଲମ୍ବନ କରେ ନାହିଁ: `cap > 0` ହେଲେ `with_cap` ସିଧାସଳଖ ଏକକ `cap` ବାଇଟ୍ ହେଡର୍‌ହୀନ୍ କ୍ରୁଡ୍ ବ୍ଲକ୍ ଅଲୋକେଟ୍ କରେ, କୌଣସି ହେଡର୍ ନାହିଁ, ତେଣୁ 4 KiB ଅନୁରୋଧ ସଠିକ୍ ଭାବେ ଅଲୋକେଟରର 4 KiB ଆକାର ଶ୍ରେଣୀ ପଡ଼େ; `cap == 0` ହେଲେ `new` ଭଳି କିଛି ଅଲୋକେଟ୍ ନୁହେଁ। ଏକାଧିକୀକୃତ ବିନଷ୍ଟି କ୍ରୁଡ୍ ବ୍ଲକ୍‌କୁ ସିଧାସଳଖ ମୁକ୍ତ କରେ।
+N-357ZUco1EaB_KyRwR1dQ `new` / `with_cap` / `with_shared_cap`: ଖାଲି ମୂଲ୍ୟ ସୃଷ୍ଟି, ଠିକ୍ `cap` ବାଇଟ୍‌ର ରଘ୍ ବ୍ଲକ୍ ଆଲୋକେଟ୍, କିମ୍ବା ଏକାଠିରେ ଶେୟାରଡ୍ ହେଡ୍ ଓ ପେଲୋଡ୍ ଆଲୋକେଟ୍ କରି ପରବର୍ତ୍ତୀ `freeze` କୁ ସିଧାସଳଖ ହସ୍ତାନ୍ତର କରିବା ପାଇଁ।
+DfEwzPX4Lo1PICz-QANKlw `len` / `cap` / `is_empty` / `remaining_mut`: ଦୃଷ୍ଟାତ୍ମକ ଦୈର୍ଘ୍ୟ, ଧାରଣ, ଶୂନ୍ୟ ପରୀକ୍ଷା ଓ ବାକି ଲେଖାଯିବାଯୋଗ୍ୟ।
+lh7a_UWFIGVOzUIucvozxA `as_slice` / `as_mut_slice` / `truncate` / `set_len`: ଦୃଷ୍ଟାତ୍ମକ ବାଇଟ୍ ରିଡ୍-ରାଇଟ୍ ଓ ଦୈର୍ଘ୍ୟ ସେଟ୍, `set_len` `unsafe` ଅଟେ।
+gKCcTZBoPD3D35qFFAo8Ng `clear`: ସମସ୍ତ ବାଇଟ୍ ଲୁଚାଏ, ଏବଂ ଏହା ଏକମାତ୍ର ମାଲିକ ହେଲେ ବ୍ଲକ୍ ମୂଳରେ ଖାଲି ହୋଇ ଥିବା ପ୍ରୀଫିକ୍ସ କ୍ଷମତାରେ ଯୋଡ଼ିଦିଏ; ବିଚ୍ଛିନ୍ନ ହେଡର୍ ବ୍ଲକ୍ ଏକସାରେ ହେଡର୍‌ଠାରୁ ବିଚ୍ଛିନ୍ନ ହୁଏ, ହେଡର୍‌ହୀନ୍ ଅବସ୍ଥାକୁ ଫେରେ।
+Tg-S5HA6BKI0srpVg56ZMA `reserve`: ବାକି କ୍ଷମତା ପର୍ଯ୍ୟାପ୍ତ ହେଲେ ଅଲୋକେସନ୍ ନାହିଁ; ଏକମାତ୍ର ମାଲିକ ଏବଂ ପୂର୍ଣ୍ଣ ବ୍ଲକ୍ ପର୍ଯ୍ୟାପ୍ତ ହେଲେ ପ୍ରୀଫିକ୍ସକୁ ବ୍ଲକ୍ ମୂଳକୁ ଫେରାଇ ପ୍ରୀଫିକ୍ସ ପୁନଃପ୍ରାପ୍ତ କରେ; ନଚାହିଁ ନୂଆ କ୍ରୁଡ୍ ବ୍ଲକ୍ ଅଲୋକେଟ୍ କରେ, କ୍ଷମତା `len + additional`, `GROW_MIN` (64) ଏବଂ ପୁରୁଣା କ୍ଷମତାର ଦ୶ିଗୁଣ - ତିନି ମଧ୍ୟରୁ ସର୍ବୃହତ୍ ନିଏ, ତା'ପରେ ପ୍ରୀଫିକ୍ସ କପି କରେ।
+clh7OPfXqPXkAJlmHVHa6Q `put_slice` / `put_u8`: ପ୍ରଥମେ ସ୍ଥାନ ନିଶ୍ଚିତ କରି ପରେ ଯୋଡ଼ି।
+8O43uOl9ZYTZgnDMiXoO2Q `split_to_frozen` / `freeze`: ପ୍ରଥମ `at` ବାଇଟ୍ କିମ୍ବା ସମ୍ପୂର୍ଣ୍ଣ ଅଂଶକୁ ପଢ଼ିବା-ମାତ୍ର `LocalBuf` ଭାବେ ଝାଳିଏ, ଲେଖନୀୟ ମୂଲ୍ୟ ସହ ସମାନ ବ୍ଲକ୍ ସେୟାର୍ କରେ ଓ ପରିସଂଖ୍ୟା ଅସମ୍ପାଦକ; ହେଡର୍‌ହୀନ୍ ବ୍ଲକ୍ ପ୍ରଥମ ସେୟାର୍ ସମୟରେ ବିଚ୍ଛିନ୍ନ ହେଡର୍ ଯୋଡ଼ାଯାଏ, `freeze` `INLINE_CAP` ଆଗୁଆ ପେଲୋଡ୍ ପାଇଁ ଇନଲାଇନ୍ କପିରେ ବଦଳାଇ କ୍ରୁଡ୍ ବ୍ଲକ୍ ମୁକ୍ତ କରେ।
+thynktiyXeVdMRONUp5faA `LocalMutRaw` କର୍ଣେଲକୁ ଦିଆଯାଉଥିବା ଟୋକେନ୍; `LocalBufMut` ର `into_raw` ଏହାର ଦୃଷ୍ଟାତ୍ମକ ଆଗଭାଗ ଦିଏ, `into_raw_mut` ସମ୍ପୂର୍ଣ୍ଣ ଧାରଣ ଦିଏ।
+aHRXTSnk5QgpQuBPLF8kZw # Page size aru alignment
+hpVN9ss8k-5ljLJAhOvSEA `ALIGN_4K` (4096) sirf direct I/O ke minimum alignment, kernel base page se barabar ebi: Apple Silicon ke base page 16 KiB, kuch arm64 Linux e 64 KiB. `PageArena` ke mapping length, `discard_range` ke reclaim span aru backend ke `F_NOCACHE`/direct-write offset sab base page ma calculate hote.
+90OkjziEpjwpJFudkKW-iw `page_byte`: current process ke base page, Unix e `sysconf(_SC_PAGESIZE)` le resolve; `feature = "std"` ma `OnceLock` e sirf ek baar cache, `no_std + alloc` build e query prate, `OnceLock` nahi; Windows, Miri aru bare-metal e `ALIGN_4K` ma fallback.
+ZgMzYflj3y5bymOIzx0RVw `io_align`: `ALIGN_4K.max(page_byte())`, direct I/O aru descriptor-level no-cache transfer ehi granularity unified use karati.
+CQVGhipulZc51C4qfDcfDw `page_round_up` / `page_round_down`: length ni upar/niche whole base page ma round; round-up overflow ma `usize::MAX` ma saturate, allocation lag eile layout check se reject.
+OH4E6uyFHRjjZhs9OmnQjQ `PageArena`: `try_new` capacity ni upar whole base page ma round karata, `len` hamesha base page ke integer multiple; `discard_range` sirf andar whole base page ma shrink karata, cross-page range e surviving sub-page data ni nuksan nahi.
+WStAm_ubq8sIP2oB1miA0Q # ପେଜ୍-ବ୍ଲକ୍ ପୁଲ୍
+qS0VLlNrEWjpKS8Dm1j-uA `SizeClass` ହେଉଛି ପାଞ୍ଚ ଡାଗର ବ୍ଲକ୍ ଆକାର, `CLASS_CNT` 5 ଅଟେ।
+IHaApBKvEK_fHy9NneYqog `K1` / `K2` / `K4` / `K16` / `K64`: `block_size` ଯଥାକ୍ରମେ 1, 2, 4, 16 ଓ 64 KB।
+qbkplLSeeZWgCpgV-iUMiQ `block_per_arena`: ପ୍ରଥମ ତିନି ଡାଗର ପ୍ରତି ପେଜ୍-ବ୍ଲକ୍ ଅରେନାରେ 64 ବ୍ଲକ୍, `K16` ରେ 32 ବ୍ଲକ୍, `K64` ରେ 16 ବ୍ଲକ୍।
+NmQrIETJD4934Jk-A_6W-Q `arena_byte_len`: ବ୍ଲକ୍ ଆକାର ଗୁଣ ବ୍ଲକ୍ ସଂଖ୍ୟା, ସର୍ବଦା 4KB ର ପୂର୍ଣ୍ଣ ଗୁଣିତକ।
+AaYFspzrby3fvltxzjNjcQ `for_size`: ସେହି ଆକାରକୁ ଧରିପାରିବାରେ ସର୍ବନିମ୍ନ ଡାଗର, ଶୂନ୍ୟ କିମ୍ବା 64 KB ଅତିକ୍ରମରେ `None` ଫେରାଏ।
+wJMnvvwNPet7-jLJyS_JLA `PoolCfg` ପୁନଃପ୍ରାପ୍ତି ଷ୍ଟ୍ରାଟେଜି ବର୍ଣ୍ଣନା କରେ, `new` ମୂଳ ଅବସ୍ଥାରେ ପେଜ୍-ବ୍ଲକ୍ ଅରେନା ରଖେ ନାହିଁ, ଦୁଇଟି ଲାଗାତର ନିଷ୍କ୍ରିୟ ଟିକ୍ ପରେ ପୁନଃପ୍ରାପ୍ତ କରେ।
+Lyn9nLHisew3wdSHv9eOQg `with_min_keep_arena` / `min_keep_arena`: ପ୍ରତି ଡାଗର ନିଷ୍କ୍ରିୟ ଅବସ୍ଥାରେ କମ୍‌ରେ ରଖାଯିବା ଉଚିତ୍ ଅରେନା ସଂଖ୍ୟା।
+PiMLHnfYGYiKPgWBxvUi7Q `with_idle_tick_min` / `idle_tick_min`: ପୁନଃପ୍ରାପ୍ତି ଅନୁମୋଦିତ ହେବା ପୂର୍ବରୁ କତେ ଲାଗାତର ନିଷ୍କ୍ରିୟ ଟିକ୍।
+3fITQLDW4CAxx8BfeCtYDw `BufPool` ଏକକ କର୍ଣ୍ଣ ଭିତରେ ପାଞ୍ଚ ଶ୍ରେଣୀର ପେଜ୍ ବ୍ଲକ୍ ଅଞ୍ଚଳ ଧାରଣ କରେ, ପ୍ରତ୍ୟେକ ପେଜ୍ ବ୍ଲକ୍ ଅଞ୍ଚଳ କର୍ଣ୍ଣେଲ୍‌ରୁ ସିଧାସଳଖ ମ୍ୟାପ୍ ହୁଏ, ବ୍ଲକ୍ ଅବସ୍ଥା `u64` ବିଟମ୍ୟାପରେ ସଙ୍କୋଚିତ: ପ୍ରଥମ 64 ପେଜ୍ ବ୍ଲକ୍ ଅଞ୍ଚଳର ଉପଲବ୍ଧ ବିଟ୍ ବକେଟ୍ ଉପରେ ଇନଲାଇନ୍, ଅଧିକଗୁଡ଼ିକ ପୂରକ ବିଟମ୍ୟାପରେ। ଅଲୋକେସନ୍ ଓ ପ୍ରତ୍ୟାହାରଣ ଇନଲାଇନ୍ ଗରମ୍ ପଥ; ପ୍ରତ୍ୟାହାରଣ ସମୟରେ କେବଳ ପେଜ୍ ବ୍ଲକ୍ ଅଞ୍ଚଳ ସମ୍ପୂର୍ଣ୍ଣ ପୂର୍ଣ୍ଣରୁ ଖାଲି ବ୍ଲକ୍ ଥିବାକୁ ବଦଳିଲେ ଉପଲବ୍ଧ ବିଟ୍ ଲେଖାଯାଏ, ଅନ୍ୟ ସମସ୍ତ ସ୍ଥିତିରେ ବିଟମ୍ୟାପକୁ ଛୁଆଯାଏ ନାହିଁ। ବକେଟ୍ ଅବସ୍ଥା `UnsafeCell` ଭିତରେ, ପ୍ରତ୍ୟେକ ସଂକ୍ରମଣ କେବଳ ସମାନ ଆହ୍ୱାନ ଭିତରେ ଥରେ ଏକାଧିକୀକୃତ ଉଧାର ନେଇ ତୁରନ୍ତ ସମାପ୍ତ କରେ, ତେଣୁ କୌଣସି ଉଧାର ଟକ୍କର ହୁଏ ନାହିଁ, ମଧ୍ୟମ `RefCell` ର ନୈମିତିକ ଯାଞ୍ଚ ମଧ୍ୟ ନାହିଁ; `handle_cnt` ସ୍ଟ୍ରକ୍ଟରର ପ୍ରଥମ କ୍ଷେତ୍ର ଭାବେ ରଖାଯାଏ, `Rc` ଗଣନା ଓ ପ୍ରଥମ ବକେଟ୍‌ର ଗରମ୍ କ୍ଷେତ୍ରଗୁଡ଼ିକ ସହ ପ୍ରଥମ କ୍ୟାଶ୍ ଲାଇନ୍ ସେୟାର୍ କରେ, ପ୍ରତ୍ୟାହାରଣ ପଥ ପ୍ରଥମେ ଏହା ପଢ଼େ, ତା'ପରେ ନିଷ୍ପତ୍ତି କରେ ଖାଲି ଅବସ୍ଥାକୁ ଛୁଇଁବ କି ନାହିଁ।
+BtJGKXMT9SpKDD6b8jGGWg `new` / `with_cfg` / `cfg`: ପୁଲ୍ ସୃଷ୍ଟି କରି ଷ୍ଟ୍ରାଟେଜି ପଢ଼ିବା କିମ୍ବା ସେଟ୍।
+AKGSp4N_Xf3X3cuS6Id5Tw `alloc` / `alloc_for`: ନିର୍ଦ୍ଧିଷ୍ଟ ଡାଗର କିମ୍ବା ସର୍ବନିମ୍ନ ଯୋଗ୍ୟ ଆକାରର ବ୍ଲକ୍ ଦେବା, ପଛଟି ଶୂନ୍ୟ ଓ ଅଧିକ ଆକାର ପାଇଁ `None` ଫେରାଏ।
+0YP4S5j4Be_xIOySqBiLiQ `trim_idle_rss`: ଲାଗାତର ନାନୋସେକେଣ୍ଡ ପଢ଼ା ନିଏ, ପୂର୍ଣ୍ଣସଂଖ୍ୟା ଘାତ-ତୃତ୍ଵ ଆଧାରିତ ଗତିଶୀଳ ପାରଗ ହାରାହାରି ଦ୍ୱାରା ଉଚ୍ଚ ଜଳସ୍ତର ଅନୁମାନ କରେ, ନିଷ୍କ୍ରିୟ ଅରେନାର ମ୍ୟାପିଂ ହଟାଏ କିମ୍ବା ସ୍ଥାନୀୟ ଦିଗରେ ପ୍ରେସିଡେଣ୍ଟ ପେଜ୍ ଝଡ଼ି, ପୁନଃପ୍ରାପ୍ତ ସଂଖ୍ୟା ଫେରାଏ।
+ciR_zUYxl8EQa1t2SrsMeQ `live_block_cnt` / `total_live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: ଏକ ସ୍ତର କିମ୍ବା ସମସ୍ତ ସକ୍ରିୟ ବ୍ଲକ୍, ମ୍ୟାପଡ୍ ପେଜ୍ ଅଞ୍ଚଳ ଓ ମ୍ୟାପଡ୍ ବାଇଟ୍ ସଂଖ୍ୟା।
+dpITRB996STQYkPq2MalOA କ୍ଲୋନ କେବଳ ହ୍ୟାଣ୍ଡଲ୍ ଗଣନା ବୃଦ୍ଧି କରେ; ଶେଷ ହ୍ୟାଣ୍ଡଲ୍ ମୁକ୍ତ ହେଲେ, ସମ୍ପୂର୍ଣ୍ଣ ନିଷ୍କ୍ରିୟ ଅରେନା ତୁରନ୍ତ ମ୍ୟାପିଂ ହଟାଏ, ବ୍ୟସ୍ତ ଅରେନା ଶେଷ ବ୍ଲକ୍ ଫେରିବାରେ ନିଜେ ମୁକ୍ତ।
+6qNl-MPQuiPuqdBY1KOkVg `PoolInner` e `ReclaimHook` implement karata, `BufPool` ke `on_reclaim` e `trim_idle_rss` ma forward karata.
+hqlbtrEhboSIZ-y8BbLxNw `reclaim_weak`: shared pool state ke saath bound `Weak<dyn ReclaimHook>` return karata. Hook e page-block region ke saath survive karata, driver reclaim hook register eile sirf `Weak` ke liye `Rc<BufPool>` keep karne ebi jaruri.
+bPbsw38w49G0T40mPlMzrw `PooledBuf` ହେଉଛି ଦିଆଯାଇଥିବା ଲେଖାଯିବାଯୋଗ୍ୟ ବ୍ଲକ୍, ବିଂଶିଷ୍ଟିକରଣ, ଫ୍ରିଜ୍ କିମ୍ବା ଟୋକେନ୍ ମୁକ୍ତି ସମସ୍ତେ ବ୍ଲକ୍କୁ ଅରେନାକୁ ଫେରାଏ।
+00Uhi98GcK0Zdy_iG1IT6g `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: ଦୃଷ୍ଟାତ୍ମକ ଦୈର୍ଘ୍ୟ, ବ୍ଲକ୍ ଆକାର, ଡାଗର ଓ ଦୈର୍ଘ୍ୟ ସେଟ୍।
+zNX-hmlI127mGUyogrwaKA `as_slice` / `as_mut_slice` / `set_len`: ଦୃଷ୍ଟାତ୍ମକ ବାଇଟ୍ ଓ `unsafe` ଦୈର୍ଘ୍ୟ ସେଟ୍।
+8PX1JkYzxYKfbxhrOPwwIA `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: full block ke uninitialized view aru first-byte address, `len` se truncate nahi; headroom/tailroom hold karata caller `len` zero ehi arbitrary offset ma direct address kar sakta, base-address ni khud cache karne ebi.
+au85xZ9py9T7EvnvjQ6XhA `open_mut` : ଦୃଶ୍ୟମାନ ଦୈର୍ଘ୍ୟକୁ ଆବଶ୍ୟକତା ଅନୁସାରେ `offset + need` ପର୍ଯ୍ୟନ୍ତ ପ୍ରସାରଣ କରି ଏକ ଲେଖନୀୟ ସ୍ଲାଇସ୍ ପ୍ରତ୍ୟାହୃତ କରେ; ପୂର୍ଣ୍ଣ-ନ୍ୟାସିତ ବ୍ଲକ୍‌ଗୁଡ଼ିକରେ ପୁନରାବୃତ୍ତ ଶୂନ୍ୟୀକରଣକୁ ଅବହେଳା କରେ; କେବଳ ଅନ୍ୟନ୍ୟାସିତ ଦୃଷ୍ଟିକୋଣ ଦ୍ୱାରା ପୂର୍ବରୁ ପୂର୍ଣ୍ଣ-ବ୍ଲକ୍ ସମ୍ବିଧି କ୍ଷତିଗ୍ରସ୍ତ କରାଯାଇଥିଲେ, ଶେଷର ଲେଖାହେନଥିବା ଅଞ୍ଚଳକୁ ଆବଶ୍ୟକତା ଅନୁସାରେ ଶୂନ୍ୟ ପୂରଣ କରେ।
+cG0AHPPhS-m1ElWBxOSDCg `freeze`: ଦୃଷ୍ଟାତ୍ମକ ବାଇଟ୍ `LocalBuf` ରେ ଫ୍ରିଜ୍, ମୁଦ୍ଦା କଷ୍ଟମ୍ ମୁକ୍ତି କ୍ୟାଲବ୍ୟାକ୍ ବିଶିଷ୍ଟ ବ୍ଲକ୍ ମୁଦ୍ଦାରେ ପରିବର୍ତ୍ତିତ; ପୁଲ୍ ହ୍ୟାଣ୍ଡଲ୍ ସମସ୍ତ ମୁକ୍ତ ହେଲେ ମଧ୍ୟ, ଶେଷ ଭ୍ୟୁ ବିଂଶିଷ୍ଟିକରଣରେ ବ୍ଲକ୍ ସଠିକ୍ ଅରେନାକୁ ଫେରାଏ, ଖାଲି ମୂଲ୍ୟ ସିଧା ଫେରାଏ।
+YCWuDBhM0WpwD_g1jfbKSA `IoBuf`, `IoBufMut` ଏବଂ `SetLen` ଚାଲାଇରେ; ଟୋକେନ୍ `PooledRaw` ସମ୍ପୂର୍ଣ୍ଣ ବ୍ଲକ୍ ଦେଖିରଖେ।
+NfRfJpaMVyKLy-6EyzxoSA # କମ୍ବିନର୍
+ZOTfGJJKOcojm0b_kZomLQ `ReadRentExt`, `WriteRentExt`, `ReadAtRentExt` ଏବଂ `WriteAtRentExt` ସମସ୍ତ ସମ୍ବନ୍ଧିତ ଷ୍ଟ୍ରିମ୍ ପାଇଁ ସ୍ୱୟଂଚାଳିତ ଭାବେ ଚାଲାଇରେ, ମୂଳ `impl Future` ଫେରାଏ, ଭେଲ୍ଡ ନାହିଁ।
+YaFMlTBbTVqy4ZneVLSQWQ `read_exact`: `0..buf_cap()` ପୂର୍ଣ୍ଣ କରେ; ପ୍ରଥମ ଚକ୍ର ବଫରକୁ ସିଧାସଳଖ ଷ୍ଟ୍ରିମ୍‌କୁ ଦିଏ, `Slice` ଦେଇ ଓଡ଼ାଏ ନାହିଁ, ପୂର୍ଣ୍ଣ ହେଲେ ଫେରେ, କେବଳ ଆଂଶିକ ପଢ଼ିବା କିମ୍ବା `Interrupted` ହେଲେ ଚାଲୁଥିବା ଚକ୍ରକୁ ଯାଏ; କ୍ଷମତା ଶୂନ୍ୟ ହେଲେ ସିଧାସଳଖ ସଫଳ, `u32::MAX` ଉପରେ ଚାଲିଯାଇଲେ ସମର୍ପଣ ପୂର୍ବେ ଅସ୍ୱୀକୃତ; ଉତ୍ସ ପୂର୍ବରୁ ସମାପ୍ତ ହେଲେ `UnexpectedEof`, ଷ୍ଟ୍ରିମ୍ ବଫରକୁ ଛୋଟ କଲେ `InvalidData`।
+BSx_Uq0SX4YJWa4_PInNYw `write_all`: ସମ୍ପୂର୍ଣ୍ଣ ପ୍ରାରମ୍ଭିକ ଅଂଶ ଲେଖେ; ପ୍ରଥମ ଚକ୍ର ମଧ୍ୟ ସିଧାସଳଖ ବଫର ଦିଏ, ଥରାଏକରେ ଲେଖାଯାଇଲେ ଫେରେ; ଗ୍ରହୀତା ଏକ ବାଇଟ୍ ମଧ୍ୟ ଗ୍ରହଣ ନକଲେ `WriteZero`।
+SErNmvbWxizqNPnH65gL2g `write_vec_all`: `total_len` ke hisaab ma poora vector likhata, partial write ba internal cursor e accepted bytes ni hide karata, next round se sahi position e continue; return `(result, accepted-bytes, original-vector)`, failure ma ehi written prefix dii, caller sei judge karata ki poora chunk replay ehi hoi sakata.
+JmiZrzrdENCMq9CmYi8Myg `read_exact_at`: `&self` ଦ୍ୱାରା `off` ରୁ ଲାଗାତର ପରିସ୍ଥିତ ରିଡ୍, ଅଫ୍ସେଟ୍ ପ୍ରଗତି ସହ ଅଗ୍ରସ୍ଥାନ; ଅଫ୍ସେଟ୍ ଯୋଗଫଳ `u64` ଅତିକ୍ରମରେ `BufError::OffsetOverflow`।
+k07O8Y4apyCEKs6FcaPdEg `write_all_at`: `&self` ଦ୍ୱାରା ସମ୍ପୂର୍ଣ୍ଣ ପ୍ରାରମ୍ଭିକ ଅଂଶରେ ଲେଖାଯାଏ, ଏକକ ହ୍ୟୁଙ୍କଲ୍ ଉପରେ ଅସମ୍ପୃକ୍ତ ଅଂଶଗୁଡ଼ିକରେ ସମନ୍ୱୟ ଲେଖା ସମ୍ଭବ।
+kzx86e17HWNffNFajPmYxg ତ୍ରୁଟିରେ ବଫର ତ୍ରୁଟି ସହ ଏକାସାଙ୍ଗରେ ଫେରାଏ।
+DLhnK_pQIbU6BWL4mxDecQ # ପ୍ରଶାସିତ କପି
+L68sJCFX13luO2RUJzlEig `copy_managed` ଏବଂ `copy_managed_pooled` ପ୍ରଶାସିତ ରିଡର୍ ପ୍ରତ୍ୟେକ ବାର ଦିଆଥିବା ୱିଣ୍ଡୋକୁ ରାଇଟରେ ଲେଖେ, ୱିଣ୍ଡୋ ପ୍ରଥମେ ଷ୍ଟେଜିଙ୍ଗରେ କପି, ପରେ `consume` ଦ୍ୱାରା ନିଷ୍କାରଣ, ତାପସ୍ଥା ରାଇଟକୁ ଦାଖଲ, ତେଣୁ ରାଇଟ ରିଡରର ରିଙ୍ଗ ବଫର ଉଦ୍ଧୃତ ନକରେ।
+y4q-ITHYSCBWdpfg6CPh2Q Duni ehi same loop share karati: staging capacity current window se kam ehi phir acquire, warna reuse; window pehle raw-copy e staging ma lea aru `set_len`, tarah `consume` se retire.
+yrkHzSgPsYLwhs0iGTMwCA `copy_managed`: first round e fixed 64 KB ke headerless `LocalBufMut` staging allocate karata.
+rb5zWVqZhYFN-AFnIfH0Dg `copy_managed_pooled`: ପ୍ରଥମ ଦୌରରେ ୱିଣ୍ଡୋ ଆକାର ଅନୁଯାୟୀ ପୁଲରୁ ସର୍ବନିମ୍ନ ଯୋଗ୍ୟ ବ୍ଲକ୍ ନେଇ, ୱିଣ୍ଡୋ ବଡ଼ ହେଲେ ସର୍ବାଧିକ `K64` ପର୍ଯ୍ୟନ୍ତ, ସମସ୍ତ ଡାଗର ଅତିକ୍ରମରେ `InvalidInput`; ଷ୍ଟେଜିଙ୍ଗ ବ୍ଲକ୍ ପୁଲରୁ, ବିଫଳତା କିମ୍ବା ରଦ୍ଦରେ ସିଧା ଫେରାଏ।
+04hsi1xZodmT3-7jMjytBQ ଦୁଇଟିରୁ ମିଶି ରାଇଟ୍ର ଗ୍ରହୀତ ବାଇଟ୍ ସମସ୍ତ ସଂଖ୍ୟା ଫେରାଏ, ଗଣନା `u64` ଅତିକ୍ରମରେ `InvalidData`।
+8ahGbc3hY8CASZM3yRN8lQ ଦୁଇଟିର ମାତ୍ର ପାର୍ଥକ୍ୟ ଷ୍ଟେଜିଙ୍ଗ ଉତ୍ସ: ପ୍ରଥମଟି ନିଜ ହୀପ୍ ବ୍ଲକ୍ ଟାଣେ, ପଛଟି ପୁଲ ବ୍ଲକ୍ ପୁନଃବ୍ୟବହାର କରେ।
+YwGC61PiPBuce3LGiOs4EQ # ବିକଳ୍ପ ବାଇଟ୍ ହ୍ୟାଣ୍ଡଲ୍
+DkI0hl3h0eM3OVtnV-jXSg ବିକଳ୍ପ `bytes` ନିର୍ଭରତା ସକ୍ରିୟ ଥିଲେ, `ByteBuf` ଅପରିବର୍ତ୍ତନୀୟ `Bytes` ଅବରାପ କରେ, `ByteBufMut` `BytesMut` ଅବରାପ କରେ, ଦୁଇଟି ମଧ୍ୟା `#[repr(transparent)]`।
+815YrYv7NGCi6J8Svq-mCQ `ByteBuf`: `new`, `into_inner`, `as_inner`, ଏବଂ `Bytes` ସହ ଦ୍ୱିମୁଖୀ ରୂପାନ୍ତର; `IoBuf` ଚାଲାଇରେ, ଟୋକେନ୍ ହେଉଛି `Bytes`।
+0WRCajtdeCk4-_ikOzd0-g `ByteBufMut`: `new`, `with_cap`, `into_inner`, `as_inner`, `as_inner_mut`, `freeze`; `IoBuf`, `IoBufMut` ଏବଂ `SetLen` ଚାଲାଇରେ, ଲେଖାଯିବାଯୋଗ୍ୟ ପତ୍ରାବଲୀ ସମ୍ପୂର୍ଣ୍ଣ ଧାରଣ ଅବମୁଖୀ।
+tA23ZZlj9wBszk_tJgd2Ng # Features aru compile gates
+IbwZ13g_pjQFzdcrcXQTAw Default e `std` enabled; off kaa e `#![no_std]` + `alloc` ma compile, `aarch64-unknown-none`, `x86_64-unknown-none` ehi no-OS target ma use hoi.
+-MxO-5B-z9asO_auuUT47Q `default = ["std"]`: host behavior ehi unchanged rahi.
+6-AVvPMdyzrLjNP6LPbr0w `std`: sirf `std::io::Error` ke conversion add karata, aru `hio_trait/std`, `thiserror/std` aru optional `bytes/std` pass-through.
+yv-MfG0D9OFCWQSdZ2B-6w `bytes`: `ByteBuf` aru `ByteBufMut` enable karata; `bytes` e ni default features off, tai `no_std` ma ehi use hoi.
+0UTdH_Ult6r3VZZb1YY2lg Unix e `libc` dependency ke default features off, tai `--no-default-features` ke `#![no_std]` build use hoi.
+33NHb8l53DH1eXEsc6nuWw `std` nahi eile, `BufError` ehi `hio_trait::IoError` ma convert hoi sakata, sirf `std::io::Error` ke conversion gated. Bare-metal target e page-block allocation e global allocator ke `alloc_zeroed` se, release `dealloc` se, `discard_chunk` `false` return karata.
+poKragILYLYgze79K3O9rw # ତ୍ରୁଟି
+7VqfcHP6nea_10nFP_VZUQ `BufError` e `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` aru `OffsetOverflow { off, delta }` teju variant. `std` enabled eile `io::Error` ma conversion unified e `InvalidInput` ma map; ehi feature combination ma `hio_trait::IoError` ma convert hoi sakata.
+GNakZMKWONZNsIWmoFjxLQ # ପ୍ରଦର୍ଶନ ପରୀକ୍ଷା ବିସ୍ତୃତ ବିବରଣୀ
+CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }

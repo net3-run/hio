@@ -194438,3 +194438,422 @@ w_5sj2iwBXLBYCBIfccXRA | std | 4 | 1 |
 0GvPbOqADuOL640DEfmRsw | crossbeam | 20 | 0.9 |
 dWaQ8jRYJrcv2ndnCmTj-g | flume | 5 | 0.9 |
 5GLvxNU3BNYm7UD4al2bqA มากกว่า 1 หมายถึง hio เร็วขึ้น.
+@bench.md/eo/qaqUM78DEsJevple85ElcQ
+_FCifUyCkwV6YglRyhi8-g hio_chan kovras 36 kompareblajn scenarojn, la geometria mezrapideco-multipliko estas ×1.
+akapaLtIPfrmHRucD3XUhg ![hio_chan: la geometria meza akcelproporcio kompare al la konkurencoj](https://x-0.kdns.fr/yaCYgvReTqrV27w2X2OIX2qErc0u4WmxouYJ-WpjQps)
+UEwryT-uxAqeTz14rGVIcw | Konkurenco | Nombro da scenaroj | Geometria meza akzelerfaktoro |
+gtLN8r6g23PyzuvW0_IB4w | tokio | 4 | 1.5 |
+4Y6Zap2lc872JC1Sqm1qOg | kanal | 27 | 1 |
+upm6a8_VIUEMNSZ673b7PA | crossfire | 29 | 1 |
+w_5sj2iwBXLBYCBIfccXRA | std | 4 | 1 |
+0GvPbOqADuOL640DEfmRsw | crossbeam | 20 | 0.9 |
+dWaQ8jRYJrcv2ndnCmTj-g | flume | 5 | 0.9 |
+5GLvxNU3BNYm7UD4al2bqA Pli granda ol 1 montras, ke hio estas pli rapida.
+@bench.md/nn/qaqUM78DEsJevple85ElcQ
+_FCifUyCkwV6YglRyhi8-g hio_chan dekkar 36 samanliknbare scenario, med ein geometrisk gjennomsnittleg akselerasjonsfaktor på ×1.
+akapaLtIPfrmHRucD3XUhg ![hio_chans geometrisk gjennomsnittlege fartsfordel i forhold til kvar av konkurrentane](https://x-0.kdns.fr/yaCYgvReTqrV27w2X2OIX2qErc0u4WmxouYJ-WpjQps)
+UEwryT-uxAqeTz14rGVIcw | Konkurrent | Tal på scenarier | Geometrisk gjennomsnittleg speedup |
+gtLN8r6g23PyzuvW0_IB4w | tokio | 4 | 1.5 |
+4Y6Zap2lc872JC1Sqm1qOg | kanal | 27 | 1 |
+upm6a8_VIUEMNSZ673b7PA | crossfire | 29 | 1 |
+w_5sj2iwBXLBYCBIfccXRA | std | 4 | 1 |
+0GvPbOqADuOL640DEfmRsw | crossbeam | 20 | 0.9 |
+dWaQ8jRYJrcv2ndnCmTj-g | flume | 5 | 0.9 |
+5GLvxNU3BNYm7UD4al2bqA Større enn 1 tyder at hio er raskare.
+@bench.md/ckb/qaqUM78DEsJevple85ElcQ
+_FCifUyCkwV6YglRyhi8-g hio_chan 36 سی‌ناریۆی بەراوردکراو دەگرێتەوە، ڕێژەی خێرکاری تێکڕای ئەندازیی ×1 یە.
+akapaLtIPfrmHRucD3XUhg ![hio_chan ڕەشی خێرایی ناوەنی ژئۆمەتری بەراورد بە هەر پەژارێک](https://x-0.kdns.fr/yaCYgvReTqrV27w2X2OIX2qErc0u4WmxouYJ-WpjQps)
+UEwryT-uxAqeTz14rGVIcw | رەقەبەت | ژمارەی دوایەکان | مامناوەندی ژئۆمەتریکی ڕێژەی خێرکاری |
+gtLN8r6g23PyzuvW0_IB4w | tokio | 4 | 1.5 |
+4Y6Zap2lc872JC1Sqm1qOg | kanal | 27 | 1 |
+upm6a8_VIUEMNSZ673b7PA | crossfire | 29 | 1 |
+w_5sj2iwBXLBYCBIfccXRA | std | 4 | 1 |
+0GvPbOqADuOL640DEfmRsw | crossbeam | 20 | 0.9 |
+dWaQ8jRYJrcv2ndnCmTj-g | flume | 5 | 0.9 |
+5GLvxNU3BNYm7UD4al2bqA گەورەتر لە 1 واتە hio خێراترە.
+@README.md/sk/US9elZJykok13YgrqpsyBA
+2l8oxlIQNyLBYZFjR-VXQw # hio_chan
+QTugqgwSUW5rCuKIC9fWuQ Knižnica kanálov hio: to isté jadro fronty bez zámkov poskytuje súčasne blokujúce aj asynchrónne koncové body.
+xFTTD-fipyDj5DL13vPPlA Statický variant kanála sa určuje pri jeho vytvorení a koncové body možno prepínať medzi režimami bez kopírovania. Čakacie uzly pre pozastavenie a prebudenie sú upevnené v objekte future alebo v zásobníkovom rámci volajúceho, takže bežné odosielanie a prijímanie nealokuje pamäť na halde.
+hSPAURM6WzjoR7hZLeSyMA # Vyhodnotenie výkonu
+Gg9tu7ev0fmbvOYk-7djzg ${ ./bench.md }
+_80e2-l1a72VuFQgP6SQvA # Hlavné vlastnosti
+krbGnq8UUxzHpLXhzlKc0Q Čakacie uzly fixované v zásobníku: `SingleWait` je vložený priamo do jadra kanála, `WaitNode` je priamo poľom štruktúr `RecvFut` a `SendFut`; asynchrónne a blokujúce pozastavenie zdieľajú ten istý stavový automat a cesta čakania nevyžaduje boxovanie.
+HP9tA8FxScruEVAKpztmVA Statické varianty: `spsc`, `mpsc` a `mpmc` vyberajú implementáciu fronty, kardinalitu producentov a konzumentov aj register čakania už počas kompilácie; `Single` a `Multi` určujú, či možno rukoväte klonovať a zdieľať medzi vláknami.
+qPBqcVo1V_yBowPD6O4nIQ Vzájomná prevoditeľnosť blokujúcich a asynchrónnych koncových bodov: štyri kombinácie konštruktorov pokrývajú blokujúce, asynchrónne a zmiešané odosielanie a prijímanie; `into_async` a `into_blocking` priamo prenášajú vlastníctvo jadra bez kopírovania údajov.
+CLy9Eg_iNw0Ov8zfKiy9Zw Jednorazový kanál s jedinou atomickou operáciou read-modify-write: `oneshot` určuje vlastníctvo jadra pomocou samostatných príznakov ukončenia odosielateľa a prijímateľa; v dokončenom cykle prijímateľ nevykoná žiadnu atomickú operáciu. `OneshotPool` znovu používa jadrá, aby sa predišlo opakovaným alokáciám.
+rn1SsxyKkxS1PFpsm5m5Yg Signalizácia zatvorenia: `NullQueue` neprenáša správy, iba oznámi, že všetci odosielatelia sú zatvorení; `CloseHandle` možno klonovať a pri uvoľnení poslednej rukoväte alebo explicitnom volaní `close` prebudí prijímateľa.
+hieOu5MIK_K10pu-ZyjYEA Kompaktná čakacia skupina: `WaitGroup` balí bity čakania, počet stráží a počet vlastníkov do jedného 64-bitového atomického slova; `guard` a deštruktor stráže vykonajú po jednej atomickej aktualizácii. `InlineWaitGroup` možno vložiť priamo do štruktúry.
+Goby57-Rz5LXcueEbyBnhQ Prvky smerovania: `Select` pomocou bitmapy registruje udalosti doručenia pre max. 64 kanálov, po presahu sa na požiadanie pripojia presahujúce slová, podporuje blokovanie aj asynchrónne čakanie; ak sú aktívne sloty rovnakého typu, celé kolo skenovania sa dokončí v monomorfizovanej funkcii. `TypedSelect` v signatúre fixuje typ prijímateľa, v čase výkonnosti prechádza rovnakým kolovým smerovaním ako `Select` a typové parametre slúžia len na odmietnutie heterogénnych prijímateľov v čase kompilácie; `Multiplex` podľa váh každého kanála vyprázdňuje izomorfné kanály.
+ltZIvbkrEh_rnoVXKb_WLw Kanály v jednom vlákne: `*_local_async` vracia koncové body `!Send`; kompilátor zaručuje, že oba konce zostanú v tom istom vlákne, a jadro preto vypína všetky bariéry prebudenia medzi jadrami.
+u5N73NrXdjM7rPjSmU1RJQ Protokol prebudenia podľa platformy a kapacity: pri vytváraní asynchrónneho koncového bodu sa protokol určí podľa `barrier::light_barrier_free()` a kapacity. Ak je v Linuxe zaregistrovaný urýchlený `membarrier`, koncové body s veľkou kapacitou a neohraničené koncové body vo Windowse používajú asymetrický protokol 「nulové hardvérové bariéry na frekventovanej ceste + jedno vyprázdnenie na úrovni procesu na parkujúcej strane」. Malé kapacity (`cap <= 8`) a ostatné platformy ponechávajú symetrický SC, pozri `shared::async_sc_bounded`.
+polWlcXuCxS2CrStjuKtMw Voliteľná integrácia s runtime: po povolení `rt` sa prebudenia v rámci jedného jadra zaradia do fronty LIFO s 0 atomickými operáciami, časové limity znovu používajú 4KB časové koleso a háčik s frekvenciou 1 Hz recykluje voľné bloky segmentovaných front.
+CKU7q6XlSFSJfryah5zwWg # Riadenie funkcií pomocou feature
+ZXj6nzwWcmqhYmpveQwCvA | Funkcia | Stav | Účel |
+K9gV19U4s3OZLsN35Hu6BQ | Predvolené zostavenie | Prázdna sada feature | Kanály, blokujúce a asynchrónne koncové body, výber, čakacie skupiny, jednorazové kanály a signalizácia zatvorenia |
+dXfGwmjzX7YnTFH79Ic1PA | `rt` | Nepredvolená | Zavádza [hio_exec](https://docs.rs/hio_exec); pridáva `send_timeout` a `recv_timeout` pre asynchrónne koncové body, ako aj `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` a bránu prebudenia UI |
+LwQvxuBHyBgUX9b-FIAp7Q | `spin-stats` | Nevýchozí | Prepojí `hio_queue/spin-stats`, smerovač zaznamenáva počet preskúmania slotov podľa vlákna; pri výchozom vypnutí je náklad na počítanie nulový |
+WtJqDH7PPMnTiYkFDjGdIQ `rt` modul je sám o sebe `pub(crate)` a nie je externálne vystavený; po povolení sa cez koreň crate vyvádza iba `TrimSpare`, brána UI prebúdzania sa vyvádza cez modul `ui_wake` a `ChanUiGate`.
+Ir97hfFperfFMc3wUlbBvg Asynchrónne koncové body nezávisia od `rt`: `send` a `recv` vytvárajú objekty future bez boxovania, zatiaľ čo `send_with_timer` a `recv_with_timer` akceptujú ľubovoľný časovací objekt future.
+FUjSdWX5QRplGnSFU0CTbw # Usporiadanie súborov
+yQcWXF7RmfVu3KUEO6d5Og `src/lib.rs`: deklarácie modulov, opätovný export koncových bodov a chybových typov a zjednotené traity `BlockTx`, `BlockRx`, `AsyncTxOp` a `AsyncRxOp`.
+bZ444uEeyhDNLWHQqi_wGQ `src/error.rs`: typy chýb operácií kanálov a časových limitov.
+q0iFwS0duGYxArx4I2qgwA `src/block_tx.rs`: blokujúce odosielacie konce `Tx`, `MTx` a `WeakTx`.
+pmu6d2wjEGOINXcNCcyNIQ `src/block_rx.rs`: blokujúce prijímacie konce `Rx`, `MRx`, `WeakRx` a iterátorové pohľady.
+ayjpPSZ6Cav1E-1UNISdMg `src/async_tx.rs`: asynchrónne odosielacie konce `AsyncTx`, `MAsyncTx` a future odosielania bez boxovania `SendFut`.
+6iJO3g1TcywWhi0_41sSZg `src/async_rx.rs`: asynchrónne prijímacie konce `AsyncRx`, `MAsyncRx` a future prijímania bez boxovania `RecvFut`.
+9SV45xNK29_ykEpJdDmz4A `src/local.rs`: koncové body pre jedno vlákno `LocalTx`, `LocalRx` a objekty future `!Send` `LocalSendFut` a `LocalRecvFut`.
+VWE3-rIW40CzW3G55MYssg `src/spsc.rs`: konštruktory pre jedného producenta a jedného konzumenta a aliasy variantov `Ring`, `One` a `Seg`.
+thM-hiB-xcPjfp6ULGCZOQ `src/mpsc.rs`: konštruktory pre viacerých producentov a jedného konzumenta a aliasy variantov `Ring`, `One`, `Seg` a `Null`.
+WtkvGUAoHxnf-yJqABWV9g `src/mpmc.rs`: konštruktory pre viacerých producentov a viacerých konzumentov a aliasy variantov `Ring`, `One`, `Seg` a `Null`.
+of9iJ_a2f_tVsClUq3IO6g `src/flavor.rs`: definície statických variantov `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single` a `Multi`.
+8r7Hg935udRJQqYkY02EQg `src/shared.rs`: jadro `ChanShared`, ktoré oddeluje frontu a zriedkavo používané počítadlo referencií pomocou 128-bajtového riadku vyrovnávacej pamäte.
+uZ6_XVnd763c6svpNWiYcQ `src/wait/`: registrácia čakania `WaitReg`, uzol blokovania `BlockNode`, asynchrónny uzol, ktorý možno ukotviť v budúcnosti `WaitNode`, a inline `SingleWait`.
+aTLPiER-5ahcU4ldg9EJiw `src/wait_multi.rs`: register viacerých čakateľov `MultiWait`.
+i5NUc3L3hSX9mNyP0dLRcQ `src/select/`: `Select`, `SelectMode`, `SelectToken` a `SelectRx`, vrátane asynchrónneho vchodu a implementácie slotov.
+2Nlnsbhy6BVpOJ0U3qCsmg `src/typed.rs`: rovnakotypový typový obal `TypedSelect` a `TypedToken` pre `Select`, typové parametre fixujú prijímateľa v čase kompilácie.
+btbj5yYvv5Xjk9qlVolZ2w `src/sel_state.rs`: bitová mapa príchodov bez zámkov a stav čakania zdieľané typmi `Select` a `Multiplex`.
+FA9hXfmRhRvu1hLysY5E0w `src/mux.rs`: `Multiplex`, `Mux` a `DEFAULT_WEIGHT` pre vážené dávkové vyprázdňovanie.
+CmLXyw8VBj7WzD86PS7OVA `src/oneshot.rs`: jednorazový kanál `OneshotTx`, `OneshotRx` a fond jadier `OneshotPool`.
+0SoJUPYK8MtmWF9fCTeiHg `src/null.rs`: fronta signalizácie zatvorenia s nulovou vyrovnávacou pamäťou `NullQueue` a `CloseHandle`.
+Ds2iytUTr32VyDsHmpdFZg `src/wg.rs`: `WaitGroup`, `InlineWaitGroup` a `WaitGuard`.
+5Q_2hzVromElP9e4V6oXSw `src/stream.rs`: pomocník pre preteky s časovačom a znovupoužiteľné stavy vyhodnocovania `AsyncStream` a `AsyncSink`.
+Bb6xQ6sv267Ctz4R7wv1Cg `src/rt.rs`: privátne modul pod funkciou `rt`, poskytujúci `TrimSpare` a hák na zber voľných blokov; cez koreň crate sa vyvádza iba `TrimSpare`.
+yuylF3pjLvt6VNXyjV0IUw `src/ui_wake.rs`: jednohranná brána prebudenia UI `ChanUiGate` pri funkcii `rt`, ktorá znovu používa `SleepGate` z [hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs).
+FUdeuEmi3E4sjjBrx5jnHg `examples/basic.rs`: úplná ukážka blokujúceho výberu a prechodu z blokujúceho na asynchrónny režim.
+jAkPTq8iGvQjC42kYoWUKQ `examples/typed_select.rs`: ukážka blokujúceho výberu kanálov rovnakého typu pomocou `TypedSelect`.
+VZ0cIGiXmSPFMmErsc4x1Q `examples/mem_audit.rs`: štatistika rezidentnej pamäte nečinných kanálov, ktorá hlási udalosti alokácie v troch bodoch: po vytvorení, po jednom odoslaní a po vyprázdnení.
+BXoO_HU2cZBOVow1rNM8zA # Použitie a rozhrania
+i8-tlwG3prSvh5mIQ17vbQ Nasledujúca úplná ukážka zodpovedá súboru `examples/basic.rs`:
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+RUG-ZlLmwvCxAqe61iB4cA //! Ukážka zmiešaného blokujúceho a asynchrónneho použitia hio_chan, výberu pomocou Select a časových limitov rt.
+-6wRnkObQ0QD8NTvAXmARg #[cfg(feature = "rt")]
+HA8z4_Zywhe6saSzh0gSEw use core::time::Duration;
+ND2qJt4B3O-aSJ5Uci_g3w use std::thread;
+-6wRnkObQ0QD8NTvAXmARg #[cfg(feature = "rt")]
+M5uYxhZmjhrAogojOqK8IA use hio_chan::RecvTimeoutErr;
+8_puY-dYlm7yqPIjwI-IQA use hio_chan::{Select, SelectMode, mpsc, spsc};
+-6wRnkObQ0QD8NTvAXmARg #[cfg(feature = "rt")]
+j5ULgrt1Hhl9dR2DNptUlA use hio_exec::Executor;
+-6wRnkObQ0QD8NTvAXmARg #[cfg(feature = "rt")]
+n3ILgLojTGYivJFhTu5uwA use hio_trait::DriverCfg;
+53yoarXKcgMFjPUtlkeeYw fn main() {
+t5TEayWxt2klcCj7yhL0qA // 1. Blokujúci MPSC a Select pre viacero kanálov naprieč vláknami operačného systému.
+pDeHPfiIorhgX79mA0x5ww let (tx_a, rx_a) = mpsc::bounded_block::<&'static str>(4);
+1u-9NBKqOzMtzhIY8Rqy0w let (tx_b, rx_b) = spsc::bounded_block::<&'static str>(4);
+a3UF37KoKBGVBx2SyCZJEQ let prod_a = thread::spawn(move || tx_a.send("alpha").expect("send alpha"));
+h9tbcv35St7SjJj9jmdwqg let prod_b = thread::spawn(move || tx_b.send("beta").expect("send beta"));
+mWt_JUKzWS7ptrQBVPpPQg let mut sel = Select::new(SelectMode::Rr);
+0HAFQm1xP0ih5Btcn8STDA let ia = sel.add(&rx_a);
+faIFz801Ek2ERO8PYnQZeQ let ib = sel.add(&rx_b);
+I0qJpYcmHZoZ4DfJSB9ftw let mut msg_li = Vec::new();
+uFwzL-PaUZhym2a5wJZAug while msg_li.len() < 2 {
+q9cS0qO8m5e8H4oFP-COoQ let tok = sel.select().expect("select ready");
+S1JyThiYZbXH9rDmiDEWxw if tok.slot_idx() == ia {
+Nw1qIJYl-E6QnWr9wbe2vw msg_li.push(tok.recv(&rx_a));
+qQQ3WJBZVv3PdcB7alcA2w } else if tok.slot_idx() == ib {
+0fchfgcccb5LKeHmPZiWoQ msg_li.push(tok.recv(&rx_b));
+SVgNUJma26fGNTWkgWaGjg prod_a.join().expect("join a");
+lOLrPb1IQRPxzCbi3OXQ2Q prod_b.join().expect("join b");
+rjlKHnUyXel8N2h0P2Jw8A println!("blocking select received: {msg_li:?}");
+cEBkkA4nPgXZQxO_cNA44g // 2. Blokujúci producent -> asynchrónny prijímací koniec hio_exec s časovým limitom zo 4KB časového kolesa.
+-6wRnkObQ0QD8NTvAXmARg #[cfg(feature = "rt")]
+kX9Q1pUEAWIub8bfN639sw use hio_mock::MockPlatform;
+NSmfzs6zkOCHcRrGIIYzOA use hio_trait::Platform;
+Hud7uRWe-Xrga1Guf35Www let (btx, arx) = mpsc::bounded_block_async::<u64>(4);
+DsNoyovio3PngOnPXPJLbg let h = thread::spawn(move || btx.send(42).expect("hybrid send"));
+wGHU6Cti9ghdHZXEWSTh6A let (drv, _w) = MockPlatform::new_driver(&DriverCfg::new()).expect("mock driver");
+sI9xu1jTT1IBS41NsUrVyg let exec = Executor::new(drv);
+rCf_R6csbiPdSrzuuIqakQ let got = exec.block_on(async move {
+klRQGyztyESwY5Tzlh9PpA let val = arx
+WikSMztYB8nImSRySighPQ .recv_timeout(Duration::from_millis(50))
+H0k-4hG7ND0b8E19Bdb10Q .await
+k5LFqdTeWicqi9BLJ71PMA .expect("async recv");
+4UK2O8xYruJ3jpyAtMWZjQ assert!(matches!(
+YPBVgeQ3mDSSGSV22i2KPw arx.recv_timeout(Duration::from_millis(1)).await,
+DM-VYfMm4fZ8fwJ1bZTDRw Err(RecvTimeoutErr::Timeout) | Err(RecvTimeoutErr::Closed)
+FzzKVOMabCLzqMEpJk6Y6Q val
+xWN9Zpn5VjllVSMjU7nZkg h.join().expect("join hybrid producer");
+aTQGYUVizuTRbtKE0N5l4Q println!("hybrid async value: {got}");
+j9puHgaNvpb1sY_XsgqlVw ```
+reHThqpM-Dgtq-_x1367uw Ukážka vypíše dva riadky: `blokujúci výber prijal: ["alpha", "beta"]` (poradie závisí od poradia dvoch vlákien producentov) a `hybridná asynchrónna hodnota: 42`. Druhá časť vyžaduje povolenú funkciu `rt`.
+DCUNeINqEpSiUV9_cVYdIw # Konštruktory
+lGW7GQ_y17UNYh1SwwoGTg `hio_chan::spsc`, `mpsc` a `mpmc` exportujú každý tieto funkcie:
+6TBwhkMsw0WSvnS3kHZFgg `bounded_block(cap)`: ohraničený krúžok s blokujúcim odosielacím a blokujúcim prijímacím koncom.
+0m3vXDZx51TvBfpBRadniw `bounded_async(cap)`: ohraničený krúžok s asynchrónnym odosielacím a asynchrónnym prijímacím koncom.
+dM8-xEQAr4_O3A63BKvA1g `bounded_block_async(cap)`: ohraničený krúžok s blokujúcim odosielacím a asynchrónnym prijímacím koncom.
+qu3x0GO_1Op-eABvRZPKmg `bounded_async_block(cap)`: ohraničený krúžok s asynchrónnym odosielacím a blokujúcim prijímacím koncom.
+GJIgVBCNkFKfvaL1wRH7Kw `one_block()`, `one_async()`: fronta odovzdávania s kapacitou 1.
+HIOpOtWOn_P4X7rU0_UT-w `unbounded_block()`, `unbounded_async()`: neohraničená segmentovaná fronta.
+JSeoua6jVFvA6EdARdP9EA `unbounded_block_fifo()`, `unbounded_async_fifo()`: varianty neohraničenej segmentovanej fronty s globálnym FIFO (`SegFifo`), ktoré podľa čísel ticketov zaručujú poradie prijímania naprieč všetkými producentmi aj po presune rukoväte medzi vláknami; cenou je zdieľanie jedného riadku ticketov viacerými producentmi. Poskytujú ich `mpmc` aj `mpsc`.
+h7CGLt8MP7qFGWBlNQAX9A `bounded_local_async(cap)`, `one_local_async()`, `unbounded_local_async()`: kanály `spsc` a `mpsc` v rámci jedného vlákna, ktoré vracajú `LocalTx` a `LocalRx`.
+hw3ygy2aOkQUfS2Urkfmng `mpsc` a `mpmc` navyše poskytujú `null_block()` a `null_async()`: kanály signalizácie zatvorenia, ktoré vracajú `CloseHandle` a prijímací koniec.
+hNaJ095MX54IuAy4eelnPQ `build(flavor)`, `build_sc(flavor, rx_sc, tx_sc)` a `new::<F, S, R>()`: vytvoria koncový bod z vlastného `Flavor`; `build_sc` vynucuje protokoly prebúdzania pre oboje konce.
+LmNAVq7hW_41_EvFCC3vhw Konštruktory vracajú aliasy dvojíc koncových bodov: `BlockPair<F>`, `AsyncPair<F>`, `BlockAsyncPair<F>` a `AsyncBlockPair<F>`; `spsc` a `mpsc` majú navyše `LocalPair<F>` pre rovnaké vlákno.
+yp5gRttDMPfKvotyC_4aYg `Seg` z `mpsc::unbounded_block()`, `mpsc::unbounded_async()` a `mpsc::unbounded_local_async()` je neohraničená fronta rozdelená do dráh podľa vlákien producentov: odosielanie v rámci toho istého vlákna producenta je striktne FIFO, medzi rôznymi producentmi nie je zaručené poradie. Rozdelenie do dráh vychádza z vlákna, nie z odosielacej rukoväte, preto po presunutí rukoväte `MTx` alebo `MAsyncTx` do iného vlákna môžu byť jej vlastné staršie správy prijaté až po správach odoslaných z nového vlákna. Ak potrebujete zachovať poradie jednej rukoväte aj po presune medzi vláknami, nechajte ju odosielať výhradne z jedného vlákna alebo odosielanie synchronizujte sami.
+dOYvnL1MmSy_WKaLS_aHhQ Ak potrebujete globálne poradie, použite `mpsc::unbounded_block_fifo()` alebo `mpsc::unbounded_async_fifo()` (`SegFifo`): zachováva jediný reťazec ticketov a prijímací koniec vidí správy všetkých producentov v poradí odoslania; ani presun rukoväte medzi vláknami nezmení poradie. Cenou je, že pri každej správe viacerí producenti súperia o ten istý riadok vyrovnávacej pamäte s číslami ticketov a priepustnosť klesá s počtom producentov. Ak je prioritou priepustnosť a spoliehate sa iba na poradie v rámci jedného vlákna, použite predvolený `Seg`.
+KHvWpwSXr5Y1gu_GZezw2w `Seg` z `mpmc::unbounded_block()` a `mpmc::unbounded_async()` sa rovnako delí do dráh podľa vlákien producentov: 16 nezávislých dráh `MpmcSeg` obsluhuje každá viacerých producentov a konzumentov, pričom konzumenti dráhy cyklicky skenujú. V rámci toho istého vlákna producenta platí FIFO, medzi rôznymi producentmi poradie nie je zaručené; presun rukoväte medzi vláknami má rovnaké dôsledky ako pri `mpsc`. Ak potrebujete poradie jednej rukoväte naprieč vláknami alebo globálne poradie ticketov, použite `mpmc::unbounded_block_fifo()` alebo `mpmc::unbounded_async_fifo()` (`SegFifo`), ktoré sa vracajú k jedinému reťazcu `tail`/`head`; cenou je súperenie všetkých vlákien o ten istý riadok ticketov.
+aaxEYKLZUeM_YMCuU9VnJA Obe predvolené implementácie `Seg` inštalujú 16 dráh podľa potreby a každá ukladá do vyrovnávacej pamäte iba 1 / 2 rezervné bloky; nečinný kanál zaberá približne 1,2 KB (MPSC) a 0,9 KB (MPMC), jednodráhový `SegFifo` približne 2,0 KB a 1,4 KB (užitočné zaťaženie `u64`). Nepoužité dráhy nealokujú bloky správ; obal dráhy producenta sa vytvorí a prvý blok sa alokuje až pri jej prvom odoslaní (pri `u64` má obal 512 bajtov a blok 2072 / 1024 bajtov). Konzumenti skenujú podľa bitovej mapy `used`, takže aj jediný producent na dráhe s vysokým číslom spôsobí sondu iba jednej dráhy. Ak je kanálov veľa a odosielacích vlákien málo, uprednostnite `Ring` alebo `SegFifo`.
+bvSgvLHCp0WPbCxq0rmflg # Blokujúce koncové body
+4-MUN8ttSc2ge0_tUmWevw `Tx`, `MTx` poskytujú `try_send`, `send`, `send_timeout`, `send_batch` a `send_batch_vec`; `Rx`, `MRx` poskytujú `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter`.
+zA1dzAbAn9xunhOzhiDJ4g Oba konce poskytujú `len`, `cap`, `is_empty`, `is_full`, `is_closed`, `tx_cnt` a `rx_cnt` na zisťovanie stavu; `into_async` ich konvertuje na asynchrónne koncové body. `downgrade` typov `MTx` a `MRx` vytvorí `WeakTx` a `WeakRx`; slabé rukoväte nepredlžujú životnosť kanála.
+ypNTTVBaShFxESrUkz6qaA # Asynchrónne koncové body
+CvPIanXtvgj7k9EHIS_hTw `AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` poskytujú `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch` ako aj `send_with_timer`, `recv_with_timer`. Po povolení `rt` sú k dispozícii navyše `send_timeout`, `recv_timeout`, `bind_ui_wake` a `register_reclaim`. `downgrade` na `MAsyncTx` a `MAsyncRx` vráti `WeakAsyncTx` resp. `WeakAsyncRx`; slabé úchyty nepredlžujú životnosť kanála.
+oBtSqeR7gNIXm_7NJ1sPSQ `AsyncStream` a `AsyncSink` ukladajú stav objektov future medzi jednotlivými vyhodnoteniami na opakované vyhodnocovanie odosielania a prijímania v cykle select.
+6ONCFPLB_LQW5g28SOaehQ # Kanály v jednom vlákne
+ApCvNw8me6GP5prZQSdYeQ Ak sa oba konce používajú v tom istom vlákne, bariéry protokolu prebudenia predstavujú iba náklady. Konštruktory ako `spsc::bounded_local_async` a `mpsc::bounded_local_async` vracajú `LocalTx` a `LocalRx`; ich `PhantomData<Rc<()>>` spôsobuje, že koncové body aj objekty future vytvorené pomocou `send` a `recv` sú `!Send`. Kompilátor odmietne ich presun medzi vláknami a jadro preto preskočí `sc_fence`, `light_barrier` aj bariéru na parkovacej strane.
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+3gCZMAzMkhx0N9TxVCDRxg use hio_chan::spsc;
+PpCAidwMfkZl90_df9gqjw let (tx, rx) = spsc::bounded_local_async::<u32>(4);
+QLFF8yTgRNxivV0SQJHExA // V rámci toho istého vlákna možno priamo neblokujúco odosielať a prijímať; pri striedavom vykonávaní sa operácie nikdy nepozastavia.
+emmPNnc1uVTFa3v98K_Rew tx.try_send(1).expect("je voľné miesto");
+8E97O7BrYGPJ1X7dgRmUgQ assert_eq!(rx.try_recv().expect("zaradené do fronty"), 1);
+N6mEpRcwOKvU42xS8dH3zg // Keď je krúžok plný, send future zaregistruje prebudenie a počká, kým druhý koniec v tom istom vlákne neodoberie položku z fronty.
+KEAhEguTxOxtlD9W9ZLPlA let send_fut = tx.send(2);
+mOJZiQ7cKPLMzV0j62-F1w drop(send_fut);
+j9puHgaNvpb1sY_XsgqlVw ```
+OmmZDNB5Mv9e81dZxbM7Cg `LocalTx` poskytuje `try_send`, `send`, `try_send_batch` a zisťovanie stavu, `LocalRx` poskytuje `try_recv`, `recv`, `try_recv_batch` a zisťovanie stavu. `LocalTx` typu `mpsc` možno v rámci toho istého vlákna klonovať pomocou `clone`, variant `spsc` klonovať nemožno.
+FS8_AdhIM0RZmptgOorufw Koncové body pre jedno vlákno neposkytujú blokujúce odosielanie a prijímanie, `into_blocking`, slabé rukoväte, registráciu do `Select` ani `register_reclaim`: tieto rozhrania by odovzdali jadro inému vláknu alebo zaviedli hranicu medzi vláknami, čo je v rozpore s predpokladom prevádzky bez bariér.
+WStQavuP24GLD_A5zGiAQg # Protokol prebudenia
+GWrgPsOu6tR1YXIrvBxJzQ Koncové body medzi vláknami majú dve cesty uzatvárajúce hrany Dekkerovho protokolu; pri vytváraní sa jedna z nich vyberie podľa platformy a kapacity (`shared::async_sc` / `shared::async_sc_bounded`, zatiaľ čo blokujúce koncové body vždy používajú asymetrickú variantu):
+aW1N-m6d1GEcwUpNjQUiIQ Asymetrický protokol: na frekventovanej ceste producent vykoná iba `light_barrier`; ak je v Linuxe zaregistrovaný `MEMBARRIER_CMD_PRIVATE_EXPEDITED` (alebo ide o Windows), predstavuje `compiler_fence`, teda nulové hardvérové bariéry na správu. Parkujúca strana vykoná jeden `heavy_barrier` na úrovni procesu (`SYS_membarrier` / `FlushProcessWriteBuffers`).
+GDAtoBxarDJVc12KpsLkNg Symetrický SC: oba konce medzi publikovaním a sondovaním vykonajú po jednom `fence(SeqCst)`, približne 7,5 ns na správu, ale parkovanie nevyžaduje vyprázdnenie na úrovni procesu.
+9Dxwn7AH6wlZcXSQRV5WYg Asymetrické riešenie ušetrí dve bariéry na správu; cena je len pri skutočnom parkovaní. Pri nízkej miere parkovania je rýchlejšie (scénar priepustnosti −25 % až −44 %), no pri hustom parkovaní naopak stratí 1,5–1,6-násobok (ping-pong tvar s kapacitou 1). Výchozí výber pre ohraničené konce je preto: `cap <= ASYNC_SC_MAX_BOUND` (256) používa SC, `cap > 256` aj neohraničené konce používajú platformovo výchozí asymetrický protokol; `Multiplex` vyberá stranu podľa kapacity každého prúdu. Scenár `chan/rt_*_park` má porovnávací riadok `_asym`, scenár `chan/rt_*_b100` má porovnávací riadok `_sc`; `./tool/benchGuard.js` ich mediánovým pomerom stráži obe krajnosti tohto pravidla.
+GciwrcIXfpRnpTHonara-A # Výber
+HozlJTdRD9xSC3RS_-hXsw `Select::new(mode)` vytvorí selektor, `add` vráti číslo slotu, `remove` zruší registráciu a `active_cnt` počíta registrované kanály.
+2ZUmfFbrSO3vTT5UASQuQg Blokujúce čakanie používa `try_select`, `select` a `select_timeout`; asynchrónne čakanie používa `select_async` a `select_with_timer`, pričom `select_timeout_async` pri `rt` znovu používa časové koleso. `Rr`, `Rand` a `Bias` typu `SelectMode` určujú poradie skenovania, keď je súčasne pripravených viac kanálov.
+IIEZUvews8MhS5uOlQVA_g `SelectToken::slot_idx` prečíta číslo slotu a `recv` vyberie správu zo zodpovedajúceho prijímacieho konca; ak sa token znehodnotí bez spotrebovania, uvoľní vopred rezervovaný slot.
+ShC9TOLkUJMllRlEjCIy1w Keď majú viacero prijímateľov rovnaký typ, dá sa použiť `TypedSelect`: v signatúre fixuje typ prijímateľa, v čase výkonnosti ide o `Select` s `SelectMode::Rr`, sloty, bitmapa, rovnakotypové skenovanie a protokol budenia sú úplne zhodné; typové parametre slúžia len na odmietnutie heterogénnych prijímateľov v čase kompilácie. Rozhranie je rovnaké ako u `Select`: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, pod `rt` je navyše `select_timeout_async`. `TypedToken::slot_idx` vráti index slotu, `recv(&R)` vyzdvihne správu.
+9gCkj12O9lk8iG5G4gLNDg Nasledujúca ukážka zodpovedá súboru `examples/typed_select.rs`:
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+eflAPsFKoqDNNOM8Iama8w use hio_chan::{TypedSelect, mpsc};
+ExUrxzxtLxMmky3Ev6OdWg let (tx0, rx0) = mpsc::bounded_block_async::<u32>(4);
+-oTDHEUbq8x0qOy82hE3QQ let (tx1, rx1) = mpsc::bounded_block_async::<u32>(4);
+cnWf2ZR1m9pS1URmwxPuiw // Prijímacie konce rovnakého typu sú uložené spolu a ich životnosť pokrýva životnosť selektora
+AlkcGxGi4r01dNtIXm-7MQ let rx_li = [rx0, rx1];
+n2ZMHelgB8gUMaQA9UHIBw let mut sel = TypedSelect::new();
+it5iqA24Pztx-g7RZnQxCg for rx in &rx_li {
+4_kEkyGG8tq3HzjTpwDaZQ sel.add(rx);
+pePUOayJNJ6Gh1ywdAU8jw tx0.send(1).expect("odoslanie do prvého krúžku");
+GA73gFEUsdgGwRMBFqVOzw tx1.send(2).expect("odoslanie do druhého krúžku");
+Ac-mcw2qoWdx1hxhzjiSNA let mut sum = 0;
+Zq-BE3LyanAT62q_DmJCKQ for _ in 0..2 {
+P7gCvejPY73KSSPrfV2jSA let tok = sel.select().expect("každý krúžok má po jednej správe");
+FeG25c1uYPschJHqYuzGnw let idx = tok.slot_idx();
+otFvuQtHQjkhoURDDgC5cA sum += tok.recv(&rx_li[idx]);
+Oi9sYZXSilmXqhj3U0-N0A assert_eq!(sum, 3);
+j9puHgaNvpb1sY_XsgqlVw ```
+vKvt5oDZl5pXkAoJd_95iA `Multiplex::new()` vytvorí multiplexor homogénnych tokov a `bounded_tx` či `bounded_tx_with_weight` pripoja odosielacie konce a vrátia `MTx`. Blokujúce vyprázdňovanie používa `try_recv`, `recv` a `recv_timeout`, asynchrónne vyprázdňovanie `recv_async` a `recv_with_timer`, pričom `recv_timeout_async` pri `rt` znovu používa časové koleso. Každý kanál môže v jednom kole vyprázdniť najviac toľko správ, aká je jeho váha; `DEFAULT_WEIGHT` je 128.
+abxY0T9Dur6Jg69HkTLeDw # Jednorazové kanály
+IHSxqQTCaZSMG82ks9st7Q `oneshot::channel()` vracia `(OneshotTx, OneshotRx)`. `send(self, val)` odosielacieho konca možno zavolať iba raz; prijímací koniec číta pomocou `try_recv`, `recv` a `recv_timeout`.
+84-yZ7fHVy3PsH_4uqha7Q `OneshotPool::new(cap)` ukladá do vyrovnávacej pamäte najviac `cap` jadier, `channel()` si jedno vezme a po dokončení ho vráti; ďalšie požiadavky prednostne znovu použijú jadrá z vyrovnávacej pamäte.
+WqlSdLZgYjNucNVpOalvAA # Signalizácia zatvorenia
+D5nUY5EnzqzLe_XFsDJA2w `mpsc::null_block()`, `mpsc::null_async()`, `mpmc::null_block()` a `mpmc::null_async()` vracajú `CloseHandle` a prijímací koniec.
+AtXo5b5eeJCXrYI153Yw3g `CloseHandle` možno klonovať, `tx_cnt` vracia počet zostávajúcich rukovätí, `is_rx_dropped` kontroluje, či všetky prijímacie konce skončili, a `close` explicitne spotrebuje aktuálnu rukoväť. Po uvoľnení poslednej rukoväte sa `recv` prijímacieho konca vráti s chybou zatvorenia.
+sxJxYhwy2n3atCSHJtdReQ # Čakacie skupiny
+UunOA_xTTKKldZgKmwbLDw `WaitGroup::new`, `with_data` a `with_threshold` vytvárajú čakaciu skupinu; `guard` vytvára `WaitGuard` a pri deštrukcii stráže sa počítadlo zníži o jedna; `set_threshold` dynamicky upravuje prah prebudenia; `cnt`, `is_ready`, `data`, `wait` a `wait_timeout` slúžia na zisťovanie stavu a čakanie.
+6QTV-2T-Zbjub7Rlbv82CQ `InlineWaitGroup` určuje prah konštantným generickým parametrom, poskytuje `add`, `done`, `done_many`, `cnt`, `is_ready`, `wait` a `wait_timeout` a samotnú skupinu možno vložiť do štruktúry.
+LMe2so4LmoxwRTht-Bvn0A # Meranie pamäte
+aT8kw0Nk7UCGKLIAxSiaMg `examples/mem_audit.rs` inštaluje alokátor počítajúci alokácie a pre každý typ kanála vypíše tri presné položky udalostí alokácie na halde: po vytvorení, po odoslaní jednej správy a rezervné bloky, ktoré zostanú držané aj po vyprázdnení.
+IvYB-8GN3Em4pXgppeN0-w ```sh
+xD9GDEP15kGZXy8H1K3MTQ cargo run -p hio_chan --example mem_audit
+j9puHgaNvpb1sY_XsgqlVw ```
+HlV5embwvIZJuxUYSvovqA Vložená časť sa navyše samostatne vypisuje pomocou `size_of`. Pri ohraničených krúžkoch a blokoch správ dominuje časť na halde, pri rukovätiach a poliach dráh dominuje vložená časť.
+uIo_uPgngDuzYh-L8-k6fA # Zjednotené operácie a chyby
+cVaWUGlUgn2xYFUs09bqOA `BlockTx`, `BlockRx`, `AsyncTxOp` a `AsyncRxOp` umožňujú generickému kódu jednotne spracovávať koncové body rovnakého druhu.
+-QUa5Hy6v3wYiTwPVhlZ8A Chyby sa rozlišujú podľa operácie: `TrySendErr` má `Full` a `Closed`, `SendErr` znamená, že všetky prijímacie konce sú zatvorené, `SendTimeoutErr` má `Timeout` a `Closed`, `TryRecvErr` má `Empty` a `Closed`, `RecvErr` znamená, že všetky odosielacie konce sú zatvorené, a `RecvTimeoutErr` má `Timeout` a `Closed`. Všetky chyby neúspešného odoslania umožňujú získať správu späť pomocou `into_inner`.
+GNakZMKWONZNsIWmoFjxLQ # Podrobné výsledky hodnotenia výkonu
+CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }
+@README.md/hr/US9elZJykok13YgrqpsyBA
+2l8oxlIQNyLBYZFjR-VXQw # hio_chan
+QTugqgwSUW5rCuKIC9fWuQ Kanalska knjižnica hio: ista jezgra bez-zaključavanja reda istovremeno nudi blokirajuće i asinkrone krajeve.
+xFTTD-fipyDj5DL13vPPlA Vrsta se statički određuje pri stvaranju kanala, a krajevi se mogu preusmjeriti bez kopiranja. Čvorovi čekanja za obustavu i buđenje fiksirani su u futureu ili okviru pozivnika, a uobičajena slanje i primanje ne alociraju ništa na heapu.
+hSPAURM6WzjoR7hZLeSyMA # Procjena performansi
+Gg9tu7ev0fmbvOYk-7djzg ${ ./bench.md }
+_80e2-l1a72VuFQgP6SQvA # Ključne značajke
+krbGnq8UUxzHpLXhzlKc0Q Čvorovi čekanja fiksirani na stacku: `SingleWait` inliniran je u jezgru kanala, `WaitNode` izravno je polje `RecvFut`a i `SendFut`a, asinkrona i blokirajuća obustava dijele isti automata stanja, a putanja čekanja ne koristi boxing.
+HP9tA8FxScruEVAKpztmVA Statičke vrste: `spsc`, `mpsc`, `mpmc` na razini kompajlera odabiru implementaciju reda, kardinalnost proizvođača i konzumera te registar čekanja; `Single` i `Multi` označavaju može li se ručka klonirati i dijeliti između niti.
+qPBqcVo1V_yBowPD6O4nIQ Međusobna povezanost blokirajućih i asinkronih krajeva: četiri kombinacije konstrukcija pokrivaju blokirajuće, asinkrono i miješano slanje/primanje; `into_async` i `into_blocking` izravno prebacuju vlasništvo jezgre, bez kopiranja podataka.
+CLy9Eg_iNw0Ov8zfKiy9Zw Jednokrati kanal s jednim atomskim očitavanjem-pismom: `oneshot` koristi izlazne zastavice pošiljatelja i primatelja za određivanje vlasništva jezgre, završena runda na strani primatelja nema atomske operacije; `OneshotPool` ponovno koristi jezgre kako bi izbjegao ponovna alociranja.
+rn1SsxyKkxS1PFpsm5m5Yg Prijenos zatvaranja: `NullQueue` ne prenosi poruke, već samo javlja da su svi pošiljatelji zatvoreni; `CloseHandle` se može klonirati, a oslobađanje zadnje ručke ili eksplicitni `close` budi primatelja.
+hieOu5MIK_K10pu-ZyjYEA Kompaktna skupina čekanja: `WaitGroup` pakira bitove čekanja, broj stražara i broj vlasnika u jedan 64-bitni atomski znak; `guard` i destrukcija stražara svaki izvršavaju jednu atomsku ažuriranje; `InlineWaitGroup` se može izravno ugraditi.
+Goby57-Rz5LXcueEbyBnhQ Primitivi za usmjeravanje: `Select` pomoću bitmape bilježi događaje dolaska za do 64 kanala; nakon prekoračenja, riječi prelijeva dodjeljuju se prema potrebi; podržani su blokirajuće i asinkrono čekanje; kada su aktivni slotovi istog tipa, skeniranje punog kruga izvršava se unutar jedne monomorfne funkcije. `TypedSelect` u potpisu fiksira tip primaoca, u vrijeme izvođenja slijedi isti rotacijski put `Select`-a, a parametar tipa u vrijeme kompilacije služi isključivo za odbijanje primaoca drugog tipa; `Multiplex` prazni homogene kanale prema težini po kanalu.
+ltZIvbkrEh_rnoVXKb_WLw Kanal u istoj niti: `*_local_async` vraća `!Send` krajeve, kompajler osigurava da obje strane ostaju u istoj niti, jezgra stoga isključi sve međujedrične ograde buđenja.
+u5N73NrXdjM7rPjSmU1RJQ Odabir protokola buđenja prema platformi i kapacitetu: pri konstrukciji asinkronih krajeva protokol se određuje prema `barrier::light_barrier_free()` i kapacitetu; na Linuxu je registriran ubrzan `membarrier`, na Windowsu veliki i bezgranični krajevi koriste asimetrični protokol „nultu hardversku ogradu na toplom putu + jedno osvježenje procesne razine na strani zaustavljanja"; mali kapaciteti (`cap <= 8`) i ostale platforme zadržavaju simetrično SC, vidi `shared::async_sc_bounded`.
+polWlcXuCxS2CrStjuKtMw Opcionalna integracija s runtimeom: nakon uključivanja `rt`, buđenje u istoj jezgri ulazi u LIFO red s 0 atomskih operacija, istek vremena reiskorišća 4 KB vremenski kotač, a 1 Hz hook oslobađa slobodne blokove segmentiranih redova.
+CKU7q6XlSFSJfryah5zwWg # Kontrola značajki
+ZXj6nzwWcmqhYmpveQwCvA | Značajka | Status | Uloga                                                                                                             |
+K9gV19U4s3OZLsN35Hu6BQ | Zadani build | Prazna značajka | Kanali, blokirajući i asinkroni krajevi, usmjeravanje, skupine čekanja, jednokanal i prijenos zatvaranja |
+dXfGwmjzX7YnTFH79Ic1PA | `rt`     | Nezadano | Uvodi [hio_exec](https://docs.rs/hio_exec); dodaje za asinkrone krajeve `send_timeout` i `recv_timeout`, te `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` i UI vrata za buđenje |
+LwQvxuBHyBgUX9b-FIAp7Q | `spin-stats` | Nije zadano | Proslijeđuje `hio_queue/spin-stats`; usmjerivač bilježi broj pokušaja očitavanja slotova po niti; kada je isključeno po zadanim postavkama, trošak brojanja iznosi nulu |
+WtJqDH7PPMnTiYkFDjGdIQ Modul `rt` sam po sebi je `pub(crate)` i nije izložen prema van; nakon uključivanja izvozi se isključivo preko korijena cratea `TrimSpare`, a vrata buđenja UI-ja izvoze se putem modula `ui_wake` i `ChanUiGate`.
+Ir97hfFperfFMc3wUlbBvg Asinkroni krajevi ne ovise o `rt`: `send` i `recv` stvaraju zero-boxing futureove, `send_with_timer` i `recv_with_timer` prihvaćaju bilo kakve vremenske futureove.
+FUjSdWX5QRplGnSFU0CTbw # Raspored datoteka
+yQcWXF7RmfVu3KUEO6d5Og `src/lib.rs`: deklaracije modula, preusmjeravanje vrsta krajeva i grešaka, te jedinstveni traitovi `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp`.
+bZ444uEeyhDNLWHQqi_wGQ `src/error.rs`: vrste grešaka kanalskih operacija i isteka vremena.
+q0iFwS0duGYxArx4I2qgwA `src/block_tx.rs`: blokirajući krajevi za slanje `Tx`, `MTx` i `WeakTx`.
+pmu6d2wjEGOINXcNCcyNIQ `src/block_rx.rs`: blokirajući krajevi za primanje `Rx`, `MRx`, `WeakRx` i iteratorijski pregledi.
+ayjpPSZ6Cav1E-1UNISdMg `src/async_tx.rs`: asinkroni krajevi za slanje `AsyncTx`, `MAsyncTx` i zero-boxing future za slanje `SendFut`.
+6iJO3g1TcywWhi0_41sSZg `src/async_rx.rs`: asinkroni krajevi za primanje `AsyncRx`, `MAsyncRx` i zero-boxing future za primanje `RecvFut`.
+9SV45xNK29_ykEpJdDmz4A `src/local.rs`: krajevi u istoj niti `LocalTx`, `LocalRx` i `!Send` futureovi `LocalSendFut`, `LocalRecvFut`.
+VWE3-rIW40CzW3G55MYssg `src/spsc.rs`: konstrukt za jednog proizvođača i jednog konzumenta, te vrstni aliasi `Ring`, `One`, `Seg`.
+thM-hiB-xcPjfp6ULGCZOQ `src/mpsc.rs`: konstrukt za više proizvođača i jednog konzumenta, te vrstni aliasi `Ring`, `One`, `Seg`, `Null`.
+WtkvGUAoHxnf-yJqABWV9g `src/mpmc.rs`: konstrukt za više proizvođača i više konzumenata, te vrstni aliasi `Ring`, `One`, `Seg`, `Null`.
+of9iJ_a2f_tVsClUq3IO6g `src/flavor.rs`: statičke vrstne definicije `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi`.
+8r7Hg935udRJQqYkY02EQg `src/shared.rs`: `ChanShared` jezgra, red i hladni referentni brojač odvojeni 128-bajtnim redakom ukeša.
+uZ6_XVnd763c6svpNWiYcQ `src/wait/`: registar čekanja `WaitReg`, čvor blokiranja `BlockNode`, asinkroni čvor `WaitNode` koji se može fiksirati u budućem te ugradni `SingleWait`.
+aTLPiER-5ahcU4ldg9EJiw `src/wait_multi.rs`: registar više čekatelja `MultiWait`.
+i5NUc3L3hSX9mNyP0dLRcQ `src/select/`: `Select`, `SelectMode`, `SelectToken` i `SelectRx`, uključujući asinkroni ulaz i implementaciju slotova.
+2Nlnsbhy6BVpOJ0U3qCsmg `src/typed.rs`: tipovne omotnice istog tipa `TypedSelect` i `TypedToken` za `Select`; parametar tipa fiksira primaoca u vrijeme kompilacije.
+btbj5yYvv5Xjk9qlVolZ2w `src/sel_state.rs`: bezednačka bitmapa dolazka i stanje čekanja koje dijele `Select` i `Multiplex`.
+FA9hXfmRhRvu1hLysY5E0w `src/mux.rs`: `Multiplex` i `Mux` za težinski serijski praznjenje te `DEFAULT_WEIGHT`.
+CmLXyw8VBj7WzD86PS7OVA `src/oneshot.rs`: jednokanal `OneshotTx`, `OneshotRx` i pool jezgri `OneshotPool`.
+0SoJUPYK8MtmWF9fCTeiHg `src/null.rs`: red za prijenos zatvaranja bez bufera `NullQueue` i `CloseHandle`.
+Ds2iytUTr32VyDsHmpdFZg `src/wg.rs`: `WaitGroup`, `InlineWaitGroup` i `WaitGuard`.
+5Q_2hzVromElP9e4V6oXSw `src/stream.rs`: pomoćni elementi za utrku s mjerenjem vremena te ponovno koristljiva stanja opitivanja `AsyncStream` i `AsyncSink`.
+Bb6xQ6sv267Ctz4R7wv1Cg `src/rt.rs`: privatni modul pod značajkom `rt`, pruža `TrimSpare` i hook za oporavak slobodnih blokova; izvozi se isključivo preko korijena cratea `TrimSpare`.
+yuylF3pjLvt6VNXyjV0IUw `src/ui_wake.rs`: jednosmjerna UI vrata za buđenje `ChanUiGate` pod značajkom `rt`, ponovno koristi `SleepGate` iz [hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs).
+FUdeuEmi3E4sjjBrx5jnHg `examples/basic.rs`: potpuni primjer blokirajućeg usmjeravanja i prijelaza s blokirajućeg na asinkroni.
+jAkPTq8iGvQjC42kYoWUKQ `examples/typed_select.rs`: primjer blokirajućeg usmjeravanja `TypedSelect`om za kanale istog tipa.
+VZ0cIGiXmSPFMmErsc4x1Q `examples/mem_audit.rs`: praćenje stalne memorije praznog kanala, izvješće alociranih događaja po tri kategorije: nakon konstrukcije, nakon jednog slanja i nakon pražnjenja.
+BXoO_HU2cZBOVow1rNM8zA # Upotreba i sučelja
+i8-tlwG3prSvh5mIQ17vbQ Sljedeći potpuni primjer odgovara `examples/basic.rs`:
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+RUG-ZlLmwvCxAqe61iB4cA //! Demonstracija miješanog blokirajućeg i asinkronog hio_chan, Select usmjeravanja i rt isteka vremena.
+-6wRnkObQ0QD8NTvAXmARg #[cfg(feature = "rt")]
+HA8z4_Zywhe6saSzh0gSEw use core::time::Duration;
+ND2qJt4B3O-aSJ5Uci_g3w use std::thread;
+-6wRnkObQ0QD8NTvAXmARg #[cfg(feature = "rt")]
+M5uYxhZmjhrAogojOqK8IA use hio_chan::RecvTimeoutErr;
+8_puY-dYlm7yqPIjwI-IQA use hio_chan::{Select, SelectMode, mpsc, spsc};
+-6wRnkObQ0QD8NTvAXmARg #[cfg(feature = "rt")]
+j5ULgrt1Hhl9dR2DNptUlA use hio_exec::Executor;
+-6wRnkObQ0QD8NTvAXmARg #[cfg(feature = "rt")]
+n3ILgLojTGYivJFhTu5uwA use hio_trait::DriverCfg;
+53yoarXKcgMFjPUtlkeeYw fn main() {
+t5TEayWxt2klcCj7yhL0qA // 1. Blokirajući MPSC i višekanalni Select preko operativnih niti.
+pDeHPfiIorhgX79mA0x5ww let (tx_a, rx_a) = mpsc::bounded_block::<&'static str>(4);
+1u-9NBKqOzMtzhIY8Rqy0w let (tx_b, rx_b) = spsc::bounded_block::<&'static str>(4);
+a3UF37KoKBGVBx2SyCZJEQ let prod_a = thread::spawn(move || tx_a.send("alpha").expect("send alpha"));
+h9tbcv35St7SjJj9jmdwqg let prod_b = thread::spawn(move || tx_b.send("beta").expect("send beta"));
+mWt_JUKzWS7ptrQBVPpPQg let mut sel = Select::new(SelectMode::Rr);
+0HAFQm1xP0ih5Btcn8STDA let ia = sel.add(&rx_a);
+faIFz801Ek2ERO8PYnQZeQ let ib = sel.add(&rx_b);
+I0qJpYcmHZoZ4DfJSB9ftw let mut msg_li = Vec::new();
+uFwzL-PaUZhym2a5wJZAug while msg_li.len() < 2 {
+q9cS0qO8m5e8H4oFP-COoQ let tok = sel.select().expect("select ready");
+S1JyThiYZbXH9rDmiDEWxw if tok.slot_idx() == ia {
+Nw1qIJYl-E6QnWr9wbe2vw msg_li.push(tok.recv(&rx_a));
+qQQ3WJBZVv3PdcB7alcA2w } else if tok.slot_idx() == ib {
+0fchfgcccb5LKeHmPZiWoQ msg_li.push(tok.recv(&rx_b));
+SVgNUJma26fGNTWkgWaGjg prod_a.join().expect("join a");
+lOLrPb1IQRPxzCbi3OXQ2Q prod_b.join().expect("join b");
+rjlKHnUyXel8N2h0P2Jw8A println!("blocking select received: {msg_li:?}");
+cEBkkA4nPgXZQxO_cNA44g // 2. Blokirajući proizvođač -> asinkroni hio_exec primaćki kraj, s 4 KB vremenskim kotačem za istek.
+-6wRnkObQ0QD8NTvAXmARg #[cfg(feature = "rt")]
+kX9Q1pUEAWIub8bfN639sw use hio_mock::MockPlatform;
+NSmfzs6zkOCHcRrGIIYzOA use hio_trait::Platform;
+Hud7uRWe-Xrga1Guf35Www let (btx, arx) = mpsc::bounded_block_async::<u64>(4);
+DsNoyovio3PngOnPXPJLbg let h = thread::spawn(move || btx.send(42).expect("hybrid send"));
+wGHU6Cti9ghdHZXEWSTh6A let (drv, _w) = MockPlatform::new_driver(&DriverCfg::new()).expect("mock driver");
+sI9xu1jTT1IBS41NsUrVyg let exec = Executor::new(drv);
+rCf_R6csbiPdSrzuuIqakQ let got = exec.block_on(async move {
+klRQGyztyESwY5Tzlh9PpA let val = arx
+WikSMztYB8nImSRySighPQ .recv_timeout(Duration::from_millis(50))
+H0k-4hG7ND0b8E19Bdb10Q .await
+k5LFqdTeWicqi9BLJ71PMA .expect("async recv");
+4UK2O8xYruJ3jpyAtMWZjQ assert!(matches!(
+YPBVgeQ3mDSSGSV22i2KPw arx.recv_timeout(Duration::from_millis(1)).await,
+DM-VYfMm4fZ8fwJ1bZTDRw Err(RecvTimeoutErr::Timeout) | Err(RecvTimeoutErr::Closed)
+FzzKVOMabCLzqMEpJk6Y6Q val
+xWN9Zpn5VjllVSMjU7nZkg h.join().expect("join hybrid producer");
+aTQGYUVizuTRbtKE0N5l4Q println!("hybrid async value: {got}");
+j9puHgaNvpb1sY_XsgqlVw ```
+reHThqpM-Dgtq-_x1367uw Demonstracija ispisuje dva retka: `blocking select received: ["alpha", "beta"]` (red ovisi o sljedećnosti dvaju proizvođačkih niti) i `hybrid async value: 42`. Drugi dio zahtijeva uključenu značajku `rt`.
+DCUNeINqEpSiUV9_cVYdIw # Konstruktori
+lGW7GQ_y17UNYh1SwwoGTg `hio_chan::spsc`, `mpsc`, `mpmc` svaki izvozi sljedeće funkcije:
+6TBwhkMsw0WSvnS3kHZFgg `bounded_block(cap)`: ograničeni prsten, blokirajući kraj za slanje i blokirajući kraj za primanje.
+0m3vXDZx51TvBfpBRadniw `bounded_async(cap)`: ograničeni prsten, asinkroni kraj za slanje i asinkroni kraj za primanje.
+dM8-xEQAr4_O3A63BKvA1g `bounded_block_async(cap)`: ograničeni prsten, blokirajući kraj za slanje i asinkroni kraj za primanje.
+qu3x0GO_1Op-eABvRZPKmg `bounded_async_block(cap)`: ograničeni prsten, asinkroni kraj za slanje i blokirajući kraj za primanje.
+GJIgVBCNkFKfvaL1wRH7Kw `one_block()`, `one_async()`: red za prijenos s kapacitetom 1.
+HIOpOtWOn_P4X7rU0_UT-w `unbounded_block()`, `unbounded_async()`: bezgranični segmentirani red.
+JSeoua6jVFvA6EdARdP9EA `unbounded_block_fifo()`, `unbounded_async_fifo()`: globalna FIFO varijanta bezgraničnog segmentiranog reda (`SegFifo`), red primanja zagarantiran po rednom broju za sve proizvođače te nakon premještanja ručke između niti; cijena je da više proizvođača dijeli istu redak rednog broja. `mpmc` i `mpsc` oba nude.
+h7CGLt8MP7qFGWBlNQAX9A `bounded_local_async(cap)`, `one_local_async()`, `unbounded_local_async()`: kanali u istoj niti za `spsc` i `mpsc`, vraćaju `LocalTx` i `LocalRx`.
+hw3ygy2aOkQUfS2Urkfmng `mpsc` i `mpmc` imaju i `null_block()`, `null_async()`: kanal za prijenos zatvaranja, vraća `CloseHandle` i primaćki kraj.
+hNaJ095MX54IuAy4eelnPQ `build(flavor)`, `build_sc(flavor, rx_sc, tx_sc)` i `new::<F, S, R>()`: konstruira krajnje točke iz prilagođenog `Flavora`; `build_sc` nametne protok buđenja za obje krajnje točke.
+LmNAVq7hW_41_EvFCC3vhw Konstruktore vraćaju aliase parova krajnjih točaka: `BlockPair<F>`, `AsyncPair<F>`, `BlockAsyncPair<F>` i `AsyncBlockPair<F>`; `spsc` i `mpsc` dodatno nude `LocalPair<F>` u istoj niti.
+yp5gRttDMPfKvotyC_4aYg `Seg` u `mpsc::unbounded_block()`, `mpsc::unbounded_async()` i `mpsc::unbounded_local_async()` je bezgranični red podijeljen po proizvođačkim nitima: slanje unutar iste proizvođačke niti strogo je FIFO, a između različitih proizvođača nema garancije reda. Dijeljenje je po niti, a ne po ručki za slanje, stoga nakon premještanja ručke `MTx` ili `MAsyncTx` u drugu nit, ranije poslane poruke te ručke mogu biti primljene nakon poruka koje je poslala nova nit. Ako nakon međunitskog premještanja treba zadržati red jedne ručke, ručka treba slati iz fiksne niti ili slanje sinkronizirati ručno.
+dOYvnL1MmSy_WKaLS_aHhQ Za globalni red prebacite se na `mpsc::unbounded_block_fifo()` ili `mpsc::unbounded_async_fifo()` (`SegFifo`): zadržava pojedini lanac ulaznica, primaćki kraj vidi poruke svih proizvođača u redosljednosti slanja, a premještanje ručke između niti ne narušava red; cijena je da više proizvođača za svaku poruku natječe za istu redak ukeša rednog broja, a propusnost opada s brojem proizvođača. Ako je prioritet propusnost i oslanjanje samo na red unutar jedne niti, koristite zadani `Seg`.
+KHvWpwSXr5Y1gu_GZezw2w `Seg` u `mpmc::unbounded_block()` i `mpmc::unbounded_async()` također je podijeljen po proizvođačkim nitima: 16 neovisnih `MpmcSeg` pruga svaka obrađuje više proizvođača i više konzumenata, konzumenti rotacijski skeniraju pruge. FIFO unutar iste proizvođačke niti, bez reda između različitih proizvođača; utjecaj međunitskog premještanja ručke isti je kao kod `mpsc`. Ako treba red jedne ručke između niti ili globalni red po rednom broju, prebacite se na `mpmc::unbounded_block_fifo()`, `mpmc::unbounded_async_fifo()` (`SegFifo`), vraća se na pojedini `tail`/`head` lanac, cijena je da sve niti natječu za istu redak rednog broja.
+aaxEYKLZUeM_YMCuU9VnJA 16 pruga zadanih `Seg`ova instaliraju se po potrebi, svaka kešira 1/2 rezervna bloka; prazan kanal zauzima oko 1,2 KB (MPSC) i 0,9 KB (MPMC), jednopriga `SegFifo` oko 2,0 KB i 1,4 KB (u64 teret). Nekorištene pruge ne alociraju poručne blokove; svaka proizvođačka pruga instalira omotač i alocira prvi blok tek pri prvom slanju (za u64 omotač 512 bajta, blok 2072/1024 bajta); konzumenti skeniraju `used` bitmapu, pojedini proizvođač na visoko brojanu prugu traži samo jednu. Pri velikom broju kanala i malom broju sljedivih niti prioritet `Ring` ili `SegFifo`.
+bvSgvLHCp0WPbCxq0rmflg # Blokirajući krajevi
+4-MUN8ttSc2ge0_tUmWevw `Tx` i `MTx` nude `try_send`, `send`, `send_timeout`, `send_batch` i `send_batch_vec`; `Rx` i `MRx` nude `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter` i `iter`.
+zA1dzAbAn9xunhOzhiDJ4g Oba kraja nude upite za stanje: `len`, `cap`, `is_empty`, `is_full`, `is_closed`, `tx_cnt`, `rx_cnt`; `into_async` pretvara u asinkroni kraj. `downgrade` na `MTx` i `MRx` daje `WeakTx` i `WeakRx`; slabe ručke ne produžavaju život kanala.
+ypNTTVBaShFxESrUkz6qaA # Asinkroni krajevi
+CvPIanXtvgj7k9EHIS_hTw `AsyncTx`, `MAsyncTx`, `AsyncRx` i `MAsyncRx` nude `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch` te `send_with_timer` i `recv_with_timer`. Nakon uključivanja `rt` dostupni su dodatno `send_timeout`, `recv_timeout`, `bind_ui_wake` i `register_reclaim`. Metoda `downgrade` na `MAsyncTx` i `MAsyncRx` vraća `WeakAsyncTx` odnosno `WeakAsyncRx`; slabi ručici ne produljavaju životni vijek kanala.
+oBtSqeR7gNIXm_7NJ1sPSQ `AsyncStream` i `AsyncSink` pohranjuju stanje futurea između opitivanja, za ponovno opitivanje slanja i primanja u select petlji.
+6ONCFPLB_LQW5g28SOaehQ # Kanali u istoj niti
+ApCvNw8me6GP5prZQSdYeQ Kada se oba kraja koriste u istoj niti, ograde buđnoga protokola su samo trošak. Konstruktori poput `spsc::bounded_local_async`, `mpsc::bounded_local_async` vraćaju `LocalTx` i `LocalRx`, čiji `PhantomData<Rc<()>>` čini krajeve i futureove nastale `send`om i `recv`om `!Send`; kompajler odbacuje međunitsko premještanje, jezgra prema tome preskače `sc_fence`, `light_barrier` i ograde na ivici zaustavljanja.
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+3gCZMAzMkhx0N9TxVCDRxg use hio_chan::spsc;
+PpCAidwMfkZl90_df9gqjw let (tx, rx) = spsc::bounded_local_async::<u32>(4);
+QLFF8yTgRNxivV0SQJHExA // U istoj niti slanje i primanje mogu se izvoditi izravno bez blokiranja; kod izmjeničnog rada nikad se ne obustavi.
+emmPNnc1uVTFa3v98K_Rew tx.try_send(1).expect("slobodno mjesto");
+8E97O7BrYGPJ1X7dgRmUgQ assert_eq!(rx.try_recv().expect("u redu"), 1);
+N6mEpRcwOKvU42xS8dH3zg // Kad je prsten pun, send future registrira buđenje i čeka da proturečni kraj u istoj niti izvuče.
+KEAhEguTxOxtlD9W9ZLPlA let send_fut = tx.send(2);
+mOJZiQ7cKPLMzV0j62-F1w drop(send_fut);
+j9puHgaNvpb1sY_XsgqlVw ```
+OmmZDNB5Mv9e81dZxbM7Cg `LocalTx` nudi `try_send`, `send`, `try_send_batch` i upite za stanje; `LocalRx` nudi `try_recv`, `recv`, `try_recv_batch` i upite za stanje. `LocalTx` kod `mpsc` može se klonirati u istoj niti, kod `spsc` nije klonabilan.
+FS8_AdhIM0RZmptgOorufw Krajevi u istoj niti ne nude blokirajuće slanje/primanje, `into_blocking`, slabe ručke, registraciju `Select` ni `register_reclaim`: ta sučelja predala bi jezgru drugoj niti ili uvela međunitsku granicu, što je u sukobu s pretpostavkom bez ograde.
+WStQavuP24GLD_A5zGiAQg # Protokol buđenja
+GWrgPsOu6tR1YXIrvBxJzQ Međunitski krajevi imaju dva pristupa zatvaranja Dekkerove granice; pri konstrukciji biranje prema platformi i kapacitetu (`shared::async_sc` / `shared::async_sc_bounded`, blokirajući krajevi fiksno koriste asimetrični):
+aW1N-m6d1GEcwUpNjQUiIQ Asimetrično: na toplom putu proizvođač izvodi samo `light_barrier`; kada je na Linuxu registriran `MEMBARRIER_CMD_PRIVATE_EXPEDITED` (ili na Windowsu), to je `compiler_fence`, tj. bez hardverskih ogradama po poruci; strana zaustavljanja plaća jedno osvježenje procesne razine `heavy_barrier` (`SYS_membarrier` / `FlushProcessWriteBuffers`).
+GDAtoBxarDJVc12KpsLkNg Simetrično SC: oba kraja između objavljivanja i otkrivanja izvode po jednu `fence(SeqCst)`, oko 7,5 ns po poruci, ali zaustavljanje ne zahtijeva osvježenje procesne razine.
+9Dxwn7AH6wlZcXSQRV5WYg Asimetrijska shema štedi dvije barijere po poruci, a trošk nastupa tek kod stvarnog zadržavanja. Kod niskog udjela zadržavanja brža je (scenariji propusnosti: −25 % do −44 %), no kod gustog zadržavanja zaostaje 1,5–1,6× (ping-pong oblik s kapacitetom 1). Stoga je zadana vrijednost za ograničene krajeve: `cap <= ASYNC_SC_MAX_BOUND` (256) → SC; `cap > 256` i neograničeni krajevi → zadani asimetrijski protokol platforme; `Multiplex` za svaki tok bira stranu prema vlastitom kapacitetu. Scenariji `chan/rt_*_park` sadrže redove za usporedbu s `_asym`, scenariji `chan/rt_*_b100` sadrže redove za usporedbu s `_sc`, a `./tool/benchGuard.js` putem njihovih medijanskih omjera čuva obje granice ovog pravila.
+GciwrcIXfpRnpTHonara-A # Usmjeravanje
+HozlJTdRD9xSC3RS_-hXsw `Select::new(mode)` stvara selektor, `add` vraća broj utora, `remove` poništava registraciju, `active_cnt` broji registrirane kanale.
+2ZUmfFbrSO3vTT5UASQuQg Blokirajuće čekanje koristi `try_select`, `select`, `select_timeout`; asinkrono čekanje koristi `select_async`, `select_with_timer`; `select_timeout_async` pod `rt` reiskorišća vremenski kotač. `Rr`, `Rand`, `Bias` u `SelectMode` određuju red skeniranja kad je više kanala istovremeno spremno.
+IIEZUvews8MhS5uOlQVA_g `SelectToken::slot_idx` očitava broj utora, `recv` izvlači poruku s odgovarajućeg primaćkog kraja; ako se token ne potroši već destruiruje, oslobađa se preduzeto mjesto.
+ShC9TOLkUJMllRlEjCIy1w Kada su tipovi više primaoca isti, može se koristiti `TypedSelect`: u potpisu fiksira tip primaoca, u vrijeme izvođenja koristi `Select` s `SelectMode::Rr` – slotovi, bitmapa, skeniranje istog tipa i protokol buđenja potpuno su identični; parametar tipa služi isključivo za odbijanje primaoca drugog tipa u vrijeme kompilacije. Sučelje je isto kao kod `Select`-a: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, a pod `rt` postoji i `select_timeout_async`. `TypedToken::slot_idx` daje slot, `recv(&R)` izvlači poruku.
+9gCkj12O9lk8iG5G4gLNDg Sljedeći primjer odgovara `examples/typed_select.rs`:
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+eflAPsFKoqDNNOM8Iama8w use hio_chan::{TypedSelect, mpsc};
+ExUrxzxtLxMmky3Ev6OdWg let (tx0, rx0) = mpsc::bounded_block_async::<u32>(4);
+-oTDHEUbq8x0qOy82hE3QQ let (tx1, rx1) = mpsc::bounded_block_async::<u32>(4);
+cnWf2ZR1m9pS1URmwxPuiw // Istovrsni primaćki krajevi zajedno, životni vijek pokriva selektor
+AlkcGxGi4r01dNtIXm-7MQ let rx_li = [rx0, rx1];
+n2ZMHelgB8gUMaQA9UHIBw let mut sel = TypedSelect::new();
+it5iqA24Pztx-g7RZnQxCg for rx in &rx_li {
+4_kEkyGG8tq3HzjTpwDaZQ sel.add(rx);
+pePUOayJNJ6Gh1ywdAU8jw tx0.send(1).expect("slanje na prvi prsten");
+GA73gFEUsdgGwRMBFqVOzw tx1.send(2).expect("slanje na drugi prsten");
+Ac-mcw2qoWdx1hxhzjiSNA let mut sum = 0;
+Zq-BE3LyanAT62q_DmJCKQ for _ in 0..2 {
+P7gCvejPY73KSSPrfV2jSA let tok = sel.select().expect("svaki prsten ima po jednu poruku");
+FeG25c1uYPschJHqYuzGnw let idx = tok.slot_idx();
+otFvuQtHQjkhoURDDgC5cA sum += tok.recv(&rx_li[idx]);
+Oi9sYZXSilmXqhj3U0-N0A assert_eq!(sum, 3);
+j9puHgaNvpb1sY_XsgqlVw ```
+vKvt5oDZl5pXkAoJd_95iA `Multiplex::new()` stvara izomorfni višestruki multiplexer; `bounded_tx` i `bounded_tx_with_weight` spajaju pošiljateljske krajeve i vraćaju `MTx`. Blokirajuće praznjenje koristi `try_recv`, `recv`, `recv_timeout`; asinkrono praznjenje koristi `recv_async`, `recv_with_timer`; `recv_timeout_async` pod `rt` reiskorišća vremenski kotač. Svaki kanal u svakom krugu prazni najviše težinu poruka, `DEFAULT_WEIGHT` je 128.
+abxY0T9Dur6Jg69HkTLeDw # Jedinokanal
+IHSxqQTCaZSMG82ks9st7Q `oneshot::channel()` vraća `(OneshotTx, OneshotRx)`. `send(self, val)` pošiljateljskog kraja može se pozvati samo jednom; primaćki kraj čita pomoću `try_recv`, `recv`, `recv_timeout`.
+84-yZ7fHVy3PsH_4uqha7Q `OneshotPool::new(cap)` kešira najviše `cap` jezgri; `channel()` uzima i vraća nakon završetka, kasniji zahtjevi prioritetno reiskorištavaju keširane jezgre.
+WqlSdLZgYjNucNVpOalvAA # Prijenos zatvaranja
+D5nUY5EnzqzLe_XFsDJA2w `mpsc::null_block()`, `mpsc::null_async()`, `mpmc::null_block()`, `mpmc::null_async()` vraćaju `CloseHandle` i primaćki kraj.
+AtXo5b5eeJCXrYI153Yw3g `CloseHandle` se može klonirati; `tx_cnt` vraća broj preostalih ručaka, `is_rx_dropped` provjerava jesu li svi primaćki krajevi izbačeni, `close` eksplicitno troši trenutnu ručku. Kad se zadnja ručka oslobodi, `recv` primaćkog kraja vraća grešku zatvaranja.
+sxJxYhwy2n3atCSHJtdReQ # Skupine čekanja
+UunOA_xTTKKldZgKmwbLDw `WaitGroup::new`, `with_data`, `with_threshold` stvaraju skupinu čekanja; `guard` izvede `WaitGuard`, destrukcija stražara smanjuje brojač za jedan; `set_threshold` dinamički prilagođava prag buđenja; `cnt`, `is_ready`, `data`, `wait`, `wait_timeout` za upite i čekanje.
+6QTV-2T-Zbjub7Rlbv82CQ `InlineWaitGroup` konstantnim genericom određuje prag; nudi `add`, `done`, `done_many`, `cnt`, `is_ready`, `wait`, `wait_timeout`; sam se može ugraditi u strukturu.
+LMe2so4LmoxwRTht-Bvn0A # Mjerenje memorije
+aT8kw0Nk7UCGKLIAxSiaMg `examples/mem_audit.rs` instalira brojački alokator i za svaki kanal ispisuje tri precizna heap događaja alociranja: nakon konstrukcije, nakon slanja jedne poruke i nakon pražnjenja još zadržani rezervni blokovi.
+IvYB-8GN3Em4pXgppeN0-w ```sh
+xD9GDEP15kGZXy8H1K3MTQ cargo run -p hio_chan --example mem_audit
+j9puHgaNvpb1sY_XsgqlVw ```
+HlV5embwvIZJuxUYSvovqA Inline dijelovi dodatno se ispisuju preko `size_of`. Ograničeni prstenovi i poručni blokovi prvenstveno su heap; ručke i polja pruga prvenstveno su inline.
+uIo_uPgngDuzYh-L8-k6fA # Jedinstvene operacije i greške
+cVaWUGlUgn2xYFUs09bqOA `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` omogućavaju generičkom kodu ujedno postupanje s istovrsnim krajevima.
+-QUa5Hy6v3wYiTwPVhlZ8A Greške se razlikuju po operaciji: `TrySendErr` ima `Full` i `Closed`; `SendErr` označava da su svi primaćki krajevi zatvoreni; `SendTimeoutErr` ima `Timeout` i `Closed`; `TryRecvErr` ima `Empty` i `Closed`; `RecvErr` označava da su svi pošiljateljski krajevi zatvoreni; `RecvTimeoutErr` ima `Timeout` i `Closed`. Greške neuspjeha slanja sve omogućavaju oporavak poruke preko `into_inner`.
+GNakZMKWONZNsIWmoFjxLQ # Detalji procjene performansi
+CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }

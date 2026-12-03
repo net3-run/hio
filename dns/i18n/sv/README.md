@@ -4,6 +4,8 @@ hios DNS-resolverlager. Det sköter domännamnsupplösning i en enkärn-asynkron
 
 Förfrågningspaketen skrivs till en fast stackbuffert och svarierna tolkas på det ursprungliga paketet; tolkningsresultat cachas i kärnan enligt TTL och parallella förfrågningar med samma namn skickar endast ett nätverkspaket. Dubbla-stack-domäner slås parallellt enligt RFC 8305 för `A` och `AAAA`, varefter en växelvis adresslista används för kapplöpande anslutning.
 
+Standard enbart via UDP. När featuren `tcp` aktiveras tillkommer `resolve_auto`, `connect_happy` och `connect_happy_with`, och avklippta svar växlas automatiskt till TCP-frågor.
+
 ## Prestandautvärdering
 
 ${ ./bench.md }
@@ -203,7 +205,9 @@ Den returnerar `ResolveFuture`: en träff i enskild-adress värdtabell hoppar ö
 
 `connect_happy` använder också `Resolver::resolve_auto` för dubbel-stack-adressläsning, så att avskurna UDP-svar först kompletteras via TCP innan de går in i anslutningskapplöpningen.
 
-`Resolver::new` använder systemklocka och standardcache; `Resolver::with_cache` accepterar anpassad cache för testning eller delning av befintliga resultat.
+`connect_happy_with` är den generella formen av samma flöde: utöver resolvar, domän och port accepterar den även `dial: FnMut(SocketAddr) -> Future<Output = IoResult<Conn>>`, anroparen bestämmer hur anslutningen upprättas, vinnaren returneras tillsammans med sin adress. `connect_happy` är enbart den inbyggda `dial` som via `NetCore` öppnar och tar över TCP-flödet.
+
+Klockan i `Resolver<D, C = SystemClock>` är ersättbar. `Resolver::new` använder systemklockan och standardcachén; `Resolver::with_cache` accepterar `Rc<DnsCache<C>>` med anpassad klocka, för enkel testning eller delning av befintliga resultat; `core`, `cfg` och `cache` lånar respektive nätverkskärna, konfiguration och caché.
 
 ## Kod/Avkodningsgränssnitt
 
@@ -217,7 +221,7 @@ Den returnerar `ResolveFuture`: en träff i enskild-adress värdtabell hoppar ö
 
 ## Cachesgränssnitt
 
-`DnsCache` lagrar adresslistor nycklade på `QueryKey`. `insert` skriver med sekundnivå-TTL, `get` läser och uppdaterar LRU-ordning, `evict_expired` rensar utgångna poster omedelbart. Om cachen skapas i en kärnkontext registreras automatiskt en 1 Hz-reklamationshook.
+`DnsCache<C = SystemClock>` sparar adresslistor med `QueryKey` som nyckel. `new` använder systemklockan, `with_clock` accepterar anpassad klocka; båda anropar `enable_reclaim` för att registrera en 1 Hz-återvinningshak när de redan är i kärnkontext. Haket håller en svag referens via `hio_exec::WeakReclaim`, förlänger inte cachéns livslängd, avregistreras vid `Drop`. `insert` skriver med sekundbaserad TTL, `get` läser och uppdaterar LRU-ordningen, `evict_expired` rensar omedelbart utgångna poster; `now_ns`, `len` och `is_empty` används för observation.
 
 ## Kapplöpningsgränssnitt
 
@@ -227,7 +231,7 @@ Den returnerar `ResolveFuture`: en träff i enskild-adress värdtabell hoppar ö
 
 `race_connect` startar anslutningsförsök ett i taget med angivet mellanrum; när första lyckade resultatet returneras avbryts övriga uppgifter.
 
-`connect_happy` är tillgänglig med `tcp`-egenskapen, kombinerar läsning, adressväxling och anslutningskapplöpning i ett enda anrop och returnerar den vinnande strömmen samt motpartens adress.
+`connect_happy_with` är tillgänglig när featuren `tcp` är aktiverad, sammanfattar resolution, adressväxel och anslutningslopp i ett enda anrop där anroparen tillhandahåller `dial`, och returnerar den vinnande anslutningen samt motpartens adress. `connect_happy` är dess inbyggda TCP-version och returnerar direkt `D::Sock`.
 
 ## Detaljer för prestandautvärdering
 

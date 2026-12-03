@@ -4,6 +4,8 @@ hio'nun DNS çözümleme katmanı. Domain adı sorgularını tek çekirdekli ase
 
 Sorgu paketleri sabit bir yığın tamponuna yazılır; yanıtlar orijinal paket üzerinde ayrıştırılır. Ayrıştırma sonuçları çekirdek içinde TTL'ye göre önbelleğe alınır; aynı adlı eşzamanlı sorgular yalnızca bir kez ağ paketi gönderir. Çift yığın alan adları RFC 8305'e göre `A` ve `AAAA` paralel olarak çözülür, ardından iç içe geçmiş adres listeleriyle bağlantı kurma yarışması yapılır.
 
+Varsayılan olarak yalnızca UDP kullanılır. `tcp` özelliği etkinleştirilirse `resolve_auto`, `connect_happy` ve `connect_happy_with` eklenir; kırpılmış yanıtlar otomatik olarak TCP sorgusuna yönlendirilir.
+
 ## Performans Değerlendirmesi
 
 ${ ./bench.md }
@@ -203,7 +205,9 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 `connect_happy` da `Resolver::resolve_auto` aracılığıyla çift yığın adreslerini çözer; bu nedenle kesik UDP yanıtları önce TCP ile tamamlanır, ardından bağlantı kurma yarışmasına girilir.
 
-`Resolver::new` sistem saatini ve varsayılan önbelleği kullanır; `Resolver::with_cache` özel önbellek kabul eder, test için veya mevcut sonuçların paylaşımı için uygundur.
+`connect_happy_with`, aynı akışın genel biçimidir: çözümleyici, alan adı ve portun dışında `dial: FnMut(SocketAddr) -> Future<Output = IoResult<Conn>>` parametresini de kabul eder; bağlantının nasıl kurulacağı çağırıcıya bırakılır, kazanan bağlantı adresiyle birlikte döndürülür. `connect_happy` yalnızca `NetCore` üzerinden TCP akışını açıp devralan yerleşik `dial`'dir.
+
+`Resolver<D, C = SystemClock>` saati değiştirilebilir. `Resolver::new` sistem saatini ve varsayılan önbelleği kullanır; `Resolver::with_cache` özel saatli `Rc<DnsCache<C>>` kabul eder, test veya mevcut sonuçların paylaşımı için uygundur; `core`, `cfg` ve `cache` sırasıyla ağ çekirdeğinin, yapılandırmanın ve önbelleğin ödünç referanslarını alır.
 
 ## Kodlama/Çözümleme Arayüzü
 
@@ -217,7 +221,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## Önbellek Arayüzü
 
-`DnsCache` anahtarı olarak `QueryKey` kullanır ve adres listelerini saklar. `insert` saniye tabanlı TTL ile yazar, `get` okur ve LRU sırasını yeniler, `evict_expired` son kullanımı geçmiş kayıtları derhal temizler. Önbellek oluşturulduğunda çekirdek bağlamına zaten girilmişse 1 Hz geri toplama kancası otomatik olarak kaydedilir.
+`DnsCache<C = SystemClock>`, `QueryKey` anahtarla adres listelerini saklar. `new` sistem saatini kullanır, `with_clock` özel saat kabul eder; her ikisi de çekirdek bağlamına girildiğinde `enable_reclaim` çağırarak 1 Hz toplama kancasını kaydeder. Kanca, `hio_exec::WeakReclaim` üzerinden zayıf referans tutar, önbelleğin ömrünü uzatmaz; `Drop` anında kaydı kaldırılır. `insert` saniye düzeyinde TTL ile yazar, `get` okuyup LRU sırasını yeniler, `evict_expired` süresi dolmuş kayıtları anında temizler; `now_ns`, `len` ve `is_empty` gözlem amaçlıdır.
 
 ## Yarışma Arayüzü
 
@@ -227,7 +231,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 `race_connect` verilen aralıkla bağlantı denemelerini tek tek başlatır; ilk başarılı sonuç döndükten sonra diğer görevleri iptal eder.
 
-`connect_happy` `tcp` özelliği etkinleştirildiğinde kullanılabilir; çözümleme, adres iç içeleştirme ve bağlantı kurma yarışmasını tek çağrıda birleştirir; kazanan akışı ve karşı taraf adresini döndürür.
+`connect_happy_with`, `tcp` özelliği etkinleştirildiğinde kullanılabilir; çözümlemeyi, adres iç içe geçirmeyi ve bağlantı yarışını tek çağrıda birleştirir, `dial` çağırıcı tarafından sağlanır ve kazanan bağlantı ile karşı taraf adresi döndürülür. `connect_happy` bunun yerleşik TCP sürümüdür, doğrudan `D::Sock` döndürür.
 
 ## Performans Değerlendirmesi Detayları
 

@@ -1,10 +1,10 @@
-hio_dns täcker 5 jämförbara scenarier, med en geometrisk medelaccelerationsfaktor på ×4,4.
+hio_dns täcker 5 jämförbara scenarier, med ett geometriskt medel för speedup på ×4,7.
 
-![hio_dns – geometriskt medel av speedup jämfört med varje konkurrent](https://x-0.kdns.fr/zQg2uokpz-1srQUg9aui1Ug-VzyBU3lTqVEUOlL7Ay0)
+![Geometriskt medel för hio_dns speedup relativt konkurrenterna](https://x-0.kdns.fr/wqCUmtiaYPLfw0mp1MiY_Ds7fd4-EOUqQafd7dYZWzY)
 
 | Konkurrent | Antal scenarier | Geometrisk medelaccelerationsfaktor |
 | --- | ---: | ---: |
-| hickory | 2 | 9.2 |
-| tokio | 3 | 2.7 |
+| hickory | 2 | 9.5 |
+| tokio | 3 | 2.9 |
 
 > Större än 1 betyder att hio är snabbare.

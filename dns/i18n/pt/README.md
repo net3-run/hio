@@ -4,6 +4,8 @@ Camada de resolução DNS do hio. Executa consultas de domínio dentro de um run
 
 Os pacotes de consulta são escritos em um buffer de pilha fixo e as respostas são analisadas no próprio pacote; os resultados de resolução são armazenados em cache por TTL dentro do núcleo, e consultas concorrentes com o mesmo nome enviam apenas um pacote de rede. Domínios dual-stack resolvem `A` e `AAAA` em paralelo conforme a RFC 8305 e depois usam uma lista de endereços intercalados para a corrida de conexão.
 
+Por padrão, apenas UDP é utilizado. Ao habilitar o recurso `tcp`, são adicionados `resolve_auto`, `connect_happy` e `connect_happy_with`; respostas truncadas passam automaticamente a usar consultas TCP.
+
 ## Avaliação de Desempenho
 
 ${ ./bench.md }
@@ -203,7 +205,9 @@ Retorna `ResolveFuture`: em acerto na tabela de hosts de endereço único, o nom
 
 `connect_happy` também resolve endereços dual-stack via `Resolver::resolve_auto`, portanto respostas UDP truncadas primeiro passam por TCP antes de entrar na corrida de conexão.
 
-`Resolver::new` usa o relógio do sistema e o cache padrão; `Resolver::with_cache` aceita um cache personalizado, facilitando testes ou o compartilhamento de resultados existentes.
+`connect_happy_with` é a forma genérica do mesmo fluxo: além do resolvedor, domínio e porta, aceita `dial: FnMut(SocketAddr) -> Future<Output = IoResult<Conn>>`, cabendo ao chamador decidir como estabelecer a conexão; o vencedor é retornado juntamente com seu endereço. `connect_happy` é apenas o `dial` embutido que abre e assume o fluxo TCP usando `NetCore`.
+
+O relógio em `Resolver<D, C = SystemClock>` é substituível. `Resolver::new` usa o relógio do sistema e o cache padrão; `Resolver::with_cache` aceita `Rc<DnsCache<C>>` com relógio personalizado, útil para testes ou para compartilhar resultados existentes; `core`, `cfg` e `cache` emprestam o núcleo de rede, a configuração e o cache, respectivamente.
 
 ## Interface de codificação
 
@@ -217,7 +221,7 @@ Retorna `ResolveFuture`: em acerto na tabela de hosts de endereço único, o nom
 
 ## Interface de cache
 
-`DnsCache` usa `QueryKey` como chave para armazenar listas de endereços. `insert` grava com TTL em segundos, `get` lê e atualiza a ordem LRU, e `evict_expired` remove imediatamente entradas expiradas. Se o cache for criado já dentro do contexto do núcleo, um gancho de reciclagem a 1 Hz é registrado automaticamente.
+`DnsCache<C = SystemClock>` armazena listas de endereços com `QueryKey` como chave. `new` usa o relógio do sistema, `with_clock` aceita um relógio personalizado; ambos chamam `enable_reclaim` para registrar um hook de reutilização de 1 Hz quando já estão em contexto de núcleo. O hook detém uma referência fraca via `hio_exec::WeakReclaim`, não estende a vida útil do cache e é desregistrado em `Drop`. `insert` grava com TTL em segundos, `get` lê e atualiza a ordem LRU, `evict_expired` remove imediatamente entradas expiradas; `now_ns`, `len` e `is_empty` servem para observação.
 
 ## Interface de corrida
 
@@ -227,7 +231,7 @@ Retorna `ResolveFuture`: em acerto na tabela de hosts de endereço único, o nom
 
 `race_connect` inicia tentativas de conexão uma a um com o intervalo dado; após o primeiro resultado bem-sucedido, as demais tarefas são canceladas.
 
-`connect_happy` está disponível com o recurso `tcp` habilitado; combina resolução, intercalamento de endereços e corrida de conexão em uma única chamada, retornando o stream vencedor e o endereço da contraparte.
+`connect_happy_with` está disponível com o recurso `tcp` habilitado, sintetizando resolução, intercalação de endereços e disputa de conexão em uma única chamada; o chamador fornece o `dial` e a conexão vencedora junto com o endereço do par é retornada. `connect_happy` é a variante TCP embutida, retornando `D::Sock` diretamente.
 
 ## Detalhes da Avaliação de Desempenho
 

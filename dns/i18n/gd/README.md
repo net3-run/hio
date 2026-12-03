@@ -4,6 +4,8 @@ Sreath phàrsaidh DNS aig hio. Tha i a' crìochnachadh iarrtasan ainm-lìn taobh
 
 Sgrìobhadh pacaidean iarrtasa gu buffar stacadh seasmhach, agus thèid freagairtean a rèiteachadh air a' phacad tùsail; tha toraidhean rèidhaidh air an cùrach anns a' chearn a rèir TTL, agus chan eil ach aon phacad eangail air a chur airson iarrtasan concurrent den ainm aon. Thèid domhainnean dà-shtacad a rèiteachadh gu parallel airson `A` is `AAAA` a rèir RFC 8305, agus an uair sin ceanglaichean a dhèanamh farpais le liosta seòlaidhean air an eadar-leabhadh.
 
+Gu ùmha, chan eil ach UDP a' dol ann. Nuair a chuirear an feart `tcp` an sàs, thèid `resolve_auto`, `connect_happy` agus `connect_happy_with` a chur ris, agus nì freagairtean gearr sùbailte sgrùdadh TCP gu fèin-ghnàthach.
+
 ## Measadh coileanaidh
 
 ${ ./bench.md }
@@ -203,7 +205,9 @@ Tha `Resolver::resolve_auto` ri fhaighinn nuair a tha am buaid `tcp` air a chur 
 
 Tha `connect_happy` cuideachd a' rèiteachadh seòlaidhean dà-shtacad tro `Resolver::resolve_auto`, mar sin bidh freagairtean UDP gearraichte a' leantainn TCP an toiseach, mus tèid a-steach do fharpais ceangail.
 
-Bidh `Resolver::new` a' cleachdadh cloc an t-siostaim is cùrach àbhaisteach; ghabhaidh `Resolver::with_cache` cùrach sònraichte, goireach airson deuchainn no roinn toraidhean at-ta.
+Is e an cruth choitcheann den aon phròiseas a th' ann an `connect_happy_with`: a bharrachd air an sgrùdaiche, ainm dàimh agus port, ghabh e cuideachd `dial: FnMut(SocketAddr) -> Future<Output = IoResult<Conn>>`, le an neach-guairteach a' co-dhùineadh mar a thèid an ceangal a stèidheachadh; thèid an buannaiche a thilgeil còmhla ri a sheòladh. Is e dìreach an `dial` stèidhichte a th' ann an `connect_happy` a dh'fhaodas sruth TCP a dhosgail agus a thogail le `NetCore`.
+
+Gabhaidh an uair-ghlacadaire aig `Resolver<D, C = SystemClock>` a chur an cèill. Bidh `Resolver::new` a' cleachdadh uair-ghlacadaire an t-siostaim is càch àbhaisteach; ghabh `Resolver::with_cache` `Rc<DnsCache<C>>` le uair-ghlacadaire sònraichte, feumail airson deuchainn no roinneadh toraidhean a tha ann mu thràth; bidh `core`, `cfg` agus `cache` a' fàs an cridhe-lìn, an suidheachadh is a' chàch fa leth.
 
 ## Eadar-aghaidh codec
 
@@ -217,7 +221,7 @@ Tha `parse_resolv_conf` is `parse_host_file` nan gnìomhan rèidh teacsa glan, g
 
 ## Eadar-aghaidh cùrach
 
-Glaoidh `DnsCache` liostan seòlaidhean le `QueryKey` mar iuchair. Sgrìobhaidh `insert` aig ìre TTL-dìog, leughaidh `get` is ùrachaidh òrdugh LRU, is glanaidh `evict_expired` iontradaichean dol thar ùine sa bhad. Nuair a chruthaichear a' chùrach ann an co-theacsa ceann, clàraichidh e geada 1 Hz gu fèin-ghluasadach.
+Bheir `DnsCache<C = SystemClock>` liostaichean seòlaidhean stòradh le `QueryKey` mar eanchair. Bidh `new` a' cleachdadh uair-ghlacadaire an t-siostaim, bidh `with_clock` a' gabhail uair-ghlacadaire sònraichte; nì an dà chuid `enable_reclaim` a ghairm gus hook thuilleachaidh 1 Hz a chlàradh nuair a tha an co-theacsa cridhe ann mu thràth. Bidh an hook a' cumail iomradh lag tro `hio_exec::WeakReclaim`, cha nì e beatha a' chàich nas fhaide, agus thèid a chur dheth air `Drop`. Sgrìobhaidh `insert` le TTL ìre-soirbheach, leughaidh `get` is ùraicheas e òrdugh LRU, glan `evict_expired` sgrìobhaidhean sealaichte gu tur; bidh `now_ns`, `len` agus `is_empty` airson sgrùdadh.
 
 ## Eadar-aghaidh farpais
 
@@ -227,7 +231,7 @@ Nì `race_resolve` pàrs parallel air dà theaghlach àireachdan. Ma ghuaich `A`
 
 Tòisichidh `race_connect` feum mus ceangail aon air aon aig an eadar-ama sònaichte; às deidh a' chiad toradh soirbheachail tilleadh, cuiridh e dheth na gnìomhan eile.
 
-Faodaidh `connect_happy` a chleachdadh nuair a bhios am feart `tcp` fosgla; co-mheasgaich e rèidhe, eadar-mhalairt seòlaidhean is farpais ceangail ann an aon ghairm, agus thilleas e an sruth buannaich is seòladh an aghaidh.
+Tha `connect_happy_with` ri fhaighinn nuair a tha an feart `tcp` air a chur an sàs, a' toirt gu crìch sgrùdadh, eadar-mheasgadh seòlaidhean agus farpais ceangal ann an aon ghairm, le an neach-guairteach a' toirt seachad `dial`, a' tilltainn an ceangal a bhuannaich is seòladh a' chèile eile. Is e `connect_happy` an t-seòrsa TCP stèidhichte aige, a' tilltainn `D::Sock` gu dìreach.
 
 ## Mion-fhiosrachadh air measadh coileanaidh
 

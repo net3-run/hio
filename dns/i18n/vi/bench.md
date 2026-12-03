@@ -1,10 +1,10 @@
-hio_dns bao phủ 5 kịch bản có thể so sánh, tỉ lệ tăng tốc trung bình nhân ×4,4.
+hio_dns bao phủ 5 kịch bản có thể so sánh, tỷ lệ tăng tốc trung bình nhân ×4.7.
 
-![Tỷ lệ tăng tốc trung bình hình học của hio_dns so với các đối thủ cạnh tranh](https://x-0.kdns.fr/zQg2uokpz-1srQUg9aui1Ug-VzyBU3lTqVEUOlL7Ay0)
+![Tỷ lệ tăng tốc trung bình nhân của hio_dns so với các đối thủ cạnh tranh](https://x-0.kdns.fr/wqCUmtiaYPLfw0mp1MiY_Ds7fd4-EOUqQafd7dYZWzY)
 
 | Đối thủ | Số kịch bản | Tỉ lệ tăng tốc trung bình nhân |
 | --- | ---: | ---: |
-| hickory | 2 | 9.2 |
-| tokio | 3 | 2.7 |
+| hickory | 2 | 9.5 |
+| tokio | 3 | 2.9 |
 
 > Lớn hơn 1 nghĩa là hio nhanh hơn.

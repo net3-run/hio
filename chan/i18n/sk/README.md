@@ -27,6 +27,9 @@ ${ ./bench.md }
 | -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
 | Predvolené zostavenie | Prázdna sada feature | Kanály, blokujúce a asynchrónne koncové body, výber, čakacie skupiny, jednorazové kanály a signalizácia zatvorenia |
 | `rt` | Nepredvolená | Zavádza [hio_exec](https://docs.rs/hio_exec); pridáva `send_timeout` a `recv_timeout` pre asynchrónne koncové body, ako aj `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` a bránu prebudenia UI |
+| `spin-stats` | Nevýchozí | Prepojí `hio_queue/spin-stats`, smerovač zaznamenáva počet preskúmania slotov podľa vlákna; pri výchozom vypnutí je náklad na počítanie nulový |
+
+`rt` modul je sám o sebe `pub(crate)` a nie je externálne vystavený; po povolení sa cez koreň crate vyvádza iba `TrimSpare`, brána UI prebúdzania sa vyvádza cez modul `ui_wake` a `ChanUiGate`.
 
 Asynchrónne koncové body nezávisia od `rt`: `send` a `recv` vytvárajú objekty future bez boxovania, zatiaľ čo `send_with_timer` a `recv_with_timer` akceptujú ľubovoľný časovací objekt future.
 
@@ -44,9 +47,9 @@ Asynchrónne koncové body nezávisia od `rt`: `send` a `recv` vytvárajú objek
 - `src/mpmc.rs`: konštruktory pre viacerých producentov a viacerých konzumentov a aliasy variantov `Ring`, `One`, `Seg` a `Null`.
 - `src/flavor.rs`: definície statických variantov `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single` a `Multi`.
 - `src/shared.rs`: jadro `ChanShared`, ktoré oddeluje frontu a zriedkavo používané počítadlo referencií pomocou 128-bajtového riadku vyrovnávacej pamäte.
-- `src/wait.rs`: register čakania `WaitReg`, blokujúci uzol `BlockNode`, asynchrónne uzly, ktoré možno upevniť v objektoch future, a vložený `SingleWait`.
+- `src/wait/`: registrácia čakania `WaitReg`, uzol blokovania `BlockNode`, asynchrónny uzol, ktorý možno ukotviť v budúcnosti `WaitNode`, a inline `SingleWait`.
 - `src/wait_multi.rs`: register viacerých čakateľov `MultiWait`.
-- `src/select.rs`: `Select`, `SelectMode`, `SelectToken` a `SelectRx`.
+- `src/select/`: `Select`, `SelectMode`, `SelectToken` a `SelectRx`, vrátane asynchrónneho vchodu a implementácie slotov.
 - `src/typed.rs`: rovnakotypový typový obal `TypedSelect` a `TypedToken` pre `Select`, typové parametre fixujú prijímateľa v čase kompilácie.
 - `src/sel_state.rs`: bitová mapa príchodov bez zámkov a stav čakania zdieľané typmi `Select` a `Multiplex`.
 - `src/mux.rs`: `Multiplex`, `Mux` a `DEFAULT_WEIGHT` pre vážené dávkové vyprázdňovanie.
@@ -54,7 +57,7 @@ Asynchrónne koncové body nezávisia od `rt`: `send` a `recv` vytvárajú objek
 - `src/null.rs`: fronta signalizácie zatvorenia s nulovou vyrovnávacou pamäťou `NullQueue` a `CloseHandle`.
 - `src/wg.rs`: `WaitGroup`, `InlineWaitGroup` a `WaitGuard`.
 - `src/stream.rs`: pomocník pre preteky s časovačom a znovupoužiteľné stavy vyhodnocovania `AsyncStream` a `AsyncSink`.
-- `src/rt.rs`: `TrimSpare` a háčik na recykláciu voľných blokov pri funkcii `rt`.
+- `src/rt.rs`: privátne modul pod funkciou `rt`, poskytujúci `TrimSpare` a hák na zber voľných blokov; cez koreň crate sa vyvádza iba `TrimSpare`.
 - `src/ui_wake.rs`: jednohranná brána prebudenia UI `ChanUiGate` pri funkcii `rt`, ktorá znovu používa `SleepGate` z [hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs).
 - `examples/basic.rs`: úplná ukážka blokujúceho výberu a prechodu z blokujúceho na asynchrónny režim.
 - `examples/typed_select.rs`: ukážka blokujúceho výberu kanálov rovnakého typu pomocou `TypedSelect`.
@@ -146,7 +149,9 @@ Ukážka vypíše dva riadky: `blokujúci výber prijal: ["alpha", "beta"]` (por
 - `unbounded_block_fifo()`, `unbounded_async_fifo()`: varianty neohraničenej segmentovanej fronty s globálnym FIFO (`SegFifo`), ktoré podľa čísel ticketov zaručujú poradie prijímania naprieč všetkými producentmi aj po presune rukoväte medzi vláknami; cenou je zdieľanie jedného riadku ticketov viacerými producentmi. Poskytujú ich `mpmc` aj `mpsc`.
 - `bounded_local_async(cap)`, `one_local_async()`, `unbounded_local_async()`: kanály `spsc` a `mpsc` v rámci jedného vlákna, ktoré vracajú `LocalTx` a `LocalRx`.
 - `mpsc` a `mpmc` navyše poskytujú `null_block()` a `null_async()`: kanály signalizácie zatvorenia, ktoré vracajú `CloseHandle` a prijímací koniec.
-- `build(flavor)` a `new::<F, S, R>()`: vytvoria koncové body z vlastného `Flavor`.
+- `build(flavor)`, `build_sc(flavor, rx_sc, tx_sc)` a `new::<F, S, R>()`: vytvoria koncový bod z vlastného `Flavor`; `build_sc` vynucuje protokoly prebúdzania pre oboje konce.
+
+Konštruktory vracajú aliasy dvojíc koncových bodov: `BlockPair<F>`, `AsyncPair<F>`, `BlockAsyncPair<F>` a `AsyncBlockPair<F>`; `spsc` a `mpsc` majú navyše `LocalPair<F>` pre rovnaké vlákno.
 
 `Seg` z `mpsc::unbounded_block()`, `mpsc::unbounded_async()` a `mpsc::unbounded_local_async()` je neohraničená fronta rozdelená do dráh podľa vlákien producentov: odosielanie v rámci toho istého vlákna producenta je striktne FIFO, medzi rôznymi producentmi nie je zaručené poradie. Rozdelenie do dráh vychádza z vlákna, nie z odosielacej rukoväte, preto po presunutí rukoväte `MTx` alebo `MAsyncTx` do iného vlákna môžu byť jej vlastné staršie správy prijaté až po správach odoslaných z nového vlákna. Ak potrebujete zachovať poradie jednej rukoväte aj po presune medzi vláknami, nechajte ju odosielať výhradne z jedného vlákna alebo odosielanie synchronizujte sami.
 
@@ -158,13 +163,13 @@ Obe predvolené implementácie `Seg` inštalujú 16 dráh podľa potreby a každ
 
 ### Blokujúce koncové body
 
-`Tx` a `MTx` poskytujú `try_send`, `send`, `send_timeout` a `send_batch`; `Rx` a `MRx` poskytujú `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter` a `iter`.
+`Tx`, `MTx` poskytujú `try_send`, `send`, `send_timeout`, `send_batch` a `send_batch_vec`; `Rx`, `MRx` poskytujú `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter`.
 
 Oba konce poskytujú `len`, `cap`, `is_empty`, `is_full`, `is_closed`, `tx_cnt` a `rx_cnt` na zisťovanie stavu; `into_async` ich konvertuje na asynchrónne koncové body. `downgrade` typov `MTx` a `MRx` vytvorí `WeakTx` a `WeakRx`; slabé rukoväte nepredlžujú životnosť kanála.
 
 ### Asynchrónne koncové body
 
-`AsyncTx`, `MAsyncTx`, `AsyncRx` a `MAsyncRx` poskytujú `try_send`, `send`, `try_recv`, `recv`, `try_send_batch` a `try_recv_batch`, ako aj `send_with_timer` a `recv_with_timer`. Po povolení `rt` pribudnú `send_timeout`, `recv_timeout`, `bind_ui_wake` a `register_reclaim`.
+`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` poskytujú `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch` ako aj `send_with_timer`, `recv_with_timer`. Po povolení `rt` sú k dispozícii navyše `send_timeout`, `recv_timeout`, `bind_ui_wake` a `register_reclaim`. `downgrade` na `MAsyncTx` a `MAsyncRx` vráti `WeakAsyncTx` resp. `WeakAsyncRx`; slabé úchyty nepredlžujú životnosť kanála.
 
 `AsyncStream` a `AsyncSink` ukladajú stav objektov future medzi jednotlivými vyhodnoteniami na opakované vyhodnocovanie odosielania a prijímania v cykle select.
 

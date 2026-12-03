@@ -4,6 +4,8 @@ hio:n DNS-resoluutiotaso. Se suorittaa domain-kyselyt yksiydissä asynkronisessa
 
 Kyselyviestit kirjoitetaan kiinteään stack-muistiin, vastaukset parseerataan alkuperäisviestin päälle; tulokset cacheoitetaan TTL:n perusteella ydinmuistiin, ja saman nimen samanaikaisissa kyselyissä verkkoviesti lähetetään vain kerran. Dual-stack-domain-nimien `A`- ja `AAAA`-osoitteet parseerataan samanaikaisesti RFC 8305:n mukaisesti, ja yhteyden muodostus suoritetaan kilpailuna vaihtelullisella osoiteluettelolla.
 
+Oletuksena käytetään vain UDP:tä. Kun `tcp`-ominaisuus on otettu käyttöön, lisätään `resolve_auto`, `connect_happy` ja `connect_happy_with`, ja katkaistut vastaukset muutetaan automaattisesti TCP-kyselyiksi.
+
 ## Suorituskykytestaus
 
 ${ ./bench.md }
@@ -203,7 +205,9 @@ Se palauttaa `ResolveFuture`: yksittäisen osoitteen isäntätaulun osuma ohitta
 
 `connect_happy` parseerakin dual-stack-osotteet `Resolver::resolve_auto`-metodia, joten katkos UDP-vastaukset täydennetään ensin TCP:llä, ja sen jälkeen siirrytään yhteyden muodostuksen kilpailuun.
 
-`Resolver::new` käyttää järjestelmän kelloa ja oletus-cachea; `Resolver::with_cache` hyväksyy mukautetun cachet, mikä helpottaa testauksen ja aiempien tulosten jakamista.
+`connect_happy_with` on saman prosessin yleismuoto: resolvin, domain-nimen ja portin lisäksi se hyväksyy argumentin `dial: FnMut(SocketAddr) -> Future<Output = IoResult<Conn>>`, jolloin kutsuja päättää, miten yhteys luodaan, ja voittaja palautetaan sen osoitteen kera. `connect_happy` on sisäänrakennettu `dial`-toteutus, joka avaa ja ottaa hallintaansa TCP-virran `NetCore`:n avulla.
+
+`Resolver<D, C = SystemClock>`-luokassa kello on vaihdettavissa. `Resolver::new` käyttää järjestelmäkelloa ja oletusvälimuistia; `Resolver::with_cache` hyväksyy kustomoidun kellon kanssa varustetun `Rc<DnsCache<C>>`-instanssin, mikä helpottaa testaamista tai olemassa olevien tulosten jakamista; `core`, `cfg` ja `cache` lainaavat verkkoydintä, konfiguraation ja välimuistin vastaavasti.
 
 ## Koodausrajapinta
 
@@ -217,7 +221,7 @@ Se palauttaa `ResolveFuture`: yksittäisen osoitteen isäntätaulun osuma ohitta
 
 ## Cache-rajapinta
 
-`DnsCache` tallentaa osoiteluetteloita `QueryKey`-avaimilla. `insert` kirjoittaa sekuntitasoisella TTL:llä, `get` lukee ja päivittää LRU-järjestyksen, ja `evict_expired` siivoaa vanhentuneet kohteet välittömästi. Jos cache luodaan ydinkontekstiin, rekisteröi automaattisesti 1 Hz:n kiertäjäpoiston kutsun.
+`DnsCache<C = SystemClock>` säilyttää osoiteluettelot avaimenaan `QueryKey`. `new` käyttää järjestelmäkelloa ja `with_clock` hyväksyy kustomoidun kellon; molemmat rekisteröivät 1 Hz:n poiston hookin kutsumalla `enable_reclaim`-metodia, kun ollaan jo ydinkontekstissa. Hooki pitää heikon viittauksen `hio_exec::WeakReclaim`:n kautta eikä pidennä välimuistin elinkaarta; hooki poistetaan rekisteristä `Drop`-ajonhetkellä. `insert` kirjoittaa sekutasoisen TTL:n mukaan, `get` lukee ja päivittää LRU-järjestyksen, `evict_expired` tyhjennää vanhentuneet kohdat välittömästi; `now_ns`, `len` ja `is_empty` toimivat seurantatarkoituksiin.
 
 ## Kilpailu-rajapinta
 
@@ -227,7 +231,7 @@ Se palauttaa `ResolveFuture`: yksittäisen osoitteen isäntätaulun osuma ohitta
 
 `race_connect` käynnistää yhteyden yrityksiä annetuilla välein yksi kerrallaan, ja ensimmäisen onnistuneen tuloksen palautuessa peruu loput tehtävät.
 
-`connect_happy` on käytettävissä, kun `tcp`-ominaisuus on käytössä, ja yhdistää kyselyn, osoitteiden vaihtelun ja yhteyden muodostuksen kilpailun yhdeksi kutsuksi, palauttaen voittajan virtauksen ja vastapuolen osoitteen.
+`connect_happy_with` on käytettävissä, kun `tcp`-ominaisuus on otettu käyttöön; se yhdistää resolutiolla, osoitteiden vuorottelun ja yhteyskilpailun yhdeksi kutsuksi, jossa kutsuja tarjoaa `dial`-argumentin, ja palauttaa voittaneen yhteyden sekä vastapuolen osoitteen. `connect_happy` on sen sisäänrakennettu TCP-versio, joka palauttaa suoraan `D::Sock`.
 
 ## Suorituskykytestauksen erittely
 

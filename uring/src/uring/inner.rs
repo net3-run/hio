@@ -284,15 +284,16 @@ impl DriverInner {
   /// Teardown keeps draining while one is armed, because the kernel still owns
   /// the provided blocks that entry selected.
   pub(crate) fn has_armed_recv(&self) -> bool {
+    let mut armed = false;
     #[cfg(feature = "tcp")]
-    if self.recv_slab.iter().any(|(_, entry)| entry.is_armed()) {
-      return true;
+    {
+      armed |= self.recv_slab.iter().any(|(_, entry)| entry.is_armed());
     }
     #[cfg(all(feature = "udp", feature = "tcp"))]
-    if self.recvmsg_slab.iter().any(|(_, entry)| entry.is_armed()) {
-      return true;
+    {
+      armed |= self.recvmsg_slab.iter().any(|(_, entry)| entry.is_armed());
     }
-    false
+    armed
   }
 
   /// Releases fixed slot `idx` immediately if no SQEs remain unconsumed, or defers it.

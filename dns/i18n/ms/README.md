@@ -4,6 +4,8 @@ Lapisan resolusi DNS untuk hio. Ia melengkapkan pertanyaan nama domain dalam mas
 
 Pakej pertanyaan ditulis ke dalam penyangga stak tetap, dan respons dianalisis pada pakej asal; hasil penguraian disimpan dalam cache mengikut TTL di dalam teras, dan pertanyaan serentak dengan nama yang sama hanya menghantar satu pakej rangkaian. Nama domain dwi-stak diurai secara selari mengikut RFC 8305 untuk `A` dan `AAAA`, kemudian senarai alamat berselang digunakan untuk lumba penubuhan sambungan.
 
+Lalai hanya menggunakan UDP. Setelah fungsi `tcp` diaktifkan, ditambah `resolve_auto`, `connect_happy` dan `connect_happy_with`; respons yang terpotong secara automatik ditukar kepada pertanyaan TCP.
+
 ## Penilaian Prestasi
 
 ${ ./bench.md }
@@ -203,7 +205,9 @@ Ia mengembalikan `ResolveFuture`: padanan jadual host satu alamat melangkau norm
 
 `connect_happy` juga menguraikan alamat dwi-stak melalui `Resolver::resolve_auto`, oleh itu respons UDP yang terpotong akan terlebih dahulu dilengkapi melalui TCP, kemudian masuk ke lumba penubuhan sambungan.
 
-`Resolver::new` menggunakan jam sistem dan cache lalai; `Resolver::with_cache` menerima cache tersuai, memudahkan pengujian atau perkongsian hasil sedia ada.
+`connect_happy_with` adalah bentuk umum bagi alur kerja yang sama: selain resolver, nama domain dan port, ia juga menerima `dial: FnMut(SocketAddr) -> Future<Output = IoResult<Conn>>`, di mana pemanggil menentukan cara membina sambungan, dan pemenang dikembalikan bersama alamatnya. `connect_happy` hanyalah `dial` terbina masuk yang menggunakan `NetCore` untuk membuka dan mengambil alih aliran TCP.
+
+Jam pada `Resolver<D, C = SystemClock>` boleh ditukar. `Resolver::new` menggunakan jam sistem dan cache lalai; `Resolver::with_cache` menerima `Rc<DnsCache<C>>` dengan jam tersuai, memudahkan ujian atau perkongsian hasil sedia ada; `core`, `cfg` dan `cache` masing-masing meminjam teras rangkaian, konfigurasi dan cache.
 
 ## Antara muka pengekodan dan penguraian
 
@@ -217,7 +221,7 @@ Ia mengembalikan `ResolveFuture`: padanan jadual host satu alamat melangkau norm
 
 ## Antara muka cache
 
-`DnsCache` menyimpan senarai alamat dengan `QueryKey` sebagai kekunci. `insert` menulis mengikut TTL pada tahap saat, `get` membaca dan mengemas kini urutan LRU, `evict_expired` membersihkan entri yang tamat serta-merta. Apabila cache dicipta dan telah berada dalam konteks teras, hook pembuangan 1 Hz akan didaftarkan secara automatik.
+`DnsCache<C = SystemClock>` menyimpan senarai alamat dengan `QueryKey` sebagai kunci. `new` menggunakan jam sistem, `with_clock` menerima jam tersuai; kedua-duanya akan memanggil `enable_reclaim` untuk mendaftarkan pengait pungutan 1 Hz apabila sudah berada dalam konteks teras. Pengait itu memegang rujukan lemah melalui `hio_exec::WeakReclaim`, tidak memanjangkan hayat cache, dan didaftarkan keluar semasa `Drop`. `insert` menulis mengikut TTL dalam unit saat, `get` membaca dan menyegarkan susunan LRU, `evict_expired` membersihkan entri luput serta-merta; `now_ns`, `len` dan `is_empty` digunakan untuk pemerhatian.
 
 ## Antara muka lumba
 
@@ -227,7 +231,7 @@ Ia mengembalikan `ResolveFuture`: padanan jadual host satu alamat melangkau norm
 
 `race_connect` memulakan percubaan sambungan satu demi satu mengikut selang yang diberi, setelah keputusan pertama berjaya dikembalikan, tugas yang lain dibatalkan.
 
-`connect_happy` boleh digunakan apabila ciri `tcp` diaktifkan, menyepadukan penguraian, penyelang-selangan alamat dan lumba penubuhan sambungan dalam satu panggilan, mengembalikan aliran pemenang dan alamat hujung lawan.
+`connect_happy_with` tersedia apabila fungsi `tcp` diaktifkan, menggabungkan pekastriman, penjeratan alamat dan perlumbaan pembinaaan sambungan menjadi satu panggilan; pemanggil menyediakan `dial`, dan sambungan pemenang serta alamat pihak lawan dikembalikan. `connect_happy` adalah versi TCP terbina masuknya, yang secara langsung mengembalikan `D::Sock`.
 
 ## Perincian Penilaian Prestasi
 

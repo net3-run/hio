@@ -157,21 +157,17 @@ impl<H: ReactorHost> Sock<H> {
   /// descriptor, so another owner may register it again. The handle is consumed
   /// either way; on failure the unchanged handle comes back when already closed.
   pub fn detach_fd(self) -> Result<OwnedFd, Self> {
-    let Some(fd) = self.ready.take_fd() else {
+    let Some(owned) = self.ready.take_fd() else {
       return Err(self);
     };
+    let raw_fd = owned.as_raw_fd();
     self.ready.closed.set(true);
     let key = self.ready.key();
     let registered = self.ready.registered();
-    let mut fd = Some(fd);
+    let mut fd = Some(owned);
     if let Some(owner) = self.owner.upgrade() {
       match owner.try_borrow_mut() {
-        Ok(mut inner) => H::unregister_sock(
-          &mut inner,
-          key,
-          fd.as_ref().map(AsRawFd::as_raw_fd),
-          registered,
-        ),
+        Ok(mut inner) => H::detach_sock(&mut inner, key, raw_fd, registered),
         // A detach from inside a loop callback cannot reach the borrow. The
         // release is queued, and the caller receives a duplicate so the
         // descriptor stays open until that queued release runs.

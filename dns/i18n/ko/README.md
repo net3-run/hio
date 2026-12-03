@@ -4,6 +4,8 @@ hio의 DNS 해석 계층입니다. 단일 코어 비동기 런타임에서 도�
 
 쿼리 패킷은 고정 스택 버퍼에 기록되고, 응답은 원본 패킷 위에서 인플레이스로 파싱된다. 파싱 결과는 TTL 기준으로 코어 내 캐시에 저장되며, 동일한 도메인의 동시 쿼리는 네트워크 패킷을 한 번만 전송한다. 듀얼 스택 도메인은 RFC 8305에 따라 `A`와 `AAAA`를 병렬로 해석한 뒤, 교차 주소 목록으로 연결 경합을 수행한다.
 
+기본 동작은 UDP 전용입니다. `tcp` 특성을 활성화하면 `resolve_auto`, `connect_happy`, `connect_happy_with`가 추가되고, 응답이 절단되면 자동으로 TCP 쿼리로 전환됩니다.
+
 ## 성능 평가
 
 ${ ./bench.md }
@@ -203,7 +205,9 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 `connect_happy`도 `Resolver::resolve_auto`를 통해 듀얼 스택 주소를 해석하므로, 절단된 UDP 응답은 먼저 TCP를 완료한 뒤 연결 경합에 진입한다.
 
-`Resolver::new`는 시스템 클록과 기본 캐시를 사용하며, `Resolver::with_cache`는 사용자 지정 캐시를 받아 테스트나 기존 결과 공유에 유용하다.
+`connect_happy_with`는 동일한 플로우의 일반화 형태입니다. 리졸버·도메인·포트 외에 `dial: FnMut(SocketAddr) -> Future<Output = IoResult<Conn>>`를 함께 받아 연결 수립 방식을 호출 측이 결정하도록 하고, 승리한 연결과 해당 주소를 함께 반환합니다. `connect_happy`는 `NetCore`로 TCP 스트림을 열고 인수하는 내장 `dial`입니다.
+
+`Resolver<D, C = SystemClock>`의 클록은 교체 가능합니다. `Resolver::new`는 시스템 클록과 기본 캐시를 사용하며, `Resolver::with_cache`는 커스텀 클록의 `Rc<DnsCache<C>>`를 받아 테스트나 기존 결과 공유에 유용합니다. `core`, `cfg`, `cache`는 각각 네트워크 코어·설정·캐시를 빌로우합니다.
 
 ## 코덱 인터페이스
 
@@ -217,7 +221,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## 캐시 인터페이스
 
-`DnsCache`는 `QueryKey`를 키로 주소 목록을 저장한다. `insert`는 초 단위 TTL로 기록하고, `get`은 읽고 LRU 순서를 갱신하며, `evict_expired`는 만료 항목을 즉시 정리한다. 캐시 생성 시 이미 코어 컨텍스트에 있으면 1 Hz 회수 훅이 자동 등록된다.
+`DnsCache<C = SystemClock>`은 `QueryKey`를 키로 주소 목록을 저장합니다. `new`는 시스템 클록을 사용하고, `with_clock`는 커스텀 클록을 받으며, 두 메서드 모두 이미 코어 컨텍스트에 진입한 상태라면 `enable_reclaim`을 호출해 1 Hz 리클레임 훅을 등록합니다. 훅은 `hio_exec::WeakReclaim`을 통해 약 참조를 보유하여 캐시 수명을 연장하지 않고, `Drop` 시 등록이 해제됩니다. `insert`는 초 단위 TTL로 기록하고, `get`은 읽어들이며 LRU 순서를 갱신하고, `evict_expired`는 만료 항목을 즉시 정리합니다. `now_ns`, `len`, `is_empty`는 관찰에 사용됩니다.
 
 ## 경합 인터페이스
 
@@ -227,7 +231,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 `race_connect`는 주어진 간격으로 하나씩 연결 시도를 시작하며, 최초 성공 결과가 반환되면 나머지 태스크를 취소한다.
 
-`connect_happy`는 `tcp` 기능이 활성화된 경우 사용 가능하며, 해석, 주소 교차, 연결 경합을 하나의 호출로 통합하여 승리한 스트림과 상대 주소를 반환한다.
+`connect_happy_with`는 `tcp` 특성을 활성화하면 사용 가능하며, 이름 해석·주소 인터리빙·연결 레이스를 한 호출로 통합합니다. `dial`은 호출 측에서 제공하며, 승리한 연결과 상대 주소를 반환합니다. `connect_happy`는 이에 대한 내장 TCP 버전으로 `D::Sock`을 그대로 반환합니다.
 
 ## 성능 평가 상세
 

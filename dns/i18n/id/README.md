@@ -4,6 +4,8 @@ Lapisan resolusi DNS dari hio. Menyelesaikan penelusuran nama domain di dalam ru
 
 Paket kueri ditulis ke buffer stack tetap, respons diparsing di tempat pada paket aslinya; hasil parsing di-cache menurut TTL di dalam core, kueri konkuren dengan nama yang sama hanya mengirim satu paket jaringan. Domain dual-stack diparsing paralel `A` dan `AAAA` sesuai RFC 8305, lalu daftar alamat yang di-interleave digunakan untuk racing koneksi.
 
+Secara default hanya menggunakan UDP. Setelah fitur `tcp` diaktifkan, ditambahkan `resolve_auto`, `connect_happy`, dan `connect_happy_with`; respons yang terpotong otomatis diubah menjadi kueri TCP.
+
 ## Evaluasi Kinerja
 
 ${ ./bench.md }
@@ -203,7 +205,9 @@ Mengembalikan `ResolveFuture`: hit tabel host satu alamat melewati normalisasi n
 
 `connect_happy` juga melalui `Resolver::resolve_auto` untuk resolving alamat dual-stack, sehingga respons UDP yang terpotong akan dilengkapi lewat TCP terlebih dahulu, lalu masuk ke racing koneksi.
 
-`Resolver::new` menggunakan clock sistem dan cache default; `Resolver::with_cache` menerima cache kustom, memudahkan pengujian atau berbagi hasil yang sudah ada.
+`connect_happy_with` adalah bentuk umum dari alur yang sama: selain resolver, nama domain, dan port, ia juga menerima `dial: FnMut(SocketAddr) -> Future<Output = IoResult<Conn>>`, di mana pemanggil yang menentukan cara membuat koneksi, dan pemenang beserta alamatnya dikembalikan. `connect_happy` hanyalah `dial` bawaan yang membuka dan mengambil alih aliran TCP melalui `NetCore`.
+
+`Resolver<D, C = SystemClock>` memungkinkan penggantian clock. `Resolver::new` menggunakan clock sistem dan cache default; `Resolver::with_cache` menerima `Rc<DnsCache<C>>` dengan clock kustom, memudahkan pengujian atau berbagi hasil yang sudah ada; `core`, `cfg`, dan `cache` masing-masing meminjam core jaringan, konfigurasi, dan cache.
 
 ## Antarmuka Enkoding/Dekoding
 
@@ -217,7 +221,7 @@ Mengembalikan `ResolveFuture`: hit tabel host satu alamat melewati normalisasi n
 
 ## Antarmuka Cache
 
-`DnsCache` menyimpan daftar alamat dengan `QueryKey` sebagai kunci. `insert` menulis dengan TTL dalam detik, `get` membaca dan menyegarkan urutan LRU, `evict_expired` segera membersihkan entri yang kedaluwarsa. Saat cache dibuat dan sudah berada dalam konteks core, hook reclamation 1 Hz akan didaftarkan secara otomatis.
+`DnsCache<C = SystemClock>` menyimpan daftar alamat dengan `QueryKey` sebagai kunci. `new` menggunakan clock sistem, `with_clock` menerima clock kustom; keduanya memanggil `enable_reclaim` untuk mendaftarkan hook reclamation 1 Hz saat sudah masuk ke konteks core. Hook memegang referensi lemah melalui `hio_exec::WeakReclaim`, tidak memperpanjang umur cache, dan dicabut saat `Drop`. `insert` menulis berdasarkan TTL per detik, `get` membaca dan menyegarkan urutan LRU, `evict_expired` segera membersihkan entri yang kedaluwarsa; `now_ns`, `len`, dan `is_empty` digunakan untuk observasi.
 
 ## Antarmuka Racing
 
@@ -227,7 +231,7 @@ Mengembalikan `ResolveFuture`: hit tabel host satu alamat melewati normalisasi n
 
 `race_connect` memulai percobaan koneksi satu per satu dengan interval yang ditentukan, setelah hasil pertama yang berhasil dikembalikan, tugas-tugas lainnya dibatalkan.
 
-`connect_happy` tersedia ketika fitur `tcp` diaktifkan, menggabungkan resolusi, interleaving alamat, dan racing koneksi menjadi satu pemanggilan, mengembalikan stream pemenang dan alamat peer.
+`connect_happy_with` tersedia ketika fitur `tcp` diaktifkan, menggabungkan resolusi, interleaving alamat, dan balapan koneksi menjadi satu panggilan, di mana pemanggil menyediakan `dial`, dan mengembalikan koneksi pemenang beserta alamat peer. `connect_happy` adalah versi TCP bawaannya, yang secara langsung mengembalikan `D::Sock`.
 
 ## Rincian Evaluasi Kinerja
 

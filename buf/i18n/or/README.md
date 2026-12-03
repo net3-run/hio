@@ -335,8 +335,11 @@ Complete runnable demo e dekhie [examples/buf_basic.rs](https://atomgit.com/net3
 
 `LocalBuf` ଏବଂ `LocalBufMut` କେବଳ ଗୋଟିଏ କୋର୍ କୁ ଅବଶ୍ଛିପ୍ତ, ରେଫରେନ୍ସ ଗଣନା `Cell<u32>` ରେ, ପ୍ରକାରଟି ନିମନ୍ତେ ଚିହ୍ନଟ: ଏହା `Send` ମଧ୍ୟା ନାହିଁ, `Sync` ମଧ୍ୟା ନାହିଁ।
 
-`LocalBuf` ର ତିନିଟି ସଂରକ୍ଷଣ ପଦ୍ଧତି ଅଛି: 23 ବାଇଟ୍ (`INLINE_CAP`) ଆଗୁଆ ପେଲୋଡ୍ ମୂଲ୍ୟ ଭିତରେ ରଖାଯାଏ; ଇତରସ୍ଥାୟୀ ପେଲୋଡ୍ `&'static [u8]` ଉଧାର କରେ; ବୃହତ୍ତର ପେଲୋଡ୍ ସାମୁହାଁ ବ୍ଲକ୍‌ରେ ଯାଏ। ସାମୁହାଁ ବ୍ଲକ୍‌ର ଦୁଇଟି ହେଡର୍ ଅଛି: ସାଧାରଣ ବ୍ଲକ୍ 16 ବାଇଟ୍ `RcShared` ଏବଂ ପେଲୋଡ୍‌କୁ ଗୋଟିଏ ଅଲୋକେସନ୍‌ରେ ରଖେ, ବିଚ୍ଛିନ୍ନ ହେଡର୍ `DetachedShared` ଅଲଗା ଅଲୋକେସନ୍‌ରେ ଅଲୋକେଟ୍ ହୁଏ, ଏକ ନିର୍ଦ୍ଦିଷ୍ଟ ଆକାରର କ୍ରୁଡ୍ ବ୍ଲକ୍‌କୁ ସୂଚାଏ। କେବଳ `LocalBuf` ହିଁ `Clone` ଅବଲମ୍ବନ କରେ: ଇନଲାଇନ୍ ପେଲୋଡ୍ ବାଇଟ୍-ଦ୍ରୁତ ବାଇଟ୍-କପି ହୁଏ, ଇତରସ୍ଥାୟୀ ପେଲୋଡ୍ ସେୟାର୍ ହୁଏ, ସାମୁହାଁ ବ୍ଲକ୍‌ର ଗଣନା ଗୋଟିଏ ବଢ଼େ।
+`LocalBuf` ର ତିନି ପ୍ରକାରର ସ୍ଟୋରେଜ୍ ଉପାୟ ଅଛି: `INLINE_CAP` (୨୩ ବାଇଟ୍) ଠାରୁ କମ୍ ପେଲୋଡ୍ ମୂଲ୍ୟ ଭିତରେ ରହେ; ଷ୍ଟାଟିକ୍ ପେଲୋଡ୍ `&'static [u8]` ଦ୍ୱାରା ବ୍ୟବହୃତ ହୁଏ; ଅଧିକ ବଡ଼ ପେଲୋଡ୍ ଶେୟାରଡ୍ ବ୍ଲକ୍‌ରେ ରହେ। ଶେୟାରଡ୍ ବ୍ଲକ୍ ଦୁଇ ପ୍ରକାରର ହେଡ୍ ଥାଏ: ସାଧାରଣ ବ୍ଲକ୍ ୧୬ ବାଇଟ୍ `RcShared` ଏବଂ ପେଲୋଡ୍‌କୁ ଗୋଟିଏ ଆଲୋକେସନ୍‌ରେ ରଖେ, ଅଲଗା ହେଡ୍ `DetachedShared` ଆଲଗା ଭାବେ ଆଲୋକେଟ୍ ହୁଏ ଏବଂ ସଂକ୍ରାନ୍ତ ଆକାରର ଏକ ରଘ୍ ବ୍ଲକ୍‌କୁ ସୂଚିତ କରେ। କେବଳ `LocalBuf` `Clone` ଅବଲମ୍ବନ କରେ: ଇନଲାଇନ୍ ପେଲୋଡ୍ ବାଇଟ୍-ଦ୍ୱାରା-ବାଇଟ୍ କପି ହୁଏ, ଷ୍ଟାଟିକ୍ ପେଲୋଡ୍ ଶେୟାର୍ ହୁଏ, ଶେୟାରଡ୍ ବ୍ଲକ୍‌ର ପ୍ରତିଲିପି ଗୋଟିଏ ବଢ଼େ।
 
+`LocalBuf` `Deref<Target = [u8]>` ଏବଂ `AsRef<[u8]>` ଅବଲମ୍ବନ କରେ, `LocalBufMut` ଆହୁରି `DerefMut` ଏବଂ `AsMut<[u8]>` ଅବଲମ୍ବନ କରେ।
+
+- `INLINE_CAP`: ଇନଲାଇନ୍ ପେଲୋଡ୍‌ର ସର୍ବାଧିକ ସୀମା, ଧ୍ରୁବ ୨୩।
 - `new` / `from_static`: ଖାଲି ମୂଲ୍ୟ ଆଲୋକେସନ୍ ନାହିଁ, ସ୍ଥିର ଲୋଡ୍ କପି ନାହିଁ।
 - `copy_from_slice`: ପେଲୋଡ୍‌କୁ ଇନଲାଇନ୍ ମୂଲ୍ୟ କିମ୍ବା ସାଧାରଣ ସାମୁହାଁ ବ୍ଲକ୍‌ରେ କପି କରେ।
 - `from_vec`: `INLINE_CAP` ଆଗୁଆ ପେଲୋଡ୍ ଇନଲାଇନ୍ କପି ହୁଏ; ବୃହତ୍ତର ପେଲୋଡ୍ `Vec` ର ହିଆପ୍ ଅଲୋକେସନ୍‌କୁ ସିଧାସଳଖ ହସ୍ତାନ୍ତର କରେ, କପି କିମ୍ବା ପୁନଃ-ଅଲୋକେସନ୍ ନାହିଁ; ଖାଲି ଭେକ୍ଟର ସାଧାରଣ କପି ଭାବେ ଧରି ନିଜେ ମୁକ୍ତ ହୁଏ।
@@ -349,6 +352,7 @@ Complete runnable demo e dekhie [examples/buf_basic.rs](https://atomgit.com/net3
 
 `LocalBufMut` ର କୌଣସି ଇନଲାଇନ୍ ପଥ ନାହିଁ, `Clone` ମଧ୍ୟ ଅବଲମ୍ବନ କରେ ନାହିଁ: `cap > 0` ହେଲେ `with_cap` ସିଧାସଳଖ ଏକକ `cap` ବାଇଟ୍ ହେଡର୍‌ହୀନ୍ କ୍ରୁଡ୍ ବ୍ଲକ୍ ଅଲୋକେଟ୍ କରେ, କୌଣସି ହେଡର୍ ନାହିଁ, ତେଣୁ 4 KiB ଅନୁରୋଧ ସଠିକ୍ ଭାବେ ଅଲୋକେଟରର 4 KiB ଆକାର ଶ୍ରେଣୀ ପଡ଼େ; `cap == 0` ହେଲେ `new` ଭଳି କିଛି ଅଲୋକେଟ୍ ନୁହେଁ। ଏକାଧିକୀକୃତ ବିନଷ୍ଟି କ୍ରୁଡ୍ ବ୍ଲକ୍‌କୁ ସିଧାସଳଖ ମୁକ୍ତ କରେ।
 
+- `new` / `with_cap` / `with_shared_cap`: ଖାଲି ମୂଲ୍ୟ ସୃଷ୍ଟି, ଠିକ୍ `cap` ବାଇଟ୍‌ର ରଘ୍ ବ୍ଲକ୍ ଆଲୋକେଟ୍, କିମ୍ବା ଏକାଠିରେ ଶେୟାରଡ୍ ହେଡ୍ ଓ ପେଲୋଡ୍ ଆଲୋକେଟ୍ କରି ପରବର୍ତ୍ତୀ `freeze` କୁ ସିଧାସଳଖ ହସ୍ତାନ୍ତର କରିବା ପାଇଁ।
 - `len` / `cap` / `is_empty` / `remaining_mut`: ଦୃଷ୍ଟାତ୍ମକ ଦୈର୍ଘ୍ୟ, ଧାରଣ, ଶୂନ୍ୟ ପରୀକ୍ଷା ଓ ବାକି ଲେଖାଯିବାଯୋଗ୍ୟ।
 - `as_slice` / `as_mut_slice` / `truncate` / `set_len`: ଦୃଷ୍ଟାତ୍ମକ ବାଇଟ୍ ରିଡ୍-ରାଇଟ୍ ଓ ଦୈର୍ଘ୍ୟ ସେଟ୍, `set_len` `unsafe` ଅଟେ।
 - `clear`: ସମସ୍ତ ବାଇଟ୍ ଲୁଚାଏ, ଏବଂ ଏହା ଏକମାତ୍ର ମାଲିକ ହେଲେ ବ୍ଲକ୍ ମୂଳରେ ଖାଲି ହୋଇ ଥିବା ପ୍ରୀଫିକ୍ସ କ୍ଷମତାରେ ଯୋଡ଼ିଦିଏ; ବିଚ୍ଛିନ୍ନ ହେଡର୍ ବ୍ଲକ୍ ଏକସାରେ ହେଡର୍‌ଠାରୁ ବିଚ୍ଛିନ୍ନ ହୁଏ, ହେଡର୍‌ହୀନ୍ ଅବସ୍ଥାକୁ ଫେରେ।
@@ -386,7 +390,7 @@ Complete runnable demo e dekhie [examples/buf_basic.rs](https://atomgit.com/net3
 - `new` / `with_cfg` / `cfg`: ପୁଲ୍ ସୃଷ୍ଟି କରି ଷ୍ଟ୍ରାଟେଜି ପଢ଼ିବା କିମ୍ବା ସେଟ୍।
 - `alloc` / `alloc_for`: ନିର୍ଦ୍ଧିଷ୍ଟ ଡାଗର କିମ୍ବା ସର୍ବନିମ୍ନ ଯୋଗ୍ୟ ଆକାରର ବ୍ଲକ୍ ଦେବା, ପଛଟି ଶୂନ୍ୟ ଓ ଅଧିକ ଆକାର ପାଇଁ `None` ଫେରାଏ।
 - `trim_idle_rss`: ଲାଗାତର ନାନୋସେକେଣ୍ଡ ପଢ଼ା ନିଏ, ପୂର୍ଣ୍ଣସଂଖ୍ୟା ଘାତ-ତୃତ୍ଵ ଆଧାରିତ ଗତିଶୀଳ ପାରଗ ହାରାହାରି ଦ୍ୱାରା ଉଚ୍ଚ ଜଳସ୍ତର ଅନୁମାନ କରେ, ନିଷ୍କ୍ରିୟ ଅରେନାର ମ୍ୟାପିଂ ହଟାଏ କିମ୍ବା ସ୍ଥାନୀୟ ଦିଗରେ ପ୍ରେସିଡେଣ୍ଟ ପେଜ୍ ଝଡ଼ି, ପୁନଃପ୍ରାପ୍ତ ସଂଖ୍ୟା ଫେରାଏ।
-- `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: ସକ୍ରିୟ ବ୍ଲକ୍, ମ୍ୟାପ୍ଡ ଅରେନା ଓ ମ୍ୟାପ୍ଡ ବାଇଟ୍ ସଂଖ୍ୟା।
+- `live_block_cnt` / `total_live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: ଏକ ସ୍ତର କିମ୍ବା ସମସ୍ତ ସକ୍ରିୟ ବ୍ଲକ୍, ମ୍ୟାପଡ୍ ପେଜ୍ ଅଞ୍ଚଳ ଓ ମ୍ୟାପଡ୍ ବାଇଟ୍ ସଂଖ୍ୟା।
 - କ୍ଲୋନ କେବଳ ହ୍ୟାଣ୍ଡଲ୍ ଗଣନା ବୃଦ୍ଧି କରେ; ଶେଷ ହ୍ୟାଣ୍ଡଲ୍ ମୁକ୍ତ ହେଲେ, ସମ୍ପୂର୍ଣ୍ଣ ନିଷ୍କ୍ରିୟ ଅରେନା ତୁରନ୍ତ ମ୍ୟାପିଂ ହଟାଏ, ବ୍ୟସ୍ତ ଅରେନା ଶେଷ ବ୍ଲକ୍ ଫେରିବାରେ ନିଜେ ମୁକ୍ତ।
 - `PoolInner` e `ReclaimHook` implement karata, `BufPool` ke `on_reclaim` e `trim_idle_rss` ma forward karata.
 - `reclaim_weak`: shared pool state ke saath bound `Weak<dyn ReclaimHook>` return karata. Hook e page-block region ke saath survive karata, driver reclaim hook register eile sirf `Weak` ke liye `Rc<BufPool>` keep karne ebi jaruri.
@@ -408,7 +412,7 @@ Complete runnable demo e dekhie [examples/buf_basic.rs](https://atomgit.com/net3
 - `write_all`: ସମ୍ପୂର୍ଣ୍ଣ ପ୍ରାରମ୍ଭିକ ଅଂଶ ଲେଖେ; ପ୍ରଥମ ଚକ୍ର ମଧ୍ୟ ସିଧାସଳଖ ବଫର ଦିଏ, ଥରାଏକରେ ଲେଖାଯାଇଲେ ଫେରେ; ଗ୍ରହୀତା ଏକ ବାଇଟ୍ ମଧ୍ୟ ଗ୍ରହଣ ନକଲେ `WriteZero`।
 - `write_vec_all`: `total_len` ke hisaab ma poora vector likhata, partial write ba internal cursor e accepted bytes ni hide karata, next round se sahi position e continue; return `(result, accepted-bytes, original-vector)`, failure ma ehi written prefix dii, caller sei judge karata ki poora chunk replay ehi hoi sakata.
 - `read_exact_at`: `&self` ଦ୍ୱାରା `off` ରୁ ଲାଗାତର ପରିସ୍ଥିତ ରିଡ୍, ଅଫ୍ସେଟ୍ ପ୍ରଗତି ସହ ଅଗ୍ରସ୍ଥାନ; ଅଫ୍ସେଟ୍ ଯୋଗଫଳ `u64` ଅତିକ୍ରମରେ `BufError::OffsetOverflow`।
-- `write_all_at`: `&mut self` ଦ୍ୱାରା ଏକାକୀ ପରିସ୍ଥିତ ଲେଖା, ସମାନ ହ୍ୟାଣ୍ଡଲ୍ ଉପରେ ଲେଖା ମିଳିତ ହୁଏ ନାହିଁ।
+- `write_all_at`: `&self` ଦ୍ୱାରା ସମ୍ପୂର୍ଣ୍ଣ ପ୍ରାରମ୍ଭିକ ଅଂଶରେ ଲେଖାଯାଏ, ଏକକ ହ୍ୟୁଙ୍କଲ୍ ଉପରେ ଅସମ୍ପୃକ୍ତ ଅଂଶଗୁଡ଼ିକରେ ସମନ୍ୱୟ ଲେଖା ସମ୍ଭବ।
 
 ତ୍ରୁଟିରେ ବଫର ତ୍ରୁଟି ସହ ଏକାସାଙ୍ଗରେ ଫେରାଏ।
 

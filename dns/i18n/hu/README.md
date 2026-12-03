@@ -4,6 +4,8 @@ A hio DNS-feldolgozó rétege. Egymagú aszinkron futtatókörnyezetben végzi e
 
 A lekérdezési csomagokat rögzített méretű pile-pufferekbe írjuk, a válaszokat az eredeti csomagon bontjuk le; az eredményeket TTL-alapú gyorsítótárban tároljuk a magon belül, így az azonos nevű párhuzamos lekérdezéseknél csak egyetlen hálózati csomag kerül kibocsátásra. Dual-stack nevek esetén az RFC 8305 szerint párhuzamosan keressük az `A` és `AAAA` címet, majd váltakozó cím-listával versenyző módon állítjuk fel a kapcsolatot.
 
+Alapértelmezés szerint csak UDP-n keresztül működik. A `tcp` feature engedélyezése után hozzáadódik a `resolve_auto`, `connect_happy` és `connect_happy_with`, a levágott válaszok pedig automatikusan TCP-kereséssé alakulnak.
+
 ## Teljesítmény-értékelés
 
 ${ ./bench.md }
@@ -203,7 +205,9 @@ A `Resolver::resolve_auto` a `tcp` feature bekapcsolása esetén elérhető. El�
 
 A `connect_happy` szintén a `Resolver::resolve_auto`-n keresztül bontja a dual-stack címeket, így a vágott UDP-válasz először TCP-n keresztül teljesedik ki, majd belép a kapcsolatfelvételi versenybe.
 
-A `Resolver::new` a rendszerszámlót és az alapértelmezett gyorsítótárat használja; a `Resolver::with_cache` egyéni gyorsítótárat fogad el, kényelmes a teszteléshez vagy meglévő eredmények megosztásához.
+`connect_happy_with` ugyanannak a folyamatnak az általános formája: a resolver, a tartománynév és a port mellett még egy `dial: FnMut(SocketAddr) -> Future<Output = IoResult<Conn>>`-t is fogad el, amelyet a hívó dönt el, hogyan állítson fel kapcsolatot; a győztest címével együtt adják vissza. A `connect_happy` nem más, mint a `NetCore`-vel megnyitott és átvett TCP-áram beépített `dial`-ja.
+
+`Resolver<D, C = SystemClock>` órája cserélhető. A `Resolver::new` a rendszerekőt és az alapértelmezett gyorsítótárat használja; a `Resolver::with_cache` egy testreszabott órájú `Rc<DnsCache<C>>`-t fogad el, ami kényelmes teszteléshez vagy meglévő eredmények megosztásához; a `core`, `cfg` és `cache` sorrendben a hálózatmagot, a konfigurációt és a gyorsítótárat kölcsönzi.
 
 ## Kódoló-bontó interfész
 
@@ -217,7 +221,7 @@ A `parse_resolv_conf` és a `parse_host_file` tisztán szöveges elemző függv�
 
 ## Gyorsítótáras interfész
 
-A `DnsCache` a `QueryKey` kulccsal tárolja a cím-listákat. Az `insert` másodpercbeli TTL-lal ír, a `get` olvassa és frissíti az LRU sorrendet, az `evict_expired` azonnal eltávolítja az elavult bejegyzéseket. Ha a gyorsítótár létrehozása már a magkontextuson belül történik, automatikusan regisztrál egy 1 Hz-es takarítóhook-ot.
+`DnsCache<C = SystemClock>` a `QueryKey` kulcs alapján tárol cím-listákat. A `new` a rendszerekőt használja, a `with_clock` testreszabott órát fogad el; mindkettő, ha már a magkontextusban vagyunk, meghívja az `enable_reclaim`-t, hogy 1 Hz-es visszaszerzési horogot regisztráljon. A horog az `hio_exec::WeakReclaim` révén gyenge referenciát tart, nem nyújtja meg a gyorsítótár élettartamát, a `Drop`-nél leregisztrál. Az `insert` másodperces TTL-al ír, a `get` elolvas és frissíti az LRU sorrendet, az `evict_expired` azonnal eltávolítja a lejárt bejegyzéseket; a `now_ns`, `len` és `is_empty` megfigyelésre szolgálnak.
 
 ## Verseny interfész
 
@@ -227,7 +231,7 @@ A `race_resolve` párhuzamosan fordítja le a két címcsaládot. Ha az `A` elő
 
 A `race_connect` megadott időközönként indít kapcsolatpróbákat; az első sikeres eredmény visszatérésekor megsemmisíti a többi feladatot.
 
-A `connect_happy` a `tcp` funkció engedélyezése esetén elérhető: egyetlen hívásba összefoglalja a bontást, a cím-váltakoztatást és a kapcsolatversenyt, és a nyerő streamet valamint a távoli címet adja vissza.
+`connect_happy_with` a `tcp` feature engedélyezése esetén elérhető, a feloldást, a címek szalagozását és a kapcsolatteremtési versenyet egyetlen hívásba sűríti; a `dial`-t a hívó adja meg, a győztes kapcsolatot pedig a társ címével együtt adják vissza. A `connect_happy` a beépített TCP változata, ami közvetlenül `D::Sock`-et ad vissza.
 
 ## Teljesítmény-értékelés részletei
 

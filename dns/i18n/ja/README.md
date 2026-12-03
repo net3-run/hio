@@ -4,6 +4,8 @@ hio の DNS 解決レイヤー。単一コアの非同期ランタイム内で�
 
 クエリパケットは固定のスタックバッファに書き込まれ、応答は元パケット上でパースされる。パース結果は TTL ごとにコア内でキャッシュされ、同名の並行クエリはネットワークパケットを一度だけ送信する。デュアルスタックのドメイン名は RFC 8305 に基づき `A` と `AAAA` を並行解決し、交互排列されたアドレスリストで接続レースを行う。
 
+既定では UDP のみを使用する。`tcp` 機能を有効化すると `resolve_auto`、`connect_happy`、`connect_happy_with` が追加され、切り詰められた応答は自動的に TCP クエリに切り替わる。
+
 ## 性能評価
 
 ${ ./bench.md }
@@ -203,7 +205,9 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 `connect_happy` も `Resolver::resolve_auto` 経由でデュアルスタックアドレスを解決するため、切り詰められた UDP 応答はまず TCP を経由して補完し、その後接続レースに入る。
 
-`Resolver::new` はシステムクロックとデフォルトキャッシュを使用。`Resolver::with_cache` はカスタムキャッシュを受け取り、テストや既存結果の共有を容易にする。
+`connect_happy_with` は同一フローの汎用形式であり、リゾルバ、ドメイン名、ポートに加えて `dial: FnMut(SocketAddr) -> Future<Output = IoResult<Conn>>` を受け取る。接続の確立方法は呼び出し側が決定し、勝者とそのアドレスを返す。`connect_happy` は `NetCore` で TCP ストリームを開いて引き継ぐ組み込み `dial` に過ぎない。
+
+`Resolver<D, C = SystemClock>` のクロックは差し替え可能である。`Resolver::new` はシステムクロックとデフォルトキャッシュを使用する。`Resolver::with_cache` はカスタムクロックの `Rc<DnsCache<C>>` を受け取り、テストや既存結果の共有に便利である。`core`、`cfg`、`cache` はそれぞれネットワークコア、設定、キャッシュへの借用を返す。
 
 ## 符号化・復号化インターフェース
 
@@ -217,7 +221,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## キャッシュインターフェース
 
-`DnsCache` は `QueryKey` をキーにアドレスリストを保持する。`insert` は秒単位 TTL で書き込み、`get` は読み取りつつ LRU 順序をリフレッシュ、`evict_expired` は期限切れエントリを即座に削除する。キャッシュ生成時に既にコアコンテキスト内にある場合、1 Hz 回収フックが自動登録される。
+`DnsCache<C = SystemClock>` は `QueryKey` をキーとしてアドレスリストを保持する。`new` はシステムクロックを使用し、`with_clock` はカスタムクロックを受け取る。両者は既にコアコンテキストにいる場合、`enable_reclaim` を呼び出して 1 Hz のリクレームフックを登録する。フックは `hio_exec::WeakReclaim` 経由で弱参照を持ち、キャッシュの生存期間を延ばさず、`Drop` 時に登録を解除する。`insert` は秒単位の TTL で書き込み、`get` は読み取りつつ LRU 順序を更新し、`evict_expired` は失効エントリを即座に破棄する。`now_ns`、`len`、`is_empty` は監視用に用意されている。
 
 ## レースインターフェース
 
@@ -227,7 +231,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 `race_connect` は指定間隔で接続試行を 1 つずつ開始し、最初の成功結果が返された後残りのタスクをキャンセルする。
 
-`connect_happy` は `tcp` 機能を有効化時に利用可能。解決、アドレスの交互配置、接続レースを 1 回の呼び出しに統合し、勝利したストリームと対側アドレスを返す。
+`connect_happy_with` は `tcp` 機能を有効化すると利用可能になる。リゾルブ、アドレスのインターリーブ、接続レースを単一の呼び出しに統合し、呼び出し側が `dial` を提供して、勝利した接続と対先アドレスを返す。`connect_happy` はその組み込み TCP バージョンであり、`D::Sock` を直接返す。
 
 ## 性能評価明細
 

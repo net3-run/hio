@@ -1,10 +1,10 @@
-hio_dns pokrývá 5 srovnatelných scénářů, geometrický průměrný zrychlovací faktor ×4,4.
+hio_dns pokrývá 5 srovnatelných scénářů, geometrický průměrný koeficient zrychlení ×4,7.
 
-![Geometrický průměr rychlostního zisku hio_dns oproti jednotlivým konkurentům](https://x-0.kdns.fr/zQg2uokpz-1srQUg9aui1Ug-VzyBU3lTqVEUOlL7Ay0)
+![Geometrický průměrný koeficient zrychlení hio_dns vůči jednotlivým konkurentům](https://x-0.kdns.fr/wqCUmtiaYPLfw0mp1MiY_Ds7fd4-EOUqQafd7dYZWzY)
 
 | Konkurent | Počet scénářů | Geometrický průměrný zrychlovací faktor |
 | --- | ---: | ---: |
-| hickory | 2 | 9.2 |
-| tokio | 3 | 2.7 |
+| hickory | 2 | 9.5 |
+| tokio | 3 | 2.9 |
 
 > Hodnota větší než 1 znamená, že hio je rychlejší.

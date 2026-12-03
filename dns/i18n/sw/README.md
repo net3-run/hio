@@ -4,6 +4,8 @@ Tabaka la uchambuzi wa DNS la hio. Inakamilisha uchunguzi wa majina ya domain nd
 
 Arifa ya utafutaji huiandikwa kwenye buffer imara ya stack, na jibu linalitafsiriwa kwenye arifa asilia; matokeo ya uchambuzi huhifadhiwa kwa TTL ndani ya kiini, na utafutaji unaendelea kwa jina kilekile hutumia arifa moja tu ya mitandao. Majina ya domeni ya stack mbili huchambuliwa kwa pamoja kulingana na RFC 8305 `A` na `AAAA`, kisha orodha ya maelezo yaliyochanganyikiwa hutumiwa kwa shindani la kuunda muungano.
 
+Kwa chaguo-msingi hutumia UDP pekee. Baada ya kuwasha sifa ya `tcp`, zengwe `resolve_auto`, `connect_happy` na `connect_happy_with`; majibu yaliyokatwa hujibadilisha kiotomatiki kuwa utafutaji wa TCP.
+
 ## Tathmini ya Utendaji
 
 ${ ./bench.md }
@@ -203,7 +205,9 @@ Inarudi `ResolveFuture`: hit ya jedwali la anwani moja inakosea ukanusho wa jina
 
 `connect_happy` pia huchambua maelezo ya stack mbili kupitia `Resolver::resolve_auto`, hivyo majoibu ya UDP yaliyotomwa huchukua TCP kwanza, kisha kuingia shindani la muunganiko.
 
-`Resolver::new` hutumia saa ya mzunguko na hifadhi chache; `Resolver::with_cache` huchukua hifadhi maalum, rahisi kwa majaribio au kushiriki matokeo yaliyopo.
+`connect_happy_with` ni umbo la jumla la mzunguko huo huo: isipokuwa kimefuta, jina la domain na msimbo wa port, inakubali pia `dial: FnMut(SocketAddr) -> Future<Output = IoResult<Conn>>`; mtaamini amuamua jinsi ya kuanzisha muungano, mshindi anarudishwa pamoja na anwani yake. `connect_happy` ni tu `dial` ya ndani inayofungua na kuchukua mtiririko wa TCP kwa kutumia `NetCore`.
+
+`Resolver<D, C = SystemClock>` saa yake inaweza kubadilishwa. `Resolver::new` hutumia saa ya mfumo na hifadhi ya chaguo-msingi; `Resolver::with_cache` inakubali `Rc<DnsCache<C>>` yenye saa ya kibinafsi, ikiwa rahisi kwa majaribu au kushiriki matokeo yaliyopo; `core`, `cfg` na `cache` mstari kwa mstari zinahukukia kiini cha mtandao, mpangilio na hifadhi.
 
 ## Kifaa cha upakishi/utafakuzi
 
@@ -217,7 +221,7 @@ Inarudi `ResolveFuture`: hit ya jedwali la anwani moja inakosea ukanusho wa jina
 
 ## Kifaa cha hifadhi
 
-`DnsCache` huhifadhi orodha ya maelezo kwa uwekefu wa `QueryKey`. `insert` huliandika kwa TTL ya sekunde, `get` husoma na kushusha mpangilio wa LRU, `evict_expired` huondoa mara moja sehemu zilizokadha. Ikiwa hifadhi inatengenezwa na tayari imeingia kwenye muktado wa kiini, hifadhi ya 1 Hz huandikishwa kisheria.
+`DnsCache<C = SystemClock>` inahifadhi orodha ya anwani kwa kutumia `QueryKey` kufungo. `new` hutumia saa ya mfumo, `with_clock` inakubali saa ya kibinafsi; zote mbili zikiwa tayari ndani ya muktadha wa kiini huziita `enable_reclaim` kubukua kiukuu cha ukusanyaji rudi cha 1 Hz. Kiukuu hicho kinashikilia rejea dhaifu kwa kupitia `hio_exec::WeakReclaim`, haiongezi maisha ya hifadhi, hufutiliwa wakati wa `Drop`. `insert` inaandika kwa TTL ya sekunde, `get` inasoma na kusanisha mpangilio wa LRU, `evict_expired` inasafisha kilele zilizopita haraka; `now_ns`, `len` na `is_empty` hutumika kwa uangalizi.
 
 ## Kifaa cha shindani
 
@@ -227,7 +231,7 @@ Inarudi `ResolveFuture`: hit ya jedwali la anwani moja inakosea ukanusho wa jina
 
 `race_connect` huanzisha jaribio la muunganiko kimoja kimoja kwa nafasi yaliyotolewa, na kwanza matokeo yanayofanikiwa, ajira zingine zote zinaisha.
 
-`connect_happy` hupatikana sifa `tcp` ikiwa imewashwa, huliunganisha uchambuzi, kuchanganya maelezo na shindani la muunganiko kwenye wito mmoja, na huleta mtiririko mshindi na maelezo ya mpenzi.
+`connect_happy_with` inapatikana baada ya kuwasha sifa ya `tcp`, inachanganya kimefuta, mwingiliano wa anwani na ushindani wa kuanzisha muungano kuwa mtiririko mmoja; mtaamini anatoa `dial`, inarudisha muungano ulioshinda na anwani ya mshirika. `connect_happy` ni toleo la TCP la ndani, inarudisha `D::Sock` moja kwa moja.
 
 ## Maelezo ya Tathmini ya Utendaji
 

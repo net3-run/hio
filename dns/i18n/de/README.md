@@ -4,6 +4,8 @@ Die DNS-Auflösungsschicht von hio. Sie führt Domänennamensabfragen in einer S
 
 Abfrage-Pakete werden in einen festen Stackpuffer geschrieben, die Antwort im selben Puffer geparst; Auflösungsergebnisse werden nach TTL im Kern gecacht – parallel abgefragte Domains mit identischem Namen senden nur ein Netzwerkpaket. Dual-Stack-Domains werden gemäß RFC 8305 parallel für `A` und `AAAA` aufgelöst, anschließend wird mit einer verschränkten Adressliste der Verbindungsaufbau per Race durchgeführt.
 
+Standardmäßig wird ausschließlich UDP verwendet. Mit aktiviertem Feature `tcp` stehen zusätzlich `resolve_auto`, `connect_happy` und `connect_happy_with` zur Verfügung; abgeschnittene Antworten werden automatisch über TCP abgefragt.
+
 ## Leistungsanalyse
 
 ${ ./bench.md }
@@ -203,7 +205,9 @@ Er liefert einen `ResolveFuture`: Bei einem Treffer in der Hosttabelle mit nur e
 
 `connect_happy` löst Dual-Stack-Adressen ebenfalls über `Resolver::resolve_auto` auf; getruncierte UDP-Antworten werden daher zunächst per TCP vervollständigt, bevor der Verbindungs-Race einsetzt.
 
-`Resolver::new` verwendet die Systemuhr und den Standard-Cache; `Resolver::with_cache` akzeptiert einen benutzerdefinierten Cache – ideal zum Testen oder Teilen vorhandener Ergebnisse.
+`connect_happy_with` ist die generische Form desselben Ablaufs: Neben Resolver, Domain und Port akzeptiert es zusätzlich `dial: FnMut(SocketAddr) -> Future<Output = IoResult<Conn>>`, sodass der Aufrufer die Verbindungsaufnahme steuert. Der Gewinner wird zusammen mit seiner Adresse zurückgegeben. `connect_happy` nutzt lediglich den eingebauten `dial`-Handler, der TCP-Ströme über `NetCore` öffnet und übernimmt.
+
+Das Uhrwerk von `Resolver<D, C = SystemClock>` ist austauschbar. `Resolver::new` verwendet die Systemuhr und den Standardcache; `Resolver::with_cache` akzeptiert einen `Rc<DnsCache<C>>` mit benutzerdefinierter Uhr, was Tests oder die Wiederverwendung bestehender Ergebnisse erleichtert; `core`, `cfg` und `cache` entlehnen sich jeweils den Netzwerk-Kern, die Konfiguration und den Cache.
 
 ## Codec-API
 
@@ -217,7 +221,7 @@ Er liefert einen `ResolveFuture`: Bei einem Treffer in der Hosttabelle mit nur e
 
 ## Cache-API
 
-`DnsCache` speichert Adresslisten, schlüsselisiert über `QueryKey`. `insert` schreibt mit sekundengenauem TTL, `get` liest und aktualisiert die LRU-Reihenfolge, `evict_expired` entfernt abgelaufene Einträge sofort. Wird der Cache innerhalb eines Core-Contexts erstellt, wird ein 1-Hz-Reinigungs-Hook automatisch registriert.
+`DnsCache<C = SystemClock>` speichert Adresslisten mit `QueryKey` als Schlüssel. `new` verwendet die Systemuhr, `with_clock` akzeptiert eine benutzerdefinierte Uhr; beide rufen `enable_reclaim` auf, um einen 1-Hz-Reclaim-Hook zu registrieren, sofern sie sich bereits in einem Core-Kontext befinden. Der Hook hält eine schwache Referenz über `hio_exec::WeakReclaim` und verlängert die Lebensdauer des Caches nicht; bei `Drop` wird er abgemeldet. `insert` schreibt mit sekundengenaue TTL, `get` liest und aktualisiert die LRU-Reihenfolge, `evict_expired` entfernt abgelaufene Einträge sofort; `now_ns`, `len` und `is_empty` dienen der Beobachtung.
 
 ## Race-API
 
@@ -227,7 +231,7 @@ Er liefert einen `ResolveFuture`: Bei einem Treffer in der Hosttabelle mit nur e
 
 `race_connect` startet Verbindungsversuche in dem gegebenen Intervall nacheinander; nach Rückkehr des ersten erfolgreichen Ergebnisses werden die übrigen Tasks abgebrochen.
 
-`connect_happy` ist bei aktivierter `tcp`-Feature verfügbar und fasst Auflösung, Adressen-Verschneidung und Verbindungs-Race in einem einzigen Aufruf zusammen; es liefert den gewinnenden Stream und die Gegenparty-Adresse zurück.
+`connect_happy_with` ist mit aktivem `tcp`-Feature verfügbar und fasst Auflösung, Adressvermischung und Verbindungsrennen in einem Aufruf zusammen. Der Aufrufer stellt `dial` bereit; die gewonnene Verbindung wird zusammen mit der Gegenstellen-Adresse zurückgegeben. `connect_happy` ist die eingebaute TCP-Variante und gibt direkt `D::Sock` zurück.
 
 ## Details der Leistungsanalyse
 

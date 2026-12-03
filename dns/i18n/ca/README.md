@@ -4,6 +4,8 @@ Capa de resolució DNS de hio. Completa les consultes de noms de domini en un ru
 
 Els missatges de consulta s'escriuen en un tampó de pila fix, i les respostes es desxifren sobre el missatge original; els resultats es guarden en memòria cau dins del nucli segons el TTL, i les consultes simultànies amb el mateix nom només generen un missatge de xarxa. Els dominis de doble pila es resolten en paral·lel per a `A` i `AAAA` segons el RFC 8305, i després es fa una cursa de connexió amb una llista d'adreces entrellaçada.
 
+Per defecte només es fa servir UDP. En activar la característica `tcp`, s'hi afegeixen `resolve_auto`, `connect_happy` i `connect_happy_with`, i les respostes truncades es canvien automàticament a consultes TCP.
+
 ## Avaluació del rendiment
 
 ${ ./bench.md }
@@ -203,7 +205,9 @@ Retorna `ResolveFuture`: un encert de la taula de hosts d'adreça única salta l
 
 `connect_happy` també resol adreces de doble pila mitjançant `Resolver::resolve_auto`, de manera que les respostes UDP truncades primer es complementen per TCP abans d'entrar a la cursa de connexió.
 
-`Resolver::new` utilitza l'rellotge del sistema i la memòria cau per defecte; `Resolver::with_cache` accepta una memòria cau personalitzada, cosa que facilita les proves o compartir resultats existents.
+`connect_happy_with` és la forma genèrica del mateix flux: a més del resolutor, el domini i el port, accepta `dial: FnMut(SocketAddr) -> Future<Output = IoResult<Conn>>`, de manera que el cridador decideix com establir la connexió, i el guanyador es retorna juntament amb la seva adreça. `connect_happy` és simplement el `dial` integrat que obre i assumeix el flux TCP mitjançant `NetCore`.
+
+El rellotge de `Resolver<D, C = SystemClock>` és substituïble. `Resolver::new` utilitza el rellotge del sistema i la memòria cau per defecte; `Resolver::with_cache` accepta un `Rc<DnsCache<C>>` amb un rellotge personalitzat, útil per a proves o per compartir resultats existents; `core`, `cfg` i `cache` presten per referència el nucli de xarxa, la configuració i la memòria cau, respectivament.
 
 ## Interfície de codificació i decodificació
 
@@ -217,7 +221,7 @@ Retorna `ResolveFuture`: un encert de la taula de hosts d'adreça única salta l
 
 ## Interfície de memòria cau
 
-`DnsCache` desa llistes d'adreces amb `QueryKey` com a clau. `insert` escriu segons un TTL en segons, `get` llegeix i actualitza l'ordre LRU, i `evict_expired` neteja de seguida les entrades caduques. Si en crear la memòria cau ja s'ha entrat en el context del nucli, es registra automàticament un ganxó de recollida a 1 Hz.
+`DnsCache<C = SystemClock>` emmagatzema llistes d'adreces amb `QueryKey` com a clau. `new` utilitza el rellotge del sistema i `with_clock` accepta un rellotge personalitzat; tots dos criden `enable_reclaim` per registrar un ganxo de recuperació de 1 Hz quan ja s'ha entrat en un context de nucli. El ganxo es manté com a referència feble mitjançant `hio_exec::WeakReclaim` i no allarga la vida útil de la memòria cau; es desregistra en `Drop`. `insert` escriu amb TTL en segons, `get` llegeix i actualitza l'ordre LRU, i `evict_expired` neteja immediatament les entrades caducades; `now_ns`, `len` i `is_empty` serveixen per a l'observació.
 
 ## Interfície de cursa
 
@@ -227,7 +231,7 @@ Retorna `ResolveFuture`: un encert de la taula de hosts d'adreça única salta l
 
 `race_connect` inicia les proves de connexió una a una amb l'interval donat; un cop es retorna el primer resultat exitos, es cancel·len les tasques restants.
 
-`connect_happy` està disponible quan s'activa la característica `tcp`; combina resolució, entrellaçament d'adreces i cursa de connexió en una sola crida, i retorna el flux guanyador i l'adreça del extrem remot.
+`connect_happy_with` està disponible en activar la característica `tcp` i combina la resolució, la intercalació d'adreces i la cursa d'establiment de connexió en una única crida, on el cridador proporciona `dial` i es retorna la connexió guanyadora juntament amb l'adreça de l'extrem remot. `connect_happy` és la seva versió TCP integrada, que retorna directament `D::Sock`.
 
 ## Detalls de l'avaluació del rendiment
 

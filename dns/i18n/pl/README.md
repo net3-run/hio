@@ -4,6 +4,8 @@ Warstwa rozwiązywania DNS w hio. Wykonuje zapytania o nazwy w asynchronicznym r
 
 Pakiet zapytania jest zapisywany do stałego bufora stosu, odpowiedź parsowana jest bezpośrednio na oryginalnym pakiecie; wyniki parsowania są buforowane w jądrze według TTL, a równoległe zapytania o tę samą nazwę wysyłają tylko jeden pakiet sieciowy. Domeny dual-stack są rozwiązywane równoległą metodą `A` i `AAAA` zgodnie z RFC 8305, a następnie nawiązywanie połączenia odbywa się wyścigiem z przemienną listą adresów.
 
+Domyślnie używany jest wyłącznie protokół UDP. Po włączeniu funkcji `tcp` dodawane są `resolve_auto`, `connect_happy` i `connect_happy_with`, a obcięta odpowiedź powoduje automatyczne przełączenie na zapytanie TCP.
+
 ## Testy wydajności
 
 ${ ./bench.md }
@@ -203,7 +205,9 @@ Zwraca `ResolveFuture`: trafienie w tabelę hostów dla pojedynczego adresu pomi
 
 `connect_happy` również rozwiązuje adresy dual-stack przez `Resolver::resolve_auto`, dlatego obcięte odpowiedzi UDP najpierw uzupełniają się przez TCP, a następnie wchodzą w wyścig nawiązywania połączenia.
 
-`Resolver::new` używa systemowego zegara i domyślnej pamięci podręcznej; `Resolver::with_cache` akceptuje niestandardową pamięć podręczną, co ułatwia testy lub współdzielenie istniejących wyników.
+`connect_happy_with` jest ogólną formą tego samego procesu: oprócz resolvera, domeny i portu przyjmuje `dial: FnMut(SocketAddr) -> Future<Output = IoResult<Conn>>`; sposób nawiązania połączenia określa wywołujący, a zwycięskie połączenie jest zwracane wraz z jego adresem. `connect_happy` korzysta jedynie z wbudowanego `dial`, który używa `NetCore` do otwarcia i przejęcia strumienia TCP.
+
+Zegar w `Resolver<D, C = SystemClock>` można zastąpić. `Resolver::new` używa zegara systemowego i domyślnej pamięci podręcznej; `Resolver::with_cache` przyjmuje `Rc<DnsCache<C>>` z niestandardowym zegarem, co ułatwia testowanie lub współdzielenie istniejących wyników; `core`, `cfg` i `cache` odpowiednio pożyczają rdzeń sieciowy, konfigurację i pamięć podręczną.
 
 ## Interfejs kodowania i dekodowania
 
@@ -217,7 +221,7 @@ Zwraca `ResolveFuture`: trafienie w tabelę hostów dla pojedynczego adresu pomi
 
 ## Interfejs pamięci podręcznej
 
-`DnsCache` przechowuje listy adresów z kluczem `QueryKey`. `insert` zapisuje z TTL w sekundach, `get` odczytuje i odświeża kolejność LRU, `evict_expired` natychmiast czyści przeterminowane wpisy. Przy tworzeniu pamięci podręcznej, jeśli już znajduje się w kontekście rdzenia, automatycznie rejestruje hook odzyskiwania 1 Hz.
+`DnsCache<C = SystemClock>` przechowuje listy adresów, używając `QueryKey` jako klucza. `new` używa zegara systemowego, a `with_clock` przyjmuje zegar niestandardowy; obie metody, gdy kontekst rdzenia jest już aktywny, wywołują `enable_reclaim`, aby zarejestrować hook odzyskiwania uruchamiany z częstotliwością 1 Hz. Hook za pośrednictwem `hio_exec::WeakReclaim` przechowuje słabą referencję, nie wydłuża czasu życia pamięci podręcznej i jest wyrejestrowywany w `Drop`. `insert` zapisuje wpisy z TTL wyrażonym w sekundach, `get` odczytuje je i odświeża kolejność LRU, a `evict_expired` natychmiast usuwa wygasłe wpisy; `now_ns`, `len` i `is_empty` służą do obserwowania stanu.
 
 ## Interfejs wyścigu
 
@@ -227,7 +231,7 @@ Zwraca `ResolveFuture`: trafienie w tabelę hostów dla pojedynczego adresu pomi
 
 `race_connect` uruchamia próby połączenia kolejno w zadanej interwacji, po otrzymaniu pierwszego udanego wyniku anuluje pozostałe zadania.
 
-`connect_happy` jest dostępny, gdy włączona jest cecha `tcp`, łączy rozwiązywanie, przestawianie adresów i wyścig nawiązywania połączenia w jedno wywołanie, zwracając zwycięski strumień i adres drugiej strony.
+`connect_happy_with` jest dostępne po włączeniu funkcji `tcp` i łączy rozpoznawanie nazw, przeplatanie adresów oraz wyścig nawiązywania połączeń w jedno wywołanie. Wywołujący dostarcza `dial`, a funkcja zwraca zwycięskie połączenie i adres drugiej strony. `connect_happy` jest jej wbudowaną wersją TCP i bezpośrednio zwraca `D::Sock`.
 
 ## Szczegółowe wyniki testów wydajności
 

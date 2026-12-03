@@ -147,6 +147,11 @@ impl ReactorHost for MacDriver {
     inner.reactor.ready.unregister(key);
   }
 
+  fn detach_sock(inner: &mut DriverInner, key: ReadyKey, fd: RawFd, registered: bool) {
+    Self::unregister_sock(inner, key, Some(fd), registered);
+    inner.delete_fd_filters(fd);
+  }
+
   fn defer_unregister(owner: &Weak<RefCell<DriverInner>>, key: ReadyKey, fd: OwnedFd) {
     defer_release(owner, key, fd);
   }

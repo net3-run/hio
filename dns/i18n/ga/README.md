@@ -4,6 +4,8 @@ Sraith anailíse DNS i hio. Tosaíonn sé ceisteanna ainmneanna críche ar an gc
 
 Scríobhtar pacáid an cheiste isteach i mbufair sheasta ar an mbuilleog, agus parsáiltear an freagra ar an bpacáid bhunaidh; glactar toradh an pharsála de réir TTL laistigh den chró, agus ní sheoltar ach aon phacáid aonair ar an líonra do cheistí comhthreomhara ar an ainm céanna. Réitítear ainmneacha dhá-staca go comhthreomhar de réir RFC 8305 do `A` agus `AAAA`, agus ansin déantar faráil nasc trí liosta seoltaí eataraghlactha.
 
+De ghnáth, úsáidtear UDP amháin. Nuair a chuirtear an gné `tcp` ar feidhm, cúitear `resolve_auto`, `connect_happy` agus `connect_happy_with`, agus athraítear fréitrí ghearrtha go huathoibríoch go haidirneacha TCP.
+
 ## Meastóireacht Feidhmíochta
 
 ${ ./bench.md }
@@ -203,7 +205,9 @@ Tugann sé `ResolveFuture`: nuair a bhíonn liosta uimhriú singil-seoladh, téi
 
 Déanann `connect_happy` seoltaí dhá-staca a réiteach trí `Resolver::resolve_auto` freisin, mar sin déanann freagraí UDP giorraithe an t-aisghabháil TCP ar dtús sular téann siad isteach sa fharáil nasc.
 
-Úsáideann `Resolver::new` an uaireadóir córais agus an cacht réamhshocraithe; ghlacann `Resolver::with_cache` cacht shainiúil, ábhartha d'eas nó chun toradh atá ann cheana a roinnt.
+Is é `connect_happy_with` an fhoirm ghinearálta den phróiseas céanna: seachas an réititheoir, an domhain agus an porta, gabhann sé le `dial: FnMut(SocketAddr) -> Future<Output = IoResult<Conn>>` freisin, a shocraíonn an glaoigh conas an nasc a bhunú, agus fillear an buaiche leis a sheoladh. Is é `connect_happy` an `dial` ionstáite a úsáideann `NetCore` chun sruthanna TCP a oscailt agus a ghlacadh.
+
+Is féidir an chloc i `Resolver<D, C = SystemClock>` a chur in ionad. Úsáideann `Resolver::new` an chloc chórais agus an cnuasach réamhshocaithe; glacann `Resolver::with_cache` le `Rc<DnsCache<C>>` le cloch chustaim, ábhartha chun tástáil a dhéanamh nó torthaí atá ann cheana a roinnt; emigann `core`, `cfg` agus `cache` an croí néteil, an chumraíocht agus an cnuasach de réir a chéile.
 
 ## Comhéadain enchóideála/lechóideála
 
@@ -217,7 +221,7 @@ Is feidhmeanna parsála téacs ghlan iad `parse_resolv_conf` agus `parse_host_fi
 
 ## Comhéadain chachta
 
-Stóráiltear liostaí seoltaí le `DnsCache` de réir `QueryKey`. Scríobhann `insert` de réir TTL slóin, léann `get` agus nuashonraíonn sé ord LRU, agus glanann `evict_expired` iontrálacha caillte láithreach. Nuair a chruthaítear an cacht laistigh d'ábhar an choirne, clárófar croide athnua ag 1 Hz go huathoimhneach.
+Stóráillean `DnsCache<C = SystemClock>` liosta seoltaí le `QueryKey` mar eochair. Úsáideann `new` an chloc chórais, glacann `with_clock` le cloch chustaim; glaoíchidh an dá cheann ar `enable_reclaim` chun croite reicimh 1 Hz a chláradh nuair atá i gcomhthéacs croíche cheana. Níl ach tagairt lag ag an gcrotar trí `hio_exec::WeakReclaim`, ní mhéadaíonn sé saol an chnuasáin, agus díchláraíonn sé ar `Drop`. Scríobhann `insert` le TTL leibhéal na soicind, léann `get` agus nuashonraíonn ord LRU, glanann `evict_expired` pointí tairbhtha go díreach; úsáidtear `now_ns`, `len` agus `is_empty` chun breathnú.
 
 ## Comhéadain fharáil
 
@@ -227,7 +231,7 @@ Déanann `race_resolve` anailíseoir comhthreomhar dhá ghineach seolta. Nuair a
 
 Tosaíonn `race_connect` iarrachtaí nasc amháin in am ag an eatramh a thugtar; tar éis don toradh rathúil ar dtús teacht ar ais, cuirtear na tascanna eile ar ceal.
 
-Tá `connect_happy` ar fáil nuair a bhíonn an gné `tcp` ar an gcoss; comhcheanglaíonn sé réiteach, eataraghlacth seoltaí agus faráil nasc i nglaos amháin, agus faightear an sreabhadh buaiteach agus seoladh an taic.
+Tá `connect_happy_with` ar fáil nuair atá an gné `tcp` ar feidhm, ag déanamh comhshuim de réiteach, idirmhú seoltaí agus lastar nasc in aon ghla amháin, a sholáthraíonn an glaoigh `dial`, agus a fhilleann an nasc buaiteach agus seoladh an aghaidhe. Is é `connect_happy` an leagan TCP ionstáite é, a fhilleann `D::Sock` go díreach.
 
 ## Mionsonraí Meastóireachta Feidhmíochta
 
