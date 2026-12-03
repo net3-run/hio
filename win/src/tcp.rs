@@ -34,22 +34,21 @@ use std::{
   net::SocketAddr,
   os::windows::io::{FromRawSocket, OwnedSocket, RawSocket},
   ptr,
-  rc::{Rc, Weak},
+  rc::Rc,
   task::{Context, Poll},
 };
 
 use hio_slab::SlotKey;
 use hio_trait::{
-  BufResult, IoBuf, IoBufMut, IoError, IoResult, IoSliceMutRaw, IoSliceRaw, IoVecBuf, IoVecBufMut,
-  SetLen, Shutdown, SockType, TcpDriver,
+  BufResult, ErrorKind, IoBuf, IoBufMut, IoError, IoResult, IoSliceMutRaw, IoSliceRaw, IoVecBuf,
+  IoVecBufMut, SetLen, Shutdown, SockType, TcpDriver,
 };
-use windows_sys::Win32::{
-  Foundation::HANDLE,
-  Networking::WinSock::{
-    FIONREAD, INVALID_SOCKET, IPPROTO_TCP, MSG_PEEK, SOCK_STREAM, SOCKADDR, SOCKADDR_STORAGE,
-    SOCKET, TCP_NODELAY, WSABUF, WSAEWOULDBLOCK, WSARecv, WSASend, bind, getpeername, getsockname,
-    ioctlsocket, recv,
-  },
+#[cfg(feature = "fs")]
+use windows_sys::Win32::Foundation::HANDLE;
+use windows_sys::Win32::Networking::WinSock::{
+  FIONREAD, INVALID_SOCKET, IPPROTO_TCP, MSG_PEEK, SOCK_STREAM, SOCKADDR, SOCKADDR_STORAGE, SOCKET,
+  TCP_NODELAY, WSABUF, WSAEWOULDBLOCK, WSARecv, WSASend, bind, getpeername, getsockname,
+  ioctlsocket, recv, send,
 };
 #[cfg(feature = "fs")]
 use windows_sys::Win32::{
@@ -277,69 +276,24 @@ impl WinDriver {
     res.map(|_| ())
   }
 
-  /// Arms one reusable zero-byte `WSARecv` readiness probe on `sock`.
-  pub fn arm_zero_recv(&self, sock: &WinSock) -> IoResult<ZeroRecvProbe> {
-    let raw = sock_target(self, sock)?;
-    let handle = sock.raw_handle();
-    let state = match submit_zero_recv(self, sock, raw, KIND_RECV) {
-      OvState::Ready(res) => ZeroRecvState::Ready(res.map(|_| ()).map_err(normalize_sock_err)),
-      OvState::Pending(key) => ZeroRecvState::Pending {
-        owner: Rc::downgrade(self.inner()),
-        key,
-        handle,
-      },
-    };
-    Ok(ZeroRecvProbe { state: Some(state) })
+  /// Returns a lightweight owner handle capable of cancelling zero-byte probes.
+  #[inline]
+  pub fn zero_recv_owner(&self) -> ZeroRecvOwner {
+    ZeroRecvOwner(Rc::downgrade(self.inner()))
   }
-}
 
-/// Armed zero-byte `WSARecv` readiness probe owned by a parked socket.
-///
-/// Dropping an incomplete probe orphans its slab slot and issues `CancelIoEx`
-/// before the socket closes, so the kernel stops writing through the inline
-/// `OVERLAPPED` overlay while leaving the IOCP harvest path completely intact.
-pub struct ZeroRecvProbe {
-  /// Pending slot or inline outcome ready on the first poll.
-  state: Option<ZeroRecvState>,
-}
+  /// Arms one zero-byte `WSARecv` readiness probe on `sock`.
+  pub fn arm_zero_recv(&self, sock: &WinSock) -> IoResult<ZeroRecvArm> {
+    let raw = sock_target(self, sock)?;
+    Ok(match submit_zero_recv(self, sock, raw, KIND_RECV) {
+      OvState::Ready(res) => ZeroRecvArm::Ready(res.map(|_| ()).map_err(normalize_sock_err)),
+      OvState::Pending(key) => ZeroRecvArm::Pending(key),
+    })
+  }
 
-/// Outcome or pending kernel handle of [`ZeroRecvProbe`].
-enum ZeroRecvState {
-  /// Probe finished inline during submission.
-  Ready(IoResult<()>),
-  /// Kernel holds the inline overlay until completion or cancellation.
-  Pending {
-    /// Weak handle to the owning loop's slot table.
-    owner: Weak<RefCell<DriverInner>>,
-    /// Slot key reserved for the zero-byte `WSARecv`.
-    key: SlotKey,
-    /// Socket kernel handle cancelled if dropped early.
-    handle: HANDLE,
-  },
-}
-
-impl ZeroRecvProbe {
-  /// Polls the armed zero-byte receive with `cx`.
-  ///
-  /// When pending, installs `cx.waker()` onto the underlying completion slot so
-  /// normal IOCP harvesting wakes the caller's custom slot waker directly.
-  pub fn poll(&mut self, cx: &mut Context<'_>) -> Poll<IoResult<()>> {
-    match self.state.take() {
-      None => Poll::Ready(Err(IoError::closed())),
-      Some(ZeroRecvState::Ready(res)) => Poll::Ready(res),
-      Some(ZeroRecvState::Pending { owner, key, handle }) => {
-        let Some(rc) = owner.upgrade() else {
-          return Poll::Ready(Err(IoError::closed()));
-        };
-        match poll_slot_in(&rc, key, cx) {
-          Poll::Ready(res) => Poll::Ready(res.map(|_| ()).map_err(normalize_sock_err)),
-          Poll::Pending => {
-            self.state = Some(ZeroRecvState::Pending { owner, key, handle });
-            Poll::Pending
-          }
-        }
-      }
-    }
+  /// Polls a pending zero-byte `WSARecv` slot key with `cx`.
+  pub fn poll_zero_recv(&self, key: SlotKey, cx: &mut Context<'_>) -> Poll<IoResult<()>> {
+    poll_slot_in(self.inner(), key, cx).map(|res| res.map(|_| ()).map_err(normalize_sock_err))
   }
 
   /// Classifies readiness on `sock` after a zero-byte receive completed.
@@ -347,7 +301,7 @@ impl ZeroRecvProbe {
   /// Returns `Some(false)` when at least one byte is queued, `Some(true)` on
   /// peer EOF or socket error, and `None` if `recv(MSG_PEEK)` reports
   /// `WSAEWOULDBLOCK` (spurious wake).
-  pub fn peek_hup(sock: &WinSock) -> Option<bool> {
+  pub fn peek_read_hup(sock: &WinSock) -> Option<bool> {
     let raw = sock.raw_socket();
     if raw == INVALID_SOCKET {
       return Some(true);
@@ -365,18 +319,68 @@ impl ZeroRecvProbe {
       Some(true)
     }
   }
+
+  /// Issues one non-blocking `recv` on `sock`, mapping `WSAEWOULDBLOCK` to `WouldBlock`.
+  pub fn try_recv_sock(sock: &WinSock, buf: &mut [u8]) -> IoResult<usize> {
+    let raw = sock.raw_socket();
+    if raw == INVALID_SOCKET {
+      return Err(IoError::closed());
+    }
+    let cap = buf.len().min(i32::MAX as usize) as i32;
+    // SAFETY: `raw` is a live Winsock handle and `buf` provides `cap` writable bytes.
+    let res = unsafe { recv(raw, buf.as_mut_ptr(), cap, 0) };
+    if res >= 0 {
+      return Ok(res as usize);
+    }
+    let err = wsa_last_error();
+    if err.raw_os_error() == Some(WSAEWOULDBLOCK) {
+      Err(IoError::new(ErrorKind::WouldBlock))
+    } else {
+      Err(normalize_sock_err(err))
+    }
+  }
+
+  /// Issues one non-blocking `send` on `sock`, mapping `WSAEWOULDBLOCK` to `WouldBlock`.
+  pub fn try_send_sock(sock: &WinSock, buf: &[u8]) -> IoResult<usize> {
+    let raw = sock.raw_socket();
+    if raw == INVALID_SOCKET {
+      return Err(IoError::closed());
+    }
+    let cap = buf.len().min(i32::MAX as usize) as i32;
+    // SAFETY: `raw` is a live Winsock handle and `buf` provides `cap` readable bytes.
+    let res = unsafe { send(raw, buf.as_ptr(), cap, 0) };
+    if res >= 0 {
+      return Ok(res as usize);
+    }
+    let err = wsa_last_error();
+    if err.raw_os_error() == Some(WSAEWOULDBLOCK) {
+      Err(IoError::new(ErrorKind::WouldBlock))
+    } else {
+      Err(normalize_sock_err(err))
+    }
+  }
 }
 
-impl Drop for ZeroRecvProbe {
-  fn drop(&mut self) {
-    let Some(ZeroRecvState::Pending { owner, key, handle }) = self.state.take() else {
+/// Shared weak loop owner for cancelling zero-byte probe slots on teardown.
+#[derive(Clone)]
+pub struct ZeroRecvOwner(Weak<RefCell<DriverInner>>);
+
+impl ZeroRecvOwner {
+  /// Orphans `key` and issues `CancelIoEx` against `sock` while the socket stays open.
+  pub fn cancel(&self, sock: &WinSock, key: SlotKey) {
+    let Some(rc) = self.0.upgrade() else {
       return;
     };
-    let Some(rc) = owner.upgrade() else {
-      return;
-    };
-    abandon_slot_in(&rc, key, CancelTarget::Overlapped(handle), ());
+    abandon_slot_in(&rc, key, CancelTarget::Overlapped(sock.raw_handle()), ());
   }
+}
+
+/// Immediate or asynchronous outcome of arming a zero-byte `WSARecv` probe.
+pub enum ZeroRecvArm {
+  /// Completed inline during submission.
+  Ready(IoResult<()>),
+  /// Kernel holds the slot overlay until IOCP harvest completes it.
+  Pending(SlotKey),
 }
 
 impl TcpDriver for WinDriver {

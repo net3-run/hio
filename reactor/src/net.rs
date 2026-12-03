@@ -144,11 +144,15 @@ impl<H: ReactorHost> Sock<H> {
     &self.ready
   }
 
-  /// Clears cached read readiness so the next readable wait observes a fresh
-  /// kernel edge.
+  /// Clears cached read readiness and reports whether any read bit was set.
   #[inline]
-  pub fn clear_read_ready(&self) {
-    self.ready.clear(READ_MASK);
+  pub fn clear_read_ready(&self) -> bool {
+    let prev = self.ready.mask.get();
+    if prev & READ_MASK == 0 {
+      return false;
+    }
+    self.ready.mask.set(prev & !READ_MASK);
+    true
   }
 
   /// Releases this handle's loop registration and returns its descriptor.
@@ -802,11 +806,10 @@ macro_rules! net_driver_impl {
         self.0.sock_type()
       }
 
-      /// Clears cached read readiness so the next readable wait observes a
-      /// fresh kernel edge.
+      /// Clears cached read readiness and reports whether any read bit was set.
       #[inline]
-      pub fn clear_read_ready(&self) {
-        self.0.clear_read_ready();
+      pub fn clear_read_ready(&self) -> bool {
+        self.0.clear_read_ready()
       }
     }
 

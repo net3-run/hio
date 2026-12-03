@@ -206,12 +206,13 @@ impl LinuxSock {
     }
   }
 
-  /// Clears cached read readiness on readiness-driven handles.
+  /// Clears cached read readiness on readiness-driven handles and reports
+  /// whether any cached bit was dropped.
   #[inline]
-  pub fn clear_read_ready(&self) {
+  pub fn clear_read_ready(&self) -> bool {
     match self {
       #[cfg(feature = "uring")]
-      Self::Uring(_) => {}
+      Self::Uring(_) => false,
       #[cfg(feature = "poll")]
       Self::Poll(sock) => sock.clear_read_ready(),
     }

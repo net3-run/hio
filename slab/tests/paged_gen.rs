@@ -127,3 +127,73 @@ fn sparse_iter_and_page_cnt_track_holes_across_pages() {
   assert_eq!(slab.page_cnt(), 0);
   assert_eq!(slab.capacity(), 0);
 }
+
+#[test]
+fn drop_and_try_insert_with_are_leak_and_rollback_safe() {
+  use core::{cell::Cell, mem::size_of};
+  use std::rc::Rc;
+
+  struct Counted {
+    live: Rc<Cell<usize>>,
+  }
+
+  impl Counted {
+    fn new(live: &Rc<Cell<usize>>) -> Self {
+      live.set(live.get() + 1);
+      Self {
+        live: Rc::clone(live),
+      }
+    }
+  }
+
+  impl Drop for Counted {
+    fn drop(&mut self) {
+      self.live.set(self.live.get() - 1);
+    }
+  }
+
+  let live = Rc::new(Cell::new(0));
+  {
+    let mut slab = PagedGenSlab::new();
+    let k1 = slab
+      .try_insert_with::<()>(|_k| Ok(Counted::new(&live)))
+      .expect("insert ok");
+    assert_eq!(live.get(), 1);
+    assert!(slab.try_insert_with::<&'static str>(|_| Err("boom")).is_err());
+    assert_eq!(slab.len(), 1);
+    assert_eq!(live.get(), 1);
+
+    let k2 = slab.insert(Counted::new(&live));
+    assert_eq!(k2.index(), k1.index() + 1, "rollback left the next slot untouched");
+    assert_eq!(live.get(), 2);
+
+    drop(slab.remove(k1));
+    assert_eq!(live.get(), 1);
+  }
+  assert_eq!(live.get(), 0, "Page::drop must drop remaining live slots");
+  assert_eq!(size_of::<Option<u64>>(), 16, "sanity: Option<u64> adds discriminant");
+}
+
+#[test]
+fn reclaim_idle_with_and_hole_reuse() {
+  let mut slab = PagedGenSlab::new();
+  let mut key_li = Vec::new();
+  for idx in 0..(PAGE_SLOT_CNT * 3 + 1) {
+    key_li.push(slab.insert(idx));
+  }
+  for key in key_li.drain(PAGE_SLOT_CNT..(PAGE_SLOT_CNT * 2)) {
+    assert!(slab.remove(key).is_some());
+  }
+  let mut freed_idx_li = Vec::new();
+  let freed = slab.reclaim_idle_with(|idx| freed_idx_li.push(idx));
+  assert_eq!(freed, 1);
+  assert_eq!(freed_idx_li, vec![1]);
+
+  // Refilling past the last page's remaining slots reuses hole #1 in O(1).
+  let mut reuse_key_li = Vec::new();
+  for idx in 0..PAGE_SLOT_CNT {
+    reuse_key_li.push(slab.insert(idx));
+  }
+  assert_eq!(slab.page_cnt(), 4);
+  assert!(reuse_key_li.iter().any(|k| (k.index() as usize / PAGE_SLOT_CNT) == 1));
+}

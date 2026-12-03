@@ -2,7 +2,7 @@
 version = "0.1.0"
 readme = "README.md"
 name = "hio_idle"
-description = "Idle TCP connection batch watch for hio: nested epoll, kqueue one-shot, IOCP zero-byte WSARecv and chaos mock with unified IdleTcpSet API"
+description = "High-density idle TCP batch watch for hio: zero-tag PagedGenSlab<T>, direct try_recv/try_send/rearm fast path, piggybacked kqueue, epoll_ctl_mod and 512B-aligned IOCP wake pages"
 keywords = ["async", "tcp", "idle", "epoll", "kqueue"]
 categories = ["asynchronous", "network-programming"]
 
@@ -27,6 +27,10 @@ all-features = true
 [features]
 default = []
 mock = ["dep:hio_mock"]
+
+[[example]]
+name = "basic"
+required-features = ["mock"]
 
 [dependencies]
 hio_net = { version = "0.1.5", path = "../net" }

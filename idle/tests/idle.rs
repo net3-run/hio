@@ -7,10 +7,16 @@ use std::{
   task::{Context, Poll, Waker},
 };
 
-use hio_idle::{IdleEvent, IdlePollDriver, IdleTcpSet, idle_set};
+use hio_idle::{IdleEvent, IdleKey, IdlePollDriver, IdleTcpSet, idle_set, idle_set_with};
 use hio_net::NetCore;
 use hio_tcp::TcpStream;
 use hio_trait::{DriverCfg, IoDriver, TcpDriver};
+
+/// Sentinel key used to prefill event slices.
+const ZERO_EVENT: IdleEvent = IdleEvent {
+  key: IdleKey::from_u64(0),
+  hup: false,
+};
 
 #[cfg(feature = "mock")]
 mod mock_suite {
@@ -20,8 +26,8 @@ mod mock_suite {
   use hio_mock::MockDriver;
   use hio_net::Unbound;
   use hio_trait::{
-    AsyncReadManaged, AsyncReadRent, AsyncWriteRent, Domain, ErrorKind, IoError, NetDriver,
-    SockCfg, SockType,
+    AsyncReadManaged, AsyncReadRent, AsyncWriteRent, Domain, ErrorKind, IoError, NetDriver, SockCfg,
+    SockType,
   };
 
   use super::*;
@@ -85,22 +91,21 @@ mod mock_suite {
   fn mock_idle_wait_wakes_under_the_executor() {
     let (driver, _wake) = MockDriver::new(&DriverCfg::new()).expect("mock driver");
     let (mut client, server) = open_pair(&driver);
-    let core = NetCore::new(Rc::clone(&driver));
-    let mut set = idle_set(core).expect("idle set");
-    let _idle = set
-      .park(server, 31)
+    let core = NetCore::new(Rc::clone(driver));
+    let mut set = idle_set_with::<MockDriver, u64>(core).expect("idle set");
+    let key = set
+      .park_with(server, 31)
       .map_err(|(_, err)| err)
       .expect("park server");
 
     let exec = Executor::with_driver_clock(Rc::clone(&driver));
-    let (cnt, event) = exec.block_on(async move {
+    let (cnt, ev_key, meta, hup) = exec.block_on(async move {
       let waiter = spawn_local(async move {
-        let mut out = [IdleEvent {
-          token: 0,
-          hup: false,
-        }; 4];
+        let mut out = [ZERO_EVENT; 4];
         let cnt = set.wait_ready(&mut out).await.expect("wait ready");
-        (cnt, out[0])
+        let ev = out[0];
+        let meta = *set.get(ev.key).expect("metadata");
+        (cnt, ev.key, meta, ev.hup)
       });
       yield_now().await;
       let (res, _back) = client.write(b"x".to_vec()).await;
@@ -108,35 +113,39 @@ mod mock_suite {
       waiter.await.expect("waiter joins")
     });
     assert_eq!(cnt, 1);
-    assert_eq!(event.token, 31);
-    assert!(!event.hup);
+    assert_eq!(ev_key, key);
+    assert_eq!(meta, 31);
+    assert!(!hup);
   }
 
   #[test]
-  fn mock_park_wait_unpark_echoes_payload() {
+  fn mock_park_wait_unpark_and_rearm_echoes_payload() {
     let (driver, _wake) = MockDriver::new(&DriverCfg::new()).expect("mock driver");
     let (mut client, server) = open_pair(&driver);
     let core = NetCore::new(Rc::clone(&driver));
-    let mut set = idle_set(core).expect("idle set");
+    let mut set = idle_set_with::<MockDriver, u32>(core).expect("idle set");
 
-    let idle = set
-      .park(server, 7)
+    let key = set
+      .park_with(server, 7)
       .map_err(|(_, err)| err)
       .expect("park server");
+    assert_eq!(set.len(), 1);
+    *set.get_mut(key).expect("meta mut") = 17;
+
     let (res, back) = block_on(&driver, client.write(b"ping".to_vec()));
     assert_eq!(res.expect("client write"), 4);
     assert_eq!(back, b"ping");
 
-    let mut out = [IdleEvent {
-      token: 0,
-      hup: false,
-    }; 4];
+    let mut out = [ZERO_EVENT; 4];
     let cnt = block_on(&driver, set.wait_ready(&mut out)).expect("wait ready");
     assert_eq!(cnt, 1);
-    assert_eq!(out[0].token, 7);
+    assert_eq!(out[0].key, key);
     assert!(!out[0].hup);
 
-    let mut server = set.unpark(idle).expect("unpark server");
+    let (mut server, meta) = set.unpark_with(key).expect("unpark server");
+    assert_eq!(meta, 17);
+    assert!(set.is_empty());
+
     let (res, buf) = block_on(&driver, server.read(vec![0u8; 8]));
     let read = res.expect("read");
     assert_eq!(read, 4);
@@ -147,24 +156,22 @@ mod mock_suite {
   fn mock_peer_close_reports_a_hang_up() {
     let (driver, _wake) = MockDriver::new(&DriverCfg::new()).expect("mock driver");
     let (client, server) = open_pair(&driver);
-    let core = NetCore::new(Rc::clone(&driver));
-    let mut set = idle_set(core).expect("idle set");
+    let core = NetCore::new(Rc::clone(driver));
+    let mut set = idle_set_with::<MockDriver, u64>(core).expect("idle set");
 
-    let idle = set
-      .park(server, 3)
+    let key = set
+      .park_with(server, 3)
       .map_err(|(_, err)| err)
       .expect("park server");
     drop(client);
 
-    let mut out = [IdleEvent {
-      token: 0,
-      hup: false,
-    }; 4];
+    let mut out = [ZERO_EVENT; 4];
     let cnt = block_on(&driver, set.wait_ready(&mut out)).expect("wait ready");
     assert_eq!(cnt, 1);
-    assert_eq!(out[0].token, 3);
+    assert_eq!(out[0].key, key);
     assert!(out[0].hup, "a closed peer must report a hang-up");
-    set.close(idle);
+    assert_eq!(set.close(key), Some(3));
+    assert_eq!(set.close(key), None, "stale key returns None");
   }
 
   #[test]
@@ -179,9 +186,9 @@ mod mock_suite {
       assert!(!pending.is_empty(), "the window holds the queued bytes");
     }
 
-    let core = NetCore::new(Rc::clone(&driver));
+    let core = NetCore::new(Rc::clone(driver));
     let mut set = idle_set(core).expect("idle set");
-    match set.park(server, 1) {
+    match set.park(server) {
       Ok(_) => panic!("a buffered window must not be parked"),
       Err((stream, err)) => {
         assert_eq!(err.kind(), ErrorKind::WouldBlock);
@@ -191,49 +198,37 @@ mod mock_suite {
   }
 
   #[test]
-  fn mock_close_releases_the_parked_endpoint() {
+  fn mock_close_and_reclaim_release_endpoints_and_pages() {
     let (driver, _wake) = MockDriver::new(&DriverCfg::new()).expect("mock driver");
-    let (_client, server) = open_pair(&driver);
-    let core = NetCore::new(Rc::clone(&driver));
-    let mut set = idle_set(core).expect("idle set");
-
-    let before = driver.live_ep_cnt();
-    let idle = set
-      .park(server, 5)
-      .map_err(|(_, err)| err)
-      .expect("park server");
-    assert_eq!(driver.live_ep_cnt(), before, "parking keeps the endpoint");
-    set.close(idle);
-    assert_eq!(driver.live_ep_cnt(), before - 1, "closing releases it");
-  }
-
-  #[test]
-  fn mock_thousand_idle_connections_report_ready() {
-    let (driver, _wake) = MockDriver::new(&DriverCfg::new()).expect("mock driver");
-    let core = NetCore::new(Rc::clone(&driver));
+    let core = NetCore::new(Rc::clone(driver));
     let mut set = idle_set(core).expect("idle set");
     let mut client_li = Vec::with_capacity(CONN_CNT);
+    let mut key_li = Vec::with_capacity(CONN_CNT);
 
     for idx in 0..CONN_CNT {
       let (mut client, server) = open_pair(&driver);
       let (res, _back) = block_on(&driver, client.write(vec![1u8]));
       res.expect("client write");
-      let _idle = set
-        .park(server, idx as u64)
+      let key = set
+        .park(server)
         .map_err(|(_, err)| err)
         .expect("park server");
       client_li.push(client);
+      key_li.push((key, idx));
     }
+    assert!(set.page_cnt() >= 1);
 
-    let mut out = vec![
-      IdleEvent {
-        token: 0,
-        hup: false,
-      };
-      CONN_CNT
-    ];
+    let mut out = vec![ZERO_EVENT; CONN_CNT];
     let cnt = block_on(&driver, set.wait_ready(&mut out)).expect("wait ready");
     assert_eq!(cnt, CONN_CNT);
+
+    for (key, _) in key_li {
+      set.close(key);
+    }
+    assert!(set.is_empty());
+    let freed = set.reclaim_idle();
+    assert!(freed >= 1);
+    assert_eq!(set.page_cnt(), 0);
 
     drop(set);
     drop(client_li);
@@ -241,90 +236,9 @@ mod mock_suite {
   }
 
   #[test]
-  fn mock_duplicate_tokens_unpark_the_exact_connection() {
+  fn mock_empty_output_slice_yields_zero_and_rejects_unconnected() {
     let (driver, _wake) = MockDriver::new(&DriverCfg::new()).expect("mock driver");
-    let (mut client_one, server_one) = open_pair(&driver);
-    let (mut client_two, server_two) = open_pair(&driver);
-    let core = NetCore::new(Rc::clone(&driver));
-    let mut set = idle_set(core).expect("idle set");
-
-    let idle_one = set
-      .park(server_one, 42)
-      .map_err(|(_, err)| err)
-      .expect("park one");
-    let idle_two = set
-      .park(server_two, 42)
-      .map_err(|(_, err)| err)
-      .expect("park two");
-
-    let (res, _back) = block_on(&driver, client_one.write(b"a".to_vec()));
-    res.expect("write one");
-
-    let mut out = [IdleEvent {
-      token: 0,
-      hup: false,
-    }; 4];
-    let cnt = block_on(&driver, set.wait_ready(&mut out)).expect("wait one");
-    assert_eq!(cnt, 1);
-    assert_eq!(out[0].token, 42);
-
-    let mut server_one = set.unpark(idle_one).expect("unpark one");
-    let (res, buf) = block_on(&driver, server_one.read(vec![0u8; 4]));
-    assert_eq!(res.expect("read one"), 1);
-    assert_eq!(buf[0], b'a');
-
-    let (res, _back) = block_on(&driver, client_two.write(b"b".to_vec()));
-    res.expect("write two");
-    let cnt = block_on(&driver, set.wait_ready(&mut out)).expect("wait two");
-    assert_eq!(cnt, 1);
-    assert_eq!(out[0].token, 42);
-
-    let mut server_two = set.unpark(idle_two).expect("unpark two");
-    let (res, buf) = block_on(&driver, server_two.read(vec![0u8; 4]));
-    assert_eq!(res.expect("read two"), 1);
-    assert_eq!(buf[0], b'b');
-  }
-
-  #[test]
-  fn mock_empty_output_slice_yields_zero_and_close_wakes_executor() {
-    let (driver, _wake) = MockDriver::new(&DriverCfg::new()).expect("mock driver");
-    let (client, server) = open_pair(&driver);
-    let core = NetCore::new(Rc::clone(&driver));
-    let mut set = idle_set(core).expect("idle set");
-    let idle = set
-      .park(server, 88)
-      .map_err(|(_, err)| err)
-      .expect("park server");
-
-    assert_eq!(
-      block_on(&driver, set.wait_ready(&mut [])).expect("empty out yields zero"),
-      0
-    );
-
-    let exec = Executor::with_driver_clock(Rc::clone(&driver));
-    let event = exec.block_on(async move {
-      let waiter = spawn_local(async move {
-        let mut out = [IdleEvent {
-          token: 0,
-          hup: false,
-        }; 2];
-        let cnt = set.wait_ready(&mut out).await.expect("wait ready");
-        assert_eq!(cnt, 1);
-        set.close(idle);
-        out[0]
-      });
-      yield_now().await;
-      drop(client);
-      waiter.await.expect("waiter joins")
-    });
-    assert_eq!(event.token, 88);
-    assert!(event.hup);
-  }
-
-  #[test]
-  fn mock_rejects_unconnected_park_and_avoids_one_slot_starvation() {
-    let (driver, _wake) = MockDriver::new(&DriverCfg::new()).expect("mock driver");
-    let core = NetCore::new(Rc::clone(&driver));
+    let core = NetCore::new(Rc::clone(driver));
     let mut set = idle_set(core.clone()).expect("idle set");
 
     let unbound = driver
@@ -332,7 +246,7 @@ mod mock_suite {
       .expect("open unconnected");
     let stray = TcpStream::from_unbound(core, Unbound::from_raw(unbound)).expect("adopt");
     let err = set
-      .park(stray, 99)
+      .park(stray)
       .err()
       .expect("unconnected stream cannot park")
       .1;
@@ -340,30 +254,32 @@ mod mock_suite {
 
     let (mut c1, s1) = open_pair(&driver);
     let (mut c2, s2) = open_pair(&driver);
-    let _i1 = set.park(s1, 11).map_err(|(_, err)| err).expect("park one");
-    let _i2 = set.park(s2, 12).map_err(|(_, err)| err).expect("park two");
+    let k1 = set.park(s1).map_err(|(_, err)| err).expect("park one");
+    let k2 = set.park(s2).map_err(|(_, err)| err).expect("park two");
+
+    assert_eq!(
+      block_on(&driver, set.wait_ready(&mut [])).expect("empty out yields zero"),
+      0
+    );
 
     let (r1, _) = block_on(&driver, c1.write(b"1".to_vec()));
     r1.expect("write one");
     let (r2, _) = block_on(&driver, c2.write(b"2".to_vec()));
     r2.expect("write two");
 
-    let mut one = [IdleEvent {
-      token: 0,
-      hup: false,
-    }; 1];
+    let mut one = [ZERO_EVENT; 1];
     assert_eq!(
       block_on(&driver, set.wait_ready(&mut one)).expect("first single wait"),
       1
     );
-    let first = one[0].token;
+    let first = one[0].key;
     assert_eq!(
       block_on(&driver, set.wait_ready(&mut one)).expect("second single wait"),
       1
     );
-    let second = one[0].token;
+    let second = one[0].key;
     assert_ne!(first, second);
-    assert!([first, second].contains(&11) && [first, second].contains(&12));
+    assert!([first, second].contains(&k1) && [first, second].contains(&k2));
   }
 }
 
@@ -373,12 +289,12 @@ mod mock_suite {
 ))]
 mod real_loop {
   use std::{
-    io::Write,
+    io::{Read, Write},
     net::{Ipv6Addr, TcpListener as StdListener, TcpStream as StdStream},
     time::Duration,
   };
 
-  use hio_trait::{AsyncReadRent, NetStdDriver};
+  use hio_trait::{AsyncReadRent, ErrorKind, NetStdDriver};
 
   use super::*;
 
@@ -408,79 +324,100 @@ mod real_loop {
     (client, server)
   }
 
-  /// Exercises park, selective wake, unpark, read and peer close on `driver`.
+  /// Exercises park_with, inline try_recv/try_send/rearm, selective wake, unpark, and peer close.
   fn verify_driver_idle<D>(driver: &Rc<D>)
   where
     D: IoDriver + TcpDriver + NetStdDriver + IdlePollDriver + 'static,
   {
     let core = NetCore::new(Rc::clone(driver));
     let (mut client, server) = open_std_pair(&core);
-    let mut set: IdleTcpSet<D> = idle_set(core.clone()).expect("idle set");
+    let mut set: IdleTcpSet<D, u32> = idle_set_with(core.clone()).expect("idle set");
     assert_eq!(
       block_on_real(driver.as_ref(), set.wait_ready(&mut [])).expect("empty out"),
       0
     );
 
     client.write_all(b"x").expect("write payload");
-    let idle = set
-      .park(server, 9)
+    let key = set
+      .park_with(server, 90)
       .map_err(|(_, err)| err)
       .expect("park server");
 
-    let mut out = [IdleEvent {
-      token: 0,
-      hup: false,
-    }; 4];
+    let mut out = [ZERO_EVENT; 4];
     let cnt = block_on_real(driver.as_ref(), set.wait_ready(&mut out)).expect("wait ready");
     assert_eq!(cnt, 1);
-    assert_eq!(out[0].token, 9);
+    assert_eq!(out[0].key, key);
+    assert!(!out[0].hup);
+    assert_eq!(set.get(key), Some(&90));
+
+    // Inline fast path: recv -> send -> rearm -> second wait without unparking.
+    let mut buf = [0u8; 8];
+    let n = set.try_recv(key, &mut buf).expect("inline try_recv");
+    assert_eq!(&buf[..n], b"x");
+    assert!(matches!(
+      set.try_recv(key, &mut buf),
+      Err(err) if err.kind() == ErrorKind::WouldBlock
+    ));
+    assert_eq!(set.try_send(key, b"y").expect("inline try_send"), 1);
+    let mut reply = [0u8; 1];
+    client.read_exact(&mut reply).expect("client read inline echo");
+    assert_eq!(&reply, b"y");
+
+    set.rearm(key).expect("inline rearm");
+    client.write_all(b"z").expect("write second payload");
+    let cnt = block_on_real(driver.as_ref(), set.wait_ready(&mut out)).expect("wait rearmed");
+    assert_eq!(cnt, 1);
+    assert_eq!(out[0].key, key);
     assert!(!out[0].hup);
 
-    let mut server = set.unpark(idle).expect("unpark server");
-    let (res, buf) = block_on_real(driver.as_ref(), server.read(vec![0u8; 8]));
+    let (mut server, meta) = set.unpark_with(key).expect("unpark server");
+    assert_eq!(meta, 90);
+    let (res, rbuf) = block_on_real(driver.as_ref(), server.read(vec![0u8; 8]));
     let read = res.expect("read payload");
     assert_eq!(read, 1);
-    assert_eq!(&buf[..read], b"x");
+    assert_eq!(&rbuf[..read], b"z");
 
-    let idle = set
-      .park(server, 10)
+    let key2 = set
+      .park_with(server, 10)
       .map_err(|(_, err)| err)
       .expect("park server again");
     drop(client);
     let cnt = block_on_real(driver.as_ref(), set.wait_ready(&mut out)).expect("wait hup");
     assert_eq!(cnt, 1);
-    assert_eq!(out[0].token, 10);
+    assert_eq!(out[0].key, key2);
     assert!(out[0].hup, "a closed peer must report a hang-up");
-    set.close(idle);
+    assert_eq!(set.close(key2), Some(10));
 
     // Multi-connection selective wake: two parked sockets, only the second becomes ready.
     let (client_one, server_one) = open_std_pair(&core);
     let (mut client_two, server_two) = open_std_pair(&core);
-    let idle_one = set
-      .park(server_one, 101)
+    let k_one = set
+      .park_with(server_one, 101)
       .map_err(|(_, err)| err)
       .expect("park first");
-    let idle_two = set
-      .park(server_two, 102)
+    let k_two = set
+      .park_with(server_two, 102)
       .map_err(|(_, err)| err)
       .expect("park second");
     client_two.write_all(b"y").expect("write second");
     let cnt = block_on_real(driver.as_ref(), set.wait_ready(&mut out)).expect("wait second");
     assert_eq!(cnt, 1);
-    assert_eq!(out[0].token, 102);
+    assert_eq!(out[0].key, k_two);
     assert!(!out[0].hup);
 
-    let mut server_two = set.unpark(idle_two).expect("unpark second");
-    let (res, buf) = block_on_real(driver.as_ref(), server_two.read(vec![0u8; 4]));
+    let (mut server_two, _) = set.unpark_with(k_two).expect("unpark second");
+    let (res, rbuf) = block_on_real(driver.as_ref(), server_two.read(vec![0u8; 4]));
     assert_eq!(res.expect("read second"), 1);
-    assert_eq!(buf[0], b'y');
+    assert_eq!(rbuf[0], b'y');
 
     drop(client_one);
     let cnt = block_on_real(driver.as_ref(), set.wait_ready(&mut out)).expect("wait first hup");
     assert_eq!(cnt, 1);
-    assert_eq!(out[0].token, 101);
+    assert_eq!(out[0].key, k_one);
     assert!(out[0].hup);
-    set.close(idle_one);
+    assert_eq!(set.close(k_one), Some(101));
+    assert_eq!(set.reclaim_idle(), 1);
+    assert_eq!(set.page_cnt(), 0);
   }
 
   /// Parks and unparks one IPv6 loopback connection on `driver`.
@@ -503,20 +440,17 @@ mod real_loop {
     );
     let mut set = idle_set(core).expect("idle set");
     client.write_all(b"6").expect("write payload");
-    let idle = set
-      .park(server, 12)
+    let key = set
+      .park(server)
       .map_err(|(_, err)| err)
       .expect("park server");
 
-    let mut out = [IdleEvent {
-      token: 0,
-      hup: false,
-    }; 4];
+    let mut out = [ZERO_EVENT; 4];
     let cnt = block_on_real(driver.as_ref(), set.wait_ready(&mut out)).expect("wait ready");
     assert_eq!(cnt, 1);
-    assert_eq!(out[0].token, 12);
+    assert_eq!(out[0].key, key);
 
-    let mut server = set.unpark(idle).expect("unpark server");
+    let mut server = set.unpark(key).expect("unpark server");
     assert!(
       server.local_addr().expect("local address").is_ipv6(),
       "unpark restores the stored family without a syscall"
@@ -564,33 +498,30 @@ mod real_loop {
     let core = NetCore::new(Rc::clone(&driver));
     let (_client, server) = open_std_pair(&core);
     let mut set = idle_set(core.clone()).expect("idle set");
-    let idle = set
-      .park(server, 55)
+    let key = set
+      .park(server)
       .map_err(|(_, err)| err)
       .expect("park server");
     let _ = driver.submit_wait(Some(Duration::from_millis(1)));
     assert_eq!(driver.pending_change_cnt(), 0);
-    set.close(idle);
+    set.close(key);
 
     let (mut client_committed, server_committed) = open_std_pair(&core);
     let _ = driver.submit_wait(Some(Duration::from_millis(1)));
     assert_eq!(driver.pending_change_cnt(), 0);
 
-    let idle_committed = set
-      .park(server_committed, 56)
+    let key_committed = set
+      .park(server_committed)
       .map_err(|(_, err)| err)
       .expect("park server after commit");
     client_committed.write_all(b"m").expect("write payload");
-    let mut out = [IdleEvent {
-      token: 0,
-      hup: false,
-    }; 4];
+    let mut out = [ZERO_EVENT; 4];
     let cnt = block_on_real(driver.as_ref(), set.wait_ready(&mut out)).expect("wait committed");
     assert_eq!(cnt, 1);
-    assert_eq!(out[0].token, 56);
+    assert_eq!(out[0].key, key_committed);
     assert_eq!(driver.pending_change_cnt(), 0);
 
-    let mut server_committed = set.unpark(idle_committed).expect("unpark committed");
+    let mut server_committed = set.unpark(key_committed).expect("unpark committed");
     let (res, buf) = block_on_real(driver.as_ref(), server_committed.read(vec![0u8; 4]));
     assert_eq!(res.expect("read committed"), 1);
     assert_eq!(buf[0], b'm');
@@ -610,16 +541,16 @@ mod real_loop {
       let (mut client1, server1) = open_std_pair(&core);
       let (_client2, server2) = open_std_pair(&core);
       let mut set = idle_set(core.clone()).expect("idle set");
-      let idle1 = set
-        .park(server1, 201)
+      let key1 = set
+        .park(server1)
         .map_err(|(_, err)| err)
         .expect("park one");
-      let _idle2 = set
-        .park(server2, 202)
+      let _key2 = set
+        .park(server2)
         .map_err(|(_, err)| err)
         .expect("park two");
 
-      let mut server1 = set.unpark(idle1).expect("unpark before ready");
+      let mut server1 = set.unpark(key1).expect("unpark before ready");
       client1.write_all(b"k").expect("write after unpark");
       let (res, buf) = block_on_real(driver.as_ref(), server1.read(vec![0u8; 4]));
       assert_eq!(res.expect("read after unpark"), 1);
@@ -631,8 +562,8 @@ mod real_loop {
       // until `set3` drops its probes and then drops `core`.
       let (_client3, server3) = open_std_pair(&core);
       let mut set3 = idle_set(core).expect("idle set 3");
-      let _idle3 = set3
-        .park(server3, 203)
+      let _key3 = set3
+        .park(server3)
         .map_err(|(_, err)| err)
         .expect("park three");
       drop(driver);

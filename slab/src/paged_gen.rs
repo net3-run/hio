@@ -13,6 +13,10 @@
 //! provenance question for Miri to answer.
 
 use alloc::{boxed::Box, vec::Vec};
+use core::{
+  convert::Infallible,
+  mem::{MaybeUninit, needs_drop},
+};
 
 /// Number of slots in one page.
 pub const PAGE_SLOT_CNT: usize = 64;
@@ -67,14 +71,14 @@ impl SlabKey {
 
 /// One page of generation-guarded slots.
 struct Page<T> {
-  /// Bit `i` is set while slot `i` holds a value.
+  /// Bit `i` is set while slot `i` holds an initialized value.
   occ: u64,
   /// Bit `i` is set once slot `i` exhausted its generation and stays vacant.
   retired: u64,
   /// Generation of every slot, live or awaiting its next handout.
   gen_li: [u32; PAGE_SLOT_CNT],
-  /// Live values; a clear occupancy bit leaves the entry `None`.
-  val_li: [Option<T>; PAGE_SLOT_CNT],
+  /// Slot storage; slot `i` is initialized iff bit `i` of [`Self::occ`] is set.
+  val_li: [MaybeUninit<T>; PAGE_SLOT_CNT],
 }
 
 impl<T> Page<T> {
@@ -84,7 +88,7 @@ impl<T> Page<T> {
       occ: 0,
       retired: 0,
       gen_li: [r#gen; PAGE_SLOT_CNT],
-      val_li: [const { None }; PAGE_SLOT_CNT],
+      val_li: [const { MaybeUninit::uninit() }; PAGE_SLOT_CNT],
     }
   }
 
@@ -93,6 +97,33 @@ impl<T> Page<T> {
   fn free_mask(&self) -> u64 {
     !(self.occ | self.retired)
   }
+}
+
+impl<T> Drop for Page<T> {
+  fn drop(&mut self) {
+    if needs_drop::<T>() {
+      let mut occ = self.occ;
+      self.occ = 0;
+      while occ != 0 {
+        let local_idx = occ.trailing_zeros() as usize;
+        occ &= occ - 1;
+        // SAFETY: `local_idx` was set in `self.occ`, meaning `val_li[local_idx]`
+        // holds an initialized value not yet removed or dropped, and clearing
+        // `self.occ` upfront prevents double-drops if a destructor unwinds.
+        unsafe { self.val_li[local_idx].assume_init_drop() };
+      }
+    }
+  }
+}
+
+/// Location of the next candidate slot before insertion mutates the table.
+enum SlotSource {
+  /// Existing live page popped from `avail_li`.
+  Avail,
+  /// Previously released hole popped from `hole_li`.
+  Hole,
+  /// Append a new page at the end of `page_li`.
+  NewPage,
 }
 
 /// Reclaimable page table that hands out generation-guarded [`SlabKey`]s.
@@ -105,6 +136,8 @@ pub struct PagedGenSlab<T> {
   page_li: Vec<Option<Box<Page<T>>>>,
   /// Page indices with at least one free slot; may repeat only transiently.
   avail_li: Vec<usize>,
+  /// Released interior page indices in `page_li` ready for O(1) reuse.
+  hole_li: Vec<usize>,
   /// Values currently bound to a slot.
   live_cnt: usize,
   /// Live pages currently allocated in `page_li`.
@@ -120,46 +153,41 @@ impl<T> PagedGenSlab<T> {
     Self {
       page_li: Vec::new(),
       avail_li: Vec::new(),
+      hole_li: Vec::new(),
       live_cnt: 0,
       page_cnt: 0,
       gen_floor: 1,
     }
   }
 
-  /// Takes one free slot from an available page, or opens a page.
-  ///
-  /// A page released by [`PagedGenSlab::reclaim_idle`] leaves a hole in the
-  /// directory; the hole is re-opened before the directory grows, so a table
-  /// whose population shrank and grew again reuses the same page indices.
+  /// Resolves the next free `(source, page_idx, local_idx, r#gen)` without allocating
+  /// a new page or modifying `occ`, so a fallible constructor can roll back at zero cost.
   #[inline]
-  fn alloc_slot(&mut self) -> (usize, usize) {
-    if let Some(pair) = self.pop_free_slot() {
-      return pair;
-    }
-    match self.page_li.iter().position(Option::is_none) {
-      Some(page_idx) => (page_idx, 0),
-      None => self.open_page(),
-    }
-  }
-
-  /// Pops a page with a free slot and returns it with that slot's index.
-  fn pop_free_slot(&mut self) -> Option<(usize, usize)> {
-    while let Some(page_idx) = self.avail_li.pop() {
+  fn peek_slot(&mut self) -> (SlotSource, usize, usize, u32) {
+    while let Some(&page_idx) = self.avail_li.last() {
       let Some(Some(page)) = self.page_li.get(page_idx) else {
+        self.avail_li.pop();
         continue;
       };
       let free = page.free_mask();
       if free == 0 {
+        self.avail_li.pop();
         continue;
       }
-      return Some((page_idx, free.trailing_zeros() as usize));
+      let local_idx = free.trailing_zeros() as usize;
+      return (
+        SlotSource::Avail,
+        page_idx,
+        local_idx,
+        page.gen_li[local_idx],
+      );
     }
-    None
-  }
-
-  /// Appends an empty page and returns its index with slot zero.
-  #[cold]
-  fn open_page(&mut self) -> (usize, usize) {
+    while let Some(&page_idx) = self.hole_li.last() {
+      if self.page_li.get(page_idx).is_some_and(Option::is_none) {
+        return (SlotSource::Hole, page_idx, 0, self.gen_floor);
+      }
+      self.hole_li.pop();
+    }
     let page_idx = self.page_li.len();
     // A key packs the whole index into `u32`, so the last page may not start
     // past the representable slot range. The bound is far beyond any real
@@ -168,40 +196,57 @@ impl<T> PagedGenSlab<T> {
       page_idx <= u32::MAX as usize / PAGE_SLOT_CNT,
       "page index overflows the slot key"
     );
-    self.page_li.push(Some(Box::new(Page::new(self.gen_floor))));
-    self.page_cnt += 1;
-    (page_idx, 0)
+    (SlotSource::NewPage, page_idx, 0, self.gen_floor)
   }
 
-  /// Borrows a page for an insertion, opening a released entry again.
-  fn page_for_insert(&mut self, page_idx: usize) -> &mut Page<T> {
-    self.page_li[page_idx]
-      .get_or_insert_with(|| {
+  /// Inserts a value constructed from its pre-assigned [`SlabKey`].
+  ///
+  /// If `f` returns `Err`, no page is opened, no occupancy bit changes, and the
+  /// slot generation is left intact.
+  pub fn try_insert_with<E>(
+    &mut self,
+    f: impl FnOnce(SlabKey) -> Result<T, E>,
+  ) -> Result<SlabKey, E> {
+    let (source, page_idx, local_idx, r#gen) = self.peek_slot();
+    // `peek_slot` bounds `page_idx`, so the flat index fits in `u32`.
+    let key = SlabKey::new((page_idx * PAGE_SLOT_CNT + local_idx) as u32, r#gen);
+    let val = f(key)?;
+    match source {
+      SlotSource::Avail => {
+        let _ = self.avail_li.pop();
+      }
+      SlotSource::Hole => {
+        let _ = self.hole_li.pop();
+      }
+      SlotSource::NewPage => {
+        self.page_li.push(Some(Box::new(Page::new(self.gen_floor))));
         self.page_cnt += 1;
-        Box::new(Page::new(self.gen_floor))
-      })
-      .as_mut()
-  }
-
-  /// Binds `val` to a free slot and returns its generation-guarded key.
-  pub fn insert(&mut self, val: T) -> SlabKey {
-    let (page_idx, local_idx) = self.alloc_slot();
-    // The generation and the remaining free slots are read from the same
-    // mutable borrow that stores the value, so a second lookup of the page is
-    // never needed on the insertion path.
-    let (r#gen, has_free) = {
-      let page = self.page_for_insert(page_idx);
+      }
+    }
+    let has_free = {
+      let page = self.page_li[page_idx]
+        .get_or_insert_with(|| {
+          self.page_cnt += 1;
+          Box::new(Page::new(self.gen_floor))
+        })
+        .as_mut();
+      page.val_li[local_idx].write(val);
       page.occ |= 1u64 << local_idx;
-      page.val_li[local_idx] = Some(val);
-      (page.gen_li[local_idx], page.free_mask() != 0)
+      page.free_mask() != 0
     };
     self.live_cnt += 1;
     if has_free {
       self.avail_li.push(page_idx);
     }
-    // `open_page` bounds the page count, so the product stays inside `u32`.
-    let index = (page_idx * PAGE_SLOT_CNT + local_idx) as u32;
-    SlabKey::new(index, r#gen)
+    Ok(key)
+  }
+
+  /// Binds `val` to a free slot and returns its generation-guarded key.
+  #[inline]
+  pub fn insert(&mut self, val: T) -> SlabKey {
+    self
+      .try_insert_with::<Infallible>(|_| Ok(val))
+      .unwrap_or_else(|e| match e {})
   }
 
   /// Resolves a key to the value its slot holds, if the generation matches.
@@ -212,7 +257,8 @@ impl<T> PagedGenSlab<T> {
     if page.occ & (1u64 << local_idx) == 0 || page.gen_li[local_idx] != key.r#gen {
       return None;
     }
-    page.val_li[local_idx].as_ref()
+    // SAFETY: `page.occ` has bit `local_idx` set, so `val_li[local_idx]` is initialized.
+    Some(unsafe { page.val_li[local_idx].assume_init_ref() })
   }
 
   /// Resolves a key to the mutable value its slot holds.
@@ -223,7 +269,8 @@ impl<T> PagedGenSlab<T> {
     if page.occ & (1u64 << local_idx) == 0 || page.gen_li[local_idx] != key.r#gen {
       return None;
     }
-    page.val_li[local_idx].as_mut()
+    // SAFETY: `page.occ` has bit `local_idx` set and `&mut self` grants unique access.
+    Some(unsafe { page.val_li[local_idx].assume_init_mut() })
   }
 
   /// Releases the slot named by `key` and returns its value.
@@ -238,8 +285,10 @@ impl<T> PagedGenSlab<T> {
       return None;
     }
     let was_full = page.free_mask() == 0;
-    let val = page.val_li[local_idx].take()?;
+    // Clear occupancy first so a caller panic never causes `Page::drop` to double-drop.
     page.occ &= !(1u64 << local_idx);
+    // SAFETY: bit `local_idx` was set and just cleared, leaving exclusive ownership here.
+    let val = unsafe { page.val_li[local_idx].assume_init_read() };
     if page.gen_li[local_idx] == u32::MAX {
       // The generation cannot advance without aliasing an old key, so the slot
       // retires instead of being handed out again.
@@ -256,15 +305,11 @@ impl<T> PagedGenSlab<T> {
     Some(val)
   }
 
-  /// Releases every completely empty page and trims trailing empty entries.
-  ///
-  /// A page that still holds a retired slot or reached `u32::MAX` is kept,
-  /// because re-opening it would either revive a retired slot or poison the
-  /// generation floor for every later page. Returns the number of pages
-  /// returned to the allocator.
-  pub fn reclaim_idle(&mut self) -> usize {
+  /// Releases every completely empty page, invoking `on_free_page(page_idx)` for
+  /// each freed page, and trims trailing empty directory entries.
+  pub fn reclaim_idle_with(&mut self, mut on_free_page: impl FnMut(usize)) -> usize {
     let mut freed = 0usize;
-    for slot in &mut self.page_li {
+    for (page_idx, slot) in self.page_li.iter_mut().enumerate() {
       let Some(page) = slot.as_ref() else {
         continue;
       };
@@ -279,6 +324,7 @@ impl<T> PagedGenSlab<T> {
       }
       self.gen_floor = self.gen_floor.max(max_gen);
       *slot = None;
+      on_free_page(page_idx);
       freed += 1;
     }
     if freed == 0 {
@@ -289,16 +335,31 @@ impl<T> PagedGenSlab<T> {
       self.page_li.pop();
     }
     trim_vec(&mut self.page_li);
-    // Indices of the dropped pages may still sit in the free list, so it is
-    // rebuilt from the surviving pages instead of filtered entry by entry.
+    // Rebuild both free-slot and interior-hole indices in one linear pass over
+    // the trimmed directory so stale entries cannot linger.
     self.avail_li.clear();
+    self.hole_li.clear();
     for (page_idx, slot) in self.page_li.iter().enumerate() {
-      if slot.as_ref().is_some_and(|page| page.free_mask() != 0) {
-        self.avail_li.push(page_idx);
+      match slot.as_ref() {
+        Some(page) if page.free_mask() != 0 => self.avail_li.push(page_idx),
+        Some(_) => {}
+        None => self.hole_li.push(page_idx),
       }
     }
     trim_vec(&mut self.avail_li);
+    trim_vec(&mut self.hole_li);
     freed
+  }
+
+  /// Releases every completely empty page and trims trailing empty entries.
+  ///
+  /// A page that still holds a retired slot or reached `u32::MAX` is kept,
+  /// because re-opening it would either revive a retired slot or poison the
+  /// generation floor for every later page. Returns the number of pages
+  /// returned to the allocator.
+  #[inline]
+  pub fn reclaim_idle(&mut self) -> usize {
+    self.reclaim_idle_with(|_| {})
   }
 
   /// Number of values currently bound to a slot.
@@ -337,12 +398,13 @@ impl<T> PagedGenSlab<T> {
       })
       .flat_map(|(page_idx, page)| {
         let base = page_idx * PAGE_SLOT_CNT;
-        BitIter(page.occ).filter_map(move |local_idx| {
-          let val = page.val_li[local_idx].as_ref()?;
-          Some((
+        BitIter(page.occ).map(move |local_idx| {
+          // SAFETY: `local_idx` was yielded by `BitIter(page.occ)`, so `val_li[local_idx]` is initialized.
+          let val = unsafe { page.val_li[local_idx].assume_init_ref() };
+          (
             SlabKey::new((base + local_idx) as u32, page.gen_li[local_idx]),
             val,
-          ))
+          )
         })
       })
   }
@@ -365,14 +427,13 @@ impl<T> PagedGenSlab<T> {
           .iter_mut()
           .zip(page.gen_li.iter())
           .enumerate()
-          .filter_map(move |(local_idx, (val, &r#gen))| {
+          .filter_map(move |(local_idx, (slot, &r#gen))| {
             if occ & (1u64 << local_idx) == 0 {
               return None;
             }
-            Some((
-              SlabKey::new((base + local_idx) as u32, r#gen),
-              val.as_mut()?,
-            ))
+            // SAFETY: bit `local_idx` is set in `occ`, and each slot is yielded at most once.
+            let val = unsafe { slot.assume_init_mut() };
+            Some((SlabKey::new((base + local_idx) as u32, r#gen), val))
           })
       })
   }

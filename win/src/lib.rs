@@ -100,7 +100,7 @@ pub use signal::WinSignal;
 ))]
 pub use signal::simulate_ctrl_event;
 #[cfg(all(target_os = "windows", feature = "tcp"))]
-pub use tcp::ZeroRecvProbe;
+pub use tcp::{ZeroRecvArm, ZeroRecvOwner};
 #[cfg(target_os = "windows")]
 pub use topo::{
   WinClock, WinTopo, apply_worker_qos, eco_qos_enabled, low_power, mono_now_ns,
