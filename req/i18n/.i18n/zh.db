@@ -4158,7 +4158,7 @@ gjpcolEfdSr7ccVyAU9i3A cargo nextest run -p hio_req --all-features
 OOI7bggSIFHtAqm79LPGFQ ./tool/miriTest.js -p hio_req
 j9puHgaNvpb1sY_XsgqlVw ```
 aGxR0INUpUQhtGo2ezFlnw Το simulated section του `tests/miri_mem.rs` τρέχει κάτω από Miri Tree Borrows και strict provenance checks; το real loopback section σε Linux και macOS δημιουργεί 1000 keep-alive connections, εκτυπώνει `ktls_cnt`, `user_tls_size`, `rss_delta_kb` και `kb_per_conn`, και επαληθεύει ότι το descriptor count επιστρέφει στην αρχή. Σε Linux με `ktls` ενεργό και kernel με `tls` module φορτωμένο, `ktls_cnt` πρέπει να είναι 1000 και `user_tls_size` να είναι 0; αλλιώς επιστρέφει σε user-space TLS, ανά σύνδεση < 2 KB.
-$G9AC8L2Su4qNRjSK7go3hQ
+$G6JjYpWSXlSZ5NknRPss5Q
 qCF4JFP7sb6ieS-XUIYX6g # hio_req
 3aMOUs5ecXQElTrInSVJWw hio 的线程局部 HTTP 客户端。
 _5UidkUP_NFGXxi15K5zqA 它把 URL 与连接池、HTTP/1.1 报文、HTTP/2 多路复用、HPACK、DNS、TLS 与 JSON 放在同一层，但每个部件彼此独立：每条连接只属于一个核，状态由 `Rc`、`RefCell`、`Cell` 管理，热路径没有锁和原子操作。
@@ -4213,9 +4213,8 @@ i787jd6LWYhpmNkwTXD1pQ let Ok((stream, _peer)) = listener.accept().await else {
 MzWDXwhqWhUBE2fNQhDZDw return;
 H7mD488PuH5YJpqNVrmRQw let flag = Rc::clone(&first);
 Ba6EC2JDl8jmLwOvf2thXw drop(spawn_local(serve(stream, flag)));
-ItCg3GwnC_24XdXNSx_Lrw let clock: Rc<dyn Clock> = Rc::clone(&driver) as Rc<dyn Clock>;
 x4cO74gYBTBr--O-TcWzUQ let client = ClientBuilder::new(Rc::clone(&driver))
-Ddc2ZzQsOA7yi0YlnCoOYA .with_clock(clock)
+fsWYSxD-dbrGFLP4LJ4_EA .with_clock(Rc::clone(&driver))
 c_1O8mR-Fi4pVQXQPRJs4w .build()
 WXShQN24fCKGVjsvZ0xtCw .expect("client");
 vNuhloSMhv0bQKYETIl2xQ let url = format!("http://127.0.0.1:{}/demo", addr.port());
@@ -4301,19 +4300,19 @@ j9puHgaNvpb1sY_XsgqlVw ```
 CKU7q6XlSFSJfryah5zwWg # 特性门控
 DmGKQEoLIJRrPjs2WwBXJw 默认不启用任何可选依赖。
 t1beK2NFox2yHNBHEBaP8A `json`：启用 `sonic-rs` 编解码，增加 `.json_body()`、`Response::json()` 与 `DefaultResponse::json()`。
-vf50kQKkzgnSPIS8IfMeuA `tls`：启用 `hio_tls` 与 `rustls`，增加 HTTPS、ALPN 协商与 `ClientBuilder::with_tls_cfg`。
-Z__2FDfzj107pqjqube7Yg `ktls`：在 `tls` 之上把 TLS 记录层交给 Linux 内核，握手后连接不再占用用户态 TLS 状态；内核未加载 `tls` 模块时自动退回用户态。
+jFmwQ8aEL_k0AI8AicxPkA `tls`：启用 `hio_tls` 与 `rustls`，增加 HTTPS、ALPN 协商、`ClientBuilder::with_tls_cfg` 与 `with_root_cert`。
+E6Jra8Pyjiflu2ixv0b7Gw kTLS 没有独立的 `hio_req` 特性：它由依赖图里的 `hio_tls/ktls` 决定。`Client::ktls_conn_cnt()` 与 `user_tls_size()` 报告空闲连接的卸载情况。
 KEqUlh4qANPkJXPz2IDzHA 在 `Cargo.toml` 的依赖项里按需打开，例如同时启用 JSON 与 TLS：`features = ["json", "tls"]`。
 8gRamIIg3sLKdsvqdjW6qQ # 客户端
 we04m4kpUTBqotHEl7JP7g `ClientBuilder::new(driver)` 接收一个驱动，构建后得到可克隆的 `Client`。克隆只增加一次引用计数，所有句柄共享连接池、解析器与 TLS 配置。
+CJmnjtECVGv7JMBI1yLJ9A `Client<D, C = SystemClock>` 与 `ClientBuilder<D, C = SystemClock>` 的时钟是泛型参数，默认使用系统时钟。
 wzWTSue0HQKfGxHaFUGI-w 常用配置：
 MA5Z0T1l_yP34798iyOXBQ `with_timeout(Duration)`：整次请求的默认期限，`.timeout()` 可按请求覆盖。
 AOaSDukkUG8oXT-sBN074Q `with_pool_cfg(PoolCfg)`：每个站点与全局的空闲连接上限、空闲存活时间。
 oH7MXyapDhKg07FGSRQd8A `with_alpn(AlpnPolicy)`：`Http1Only`、`Auto` 或 `H2PriorKnowledge`。
-_4MpZtpJ_-is9WIyjymFvQ `with_default_header(name, value)`：请求缺少该字段时注入。
 sCvfgBR45xcfQDcVxlslwA `with_max_redirect(u32)`：默认 5；设为 0 时不跟随重定向。
 sN-JLTBBtkh1ln8Q7YOwmQ `with_resolver(Resolver)`：替换默认 DNS 解析器。
-CF3fzNbG0U7ZTasHaWJNXA `with_clock(Rc<dyn Clock>)`：替换空闲时间戳使用的时钟，确定测试里传入模拟驱动。
+bwlUjixSG-0JQOsgR3sbEg `with_clock<C2: Clock + 'static>(Rc<C2>)`：替换空闲时间戳使用的时钟，并把构建器的时钟参数改为 `C2`；确定测试里传入模拟驱动。
 rUHknIk2y2UutYKGnCGpVw `with_tls_cfg(ClientConfig)`：使用调用方构建的 rustls 配置；构建时仍会覆盖 `alpn_protocols` 并开启流量密钥提取。
 yeM6eWq04SJH2yfZK_C4mw `with_root_cert(der)`：向默认配置追加一个 DER 信任锚。
 vOPFFDG3PSn2WJRL5hv8Uw 默认 TLS 配置的根证书集为空，HTTPS 必须显式提供信任锚或完整配置，否则握手会因无法验证服务端证书而失败。
@@ -4366,7 +4365,7 @@ Kk3IAvZqw8SLOVMJgkqTHw Ok(resp)
 IJkdv_E62SInrixe4Eqbqw let resp = stack(request).await?;
 j9puHgaNvpb1sY_XsgqlVw ```
 7n2G5Pryy7Q9k2ddb2l1hg 需要保存配置的中间件用 `Mid` 实现：它的 `run` 方法把内部服务作为泛型参数，因此辅助函数不必命名具体服务类型，仍然完全单态化。
-knWwMtk9VbTOl8k45HMlqA `retry_mid(RetryCfg)`：只重试幂等方法；默认重试两次。`RetryCfg` 支持 `with_max_retry`、`with_delay`、`with_backoff` 与 `with_retry_if`，内置判定覆盖 `UnexpectedEof`、连接重置、断管与超时。响应体不可重放的请求（如打开的文件）不会重试。
+ETEmihrvtUQgbiEzIgPhvg `retry_mid(RetryCfg)`：只重试幂等方法；默认重试两次。`RetryCfg` 支持 `with_max_retry`、`with_delay` 与 `with_backoff`，内置判定覆盖 `UnexpectedEof`、连接重置、断管与超时。响应体不可重放的请求（如打开的文件）不会重试。
 HRuDXEkoAw3gMo4d3pDrXg `timeout_mid(Duration)`：单次尝试的期限，超时返回 `ReqError::Timeout`。
 e8wCc8M6F888-gv6TDM4DQ `header_mid(name, value)`：缺少该字段时注入。
 -tgpHK6D32Qj9BgQSujcqQ `bearer_auth_mid(token)`：注入 `authorization: Bearer <token>`。
@@ -4382,16 +4381,16 @@ XhM4H7JzudGAUV4MZBYQyA `install_default_client(client)` 把一个具体客户端
 tcViWnnpe7GAcwOmm6dJ8g ```rust
 lp6I2UPoBdlCkxd22InYFQ use hio_req::{get, post, install_default_client};
 GsjfRXhN15GFZVcCEvOk3w install_default_client(client);
-CCaff5HrYIHZ_U1GVuOi8w let body = get("http://127.0.0.1:8080/").send().await?.into_buf()?;
+dqFH_KC7XJOvMnGHVBEpWQ let body = get("http://127.0.0.1:8080/").send().await?.into_buf().await?;
 _3o1iizSaWys-Gt2KiqQ3g let resp = post("http://127.0.0.1:8080/echo")
 rAZpDxNu3o04qkh8MLtDEA .body_buf(b"hello".as_slice())
 HRySxvzIG7OYdBYtYsns_w .send()
 bjV-xUabXpSLx3Gc8w-l5g .await?;
 j9puHgaNvpb1sY_XsgqlVw ```
-baaCc4ODdLxM-e4gi2D1dA 自由函数包括 `get`、`post`、`put`、`delete`、`head` 与 `request(method, url)`，返回 `DefaultRequestBuilder`，发送后得到 `DefaultResponse`。默认槽位用 `thread_local! { LazyCell<RefCell<Option<...>>> }` 保存，未使用时不分配。
+qcwrn308jVvmHRYPxanFHg 自由函数包括 `get`、`post`、`put`、`delete`、`head`、`patch`、`options` 与 `request(method, url)`，返回 `DefaultRequestBuilder`，发送后得到 `DefaultResponse`。默认槽位用 `thread_local! { LazyCell<RefCell<Option<...>>> }` 保存，未使用时不分配。
 trVx-Wv4r_FjBUrYoP_YMQ 这条便捷路径需要擦除具体驱动类型，因此每次调用装箱一个本地 future；带类型的 `Client` 与整个中间件管道保持零装箱。未安装客户端时发送返回 `ReqError::NoDefaultClient`。
 Iwd96B-vDLPy-T5-J9AKkg # 连接复用与协议协商
-RxTLQ0x5QfhAoEKLgtCY4Q HTTP/1.1 连接按站点放入 `ConnPool`。响应体完全排空且 `keep-alive` 有效时，租约用 `mark_reusable` 回池；请求头带 `Connection: close` 时即使响应声明持久连接也不回池，提前丢弃、协议错误或超时的连接直接关闭。执行器上的 1 Hz 回收钩子会清理过期空闲连接，`Client::idle_conn_cnt()`、`idle_site_cnt()` 可以观察池状态。
+0srSwWWudWQXiCq7XxHHaw HTTP/1.1 连接按站点放入 `ConnPool`。响应体完全排空且 `keep-alive` 有效时，租约用 `mark_reusable` 回池；请求头带 `Connection: close` 时即使响应声明持久连接也不回池，提前丢弃、协议错误或超时的连接直接关闭。执行器上的 1 Hz 回收钩子会清理过期空闲连接，`Client::idle_conn_cnt()`、`idle_site_cnt()` 可以观察池状态；`h2_conn_cnt`、`buf_live_block_cnt`、`buf_pool` 与 `driver` 是其余观测入口。
 TlIrQs2AvGUet8PVmWom0w HTTP/2 连接按站点保存在单核映射里，同一连接上的多个请求各自持有独立的 `H2Stream`。连接收到 `GOAWAY`、传输失败或关闭后，下一次查找会将其移除并按需新建；映射设有站点上限，超过时先淘汰不可用连接。并发流数按 RFC 9113 §5.1.2 统计在册流：本地已发 `END_STREAM` 的流仍算 half-closed，占用对端名额直到响应方向也结束。`1xx` 中间响应被丢弃且不计入并发上限，带 `END_STREAM` 的 `1xx` 与超过 8 个的 `1xx` 都按流错误重置；`te` 仅在值为 `trailers` 时转发，其余连接相关字段不上线。
 9ZSiZ9O7IpWQKBR4SHjQWQ 选择协议时：
 c4Hb4KvSvqkzS8Ktl7pFmA 明文加 `H2PriorKnowledge`：直接拆分 `TcpStream`，发送 HTTP/2 前知识。
@@ -4409,7 +4408,9 @@ QCgcGZ6PG91sWUKTgalcug `src/hpack/`：RFC 7541 静态表、规范 Huffman 编解
 OC3ypLF1ySrlNlIXkXUXfg `src/h2/`：RFC 9113 帧编解码、双向流量控制、流状态机与连接入口，分为 `frame.rs`、`head.rs`、`state.rs`、`proto.rs`、`pump.rs`、`conn.rs`、`stream.rs`。
 qIpy42UjsMHx_cOEH2ZINg `src/error.rs`：统一的 `ReqError`，依赖错误透明转发。
 YoBLm32RMjcDvXvoKG2Z3g `tests/client.rs`：HTTP/1.1、HTTP/2、文件上传、重定向、JSON、中间件、默认客户端与 TLS 端到端用例。
+_YABpjmXEFlK2nFMUzVzAg `tests/h1.rs`：HTTP/1.1 报文扫描与头部解析用例。
 qnMNgItrvnZbulFiW5em9g `tests/h2.rs`：HPACK 编解码、帧状态机、流量控制、取消与唤醒回归用例。
+HYLvf4AHVPbq3O27JuiiJA `tests/pool.rs`：连接池租约、站点上限与回收用例。
 HxQdjjOqlU8TXYG2mHQllg `tests/miri_mem.rs`：取消、半包重试、百流取消、回收归零与千连接密度审计。
 -HuqRz9hpjSPBXRYoDRO-Q # 测试
 IvYB-8GN3Em4pXgppeN0-w ```sh
@@ -4420,7 +4421,7 @@ j9puHgaNvpb1sY_XsgqlVw ```
 aGxR0INUpUQhtGo2ezFlnw `tests/miri_mem.rs` 的模拟部分在 Miri 的 Tree Borrows 与严格来源检查下运行；真实回环部分在 Linux 与 macOS 上建立一千条保活连接，打印 `ktls_cnt`、`user_tls_size`、`rss_delta_kb` 与 `kb_per_conn`，并校验描述符数量回到起点。Linux 启用 `ktls` 且内核已加载 `tls` 模块时，`ktls_cnt` 应为 1000、`user_tls_size` 应为 0；否则退回用户态 TLS，每连接占用低于 2 KB。
 GNakZMKWONZNsIWmoFjxLQ # 性能评测明细
 CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }
-@README.md/en/G9AC8L2Su4qNRjSK7go3hQ
+@README.md/en/G6JjYpWSXlSZ5NknRPss5Q
 qCF4JFP7sb6ieS-XUIYX6g # hio_req
 3aMOUs5ecXQElTrInSVJWw Thread-local HTTP client for hio.
 _5UidkUP_NFGXxi15K5zqA It places URL and connection pool, HTTP/1.1 messages, HTTP/2 multiplexing, HPACK, DNS, TLS, and JSON in the same layer, yet each component remains independent: every connection belongs to a single core, state is managed by `Rc`, `RefCell`, and `Cell`, and the hot path is free of locks and atomic operations.
@@ -4475,9 +4476,8 @@ i787jd6LWYhpmNkwTXD1pQ let Ok((stream, _peer)) = listener.accept().await else {
 MzWDXwhqWhUBE2fNQhDZDw return;
 H7mD488PuH5YJpqNVrmRQw let flag = Rc::clone(&first);
 Ba6EC2JDl8jmLwOvf2thXw drop(spawn_local(serve(stream, flag)));
-ItCg3GwnC_24XdXNSx_Lrw let clock: Rc<dyn Clock> = Rc::clone(&driver) as Rc<dyn Clock>;
 x4cO74gYBTBr--O-TcWzUQ let client = ClientBuilder::new(Rc::clone(&driver))
-Ddc2ZzQsOA7yi0YlnCoOYA .with_clock(clock)
+fsWYSxD-dbrGFLP4LJ4_EA .with_clock(Rc::clone(&driver))
 c_1O8mR-Fi4pVQXQPRJs4w .build()
 WXShQN24fCKGVjsvZ0xtCw .expect("client");
 vNuhloSMhv0bQKYETIl2xQ let url = format!("http://127.0.0.1:{}/demo", addr.port());
@@ -4563,19 +4563,19 @@ j9puHgaNvpb1sY_XsgqlVw ```
 CKU7q6XlSFSJfryah5zwWg # Feature Gates
 DmGKQEoLIJRrPjs2WwBXJw No optional dependencies are enabled by default.
 t1beK2NFox2yHNBHEBaP8A `json`: enables `sonic-rs` codec, adds `.json_body()`, `Response::json()`, and `DefaultResponse::json()`.
-vf50kQKkzgnSPIS8IfMeuA `tls`: enables `hio_tls` and `rustls`, adding HTTPS, ALPN negotiation, and `ClientBuilder::with_tls_cfg`.
-Z__2FDfzj107pqjqube7Yg `ktls`: on top of `tls`, offloads the TLS record layer to the Linux kernel; after the handshake, connections no longer occupy userspace TLS state; automatically falls back to userspace when the kernel `tls` module is not loaded.
+jFmwQ8aEL_k0AI8AicxPkA `tls`: enables `hio_tls` and `rustls`, adding HTTPS, ALPN negotiation, `ClientBuilder::with_tls_cfg`, and `with_root_cert`.
+E6Jra8Pyjiflu2ixv0b7Gw kTLS has no standalone `hio_req` feature; it is governed by `hio_tls/ktls` in the dependency graph. `Client::ktls_conn_cnt()` and `user_tls_size()` report the offload status of idle connections.
 KEqUlh4qANPkJXPz2IDzHA Enable as needed in the dependency section of `Cargo.toml`, e.g. enabling both JSON and TLS: `features = ["json", "tls"]`.
 8gRamIIg3sLKdsvqdjW6qQ # Client
 we04m4kpUTBqotHEl7JP7g `ClientBuilder::new(driver)` takes a driver; building yields a cloneable `Client`. Cloning only increments the reference count once; all handles share the connection pool, resolver, and TLS configuration.
+CJmnjtECVGv7JMBI1yLJ9A The clock in `Client<D, C = SystemClock>` and `ClientBuilder<D, C = SystemClock>` is a generic parameter that defaults to the system clock.
 wzWTSue0HQKfGxHaFUGI-w Common configuration:
 MA5Z0T1l_yP34798iyOXBQ `with_timeout(Duration)`: default deadline for the entire request; `.timeout()` can override per request.
 AOaSDukkUG8oXT-sBN074Q `with_pool_cfg(PoolCfg)`: per-site and global idle connection limits and idle lifetime.
 oH7MXyapDhKg07FGSRQd8A `with_alpn(AlpnPolicy)`: `Http1Only`, `Auto`, or `H2PriorKnowledge`.
-_4MpZtpJ_-is9WIyjymFvQ `with_default_header(name, value)`: injects the field when a request is missing it.
 sCvfgBR45xcfQDcVxlslwA `with_max_redirect(u32)`: default is 5; set to 0 to not follow redirects.
 sN-JLTBBtkh1ln8Q7YOwmQ `with_resolver(Resolver)`: replaces the default DNS resolver.
-CF3fzNbG0U7ZTasHaWJNXA `with_clock(Rc<dyn Clock>)`: replaces the clock used for idle timestamps; pass a simulated driver in deterministic tests.
+bwlUjixSG-0JQOsgR3sbEg `with_clock<C2: Clock + 'static>(Rc<C2>)`: replaces the clock used for idle timestamps and changes the builder's clock parameter to `C2`; in deterministic tests, pass a mock driver.
 rUHknIk2y2UutYKGnCGpVw `with_tls_cfg(ClientConfig)`: uses a rustls config built by the caller; the builder still overrides `alpn_protocols` and enables traffic-key extraction.
 yeM6eWq04SJH2yfZK_C4mw `with_root_cert(der)`: appends a DER trust anchor to the default configuration.
 vOPFFDG3PSn2WJRL5hv8Uw The default TLS configuration has an empty root certificate set; HTTPS requires explicitly providing trust anchors or a full configuration, otherwise the handshake will fail due to inability to verify the server certificate.
@@ -4628,7 +4628,7 @@ Kk3IAvZqw8SLOVMJgkqTHw Ok(resp)
 IJkdv_E62SInrixe4Eqbqw let resp = stack(request).await?;
 j9puHgaNvpb1sY_XsgqlVw ```
 7n2G5Pryy7Q9k2ddb2l1hg Middleware that needs to store configuration is implemented with `Mid`: its `run` method takes the inner service as a generic parameter, so helper functions need not name a concrete service type and remain fully monomorphized.
-knWwMtk9VbTOl8k45HMlqA `retry_mid(RetryCfg)`: retries only idempotent methods; defaults to two retries. `RetryCfg` supports `with_max_retry`, `with_delay`, `with_backoff`, and `with_retry_if`; built-in predicates cover `UnexpectedEof`, connection reset, broken pipe, and timeout. Requests with non-replayable response bodies (e.g. an open file) are not retried.
+ETEmihrvtUQgbiEzIgPhvg `retry_mid(RetryCfg)`: retries only idempotent methods; the default is two retries. `RetryCfg` supports `with_max_retry`, `with_delay`, and `with_backoff`; the built-in predicate covers `UnexpectedEof`, connection reset, broken pipe, and timeout. Requests whose response body is not replayable (e.g., an opened file) are not retried.
 HRuDXEkoAw3gMo4d3pDrXg `timeout_mid(Duration)`: deadline for a single attempt; returns `ReqError::Timeout` on expiry.
 e8wCc8M6F888-gv6TDM4DQ `header_mid(name, value)`: injects the field when it is missing.
 -tgpHK6D32Qj9BgQSujcqQ `bearer_auth_mid(token)`: injects `authorization: Bearer <token>`.
@@ -4644,16 +4644,16 @@ XhM4H7JzudGAUV4MZBYQyA `install_default_client(client)` installs a concrete clie
 tcViWnnpe7GAcwOmm6dJ8g ```rust
 lp6I2UPoBdlCkxd22InYFQ use hio_req::{get, post, install_default_client};
 GsjfRXhN15GFZVcCEvOk3w install_default_client(client);
-CCaff5HrYIHZ_U1GVuOi8w let body = get("http://127.0.0.1:8080/").send().await?.into_buf()?;
+dqFH_KC7XJOvMnGHVBEpWQ let body = get("http://127.0.0.1:8080/").send().await?.into_buf().await?;
 _3o1iizSaWys-Gt2KiqQ3g let resp = post("http://127.0.0.1:8080/echo")
 rAZpDxNu3o04qkh8MLtDEA .body_buf(b"hello".as_slice())
 HRySxvzIG7OYdBYtYsns_w .send()
 bjV-xUabXpSLx3Gc8w-l5g .await?;
 j9puHgaNvpb1sY_XsgqlVw ```
-baaCc4ODdLxM-e4gi2D1dA Free functions include `get`, `post`, `put`, `delete`, `head`, and `request(method, url)`, returning `DefaultRequestBuilder`; after sending you get `DefaultResponse`. The default slot is stored via `thread_local! { LazyCell<RefCell<Option<...>>> }` and is not allocated until used.
+qcwrn308jVvmHRYPxanFHg Free functions include `get`, `post`, `put`, `delete`, `head`, `patch`, `options`, and `request(method, url)`, which return a `DefaultRequestBuilder`; after sending, you obtain a `DefaultResponse`. The default slot is stored in `thread_local! { LazyCell<RefCell<Option<...>>> }`, so no allocation occurs until it is first used.
 trVx-Wv4r_FjBUrYoP_YMQ This convenience path must erase the concrete driver type, so each call boxes a local future; the typed `Client` and the entire middleware pipeline remain zero-boxing. Sending without an installed client returns `ReqError::NoDefaultClient`.
 Iwd96B-vDLPy-T5-J9AKkg # Connection Reuse and Protocol Negotiation
-RxTLQ0x5QfhAoEKLgtCY4Q HTTP/1.1 connections are pooled per site in `ConnPool`. When the response body is fully drained and `keep-alive` is valid, the lease is returned to the pool via `mark_reusable`; if the request headers carry `Connection: close`, it is not returned to the pool even when the response declares a persistent connection, and connections that were dropped early, hit a protocol error, or timed out are closed directly. A 1 Hz reclamation hook on the executor cleans up expired idle connections; `Client::idle_conn_cnt()` and `idle_site_cnt()` let you observe pool state.
+0srSwWWudWQXiCq7XxHHaw HTTP/1.1 connections are pooled per site in `ConnPool`. When the response body is fully drained and `keep-alive` is in effect, the lease returns to the pool via `mark_reusable`; if the request carries `Connection: close`, the connection is not pooled even when the response declares persistent, and connections that were dropped early, hit a protocol error, or timed out are closed outright. A 1 Hz reclamation hook on the executor sweeps expired idle connections; `Client::idle_conn_cnt()` and `idle_site_cnt()` expose pool state, while `h2_conn_cnt`, `buf_live_block_cnt`, `buf_pool`, and `driver` are the remaining observability entry points.
 TlIrQs2AvGUet8PVmWom0w HTTP/2 connections are kept per site in a single-core map, and multiple requests on the same connection each hold their own `H2Stream`. After a connection receives `GOAWAY`, fails at the transport level, or closes, the next lookup removes it and creates a new one on demand; the map has a per-site cap, and when exceeded, unusable connections are evicted first. Concurrent stream counts track registered streams per RFC 9113 §5.1.2: a stream that has locally sent `END_STREAM` still counts as half-closed, occupying a peer slot until the response direction also ends. `1xx` interim responses are discarded and do not count toward the concurrency limit; a `1xx` with `END_STREAM`, or more than 8 `1xx` responses, resets the stream with a stream error; `te` is forwarded only when its value is `trailers`, and other connection-related fields are not sent on the wire.
 9ZSiZ9O7IpWQKBR4SHjQWQ Protocol selection:
 c4Hb4KvSvqkzS8Ktl7pFmA Cleartext with `H2PriorKnowledge`: splits the `TcpStream` directly and sends HTTP/2 prior knowledge.
@@ -4671,7 +4671,9 @@ QCgcGZ6PG91sWUKTgalcug `src/hpack/`: RFC 7541 static table, canonical Huffman en
 OC3ypLF1ySrlNlIXkXUXfg `src/h2/`: RFC 9113 frame encoding/decoding, bidirectional flow control, stream state machine, and connection entry point; split into `frame.rs`, `head.rs`, `state.rs`, `proto.rs`, `pump.rs`, `conn.rs`, and `stream.rs`.
 qIpy42UjsMHx_cOEH2ZINg `src/error.rs`: unified `ReqError` with transparent forwarding of dependency errors.
 YoBLm32RMjcDvXvoKG2Z3g `tests/client.rs`: end-to-end cases for HTTP/1.1, HTTP/2, file upload, redirects, JSON, middleware, default client, and TLS.
+_YABpjmXEFlK2nFMUzVzAg `tests/h1.rs`: HTTP/1.1 message-scanning and header-parsing test cases.
 qnMNgItrvnZbulFiW5em9g `tests/h2.rs`: HPACK codec, frame state machine, flow control, cancellation, and wakeup regression cases.
+HYLvf4AHVPbq3O27JuiiJA `tests/pool.rs`: connection-pool lease, site-limit, and reclamation test cases.
 HxQdjjOqlU8TXYG2mHQllg `tests/miri_mem.rs`: cancellation, partial-packet retry, hundred-stream cancellation, reclaim-to-zero, and thousand-connection density audit.
 -HuqRz9hpjSPBXRYoDRO-Q # Testing
 IvYB-8GN3Em4pXgppeN0-w ```sh
@@ -21842,186 +21844,20 @@ gjpcolEfdSr7ccVyAU9i3A cargo nextest run -p hio_req --all-features
 OOI7bggSIFHtAqm79LPGFQ ./tool/miriTest.js -p hio_req
 j9puHgaNvpb1sY_XsgqlVw ```
 aGxR0INUpUQhtGo2ezFlnw `tests/miri_mem.rs` 的模擬部分在 Miri 的 Tree Borrows 與嚴格來源檢查下運行；真實回環部分在 Linux 與 macOS 上建立一千條保活連線，印出 `ktls_cnt`、`user_tls_size`、`rss_delta_kb` 與 `kb_per_conn`，並校驗描述子數量回到起點。Linux 啟用 `ktls` 且核心已載入 `tls` 模組時，`ktls_cnt` 應為 1000、`user_tls_size` 應為 0；否則退回使用者態 TLS，每連線占用低於 2 KB。
-$URdokJd0_sopPQlw7vxnIA
+$G3X0HiWKYL0jL_FLG_p5MQ
 G5t-D9bCk8h6OmdpO20tlQ hio_req 覆盖 4 个可对比场景，几何平均加速比 ×1。
-dLFuHBEpsZHRm27JmUCzlg ![hio_req 相对各竞品的几何平均加速比](https://x-0.kdns.fr/5vUaXLKk_Ajv15ca3jHuHUtuCpZAo7ZdI2fQrjnOA58)
+44rG6Wrdo9Q3q0zo0DfR0Q ![hio_req 相对各竞品的几何平均加速比](https://x-0.kdns.fr/BwuFPRy85MD7ddOb57kcqEwoFd59hxZQ9LhpK8vDtso)
 UEwryT-uxAqeTz14rGVIcw | 竞品 | 场景数 | 几何平均加速比 |
 X0062D0K0S4aXvm1Db34tg | hyper | 4 | 1 |
-NtkP88jQkYimRw-J3qla3A | reqwest | 3 | 1 |
+JgfgoG20d3w0k0bXrO72Mw | reqwest | 3 | 0.9 |
 5GLvxNU3BNYm7UD4al2bqA 大于 1 表示 hio 更快。
-@bench.md/en/URdokJd0_sopPQlw7vxnIA
+@bench.md/en/G3X0HiWKYL0jL_FLG_p5MQ
 G5t-D9bCk8h6OmdpO20tlQ hio_req covers 4 comparable scenarios with a geometric mean speedup of ×1.
-dLFuHBEpsZHRm27JmUCzlg ![hio_req geometric mean speedup vs. competitors](https://x-0.kdns.fr/5vUaXLKk_Ajv15ca3jHuHUtuCpZAo7ZdI2fQrjnOA58)
+44rG6Wrdo9Q3q0zo0DfR0Q ![Geometric mean speedup of hio_req relative to each competitor](https://x-0.kdns.fr/BwuFPRy85MD7ddOb57kcqEwoFd59hxZQ9LhpK8vDtso)
 UEwryT-uxAqeTz14rGVIcw | Competitor | # of Scenarios | Geometric Mean Speedup |
 X0062D0K0S4aXvm1Db34tg | hyper | 4 | 1 |
-NtkP88jQkYimRw-J3qla3A | reqwest | 3 | 1 |
+JgfgoG20d3w0k0bXrO72Mw | reqwest | 3 | 0.9 |
 5GLvxNU3BNYm7UD4al2bqA Greater than 1 indicates that hio is faster.
-$uGnYFL2JLjYk3GlHdd7h4g
-2pCd2fD50A2Q36nzxBG3hQ # Linux x86_64
-GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 核
-OMP3tEmnILNY66xZLC219w 事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-Ycq-rl5dBXPZKlF0M19wEg | req/http_body_64k | hio-req | 132,179.7 | hyper-mt | 121,027.7 | 0.9 |
-QoS3CQmPVqakI2yGb1jkAA | req/http_concurrent_16 | hio-req | 19,417.9 | hyper-mt | 14,991.7 | 0.8 |
-DARI0p3Wc2350qcNaVz87Q | req/http_keepalive | hio-req | 77,676.8 | hyper-ct | 77,142.9 | 1 |
-2ojr9oCEk7TScLxEn7ai8w | req/https_keepalive | hio-req | 102,190.4 | hyper-mt | 84,016.2 | 0.8 |
-bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 核
-OMP3tEmnILNY66xZLC219w 事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-arel8E4yl8kMsoU7V2i74Q | req/http_body_64k | hio-req | 108,134.8 | hyper-mt | 71,360.5 | 0.7 |
-XFIVYXKRCd2YvBCowhL6ow | req/http_concurrent_16 | hio-req | 12,303.6 | hyper-mt | 6,637 | 0.5 |
-TW5JtnR9btR0dVmv6BVrEA | req/http_keepalive | hio-req | 49,426.2 | hyper-mt | 43,977.9 | 0.9 |
-KkR6CvHJx-9dtQrCn6NLoA | req/https_keepalive | hio-req | 63,664.5 | hyper-mt | 51,612.3 | 0.8 |
-bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 核
-OMP3tEmnILNY66xZLC219w 事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-d4HBDsE7m0Mb1VzIK_mNYw | req/http_body_64k | hio-req | 883,268.6 | hyper-mt | 960,266.7 | 1.1 |
-_1ZVCRo6Nu-zukNBbXkAhQ | req/http_concurrent_16 | hio-req | 58,942 | hyper-mt | 86,787.2 | 1.5 |
-mZ0Iq_2bfAsluVuc_jxTGg | req/http_keepalive | hio-req | 601,823.7 | hyper-ct | 710,504.7 | 1.2 |
-WCLX9uHTNxlok7mIsraOsg | req/https_keepalive | hio-req | 912,585 | reqwest | 688,133.7 | 0.8 |
-GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 核
-OMP3tEmnILNY66xZLC219w 事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-4w3RDWjOLU5y08ew9dt_AA | req/http_body_64k | hio-req | 176,664 | hyper-mt | 100,149.2 | 0.6 |
-9jWOjm9sR7Qo5FD1G7TsfA | req/http_concurrent_16 | hio-req | 11,834.9 | hyper-mt | 8,622.1 | 0.7 |
-RMtO2p6Qttwn-d89t4STWQ | req/http_keepalive | hio-req | 52,927.9 | hyper-ct | 35,006.8 | 0.7 |
-a3-Ww76J2ZhPjz23fUdQZw | req/https_keepalive | hio-req | 57,342.7 | hyper-mt | 40,266.2 | 0.7 |
-bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 核
-OMP3tEmnILNY66xZLC219w 事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-vNIR7ndZbU1fcp6Jaim5Bg | req/http_body_64k | hio-req | 85,946.3 | hyper-mt | 74,748.7 | 0.9 |
-MgG2rA2b306VISHeE3E3eQ | req/http_concurrent_16 | hio-req | 13,901.3 | hyper-mt | 8,171.6 | 0.6 |
-KHlIcJQ1MvmJ2tjINrxQqg | req/http_keepalive | hio-req | 54,837.8 | hyper-mt | 51,491.2 | 0.9 |
-i09OINQQvtCSFIOYxIX3Jg | req/https_keepalive | hio-req | 67,190.5 | hyper-ct | 58,952.3 | 0.9 |
-es5On1TDNNoCGgbU0-jUcA # Linux aarch64
-2GTPDu9oHO02ZYW35y2low # Linux aarch64 · 6 核
-OMP3tEmnILNY66xZLC219w 事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-5_hqCYnM8Ap7td4_fETynA | req/http_body_64k | hio-req | 226,396.6 | hyper-ct | 213,676.3 | 0.9 |
-1BzMdemSghzqAy7ispX4FQ | req/http_concurrent_16 | hio-req | 20,658.3 | hyper-mt | 15,840 | 0.8 |
-_BL-T0N-Si8GaMGMsXAIrA | req/http_keepalive | hio-req | 154,074.1 | hyper-mt | 137,391.4 | 0.9 |
-NLSo3gEdTFj7XKY9W3T5JQ | req/https_keepalive | hio-req | 216,776.7 | hyper-ct | 190,207.9 | 0.9 |
-CBZ_xkrvfV8qyAxH3ABD3g # Linux aarch64 · 1 核
-8iAaoXoBuWXMaMLAJApYQQ 事件反应器：epoll。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-f7fi084rLWe4eBSoifMIng | req/http_body_64k | hio-req | 412,094 | hyper-mt | 368,789.5 | 0.9 |
-isPGQWYJ2CVeeYi2QkbVqg | req/http_concurrent_16 | hio-req | 305,114 | hyper-ct | 238,276.4 | 0.8 |
-Ab9MvzwB_OREUm-cN1HAXA | req/http_keepalive | hio-req | 244,517.3 | hyper-mt | 177,127.8 | 0.7 |
-XftSXKXC5dSF4fpAo1Qt6A | req/https_keepalive | hio-req | 291,473.4 | hyper-mt | 205,397.4 | 0.7 |
-8nuDx6ioJVG0XWZWoFC0_Q # macOS aarch64
-wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 核
-7ULR5nYpxpRp3KdB8O2mDA 事件反应器：kqueue。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-04SU7N_wxQuP9nWHU0L-Qg | req/http_body_64k | hio-req | 47,726.4 | hyper-mt | 39,549.5 | 0.8 |
-O69Y6uJS1RZgLyWeXvwf1Q | req/http_concurrent_16 | hio-req | 12,389.5 | hyper-ct | 10,826 | 0.9 |
-Bgv27ZNkr7Jp5kA6r7ix4Q | req/http_keepalive | hio-req | 25,139.2 | hyper-ct | 25,250.1 | 1 |
-VgYLaElK7ovVPSXE5XLjXw | req/https_keepalive | hio-req | 26,190 | hyper-ct | 24,744.9 | 0.9 |
-wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 核
-7ULR5nYpxpRp3KdB8O2mDA 事件反应器：kqueue。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-6d-sGUO81-l0Cdg5St6xxg | req/http_body_64k | hio-req | 27,635.1 | hyper-ct | 29,935.8 | 1.1 |
-4BvSIKvUWwWw28f-b_DzNA | req/http_concurrent_16 | hio-req | 8,282 | hyper-mt | 6,908.4 | 0.8 |
-aam2bt-3JCczpWKnAgvliw | req/http_keepalive | hio-req | 19,634.2 | hyper-mt | 20,361.1 | 1 |
-Y9GZ1sn0ulUxaC1lAKfUUw | req/https_keepalive | hio-req | 20,378.2 | hyper-mt | 21,371.3 | 1 |
-FDAurE8GKsJMwdFOz4fLbA # Windows x86_64
-3pv6LMO8QUALwvtKCSPMEA # Windows x86_64 · 8 核
-QT1c7MkAFpE1Iv-psVTCXA 事件反应器：iocp。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-2Sl4UQ5D6f2IY18NXvvSmQ | req/http_body_64k | hio-req | 89,308.9 | hyper-mt | 109,688.1 | 1.2 |
-waOO64uQt5UDBwFpohWCMw | req/http_concurrent_16 | hio-req | 58,051.2 | hyper-mt | 32,807 | 0.6 |
-0hWivg1jaefhE3UeTMvwcw | req/http_keepalive | hio-req | 75,238 | hyper-mt | 72,888 | 1 |
-cNl-Mm7DkjO8H7UMr3mBYQ | req/https_keepalive | hio-req | 91,271 | hyper-ct | 79,949.5 | 0.9 |
-u_mtc8wBrAeVmqijl9yEzg # Windows aarch64
-6yPX2tuUvzOOcZAhtwpEzQ # Windows aarch64 · 8 核
-QT1c7MkAFpE1Iv-psVTCXA 事件反应器：iocp。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-_CMtZRnbOUmLMjSPIisWng | req/http_body_64k | hio-req | 159,154 | hyper-mt | 176,595.2 | 1.1 |
-lDYRC56Kw2pbmxWx_jnnMg | req/http_concurrent_16 | hio-req | 107,188 | hyper-mt | 42,837.2 | 0.4 |
-NUyXA8sL1dX6yco14cTITw | req/http_keepalive | hio-req | 93,668 | hyper-mt | 121,308.8 | 1.3 |
-koB5NNFIxSTAP-ECItoH6w | req/https_keepalive | hio-req | 140,693.5 | hyper-mt | 112,428.1 | 0.8 |
-@bench/detail.md/en/uGnYFL2JLjYk3GlHdd7h4g
-2pCd2fD50A2Q36nzxBG3hQ # Linux x86_64
-GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 cores
-OMP3tEmnILNY66xZLC219w Event reactor: io_uring. Latency unit: nanoseconds (ns); speedup = competing product median latency / hio median latency.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competing product | Competing product median latency | Speedup |
-Ycq-rl5dBXPZKlF0M19wEg | req/http_body_64k | hio-req | 132,179.7 | hyper-mt | 121,027.7 | 0.9 |
-QoS3CQmPVqakI2yGb1jkAA | req/http_concurrent_16 | hio-req | 19,417.9 | hyper-mt | 14,991.7 | 0.8 |
-DARI0p3Wc2350qcNaVz87Q | req/http_keepalive | hio-req | 77,676.8 | hyper-ct | 77,142.9 | 1 |
-2ojr9oCEk7TScLxEn7ai8w | req/https_keepalive | hio-req | 102,190.4 | hyper-mt | 84,016.2 | 0.8 |
-bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 cores
-OMP3tEmnILNY66xZLC219w Event reactor: io_uring. Latency unit: nanoseconds (ns); speedup = competing product median latency / hio median latency.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competing product | Competing product median latency | Speedup |
-arel8E4yl8kMsoU7V2i74Q | req/http_body_64k | hio-req | 108,134.8 | hyper-mt | 71,360.5 | 0.7 |
-XFIVYXKRCd2YvBCowhL6ow | req/http_concurrent_16 | hio-req | 12,303.6 | hyper-mt | 6,637 | 0.5 |
-TW5JtnR9btR0dVmv6BVrEA | req/http_keepalive | hio-req | 49,426.2 | hyper-mt | 43,977.9 | 0.9 |
-KkR6CvHJx-9dtQrCn6NLoA | req/https_keepalive | hio-req | 63,664.5 | hyper-mt | 51,612.3 | 0.8 |
-bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 cores
-OMP3tEmnILNY66xZLC219w Event reactor: io_uring. Latency unit: nanoseconds (ns); speedup = competing product median latency / hio median latency.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competing product | Competing product median latency | Speedup |
-d4HBDsE7m0Mb1VzIK_mNYw | req/http_body_64k | hio-req | 883,268.6 | hyper-mt | 960,266.7 | 1.1 |
-_1ZVCRo6Nu-zukNBbXkAhQ | req/http_concurrent_16 | hio-req | 58,942 | hyper-mt | 86,787.2 | 1.5 |
-mZ0Iq_2bfAsluVuc_jxTGg | req/http_keepalive | hio-req | 601,823.7 | hyper-ct | 710,504.7 | 1.2 |
-WCLX9uHTNxlok7mIsraOsg | req/https_keepalive | hio-req | 912,585 | reqwest | 688,133.7 | 0.8 |
-GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 cores
-OMP3tEmnILNY66xZLC219w Event reactor: io_uring. Latency unit: nanoseconds (ns); speedup = competing product median latency / hio median latency.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competing product | Competing product median latency | Speedup |
-4w3RDWjOLU5y08ew9dt_AA | req/http_body_64k | hio-req | 176,664 | hyper-mt | 100,149.2 | 0.6 |
-9jWOjm9sR7Qo5FD1G7TsfA | req/http_concurrent_16 | hio-req | 11,834.9 | hyper-mt | 8,622.1 | 0.7 |
-RMtO2p6Qttwn-d89t4STWQ | req/http_keepalive | hio-req | 52,927.9 | hyper-ct | 35,006.8 | 0.7 |
-a3-Ww76J2ZhPjz23fUdQZw | req/https_keepalive | hio-req | 57,342.7 | hyper-mt | 40,266.2 | 0.7 |
-bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 cores
-OMP3tEmnILNY66xZLC219w Event reactor: io_uring. Latency unit: nanoseconds (ns); speedup = competing product median latency / hio median latency.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competing product | Competing product median latency | Speedup |
-vNIR7ndZbU1fcp6Jaim5Bg | req/http_body_64k | hio-req | 85,946.3 | hyper-mt | 74,748.7 | 0.9 |
-MgG2rA2b306VISHeE3E3eQ | req/http_concurrent_16 | hio-req | 13,901.3 | hyper-mt | 8,171.6 | 0.6 |
-KHlIcJQ1MvmJ2tjINrxQqg | req/http_keepalive | hio-req | 54,837.8 | hyper-mt | 51,491.2 | 0.9 |
-i09OINQQvtCSFIOYxIX3Jg | req/https_keepalive | hio-req | 67,190.5 | hyper-ct | 58,952.3 | 0.9 |
-es5On1TDNNoCGgbU0-jUcA # Linux aarch64
-2GTPDu9oHO02ZYW35y2low # Linux aarch64 · 6 cores
-OMP3tEmnILNY66xZLC219w Event reactor: io_uring. Latency unit: nanoseconds (ns); speedup = competing product median latency / hio median latency.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competing product | Competing product median latency | Speedup |
-5_hqCYnM8Ap7td4_fETynA | req/http_body_64k | hio-req | 226,396.6 | hyper-ct | 213,676.3 | 0.9 |
-1BzMdemSghzqAy7ispX4FQ | req/http_concurrent_16 | hio-req | 20,658.3 | hyper-mt | 15,840 | 0.8 |
-_BL-T0N-Si8GaMGMsXAIrA | req/http_keepalive | hio-req | 154,074.1 | hyper-mt | 137,391.4 | 0.9 |
-NLSo3gEdTFj7XKY9W3T5JQ | req/https_keepalive | hio-req | 216,776.7 | hyper-ct | 190,207.9 | 0.9 |
-CBZ_xkrvfV8qyAxH3ABD3g # Linux aarch64 · 1 core
-8iAaoXoBuWXMaMLAJApYQQ Event reactor: epoll. Latency unit: nanoseconds (ns); speedup = competing product median latency / hio median latency.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competing product | Competing product median latency | Speedup |
-f7fi084rLWe4eBSoifMIng | req/http_body_64k | hio-req | 412,094 | hyper-mt | 368,789.5 | 0.9 |
-isPGQWYJ2CVeeYi2QkbVqg | req/http_concurrent_16 | hio-req | 305,114 | hyper-ct | 238,276.4 | 0.8 |
-Ab9MvzwB_OREUm-cN1HAXA | req/http_keepalive | hio-req | 244,517.3 | hyper-mt | 177,127.8 | 0.7 |
-XftSXKXC5dSF4fpAo1Qt6A | req/https_keepalive | hio-req | 291,473.4 | hyper-mt | 205,397.4 | 0.7 |
-8nuDx6ioJVG0XWZWoFC0_Q # macOS aarch64
-wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 cores
-7ULR5nYpxpRp3KdB8O2mDA Event reactor: kqueue. Latency unit: nanoseconds (ns); speedup = competing product median latency / hio median latency.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competing product | Competing product median latency | Speedup |
-04SU7N_wxQuP9nWHU0L-Qg | req/http_body_64k | hio-req | 47,726.4 | hyper-mt | 39,549.5 | 0.8 |
-O69Y6uJS1RZgLyWeXvwf1Q | req/http_concurrent_16 | hio-req | 12,389.5 | hyper-ct | 10,826 | 0.9 |
-Bgv27ZNkr7Jp5kA6r7ix4Q | req/http_keepalive | hio-req | 25,139.2 | hyper-ct | 25,250.1 | 1 |
-VgYLaElK7ovVPSXE5XLjXw | req/https_keepalive | hio-req | 26,190 | hyper-ct | 24,744.9 | 0.9 |
-wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 cores
-7ULR5nYpxpRp3KdB8O2mDA Event reactor: kqueue. Latency unit: nanoseconds (ns); speedup = competing product median latency / hio median latency.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competing product | Competing product median latency | Speedup |
-6d-sGUO81-l0Cdg5St6xxg | req/http_body_64k | hio-req | 27,635.1 | hyper-ct | 29,935.8 | 1.1 |
-4BvSIKvUWwWw28f-b_DzNA | req/http_concurrent_16 | hio-req | 8,282 | hyper-mt | 6,908.4 | 0.8 |
-aam2bt-3JCczpWKnAgvliw | req/http_keepalive | hio-req | 19,634.2 | hyper-mt | 20,361.1 | 1 |
-Y9GZ1sn0ulUxaC1lAKfUUw | req/https_keepalive | hio-req | 20,378.2 | hyper-mt | 21,371.3 | 1 |
-FDAurE8GKsJMwdFOz4fLbA # Windows x86_64
-3pv6LMO8QUALwvtKCSPMEA # Windows x86_64 · 8 cores
-QT1c7MkAFpE1Iv-psVTCXA Event reactor: iocp. Latency unit: nanoseconds (ns); speedup = competing product median latency / hio median latency.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competing product | Competing product median latency | Speedup |
-2Sl4UQ5D6f2IY18NXvvSmQ | req/http_body_64k | hio-req | 89,308.9 | hyper-mt | 109,688.1 | 1.2 |
-waOO64uQt5UDBwFpohWCMw | req/http_concurrent_16 | hio-req | 58,051.2 | hyper-mt | 32,807 | 0.6 |
-0hWivg1jaefhE3UeTMvwcw | req/http_keepalive | hio-req | 75,238 | hyper-mt | 72,888 | 1 |
-cNl-Mm7DkjO8H7UMr3mBYQ | req/https_keepalive | hio-req | 91,271 | hyper-ct | 79,949.5 | 0.9 |
-u_mtc8wBrAeVmqijl9yEzg # Windows aarch64
-6yPX2tuUvzOOcZAhtwpEzQ # Windows aarch64 · 8 cores
-QT1c7MkAFpE1Iv-psVTCXA Event reactor: iocp. Latency unit: nanoseconds (ns); speedup = competing product median latency / hio median latency.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competing product | Competing product median latency | Speedup |
-_CMtZRnbOUmLMjSPIisWng | req/http_body_64k | hio-req | 159,154 | hyper-mt | 176,595.2 | 1.1 |
-lDYRC56Kw2pbmxWx_jnnMg | req/http_concurrent_16 | hio-req | 107,188 | hyper-mt | 42,837.2 | 0.4 |
-NUyXA8sL1dX6yco14cTITw | req/http_keepalive | hio-req | 93,668 | hyper-mt | 121,308.8 | 1.3 |
-koB5NNFIxSTAP-ECItoH6w | req/https_keepalive | hio-req | 140,693.5 | hyper-mt | 112,428.1 | 0.8 |
 $LANh8YEo3ksgRW8V6oqtjg
 2pCd2fD50A2Q36nzxBG3hQ # Linux x86_64
 GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 核
@@ -22188,543 +22024,3 @@ gqqXHNl1ucwiF172Lw4g9g | req/http_body_64k | hio-req | 157,588.9 | hyper-mt | 17
 Ol6qWwppPDy_8Yoc7MX-fw | req/http_concurrent_16 | hio-req | 98,139.9 | hyper-mt | 42,498.3 | 0.4 |
 M6BmjYJfrF6IE9wf4LbSwQ | req/http_keepalive | hio-req | 95,810.5 | hyper-mt | 126,527.7 | 1.3 |
 xyUUoWonAdOvWU60lhdvBg | req/https_keepalive | hio-req | 137,848 | hyper-mt | 141,501.6 | 1 |
-$G6JjYpWSXlSZ5NknRPss5Q
-qCF4JFP7sb6ieS-XUIYX6g # hio_req
-3aMOUs5ecXQElTrInSVJWw hio 的线程局部 HTTP 客户端。
-_5UidkUP_NFGXxi15K5zqA 它把 URL 与连接池、HTTP/1.1 报文、HTTP/2 多路复用、HPACK、DNS、TLS 与 JSON 放在同一层，但每个部件彼此独立：每条连接只属于一个核，状态由 `Rc`、`RefCell`、`Cell` 管理，热路径没有锁和原子操作。
-h3pSoDsbdGBpoGk7EuKaxw 上层可以像常见客户端一样写 `get`、`post` 与 `.await`，底层仍然复用单核连接池和多路复用连接；中间件用 Rust 2024 的 `AsyncFn` 组合，整条链在编译期单态化，不产生 `Box<dyn ...>`。
-hSPAURM6WzjoR7hZLeSyMA # 性能评测
-Gg9tu7ev0fmbvOYk-7djzg ${ ./bench.md }
-_80e2-l1a72VuFQgP6SQvA # 核心特点
-_EaIe-jyblm1AvMBcMXOjg 单核无锁：连接池、流表、流量窗口都按线程所有权建模，不跨核共享。
-ImVFwaqH0BrhGOHfT7eHRg 连接复用：HTTP/1.1 空闲连接按站点回收，`keep-alive` 响应排空后自动回池；HTTP/2 连接按站点常驻并复用。
--evfDKb65KED0DgWphKMEA 协议自动协商：TLS 按 `AlpnPolicy` 提供 `h2` 与 `http/1.1`，握手后按 `alpn_protocol` 选择多路复用或报文连接；明文可直接使用 HTTP/2 前知识。
-CrWdsg7q2dpZZuNzjdEweQ 零拷贝上传：`.body_file(file, offset, len)` 在明文或内核卸载的连接上走 `send_file`；用户态 TLS 上自动退回加密读写，绝不绕过记录保护。
-wfqo5g0D3jLSi7hRQSqnag 零拷贝接收：HTTP/2 的 `chunk_managed` 直接返回池化帧块；HTTP/1.1 从连接读窗口复制一份后立即归还窗口。
-Bc7StEqSdK-avB1VtJB6LQ 单态化中间件：`AsyncFn`、`Next`、`pipe` 与 `Middleware` 组成零装箱管道，重试、超时与认证头都在编译期内联。
-UF7_SmuPxC2W37-0aqxgDg 严格报文防护：冲突的 `Content-Length`、`Transfer-Encoding` 与 `Content-Length` 并存、obs-fold 等请求走私风险都会被拒绝。
-vFqFjYpRqlKZCz2iG3G2qA 可选 JSON：只在启用 `json` 特性时引入 `sonic-rs`，默认构建没有 JSON 依赖。
-BXoO_HU2cZBOVow1rNM8zA # 使用与接口
-hygCOmJT-hUzVOrGC7mBuQ 以下示例对应 `examples/req_basic.rs`，在确定性模拟后端上启动保活服务端，依次演示重试中间件、认证头中间件、线程局部 `get`/`post` 与 `into_buf`。
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-ntYngUx5kUXnOz0w-k8aOw //! 在确定性模拟后端上运行的 HTTP/1.1 演示。
-wyQSqFVY7jwfve0sijlm8Q //! 程序先在进程内启动保活服务端，故意截断第一个响应让重试中间件有活可干，
-lB8kcEofaBbmK-h5GRa-gg //! 然后分别通过带类型的客户端和线程局部便捷函数发送请求。
-2G3glL6wkw9OphQYQhW2ZA //! 全程不触碰真实套接字，因此在任何平台都能立即跑完。
-nSw0a2_7JpcPIFsYnAIvMg use std::{
-iokK0iyZscxufA2rDXofaQ cell::Cell,
-I72FZXh9XnUOFJ2ZHrGOqw io::{Error as IoError, ErrorKind, Result as IoResult},
-p-dGpr07xluaHpnWa2bl-A net::Ipv4Addr,
-9q9lyw7kcFMj8oaLiN8yyg rc::Rc,
-BxWm2z2W00EKLWbtHXRo0w time::Duration,
-cjGUQJUoWxlveMmj2oWO4g use hio_buf::{LocalBuf, LocalBufMut, WriteRentExt};
-4awc_YUiJ16zvM1g9sv7MA use hio_exec::{Executor, spawn_local};
-nk3uJE6pthciaNUV4EfdXQ use hio_mock::MockDriver;
--UThzDcMXYxPvgM541s60Q use hio_net::NetCore;
--ka1wKtscDWedSHxdLhvng use hio_req::mid::{RetryCfg, bearer_auth_mid, header_mid, retry_mid};
-PTys7bbDaEvzi3bjFUQQ9w use hio_req::{ClientBuilder, get, install_default_client, post};
-K7o31mZzjzaPaQcISoTAog use hio_tcp::TcpListener;
-4_vCBJA_-qzZda6-Jfd9TQ use hio_trait::{AsyncReadRent, AsyncWriteRent, Clock, DriverCfg};
-AP3zCrnH8RASewqQsn0FjQ /// 演示服务端单次读取的最大字节数。
-4_StdE6KUCXlfhLXG_IA9w const READ_CHUNK: usize = 4096;
-1o6qYpUlvFQPAn9Agoy66Q /// 连接正常后服务端返回的响应体。
-b2vcPtHnpbfsYZtzxDZl3Q const BODY: &[u8] = b"hello from hio_req";
-53yoarXKcgMFjPUtlkeeYw fn main() {
-9rv5CYSB_OxyhOy9kuye6w let (driver, _wake) = MockDriver::new(&DriverCfg::new()).expect("mock driver");
-QYMQB-P1YiWjXkRjTYt91g let core = NetCore::new(Rc::clone(&driver));
-_xmyv2sKB1f6qT4W9CtCdw let exec = Executor::with_driver_clock(Rc::clone(&driver));
-gY4eJf85b8OwAa2kMxxM_w exec.block_on(async move {
-VEwtyWevBkA102YFo_bOdQ let listener = TcpListener::bind(core.clone(), (Ipv4Addr::LOCALHOST, 0)).expect("bind");
-soswVrtxtGSDfZeoKFGNvQ let addr = listener.local_addr().expect("listener address");
-SrY0CP-nNbhmYAcY_G_ZBA let first = Rc::new(Cell::new(true));
-ygmO53r-HKUZ18k3d6OYcg let _server = spawn_local(async move {
-BJx_PDIHhT35WYV1u_-KnQ loop {
-i787jd6LWYhpmNkwTXD1pQ let Ok((stream, _peer)) = listener.accept().await else {
-MzWDXwhqWhUBE2fNQhDZDw return;
-H7mD488PuH5YJpqNVrmRQw let flag = Rc::clone(&first);
-Ba6EC2JDl8jmLwOvf2thXw drop(spawn_local(serve(stream, flag)));
-x4cO74gYBTBr--O-TcWzUQ let client = ClientBuilder::new(Rc::clone(&driver))
-fsWYSxD-dbrGFLP4LJ4_EA .with_clock(Rc::clone(&driver))
-c_1O8mR-Fi4pVQXQPRJs4w .build()
-WXShQN24fCKGVjsvZ0xtCw .expect("client");
-vNuhloSMhv0bQKYETIl2xQ let url = format!("http://127.0.0.1:{}/demo", addr.port());
-mtpjQwTOasW-TXPF9rZgNA // 第一个请求遇到被截断的响应，重试中间件另开一条连接后成功。
-fbTOnt4-5RQdjyuCgRvVmw let resp = client
-HFAIuSab63vnEm24vjO6nQ .get(url.clone())
-ALdI75-WRIUNcuSavxGYbg .send_with(retry_mid(
-msJWNlLIiprwS5KA6xgE9A RetryCfg::new().with_delay(Duration::from_millis(1)),
-H0k-4hG7ND0b8E19Bdb10Q .await
-B4pzjOHYzlnsAOwAQHGxVg .expect("retried request");
-aUJ53gupvMT97qnEvF367Q println!("retry status: {}", resp.status());
-JvmcvvzJDalxQhRVziObnQ let body = resp.into_buf().await.expect("retry body");
-CvgpLyaeKiyiq-vwKlUQKQ println!("retry body: {}", String::from_utf8_lossy(body.as_slice()));
-8jio0VX7tL5hw-8gMWp-iQ // 头部中间件向普通请求注入一个字段。
-fbTOnt4-5RQdjyuCgRvVmw let resp = client
-HFAIuSab63vnEm24vjO6nQ .get(url.clone())
-T3iQ2XpTbSqSdFCiy5whgA .send_with(bearer_auth_mid("demo-token"))
-H0k-4hG7ND0b8E19Bdb10Q .await
-0D_PB3deZ2u6Xhh-RDp4dw .expect("header middleware");
-fDTIDoagaHNr5MzQcixAbA let body = resp.into_buf().await.expect("header body");
-JAhQMl7IbYy0wFc1BGGIjw println!("header body: {}", String::from_utf8_lossy(body.as_slice()));
-UBi-YSJMz4Xl3zEdjOtOJg // 便捷路径使用线程局部默认客户端。
-GsjfRXhN15GFZVcCEvOk3w install_default_client(client);
-JCvr2qvxIkXcDDqUsflZag let body = get(url.clone())
-8Pvzo4_4X9tu9ph1IPzfAg .header("x-demo", "convenience")
-HRySxvzIG7OYdBYtYsns_w .send()
-H0k-4hG7ND0b8E19Bdb10Q .await
-kpNw18PAGmgbvdeJLwrfcQ .expect("default get")
-v6FlEm8UQwnyfoelgKtDOA .into_buf()
-SmYtL2FYAvjEJaKksLCbzw .expect("default body");
-cd1koXXcYIWb30MEBm9K-w println!("default get: {}", String::from_utf8_lossy(body.as_slice()));
-mflBAUfVMx7y0ZwmTmKxjA let body = post(url)
-0RpEPpdcB9aytbraWvcVKQ .body_buf(b"payload".as_slice())
-HRySxvzIG7OYdBYtYsns_w .send()
-H0k-4hG7ND0b8E19Bdb10Q .await
-ON5_kPhKi2eSE2ZQ_0OVOw .expect("default post")
-v6FlEm8UQwnyfoelgKtDOA .into_buf()
-s2Ti_jU3W_jd7vcLl_r9dw .expect("default post body");
-O6PZif9k4K7zH3XMcqOUHg println!("default post: {}", String::from_utf8_lossy(body.as_slice()));
-P22C2tsP9DTWQnSWAQy6LA // 中间件构造函数只是普通值；这一行只演示不持有客户端也能构造头部辅助值。
-BV-cH-cL7hGf7pPTFQSuVw let _mid = header_mid("x-example", "value");
-1OfRBnAv93t07BOd0L-IGg /// 继续读取更多字节写入 `buf`，输入结束时返回 `false`。
-pMVIDkALqBiqsy4BJGxsdg async fn fill<S: AsyncReadRent>(stream: &mut S, buf: &mut Vec<u8>) -> bool {
-6TThxfWiaQHVa-kzC8k_Ig let chunk = LocalBufMut::with_cap(READ_CHUNK);
-3IWlShcdJRhMGXXqlhOXxw let (res, chunk) = stream.read(chunk).await;
-X0Fq2wUesXEyQ-8JWeKF8w match res {
-NX3Cap38uOIlcGstcgEh9A Ok(0) => false,
-y2-y7D86cbWz-ffHu9DkJw Ok(cnt) => {
-Z4-JsVm6xEjBaSlRnPvVoQ buf.extend_from_slice(&chunk.as_slice()[..cnt]);
-JtLSkl93x854fY8uFO98ug true
-oKadJQ258DBgUWStVeR8Ig Err(_) => false,
-lOWbZPBIejXNKvbe9a8DVw /// 读取一个请求头并返回其长度。
-JbKCxcFZUpzyCv8u8UILpg async fn read_head<S: AsyncReadRent>(stream: &mut S, buf: &mut Vec<u8>) -> IoResult<usize> {
-BJx_PDIHhT35WYV1u_-KnQ loop {
-vyHLLiteEa__wbzAaenLvw if let Some(pos) = buf.windows(4).position(|win| win == b"\r\n\r\n") {
-Upep5WyxCVqDPbOuVvtiGQ return Ok(pos + 4);
-RRErKRyJ0kQtw3SBG8ncyQ if !fill(stream, buf).await {
-gIAygTuiQNtrduKgIdM3rw return Err(IoError::from(ErrorKind::UnexpectedEof));
-umFEssCrev4DSBOjCCbakg /// 服务保活请求；第一个响应故意截断。
-8CLhKTeqy6gzVVu5O99-vA async fn serve<S: AsyncReadRent + AsyncWriteRent>(mut stream: S, first: Rc<Cell<bool>>) {
-X4pJ4atx7HZhL9yFde4dYQ let mut buf = Vec::new();
-BJx_PDIHhT35WYV1u_-KnQ loop {
-n7Dx-piytuwod1S3pq7hVw let Ok(head_end) = read_head(&mut stream, &mut buf).await else {
-MzWDXwhqWhUBE2fNQhDZDw return;
-IF-nIawbH7nHLllHMkavUQ buf.drain(..head_end);
-Xe_II2Mxwk71IGAdhnJKTA if first.replace(false) {
-MLUgIbp3-_c6hvBPbloMoA let _ = stream
-_uV-wUNMLcsqF-ghiNj2kA .write_all(LocalBuf::from_static(b"HTTP/1.1 200 OK\r\nContent-Len"))
-sWR13uaev6ryVgOdGcZ_-g .await;
-MzWDXwhqWhUBE2fNQhDZDw return;
-wVOIdi08xuTgdXNyRvbs8g let mut out = format!(
-MlUBbnpo_ycdrMrB2dXYOg "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nX-Demo: yes\r\n\r\n",
-hrecEw1EguPDD2zoxMIl1A BODY.len()
-U_XvOQAx7ugN-cxswJl1Xg .into_bytes();
-LEJLGAfiOXk9D73DYQ9-6Q out.extend_from_slice(BODY);
-RJbOqxg7Nn9_ycgE52LrTw if stream
-Qwhq4y6_xFiO9ABI42WsDA .write_all(LocalBuf::copy_from_slice(&out))
-H0k-4hG7ND0b8E19Bdb10Q .await
-6gGu4NZ9Nr56RjNFUgNliA .is_err()
-MzWDXwhqWhUBE2fNQhDZDw return;
-nNfAkqFHY5hYmOnOIbqR7g let _ = stream.flush().await;
-j9puHgaNvpb1sY_XsgqlVw ```
-CKU7q6XlSFSJfryah5zwWg # 特性门控
-DmGKQEoLIJRrPjs2WwBXJw 默认不启用任何可选依赖。
-t1beK2NFox2yHNBHEBaP8A `json`：启用 `sonic-rs` 编解码，增加 `.json_body()`、`Response::json()` 与 `DefaultResponse::json()`。
-jFmwQ8aEL_k0AI8AicxPkA `tls`：启用 `hio_tls` 与 `rustls`，增加 HTTPS、ALPN 协商、`ClientBuilder::with_tls_cfg` 与 `with_root_cert`。
-E6Jra8Pyjiflu2ixv0b7Gw kTLS 没有独立的 `hio_req` 特性：它由依赖图里的 `hio_tls/ktls` 决定。`Client::ktls_conn_cnt()` 与 `user_tls_size()` 报告空闲连接的卸载情况。
-KEqUlh4qANPkJXPz2IDzHA 在 `Cargo.toml` 的依赖项里按需打开，例如同时启用 JSON 与 TLS：`features = ["json", "tls"]`。
-8gRamIIg3sLKdsvqdjW6qQ # 客户端
-we04m4kpUTBqotHEl7JP7g `ClientBuilder::new(driver)` 接收一个驱动，构建后得到可克隆的 `Client`。克隆只增加一次引用计数，所有句柄共享连接池、解析器与 TLS 配置。
-CJmnjtECVGv7JMBI1yLJ9A `Client<D, C = SystemClock>` 与 `ClientBuilder<D, C = SystemClock>` 的时钟是泛型参数，默认使用系统时钟。
-wzWTSue0HQKfGxHaFUGI-w 常用配置：
-MA5Z0T1l_yP34798iyOXBQ `with_timeout(Duration)`：整次请求的默认期限，`.timeout()` 可按请求覆盖。
-AOaSDukkUG8oXT-sBN074Q `with_pool_cfg(PoolCfg)`：每个站点与全局的空闲连接上限、空闲存活时间。
-oH7MXyapDhKg07FGSRQd8A `with_alpn(AlpnPolicy)`：`Http1Only`、`Auto` 或 `H2PriorKnowledge`。
-sCvfgBR45xcfQDcVxlslwA `with_max_redirect(u32)`：默认 5；设为 0 时不跟随重定向。
-sN-JLTBBtkh1ln8Q7YOwmQ `with_resolver(Resolver)`：替换默认 DNS 解析器。
-bwlUjixSG-0JQOsgR3sbEg `with_clock<C2: Clock + 'static>(Rc<C2>)`：替换空闲时间戳使用的时钟，并把构建器的时钟参数改为 `C2`；确定测试里传入模拟驱动。
-rUHknIk2y2UutYKGnCGpVw `with_tls_cfg(ClientConfig)`：使用调用方构建的 rustls 配置；构建时仍会覆盖 `alpn_protocols` 并开启流量密钥提取。
-yeM6eWq04SJH2yfZK_C4mw `with_root_cert(der)`：向默认配置追加一个 DER 信任锚。
-vOPFFDG3PSn2WJRL5hv8Uw 默认 TLS 配置的根证书集为空，HTTPS 必须显式提供信任锚或完整配置，否则握手会因无法验证服务端证书而失败。
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-sLuDxyOAugIccDgYxuusDw // system_root_li() 读平台证书库，返回 CertificateDer 列表。
-Zi37kTIf7JblhSOhVX9xXQ let mut root_li = rustls::RootCertStore::empty();
-M-TI9a0PqVZ2_JYBGR9PHw for der in system_root_li() {
-hSA3R6dS30vEhTWZIlIqiQ root_li.add(der)?;
-TdaipnGkhYR8croGMj5Ang let tls_cfg = rustls::ClientConfig::builder()
-MmN4obt2-flcEfYJdq6Zgw .with_root_certificates(root_li)
-zkpGuPrSJ5qhZ9RxRagJ9A .with_no_client_auth();
-C_Z-F5PdPAr2K4pb9nKXAw // 也可以只调用 .with_root_cert(der) 追加单个信任锚。
-X7d0n_1BUeh2qndWYPL_vg let client = hio_req::ClientBuilder::new(driver.clone())
-UnWtLS_u32wFe0Mb7cDMbA .with_timeout(std::time::Duration::from_secs(30))
-2cPeY2XwfT3ccYSfGvMHww .with_tls_cfg(tls_cfg)
-co7mJ-tUHs0GC8yu7UzePQ .build()?;
-fbTOnt4-5RQdjyuCgRvVmw let resp = client
-Q-NSBjvhHKYLIoBSELe1lA .post("https://example.com/api")
-oj2Rwv8wcT-VZNuYf8HXpw .header("accept", "application/json")
-0RpEPpdcB9aytbraWvcVKQ .body_buf(b"payload".as_slice())
-HRySxvzIG7OYdBYtYsns_w .send()
-bjV-xUabXpSLx3Gc8w-l5g .await?;
-j9puHgaNvpb1sY_XsgqlVw ```
-Bu6MoLPZQqQNqGLKNOXUyg `Client` 提供 `get`、`post`、`put`、`delete`、`head`、`patch`、`options` 与 `request(method, url)`。`RequestBuilder` 的方法都是链式的：
-Y3IP7KKaF-re_FuUYLkL8w `header(name, value)`：追加字段，名称统一转为小写。
-vA1-GryDUkCV9DkBxZVHTg `body_buf(impl IoBuf)`：复制可见前缀为内存体。
-NSrXWuZgqHFc77e73SZu1Q `body_local(LocalBuf)`：直接移交内存体，不再复制。
-wou5nLdDrIm-upkfgQYwFg `body_file(file, offset, len)`：以文件区间作为请求体。
-xqw-nBHvWs5DAniTmQV8Mg `timeout(Duration)`：覆盖本次请求期限。
-ByicxQpXfzOSj-Y4eHRiIw `json_body(&T)`：序列化为 JSON 体并设置内容类型。
-JvRf1SDp10TJ7FsPkvb9Jw `send()`：走默认管道发送。
-Ji8sWzZUBcPWDjq7RodtWQ `send_with(mid)`：在 `Client::execute` 外面再包一层中间件。
-eykR8QsIe6vWf6nacuaTqQ `into_request()`：只解析 URL 并返回 `Request`，便于自定义服务组合。
-jKSyzsrU7sJ-WonFr7_QwQ `Response` 暴露：
-ZpljllUs0tbBKLIxFc2H_Q `status()`：`StatusCode`，带 `is_success()`、`is_redirection()`、`is_client_error()`、`is_server_error()` 与 `is_informational()`。
-VB1C1kFSl-I3gITedwEemg `header(name)`：按名称查找第一个字段，大小写不敏感。
-sVQ_azEoeconDaBepq0hsA `header_li()`：按线序返回全部字段视图。
-NxSMIPG2Ws0mm9vaVS0eeg `chunk_managed()`：返回下一个 `LocalBuf` 分片，结束时返回 `None`。
-gkucM_AbzhW0ecKQLHuH_A `into_buf()`：把剩余响应体聚合到一个 `LocalBuf`。
-WhqB_QmDsqsPAm8zCF0R2A `json::<T>()`：把剩余响应体解码为 JSON。
-0_CWHTpv8vouT-MipKi_sg 请求体与状态码类型分别是 `Body`、`Method`、`StatusCode` 与 `HeaderPair`；`Method::custom` 会按 RFC 9110 的 token 语法校验自定义方法。
-Tj5meAbzO7764ebHCUpghg # 中间件
-ROHiXqHOL9NmfODaxq0X1g 中间件基于 `AsyncFn`：服务是任意 `AsyncFn(Request) -> Result<Response>`，中间件是 `AsyncFn(Request, Next<&S>) -> Result<Response>`。`pipe` 组合两者，`Middleware` 把组合结果继续包装，整条链没有动态分发。
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-2ZAi6yQ_eDd67ChnQzLTLQ use hio_req::mid::{Next, pipe};
-WCU1F1rlhzFcSOzcqSi9oQ let service = async |req| client.execute(req).await;
-lz6ExyydncLwsxV2b0hVuA let stack = pipe(service, async |req, next: Next<_>| {
-MiXKKm3AfX8XbsWnjsMRLg let resp = next.run(req).await?;
-Kk3IAvZqw8SLOVMJgkqTHw Ok(resp)
-IJkdv_E62SInrixe4Eqbqw let resp = stack(request).await?;
-j9puHgaNvpb1sY_XsgqlVw ```
-7n2G5Pryy7Q9k2ddb2l1hg 需要保存配置的中间件用 `Mid` 实现：它的 `run` 方法把内部服务作为泛型参数，因此辅助函数不必命名具体服务类型，仍然完全单态化。
-ETEmihrvtUQgbiEzIgPhvg `retry_mid(RetryCfg)`：只重试幂等方法；默认重试两次。`RetryCfg` 支持 `with_max_retry`、`with_delay` 与 `with_backoff`，内置判定覆盖 `UnexpectedEof`、连接重置、断管与超时。响应体不可重放的请求（如打开的文件）不会重试。
-HRuDXEkoAw3gMo4d3pDrXg `timeout_mid(Duration)`：单次尝试的期限，超时返回 `ReqError::Timeout`。
-e8wCc8M6F888-gv6TDM4DQ `header_mid(name, value)`：缺少该字段时注入。
--tgpHK6D32Qj9BgQSujcqQ `bearer_auth_mid(token)`：注入 `authorization: Bearer <token>`。
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-fbTOnt4-5RQdjyuCgRvVmw let resp = client
-X6MrjAGep34VGZVNpg4R4w .get("http://example.com/data")
-lAp1kko-5oGZ72QuCUXpmQ .send_with(retry_mid(RetryCfg::new().with_delay(Duration::from_millis(20))))
-bjV-xUabXpSLx3Gc8w-l5g .await?;
-j9puHgaNvpb1sY_XsgqlVw ```
-aCVnS275R-mR5LAP0m7JEg `Middleware::with` 接入原始 `AsyncFn` 中间件，`Middleware::with_mid` 接入 `Mid` 构造函数，两者可以交替链式组合。
-Z63iRv1tkkjXY4Dbd0xvGA # 线程局部默认客户端
-XhM4H7JzudGAUV4MZBYQyA `install_default_client(client)` 把一个具体客户端安装到当前线程，`clear_default_client()` 清除。之后可以直接调用自由函数，不必显式持有客户端：
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-lp6I2UPoBdlCkxd22InYFQ use hio_req::{get, post, install_default_client};
-GsjfRXhN15GFZVcCEvOk3w install_default_client(client);
-dqFH_KC7XJOvMnGHVBEpWQ let body = get("http://127.0.0.1:8080/").send().await?.into_buf().await?;
-_3o1iizSaWys-Gt2KiqQ3g let resp = post("http://127.0.0.1:8080/echo")
-rAZpDxNu3o04qkh8MLtDEA .body_buf(b"hello".as_slice())
-HRySxvzIG7OYdBYtYsns_w .send()
-bjV-xUabXpSLx3Gc8w-l5g .await?;
-j9puHgaNvpb1sY_XsgqlVw ```
-qcwrn308jVvmHRYPxanFHg 自由函数包括 `get`、`post`、`put`、`delete`、`head`、`patch`、`options` 与 `request(method, url)`，返回 `DefaultRequestBuilder`，发送后得到 `DefaultResponse`。默认槽位用 `thread_local! { LazyCell<RefCell<Option<...>>> }` 保存，未使用时不分配。
-trVx-Wv4r_FjBUrYoP_YMQ 这条便捷路径需要擦除具体驱动类型，因此每次调用装箱一个本地 future；带类型的 `Client` 与整个中间件管道保持零装箱。未安装客户端时发送返回 `ReqError::NoDefaultClient`。
-Iwd96B-vDLPy-T5-J9AKkg # 连接复用与协议协商
-0srSwWWudWQXiCq7XxHHaw HTTP/1.1 连接按站点放入 `ConnPool`。响应体完全排空且 `keep-alive` 有效时，租约用 `mark_reusable` 回池；请求头带 `Connection: close` 时即使响应声明持久连接也不回池，提前丢弃、协议错误或超时的连接直接关闭。执行器上的 1 Hz 回收钩子会清理过期空闲连接，`Client::idle_conn_cnt()`、`idle_site_cnt()` 可以观察池状态；`h2_conn_cnt`、`buf_live_block_cnt`、`buf_pool` 与 `driver` 是其余观测入口。
-TlIrQs2AvGUet8PVmWom0w HTTP/2 连接按站点保存在单核映射里，同一连接上的多个请求各自持有独立的 `H2Stream`。连接收到 `GOAWAY`、传输失败或关闭后，下一次查找会将其移除并按需新建；映射设有站点上限，超过时先淘汰不可用连接。并发流数按 RFC 9113 §5.1.2 统计在册流：本地已发 `END_STREAM` 的流仍算 half-closed，占用对端名额直到响应方向也结束。`1xx` 中间响应被丢弃且不计入并发上限，带 `END_STREAM` 的 `1xx` 与超过 8 个的 `1xx` 都按流错误重置；`te` 仅在值为 `trailers` 时转发，其余连接相关字段不上线。
-9ZSiZ9O7IpWQKBR4SHjQWQ 选择协议时：
-c4Hb4KvSvqkzS8Ktl7pFmA 明文加 `H2PriorKnowledge`：直接拆分 `TcpStream`，发送 HTTP/2 前知识。
-Jcgeo5b6ALCNfbqRAbqkNg 明文加其他策略：使用 HTTP/1.1。
-oGaiurJsSb2urV3Y5U8kwA TLS：握手后读取 ALPN；协商出 `h2` 就拆分 TLS 流进入 HTTP/2，否则使用 HTTP/1.1。
-EBnPVLHz3t0D09HndGzsnA URL 主机是 IPv4 或 IPv6 字面量时直接连接，不发起 DNS 查询；其他主机按 RFC 8305 的 Happy Eyeballs v2 处理：并行查询 AAAA 与 A，按族交错排序，每隔 250 毫秒发起下一个连接，首个成功者胜出并取消其余尝试。某一族查询失败或为空都不会拖住另一族。
-yTk4yI4MAzDdoSCAZ4t8JQ 重定向默认最多 5 跳，支持 301、302、303、307、308。303 与 301/302 的非幂等请求会转为 `GET` 并丢弃请求体，同时删掉描述该请求体的字段；307/308 保留方法与可重放的请求体，无法重放时原样返回响应。相对 `Location` 按 RFC 3986 合并，`#fragment` 这类仅片段引用保留当前路径与查询串，跨源跳转会删除 `authorization`、`cookie`、`proxy-authorization` 与旧 `host` 字段。跳数用尽时返回 `ReqError::TooManyRedirect`；把 `with_max_redirect` 设为 0 则不跟随，直接返回 `3xx` 响应。
-FUjSdWX5QRplGnSFU0CTbw # 文件布局
-QuElg1kis6HaiQ5L8gIoJg `src/client/`：客户端、构建器、请求与响应、默认客户端与协议分派。按职责拆为 `mod.rs`（客户端核心与协议分派）、`builder.rs`（客户端策略与 TLS 配置）、`h2_pool.rs`（多路复用连接表与空闲清理）、`request.rs`（请求模型与构建器）、`response.rs`（响应头与流式响应体）、`conn.rs`（传输与连接租约）、`redirect.rs`（重定向重放）、`default.rs`（线程本地默认客户端）。
-GmKluuizfwZuf9RpkOEk9g `src/mid.rs`：`AsyncFn` 中间件、`Next`、`pipe`、`Middleware` 与重试、超时、头部注入。
-o1buqBZ-KHGIJxdmGiAXsg `src/auth.rs`：URL 解析与 24 字节内联 authority。
-94TDHPNwIcW0kYa8LlyZmw `src/pool/`：按站点和总量控制的空闲连接池与回收钩子，分为 `mod.rs`（策略）、`inner.rs`（站点表与 LRU 堆）、`lease.rs`（池句柄与租约）、`reclaim.rs`（回收钩子）。
-mecJJ9CWbSsaJ-4IWlz5ag `src/h1/`：HTTP/1.1 报文扫描、头部解析、分块解码与请求编码，分为 `scan.rs`、`head.rs`、`conn.rs`、`encode.rs`。
-QCgcGZ6PG91sWUKTgalcug `src/hpack/`：RFC 7541 静态表、规范 Huffman 编解码与 4 KB 动态表，分为 `huffman.rs`、`table.rs`、`codec.rs`。
-OC3ypLF1ySrlNlIXkXUXfg `src/h2/`：RFC 9113 帧编解码、双向流量控制、流状态机与连接入口，分为 `frame.rs`、`head.rs`、`state.rs`、`proto.rs`、`pump.rs`、`conn.rs`、`stream.rs`。
-qIpy42UjsMHx_cOEH2ZINg `src/error.rs`：统一的 `ReqError`，依赖错误透明转发。
-YoBLm32RMjcDvXvoKG2Z3g `tests/client.rs`：HTTP/1.1、HTTP/2、文件上传、重定向、JSON、中间件、默认客户端与 TLS 端到端用例。
-_YABpjmXEFlK2nFMUzVzAg `tests/h1.rs`：HTTP/1.1 报文扫描与头部解析用例。
-qnMNgItrvnZbulFiW5em9g `tests/h2.rs`：HPACK 编解码、帧状态机、流量控制、取消与唤醒回归用例。
-HYLvf4AHVPbq3O27JuiiJA `tests/pool.rs`：连接池租约、站点上限与回收用例。
-HxQdjjOqlU8TXYG2mHQllg `tests/miri_mem.rs`：取消、半包重试、百流取消、回收归零与千连接密度审计。
--HuqRz9hpjSPBXRYoDRO-Q # 测试
-IvYB-8GN3Em4pXgppeN0-w ```sh
-kIyBcBidHA-3LUzMll6P4Q ./test.sh
-7XOKjDY-Pa3q3tKcSBQUig cargo nextest run -p hio_req --all-features
-xUM43FbvTCgc87FwUcPD7g ./tool/miriTest.js -p hio_req
-j9puHgaNvpb1sY_XsgqlVw ```
-aGxR0INUpUQhtGo2ezFlnw `tests/miri_mem.rs` 的模拟部分在 Miri 的 Tree Borrows 与严格来源检查下运行；真实回环部分在 Linux 与 macOS 上建立一千条保活连接，打印 `ktls_cnt`、`user_tls_size`、`rss_delta_kb` 与 `kb_per_conn`，并校验描述符数量回到起点。Linux 启用 `ktls` 且内核已加载 `tls` 模块时，`ktls_cnt` 应为 1000、`user_tls_size` 应为 0；否则退回用户态 TLS，每连接占用低于 2 KB。
-GNakZMKWONZNsIWmoFjxLQ # 性能评测明细
-CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }
-@README.md/en/G6JjYpWSXlSZ5NknRPss5Q
-qCF4JFP7sb6ieS-XUIYX6g # hio_req
-3aMOUs5ecXQElTrInSVJWw Thread-local HTTP client for hio.
-_5UidkUP_NFGXxi15K5zqA It places URL and connection pool, HTTP/1.1 messages, HTTP/2 multiplexing, HPACK, DNS, TLS, and JSON in the same layer, yet each component remains independent: every connection belongs to a single core, state is managed by `Rc`, `RefCell`, and `Cell`, and the hot path is free of locks and atomic operations.
-h3pSoDsbdGBpoGk7EuKaxw Upper layers can write `get`, `post`, and `.await` just like common clients, while the underlying layer still reuses single-core connection pools and multiplexed connections; middleware is composed with Rust 2024's `AsyncFn`, the entire chain is monomorphized at compile time, and no `Box<dyn ...>` is produced.
-hSPAURM6WzjoR7hZLeSyMA # Performance Benchmark
-Gg9tu7ev0fmbvOYk-7djzg ${ ./bench.md }
-_80e2-l1a72VuFQgP6SQvA # Core Features
-_EaIe-jyblm1AvMBcMXOjg Single-core lock-free: connection pools, flow tables, and flow windows are all modeled around thread ownership and never shared across cores.
-ImVFwaqH0BrhGOHfT7eHRg Connection reuse: idle HTTP/1.1 connections are reclaimed per site and automatically returned to the pool after `keep-alive` responses are drained; HTTP/2 connections persist per site and are reused.
--evfDKb65KED0DgWphKMEA Automatic protocol negotiation: TLS offers `h2` and `http/1.1` per `AlpnPolicy`, and after the handshake, `alpn_protocol` selects multiplexed or message-based connections; cleartext can use HTTP/2 prior knowledge directly.
-CrWdsg7q2dpZZuNzjdEweQ Zero-copy upload: `.body_file(file, offset, len)` uses `send_file` on cleartext or kernel-offloaded connections; on userspace TLS it automatically falls back to encrypted read/write, never bypassing record protection.
-wfqo5g0D3jLSi7hRQSqnag Zero-copy receive: HTTP/2's `chunk_managed` returns pooled frame blocks directly; HTTP/1.1 copies once from the connection read window and immediately returns it.
-Bc7StEqSdK-avB1VtJB6LQ Monomorphized middleware: `AsyncFn`, `Next`, `pipe`, and `Middleware` form a zero-boxing pipeline; retry, timeout, and auth headers are all inlined at compile time.
-UF7_SmuPxC2W37-0aqxgDg Strict message hardening: request-smuggling risks such as conflicting `Content-Length`, coexisting `Transfer-Encoding` and `Content-Length`, and obs-fold are all rejected.
-vFqFjYpRqlKZCz2iG3G2qA Optional JSON: `sonic-rs` is pulled in only when the `json` feature is enabled; the default build has no JSON dependency.
-BXoO_HU2cZBOVow1rNM8zA # Usage and Interface
-hygCOmJT-hUzVOrGC7mBuQ The following example corresponds to `examples/req_basic.rs`, which spins up a keep-alive server on a deterministic simulated backend and demonstrates, in sequence, the retry middleware, auth-header middleware, thread-local `get`/`post`, and `into_buf`.
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-ntYngUx5kUXnOz0w-k8aOw //! An HTTP/1.1 demo running on a deterministic simulated backend.
-wyQSqFVY7jwfve0sijlm8Q //! The program first starts an in-process keep-alive server, deliberately truncates the first response so the retry middleware has work to do,
-lB8kcEofaBbmK-h5GRa-gg //! then sends requests via the typed client and thread-local convenience functions respectively.
-2G3glL6wkw9OphQYQhW2ZA //! No real sockets are touched at any point, so it completes instantly on any platform.
-nSw0a2_7JpcPIFsYnAIvMg use std::{
-iokK0iyZscxufA2rDXofaQ cell::Cell,
-I72FZXh9XnUOFJ2ZHrGOqw io::{Error as IoError, ErrorKind, Result as IoResult},
-p-dGpr07xluaHpnWa2bl-A net::Ipv4Addr,
-9q9lyw7kcFMj8oaLiN8yyg rc::Rc,
-BxWm2z2W00EKLWbtHXRo0w time::Duration,
-cjGUQJUoWxlveMmj2oWO4g use hio_buf::{LocalBuf, LocalBufMut, WriteRentExt};
-4awc_YUiJ16zvM1g9sv7MA use hio_exec::{Executor, spawn_local};
-nk3uJE6pthciaNUV4EfdXQ use hio_mock::MockDriver;
--UThzDcMXYxPvgM541s60Q use hio_net::NetCore;
--ka1wKtscDWedSHxdLhvng use hio_req::mid::{RetryCfg, bearer_auth_mid, header_mid, retry_mid};
-PTys7bbDaEvzi3bjFUQQ9w use hio_req::{ClientBuilder, get, install_default_client, post};
-K7o31mZzjzaPaQcISoTAog use hio_tcp::TcpListener;
-4_vCBJA_-qzZda6-Jfd9TQ use hio_trait::{AsyncReadRent, AsyncWriteRent, Clock, DriverCfg};
-AP3zCrnH8RASewqQsn0FjQ /// Maximum number of bytes the demo server reads in a single call.
-4_StdE6KUCXlfhLXG_IA9w const READ_CHUNK: usize = 4096;
-1o6qYpUlvFQPAn9Agoy66Q /// Response body returned by the server after a healthy connection.
-b2vcPtHnpbfsYZtzxDZl3Q const BODY: &[u8] = b"hello from hio_req";
-53yoarXKcgMFjPUtlkeeYw fn main() {
-9rv5CYSB_OxyhOy9kuye6w let (driver, _wake) = MockDriver::new(&DriverCfg::new()).expect("mock driver");
-QYMQB-P1YiWjXkRjTYt91g let core = NetCore::new(Rc::clone(&driver));
-_xmyv2sKB1f6qT4W9CtCdw let exec = Executor::with_driver_clock(Rc::clone(&driver));
-gY4eJf85b8OwAa2kMxxM_w exec.block_on(async move {
-VEwtyWevBkA102YFo_bOdQ let listener = TcpListener::bind(core.clone(), (Ipv4Addr::LOCALHOST, 0)).expect("bind");
-soswVrtxtGSDfZeoKFGNvQ let addr = listener.local_addr().expect("listener address");
-SrY0CP-nNbhmYAcY_G_ZBA let first = Rc::new(Cell::new(true));
-ygmO53r-HKUZ18k3d6OYcg let _server = spawn_local(async move {
-BJx_PDIHhT35WYV1u_-KnQ loop {
-i787jd6LWYhpmNkwTXD1pQ let Ok((stream, _peer)) = listener.accept().await else {
-MzWDXwhqWhUBE2fNQhDZDw return;
-H7mD488PuH5YJpqNVrmRQw let flag = Rc::clone(&first);
-Ba6EC2JDl8jmLwOvf2thXw drop(spawn_local(serve(stream, flag)));
-x4cO74gYBTBr--O-TcWzUQ let client = ClientBuilder::new(Rc::clone(&driver))
-fsWYSxD-dbrGFLP4LJ4_EA .with_clock(Rc::clone(&driver))
-c_1O8mR-Fi4pVQXQPRJs4w .build()
-WXShQN24fCKGVjsvZ0xtCw .expect("client");
-vNuhloSMhv0bQKYETIl2xQ let url = format!("http://127.0.0.1:{}/demo", addr.port());
-mtpjQwTOasW-TXPF9rZgNA // The first request encounters a truncated response; the retry middleware opens a new connection and succeeds.
-fbTOnt4-5RQdjyuCgRvVmw let resp = client
-HFAIuSab63vnEm24vjO6nQ .get(url.clone())
-ALdI75-WRIUNcuSavxGYbg .send_with(retry_mid(
-msJWNlLIiprwS5KA6xgE9A RetryCfg::new().with_delay(Duration::from_millis(1)),
-H0k-4hG7ND0b8E19Bdb10Q .await
-B4pzjOHYzlnsAOwAQHGxVg .expect("retried request");
-aUJ53gupvMT97qnEvF367Q println!("retry status: {}", resp.status());
-JvmcvvzJDalxQhRVziObnQ let body = resp.into_buf().await.expect("retry body");
-CvgpLyaeKiyiq-vwKlUQKQ println!("retry body: {}", String::from_utf8_lossy(body.as_slice()));
-8jio0VX7tL5hw-8gMWp-iQ // The header middleware injects a field into ordinary requests.
-fbTOnt4-5RQdjyuCgRvVmw let resp = client
-HFAIuSab63vnEm24vjO6nQ .get(url.clone())
-T3iQ2XpTbSqSdFCiy5whgA .send_with(bearer_auth_mid("demo-token"))
-H0k-4hG7ND0b8E19Bdb10Q .await
-0D_PB3deZ2u6Xhh-RDp4dw .expect("header middleware");
-fDTIDoagaHNr5MzQcixAbA let body = resp.into_buf().await.expect("header body");
-JAhQMl7IbYy0wFc1BGGIjw println!("header body: {}", String::from_utf8_lossy(body.as_slice()));
-UBi-YSJMz4Xl3zEdjOtOJg // The convenience path uses the thread-local default client.
-GsjfRXhN15GFZVcCEvOk3w install_default_client(client);
-JCvr2qvxIkXcDDqUsflZag let body = get(url.clone())
-8Pvzo4_4X9tu9ph1IPzfAg .header("x-demo", "convenience")
-HRySxvzIG7OYdBYtYsns_w .send()
-H0k-4hG7ND0b8E19Bdb10Q .await
-kpNw18PAGmgbvdeJLwrfcQ .expect("default get")
-v6FlEm8UQwnyfoelgKtDOA .into_buf()
-SmYtL2FYAvjEJaKksLCbzw .expect("default body");
-cd1koXXcYIWb30MEBm9K-w println!("default get: {}", String::from_utf8_lossy(body.as_slice()));
-mflBAUfVMx7y0ZwmTmKxjA let body = post(url)
-0RpEPpdcB9aytbraWvcVKQ .body_buf(b"payload".as_slice())
-HRySxvzIG7OYdBYtYsns_w .send()
-H0k-4hG7ND0b8E19Bdb10Q .await
-ON5_kPhKi2eSE2ZQ_0OVOw .expect("default post")
-v6FlEm8UQwnyfoelgKtDOA .into_buf()
-s2Ti_jU3W_jd7vcLl_r9dw .expect("default post body");
-O6PZif9k4K7zH3XMcqOUHg println!("default post: {}", String::from_utf8_lossy(body.as_slice()));
-P22C2tsP9DTWQnSWAQy6LA // Middleware constructors are just plain values; this line only shows that header helper values can be constructed without holding a client.
-BV-cH-cL7hGf7pPTFQSuVw let _mid = header_mid("x-example", "value");
-1OfRBnAv93t07BOd0L-IGg /// Continue reading more bytes into `buf`; returns `false` when input is exhausted.
-pMVIDkALqBiqsy4BJGxsdg async fn fill<S: AsyncReadRent>(stream: &mut S, buf: &mut Vec<u8>) -> bool {
-6TThxfWiaQHVa-kzC8k_Ig let chunk = LocalBufMut::with_cap(READ_CHUNK);
-3IWlShcdJRhMGXXqlhOXxw let (res, chunk) = stream.read(chunk).await;
-X0Fq2wUesXEyQ-8JWeKF8w match res {
-NX3Cap38uOIlcGstcgEh9A Ok(0) => false,
-y2-y7D86cbWz-ffHu9DkJw Ok(cnt) => {
-Z4-JsVm6xEjBaSlRnPvVoQ buf.extend_from_slice(&chunk.as_slice()[..cnt]);
-JtLSkl93x854fY8uFO98ug true
-oKadJQ258DBgUWStVeR8Ig Err(_) => false,
-lOWbZPBIejXNKvbe9a8DVw /// Read one request header and return its length.
-JbKCxcFZUpzyCv8u8UILpg async fn read_head<S: AsyncReadRent>(stream: &mut S, buf: &mut Vec<u8>) -> IoResult<usize> {
-BJx_PDIHhT35WYV1u_-KnQ loop {
-vyHLLiteEa__wbzAaenLvw if let Some(pos) = buf.windows(4).position(|win| win == b"\r\n\r\n") {
-Upep5WyxCVqDPbOuVvtiGQ return Ok(pos + 4);
-RRErKRyJ0kQtw3SBG8ncyQ if !fill(stream, buf).await {
-gIAygTuiQNtrduKgIdM3rw return Err(IoError::from(ErrorKind::UnexpectedEof));
-umFEssCrev4DSBOjCCbakg /// Service keep-alive requests; the first response is intentionally truncated.
-8CLhKTeqy6gzVVu5O99-vA async fn serve<S: AsyncReadRent + AsyncWriteRent>(mut stream: S, first: Rc<Cell<bool>>) {
-X4pJ4atx7HZhL9yFde4dYQ let mut buf = Vec::new();
-BJx_PDIHhT35WYV1u_-KnQ loop {
-n7Dx-piytuwod1S3pq7hVw let Ok(head_end) = read_head(&mut stream, &mut buf).await else {
-MzWDXwhqWhUBE2fNQhDZDw return;
-IF-nIawbH7nHLllHMkavUQ buf.drain(..head_end);
-Xe_II2Mxwk71IGAdhnJKTA if first.replace(false) {
-MLUgIbp3-_c6hvBPbloMoA let _ = stream
-_uV-wUNMLcsqF-ghiNj2kA .write_all(LocalBuf::from_static(b"HTTP/1.1 200 OK\r\nContent-Len"))
-sWR13uaev6ryVgOdGcZ_-g .await;
-MzWDXwhqWhUBE2fNQhDZDw return;
-wVOIdi08xuTgdXNyRvbs8g let mut out = format!(
-MlUBbnpo_ycdrMrB2dXYOg "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nX-Demo: yes\r\n\r\n",
-hrecEw1EguPDD2zoxMIl1A BODY.len()
-U_XvOQAx7ugN-cxswJl1Xg .into_bytes();
-LEJLGAfiOXk9D73DYQ9-6Q out.extend_from_slice(BODY);
-RJbOqxg7Nn9_ycgE52LrTw if stream
-Qwhq4y6_xFiO9ABI42WsDA .write_all(LocalBuf::copy_from_slice(&out))
-H0k-4hG7ND0b8E19Bdb10Q .await
-6gGu4NZ9Nr56RjNFUgNliA .is_err()
-MzWDXwhqWhUBE2fNQhDZDw return;
-nNfAkqFHY5hYmOnOIbqR7g let _ = stream.flush().await;
-j9puHgaNvpb1sY_XsgqlVw ```
-CKU7q6XlSFSJfryah5zwWg # Feature Gates
-DmGKQEoLIJRrPjs2WwBXJw No optional dependencies are enabled by default.
-t1beK2NFox2yHNBHEBaP8A `json`: enables `sonic-rs` codec, adds `.json_body()`, `Response::json()`, and `DefaultResponse::json()`.
-jFmwQ8aEL_k0AI8AicxPkA `tls`: enables `hio_tls` and `rustls`, adding HTTPS, ALPN negotiation, `ClientBuilder::with_tls_cfg`, and `with_root_cert`.
-E6Jra8Pyjiflu2ixv0b7Gw kTLS has no standalone `hio_req` feature; it is governed by `hio_tls/ktls` in the dependency graph. `Client::ktls_conn_cnt()` and `user_tls_size()` report the offload status of idle connections.
-KEqUlh4qANPkJXPz2IDzHA Enable as needed in the dependency section of `Cargo.toml`, e.g. enabling both JSON and TLS: `features = ["json", "tls"]`.
-8gRamIIg3sLKdsvqdjW6qQ # Client
-we04m4kpUTBqotHEl7JP7g `ClientBuilder::new(driver)` takes a driver; building yields a cloneable `Client`. Cloning only increments the reference count once; all handles share the connection pool, resolver, and TLS configuration.
-CJmnjtECVGv7JMBI1yLJ9A The clock in `Client<D, C = SystemClock>` and `ClientBuilder<D, C = SystemClock>` is a generic parameter that defaults to the system clock.
-wzWTSue0HQKfGxHaFUGI-w Common configuration:
-MA5Z0T1l_yP34798iyOXBQ `with_timeout(Duration)`: default deadline for the entire request; `.timeout()` can override per request.
-AOaSDukkUG8oXT-sBN074Q `with_pool_cfg(PoolCfg)`: per-site and global idle connection limits and idle lifetime.
-oH7MXyapDhKg07FGSRQd8A `with_alpn(AlpnPolicy)`: `Http1Only`, `Auto`, or `H2PriorKnowledge`.
-sCvfgBR45xcfQDcVxlslwA `with_max_redirect(u32)`: default is 5; set to 0 to not follow redirects.
-sN-JLTBBtkh1ln8Q7YOwmQ `with_resolver(Resolver)`: replaces the default DNS resolver.
-bwlUjixSG-0JQOsgR3sbEg `with_clock<C2: Clock + 'static>(Rc<C2>)`: replaces the clock used for idle timestamps and changes the builder's clock parameter to `C2`; in deterministic tests, pass a mock driver.
-rUHknIk2y2UutYKGnCGpVw `with_tls_cfg(ClientConfig)`: uses a rustls config built by the caller; the builder still overrides `alpn_protocols` and enables traffic-key extraction.
-yeM6eWq04SJH2yfZK_C4mw `with_root_cert(der)`: appends a DER trust anchor to the default configuration.
-vOPFFDG3PSn2WJRL5hv8Uw The default TLS configuration has an empty root certificate set; HTTPS requires explicitly providing trust anchors or a full configuration, otherwise the handshake will fail due to inability to verify the server certificate.
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-sLuDxyOAugIccDgYxuusDw // system_root_li() reads the platform certificate store and returns a list of CertificateDer.
-Zi37kTIf7JblhSOhVX9xXQ let mut root_li = rustls::RootCertStore::empty();
-M-TI9a0PqVZ2_JYBGR9PHw for der in system_root_li() {
-hSA3R6dS30vEhTWZIlIqiQ root_li.add(der)?;
-TdaipnGkhYR8croGMj5Ang let tls_cfg = rustls::ClientConfig::builder()
-MmN4obt2-flcEfYJdq6Zgw .with_root_certificates(root_li)
-zkpGuPrSJ5qhZ9RxRagJ9A .with_no_client_auth();
-C_Z-F5PdPAr2K4pb9nKXAw // You can also just call .with_root_cert(der) to append a single trust anchor.
-X7d0n_1BUeh2qndWYPL_vg let client = hio_req::ClientBuilder::new(driver.clone())
-UnWtLS_u32wFe0Mb7cDMbA .with_timeout(std::time::Duration::from_secs(30))
-2cPeY2XwfT3ccYSfGvMHww .with_tls_cfg(tls_cfg)
-co7mJ-tUHs0GC8yu7UzePQ .build()?;
-fbTOnt4-5RQdjyuCgRvVmw let resp = client
-Q-NSBjvhHKYLIoBSELe1lA .post("https://example.com/api")
-oj2Rwv8wcT-VZNuYf8HXpw .header("accept", "application/json")
-0RpEPpdcB9aytbraWvcVKQ .body_buf(b"payload".as_slice())
-HRySxvzIG7OYdBYtYsns_w .send()
-bjV-xUabXpSLx3Gc8w-l5g .await?;
-j9puHgaNvpb1sY_XsgqlVw ```
-Bu6MoLPZQqQNqGLKNOXUyg `Client` provides `get`, `post`, `put`, `delete`, `head`, `patch`, `options`, and `request(method, url)`. All `RequestBuilder` methods are chainable:
-Y3IP7KKaF-re_FuUYLkL8w `header(name, value)`: appends a field; the name is normalized to lowercase.
-vA1-GryDUkCV9DkBxZVHTg `body_buf(impl IoBuf)`: copies the visible prefix into an in-memory body.
-NSrXWuZgqHFc77e73SZu1Q `body_local(LocalBuf)`: transfers the in-memory body directly without copying.
-wou5nLdDrIm-upkfgQYwFg `body_file(file, offset, len)`: uses a file range as the request body.
-xqw-nBHvWs5DAniTmQV8Mg `timeout(Duration)`: overrides the deadline for this request.
-ByicxQpXfzOSj-Y4eHRiIw `json_body(&T)`: serializes to a JSON body and sets the content type.
-JvRf1SDp10TJ7FsPkvb9Jw `send()`: sends through the default pipeline.
-Ji8sWzZUBcPWDjq7RodtWQ `send_with(mid)`: wraps an additional layer of middleware outside `Client::execute`.
-eykR8QsIe6vWf6nacuaTqQ `into_request()`: only parses the URL and returns a `Request`, convenient for custom service composition.
-jKSyzsrU7sJ-WonFr7_QwQ `Response` exposes:
-ZpljllUs0tbBKLIxFc2H_Q `status()`: returns a `StatusCode` with `is_success()`, `is_redirection()`, `is_client_error()`, `is_server_error()`, and `is_informational()`.
-VB1C1kFSl-I3gITedwEemg `header(name)`: looks up the first field by name, case-insensitive.
-sVQ_azEoeconDaBepq0hsA `header_li()`: returns all field views in wire order.
-NxSMIPG2Ws0mm9vaVS0eeg `chunk_managed()`: returns the next `LocalBuf` chunk; returns `None` when done.
-gkucM_AbzhW0ecKQLHuH_A `into_buf()`: aggregates the remaining response body into a single `LocalBuf`.
-WhqB_QmDsqsPAm8zCF0R2A `json::<T>()`: decodes the remaining response body as JSON.
-0_CWHTpv8vouT-MipKi_sg The request body and status code types are `Body`, `Method`, `StatusCode`, and `HeaderPair` respectively; `Method::custom` validates custom methods against RFC 9110 token syntax.
-Tj5meAbzO7764ebHCUpghg # Middleware
-ROHiXqHOL9NmfODaxq0X1g Middleware is built on `AsyncFn`: a service is any `AsyncFn(Request) -> Result<Response>`, and middleware is `AsyncFn(Request, Next<&S>) -> Result<Response>`. `pipe` composes the two, and `Middleware` further wraps the composition; the entire chain has no dynamic dispatch.
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-2ZAi6yQ_eDd67ChnQzLTLQ use hio_req::mid::{Next, pipe};
-WCU1F1rlhzFcSOzcqSi9oQ let service = async |req| client.execute(req).await;
-lz6ExyydncLwsxV2b0hVuA let stack = pipe(service, async |req, next: Next<_>| {
-MiXKKm3AfX8XbsWnjsMRLg let resp = next.run(req).await?;
-Kk3IAvZqw8SLOVMJgkqTHw Ok(resp)
-IJkdv_E62SInrixe4Eqbqw let resp = stack(request).await?;
-j9puHgaNvpb1sY_XsgqlVw ```
-7n2G5Pryy7Q9k2ddb2l1hg Middleware that needs to store configuration is implemented with `Mid`: its `run` method takes the inner service as a generic parameter, so helper functions need not name a concrete service type and remain fully monomorphized.
-ETEmihrvtUQgbiEzIgPhvg `retry_mid(RetryCfg)`: retries only idempotent methods; the default is two retries. `RetryCfg` supports `with_max_retry`, `with_delay`, and `with_backoff`; the built-in predicate covers `UnexpectedEof`, connection reset, broken pipe, and timeout. Requests whose response body is not replayable (e.g., an opened file) are not retried.
-HRuDXEkoAw3gMo4d3pDrXg `timeout_mid(Duration)`: deadline for a single attempt; returns `ReqError::Timeout` on expiry.
-e8wCc8M6F888-gv6TDM4DQ `header_mid(name, value)`: injects the field when it is missing.
--tgpHK6D32Qj9BgQSujcqQ `bearer_auth_mid(token)`: injects `authorization: Bearer <token>`.
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-fbTOnt4-5RQdjyuCgRvVmw let resp = client
-X6MrjAGep34VGZVNpg4R4w .get("http://example.com/data")
-lAp1kko-5oGZ72QuCUXpmQ .send_with(retry_mid(RetryCfg::new().with_delay(Duration::from_millis(20))))
-bjV-xUabXpSLx3Gc8w-l5g .await?;
-j9puHgaNvpb1sY_XsgqlVw ```
-aCVnS275R-mR5LAP0m7JEg `Middleware::with` accepts a raw `AsyncFn` middleware; `Middleware::with_mid` accepts a `Mid` constructor; the two can be chained alternately.
-Z63iRv1tkkjXY4Dbd0xvGA # Thread-Local Default Client
-XhM4H7JzudGAUV4MZBYQyA `install_default_client(client)` installs a concrete client onto the current thread; `clear_default_client()` removes it. Afterward, free functions can be called directly without explicitly holding a client:
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-lp6I2UPoBdlCkxd22InYFQ use hio_req::{get, post, install_default_client};
-GsjfRXhN15GFZVcCEvOk3w install_default_client(client);
-dqFH_KC7XJOvMnGHVBEpWQ let body = get("http://127.0.0.1:8080/").send().await?.into_buf().await?;
-_3o1iizSaWys-Gt2KiqQ3g let resp = post("http://127.0.0.1:8080/echo")
-rAZpDxNu3o04qkh8MLtDEA .body_buf(b"hello".as_slice())
-HRySxvzIG7OYdBYtYsns_w .send()
-bjV-xUabXpSLx3Gc8w-l5g .await?;
-j9puHgaNvpb1sY_XsgqlVw ```
-qcwrn308jVvmHRYPxanFHg Free functions include `get`, `post`, `put`, `delete`, `head`, `patch`, `options`, and `request(method, url)`, which return a `DefaultRequestBuilder`; after sending, you obtain a `DefaultResponse`. The default slot is stored in `thread_local! { LazyCell<RefCell<Option<...>>> }`, so no allocation occurs until it is first used.
-trVx-Wv4r_FjBUrYoP_YMQ This convenience path must erase the concrete driver type, so each call boxes a local future; the typed `Client` and the entire middleware pipeline remain zero-boxing. Sending without an installed client returns `ReqError::NoDefaultClient`.
-Iwd96B-vDLPy-T5-J9AKkg # Connection Reuse and Protocol Negotiation
-0srSwWWudWQXiCq7XxHHaw HTTP/1.1 connections are pooled per site in `ConnPool`. When the response body is fully drained and `keep-alive` is in effect, the lease returns to the pool via `mark_reusable`; if the request carries `Connection: close`, the connection is not pooled even when the response declares persistent, and connections that were dropped early, hit a protocol error, or timed out are closed outright. A 1 Hz reclamation hook on the executor sweeps expired idle connections; `Client::idle_conn_cnt()` and `idle_site_cnt()` expose pool state, while `h2_conn_cnt`, `buf_live_block_cnt`, `buf_pool`, and `driver` are the remaining observability entry points.
-TlIrQs2AvGUet8PVmWom0w HTTP/2 connections are kept per site in a single-core map, and multiple requests on the same connection each hold their own `H2Stream`. After a connection receives `GOAWAY`, fails at the transport level, or closes, the next lookup removes it and creates a new one on demand; the map has a per-site cap, and when exceeded, unusable connections are evicted first. Concurrent stream counts track registered streams per RFC 9113 §5.1.2: a stream that has locally sent `END_STREAM` still counts as half-closed, occupying a peer slot until the response direction also ends. `1xx` interim responses are discarded and do not count toward the concurrency limit; a `1xx` with `END_STREAM`, or more than 8 `1xx` responses, resets the stream with a stream error; `te` is forwarded only when its value is `trailers`, and other connection-related fields are not sent on the wire.
-9ZSiZ9O7IpWQKBR4SHjQWQ Protocol selection:
-c4Hb4KvSvqkzS8Ktl7pFmA Cleartext with `H2PriorKnowledge`: splits the `TcpStream` directly and sends HTTP/2 prior knowledge.
-Jcgeo5b6ALCNfbqRAbqkNg Cleartext with other policies: uses HTTP/1.1.
-oGaiurJsSb2urV3Y5U8kwA TLS: after the handshake, reads ALPN; if `h2` is negotiated, splits the TLS stream into HTTP/2, otherwise uses HTTP/1.1.
-EBnPVLHz3t0D09HndGzsnA When the URL host is an IPv4 or IPv6 literal, connect directly without issuing a DNS query; other hosts are resolved via RFC 8305 Happy Eyeballs v2: query AAAA and A in parallel, interleave by family, initiate the next connection every 250 ms, and the first success wins while cancelling remaining attempts. A failed or empty query in one family does not block the other.
-yTk4yI4MAzDdoSCAZ4t8JQ Redirects follow at most 5 hops by default, supporting 301, 302, 303, 307, and 308. Non-idempotent requests on 303 and 301/302 are converted to `GET` with the body discarded, and fields describing that body are removed; 307/308 preserve the method and replayable body, returning the response as-is when replay is not possible. Relative `Location` values are resolved per RFC 3986; fragment-only references like `#fragment` retain the current path and query; cross-origin redirects strip `authorization`, `cookie`, `proxy-authorization`, and the stale `host` field. When the hop count is exhausted, `ReqError::TooManyRedirect` is returned; setting `with_max_redirect` to 0 disables following and returns the `3xx` response directly.
-FUjSdWX5QRplGnSFU0CTbw # File Layout
-QuElg1kis6HaiQ5L8gIoJg `src/client/`: client, builder, request and response, default client, and protocol dispatch. Split by responsibility into `mod.rs` (client core and protocol dispatch), `builder.rs` (client policy and TLS configuration), `h2_pool.rs` (multiplexed connection table and idle cleanup), `request.rs` (request model and builder), `response.rs` (response headers and streaming response body), `conn.rs` (transport and connection lease), `redirect.rs` (redirect replay), and `default.rs` (thread-local default client).
-GmKluuizfwZuf9RpkOEk9g `src/mid.rs`: `AsyncFn` middleware, `Next`, `pipe`, `Middleware`, and retry, timeout, and header injection.
-o1buqBZ-KHGIJxdmGiAXsg `src/auth.rs`: URL parsing and 24-byte inline authority.
-94TDHPNwIcW0kYa8LlyZmw `src/pool/`: idle connection pool with per-site and total limits, plus reclamation hooks; split into `mod.rs` (policy), `inner.rs` (site table and LRU heap), `lease.rs` (pool handle and lease), and `reclaim.rs` (reclamation hooks).
-mecJJ9CWbSsaJ-4IWlz5ag `src/h1/`: HTTP/1.1 message scanning, header parsing, chunked decoding, and request encoding; split into `scan.rs`, `head.rs`, `conn.rs`, and `encode.rs`.
-QCgcGZ6PG91sWUKTgalcug `src/hpack/`: RFC 7541 static table, canonical Huffman encoding/decoding, and 4 KB dynamic table; split into `huffman.rs`, `table.rs`, and `codec.rs`.
-OC3ypLF1ySrlNlIXkXUXfg `src/h2/`: RFC 9113 frame encoding/decoding, bidirectional flow control, stream state machine, and connection entry point; split into `frame.rs`, `head.rs`, `state.rs`, `proto.rs`, `pump.rs`, `conn.rs`, and `stream.rs`.
-qIpy42UjsMHx_cOEH2ZINg `src/error.rs`: unified `ReqError` with transparent forwarding of dependency errors.
-YoBLm32RMjcDvXvoKG2Z3g `tests/client.rs`: end-to-end cases for HTTP/1.1, HTTP/2, file upload, redirects, JSON, middleware, default client, and TLS.
-_YABpjmXEFlK2nFMUzVzAg `tests/h1.rs`: HTTP/1.1 message-scanning and header-parsing test cases.
-qnMNgItrvnZbulFiW5em9g `tests/h2.rs`: HPACK codec, frame state machine, flow control, cancellation, and wakeup regression cases.
-HYLvf4AHVPbq3O27JuiiJA `tests/pool.rs`: connection-pool lease, site-limit, and reclamation test cases.
-HxQdjjOqlU8TXYG2mHQllg `tests/miri_mem.rs`: cancellation, partial-packet retry, hundred-stream cancellation, reclaim-to-zero, and thousand-connection density audit.
--HuqRz9hpjSPBXRYoDRO-Q # Testing
-IvYB-8GN3Em4pXgppeN0-w ```sh
-kIyBcBidHA-3LUzMll6P4Q ./test.sh
-7XOKjDY-Pa3q3tKcSBQUig cargo nextest run -p hio_req --all-features
-xUM43FbvTCgc87FwUcPD7g ./tool/miriTest.js -p hio_req
-j9puHgaNvpb1sY_XsgqlVw ```
-aGxR0INUpUQhtGo2ezFlnw The simulated portion of `tests/miri_mem.rs` runs under Miri with Tree Borrows and strict provenance checks; the real loopback portion establishes one thousand keep-alive connections on Linux and macOS, prints `ktls_cnt`, `user_tls_size`, `rss_delta_kb`, and `kb_per_conn`, and verifies that descriptor count returns to the starting point. When Linux has `ktls` enabled and the kernel `tls` module is loaded, `ktls_cnt` should be 1000 and `user_tls_size` should be 0; otherwise it falls back to userspace TLS with per-connection overhead under 2 KB.
-GNakZMKWONZNsIWmoFjxLQ # Performance Benchmark Details
-CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }
-$G3X0HiWKYL0jL_FLG_p5MQ
-G5t-D9bCk8h6OmdpO20tlQ hio_req 覆盖 4 个可对比场景，几何平均加速比 ×1。
-44rG6Wrdo9Q3q0zo0DfR0Q ![hio_req 相对各竞品的几何平均加速比](https://x-0.kdns.fr/BwuFPRy85MD7ddOb57kcqEwoFd59hxZQ9LhpK8vDtso)
-UEwryT-uxAqeTz14rGVIcw | 竞品 | 场景数 | 几何平均加速比 |
-X0062D0K0S4aXvm1Db34tg | hyper | 4 | 1 |
-JgfgoG20d3w0k0bXrO72Mw | reqwest | 3 | 0.9 |
-5GLvxNU3BNYm7UD4al2bqA 大于 1 表示 hio 更快。
-@bench.md/en/G3X0HiWKYL0jL_FLG_p5MQ
-G5t-D9bCk8h6OmdpO20tlQ hio_req covers 4 comparable scenarios with a geometric mean speedup of ×1.
-44rG6Wrdo9Q3q0zo0DfR0Q ![Geometric mean speedup of hio_req relative to each competitor](https://x-0.kdns.fr/BwuFPRy85MD7ddOb57kcqEwoFd59hxZQ9LhpK8vDtso)
-UEwryT-uxAqeTz14rGVIcw | Competitor | # of Scenarios | Geometric Mean Speedup |
-X0062D0K0S4aXvm1Db34tg | hyper | 4 | 1 |
-JgfgoG20d3w0k0bXrO72Mw | reqwest | 3 | 0.9 |
-5GLvxNU3BNYm7UD4al2bqA Greater than 1 indicates that hio is faster.

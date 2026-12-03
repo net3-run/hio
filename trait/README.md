@@ -26,7 +26,7 @@ Same-layout tokens rewrite the original heap buffer in place, producing no extra
 
 ## Core Features
 
-- Zero external dependencies: standard library only, with errors and diagnostics hand-written for transparent forwarding to upper layers.
+- Zero external dependencies: no crate is pulled in beyond `core` and `alloc`; errors and diagnostics are hand-written and transparently forwarded to upper layers.
 - Zero extra allocation for a single buffer: decomposition of `Vec<u8>`, `Box<[u8]>`, `Box<[u8; N]>`, `String`, and custom fixed-length frames transfers ownership only.
 - In-place container rewrite: `Vec<B>` and `Box<[B]>` are rewritten in the original heap buffer when token and element layouts match; a separate token table is allocated only on layout mismatch. A panic mid-decomposition restores already-emitted tokens without leaking elements.
 - Platform-agnostic interfaces: probing, core pinning, and wake-up are implemented by each system backend; only the raw error code for handle close takes a unix/windows value — all other platforms return 0.
@@ -225,7 +225,7 @@ Each core exclusively owns its `!Send` task state; other cores and external thre
 
 `KtlsKey` stores kernel TLS offload key material: `version`, `cipher`, `key`, `key_len`, `iv`, `iv_len`, `salt`, and `seq`; `key_slice` / `iv_slice` return only the valid bytes; `Debug` redacts the key; deallocation zeroes via volatile writes. `KtlsVersion` is `Tls12` / `Tls13`, `KtlsCipher` is `Aes128Gcm` / `Aes256Gcm` / `Chacha20Poly1305`.
 
-`AsKtlsFd` provides optional offload: by default `ktls_raw_fd` returns `None` and `install_ktls` returns not-supported; `&T` and `&mut T` forward automatically.
+`AsKtlsFd` provides optional offload: `ktls_supported` returns `false` by default, `ktls_raw_fd` returns `None`, and `install_ktls` returns unsupported; `&T` and `&mut T` forward automatically.
 
 `UdpDriver` provides both async and non-blocking paths.
 
@@ -289,7 +289,7 @@ Stream traits only rent ownership; returned futures carry no `Send` bound, and `
 
 `AsyncReadAtRent` reads at an offset via `&self` without advancing the file cursor; both `&T` and `&mut T` forward.
 
-`AsyncWriteAtRent` writes at an offset via `&mut self`, exclusively to prevent interleaving; `&mut T` forwards.
+`AsyncWriteAtRent` writes at an offset via `&self`, allowing concurrent writes to disjoint regions of the same handle; both `&T` and `&mut T` forward.
 
 `AsyncReadManaged` lends a read-only window, avoiding byte-by-byte copying.
 
@@ -297,19 +297,24 @@ Stream traits only rent ownership; returned futures carry no `Send` bound, and `
 - `consume`: retires `amt` bytes from the head of the previous window; must not exceed that window's length—implementations may truncate or panic.
 - `&mut T` forwards automatically.
 
+`AsyncReadable` lets a stream avoid locking or allocating a receive buffer during the idle-wait phase, until the readable signal is ready.
+
+- `has_buffered_read`: indicates whether unconsumed plaintext/bytes remain in the stream's own receive window.
+- `readable`: waits until the stream becomes readable, the peer closes, or an error occurs; waits for the readiness notification only and does not consume data.
+
 `LocalSpawn` enqueues a boxed task on its owning core; the task is not `Send` and may capture single-threaded state such as `Rc` and `RefCell`; `&T` and `Rc<T>` forward.
 
 `Clock` reads monotonic nanoseconds on its owning core; the epoch is arbitrary and readings are only comparable within the same clock; `&T` and `Rc<T>` forward.
 
-`ReclaimHook` subscribes to the loop's low-frequency idle reclaim; `on_reclaim` receives `now_ns` and the hook decides how much state to release. The method takes `&self` and can be registered directly as `Rc<dyn ReclaimHook>`; `&T` and `Rc<T>` forward.
+`ReclaimHook` subscribes to low-frequency idle reclamation in the subscription loop; `on_reclaim` receives `now_ns` and the hook decides how much state to release; `has_reclaim` reports whether any memory is still releasable, and `is_alive` lets weak adapters return `false` once the owner has been dropped, so the loop decides whether to keep scheduling reclaim deadlines; methods take `&self` and can be registered directly as `Rc<dyn ReclaimHook>`; `&T` and `Rc<T>` forward.
 
 ### Errors and Results
 
-`BufResult<T, B>` is `(io::Result<T>, B)`; even on failure the buffer is returned alongside, so it can be destructured directly with `let (res, buf)`.
+`BufResult<T, B>` is `(IoResult<T>, B)`, where `IoResult<T> = Result<T, IoError>`; even on failure the buffer is returned alongside, so you can destructure directly with `let (res, buf)`.
 
-`TraitError` covers `Io`, `Unsupported`, `Canceled`, `Closed`, `InvalidLen { len, cap }`, and `InvalidArg`; it converts to `io::Error`: `Io` passes through as-is, while the remaining variants map to `Unsupported`, `Interrupted`, `BrokenPipe`, `InvalidData`, and `InvalidInput` respectively.
+`ErrorKind` is a portable classification of system failures; its discriminant is fixed to `repr(u8)` and, together with `IoError`, forms the ABI. It covers the stable standard-library classifications actually handled at runtime, plus `DirectoryNotEmpty`, `HostUnreachable`, and `NetworkUnreachable` supplied by hio; with `std` enabled, bidirectional mapping is available via `from_std` / `to_std`.
 
-`IoError` is a fixed eight bytes: one byte of `ErrorKind` classification plus the raw system code, with no allocation; classifications include `DirectoryNotEmpty`, `HostUnreachable`, and `NetworkUnreachable` — for delete failures on non-empty directories and host/network unreachability respectively — with bidirectional mapping to the standard library's same-named variants.
+`IoError` is a fixed eight bytes: one byte for the `ErrorKind` classification plus the raw system code, with no allocation. `new` carries no system code, `from_os` preserves the raw code, and `closed`, `would_block`, and `invalid_input` are common constructors; `kind` and `raw_os_error` read back the classification and code, `Display` emits a static English description, and with `std` enabled it converts bidirectionally with `io::Error`.
 
 `assert_size!` pins a byte size at compile time: `assert_size!(T, 64)` asserts exactly 64; `assert_size!(T <= 24)` only forbids exceeding 24.
 

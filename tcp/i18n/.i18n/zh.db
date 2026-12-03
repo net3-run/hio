@@ -2030,7 +2030,7 @@ Pb8uMwvusrIbYmrH81Dp1g Ο deskriptor μπορεί να εγγραφεί μόνο
 UFMaUqUIZ5tfgsiYybwjAA Όταν οι ακροατές δεσμεύουν την ίδια διεύθυνση, το kernel φροντίζει να κατανέμει τις νέες συνδέσεις σε διαφορετικές ουρές, ώστε η κατανομή μεταξύ πυρήνων να μην παράγει ούτε μία μετακίνηση δεδομένων. Το `accept_unbound` επιστρέφει χερούλα που δεν έχει εγγραφεί, ώστε η στρατηγική τοποθέτησης να βλέπει τον προορισμό πριν κανένας πυρήνας αναλάβει. Το `serve_dispatch` παραδίδει τη χερούλα απευθείας στον πυρήνα εργασίας, εξοικονομώντας την εγγραφή πρώτα στον πυρήνα λήψης και στη συνέχεια μετακίνησης.
 FqjAdXevk1_OhYK_xyFCbQ Η ροή οφείλει τον buffer του kernel μέχρι να χρειαστεί πραγματικά. Ο διαχειριζόμενος λάμβανα χρησιμοποιεί μπλοκ από την πισίνα για μία ανάγνωση· όταν καταναλωθεί το παράθυρο, επιστρέφεται αμέσως· τα αδρανή συνδέσεις δεν καταλαμβάνουν μπλοκ. Η συνηθισμένη ανάγνωση συνεχίζει να δανείζεται τον buffer του κλητή. Η zero-copy αποστολή απαιτεί εγγραφή μνήμης και αναμονή ολοκλήρωσης· ο σταθερός κόστος σε μικρά φορτία δεν συμφέρει, οπότε το `write_zc` εναλλάσσεται μεταξύ zero-copy και αντίγραφου βάσει `SEND_ZC_THRESHOLD`. Το `AsyncWriteRent::write` δεν συμμετέχει σε αυτήν την εναλλαγή και ακολουθεί πάντα τη συνήθη αποστολή.
 tJ3JBJ-qmZPPu34hYelh0A Ο διαχωρισμός συμβαίνει αποκλειστικά εντός μονοπύρηνου. Το δανεισμένο μισό δεν διατηρεί αριθμό αναφοράς· το ιδιοκτήσιμο μισό μοιράζεται έναν φύλακα μέσω `Rc` και, όταν καταστραφεί το τελευταίο μισό, ο φύλακας ελευθερώνεται συγχρονικά. Οι κατευθύνσεις ανάγνωσης και γραφής είναι ανεξάρτητες, αλλά το επίπεδο ετοιμότητας διατηρεί μόνο έναν αναμενόμενο ανά κατεύθυνση· δύο εργασίες δεν μπορούν να περιμένουν ταυτόχρονα την ίδια κατεύθυνση. Ο φύλακας ελευθερώνει συγχρονικά τον φορέα μέσω `sock_drop` στο νήμα κλήσης, χωρίς καταχώρηση εργασίας, χωρίς εξάρτηση από executor και χωρίς διαρροή.
-$BsgdlDzV2iZGsJ8aAkRH3A
+$hBx8lomHrIqQNK5lBkDe9w
 9WoNhOP7JvY3oSKp1PiaGg # hio_tcp
 hq-PKOKUUQOI2e0cyPl_wQ hio 的 TCP 层。它在 [hio_net](https://docs.rs/hio_net) 的套接字基座之上提供线性套接字构建器、监听器、已连接流与拆分半部，把绑定、连接、接收与发送收进单核事件循环。
 fmMm47RC5PBZYxK8exyUMA 接口按所有权设计：配置方法消费并返回构建器，`bind`、`listen`、`connect` 按值传递句柄，拆分出的两个半部共享同一描述符并在最后一个半部析构时关闭连接。同一套接字因此不会被注册两次，半部之间也不需要原子计数或锁。
@@ -2040,9 +2040,9 @@ A-BLQ__YNKlFaY9o9rO0ow 网络性能评测见 [hio_net](https://atomgit.com/net3/
 _80e2-l1a72VuFQgP6SQvA # 核心特点
 4Lx0Gm70vlZ7rEYRateEOg 打洞式重用绑定：`TcpSock` 用 `set_reuse_addr`、`set_reuse_port` 设置重用选项，`bind` 打开并绑定本地地址，`connect` 在已绑定的句柄上直接连接，本地端口在连接前后保持不变。未绑定时，`connect` 按候选地址逐个打开新句柄，失败的那次先同步释放再尝试下一个；`connect_with` 让首个载荷随握手带出，并在所有失败路径上归还缓冲区。
 T-u-0236faTY30ikjGARWg 双模监听：`TcpListener::bind_reused` 同时启用地址与端口重用，多个核可以绑定同一地址，由内核把新连接分到各自的队列；`TcpListener::bind` 只启用地址重用，供重启的服务器直接取回原端口。`accept_unbound` 返回尚未注册的句柄，`accept` 在本核接管，`serve` 原地串行处理且处理器失败只关闭自己那条连接，`serve_with` 把每次处理器失败交给回调，`serve_concurrent` 为每条连接派生一个本核任务。启用 `mesh` 特性后，`serve_dispatch` 把未绑定的句柄交给 `SockCorePort`，由放置策略送往负载最轻的工作核。
-0IiVvs9x-E82WsXq1aoj6Q 紧凑流与托管接收：`TcpStream` 在空闲时不持有内核缓冲区，句柄、共享的驱动与池所有者以及一个可选接收窗装进不足 128 字节的状态。`recv_managed` 从驱动池租借块，`AsyncReadManaged::fill_buf` 与 `consume` 直接在该块上读取，窗口读空即归还。
+AF36iO_9KyeEluoxoEygng 紧凑流与托管接收：`TcpStream` 在空闲时不持有内核缓冲区，句柄、共享的驱动与池所有者以及一个可选接收窗装进不足 128 字节的状态。`recv_managed` 从驱动池租借块，`AsyncReadManaged::fill_buf` 与 `consume` 直接在该块上读取，窗口读空即归还；实现了 `AsyncReadable`（`has_buffered_read` / `readable`），并提供 `into_raw_sock`、`from_raw_sock` 与 `RawSockParts`，方便上层 `hio_idle` 零拷贝拆解并接管空闲描述符。
 GkDUxKrBzQ7rTYgE-XWL4A 按需零拷贝写：`AsyncWriteRent::write` 始终走普通发送路径；`write_zc` 显式选择零拷贝，在载荷达到 `SEND_ZC_THRESHOLD`（4096 字节）时交给驱动的零拷贝发送，较小载荷仍复制进内核，避免为小帧支付注册与完成回调的开销。
-2JVtAGmPPOycpWkWZx4xHg 零原子双半全双工：`split` 借出 `ReadHalf` 与 `WriteHalf`，不分配也不增加引用计数；`into_split` 交出两个各自持有共享守卫的所有权半部，读与写可以同时进行，句柄在最后一个半部析构时关闭。`OwnedReadHalf::reunite` 把同一流的两个半部合回 `TcpStream`，并带走尚未消费的接收窗；跨流配对返回带两个半部的 `ReuniteError`。
+Xbzi5LJA1BYY7-Ws6DjvUQ 零原子双半全双工：`split` 借出 `ReadHalf` 与 `WriteHalf`，不分配也不增加引用计数；`into_split` 交出两个各自持有共享守卫的所有权半部，读与写可以同时进行，句柄在最后一个半部析构时关闭。`OwnedReadHalf::reunite` 把同一流的两个半部合回 `TcpStream`，并带走尚未消费的接收窗；跨流配对返回带两个半部的 `ReuniteError`。借用半部与所有权半部都实现 `AsKtlsFd`，把 `ktls_supported`、`ktls_raw_fd` 与 `install_ktls` 转发到共享句柄。
 CKU7q6XlSFSJfryah5zwWg # 特性门控
 9JYsTmupoGHlyWrhjYFcPQ | 特性     | 状态   | 作用                                                                                                   |
 ebHvxX59cQ4CYgTZl38gMQ | 默认构建 | 无特性 | 本地绑定、连接、监听、拆分与收发，不依赖 [hio_mesh](https://docs.rs/hio_mesh)                          |
@@ -2052,7 +2052,7 @@ FUjSdWX5QRplGnSFU0CTbw # 文件布局
 eCyekYOdjx2abmqJGKERZA `src/sock.rs`：`TcpSock` 构建器与绑定、连接流程。
 7IjlDqPeCAyiismlN6vtsw `src/listener.rs`：`TcpListener` 与三种接受循环；`DEFAULT_BACKLOG` 与共享接受循环来自 `hio_net`。
 QnxiHExcEGG3sPsnasqALQ `src/stream.rs`：`TcpStream`、`SEND_ZC_THRESHOLD`、托管接收窗与自适应发送。
-ok_bFDbTKS6WamC3lMqAig `src/split.rs`：`ReadHalf`、`WriteHalf`、`OwnedReadHalf`、`OwnedWriteHalf` 与内部共享守卫；`ReuniteError` 重导出自 [hio_net](https://docs.rs/hio_net)。
+aQ5Q_oHvAf9Do1LOYLeJJA `src/split.rs`：`ReadHalf`、`WriteHalf`、`OwnedReadHalf`、`OwnedWriteHalf`；共享守卫与 `ReuniteError` 来自 [hio_net](https://docs.rs/hio_net)，半部的 `AsKtlsFd` 实现把卸载查询转发到底层句柄。
 g3vsyGu6Bl96lz7xvZmv7A `examples/tcp_echo.rs`：重用监听、打洞式绑定、拆分半部回显与托管读取的完整演示。
 BXoO_HU2cZBOVow1rNM8zA # 使用与接口
 cSVa5AlXnej-fPyZrmZmAQ 以下完整可运行示例对应 `examples/tcp_echo.rs`：
@@ -2150,7 +2150,7 @@ niBDjgcwgoJpDIeC5gXw9A 描述符只能注册一次，这个约束决定了接口
 UFMaUqUIZ5tfgsiYybwjAA 监听器绑定同一地址时，内核负责把新连接分发到不同队列，跨核分担不产生一次数据搬运。`accept_unbound` 返回尚未注册的句柄，放置策略因此在任何核接管之前就能看到目标地址；`serve_dispatch` 把句柄直接交给工作核，省去先在接收核注册再迁移的往返。
 FqjAdXevk1_OhYK_xyFCbQ 流把内核缓冲区推迟到真正需要时。托管接收用池块承载一次读取，窗口消费完立即归还，空闲连接不占块；普通读取继续借用调用方缓冲区。零拷贝发送需要注册内存并等待完成，固定开销落在小载荷上不划算，`write_zc` 因此按 `SEND_ZC_THRESHOLD` 在零拷贝与复制之间切换；`AsyncWriteRent::write` 不参与该切换，始终走普通发送。
 tJ3JBJ-qmZPPu34hYelh0A 拆分只发生在单核内。借用半部不持有引用计数；所有权半部用 `Rc` 共享一个守卫，最后一个半部析构时同步释放。读、写方向各自独立，但就绪层每个方向只保留一个等待者，两个任务不能同时等待同一方向。守卫经 `sock_drop` 在调用线程上同步释放句柄，不分配任务，不依赖执行器，也不会泄漏。
-@README.md/en/BsgdlDzV2iZGsJ8aAkRH3A
+@README.md/en/hBx8lomHrIqQNK5lBkDe9w
 9WoNhOP7JvY3oSKp1PiaGg # hio_tcp
 hq-PKOKUUQOI2e0cyPl_wQ hio's TCP layer. On top of the socket foundation of [hio_net](https://docs.rs/hio_net), it provides linear socket builders, listeners, connected streams, and split halves, folding binding, connecting, receiving, and sending into a single-core event loop.
 fmMm47RC5PBZYxK8exyUMA The API is ownership-driven: configuration methods consume and return the builder; `bind`, `listen`, and `connect` take handles by value; the two halves produced by a split share the same descriptor and close the connection when the last half is dropped. A socket is thus never registered twice, and no atomic counter or lock is needed between halves.
@@ -2160,9 +2160,9 @@ A-BLQ__YNKlFaY9o9rO0ow For network performance benchmarks, see [hio_net](https:/
 _80e2-l1a72VuFQgP6SQvA # Core Features
 4Lx0Gm70vlZ7rEYRateEOg Punch-through reuse binding: `TcpSock` sets reuse options with `set_reuse_addr` and `set_reuse_port`; `bind` opens and binds the local address; `connect` connects directly on the already-bound handle, leaving the local port unchanged before and after. When unbound, `connect` opens a new handle per candidate address in sequence—each failed attempt is released synchronously before the next is tried. `connect_with` carries the first payload out with the handshake and returns the buffer on every failure path.
 T-u-0236faTY30ikjGARWg Dual-mode listening: `TcpListener::bind_reused` enables both address and port reuse, so multiple cores can bind the same address and the kernel distributes new connections into their respective queues; `TcpListener::bind` enables only address reuse, letting a restarted server directly reclaim its original port. `accept_unbound` returns a handle that has not yet been registered, `accept` takes over on the current core, `serve` processes serially in place and a handler failure closes only its own connection, `serve_with` hands each handler failure to a callback, and `serve_concurrent` spawns one task on the current core per connection. With the `mesh` feature enabled, `serve_dispatch` hands unbound handles to `SockCorePort`, which the placement policy routes to the least-loaded worker core.
-0IiVvs9x-E82WsXq1aoj6Q Compact streams and managed receive: `TcpStream` holds no kernel buffer when idle — the handle, a shared driver and pool owner, and an optional receive window fit in under 128 bytes of state. `recv_managed` borrows a block from the driver pool; `AsyncReadManaged::fill_buf` and `consume` read directly on that block, returning it once the window drains.
+AF36iO_9KyeEluoxoEygng Compact stream & managed receive: `TcpStream` holds no kernel buffers when idle — the handle, shared driver and pool owner, and an optional receive window all fit in under 128 bytes of state. `recv_managed` leases blocks from the driver pool; `AsyncReadManaged::fill_buf` and `consume` read directly on that block, and the window is returned once read empty. Implements `AsyncReadable` (`has_buffered_read` / `readable`), and provides `into_raw_sock`, `from_raw_sock`, and `RawSockParts` so that the upper-level `hio_idle` can zero-copy decompose and take over idle descriptors.
 GkDUxKrBzQ7rTYgE-XWL4A On-demand zero-copy write: `AsyncWriteRent::write` always takes the regular send path; `write_zc` explicitly opts into zero-copy, handing off to the driver's zero-copy send once the payload reaches `SEND_ZC_THRESHOLD` (4096 bytes), while smaller payloads are still copied into the kernel to avoid paying the registration and completion-callback overhead for small frames.
-2JVtAGmPPOycpWkWZx4xHg Zero-atomic dual-half full duplex: `split` borrows out a `ReadHalf` and a `WriteHalf` with no allocation and no reference-count bump; `into_split` hands over two owned halves, each holding a shared guard, so reads and writes can proceed concurrently, with the handle closed when the last half is dropped. `OwnedReadHalf::reunite` merges the two halves of the same stream back into a `TcpStream`, carrying over any unconsumed receive window; pairing across streams returns a `ReuniteError` containing both halves.
+Xbzi5LJA1BYY7-Ws6DjvUQ Zero-atomic dual-half full-duplex: `split` borrows out `ReadHalf` and `WriteHalf` with no allocation and no refcount increment; `into_split` hands out two owned halves, each holding a shared guard, so reads and writes can proceed concurrently — the handle is closed when the last half is dropped. `OwnedReadHalf::reunite` merges two halves of the same stream back into a `TcpStream` and carries along the unconsumed receive window; cross-stream pairing returns a `ReuniteError` carrying both halves. Both borrowed and owned halves implement `AsKtlsFd`, forwarding `ktls_supported`, `ktls_raw_fd`, and `install_ktls` to the shared handle.
 CKU7q6XlSFSJfryah5zwWg # Feature Gates
 9JYsTmupoGHlyWrhjYFcPQ | Feature       | Status      | Description                                                                                              |
 ebHvxX59cQ4CYgTZl38gMQ | Default build | No features | Local bind, connect, listen, split, and send/receive, with no dependency on [hio_mesh](https://docs.rs/hio_mesh)                          |
@@ -2172,7 +2172,7 @@ FUjSdWX5QRplGnSFU0CTbw # File layout
 eCyekYOdjx2abmqJGKERZA `src/sock.rs`: the `TcpSock` builder and the bind/connect flow.
 7IjlDqPeCAyiismlN6vtsw `src/listener.rs`: `TcpListener` and the three accept loops; `DEFAULT_BACKLOG` and the shared accept loop come from `hio_net`.
 QnxiHExcEGG3sPsnasqALQ `src/stream.rs`: `TcpStream`, `SEND_ZC_THRESHOLD`, the managed receive window, and adaptive send.
-ok_bFDbTKS6WamC3lMqAig `src/split.rs`: `ReadHalf`, `WriteHalf`, `OwnedReadHalf`, `OwnedWriteHalf`, and the internal shared guard; `ReuniteError` is re-exported from [hio_net](https://docs.rs/hio_net).
+aQ5Q_oHvAf9Do1LOYLeJJA `src/split.rs`: `ReadHalf`, `WriteHalf`, `OwnedReadHalf`, `OwnedWriteHalf`; the shared guard and `ReuniteError` come from [hio_net](https://docs.rs/hio_net); the halves' `AsKtlsFd` implementation forwards offload queries to the underlying handle.
 g3vsyGu6Bl96lz7xvZmv7A `examples/tcp_echo.rs`: a full demo of reuse listening, punch-through binding, split-half echo, and managed reads.
 BXoO_HU2cZBOVow1rNM8zA # Usage and interface
 cSVa5AlXnej-fPyZrmZmAQ The following fully runnable example corresponds to `examples/tcp_echo.rs`:
@@ -10652,243 +10652,3 @@ Pb8uMwvusrIbYmrH81Dp1g 描述符只能註冊一次，這個約束決定了介面
 UFMaUqUIZ5tfgsiYybwjAA 監聽器綁定同一位址時，核心負責把新連線分發到不同佇列，跨核分擔不產生一次數據搬運。`accept_unbound` 返回尚未註冊的句柄，放置策略因此在任何核心接管之前就能看到目標位址；`serve_dispatch` 把句柄直接交給工作核心，省去先在接收核心註冊再遷移的往返。
 FqjAdXevk1_OhYK_xyFCbQ 串流把核心緩衝區推遲到真正需要時。託管接收用池區塊承載一次讀取，視窗消費完立即歸還，閒置連線不佔區塊；普通讀取繼續借用呼叫方緩衝區。零拷贝發送需要註冊記憶體並等待完成，固定開銷落在小負載上不划算，`write_zc` 因此按 `SEND_ZC_THRESHOLD` 在零拷贝與複製之間切換；`AsyncWriteRent::write` 不參與該切換，始終走普通發送。
 tJ3JBJ-qmZPPu34hYelh0A 拆分只發生在單核內。借用半部不持有引用計數；所有權半部用 `Rc` 共享一個守衛，最後一個半部析構時同步釋放。讀、寫方向各自獨立，但就緒層每個方向只保留一個等待者，兩個工作無法同時等待同一方向。守衛經 `sock_drop` 在呼叫執行緒上同步釋放句柄，不分配工作，不依賴執行器，也不會洩漏。
-$hBx8lomHrIqQNK5lBkDe9w
-9WoNhOP7JvY3oSKp1PiaGg # hio_tcp
-hq-PKOKUUQOI2e0cyPl_wQ hio 的 TCP 层。它在 [hio_net](https://docs.rs/hio_net) 的套接字基座之上提供线性套接字构建器、监听器、已连接流与拆分半部，把绑定、连接、接收与发送收进单核事件循环。
-fmMm47RC5PBZYxK8exyUMA 接口按所有权设计：配置方法消费并返回构建器，`bind`、`listen`、`connect` 按值传递句柄，拆分出的两个半部共享同一描述符并在最后一个半部析构时关闭连接。同一套接字因此不会被注册两次，半部之间也不需要原子计数或锁。
-nCixbPqFhYdy7gMQn9Hdhg 关闭有两条轨道：显式 `close().await` 等待驱动完成并返回关闭错误，析构则经 `sock_drop` 在主线程零分配同步释放句柄，不阻塞事件循环。
-hSPAURM6WzjoR7hZLeSyMA # 性能评测
-A-BLQ__YNKlFaY9o9rO0ow 网络性能评测见 [hio_net](https://atomgit.com/net3/hio/blob/main/net/i18n/zh/README.md)。
-_80e2-l1a72VuFQgP6SQvA # 核心特点
-4Lx0Gm70vlZ7rEYRateEOg 打洞式重用绑定：`TcpSock` 用 `set_reuse_addr`、`set_reuse_port` 设置重用选项，`bind` 打开并绑定本地地址，`connect` 在已绑定的句柄上直接连接，本地端口在连接前后保持不变。未绑定时，`connect` 按候选地址逐个打开新句柄，失败的那次先同步释放再尝试下一个；`connect_with` 让首个载荷随握手带出，并在所有失败路径上归还缓冲区。
-T-u-0236faTY30ikjGARWg 双模监听：`TcpListener::bind_reused` 同时启用地址与端口重用，多个核可以绑定同一地址，由内核把新连接分到各自的队列；`TcpListener::bind` 只启用地址重用，供重启的服务器直接取回原端口。`accept_unbound` 返回尚未注册的句柄，`accept` 在本核接管，`serve` 原地串行处理且处理器失败只关闭自己那条连接，`serve_with` 把每次处理器失败交给回调，`serve_concurrent` 为每条连接派生一个本核任务。启用 `mesh` 特性后，`serve_dispatch` 把未绑定的句柄交给 `SockCorePort`，由放置策略送往负载最轻的工作核。
-AF36iO_9KyeEluoxoEygng 紧凑流与托管接收：`TcpStream` 在空闲时不持有内核缓冲区，句柄、共享的驱动与池所有者以及一个可选接收窗装进不足 128 字节的状态。`recv_managed` 从驱动池租借块，`AsyncReadManaged::fill_buf` 与 `consume` 直接在该块上读取，窗口读空即归还；实现了 `AsyncReadable`（`has_buffered_read` / `readable`），并提供 `into_raw_sock`、`from_raw_sock` 与 `RawSockParts`，方便上层 `hio_idle` 零拷贝拆解并接管空闲描述符。
-GkDUxKrBzQ7rTYgE-XWL4A 按需零拷贝写：`AsyncWriteRent::write` 始终走普通发送路径；`write_zc` 显式选择零拷贝，在载荷达到 `SEND_ZC_THRESHOLD`（4096 字节）时交给驱动的零拷贝发送，较小载荷仍复制进内核，避免为小帧支付注册与完成回调的开销。
-Xbzi5LJA1BYY7-Ws6DjvUQ 零原子双半全双工：`split` 借出 `ReadHalf` 与 `WriteHalf`，不分配也不增加引用计数；`into_split` 交出两个各自持有共享守卫的所有权半部，读与写可以同时进行，句柄在最后一个半部析构时关闭。`OwnedReadHalf::reunite` 把同一流的两个半部合回 `TcpStream`，并带走尚未消费的接收窗；跨流配对返回带两个半部的 `ReuniteError`。借用半部与所有权半部都实现 `AsKtlsFd`，把 `ktls_supported`、`ktls_raw_fd` 与 `install_ktls` 转发到共享句柄。
-CKU7q6XlSFSJfryah5zwWg # 特性门控
-9JYsTmupoGHlyWrhjYFcPQ | 特性     | 状态   | 作用                                                                                                   |
-ebHvxX59cQ4CYgTZl38gMQ | 默认构建 | 无特性 | 本地绑定、连接、监听、拆分与收发，不依赖 [hio_mesh](https://docs.rs/hio_mesh)                          |
--71pIJpSmQkowtAQo01ovA | `mesh`   | 非默认 | 增加 `TcpListener::serve_dispatch`，引入 [hio_mesh](https://docs.rs/hio_mesh) 依赖 |
-FUjSdWX5QRplGnSFU0CTbw # 文件布局
-0JcoaVkFI86iwNBqJIrcSA `src/lib.rs`：模块声明与 crate 根重导出。
-eCyekYOdjx2abmqJGKERZA `src/sock.rs`：`TcpSock` 构建器与绑定、连接流程。
-7IjlDqPeCAyiismlN6vtsw `src/listener.rs`：`TcpListener` 与三种接受循环；`DEFAULT_BACKLOG` 与共享接受循环来自 `hio_net`。
-QnxiHExcEGG3sPsnasqALQ `src/stream.rs`：`TcpStream`、`SEND_ZC_THRESHOLD`、托管接收窗与自适应发送。
-aQ5Q_oHvAf9Do1LOYLeJJA `src/split.rs`：`ReadHalf`、`WriteHalf`、`OwnedReadHalf`、`OwnedWriteHalf`；共享守卫与 `ReuniteError` 来自 [hio_net](https://docs.rs/hio_net)，半部的 `AsKtlsFd` 实现把卸载查询转发到底层句柄。
-g3vsyGu6Bl96lz7xvZmv7A `examples/tcp_echo.rs`：重用监听、打洞式绑定、拆分半部回显与托管读取的完整演示。
-BXoO_HU2cZBOVow1rNM8zA # 使用与接口
-cSVa5AlXnej-fPyZrmZmAQ 以下完整可运行示例对应 `examples/tcp_echo.rs`：
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-MV0k10EPjPi5LZm9mJajgA //! 通过复用的监听器与拆分的全双工流回显一份载荷。
-8H_HSYFGJIF3SJB6YV0MCw //! 流程运行在确定性的内存后端上，因此在所有平台上行为一致。
-HtruU8-Cect4O8tdaln7og use std::{error::Error, io, net::Ipv4Addr, rc::Rc};
-88O49s6OMno6R4iKLZ6_Iw use hio_buf::IoBufExt;
-4awc_YUiJ16zvM1g9sv7MA use hio_exec::{Executor, spawn_local};
-nk3uJE6pthciaNUV4EfdXQ use hio_mock::MockDriver;
--UThzDcMXYxPvgM541s60Q use hio_net::NetCore;
-YM_0cTk6pnqq-ZQZbceenA use hio_tcp::{OwnedReadHalf, OwnedWriteHalf, SEND_ZC_THRESHOLD, TcpListener, TcpSock};
-CZBPXBTIl9NQd-r56BhEFw use hio_trait::{AsyncReadManaged, AsyncReadRent, DriverCfg, IoError, IoResult, TcpDriver};
-gu3rTs6Bsb6jcrL7jZqoTQ /// 通过共享写半部发送整个已初始化的前缀。
-A8naFdzuplX8WHpK1R0pAQ /// 一次发送可能只接受部分载荷，因此未发送的尾部会作为返回缓冲区的切片重试。
-paK7lylUWppc_h1Q2cLeuQ async fn send<D: TcpDriver>(wr: &OwnedWriteHalf<D>, mut buf: Vec<u8>) -> IoResult<Vec<u8>> {
-3Yn6ear9Ej0qj3RkRm2dyA let mut sent = 0;
-PsJgyuSevjoX1s5Z1EEBjw while sent < buf.len() {
-JcHqqdK5PQMTz7bDHYBELA let (res, view) = wr.write_zc(buf.slice(sent..)).await;
-EoF4tlMeWiYMbTSAAbX_Ug buf = view.into_inner();
-AoXAllVmOD2dxI_JIn3ltw match res? {
-IqD6if6v6aKJA25kTqPpGg 0 => return Err(IoError::from(io::Error::from(io::ErrorKind::WriteZero))),
-m3d7EaO3MjUEjmokjoSyBg cnt => sent += cnt,
-Z-AFSMcDoGeHwgNzFzT3CQ Ok(buf)
-QlYg5FJAOic4Th170MV3Xw /// 通过共享半部把收到的每个字节回显回去。
-Bci72r6TlXkRfF8BcACFew async fn echo<D: TcpDriver>(mut rd: &OwnedReadHalf<D>, wr: &OwnedWriteHalf<D>) -> IoResult<usize> {
-KzjeIm3CwRWTI38T8atMVg let mut total = 0;
-brqnGfBE6pnBgDaTYHIgcQ // 同一个缓冲区在多次迭代间复用；一次接收会替换其前缀。
-cw-DbHz3mRORXDWS4xUw9w let mut buf = vec![0u8; SEND_ZC_THRESHOLD];
-BJx_PDIHhT35WYV1u_-KnQ loop {
-ukWADqG2MXiHl-o8M3Ldyw let (res, back) = rd.read(buf).await;
-ehFNnZlgFXKzihWhu9DCVQ let cnt = res?;
-gjrL67o98KGuQgeBzucI8g buf = back;
-a2CTuGpU2AE2kq7UL1tuBw if cnt == 0 {
-oNfNHcylWf1NXoeQkGR8BQ return Ok(total);
-GIf8X_ra9yyi60vxcSZg0A total += cnt;
-SajoX9YnIMocb0-EjHOTEQ // `write_zc` 在 4 KiB 及以上走零拷贝路径，低于该值则复制。
-JpC6nm9lVZzNu2CAQfHF5g buf = send(wr, buf).await?;
-lDo5Pxod6_q7Sp1uDCwoyw fn main() -> Result<(), Box<dyn Error>> {
-b9NoDBcG6XsuyPHWf0cu-g let (driver, _wake) = MockDriver::new(&DriverCfg::new())?;
-QYMQB-P1YiWjXkRjTYt91g let core = NetCore::new(Rc::clone(&driver));
-_xmyv2sKB1f6qT4W9CtCdw let exec = Executor::with_driver_clock(Rc::clone(&driver));
-7W1ZlRroMN6GnW2FqsY4rA // 地址与端口重用让多个核可以绑定同一监听地址。
-Q-tL71dofaLt7n0M3C7dlA let listener = TcpListener::bind_reused(core.clone(), (Ipv4Addr::LOCALHOST, 0))?;
-m5vkTTyjnQdF1wF2R9Rvrw let addr = listener.local_addr()?;
-gY4eJf85b8OwAa2kMxxM_w exec.block_on(async move {
-kT1vJInPxv-oZj7R2tu8yQ // 重用标志让客户端在连接前选定本地端口，因此绑定地址在握手后保持不变。
-Rjwv3ofNEJlDxVTaGCiGJg let bound = TcpSock::new_v4(core.clone())
-oTmwWPVzB_Ec_XRsVHg48Q .set_reuse_addr(true)
-IOVxDyro1Dng3nvfPKVBEg .set_reuse_port(true)
-UNWXsheSzclNWe496nMGXA .set_nodelay(true)
-6wsm9u5H-NsLZA6FqxdQ5w .bind((Ipv4Addr::LOCALHOST, 0))?;
-w4w2ZmsEd_Nh4jRSO7lT-Q let local = bound.local_addr()?;
-Wvn--sPFJpgmKeURd1X70A let client = bound.connect(addr).await?;
-SjbWHvrH9YEqWOxOWnI6Cw let (server, peer) = listener.accept().await?;
-HO-OkS324pBLqJw9hQk1pQ assert_eq!(peer, local);
-DNEnIn-cYTtw5iY0lRudww // 服务端两个半部在各自任务上运行：一个方向读，另一个方向写。
-T4EZhNovZcQqf8H9bV9pHg let (rd, wr) = server.into_split();
-fbRlBlcsNNss-QSt217MHg let echo_task = spawn_local(async move { echo(&rd, &wr).await });
-1wlLIrfQpNYe-RDvxTjWfg // 客户端在独立任务中写入，而本任务读取回显。
-UIN2XD1LbVgSFSRWUGGPAg let (mut crd, cwr) = client.into_split();
-MMOT9PD0WiBmIt2hUMsJnQ let payload = vec![b'e'; SEND_ZC_THRESHOLD];
-ZPNaCtuXyBJouWU8qoBXrw let writer = spawn_local(async move {
-NhESfFux0RGZu8586ihvYg let buf = send(&cwr, payload).await?;
-c-9c85o2pW5VYSLJP9puMw Ok::<_, IoError>((cwr, buf))
-O4iW1lmtF4L0aV1FsOZbKA // 托管窗口读取回显：填充、复制字节，然后消费它们。
-Ox25eqj7KRqEv17QqgKMuQ let mut got = Vec::with_capacity(SEND_ZC_THRESHOLD);
-K2iT2JgdFoToJ5f66PwPwg while got.len() < SEND_ZC_THRESHOLD {
-TcgQJt46Zf_uGHJJbR48Zg let window = crd.fill_buf().await?;
-FaAnL2uu4_blCW5pvBJduQ if window.is_empty() {
-3I_qPcqJJq5pKPh6OP1d7w return Err(IoError::from(io::Error::new(
-j_hlcc72XUg1QNPQTULqXQ io::ErrorKind::UnexpectedEof,
-62Vi6zEi1bijWIqjRwMZVA "echo ended before the payload came back",
-L6cWcw8VGqvWf3BmgjyAIg let cnt = window.len().min(SEND_ZC_THRESHOLD - got.len());
-P73sikPSsB55RLyUYXq05Q got.extend_from_slice(&window[..cnt]);
-qlZHtdi2SdOTmK5y5NlToQ crd.consume(cnt);
-kh30t4IKK8OtODKFO_Qy9Q let (cwr, echoed) = writer.await??;
-IBjaSJEOJ_-sBS5RQIt77w assert_eq!(echoed, got);
-UPoLEZ_bXVC-qIO_q23nkA // 重新合并半部可恢复为一个流，随后显式关闭。
-N6ZfYJDm3XNNMnJRMQIMFw let stream = crd.reunite(cwr).expect("halves belong to the same stream");
-9xxilGKdstMASXSyP5YmhA stream.close().await?;
-0843SKviryXTCsq2I19-Fg let total = echo_task.await??;
-4VCZc9HwWeqHrrU5kYNjDA assert_eq!(total, SEND_ZC_THRESHOLD);
-k_OdHKKc6JYEP9nkS0KKnQ println!("echoed {total} bytes");
-TO5JNxXwY5vvWqfAfVFGQw // 同一地址保持可重用：第二个存活的监听器共享 `addr`。
-V0jXKEwTpF8PqmHilGPMVQ let second = TcpListener::bind_reused(core, addr)?;
-dk9xPSBkz7dqJX8PWuCOvQ assert_eq!(second.local_addr()?, addr);
-87EfMpOKqWvMRO6cXRU-4g second.close().await?;
-K694JMJzv1VKCDpLYEiVmQ listener.close().await?;
-IiaUsE3iirBwE11e74ZaEA Ok(())
-IiaUsE3iirBwE11e74ZaEA Ok(())
-j9puHgaNvpb1sY_XsgqlVw ```
-BTc6jBWRQfWHLRPPja6MmA # 设计背景
-niBDjgcwgoJpDIeC5gXw9A 描述符只能注册一次，这个约束决定了接口的形状。`TcpSock` 的 `bind` 消费并返回自身，已绑定的值再次绑定返回 `TcpError::AlreadyBound`；`listen` 与 `connect` 按值取走句柄，调用方无法在移交后继续使用。打洞所需的三步被固化为重用选项、绑定本地地址、连接对端。
-UFMaUqUIZ5tfgsiYybwjAA 监听器绑定同一地址时，内核负责把新连接分发到不同队列，跨核分担不产生一次数据搬运。`accept_unbound` 返回尚未注册的句柄，放置策略因此在任何核接管之前就能看到目标地址；`serve_dispatch` 把句柄直接交给工作核，省去先在接收核注册再迁移的往返。
-FqjAdXevk1_OhYK_xyFCbQ 流把内核缓冲区推迟到真正需要时。托管接收用池块承载一次读取，窗口消费完立即归还，空闲连接不占块；普通读取继续借用调用方缓冲区。零拷贝发送需要注册内存并等待完成，固定开销落在小载荷上不划算，`write_zc` 因此按 `SEND_ZC_THRESHOLD` 在零拷贝与复制之间切换；`AsyncWriteRent::write` 不参与该切换，始终走普通发送。
-tJ3JBJ-qmZPPu34hYelh0A 拆分只发生在单核内。借用半部不持有引用计数；所有权半部用 `Rc` 共享一个守卫，最后一个半部析构时同步释放。读、写方向各自独立，但就绪层每个方向只保留一个等待者，两个任务不能同时等待同一方向。守卫经 `sock_drop` 在调用线程上同步释放句柄，不分配任务，不依赖执行器，也不会泄漏。
-@README.md/en/hBx8lomHrIqQNK5lBkDe9w
-9WoNhOP7JvY3oSKp1PiaGg # hio_tcp
-hq-PKOKUUQOI2e0cyPl_wQ hio's TCP layer. On top of the socket foundation of [hio_net](https://docs.rs/hio_net), it provides linear socket builders, listeners, connected streams, and split halves, folding binding, connecting, receiving, and sending into a single-core event loop.
-fmMm47RC5PBZYxK8exyUMA The API is ownership-driven: configuration methods consume and return the builder; `bind`, `listen`, and `connect` take handles by value; the two halves produced by a split share the same descriptor and close the connection when the last half is dropped. A socket is thus never registered twice, and no atomic counter or lock is needed between halves.
-nCixbPqFhYdy7gMQn9Hdhg Closing follows two paths: an explicit `close().await` waits for the driver to finish and returns a close error; destruction releases the handle synchronously on the main thread via `sock_drop` with zero allocation, without blocking the event loop.
-hSPAURM6WzjoR7hZLeSyMA # Performance Benchmark
-A-BLQ__YNKlFaY9o9rO0ow For network performance benchmarks, see [hio_net](https://atomgit.com/net3/hio/blob/main/net/i18n/zh/README.md).
-_80e2-l1a72VuFQgP6SQvA # Core Features
-4Lx0Gm70vlZ7rEYRateEOg Punch-through reuse binding: `TcpSock` sets reuse options with `set_reuse_addr` and `set_reuse_port`; `bind` opens and binds the local address; `connect` connects directly on the already-bound handle, leaving the local port unchanged before and after. When unbound, `connect` opens a new handle per candidate address in sequence—each failed attempt is released synchronously before the next is tried. `connect_with` carries the first payload out with the handshake and returns the buffer on every failure path.
-T-u-0236faTY30ikjGARWg Dual-mode listening: `TcpListener::bind_reused` enables both address and port reuse, so multiple cores can bind the same address and the kernel distributes new connections into their respective queues; `TcpListener::bind` enables only address reuse, letting a restarted server directly reclaim its original port. `accept_unbound` returns a handle that has not yet been registered, `accept` takes over on the current core, `serve` processes serially in place and a handler failure closes only its own connection, `serve_with` hands each handler failure to a callback, and `serve_concurrent` spawns one task on the current core per connection. With the `mesh` feature enabled, `serve_dispatch` hands unbound handles to `SockCorePort`, which the placement policy routes to the least-loaded worker core.
-AF36iO_9KyeEluoxoEygng Compact stream & managed receive: `TcpStream` holds no kernel buffers when idle — the handle, shared driver and pool owner, and an optional receive window all fit in under 128 bytes of state. `recv_managed` leases blocks from the driver pool; `AsyncReadManaged::fill_buf` and `consume` read directly on that block, and the window is returned once read empty. Implements `AsyncReadable` (`has_buffered_read` / `readable`), and provides `into_raw_sock`, `from_raw_sock`, and `RawSockParts` so that the upper-level `hio_idle` can zero-copy decompose and take over idle descriptors.
-GkDUxKrBzQ7rTYgE-XWL4A On-demand zero-copy write: `AsyncWriteRent::write` always takes the regular send path; `write_zc` explicitly opts into zero-copy, handing off to the driver's zero-copy send once the payload reaches `SEND_ZC_THRESHOLD` (4096 bytes), while smaller payloads are still copied into the kernel to avoid paying the registration and completion-callback overhead for small frames.
-Xbzi5LJA1BYY7-Ws6DjvUQ Zero-atomic dual-half full-duplex: `split` borrows out `ReadHalf` and `WriteHalf` with no allocation and no refcount increment; `into_split` hands out two owned halves, each holding a shared guard, so reads and writes can proceed concurrently — the handle is closed when the last half is dropped. `OwnedReadHalf::reunite` merges two halves of the same stream back into a `TcpStream` and carries along the unconsumed receive window; cross-stream pairing returns a `ReuniteError` carrying both halves. Both borrowed and owned halves implement `AsKtlsFd`, forwarding `ktls_supported`, `ktls_raw_fd`, and `install_ktls` to the shared handle.
-CKU7q6XlSFSJfryah5zwWg # Feature Gates
-9JYsTmupoGHlyWrhjYFcPQ | Feature       | Status      | Description                                                                                              |
-ebHvxX59cQ4CYgTZl38gMQ | Default build | No features | Local bind, connect, listen, split, and send/receive, with no dependency on [hio_mesh](https://docs.rs/hio_mesh)                          |
--71pIJpSmQkowtAQo01ovA | `mesh`   | Non-default | Adds `TcpListener::serve_dispatch` and introduces the [hio_mesh](https://docs.rs/hio_mesh) dependency |
-FUjSdWX5QRplGnSFU0CTbw # File layout
-0JcoaVkFI86iwNBqJIrcSA `src/lib.rs`: module declarations and crate-root re-exports.
-eCyekYOdjx2abmqJGKERZA `src/sock.rs`: the `TcpSock` builder and the bind/connect flow.
-7IjlDqPeCAyiismlN6vtsw `src/listener.rs`: `TcpListener` and the three accept loops; `DEFAULT_BACKLOG` and the shared accept loop come from `hio_net`.
-QnxiHExcEGG3sPsnasqALQ `src/stream.rs`: `TcpStream`, `SEND_ZC_THRESHOLD`, the managed receive window, and adaptive send.
-aQ5Q_oHvAf9Do1LOYLeJJA `src/split.rs`: `ReadHalf`, `WriteHalf`, `OwnedReadHalf`, `OwnedWriteHalf`; the shared guard and `ReuniteError` come from [hio_net](https://docs.rs/hio_net); the halves' `AsKtlsFd` implementation forwards offload queries to the underlying handle.
-g3vsyGu6Bl96lz7xvZmv7A `examples/tcp_echo.rs`: a full demo of reuse listening, punch-through binding, split-half echo, and managed reads.
-BXoO_HU2cZBOVow1rNM8zA # Usage and interface
-cSVa5AlXnej-fPyZrmZmAQ The following fully runnable example corresponds to `examples/tcp_echo.rs`:
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-MV0k10EPjPi5LZm9mJajgA //! Echo one payload through a reused listener and a split full-duplex stream.
-8H_HSYFGJIF3SJB6YV0MCw //! The flow runs on a deterministic in-memory backend, so it behaves identically on all platforms.
-HtruU8-Cect4O8tdaln7og use std::{error::Error, io, net::Ipv4Addr, rc::Rc};
-88O49s6OMno6R4iKLZ6_Iw use hio_buf::IoBufExt;
-4awc_YUiJ16zvM1g9sv7MA use hio_exec::{Executor, spawn_local};
-nk3uJE6pthciaNUV4EfdXQ use hio_mock::MockDriver;
--UThzDcMXYxPvgM541s60Q use hio_net::NetCore;
-YM_0cTk6pnqq-ZQZbceenA use hio_tcp::{OwnedReadHalf, OwnedWriteHalf, SEND_ZC_THRESHOLD, TcpListener, TcpSock};
-CZBPXBTIl9NQd-r56BhEFw use hio_trait::{AsyncReadManaged, AsyncReadRent, DriverCfg, IoError, IoResult, TcpDriver};
-gu3rTs6Bsb6jcrL7jZqoTQ /// Send the entire initialized prefix through the shared write half.
-A8naFdzuplX8WHpK1R0pAQ /// A single send may accept only part of the payload, so the unsent tail is retried as a slice of the returned buffer.
-paK7lylUWppc_h1Q2cLeuQ async fn send<D: TcpDriver>(wr: &OwnedWriteHalf<D>, mut buf: Vec<u8>) -> IoResult<Vec<u8>> {
-3Yn6ear9Ej0qj3RkRm2dyA let mut sent = 0;
-PsJgyuSevjoX1s5Z1EEBjw while sent < buf.len() {
-JcHqqdK5PQMTz7bDHYBELA let (res, view) = wr.write_zc(buf.slice(sent..)).await;
-EoF4tlMeWiYMbTSAAbX_Ug buf = view.into_inner();
-AoXAllVmOD2dxI_JIn3ltw match res? {
-IqD6if6v6aKJA25kTqPpGg 0 => return Err(IoError::from(io::Error::from(io::ErrorKind::WriteZero))),
-m3d7EaO3MjUEjmokjoSyBg cnt => sent += cnt,
-Z-AFSMcDoGeHwgNzFzT3CQ Ok(buf)
-QlYg5FJAOic4Th170MV3Xw /// Echo every received byte back through the shared half.
-Bci72r6TlXkRfF8BcACFew async fn echo<D: TcpDriver>(mut rd: &OwnedReadHalf<D>, wr: &OwnedWriteHalf<D>) -> IoResult<usize> {
-KzjeIm3CwRWTI38T8atMVg let mut total = 0;
-brqnGfBE6pnBgDaTYHIgcQ // The same buffer is reused across iterations; a single receive replaces its prefix.
-cw-DbHz3mRORXDWS4xUw9w let mut buf = vec![0u8; SEND_ZC_THRESHOLD];
-BJx_PDIHhT35WYV1u_-KnQ loop {
-ukWADqG2MXiHl-o8M3Ldyw let (res, back) = rd.read(buf).await;
-ehFNnZlgFXKzihWhu9DCVQ let cnt = res?;
-gjrL67o98KGuQgeBzucI8g buf = back;
-a2CTuGpU2AE2kq7UL1tuBw if cnt == 0 {
-oNfNHcylWf1NXoeQkGR8BQ return Ok(total);
-GIf8X_ra9yyi60vxcSZg0A total += cnt;
-SajoX9YnIMocb0-EjHOTEQ // `write_zc` takes the zero-copy path at 4 KiB and above, and copies below that.
-JpC6nm9lVZzNu2CAQfHF5g buf = send(wr, buf).await?;
-lDo5Pxod6_q7Sp1uDCwoyw fn main() -> Result<(), Box<dyn Error>> {
-b9NoDBcG6XsuyPHWf0cu-g let (driver, _wake) = MockDriver::new(&DriverCfg::new())?;
-QYMQB-P1YiWjXkRjTYt91g let core = NetCore::new(Rc::clone(&driver));
-_xmyv2sKB1f6qT4W9CtCdw let exec = Executor::with_driver_clock(Rc::clone(&driver));
-7W1ZlRroMN6GnW2FqsY4rA // Address and port reuse let multiple cores bind the same listening address.
-Q-tL71dofaLt7n0M3C7dlA let listener = TcpListener::bind_reused(core.clone(), (Ipv4Addr::LOCALHOST, 0))?;
-m5vkTTyjnQdF1wF2R9Rvrw let addr = listener.local_addr()?;
-gY4eJf85b8OwAa2kMxxM_w exec.block_on(async move {
-kT1vJInPxv-oZj7R2tu8yQ // The reuse flag lets the client choose its local port before connecting, so the bound address stays the same after the handshake.
-Rjwv3ofNEJlDxVTaGCiGJg let bound = TcpSock::new_v4(core.clone())
-oTmwWPVzB_Ec_XRsVHg48Q .set_reuse_addr(true)
-IOVxDyro1Dng3nvfPKVBEg .set_reuse_port(true)
-UNWXsheSzclNWe496nMGXA .set_nodelay(true)
-6wsm9u5H-NsLZA6FqxdQ5w .bind((Ipv4Addr::LOCALHOST, 0))?;
-w4w2ZmsEd_Nh4jRSO7lT-Q let local = bound.local_addr()?;
-Wvn--sPFJpgmKeURd1X70A let client = bound.connect(addr).await?;
-SjbWHvrH9YEqWOxOWnI6Cw let (server, peer) = listener.accept().await?;
-HO-OkS324pBLqJw9hQk1pQ assert_eq!(peer, local);
-DNEnIn-cYTtw5iY0lRudww // The two server halves run on their own tasks: one direction reads, the other writes.
-T4EZhNovZcQqf8H9bV9pHg let (rd, wr) = server.into_split();
-fbRlBlcsNNss-QSt217MHg let echo_task = spawn_local(async move { echo(&rd, &wr).await });
-1wlLIrfQpNYe-RDvxTjWfg // The client writes in a separate task, while this task reads the echo.
-UIN2XD1LbVgSFSRWUGGPAg let (mut crd, cwr) = client.into_split();
-MMOT9PD0WiBmIt2hUMsJnQ let payload = vec![b'e'; SEND_ZC_THRESHOLD];
-ZPNaCtuXyBJouWU8qoBXrw let writer = spawn_local(async move {
-NhESfFux0RGZu8586ihvYg let buf = send(&cwr, payload).await?;
-c-9c85o2pW5VYSLJP9puMw Ok::<_, IoError>((cwr, buf))
-O4iW1lmtF4L0aV1FsOZbKA // The managed window reads the echo: fill, copy the bytes, then consume them.
-Ox25eqj7KRqEv17QqgKMuQ let mut got = Vec::with_capacity(SEND_ZC_THRESHOLD);
-K2iT2JgdFoToJ5f66PwPwg while got.len() < SEND_ZC_THRESHOLD {
-TcgQJt46Zf_uGHJJbR48Zg let window = crd.fill_buf().await?;
-FaAnL2uu4_blCW5pvBJduQ if window.is_empty() {
-3I_qPcqJJq5pKPh6OP1d7w return Err(IoError::from(io::Error::new(
-j_hlcc72XUg1QNPQTULqXQ io::ErrorKind::UnexpectedEof,
-62Vi6zEi1bijWIqjRwMZVA "echo ended before the payload came back",
-L6cWcw8VGqvWf3BmgjyAIg let cnt = window.len().min(SEND_ZC_THRESHOLD - got.len());
-P73sikPSsB55RLyUYXq05Q got.extend_from_slice(&window[..cnt]);
-qlZHtdi2SdOTmK5y5NlToQ crd.consume(cnt);
-kh30t4IKK8OtODKFO_Qy9Q let (cwr, echoed) = writer.await??;
-IBjaSJEOJ_-sBS5RQIt77w assert_eq!(echoed, got);
-UPoLEZ_bXVC-qIO_q23nkA // Reuniting the halves restores a single stream, which is then explicitly closed.
-N6ZfYJDm3XNNMnJRMQIMFw let stream = crd.reunite(cwr).expect("halves belong to the same stream");
-9xxilGKdstMASXSyP5YmhA stream.close().await?;
-0843SKviryXTCsq2I19-Fg let total = echo_task.await??;
-4VCZc9HwWeqHrrU5kYNjDA assert_eq!(total, SEND_ZC_THRESHOLD);
-k_OdHKKc6JYEP9nkS0KKnQ println!("echoed {total} bytes");
-TO5JNxXwY5vvWqfAfVFGQw // The same address stays reusable: the second live listener shares `addr`.
-V0jXKEwTpF8PqmHilGPMVQ let second = TcpListener::bind_reused(core, addr)?;
-dk9xPSBkz7dqJX8PWuCOvQ assert_eq!(second.local_addr()?, addr);
-87EfMpOKqWvMRO6cXRU-4g second.close().await?;
-K694JMJzv1VKCDpLYEiVmQ listener.close().await?;
-IiaUsE3iirBwE11e74ZaEA Ok(())
-IiaUsE3iirBwE11e74ZaEA Ok(())
-j9puHgaNvpb1sY_XsgqlVw ```
-BTc6jBWRQfWHLRPPja6MmA # Design Rationale
-niBDjgcwgoJpDIeC5gXw9A A descriptor can be registered only once, and this constraint shapes the interface. `TcpSock`'s `bind` consumes and returns itself, and binding an already-bound value again returns `TcpError::AlreadyBound`; `listen` and `connect` take the handle by value, so the caller cannot keep using it after handing it over. The three steps needed for hole punching are codified as a reuse option, binding the local address, and connecting to the peer.
-UFMaUqUIZ5tfgsiYybwjAA When multiple listener instances bind the same address, the kernel distributes new connections into separate queues — no cross-core data copy is involved. `accept_unbound` returns an unregistered handle, so the placement policy can see the target address before any core takes over; `serve_dispatch` hands the handle straight to a worker core, avoiding a round-trip of registering on the receiving core first and then migrating it.
-FqjAdXevk1_OhYK_xyFCbQ The stream defers kernel buffers until they are actually needed. Managed receive uses a pool block to hold a single read and returns it immediately once the window is consumed; idle connections hold no blocks. Regular reads continue to borrow the caller's buffer. Zero-copy send requires memory registration and waiting for completion, so the fixed overhead is not worth it on small payloads—`write_zc` therefore switches between zero-copy and copy at `SEND_ZC_THRESHOLD`. `AsyncWriteRent::write` does not participate in this switch and always takes the regular send path.
-tJ3JBJ-qmZPPu34hYelh0A Splitting happens only within a single core. The borrowed half holds no reference count; the owning half shares a guard via `Rc`, and the last half to drop releases it synchronously. Read and write directions are independent, but the readiness layer retains only one waiter per direction—two tasks cannot wait on the same direction simultaneously. The guard releases the handle synchronously on the calling thread via `sock_drop`: no task allocation, no executor dependency, no leak.

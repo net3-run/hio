@@ -2030,7 +2030,7 @@ Gf7Nf2Sn6uewLk37Do1Omg Το `ReloadFlag` είναι μονότονος μετρ�
 gQEdSsyjRx07tH9N51UULg Τα `watch_with`, `watch_ctrl_c_with`, `watch_shutdown_with`, `watch_shutdown_all_with`, `watch_reload_with` και `watch_control_with` επιστρέφουν `SignalWatch`. Το `watch_control_with` καλεί callback ανά `ControlEvent`, ισοδύναμο με συγχρονισμένη εκκίνηση `Control` και διαδοχική προώθηση συμβάντων. Κατά την αποδόμηση το `SignalWatch` αποσπά το καθήκον διατηρώντας την ακρόαση ενεργή. Μπορεί επίσης να κληθούν `cancel`, `abort` ή `is_finished` για ενεργό άρση οπλισμού και ερωτηματική κατάστασης.
 poKragILYLYgze79K3O9rw # Σφάλματα
 35iWxpPV_CwvAyjSV_DXkA Το `SignalError` διακρίνει τέσσερις καταστάσεις: `Io` για διαφανή προώθηση σφαλμάτων συστήματος, `EmptySet` για κενό σύνολο σημάτων, `Unsupported` για σήματα που το backend δεν υποστηρίζει, και `NoRuntime` όταν το τρέχον νήμα δεν βρίσκεται σε περιβάλλον εκτέλεσης `hio_exec`. Εφαρμόζει `From<SignalError> for io::Error`.
-$i_8t5lmJFd0EnAn746RRCA
+$_YiidMBXVD7u20EBcAQQmQ
 giWGjLvy3fK3HLHNq2xFGg # hio_signal
 t9KKAfnL7YBfeOT1NrC1Sw hio 的跨平台进程信号监听、热重载与优雅停机库。
 S2Aj-tQmDgaOgIAxWjGTOA 底层不同操作系统通过 `hio_trait::SignalDriver` 对外提供统一信号契约。在此之上，`hio_signal` 屏蔽平台差异，提供持久多信号流、一次性异步等待、统一服务控制流 `Control`、跨线程无锁的重载与停机标志，以及同步武装的回调监听。
@@ -2050,6 +2050,7 @@ xXzPifvNmECDkCw6BC9MwQ | `src/lib.rs`        | 包级概述与公开符号导出
 f6Y9LzA0lQ_cDNtCKYJAPA | `src/error.rs`      | `SignalError` 错误定义与 `io::Error` 转换。                                         |
 WCtC4jeh46MWMoZ_QVcUMw | `src/signal.rs`     | 持久信号流 `Signal`、一次性异步等待与统一控制流 `Control`。                         |
 C0cHIcbA4aAncunVDo4gdg | `src/flag.rs`       | 停机标志 `ShutdownFlag`、重载代际 `ReloadFlag`、任务守卫 `SignalWatch` 与回调监听。 |
+AqO1CXreR1btagEVFLmRCw | `src/chan.rs`       | `chan` 特性下的通道桥接，将信号投递为 `hio_chan` 流。                              |
 RAgw75pw8L37WDbtN2Jsiw | `examples/watch.rs` | 在模拟后端上运行统一控制流、重载代际轮询与停机标志的演示。                          |
 BXoO_HU2cZBOVow1rNM8zA # 使用与接口
 tcViWnnpe7GAcwOmm6dJ8g ```rust
@@ -2156,11 +2157,18 @@ q6n7a0eUj4n8LC3U7sHO5Q `close` 释放监听句柄。
 CGquYp-sWqyN9nX5P3bXyA `ShutdownFlag` 提供 `new`、`hit`、`kind`、`set`、`set_kind`、`reset`，以及绑定当前执行器的 `watch`、`watch_shutdown`、`watch_shutdown_all`。
 Gf7Nf2Sn6uewLk37Do1Omg `ReloadFlag` 是单调代际计数器，提供 `new`、`epoch`、`trigger`、`changed`、`watch` 与 `watch_set`。`changed(&mut seen)` 在代际前进时更新游标并返回 `true`；多个线程各自持有游标即可独立观测同一次重载，两次轮询之间到达的多次重载会合并成一次观测，但代际值不会丢失。
 RStSFVsFXuCEAtkxS4tpfQ `watch_with`、`watch_shutdown_with`、`watch_shutdown_all_with`、`watch_reload_with` 与 `watch_control_with` 返回 `SignalWatch`。`watch_control_with` 按 `ControlEvent` 回调，等价于同步打开 `Control` 再逐事件转发。`SignalWatch` 析构时分离任务并保持监听有效，也可调用 `cancel`、`abort` 或 `is_finished` 主动撤防与查询状态。
+_FPlmB3VrfIAvhBERKBEOA # 通道桥接
+Wt9ye_Rn84KtxmeOG2CXpw 启用 `chan` 特性后，信号可转发为 `hio_chan` 异步流。
+Be_EzHNwfwQGHiKFcRN3EA `watch_to_chan` 打开信号集合并把每个 `SignalKind` 写入调用方提供的 `MAsyncTx`。
+ps-GxKV973irC7iXl0rODw `watch_chan` 返回 `SignalKindChan`，即 `(SignalWatch, AsyncRx<mpsc::Seg<SignalKind>>)`。
+_lRSajzjNUt-HDe3QFxZ9A `watch_control_chan` 返回 `ControlChan`，即 `(SignalWatch, AsyncRx<mpsc::Seg<ControlEvent>>)`。
+wNhlYaFmgv4JOL-FHn-ORQ `watch_shutdown_close`、`watch_shutdown_all_close` 同时返回监听句柄与通道关闭句柄，用于在停机时通知下游。
+DZERlR_ZgWfL7F2VU0FDKA 接收端全部释放或调用 `SignalWatch::cancel`/`abort` 后，转发任务在下次投递时结束。
 poKragILYLYgze79K3O9rw # 错误
 gM6KZmYuhza4sP58c8UXPA `SignalError` 区分四类状态：`Io` 透明转发底层系统错误，`EmptySet` 表示空信号集合，`Unsupported` 表示后端不支持请求信号，`NoRuntime` 表示当前线程未进入 `hio_exec` 执行上下文，并实现 `From<SignalError> for io::Error`。
 GNakZMKWONZNsIWmoFjxLQ # 性能评测明细
 CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }
-@README.md/en/i_8t5lmJFd0EnAn746RRCA
+@README.md/en/_YiidMBXVD7u20EBcAQQmQ
 giWGjLvy3fK3HLHNq2xFGg # hio_signal
 t9KKAfnL7YBfeOT1NrC1Sw A cross-platform library for hio that provides process signal listening, hot reload, and graceful shutdown.
 S2Aj-tQmDgaOgIAxWjGTOA Underneath, different operating systems expose a unified signal contract via `hio_trait::SignalDriver`. On top of that, `hio_signal` abstracts away platform differences and provides persistent multi-signal streams, one-shot async waits, a unified service control flow `Control`, lock-free cross-thread reload and shutdown flags, and synchronously armed callback listeners.
@@ -2180,6 +2188,7 @@ xXzPifvNmECDkCw6BC9MwQ | `src/lib.rs`        | Crate-level overview and public s
 f6Y9LzA0lQ_cDNtCKYJAPA | `src/error.rs`      | `SignalError` definition and `io::Error` conversion.                                  |
 WCtC4jeh46MWMoZ_QVcUMw | `src/signal.rs`     | Persistent signal stream `Signal`, one-shot async wait, and unified control flow `Control`. |
 C0cHIcbA4aAncunVDo4gdg | `src/flag.rs`       | Shutdown flag `ShutdownFlag`, reload epoch `ReloadFlag`, task guard `SignalWatch`, and callback watchers. |
+AqO1CXreR1btagEVFLmRCw | `src/chan.rs`       | Channel bridging under the `chan` feature; delivers signals as `hio_chan` streams.   |
 RAgw75pw8L37WDbtN2Jsiw | `examples/watch.rs` | Demo running unified control flow, reload-epoch polling, and shutdown flags on a simulated backend. |
 BXoO_HU2cZBOVow1rNM8zA # Usage and Interface
 tcViWnnpe7GAcwOmm6dJ8g ```rust
@@ -2286,6 +2295,13 @@ q6n7a0eUj4n8LC3U7sHO5Q `close` releases the listener handle.
 CGquYp-sWqyN9nX5P3bXyA `ShutdownFlag` provides `new`, `hit`, `kind`, `set`, `set_kind`, `reset`, as well as `watch`, `watch_shutdown`, and `watch_shutdown_all`, which are bound to the current executor.
 Gf7Nf2Sn6uewLk37Do1Omg `ReloadFlag` is a monotonic epoch counter providing `new`, `epoch`, `trigger`, `changed`, `watch`, and `watch_set`. `changed(&mut seen)` advances the cursor and returns `true` when the epoch moves forward; multiple threads each holding a cursor can independently observe the same reload, multiple reloads arriving between two polls collapse into a single observation, but the epoch value is never lost.
 RStSFVsFXuCEAtkxS4tpfQ `watch_with`, `watch_shutdown_with`, `watch_shutdown_all_with`, `watch_reload_with`, and `watch_control_with` return `SignalWatch`. `watch_control_with` invokes `ControlEvent`-based callbacks, equivalent to synchronously opening a `Control` handle and forwarding events sequentially. On drop, `SignalWatch` detaches the task while keeping the listener active; you can also call `cancel`, `abort`, or `is_finished` to actively disarm and query the status.
+_FPlmB3VrfIAvhBERKBEOA # Channel Bridging
+Wt9ye_Rn84KtxmeOG2CXpw Once the `chan` feature is enabled, signals can be forwarded as `hio_chan` async streams.
+Be_EzHNwfwQGHiKFcRN3EA `watch_to_chan` opens a signal set and writes each `SignalKind` to the caller-provided `MAsyncTx`.
+ps-GxKV973irC7iXl0rODw `watch_chan` returns `SignalKindChan`, i.e. `(SignalWatch, AsyncRx<mpsc::Seg<SignalKind>>)`.
+_lRSajzjNUt-HDe3QFxZ9A `watch_control_chan` returns `ControlChan`, i.e. `(SignalWatch, AsyncRx<mpsc::Seg<ControlEvent>>)`.
+wNhlYaFmgv4JOL-FHn-ORQ `watch_shutdown_close` and `watch_shutdown_all_close` return both the watch handle and the channel-close handle, used to notify downstream consumers on shutdown.
+DZERlR_ZgWfL7F2VU0FDKA After all receivers are dropped or `SignalWatch::cancel`/`abort` is called, the forwarding task terminates on the next delivery.
 poKragILYLYgze79K3O9rw # Errors
 gM6KZmYuhza4sP58c8UXPA `SignalError` distinguishes four states: `Io` transparently forwards underlying system errors, `EmptySet` indicates an empty signal set, `Unsupported` indicates the backend does not support the requested signal, and `NoRuntime` indicates the current thread has not entered the `hio_exec` execution context. It implements `From<SignalError> for io::Error`.
 GNakZMKWONZNsIWmoFjxLQ # Performance Benchmark Details
@@ -10672,96 +10688,16 @@ Gf7Nf2Sn6uewLk37Do1Omg `ReloadFlag` 是單調世代計數器，提供 `new`、`e
 gQEdSsyjRx07tH9N51UULg `watch_with`、`watch_ctrl_c_with`、`watch_shutdown_with`、`watch_shutdown_all_with`、`watch_reload_with` 與 `watch_control_with` 返回 `SignalWatch`。`watch_control_with` 按 `ControlEvent` 回調，等同於同步開啟 `Control` 再逐事件轉發。`SignalWatch` 析構時分離任務並保持監聽有效，也可呼叫 `cancel`、`abort` 或 `is_finished` 主動撤防與查詢狀態。
 poKragILYLYgze79K3O9rw # 錯誤
 35iWxpPV_CwvAyjSV_DXkA `SignalError` 區分四類狀態：`Io` 透明轉發底層系統錯誤，`EmptySet` 表示空信号集合，`Unsupported` 表示後端不支援請求信号，`NoRuntime` 表示當前線程未進入 `hio_exec` 執行上下文，並實現 `From<SignalError> for io::Error`。
-$tU3YdGDNl8z8QlhAmdFlPQ
-PbDMvz20DJlsWPPv2Opx8Q hio_signal 覆盖 1 个可对比场景，几何平均加速比 ×3。
+$XolanJd6cWj11vLnygzi0Q
+eKnLNke3INduKPAvoPMY2Q hio_signal 覆盖 1 个可对比场景，几何平均加速比 ×3.1。
 UEwryT-uxAqeTz14rGVIcw | 竞品 | 场景数 | 几何平均加速比 |
-x-HhyNfzKv4V1BRg5Lappw | tokio | 1 | 3 |
+JquRcK3Xhv2vaResexP23Q | tokio | 1 | 3.1 |
 5GLvxNU3BNYm7UD4al2bqA 大于 1 表示 hio 更快。
-@bench.md/en/tU3YdGDNl8z8QlhAmdFlPQ
-PbDMvz20DJlsWPPv2Opx8Q hio_signal covers 1 comparable scenario, with a geometric mean speedup of ×3.
+@bench.md/en/XolanJd6cWj11vLnygzi0Q
+eKnLNke3INduKPAvoPMY2Q hio_signal covers 1 comparable scenario, with a geometric mean speedup of ×3.1.
 UEwryT-uxAqeTz14rGVIcw | Competitor | Scenarios | Geometric mean speedup |
-x-HhyNfzKv4V1BRg5Lappw | tokio | 1 | 3 |
+JquRcK3Xhv2vaResexP23Q | tokio | 1 | 3.1 |
 5GLvxNU3BNYm7UD4al2bqA A value greater than 1 indicates that hio is faster.
-$X6I8IqwFo11Zr5nWaNBCUQ
-2pCd2fD50A2Q36nzxBG3hQ # Linux x86_64
-GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 核
-OMP3tEmnILNY66xZLC219w 事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-ArjDqZyKMlkkBdAe2p24ng | signal/recv_one | hio | 3,989.4 | tokio | 9,043 | 2.3 |
-bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 核
-OMP3tEmnILNY66xZLC219w 事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-3hwL-57Bx_CZKfSJrXD9oA | signal/recv_one | hio | 1,663.6 | tokio | 4,054.4 | 2.4 |
-bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 核
-OMP3tEmnILNY66xZLC219w 事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-PO36XORcbpNbHziNNZ4Hsg | signal/recv_one | hio | 2,303.8 | tokio | 5,309.2 | 2.3 |
-GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 核
-OMP3tEmnILNY66xZLC219w 事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-XFpcAYIE2DDPfXpcNb6ZrQ | signal/recv_one | hio | 1,475.8 | tokio | 3,583.6 | 2.4 |
-bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 核
-OMP3tEmnILNY66xZLC219w 事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-lXGVvfEA0Uj2n9IQrHhSGQ | signal/recv_one | hio | 1,640.2 | tokio | 3,931.7 | 2.4 |
-es5On1TDNNoCGgbU0-jUcA # Linux aarch64
-2GTPDu9oHO02ZYW35y2low # Linux aarch64 · 6 核
-OMP3tEmnILNY66xZLC219w 事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-z2ehdsZfOYYaWHqWdDuMxA | signal/recv_one | hio | 2,900.7 | tokio | 7,359.2 | 2.5 |
-CBZ_xkrvfV8qyAxH3ABD3g # Linux aarch64 · 1 核
-8iAaoXoBuWXMaMLAJApYQQ 事件反应器：epoll。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-Eca00xwOclT1gaeSNmVdIg | signal/recv_one | hio | 7,897.6 | tokio | 22,343.1 | 2.8 |
-8nuDx6ioJVG0XWZWoFC0_Q # macOS aarch64
-wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 核
-7ULR5nYpxpRp3KdB8O2mDA 事件反应器：kqueue。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-2wgRfO-gVigG9JXI7Qg0bA | signal/recv_one | hio | 693.9 | tokio | 3,676.9 | 5.3 |
-wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 核
-7ULR5nYpxpRp3KdB8O2mDA 事件反应器：kqueue。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-7dxyfvJgyyZR8DYlzOsCFw | signal/recv_one | hio | 641.4 | tokio | 4,572.7 | 7.1 |
-@bench/detail.md/en/X6I8IqwFo11Zr5nWaNBCUQ
-2pCd2fD50A2Q36nzxBG3hQ # Linux x86_64
-GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 cores
-OMP3tEmnILNY66xZLC219w Event reactor: io_uring. Latency unit: nanoseconds (ns); Speedup = competitor median latency / hio median latency.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
-ArjDqZyKMlkkBdAe2p24ng | signal/recv_one | hio | 3,989.4 | tokio | 9,043 | 2.3 |
-bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 cores
-OMP3tEmnILNY66xZLC219w Event reactor: io_uring. Latency unit: nanoseconds (ns); Speedup = competitor median latency / hio median latency.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
-3hwL-57Bx_CZKfSJrXD9oA | signal/recv_one | hio | 1,663.6 | tokio | 4,054.4 | 2.4 |
-bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 cores
-OMP3tEmnILNY66xZLC219w Event reactor: io_uring. Latency unit: nanoseconds (ns); Speedup = competitor median latency / hio median latency.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
-PO36XORcbpNbHziNNZ4Hsg | signal/recv_one | hio | 2,303.8 | tokio | 5,309.2 | 2.3 |
-GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 cores
-OMP3tEmnILNY66xZLC219w Event reactor: io_uring. Latency unit: nanoseconds (ns); Speedup = competitor median latency / hio median latency.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
-XFpcAYIE2DDPfXpcNb6ZrQ | signal/recv_one | hio | 1,475.8 | tokio | 3,583.6 | 2.4 |
-bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 cores
-OMP3tEmnILNY66xZLC219w Event reactor: io_uring. Latency unit: nanoseconds (ns); Speedup = competitor median latency / hio median latency.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
-lXGVvfEA0Uj2n9IQrHhSGQ | signal/recv_one | hio | 1,640.2 | tokio | 3,931.7 | 2.4 |
-es5On1TDNNoCGgbU0-jUcA # Linux aarch64
-2GTPDu9oHO02ZYW35y2low # Linux aarch64 · 6 cores
-OMP3tEmnILNY66xZLC219w Event reactor: io_uring. Latency unit: nanoseconds (ns); Speedup = competitor median latency / hio median latency.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
-z2ehdsZfOYYaWHqWdDuMxA | signal/recv_one | hio | 2,900.7 | tokio | 7,359.2 | 2.5 |
-CBZ_xkrvfV8qyAxH3ABD3g # Linux aarch64 · 1 core
-8iAaoXoBuWXMaMLAJApYQQ Event reactor: epoll. Latency unit: nanoseconds (ns); Speedup = competitor median latency / hio median latency.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
-Eca00xwOclT1gaeSNmVdIg | signal/recv_one | hio | 7,897.6 | tokio | 22,343.1 | 2.8 |
-8nuDx6ioJVG0XWZWoFC0_Q # macOS aarch64
-wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 cores
-7ULR5nYpxpRp3KdB8O2mDA Event reactor: kqueue. Latency unit: nanoseconds (ns); Speedup = competitor median latency / hio median latency.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
-2wgRfO-gVigG9JXI7Qg0bA | signal/recv_one | hio | 693.9 | tokio | 3,676.9 | 5.3 |
-wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 cores
-7ULR5nYpxpRp3KdB8O2mDA Event reactor: kqueue. Latency unit: nanoseconds (ns); Speedup = competitor median latency / hio median latency.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
-7dxyfvJgyyZR8DYlzOsCFw | signal/recv_one | hio | 641.4 | tokio | 4,572.7 | 7.1 |
 $mBHgPYFruJHWFBCXLwdvvA
 2pCd2fD50A2Q36nzxBG3hQ # Linux x86_64
 GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 核
@@ -10842,289 +10778,3 @@ wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 cores
 7ULR5nYpxpRp3KdB8O2mDA Event reactor: kqueue. Latency unit: nanoseconds (ns); Speedup = competitor median latency / hio median latency.
 1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
 Xtu8VYVxIa8O2WLwiqF8JA | signal/recv_one | hio | 645.2 | tokio | 4,603.1 | 7.1 |
-$_YiidMBXVD7u20EBcAQQmQ
-giWGjLvy3fK3HLHNq2xFGg # hio_signal
-t9KKAfnL7YBfeOT1NrC1Sw hio 的跨平台进程信号监听、热重载与优雅停机库。
-S2Aj-tQmDgaOgIAxWjGTOA 底层不同操作系统通过 `hio_trait::SignalDriver` 对外提供统一信号契约。在此之上，`hio_signal` 屏蔽平台差异，提供持久多信号流、一次性异步等待、统一服务控制流 `Control`、跨线程无锁的重载与停机标志，以及同步武装的回调监听。
-cEUqbFye8QeN0OBhMN4Yrg 重载与停机在契约层就是两个互斥的信号集合：Unix 用 `SIGHUP` 重载，Windows 用控制台关闭事件停机。守护进程因此不会把关闭窗口误判为热重载，也不会把挂断误判为停机。
-haVf7JaOzfXUYB3-3ovQ0A 调用 `watch_with`、`ShutdownFlag::watch` 或 `ReloadFlag::watch` 会在返回前同步完成操作系统信号处理器注册。信号一旦在返回后立刻到达，也会由后端排入句柄队列，不会在异步任务首次调度前的窗口期丢失。
-hSPAURM6WzjoR7hZLeSyMA # 性能评测
-Gg9tu7ev0fmbvOYk-7djzg ${ ./bench.md }
-_80e2-l1a72VuFQgP6SQvA # 核心特点
-3P-9slZyBxjurd3SaV2GLQ 无平台条件编译：统一面向 `SignalDriver` 与 `SignalSet` 编写，仅 `chan` 特性（默认关闭）控制 `hio_chan` 通道桥接。
-QNYiyPrgdBtBN2cN7EA4cg 连续等待不丢信号：`Signal` 在生命周期内持续锁存已订阅信号，两次 `recv` 间隙到达的事件会在下一次等待立即返回。
-F0LiVjYYGxpdtMU1S55lyA 统一控制流：`Control` 用一次 `recv` 同时接收重载与停机信号，按信号类别解析为 `ControlEvent`；同一信号同时落在两个集合时按重载处理。
-9_DTIhcv70MG-nPc8HOD9g 跨线程无锁轮询：`ShutdownFlag` 用单字节原子状态记录是否停机及具体 `SignalKind`，`ReloadFlag` 用单调递增代际让多个线程各自维护游标检查重载。
-LYc4gGkbmZpNvSe0gGvM_g 同步武装防竞态：打开后端监听早于任务派生；若当前线程未运行 `hio_exec` 执行器，会立即释放句柄并返回 `SignalError::NoRuntime`。
-FUjSdWX5QRplGnSFU0CTbw # 文件布局
-cgzxd4s8lmrcjPIGNQ_ASg | 文件                | 内容                                                                                |
-xXzPifvNmECDkCw6BC9MwQ | `src/lib.rs`        | 包级概述与公开符号导出。                                                            |
-f6Y9LzA0lQ_cDNtCKYJAPA | `src/error.rs`      | `SignalError` 错误定义与 `io::Error` 转换。                                         |
-WCtC4jeh46MWMoZ_QVcUMw | `src/signal.rs`     | 持久信号流 `Signal`、一次性异步等待与统一控制流 `Control`。                         |
-C0cHIcbA4aAncunVDo4gdg | `src/flag.rs`       | 停机标志 `ShutdownFlag`、重载代际 `ReloadFlag`、任务守卫 `SignalWatch` 与回调监听。 |
-AqO1CXreR1btagEVFLmRCw | `src/chan.rs`       | `chan` 特性下的通道桥接，将信号投递为 `hio_chan` 流。                              |
-RAgw75pw8L37WDbtN2Jsiw | `examples/watch.rs` | 在模拟后端上运行统一控制流、重载代际轮询与停机标志的演示。                          |
-BXoO_HU2cZBOVow1rNM8zA # 使用与接口
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-OsXUcVzn_oL337T1FMG4Ng //! 在确定性模拟后端上运行统一服务控制流：用单个 [`Control`] 句柄分发重载与停机事件，
-En84oLey4OaixfH4smHAkg //! 用 [`ReloadFlag`] 跨线程追踪重载代际，用 [`ShutdownFlag`] 记录停机信号。
-nSw0a2_7JpcPIFsYnAIvMg use std::{
-_YtU8dvlFT6qtuYg1nGsVg io,
-9q9lyw7kcFMj8oaLiN8yyg rc::Rc,
-HNxYrR34OaywW5ulVv7d2g thread,
-KRfXsZXlazM9HqM0HlzXiA time::{Duration, Instant},
-j5ULgrt1Hhl9dR2DNptUlA use hio_exec::Executor;
-nk3uJE6pthciaNUV4EfdXQ use hio_mock::MockDriver;
-yWrfInfa-npMsIGXU_wXRg use hio_signal::{Control, ControlEvent, ReloadFlag, ShutdownFlag};
-6Nebp9Q7IGBQMe0Dnl01jw use hio_trait::{DriverCfg, SignalKind, SignalSet};
-8ZJm-V6H9dnxuxvieDd3CQ /// 轮询线程等待重载信号的超时上限。
-S3ibbvNFOtcMeaC0m5eFdw const POLL_TIMEOUT: Duration = Duration::from_secs(5);
-Fc3nXG0KXlhoeiAKT_J4xA fn main() -> io::Result<()> {
-b9NoDBcG6XsuyPHWf0cu-g let (driver, _wake) = MockDriver::new(&DriverCfg::new())?;
-_xmyv2sKB1f6qT4W9CtCdw let exec = Executor::with_driver_clock(Rc::clone(&driver));
-fUk-IoB-eTLLeJs6-itoow let reload = ReloadFlag::new();
-xCiW_-j0MTFuZbAuRU89RQ let shutdown = ShutdownFlag::new();
-23CF1TADpz8j0nO6J1sL2w // 两个标志均为共享原子状态，工作线程可用独立游标轮询重载代际，执行器继续持有
-06WOryeJUZx3ixm525v8rQ // 监听句柄；启动线程前先读取初始代际，避免线程晚启动时错过首次重载。
-DTSoVLYsZlZOrlWZgZTVvw let start_epoch = reload.epoch();
-2lgrOVQRL9tI4k_hPk7nJA let probe = reload.clone();
-spNtAALKX6DLF--xxJHWyg let poller = thread::spawn(move || {
-E-1UsSQkitvAlFebAKsWZg let mut seen = start_epoch;
-jZRkxBBG8MIGVVsTSLRBNA let start = Instant::now();
-VOCbs8fQdCLVvce8vyOyUg while !probe.changed(&mut seen) {
-2UrknovH3CC8heDxRjUTiQ if start.elapsed() > POLL_TIMEOUT {
-5YwJ7kP1pg6Ncbm8b0jC0w return None;
-ulciry--2sb5BXIcWFBNEA thread::sleep(Duration::from_millis(1));
-WLKdPMdzkfEbW7UvQy1l8A Some(seen)
-75vBWR7RcwEnOuAVJIZZvQ // 单个控制句柄同时处理两类信号：收到重载继续运行，收到停机则退出。
-qAeRZrrjUs6cLITfLAUZIw let ctrl = exec.block_on(async {
-0uw9PcthTwPTYs8FrRtatQ Control::open(Rc::clone(&driver)).expect("the mock backend delivers control signals")
-rHXfTRB_U2XRS0tRhUhvQg assert_eq!(ctrl.set(), SignalSet::SHUTDOWN.union(SignalSet::RELOAD));
-vBXQDqRoTmFLmKiFR_d6Ng // 信号注册在首次 await 前同步完成，返回后立即到达的信号会由后端排队而不会丢失。
-1qEWCstbkszbyWoZjNuf5A let reload_watch = exec.block_on(async {
-81x28fO5VUzNUP6qnPzyCA reload
-e54dmfOCizdfyJkZCWTNPA .watch(Rc::clone(&driver))
-tgeKg2ANUwTi2XPMSdZPUg .expect("the mock backend delivers reload signals")
-uv-9ZusDzddTGVm7RbjGQw let shutdown_watch = exec.block_on(async {
-BPn9YEEVVbfPG3_lYT-NTQ shutdown
-PmUMVDNhggUURkpPq9xqAg .watch_shutdown_all(Rc::clone(&driver))
-D-QwMZ-O47HNRKB0yAD7kQ .expect("the mock backend delivers shutdown signals")
-MQ6jNR7rWxQrykIcq5Lm2Q // 逐个注入信号并在两次注入间驱动执行器，确保每次投递都被单独观测。
-yusjC4-Zq024AjP6WgeM5g let mut event_li = Vec::with_capacity(3);
-_IMweXOGPd42QLilkfM6MQ for kind in [
-kEFRl6wUzli_DJVTjvD_0Q SignalKind::Hangup,
-kEFRl6wUzli_DJVTjvD_0Q SignalKind::Hangup,
-0PKQbyTdiqpYSxz__NkUxw SignalKind::Terminate,
-WaMUmJaNsTAdgNY9frserg driver.inject_signal(kind);
-puzXLmU-tn6pFH5NUS3dgg let event = exec.block_on(async { ctrl.recv().await.expect("a control event arrives") });
-0oU08ii5jyGo7KjZ1exDTA event_li.push(event);
-7WfDikDVv_591O06zlV4ig exec.ctx().drive_until_idle();
-0D77sd1Us3NIZRmpry3IAA ctrl.close().expect("the control watch releases its kinds");
-1ea4-0s4m6vVdrmQrYlDIA let seen = poller.join().expect("the polling thread does not panic");
-ZJs9zqt30SOwnewZmUyBzA assert_eq!(
-re02qq6hY9z2YjxaP1p0BA event_li.as_slice(),
-Gz3caVXC-VPKe1n2y_qGDA ControlEvent::Reload,
-Gz3caVXC-VPKe1n2y_qGDA ControlEvent::Reload,
-EUBwvDiJ00BEmTOs6zjxHA ControlEvent::Shutdown(SignalKind::Terminate),
-s2qhniQ-KErcCJLSCiKbUQ "the control handle separates reloads from the shutdown kind"
-oef-G7S6fN2o6dAlR4RDlQ assert_eq!(reload.epoch(), 2, "every reload advanced the generation");
-BGrAd0c9l1HZo5TEoOFqwg assert!(seen.is_some(), "the polling thread observed a reload");
-ZJs9zqt30SOwnewZmUyBzA assert_eq!(
-RHvSgfOMoxkeiTUoo7P-Ww shutdown.kind(),
-XPYJkD3spwKFmxJA6GlpCg Some(SignalKind::Terminate),
-tVQmeWAIU9dC6EJbys83kQ "the shutdown latch records the stopping kind"
-w6GTIAScVXgOIf5wn_ui1Q println!(
-b39BRbPgUmPe3KeJi899vw "watch: events {:?}, epoch {}, polled {:?}, shutdown {:?}, armed {:?}",
-Tx-3o6olVsnmN24Q1z2_Bw event_li,
-3gaLwiS7ihwyCygvmdCj5g reload.epoch(),
-ctiuTBHJcg5BmxYi4IMMNQ seen,
-RHvSgfOMoxkeiTUoo7P-Ww shutdown.kind(),
-AdTGixE332Sw9s4djJfpeA driver.signal_armed_set(),
-8pkZLhSmthqnqlIeAtamTg reload_watch.abort();
-AehLvgHBiuZtZYmdXbV_2g shutdown_watch.abort();
-7WfDikDVv_591O06zlV4ig exec.ctx().drive_until_idle();
-ZJs9zqt30SOwnewZmUyBzA assert_eq!(
-AdTGixE332Sw9s4djJfpeA driver.signal_armed_set(),
-y9S-QLJCQvFre9CjRo6J6g SignalSet::EMPTY,
-Wpjf-PEka5forff1osdNDg "aborting every watch releases its kinds"
-IiaUsE3iirBwE11e74ZaEA Ok(())
-j9puHgaNvpb1sY_XsgqlVw ```
-7Yrfkkjy5vRDwza224Dh7A 演示在确定性模拟后端上运行，输出形如 `watch: events [Reload, Reload, Shutdown(Terminate)], epoch 2, polled Some(2), shutdown Some(Terminate), armed SignalSet(63)`。`polled` 是轮询线程观测到的代际，等待更久才会看到第二次重载，因此可能是 `Some(1)` 或 `Some(2)`。
-chuYXfB1PfdE_QTkVw4REw # 接口
-HRvun0sRXskyPJiw0YDfVw # 持久信号流
-XqEk2NicV4rj2HNjnNSrmg `Signal<D>` 提供 `open`、`open_supported`、`ctrl_c`、`shutdown`、`shutdown_all`、`reload`、`set`、`recv` 与 `close`。
-tgBS3Z0CkX01Gv8fGmntQw `open` 严格校验集合非空且全部信号受当前后端支持，否则分别返回 `SignalError::EmptySet` 或 `SignalError::Unsupported`。
-XsaSZvaYnxzPGsdcoISB2g `open_supported` 将请求集合与后端能力求交集，交集为空时返回 `SignalError::Unsupported`；`shutdown` 对应 `SignalSet::TERM`，`shutdown_all` 对应 `SignalSet::SHUTDOWN`，`reload` 对应 `SignalSet::RELOAD`。
-U2-J2GPcRkLrerq8rc6I1g # 一次性异步等待
-EOm3DssjLjRcf7x9SkFIJw `ctrl_c`、`wait`、`wait_any`、`shutdown`、`shutdown_all` 与 `reload` 在单次 `await` 期间武装句柄并在返回或取消时释放。`wait_any` 严格校验输入集合，其余便捷函数自动过滤为当前平台受支持的子集。
-HizSnTd_ppxERCF3gWftIw # 统一服务控制流
-sfNVzEix_eOEzqLwZl83vQ `Control<D>` 把一个重载集合与一个停机集合合并到同一个监听句柄。
-Sv2sxlPvxYLp63zbC6BQOw `open` 使用默认组合：`SignalSet::SHUTDOWN` 停机，`SignalSet::RELOAD` 重载。
-6s8VTYwh85-_2wpMAVC-kw `with_set` 接受自定义的两个集合；并集为空返回 `SignalError::EmptySet`，后端一个都不支持返回 `SignalError::Unsupported`。
-naOlF_RYOAllaLqHXDMgcQ `set` 返回实际武装的信号集合。
-DioRVjFZ_y5nrtP6eN_WsQ `recv` 等待下一个事件，返回 `ControlEvent::Reload` 或 `ControlEvent::Shutdown(SignalKind)`。集合有交集时该信号按 `Reload` 处理，因此自定义集合应保持不相交，否则停机信号会被降级为重载。
-c9OhPnnMo86OiJ5S3iY2jg 同一句柄同时只应有一个 `recv` 在途，驱动契约每个句柄只登记一个唤醒器。
-q6n7a0eUj4n8LC3U7sHO5Q `close` 释放监听句柄。
-6mrZK_omOiYfkCKO3LkqvA # 跨线程停机与重载标志
-CGquYp-sWqyN9nX5P3bXyA `ShutdownFlag` 提供 `new`、`hit`、`kind`、`set`、`set_kind`、`reset`，以及绑定当前执行器的 `watch`、`watch_shutdown`、`watch_shutdown_all`。
-Gf7Nf2Sn6uewLk37Do1Omg `ReloadFlag` 是单调代际计数器，提供 `new`、`epoch`、`trigger`、`changed`、`watch` 与 `watch_set`。`changed(&mut seen)` 在代际前进时更新游标并返回 `true`；多个线程各自持有游标即可独立观测同一次重载，两次轮询之间到达的多次重载会合并成一次观测，但代际值不会丢失。
-RStSFVsFXuCEAtkxS4tpfQ `watch_with`、`watch_shutdown_with`、`watch_shutdown_all_with`、`watch_reload_with` 与 `watch_control_with` 返回 `SignalWatch`。`watch_control_with` 按 `ControlEvent` 回调，等价于同步打开 `Control` 再逐事件转发。`SignalWatch` 析构时分离任务并保持监听有效，也可调用 `cancel`、`abort` 或 `is_finished` 主动撤防与查询状态。
-_FPlmB3VrfIAvhBERKBEOA # 通道桥接
-Wt9ye_Rn84KtxmeOG2CXpw 启用 `chan` 特性后，信号可转发为 `hio_chan` 异步流。
-Be_EzHNwfwQGHiKFcRN3EA `watch_to_chan` 打开信号集合并把每个 `SignalKind` 写入调用方提供的 `MAsyncTx`。
-ps-GxKV973irC7iXl0rODw `watch_chan` 返回 `SignalKindChan`，即 `(SignalWatch, AsyncRx<mpsc::Seg<SignalKind>>)`。
-_lRSajzjNUt-HDe3QFxZ9A `watch_control_chan` 返回 `ControlChan`，即 `(SignalWatch, AsyncRx<mpsc::Seg<ControlEvent>>)`。
-wNhlYaFmgv4JOL-FHn-ORQ `watch_shutdown_close`、`watch_shutdown_all_close` 同时返回监听句柄与通道关闭句柄，用于在停机时通知下游。
-DZERlR_ZgWfL7F2VU0FDKA 接收端全部释放或调用 `SignalWatch::cancel`/`abort` 后，转发任务在下次投递时结束。
-poKragILYLYgze79K3O9rw # 错误
-gM6KZmYuhza4sP58c8UXPA `SignalError` 区分四类状态：`Io` 透明转发底层系统错误，`EmptySet` 表示空信号集合，`Unsupported` 表示后端不支持请求信号，`NoRuntime` 表示当前线程未进入 `hio_exec` 执行上下文，并实现 `From<SignalError> for io::Error`。
-GNakZMKWONZNsIWmoFjxLQ # 性能评测明细
-CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }
-@README.md/en/_YiidMBXVD7u20EBcAQQmQ
-giWGjLvy3fK3HLHNq2xFGg # hio_signal
-t9KKAfnL7YBfeOT1NrC1Sw A cross-platform library for hio that provides process signal listening, hot reload, and graceful shutdown.
-S2Aj-tQmDgaOgIAxWjGTOA Underneath, different operating systems expose a unified signal contract via `hio_trait::SignalDriver`. On top of that, `hio_signal` abstracts away platform differences and provides persistent multi-signal streams, one-shot async waits, a unified service control flow `Control`, lock-free cross-thread reload and shutdown flags, and synchronously armed callback listeners.
-cEUqbFye8QeN0OBhMN4Yrg At the contract level, reload and shutdown are two mutually exclusive signal sets: Unix uses `SIGHUP` for reload, and Windows uses console-close events for shutdown. Daemons therefore will not misinterpret a window-close as a hot-reload, nor a hang-up as a shutdown.
-haVf7JaOzfXUYB3-3ovQ0A Calling `watch_with`, `ShutdownFlag::watch`, or `ReloadFlag::watch` synchronously completes OS signal-handler registration before returning. If a signal arrives immediately after the call returns, the backend enqueues it into the handle queue so it will not be lost in the window before the async task is first scheduled.
-hSPAURM6WzjoR7hZLeSyMA # Performance Evaluation
-Gg9tu7ev0fmbvOYk-7djzg ${ ./bench.md }
-_80e2-l1a72VuFQgP6SQvA # Key Features
-3P-9slZyBxjurd3SaV2GLQ No platform-specific conditional compilation: written uniformly against `SignalDriver` and `SignalSet`; only the `chan` feature (disabled by default) gates the `hio_chan` channel bridge.
-QNYiyPrgdBtBN2cN7EA4cg Continuous waiting without signal loss: `Signal` continuously latches subscribed signals over its lifetime; events arriving between two `recv` calls are returned immediately on the next wait.
-F0LiVjYYGxpdtMU1S55lyA Unified control flow: `Control` receives both reload and shutdown signals in a single `recv` call, resolving them into `ControlEvent` by signal category; if a signal belongs to both sets simultaneously, it is treated as reload.
-9_DTIhcv70MG-nPc8HOD9g Lock-free cross-thread polling: `ShutdownFlag` uses a single-byte atomic state to record whether shutdown has occurred and the specific `SignalKind`; `ReloadFlag` uses a monotonically increasing epoch so that multiple threads can each maintain a cursor to check for reload.
-LYc4gGkbmZpNvSe0gGvM_g Synchronous arming prevents races: the backend listener is opened before task spawning; if the current thread does not run the `hio_exec` executor, the handle is released immediately and `SignalError::NoRuntime` is returned.
-FUjSdWX5QRplGnSFU0CTbw # File Layout
-cgzxd4s8lmrcjPIGNQ_ASg | File                | Content                                                                               |
-xXzPifvNmECDkCw6BC9MwQ | `src/lib.rs`        | Crate-level overview and public symbol exports.                                       |
-f6Y9LzA0lQ_cDNtCKYJAPA | `src/error.rs`      | `SignalError` definition and `io::Error` conversion.                                  |
-WCtC4jeh46MWMoZ_QVcUMw | `src/signal.rs`     | Persistent signal stream `Signal`, one-shot async wait, and unified control flow `Control`. |
-C0cHIcbA4aAncunVDo4gdg | `src/flag.rs`       | Shutdown flag `ShutdownFlag`, reload epoch `ReloadFlag`, task guard `SignalWatch`, and callback watchers. |
-AqO1CXreR1btagEVFLmRCw | `src/chan.rs`       | Channel bridging under the `chan` feature; delivers signals as `hio_chan` streams.   |
-RAgw75pw8L37WDbtN2Jsiw | `examples/watch.rs` | Demo running unified control flow, reload-epoch polling, and shutdown flags on a simulated backend. |
-BXoO_HU2cZBOVow1rNM8zA # Usage and Interface
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-OsXUcVzn_oL337T1FMG4Ng //! Run a unified service control flow on a deterministic simulated backend: dispatch reload and shutdown events
-En84oLey4OaixfH4smHAkg //! with a single [`Control`] handle, track reload epochs across threads with [`ReloadFlag`], and record shutdown signals with [`ShutdownFlag`].
-nSw0a2_7JpcPIFsYnAIvMg use std::{
-_YtU8dvlFT6qtuYg1nGsVg io,
-9q9lyw7kcFMj8oaLiN8yyg rc::Rc,
-HNxYrR34OaywW5ulVv7d2g thread,
-KRfXsZXlazM9HqM0HlzXiA time::{Duration, Instant},
-j5ULgrt1Hhl9dR2DNptUlA use hio_exec::Executor;
-nk3uJE6pthciaNUV4EfdXQ use hio_mock::MockDriver;
-yWrfInfa-npMsIGXU_wXRg use hio_signal::{Control, ControlEvent, ReloadFlag, ShutdownFlag};
-6Nebp9Q7IGBQMe0Dnl01jw use hio_trait::{DriverCfg, SignalKind, SignalSet};
-8ZJm-V6H9dnxuxvieDd3CQ /// Timeout ceiling for the polling thread waiting on a reload signal.
-S3ibbvNFOtcMeaC0m5eFdw const POLL_TIMEOUT: Duration = Duration::from_secs(5);
-Fc3nXG0KXlhoeiAKT_J4xA fn main() -> io::Result<()> {
-b9NoDBcG6XsuyPHWf0cu-g let (driver, _wake) = MockDriver::new(&DriverCfg::new())?;
-_xmyv2sKB1f6qT4W9CtCdw let exec = Executor::with_driver_clock(Rc::clone(&driver));
-fUk-IoB-eTLLeJs6-itoow let reload = ReloadFlag::new();
-xCiW_-j0MTFuZbAuRU89RQ let shutdown = ShutdownFlag::new();
-23CF1TADpz8j0nO6J1sL2w // Both flags are shared atomic states; worker threads can poll the reload epoch with independent cursors while the executor retains
-06WOryeJUZx3ixm525v8rQ // the listener handle; read the initial epoch before spawning a thread to avoid missing the first reload if the thread starts late.
-DTSoVLYsZlZOrlWZgZTVvw let start_epoch = reload.epoch();
-2lgrOVQRL9tI4k_hPk7nJA let probe = reload.clone();
-spNtAALKX6DLF--xxJHWyg let poller = thread::spawn(move || {
-E-1UsSQkitvAlFebAKsWZg let mut seen = start_epoch;
-jZRkxBBG8MIGVVsTSLRBNA let start = Instant::now();
-VOCbs8fQdCLVvce8vyOyUg while !probe.changed(&mut seen) {
-2UrknovH3CC8heDxRjUTiQ if start.elapsed() > POLL_TIMEOUT {
-5YwJ7kP1pg6Ncbm8b0jC0w return None;
-ulciry--2sb5BXIcWFBNEA thread::sleep(Duration::from_millis(1));
-WLKdPMdzkfEbW7UvQy1l8A Some(seen)
-75vBWR7RcwEnOuAVJIZZvQ // A single control handle processes both signal categories: continue on reload, exit on shutdown.
-qAeRZrrjUs6cLITfLAUZIw let ctrl = exec.block_on(async {
-0uw9PcthTwPTYs8FrRtatQ Control::open(Rc::clone(&driver)).expect("the mock backend delivers control signals")
-rHXfTRB_U2XRS0tRhUhvQg assert_eq!(ctrl.set(), SignalSet::SHUTDOWN.union(SignalSet::RELOAD));
-vBXQDqRoTmFLmKiFR_d6Ng // Signal registration completes synchronously before the first await; signals arriving immediately after return are queued by the backend and will not be lost.
-1qEWCstbkszbyWoZjNuf5A let reload_watch = exec.block_on(async {
-81x28fO5VUzNUP6qnPzyCA reload
-e54dmfOCizdfyJkZCWTNPA .watch(Rc::clone(&driver))
-tgeKg2ANUwTi2XPMSdZPUg .expect("the mock backend delivers reload signals")
-uv-9ZusDzddTGVm7RbjGQw let shutdown_watch = exec.block_on(async {
-BPn9YEEVVbfPG3_lYT-NTQ shutdown
-PmUMVDNhggUURkpPq9xqAg .watch_shutdown_all(Rc::clone(&driver))
-D-QwMZ-O47HNRKB0yAD7kQ .expect("the mock backend delivers shutdown signals")
-MQ6jNR7rWxQrykIcq5Lm2Q // Inject signals one at a time and drive the executor between injections to ensure each delivery is observed individually.
-yusjC4-Zq024AjP6WgeM5g let mut event_li = Vec::with_capacity(3);
-_IMweXOGPd42QLilkfM6MQ for kind in [
-kEFRl6wUzli_DJVTjvD_0Q SignalKind::Hangup,
-kEFRl6wUzli_DJVTjvD_0Q SignalKind::Hangup,
-0PKQbyTdiqpYSxz__NkUxw SignalKind::Terminate,
-WaMUmJaNsTAdgNY9frserg driver.inject_signal(kind);
-puzXLmU-tn6pFH5NUS3dgg let event = exec.block_on(async { ctrl.recv().await.expect("a control event arrives") });
-0oU08ii5jyGo7KjZ1exDTA event_li.push(event);
-7WfDikDVv_591O06zlV4ig exec.ctx().drive_until_idle();
-0D77sd1Us3NIZRmpry3IAA ctrl.close().expect("the control watch releases its kinds");
-1ea4-0s4m6vVdrmQrYlDIA let seen = poller.join().expect("the polling thread does not panic");
-ZJs9zqt30SOwnewZmUyBzA assert_eq!(
-re02qq6hY9z2YjxaP1p0BA event_li.as_slice(),
-Gz3caVXC-VPKe1n2y_qGDA ControlEvent::Reload,
-Gz3caVXC-VPKe1n2y_qGDA ControlEvent::Reload,
-EUBwvDiJ00BEmTOs6zjxHA ControlEvent::Shutdown(SignalKind::Terminate),
-s2qhniQ-KErcCJLSCiKbUQ "the control handle separates reloads from the shutdown kind"
-oef-G7S6fN2o6dAlR4RDlQ assert_eq!(reload.epoch(), 2, "every reload advanced the generation");
-BGrAd0c9l1HZo5TEoOFqwg assert!(seen.is_some(), "the polling thread observed a reload");
-ZJs9zqt30SOwnewZmUyBzA assert_eq!(
-RHvSgfOMoxkeiTUoo7P-Ww shutdown.kind(),
-XPYJkD3spwKFmxJA6GlpCg Some(SignalKind::Terminate),
-tVQmeWAIU9dC6EJbys83kQ "the shutdown latch records the stopping kind"
-w6GTIAScVXgOIf5wn_ui1Q println!(
-b39BRbPgUmPe3KeJi899vw "watch: events {:?}, epoch {}, polled {:?}, shutdown {:?}, armed {:?}",
-Tx-3o6olVsnmN24Q1z2_Bw event_li,
-3gaLwiS7ihwyCygvmdCj5g reload.epoch(),
-ctiuTBHJcg5BmxYi4IMMNQ seen,
-RHvSgfOMoxkeiTUoo7P-Ww shutdown.kind(),
-AdTGixE332Sw9s4djJfpeA driver.signal_armed_set(),
-8pkZLhSmthqnqlIeAtamTg reload_watch.abort();
-AehLvgHBiuZtZYmdXbV_2g shutdown_watch.abort();
-7WfDikDVv_591O06zlV4ig exec.ctx().drive_until_idle();
-ZJs9zqt30SOwnewZmUyBzA assert_eq!(
-AdTGixE332Sw9s4djJfpeA driver.signal_armed_set(),
-y9S-QLJCQvFre9CjRo6J6g SignalSet::EMPTY,
-Wpjf-PEka5forff1osdNDg "aborting every watch releases its kinds"
-IiaUsE3iirBwE11e74ZaEA Ok(())
-j9puHgaNvpb1sY_XsgqlVw ```
-7Yrfkkjy5vRDwza224Dh7A The demo runs on a deterministic simulated backend and produces output like `watch: events [Reload, Reload, Shutdown(Terminate)], epoch 2, polled Some(2), shutdown Some(Terminate), armed SignalSet(63)`. `polled` is the epoch observed by the polling thread; waiting longer before observing the second reload means it may be `Some(1)` or `Some(2)`.
-chuYXfB1PfdE_QTkVw4REw # API
-HRvun0sRXskyPJiw0YDfVw # Persistent Signal Stream
-XqEk2NicV4rj2HNjnNSrmg `Signal<D>` provides `open`, `open_supported`, `ctrl_c`, `shutdown`, `shutdown_all`, `reload`, `set`, `recv`, and `close`.
-tgBS3Z0CkX01Gv8fGmntQw `open` strictly validates that the set is non-empty and that every signal is supported by the current backend; otherwise it returns `SignalError::EmptySet` or `SignalError::Unsupported` respectively.
-XsaSZvaYnxzPGsdcoISB2g `open_supported` intersects the requested set with backend capabilities, returning `SignalError::Unsupported` when the intersection is empty; `shutdown` maps to `SignalSet::TERM`, `shutdown_all` maps to `SignalSet::SHUTDOWN`, and `reload` maps to `SignalSet::RELOAD`.
-U2-J2GPcRkLrerq8rc6I1g # One-Shot Async Wait
-EOm3DssjLjRcf7x9SkFIJw `ctrl_c`, `wait`, `wait_any`, `shutdown`, `shutdown_all`, and `reload` arm the handle for the duration of a single `await` and release it on return or cancellation. `wait_any` strictly validates the input set; the remaining convenience functions automatically filter to the subset supported by the current platform.
-HizSnTd_ppxERCF3gWftIw # Unified Service Control Flow
-sfNVzEix_eOEzqLwZl83vQ `Control<D>` merges a reload set and a shutdown set into a single listener handle.
-Sv2sxlPvxYLp63zbC6BQOw `open` uses the default combination: `SignalSet::SHUTDOWN` for shutdown and `SignalSet::RELOAD` for reload.
-6s8VTYwh85-_2wpMAVC-kw `with_set` accepts two custom sets; if the union is empty it returns `SignalError::EmptySet`, and if the backend supports none of them it returns `SignalError::Unsupported`.
-naOlF_RYOAllaLqHXDMgcQ `set` returns the signal set actually armed.
-DioRVjFZ_y5nrtP6eN_WsQ `recv` waits for the next event, returning `ControlEvent::Reload` or `ControlEvent::Shutdown(SignalKind)`. When sets overlap, the signal is treated as `Reload`; therefore custom sets should remain disjoint, otherwise shutdown signals will be downgraded to reload.
-c9OhPnnMo86OiJ5S3iY2jg Only one `recv` should be in flight per handle at a time; the driver contract registers a single waker per handle.
-q6n7a0eUj4n8LC3U7sHO5Q `close` releases the listener handle.
-6mrZK_omOiYfkCKO3LkqvA # Cross-Thread Shutdown and Reload Flags
-CGquYp-sWqyN9nX5P3bXyA `ShutdownFlag` provides `new`, `hit`, `kind`, `set`, `set_kind`, `reset`, as well as `watch`, `watch_shutdown`, and `watch_shutdown_all`, which are bound to the current executor.
-Gf7Nf2Sn6uewLk37Do1Omg `ReloadFlag` is a monotonic epoch counter providing `new`, `epoch`, `trigger`, `changed`, `watch`, and `watch_set`. `changed(&mut seen)` advances the cursor and returns `true` when the epoch moves forward; multiple threads each holding a cursor can independently observe the same reload, multiple reloads arriving between two polls collapse into a single observation, but the epoch value is never lost.
-RStSFVsFXuCEAtkxS4tpfQ `watch_with`, `watch_shutdown_with`, `watch_shutdown_all_with`, `watch_reload_with`, and `watch_control_with` return `SignalWatch`. `watch_control_with` invokes `ControlEvent`-based callbacks, equivalent to synchronously opening a `Control` handle and forwarding events sequentially. On drop, `SignalWatch` detaches the task while keeping the listener active; you can also call `cancel`, `abort`, or `is_finished` to actively disarm and query the status.
-_FPlmB3VrfIAvhBERKBEOA # Channel Bridging
-Wt9ye_Rn84KtxmeOG2CXpw Once the `chan` feature is enabled, signals can be forwarded as `hio_chan` async streams.
-Be_EzHNwfwQGHiKFcRN3EA `watch_to_chan` opens a signal set and writes each `SignalKind` to the caller-provided `MAsyncTx`.
-ps-GxKV973irC7iXl0rODw `watch_chan` returns `SignalKindChan`, i.e. `(SignalWatch, AsyncRx<mpsc::Seg<SignalKind>>)`.
-_lRSajzjNUt-HDe3QFxZ9A `watch_control_chan` returns `ControlChan`, i.e. `(SignalWatch, AsyncRx<mpsc::Seg<ControlEvent>>)`.
-wNhlYaFmgv4JOL-FHn-ORQ `watch_shutdown_close` and `watch_shutdown_all_close` return both the watch handle and the channel-close handle, used to notify downstream consumers on shutdown.
-DZERlR_ZgWfL7F2VU0FDKA After all receivers are dropped or `SignalWatch::cancel`/`abort` is called, the forwarding task terminates on the next delivery.
-poKragILYLYgze79K3O9rw # Errors
-gM6KZmYuhza4sP58c8UXPA `SignalError` distinguishes four states: `Io` transparently forwards underlying system errors, `EmptySet` indicates an empty signal set, `Unsupported` indicates the backend does not support the requested signal, and `NoRuntime` indicates the current thread has not entered the `hio_exec` execution context. It implements `From<SignalError> for io::Error`.
-GNakZMKWONZNsIWmoFjxLQ # Performance Benchmark Details
-CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }
-$XolanJd6cWj11vLnygzi0Q
-eKnLNke3INduKPAvoPMY2Q hio_signal 覆盖 1 个可对比场景，几何平均加速比 ×3.1。
-UEwryT-uxAqeTz14rGVIcw | 竞品 | 场景数 | 几何平均加速比 |
-JquRcK3Xhv2vaResexP23Q | tokio | 1 | 3.1 |
-5GLvxNU3BNYm7UD4al2bqA 大于 1 表示 hio 更快。
-@bench.md/en/XolanJd6cWj11vLnygzi0Q
-eKnLNke3INduKPAvoPMY2Q hio_signal covers 1 comparable scenario, with a geometric mean speedup of ×3.1.
-UEwryT-uxAqeTz14rGVIcw | Competitor | Scenarios | Geometric mean speedup |
-JquRcK3Xhv2vaResexP23Q | tokio | 1 | 3.1 |
-5GLvxNU3BNYm7UD4al2bqA A value greater than 1 indicates that hio is faster.

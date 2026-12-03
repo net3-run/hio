@@ -17,9 +17,12 @@ Completion-style syscalls hold their buffers and platform structures until they 
   - [Intrusive Linked List](#intrusive-linked-list)
   - [In-flight Slots](#in-flight-slots)
   - [Paged Slab](#paged-slab)
+  - [Paged Generational Object Slot Table](#paged-generational-object-slot-table)
   - [Generational Dense Slot Table](#generational-dense-slot-table)
   - [Flat Slot Table](#flat-slot-table)
   - [Raw Token Guard](#raw-token-guard)
+  - [Deferred Work Queue](#deferred-work-queue)
+  - [Drain Hook List](#drain-hook-list)
   - [Ready Key](#ready-key)
 - [Performance Evaluation Details](#performance-evaluation-details)
   - [Linux x86_64](#linux-x86_64)
@@ -41,14 +44,14 @@ Completion-style syscalls hold their buffers and platform structures until they 
 
 ## Performance Evaluation
 
-hio_slab covers 6 comparable scenarios, with a geometric mean speedup of ×0.7.
+hio_slab covers 6 comparable scenarios, with a geometric mean speedup of ×0.6.
 
-![Geometric mean speedup of hio_slab compared to each competitor](https://x-0.kdns.fr/_9zX2DPwSpGcBWRe7hEmKHJN7r4Dbp2onl658OMu4hg)
+![Geometric mean speedup of hio_slab relative to each competitor](https://x-0.kdns.fr/6ldYPgKI7u5hrAkgP5WwSuIagaOpRPu5vLJoSUg8xVk)
 
 | Competitor | Scenarios | Geometric Mean Speedup |
 | --- | ---: | ---: |
-| slab | 6 | 0.7 |
-| slotmap | 4 | 0.6 |
+| slab | 6 | 0.6 |
+| slotmap | 4 | 0.5 |
 
 > A value greater than 1 indicates that hio is faster.
 
@@ -65,9 +68,12 @@ hio_slab covers 6 comparable scenarios, with a geometric mean speedup of ×0.7.
 - Flat slot table: `Slab<T>` addresses values contiguously by `u32` index; free indices are chained into empty slots themselves, and insertion reuses the most recent hole; handles carry no generation and are handed to owners already protected by reference counting, so no allocation occurs in steady state.
 - Weak-hook table: `WeakHookList<T: ?Sized>` is built on `alloc::rc::Weak` to unify weak-reference registration, pruning, and upgrade-and-drain; it supports `Weak<dyn Trait>` without extending the lifetime of the observed object.
 - General recovery guards: `RawGuard<R, F>` restores a decomposed token via its callback on drop; `BufRawGuard<B>` rebuilds the buffer from the token on drop or when `into_buf` is called; backends no longer need to hand-write `ManuallyDrop` guards.
+- Deferred work queue: `DeferQueue<O, T>` uses `RefCell` to hold pending items on the current core; when a handle is dropped while the loop is borrowed, the deallocation work is deferred to the next round. Draining first takes the whole queue, and callbacks may reentrantly enqueue.
+- Drain hook list: `HookDrainList<T>` upgrades weak hooks into a reused strong-handle buffer, with no allocation in steady-state rounds. `take_live` / `give_back` let callbacks execute outside the borrow; `has_reclaim` lets the idle loop decide whether it still needs to stay awake.
 - Ready key: `ReadyKey` packs a slot index and a generation into a single 64-bit word; `encode` / `decode` is the shared ABI for epoll `udata`, kqueue `udata`, and completion keys; `GEN_MAX` and `READY_PER_SEG` fix the generation cap and the number of slots per segment.
 - Signal slot table: `SignalTable` reuses slot positions via generation guards, maintains per-core arm counts by signal type, and caches pending signals, errors, and wakers for delivery.
 - Portable base: compiles with `#![no_std]` + `alloc` and introduces no locks, atomics, or cross-core shared types beyond `hio_trait`; only Unix and Windows use platform allocators and virtual-memory commit, while OS-less targets fall back to the global allocator.
+- Paged generational object slot table: `PagedGenSlab<T>` stores any value `T` in `[MaybeUninit<T>; 64]` with a 64-bit occupancy bitmap `occ` and an $O(1)$ hole list `hole_li`, eliminating the `Option<T>` discriminant overhead. Provides `try_insert_with` and `reclaim_idle_with` callbacks that jointly release fully empty pages, used to support `hio_idle`.
 - Compile-time layout: key structures have their byte sizes and alignment fixed by `assert_size!` and `assert_align!`.
 
 ## Feature Gates
@@ -81,9 +87,12 @@ hio_slab covers 6 comparable scenarios, with a geometric mean speedup of ×0.7.
 - `src/list.rs`: `LinkNode`, `IntrusiveList`, and `DrainGuard`.
 - `src/slot.rs`: 64-byte `InFlightSlot`, generation keys, and orphan payload context.
 - `src/paged.rs`: 4KB pages, two-level bitmap, and page-level reclamation.
+- `src/paged_gen.rs`: 64-slot `[MaybeUninit<T>; 64]` paged generational slot table `PagedGenSlab<T>` and `SlabKey`.
 - `src/gen_slab.rs`: generational dense slot table `GenSlab<T>`.
 - `src/slab.rs`: flat slot table `Slab<T>` with `u32` index addressing.
 - `src/guard.rs`: restore-on-drop guards `RawGuard`, `BufRawGuard`, `VecRawGuard`, `VecMutRawGuard`, `BatchRawGuard`, and `BatchMutRawGuard`.
+- `src/defer.rs`: per-core deferred work queue `DeferQueue` and owner resolution `DeferOwner`.
+- `src/hook_list.rs`: drain hook list `HookDrainList` and idle capacity threshold `IDLE_CAP`.
 - `src/ready_key.rs`: `ReadyKey`, `GEN_MAX`, and `READY_PER_SEG`.
 - `src/signal.rs`: signal-subscription slot table `SignalTable` and poll result `SignalPoll`.
 - `src/waker.rs`: single-slot waker `WakerSlot`, using a pure-safe `Cell<Option<Waker>>` so that stack-resident wait nodes can replace and retrieve the waker outside of a borrow.
@@ -294,6 +303,16 @@ See [examples/slab_basic.rs](https://atomgit.com/net3/hio/blob/main/slab/example
 - `reclaim_idle`: accepts a monotonic nanosecond clock, releases fully empty pages according to the EWMA target, and returns the number of pages.
 - `live_slot_cnt` / `live_page_cnt` / `alloc_byte_cnt` / `gen_floor`: active slot count, active page count, allocated bytes, and starting generation for new pages.
 
+### Paged Generational Object Slot Table
+
+`PagedGenSlab<T>` manages any object `T` via `[MaybeUninit<T>; 64]` with bitmap `occ`, a `Page::drop` destruction guard, and `hole_li`, automatically releasing fully empty pages on page-level reclamation.
+
+- `new` / `with_capacity`: create an empty table or reserve the specified slot capacity.
+- `insert` / `try_insert_with`: allocate a slot and generate a generation-protected key `SlabKey`. The latter supports binding external resources during construction with a preset key and performs zero-leak rollback on failure.
+- `remove` / `get` / `get_mut`: remove or borrow a value after verifying the generation by key; stale-generation keys return `None`.
+- `reclaim_idle` / `reclaim_idle_with`: release all fully empty pages and advance the monotonic `gen_floor` to prevent ABA; the latter additionally notifies the caller of reclaimed page indices.
+- `iter_mut` / `len` / `is_empty` / `capacity` / `page_cnt`: iterate live values, query size, and report the underlying page count.
+
 ### Generational Dense Slot Table
 
 `GenSlab<T>` stores values densely by index; free indices are chained into empty slots themselves; lookup requires only one generation-cap check and one state comparison.
@@ -301,6 +320,8 @@ See [examples/slab_basic.rs](https://atomgit.com/net3/hio/blob/main/slab/example
 - `new` / `with_gen` / `with_capacity`: create the table, optionally setting the generation lower bound for new slots or reserving capacity.
 - `insert` / `remove`: insert a value and return its key, or retrieve a value by key; `remove` returns `None` when the key's generation does not match.
 - `get` / `get_mut` / `contains`: resolve to a live value by key; stale keys and out-of-range indices both yield `None`.
+- `iter` / `iter_mut`: iterate live values with keys.
+- `to_usize` / `from_usize`: convert keys to and from `usize` for the driver to push into `udata`; when `usize` cannot hold a full 64-bit key, `to_usize` returns `None` rather than silently truncating.
 - `len` / `is_empty` / `slot_cnt`: live-value count, emptiness check, and allocated slot count.
 - `reset`: clears and frees the slot array while raising the generation lower bound above all old keys, making them permanently invalid; when the generation has reached the cap, the slot array is retained and each slot's generation is advanced in place, with exhausted slots retiring.
 
@@ -313,6 +334,8 @@ Slots whose generation reaches `GEN_MAX` retire after release and are never reus
 - `new` / `with_capacity`: create an empty table, or reserve slots with the given capacity.
 - `insert` / `remove`: bind a value and return an index, or retrieve a value by index; invalid indices return `None`.
 - `get` / `get_mut`: resolve to a live value by index.
+- `iter_mut`: iterate all live values with indices, skipping empty slots.
+- `drain`: take all live values with their indices; the table is then emptied and old indices are considered invalidated.
 - `clear`: releases all values and returns the slots to the free list.
 - `len` / `is_empty` / `slot_cnt`: live-value count, emptiness check, and allocated slot count.
 
@@ -328,6 +351,33 @@ Slots whose generation reaches `GEN_MAX` retire after release and are never reus
 
 - `new`: Wraps an unrestored buffer token.
 - `into_buf`: Rebuilds the buffer and releases the guard.
+
+### Deferred Work Queue
+
+`DeferOwner` resolves the owner of a queue item: `Weak<T>` becomes invalid after the strong count reaches zero, `Rc<T>` is always alive, and `()` means no owner distinction. `is_alive` / `same_owner` are used for pruning and draining.
+
+`DeferQueue<O, T>` stores (owner, item) pairs, mirrors non-empty state with a `Cell<bool>`, and checks emptiness without borrowing the queue.
+
+- `new`: create a non-allocating empty queue.
+- `push`: append an item for the given owner.
+- `is_empty` / `len`: whether the queue is empty and the actual item count.
+- `retain_other`: discard items owned by the given owner, retaining items from other loops on the same thread; used when a loop closes.
+- `prune_dead`: discard items whose owner has been dropped.
+- `drain_with`: take the entire queue and invoke the callback item-by-item for live owners; the callback may `push` again, deferring new items to the next round.
+- `take_all` / `clear`: take all items (including those with invalidated owners) or release everything.
+
+### Drain Hook List
+
+`HookDrainList<T: ?Sized>` registers hooks via `Weak`, supports `Weak<dyn Trait>`, and does not extend owner lifetime; the strong-handle buffer is reused across rounds and released only when the list is empty and capacity exceeds `IDLE_CAP` (8).
+
+- `new`: create a non-allocating empty list.
+- `register` / `push`: register from `&Rc<T>` or `Weak<T>` respectively.
+- `is_empty` / `len`: registered count, including invalidated entries.
+- `take_live` / `give_back`: upgrade live hooks into a temporary buffer and return it after the borrow ends; callbacks can safely reenter the loop between these two steps.
+- `drain_with`: internally completes upgrade, execution, and return; reentry is not permitted during the callback.
+- `has_reclaim` (requires `T: ReclaimHook`): whether any live hook still holds reclaimable memory, letting the idle loop decide whether to schedule further reclamation.
+- `has_idle_capacity` / `reclaim_idle`: report and release excess buffers per `IDLE_CAP`; `has_idle_capacity_with` and `reclaim_idle_with` accept a custom threshold.
+- `clear`: discard all hooks and buffers.
 
 ### Ready Key
 
@@ -350,12 +400,12 @@ Time unit: nanoseconds (ns); speedup = competitor median time / hio median time.
 
 | Scenario | hio fastest implementation | hio median time | Best competitor | Competitor median time | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| slab/dense_insert_remove | hio-dense | 4.8 | slab | 4 | 0.8 |
-| slab/dense_lookup_hot | hio-dense | 2 | slab | 2 | 1 |
-| slab/gen_insert_remove | hio-gen | 3.9 | slotmap | 3.1 | 0.8 |
-| slab/gen_lookup_hot | hio-gen | 1.7 | slotmap | 1.5 | 0.9 |
-| slab/insert_remove | hio-slab | 9.1 | slotmap | 3.5 | 0.4 |
-| slab/lookup_hot | hio-slab | 2.4 | slotmap | 1.3 | 0.6 |
+| slab/dense_insert_remove | hio-dense | 3.8 | slab | 3.1 | 0.8 |
+| slab/dense_lookup_hot | hio-dense | 1.4 | slab | 1.5 | 1.1 |
+| slab/gen_insert_remove | hio-gen | 4 | slotmap | 3.1 | 0.8 |
+| slab/gen_lookup_hot | hio-gen | 1.5 | slotmap | 1.3 | 0.9 |
+| slab/insert_remove | hio-slab | 8.7 | slotmap | 3.1 | 0.4 |
+| slab/lookup_hot | hio-slab | 2.4 | slotmap | 1.4 | 0.6 |
 
 #### Linux x86_64 · 8 cores
 
@@ -376,12 +426,12 @@ Time unit: nanoseconds (ns); speedup = competitor median time / hio median time.
 
 | Scenario | hio fastest implementation | hio median time | Best competitor | Competitor median time | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| slab/dense_insert_remove | hio-dense | 4.5 | slab | 3.6 | 0.8 |
-| slab/dense_lookup_hot | hio-dense | 1.6 | slab | 1.6 | 1 |
-| slab/gen_insert_remove | hio-gen | 4.2 | slab | 3.6 | 0.9 |
-| slab/gen_lookup_hot | hio-gen | 1.5 | slotmap | 1.4 | 1 |
-| slab/insert_remove | hio-slab | 11.5 | slab | 3.6 | 0.3 |
-| slab/lookup_hot | hio-slab | 2.9 | slab | 1.5 | 0.5 |
+| slab/dense_insert_remove | hio-dense | 4.5 | slab | 3.7 | 0.8 |
+| slab/dense_lookup_hot | hio-dense | 1.6 | slab | 1.7 | 1 |
+| slab/gen_insert_remove | hio-gen | 4.6 | slab | 3.9 | 0.8 |
+| slab/gen_lookup_hot | hio-gen | 1.6 | slab | 1.7 | 1 |
+| slab/insert_remove | hio-slab | 10.6 | slab | 3.4 | 0.3 |
+| slab/lookup_hot | hio-slab | 3 | slotmap | 1.5 | 0.5 |
 
 #### Linux x86_64 · 4 cores
 
@@ -417,12 +467,12 @@ Time unit: nanoseconds (ns); speedup = competitor median time / hio median time.
 
 | Scenario | hio fastest implementation | hio median time | Best competitor | Competitor median time | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| slab/dense_insert_remove | hio-dense | 3.3 | slab | 4 | 1.2 |
-| slab/dense_lookup_hot | hio-dense | 1.5 | slab | 1.6 | 1.1 |
-| slab/gen_insert_remove | hio-gen | 3.9 | slotmap | 3.1 | 0.8 |
-| slab/gen_lookup_hot | hio-gen | 1.9 | slab | 1.6 | 0.9 |
-| slab/insert_remove | hio-slab | 8.6 | slotmap | 2.9 | 0.3 |
-| slab/lookup_hot | hio-slab | 2.8 | slab | 1.6 | 0.6 |
+| slab/dense_insert_remove | hio-dense | 3.5 | slab | 3.9 | 1.1 |
+| slab/dense_lookup_hot | hio-dense | 1.6 | slab | 1.7 | 1 |
+| slab/gen_insert_remove | hio-gen | 4 | slotmap | 3.1 | 0.8 |
+| slab/gen_lookup_hot | hio-gen | 2.2 | slab | 1.6 | 0.7 |
+| slab/insert_remove | hio-slab | 8.6 | slotmap | 3.1 | 0.4 |
+| slab/lookup_hot | hio-slab | 2.9 | slotmap | 1.6 | 0.5 |
 
 #### Linux aarch64 · 1 core
 
@@ -430,12 +480,12 @@ Time unit: nanoseconds (ns); speedup = competitor median time / hio median time.
 
 | Scenario | hio fastest implementation | hio median time | Best competitor | Competitor median time | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| slab/dense_insert_remove | hio-dense | 14.2 | slab | 15.1 | 1.1 |
-| slab/dense_lookup_hot | hio-dense | 10.6 | slab | 10.7 | 1 |
-| slab/gen_insert_remove | hio-gen | 17.9 | slab | 15 | 0.8 |
-| slab/gen_lookup_hot | hio-gen | 14.8 | slab | 10.8 | 0.7 |
-| slab/insert_remove | hio-slab | 49 | slotmap | 15 | 0.3 |
-| slab/lookup_hot | hio-slab | 24.6 | slab | 10.9 | 0.4 |
+| slab/dense_insert_remove | hio-dense | 14 | slab | 15.4 | 1.1 |
+| slab/dense_lookup_hot | hio-dense | 10.6 | slab | 10.9 | 1 |
+| slab/gen_insert_remove | hio-gen | 17.8 | slotmap | 15.1 | 0.8 |
+| slab/gen_lookup_hot | hio-gen | 14.6 | slab | 10.8 | 0.7 |
+| slab/insert_remove | hio-slab | 43.2 | slab | 14.9 | 0.3 |
+| slab/lookup_hot | hio-slab | 23.8 | slab | 11 | 0.5 |
 
 ### macOS aarch64
 
@@ -458,12 +508,12 @@ Time unit: nanoseconds (ns); speedup = competitor median time / hio median time.
 
 | Scenario | hio fastest implementation | hio median time | Best competitor | Competitor median time | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| slab/dense_insert_remove | hio-dense | 1.7 | slab | 1.6 | 1 |
+| slab/dense_insert_remove | hio-dense | 1.7 | slab | 1.7 | 1 |
 | slab/dense_lookup_hot | hio-dense | 0.6 | slab | 0.6 | 1 |
 | slab/gen_insert_remove | hio-gen | 2.3 | slab | 1.7 | 0.7 |
 | slab/gen_lookup_hot | hio-gen | 0.7 | slab | 0.6 | 0.9 |
 | slab/insert_remove | hio-slab | 5.8 | slab | 1.7 | 0.3 |
-| slab/lookup_hot | hio-slab | 1 | slab | 0.6 | 0.6 |
+| slab/lookup_hot | hio-slab | 1.1 | slab | 0.6 | 0.6 |
 
 ### Windows x86_64
 
@@ -473,12 +523,12 @@ Time unit: nanoseconds (ns); speedup = competitor median time / hio median time.
 
 | Scenario | hio fastest implementation | hio median time | Best competitor | Competitor median time | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| slab/dense_insert_remove | hio-dense | 2.8 | slab | 2.4 | 0.9 |
-| slab/dense_lookup_hot | hio-dense | 1.5 | slab | 1.9 | 1.3 |
-| slab/gen_insert_remove | hio-gen | 3.1 | slotmap | 2.4 | 0.8 |
-| slab/gen_lookup_hot | hio-gen | 1.2 | slab | 1.7 | 1.5 |
-| slab/insert_remove | hio-slab | 8.9 | slotmap | 2.4 | 0.3 |
-| slab/lookup_hot | hio-slab | 2.1 | slotmap | 1.8 | 0.8 |
+| slab/dense_insert_remove | hio-dense | 2.8 | slab | 2.5 | 0.9 |
+| slab/dense_lookup_hot | hio-dense | 1.6 | slab | 1.1 | 0.7 |
+| slab/gen_insert_remove | hio-gen | 2.9 | slotmap | 2.4 | 0.8 |
+| slab/gen_lookup_hot | hio-gen | 2.1 | slab | 1.1 | 0.5 |
+| slab/insert_remove | hio-slab | 7.2 | slab | 2.5 | 0.3 |
+| slab/lookup_hot | hio-slab | 1.8 | slotmap | 1.2 | 0.6 |
 
 ### Windows aarch64
 
@@ -488,11 +538,11 @@ Time unit: nanoseconds (ns); speedup = competitor median time / hio median time.
 
 | Scenario | hio fastest implementation | hio median time | Best competitor | Competitor median time | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| slab/dense_insert_remove | hio-dense | 8.6 | slab | 9.2 | 1.1 |
-| slab/dense_lookup_hot | hio-dense | 6.4 | slab | 6.3 | 1 |
-| slab/gen_insert_remove | hio-gen | 11 | slotmap | 9.2 | 0.8 |
-| slab/gen_lookup_hot | hio-gen | 8.7 | slab | 6.4 | 0.7 |
-| slab/insert_remove | hio-slab | 29.4 | slotmap | 9.2 | 0.3 |
+| slab/dense_insert_remove | hio-dense | 8.7 | slab | 9.3 | 1.1 |
+| slab/dense_lookup_hot | hio-dense | 6.4 | slab | 6.4 | 1 |
+| slab/gen_insert_remove | hio-gen | 11 | slab | 9.3 | 0.8 |
+| slab/gen_lookup_hot | hio-gen | 8.8 | slab | 6.4 | 0.7 |
+| slab/insert_remove | hio-slab | 26.7 | slab | 9.2 | 0.3 |
 | slab/lookup_hot | hio-slab | 14.3 | slab | 6.4 | 0.4 |
 
 

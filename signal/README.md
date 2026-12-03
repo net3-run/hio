@@ -21,6 +21,7 @@ Calling `watch_with`, `ShutdownFlag::watch`, or `ReloadFlag::watch` synchronousl
   - [One-Shot Async Wait](#one-shot-async-wait)
   - [Unified Service Control Flow](#unified-service-control-flow)
   - [Cross-Thread Shutdown and Reload Flags](#cross-thread-shutdown-and-reload-flags)
+  - [Channel Bridging](#channel-bridging)
   - [Errors](#errors)
 - [Performance Benchmark Details](#performance-benchmark-details)
   - [Linux x86_64](#linux-x86_64)
@@ -38,11 +39,11 @@ Calling `watch_with`, `ShutdownFlag::watch`, or `ReloadFlag::watch` synchronousl
 
 ## Performance Evaluation
 
-hio_signal covers 1 comparable scenario, with a geometric mean speedup of ×3.
+hio_signal covers 1 comparable scenario, with a geometric mean speedup of ×3.1.
 
 | Competitor | Scenarios | Geometric mean speedup |
 | --- | ---: | ---: |
-| tokio | 1 | 3 |
+| tokio | 1 | 3.1 |
 
 > A value greater than 1 indicates that hio is faster.
 
@@ -63,6 +64,7 @@ hio_signal covers 1 comparable scenario, with a geometric mean speedup of ×3.
 | `src/error.rs`      | `SignalError` definition and `io::Error` conversion.                                  |
 | `src/signal.rs`     | Persistent signal stream `Signal`, one-shot async wait, and unified control flow `Control`. |
 | `src/flag.rs`       | Shutdown flag `ShutdownFlag`, reload epoch `ReloadFlag`, task guard `SignalWatch`, and callback watchers. |
+| `src/chan.rs`       | Channel bridging under the `chan` feature; delivers signals as `hio_chan` streams.   |
 | `examples/watch.rs` | Demo running unified control flow, reload-epoch polling, and shutdown flags on a simulated backend. |
 
 ## Usage and Interface
@@ -214,6 +216,17 @@ The demo runs on a deterministic simulated backend and produces output like `wat
 
 `watch_with`, `watch_shutdown_with`, `watch_shutdown_all_with`, `watch_reload_with`, and `watch_control_with` return `SignalWatch`. `watch_control_with` invokes `ControlEvent`-based callbacks, equivalent to synchronously opening a `Control` handle and forwarding events sequentially. On drop, `SignalWatch` detaches the task while keeping the listener active; you can also call `cancel`, `abort`, or `is_finished` to actively disarm and query the status.
 
+### Channel Bridging
+
+Once the `chan` feature is enabled, signals can be forwarded as `hio_chan` async streams.
+
+- `watch_to_chan` opens a signal set and writes each `SignalKind` to the caller-provided `MAsyncTx`.
+- `watch_chan` returns `SignalKindChan`, i.e. `(SignalWatch, AsyncRx<mpsc::Seg<SignalKind>>)`.
+- `watch_control_chan` returns `ControlChan`, i.e. `(SignalWatch, AsyncRx<mpsc::Seg<ControlEvent>>)`.
+- `watch_shutdown_close` and `watch_shutdown_all_close` return both the watch handle and the channel-close handle, used to notify downstream consumers on shutdown.
+
+After all receivers are dropped or `SignalWatch::cancel`/`abort` is called, the forwarding task terminates on the next delivery.
+
 ### Errors
 
 `SignalError` distinguishes four states: `Io` transparently forwards underlying system errors, `EmptySet` indicates an empty signal set, `Unsupported` indicates the backend does not support the requested signal, and `NoRuntime` indicates the current thread has not entered the `hio_exec` execution context. It implements `From<SignalError> for io::Error`.
@@ -228,7 +241,7 @@ Event reactor: io_uring. Latency unit: nanoseconds (ns); Speedup = competitor me
 
 | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| signal/recv_one | hio | 3,989.4 | tokio | 9,043 | 2.3 |
+| signal/recv_one | hio | 4,222.5 | tokio | 9,487.1 | 2.2 |
 
 #### Linux x86_64 · 8 cores
 
@@ -244,7 +257,7 @@ Event reactor: io_uring. Latency unit: nanoseconds (ns); Speedup = competitor me
 
 | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| signal/recv_one | hio | 2,303.8 | tokio | 5,309.2 | 2.3 |
+| signal/recv_one | hio | 2,228.4 | tokio | 5,425.7 | 2.4 |
 
 #### Linux x86_64 · 4 cores
 
@@ -270,7 +283,7 @@ Event reactor: io_uring. Latency unit: nanoseconds (ns); Speedup = competitor me
 
 | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| signal/recv_one | hio | 2,900.7 | tokio | 7,359.2 | 2.5 |
+| signal/recv_one | hio | 3,613.9 | tokio | 10,960.3 | 3 |
 
 #### Linux aarch64 · 1 core
 
@@ -278,7 +291,7 @@ Event reactor: epoll. Latency unit: nanoseconds (ns); Speedup = competitor media
 
 | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| signal/recv_one | hio | 7,897.6 | tokio | 22,343.1 | 2.8 |
+| signal/recv_one | hio | 8,012.6 | tokio | 22,844.6 | 2.9 |
 
 ### macOS aarch64
 
@@ -296,6 +309,6 @@ Event reactor: kqueue. Latency unit: nanoseconds (ns); Speedup = competitor medi
 
 | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| signal/recv_one | hio | 641.4 | tokio | 4,572.7 | 7.1 |
+| signal/recv_one | hio | 645.2 | tokio | 4,603.1 | 7.1 |
 
 

@@ -33,23 +33,23 @@ macOS has no `eventfd`, nor can it issue asynchronous submissions on sockets. `h
 - QoS placement: `MacTopo` parses performance and efficiency cores from `hw.perflevel*`, sets the `pthread` quality-of-service class at placement time, and attaches a Mach cache-affinity hint. The event loop uses `QOS_CLASS_USER_INTERACTIVE`; blocking worker threads can opt into `QOS_CLASS_UTILITY` via `background_worker_init`. If the kernel rejects the change, the inherited class is retained. The disk-pool worker class is probed by `hio_fsblock` itself.
 - Optional disk pool: `hio_fsblock::FsPool` is started on the first file operation. Worker threads park on performance cores with `QOS_CLASS_USER_INITIATED`, avoiding the cross-cluster wakeup latency of synchronous bursts. The core and worker threads communicate over two 128-byte-aligned single-producer single-consumer rings; ring slots are confined to a single cache line (`FsOp` ≤ 48 bytes, `SubJob` and `DoneJob` ≤ 64 bytes). Idle `OpenPath` and `IovSet` boxes are returned to the pool for reuse.
 - Synchronous drop: `Drop` on `MacFile` and `MacSock` releases descriptors and readiness registrations on the calling thread via the default `file_drop` / `sock_drop`, allocating no tasks and not depending on the loop being running.
-- Orthogonal feature slices: `net`, `tcp`, `udp`, `uds`, and `fs` are each gated independently, pulling in their corresponding primitives on demand.
+- Orthogonal feature slices：`net`、`tcp`、`udp`、`uds`、`fs`、`watch`、`shm`、`proc`、`tty`、`signal` each gated，pulling in corresponding primitives on demand。
 
 ## Feature Gating
 
 | Feature      | Implies | Capabilities                                                                                       |
 | ---------- | -------- | ---------------------------------------------------------------------------------------------------- |
 | Default empty feature | none       | `MacPlatform`, `MacDriver`, `MacWake`, `MacTopo`, `MacClock`, `mono_now_ns`, `AuxDrain`         |
-| `net`      | none       | `UnboundSock`, `MacSock`, `MacBufPool`, `MacManagedBuf`, `hio_reactor` shared readiness table                    |
-| `tcp`      | `net`    | `TcpDriver` implementation, `connectx` connection, vectored I/O, managed receive guided by `kevent64_s::data` |
-| `udp`      | `net`    | `UdpDriver` implementation, 64-packet batch I/O, ECN send/receive, connected socket destination validation |
-| `uds`      | `net`    | `UdsDriver`, `UdsHandlePassDriver` (atomic multi-handle passing via `SCM_RIGHTS`)                       |
-| `fs`       | none       | `MacFile`, `hio_fsblock`'s `FsOp`/`FsPool`, the full async file suite and `FsExtDriver`, `FsBulkDirDriver` (`getattrlistbulk`) |
-| `watch`    | None     | `WatchDriver` (`EVFILT_VNODE`/`EVFILT_PROC`/pipes) and `MountWatchDriver` (`EVFILT_FS` + `getfsstat`)  |
-| `shm`      | None     | `ShmDriver` and `MacShm` (`shm_open` + `mmap`)                                                         |
-| `proc`     | None     | `ProcSpawnDriver` (`posix_spawnp` whitelist inheritance, `Suspend`/`Resume`/`Kill`)                   |
-| `tty`      | None     | `TtyDriver` and `MacRawGuard`                                                                           |
-| `signal`   | None     | `SignalDriver` and `MacSignal` (`EVFILT_SIGNAL`)                                                        |
+| `net`      | `hio_posix/net`、`hio_reactor/net`、`ihash` | `UnboundSock`、`MacSock`、`MacBufPool`、`MacManagedBuf`、`hio_reactor` shared readiness table        |
+| `tcp`      | `net`、`hio_posix/tcp`、`hio_reactor/tcp` | `TcpDriver` impl、`connectx` connect、vector I/O、managed recv guided by `kevent64_s::data` hint          |
+| `udp`      | `net`、`hio_posix/udp`、`hio_reactor/udp` | `UdpDriver` impl、64-pkt batch I/O、ECN send/recv、connected-socket destination check                              |
+| `uds`      | `net`、`hio_posix/uds`、`hio_reactor/uds` | `UdsDriver`、`UdsHandlePassDriver`（`SCM_RIGHTS` multi-handle atomic passing）                          |
+| `fs`       | `hio_fsblock`、`hio_posix/fs` | `MacFile`、`hio_fsblock`'s `FsOp`/`FsPool`、full async file suite with `FsExtDriver`、`FsBulkDirDriver`（`getattrlistbulk`） |
+| `watch`    | `hio_posix/fs` | `WatchDriver`（`EVFILT_VNODE`/`EVFILT_PROC`/pipes）and `MountWatchDriver`（`EVFILT_FS` + `getfsstat`） |
+| `shm`      | `hio_posix/shm` | `ShmDriver` and `MacShm`（`shm_open` + `mmap`）                                                 |
+| `proc`     | `hio_posix/proc` | `ProcSpawnDriver`（`posix_spawnp` whitelist inheritance、`Suspend`/`Resume`/`Kill`）                      |
+| `tty`      | `hio_posix/tty` | `TtyDriver` and `MacRawGuard`                                                                     |
+| `signal`   | `hio_posix/signal`、`parking_lot` | `SignalDriver` and `MacSignal`（`EVFILT_SIGNAL`）                                       |
 
 When both `fs` and `tcp` are enabled, `MacDriver` additionally implements `SendFileDriver`, using Darwin `sendfile` to pump file ranges into sockets.
 
@@ -59,15 +59,19 @@ When both `fs` and `tcp` are enabled, `MacDriver` additionally implements `SendF
 - `src/tune.rs`: platform-agnostic pure derivation: QoS class mapping, wait-timeout rounding to the tick, `io_align` range rounding, and probe fallbacks; unit-testable on non-Darwin hosts.
 - `src/topo.rs`: `MacTopo` topology parsing and QoS placement, base-page and low-power probing, `MacClock`, `mono_now_ns`.
 - `src/wake.rs`: shared awake flag and `EVFILT_USER` wake-up implementation `MacWake`.
-- `src/kqueue.rs`: `MacPlatform`, `MacDriver`, and the `kevent64` event loop; shared readiness state `ReactorInner`. The staging list uses a `change_head` cursor and tombstone markers to eliminate per-socket shuffling; auxiliary drain registration reuses `hio_posix::aux`.
-- `src/watch.rs`: `WatchDriver` implementations for directory, process-exit, and bare-descriptor watches; the slot table reuses `hio_slab::GenSlab`, and watch tokens reserve a high-bit watch flag.
+- `src/kqueue.rs`：`MacPlatform`、`MacDriver` and `kevent64` event loop、shared readiness state `ReactorInner`；pending list uses `change_head` cursor and tombstone markers to eliminate per-socket relocation，`compact_dead_change` compresses in one pass on next commit，reclamation and write-interest changes enter `hio_slab::DeferQueue`，auxiliary drain registration reuses `hio_posix::aux`。
+- `src/watch.rs`：`WatchDriver` impl for directory、process-exit and bare-fd monitoring；slot table reuses `hio_slab::GenSlab`，watch tokens keep a high-bit watch flag，closing a handle enters `DeferQueue` deferred queue。
 - `src/net.rs`: `UnboundSock`, `MacSock`, `MacBufPool`, `MacManagedBuf`, and `ReactorHost` implementations, plus `NetDriver` / `NetStdDriver` forwarding to the shared engine.
 - `src/tcp.rs`: `TcpDriver` forwarding, `connectx` connection establishment, `sendfile`, and `StreamVecHost`'s `writev` scatter send.
 - `src/udp.rs`: `UdpDriver` forwarding and `UdpBatchHost`'s `recvmsg_x`/`sendmsg_x` batching with per-packet fallback.
 - `src/uds.rs`: `UdsDriver` forwarding; Unix domain addressing, binding, and stale-path reclamation are provided by the shared engine and `hio_posix::uds`.
 - `src/fs.rs`: opaque `MacFile` handles, `FsBlockHost` binding, `FsDriver` and `SendFileDriver` forwarding; `file_alloc` rounds ranges to `io_align` before handing them to the disk pool. The disk pool and generic file operations come from `hio_fsblock`; POSIX file helpers come from `hio_posix`.
 - `src/fs_bulk.rs`: `FsBulkDirDriver`'s `getattrlistbulk` batch scanning and volume-info reading; batch buffers are rounded up to the base page.
+- `src/fs_ext.rs`：`FsExtDriver`'s scatter/gather I/O、range locks、links and timestamps。
+- `src/net_ext.rs`：`NetExtDriver`'s socket tuning、non-consuming peek and scatter datagrams。
+- `src/uds_pass.rs`：`SCM_RIGHTS` multi-handle passing and `MAX_PASS_FD`。
 - `src/mount.rs`: `EVFILT_FS` + `getfsstat` mount-table snapshots and diff merging (reusing `hio_trait::diff_mount_li`; changes in remaining or total capacity are not treated as remounts); handle slots reuse `hio_slab::GenSlab`, and a missing volume block size falls back to `hio_buf::page_byte()`.
+- `tests/unit/`：`kqueue.rs`、`net.rs`、`mount.rs`、`watch.rs`、`topo.rs` and `tune.rs` cover pending commit、readiness table and platform probing；integration tests such as `tests/net_ready.rs` live in `tests/` root。
 - `examples/wake_cancel.rs`: cross-thread wake-up, auxiliary drain, staged submission, and idle reclamation demo.
 
 ## Usage and Interfaces
@@ -251,7 +255,7 @@ Requires the `net` feature.
 
 Requires the `udp` feature.
 
-- `MacDriver` implements `UdpDriver`, covering synchronous configuration (`udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`), asynchronous single-packet and batch I/O (`udp_recv_from`, `udp_send_to`, `udp_recv_batch`, `udp_send_batch`, `udp_send_gso`), and non-blocking fast paths (`try_recv_from`, `try_send_to`, `try_recv_batch`, `try_send_batch`, `try_send_gso`).
+- `MacDriver` implements `UdpDriver`，including sync config（`udp_bind`、`udp_connect`、`udp_local_addr`、`set_gro`、`gso_max_seg`、`set_tos_ecn`、`set_ttl`、`dont_frag_ok`）、async single-pkt and batch I/O（`udp_recv_from`、`udp_send_to`、`udp_recv_batch`、`udp_send_batch`、`udp_send_gso`）and non-blocking fast paths（`try_recv_from`、`try_send_to`、`try_recv_batch`、`try_send_batch`、`try_send_gso`）。
 - The per-batch cap is 64 datagrams. `recvmsg_x` and `sendmsg_x` are resolved via `dlsym(RTLD_DEFAULT, ...)` on first use and cached per process; if the symbol is missing or returns `ENOSYS`, `ENOTSUP`, or `EOPNOTSUPP`, a per-packet fallback to `recvmsg` and `sendmsg` is used. In debug builds, setting `HIO_MAC_UDP_NO_MSG_X` forces the fallback path; the variable is read once per process.
 - `udp_send_connected` and `try_send_connected` omit the destination address on connected sockets, preventing XNU from rejecting an explicit address with `EISCONN`.
 - `MsghdrX` is declared to match XNU's `struct msghdr_x`; compile-time assertions pin each field offset and the overall size and alignment of the public `msghdr` to this structure.
@@ -269,8 +273,9 @@ Requires the `uds` feature.
 
 ### Deferred release of watch handles
 
-- Directory and mount watch handles destructed while the loop state is borrowed hand their slot and descriptor to a thread-local deferred queue, closed on the next `submit_wait`; the descriptor stays open until `EV_DELETE` completes, preventing a new watch from reusing the same descriptor symbol before the deletion is done.
+- Directory-watch and mount-watch handles，when destructed while loop state is borrowed，hand off their slot and descriptor to the thread-local `hio_slab::DeferQueue` deferred queue，next `submit_wait` round closes them；descriptors stay open until `EV_DELETE` completes，avoiding deletion of a new watch that reuses the same descriptor。
 - When the socket release queue is empty, weak-reference demotion and ownership checks are skipped, so idle rounds no longer pay this cost.
+- `MacDirWatch::with_snap_cap` optionally enables bounded filename diffing，capped at `MAX_SNAP_ENTRY`；default（zero capacity）only emits directory-level dirty events，callers pair with `FsBulkDirDriver` to rescan。
 
 ### File Operations and Disk Pool
 

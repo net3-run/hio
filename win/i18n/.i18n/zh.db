@@ -2958,7 +2958,7 @@ MUnpJbl008vYy6DqMSa6jg # Σήματα κονσόλας
 n0XweLxSpdcPDIty58T1lw Το `WinSignal` είναι handle εγγραφής συμβάντων κονσόλας, το `WinDriver` υλοποιεί `SignalDriver`: το `signal_supported` επιστρέφει `SignalSet::SHUTDOWN`, καλύπτοντας διακοπή, έξοδο, κλείσιμο, αποσύνδεση και τερματισμό (`CTRL_CLOSE_EVENT` χαρτογραφείται σε `SignalKind::Close`, το `SignalKind::Hangup` παρέχεται μόνο από Unix και εδώ επιστρέφει μη υποστηριζόμενο)· το `signal_open` επαληθεύει το ζητούμενο σύνολο, το `signal_next` περιμένει την επόμενη παράδοση. Το handle αναφέρεται μόνο αδύναμα στον κύκλο· μετά την καταστροφή του κύκλου οι κλήσεις επιστρέφουν σφάλμα· χρήση του handle μέσω driver άλλου κύκλου απορρίπτεται, το `signal_close` ισόρροπα απελευθερώνει την εγγραφή. Πριν ανοίξει νέο handle, πρώτα συλλέγονται οι ιστορικές παραδόσεις, τα συμβάντα δεν επαναπαράγονται πάνω του.
 aquex32u9Y-9ZiU7A0qQEg # Cross-build εκτός Windows
 W1lH8Eb_ILd4Tkm0ubj73A Σε μη-Windows στίγματα, οι μονάδες driver, δικτύου, αρχείων και σημάτων δεν συγκομπίρονται· εξαγείγεται μόνο το `WinError` και το `From<WinError> for io::Error`, η μονάδα `platform` επίσης δεν υπάρχει. Το υπερκείμενο workspace μπορεί έτσι να ολοκληρώσει cross-platform μεταγύρισμα και έλεγχο σε Linux, macOS κ.ά.
-$LuUItNNvPygpKA5jdZVS-w
+$19MZDzWEGDzW1v-SLd1vfg
 JLGxnrHLmFvP6mkG9NNAXA # hio_win
 EM4HnUgh3ff0cXF_mpDlVw hio 运行时的 Windows 后端，面向 MSVC 工具链，直接基于完成端口与 Windows 11 `IoRing` 实现，向单核执行循环提供处理器组拓扑、跨线程唤醒、TCP、UDP、Unix 域套接字与文件原语。
 HjNr56UIPsj1Cz9a_vBJ1A Windows 的完成端口不区分事件类型，一次等待可以同时收割多条完成记录。`hio_win` 为每个循环创建并发度为 1 的私有端口，把提交、收割与唤醒收敛到同一线程；逻辑处理器超过 64 个时，亲和性按处理器组编码。文件层在 Windows 11 上把 `IoRing` 的完成事件经 `NtAssociateWaitCompletionPacket` 汇入同一端口，旧内核与不支持的操作回退到 Overlapped。
@@ -2975,34 +2975,40 @@ k-g93ML-4Bx-oU8XZwCiIQ 文件与目录原语：Windows 11 的 `IoRing` 承担定
 7-XVsO0zh0jbKtLupAgY5w 硬件自适应与 QoS：处理器核按 `PROCESSOR_RELATIONSHIP.EfficiencyClass` 区分 P/E 核（值越高越偏性能）；`low_power` 读取系统电源状态判断电池省电与交流电离线；`set_eco_qos` 为阻塞/文件线程开启 `ThreadPowerThrottling` 的 `EXECUTION_SPEED`，事件循环保持正常优先级。所有探测与设置失败都静默回退，不改变编译期 `Cap`。
 CKU7q6XlSFSJfryah5zwWg # 特性门控
 cgdPJ1-W0Acu9OlR7kvPEQ | 特性名     | 连带开启 | 新增能力                                                                                            |
-jiVzbUE4kGDtTtRnNvNmYg | 默认空特性 | 无       | `WinPlatform`、`WinDriver`、`WinWake`、`WinTopo`、`WinClock`、`mono_now_ns`、`low_power`、`eco_qos_enabled`、`set_eco_qos`、`set_normal_priority`、`set_preferred_node` |
-qUF0tqFXFLk5gy2_MuhiZw | `net`      | 无       | `UnboundSock`、`WinSock`、`WinBufPool`、`WinManagedBuf`、`NetDriver` 实现                           |
+Y004EgFsLm42TDCuO5waZQ | 默认空特性 | 无       | `WinPlatform`、`WinDriver`、`WinWake`、`WinTopo`、`WinClock`、`mono_now_ns`、`low_power`、`eco_qos_enabled`、`set_eco_qos`、`request_worker_eco_qos`、`worker_eco_qos`、`apply_worker_qos`、`set_normal_priority`、`set_preferred_node`、`teardown_leak_cnt` |
+GB69a4FsM1o4fFudasJQiA | `net`      | `hio_buf`、Winsock 与文件系统绑定 | `UnboundSock`、`WinSock`、`WinBufPool`、`WinManagedBuf`、`NetDriver` 实现                 |
 sAhI58qhX75cg-fY2ublbA | `tcp`      | `net`    | `TcpDriver` 实现、`AcceptEx`/`ConnectEx` 建连、向量收发、托管收包                                   |
 pJjTe0BtL0BQXFptk2WdAQ | `udp`      | `net`    | `UdpDriver` 实现、64 包批收发、USO/URO、ECN                                                         |
 QadTuSH6Tf92AMKgEg49hA | `uds`      | `net`    | `UdsDriver` 实现、`AF_UNIX` 路径编码与陈旧路径回收                                                  |
-vvoU4v_H5Ux3mbRGM7H4UQ | `fs`       | 无       | `WinFile`、`FixedIoRef`、`IoRingSummary`、`FsDriver` 实现、`IoRing` 探测与 `FsOffload`               |
-xNB9yeCbGxCA7LULiDnX_A | `proc`     | 无       | `ProcSpawnDriver` 实现、`CreateProcessW` 句柄白名单与进程信号                                        |
-jThaQ19Z1BNjSKPGeXzHNw | `shm`      | 无       | `WinShm`、`ShmDriver` 实现                                                                           |
-pbkXlvsUzYbIoZjkbtAPtw | `signal`   | 无       | `WinSignal`、`SignalDriver` 实现                                                                     |
-LTgEPPIOh9FpY49ZhEh1Rw | `tty`      | 无       | `WinRawGuard`、`TtyDriver` 实现                                                                      |
-kspvXlolgQH-K_8Sz4oUcA | `watch`    | 无       | `WinDirWatch`、`WinMountWatch`、`WatchDriver` 与 `MountWatchDriver` 实现                             |
+qKfeeSV83n_pCzJGZXUc_g | `fs`       | `hio_buf`、安全与文件系统绑定 | `WinFile`、`FixedIoRef`、`IoRingSummary`、`FsDriver` 实现、`IoRing` 探测与 `FsOffload`        |
+bWDnWgQR-DMq4sZQjl1ubA | `proc`     | 安全、控制台、文件系统与库加载绑定 | `ProcSpawnDriver` 实现、`CreateProcessW` 句柄白名单与进程信号                              |
+-ePHKkKVQSHEhoGgDJ68aA | `shm`      | 内存与安全绑定 | `WinShm`、`ShmDriver` 实现                                                                     |
+tOy2d3O_j6jT-AqFILZgkw | `signal`   | `parking_lot`、控制台绑定 | `WinSignal`、`SignalDriver` 实现                                                          |
+Tnz3Uq58QISheANj413yeA | `tty`      | 控制台与文件系统绑定 | `WinRawGuard`、`TtyDriver` 实现                                                              |
+hvEIJVv9_LLDc6WuwES_kQ | `watch`    | 安全、文件系统、库加载与系统服务绑定 | `WinDirWatch`、`WinMountWatch`、`WatchDriver` 与 `MountWatchDriver` 实现          |
 UAd8OM2Ok-ZUhVSrxz6O8A | `test-support` | 无   | 测试专用的 `simulate_ctrl_event`，让集成测试直接驱动控制台事件路径                                   |
 tD1qlG7M7sQVCy7SLAMKyA 同时开启 `fs` 与 `tcp` 时，`WinDriver` 额外实现 `SendFileDriver`，并提供 `send_file_handle` 与 `send_file_raw`，用 `TransmitFile` 完成文件到套接字的传输。
 FUjSdWX5QRplGnSFU0CTbw # 文件布局
 CU3YItFQ0hORtrKxdJ58vw `src/lib.rs`：模块组织、特性门控与 crate 根公开导出。
 PfiIuex1Xdb7gNvaF-_4Gg `src/error.rs`：文件、监听、进程、共享内存、信号与控制台的错误构造统一收口。
-PulZjuOm02jBimlB0wcV7A `src/iocp/`：`WinPlatform`、`WinDriver`、来自 `hio_trait` 的 `AuxDrain`、基于 `ihash` 的页地址与孤儿表、基于 `hio_slab::WeakHookList` 的排空注册、完成端口收割。
+0TfezUrAl-kDr1PPA-EYeA `src/path.rs`：`WidePath` 与 `path_view_to_wide`，在构建 future 前把路径编码为 NUL 结尾的 UTF-16，短路径留在栈上。
+5-XrzbtzKQsisWuJS7sdPw `src/iocp/`：`WinPlatform`、`WinDriver`、来自 `hio_trait` 的 `AuxDrain`、基于 `ihash` 的页地址与孤儿表、基于 `hio_slab::HookDrainList` 的排空与回收注册、完成端口收割。
 vxyHQAlqtXI6qleG1pRTxw `src/mount.rs` / `src/watch/`：挂载与目录/进程/句柄监听的槽位复用 `hio_slab::GenSlab`，句柄直接携带打包的世代键。
 FrsueNZxmjvEVGVlvjZFYg `src/raw_guard.rs`：包装 `hio_slab::RawGuard` 的缓冲区恢复标记，取消路径与完成路径共用同一次重建。
 YBFSZphKgyfZjFG_JwjcyQ `src/topo.rs`：`WinTopo`、处理器组与 P/E 核探测、电源与 EcoQoS 探测、软绑核提示、`WinClock`、`mono_now_ns`。
 vk2yAmN4s9CCoG7RRvLtiw `src/wake.rs`：三态清醒标志与 `PostQueuedCompletionStatus` 唤醒，实现 `WinWake`。
 m1d2Xb2QcEOtnQ4P_1XgOw `src/op_pool.rs`：按状态类型分块预分配的 `OpPool`/`OpCell`，为重叠操作提供地址稳定的槽位。
 x7JvGTpqdyIthcoirkzP6w `src/ioring/`：`IoRing` 动态加载、直接复用 `windows-sys` 生成布局的 `IoRingBridge`、`IoRingSummary` 与等待完成包关联；固定句柄/固定缓冲注册，`FileRef`/`BufRef` 同时支持原始与注册引用。
+3jaP6FlwLYCf-cQuZyAdNQ `src/key.rs`：完成端口哨兵键；普通提交靠重叠指针解析，唤醒、`IoRing` 与等待完成包各占一个保留键。
 aI6CCHFAFGGiC3jLgoInxQ `src/net.rs`：`UnboundSock`、`WinSock`、`WinBufPool`、`WinManagedBuf`、Winsock 扩展缓存与地址编码。
+RZvs4WDiObVw55kiwXQbRw `src/net_ext.rs`：`NetExtDriver` 的套接字调优、`FIONREAD` 与散列数据报。
 VduQnYnccdpnGE2Zy7wfZA `src/tcp.rs`：`TcpDriver` 实现、`AcceptEx`/`ConnectEx`、向量收发、托管收包与 `TransmitFile`。
 wa0BiEkRVv_gNEo3iC-ZPg `src/udp.rs`：`UdpDriver` 实现、批收发、USO/URO 控制消息与逐包回退。
 pYW692ohZptqJf45uClukA `src/uds.rs`：`UdsDriver` 实现、本地地址编码与陈旧路径回收。
+wyyjW6yBkU7lzgFoDgSBKQ `src/uds_pass.rs`：用 `DuplicateHandle` 与帧格式在 `AF_UNIX` 上传送多个句柄，`MAX_PASS_FD` 限制单帧数量。
 kibbE91wzypwB_2k6tU6wg `src/fs.rs`：`WinFile`、`FsDriver`、`SendFileDriver`、`FsOffload` 与 Overlapped 文件原语。
+1A1KHWvP4KwrSltPGqSPaA `src/fs_ext.rs`、`src/fs_bulk.rs`：`FsExtDriver` 的散列读写、范围锁、链接与时间戳，以及 `FsBulkDirDriver` 的批量目录扫描与卷信息。
+P-FzHzwqTUOW101_hf6UBQ `src/wait_packet.rs`：`IoRing` 与目录、进程、原始描述符监听共用的 `ntdll` 等待完成包入口。
 EVe9pdAG2ah7-gPx9JWYXg `src/proc.rs`：`ProcSpawnDriver` 实现、`CreateProcessW` 句柄白名单、进程信号映射与 `ntdll` 暂停/恢复。
 nhXqLe2iDGJqKE8fPjFMeg `src/shm.rs`：`WinShm`、`ShmDriver` 实现与页文件节映射。
 tXv6TiqucmG9W_Te1yTnKQ `src/tty.rs`：`WinRawGuard`、`TtyDriver` 实现、控制台几何与原始终端模式。
@@ -3125,7 +3131,7 @@ NG1Hi-8Zt1mQnwtZfRO9_w `platform` 模块仅在 Windows 构建中存在，`IS_NAT
 yP2Y1pilRDth1h0Od_wLtA # 通用套接字与缓冲区
 JkdR1qMzPo2XEWRFBUl_eg 需开启 `net` 特性。
 EWoO4uNgCgYE1UVqm3G5Fg `UnboundSock` 封装尚未归属某循环的描述符，实现 `AsRawSocket` 与 `AsSocket`，可用 `domain`、`sock_type` 查看协议族与类型，并可跨线程按值迁移。
-q3ZLYmND8PrXdnjK57TPVA `WinSock` 是已被循环收养的套接字，提供 `raw_socket`、`raw_handle`、`domain`、`sock_type`、`skip_iocp_on_success` 与 `is_bound`，实现 `AsRawSocket`；开启 `tcp` 后另实现 `AsKtlsFd`。析构时先取消该句柄的全部在途操作，再关闭描述符。
+wfDBs371zlFOrsZOSWpz5Q `WinSock` 是已被循环收养的套接字，提供 `raw_socket`、`raw_handle`、`domain`、`sock_type`、`skip_iocp_on_success` 与 `is_bound`，实现 `AsRawSocket`；开启 `tcp` 后另实现 `AsKtlsFd`，但 Windows 没有内核 TLS 路径，`ktls_supported` 恒为假。析构时先取消该句柄的全部在途操作，再关闭描述符。
 PI10pFEsBpSHQq_MCqbwYw `WinBufPool` 与 `WinManagedBuf` 分别是 `hio_buf::ManagedBufPool` 与 `ManagedBuf` 的类型别名，与其它后端共用同一实现。池提供 `buf_cap`、`buf_len`、`live_block_cnt`、`total_arena_cnt` 与 `mapped_byte_cnt`；缓冲区提供 `len`、`cap`、`is_empty`、`class`、`as_slice`，并实现 `Deref<[u8]>`、`AsRef<[u8]>`、`IoBuf`、`IoBufMut` 与 `SetLen`。
 Q6VHPtzGsQRNr5DhBwvf7Q `WinDriver` 实现 `NetDriver`，提供 `sock_open`、`sock_adopt`、`sock_from_std_tcp`、`sock_from_std_udp`、`buf_pool_new` 与 `sock_close`。所有套接字以重叠、非继承方式打开并设为非阻塞；收养时绑定到本循环端口，并按 `SockCfg` 应用地址复用、`TCP_NODELAY`、收发缓冲与 `IPV6_V6ONLY`。
 G9pfZlfJa35Sgj567Ot_2Q # TCP 传输
@@ -3164,13 +3170,13 @@ lGcqkyHZDNloGjU_af-dHQ 需开启 `watch` 特性。
 GCEy3KZmsfsiVQ2PWffqnw `WinDriver` 实现 `WatchDriver`：目录用重叠 `ReadDirectoryChangesW` 双缓冲读取，子进程退出与原始句柄就绪经 `NtAssociateWaitCompletionPacket` 汇入同一完成端口，不启动后台线程。
 cqtLnWpaNZy07Bhi1yUOcA `raw_fd_wait` 对重叠管道提交零字节读并把事件关联到等待完成包；未以 `FILE_FLAG_OVERLAPPED` 打开的同步管道无法异步等待，直接返回 `Unsupported`，不再以“未就绪”结果让调用方空转。
 JySXGWkM2cXMvN7Jzr7SbQ 等待完成包 future 取消时先 `CancelIoEx` 管道读，重叠记录随关联事件上报的完成一起释放，循环线程不调用阻塞的 `GetOverlappedResult`。关联在注册瞬间已信号时以 `RemoveWaitCompletionPacket = TRUE` 撤销陈旧完成，避免收割计数虚增。
-EMNNEI1NUZ8yX8w6FniaMQ 取消发生在循环状态已被借用时，句柄进入线程本地延迟队列，下一轮 `flush_submit`/`submit_wait` 结算。取消或关闭产生的完成状态映射为关闭句柄错误，不映射成超时。
+NUKFXyB9hVLsN4_wfyow0g 取消发生在循环状态已被借用时，句柄进入基于 `hio_slab::DeferQueue` 的线程本地延迟队列，下一轮 `flush_submit`/`submit_wait` 结算。取消或关闭产生的完成状态映射为关闭句柄错误，不映射成超时。
 MUnpJbl008vYy6DqMSa6jg # 控制台信号
 5TSfvfAPTgPl8WGve5kosA 需开启 `signal` 特性。
 u68XZHUBHefwsS47FYPj1g `WinSignal` 是控制台事件订阅句柄，`WinDriver` 实现 `SignalDriver`：`Cap::signal` 为 `SignalSet::SHUTDOWN`，覆盖中断、退出、关闭、注销与终止（`CTRL_CLOSE_EVENT` 映射为 `SignalKind::Close`，`SignalKind::Hangup` 仅由 Unix 提供，在此返回不支持）；`signal_open` 校验请求集合，`signal_next` 等待下一次投递。句柄只弱引用所属循环，循环销毁后调用返回错误；经其他循环的驱动使用该句柄会被拒绝，`signal_close` 幂等释放订阅。打开新句柄前先收割历史投递，事件不会重放到它上面。
 aquex32u9Y-9ZiU7A0qQEg # 非 Windows 交叉构建
 SbleWcrwuwdqlaEWCUK6vg 非 Windows 目标下不编译驱动、网络、文件与信号模块，`platform` 模块与全部公开导出都不存在，crate 编译为空库。上层工作区因此可以在 Linux、macOS 等环境完成跨平台编译与检查。
-@README.md/en/LuUItNNvPygpKA5jdZVS-w
+@README.md/en/19MZDzWEGDzW1v-SLd1vfg
 JLGxnrHLmFvP6mkG9NNAXA # hio_win
 EM4HnUgh3ff0cXF_mpDlVw The Windows backend for the hio runtime, targeting the MSVC toolchain, implemented directly on top of completion ports and Windows 11 `IoRing`, providing processor-group topology, cross-thread wake, TCP, UDP, Unix domain sockets, and file primitives to a single-core execution loop.
 HjNr56UIPsj1Cz9a_vBJ1A Windows completion ports do not distinguish event types; a single wait can harvest multiple completion records simultaneously. `hio_win` creates a private port with concurrency of 1 for each loop, converging submission, reaping, and wake into the same thread; when the number of logical processors exceeds 64, affinity is encoded per processor group. On Windows 11 the file layer funnels `IoRing` completion events into the same port via `NtAssociateWaitCompletionPacket`; older kernels and unsupported operations fall back to Overlapped I/O.
@@ -3187,34 +3193,40 @@ k-g93ML-4Bx-oU8XZwCiIQ File and directory primitives: Windows 11 `IoRing` handle
 7-XVsO0zh0jbKtLupAgY5w Hardware adaptivity and QoS: processor cores are classified as P/E cores by `PROCESSOR_RELATIONSHIP.EfficiencyClass` (higher values indicate greater performance orientation); `low_power` reads the system power state to detect battery-saving or AC-offline; `set_eco_qos` enables `EXECUTION_SPEED` of `ThreadPowerThrottling` for blocking/file threads while the event loop retains normal priority. All probe and set failures silently fall back without altering the compile-time `Cap`.
 CKU7q6XlSFSJfryah5zwWg # Feature Gating
 cgdPJ1-W0Acu9OlR7kvPEQ | Feature Name | Implicitly Enabled | New Capabilities |
-jiVzbUE4kGDtTtRnNvNmYg | Default (empty) feature | none       | `WinPlatform`, `WinDriver`, `WinWake`, `WinTopo`, `WinClock`, `mono_now_ns`, `low_power`, `eco_qos_enabled`, `set_eco_qos`, `set_normal_priority`, `set_preferred_node` |
-qUF0tqFXFLk5gy2_MuhiZw | `net` | None | `UnboundSock`, `WinSock`, `WinBufPool`, `WinManagedBuf`, `NetDriver` implementation |
+Y004EgFsLm42TDCuO5waZQ | Default empty feature | None | `WinPlatform`, `WinDriver`, `WinWake`, `WinTopo`, `WinClock`, `mono_now_ns`, `low_power`, `eco_qos_enabled`, `set_eco_qos`, `request_worker_eco_qos`, `worker_eco_qos`, `apply_worker_qos`, `set_normal_priority`, `set_preferred_node`, `teardown_leak_cnt` |
+GB69a4FsM1o4fFudasJQiA | `net` | `hio_buf`, Winsock, and filesystem bindings | `UnboundSock`, `WinSock`, `WinBufPool`, `WinManagedBuf`, `NetDriver` implementations |
 sAhI58qhX75cg-fY2ublbA | `tcp` | `net` | `TcpDriver` implementation, connection establishment via `AcceptEx`/`ConnectEx`, vectored I/O, managed receive |
 pJjTe0BtL0BQXFptk2WdAQ | `udp` | `net` | `UdpDriver` implementation, 64-packet batch I/O, USO/URO, ECN |
 QadTuSH6Tf92AMKgEg49hA | `uds` | `net` | `UdsDriver` implementation, `AF_UNIX` path encoding, and stale path reclamation |
-vvoU4v_H5Ux3mbRGM7H4UQ | `fs`       | none       | `WinFile`, `FixedIoRef`, `IoRingSummary`, `FsDriver` impl, `IoRing` detection and `FsOffload`               |
-xNB9yeCbGxCA7LULiDnX_A | `proc`     | none       | `ProcSpawnDriver` impl, `CreateProcessW` handle allowlist and process signals                                        |
-jThaQ19Z1BNjSKPGeXzHNw | `shm`      | none       | `WinShm`, `ShmDriver` impl                                                                           |
-pbkXlvsUzYbIoZjkbtAPtw | `signal`   | none       | `WinSignal`, `SignalDriver` impl                                                                     |
-LTgEPPIOh9FpY49ZhEh1Rw | `tty`      | none       | `WinRawGuard`, `TtyDriver` impl                                                                      |
-kspvXlolgQH-K_8Sz4oUcA | `watch`    | none       | `WinDirWatch`, `WinMountWatch`, `WatchDriver` and `MountWatchDriver` impls                             |
+qKfeeSV83n_pCzJGZXUc_g | `fs` | `hio_buf`, security, and filesystem bindings | `WinFile`, `FixedIoRef`, `IoRingSummary`, `FsDriver` implementations, `IoRing` probing, and `FsOffload` |
+bWDnWgQR-DMq4sZQjl1ubA | `proc` | security, console, filesystem, and library-loading bindings | `ProcSpawnDriver` implementation, `CreateProcessW` handle whitelist and process signals |
+-ePHKkKVQSHEhoGgDJ68aA | `shm` | memory and security bindings | `WinShm`, `ShmDriver` implementation |
+tOy2d3O_j6jT-AqFILZgkw | `signal` | `parking_lot` and console bindings | `WinSignal`, `SignalDriver` implementation |
+Tnz3Uq58QISheANj413yeA | `tty` | console and filesystem bindings | `WinRawGuard`, `TtyDriver` implementation |
+hvEIJVv9_LLDc6WuwES_kQ | `watch` | security, filesystem, library-loading, and system-service bindings | `WinDirWatch`, `WinMountWatch`, `WatchDriver`, and `MountWatchDriver` implementations |
 UAd8OM2Ok-ZUhVSrxz6O8A | `test-support` | none   | test-only `simulate_ctrl_event`, allowing integration tests to drive the console event path directly                                   |
 tD1qlG7M7sQVCy7SLAMKyA When both `fs` and `tcp` are enabled, `WinDriver` additionally implements `SendFileDriver` and provides `send_file_handle` and `send_file_raw`, utilizing `TransmitFile` to complete the transfer from file to socket.
 FUjSdWX5QRplGnSFU0CTbw # File Layout
 CU3YItFQ0hORtrKxdJ58vw `src/lib.rs`: Module organization, feature gating, and public exports from the crate root.
 PfiIuex1Xdb7gNvaF-_4Gg `src/error.rs`: Unified error construction for files, listeners, processes, shared memory, signals, and consoles.
-PulZjuOm02jBimlB0wcV7A `src/iocp/`: `WinPlatform`, `WinDriver`, `AuxDrain` from `hio_trait`, page-address and orphan-table maps backed by `ihash`, drain registration via `hio_slab::WeakHookList`, completion-port harvesting.
+0TfezUrAl-kDr1PPA-EYeA `src/path.rs`: `WidePath` and `path_view_to_wide`; encodes paths as NUL-terminated UTF-16 before building futures, with short paths kept on the stack.
+5-XrzbtzKQsisWuJS7sdPw `src/iocp/`: `WinPlatform`, `WinDriver`, `AuxDrain` from `hio_trait`, `ihash`-based page-address and orphan tables, drain and reclamation registration via `hio_slab::HookDrainList`, and completion-port harvesting.
 vxyHQAlqtXI6qleG1pRTxw `src/mount.rs` / `src/watch/`: Mount and directory/process/handle watch slots reuse `hio_slab::GenSlab`; handles carry packed generation keys directly.
 FrsueNZxmjvEVGVlvjZFYg `src/raw_guard.rs`: buffer reclamation markers wrapping `hio_slab::RawGuard`; the cancellation and completion paths share a single rebuild.
 YBFSZphKgyfZjFG_JwjcyQ `src/topo.rs`: `WinTopo`, processor-group and P/E-core detection, power and EcoQoS probing, soft pinning hints, `WinClock`, `mono_now_ns`.
 vk2yAmN4s9CCoG7RRvLtiw `src/wake.rs`: Tri-state wakefulness flags and `PostQueuedCompletionStatus` wakeups; implements `WinWake`.
 m1d2Xb2QcEOtnQ4P_1XgOw `src/op_pool.rs`: `OpPool`/`OpCell` with chunked pre-allocation by state type, providing address-stable slots for overlapped operations.
 x7JvGTpqdyIthcoirkzP6w `src/ioring/`: `IoRing` dynamic loading, `IoRingBridge` directly reusing `windows-sys`-generated layouts, `IoRingSummary` associated with completion-wait packets; fixed-handle / fixed-buffer registration, `FileRef` / `BufRef` supporting both raw and registered references.
+3jaP6FlwLYCf-cQuZyAdNQ `src/key.rs`: completion-port sentinel keys; normal submissions resolve via overlap pointers, while wakeups, `IoRing`, and wait-completion packets each occupy one reserved key.
 aI6CCHFAFGGiC3jLgoInxQ `src/net.rs`: `UnboundSock`, `WinSock`, `WinBufPool`, `WinManagedBuf`, Winsock extension caching, and address encoding.
+RZvs4WDiObVw55kiwXQbRw `src/net_ext.rs`: socket tuning for `NetExtDriver`, `FIONREAD`, and scattered datagrams.
 VduQnYnccdpnGE2Zy7wfZA `src/tcp.rs`: `TcpDriver` implementation, `AcceptEx`/`ConnectEx`, vectored I/O, managed receive, and `TransmitFile`.
 wa0BiEkRVv_gNEo3iC-ZPg `src/udp.rs`: `UdpDriver` implementation, batch I/O, USO/URO control messages, and per-packet fallback.
 pYW692ohZptqJf45uClukA `src/uds.rs`: `UdsDriver` implementation, local address encoding, and stale path reclamation.
+wyyjW6yBkU7lzgFoDgSBKQ `src/uds_pass.rs`: passing multiple handles over `AF_UNIX` via `DuplicateHandle` and a frame format; `MAX_PASS_FD` limits the number of handles per frame.
 kibbE91wzypwB_2k6tU6wg `src/fs.rs`: `WinFile`, `FsDriver`, `SendFileDriver`, `FsOffload`, and Overlapped file primitives.
+1A1KHWvP4KwrSltPGqSPaA `src/fs_ext.rs`, `src/fs_bulk.rs`: scattered I/O, range locks, links, and timestamps for `FsExtDriver`, plus batched directory scanning and volume info for `FsBulkDirDriver`.
+P-FzHzwqTUOW101_hf6UBQ `src/wait_packet.rs`: the shared `ntdll` wait-completion-packet entry used by `IoRing` and by directory, process, and raw-descriptor watchers.
 EVe9pdAG2ah7-gPx9JWYXg `src/proc.rs`: `ProcSpawnDriver` impl, `CreateProcessW` handle allowlist, process signal mapping, and `ntdll` suspend/resume.
 nhXqLe2iDGJqKE8fPjFMeg `src/shm.rs`: `WinShm`, `ShmDriver` impl, and page-file section mapping.
 tXv6TiqucmG9W_Te1yTnKQ `src/tty.rs`: `WinRawGuard`, `TtyDriver` impl, console geometry, and raw terminal mode.
@@ -3337,7 +3349,7 @@ NG1Hi-8Zt1mQnwtZfRO9_w The `platform` module exists only in Windows builds, and 
 yP2Y1pilRDth1h0Od_wLtA # General Sockets and Buffers
 JkdR1qMzPo2XEWRFBUl_eg The `net` feature must be enabled.
 EWoO4uNgCgYE1UVqm3G5Fg `UnboundSock` wraps a descriptor that has not yet been assigned to a loop, implements `AsRawSocket` and `AsSocket`, allows viewing the protocol family and type via `domain` and `sock_type`, and can be moved across threads by value.
-q3ZLYmND8PrXdnjK57TPVA `WinSock` is a socket adopted by a loop, providing `raw_socket`, `raw_handle`, `domain`, `sock_type`, `skip_iocp_on_success`, and `is_bound`; it implements `AsRawSocket`, and additionally implements `AsKtlsFd` when `tcp` is enabled. During destruction, all in-flight operations for the handle are canceled before the descriptor is closed.
+wfDBs371zlFOrsZOSWpz5Q `WinSock` is a socket adopted into the event loop; it provides `raw_socket`, `raw_handle`, `domain`, `sock_type`, `skip_iocp_on_success`, and `is_bound`, and implements `AsRawSocket`. When `tcp` is enabled it additionally implements `AsKtlsFd`, but Windows has no kernel TLS path so `ktls_supported` is always false. On drop it first cancels all in-flight operations on the handle, then closes the descriptor.
 PI10pFEsBpSHQq_MCqbwYw `WinBufPool` and `WinManagedBuf` are type aliases for `hio_buf::ManagedBufPool` and `ManagedBuf` respectively, sharing the same implementation as other backends. The pool exposes `buf_cap`, `buf_len`, `live_block_cnt`, `total_arena_cnt`, and `mapped_byte_cnt`; the buffer exposes `len`, `cap`, `is_empty`, `class`, and `as_slice`, and implements `Deref<[u8]>`, `AsRef<[u8]>`, `IoBuf`, `IoBufMut`, and `SetLen`.
 Q6VHPtzGsQRNr5DhBwvf7Q `WinDriver` implements `NetDriver`, providing `sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new`, and `sock_close`. All sockets are opened in overlapped, non-inheritable mode and set to non-blocking; upon adoption, they are bound to the loop's port, and address reuse, `TCP_NODELAY`, send/receive buffers, and `IPV6_V6ONLY` are applied according to `SockCfg`.
 G9pfZlfJa35Sgj567Ot_2Q # TCP Transport
@@ -3376,7 +3388,7 @@ lGcqkyHZDNloGjU_af-dHQ Requires the `watch` feature to be enabled.
 GCEy3KZmsfsiVQ2PWffqnw `WinDriver` implements `WatchDriver`: directories use double-buffered overlapped `ReadDirectoryChangesW` reads; child-process exit and raw-handle readiness are funneled into the same completion port via `NtAssociateWaitCompletionPacket`, with no background threads spawned.
 cqtLnWpaNZy07Bhi1yUOcA `raw_fd_wait` submits a zero-byte read on an overlapped pipe and associates the event with a wait-completion packet; a synchronous pipe not opened with `FILE_FLAG_OVERLAPPED` cannot be awaited asynchronously and returns `Unsupported` directly, instead of returning a "not ready" result that makes the caller spin.
 JySXGWkM2cXMvN7Jzr7SbQ When the wait-completion-packet future is cancelled, the pipe read is first cancelled via `CancelIoEx`; the overlapped record is released together with the completion reported by the associated event, and the loop thread does not call blocking `GetOverlappedResult`. If the packet is already signalled at the moment of association, `RemoveWaitCompletionPacket = TRUE` is used to retract the stale completion, preventing an inflated reap count.
-EMNNEI1NUZ8yX8w6FniaMQ If cancellation occurs while the loop state is already borrowed, the handle enters a thread-local deferred queue and is settled on the next `flush_submit`/`submit_wait` round. Completion states produced by cancellation or close are mapped to a closed-handle error, not a timeout.
+NUKFXyB9hVLsN4_wfyow0g When cancellation occurs while the loop state has already been borrowed, the handle is pushed onto a thread-local deferred queue backed by `hio_slab::DeferQueue` and settled on the next `flush_submit`/`submit_wait`. Completion statuses arising from cancellation or close are mapped to a closed-handle error rather than a timeout.
 MUnpJbl008vYy6DqMSa6jg # Console Signals
 5TSfvfAPTgPl8WGve5kosA The `signal` feature must be enabled.
 u68XZHUBHefwsS47FYPj1g `WinSignal` is a console-event subscription handle; `WinDriver` implements `SignalDriver`: `Cap::signal` is `SignalSet::SHUTDOWN`, covering interrupt, exit, close, logoff, and shutdown (`CTRL_CLOSE_EVENT` maps to `SignalKind::Close`; `SignalKind::Hangup` is Unix-only and returns unsupported here). `signal_open` validates the requested set; `signal_next` waits for the next delivery. The handle holds only a weak reference to its owning loop; calls after the loop is destroyed return an error. Using the handle through another loop's driver is rejected; `signal_close` idempotently releases the subscription. Before opening a new handle, historical deliveries are reaped so that events are not replayed onto it.
@@ -15592,439 +15604,3 @@ MUnpJbl008vYy6DqMSa6jg # 主控台信號
 n0XweLxSpdcPDIty58T1lw `WinSignal` 是主控台事件訂閱句柄，`WinDriver` 實作 `SignalDriver`：`signal_supported` 回傳 `SignalSet::SHUTDOWN`，覆蓋中斷、退出、關閉、登出與終止（`CTRL_CLOSE_EVENT` 映射為 `SignalKind::Close`，`SignalKind::Hangup` 僅由 Unix 提供，在此回傳不支援）；`signal_open` 驗證請求集合，`signal_next` 等待下一次投遞。句柄只弱引用所屬循環，循環銷毀後呼叫回傳錯誤；經其他循環的驅動使用該句柄會被拒絕，`signal_close` 冪等釋放訂閱。開啟新句柄前先收割歷史投遞，事件不會重放到它上面。
 aquex32u9Y-9ZiU7A0qQEg # 非 Windows 交叉建置
 W1lH8Eb_ILd4Tkm0ubj73A 非 Windows 目標下不編譯驅動、網路、檔案與信號模組，僅匯出 `WinError` 及 `From<WinError> for io::Error`，`platform` 模組也不存在。上層工作區因此可以在 Linux、macOS 等環境完成跨平台編譯與檢查。
-$19MZDzWEGDzW1v-SLd1vfg
-JLGxnrHLmFvP6mkG9NNAXA # hio_win
-EM4HnUgh3ff0cXF_mpDlVw hio 运行时的 Windows 后端，面向 MSVC 工具链，直接基于完成端口与 Windows 11 `IoRing` 实现，向单核执行循环提供处理器组拓扑、跨线程唤醒、TCP、UDP、Unix 域套接字与文件原语。
-HjNr56UIPsj1Cz9a_vBJ1A Windows 的完成端口不区分事件类型，一次等待可以同时收割多条完成记录。`hio_win` 为每个循环创建并发度为 1 的私有端口，把提交、收割与唤醒收敛到同一线程；逻辑处理器超过 64 个时，亲和性按处理器组编码。文件层在 Windows 11 上把 `IoRing` 的完成事件经 `NtAssociateWaitCompletionPacket` 汇入同一端口，旧内核与不支持的操作回退到 Overlapped。
-_80e2-l1a72VuFQgP6SQvA # 核心特点
-h4x79-vTwL6WXJnGduRG9w 多处理器组：`WinTopo` 通过 `GetLogicalProcessorInformationEx` 读取处理器核、NUMA 节点与组亲和性，并用 `GetProcessGroupAffinity` 过滤进程不可用的处理器；CPU 标识编码为 `组号 << 6 | 组内位`，放置时调用 `SetThreadGroupAffinity`。
-V72GM_s6CM8QKWr3pd9GJw 零分配完成槽位：每个在途操作占用一个 64 字节、缓存行对齐的槽位，前 32 字节正好覆盖 64 位 `OVERLAPPED`，内核回传的地址就是槽位地址；4KB 页基址缓存把地址解析回槽位，外来或过期地址被直接丢弃而不解引用。一次 `GetQueuedCompletionStatusEx` 最多收割 256 条记录。
-AwThjvd5186dEfBZndGV0g 零分配重叠状态：`WSARecvMsg`/`WSASendTo`/`WSASendMsg`/`AcceptEx`/`ConnectEx` 的内核可见状态（`WSABUF` 表、收发地址、控制缓冲区、accept 地址缓冲）放在线程局部的 `OpPool` 槽位中，地址在提交到完成之间固定；状态随负载一起进入孤儿表，取消后排空完成时才归还池，稳态每包不再 `Box::new`。散列收发的 `WSABUF` 表在 16 段以内同样取自池，超过窗口才分配向量。
-Y7YNJWLVqBQgN1lI3z0NwQ 无系统调用唤醒：`WinWake` 以运行、已通知、空闲三态共享标志协调发送方与目标循环；目标运行或通知已送达时只改原子标志，仅当目标空闲才用 `PostQueuedCompletionStatus` 投递唤醒记录；撞上在途认领的发送方等待其落定，认领失败撤回后由等待者补发唤醒。
-a1l1kTTxEmvwN3ZV3pDh1g 扩展指针懒解析：`AcceptEx`、`GetAcceptExSockaddrs`、`ConnectEx`、`TransmitFile`、`WSARecvMsg`、`WSASendMsg` 均按地址族在每个循环内查询一次并缓存结果，失败也缓存。初始化时以 `XP1_IFS_HANDLES` 探测各地址族，支持时设置 `FILE_SKIP_COMPLETION_PORT_ON_SUCCESS` 与 `FILE_SKIP_SET_EVENT_ON_HANDLE`，同步完成不再投递记录。
-LpNLuNmduitwz-TcpvhMmQ 托管接收：`tcp_recv_managed` 先以零字节 `WSARecv` 等待可读，不占缓冲；随后用 `FIONREAD` 读取可读字节数，按提示借用最小可容纳的尺寸类，再一次性读入。
-sJKBY0Kv-nXg3KqLWht_RA UDP 分段与合并：`UDP_SEND_MSG_SIZE` 提供发送侧分段（USO），单次最多 512 段，IPv4 负载上限 65507 字节、IPv6 为 65487 字节；`UDP_RECV_MAX_COALESCED_SIZE` 开启接收侧合并（URO），`UDP_COALESCED_INFO` 与流量类别从 `WSAMSG` 控制缓冲区按边界校验解码。套接字收养时以 `SIO_UDP_CONNRESET` 关闭 ICMP 端口不可达错误上报。
-Sj6S6Yu4cU5FRI0Gi_fRFg Unix 域套接字：Windows 10 起的 `AF_UNIX` 流式套接字，路径按 UTF-8 编码并以 NUL 结尾，拒绝空路径、抽象名称、内部 NUL 与超长路径；客户端连接前先绑定三字节空地址。`WSAEADDRINUSE` 时只删除仍为重解析点且探测连接返回 `WSAECONNREFUSED` 的陈旧套接字文件。
-k-g93ML-4Bx-oU8XZwCiIQ 文件与目录原语：Windows 11 的 `IoRing` 承担定位读写与刷新，追加写入、元数据操作和旧内核走 Overlapped；打开超时路径、改写长度、枚举目录等阻塞调用交给首次使用时启动的单线程 `FsOffload`。`TransmitFile` 把文件区间送入套接字，单次上限 0x7FFF_FFFE 字节。
-7-XVsO0zh0jbKtLupAgY5w 硬件自适应与 QoS：处理器核按 `PROCESSOR_RELATIONSHIP.EfficiencyClass` 区分 P/E 核（值越高越偏性能）；`low_power` 读取系统电源状态判断电池省电与交流电离线；`set_eco_qos` 为阻塞/文件线程开启 `ThreadPowerThrottling` 的 `EXECUTION_SPEED`，事件循环保持正常优先级。所有探测与设置失败都静默回退，不改变编译期 `Cap`。
-CKU7q6XlSFSJfryah5zwWg # 特性门控
-cgdPJ1-W0Acu9OlR7kvPEQ | 特性名     | 连带开启 | 新增能力                                                                                            |
-Y004EgFsLm42TDCuO5waZQ | 默认空特性 | 无       | `WinPlatform`、`WinDriver`、`WinWake`、`WinTopo`、`WinClock`、`mono_now_ns`、`low_power`、`eco_qos_enabled`、`set_eco_qos`、`request_worker_eco_qos`、`worker_eco_qos`、`apply_worker_qos`、`set_normal_priority`、`set_preferred_node`、`teardown_leak_cnt` |
-GB69a4FsM1o4fFudasJQiA | `net`      | `hio_buf`、Winsock 与文件系统绑定 | `UnboundSock`、`WinSock`、`WinBufPool`、`WinManagedBuf`、`NetDriver` 实现                 |
-sAhI58qhX75cg-fY2ublbA | `tcp`      | `net`    | `TcpDriver` 实现、`AcceptEx`/`ConnectEx` 建连、向量收发、托管收包                                   |
-pJjTe0BtL0BQXFptk2WdAQ | `udp`      | `net`    | `UdpDriver` 实现、64 包批收发、USO/URO、ECN                                                         |
-QadTuSH6Tf92AMKgEg49hA | `uds`      | `net`    | `UdsDriver` 实现、`AF_UNIX` 路径编码与陈旧路径回收                                                  |
-qKfeeSV83n_pCzJGZXUc_g | `fs`       | `hio_buf`、安全与文件系统绑定 | `WinFile`、`FixedIoRef`、`IoRingSummary`、`FsDriver` 实现、`IoRing` 探测与 `FsOffload`        |
-bWDnWgQR-DMq4sZQjl1ubA | `proc`     | 安全、控制台、文件系统与库加载绑定 | `ProcSpawnDriver` 实现、`CreateProcessW` 句柄白名单与进程信号                              |
--ePHKkKVQSHEhoGgDJ68aA | `shm`      | 内存与安全绑定 | `WinShm`、`ShmDriver` 实现                                                                     |
-tOy2d3O_j6jT-AqFILZgkw | `signal`   | `parking_lot`、控制台绑定 | `WinSignal`、`SignalDriver` 实现                                                          |
-Tnz3Uq58QISheANj413yeA | `tty`      | 控制台与文件系统绑定 | `WinRawGuard`、`TtyDriver` 实现                                                              |
-hvEIJVv9_LLDc6WuwES_kQ | `watch`    | 安全、文件系统、库加载与系统服务绑定 | `WinDirWatch`、`WinMountWatch`、`WatchDriver` 与 `MountWatchDriver` 实现          |
-UAd8OM2Ok-ZUhVSrxz6O8A | `test-support` | 无   | 测试专用的 `simulate_ctrl_event`，让集成测试直接驱动控制台事件路径                                   |
-tD1qlG7M7sQVCy7SLAMKyA 同时开启 `fs` 与 `tcp` 时，`WinDriver` 额外实现 `SendFileDriver`，并提供 `send_file_handle` 与 `send_file_raw`，用 `TransmitFile` 完成文件到套接字的传输。
-FUjSdWX5QRplGnSFU0CTbw # 文件布局
-CU3YItFQ0hORtrKxdJ58vw `src/lib.rs`：模块组织、特性门控与 crate 根公开导出。
-PfiIuex1Xdb7gNvaF-_4Gg `src/error.rs`：文件、监听、进程、共享内存、信号与控制台的错误构造统一收口。
-0TfezUrAl-kDr1PPA-EYeA `src/path.rs`：`WidePath` 与 `path_view_to_wide`，在构建 future 前把路径编码为 NUL 结尾的 UTF-16，短路径留在栈上。
-5-XrzbtzKQsisWuJS7sdPw `src/iocp/`：`WinPlatform`、`WinDriver`、来自 `hio_trait` 的 `AuxDrain`、基于 `ihash` 的页地址与孤儿表、基于 `hio_slab::HookDrainList` 的排空与回收注册、完成端口收割。
-vxyHQAlqtXI6qleG1pRTxw `src/mount.rs` / `src/watch/`：挂载与目录/进程/句柄监听的槽位复用 `hio_slab::GenSlab`，句柄直接携带打包的世代键。
-FrsueNZxmjvEVGVlvjZFYg `src/raw_guard.rs`：包装 `hio_slab::RawGuard` 的缓冲区恢复标记，取消路径与完成路径共用同一次重建。
-YBFSZphKgyfZjFG_JwjcyQ `src/topo.rs`：`WinTopo`、处理器组与 P/E 核探测、电源与 EcoQoS 探测、软绑核提示、`WinClock`、`mono_now_ns`。
-vk2yAmN4s9CCoG7RRvLtiw `src/wake.rs`：三态清醒标志与 `PostQueuedCompletionStatus` 唤醒，实现 `WinWake`。
-m1d2Xb2QcEOtnQ4P_1XgOw `src/op_pool.rs`：按状态类型分块预分配的 `OpPool`/`OpCell`，为重叠操作提供地址稳定的槽位。
-x7JvGTpqdyIthcoirkzP6w `src/ioring/`：`IoRing` 动态加载、直接复用 `windows-sys` 生成布局的 `IoRingBridge`、`IoRingSummary` 与等待完成包关联；固定句柄/固定缓冲注册，`FileRef`/`BufRef` 同时支持原始与注册引用。
-3jaP6FlwLYCf-cQuZyAdNQ `src/key.rs`：完成端口哨兵键；普通提交靠重叠指针解析，唤醒、`IoRing` 与等待完成包各占一个保留键。
-aI6CCHFAFGGiC3jLgoInxQ `src/net.rs`：`UnboundSock`、`WinSock`、`WinBufPool`、`WinManagedBuf`、Winsock 扩展缓存与地址编码。
-RZvs4WDiObVw55kiwXQbRw `src/net_ext.rs`：`NetExtDriver` 的套接字调优、`FIONREAD` 与散列数据报。
-VduQnYnccdpnGE2Zy7wfZA `src/tcp.rs`：`TcpDriver` 实现、`AcceptEx`/`ConnectEx`、向量收发、托管收包与 `TransmitFile`。
-wa0BiEkRVv_gNEo3iC-ZPg `src/udp.rs`：`UdpDriver` 实现、批收发、USO/URO 控制消息与逐包回退。
-pYW692ohZptqJf45uClukA `src/uds.rs`：`UdsDriver` 实现、本地地址编码与陈旧路径回收。
-wyyjW6yBkU7lzgFoDgSBKQ `src/uds_pass.rs`：用 `DuplicateHandle` 与帧格式在 `AF_UNIX` 上传送多个句柄，`MAX_PASS_FD` 限制单帧数量。
-kibbE91wzypwB_2k6tU6wg `src/fs.rs`：`WinFile`、`FsDriver`、`SendFileDriver`、`FsOffload` 与 Overlapped 文件原语。
-1A1KHWvP4KwrSltPGqSPaA `src/fs_ext.rs`、`src/fs_bulk.rs`：`FsExtDriver` 的散列读写、范围锁、链接与时间戳，以及 `FsBulkDirDriver` 的批量目录扫描与卷信息。
-P-FzHzwqTUOW101_hf6UBQ `src/wait_packet.rs`：`IoRing` 与目录、进程、原始描述符监听共用的 `ntdll` 等待完成包入口。
-EVe9pdAG2ah7-gPx9JWYXg `src/proc.rs`：`ProcSpawnDriver` 实现、`CreateProcessW` 句柄白名单、进程信号映射与 `ntdll` 暂停/恢复。
-nhXqLe2iDGJqKE8fPjFMeg `src/shm.rs`：`WinShm`、`ShmDriver` 实现与页文件节映射。
-tXv6TiqucmG9W_Te1yTnKQ `src/tty.rs`：`WinRawGuard`、`TtyDriver` 实现、控制台几何与原始终端模式。
-6GMSyAQ7QvcfQz_JWjPDNw `src/signal.rs`：控制台事件订阅与 `WinSignal`；订阅槽、待投递位图与唤醒替换复用 `hio_slab::SignalTable`。
-EziX0ds_LBtY1VYRF3fepw `examples/wake_cancel.rs`：跨线程唤醒、辅助排空、暂存提交与空闲回收演示。
-BXoO_HU2cZBOVow1rNM8zA # 使用与接口
-whviNrqgbW67eApxLOUNCw 以下完整可运行示例对应 `examples/wake_cancel.rs`：
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-v1DgNA4-IPJarXTHc6vquQ //! 单个 Windows 事件循环上的跨线程唤醒、辅助排空与暂存提交。
-TxmEBBL3eUtrweR4i10blg #[cfg(target_os = "windows")]
-5WbfNdY7Q6eQd1VeaaVV5g use std::io;
-TxmEBBL3eUtrweR4i10blg #[cfg(target_os = "windows")]
-mcHNUFGqJO5CxOgyiKifEQ mod imp {
-nSw0a2_7JpcPIFsYnAIvMg use std::{
-iokK0iyZscxufA2rDXofaQ cell::Cell,
-_YtU8dvlFT6qtuYg1nGsVg io,
-qZW6uT5sAlLxTLgM0QkmbA rc::{Rc, Weak},
-As4aEzTxwtI7ZHq98QH0AQ sync::{
-knDuh0YGkK3icFpC3oMMZA Arc,
-ZIMucTjr6cFLG6ydiPyAZg atomic::{AtomicBool, AtomicUsize, Ordering},
-HNxYrR34OaywW5ulVv7d2g thread,
-KRfXsZXlazM9HqM0HlzXiA time::{Duration, Instant},
-DNjFKk3K1LYJ72aL-FSjUw use hio_trait::{AuxDrain, Clock, DriverCfg, IoDriver, Platform, RemoteWake, Topology};
-V2y_0EbD5KeiZtTrZyZu4w use hio_win::{WinClock, WinPlatform, WinTopo, mono_now_ns};
-Tmtyudo69J73A9-_1_ChQw /// 演示允许发送方运行的时间。
-GcxgqDSwfnJGLRq9y6FmBA const WAIT_BOUND: Duration = Duration::from_secs(2);
-kiVVoFtDnpjMA-pu8p5wgg /// 发送方两次唤醒之间的间隔。
-r0ICRrtLwIF4WQuDe3Ac0w const SEND_PAUSE: Duration = Duration::from_millis(1);
-5o0_jZTMC_8a7qPey4QEQQ /// 结束演示的短等待上限。
-hdNiOSxMKtoCkSxaNofe5A const SHORT_WAIT: Duration = Duration::from_millis(1);
-ju-Fi3-KTxrXKobat7BhwQ /// 生产者每次唤醒推入的条目数。
-ps3_szsc33iQYLDG8GY9Bg const ITEM_CNT: usize = 3;
-CD_xhY9KqOKyUpv82Hs2yQ /// 循环在每次等待前后排空的辅助来源。
-G721Xf0r2LH1WwvdNavX1Q struct DrainHook {
--zhDk6otmNM3b_WFeyD0zw /// 生产者已推入但循环尚未释放的条目数。
-LkcUb93nlIp2f5kkHoGrhw pending: Arc<AtomicUsize>,
-MIC7ZvXrtYS4ddUV0CALrA /// 本钩子在循环生命周期内释放的条目数。
-Ako7v3APeRBFd3jgOxm59g drained: Cell<usize>,
-YoNHe8XbsqXXtfYm6B34Zw impl AuxDrain for DrainHook {
-45lt5azOv2UZSptvvD8jsQ fn drain(&self) -> usize {
-UHcINbSa5PS06YascaROuw let n = self.pending.swap(0, Ordering::AcqRel);
-sbRRct4HdpILFQt4aqZhKA self.drained.set(self.drained.get() + n);
-rb6goYe0YF8-V9-Zd3rDQg n
-X4ZAvCLZlEhW5osRPb5V8Q /// 运行演示。
-jXNQeWq9SxR1LqVatr2hvw pub fn run() -> io::Result<()> {
-LRTnIKA-SXjuogB8vpkBQw let topo = WinPlatform::probe_topo()?;
-0bjIyNJnUvxJ_Da_K4tqnw let cpu_li = topo.allowed_cpu_li();
-GCxClaiXs-7E7oAbYbshaw assert!(!cpu_li.is_empty(), "the kernel must report a CPU");
-bbwCanhekwj4hrJ0cB3VIQ // Windows 每个处理器组最多寻址 64 个 CPU，因此放置使用拓扑已编码进
-mwv0ZGzz84g_NHdZi37bPQ // CPU 标识中的组感知亲和性。
-mjkVWcoHzTQjE-kxWFF_1g WinTopo::pin_current(&cpu_li[0])?;
-lpzbgjbWyUx1_2AtuaSzrQ let (driver, wake) = WinPlatform::new_driver(&DriverCfg::new())?;
-uWgc7v8q7gGizw36TeoIZw let pending = Arc::new(AtomicUsize::new(0));
-jaLwBmtNPLcB2k7LUUj_eg let hook = Rc::new(DrainHook {
-KLJzRYwVKW5TVYY5j51Cww pending: Arc::clone(&pending),
-0AyU6wloghimU99xekE2OA drained: Cell::new(0),
-LQeULqLXHXdNGppa1OZ7-Q // 循环只持有弱引用，来源自行掌管自身生命周期。
-k_fT_uoMlKM3cw4pmZwnHA driver.register_aux_drain(Rc::downgrade(&hook) as Weak<dyn AuxDrain>);
-wLwECAIi4yNJXT3jEj_GqQ // 普通操作系统线程不持有循环，因此只抬高唤醒计数，
-S72ypHjwBBqt4OBDfYqC2g // 并为辅助排空推入工作。
-0rLOwuEoQUKXrI16vu4w_w let stop = Arc::new(AtomicBool::new(false));
-hySlViExoF5UrZntRk9Pxw let sender_stop = Arc::clone(&stop);
-zw5UjRRnlBBfVMNcmmoULw let sender_pending = Arc::clone(&pending);
-PGzvP2tKYi2vDjYTkRWP1w let sender = thread::spawn(move || -> io::Result<()> {
-YjAqiyLTU7eNOVIj2Hk8Sw while !sender_stop.load(Ordering::Relaxed) {
-8yarrtxE0A3wy9GrIQORSw sender_pending.fetch_add(ITEM_CNT, Ordering::Relaxed);
-Mvl1e8dc3qz7FMaVanK0eA wake.wake()?;
-AKzQD34ZJehI4oLT7c-KWQ thread::sleep(SEND_PAUSE);
-IiaUsE3iirBwE11e74ZaEA Ok(())
-Jqeu4oO58YzcC9z60dVjjQ let clock = WinClock;
-rHbK2pTmQvC8WJX6NOlXAQ let start_ns = clock.now_ns();
-2aiSVbSASOwvuq5lkxm-Tg let deadline = Instant::now() + WAIT_BOUND;
-oTxCPTGa1cv9pBp5Gw2o-Q // 循环复位到空闲之前到达的唤醒，只会让下一轮变成没有内核记录的
-igPLm0a4k6BbiAQnlWWjpg // 非阻塞扫描，因此发送方持续唤醒，直到真正收割到一条唤醒记录。
-t82B_7vgIc9B2aof7KNdbg while driver.wake_event_cnt() == 0 && Instant::now() < deadline {
-Hc4C0hlhrbAuCD0YCxLhzQ driver.submit_wait(Some(SEND_PAUSE))?;
-mNMfyC27irLxZjklhEiKww stop.store(true, Ordering::Relaxed);
-Kz7GXjJkK6_-dBJc1sxfgg sender.join().expect("sender thread panicked")?;
-ys_YCBAZ0kJt-UYriRnlew assert!(
-e6FGskcZaogsWZ0CSppaVg driver.wake_event_cnt() >= 1,
-73aa1LNJlQGhKcr9CLHM6Q "a wake record must be harvested"
-ys_YCBAZ0kJt-UYriRnlew assert!(
-EOQUnamgyhw75RaD2ho2bg hook.drained.get() > 0,
-zhImTvv4SgrCy_-p0jScoA "the loop must drain the auxiliary source"
-duyeLJcYb7FplSo0Uhg6sw // 没有向内核暂存任何操作，因此冲刷不递交任何内容。
-vEPCTixpxt7AdQAt0Z5auA let flushed = driver.flush_submit()?;
-YVv-160nExZo0WoO2CefzA assert_eq!(flushed, 0, "nothing was staged");
-16dEKJh7P5PMsRyvxmZoWQ // 有界等待即使没有完成，也会在计时器到期后返回。
-4aaVjgdzrorE1mwk1ENEPQ driver.submit_wait(Some(SHORT_WAIT))?;
-ys_YCBAZ0kJt-UYriRnlew assert!(
--ng6BYGvG6EX_XOSsTBFCw mono_now_ns() >= start_ns,
-yWJwhKTFhOCbZY2IUcMnbw "the clock must not run backwards"
-MDrGOhvrmYWUQgd8zitIlA // 空闲回收归还所有槽位与被放弃的负载。
-lCVQG-ELsdCUSd3CE1s6nQ driver.reclaim_idle();
-Awf9EV8FZhwms27aOOTheQ assert_eq!(driver.live_slot_cnt(), 0, "every slot must be released");
-pr-f6VQtfYng5uurdV5bnA assert_eq!(driver.orphan_cnt(), 0, "no abandoned future may remain");
-IiaUsE3iirBwE11e74ZaEA Ok(())
-TxmEBBL3eUtrweR4i10blg #[cfg(target_os = "windows")]
-Fc3nXG0KXlhoeiAKT_J4xA fn main() -> io::Result<()> {
-ykt-V6wdMSGOOcxGhLAluA imp::run()
-fNFd0yWzzVaIJHXbfIwtaQ #[cfg(not(target_os = "windows"))]
-mFV-txaKzEVyiU5RRFq05Q fn main() {}
-j9puHgaNvpb1sY_XsgqlVw ```
-F1oQ1ypxv3AvF8dxlK5dDw # 基础驱动与跨线程唤醒
-sMXokg0ru15Mv8Md3YHLRA `WinPlatform` 实现 `Platform`，`probe_topo` 返回 `WinTopo`，`new_driver` 创建绑定当前线程的 `Rc<WinDriver>` 与可跨线程传递的 `WinWake`；`WinDriver::new` 等价可用。
-3oQnaRzmP9-6Nj1h1m5IOA `WinDriver` 实现 `IoDriver`：`flush_submit` 先排空辅助来源与信号投递，开启 `fs` 时再冲刷环形队列；`submit_wait(None)` 等到完成、唤醒或信号，`Some(d)` 限定等待时长，零时长只做一次非阻塞收割；`reclaim_idle` 回收空闲槽位页、孤儿负载与过期弱钩子；另提供 `has_dirty_reclaim`、`raw_poll_handle` 与 `local_wake`。
-o4-sN-c_IWkBrLClTpDgBQ `WinDriver` 自带 `cfg`、`iocp_raw`、`register_reclaim`、`wake_event_cnt`、`live_slot_cnt`、`live_page_cnt`、`orphan_cnt`、`register_aux_drain`、`init_blocking_thread`、`nop` 与 `nop_with_buf`；开启 `net` 后提供 `wsa_ext_query_cnt`。
-vHkHGL__5azTPWFffMoDIA `WinDriver::cfg` 返回实际生效的几何与等待策略：完成端口没有内核提交轮询线程与 I/O 轮询队列，所以 `PollMode::SqPoll`/`PollMode::IoPoll` 回退为 `Interrupt`；电池或电池省电模式下 `BusyPoll` 也强制回退。NAPI 与其预算清零，`sq_cap`、`cq_mult` 按内核报告的 `IoRing` 队列上限收紧。`PollMode::BusyPoll { us }` 保留为用户态空转预算；`IoRing` 提交始终不等待，环形完成经等待完成包汇入同一端口，由端口等待按调用方超时统一收割，慢速文件 I/O 不会拖住已就绪的网络完成、唤醒或亚毫秒超时。
-NHsTmVZcQNEduNi38E402Q `WinDriver::init_blocking_thread` 供阻塞池 worker 在启动时调用，等价于 `set_eco_qos`。
-8lHiOgJvrxx9_0qNUoD69Q `AuxDrain::drain` 返回本轮处理的条目数。`submit_wait` 在进入内核前与返回后各排空一次已注册来源，所以核心线程推入的条目无需等待定时器，其他线程推入的条目随唤醒一起到达。
-lxrOm3DfpioH0SnkRH1_gw `WinWake` 实现 `RemoteWake`，`wake` 可在任意线程调用。句柄关闭后调用变为空操作；目标循环运行或通知已送达时只改共享标志，目标空闲时才投递唤醒记录；撞上在途认领则等待其落定，认领失败撤回后由等待者补发唤醒。`post_cnt` 统计真正进入内核的投递次数。
-sYemvqdwzAgWzePgDGGQBQ # 拓扑探测与时钟
-eJOlQjq5gkw-OAXLm7AZpg `WinTopo` 实现 `Topology`，读取处理器核、NUMA 节点与处理器组，按进程可用组过滤，并以节点、物理核、编号排序 `allowed_cpu_li`。`EfficiencyClass` 的最高值映射为 `CoreKind::Perf`，其余为 `CoreKind::Eff`，同构机器全部视为 P 核。`pin_current` 用组亲和性硬绑当前线程，`pin_verify` 读回组号与掩码校验。
-aRlT2HvCTmtAUgSzU9WfhQ `low_power` 读取 `GetSystemPowerStatus`：`SystemStatusFlag` 的电池省电位或交流电离线都视为低功耗状态，查询失败返回 `false`。
-zDKEH2_lpvwOD5G-zHrgpg `eco_qos_enabled` 与 `set_eco_qos` 通过 `GetThreadInformation`/`SetThreadInformation(ThreadPowerThrottling)` 读写当前线程的 EcoQoS 执行速度控制，供阻塞与文件工作线程在启动时调用；`FsOffload` 已接入，`WinDriver::init_blocking_thread` 供其他阻塞池使用。内核或电源策略拒绝时静默保持原状。
-gKkQKvarm4pch5W3aGB1AA `set_normal_priority` 把调用线程恢复到正常优先级，`WinDriver::new` 用它确保事件循环不会被阻塞线程抢占优先级。
-m8jh2zSgxoShQB7IsoQ2VA `set_preferred_node` 提供软绑核提示。Windows 的公开接口没有 `SetThreadPreferredNode` 导出，因此用 `SetThreadIdealProcessorEx` 指定理想处理器：调度器在不设硬亲和的前提下优先把线程放在该 CPU 上。它只是调度提示，不设置 NUMA 内存策略；需要确定的内存局部性时用 `pin_current` 的组亲和性硬绑。失败时线程保持未绑定。
-s54s5xrkd7-CkumEemtBlg `WinClock` 实现 `Clock`，`now_ns` 与 `mono_now_ns` 都读取性能计数器；频率只在首次查询时读取并缓存，换算用 128 位中间值避免溢出。
-NG1Hi-8Zt1mQnwtZfRO9_w `platform` 模块仅在 Windows 构建中存在，`IS_NATIVE` 恒为真。
-yP2Y1pilRDth1h0Od_wLtA # 通用套接字与缓冲区
-JkdR1qMzPo2XEWRFBUl_eg 需开启 `net` 特性。
-EWoO4uNgCgYE1UVqm3G5Fg `UnboundSock` 封装尚未归属某循环的描述符，实现 `AsRawSocket` 与 `AsSocket`，可用 `domain`、`sock_type` 查看协议族与类型，并可跨线程按值迁移。
-wfDBs371zlFOrsZOSWpz5Q `WinSock` 是已被循环收养的套接字，提供 `raw_socket`、`raw_handle`、`domain`、`sock_type`、`skip_iocp_on_success` 与 `is_bound`，实现 `AsRawSocket`；开启 `tcp` 后另实现 `AsKtlsFd`，但 Windows 没有内核 TLS 路径，`ktls_supported` 恒为假。析构时先取消该句柄的全部在途操作，再关闭描述符。
-PI10pFEsBpSHQq_MCqbwYw `WinBufPool` 与 `WinManagedBuf` 分别是 `hio_buf::ManagedBufPool` 与 `ManagedBuf` 的类型别名，与其它后端共用同一实现。池提供 `buf_cap`、`buf_len`、`live_block_cnt`、`total_arena_cnt` 与 `mapped_byte_cnt`；缓冲区提供 `len`、`cap`、`is_empty`、`class`、`as_slice`，并实现 `Deref<[u8]>`、`AsRef<[u8]>`、`IoBuf`、`IoBufMut` 与 `SetLen`。
-Q6VHPtzGsQRNr5DhBwvf7Q `WinDriver` 实现 `NetDriver`，提供 `sock_open`、`sock_adopt`、`sock_from_std_tcp`、`sock_from_std_udp`、`buf_pool_new` 与 `sock_close`。所有套接字以重叠、非继承方式打开并设为非阻塞；收养时绑定到本循环端口，并按 `SockCfg` 应用地址复用、`TCP_NODELAY`、收发缓冲与 `IPV6_V6ONLY`。
-G9pfZlfJa35Sgj567Ot_2Q # TCP 传输
-G_njoAP26PlQ5K0JPzbH6g 开启 `tcp` 特性后，`WinDriver` 实现 `TcpDriver`：`tcp_bind`、`tcp_listen`、`tcp_local_addr`、`tcp_peer_addr`、`tcp_set_nodelay`、`tcp_accept_unbound`、`tcp_connect`、`tcp_connect_with`、`tcp_recv`、`tcp_recv_managed`、`tcp_recv_vec`、`tcp_send`、`tcp_send_zc`、`tcp_send_vec` 与 `tcp_shutdown`。
-ZHuMYOVDuxegQnr_UdbGSg `tcp_accept_unbound` 用 `AcceptEx` 接收，新描述符在端口外打开，可先迁移到其他核心再收养；`tcp_connect` 与 `tcp_connect_with` 用 `ConnectEx` 建连，后者把首包随握手送出。
-ovnQjqsNMsBhAoSb-_jwNQ 向量收发以 16 个内联 `WSABUF` 为界，超出后移到堆；`tcp_send_zc` 与 `tcp_send` 相同，重叠发送本身不再复制调用方缓冲。
-3m2Xe2sA5tEwR1X07KGdkw `WSARecv` 的完成标志写入在途槽位的重叠记录，而不放在异步栈帧，取消后内核仍可安全写回。
-cilGCpmXm0F0YbkDAYpcJg `tcp_recv_managed` 以零字节 `WSARecv` 等待可读，读取 `FIONREAD` 后按提示借用最小尺寸的池块；数据被其他读者取走时归还池块并重新等待。
-uT61akkGQZL0OTHw8kN_jw 同时开启 `fs` 与 `tcp` 时，`WinDriver::send_file_handle` 与 `SendFileDriver::send_file_raw` 用 `TransmitFile` 分块搬运，单块上限 0x7FFF_FFFE 字节；文件提前结束时返回已发送字节数。
--XlBubyeYAbVqtwyNwsBOQ # UDP 批处理与分段
-RiOecgICpLeKLdv9cKjOyg 需开启 `udp` 特性。
-cJZTGKF78Ze5vOQI0rXXqg `WinDriver` 实现 `UdpDriver`，包含同步配置（`udp_bind`、`udp_connect`、`udp_local_addr`、`set_gro`、`gso_max_seg`、`set_tos_ecn`）、异步单包与批收发（`udp_recv_from`、`udp_send_to`、`udp_recv_batch`、`udp_send_batch`、`udp_send_gso`）及非阻塞快路径（`try_recv_from`、`try_send_to`、`try_recv_batch`、`try_send_batch`、`try_send_gso`）。
-tZnyH8tYoO8r_-plQ2k0IQ 已连接套接字用 `udp_send_connected` 与 `try_send_connected` 发送，省略目的地址；`sock_from_std_udp_with_cfg` 收养标准 UDP 套接字并尽力应用配置。
-anwFaF0tN5XhlVcFHptbmg 单批上限为 64 个数据报，分段发送最多 512 段。`gso_max_seg` 读取 `UDP_SEND_MSG_SIZE` 判断提供程序是否支持 USO，支持时返回整个负载预算，否则返回 1；不支持分段或超限的错误自动退回逐包发送。
-fSBmIJqHdZ2_ao6bXykiOA `set_gro` 以 `UDP_RECV_MAX_COALESCED_SIZE` 开关接收合并；不可用的提供程序忽略该设置。接收消息的控制缓冲区按长度与偏移逐条校验，截断或损坏时停止解码。
-2cx7iPXBlMrcRhdlC8eGrA `set_tos_ecn` 对 IPv4 写入 `IP_TOS`，对 IPv6 写入 `IPV6_TCLASS`；接收端从 `IP_RECVTOS` 或 `IPV6_RECVTCLASS` 附加的流量类别中取低两位作为 ECN 码点。
-lmywyWa5p5FucZT8OKyY9w 数据报套接字在收养时以 `SIO_UDP_CONNRESET = FALSE` 阻止 ICMP 端口不可达在后续接收中表现为 `WSAECONNRESET`；同时开启 `IP_RECVTOS`，IPv6 另开 `IPV6_RECVTCLASS` 与 `IP_RECVTOS`。
-zCs0DBrTw4TdqXlGd830Dg # Unix 域套接字
-c-2TdRrzpsMYfaN4SfjSxw 需开启 `uds` 特性。
-6JjkU4v4dDPNpSszJ29GUQ `WinDriver` 实现 `UdsDriver`，提供 `uds_bind`、`uds_listen`、`uds_accept_unbound`、`uds_connect`、`uds_recv`、`uds_send` 与 `uds_shutdown`。
-nTuzStSk8KM1tbPzBFfVwA 路径必须是可编码为 UTF-8 的文件系统路径；空路径、首字节为 NUL 的抽象名称、内部 NUL、以及连同结尾 NUL 放不进 `sun_path` 的长度都会被拒绝。
-BlPjwMG0lg_Fj3SHKfXI3g Windows 要求 `ConnectEx` 的目标套接字先有本地地址，因此客户端先绑定三字节空地址；`AcceptEx` 每次接收预留两侧完整地址存储及文档要求的余量。
-cPnI5gspz2EJWwKYV1sFKA `uds_bind` 遇到 `WSAEADDRINUSE` 时检查该条目：只有仍为重解析点且探测连接返回 `WSAECONNREFUSED` 的套接字文件会被删除后重试；活动监听者、普通文件、目录与符号链接保持原样。
-9gqt8-FJ9Xv1sZYqbOtvFQ `uds_recv_with_handle` 直接把帧读入调用方缓冲，不再中转临时分配；负载超过缓冲容量时先排空整帧再报错，避免后续帧错位。
-vWvzlli9GUFAdjwtNAAC1Q # 文件操作与零拷贝发送
-MAVfLY_M7scYlyiI3KFjgg 需开启 `fs` 特性。
-9_T29G3OQ1BBqZC48pPifA `WinFile` 实现 `AsRawHandle` 与 `Debug`。句柄以 `Rc<OwnedHandle>` 保存，每个在途操作持有自己的克隆，取消 future 并丢弃值后仍由最后一个持有者关闭。
-LbyUwKUKRlZniSWYmnK_xw `WinDriver` 实现 `FsDriver`：`file_open`、`file_read_at`、`file_write_at`、`file_sync`、`file_set_len`、`file_alloc`、`file_advise`、`file_stat`、`file_close`，以及 `fs_stat`、`fs_mkdir`、`fs_mkdir_all`、`fs_unlink`、`fs_rmdir`、`fs_rename`、`fs_sync_dir`、`fs_read_dir`。
-S1LNMrE0VbU-lBR-FQdW1w `file_read_at` 与 `file_write_at` 在可用时提交到 `IoRing`，追加写入与不支持的文件句柄改走 Overlapped；`file_sync` 优先用环形刷新，失败后交给 `FsOffload`；`file_set_len` 与 `file_alloc` 用 `SetFileInformationByHandle` 的 `FileEndOfFileInfo` 与 `FileAllocationInfo` 完成，后者只扩大预留而不缩小；`file_advise` 不改变数据，直接返回成功。
-Y_xekm6_Oyl7j4WtelquPQ `overlapped_read_at` 与 `overlapped_write_at` 强制走完成端口路径，便于把回退分支钉在支持环的内核上验证。`fs_offload_pending_cnt` 与 `fs_offload_orphan_cnt` 观测未完成与已取消但未收割的任务。
-Iup_gubAEEEJjsfynWzuaw `FsOffload` 在首次阻塞文件调用时启动，单线程执行打开、同步、改长、预分配、元数据与目录操作；worker 启动时调用 `set_eco_qos`，把性能核让给事件循环；任务经通道送达，完成结果与一次唤醒返回循环，循环退出时先关闭通道再等待线程结束。
-A6wgpom2C5wkSvW2ZRZNag `ioring_info` 返回 `Option<IoRingSummary>`，其中 `version`、`sq_size`、`cq_size` 以及 `can_read`、`can_write`、`can_flush`、`can_cancel`、`can_register_file`、`can_register_buf` 描述当前环；`ioring_sentinel_cnt` 与 `ioring_cqe_cnt` 统计唤醒记录与完成项。环不可用时所有操作保持 Overlapped 回退。
-13J9u3Shzd8yeVbJq_HZXw `ioring_register_file_li` 与 `ioring_register_buf_li` 分别把文件句柄数组与 `IORING_BUFFER_INFO` 数组注册为固定项，完成后返回内核报告的首个索引；内核未导出对应入口或 `IsIoRingOpSupported` 不支持时返回 `Ok(None)`，调用方继续使用原始句柄与指针。`ioring_read_fixed` 与 `ioring_write_fixed` 用 `FixedIoRef` 同时指定固定文件与固定缓冲区索引，经 `IORING_REF_REGISTERED` 提交，内核不再解析原始句柄与用户指针。缓冲区注册要求地址满足 `hio_buf::io_align()`（`max(ALIGN_4K, page_byte())`），否则返回 `InvalidInput`，因为内核会直接读取这块固定内存。两者都是 `unsafe`：调用方须保证句柄在完成前保持打开、缓冲区地址在完成前保持可读；记录数组本身先复制进注册项，future 被取消时副本随孤儿表存活到完成，内核不会读到已释放的数组。注册项本身也走环形提交队列，队列满时先提交再重试。
-bR6HOFBwuBaLBQHawoGnaw # 目录、进程与句柄监听
-lGcqkyHZDNloGjU_af-dHQ 需开启 `watch` 特性。
-GCEy3KZmsfsiVQ2PWffqnw `WinDriver` 实现 `WatchDriver`：目录用重叠 `ReadDirectoryChangesW` 双缓冲读取，子进程退出与原始句柄就绪经 `NtAssociateWaitCompletionPacket` 汇入同一完成端口，不启动后台线程。
-cqtLnWpaNZy07Bhi1yUOcA `raw_fd_wait` 对重叠管道提交零字节读并把事件关联到等待完成包；未以 `FILE_FLAG_OVERLAPPED` 打开的同步管道无法异步等待，直接返回 `Unsupported`，不再以“未就绪”结果让调用方空转。
-JySXGWkM2cXMvN7Jzr7SbQ 等待完成包 future 取消时先 `CancelIoEx` 管道读，重叠记录随关联事件上报的完成一起释放，循环线程不调用阻塞的 `GetOverlappedResult`。关联在注册瞬间已信号时以 `RemoveWaitCompletionPacket = TRUE` 撤销陈旧完成，避免收割计数虚增。
-NUKFXyB9hVLsN4_wfyow0g 取消发生在循环状态已被借用时，句柄进入基于 `hio_slab::DeferQueue` 的线程本地延迟队列，下一轮 `flush_submit`/`submit_wait` 结算。取消或关闭产生的完成状态映射为关闭句柄错误，不映射成超时。
-MUnpJbl008vYy6DqMSa6jg # 控制台信号
-5TSfvfAPTgPl8WGve5kosA 需开启 `signal` 特性。
-u68XZHUBHefwsS47FYPj1g `WinSignal` 是控制台事件订阅句柄，`WinDriver` 实现 `SignalDriver`：`Cap::signal` 为 `SignalSet::SHUTDOWN`，覆盖中断、退出、关闭、注销与终止（`CTRL_CLOSE_EVENT` 映射为 `SignalKind::Close`，`SignalKind::Hangup` 仅由 Unix 提供，在此返回不支持）；`signal_open` 校验请求集合，`signal_next` 等待下一次投递。句柄只弱引用所属循环，循环销毁后调用返回错误；经其他循环的驱动使用该句柄会被拒绝，`signal_close` 幂等释放订阅。打开新句柄前先收割历史投递，事件不会重放到它上面。
-aquex32u9Y-9ZiU7A0qQEg # 非 Windows 交叉构建
-SbleWcrwuwdqlaEWCUK6vg 非 Windows 目标下不编译驱动、网络、文件与信号模块，`platform` 模块与全部公开导出都不存在，crate 编译为空库。上层工作区因此可以在 Linux、macOS 等环境完成跨平台编译与检查。
-@README.md/en/19MZDzWEGDzW1v-SLd1vfg
-JLGxnrHLmFvP6mkG9NNAXA # hio_win
-EM4HnUgh3ff0cXF_mpDlVw The Windows backend for the hio runtime, targeting the MSVC toolchain, implemented directly on top of completion ports and Windows 11 `IoRing`, providing processor-group topology, cross-thread wake, TCP, UDP, Unix domain sockets, and file primitives to a single-core execution loop.
-HjNr56UIPsj1Cz9a_vBJ1A Windows completion ports do not distinguish event types; a single wait can harvest multiple completion records simultaneously. `hio_win` creates a private port with concurrency of 1 for each loop, converging submission, reaping, and wake into the same thread; when the number of logical processors exceeds 64, affinity is encoded per processor group. On Windows 11 the file layer funnels `IoRing` completion events into the same port via `NtAssociateWaitCompletionPacket`; older kernels and unsupported operations fall back to Overlapped I/O.
-_80e2-l1a72VuFQgP6SQvA # Core Features
-h4x79-vTwL6WXJnGduRG9w Multi-processor groups: `WinTopo` reads processor cores, NUMA nodes, and group affinity via `GetLogicalProcessorInformationEx`, and filters out processors unavailable to the process using `GetProcessGroupAffinity`; CPU identifiers are encoded as `group_number << 6 | bit_in_group`, and `SetThreadGroupAffinity` is called when pinning.
-V72GM_s6CM8QKWr3pd9GJw Zero-allocation completion slots: Each in-flight operation occupies a 64-byte, cache-line-aligned slot; the first 32 bytes exactly cover the 64-bit `OVERLAPPED`, and the address returned by the kernel is the slot address. A 4KB page base cache resolves the address back to the slot; foreign or stale addresses are discarded directly without dereferencing. A single `GetQueuedCompletionStatusEx` call harvests at most 256 records.
-AwThjvd5186dEfBZndGV0g Zero-allocation overlapped state: kernel-visible state for `WSARecvMsg`/`WSASendTo`/`WSASendMsg`/`AcceptEx`/`ConnectEx` (`WSABUF` arrays, send/receive addresses, control buffers, accept address buffers) is placed in thread-local `OpPool` slots, with addresses fixed between submission and completion; state enters the orphan table alongside its payload and is returned to the pool only after draining the completion following cancellation, eliminating per-packet `Box::new` in steady state. The `WSABUF` arrays for scattered send/receive also come from the pool within 16 segments; vectors are allocated only beyond that window.
-Y7YNJWLVqBQgN1lI3z0NwQ System-call-free wake: `WinWake` coordinates sender and target loop via a three-state shared flag (running, notified, idle); when the target is running or a notification has already been delivered, only the atomic flag is updated; `PostQueuedCompletionStatus` is used to post a wake record only when the target is idle; a sender that collides with an in-flight claim waits for it to settle, and if the claim fails and is retracted the waiting side re-issues the wake.
-a1l1kTTxEmvwN3ZV3pDh1g Lazy resolution of extension pointers: `AcceptEx`, `GetAcceptExSockaddrs`, `ConnectEx`, `TransmitFile`, `WSARecvMsg`, and `WSASendMsg` are each queried once per loop by address family and the results are cached, including failures. During initialization, each address family is probed using `XP1_IFS_HANDLES`; when supported, `FILE_SKIP_COMPLETION_PORT_ON_SUCCESS` and `FILE_SKIP_SET_EVENT_ON_HANDLE` are set, meaning synchronous completions no longer post records.
-LpNLuNmduitwz-TcpvhMmQ Managed receive: `tcp_recv_managed` first waits for readability via a zero-byte `WSARecv` without occupying a buffer; it then reads the available byte count with `FIONREAD`, borrows the smallest size class that fits the hint, and reads the entire payload in one shot.
-sJKBY0Kv-nXg3KqLWht_RA UDP segmentation and coalescing: `UDP_SEND_MSG_SIZE` enables send-side segmentation (USO), with a maximum of 512 segments per operation, and the payload limit is 65507 bytes for IPv4 and 65487 bytes for IPv6; `UDP_RECV_MAX_COALESCED_SIZE` enables receive-side coalescing (URO), where `UDP_COALESCED_INFO` and the traffic class are decoded from the `WSAMSG` control buffer with boundary checks. During socket adoption, `SIO_UDP_CONNRESET` is used to disable reporting of ICMP port unreachable errors.
-Sj6S6Yu4cU5FRI0Gi_fRFg Unix domain sockets: Stream sockets over `AF_UNIX` introduced in Windows 10; paths are encoded in UTF-8 and terminated with a NUL, and empty paths, abstract names, internal NULs, and overly long paths are rejected. Clients bind a three-byte null address before connecting. When `WSAEADDRINUSE` occurs, a stale socket file is deleted only if it remains a reparse point and a probe connection returns `WSAECONNREFUSED`.
-k-g93ML-4Bx-oU8XZwCiIQ File and directory primitives: Windows 11 `IoRing` handles positioned reads/writes and flushing; append writes, metadata operations, and older kernels use Overlapped. Blocking calls such as opening with timeout paths, setting the length, and enumerating directories are delegated to a single-threaded `FsOffload` started upon first use. `TransmitFile` sends file ranges to the socket, with a single-call limit of 0x7FFF_FFFE bytes.
-7-XVsO0zh0jbKtLupAgY5w Hardware adaptivity and QoS: processor cores are classified as P/E cores by `PROCESSOR_RELATIONSHIP.EfficiencyClass` (higher values indicate greater performance orientation); `low_power` reads the system power state to detect battery-saving or AC-offline; `set_eco_qos` enables `EXECUTION_SPEED` of `ThreadPowerThrottling` for blocking/file threads while the event loop retains normal priority. All probe and set failures silently fall back without altering the compile-time `Cap`.
-CKU7q6XlSFSJfryah5zwWg # Feature Gating
-cgdPJ1-W0Acu9OlR7kvPEQ | Feature Name | Implicitly Enabled | New Capabilities |
-Y004EgFsLm42TDCuO5waZQ | Default empty feature | None | `WinPlatform`, `WinDriver`, `WinWake`, `WinTopo`, `WinClock`, `mono_now_ns`, `low_power`, `eco_qos_enabled`, `set_eco_qos`, `request_worker_eco_qos`, `worker_eco_qos`, `apply_worker_qos`, `set_normal_priority`, `set_preferred_node`, `teardown_leak_cnt` |
-GB69a4FsM1o4fFudasJQiA | `net` | `hio_buf`, Winsock, and filesystem bindings | `UnboundSock`, `WinSock`, `WinBufPool`, `WinManagedBuf`, `NetDriver` implementations |
-sAhI58qhX75cg-fY2ublbA | `tcp` | `net` | `TcpDriver` implementation, connection establishment via `AcceptEx`/`ConnectEx`, vectored I/O, managed receive |
-pJjTe0BtL0BQXFptk2WdAQ | `udp` | `net` | `UdpDriver` implementation, 64-packet batch I/O, USO/URO, ECN |
-QadTuSH6Tf92AMKgEg49hA | `uds` | `net` | `UdsDriver` implementation, `AF_UNIX` path encoding, and stale path reclamation |
-qKfeeSV83n_pCzJGZXUc_g | `fs` | `hio_buf`, security, and filesystem bindings | `WinFile`, `FixedIoRef`, `IoRingSummary`, `FsDriver` implementations, `IoRing` probing, and `FsOffload` |
-bWDnWgQR-DMq4sZQjl1ubA | `proc` | security, console, filesystem, and library-loading bindings | `ProcSpawnDriver` implementation, `CreateProcessW` handle whitelist and process signals |
--ePHKkKVQSHEhoGgDJ68aA | `shm` | memory and security bindings | `WinShm`, `ShmDriver` implementation |
-tOy2d3O_j6jT-AqFILZgkw | `signal` | `parking_lot` and console bindings | `WinSignal`, `SignalDriver` implementation |
-Tnz3Uq58QISheANj413yeA | `tty` | console and filesystem bindings | `WinRawGuard`, `TtyDriver` implementation |
-hvEIJVv9_LLDc6WuwES_kQ | `watch` | security, filesystem, library-loading, and system-service bindings | `WinDirWatch`, `WinMountWatch`, `WatchDriver`, and `MountWatchDriver` implementations |
-UAd8OM2Ok-ZUhVSrxz6O8A | `test-support` | none   | test-only `simulate_ctrl_event`, allowing integration tests to drive the console event path directly                                   |
-tD1qlG7M7sQVCy7SLAMKyA When both `fs` and `tcp` are enabled, `WinDriver` additionally implements `SendFileDriver` and provides `send_file_handle` and `send_file_raw`, utilizing `TransmitFile` to complete the transfer from file to socket.
-FUjSdWX5QRplGnSFU0CTbw # File Layout
-CU3YItFQ0hORtrKxdJ58vw `src/lib.rs`: Module organization, feature gating, and public exports from the crate root.
-PfiIuex1Xdb7gNvaF-_4Gg `src/error.rs`: Unified error construction for files, listeners, processes, shared memory, signals, and consoles.
-0TfezUrAl-kDr1PPA-EYeA `src/path.rs`: `WidePath` and `path_view_to_wide`; encodes paths as NUL-terminated UTF-16 before building futures, with short paths kept on the stack.
-5-XrzbtzKQsisWuJS7sdPw `src/iocp/`: `WinPlatform`, `WinDriver`, `AuxDrain` from `hio_trait`, `ihash`-based page-address and orphan tables, drain and reclamation registration via `hio_slab::HookDrainList`, and completion-port harvesting.
-vxyHQAlqtXI6qleG1pRTxw `src/mount.rs` / `src/watch/`: Mount and directory/process/handle watch slots reuse `hio_slab::GenSlab`; handles carry packed generation keys directly.
-FrsueNZxmjvEVGVlvjZFYg `src/raw_guard.rs`: buffer reclamation markers wrapping `hio_slab::RawGuard`; the cancellation and completion paths share a single rebuild.
-YBFSZphKgyfZjFG_JwjcyQ `src/topo.rs`: `WinTopo`, processor-group and P/E-core detection, power and EcoQoS probing, soft pinning hints, `WinClock`, `mono_now_ns`.
-vk2yAmN4s9CCoG7RRvLtiw `src/wake.rs`: Tri-state wakefulness flags and `PostQueuedCompletionStatus` wakeups; implements `WinWake`.
-m1d2Xb2QcEOtnQ4P_1XgOw `src/op_pool.rs`: `OpPool`/`OpCell` with chunked pre-allocation by state type, providing address-stable slots for overlapped operations.
-x7JvGTpqdyIthcoirkzP6w `src/ioring/`: `IoRing` dynamic loading, `IoRingBridge` directly reusing `windows-sys`-generated layouts, `IoRingSummary` associated with completion-wait packets; fixed-handle / fixed-buffer registration, `FileRef` / `BufRef` supporting both raw and registered references.
-3jaP6FlwLYCf-cQuZyAdNQ `src/key.rs`: completion-port sentinel keys; normal submissions resolve via overlap pointers, while wakeups, `IoRing`, and wait-completion packets each occupy one reserved key.
-aI6CCHFAFGGiC3jLgoInxQ `src/net.rs`: `UnboundSock`, `WinSock`, `WinBufPool`, `WinManagedBuf`, Winsock extension caching, and address encoding.
-RZvs4WDiObVw55kiwXQbRw `src/net_ext.rs`: socket tuning for `NetExtDriver`, `FIONREAD`, and scattered datagrams.
-VduQnYnccdpnGE2Zy7wfZA `src/tcp.rs`: `TcpDriver` implementation, `AcceptEx`/`ConnectEx`, vectored I/O, managed receive, and `TransmitFile`.
-wa0BiEkRVv_gNEo3iC-ZPg `src/udp.rs`: `UdpDriver` implementation, batch I/O, USO/URO control messages, and per-packet fallback.
-pYW692ohZptqJf45uClukA `src/uds.rs`: `UdsDriver` implementation, local address encoding, and stale path reclamation.
-wyyjW6yBkU7lzgFoDgSBKQ `src/uds_pass.rs`: passing multiple handles over `AF_UNIX` via `DuplicateHandle` and a frame format; `MAX_PASS_FD` limits the number of handles per frame.
-kibbE91wzypwB_2k6tU6wg `src/fs.rs`: `WinFile`, `FsDriver`, `SendFileDriver`, `FsOffload`, and Overlapped file primitives.
-1A1KHWvP4KwrSltPGqSPaA `src/fs_ext.rs`, `src/fs_bulk.rs`: scattered I/O, range locks, links, and timestamps for `FsExtDriver`, plus batched directory scanning and volume info for `FsBulkDirDriver`.
-P-FzHzwqTUOW101_hf6UBQ `src/wait_packet.rs`: the shared `ntdll` wait-completion-packet entry used by `IoRing` and by directory, process, and raw-descriptor watchers.
-EVe9pdAG2ah7-gPx9JWYXg `src/proc.rs`: `ProcSpawnDriver` impl, `CreateProcessW` handle allowlist, process signal mapping, and `ntdll` suspend/resume.
-nhXqLe2iDGJqKE8fPjFMeg `src/shm.rs`: `WinShm`, `ShmDriver` impl, and page-file section mapping.
-tXv6TiqucmG9W_Te1yTnKQ `src/tty.rs`: `WinRawGuard`, `TtyDriver` impl, console geometry, and raw terminal mode.
-6GMSyAQ7QvcfQz_JWjPDNw `src/signal.rs`: console event subscription and `WinSignal`; subscription slots, pending-delivery bitmap, and wake replacement reuse `hio_slab::SignalTable`.
-EziX0ds_LBtY1VYRF3fepw `examples/wake_cancel.rs`: Demonstration of cross-thread wakeups, auxiliary draining, staged submission, and idle reclamation.
-BXoO_HU2cZBOVow1rNM8zA # Usage and Interfaces
-whviNrqgbW67eApxLOUNCw The following complete runnable example corresponds to `examples/wake_cancel.rs`:
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-v1DgNA4-IPJarXTHc6vquQ //! Cross-thread wake, auxiliary drain, and staged submission on a single Windows event loop.
-TxmEBBL3eUtrweR4i10blg #[cfg(target_os = "windows")]
-5WbfNdY7Q6eQd1VeaaVV5g use std::io;
-TxmEBBL3eUtrweR4i10blg #[cfg(target_os = "windows")]
-mcHNUFGqJO5CxOgyiKifEQ mod imp {
-nSw0a2_7JpcPIFsYnAIvMg use std::{
-iokK0iyZscxufA2rDXofaQ cell::Cell,
-_YtU8dvlFT6qtuYg1nGsVg io,
-qZW6uT5sAlLxTLgM0QkmbA rc::{Rc, Weak},
-As4aEzTxwtI7ZHq98QH0AQ sync::{
-knDuh0YGkK3icFpC3oMMZA Arc,
-ZIMucTjr6cFLG6ydiPyAZg atomic::{AtomicBool, AtomicUsize, Ordering},
-HNxYrR34OaywW5ulVv7d2g thread,
-KRfXsZXlazM9HqM0HlzXiA time::{Duration, Instant},
-DNjFKk3K1LYJ72aL-FSjUw use hio_trait::{AuxDrain, Clock, DriverCfg, IoDriver, Platform, RemoteWake, Topology};
-V2y_0EbD5KeiZtTrZyZu4w use hio_win::{WinClock, WinPlatform, WinTopo, mono_now_ns};
-Tmtyudo69J73A9-_1_ChQw /// Duration the demo allows the sender to run.
-GcxgqDSwfnJGLRq9y6FmBA const WAIT_BOUND: Duration = Duration::from_secs(2);
-kiVVoFtDnpjMA-pu8p5wgg /// Interval between two consecutive sender wakes.
-r0ICRrtLwIF4WQuDe3Ac0w const SEND_PAUSE: Duration = Duration::from_millis(1);
-5o0_jZTMC_8a7qPey4QEQQ /// Short wait cap for ending the demo.
-hdNiOSxMKtoCkSxaNofe5A const SHORT_WAIT: Duration = Duration::from_millis(1);
-ju-Fi3-KTxrXKobat7BhwQ /// Number of entries the producer enqueues per wake.
-ps3_szsc33iQYLDG8GY9Bg const ITEM_CNT: usize = 3;
-CD_xhY9KqOKyUpv82Hs2yQ /// Auxiliary sources the loop drains before and after each wait.
-G721Xf0r2LH1WwvdNavX1Q struct DrainHook {
--zhDk6otmNM3b_WFeyD0zw /// Number of entries enqueued by the producer but not yet released by the loop.
-LkcUb93nlIp2f5kkHoGrhw pending: Arc<AtomicUsize>,
-MIC7ZvXrtYS4ddUV0CALrA /// Number of entries this hook has released over the loop's lifetime.
-Ako7v3APeRBFd3jgOxm59g drained: Cell<usize>,
-YoNHe8XbsqXXtfYm6B34Zw impl AuxDrain for DrainHook {
-45lt5azOv2UZSptvvD8jsQ fn drain(&self) -> usize {
-UHcINbSa5PS06YascaROuw let n = self.pending.swap(0, Ordering::AcqRel);
-sbRRct4HdpILFQt4aqZhKA self.drained.set(self.drained.get() + n);
-rb6goYe0YF8-V9-Zd3rDQg n
-X4ZAvCLZlEhW5osRPb5V8Q /// Run the demo.
-jXNQeWq9SxR1LqVatr2hvw pub fn run() -> io::Result<()> {
-LRTnIKA-SXjuogB8vpkBQw let topo = WinPlatform::probe_topo()?;
-0bjIyNJnUvxJ_Da_K4tqnw let cpu_li = topo.allowed_cpu_li();
-GCxClaiXs-7E7oAbYbshaw assert!(!cpu_li.is_empty(), "the kernel must report a CPU");
-bbwCanhekwj4hrJ0cB3VIQ // Each processor group on Windows addresses at most 64 CPUs, so placement uses the group-aware affinity that the topology has already encoded into
-mwv0ZGzz84g_NHdZi37bPQ // CPU identifiers.
-mjkVWcoHzTQjE-kxWFF_1g WinTopo::pin_current(&cpu_li[0])?;
-lpzbgjbWyUx1_2AtuaSzrQ let (driver, wake) = WinPlatform::new_driver(&DriverCfg::new())?;
-uWgc7v8q7gGizw36TeoIZw let pending = Arc::new(AtomicUsize::new(0));
-jaLwBmtNPLcB2k7LUUj_eg let hook = Rc::new(DrainHook {
-KLJzRYwVKW5TVYY5j51Cww pending: Arc::clone(&pending),
-0AyU6wloghimU99xekE2OA drained: Cell::new(0),
-LQeULqLXHXdNGppa1OZ7-Q // The loop holds only weak references; each source manages its own lifecycle.
-k_fT_uoMlKM3cw4pmZwnHA driver.register_aux_drain(Rc::downgrade(&hook) as Weak<dyn AuxDrain>);
-wLwECAIi4yNJXT3jEj_GqQ // Plain OS threads do not hold the loop, so they only increment the wake count and
-S72ypHjwBBqt4OBDfYqC2g // push work for the auxiliary drain.
-0rLOwuEoQUKXrI16vu4w_w let stop = Arc::new(AtomicBool::new(false));
-hySlViExoF5UrZntRk9Pxw let sender_stop = Arc::clone(&stop);
-zw5UjRRnlBBfVMNcmmoULw let sender_pending = Arc::clone(&pending);
-PGzvP2tKYi2vDjYTkRWP1w let sender = thread::spawn(move || -> io::Result<()> {
-YjAqiyLTU7eNOVIj2Hk8Sw while !sender_stop.load(Ordering::Relaxed) {
-8yarrtxE0A3wy9GrIQORSw sender_pending.fetch_add(ITEM_CNT, Ordering::Relaxed);
-Mvl1e8dc3qz7FMaVanK0eA wake.wake()?;
-AKzQD34ZJehI4oLT7c-KWQ thread::sleep(SEND_PAUSE);
-IiaUsE3iirBwE11e74ZaEA Ok(())
-Jqeu4oO58YzcC9z60dVjjQ let clock = WinClock;
-rHbK2pTmQvC8WJX6NOlXAQ let start_ns = clock.now_ns();
-2aiSVbSASOwvuq5lkxm-Tg let deadline = Instant::now() + WAIT_BOUND;
-oTxCPTGa1cv9pBp5Gw2o-Q // A wake that arrives before the loop resets to idle merely turns the next iteration into a non-blocking scan with no kernel record, so the sender keeps waking
-igPLm0a4k6BbiAQnlWWjpg // until a wake record is actually reaped.
-t82B_7vgIc9B2aof7KNdbg while driver.wake_event_cnt() == 0 && Instant::now() < deadline {
-Hc4C0hlhrbAuCD0YCxLhzQ driver.submit_wait(Some(SEND_PAUSE))?;
-mNMfyC27irLxZjklhEiKww stop.store(true, Ordering::Relaxed);
-Kz7GXjJkK6_-dBJc1sxfgg sender.join().expect("sender thread panicked")?;
-ys_YCBAZ0kJt-UYriRnlew assert!(
-e6FGskcZaogsWZ0CSppaVg driver.wake_event_cnt() >= 1,
-73aa1LNJlQGhKcr9CLHM6Q "a wake record must be harvested"
-ys_YCBAZ0kJt-UYriRnlew assert!(
-EOQUnamgyhw75RaD2ho2bg hook.drained.get() > 0,
-zhImTvv4SgrCy_-p0jScoA "the loop must drain the auxiliary source"
-duyeLJcYb7FplSo0Uhg6sw // No operations are staged in the kernel, so the flush submits nothing.
-vEPCTixpxt7AdQAt0Z5auA let flushed = driver.flush_submit()?;
-YVv-160nExZo0WoO2CefzA assert_eq!(flushed, 0, "nothing was staged");
-16dEKJh7P5PMsRyvxmZoWQ // A bounded wait returns after the timer expires even without any completion.
-4aaVjgdzrorE1mwk1ENEPQ driver.submit_wait(Some(SHORT_WAIT))?;
-ys_YCBAZ0kJt-UYriRnlew assert!(
--ng6BYGvG6EX_XOSsTBFCw mono_now_ns() >= start_ns,
-yWJwhKTFhOCbZY2IUcMnbw "the clock must not run backwards"
-MDrGOhvrmYWUQgd8zitIlA // Idle reclamation returns all slots and abandoned payloads.
-lCVQG-ELsdCUSd3CE1s6nQ driver.reclaim_idle();
-Awf9EV8FZhwms27aOOTheQ assert_eq!(driver.live_slot_cnt(), 0, "every slot must be released");
-pr-f6VQtfYng5uurdV5bnA assert_eq!(driver.orphan_cnt(), 0, "no abandoned future may remain");
-IiaUsE3iirBwE11e74ZaEA Ok(())
-TxmEBBL3eUtrweR4i10blg #[cfg(target_os = "windows")]
-Fc3nXG0KXlhoeiAKT_J4xA fn main() -> io::Result<()> {
-ykt-V6wdMSGOOcxGhLAluA imp::run()
-fNFd0yWzzVaIJHXbfIwtaQ #[cfg(not(target_os = "windows"))]
-mFV-txaKzEVyiU5RRFq05Q fn main() {}
-j9puHgaNvpb1sY_XsgqlVw ```
-F1oQ1ypxv3AvF8dxlK5dDw # Basic Driver and Cross-Thread Wakeups
-sMXokg0ru15Mv8Md3YHLRA `WinPlatform` implements `Platform`; `probe_topo` returns `WinTopo`, and `new_driver` creates an `Rc<WinDriver>` bound to the current thread along with a `WinWake` that can be passed across threads; `WinDriver::new` is available as an equivalent.
-3oQnaRzmP9-6Nj1h1m5IOA `WinDriver` implements `IoDriver`: `flush_submit` first drains auxiliary sources and signal posts, and flushes the ring queue when `fs` is enabled; `submit_wait(None)` waits for completion, wakeups, or signals, while `Some(d)` limits the wait duration, where a zero duration performs a single non-blocking harvest; `reclaim_idle` reclaims idle slot pages, orphaned payloads, and expired weak hooks; it also provides `has_dirty_reclaim`, `raw_poll_handle`, and `local_wake`.
-o4-sN-c_IWkBrLClTpDgBQ `WinDriver` ships with `cfg`, `iocp_raw`, `register_reclaim`, `wake_event_cnt`, `live_slot_cnt`, `live_page_cnt`, `orphan_cnt`, `register_aux_drain`, `init_blocking_thread`, `nop`, and `nop_with_buf`; enabling `net` adds `wsa_ext_query_cnt`.
-vHkHGL__5azTPWFffMoDIA `WinDriver::cfg` returns the effective geometry and wait policy: completion ports have no kernel submission polling thread or I/O polling queue, so `PollMode::SqPoll`/`PollMode::IoPoll` fall back to `Interrupt`; under battery or battery-saving mode `BusyPoll` is also forced to fall back. NAPI and its budget are zeroed; `sq_cap` and `cq_mult` are clamped to the kernel-reported `IoRing` queue limits. `PollMode::BusyPoll { us }` is retained as a user-space spin budget; `IoRing` submission never waits — ring completions are funneled into the same port via wait-completion packets and reaped uniformly by the port wait using the caller's timeout, so slow file I/O does not block ready network completions, wakes, or sub-millisecond timeouts.
-NHsTmVZcQNEduNi38E402Q `WinDriver::init_blocking_thread` is called by blocking-pool workers at startup; it is equivalent to `set_eco_qos`.
-8lHiOgJvrxx9_0qNUoD69Q `AuxDrain::drain` returns the number of items processed in the current round. `submit_wait` drains registered sources once before entering the kernel and once after returning, so items pushed by the core thread do not need to wait for a timer, and items pushed by other threads arrive together with wakeups.
-lxrOm3DfpioH0SnkRH1_gw `WinWake` implements `RemoteWake`; `wake` can be called from any thread. After the handle is closed, calls become no-ops. When the target loop is running or a notification has already been delivered, only the shared flag is updated; a wake record is posted only when the target is idle. A collision with an in-flight claim waits for it to settle; if the claim fails and is retracted, the waiting side re-issues the wake. `post_cnt` counts the number of posts that actually entered the kernel.
-sYemvqdwzAgWzePgDGGQBQ # Topology Probing and Clocks
-eJOlQjq5gkw-OAXLm7AZpg `WinTopo` implements `Topology`: it reads processor cores, NUMA nodes, and processor groups, filters by the groups available to the process, and sorts `allowed_cpu_li` by node, physical core, and number. The maximum `EfficiencyClass` value maps to `CoreKind::Perf`; all others map to `CoreKind::Eff`. On homogeneous machines every core is treated as a P core. `pin_current` hard-pins the current thread via group affinity; `pin_verify` reads back the group number and mask for verification.
-aRlT2HvCTmtAUgSzU9WfhQ `low_power` reads `GetSystemPowerStatus`: either the battery-saving bit in `SystemStatusFlag` or AC-offline is treated as a low-power state; on query failure it returns `false`.
-zDKEH2_lpvwOD5G-zHrgpg `eco_qos_enabled` and `set_eco_qos` read and write the current thread's EcoQoS execution-speed control via `GetThreadInformation`/`SetThreadInformation(ThreadPowerThrottling)`; they are called by blocking and file worker threads at startup. `FsOffload` is already wired in, and `WinDriver::init_blocking_thread` is available for other blocking pools. When the kernel or power policy rejects the setting, the original state is silently preserved.
-gKkQKvarm4pch5W3aGB1AA `set_normal_priority` restores the calling thread to normal priority; `WinDriver::new` uses it to ensure the event loop is not preempted on priority by blocking threads.
-m8jh2zSgxoShQB7IsoQ2VA `set_preferred_node` provides a soft pinning hint. Windows has no public `SetThreadPreferredNode` export, so `SetThreadIdealProcessorEx` is used to specify the ideal processor: the scheduler prefers to place the thread on that CPU without imposing a hard affinity. This is a scheduling hint only; it does not set a NUMA memory policy. When deterministic memory locality is required, use `pin_current` for a hard group-affinity pin. On failure the thread remains unpinned.
-s54s5xrkd7-CkumEemtBlg `WinClock` implements `Clock`; both `now_ns` and `mono_now_ns` read the performance counter; the frequency is read and cached only on the first query, and 128-bit intermediate values are used for conversion to avoid overflow.
-NG1Hi-8Zt1mQnwtZfRO9_w The `platform` module exists only in Windows builds, and `IS_NATIVE` is always true.
-yP2Y1pilRDth1h0Od_wLtA # General Sockets and Buffers
-JkdR1qMzPo2XEWRFBUl_eg The `net` feature must be enabled.
-EWoO4uNgCgYE1UVqm3G5Fg `UnboundSock` wraps a descriptor that has not yet been assigned to a loop, implements `AsRawSocket` and `AsSocket`, allows viewing the protocol family and type via `domain` and `sock_type`, and can be moved across threads by value.
-wfDBs371zlFOrsZOSWpz5Q `WinSock` is a socket adopted into the event loop; it provides `raw_socket`, `raw_handle`, `domain`, `sock_type`, `skip_iocp_on_success`, and `is_bound`, and implements `AsRawSocket`. When `tcp` is enabled it additionally implements `AsKtlsFd`, but Windows has no kernel TLS path so `ktls_supported` is always false. On drop it first cancels all in-flight operations on the handle, then closes the descriptor.
-PI10pFEsBpSHQq_MCqbwYw `WinBufPool` and `WinManagedBuf` are type aliases for `hio_buf::ManagedBufPool` and `ManagedBuf` respectively, sharing the same implementation as other backends. The pool exposes `buf_cap`, `buf_len`, `live_block_cnt`, `total_arena_cnt`, and `mapped_byte_cnt`; the buffer exposes `len`, `cap`, `is_empty`, `class`, and `as_slice`, and implements `Deref<[u8]>`, `AsRef<[u8]>`, `IoBuf`, `IoBufMut`, and `SetLen`.
-Q6VHPtzGsQRNr5DhBwvf7Q `WinDriver` implements `NetDriver`, providing `sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new`, and `sock_close`. All sockets are opened in overlapped, non-inheritable mode and set to non-blocking; upon adoption, they are bound to the loop's port, and address reuse, `TCP_NODELAY`, send/receive buffers, and `IPV6_V6ONLY` are applied according to `SockCfg`.
-G9pfZlfJa35Sgj567Ot_2Q # TCP Transport
-G_njoAP26PlQ5K0JPzbH6g When the `tcp` feature is enabled, `WinDriver` implements `TcpDriver`: `tcp_bind`, `tcp_listen`, `tcp_local_addr`, `tcp_peer_addr`, `tcp_set_nodelay`, `tcp_accept_unbound`, `tcp_connect`, `tcp_connect_with`, `tcp_recv`, `tcp_recv_managed`, `tcp_recv_vec`, `tcp_send`, `tcp_send_zc`, `tcp_send_vec`, and `tcp_shutdown`.
-ZHuMYOVDuxegQnr_UdbGSg `tcp_accept_unbound` uses `AcceptEx` for receiving; the new descriptor is opened outside the port and can be migrated to another core before adoption; `tcp_connect` and `tcp_connect_with` use `ConnectEx` to establish connections, with the latter sending the first packet along with the handshake.
-ovnQjqsNMsBhAoSb-_jwNQ Vectored I/O is bounded by 16 inline `WSABUF`s, moving to the heap when exceeded; `tcp_send_zc` is identical to `tcp_send`, where overlapped sending itself no longer copies the caller's buffer.
-3m2Xe2sA5tEwR1X07KGdkw The completion flag for `WSARecv` is written into the in-flight slot's overlapped record rather than an async stack frame, so the kernel can still safely write it back after cancellation.
-cilGCpmXm0F0YbkDAYpcJg `tcp_recv_managed` waits for readability with a zero-byte `WSARecv`, and after reading `FIONREAD`, borrows the smallest pool block according to the hint; if the data is taken by another reader, the pool block is returned and it waits again.
-uT61akkGQZL0OTHw8kN_jw When both `fs` and `tcp` are enabled, `WinDriver::send_file_handle` and `SendFileDriver::send_file_raw` use `TransmitFile` for chunked transfer, with a single chunk limit of 0x7FFF_FFFE bytes; if the file ends early, the number of bytes sent is returned.
--XlBubyeYAbVqtwyNwsBOQ # UDP Batching and Segmentation
-RiOecgICpLeKLdv9cKjOyg The `udp` feature must be enabled.
-cJZTGKF78Ze5vOQI0rXXqg `WinDriver` implements `UdpDriver`, including synchronous configuration (`udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`), async single-packet and batch I/O (`udp_recv_from`, `udp_send_to`, `udp_recv_batch`, `udp_send_batch`, `udp_send_gso`), and non-blocking fast paths (`try_recv_from`, `try_send_to`, `try_recv_batch`, `try_send_batch`, `try_send_gso`).
-tZnyH8tYoO8r_-plQ2k0IQ Connected sockets send via `udp_send_connected` and `try_send_connected`, omitting the destination address; `sock_from_std_udp_with_cfg` adopts a standard UDP socket and applies configuration on a best-effort basis.
-anwFaF0tN5XhlVcFHptbmg The single batch limit is 64 datagrams, and segmented sending is capped at 512 segments. `gso_max_seg` reads `UDP_SEND_MSG_SIZE` to determine if the provider supports USO; if supported, it returns the full payload budget, otherwise 1. Errors indicating unsupported segmentation or exceeding limits automatically fall back to per-packet sending.
-fSBmIJqHdZ2_ao6bXykiOA `set_gro` toggles receive coalescing via `UDP_RECV_MAX_COALESCED_SIZE`; unavailable providers ignore this setting. The control buffer of received messages is validated item by item according to length and offset; decoding stops if truncated or corrupted.
-2cx7iPXBlMrcRhdlC8eGrA `set_tos_ecn` writes `IP_TOS` for IPv4 and `IPV6_TCLASS` for IPv6; on the receiving end, the lower two bits of the traffic class appended by `IP_RECVTOS` or `IPV6_RECVTCLASS` are taken as the ECN code point.
-lmywyWa5p5FucZT8OKyY9w Datagram sockets use `SIO_UDP_CONNRESET = FALSE` upon adoption to prevent ICMP port unreachable from manifesting as `WSAECONNRESET` in subsequent receives; `IP_RECVTOS` is enabled simultaneously, and IPv6 additionally enables `IPV6_RECVTCLASS` and `IP_RECVTOS`.
-zCs0DBrTw4TdqXlGd830Dg # Unix Domain Sockets
-c-2TdRrzpsMYfaN4SfjSxw The `uds` feature must be enabled.
-6JjkU4v4dDPNpSszJ29GUQ `WinDriver` implements `UdsDriver`, providing `uds_bind`, `uds_listen`, `uds_accept_unbound`, `uds_connect`, `uds_recv`, `uds_send`, and `uds_shutdown`.
-nTuzStSk8KM1tbPzBFfVwA Paths must be file system paths encodable in UTF-8; empty paths, abstract names with a NUL as the first byte, internal NULs, and lengths that cannot fit into `sun_path` including the trailing NUL will be rejected.
-BlPjwMG0lg_Fj3SHKfXI3g Windows requires the target socket of `ConnectEx` to have a local address first, so clients bind a three-byte null address initially; `AcceptEx` reserves full address storage for both sides plus the margin required by the documentation for each receive.
-cPnI5gspz2EJWwKYV1sFKA When `uds_bind` encounters `WSAEADDRINUSE`, it checks the entry: only socket files that remain reparse points and return `WSAECONNREFUSED` on a probe connection are deleted before retrying; active listeners, regular files, directories, and symbolic links are left as is.
-9gqt8-FJ9Xv1sZYqbOtvFQ `uds_recv_with_handle` reads the frame directly into the caller's buffer without an intermediate temporary allocation; when the payload exceeds the buffer capacity, the entire frame is drained first before returning an error, preventing misalignment of subsequent frames.
-vWvzlli9GUFAdjwtNAAC1Q # File Operations and Zero-Copy Sending
-MAVfLY_M7scYlyiI3KFjgg The `fs` feature must be enabled.
-9_T29G3OQ1BBqZC48pPifA `WinFile` implements `AsRawHandle` and `Debug`. The handle is stored as an `Rc<OwnedHandle>`; each in-flight operation holds its own clone, and after the future is canceled and the value discarded, the last holder still closes it.
-LbyUwKUKRlZniSWYmnK_xw `WinDriver` implements `FsDriver`: `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, as well as `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
-S1LNMrE0VbU-lBR-FQdW1w `file_read_at` and `file_write_at` are submitted to `IoRing` when available; append writes and unsupported file handles switch to Overlapped. `file_sync` prioritizes ring flushing and falls back to `FsOffload` on failure. `file_set_len` and `file_alloc` are completed using `FileEndOfFileInfo` and `FileAllocationInfo` of `SetFileInformationByHandle`, with the latter only expanding the reservation without shrinking. `file_advise` does not change data and returns success directly.
-Y_xekm6_Oyl7j4WtelquPQ `overlapped_read_at` and `overlapped_write_at` force the completion port path, facilitating the verification of the fallback branch on kernels that support rings. `fs_offload_pending_cnt` and `fs_offload_orphan_cnt` observe unfinished tasks and those canceled but not yet harvested.
-Iup_gubAEEEJjsfynWzuaw `FsOffload` starts on the first blocking file call; a single thread performs open, sync, set-length, preallocation, metadata, and directory operations. The worker calls `set_eco_qos` at startup to yield performance cores to the event loop. Tasks are delivered via a channel; the completion result and one wake are sent back to the loop. On loop exit the channel is closed first, then the thread is joined.
-A6wgpom2C5wkSvW2ZRZNag `ioring_info` returns `Option<IoRingSummary>`, in which `version`, `sq_size`, `cq_size`, and `can_read`, `can_write`, `can_flush`, `can_cancel`, `can_register_file`, `can_register_buf` describe the current ring; `ioring_sentinel_cnt` and `ioring_cqe_cnt` count wake records and completion entries. When the ring is unavailable, all operations retain the Overlapped fallback.
-13J9u3Shzd8yeVbJq_HZXw `ioring_register_file_li` and `ioring_register_buf_li` register file handle arrays and `IORING_BUFFER_INFO` arrays as fixed entries respectively; on completion they return the first index reported by the kernel. If the kernel has not exported the corresponding entry point or `IsIoRingOpSupported` does not support it, `Ok(None)` is returned and the caller continues with raw handles and pointers. `ioring_read_fixed` and `ioring_write_fixed` specify both a fixed file and a fixed buffer index via `FixedIoRef`, submitted through `IORING_REF_REGISTERED` so the kernel no longer resolves raw handles and user pointers. Buffer registration requires the address to satisfy `hio_buf::io_align()` (`max(ALIGN_4K, page_byte())`); otherwise `InvalidInput` is returned because the kernel reads this fixed memory directly. Both are `unsafe`: the caller must guarantee that handles remain open and buffer addresses remain readable until completion. The record array is copied into the registration entry first; if the future is cancelled the copy lives in the orphan table until completion, so the kernel never reads a freed array. Registration entries themselves go through the ring's submission queue; when the queue is full the entry is submitted before retrying.
-bR6HOFBwuBaLBQHawoGnaw # Directory, Process, and Handle Watching
-lGcqkyHZDNloGjU_af-dHQ Requires the `watch` feature to be enabled.
-GCEy3KZmsfsiVQ2PWffqnw `WinDriver` implements `WatchDriver`: directories use double-buffered overlapped `ReadDirectoryChangesW` reads; child-process exit and raw-handle readiness are funneled into the same completion port via `NtAssociateWaitCompletionPacket`, with no background threads spawned.
-cqtLnWpaNZy07Bhi1yUOcA `raw_fd_wait` submits a zero-byte read on an overlapped pipe and associates the event with a wait-completion packet; a synchronous pipe not opened with `FILE_FLAG_OVERLAPPED` cannot be awaited asynchronously and returns `Unsupported` directly, instead of returning a "not ready" result that makes the caller spin.
-JySXGWkM2cXMvN7Jzr7SbQ When the wait-completion-packet future is cancelled, the pipe read is first cancelled via `CancelIoEx`; the overlapped record is released together with the completion reported by the associated event, and the loop thread does not call blocking `GetOverlappedResult`. If the packet is already signalled at the moment of association, `RemoveWaitCompletionPacket = TRUE` is used to retract the stale completion, preventing an inflated reap count.
-NUKFXyB9hVLsN4_wfyow0g When cancellation occurs while the loop state has already been borrowed, the handle is pushed onto a thread-local deferred queue backed by `hio_slab::DeferQueue` and settled on the next `flush_submit`/`submit_wait`. Completion statuses arising from cancellation or close are mapped to a closed-handle error rather than a timeout.
-MUnpJbl008vYy6DqMSa6jg # Console Signals
-5TSfvfAPTgPl8WGve5kosA The `signal` feature must be enabled.
-u68XZHUBHefwsS47FYPj1g `WinSignal` is a console-event subscription handle; `WinDriver` implements `SignalDriver`: `Cap::signal` is `SignalSet::SHUTDOWN`, covering interrupt, exit, close, logoff, and shutdown (`CTRL_CLOSE_EVENT` maps to `SignalKind::Close`; `SignalKind::Hangup` is Unix-only and returns unsupported here). `signal_open` validates the requested set; `signal_next` waits for the next delivery. The handle holds only a weak reference to its owning loop; calls after the loop is destroyed return an error. Using the handle through another loop's driver is rejected; `signal_close` idempotently releases the subscription. Before opening a new handle, historical deliveries are reaped so that events are not replayed onto it.
-aquex32u9Y-9ZiU7A0qQEg # Non-Windows Cross-Building
-SbleWcrwuwdqlaEWCUK6vg On non-Windows targets the driver, network, file, and signal modules are not compiled; the `platform` module and all public exports do not exist, and the crate compiles to an empty library. Upstream workspaces can therefore complete cross-platform compilation and checks on Linux, macOS, and other environments.

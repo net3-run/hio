@@ -38,15 +38,15 @@ It exposes three things to the upper layers: create and wake tasks, wake tasks b
 
 ## Performance Benchmark
 
-hio_exec covers 8 comparable scenarios, with a geometric mean speedup of ×3.
+hio_exec covers 8 comparable scenarios, with a geometric mean speedup of ×2.9.
 
-![Geometric mean speedup of hio_exec relative to all competitors](https://x-0.kdns.fr/5TXmM3egEX0iy03gWLC-bVvanDrkMkSYio1EdS54Kdk)
+![Geometric mean speedup of hio_exec relative to each competitor](https://x-0.kdns.fr/bzyM99c_sromt5ypjTSoxei0XX2B6JQjJESL-lXf6wg)
 
 | Competitor | Scenarios | Geometric Mean Speedup |
 | --- | ---: | ---: |
-| tokio | 5 | 3.2 |
-| smol | 4 | 2.9 |
-| monoio | 2 | 2.8 |
+| tokio | 5 | 3.1 |
+| monoio | 2 | 2.9 |
+| smol | 3 | 2.7 |
 | compio | 5 | 2.4 |
 
 > Greater than 1 indicates hio is faster.
@@ -263,13 +263,15 @@ The join task that awaits `JoinHandle<T>` is enqueued on the FIFO end rather tha
 
 `sleep` and `sleep_until` return a `Sleep` with an embedded `TimerNode`, allocating no memory; the node is initialized in place on the first poll. A `Timeout` whose inner future is already ready and is never polled writes only the deadline description, never constructs the node, and `node` returns `None` before its first poll. `timeout` and `timeout_at` return `Timeout<F>`, reporting `Elapsed` on expiry. `interval` returns an `Interval`; `tick` advances by period and skips accumulated ticks. `Deadline` accepts `Instant` (`std` only) or a nanosecond reading.
 
-`register_reclaim`, `try_register_reclaim`, and `unregister_reclaim` manage 1 Hz reclaim hooks entered into the context, with a period of `RECLAIM_INTERVAL_NS`. `TimerStat { fired, reclaimed }` reports the number of nodes fired and hooks executed during a single advance.
+`register_reclaim`, `try_register_reclaim` and `unregister_reclaim` manage the 1 Hz reclaim hooks that enter the context; the period is `RECLAIM_INTERVAL_NS`. Registration returns a `ReclaimId` carrying a generation. `TimerStat { fired, reclaimed }` reports the number of nodes triggered and hooks executed in a single advance.
+
+`WeakReclaim<T>` downgrades `Rc<T>` to a weak reference and registers it. The reclaim beat does not extend the owner's lifetime: each beat attempts exactly one upgrade, and once the owner has been dropped it becomes a no-op; both `is_alive` and `has_reclaim` return `false`, and the idle loop parks indefinitely on this signal. `new` wraps the owner, and `is_alive` checks aliveness directly.
 
 ### Blocking Pool
 
 The blocking pool is entirely under the `std` feature. `BlockingPool` creates its first worker thread only on the first `spawn`; threads idle longer than `idle_timeout` self-terminate.
 
-- `new`, `with_wake`: create without or with a loop wake source.
+- `new(cfg)`, `with_wake(cfg, wake)`: create the pool from the given config; the latter additionally carries a loop wake source.
 - `spawn`: submit a closure and return a `BlockingHandle<R>`.
 - `worker_cnt`, `idle_cnt`, `pending_cnt`, `shutdown`: observe counts or shut the pool down.
 - `BlockingCfg { max_thread, idle_timeout, stack_size, worker_init }`: the default cap is `DEFAULT_MAX_THREAD`, the default idle timeout is `DEFAULT_IDLE_TIMEOUT`. `worker_init` is a hook that runs once per worker thread before its first task; it defaults to a no-op, and the platform can use it to set efficiency-core affinity or background QoS.
@@ -278,7 +280,7 @@ The blocking pool is entirely under the `std` feature. `BlockingPool` creates it
 
 ### Cross-core Waking and Errors
 
-`WakeDrainQueue` is the owner-thread-side ticket inbox; `set_remote_wake` installs a loop wake source. `WakeReturn` is the producer handle handed to the remote thread. `WakerRef` is a borrowed waker that does not bump the count.
+`WakeDrainQueue` is the ticket inbox on the owner-thread side; `set_remote_wake` installs the loop wake source. `WakeReturn` is the producer handle handed to the remote thread.
 
 Each core context's inbox is registered in a sharded registry keyed by owner thread and context ID. A task retrieves the producer handle by ID only when a ticket flows back. The inbox is deregistered only on close; late tickets are freed in place by the sender.
 

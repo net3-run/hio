@@ -64,7 +64,12 @@ The 3 scenarios of hio_mock are covered by hio's own deterministic simulation wi
 | `src/signal.rs`          | `SignalState`, `MockSignal`, and the signal-slot free list.                                |
 | `src/topo.rs`            | `MockTopo` and the fixed 12-processor layout.                                                         |
 | `src/fs.rs`              | `MockFs` in-memory directory tree and `MockFile` handles.                                             |
+| `src/fs_ext.rs`, `src/fs_bulk.rs` | In-memory implementations of `FsExtDriver` and `FsBulkDirDriver`.
 | `src/net.rs`             | `MockNet`, `MockBufPool`, `MockManagedBuf`, `MockSock`, and `MockUnboundSock`.                        |
+| `src/net_ext.rs`         | Tuning, peeking, and hashed datagrams for `NetExtDriver`.
+| `src/proc.rs`, `src/shm.rs`, `src/tty.rs` | Mocks for `ProcSpawnDriver`, `ShmDriver`, and `TtyDriver`, along with `MockSpawnRecord` / `MockShm` / `MockRawGuard`.
+| `src/mount.rs`, `src/watch.rs`, `src/uds_pass.rs` | Mocks for `MountWatchDriver`, `WatchDriver`, and `UdsHandlePassDriver`.
+| `src/ext.rs`             | `ExtChaosCfg`, `ExtChaosStat`, and extended fault-injection counters.
 | `src/driver/`            | `MockDriver`, `MockPlatform`, operation queue, and various asynchronous tasks.                        |
 | `examples/mock_chaos.rs` | Full demo: topology, zero-copy, cancellation, files, rented buffers, page reclamation, and the clock. |
 
@@ -493,6 +498,7 @@ The associated type `File` of `FsDriver` is `MockFile`; its methods include `fil
 
 - `ExtChaosCfg` and `ExtChaosStat`: inject directory-watch overflow (`watch_overflow_pct`), reordering (`watch_reorder_pct`), byte-lock conflicts (`lock_conflict_pct`), UDS handle quota limits (`handle_quota_cap`), and control-message truncation (`cmsg_trunc_pct`), respectively.
 - Coverage contract: `WatchDriver`, `MountWatchDriver`, `FsExtDriver` (inode, hard link, soft link, range lock, timestamps, and vector I/O), `FsBulkDirDriver`, `NetExtDriver`, `UdsHandlePassDriver`, `ShmDriver`, `ProcSpawnDriver`, and `TtyDriver` — all single-core, syscall-free, and Miri strict-check compatible.
+- Corresponding handles: `MockDirWatch`, `MockMountWatch`, `MockShm`, `MockSignal`, `MockRawGuard`; `MockDriver::proc_record` returns the `MockSpawnRecord` for the given pid, recording the program, arguments, environment, working directory, inherited handles, delivered signals, and pending state.
 
 ## Performance Evaluation Details
 

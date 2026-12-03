@@ -21,7 +21,7 @@ The two Linux backends differ in completion mechanism, but the underlying system
 
 - One-pass topology read: `probe_cpu_li` only reads the affinity mask and sysfs attributes reported by the kernel, so container cpuset and `taskset` restrictions apply naturally; big/little cores, NUMA nodes, and SMT sibling groups are all resolved, and `LinuxTopo` and `LinuxClock` directly implement `Topology` and `Clock`.
 - Pinning and clock are separated: `pin_current` sets the affinity mask and memory policy, `confine_current` restricts a thread to a set of CPUs while preserving scheduling flexibility, `pin_verify` re-checks that the current thread is bound only to the target CPU, and `mono_now_ns` reads nanoseconds from `CLOCK_MONOTONIC`.
-- Kernel TLS maps the kernel ABI verbatim: `TlsCryptoInfo` and the three record-key structs follow the byte layout in `linux/tls.h`; sizes, alignment, and offsets are verified by compile-time assertions, and key bytes are zeroed via a volatile write on drop. `probe_kernel_tls` caches a one-shot probe result per process; after a successful key install it best-effort enables `TLS_TX_ZEROCOPY_RO` (5.19+) and `TLS_RX_EXPECT_NO_PAD` (6.0+), and rejection on older kernels does not block installation.
+- Kernel TLS mirrors the kernel ABI exactly: `TlsCryptoInfo` and the three record key structures are laid out byte for byte according to `linux/tls.h`, with their sizes, alignment, and offsets verified by compile-time assertions, and key bytes zeroed using volatile writes on drop. `probe_kernel_tls` caches the probe result once per process; `install_ktls_stream` rejects non-stream handles before delegating to `install_ktls_key`. After successful installation, it makes a best-effort attempt to enable `TLS_TX_ZEROCOPY_RO` (5.19+) and `TLS_RX_EXPECT_NO_PAD` (6.0+); rejection by older kernels does not affect installation.
 - Process-level signal engine: the `sigaction` handler only increments a lock-free generation counter and writes to a registered wakeup descriptor; `LinuxSignalState` latches deliveries into a pending bitmask per generation, and the `0 -> 1` install with `1 -> 0` restore share a single process disposition.
 - Single-pass directory scan: `read_dir_bulk` loops `getdents64` on a single directory descriptor, filling metadata for each entry via `statx` on the same descriptor, with `fstatat` fallback on older kernels; `volume_info` uses `statfs` and `FS_IOC_GETFLAGS` to determine capacity and case-folding.
 - Race-free process spawning: path search, environment merge, argument encoding, inherited-descriptor validation, and stdio wiring are all completed before `fork`; the child only makes async-signal-safe system calls, and an `execve` failure is reported through a close-on-exec error pipe before the child is reaped.
@@ -32,30 +32,29 @@ The two Linux backends differ in completion mechanism, but the underlying system
 
 | Feature | Implies | New Capabilities |
 | --------- | ---------------- | ---------------------------------------------------------------------------------------------- |
-| Default (empty) | None | `LinuxSysError`, `topo` module (topology, pinning, monotonic clock) |
+| Default (no features) | None | `eventfd` (`new_event_fd` / `signal_event_fd` / `drain_event_fd`) and the `topo` module (topology, CPU pinning, `parse_cpu_list`, monotonic clock) |
 | `fs` | `hio_posix/fs` | `read_dir_bulk`, `volume_info` |
-| `ktls` | None | Empty feature; `SOL_TLS`, `TCP_ULP`, `TLS_*` constants, record-key structs, and `install_ktls_key` are always compiled on Linux |
-| `proc` | None | `proc_spawn`, `proc_kill` |
-| `shm` | None | `LinuxShm`, `shm_create`, `unsafe shm_from_raw` |
-| `signal` | `hio_posix/signal` | `LinuxSignal`, `LinuxSignalState`, and re-exported `POSIX_SUPPORTED` |
-| `watch` | None | `LinuxDirWatch`, `open_pidfd`, `reap_pidfd`, `try_reap_pid`, `raw_poll_mask`, `decode_poll_ready` |
+| `ktls` | None | `ktls` module: `SOL_TLS`, `TCP_ULP`, `TLS_*` constants, record key structures, `probe_kernel_tls`, `install_ktls_stream`, and `install_ktls_key` |
+| `proc` | `hio_posix/proc` | `proc_spawn`, `proc_kill`, `close_via_proc` |
+| `shm` | `hio_posix/shm` | `LinuxShm`, `shm_create`, `unsafe shm_from_raw` |
+| `signal` | `hio_posix/signal`, `hio_slab`, `parking_lot` | `LinuxSignal`, `LinuxSignalState`, and the re-exported `POSIX_SUPPORTED` |
+| `watch` | `hio_posix`, `ihash` | `LinuxDirWatch`, `LinuxMountWatch`, `MountInfoEntry`, `parse_mountinfo`, `snapshot_mount_li`, `diff_mount_li`, `open_pidfd`, `reap_pidfd`, `try_reap_pid`, `raw_poll_mask`, `decode_poll_ready`, `drive_dir_watch`, `wait_proc_exit`, `wait_raw_fd` |
 
-Non-Linux targets compile only the error module and `LinuxSysError`; all other modules are excluded by `cfg`, so the crate still builds cleanly, enabling workspace-wide slice checks.
+No modules are compiled for non-Linux targets, but the crate still builds normally, making it convenient to run sliced checks across the entire workspace.
 
 ## File Layout
 
 - `src/lib.rs`: module organization and feature gating.
-- `src/error.rs`: `LinuxSysError` and conversion to `IoError`.
-- `src/topo.rs`: affinity mask, sysfs big/little and NUMA parsing, pinning, `parse_cpu_list`, current CPU, `LinuxTopo`, `LinuxClock`, and `mono_now_ns`.
+- `src/topo.rs`: affinity masks, sysfs-based big.LITTLE and NUMA parsing, CPU pinning, the single-pass, allocation-free `parse_cpu_list`, the current CPU, `LinuxTopo`, `LinuxClock`, and `mono_now_ns`.
 - `src/eventfd.rs`: wakeup-counter creation and drain shared by both Linux backends.
 - `src/volume.rs`: volume block geometry and case-folding detection, shared by bulk directory scan and mount snapshot.
-- `src/ktls.rs`: kernel TLS constants, record-key structs, `probe_kernel_tls`, and `install_ktls_key` (always compiled on Linux; the `ktls` feature stays empty to keep the dependency graph orthogonal).
+- `src/ktls.rs`: kernel TLS constants, record key structures, `probe_kernel_tls`, `install_ktls_stream`, and `install_ktls_key` (`ktls` feature).
 - `src/signal.rs`: `sigaction` handler, wakeup-descriptor slots, process-level registry, and signal handle (`signal` feature).
 - `src/fs_bulk.rs`: `getdents64` bulk scan and `statx` metadata (`fs` feature).
 - `src/proc.rs`: race-free `fork`/`execve` spawning, descriptor whitelist, and signal delivery (`proc` feature).
 - `src/shm.rs`: `memfd` sealed shared memory allocation, import, and mapping (`shm` feature).
 - `src/watch.rs`: `inotify` directory watching, `pidfd`-based process exit waiting, and raw file descriptor polling masks (the `watch` feature); `drive_dir_watch`, `wait_proc_exit`, and `wait_raw_fd` consolidate the only remaining waiting-flow differences between the two Linux backends.
-- `src/mount.rs`: `/proc/self/mountinfo` snapshot, sorted diff, and mount watching (`watch` feature).
+- `src/mount.rs`: `/proc/self/mountinfo` snapshots, sorted diffs, and mount monitoring with `LinuxMountWatch` (`watch` feature).
 
 ## Usage & Interface
 
@@ -85,7 +84,7 @@ fn main() -> hio_trait::IoResult<()> {
 
 ### Kernel TLS
 
-`TlsCryptoInfo` and the TX/RX record keys follow the `linux/tls.h` layout; `probe_kernel_tls` caches a one-shot probe result, and `install_ktls_key` installs the key on a socket.
+`TlsCryptoInfo` and the transmit/receive record keys follow the layout in `linux/tls.h`; `probe_kernel_tls` caches the probe result once, and `install_ktls_stream` first validates the stream handle before `install_ktls_key` installs the keys on the socket.
 
 ### Directory & Process Watching
 

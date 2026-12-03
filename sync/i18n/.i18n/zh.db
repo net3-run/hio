@@ -2958,7 +2958,7 @@ KYBLyXUUaiHSGYXwhtrQsg Το `Sender` παρέχει `send`, `try_send`, `is_clos
 Btoqx8Q-cWdz6uzv_vQiVA Το `Receiver` παρέχει `recv`, `recv_many`, `try_recv`, `close`, `is_closed`, `len`, `is_empty`, `capacity` και `max_capacity`. Το `recv_many(out, limit)` μεταφέρει ταυτόχρονα έως `limit` τιμές και επιστρέφει τον αριθμό· επιστροφή `0` σημαίνει ότι το κανάλι έχει κλειστεί και αποκενωθεί, ή ότι το `limit` είναι ίδιο μηδέν. Το `close` διακόπτει τη λήψη νέων τιμών και αφυπνίζει τους μπλοκαρισμένους παραγωγούς με `SendError`.
 poKragILYLYgze79K3O9rw # Σφάλματα
 4OqqFYACunvP05lGL-Rk9A Το `TryLockError::WouldBlock` δηλώνει αποτυχία μη-απασχημομένου κλειδώματος. Το `TryAcquireError` διακρίνει `Closed` και `NoPermit`, το `ClosedError` δηλώνει ότι το σήμαλο έχει κλειστεί. Το `TryRecvError` διακρίνει `Empty` και `Closed`, το `RecvError` δηλώνει ότι το μονοτιμικό κανάλι έχει κλειστεί. Τα `SendError<T>` και `TrySendError<T>` διατηρούν την τιμή που δεν αποστέλλτηκε, το τελευταίο διακρίνει `Full` και `Closed` και παρέχει `into_inner`.
-$5Sf_wV6_mZXe-B9CcQ03_Q
+$1hyDKIpj-pSM6X2oN2hz2w
 fvrLijhVVxfqA_dDSo9TDw # hio_sync
 EwMli-V5SmcDs8f5OUOKuQ hio 的单核同步原语，覆盖互斥锁、读写锁、信号量、通知、关闭闸门、取消广播与两类通道。
 5hx3PpXm3_TzH1nB7jprpg 运行时每个操作系统线程独占一个执行核心，原语从不跨线程共享，因此全部状态由普通单元格承担，热路径没有原子指令。互斥锁、读写锁、信号量、通知与多生产者通道的等待者把节点放在调用方栈上挂入侵入式链表，挂起、唤醒与取消都不分配内存；单值通道只为一个共享状态分配 `Rc`。释放资源时直接把所有权交给队首，既不惊群，也不丢唤醒。
@@ -2969,6 +2969,9 @@ m2RLaG9s6Gtv-vi3bK5jBQ 取消安全：`select` 或超时丢弃等待 Future 时�
 yFON1N5GwH9_5Fh0fkAUiA 写者优先：读写锁的队列一旦非空，新读者不再插队，避免持续的读者流饿死写者。
 FK7BOdQ54nrSpaHKaB1p2g 部分填充：信号量的一次释放可以先满足队首等待者的部分请求，余下许可留给下一轮，顺序与许可都不会丢。
 4BSR0rV9kVHxyaurqfnLQA 延迟缓冲：多生产者单消费者通道首次发送才分配，增长到请求容量为止，长期低占用后自动收缩。
+CKU7q6XlSFSJfryah5zwWg # 特性门控
+0Na3eJCSJEY1jaXCvjeVgA `std`（默认）：仅透传 `hio_slab/std`；原语本身始终以 `#![no_std]` + `alloc` 编译。
+V22bDS8qT_eSZQCqPHAJhg `hio_exec`：引入 `hio_exec`，提供 `acquire_timeout`、`acquire_pair_timeout`、`acquire_pair_timeout_owned` 与 `AcquireTimeoutError`。
 FUjSdWX5QRplGnSFU0CTbw # 文件布局
 7_8zNIuJT8AbWuuqSGYhow | 文件                    | 内容                                      |
 nTkTNWeou3Ab3Qo76GezKA | `src/lib.rs`            | 包级概述与公开导出。                      |
@@ -3136,7 +3139,10 @@ hBZ_1WHiN2T2rLakS_gY9A `Mutex<T>` 提供 `new`、`try_lock`、`lock`、`is_locke
 nfL0zBy2dQWqRpL8errfGQ # 读写锁
 muXz9lA0Wc2uSG_0jX2M5g `RwLock<T>` 提供 `new`、`try_read`、`try_write`、`read`、`write`、`get_mut` 与 `into_inner`。`RwLockReadFut` 与 `RwLockWriteFut` 分别产出 `RwLockReadGuard` 与 `RwLockWriteGuard`。队列非空时新读者不再插队，释放写锁时一次放行队首连续的读者。
 PaiZILhjj2RHgoUt6nlZTQ # 信号量
-1KawU35ktxCj-MqDSEhxzg `Semaphore::new` 创建信号量，许可上限为 `MAX_PERMIT`。`acquire(n)` 返回 `AcquireFut`，等待者按 FIFO 获取；`try_acquire(n)` 立即返回 `SemaphorePermit` 或 `TryAcquireError`。`add_permit`、`forget_permit`、`available_permit`、`is_closed` 与 `close` 管理许可数量与关闭状态。`SemaphorePermit` 提供 `cnt`、`forget`、`split` 与 `merge`，析构时自动归还许可。
+4cqXavDrdwGpMLox30CndA `Semaphore::new(permit)` 创建信号量，`MAX_PERMIT` 是单次请求与许可总数的上限。`acquire(n)` 返回 `AcquireFut`，等待者按 FIFO 获取，队首可先得到部分许可；`try_acquire(n)` 立即返回 `SemaphorePermit` 或 `TryAcquireError`，已有等待者排队时拒绝插队。
+xxNH2TIVr1XQjZoe83WkdQ `add_permit`、`forget_permit`、`available_permit`、`limit`、`update_limit`、`is_closed` 与 `close` 管理许可数量、上限与关闭状态。`SemaphorePermit` 提供 `cnt`、`forget`、`split` 与 `merge`，析构时自动归还许可；`OwnedSemaphorePermit` 自带 `Rc<Semaphore>`，可跨 `.await` 移动。
+PJHdikSdp7FfLYiPKBxDrw 配对获取避免持有一把锁等待另一把：`try_acquire_pair(a, na, b, nb)` 原子尝试两把信号量，任一失败立即退还；`acquire_pair` 先取 `a`，在 `b` 上仅做一次尝试，失败就归还 `a` 再于 `b` 排队，因此不会死锁。`Semaphore` 上另有同名方法，以及接受 `Rc<Self>` 的 `try_acquire_pair_owned`。
+zYCRob8hXXwaXTQwyv6S6A 启用 `hio_exec` 特性后另有 `acquire_timeout(n, dur)`、`acquire_pair_timeout` 与 `acquire_pair_timeout_owned`；超时或取消都退还已取得的许可，错误为 `AcquireTimeoutError`。
 -VgfzY3aHgugkqfhYQ4D_g # 通知
 5D0v7Ctz3dBmhFFyN3N-hw `Notify` 提供 `new`、`notified`、`notify_one` 与 `notify_waiter_li`。`notify_one` 唤醒队首等待者，没有等待者时存下一次许可；`notify_waiter_li` 广播唤醒调用时已排队的等待者。`Notified` 实现 `Future<Output = ()>`，`enable` 可以在不提供唤醒器的情况下预先登记。
 SlBAS8RxH3tHtG5WE6MnIw # 单值通道
@@ -3146,14 +3152,16 @@ Z3hGsvUU_wjgC9Y1e_AagA `mpsc::channel::<T>(cap)` 返回可克隆的 `Sender<T>` 
 KYBLyXUUaiHSGYXwhtrQsg `Sender` 提供 `send`、`try_send`、`is_closed`、`len`、`is_empty`、`capacity` 与 `max_capacity`。缓冲区在首次发送时才分配，按需增长到 `cap`；槽位耗尽时 `send` 返回 `SendFut`，把发送者按 FIFO 挂起。
 Btoqx8Q-cWdz6uzv_vQiVA `Receiver` 提供 `recv`、`recv_many`、`try_recv`、`close`、`is_closed`、`len`、`is_empty`、`capacity` 与 `max_capacity`。`recv_many(out, limit)` 一次搬运至多 `limit` 个值并返回数量；返回 `0` 表示通道已关闭且排空，或 `limit` 本身为零。`close` 停止接收新值，并以 `SendError` 唤醒被阻塞的发送者。
 bb3xj1ZeWYL7ej1bTdv1zg # 关闭闸门
-jH3RUoKljm8zFT2RbcYT8Q `Gate::enter` 在闸门仍开启时返回 `GateGuard`，并把进行中计数加一；`close` 立即关闭闸门，返回的 `GateCloseFut` 等全部守卫析构后完成。`active_cnt`、`is_closed` 与 `close` 用于停机排空；已关闭的闸门拒绝新进入，返回 `GateClosed`。
+x8o9NLXp0lSNYXYexP3lJQ `Gate::enter` 在闸门仍开启时返回 `GateGuard`，并把进行中计数加一；`enter_owned` 以 `Rc<Gate>` 返回不借用的 `GateGuardOwned`，可移入任务。`close` 立即关闭闸门，返回的 `GateCloseFut` 等全部守卫析构后完成。`active_cnt`、`is_closed` 与 `close` 用于停机排空；已关闭的闸门拒绝新进入，返回 `GateClosed`。
 gluNN4Qrv2WwlkIrlz127g # 取消广播
-kNb36E6-6ruPVYpFBxMn3A `AbortSource::abort` 立刻置位并唤醒全部监听者，`token` 返回可克隆的 `AbortToken`。`AbortSource::aborted` 与 `AbortToken::aborted` 返回 `AbortFut`，`check` 在已取消时返回 `AbortedError`。监听者把节点放在栈上挂入等待链，取消或丢弃都不分配内存。
+gBce6Z7LB9R0gOlEPtUq_g `AbortSource::abort` 立刻置位并唤醒全部监听者，`token` 返回可克隆的 `AbortToken`。`AbortSource` 与 `AbortToken` 都提供 `is_aborted`、`check` 与 `aborted`：`check` 在已取消时返回 `AbortedError`，`aborted` 返回 `AbortFut`。监听者把节点放在栈上挂入等待链，取消或丢弃都不分配内存。
 poKragILYLYgze79K3O9rw # 错误
-4OqqFYACunvP05lGL-Rk9A `TryLockError::WouldBlock` 表示非阻塞加锁失败。`TryAcquireError` 区分 `Closed` 与 `NoPermit`，`ClosedError` 表示信号量已关闭。`TryRecvError` 区分 `Empty` 与 `Closed`，`RecvError` 表示单值通道已关闭。`SendError<T>` 与 `TrySendError<T>` 保留未能发送的值，后者区分 `Full` 与 `Closed`，并提供 `into_inner`。
+qB5y851_tU4KdYJPIhsVbg `TryLockError::WouldBlock` 表示非阻塞加锁失败，互斥锁与读写锁共用。`TryAcquireError` 区分 `Closed` 与 `NoPermit`，`ClosedError` 表示信号量已关闭；`GateClosed` 表示闸门已关闭，`AbortedError` 表示取消已置位。
+O9kQSYemRIoAb6s8V5IWYQ `TryRecvError` 区分 `Empty` 与 `Closed`，`RecvError` 表示单值通道已关闭。`SendError<T>` 与 `TrySendError<T>` 保留未能发送的值，后者区分 `Full` 与 `Closed`，并提供 `into_inner`。
+u8oiHG9z2dN19dG3wy2ABw 固定消息的错误由内部 `fixed_error!` 宏实现 `Display` 与 `Error`，不分配也不携带文本；启用 `hio_exec` 后 `AcquireTimeoutError` 区分 `Closed` 与 `TimedOut`。
 GNakZMKWONZNsIWmoFjxLQ # 性能评测明细
 CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }
-@README.md/en/5Sf_wV6_mZXe-B9CcQ03_Q
+@README.md/en/1hyDKIpj-pSM6X2oN2hz2w
 fvrLijhVVxfqA_dDSo9TDw # hio_sync
 EwMli-V5SmcDs8f5OUOKuQ hio's single-core synchronization primitives, covering mutexes, read/write locks, semaphores, notifications, close gates, abort broadcasts, and two kinds of channels.
 5hx3PpXm3_TzH1nB7jprpg In the runtime, each OS thread owns a dedicated execution core, and the primitives are never shared across threads, so all state is carried by plain cells with no atomic instructions on the hot path. Waiters for mutexes, read-write locks, semaphores, notifications, and multi-producer channels place their nodes on the caller's stack and link into an intrusive list; suspending, waking, and cancelling allocate no memory. The single-value channel allocates an `Rc` for one shared state. Releasing a resource hands ownership directly to the head of the queue—no thundering herd, no lost wakeup.
@@ -3164,6 +3172,9 @@ m2RLaG9s6Gtv-vi3bK5jBQ Cancellation safety: when `select` or a timeout drops a w
 yFON1N5GwH9_5Fh0fkAUiA Writer priority: once the read-write lock queue is non-empty, new readers no longer cut in line, preventing a steady stream of readers from starving writers.
 FK7BOdQ54nrSpaHKaB1p2g Partial fill: a single semaphore release can satisfy part of the head waiter's request first, leaving the remaining permits for the next round—neither order nor permits are lost.
 4BSR0rV9kVHxyaurqfnLQA Lazy buffering: a multi-producer, single-consumer channel is allocated only on the first send, grows up to the requested capacity, and automatically shrinks after sustained low occupancy.
+CKU7q6XlSFSJfryah5zwWg # Feature Gates
+0Na3eJCSJEY1jaXCvjeVgA `std` (default): only pass-through for `hio_slab/std`; the primitives themselves are always compiled with `#![no_std]` + `alloc`.
+V22bDS8qT_eSZQCqPHAJhg `hio_exec`: brings in `hio_exec`, providing `acquire_timeout`, `acquire_pair_timeout`, `acquire_pair_timeout_owned`, and `AcquireTimeoutError`.
 FUjSdWX5QRplGnSFU0CTbw # File Layout
 7_8zNIuJT8AbWuuqSGYhow | File                    | Contents                                                           |
 nTkTNWeou3Ab3Qo76GezKA | `src/lib.rs`            | Crate-level overview and public exports. |
@@ -3331,7 +3342,10 @@ hBZ_1WHiN2T2rLakS_gY9A `Mutex<T>` provides `new`, `try_lock`, `lock`, `is_locked
 nfL0zBy2dQWqRpL8errfGQ # Read-Write Lock
 muXz9lA0Wc2uSG_0jX2M5g `RwLock<T>` provides `new`, `try_read`, `try_write`, `read`, `write`, `get_mut`, and `into_inner`. `RwLockReadFut` and `RwLockWriteFut` yield `RwLockReadGuard` and `RwLockWriteGuard` respectively. When the queue is non-empty, new readers do not cut in line; releasing the write lock admits a contiguous run of readers at the head in one batch.
 PaiZILhjj2RHgoUt6nlZTQ # Semaphore
-1KawU35ktxCj-MqDSEhxzg `Semaphore::new` creates a semaphore with a permit cap of `MAX_PERMIT`. `acquire(n)` returns an `AcquireFut`; waiters acquire in FIFO order. `try_acquire(n)` immediately returns a `SemaphorePermit` or a `TryAcquireError`. `add_permit`, `forget_permit`, `available_permit`, `is_closed`, and `close` manage the permit count and closed state. `SemaphorePermit` provides `cnt`, `forget`, `split`, and `merge`; permits are returned automatically on drop.
+4cqXavDrdwGpMLox30CndA `Semaphore::new(permit)` creates a semaphore; `MAX_PERMIT` is the upper limit for a single request and the total permit count. `acquire(n)` returns an `AcquireFut`; waiters acquire in FIFO order, and the head of the queue may receive partial permits first. `try_acquire(n)` returns a `SemaphorePermit` or `TryAcquireError` immediately, and rejects cut-in-line when waiters are already queued.
+xxNH2TIVr1XQjZoe83WkdQ `add_permit`, `forget_permit`, `available_permit`, `limit`, `update_limit`, `is_closed`, and `close` manage permit counts, limits, and closed state. `SemaphorePermit` provides `cnt`, `forget`, `split`, and `merge`, automatically returning permits on drop; `OwnedSemaphorePermit` owns an `Rc<Semaphore>` and can be moved across `.await`.
+PJHdikSdp7FfLYiPKBxDrw Paired acquisition avoids holding one lock while waiting on another: `try_acquire_pair(a, na, b, nb)` atomically attempts both semaphores, immediately refunding on any failure. `acquire_pair` first acquires `a`, then makes a single non-blocking attempt on `b`; on failure it returns `a` and queues on `b`, so no deadlock can occur. `Semaphore` also has same-named methods, along with `try_acquire_pair_owned` which accepts `Rc<Self>`.
+zYCRob8hXXwaXTQwyv6S6A With the `hio_exec` feature enabled, `acquire_timeout(n, dur)`, `acquire_pair_timeout`, and `acquire_pair_timeout_owned` are additionally available; both timeout and cancellation refund already-acquired permits, with the error type being `AcquireTimeoutError`.
 -VgfzY3aHgugkqfhYQ4D_g # Notification
 5D0v7Ctz3dBmhFFyN3N-hw `Notify` provides `new`, `notified`, `notify_one`, and `notify_waiter_li`. `notify_one` wakes the head waiter; if no waiters exist, it stores a single permit for the next call. `notify_waiter_li` broadcasts a wakeup to all waiters queued at the time of the call. `Notified` implements `Future<Output = ()>`; `enable` allows pre-registration without providing a waker.
 SlBAS8RxH3tHtG5WE6MnIw # Single-Value Channel
@@ -3341,11 +3355,13 @@ Z3hGsvUU_wjgC9Y1e_AagA `mpsc::channel::<T>(cap)` returns a clonable `Sender<T>` 
 KYBLyXUUaiHSGYXwhtrQsg `Sender` provides `send`, `try_send`, `is_closed`, `len`, `is_empty`, `capacity`, and `max_capacity`. The buffer is allocated on the first send and grows on demand up to `cap`; when slots are exhausted, `send` returns a `SendFut` that suspends the sender in FIFO order.
 Btoqx8Q-cWdz6uzv_vQiVA `Receiver` provides `recv`, `recv_many`, `try_recv`, `close`, `is_closed`, `len`, `is_empty`, `capacity`, and `max_capacity`. `recv_many(out, limit)` moves at most `limit` values in one call and returns the count; a return of `0` means the channel is closed and drained, or `limit` itself is zero. `close` stops accepting new values and wakes blocked senders with `SendError`.
 bb3xj1ZeWYL7ej1bTdv1zg # Close gate
-jH3RUoKljm8zFT2RbcYT8Q `Gate::enter` returns a `GateGuard` while the gate is still open and increments the active count; `close` immediately closes the gate, and the returned `GateCloseFut` completes after all guards are dropped. `active_cnt`, `is_closed`, and `close` are used for shutdown draining; a closed gate rejects new entries and returns `GateClosed`.
+x8o9NLXp0lSNYXYexP3lJQ `Gate::enter` returns a `GateGuard` while the gate is still open and increments the in-progress count; `enter_owned` returns a non-borrowing `GateGuardOwned` backed by `Rc<Gate>`, which can be moved into tasks. `close` closes the gate immediately; the returned `GateCloseFut` completes once all guards are dropped. `active_cnt`, `is_closed`, and `close` are used for drain-on-shutdown; a closed gate rejects new entries and returns `GateClosed`.
 gluNN4Qrv2WwlkIrlz127g # Abort broadcast
-kNb36E6-6ruPVYpFBxMn3A `AbortSource::abort` immediately sets the flag and wakes all listeners; `token` returns a cloneable `AbortToken`. `AbortSource::aborted` and `AbortToken::aborted` return `AbortFut`, and `check` returns `AbortedError` when already aborted. Listeners place nodes on the stack and link them into the wait chain; neither cancellation nor dropping allocates memory.
+gBce6Z7LB9R0gOlEPtUq_g `AbortSource::abort` sets the flag immediately and wakes all listeners; `token` returns a clonable `AbortToken`. Both `AbortSource` and `AbortToken` provide `is_aborted`, `check`, and `aborted`: `check` returns `AbortedError` if already cancelled, and `aborted` returns an `AbortFut`. Listeners place their node on the stack to join the wait chain; neither cancellation nor drop allocates memory.
 poKragILYLYgze79K3O9rw # Errors
-4OqqFYACunvP05lGL-Rk9A `TryLockError::WouldBlock` indicates a non-blocking lock failure. `TryAcquireError` distinguishes `Closed` from `NoPermit`; `ClosedError` indicates the semaphore is closed. `TryRecvError` distinguishes `Empty` from `Closed`; `RecvError` indicates the single-value channel is closed. `SendError<T>` and `TrySendError<T>` preserve the unsent value; the latter distinguishes `Full` from `Closed` and provides `into_inner`.
+qB5y851_tU4KdYJPIhsVbg `TryLockError::WouldBlock` indicates a non-blocking lock failure, shared by mutexes and RwLocks. `TryAcquireError` distinguishes `Closed` from `NoPermit`; `ClosedError` indicates the semaphore is closed, `GateClosed` indicates the gate is closed, and `AbortedError` indicates the cancellation flag has been set.
+O9kQSYemRIoAb6s8V5IWYQ `TryRecvError` distinguishes `Empty` from `Closed`; `RecvError` indicates a single-value channel is closed. `SendError<T>` and `TrySendError<T>` retain the value that failed to send; the latter distinguishes `Full` from `Closed` and provides `into_inner`.
+u8oiHG9z2dN19dG3wy2ABw Errors with fixed messages implement `Display` and `Error` via the internal `fixed_error!` macro, performing no allocation and carrying no text. With `hio_exec` enabled, `AcquireTimeoutError` distinguishes `Closed` from `TimedOut`.
 GNakZMKWONZNsIWmoFjxLQ # Performance Benchmark Details
 CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }
 @README.md/eo/OWPcy7OO4e8-FJ_vDiJQlA
@@ -15568,260 +15584,6 @@ xz8Kqy0tyEd6kj6_tNY9-w hio_sync covers 7 comparable scenarios with a geometric m
 UEwryT-uxAqeTz14rGVIcw | Competitor | Scenarios | Geometric Mean Speedup |
 -yyFKWRX5kw96lAGgOGeOw | tokio | 7 | 6.6 |
 5GLvxNU3BNYm7UD4al2bqA Greater than 1 indicates hio is faster.
-$K5Scz5z-nFGJ-FbD7pX1vQ
-2pCd2fD50A2Q36nzxBG3hQ # Linux x86_64
-GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 核
-nCN01bg7O-dyOLwextVrZQ 耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-A6z1vj3wPD9-bdxISqYzAQ | sync/gate_round | hio | 0.8 | - | - | - |
-akC5xoPSQ7P2gL5hirA3MQ | sync/mpsc_pair | hio | 20.8 | tokio-ct | 136.3 | 6.5 |
-sZqm18yESHi7z4i0wK0vwQ | sync/mutex_lock | hio | 6.3 | tokio-ct | 63.2 | 10.1 |
-8ri51SbCF227qBh4t-p9yg | sync/notify_pingpong | hio | 78.8 | tokio-ct | 313.2 | 4 |
-sQYaj1TgdVaWl_SKq0LPoQ | sync/oneshot_rt | hio | 25.4 | tokio-ct | 85.6 | 3.4 |
-_jRkyZlxfcGo1XXS1GvjQw | sync/rwlock_read | hio | 6.3 | tokio-ct | 72.1 | 11.4 |
-5DbccDf5CH7i5jPv4d93hw | sync/rwlock_write | hio | 6.1 | tokio-ct | 74.9 | 12.3 |
-Ia_-L2i2kTZF7-UZYDrBOg | sync/sem_round | hio | 8.2 | tokio-ct | 79.2 | 9.7 |
-bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 核
-nCN01bg7O-dyOLwextVrZQ 耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-K7gIQAW7lw1rQgTVWp_bMA | sync/gate_round | hio | 0.7 | - | - | - |
-T4CogSTWTNG2TacRk5cGbQ | sync/mpsc_pair | hio | 17.8 | tokio-ct | 80.9 | 4.5 |
-CAhfpeqGqqcy9qOMrH6txw | sync/mutex_lock | hio | 5.7 | tokio-ct | 43.1 | 7.5 |
-i_EkqjbGpTaYcGYzALCVpQ | sync/notify_pingpong | hio | 80.6 | tokio-ct | 196.4 | 2.4 |
-7Z9oHPwG0VXi1a_foQBCig | sync/oneshot_rt | hio | 26.6 | tokio-ct | 43.8 | 1.6 |
-Tc45LDdNlPLiporYzfHZsQ | sync/rwlock_read | hio | 6.1 | tokio-ct | 38.8 | 6.4 |
-w2eqqoavVRoeeuetO-Hw6Q | sync/rwlock_write | hio | 5.6 | tokio-ct | 39.9 | 7.2 |
-j9knrKU9MF65a5vgUndxfw | sync/sem_round | hio | 7.9 | tokio-ct | 42.8 | 5.4 |
-bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 核
-nCN01bg7O-dyOLwextVrZQ 耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-RyD96Gywwah62CB7okMxUg | sync/gate_round | hio | 1.5 | - | - | - |
-Uxdm3TitnEZgx8BbQPMp5w | sync/mpsc_pair | hio | 26.5 | tokio-ct | 110.7 | 4.2 |
-tHnkIGXaRKDNVxwmQtJZSg | sync/mutex_lock | hio | 9 | tokio-ct | 52.2 | 5.8 |
-hY--fW3G4raRln2dhGqL7A | sync/notify_pingpong | hio | 109.6 | tokio-ct | 244.8 | 2.2 |
-MuGitBDq3L0Jn_-cPYZqag | sync/oneshot_rt | hio | 37 | tokio-ct | 47.3 | 1.3 |
-9Pp35v7LduM2RHo3zPIWDw | sync/rwlock_read | hio | 8.3 | tokio-ct | 41.5 | 5 |
-tDpgxcH97q9MPruu2hgxRw | sync/rwlock_write | hio | 8.1 | tokio-ct | 45.5 | 5.6 |
-0bDCKboGv5tQwdNK-QH8gA | sync/sem_round | hio | 11.8 | tokio-ct | 46 | 3.9 |
-GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 核
-nCN01bg7O-dyOLwextVrZQ 耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-_8HWE2M3y3uPMpYqCBTNuQ | sync/gate_round | hio | 0.6 | - | - | - |
-2iuAMeZ7gynN2skEs59mKg | sync/mpsc_pair | hio | 18.2 | tokio-ct | 73.9 | 4.1 |
-Ol89pc4inNIb3D1z3eokrQ | sync/mutex_lock | hio | 5.4 | tokio-ct | 37.9 | 7.1 |
-vDlItRuBrFoQuX9O0A8sXA | sync/notify_pingpong | hio | 74.7 | tokio-ct | 191.7 | 2.6 |
-7lnQEm79tVG2b92MhAZ43Q | sync/oneshot_rt | hio | 58.1 | tokio-ct | 65 | 1.1 |
-_I2efmmgpKucQxIivzGNpg | sync/rwlock_read | hio | 5.5 | tokio-ct | 35.6 | 6.4 |
-tbN-DDupzvfmZx71IgGONw | sync/rwlock_write | hio | 4.9 | tokio-ct | 35.8 | 7.3 |
-Y4AsL8rik-mb-lNPe0VxFg | sync/sem_round | hio | 7.8 | tokio-ct | 40.7 | 5.2 |
-bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 核
-nCN01bg7O-dyOLwextVrZQ 耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-K7gIQAW7lw1rQgTVWp_bMA | sync/gate_round | hio | 0.7 | - | - | - |
-fTlzbbWvH8OTQ4-jv9A93g | sync/mpsc_pair | hio | 21.4 | tokio-ct | 82.2 | 3.8 |
-K6nVOIJ6UzkAHgENNl_Wzw | sync/mutex_lock | hio | 5.9 | tokio-ct | 42.6 | 7.2 |
-TlRi3ynUkbXWNxvdnWhSbg | sync/notify_pingpong | hio | 74.3 | tokio-ct | 204.8 | 2.8 |
-6DZ2qG5gGRTiniOnOxSk5w | sync/oneshot_rt | hio | 26.1 | tokio-ct | 44.1 | 1.7 |
-TwbCzfSwpr8N6TcJdb9Vgg | sync/rwlock_read | hio | 6 | tokio-ct | 38.4 | 6.4 |
-FonLEWYWdraCNzTXe_P_XQ | sync/rwlock_write | hio | 5.6 | tokio-ct | 39.8 | 7.1 |
-YfIi_zi6Qp97xS0fE8wJmg | sync/sem_round | hio | 8.5 | tokio-ct | 42.5 | 5 |
-es5On1TDNNoCGgbU0-jUcA # Linux aarch64
-2GTPDu9oHO02ZYW35y2low # Linux aarch64 · 6 核
-nCN01bg7O-dyOLwextVrZQ 耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-K7gIQAW7lw1rQgTVWp_bMA | sync/gate_round | hio | 0.7 | - | - | - |
-dYvwA_Y8sBaaqqMelKlCeA | sync/mpsc_pair | hio | 20.2 | tokio-ct | 115.3 | 5.7 |
-pIOMngc9RWUBWPfDNw_ylg | sync/mutex_lock | hio | 7.3 | tokio-ct | 65 | 8.9 |
-zvV04UawJc3d5syBpTzF-Q | sync/notify_pingpong | hio | 83.6 | tokio-ct | 310.3 | 3.7 |
-Df_QLyWAsegRNijfD8_WLA | sync/oneshot_rt | hio | 33.7 | tokio-ct | 90.7 | 2.7 |
-NCXLhgXAOz4y3Ms-WyiM9w | sync/rwlock_read | hio | 6.9 | tokio-ct | 58.9 | 8.5 |
-th6RaxVw72LNOJuUB5ulxA | sync/rwlock_write | hio | 6.3 | tokio-ct | 56 | 8.9 |
-YfXAzEVn--H3MJO3JQ6kXw | sync/sem_round | hio | 9.5 | tokio-ct | 63.7 | 6.7 |
-CBZ_xkrvfV8qyAxH3ABD3g # Linux aarch64 · 1 核
-nCN01bg7O-dyOLwextVrZQ 耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
--YE_WfxUJDYPMD-_4MojUA | sync/gate_round | hio | 2.8 | - | - | - |
-w3KhMbYg053qFqeK_ZW29g | sync/mpsc_pair | hio | 134.8 | tokio-ct | 597.2 | 4.4 |
-xSBm4B8EKcnAMwgTvIOqkw | sync/mutex_lock | hio | 39.8 | tokio-ct | 315.5 | 7.9 |
-KMWxYzn6AIn8u4Bkih8Gxw | sync/notify_pingpong | hio | 589.7 | tokio-ct | 1,675.5 | 2.8 |
-q0Q16Wh7n0hnaVf-2HP2-g | sync/oneshot_rt | hio | 186.3 | tokio-ct | 348.6 | 1.9 |
-Mw2MBt6ceVrV8mFfPCcHuw | sync/rwlock_read | hio | 40.6 | tokio-ct | 304.5 | 7.5 |
-YyjiDtIYgua7GoYwv0AUzA | sync/rwlock_write | hio | 37.2 | tokio-ct | 311.4 | 8.4 |
-FMtFKHTC0Cce4BKv-ApvkQ | sync/sem_round | hio | 65.3 | tokio-ct | 303.4 | 4.6 |
-8nuDx6ioJVG0XWZWoFC0_Q # macOS aarch64
-wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 核
-nCN01bg7O-dyOLwextVrZQ 耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-6Fp3UBS-tzlzZVGueG2EbQ | sync/gate_round | hio | 0.3 | - | - | - |
-wiDzlypA8627q1w_8bXXrA | sync/mpsc_pair | hio | 7 | tokio-ct | 144.1 | 20.7 |
-SiOOQ1pk9sdmbSOWX5jFlQ | sync/mutex_lock | hio | 2.6 | tokio-ct | 123.9 | 47.9 |
-xKI4ExC-J39CXa4t07c71Q | sync/notify_pingpong | hio | 44.5 | tokio-ct | 566.2 | 12.7 |
-puXWEdweZ1S4kQlAJra0Hg | sync/oneshot_rt | hio | 15.7 | tokio-ct | 125.3 | 8 |
-LKq8Wnfu8L9SMF3GOgKJ4w | sync/rwlock_read | hio | 3.7 | tokio-ct | 123.4 | 33.5 |
-WdLF3pGgIEP1Hjhp9QT0Lw | sync/rwlock_write | hio | 2.6 | tokio-ct | 123.7 | 47.2 |
-fn9uIcPP_cUv6M2-dYJ-QQ | sync/sem_round | hio | 4.2 | tokio-ct | 123.9 | 29.5 |
-wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 核
-nCN01bg7O-dyOLwextVrZQ 耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-6Fp3UBS-tzlzZVGueG2EbQ | sync/gate_round | hio | 0.3 | - | - | - |
-hdHe1-2fd40XOpOf3e4Dfw | sync/mpsc_pair | hio | 7 | tokio-ct | 137.4 | 19.6 |
-auXAaCmn_-Nn86Wy_VRq6A | sync/mutex_lock | hio | 2.7 | tokio-ct | 116 | 43.2 |
-oaXc7IhWTLCbUsaPVdCC-A | sync/notify_pingpong | hio | 45.8 | tokio-ct | 519.4 | 11.3 |
-2YM0LJEfJ_nE-hdlhJRROw | sync/oneshot_rt | hio | 15.5 | tokio-ct | 115.8 | 7.5 |
-ER7t3Sxxx6kNCaZKOjwdxg | sync/rwlock_read | hio | 3.9 | tokio-ct | 116.3 | 29.6 |
-QGmIK-NRzxZpKCubzglm0w | sync/rwlock_write | hio | 2.7 | tokio-ct | 114.3 | 42.7 |
-FvKkXGnVm_Z-ikz3CS5LJw | sync/sem_round | hio | 4.2 | tokio-ct | 116.5 | 28 |
-FDAurE8GKsJMwdFOz4fLbA # Windows x86_64
-3pv6LMO8QUALwvtKCSPMEA # Windows x86_64 · 8 核
-nCN01bg7O-dyOLwextVrZQ 耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-K7gIQAW7lw1rQgTVWp_bMA | sync/gate_round | hio | 0.7 | - | - | - |
-9TbQ6lVBluuxjgYWWpINiA | sync/mpsc_pair | hio | 19.4 | tokio-ct | 116.8 | 6 |
-l3O1dB1lRBxAtLsHtuZgyQ | sync/mutex_lock | hio | 5.3 | tokio-ct | 68.3 | 12.9 |
-yGdbRaw5J7qHIKJrohs6Eg | sync/notify_pingpong | hio | 67.4 | tokio-ct | 304.4 | 4.5 |
-XP4K-GopYfw5m59sWughcw | sync/oneshot_rt | hio | 62.8 | tokio-ct | 102.1 | 1.6 |
-JA1OCdI04EQ_gUmoeIDZ5A | sync/rwlock_read | hio | 6.5 | tokio-ct | 59.6 | 9.2 |
-cARxhlXjSnTilgKt10nKyQ | sync/rwlock_write | hio | 6 | tokio-ct | 58.5 | 9.8 |
-OCrMCkIKWAvEeuvP8PWZDw | sync/sem_round | hio | 8.6 | tokio-ct | 64.3 | 7.5 |
-u_mtc8wBrAeVmqijl9yEzg # Windows aarch64
-6yPX2tuUvzOOcZAhtwpEzQ # Windows aarch64 · 8 核
-nCN01bg7O-dyOLwextVrZQ 耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-viM2AiRodj2omK7O7q6d7w | sync/gate_round | hio | 1.7 | - | - | - |
-35193nwafM5su-NEbp2zZA | sync/mpsc_pair | hio | 92.8 | tokio-ct | 436.3 | 4.7 |
-DEibyj08rYktI72Hg8vf7Q | sync/mutex_lock | hio | 26 | tokio-ct | 253.7 | 9.8 |
-umnSYepKSEjI07cQIYyXTg | sync/notify_pingpong | hio | 384.8 | tokio-ct | 1,226.6 | 3.2 |
-k_afcllMHUyF5041qpM3yA | sync/oneshot_rt | hio | 524.6 | tokio-ct | 667.9 | 1.3 |
-oiJRfp9MwM5GL2_9fI3ksA | sync/rwlock_read | hio | 26.5 | tokio-ct | 243.8 | 9.2 |
-hBjjGpU86nBkZ7Aad2Dcng | sync/rwlock_write | hio | 24.3 | tokio-ct | 247.3 | 10.2 |
-3gJxdxQzbvhEZeAEy2bitA | sync/sem_round | hio | 43.1 | tokio-ct | 246.4 | 5.7 |
-@bench/detail.md/en/K5Scz5z-nFGJ-FbD7pX1vQ
-2pCd2fD50A2Q36nzxBG3hQ # Linux x86_64
-GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 cores
-nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); Speedup = competitor median time / hio median time.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median time | Best competitor | Competitor median time | Speedup |
-A6z1vj3wPD9-bdxISqYzAQ | sync/gate_round | hio | 0.8 | - | - | - |
-akC5xoPSQ7P2gL5hirA3MQ | sync/mpsc_pair | hio | 20.8 | tokio-ct | 136.3 | 6.5 |
-sZqm18yESHi7z4i0wK0vwQ | sync/mutex_lock | hio | 6.3 | tokio-ct | 63.2 | 10.1 |
-8ri51SbCF227qBh4t-p9yg | sync/notify_pingpong | hio | 78.8 | tokio-ct | 313.2 | 4 |
-sQYaj1TgdVaWl_SKq0LPoQ | sync/oneshot_rt | hio | 25.4 | tokio-ct | 85.6 | 3.4 |
-_jRkyZlxfcGo1XXS1GvjQw | sync/rwlock_read | hio | 6.3 | tokio-ct | 72.1 | 11.4 |
-5DbccDf5CH7i5jPv4d93hw | sync/rwlock_write | hio | 6.1 | tokio-ct | 74.9 | 12.3 |
-Ia_-L2i2kTZF7-UZYDrBOg | sync/sem_round | hio | 8.2 | tokio-ct | 79.2 | 9.7 |
-bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 cores
-nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); Speedup = competitor median time / hio median time.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median time | Best competitor | Competitor median time | Speedup |
-K7gIQAW7lw1rQgTVWp_bMA | sync/gate_round | hio | 0.7 | - | - | - |
-T4CogSTWTNG2TacRk5cGbQ | sync/mpsc_pair | hio | 17.8 | tokio-ct | 80.9 | 4.5 |
-CAhfpeqGqqcy9qOMrH6txw | sync/mutex_lock | hio | 5.7 | tokio-ct | 43.1 | 7.5 |
-i_EkqjbGpTaYcGYzALCVpQ | sync/notify_pingpong | hio | 80.6 | tokio-ct | 196.4 | 2.4 |
-7Z9oHPwG0VXi1a_foQBCig | sync/oneshot_rt | hio | 26.6 | tokio-ct | 43.8 | 1.6 |
-Tc45LDdNlPLiporYzfHZsQ | sync/rwlock_read | hio | 6.1 | tokio-ct | 38.8 | 6.4 |
-w2eqqoavVRoeeuetO-Hw6Q | sync/rwlock_write | hio | 5.6 | tokio-ct | 39.9 | 7.2 |
-j9knrKU9MF65a5vgUndxfw | sync/sem_round | hio | 7.9 | tokio-ct | 42.8 | 5.4 |
-bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 cores
-nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); Speedup = competitor median time / hio median time.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median time | Best competitor | Competitor median time | Speedup |
-RyD96Gywwah62CB7okMxUg | sync/gate_round | hio | 1.5 | - | - | - |
-Uxdm3TitnEZgx8BbQPMp5w | sync/mpsc_pair | hio | 26.5 | tokio-ct | 110.7 | 4.2 |
-tHnkIGXaRKDNVxwmQtJZSg | sync/mutex_lock | hio | 9 | tokio-ct | 52.2 | 5.8 |
-hY--fW3G4raRln2dhGqL7A | sync/notify_pingpong | hio | 109.6 | tokio-ct | 244.8 | 2.2 |
-MuGitBDq3L0Jn_-cPYZqag | sync/oneshot_rt | hio | 37 | tokio-ct | 47.3 | 1.3 |
-9Pp35v7LduM2RHo3zPIWDw | sync/rwlock_read | hio | 8.3 | tokio-ct | 41.5 | 5 |
-tDpgxcH97q9MPruu2hgxRw | sync/rwlock_write | hio | 8.1 | tokio-ct | 45.5 | 5.6 |
-0bDCKboGv5tQwdNK-QH8gA | sync/sem_round | hio | 11.8 | tokio-ct | 46 | 3.9 |
-GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 cores
-nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); Speedup = competitor median time / hio median time.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median time | Best competitor | Competitor median time | Speedup |
-_8HWE2M3y3uPMpYqCBTNuQ | sync/gate_round | hio | 0.6 | - | - | - |
-2iuAMeZ7gynN2skEs59mKg | sync/mpsc_pair | hio | 18.2 | tokio-ct | 73.9 | 4.1 |
-Ol89pc4inNIb3D1z3eokrQ | sync/mutex_lock | hio | 5.4 | tokio-ct | 37.9 | 7.1 |
-vDlItRuBrFoQuX9O0A8sXA | sync/notify_pingpong | hio | 74.7 | tokio-ct | 191.7 | 2.6 |
-7lnQEm79tVG2b92MhAZ43Q | sync/oneshot_rt | hio | 58.1 | tokio-ct | 65 | 1.1 |
-_I2efmmgpKucQxIivzGNpg | sync/rwlock_read | hio | 5.5 | tokio-ct | 35.6 | 6.4 |
-tbN-DDupzvfmZx71IgGONw | sync/rwlock_write | hio | 4.9 | tokio-ct | 35.8 | 7.3 |
-Y4AsL8rik-mb-lNPe0VxFg | sync/sem_round | hio | 7.8 | tokio-ct | 40.7 | 5.2 |
-bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 cores
-nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); Speedup = competitor median time / hio median time.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median time | Best competitor | Competitor median time | Speedup |
-K7gIQAW7lw1rQgTVWp_bMA | sync/gate_round | hio | 0.7 | - | - | - |
-fTlzbbWvH8OTQ4-jv9A93g | sync/mpsc_pair | hio | 21.4 | tokio-ct | 82.2 | 3.8 |
-K6nVOIJ6UzkAHgENNl_Wzw | sync/mutex_lock | hio | 5.9 | tokio-ct | 42.6 | 7.2 |
-TlRi3ynUkbXWNxvdnWhSbg | sync/notify_pingpong | hio | 74.3 | tokio-ct | 204.8 | 2.8 |
-6DZ2qG5gGRTiniOnOxSk5w | sync/oneshot_rt | hio | 26.1 | tokio-ct | 44.1 | 1.7 |
-TwbCzfSwpr8N6TcJdb9Vgg | sync/rwlock_read | hio | 6 | tokio-ct | 38.4 | 6.4 |
-FonLEWYWdraCNzTXe_P_XQ | sync/rwlock_write | hio | 5.6 | tokio-ct | 39.8 | 7.1 |
-YfIi_zi6Qp97xS0fE8wJmg | sync/sem_round | hio | 8.5 | tokio-ct | 42.5 | 5 |
-es5On1TDNNoCGgbU0-jUcA # Linux aarch64
-2GTPDu9oHO02ZYW35y2low # Linux aarch64 · 6 cores
-nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); Speedup = competitor median time / hio median time.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median time | Best competitor | Competitor median time | Speedup |
-K7gIQAW7lw1rQgTVWp_bMA | sync/gate_round | hio | 0.7 | - | - | - |
-dYvwA_Y8sBaaqqMelKlCeA | sync/mpsc_pair | hio | 20.2 | tokio-ct | 115.3 | 5.7 |
-pIOMngc9RWUBWPfDNw_ylg | sync/mutex_lock | hio | 7.3 | tokio-ct | 65 | 8.9 |
-zvV04UawJc3d5syBpTzF-Q | sync/notify_pingpong | hio | 83.6 | tokio-ct | 310.3 | 3.7 |
-Df_QLyWAsegRNijfD8_WLA | sync/oneshot_rt | hio | 33.7 | tokio-ct | 90.7 | 2.7 |
-NCXLhgXAOz4y3Ms-WyiM9w | sync/rwlock_read | hio | 6.9 | tokio-ct | 58.9 | 8.5 |
-th6RaxVw72LNOJuUB5ulxA | sync/rwlock_write | hio | 6.3 | tokio-ct | 56 | 8.9 |
-YfXAzEVn--H3MJO3JQ6kXw | sync/sem_round | hio | 9.5 | tokio-ct | 63.7 | 6.7 |
-CBZ_xkrvfV8qyAxH3ABD3g # Linux aarch64 · 1 core
-nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); Speedup = competitor median time / hio median time.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median time | Best competitor | Competitor median time | Speedup |
--YE_WfxUJDYPMD-_4MojUA | sync/gate_round | hio | 2.8 | - | - | - |
-w3KhMbYg053qFqeK_ZW29g | sync/mpsc_pair | hio | 134.8 | tokio-ct | 597.2 | 4.4 |
-xSBm4B8EKcnAMwgTvIOqkw | sync/mutex_lock | hio | 39.8 | tokio-ct | 315.5 | 7.9 |
-KMWxYzn6AIn8u4Bkih8Gxw | sync/notify_pingpong | hio | 589.7 | tokio-ct | 1,675.5 | 2.8 |
-q0Q16Wh7n0hnaVf-2HP2-g | sync/oneshot_rt | hio | 186.3 | tokio-ct | 348.6 | 1.9 |
-Mw2MBt6ceVrV8mFfPCcHuw | sync/rwlock_read | hio | 40.6 | tokio-ct | 304.5 | 7.5 |
-YyjiDtIYgua7GoYwv0AUzA | sync/rwlock_write | hio | 37.2 | tokio-ct | 311.4 | 8.4 |
-FMtFKHTC0Cce4BKv-ApvkQ | sync/sem_round | hio | 65.3 | tokio-ct | 303.4 | 4.6 |
-8nuDx6ioJVG0XWZWoFC0_Q # macOS aarch64
-wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 cores
-nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); Speedup = competitor median time / hio median time.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median time | Best competitor | Competitor median time | Speedup |
-6Fp3UBS-tzlzZVGueG2EbQ | sync/gate_round | hio | 0.3 | - | - | - |
-wiDzlypA8627q1w_8bXXrA | sync/mpsc_pair | hio | 7 | tokio-ct | 144.1 | 20.7 |
-SiOOQ1pk9sdmbSOWX5jFlQ | sync/mutex_lock | hio | 2.6 | tokio-ct | 123.9 | 47.9 |
-xKI4ExC-J39CXa4t07c71Q | sync/notify_pingpong | hio | 44.5 | tokio-ct | 566.2 | 12.7 |
-puXWEdweZ1S4kQlAJra0Hg | sync/oneshot_rt | hio | 15.7 | tokio-ct | 125.3 | 8 |
-LKq8Wnfu8L9SMF3GOgKJ4w | sync/rwlock_read | hio | 3.7 | tokio-ct | 123.4 | 33.5 |
-WdLF3pGgIEP1Hjhp9QT0Lw | sync/rwlock_write | hio | 2.6 | tokio-ct | 123.7 | 47.2 |
-fn9uIcPP_cUv6M2-dYJ-QQ | sync/sem_round | hio | 4.2 | tokio-ct | 123.9 | 29.5 |
-wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 cores
-nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); Speedup = competitor median time / hio median time.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median time | Best competitor | Competitor median time | Speedup |
-6Fp3UBS-tzlzZVGueG2EbQ | sync/gate_round | hio | 0.3 | - | - | - |
-hdHe1-2fd40XOpOf3e4Dfw | sync/mpsc_pair | hio | 7 | tokio-ct | 137.4 | 19.6 |
-auXAaCmn_-Nn86Wy_VRq6A | sync/mutex_lock | hio | 2.7 | tokio-ct | 116 | 43.2 |
-oaXc7IhWTLCbUsaPVdCC-A | sync/notify_pingpong | hio | 45.8 | tokio-ct | 519.4 | 11.3 |
-2YM0LJEfJ_nE-hdlhJRROw | sync/oneshot_rt | hio | 15.5 | tokio-ct | 115.8 | 7.5 |
-ER7t3Sxxx6kNCaZKOjwdxg | sync/rwlock_read | hio | 3.9 | tokio-ct | 116.3 | 29.6 |
-QGmIK-NRzxZpKCubzglm0w | sync/rwlock_write | hio | 2.7 | tokio-ct | 114.3 | 42.7 |
-FvKkXGnVm_Z-ikz3CS5LJw | sync/sem_round | hio | 4.2 | tokio-ct | 116.5 | 28 |
-FDAurE8GKsJMwdFOz4fLbA # Windows x86_64
-3pv6LMO8QUALwvtKCSPMEA # Windows x86_64 · 8 cores
-nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); Speedup = competitor median time / hio median time.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median time | Best competitor | Competitor median time | Speedup |
-K7gIQAW7lw1rQgTVWp_bMA | sync/gate_round | hio | 0.7 | - | - | - |
-9TbQ6lVBluuxjgYWWpINiA | sync/mpsc_pair | hio | 19.4 | tokio-ct | 116.8 | 6 |
-l3O1dB1lRBxAtLsHtuZgyQ | sync/mutex_lock | hio | 5.3 | tokio-ct | 68.3 | 12.9 |
-yGdbRaw5J7qHIKJrohs6Eg | sync/notify_pingpong | hio | 67.4 | tokio-ct | 304.4 | 4.5 |
-XP4K-GopYfw5m59sWughcw | sync/oneshot_rt | hio | 62.8 | tokio-ct | 102.1 | 1.6 |
-JA1OCdI04EQ_gUmoeIDZ5A | sync/rwlock_read | hio | 6.5 | tokio-ct | 59.6 | 9.2 |
-cARxhlXjSnTilgKt10nKyQ | sync/rwlock_write | hio | 6 | tokio-ct | 58.5 | 9.8 |
-OCrMCkIKWAvEeuvP8PWZDw | sync/sem_round | hio | 8.6 | tokio-ct | 64.3 | 7.5 |
-u_mtc8wBrAeVmqijl9yEzg # Windows aarch64
-6yPX2tuUvzOOcZAhtwpEzQ # Windows aarch64 · 8 cores
-nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); Speedup = competitor median time / hio median time.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median time | Best competitor | Competitor median time | Speedup |
-viM2AiRodj2omK7O7q6d7w | sync/gate_round | hio | 1.7 | - | - | - |
-35193nwafM5su-NEbp2zZA | sync/mpsc_pair | hio | 92.8 | tokio-ct | 436.3 | 4.7 |
-DEibyj08rYktI72Hg8vf7Q | sync/mutex_lock | hio | 26 | tokio-ct | 253.7 | 9.8 |
-umnSYepKSEjI07cQIYyXTg | sync/notify_pingpong | hio | 384.8 | tokio-ct | 1,226.6 | 3.2 |
-k_afcllMHUyF5041qpM3yA | sync/oneshot_rt | hio | 524.6 | tokio-ct | 667.9 | 1.3 |
-oiJRfp9MwM5GL2_9fI3ksA | sync/rwlock_read | hio | 26.5 | tokio-ct | 243.8 | 9.2 |
-hBjjGpU86nBkZ7Aad2Dcng | sync/rwlock_write | hio | 24.3 | tokio-ct | 247.3 | 10.2 |
-3gJxdxQzbvhEZeAEy2bitA | sync/sem_round | hio | 43.1 | tokio-ct | 246.4 | 5.7 |
 $M3NYNfwLcMDgselPP2hb8Q
 2pCd2fD50A2Q36nzxBG3hQ # Linux x86_64
 GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 核
@@ -16076,409 +15838,3 @@ dzOxvMHr_4tZz3RiaY1aug | sync/oneshot_rt | hio | 528.4 | tokio-ct | 684.1 | 1.3 
 pevMy9JmwUBwJ5SvBGfOtw | sync/rwlock_read | hio | 26.7 | tokio-ct | 243.4 | 9.1 |
 sV5HhhCzJkxd9yKHEZxm1Q | sync/rwlock_write | hio | 24.4 | tokio-ct | 244.8 | 10 |
 JbpnUsoyLJZTu5YDogfV_w | sync/sem_round | hio | 43.4 | tokio-ct | 245.4 | 5.7 |
-$1hyDKIpj-pSM6X2oN2hz2w
-fvrLijhVVxfqA_dDSo9TDw # hio_sync
-EwMli-V5SmcDs8f5OUOKuQ hio 的单核同步原语，覆盖互斥锁、读写锁、信号量、通知、关闭闸门、取消广播与两类通道。
-5hx3PpXm3_TzH1nB7jprpg 运行时每个操作系统线程独占一个执行核心，原语从不跨线程共享，因此全部状态由普通单元格承担，热路径没有原子指令。互斥锁、读写锁、信号量、通知与多生产者通道的等待者把节点放在调用方栈上挂入侵入式链表，挂起、唤醒与取消都不分配内存；单值通道只为一个共享状态分配 `Rc`。释放资源时直接把所有权交给队首，既不惊群，也不丢唤醒。
-hSPAURM6WzjoR7hZLeSyMA # 性能评测
-Gg9tu7ev0fmbvOYk-7djzg ${ ./bench.md }
-_80e2-l1a72VuFQgP6SQvA # 核心特点
-m2RLaG9s6Gtv-vi3bK5jBQ 取消安全：`select` 或超时丢弃等待 Future 时精确摘链；已拿到所有权的等待者会交还资源并继续唤醒后续等待者。
-yFON1N5GwH9_5Fh0fkAUiA 写者优先：读写锁的队列一旦非空，新读者不再插队，避免持续的读者流饿死写者。
-FK7BOdQ54nrSpaHKaB1p2g 部分填充：信号量的一次释放可以先满足队首等待者的部分请求，余下许可留给下一轮，顺序与许可都不会丢。
-4BSR0rV9kVHxyaurqfnLQA 延迟缓冲：多生产者单消费者通道首次发送才分配，增长到请求容量为止，长期低占用后自动收缩。
-CKU7q6XlSFSJfryah5zwWg # 特性门控
-0Na3eJCSJEY1jaXCvjeVgA `std`（默认）：仅透传 `hio_slab/std`；原语本身始终以 `#![no_std]` + `alloc` 编译。
-V22bDS8qT_eSZQCqPHAJhg `hio_exec`：引入 `hio_exec`，提供 `acquire_timeout`、`acquire_pair_timeout`、`acquire_pair_timeout_owned` 与 `AcquireTimeoutError`。
-FUjSdWX5QRplGnSFU0CTbw # 文件布局
-7_8zNIuJT8AbWuuqSGYhow | 文件                    | 内容                                      |
-nTkTNWeou3Ab3Qo76GezKA | `src/lib.rs`            | 包级概述与公开导出。                      |
-8MdsNarw5VHDY5ePri1dTA | `src/waiter.rs`         | 共享等待节点与批量授权。                  |
-KoIo_1-hEKlkRXd_pQZkSw | `src/error.rs`          | 加锁、许可与通道的错误类型。              |
-muHDHDDYXgim23oWiKa5Eg | `src/mutex.rs`          | 互斥锁、互斥守卫与等待 Future。           |
-LfkmXXApCqi3l_eMvaQXkQ | `src/rwlock.rs`         | 读写锁、读守卫、写守卫与等待 Future。     |
-m_7E9cGXV5s3mpmfhMtVsg | `src/sem.rs`            | 计数信号量、许可租约与等待 Future。       |
-AEeLVEItP1cw5UqnG2MpLw | `src/notify.rs`         | 单次与广播通知。                          |
-sZKeQkGs9oasiecgCUBcrQ | `src/gate.rs`           | 关闭闸门、进行中计数与排空等待。          |
-4QRXdh301kXclu69PCRKag | `src/abort.rs`          | 取消广播、可克隆令牌与监听 Future。       |
--wYqKj5m9oUihGy0BKWzjw | `src/oneshot.rs`        | 单值通道。                                |
-QS7u8dAIFsVTrOpgrtKIeA | `src/mpsc.rs`           | 有界多生产者单消费者通道。                |
-pGfGrakIfZMFjpBavoEqUg | `examples/sync_core.rs` | 在单核上下文上运行六种原语的演示。        |
-BXoO_HU2cZBOVow1rNM8zA # 使用与接口
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-DZ2ZppoHFsaUZC9q5pijkg //! 在单个核上下文上运行协作任务，演示全部原语：
-9nZqGiFXhzV7kQZXCuZ9Tg //! 互斥锁、读写锁、信号量、通知、单值通道与多生产者通道。
-THyx92K4QrNHT_dQghBszA use std::{cell::Cell, rc::Rc};
-1ZRwy7nBfzD29SrTZx0ZFg use hio_exec::{CoreContext, spawn_local, yield_now};
-NqURYk512gzBWd_dB5p0mQ use hio_sync::{Mutex, Notify, RwLock, Semaphore, mpsc, oneshot};
-53yoarXKcgMFjPUtlkeeYw fn main() {
-tyt6HDIYwOxTL2CGlfIBsw let ctx = CoreContext::new();
-pxd6NGM2CnwNoNuFbosMxA let _guard = ctx.enter();
-USTiwYF9Q2X9QXWkv54lZg // 互斥锁：四个任务跨让出持锁并各加一。
--7G9jg9uEBa6JA0VaAcJCA let counter = Rc::new(Mutex::new(0_u32));
-9d5PedPtR9VBuX1c8ljcGA for _ in 0..4 {
-em6KXCeYOmvOwKxGjQ-eOw let counter = Rc::clone(&counter);
-AnBEV5_7rT8h2o8zpHKIow spawn_local(async move {
-1BaoUGXCDFPI1S-PdFDo4g let mut val = counter.lock().await;
-j2H9W_37yUdAxGoHq0G8ig let seen = *val;
-c3gKZ557fvGeJANOHVk4Zg // 守卫保持持有，因此下一个任务能看到更新后的值。
-qOg660nUVrVh6TlcAgq5yQ yield_now().await;
-vMgGw6ngXYCIiiP-KKuqYA *val = seen + 1;
-8Es0sPYPeNfA3eiT2wgNBg .detach();
-CJsdS7rhp6WWf98wvbaaJA // 读写锁：三个读者共享租约，写者等待最后一个读者结束。
--sBsRkI1X8GaI5Zd-41JZQ let rw = Rc::new(RwLock::new(5_u32));
-WuOPZdwxqxQs6c66XNdd5g let live_reader = Rc::new(Cell::new(0_u32));
-fRqM2JTXn65X4TbbijaSQQ let peak_reader = Rc::new(Cell::new(0_u32));
-U5jCfx4lokoI1wwCK0g-vA let read_sum = Rc::new(Cell::new(0_u32));
-yZy_Rzrj2eAycvzxg6UVDQ for _ in 0..3 {
-CV6cgk88ps5uYkphX4e5fA let rw = Rc::clone(&rw);
-P1K9vGxKrfvrxu8wW4YbsA let live = Rc::clone(&live_reader);
-2XnoBvhKIdvU39msiTToSQ let peak = Rc::clone(&peak_reader);
-jKa61_Cu8FFYatljccVzFw let sum = Rc::clone(&read_sum);
-AnBEV5_7rT8h2o8zpHKIow spawn_local(async move {
-lpOrgW0VaZpRhIAASuLICQ let read = rw.read().await;
-3IvwpDbxvlmHJrAhwQVVdA live.set(live.get() + 1);
-cCTcAM5Vn4qV1kdURZYn9Q peak.set(peak.get().max(live.get()));
-qOg660nUVrVh6TlcAgq5yQ yield_now().await;
-1WJJtNMDOmORxK3bcOoPgg sum.set(sum.get() + *read);
-PTqx1D7ij4V2OcEl2w13XA live.set(live.get() - 1);
-8Es0sPYPeNfA3eiT2wgNBg .detach();
-CV6cgk88ps5uYkphX4e5fA let rw = Rc::clone(&rw);
-AnBEV5_7rT8h2o8zpHKIow spawn_local(async move {
-yNB51OeM1BpjM3KSUBs5_g let mut write = rw.write().await;
-z24neC9Z30P5PFbGbkiddA *write += 10;
-qOg660nUVrVh6TlcAgq5yQ yield_now().await;
-q1ed7-8Cf9vMR4T3JOHpLw *write += 1;
-8Es0sPYPeNfA3eiT2wgNBg .detach();
-VjfvaSpijU4SXUsrpnlkAA // 信号量：批量请求先被部分满足，随后被完全满足。
-bqFQVi7Vc8jiRjFoM00ZFg let sem = Rc::new(Semaphore::new(0));
-GWzsdtp4Kg-MkChT33rtEw let sem_held = Rc::new(Cell::new(0_usize));
-kLGPw2nvmXVkJHe9_k7JBQ let sem_left = Rc::new(Cell::new(0_usize));
-WFg9_lGrMBIpLpAH8RqGwA let sem = Rc::clone(&sem);
-MgDr6DMZ3Y3k9QgD_tYFwg let held = Rc::clone(&sem_held);
-FYnc2HE5SyfnxqI25JuizQ let left = Rc::clone(&sem_left);
-AnBEV5_7rT8h2o8zpHKIow spawn_local(async move {
-_MbG6jvYTrwWrDSKWPc-9g let mut permit = sem.acquire(3).await.expect("the semaphore stays open");
-r7CzNmVPZjUrx6x7ZWQLTQ held.set(permit.cnt());
-OFpmL0AfmKOZO4E--f7Myw let one = permit
-NCsB8Fx56TlPI-ZlUybyDg .split(1)
-R9TqNxCHvfxLeD_kS1EV-A .expect("the lease holds at least one permit");
-SWg1tFgbVmJqhhmtQ3XY7A // 拆分出的租约一经丢弃即归还其许可。
-UQmylavJWJ9klS0Kkv_HPQ drop(one);
-r7CzNmVPZjUrx6x7ZWQLTQ held.set(permit.cnt());
-j4dWg6URZJjWAgfvY1Pumw drop(permit);
-TMPjoFuMQIKGJ6ygdDxzxA left.set(sem.available_permit());
-8Es0sPYPeNfA3eiT2wgNBg .detach();
-WFg9_lGrMBIpLpAH8RqGwA let sem = Rc::clone(&sem);
-AnBEV5_7rT8h2o8zpHKIow spawn_local(async move {
-qOg660nUVrVh6TlcAgq5yQ yield_now().await;
-zSYGxjDCujbYVys0BNOWBg // 两个许可只填满排队请求的一部分。
-pXmYCjonZ6jlC6iDdXK25w sem.add_permit(2);
-qOg660nUVrVh6TlcAgq5yQ yield_now().await;
-mtU6XjyRKLv5wgPwc1B5vQ // 再加两个补满请求，并余下一个。
-pXmYCjonZ6jlC6iDdXK25w sem.add_permit(2);
-8Es0sPYPeNfA3eiT2wgNBg .detach();
-5hW07Jx5BrJI8tYdHjiW0w // 通知：一个预存的一次性许可加一次广播，唤醒每个等待者。
-amYduGZ5Yz0iv-F6fZpbRQ let notify = Rc::new(Notify::new());
-5ji9F7PoQk4LZSmM-P5KyA let notify_cnt = Rc::new(Cell::new(0_u32));
-NHGRMQDsxxq6Y5urtd3p9Q notify.notify_one();
-yZy_Rzrj2eAycvzxg6UVDQ for _ in 0..3 {
-_gxeE1NKE0kKDyH1iceoNQ let notify = Rc::clone(&notify);
-VxUfmo19ZYZ_vk6yoOyH6A let cnt = Rc::clone(&notify_cnt);
-AnBEV5_7rT8h2o8zpHKIow spawn_local(async move {
-R_7W_2wMAQOSjf6RenELAw notify.notified().await;
-zilA9baP294CRDH9RfG02w cnt.set(cnt.get() + 1);
-8Es0sPYPeNfA3eiT2wgNBg .detach();
-_gxeE1NKE0kKDyH1iceoNQ let notify = Rc::clone(&notify);
-AnBEV5_7rT8h2o8zpHKIow spawn_local(async move {
-qOg660nUVrVh6TlcAgq5yQ yield_now().await;
-fGWe2cBWy0K49yPMdZFvtw notify.notify_waiter_li();
-8Es0sPYPeNfA3eiT2wgNBg .detach();
-2Pft8RaML_NukKKQfbTObA // 单值通道：请求与应答经两条单值通道传递。
-q1WmGuqep2z57AK8RUx6ng let (req_tx, req_rx) = oneshot::channel::<u32>();
-v7tIOBdTjnU-SK-CkDjc8Q let (rsp_tx, rsp_rx) = oneshot::channel::<u32>();
-3tIQIzA6bUgi4reAyTug-g let answer = Rc::new(Cell::new(0_u32));
-iEAXJxjyn3NUR6jdrSfE6g let answer = Rc::clone(&answer);
-AnBEV5_7rT8h2o8zpHKIow spawn_local(async move {
-TUQEtznFtTQiExoafxtwPw req_tx.send(21).expect("the worker is waiting");
-cx2YMZY4NgypuLfqK583pw answer.set(rsp_rx.await.expect("the worker replies"));
-8Es0sPYPeNfA3eiT2wgNBg .detach();
-AnBEV5_7rT8h2o8zpHKIow spawn_local(async move {
-zHruNoAbfolRuPThMvpHhg let req = req_rx.await.expect("the request arrives");
-632iQuEvU0CQTx0tLp8cyQ rsp_tx.send(req * 2).expect("the caller waits");
-8Es0sPYPeNfA3eiT2wgNBg .detach();
-SyFbWaaedsxTU4cHx0pCqA // 多生产者通道：两个发送者在只有两个槽位的通道上阻塞，
-ycYV04wnIfYmGcbXwm6hdA // 一个接收者按批取出。
-YgdwRWcpiewJVvHpv5JXsg let (tx, mut rx) = mpsc::channel::<u32>(2);
-HUQP3ZFuvjpHIZJ2spoR8g let recv_cnt = Rc::new(Cell::new(0_usize));
-fKTppQh0ZoKk4DCWMpVyJQ let batch_cnt = Rc::new(Cell::new(0_usize));
-ZipXLm3p7CziOQegu51_cA let mpsc_cap = Rc::new(Cell::new(0_usize));
-FW6VsxpIkuzTHkgaCuVffA let tx = tx.clone();
-AnBEV5_7rT8h2o8zpHKIow spawn_local(async move {
-ExHzG9ugi9gKVM3RA7SaAw for val in 0..4 {
-GlEDRbSAOSKkiUFuzyrM3A tx.send(val).await.expect("the receiver stays open");
-8Es0sPYPeNfA3eiT2wgNBg .detach();
-AnBEV5_7rT8h2o8zpHKIow spawn_local(async move {
-HzAVe-r8YcI4n48o5wyt0A for val in 4..8 {
-GlEDRbSAOSKkiUFuzyrM3A tx.send(val).await.expect("the receiver stays open");
-8Es0sPYPeNfA3eiT2wgNBg .detach();
--TQmsKvKzOTy3bPOs5WbTQ let cnt = Rc::clone(&recv_cnt);
-Lv5iJXCT_go5aQxGOR0JXA let batch_n = Rc::clone(&batch_cnt);
-drP8Sd5M5BxFlzN6BqYHWg let cap = Rc::clone(&mpsc_cap);
-AnBEV5_7rT8h2o8zpHKIow spawn_local(async move {
-fWBrW290i6novuqM2ydEjg let mut out = Vec::new();
-BJx_PDIHhT35WYV1u_-KnQ loop {
-bfpn7ZEbGGBMB5wRaZONSg let n = rx.recv_many(&mut out, 3).await;
-m6G3Lpi_Q9xP0VlWaAc63g if n == 0 {
-RD4wEnhGzN0pEaRLziPG7w break;
-pvw2COXEyKMf-Xa_5MvUoA batch_n.set(batch_n.get() + 1);
-y38N04jZexArB4zgn9cajw cnt.set(out.len());
-FVkOymSsDI_87RqPQgCqEg cap.set(rx.max_capacity());
-8Es0sPYPeNfA3eiT2wgNBg .detach();
-zU3fwOrHxj6ejpLr1idu1Q ctx.drive_until_idle();
-w6GTIAScVXgOIf5wn_ui1Q println!(
-yCL1FxkBQJT_6aPITs1LBA "sync: mutex {}, read sum {}, reader peak {}, rw {}, sem held {}, sem left {}, notify {}, oneshot {}, mpsc {} in {} batch, mpsc cap {}",
-vM-4dHofcinZNHK9KDlOfQ *counter.try_lock().expect("the mutex is free"),
-C4Oi3DifMmK9hY0FCXmJHA read_sum.get(),
-_BJuo_dzCjNoOY2uo7eiTQ peak_reader.get(),
-PBFVwsy78_5IEeUCObdRnQ *rw.try_read().expect("the rwlock is free"),
-ChgDVncQF2FTJccwr3AcPg sem_held.get(),
-fgPXMPHowYpAJ4qIdy_1Vg sem_left.get(),
-GZ_fZ30xjBd1IQa3dmfPLg notify_cnt.get(),
-g1WJoSjqjVC7IU0I09GAkw answer.get(),
-05fgLQ6FRMArAtqPxTrNFg recv_cnt.get(),
-qJRzhpqU7PUWcNq232pwgg batch_cnt.get(),
-DotGncTw0EH-wyDm8cj66A mpsc_cap.get(),
-j9puHgaNvpb1sY_XsgqlVw ```
-hdg-_gZ2t4D23SRooIpJ1w 演示在确定性单核上运行，输出为 `sync: mutex 4, read sum 15, reader peak 3, rw 16, sem held 2, sem left 4, notify 3, oneshot 42, mpsc 8 in 4 batch, mpsc cap 2`。
-chuYXfB1PfdE_QTkVw4REw # 接口
-HxJpOnMgGafvoJtiqGj46w # 互斥锁
-hBZ_1WHiN2T2rLakS_gY9A `Mutex<T>` 提供 `new`、`try_lock`、`lock`、`is_locked`、`get_mut` 与 `into_inner`。`lock` 返回 `MutexLockFut`，等待者按 FIFO 排队；`MutexGuard` 实现 `Deref` 与 `DerefMut`，析构时把锁交给队首。`Mutex` 还实现 `Default`、`From<T>` 与 `Debug`。
-nfL0zBy2dQWqRpL8errfGQ # 读写锁
-muXz9lA0Wc2uSG_0jX2M5g `RwLock<T>` 提供 `new`、`try_read`、`try_write`、`read`、`write`、`get_mut` 与 `into_inner`。`RwLockReadFut` 与 `RwLockWriteFut` 分别产出 `RwLockReadGuard` 与 `RwLockWriteGuard`。队列非空时新读者不再插队，释放写锁时一次放行队首连续的读者。
-PaiZILhjj2RHgoUt6nlZTQ # 信号量
-4cqXavDrdwGpMLox30CndA `Semaphore::new(permit)` 创建信号量，`MAX_PERMIT` 是单次请求与许可总数的上限。`acquire(n)` 返回 `AcquireFut`，等待者按 FIFO 获取，队首可先得到部分许可；`try_acquire(n)` 立即返回 `SemaphorePermit` 或 `TryAcquireError`，已有等待者排队时拒绝插队。
-xxNH2TIVr1XQjZoe83WkdQ `add_permit`、`forget_permit`、`available_permit`、`limit`、`update_limit`、`is_closed` 与 `close` 管理许可数量、上限与关闭状态。`SemaphorePermit` 提供 `cnt`、`forget`、`split` 与 `merge`，析构时自动归还许可；`OwnedSemaphorePermit` 自带 `Rc<Semaphore>`，可跨 `.await` 移动。
-PJHdikSdp7FfLYiPKBxDrw 配对获取避免持有一把锁等待另一把：`try_acquire_pair(a, na, b, nb)` 原子尝试两把信号量，任一失败立即退还；`acquire_pair` 先取 `a`，在 `b` 上仅做一次尝试，失败就归还 `a` 再于 `b` 排队，因此不会死锁。`Semaphore` 上另有同名方法，以及接受 `Rc<Self>` 的 `try_acquire_pair_owned`。
-zYCRob8hXXwaXTQwyv6S6A 启用 `hio_exec` 特性后另有 `acquire_timeout(n, dur)`、`acquire_pair_timeout` 与 `acquire_pair_timeout_owned`；超时或取消都退还已取得的许可，错误为 `AcquireTimeoutError`。
--VgfzY3aHgugkqfhYQ4D_g # 通知
-5D0v7Ctz3dBmhFFyN3N-hw `Notify` 提供 `new`、`notified`、`notify_one` 与 `notify_waiter_li`。`notify_one` 唤醒队首等待者，没有等待者时存下一次许可；`notify_waiter_li` 广播唤醒调用时已排队的等待者。`Notified` 实现 `Future<Output = ()>`，`enable` 可以在不提供唤醒器的情况下预先登记。
-SlBAS8RxH3tHtG5WE6MnIw # 单值通道
-y5pwrP8GRieLZdPJS89z-A `oneshot::channel::<T>()` 返回 `(Sender<T>, Receiver<T>)`。`Sender::send` 消费自身并写入唯一的值，`is_closed` 与 `closed` 查询或等待接收端关闭。`Receiver` 本身是 `Future<Output = Result<T, RecvError>>`，`try_recv` 与 `close` 构成同步路径。
-WDagoFM47SrjIYA5HdSp-g # 多生产者单消费者通道
-Z3hGsvUU_wjgC9Y1e_AagA `mpsc::channel::<T>(cap)` 返回可克隆的 `Sender<T>` 与唯一的 `Receiver<T>`，`cap` 必须大于零。
-KYBLyXUUaiHSGYXwhtrQsg `Sender` 提供 `send`、`try_send`、`is_closed`、`len`、`is_empty`、`capacity` 与 `max_capacity`。缓冲区在首次发送时才分配，按需增长到 `cap`；槽位耗尽时 `send` 返回 `SendFut`，把发送者按 FIFO 挂起。
-Btoqx8Q-cWdz6uzv_vQiVA `Receiver` 提供 `recv`、`recv_many`、`try_recv`、`close`、`is_closed`、`len`、`is_empty`、`capacity` 与 `max_capacity`。`recv_many(out, limit)` 一次搬运至多 `limit` 个值并返回数量；返回 `0` 表示通道已关闭且排空，或 `limit` 本身为零。`close` 停止接收新值，并以 `SendError` 唤醒被阻塞的发送者。
-bb3xj1ZeWYL7ej1bTdv1zg # 关闭闸门
-x8o9NLXp0lSNYXYexP3lJQ `Gate::enter` 在闸门仍开启时返回 `GateGuard`，并把进行中计数加一；`enter_owned` 以 `Rc<Gate>` 返回不借用的 `GateGuardOwned`，可移入任务。`close` 立即关闭闸门，返回的 `GateCloseFut` 等全部守卫析构后完成。`active_cnt`、`is_closed` 与 `close` 用于停机排空；已关闭的闸门拒绝新进入，返回 `GateClosed`。
-gluNN4Qrv2WwlkIrlz127g # 取消广播
-gBce6Z7LB9R0gOlEPtUq_g `AbortSource::abort` 立刻置位并唤醒全部监听者，`token` 返回可克隆的 `AbortToken`。`AbortSource` 与 `AbortToken` 都提供 `is_aborted`、`check` 与 `aborted`：`check` 在已取消时返回 `AbortedError`，`aborted` 返回 `AbortFut`。监听者把节点放在栈上挂入等待链，取消或丢弃都不分配内存。
-poKragILYLYgze79K3O9rw # 错误
-qB5y851_tU4KdYJPIhsVbg `TryLockError::WouldBlock` 表示非阻塞加锁失败，互斥锁与读写锁共用。`TryAcquireError` 区分 `Closed` 与 `NoPermit`，`ClosedError` 表示信号量已关闭；`GateClosed` 表示闸门已关闭，`AbortedError` 表示取消已置位。
-O9kQSYemRIoAb6s8V5IWYQ `TryRecvError` 区分 `Empty` 与 `Closed`，`RecvError` 表示单值通道已关闭。`SendError<T>` 与 `TrySendError<T>` 保留未能发送的值，后者区分 `Full` 与 `Closed`，并提供 `into_inner`。
-u8oiHG9z2dN19dG3wy2ABw 固定消息的错误由内部 `fixed_error!` 宏实现 `Display` 与 `Error`，不分配也不携带文本；启用 `hio_exec` 后 `AcquireTimeoutError` 区分 `Closed` 与 `TimedOut`。
-GNakZMKWONZNsIWmoFjxLQ # 性能评测明细
-CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }
-@README.md/en/1hyDKIpj-pSM6X2oN2hz2w
-fvrLijhVVxfqA_dDSo9TDw # hio_sync
-EwMli-V5SmcDs8f5OUOKuQ hio's single-core synchronization primitives, covering mutexes, read/write locks, semaphores, notifications, close gates, abort broadcasts, and two kinds of channels.
-5hx3PpXm3_TzH1nB7jprpg In the runtime, each OS thread owns a dedicated execution core, and the primitives are never shared across threads, so all state is carried by plain cells with no atomic instructions on the hot path. Waiters for mutexes, read-write locks, semaphores, notifications, and multi-producer channels place their nodes on the caller's stack and link into an intrusive list; suspending, waking, and cancelling allocate no memory. The single-value channel allocates an `Rc` for one shared state. Releasing a resource hands ownership directly to the head of the queue—no thundering herd, no lost wakeup.
-hSPAURM6WzjoR7hZLeSyMA # Performance Evaluation
-Gg9tu7ev0fmbvOYk-7djzg ${ ./bench.md }
-_80e2-l1a72VuFQgP6SQvA # Core features
-m2RLaG9s6Gtv-vi3bK5jBQ Cancellation safety: when `select` or a timeout drops a waiting Future, the node is unlinked precisely; a waiter that already holds ownership returns the resource and continues waking subsequent waiters.
-yFON1N5GwH9_5Fh0fkAUiA Writer priority: once the read-write lock queue is non-empty, new readers no longer cut in line, preventing a steady stream of readers from starving writers.
-FK7BOdQ54nrSpaHKaB1p2g Partial fill: a single semaphore release can satisfy part of the head waiter's request first, leaving the remaining permits for the next round—neither order nor permits are lost.
-4BSR0rV9kVHxyaurqfnLQA Lazy buffering: a multi-producer, single-consumer channel is allocated only on the first send, grows up to the requested capacity, and automatically shrinks after sustained low occupancy.
-CKU7q6XlSFSJfryah5zwWg # Feature Gates
-0Na3eJCSJEY1jaXCvjeVgA `std` (default): only pass-through for `hio_slab/std`; the primitives themselves are always compiled with `#![no_std]` + `alloc`.
-V22bDS8qT_eSZQCqPHAJhg `hio_exec`: brings in `hio_exec`, providing `acquire_timeout`, `acquire_pair_timeout`, `acquire_pair_timeout_owned`, and `AcquireTimeoutError`.
-FUjSdWX5QRplGnSFU0CTbw # File Layout
-7_8zNIuJT8AbWuuqSGYhow | File                    | Contents                                                           |
-nTkTNWeou3Ab3Qo76GezKA | `src/lib.rs`            | Crate-level overview and public exports. |
-8MdsNarw5VHDY5ePri1dTA | `src/waiter.rs`         | Shared waiter nodes and batched grants. |
-KoIo_1-hEKlkRXd_pQZkSw | `src/error.rs`          | Error types for locking, permits, and channels.                    |
-muHDHDDYXgim23oWiKa5Eg | `src/mutex.rs`          | Mutex, mutex guard, and the waiting Future.                        |
-LfkmXXApCqi3l_eMvaQXkQ | `src/rwlock.rs`         | Read/write lock, read guard, write guard, and wait Future. |
-m_7E9cGXV5s3mpmfhMtVsg | `src/sem.rs`            | Counting semaphore, permit lease, and the waiting Future.          |
-AEeLVEItP1cw5UqnG2MpLw | `src/notify.rs`         | One-shot and broadcast notifications.                              |
-sZKeQkGs9oasiecgCUBcrQ | `src/gate.rs`           | Close gate, active count, and drain wait. |
-4QRXdh301kXclu69PCRKag | `src/abort.rs`          | Abort broadcast, cloneable token, and listener Future. |
--wYqKj5m9oUihGy0BKWzjw | `src/oneshot.rs`        | Single-value channel.                                              |
-QS7u8dAIFsVTrOpgrtKIeA | `src/mpsc.rs`           | Bounded multi-producer, single-consumer channel.                   |
-pGfGrakIfZMFjpBavoEqUg | `examples/sync_core.rs` | Demo running the six primitives on a single-core context. |
-BXoO_HU2cZBOVow1rNM8zA # Usage and Interface
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-DZ2ZppoHFsaUZC9q5pijkg //! Run cooperative tasks on a single-core context, demonstrating all primitives:
-9nZqGiFXhzV7kQZXCuZ9Tg //! Mutexes, read/write locks, semaphores, notifications, single-value channels, and multi-producer channels.
-THyx92K4QrNHT_dQghBszA use std::{cell::Cell, rc::Rc};
-1ZRwy7nBfzD29SrTZx0ZFg use hio_exec::{CoreContext, spawn_local, yield_now};
-NqURYk512gzBWd_dB5p0mQ use hio_sync::{Mutex, Notify, RwLock, Semaphore, mpsc, oneshot};
-53yoarXKcgMFjPUtlkeeYw fn main() {
-tyt6HDIYwOxTL2CGlfIBsw let ctx = CoreContext::new();
-pxd6NGM2CnwNoNuFbosMxA let _guard = ctx.enter();
-USTiwYF9Q2X9QXWkv54lZg // Mutex: four tasks hold the lock across yields and each increment it by one.
--7G9jg9uEBa6JA0VaAcJCA let counter = Rc::new(Mutex::new(0_u32));
-9d5PedPtR9VBuX1c8ljcGA for _ in 0..4 {
-em6KXCeYOmvOwKxGjQ-eOw let counter = Rc::clone(&counter);
-AnBEV5_7rT8h2o8zpHKIow spawn_local(async move {
-1BaoUGXCDFPI1S-PdFDo4g let mut val = counter.lock().await;
-j2H9W_37yUdAxGoHq0G8ig let seen = *val;
-c3gKZ557fvGeJANOHVk4Zg // The guard remains held, so the next task can see the updated value.
-qOg660nUVrVh6TlcAgq5yQ yield_now().await;
-vMgGw6ngXYCIiiP-KKuqYA *val = seen + 1;
-8Es0sPYPeNfA3eiT2wgNBg .detach();
-CJsdS7rhp6WWf98wvbaaJA // Read/write lock: three readers share the lease, and the writer waits for the last reader to finish.
--sBsRkI1X8GaI5Zd-41JZQ let rw = Rc::new(RwLock::new(5_u32));
-WuOPZdwxqxQs6c66XNdd5g let live_reader = Rc::new(Cell::new(0_u32));
-fRqM2JTXn65X4TbbijaSQQ let peak_reader = Rc::new(Cell::new(0_u32));
-U5jCfx4lokoI1wwCK0g-vA let read_sum = Rc::new(Cell::new(0_u32));
-yZy_Rzrj2eAycvzxg6UVDQ for _ in 0..3 {
-CV6cgk88ps5uYkphX4e5fA let rw = Rc::clone(&rw);
-P1K9vGxKrfvrxu8wW4YbsA let live = Rc::clone(&live_reader);
-2XnoBvhKIdvU39msiTToSQ let peak = Rc::clone(&peak_reader);
-jKa61_Cu8FFYatljccVzFw let sum = Rc::clone(&read_sum);
-AnBEV5_7rT8h2o8zpHKIow spawn_local(async move {
-lpOrgW0VaZpRhIAASuLICQ let read = rw.read().await;
-3IvwpDbxvlmHJrAhwQVVdA live.set(live.get() + 1);
-cCTcAM5Vn4qV1kdURZYn9Q peak.set(peak.get().max(live.get()));
-qOg660nUVrVh6TlcAgq5yQ yield_now().await;
-1WJJtNMDOmORxK3bcOoPgg sum.set(sum.get() + *read);
-PTqx1D7ij4V2OcEl2w13XA live.set(live.get() - 1);
-8Es0sPYPeNfA3eiT2wgNBg .detach();
-CV6cgk88ps5uYkphX4e5fA let rw = Rc::clone(&rw);
-AnBEV5_7rT8h2o8zpHKIow spawn_local(async move {
-yNB51OeM1BpjM3KSUBs5_g let mut write = rw.write().await;
-z24neC9Z30P5PFbGbkiddA *write += 10;
-qOg660nUVrVh6TlcAgq5yQ yield_now().await;
-q1ed7-8Cf9vMR4T3JOHpLw *write += 1;
-8Es0sPYPeNfA3eiT2wgNBg .detach();
-VjfvaSpijU4SXUsrpnlkAA // Semaphore: a batch request is partially satisfied first, then fully satisfied.
-bqFQVi7Vc8jiRjFoM00ZFg let sem = Rc::new(Semaphore::new(0));
-GWzsdtp4Kg-MkChT33rtEw let sem_held = Rc::new(Cell::new(0_usize));
-kLGPw2nvmXVkJHe9_k7JBQ let sem_left = Rc::new(Cell::new(0_usize));
-WFg9_lGrMBIpLpAH8RqGwA let sem = Rc::clone(&sem);
-MgDr6DMZ3Y3k9QgD_tYFwg let held = Rc::clone(&sem_held);
-FYnc2HE5SyfnxqI25JuizQ let left = Rc::clone(&sem_left);
-AnBEV5_7rT8h2o8zpHKIow spawn_local(async move {
-_MbG6jvYTrwWrDSKWPc-9g let mut permit = sem.acquire(3).await.expect("the semaphore stays open");
-r7CzNmVPZjUrx6x7ZWQLTQ held.set(permit.cnt());
-OFpmL0AfmKOZO4E--f7Myw let one = permit
-NCsB8Fx56TlPI-ZlUybyDg .split(1)
-R9TqNxCHvfxLeD_kS1EV-A .expect("the lease holds at least one permit");
-SWg1tFgbVmJqhhmtQ3XY7A // A split-off lease returns its permit as soon as it is dropped.
-UQmylavJWJ9klS0Kkv_HPQ drop(one);
-r7CzNmVPZjUrx6x7ZWQLTQ held.set(permit.cnt());
-j4dWg6URZJjWAgfvY1Pumw drop(permit);
-TMPjoFuMQIKGJ6ygdDxzxA left.set(sem.available_permit());
-8Es0sPYPeNfA3eiT2wgNBg .detach();
-WFg9_lGrMBIpLpAH8RqGwA let sem = Rc::clone(&sem);
-AnBEV5_7rT8h2o8zpHKIow spawn_local(async move {
-qOg660nUVrVh6TlcAgq5yQ yield_now().await;
-zSYGxjDCujbYVys0BNOWBg // Two permits fill only part of the queued requests.
-pXmYCjonZ6jlC6iDdXK25w sem.add_permit(2);
-qOg660nUVrVh6TlcAgq5yQ yield_now().await;
-mtU6XjyRKLv5wgPwc1B5vQ // Adding two more fills the requests and leaves one remaining.
-pXmYCjonZ6jlC6iDdXK25w sem.add_permit(2);
-8Es0sPYPeNfA3eiT2wgNBg .detach();
-5hW07Jx5BrJI8tYdHjiW0w // Notification: a pre-stored one-shot permit plus one broadcast wakes every waiter.
-amYduGZ5Yz0iv-F6fZpbRQ let notify = Rc::new(Notify::new());
-5ji9F7PoQk4LZSmM-P5KyA let notify_cnt = Rc::new(Cell::new(0_u32));
-NHGRMQDsxxq6Y5urtd3p9Q notify.notify_one();
-yZy_Rzrj2eAycvzxg6UVDQ for _ in 0..3 {
-_gxeE1NKE0kKDyH1iceoNQ let notify = Rc::clone(&notify);
-VxUfmo19ZYZ_vk6yoOyH6A let cnt = Rc::clone(&notify_cnt);
-AnBEV5_7rT8h2o8zpHKIow spawn_local(async move {
-R_7W_2wMAQOSjf6RenELAw notify.notified().await;
-zilA9baP294CRDH9RfG02w cnt.set(cnt.get() + 1);
-8Es0sPYPeNfA3eiT2wgNBg .detach();
-_gxeE1NKE0kKDyH1iceoNQ let notify = Rc::clone(&notify);
-AnBEV5_7rT8h2o8zpHKIow spawn_local(async move {
-qOg660nUVrVh6TlcAgq5yQ yield_now().await;
-fGWe2cBWy0K49yPMdZFvtw notify.notify_waiter_li();
-8Es0sPYPeNfA3eiT2wgNBg .detach();
-2Pft8RaML_NukKKQfbTObA // Single-value channel: requests and responses are passed over two single-value channels.
-q1WmGuqep2z57AK8RUx6ng let (req_tx, req_rx) = oneshot::channel::<u32>();
-v7tIOBdTjnU-SK-CkDjc8Q let (rsp_tx, rsp_rx) = oneshot::channel::<u32>();
-3tIQIzA6bUgi4reAyTug-g let answer = Rc::new(Cell::new(0_u32));
-iEAXJxjyn3NUR6jdrSfE6g let answer = Rc::clone(&answer);
-AnBEV5_7rT8h2o8zpHKIow spawn_local(async move {
-TUQEtznFtTQiExoafxtwPw req_tx.send(21).expect("the worker is waiting");
-cx2YMZY4NgypuLfqK583pw answer.set(rsp_rx.await.expect("the worker replies"));
-8Es0sPYPeNfA3eiT2wgNBg .detach();
-AnBEV5_7rT8h2o8zpHKIow spawn_local(async move {
-zHruNoAbfolRuPThMvpHhg let req = req_rx.await.expect("the request arrives");
-632iQuEvU0CQTx0tLp8cyQ rsp_tx.send(req * 2).expect("the caller waits");
-8Es0sPYPeNfA3eiT2wgNBg .detach();
-SyFbWaaedsxTU4cHx0pCqA // Multi-producer channel: two senders block on a channel with only two slots,
-ycYV04wnIfYmGcbXwm6hdA // a receiver drains them in batches.
-YgdwRWcpiewJVvHpv5JXsg let (tx, mut rx) = mpsc::channel::<u32>(2);
-HUQP3ZFuvjpHIZJ2spoR8g let recv_cnt = Rc::new(Cell::new(0_usize));
-fKTppQh0ZoKk4DCWMpVyJQ let batch_cnt = Rc::new(Cell::new(0_usize));
-ZipXLm3p7CziOQegu51_cA let mpsc_cap = Rc::new(Cell::new(0_usize));
-FW6VsxpIkuzTHkgaCuVffA let tx = tx.clone();
-AnBEV5_7rT8h2o8zpHKIow spawn_local(async move {
-ExHzG9ugi9gKVM3RA7SaAw for val in 0..4 {
-GlEDRbSAOSKkiUFuzyrM3A tx.send(val).await.expect("the receiver stays open");
-8Es0sPYPeNfA3eiT2wgNBg .detach();
-AnBEV5_7rT8h2o8zpHKIow spawn_local(async move {
-HzAVe-r8YcI4n48o5wyt0A for val in 4..8 {
-GlEDRbSAOSKkiUFuzyrM3A tx.send(val).await.expect("the receiver stays open");
-8Es0sPYPeNfA3eiT2wgNBg .detach();
--TQmsKvKzOTy3bPOs5WbTQ let cnt = Rc::clone(&recv_cnt);
-Lv5iJXCT_go5aQxGOR0JXA let batch_n = Rc::clone(&batch_cnt);
-drP8Sd5M5BxFlzN6BqYHWg let cap = Rc::clone(&mpsc_cap);
-AnBEV5_7rT8h2o8zpHKIow spawn_local(async move {
-fWBrW290i6novuqM2ydEjg let mut out = Vec::new();
-BJx_PDIHhT35WYV1u_-KnQ loop {
-bfpn7ZEbGGBMB5wRaZONSg let n = rx.recv_many(&mut out, 3).await;
-m6G3Lpi_Q9xP0VlWaAc63g if n == 0 {
-RD4wEnhGzN0pEaRLziPG7w break;
-pvw2COXEyKMf-Xa_5MvUoA batch_n.set(batch_n.get() + 1);
-y38N04jZexArB4zgn9cajw cnt.set(out.len());
-FVkOymSsDI_87RqPQgCqEg cap.set(rx.max_capacity());
-8Es0sPYPeNfA3eiT2wgNBg .detach();
-zU3fwOrHxj6ejpLr1idu1Q ctx.drive_until_idle();
-w6GTIAScVXgOIf5wn_ui1Q println!(
-yCL1FxkBQJT_6aPITs1LBA "sync: mutex {}, read sum {}, reader peak {}, rw {}, sem held {}, sem left {}, notify {}, oneshot {}, mpsc {} in {} batch, mpsc cap {}",
-vM-4dHofcinZNHK9KDlOfQ *counter.try_lock().expect("the mutex is free"),
-C4Oi3DifMmK9hY0FCXmJHA read_sum.get(),
-_BJuo_dzCjNoOY2uo7eiTQ peak_reader.get(),
-PBFVwsy78_5IEeUCObdRnQ *rw.try_read().expect("the rwlock is free"),
-ChgDVncQF2FTJccwr3AcPg sem_held.get(),
-fgPXMPHowYpAJ4qIdy_1Vg sem_left.get(),
-GZ_fZ30xjBd1IQa3dmfPLg notify_cnt.get(),
-g1WJoSjqjVC7IU0I09GAkw answer.get(),
-05fgLQ6FRMArAtqPxTrNFg recv_cnt.get(),
-qJRzhpqU7PUWcNq232pwgg batch_cnt.get(),
-DotGncTw0EH-wyDm8cj66A mpsc_cap.get(),
-j9puHgaNvpb1sY_XsgqlVw ```
-hdg-_gZ2t4D23SRooIpJ1w The demo runs on a deterministic single core and prints `sync: mutex 4, read sum 15, reader peak 3, rw 16, sem held 2, sem left 4, notify 3, oneshot 42, mpsc 8 in 4 batch, mpsc cap 2`.
-chuYXfB1PfdE_QTkVw4REw # Interface
-HxJpOnMgGafvoJtiqGj46w # Mutex
-hBZ_1WHiN2T2rLakS_gY9A `Mutex<T>` provides `new`, `try_lock`, `lock`, `is_locked`, `get_mut`, and `into_inner`. `lock` returns a `MutexLockFut`; waiters queue in FIFO order. `MutexGuard` implements `Deref` and `DerefMut`, handing the lock to the head of the queue on drop. `Mutex` also implements `Default`, `From<T>`, and `Debug`.
-nfL0zBy2dQWqRpL8errfGQ # Read-Write Lock
-muXz9lA0Wc2uSG_0jX2M5g `RwLock<T>` provides `new`, `try_read`, `try_write`, `read`, `write`, `get_mut`, and `into_inner`. `RwLockReadFut` and `RwLockWriteFut` yield `RwLockReadGuard` and `RwLockWriteGuard` respectively. When the queue is non-empty, new readers do not cut in line; releasing the write lock admits a contiguous run of readers at the head in one batch.
-PaiZILhjj2RHgoUt6nlZTQ # Semaphore
-4cqXavDrdwGpMLox30CndA `Semaphore::new(permit)` creates a semaphore; `MAX_PERMIT` is the upper limit for a single request and the total permit count. `acquire(n)` returns an `AcquireFut`; waiters acquire in FIFO order, and the head of the queue may receive partial permits first. `try_acquire(n)` returns a `SemaphorePermit` or `TryAcquireError` immediately, and rejects cut-in-line when waiters are already queued.
-xxNH2TIVr1XQjZoe83WkdQ `add_permit`, `forget_permit`, `available_permit`, `limit`, `update_limit`, `is_closed`, and `close` manage permit counts, limits, and closed state. `SemaphorePermit` provides `cnt`, `forget`, `split`, and `merge`, automatically returning permits on drop; `OwnedSemaphorePermit` owns an `Rc<Semaphore>` and can be moved across `.await`.
-PJHdikSdp7FfLYiPKBxDrw Paired acquisition avoids holding one lock while waiting on another: `try_acquire_pair(a, na, b, nb)` atomically attempts both semaphores, immediately refunding on any failure. `acquire_pair` first acquires `a`, then makes a single non-blocking attempt on `b`; on failure it returns `a` and queues on `b`, so no deadlock can occur. `Semaphore` also has same-named methods, along with `try_acquire_pair_owned` which accepts `Rc<Self>`.
-zYCRob8hXXwaXTQwyv6S6A With the `hio_exec` feature enabled, `acquire_timeout(n, dur)`, `acquire_pair_timeout`, and `acquire_pair_timeout_owned` are additionally available; both timeout and cancellation refund already-acquired permits, with the error type being `AcquireTimeoutError`.
--VgfzY3aHgugkqfhYQ4D_g # Notification
-5D0v7Ctz3dBmhFFyN3N-hw `Notify` provides `new`, `notified`, `notify_one`, and `notify_waiter_li`. `notify_one` wakes the head waiter; if no waiters exist, it stores a single permit for the next call. `notify_waiter_li` broadcasts a wakeup to all waiters queued at the time of the call. `Notified` implements `Future<Output = ()>`; `enable` allows pre-registration without providing a waker.
-SlBAS8RxH3tHtG5WE6MnIw # Single-Value Channel
-y5pwrP8GRieLZdPJS89z-A `oneshot::channel::<T>()` returns `(Sender<T>, Receiver<T>)`. `Sender::send` consumes the sender and writes the single value; `is_closed` and `closed` query or await the receiver closing. `Receiver` itself is `Future<Output = Result<T, RecvError>>`, and `try_recv` and `close` form the synchronous path.
-WDagoFM47SrjIYA5HdSp-g # Multi-Producer, Single-Consumer Channel
-Z3hGsvUU_wjgC9Y1e_AagA `mpsc::channel::<T>(cap)` returns a clonable `Sender<T>` and a unique `Receiver<T>`; `cap` must be greater than zero.
-KYBLyXUUaiHSGYXwhtrQsg `Sender` provides `send`, `try_send`, `is_closed`, `len`, `is_empty`, `capacity`, and `max_capacity`. The buffer is allocated on the first send and grows on demand up to `cap`; when slots are exhausted, `send` returns a `SendFut` that suspends the sender in FIFO order.
-Btoqx8Q-cWdz6uzv_vQiVA `Receiver` provides `recv`, `recv_many`, `try_recv`, `close`, `is_closed`, `len`, `is_empty`, `capacity`, and `max_capacity`. `recv_many(out, limit)` moves at most `limit` values in one call and returns the count; a return of `0` means the channel is closed and drained, or `limit` itself is zero. `close` stops accepting new values and wakes blocked senders with `SendError`.
-bb3xj1ZeWYL7ej1bTdv1zg # Close gate
-x8o9NLXp0lSNYXYexP3lJQ `Gate::enter` returns a `GateGuard` while the gate is still open and increments the in-progress count; `enter_owned` returns a non-borrowing `GateGuardOwned` backed by `Rc<Gate>`, which can be moved into tasks. `close` closes the gate immediately; the returned `GateCloseFut` completes once all guards are dropped. `active_cnt`, `is_closed`, and `close` are used for drain-on-shutdown; a closed gate rejects new entries and returns `GateClosed`.
-gluNN4Qrv2WwlkIrlz127g # Abort broadcast
-gBce6Z7LB9R0gOlEPtUq_g `AbortSource::abort` sets the flag immediately and wakes all listeners; `token` returns a clonable `AbortToken`. Both `AbortSource` and `AbortToken` provide `is_aborted`, `check`, and `aborted`: `check` returns `AbortedError` if already cancelled, and `aborted` returns an `AbortFut`. Listeners place their node on the stack to join the wait chain; neither cancellation nor drop allocates memory.
-poKragILYLYgze79K3O9rw # Errors
-qB5y851_tU4KdYJPIhsVbg `TryLockError::WouldBlock` indicates a non-blocking lock failure, shared by mutexes and RwLocks. `TryAcquireError` distinguishes `Closed` from `NoPermit`; `ClosedError` indicates the semaphore is closed, `GateClosed` indicates the gate is closed, and `AbortedError` indicates the cancellation flag has been set.
-O9kQSYemRIoAb6s8V5IWYQ `TryRecvError` distinguishes `Empty` from `Closed`; `RecvError` indicates a single-value channel is closed. `SendError<T>` and `TrySendError<T>` retain the value that failed to send; the latter distinguishes `Full` from `Closed` and provides `into_inner`.
-u8oiHG9z2dN19dG3wy2ABw Errors with fixed messages implement `Display` and `Error` via the internal `fixed_error!` macro, performing no allocation and carrying no text. With `hio_exec` enabled, `AcquireTimeoutError` distinguishes `Closed` from `TimedOut`.
-GNakZMKWONZNsIWmoFjxLQ # Performance Benchmark Details
-CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }

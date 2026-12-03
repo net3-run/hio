@@ -8,7 +8,7 @@ hio's TLS layer. It directly drives the bufferless state machine of [rustls](htt
 
 Ciphertext is read into a buffer-pool block and handed to rustls in place; the decrypted plaintext is written straight into the caller's buffer. Once a block is exhausted it is returned to the pool immediately. Idle keep-alive connections occupy no buffer blocks; the userspace state machine is about 1.2 KB.
 
-With the `ktls` feature enabled on Linux, once the handshake completes the send and receive keys are handed off to the kernel: record protection moves into the socket, userspace TLS memory drops to 0, and zero-copy senders such as `send_file` can operate directly on the encrypted connection.
+The feature is disabled by default. Once `ktls` is enabled on Linux, send/receive keys are handed off to the kernel as soon as the handshake completes: record protection moves into the socket, user-space TLS memory drops to 0, and zero-copy senders such as `send_file` can operate directly on the encrypted connection. `ktls_compiled()` reports at compile time whether the current build has this capability, without probing the kernel.
 
 - [Performance Evaluation](#performance-evaluation)
 - [Core Features](#core-features)
@@ -52,10 +52,10 @@ hio_tls covers 4 comparable scenarios, with a geometric mean speedup of ×1.1.
 - Zero footprint when idle: the ciphertext window (`rx_buf`) and the pending plaintext (`PlainBuf`) are two independent on-demand blocks. Each is returned to `BufPool` immediately upon draining or going idle, bringing `live_block_cnt` back to 0. The ciphertext window grows on demand from a 4 KB base.
 - Record-level streaming read/write: a single read processes one record; large-buffer writes are automatically split into multiple records and batched in a single call to send at most 64 KB (written via `writev`); residual plaintext from small buffers is buffered until the next read.
 - Clean half-close: the userspace `shutdown` path sends `close_notify` before closing the underlying write direction; after the peer closes, reads return 0, and truncation reports `UnexpectedEof`.
-- Kernel offload: under the `ktls` feature the kernel `tls` module is auto-detected. Once the handshake is complete and no residual data remains, processing switches to the kernel; if the kernel does not support it, the connection stays in userspace seamlessly.
-- Pass-through driver: `TlsStream` forwards `AsDriverSock`, so `hio_fs::send_file` can write directly onto a TLS stream.
+- Kernel offload: under the `ktls` feature, the transport's `AsKtlsFd` reports `ktls_supported()` and the raw descriptor; once the handshake completes and there is no residual data, keys are passed to the driver's `install_ktls`, which installs kTLS. If the transport or kernel does not support it, the connection seamlessly remains in user space. This crate does not directly depend on `hio_linux_sys`.
+- Passthrough and zero coupling: `TlsStream` forwards `AsDriverSock`, so `hio_fs::send_file` can write directly onto a TLS stream; this crate does not directly couple with the idle batch-listen feature — callers can reclaim the underlying `TcpStream` and `TlsState` via `into_parts` / `from_parts` when idle and hand them over to `hio_idle::IdleTcpSet` for management.
 - ALPN negotiation: `alpn_protocol` returns the application protocol selected during the handshake; `h2` and `http/1.1` are stored as a one-byte flag that remains readable after kernel offload.
-- Full-duplex split: `into_split_with` splits the connection into read and write halves via a caller-supplied closure. Both halves share the same TLS state; each direction holds a single-core gate so that reads and writes can advance concurrently.
+- Full-duplex split: `into_split_with` splits the connection into `TlsReadHalf` and `TlsWriteHalf` based on a caller-provided closure; both deref to `TlsSplit<R, W>`, sharing the same TLS state with one spinlock per direction so that reads and writes can proceed concurrently. `TlsSplit` provides `is_ktls_offloaded`, `user_tls_size`, and `alpn_protocol`.
 
 ## Semantics After Kernel Offload
 
@@ -67,14 +67,16 @@ Once record protection is delegated to the kernel, userspace no longer parses an
 
 ## File layout
 
-- `src/stream/`: `TlsConnector`, `TlsAcceptor`, `TlsStream`, `TlsReadHalf`, `TlsWriteHalf`, `TlsIo`, `SecretExtract`, and `KtlsState`. Split by responsibility into `connector.rs` (client and server entry points), `state.rs` (state machine and record window), `record/` (record encryption/decryption: `mod.rs` dispatch, `decrypt.rs` decryption, `encrypt.rs` encryption), `drive.rs` (transport driver), `rw.rs` (read/write transport), `handshake.rs` (handshake, flush, and close), `split.rs` (read/write halves), and `ktls.rs` (kernel offload).
-- `src/ktls.rs`: pure-Rust conversion from traffic keys to `KtlsKey`, and Linux kernel `tls` upper-layer protocol detection.
+- `src/stream/`: `TlsConnector`, `TlsAcceptor`, `TlsStream`, `TlsReadHalf`, `TlsWriteHalf`, `TlsIo`, `SecretExtract`, and `KtlsState`. Organized by responsibility into `connector.rs` (client and server entry points), `state.rs` (state machine and record windows), `record/` (record encryption/decryption: `mod.rs` dispatch, `decrypt.rs` decryption, `encrypt.rs` encryption), `drive.rs` (transport driver), `rw.rs` (read/write transport), `handshake.rs` (handshake, flush, and close), `split.rs` (`TlsSplit` and read/write halves), `ktls.rs` (kernel offload).
+- `src/ktls.rs`: pure-Rust conversion of traffic keys to `KtlsKey`; offload detection and socket installation belong to the `AsKtlsFd` transport contract, and this crate does not name any platform-specific crate.
 - `src/error.rs`: `TlsError` and its mapping to `io::Error`.
 - `examples/tls_echo.rs`: a complete demo of handshake, echo, and close.
 
 ## Usage and interfaces
 
 The client uses `TlsConnector::connect`, and the server uses `TlsAcceptor::accept`. Both accept any stream implementing `TlsIo`, can be cloned, and can share the same `BufPool` reclaimed at 1 Hz via `with_pool`.
+
+`TlsIo` is equivalent to `AsyncReadRent + AsyncWriteRent` in a standard build; on Linux with `ktls` enabled it additionally requires `AsKtlsFd`. `TlsStream::get_ref` borrows the underlying transport.
 
 To enable kernel offload, first turn on key extraction, then enable the `ktls` feature in your Linux build:
 
@@ -96,7 +98,9 @@ cfg.enable_secret_extraction();
 - `Offloaded`: the kernel takes over record protection, and the userspace state machine has been released;
 - `Failed`: the key handoff has already taken away the userspace state machine but installation failed, and the connection reports errors as `ConnectionAborted` from then on.
 
-`hio_trait::Cap::ktls` describes "availability at compile time and probe time", while `KtlsState` describes "how far this stream has actually progressed"; do not conflate the two.
+`hio_trait::Cap::ktls` describes "available at compile time and detection time", while `KtlsState` describes "how far this particular stream has actually progressed" — do not conflate the two. `USER_TLS_SIZE` is the byte cap for a user-space connection state machine, and `user_tls_size` returns the stream's current usage, which becomes 0 after offload.
+
+`ktls_version`, `ktls_cipher`, `ktls_key_of_secret`, and `ktls_key_of_raw` expose the rustls version, cipher suite, and the conversion from traffic keys to their kTLS representation; they are used only when constructing the driver-side installation parameters.
 
 After setting `alpn_protocols` in the rustls configuration, the negotiated result can be queried once the handshake completes:
 
@@ -236,10 +240,10 @@ Event reactor: io_uring. Latency unit: nanoseconds (ns); speedup = competitor me
 
 | Scenario | hio fastest impl. | hio median latency | Best competitor | Competitor median latency | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| tls/echo_4k | hio | 90,228.1 | tokio-rustls | 108,440.9 | 1.2 |
-| tls/handshake_full | hio | 798,471.1 | tokio-rustls | 778,372.7 | 1 |
-| tls/handshake_resume | hio | 806,593.6 | tokio-rustls | 809,573 | 1 |
-| tls/pipe_64k | hio | 20,406,139 | tokio-rustls | 23,808,540 | 1.2 |
+| tls/echo_4k | hio | 86,008.7 | tokio-rustls | 90,462 | 1.1 |
+| tls/handshake_full | hio | 723,947.9 | tokio-rustls | 759,383.7 | 1 |
+| tls/handshake_resume | hio | 810,513 | tokio-rustls | 767,373 | 0.9 |
+| tls/pipe_64k | hio | 23,317,148 | tokio-rustls | 20,678,946 | 0.9 |
 
 #### Linux x86_64 · 8 cores
 
@@ -258,10 +262,10 @@ Event reactor: io_uring. Latency unit: nanoseconds (ns); speedup = competitor me
 
 | Scenario | hio fastest impl. | hio median latency | Best competitor | Competitor median latency | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| tls/echo_4k | hio | 749,202.7 | tokio-rustls | 656,781.1 | 0.9 |
-| tls/handshake_full | hio | 3,957,177.1 | tokio-rustls | 1,748,752.6 | 0.4 |
-| tls/handshake_resume | hio | 3,187,223 | tokio-rustls | 3,995,842.6 | 1.3 |
-| tls/pipe_64k | hio | 35,154,373 | tokio-rustls | 24,160,238 | 0.7 |
+| tls/echo_4k | hio | 716,540.3 | tokio-rustls | 440,582.4 | 0.6 |
+| tls/handshake_full | hio | 3,004,702.1 | tokio-rustls | 2,180,481.9 | 0.7 |
+| tls/handshake_resume | hio | 2,024,425.6 | tokio-rustls | 2,431,608.8 | 1.2 |
+| tls/pipe_64k | hio | 32,094,574 | tokio-rustls | 26,551,411 | 0.8 |
 
 #### Linux x86_64 · 4 cores
 
@@ -293,10 +297,10 @@ Event reactor: io_uring. Latency unit: nanoseconds (ns); speedup = competitor me
 
 | Scenario | hio fastest impl. | hio median latency | Best competitor | Competitor median latency | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| tls/echo_4k | hio | 170,851.3 | tokio-rustls | 150,833.4 | 0.9 |
-| tls/handshake_full | hio | 1,598,950.2 | tokio-rustls | 1,716,777.4 | 1.1 |
-| tls/handshake_resume | hio | 1,711,472.1 | tokio-rustls | 1,717,824.6 | 1 |
-| tls/pipe_64k | hio | 39,441,104 | tokio-rustls | 18,702,289 | 0.5 |
+| tls/echo_4k | hio | 214,540.8 | tokio-rustls | 239,130.2 | 1.1 |
+| tls/handshake_full | hio | 1,900,990.4 | tokio-rustls | 1,954,563.2 | 1 |
+| tls/handshake_resume | hio | 1,893,187.5 | tokio-rustls | 1,907,137.7 | 1 |
+| tls/pipe_64k | hio | 20,276,254 | tokio-rustls | 21,065,936 | 1 |
 
 #### Linux aarch64 · 1 core
 
@@ -304,10 +308,10 @@ Event reactor: epoll. Latency unit: nanoseconds (ns); speedup = competitor media
 
 | Scenario | hio fastest impl. | hio median latency | Best competitor | Competitor median latency | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| tls/echo_4k | hio | 204,637 | tokio-rustls | 205,010.5 | 1 |
-| tls/handshake_full | hio | 3,016,897.6 | tokio-rustls | 2,809,614 | 0.9 |
-| tls/handshake_resume | hio | 3,090,638 | tokio-rustls | 2,840,568 | 0.9 |
-| tls/pipe_64k | hio | 163,309,271 | tokio-rustls | 115,533,750 | 0.7 |
+| tls/echo_4k | hio | 200,486.4 | tokio-rustls | 206,690.9 | 1 |
+| tls/handshake_full | hio | 2,808,295.1 | tokio-rustls | 2,830,253.9 | 1 |
+| tls/handshake_resume | hio | 2,868,279.7 | tokio-rustls | 2,919,147.1 | 1 |
+| tls/pipe_64k | hio | 164,333,907 | tokio-rustls | 110,907,708 | 0.7 |
 
 ### macOS aarch64
 
@@ -328,10 +332,10 @@ Event reactor: kqueue. Latency unit: nanoseconds (ns); speedup = competitor medi
 
 | Scenario | hio fastest impl. | hio median latency | Best competitor | Competitor median latency | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| tls/echo_4k | hio | 24,412.7 | tokio-rustls | 25,502.3 | 1 |
-| tls/handshake_full | hio | 326,980.6 | - | - | - |
-| tls/handshake_resume | hio | 336,729.7 | tokio-rustls | 300,772.7 | 0.9 |
-| tls/pipe_64k | hio | 6,222,500 | tokio-rustls | 6,852,667 | 1.1 |
+| tls/echo_4k | hio | 28,800 | tokio-rustls | 30,040 | 1 |
+| tls/handshake_full | hio | 314,348.9 | - | - | - |
+| tls/handshake_resume | hio | 320,397.2 | tokio-rustls | 323,580.4 | 1 |
+| tls/pipe_64k | hio | 8,065,417 | tokio-rustls | 6,699,333 | 0.8 |
 
 ### Windows x86_64
 
@@ -341,10 +345,10 @@ Event reactor: io_uring. Latency unit: nanoseconds (ns); speedup = competitor me
 
 | Scenario | hio fastest impl. | hio median latency | Best competitor | Competitor median latency | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| tls/echo_4k | hio | 56,765.1 | tokio-rustls | 88,028.2 | 1.6 |
-| tls/handshake_full | hio | 1,147,248.9 | tokio-rustls | 7,379,685.2 | 6.4 |
-| tls/handshake_resume | hio | 759,556.3 | tokio-rustls | 6,644,015.8 | 8.7 |
-| tls/pipe_64k | hio | 23,806,800 | tokio-rustls | 16,812,100 | 0.7 |
+| tls/echo_4k | hio | 62,325.8 | tokio-rustls | 81,960.3 | 1.3 |
+| tls/handshake_full | hio | 1,070,096.5 | tokio-rustls | 7,566,823.1 | 7.1 |
+| tls/handshake_resume | hio | 763,644.4 | tokio-rustls | 6,562,871.9 | 8.6 |
+| tls/pipe_64k | hio | 23,750,800 | tokio-rustls | 16,840,200 | 0.7 |
 
 ### Windows aarch64
 
@@ -354,9 +358,9 @@ Event reactor: iocp. Latency unit: nanoseconds (ns); speedup = competitor median
 
 | Scenario | hio fastest impl. | hio median latency | Best competitor | Competitor median latency | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| tls/echo_4k | hio | 134,511.8 | tokio-rustls | 144,165.2 | 1.1 |
-| tls/handshake_full | hio | 1,376,246.8 | tokio-rustls | 1,343,030.9 | 1 |
-| tls/handshake_resume | hio | 1,368,957.8 | tokio-rustls | 1,361,916.7 | 1 |
-| tls/pipe_64k | hio | 83,419,700 | tokio-rustls | 72,987,100 | 0.9 |
+| tls/echo_4k | hio | 136,476 | tokio-rustls | 139,192 | 1 |
+| tls/handshake_full | hio | 1,338,823.4 | tokio-rustls | 1,395,751.6 | 1 |
+| tls/handshake_resume | hio | 1,346,092.6 | tokio-rustls | 1,373,183.3 | 1 |
+| tls/pipe_64k | hio | 84,678,900 | tokio-rustls | 72,015,400 | 0.9 |
 
 

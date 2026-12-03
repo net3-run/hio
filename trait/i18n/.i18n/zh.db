@@ -2846,13 +2846,13 @@ WPQZLruHbuvKNJF6XHKmsg `BufResult<T, B>` είναι `(io::Result<T>, B)`· ακ�
 ALAH0ViikveagcmOWv4aSA `TraitError` καλύπτει `Io`, `Unsupported`, `Canceled`, `Closed`, `InvalidLen { len, cap }` και `InvalidArg`· μετατρέπεται σε `io::Error`: `Io` pass-through unchanged, τα υπόλοιπα variants map σε `Unsupported`, `Interrupted`, `BrokenPipe`, `InvalidData` και `InvalidInput` αντίστοιχα.
 uzD5j3xUJrhSkrYhwZVaDg `assert_size!` καθορίζει byte size στο compile time: `assert_size!(T, 64)` απαιτεί ακριβώς 64, `assert_size!(T <= 24)` απαγορεύει μόνο υπερβαίνουσα το 24.
 i1f7r6qt1p73AkZ9OYYWTg `assert_align!` καθορίζει alignment στο compile time: `assert_align!(T, 64)` απαιτεί alignment ακριβώς 64 bytes.
-$GTnt76lTHmouM2hwaMNbDA
+$O6N7z26pGCbnA5fE2666TQ
 gf3Q8EYqJRSfNfI_-7HaMg # hio_trait
 hY4VTl_j87igq5d8fWLwzA hio 运行时的纯契约层，覆盖缓冲区移交、分散聚集、数据报批处理、硬件拓扑、跨核唤醒，以及平台、协议与文件驱动接口。
 WEW44bqr0HdKQ24yFLu_6Q 完成型系统调用在途期间仍需持有缓冲区，因此 `IoBuf` 把缓冲区拆成所有者令牌与内核所需的地址、长度，调用返回后再由令牌还原。
 5XO9eLBRB0fuAe8QiNK43Q 同布局令牌直接改写原堆缓冲区，拆解与还原不产生额外分配；令牌布局不同时改走独立令牌表，并在展开时恢复已拆元素。
 _80e2-l1a72VuFQgP6SQvA # 核心特点
-WP9uXhZt8k8G3-tVLPkMMA 零外部依赖：仅标准库，错误与诊断手写，供上层透明转发。
+bfynCJkmgZBewzu2sZKTlg 零外部依赖：除 `core` 与 `alloc` 外不引入任何 crate，错误与诊断手写，供上层透明转发。
 mkszyBfiwPnEeQ42dWp0fg 单个缓冲零额外分配：`Vec<u8>`、`Box<[u8]>`、`Box<[u8; N]>`、`String` 与自定义定长帧的拆解只移交所有权。
 phulqhYZATJlL3uNXlq8gg 容器原地改写：`Vec<B>` 与 `Box<[B]>` 在令牌与元素同布局时直接改写原堆缓冲区，异布局才单独分配令牌表；拆解中途恐慌展开会还原已产生的令牌，不泄漏元素。
 KaBrO2CZWeNzsUxKvqejBw 平台无关接口：探测、绑核与唤醒由各系统后端实现；仅关闭句柄的原始错误码按 unix/windows 取值，其他平台为 0。
@@ -2992,7 +2992,7 @@ wLe515_KAQ1Z3UvHq3MazQ `tcp_recv` / `tcp_recv_vec` / `tcp_recv_managed`：最后
 QzOQ1jR98nEusoN2w_HMqA `tcp_shutdown`：按 `Shutdown` 半关或全关。
 N2WMbU0jyqjDjBrO4Y5LiQ `AsDriverSock<D>` 从套接字包装暴露驱动与句柄：`driver` 返回 `&Rc<D>`，`driver_sock` 返回 `&D::Sock`。
 TA-WwyOGZAYNmRZbXSmgMQ `KtlsKey` 保存内核 TLS 卸载的密钥材料：`version`、`cipher`、`key`、`key_len`、`iv`、`iv_len`、`salt` 与 `seq`；`key_slice` / `iv_slice` 只返回有效字节；`Debug` 隐藏密钥；析构用 volatile 写清零。`KtlsVersion` 为 `Tls12` / `Tls13`，`KtlsCipher` 为 `Aes128Gcm` / `Aes256Gcm` / `Chacha20Poly1305`。
-5ydcZfX8znJ1WYScgDkJ5w `AsKtlsFd` 提供可选卸载：默认 `ktls_raw_fd` 返回 `None`、`install_ktls` 返回不支持，`&T` 与 `&mut T` 自动转发。
+EkqDsSBiFwVZiPfzr_YK3Q `AsKtlsFd` 提供可选卸载：`ktls_supported` 默认返回 `false`，`ktls_raw_fd` 返回 `None`，`install_ktls` 返回不支持；`&T` 与 `&mut T` 自动转发。
 xCwKVpe6-WmdcFwia1-anA `UdpDriver` 同时提供异步与非阻塞两条路径。
 NJsuudkssNEeG1NQlUvY8A `udp_bind` / `udp_connect` / `udp_local_addr`；连接后可用更便宜的已连接数据报调用。
 BqBjdjNGcE2cnMccxASluA `set_gro` / `gso_max_seg` / `set_tos_ecn`：后端可接受后忽略；`gso_max_seg` 是每段负载字节数，1 表示不可用。
@@ -3035,27 +3035,30 @@ kqTiYKuHFbOGbEPDDMxgBw `AsyncWriteRent` 从自有缓冲区顺序写出。
 V-bli3XOVuJtYcki12083Q `write_vec`、`flush`、`shutdown`。
 zIBYlg0kKdUu7LfIBch1Ag `&mut T` 自动转发。
 gECT16seX9JvsvlF1TNyLw `AsyncReadAtRent` 以 `&self` 在偏移处读取，不推进文件游标；`&T` 与 `&mut T` 均转发。
-uIX135CuVbRJux-vVkKI3Q `AsyncWriteAtRent` 以 `&mut self` 在偏移处写入，独占以避免交错；`&mut T` 转发。
+tKPA1rFsXr0ICYIVsWuTIw `AsyncWriteAtRent` 以 `&self` 在偏移处写入，允许对同一句柄的不相交区段并发写入；`&T` 与 `&mut T` 均转发。
 CeQ2I75V5dJf0Nq-GKghrQ `AsyncReadManaged` 借出只读窗口，避免逐字节复制。
 yjKTvJBP8qXsJorGeQ3Jlg `fill_buf`：返回立即可读的窗口，空窗口表示输入结束，借用期间流不可再动。
 LHtAA64t-14kMyff1_v12g `consume`：从上一个窗口头部退役 `amt` 字节；不得超过该窗口长度，实现可以截断或恐慌。
 zIBYlg0kKdUu7LfIBch1Ag `&mut T` 自动转发。
+RH-SMraXG5yu-NPxeXcS_A `AsyncReadable` 允许流在空闲等待阶段不锁定或分配接收缓冲，直至可读信号就绪。
+M7W6JYwv2W8hnRd6yKHU_A `has_buffered_read`：指示流自身接收窗内是否仍有尚未消费的明文/字节。
+ZQBikVduthgiD_JdeIESaw `readable`：等待直到流变为可读、对端关闭或出错；仅等待就绪通知，不消费数据。
 8UL3gEhWuPGkWxz6KS_cWw `LocalSpawn` 在所属核排队一个装箱任务，任务不带 `Send`，可捕获 `Rc` 与 `RefCell` 等单线程状态；`&T` 与 `Rc<T>` 转发。
 eyKYeeJJ_751hmSWAV0mGA `Clock` 从所属核读取单调纳秒，原点任意，只可与同一时钟的读数比较；`&T` 与 `Rc<T>` 转发。
-j4onepscfQ3Hun3FREkcAA `ReclaimHook` 订阅循环的低频空闲回收，`on_reclaim` 接收 `now_ns` 并由钩子决定释放多少状态；方法取 `&self`，可直接以 `Rc<dyn ReclaimHook>` 注册；`&T` 与 `Rc<T>` 转发。
+MR8z8m95y6-ntJRwYQnpcQ `ReclaimHook` 订阅循环的低频空闲回收，`on_reclaim` 接收 `now_ns` 并由钩子决定释放多少状态；`has_reclaim` 报告是否仍有内存可释放，`is_alive` 供弱适配器在属主已析构时返回 `false`，循环据此决定是否继续安排回收期限；方法取 `&self`，可直接以 `Rc<dyn ReclaimHook>` 注册；`&T` 与 `Rc<T>` 转发。
 aQnLA3B17j-mzK-KJDayZA # 错误与结果
-WPQZLruHbuvKNJF6XHKmsg `BufResult<T, B>` 是 `(io::Result<T>, B)`，即使失败也把缓冲区一起归还，可直接 `let (res, buf)` 解构。
-ALAH0ViikveagcmOWv4aSA `TraitError` 覆盖 `Io`、`Unsupported`、`Canceled`、`Closed`、`InvalidLen { len, cap }` 与 `InvalidArg`，可转换为 `io::Error`：`Io` 原样透传，其余变体分别映射到 `Unsupported`、`Interrupted`、`BrokenPipe`、`InvalidData` 与 `InvalidInput`。
-aLYkzpTN-OvEvf9p6JGLPw `IoError` 固定八个字节：一字节 `ErrorKind` 分类加原始系统码，不分配；分类含 `DirectoryNotEmpty`、`HostUnreachable` 与 `NetworkUnreachable`，分别用于目录非空的删除失败与主机、网络不可达，与标准库同名分类双向映射。
+1-G6MAeQ65TztWWhnPhmCw `BufResult<T, B>` 是 `(IoResult<T>, B)`，其中 `IoResult<T> = Result<T, IoError>`；即使失败也把缓冲区一起归还，可直接 `let (res, buf)` 解构。
+9DZxlPv3zzIkSm3eFe-7XA `ErrorKind` 是系统失败的便携分类，判别式固定为 `repr(u8)`，与 `IoError` 一起构成 ABI。它覆盖运行时实际处理的稳定标准库分类，另有 hio 补充的 `DirectoryNotEmpty`、`HostUnreachable` 与 `NetworkUnreachable`；启用 `std` 后可经 `from_std` / `to_std` 双向映射。
+o_kUfA633_tLZKo0VDnUWA `IoError` 固定八个字节：一字节 `ErrorKind` 分类加原始系统码，不分配。`new` 不带系统码，`from_os` 保留原始码，`closed`、`would_block`、`invalid_input` 是常用构造；`kind` 与 `raw_os_error` 读回分类与代码，`Display` 输出静态英文描述，启用 `std` 时与 `io::Error` 双向转换。
 uzD5j3xUJrhSkrYhwZVaDg `assert_size!` 在编译期固定字节尺寸：`assert_size!(T, 64)` 精确等于 64，`assert_size!(T <= 24)` 只禁止超过 24。
 i1f7r6qt1p73AkZ9OYYWTg `assert_align!` 在编译期固定对齐：`assert_align!(T, 64)` 要求对齐恰为 64 字节。
-@README.md/en/GTnt76lTHmouM2hwaMNbDA
+@README.md/en/O6N7z26pGCbnA5fE2666TQ
 gf3Q8EYqJRSfNfI_-7HaMg # hio_trait
 hY4VTl_j87igq5d8fWLwzA Pure contract layer of the hio runtime, covering buffer handoff, scatter-gather, data batch submission handling, hardware topology, cross-core wake-up, and platform, protocol, and file-driver interfaces.
 WEW44bqr0HdKQ24yFLu_6Q During in-flight completion-type system calls the buffer must still be held, so `IoBuf` splits it into an owner token plus the address and length the kernel needs; the token restores the buffer once the call returns.
 5XO9eLBRB0fuAe8QiNK43Q Same-layout tokens rewrite the original heap buffer in place, producing no extra allocation on split or restore; when token and element layouts differ, a separate token table is used instead, and already-emitted elements are restored on unfold.
 _80e2-l1a72VuFQgP6SQvA # Core Features
-WP9uXhZt8k8G3-tVLPkMMA Zero external dependencies: standard library only, with errors and diagnostics hand-written for transparent forwarding to upper layers.
+bfynCJkmgZBewzu2sZKTlg Zero external dependencies: no crate is pulled in beyond `core` and `alloc`; errors and diagnostics are hand-written and transparently forwarded to upper layers.
 mkszyBfiwPnEeQ42dWp0fg Zero extra allocation for a single buffer: decomposition of `Vec<u8>`, `Box<[u8]>`, `Box<[u8; N]>`, `String`, and custom fixed-length frames transfers ownership only.
 phulqhYZATJlL3uNXlq8gg In-place container rewrite: `Vec<B>` and `Box<[B]>` are rewritten in the original heap buffer when token and element layouts match; a separate token table is allocated only on layout mismatch. A panic mid-decomposition restores already-emitted tokens without leaking elements.
 KaBrO2CZWeNzsUxKvqejBw Platform-agnostic interfaces: probing, core pinning, and wake-up are implemented by each system backend; only the raw error code for handle close takes a unix/windows value — all other platforms return 0.
@@ -3195,7 +3198,7 @@ wLe515_KAQ1Z3UvHq3MazQ `tcp_recv` / `tcp_recv_vec` / `tcp_recv_managed`: the las
 QzOQ1jR98nEusoN2w_HMqA `tcp_shutdown`: half-close or full-close per `Shutdown`.
 N2WMbU0jyqjDjBrO4Y5LiQ `AsDriverSock<D>` exposes the driver and handle from a socket wrapper: `driver` returns `&Rc<D>`, `driver_sock` returns `&D::Sock`.
 TA-WwyOGZAYNmRZbXSmgMQ `KtlsKey` stores kernel TLS offload key material: `version`, `cipher`, `key`, `key_len`, `iv`, `iv_len`, `salt`, and `seq`; `key_slice` / `iv_slice` return only the valid bytes; `Debug` redacts the key; deallocation zeroes via volatile writes. `KtlsVersion` is `Tls12` / `Tls13`, `KtlsCipher` is `Aes128Gcm` / `Aes256Gcm` / `Chacha20Poly1305`.
-5ydcZfX8znJ1WYScgDkJ5w `AsKtlsFd` provides optional offload: by default `ktls_raw_fd` returns `None` and `install_ktls` returns not-supported; `&T` and `&mut T` forward automatically.
+EkqDsSBiFwVZiPfzr_YK3Q `AsKtlsFd` provides optional offload: `ktls_supported` returns `false` by default, `ktls_raw_fd` returns `None`, and `install_ktls` returns unsupported; `&T` and `&mut T` forward automatically.
 xCwKVpe6-WmdcFwia1-anA `UdpDriver` provides both async and non-blocking paths.
 NJsuudkssNEeG1NQlUvY8A `udp_bind` / `udp_connect` / `udp_local_addr`; once connected, cheaper connected-datagram calls become available.
 BqBjdjNGcE2cnMccxASluA `set_gro` / `gso_max_seg` / `set_tos_ecn`: backends may accept and ignore; `gso_max_seg` is the per-segment payload byte count, where 1 means unavailable.
@@ -3238,18 +3241,21 @@ kqTiYKuHFbOGbEPDDMxgBw `AsyncWriteRent` writes sequentially from owned buffers.
 V-bli3XOVuJtYcki12083Q `write_vec`, `flush`, `shutdown`.
 zIBYlg0kKdUu7LfIBch1Ag `&mut T` forwards automatically.
 gECT16seX9JvsvlF1TNyLw `AsyncReadAtRent` reads at an offset via `&self` without advancing the file cursor; both `&T` and `&mut T` forward.
-uIX135CuVbRJux-vVkKI3Q `AsyncWriteAtRent` writes at an offset via `&mut self`, exclusively to prevent interleaving; `&mut T` forwards.
+tKPA1rFsXr0ICYIVsWuTIw `AsyncWriteAtRent` writes at an offset via `&self`, allowing concurrent writes to disjoint regions of the same handle; both `&T` and `&mut T` forward.
 CeQ2I75V5dJf0Nq-GKghrQ `AsyncReadManaged` lends a read-only window, avoiding byte-by-byte copying.
 yjKTvJBP8qXsJorGeQ3Jlg `fill_buf`: returns an immediately readable window; an empty window signals end-of-input, and the stream is immobile for the borrow's duration.
 LHtAA64t-14kMyff1_v12g `consume`: retires `amt` bytes from the head of the previous window; must not exceed that window's length—implementations may truncate or panic.
 zIBYlg0kKdUu7LfIBch1Ag `&mut T` forwards automatically.
+RH-SMraXG5yu-NPxeXcS_A `AsyncReadable` lets a stream avoid locking or allocating a receive buffer during the idle-wait phase, until the readable signal is ready.
+M7W6JYwv2W8hnRd6yKHU_A `has_buffered_read`: indicates whether unconsumed plaintext/bytes remain in the stream's own receive window.
+ZQBikVduthgiD_JdeIESaw `readable`: waits until the stream becomes readable, the peer closes, or an error occurs; waits for the readiness notification only and does not consume data.
 8UL3gEhWuPGkWxz6KS_cWw `LocalSpawn` enqueues a boxed task on its owning core; the task is not `Send` and may capture single-threaded state such as `Rc` and `RefCell`; `&T` and `Rc<T>` forward.
 eyKYeeJJ_751hmSWAV0mGA `Clock` reads monotonic nanoseconds on its owning core; the epoch is arbitrary and readings are only comparable within the same clock; `&T` and `Rc<T>` forward.
-j4onepscfQ3Hun3FREkcAA `ReclaimHook` subscribes to the loop's low-frequency idle reclaim; `on_reclaim` receives `now_ns` and the hook decides how much state to release. The method takes `&self` and can be registered directly as `Rc<dyn ReclaimHook>`; `&T` and `Rc<T>` forward.
+MR8z8m95y6-ntJRwYQnpcQ `ReclaimHook` subscribes to low-frequency idle reclamation in the subscription loop; `on_reclaim` receives `now_ns` and the hook decides how much state to release; `has_reclaim` reports whether any memory is still releasable, and `is_alive` lets weak adapters return `false` once the owner has been dropped, so the loop decides whether to keep scheduling reclaim deadlines; methods take `&self` and can be registered directly as `Rc<dyn ReclaimHook>`; `&T` and `Rc<T>` forward.
 aQnLA3B17j-mzK-KJDayZA # Errors and Results
-WPQZLruHbuvKNJF6XHKmsg `BufResult<T, B>` is `(io::Result<T>, B)`; even on failure the buffer is returned alongside, so it can be destructured directly with `let (res, buf)`.
-ALAH0ViikveagcmOWv4aSA `TraitError` covers `Io`, `Unsupported`, `Canceled`, `Closed`, `InvalidLen { len, cap }`, and `InvalidArg`; it converts to `io::Error`: `Io` passes through as-is, while the remaining variants map to `Unsupported`, `Interrupted`, `BrokenPipe`, `InvalidData`, and `InvalidInput` respectively.
-aLYkzpTN-OvEvf9p6JGLPw `IoError` is a fixed eight bytes: one byte of `ErrorKind` classification plus the raw system code, with no allocation; classifications include `DirectoryNotEmpty`, `HostUnreachable`, and `NetworkUnreachable` — for delete failures on non-empty directories and host/network unreachability respectively — with bidirectional mapping to the standard library's same-named variants.
+1-G6MAeQ65TztWWhnPhmCw `BufResult<T, B>` is `(IoResult<T>, B)`, where `IoResult<T> = Result<T, IoError>`; even on failure the buffer is returned alongside, so you can destructure directly with `let (res, buf)`.
+9DZxlPv3zzIkSm3eFe-7XA `ErrorKind` is a portable classification of system failures; its discriminant is fixed to `repr(u8)` and, together with `IoError`, forms the ABI. It covers the stable standard-library classifications actually handled at runtime, plus `DirectoryNotEmpty`, `HostUnreachable`, and `NetworkUnreachable` supplied by hio; with `std` enabled, bidirectional mapping is available via `from_std` / `to_std`.
+o_kUfA633_tLZKo0VDnUWA `IoError` is a fixed eight bytes: one byte for the `ErrorKind` classification plus the raw system code, with no allocation. `new` carries no system code, `from_os` preserves the raw code, and `closed`, `would_block`, and `invalid_input` are common constructors; `kind` and `raw_os_error` read back the classification and code, `Display` emits a static English description, and with `std` enabled it converts bidirectionally with `io::Error`.
 uzD5j3xUJrhSkrYhwZVaDg `assert_size!` pins a byte size at compile time: `assert_size!(T, 64)` asserts exactly 64; `assert_size!(T <= 24)` only forbids exceeding 24.
 i1f7r6qt1p73AkZ9OYYWTg `assert_align!` pins alignment at compile time: `assert_align!(T, 64)` requires alignment to be exactly 64 bytes.
 @README.md/eo/v9vNMXoi_H3oAoTEfHLiyg
@@ -15000,415 +15006,3 @@ WPQZLruHbuvKNJF6XHKmsg `BufResult<T, B>` 是 `(io::Result<T>, B)`，即使失敗
 ALAH0ViikveagcmOWv4aSA `TraitError` 覆蓋 `Io`、`Unsupported`、`Canceled`、`Closed`、`InvalidLen { len, cap }` 與 `InvalidArg`，可轉換為 `io::Error`：`Io` 原樣透傳，其餘變體分別映射到 `Unsupported`、`Interrupted`、`BrokenPipe`、`InvalidData` 與 `InvalidInput`。
 uzD5j3xUJrhSkrYhwZVaDg `assert_size!` 在編譯期固定位元組尺寸：`assert_size!(T, 64)` 精確等於 64，`assert_size!(T <= 24)` 只禁止超過 24。
 i1f7r6qt1p73AkZ9OYYWTg `assert_align!` 在編譯期固定對齊：`assert_align!(T, 64)` 要求對齊恰為 64 位元組。
-$O6N7z26pGCbnA5fE2666TQ
-gf3Q8EYqJRSfNfI_-7HaMg # hio_trait
-hY4VTl_j87igq5d8fWLwzA hio 运行时的纯契约层，覆盖缓冲区移交、分散聚集、数据报批处理、硬件拓扑、跨核唤醒，以及平台、协议与文件驱动接口。
-WEW44bqr0HdKQ24yFLu_6Q 完成型系统调用在途期间仍需持有缓冲区，因此 `IoBuf` 把缓冲区拆成所有者令牌与内核所需的地址、长度，调用返回后再由令牌还原。
-5XO9eLBRB0fuAe8QiNK43Q 同布局令牌直接改写原堆缓冲区，拆解与还原不产生额外分配；令牌布局不同时改走独立令牌表，并在展开时恢复已拆元素。
-_80e2-l1a72VuFQgP6SQvA # 核心特点
-bfynCJkmgZBewzu2sZKTlg 零外部依赖：除 `core` 与 `alloc` 外不引入任何 crate，错误与诊断手写，供上层透明转发。
-mkszyBfiwPnEeQ42dWp0fg 单个缓冲零额外分配：`Vec<u8>`、`Box<[u8]>`、`Box<[u8; N]>`、`String` 与自定义定长帧的拆解只移交所有权。
-phulqhYZATJlL3uNXlq8gg 容器原地改写：`Vec<B>` 与 `Box<[B]>` 在令牌与元素同布局时直接改写原堆缓冲区，异布局才单独分配令牌表；拆解中途恐慌展开会还原已产生的令牌，不泄漏元素。
-KaBrO2CZWeNzsUxKvqejBw 平台无关接口：探测、绑核与唤醒由各系统后端实现；仅关闭句柄的原始错误码按 unix/windows 取值，其他平台为 0。
-TjKHQ4avfhYruffbBLdkow 单路径导出：全部公开类型从 crate 根直接导入，例如 `hio_trait::UdpBatch`。
-jN53qj6vMo6qe7AZq4XTow 编译期布局断言：`assert_size!` 与 `assert_align!` 用于固定关键结构的字节尺寸与对齐。
-BEUGMrnSzw_xkkeBnQSfpA 辅助排空钩子：`AuxDrain` 让就绪循环在入睡与醒来时排空池、计时器等附属工作，`release` 默认空实现。
-YgDKvAyB0PjVUnh3jAhdyA 活跃水位：`EwmaWatermark` 用整数指数滑动平均给出回收目标，分页 slab 与缓冲池共用同一套平滑与峰值处理。
-9rvOjJLyOaHcB7LlzvKwhw 两级位图：`BitDir` 把前 64 位内联、其余放进溢出字与摘要字，`lowest` 一次 `trailing_zeros` 定位最低空闲位。
-BXoO_HU2cZBOVow1rNM8zA # 使用与接口
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-ghnAu--6o2k-w8ZlqcKdCw use std::slice::from_raw_parts;
-s95J_STkQzZwwOnbv2oQoA use hio_trait::{IoBuf, IoSliceRaw, IoVecBuf};
-53yoarXKcgMFjPUtlkeeYw fn main() {
-RrYpKPHFMObR0ImfrH3EHA // 读侧：内核拿到地址，令牌维持所有者存活。
-bLKb0kCxD7KLWYRZfwCAtw let text = String::from("hello");
-99N0qsVffC0un9mXLytDZw let (raw, head, len) = text.into_raw();
-yLmSRfDsclsbMQY-dF5aZQ // SAFETY: `head` 覆盖 `raw` 持有的 `len` 个已初始化字节。
-44zCenW5WlZBcO-RATLlxQ let seen = unsafe { from_raw_parts(head, len) };
-q6qCbhBwfakX3iZyDD_mFw assert_eq!(seen, b"hello");
-JGayX2TnH5g8xEeI3iZhVw // SAFETY: `raw` 来自对 `String` 的对应 `into_raw` 调用。
-rHrEuAh4PUJUsh0e4jFvIA let text = unsafe { <String as IoBuf>::from_raw(raw) };
-JSaqvrg1n6yCsrGq1IJVWg assert_eq!(text, "hello");
-uoFeLIp4n-IgiO7LgKV21A // 分散聚集：每个缓冲对应一个表项，令牌留在栈上。
-TlAe-XuRROjAhZVBFx9mLQ let buf_li = [b"GET ".to_vec(), b"/index HTTP/1.1\r\n\r\n".to_vec()];
-QGnUn0fXHQBtdjtkVXgp6g let mut dst_li = [IoSliceRaw::EMPTY; 2];
-3FjgkcXDSpjo2oVKpD2W1Q let (raw, wrote) = buf_li.into_raw_vec(&mut dst_li);
-95ZqVNIrj5m3MZqXLC2Opg assert_eq!(wrote, 2);
-NdqAvTCx98Fq1TiJs6bNoA // SAFETY: `raw` 持有元素分配期间，每个表项始终有效。
-1Ko8YFPiO-UFR_ZGmFU_nw let first = unsafe { from_raw_parts(dst_li[0].ptr, dst_li[0].len) };
-4Vnl00fnhVQMAZGfLCAA2Q assert_eq!(first, b"GET ");
-ewp_rQbR4NF8tTUKu1AVDA // SAFETY: `raw` 来自对应的 `into_raw_vec` 调用。
-S8cflXVAHYSCTQbeTX7I_Q let _buf_li = unsafe { <[Vec<u8>; 2] as IoVecBuf>::from_raw(raw) };
-j9puHgaNvpb1sY_XsgqlVw ```
-BO1Q7LbJcbSFw6LykMEZJw 完整演示见 [examples/raw_round_trip.rs](https://atomgit.com/net3/hio/blob/main/trait/examples/raw_round_trip.rs)。
-chuYXfB1PfdE_QTkVw4REw # 接口
-FFOxCCPp4KiGTj4JgnLPLw 缓冲、分散聚集与批处理特征均为 `unsafe`：实现者必须保证地址在借用期内稳定，且令牌完整持有分配所有权。
-ncPHvnb_R28zb74UNnEODQ # 缓冲移交
-qhDW_1wAT5ruux3UksBjyQ `IoBuf` 只读缓冲。
-GFOUab_HpvacNrn_pSlDPw `as_init`：已初始化前缀。
-oO_T8wM1LcGqG0izJjP5IA `buf_ptr` / `buf_len` / `is_empty`：前缀的地址、长度与空判断。
-BSWhV-ebEmSHi2-UYpheWQ `into_raw`：拆成所有者令牌、地址与长度。
-P02zmfNF-Zij8hWJO-H1ow `from_raw`：由令牌还原缓冲区，同时接受读写两条拆解路径产生的令牌。
-rGGfpJf7jGNk0nDisz5J1w `IoBufMut` 可写缓冲，继承 `IoBuf` 与 `SetLen`。
-mPsPOKMqKLlCFdvxRzpK9w `as_uninit`：整段容量的未初始化视图。
-RtICLHVQ81g4Ts8UiIvtYw `buf_mut_ptr` / `buf_cap`：可写地址与总容量。
-qksxQo_rD30Iqfe6ibDajw `into_raw_mut`：拆成令牌、可写地址与整段容量。
-Y5-U9eEyx-31kJE_ZefrVw `SetLen` 调整可见的已初始化长度。
-UD972eJ62K5nCmsJuH8Dhw `set_len`：新长度不得超过容量，其下字节必须已初始化；无剩余容量的缓冲保持整段可见。
-xASrL6G3vzFg0GDbNezYCw `IoBuf` 实现于 `Vec<u8>`、`Box<[u8]>`、`Box<[u8; N]>`、`String`、`&'static [u8]` 与 `&'static str`；`IoBufMut` 与 `SetLen` 只实现于前三种。
-lkmyuRAu1gWaOaE2f7aOFg # 分散聚集
-1abC7zmJwHzV18SDaNOqLw `IoSliceRaw` 与 `IoSliceMutRaw` 是对应 `iovec` 的 `#[repr(C)]` 表项，各自提供空表项常量 `EMPTY`；`WSABUF` 布局不同，需逐字段转换。
-d6A8pqs8jzoJ1aLfQULv_g `IoVecBuf` 只读缓冲向量。
-Uyym1tSdKG1-gJgIQHfDfA `vec_len` / `total_len`：元素数量与已初始化长度之和。
-g-8xOJd-KjwXVlXpitzwPA `into_raw_vec`：写入 `min(vec_len, dst_li.len())` 个表项，返回写入数量。
-1pNksIN6OW9lXo4Pyd7w5w `from_raw`：由令牌还原容器。
-4tGPk-hlE2x1jxASwMOyJg `IoVecBufMut` 可写缓冲向量。
-zpsbICuT4K94-a_Yy2_qmg `vec_len` / `total_cap`：元素数量与容量之和。
-fVxc-ZS6Fjf8oKU74Z41KQ `into_raw_mut_vec`：写入 `min(vec_len, dst_li.len())` 个可写表项。
-1pNksIN6OW9lXo4Pyd7w5w `from_raw`：由令牌还原容器。
-k46rsmfFAH-n8dxg6QH9fg `set_vec_len`：按顺序分配总长度，后续元素置零。
-_uNZ5Ho2mX7HG3nFjLScaQ `[B; N]` 把令牌放在栈上；`Vec<B>` 与 `Box<[B]>` 在令牌与元素同布局时原地改写，异布局才另建令牌表。
-ENC4AxDEkLDP3ygJbwsG8Q # 数据报批处理
-kcCxrcf6OWilmnyGdIuB8A `UdpBatch` 单次调用发送的数据报批次。
-m1SSOK_yzpeUhdaLyj__2Q `batch_len` / `batch_cap`：当前数据报数量与最大槽位数。
-on2Q9ruQ8SMndcU4eGwg-A `into_raw_batch`：同时写入负载表项与目的地址，写入数量取 `batch_len`、负载表与地址表三者的最小值。
-eem0YyALbf55NdGGoC1S_Q `from_raw_batch`：由令牌还原批次。
-1M5-wj2HoU-DjvFsNbF8pQ `UdpBatchMut` 单次调用接收的数据报批次。
-UdCDLhExoUmNyU62Y5f04w `batch_len` / `batch_cap`：槽位数量与最大槽位数。
-F-8xWVdSi4AQqPMoOZamAg `into_raw_mut_batch`：写入可写负载表项。
-Qs33E5IjY205GUqi6HwF2g `from_raw_mut_batch`：由令牌还原批次。
-VDNMgTa1RCvLI616Jq4XdA `set_batch_len`：按顺序应用元数据，未报告的尾部槽位置零，不改变 `batch_len`。
-Vg_hHZkPlAcnDt6mmp_lRg `UdpPktMeta` 单个数据报的完成元数据。
-BVBcvDCzQMJXv4-DvmWHhA `addr`：接收时的源地址或发送时的目的地址。
-bPpM_IYxAodHVkfxnOeeWw `len`：负载长度。
-WJzfEQSJLKWQmcdeL5rXQQ `gso_seg`：接收侧卸载报告的段字节大小，不是段数。
--izppJ37eacT2oOfs83M9g `ecn`：数据报的显式拥塞通知位。
-6nENKPeajzOY5_Owx65hPg `truncated`：内核是否把数据报裁到接收缓冲，无法观测截断的后端保持 `false`。
-8ToBuDc5exSGrZoWFYfctg # 硬件拓扑与绑核
-4YwiaFBEzGsqeF8QigNA6w `Topology` 描述进程可用的逻辑核，并按放置策略选出绑核目标。
-2nREOmIgxJjnRnzOeJPcig `probe`：探测本机拓扑。
-sBS2WjY7TSPSALyfB26CZg `allowed_cpu_li`：进程可运行的核子集，已反映容器 `cpuset` 与 `taskset` 限制。
-WF2uw4TfWbJl6PKLNDXyFg `select_core_li`：按 `Placement` 选至多 `cnt` 个核；`cnt` 为 0 或可用集为空时返回空表。
-Ormqxd4g6KwPzNVVnYXcEw `pin_current` / `pin_verify`：把当前线程绑到指定核，并回读校验。
-7FSF6tDDihix-qBAlp5Bxg `Placement` 默认 `PerfCoreFirst`：先取全部性能核主线程，再取能效核主线程，最后补足两类核的超线程兄弟；`Auto` 先铺满物理核再用兄弟核，不分大小核；`PinList` 保持调用方顺序，丢弃可用集之外的编号，重复编号只留首次出现。
-XHhP0wsH1fI56SVEgaSESQ `CpuInfo` 记录 `id`、`kind`（`Perf` / `Eff`）、`numa` 与 `smt_group`；同一物理核的线程共享 `smt_group`。`CoreId` 与 `NumaId` 是对应的标识类型。
-dlyZ0OQyTVxAwiHaLisIyA # 硬件自适应档位
-RmFiHP_rQ4vpUSS1giaRNg `HardwareProfile` 是纯 `Copy` 数据的调优策略：`Cap` 说明后端能做什么，档位说明这次运行打算怎么用。`derive` 从允许核快照与 `ProfileEnv` 的基页、预设推导全部字段，不持有 `Vec`，失败一律回退到保守值；低功耗与 cgroup 配额由运行时构建器用于覆盖显式轮询请求。
-8L8uWWnh4f-bYbAxqzojDQ 页与对齐：`page_byte = max(4096, 环境基页)`，`io_align = max(4096, page_byte)`。
-YgPWEs5TXtVjIqUvIXw4EA 核与 NUMA：统计性能核、能效核与不同 NUMA 节点数，两处去重计数用栈上位图完成，不分配堆内存；允许集含同一物理核的 SMT 兄弟时视为有超线程。
-jS5-iSqEm_IND8alLIh-tA 阻塞池：允许核不超过 2 个时上限为 1；否则取 `clamp(max(1, 性能核数), 1, min(16, 允许核数))`；允许核不少于 32 个时空闲超时提高到 30 秒，其余为 10 秒。
-lBGz2yVj3XX9VF1Lg_8C-Q 退避：允许核不超过 16 个时 `yield_limit = 5`，更多为 1；超线程不影响该深度；`spin_limit = 6`。
-jvPqVflyEWJOf93SacoanQ 环深度：`sq_cap = clamp(next_pow2(max(1, 允许核数) * 32), 64, 4096)`，`cq_mult = 2`。
-824pdurQOrVTBIk7d6Uypg 预设：`Balanced` 保持 `Interrupt`；`Latency` 保持 `Interrupt`，只缩短时间轮刻度并收紧在途预算，因为内核 SQPOLL 与用户态忙轮询在请求/响应回环上都更慢（issue 209）；`LowMemory` 下调环深、阻塞池上限与在途预算；`Throughput` 上调环深、公平份额与在途预算。低功耗始终强制 `Interrupt` 并关闭 NAPI。
-MsvXfiv8R5CU7p_kqgjIRQ `PlacePolicy` 是不含分配的策略值，`to_placement` 才转成含 `Vec` 的 `Placement`。`to_driver_cfg` 把环深与等待策略写入 `DriverCfg`，保留其中的描述符与批处理选择。
-nFOSAmNbsR7FUYRZ6JMCfg # 跨核唤醒与析构票据
-3Xcb1qdsU5B9truiuGVMPw 每核独占自己的 `!Send` 任务状态，异核与外部线程不能释放它。`DropTicket` 只把指针与其释放函数送回创建核，由该核线程执行。
-fML_mjpVVlW-05PX2M7i8w `RemoteWake`：`wake` 中断目标核事件循环；`wake_from_core` 默认转发到 `wake`，后端可特化走直发路径。
-Dwg8hmihuqLFRHLom2o5uA `DropReturn::send_ticket`：生产者把票据投回目标核；失败时取回票据，可重试或留待属主核可达时再释放。
-0NiqlfIkSFZKKoXnw7R7WA `WakeSink`：目标核侧的票据队列，`drop_return` 取生产者句柄，`drain_ticket_li` 逐张执行并返回数量，`has_pending` 供主循环判断是否需要排出；闭包必须执行或持有票据，丢弃即泄漏其守护的分配。
-ZjGHqF659oah81G4anGrlA `DropTicket`：不安全的 `new` 包装指针与释放函数，`exec_on_owner` 在属主核执行；既非 `Copy` 也非 `Drop`，同一票据无法执行两次，丢弃是显式泄漏，而不是在错误线程静默释放。
-GiWc4SHzR5MdeInzr85-qg # 平台与公共网络
-9Tn1zOOEaGDiW_eJfwJhmw `Platform` 选定一次后端，关联 `Topo`、`Wake` 与 `Driver`。
-JioJ__L69SZl2jywfdbsOw `probe_topo`：探测硬件拓扑。
-19vJ_b938mDTal5DQG_XjQ `new_driver`：按 `DriverCfg` 创建事件循环驱动与唤醒句柄，驱动以 `Rc` 返回并留在创建它的线程。
-PS4xWRKSvD6WqPCB7SwrcA `IoDriver` 由单核线程驱动。
-yV6sWWi0lrhFSwkEIpHPVQ `CAP` / `cap`：`Cap` 静态描述后端的循环族与可选能力，包括 `direct_io`、`fixed_fd`、`fixed_buf`、`zc_send`、`udp_gso`、`udp_gro`、`ktls`、`send_file`、`uds_pass`、`shm`、`watch`、`mount_watch`、`proc_spawn`、`tty`、`sqpoll`、`iopoll`、`napi` 与信号集合 `signal`。`CAP` 是编译期承诺，`cap()` 是运行时探测后的有效值。
-4RNCO1ZMbiL0oOZxh8kRvQ `has_dirty_reclaim`：动态状态，表示当前是否持有脏缓存或池化缓冲；它不是静态 `Cap`，缓存全干净时后端即使支持回收也返回 `false`。
-TmsBUloNb9qAnXW--YojHg `flush_submit`：提交排队操作，返回交给内核的数量；每轮提交多少由 `submit_all` 决定。
-BoSwILGxKCWGIxzxXaT_pg `submit_wait`：先提交再等待完成，`None` 等到完成、唤醒或信号，`Some` 限定等待时长。
-oR9VqnJvmujpdEjdEa9DqA `reclaim_idle`：空闲回收钩子，约每秒一次，默认空实现。
-vYKZqaJnE8TAY92JwSkqOw `local_wake`：取得该循环的唤醒句柄。
-LlOn9bTvdKCevZKKQTNe7g `DriverCfg` 描述环容量，跨后端通用。
-7Fc6Cgyh8KNPMSL6YBx-Qg 默认 `sq_cap` 为 256，`cq_mult` 为 2，`fixed_fd_cap` 为 0，`submit_all` 为 `true`，`inline_open` 与 `inline_probe` 为 `true`，`setup_tier` 为 `Auto`，`poll_mode` 为 `Interrupt`，`napi` 为 `false`。
-lnwIlPPBaE5NknhItdJ4rA `cq_mult` 是完成队列相对提交队列的倍数，大于 1 可吸收循环繁忙时到达的完成。
-F55ezexD0J4v6lEVuDnrGw `fixed_fd_cap` 为 0 时关闭描述符固定注册，后端退回逐操作提交描述符。
-ASvo0en4Sf52-_lqW5n3kQ `submit_all` 为真时每轮提交全部排队操作，否则分批提交。
-hwH15bmvBirLbbGBsPviOQ `inline_open` / `inline_probe` 允许后端在提交线程完成本地 open 与小缓冲传输；需要每个 open 或传输都可取消时关闭。
-xb4Ft1XUJ1dwPje-mNwwtw `setup_tier` 选择 `io_uring` 的 setup 档位，`fallback_li` 是给出从高到低回退链的 `const fn`。
-LU8Kdi7WUY9-pbBd6cfKig `poll_mode` 为 `Interrupt`、`BusyPoll { us }`、`SqPoll { idle_us }` 或 `IoPoll`；`napi` 与 `net_busy_poll_us` 控制网络忙轮询。
-z1t5tNcA8Q80Lh9yOzMwbg `validate` 在分配环之前拒绝零容量、零轮询预算以及 `IoPoll` 与 NAPI 等冲突组合。
-PY8zlYezstYUh8oWXZ-MFQ `NetDriver` 在 `IoDriver` 之上只约定句柄与缓冲池。
-MZyetM9eD4Iq5eXjwgoIRw 关联类型：可跨线程移动的 `UnboundSock`、驱动持有的 `Sock` 与 `BufPool`、池中取出的 `ManagedBuf`。
-cYsm8x_5rlnwCVF3DgosjQ `sock_open` / `sock_adopt`：前者在驱动所在线程打开并配置未注册句柄，返回的 `UnboundSock` 可跨线程移动；后者在目标核线程接管，每个句柄只接管一次。
-3D0HJGL_J8GDfkh4xGJnFA `sock_from_std_tcp` / `sock_from_std_udp`：接管已连接或已绑定的标准库句柄，不重开描述符。
-Bz4nrW5j-NlCI66Q833ctA `buf_pool_new`：创建 `buf_cap` 个 `buf_len` 字节的缓冲池。
-rgqOkI2uoBE43oM28eosvA `buf_acquire`：从池中取一块托管缓冲；默认返回不支持，后端按需覆写，调用方据此回落到自带缓冲。
-gWSOuv3HE1he3_87NbeknA `sock_close`：关闭句柄，并在内核释放描述符后完成。
-O5ZodpnO6b2HN6k2ujZrMQ `sock_drop`：同步析构契约，默认直接丢弃句柄。上层析构经它在调用线程零分配释放，不排队任务，也不要求事件循环在运行；后端可覆写以立即归还登记表或就绪槽位。
-D8tVP8c5nWil61BBQxgu2Q `Domain` 为 `V4` / `V6`，`from_addr` 由地址取族。`SockType` 为 `Stream` / `Dgram`。`SockCfg` 描述打开时的选项：`reuse_addr`、`reuse_port`、`nodelay`、`snd_buf`、`rcv_buf` 与 `v6_only`，默认全关或 `None`，由系统决定。
-Qz8VLAwJgXoU2l0kGAOaTg # 正交协议与文件驱动
-E3Xj8J8ctNeE_3BMGCFdpA `TcpDriver` 在 `NetDriver` 之上提供字节流操作。
-rme9iwvGwjOLq1mpUvjbGw `tcp_bind` / `tcp_listen` / `tcp_local_addr` / `tcp_peer_addr` / `tcp_set_nodelay`。
-O52LAyU2YVfKzeVULSy02w `tcp_accept_unbound`：返回未注册句柄与对端地址，句柄稍后由 `sock_adopt` 接管。
-7gjXl2L3VYVZDEQsG5zhsg `tcp_connect` / `tcp_connect_with`：后者可在握手内携带首段负载，无法携带的后端在连接完成后发送。
-wLe515_KAQ1Z3UvHq3MazQ `tcp_recv` / `tcp_recv_vec` / `tcp_recv_managed`：最后一个直接从池中取回 `ManagedBuf`，不再返回字节数。
-2CfuxWURXSvkDaUYANssXQ `tcp_send` / `tcp_send_vec` / `tcp_send_zc`：零拷贝不可用时回退到普通发送，返回交给内核的字节数，不承诺未复制。
-QzOQ1jR98nEusoN2w_HMqA `tcp_shutdown`：按 `Shutdown` 半关或全关。
-N2WMbU0jyqjDjBrO4Y5LiQ `AsDriverSock<D>` 从套接字包装暴露驱动与句柄：`driver` 返回 `&Rc<D>`，`driver_sock` 返回 `&D::Sock`。
-TA-WwyOGZAYNmRZbXSmgMQ `KtlsKey` 保存内核 TLS 卸载的密钥材料：`version`、`cipher`、`key`、`key_len`、`iv`、`iv_len`、`salt` 与 `seq`；`key_slice` / `iv_slice` 只返回有效字节；`Debug` 隐藏密钥；析构用 volatile 写清零。`KtlsVersion` 为 `Tls12` / `Tls13`，`KtlsCipher` 为 `Aes128Gcm` / `Aes256Gcm` / `Chacha20Poly1305`。
-EkqDsSBiFwVZiPfzr_YK3Q `AsKtlsFd` 提供可选卸载：`ktls_supported` 默认返回 `false`，`ktls_raw_fd` 返回 `None`，`install_ktls` 返回不支持；`&T` 与 `&mut T` 自动转发。
-xCwKVpe6-WmdcFwia1-anA `UdpDriver` 同时提供异步与非阻塞两条路径。
-NJsuudkssNEeG1NQlUvY8A `udp_bind` / `udp_connect` / `udp_local_addr`；连接后可用更便宜的已连接数据报调用。
-BqBjdjNGcE2cnMccxASluA `set_gro` / `gso_max_seg` / `set_tos_ecn`：后端可接受后忽略；`gso_max_seg` 是每段负载字节数，1 表示不可用。
-1-87cpZGJWz4XntfqPnN3w `udp_recv_from` / `udp_send_to`：单个数据报。
-VAjZ1DcPicLgbPScO4INVA `udp_recv_meta_from`：单个数据报及其源地址、卸载段长与 ECN 位；无附加数据的后端报告零值。
-kEmk953mSrsYtDuuZqU7Ng `udp_recv_managed_from`：从池中取块接收一个数据报，返回元数据与池化缓冲；默认走取块加单发路径，`io_uring` 用内核 multishot 覆写。
-TJMfChI6iPL0KJIED8Nguw `udp_send_connected` / `try_send_connected`：已连接套接字省略目的地址；默认返回不支持，后端按需覆写。
-CDyr-xUALDtXtH9RSiR6SQ `udp_recv_batch` / `udp_send_batch`：返回数据报数量，不是字节数。接收批中任一使用中的槽位容量为零时整批拒绝，不发起系统调用，不吞掉排队的数据报。
-4YiJbZJAHlYtkRcYwTHuAQ `udp_send_gso`：按 `seg_size` 切成连续段，返回负载总字节数，不是段数。
-r-J-ook1oLjchsRHCbmoOg `try_recv_from` / `try_send_to` / `try_recv_batch` / `try_send_batch` / `try_send_gso`：只尝试一次，仅 `WouldBlock` 或 `EAGAIN` 返回 `None`。
-rATHD6jL61kN78rbSX5zPQ `UdsDriver` 用路径统一本地流。
-uBI2Uvo7jLUmrPNFyAV6ag `uds_bind`：创建并绑定监听句柄，直接由驱动持有。
-uG2DhvEo-0lYRtuDnvfO4w `uds_listen` / `uds_accept_unbound` / `uds_connect`。
-lD5eOsjyH3D0IQCtJWacrQ `uds_recv` / `uds_send` / `uds_shutdown`。
-K5WSqBIQuxNFCfXPr5WrBg `UdsHandlePassDriver`：原子随报文发送和接收原生句柄列表。
-N0xH2ZYvaCIl9-A32JNCTg `WatchDriver` 与 `MountWatchDriver` 将系统监控与卷挂载变动并入同一事件循环。
-NNKw8RmZ2Jeienzll3K5pA `WatchDriver`：`dir_watch_open`/`dir_watch_next`/`dir_watch_close`、`proc_wait_exit` 与 `raw_fd_wait`。
--vclcArIxYBAtlabddCzSw `MountWatchDriver`：`mount_watch_open`/`mount_watch_next`/`mount_watch_close` 与 `mount_list`（`Mounted`/`Unmounted`/`Remounted`/`Overflow`）。
-xJM6Whx2h-gAJqI48V9-LA `diff_mount_li`：合并两份按挂载点排序的快照，追加/移除/重挂载各一条事件；容量变化不算重挂载。
-Zm1kcPZRVd7b4MZpjdGjyw `diff_mount_snapshot`：在一次通知后把新快照并入事件流（先补 `Overflow`，再与新基线做差分），供各平台挂载监听复用。
-Wbd0uejPoRNgRDRBrbUbrg `ProcSpawnDriver` 与 `TtyDriver` 提供跨平台进程派生与终端模式契约，其中 `ProcSignal` 涵盖 `Interrupt`、`Terminate`、`Kill`、`Suspend` 与 `Resume`。
-s40ILANIDJ6Pa3RKNsc3hg `FsDriver` 在 `IoDriver` 之上提供文件与目录操作。
-I1LsiD8r05sDvolLLsYJ8Q 无缓冲打开由 `Cap::direct_io` 表示；为真时调用方才尝试 `OpenOpt::direct`，具体设备仍可能拒绝。
-BK9axip6ICW94L2XB_-a_g `file_open` / `file_read_at` / `file_write_at` / `file_sync` / `file_set_len` / `file_alloc` / `file_advise` / `file_stat`。
-8GRjfIAgtqKSIIpJABojhg `file_close`：消费句柄，关闭后再使用是编译错误。
-Vg1pqNuzsXJ1R6rsJkb7bQ `file_drop`：同步析构契约，默认直接丢弃句柄。`File` 析构时经它在调用线程零分配释放，与 `file_close` 构成双轨；后端可覆写以同步归还描述符与锁状态。
-uWz9HOUgieTBNItuw2HlPw `fs_stat` / `fs_mkdir` / `fs_mkdir_all` / `fs_unlink` / `fs_rmdir` / `fs_rename` / `fs_sync_dir` / `fs_read_dir`。
-pb0Rzq6NCpL5J6VpyefV0A `OpenOpt` 描述打开选项：`read`、`write`、`create`、`create_new`、`truncate`、`append`、`direct`、`no_cache` 与 `mode`，默认不请求任何权限，`mode` 默认 `0o666`。后端无法满足 `direct` 时打开失败，不会静默缓冲；`no_cache` 可被忽略。
-F9KE4fUOevhX4yXA8o7qcg `SyncMode` 为 `Data`、`Barrier` 与 `Full`，后者最强，设备更弱时执行可得的最强刷新并报告成功。`Advise` 为 `DontNeed`、`Sequential` 与 `Random`。
-SC0Z5rhfwsLxMV7Wxm0ttA `FileStat` 含 `size`、`is_file`、`is_dir` 与 `mtime_ns`，修改时间为有符号纳秒，可能早于纪元。`DirEntry` 含 `name`、`is_file` 与 `is_dir`，`name_str` 在名字非 UTF-8 时返回 `None`。
-yrBfPDlKwimlYPP_4yxFqA `AsDriverFile<D>` 暴露 `driver` 与 `driver_file`。`SendFileDriver` 同时要求 `TcpDriver` 与 `FsDriver`，`send_file_raw` 把文件区间送到流句柄，返回传输字节数。
-w0OlPlVlKKGaBq502jEqdA # 流特征与调度钩子
-v8qnGpM4ijPO19d5IzVjPg 流特征只租借所有权，返回的 future 均不带 `Send` 约束，`use<..>` 精确捕获借用，因此包装类型可以跨 `.await` 持有 `&mut`。
-3_hZaqLTPEXrLwiVtBRo6A `AsyncReadRent` 顺序读入自有缓冲区。
-W-OVlYdpCC0LlqzYbRuV_g `read`：成功时 `Ok(n)` 落在 `0..=buf_cap()`，缓冲区以这 `n` 字节为已初始化前缀；`Ok(0)` 表示输入结束或未提供容量。
-hr9ZF6niqE7lx3gU-lQBLA `read_vec`：跨元素按顺序写入，等价于对拼接后的缓冲执行一次 `read`。
-zIBYlg0kKdUu7LfIBch1Ag `&mut T` 自动转发。
-kqTiYKuHFbOGbEPDDMxgBw `AsyncWriteRent` 从自有缓冲区顺序写出。
-9snLEDr-5dKpVM6Q1PFgJw `write`：一次调用至多一次提交，短计数正常；`Ok(0)` 表示缓冲区为空或接收端不再接受。
-V-bli3XOVuJtYcki12083Q `write_vec`、`flush`、`shutdown`。
-zIBYlg0kKdUu7LfIBch1Ag `&mut T` 自动转发。
-gECT16seX9JvsvlF1TNyLw `AsyncReadAtRent` 以 `&self` 在偏移处读取，不推进文件游标；`&T` 与 `&mut T` 均转发。
-tKPA1rFsXr0ICYIVsWuTIw `AsyncWriteAtRent` 以 `&self` 在偏移处写入，允许对同一句柄的不相交区段并发写入；`&T` 与 `&mut T` 均转发。
-CeQ2I75V5dJf0Nq-GKghrQ `AsyncReadManaged` 借出只读窗口，避免逐字节复制。
-yjKTvJBP8qXsJorGeQ3Jlg `fill_buf`：返回立即可读的窗口，空窗口表示输入结束，借用期间流不可再动。
-LHtAA64t-14kMyff1_v12g `consume`：从上一个窗口头部退役 `amt` 字节；不得超过该窗口长度，实现可以截断或恐慌。
-zIBYlg0kKdUu7LfIBch1Ag `&mut T` 自动转发。
-RH-SMraXG5yu-NPxeXcS_A `AsyncReadable` 允许流在空闲等待阶段不锁定或分配接收缓冲，直至可读信号就绪。
-M7W6JYwv2W8hnRd6yKHU_A `has_buffered_read`：指示流自身接收窗内是否仍有尚未消费的明文/字节。
-ZQBikVduthgiD_JdeIESaw `readable`：等待直到流变为可读、对端关闭或出错；仅等待就绪通知，不消费数据。
-8UL3gEhWuPGkWxz6KS_cWw `LocalSpawn` 在所属核排队一个装箱任务，任务不带 `Send`，可捕获 `Rc` 与 `RefCell` 等单线程状态；`&T` 与 `Rc<T>` 转发。
-eyKYeeJJ_751hmSWAV0mGA `Clock` 从所属核读取单调纳秒，原点任意，只可与同一时钟的读数比较；`&T` 与 `Rc<T>` 转发。
-MR8z8m95y6-ntJRwYQnpcQ `ReclaimHook` 订阅循环的低频空闲回收，`on_reclaim` 接收 `now_ns` 并由钩子决定释放多少状态；`has_reclaim` 报告是否仍有内存可释放，`is_alive` 供弱适配器在属主已析构时返回 `false`，循环据此决定是否继续安排回收期限；方法取 `&self`，可直接以 `Rc<dyn ReclaimHook>` 注册；`&T` 与 `Rc<T>` 转发。
-aQnLA3B17j-mzK-KJDayZA # 错误与结果
-1-G6MAeQ65TztWWhnPhmCw `BufResult<T, B>` 是 `(IoResult<T>, B)`，其中 `IoResult<T> = Result<T, IoError>`；即使失败也把缓冲区一起归还，可直接 `let (res, buf)` 解构。
-9DZxlPv3zzIkSm3eFe-7XA `ErrorKind` 是系统失败的便携分类，判别式固定为 `repr(u8)`，与 `IoError` 一起构成 ABI。它覆盖运行时实际处理的稳定标准库分类，另有 hio 补充的 `DirectoryNotEmpty`、`HostUnreachable` 与 `NetworkUnreachable`；启用 `std` 后可经 `from_std` / `to_std` 双向映射。
-o_kUfA633_tLZKo0VDnUWA `IoError` 固定八个字节：一字节 `ErrorKind` 分类加原始系统码，不分配。`new` 不带系统码，`from_os` 保留原始码，`closed`、`would_block`、`invalid_input` 是常用构造；`kind` 与 `raw_os_error` 读回分类与代码，`Display` 输出静态英文描述，启用 `std` 时与 `io::Error` 双向转换。
-uzD5j3xUJrhSkrYhwZVaDg `assert_size!` 在编译期固定字节尺寸：`assert_size!(T, 64)` 精确等于 64，`assert_size!(T <= 24)` 只禁止超过 24。
-i1f7r6qt1p73AkZ9OYYWTg `assert_align!` 在编译期固定对齐：`assert_align!(T, 64)` 要求对齐恰为 64 字节。
-@README.md/en/O6N7z26pGCbnA5fE2666TQ
-gf3Q8EYqJRSfNfI_-7HaMg # hio_trait
-hY4VTl_j87igq5d8fWLwzA Pure contract layer of the hio runtime, covering buffer handoff, scatter-gather, data batch submission handling, hardware topology, cross-core wake-up, and platform, protocol, and file-driver interfaces.
-WEW44bqr0HdKQ24yFLu_6Q During in-flight completion-type system calls the buffer must still be held, so `IoBuf` splits it into an owner token plus the address and length the kernel needs; the token restores the buffer once the call returns.
-5XO9eLBRB0fuAe8QiNK43Q Same-layout tokens rewrite the original heap buffer in place, producing no extra allocation on split or restore; when token and element layouts differ, a separate token table is used instead, and already-emitted elements are restored on unfold.
-_80e2-l1a72VuFQgP6SQvA # Core Features
-bfynCJkmgZBewzu2sZKTlg Zero external dependencies: no crate is pulled in beyond `core` and `alloc`; errors and diagnostics are hand-written and transparently forwarded to upper layers.
-mkszyBfiwPnEeQ42dWp0fg Zero extra allocation for a single buffer: decomposition of `Vec<u8>`, `Box<[u8]>`, `Box<[u8; N]>`, `String`, and custom fixed-length frames transfers ownership only.
-phulqhYZATJlL3uNXlq8gg In-place container rewrite: `Vec<B>` and `Box<[B]>` are rewritten in the original heap buffer when token and element layouts match; a separate token table is allocated only on layout mismatch. A panic mid-decomposition restores already-emitted tokens without leaking elements.
-KaBrO2CZWeNzsUxKvqejBw Platform-agnostic interfaces: probing, core pinning, and wake-up are implemented by each system backend; only the raw error code for handle close takes a unix/windows value — all other platforms return 0.
-TjKHQ4avfhYruffbBLdkow Single-path export: all public types are imported directly from the crate root, e.g. `hio_trait::UdpBatch`.
-jN53qj6vMo6qe7AZq4XTow Compile-time layout assertions: `assert_size!` and `assert_align!` pin the byte size and alignment of critical structs.
-BEUGMrnSzw_xkkeBnQSfpA Auxiliary drain hook: `AuxDrain` lets the readiness loop drain ancillary work (pools, timers, etc.) on sleep and wake; `release` is a no-op by default.
-YgDKvAyB0PjVUnh3jAhdyA Active watermark: `EwmaWatermark` uses an integer exponential weighted moving average to produce a reclaim target; the paged slab and buffer pool share the same smoothing and peak-handling logic.
-9rvOjJLyOaHcB7LlzvKwhw Two-level bitmap: `BitDir` inlines the first 64 bits and places the rest in overflow and summary words; `lowest` locates the lowest free bit in a single `trailing_zeros` call.
-BXoO_HU2cZBOVow1rNM8zA # Usage and Interfaces
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-ghnAu--6o2k-w8ZlqcKdCw use std::slice::from_raw_parts;
-s95J_STkQzZwwOnbv2oQoA use hio_trait::{IoBuf, IoSliceRaw, IoVecBuf};
-53yoarXKcgMFjPUtlkeeYw fn main() {
-RrYpKPHFMObR0ImfrH3EHA // Read side: the kernel receives the address; the token keeps the owner alive.
-bLKb0kCxD7KLWYRZfwCAtw let text = String::from("hello");
-99N0qsVffC0un9mXLytDZw let (raw, head, len) = text.into_raw();
-yLmSRfDsclsbMQY-dF5aZQ // SAFETY: `head` covers the `len` initialized bytes held by `raw`.
-44zCenW5WlZBcO-RATLlxQ let seen = unsafe { from_raw_parts(head, len) };
-q6qCbhBwfakX3iZyDD_mFw assert_eq!(seen, b"hello");
-JGayX2TnH5g8xEeI3iZhVw // SAFETY: `raw` comes from the corresponding `into_raw` call on a `String`.
-rHrEuAh4PUJUsh0e4jFvIA let text = unsafe { <String as IoBuf>::from_raw(raw) };
-JSaqvrg1n6yCsrGq1IJVWg assert_eq!(text, "hello");
-uoFeLIp4n-IgiO7LgKV21A // Scatter-gather: each buffer maps to one iovec entry; the token stays on the stack.
-TlAe-XuRROjAhZVBFx9mLQ let buf_li = [b"GET ".to_vec(), b"/index HTTP/1.1\r\n\r\n".to_vec()];
-QGnUn0fXHQBtdjtkVXgp6g let mut dst_li = [IoSliceRaw::EMPTY; 2];
-3FjgkcXDSpjo2oVKpD2W1Q let (raw, wrote) = buf_li.into_raw_vec(&mut dst_li);
-95ZqVNIrj5m3MZqXLC2Opg assert_eq!(wrote, 2);
-NdqAvTCx98Fq1TiJs6bNoA // SAFETY: For the lifetime of `raw`'s element allocation, every entry remains valid.
-1Ko8YFPiO-UFR_ZGmFU_nw let first = unsafe { from_raw_parts(dst_li[0].ptr, dst_li[0].len) };
-4Vnl00fnhVQMAZGfLCAA2Q assert_eq!(first, b"GET ");
-ewp_rQbR4NF8tTUKu1AVDA // SAFETY: `raw` comes from the corresponding `into_raw_vec` call.
-S8cflXVAHYSCTQbeTX7I_Q let _buf_li = unsafe { <[Vec<u8>; 2] as IoVecBuf>::from_raw(raw) };
-j9puHgaNvpb1sY_XsgqlVw ```
-BO1Q7LbJcbSFw6LykMEZJw For a full demo, see [examples/raw_round_trip.rs](https://atomgit.com/net3/hio/blob/main/trait/examples/raw_round_trip.rs).
-chuYXfB1PfdE_QTkVw4REw # Interfaces
-FFOxCCPp4KiGTj4JgnLPLw Buffer, scatter-gather, and batch traits are all `unsafe`: implementors must guarantee that addresses remain stable for the borrow's lifetime and that tokens fully own the allocation.
-ncPHvnb_R28zb74UNnEODQ # Buffer Handoff
-qhDW_1wAT5ruux3UksBjyQ `IoBuf` read-only buffer.
-GFOUab_HpvacNrn_pSlDPw `as_init`: the initialized prefix.
-oO_T8wM1LcGqG0izJjP5IA `buf_ptr` / `buf_len` / `is_empty`: the prefix's address, length, and emptiness check.
-BSWhV-ebEmSHi2-UYpheWQ `into_raw`: split into an owner token, address, and length.
-P02zmfNF-Zij8hWJO-H1ow `from_raw`: restore the buffer from a token, accepting tokens from both the read and write decomposition paths.
-rGGfpJf7jGNk0nDisz5J1w `IoBufMut` mutable buffer, inheriting `IoBuf` and `SetLen`.
-mPsPOKMqKLlCFdvxRzpK9w `as_uninit`: an uninitialized view over the full capacity.
-RtICLHVQ81g4Ts8UiIvtYw `buf_mut_ptr` / `buf_cap`: writable address and total capacity.
-qksxQo_rD30Iqfe6ibDajw `into_raw_mut`: split into a token, writable address, and full capacity.
-Y5-U9eEyx-31kJE_ZefrVw `SetLen` adjusts the visible initialized length.
-UD972eJ62K5nCmsJuH8Dhw `set_len`: the new length must not exceed capacity, and all bytes below it must be initialized; a buffer with no remaining capacity keeps its full span visible.
-xASrL6G3vzFg0GDbNezYCw `IoBuf` is implemented for `Vec<u8>`, `Box<[u8]>`, `Box<[u8; N]>`, `String`, `&'static [u8]`, and `&'static str`; `IoBufMut` and `SetLen` are implemented only for the first three.
-lkmyuRAu1gWaOaE2f7aOFg # Scatter-Gather
-1abC7zmJwHzV18SDaNOqLw `IoSliceRaw` and `IoSliceMutRaw` are `#[repr(C)]` entries mirroring `iovec`, each providing an empty-entry constant `EMPTY`; `WSABUF` has a different layout and requires field-by-field conversion.
-d6A8pqs8jzoJ1aLfQULv_g `IoVecBuf` read-only buffer vector.
-Uyym1tSdKG1-gJgIQHfDfA `vec_len` / `total_len`: element count and the sum of initialized lengths.
-g-8xOJd-KjwXVlXpitzwPA `into_raw_vec`: writes `min(vec_len, dst_li.len())` entries and returns the count written.
-1pNksIN6OW9lXo4Pyd7w5w `from_raw`: restore the container from tokens.
-4tGPk-hlE2x1jxASwMOyJg `IoVecBufMut` mutable buffer vector.
-zpsbICuT4K94-a_Yy2_qmg `vec_len` / `total_cap`: element count and the sum of capacities.
-fVxc-ZS6Fjf8oKU74Z41KQ `into_raw_mut_vec`: writes `min(vec_len, dst_li.len())` mutable entries.
-1pNksIN6OW9lXo4Pyd7w5w `from_raw`: restore the container from tokens.
-k46rsmfFAH-n8dxg6QH9fg `set_vec_len`: distribute the total length in order; remaining elements are zeroed.
-_uNZ5Ho2mX7HG3nFjLScaQ `[B; N]` places tokens on the stack; `Vec<B>` and `Box<[B]>` are rewritten in place when token and element layouts match, otherwise a separate token table is allocated.
-ENC4AxDEkLDP3ygJbwsG8Q # Datagram Batch Processing
-kcCxrcf6OWilmnyGdIuB8A `UdpBatch` a batch of datagrams sent in a single call.
-m1SSOK_yzpeUhdaLyj__2Q `batch_len` / `batch_cap`: current datagram count and maximum slot count.
-on2Q9ruQ8SMndcU4eGwg-A `into_raw_batch`: writes payload entries and destination addresses simultaneously; the number written is the minimum of `batch_len`, the payload table, and the address table.
-eem0YyALbf55NdGGoC1S_Q `from_raw_batch`: restore the batch from tokens.
-1M5-wj2HoU-DjvFsNbF8pQ `UdpBatchMut` a batch of datagrams received in a single call.
-UdCDLhExoUmNyU62Y5f04w `batch_len` / `batch_cap`: slot count and maximum slot count.
-F-8xWVdSi4AQqPMoOZamAg `into_raw_mut_batch`: writes mutable payload entries.
-Qs33E5IjY205GUqi6HwF2g `from_raw_mut_batch`: restore the batch from tokens.
-VDNMgTa1RCvLI616Jq4XdA `set_batch_len`: apply metadata in order; unreported trailing slots are zeroed, and `batch_len` is unchanged.
-Vg_hHZkPlAcnDt6mmp_lRg `UdpPktMeta` completion metadata for a single datagram.
-BVBcvDCzQMJXv4-DvmWHhA `addr`: the source address on receive or the destination address on send.
-bPpM_IYxAodHVkfxnOeeWw `len`: payload length.
-WJzfEQSJLKWQmcdeL5rXQQ `gso_seg`: the per-segment byte size reported by receive-side offload, not a segment count.
--izppJ37eacT2oOfs83M9g `ecn`: the Explicit Congestion Notification bit of the datagram.
-6nENKPeajzOY5_Owx65hPg `truncated`: whether the kernel truncated the datagram to the receive buffer; backends that cannot observe truncation keep it `false`.
-8ToBuDc5exSGrZoWFYfctg # Hardware Topology and Core Pinning
-4YwiaFBEzGsqeF8QigNA6w `Topology` describes the logical cores available to a process and selects pinning targets per a placement strategy.
-2nREOmIgxJjnRnzOeJPcig `probe`: detect the local topology.
-sBS2WjY7TSPSALyfB26CZg `allowed_cpu_li`: the subset of cores the process may run on, already reflecting container `cpuset` and `taskset` restrictions.
-WF2uw4TfWbJl6PKLNDXyFg `select_core_li`: select up to `cnt` cores per `Placement`; returns an empty list when `cnt` is 0 or the available set is empty.
-Ormqxd4g6KwPzNVVnYXcEw `pin_current` / `pin_verify`: pin the current thread to a specified core and read back to verify.
-7FSF6tDDihix-qBAlp5Bxg `Placement` defaults to `PerfCoreFirst`: first take all performance-core primary threads, then efficiency-core primary threads, then fill in the SMT siblings of both classes. `Auto` fills physical cores first then sibling cores, without distinguishing big from little. `PinList` preserves caller order, drops IDs outside the available set, and keeps only the first occurrence of duplicates.
-XHhP0wsH1fI56SVEgaSESQ `CpuInfo` records `id`, `kind` (`Perf` / `Eff`), `numa`, and `smt_group`; threads on the same physical core share the same `smt_group`. `CoreId` and `NumaId` are the corresponding identifier types.
-dlyZ0OQyTVxAwiHaLisIyA # Hardware adaptive tiers
-RmFiHP_rQ4vpUSS1giaRNg `HardwareProfile` is a tuning policy over pure `Copy` data: `Cap` states what the backend can do; the tier states how this run intends to use it. `derive` computes every field from an allowed-core snapshot and the base page and preset in `ProfileEnv`, holds no `Vec`, and always falls back to conservative values on failure; low-power and cgroup quotas are applied by the runtime builder to override explicit polling requests.
-8L8uWWnh4f-bYbAxqzojDQ Page and alignment: `page_byte = max(4096, env base page)`, `io_align = max(4096, page_byte)`.
-YgPWEs5TXtVjIqUvIXw4EA Cores and NUMA: counts performance cores, efficiency cores, and distinct NUMA nodes; both deduplication counts use stack-allocated bitmaps and allocate no heap memory; the allowed set is treated as having hyperthreading when it contains SMT siblings of the same physical core.
-jS5-iSqEm_IND8alLIh-tA Blocking pool: the cap is 1 when allowed cores ≤ 2; otherwise `clamp(max(1, perf_core_count), 1, min(16, allowed_core_count))`; idle timeout rises to 30 s when allowed cores ≥ 32, otherwise 10 s.
-lBGz2yVj3XX9VF1Lg_8C-Q Backoff: `yield_limit = 5` when allowed cores ≤ 16, otherwise 1; hyperthreading does not affect this depth; `spin_limit = 6`.
-jvPqVflyEWJOf93SacoanQ Ring depth: `sq_cap = clamp(next_pow2(max(1, allowed_core_count) * 32), 64, 4096)`, `cq_mult = 2`.
-824pdurQOrVTBIk7d6Uypg Presets: `Balanced` keeps `Interrupt`; `Latency` keeps `Interrupt` and only shortens the timer-wheel tick and tightens the in-flight budget, since both kernel SQPOLL and userspace busy-polling are slower on request/response loops (issue 209); `LowMemory` lowers ring depth, blocking-pool cap, and in-flight budget; `Throughput` raises ring depth, fair share, and in-flight budget. Low-power always forces `Interrupt` and disables NAPI.
-MsvXfiv8R5CU7p_kqgjIRQ `PlacePolicy` is an allocation-free policy value; `to_placement` converts it into a `Placement` that contains `Vec`s. `to_driver_cfg` writes ring depth and wait policy into `DriverCfg`, preserving the descriptor and batching choices therein.
-nFOSAmNbsR7FUYRZ6JMCfg # Cross-Core Wakeup and Drop Tickets
-3Xcb1qdsU5B9truiuGVMPw Each core exclusively owns its `!Send` task state; other cores and external threads cannot free it. `DropTicket` sends only the pointer and its dealloc function back to the creating core, where that core's thread executes it.
-fML_mjpVVlW-05PX2M7i8w `RemoteWake`: `wake` interrupts the target core's event loop; `wake_from_core` forwards to `wake` by default, but a backend may specialize a direct-send path.
-Dwg8hmihuqLFRHLom2o5uA `DropReturn::send_ticket`: the producer sends the ticket back to the target core; on failure the ticket is retrieved, allowing a retry or deferral until the owning core is reachable.
-0NiqlfIkSFZKKoXnw7R7WA `WakeSink`: the ticket queue on the target-core side; `drop_return` retrieves the producer handle, `drain_ticket_li` executes tickets one by one and returns the count, `has_pending` tells the main loop whether draining is needed. A closure must either execute or retain each ticket—dropping one leaks the allocation it guards.
-ZjGHqF659oah81G4anGrlA `DropTicket`: an unsafe `new` wrapping a pointer and its dealloc function; `exec_on_owner` executes on the owning core. Neither `Copy` nor `Drop`, so a ticket cannot be executed twice—dropping it is an explicit leak rather than a silent free on the wrong thread.
-GiWc4SHzR5MdeInzr85-qg # Platform and Common Networking
-9Tn1zOOEaGDiW_eJfwJhmw `Platform` selects a backend once, associating `Topo`, `Wake`, and `Driver`.
-JioJ__L69SZl2jywfdbsOw `probe_topo`: detect hardware topology.
-19vJ_b938mDTal5DQG_XjQ `new_driver`: create an event-loop driver and wake handle per `DriverCfg`; the driver is returned as an `Rc` and remains on the thread that created it.
-PS4xWRKSvD6WqPCB7SwrcA `IoDriver` is driven by a single-core thread.
-yV6sWWi0lrhFSwkEIpHPVQ `CAP` / `cap`: `Cap` statically describes the backend's loop family and optional capabilities, including `direct_io`, `fixed_fd`, `fixed_buf`, `zc_send`, `udp_gso`, `udp_gro`, `ktls`, `send_file`, `uds_pass`, `shm`, `watch`, `mount_watch`, `proc_spawn`, `tty`, `sqpoll`, `iopoll`, `napi`, and the signal set `signal`. `CAP` is the compile-time promise; `cap()` is the effective value after runtime probing.
-4RNCO1ZMbiL0oOZxh8kRvQ `has_dirty_reclaim`: dynamic state indicating whether dirty caches or pooled buffers are currently held; it is not a static `Cap` — even when the backend supports reclamation, it returns `false` once all caches are clean.
-TmsBUloNb9qAnXW--YojHg `flush_submit`: submit queued operations, returning the count handed to the kernel; how many are submitted per round is governed by `submit_all`.
-BoSwILGxKCWGIxzxXaT_pg `submit_wait`: submit then wait for completion; `None` waits until completion, wakeup, or signal, while `Some` bounds the wait duration.
-oR9VqnJvmujpdEjdEa9DqA `reclaim_idle`: an idle-reclaim hook called roughly once per second; defaults to a no-op.
-vYKZqaJnE8TAY92JwSkqOw `local_wake`: obtain the wake handle for this loop.
-LlOn9bTvdKCevZKKQTNe7g `DriverCfg` describes ring capacity; common across backends.
-7Fc6Cgyh8KNPMSL6YBx-Qg Defaults: `sq_cap` = 256, `cq_mult` = 2, `fixed_fd_cap` = 0, `submit_all` = `true`, `inline_open` and `inline_probe` = `true`, `setup_tier` = `Auto`, `poll_mode` = `Interrupt`, `napi` = `false`.
-lnwIlPPBaE5NknhItdJ4rA `cq_mult` is the completion-queue-to-submission-queue ratio; values above 1 absorb completions arriving while the loop is busy.
-F55ezexD0J4v6lEVuDnrGw When `fixed_fd_cap` is 0, fixed descriptor registration is disabled and the backend falls back to per-operation descriptor submission.
-ASvo0en4Sf52-_lqW5n3kQ When `submit_all` is true, all queued operations are submitted each round; otherwise they are submitted in batches.
-hwH15bmvBirLbbGBsPviOQ `inline_open` / `inline_probe` allow the backend to perform local opens and small-buffer transfers on the submitting thread; disable when every open or transfer must be individually cancellable.
-xb4Ft1XUJ1dwPje-mNwwtw `setup_tier` selects the `io_uring` setup tier; `fallback_li` is a `const fn` that yields a high-to-low fallback chain.
-LU8Kdi7WUY9-pbBd6cfKig `poll_mode` is `Interrupt`, `BusyPoll { us }`, `SqPoll { idle_us }`, or `IoPoll`; `napi` and `net_busy_poll_us` control network busy-polling.
-z1t5tNcA8Q80Lh9yOzMwbg `validate` rejects zero capacity, zero poll budget, and conflicting combinations such as `IoPoll` with NAPI, before any ring allocation.
-PY8zlYezstYUh8oWXZ-MFQ `NetDriver` adds only handle and buffer-pool contracts on top of `IoDriver`.
-MZyetM9eD4Iq5eXjwgoIRw Associated types: `UnboundSock` (movable across threads), driver-held `Sock` and `BufPool`, and `ManagedBuf` taken from the pool.
-cYsm8x_5rlnwCVF3DgosjQ `sock_open` / `sock_adopt`: the former opens and configures an unregistered handle on the driver's thread, returning an `UnboundSock` that can move across threads; the latter takes over on the target core's thread, each handle adopted exactly once.
-3D0HJGL_J8GDfkh4xGJnFA `sock_from_std_tcp` / `sock_from_std_udp`: take over already-connected or already-bound standard-library handles without reopening descriptors.
-Bz4nrW5j-NlCI66Q833ctA `buf_pool_new`: create a buffer pool of `buf_cap` buffers, each `buf_len` bytes.
-rgqOkI2uoBE43oM28eosvA `buf_acquire`: pulls a managed buffer from the pool; the default returns unsupported, and backends override as needed so callers can fall back to their own buffers.
-gWSOuv3HE1he3_87NbeknA `sock_close`: close the handle, completing after the kernel releases the descriptor.
-O5ZodpnO6b2HN6k2ujZrMQ `sock_drop`: synchronous destructor contract, by default directly drops the handle. Upper-level destructors use it to free on the calling thread with zero allocation, without queuing tasks and without requiring the event loop to be running; backends may override to immediately return the registry entry or ready slot.
-D8tVP8c5nWil61BBQxgu2Q `Domain` is `V4` / `V6`, with `from_addr` deriving the family from the address. `SockType` is `Stream` / `Dgram`. `SockCfg` describes open-time options: `reuse_addr`, `reuse_port`, `nodelay`, `snd_buf`, `rcv_buf`, and `v6_only`; all default to off or `None`, leaving it to the system.
-Qz8VLAwJgXoU2l0kGAOaTg # Orthogonal Protocol and File Drivers
-E3Xj8J8ctNeE_3BMGCFdpA `TcpDriver` provides byte-stream operations on top of `NetDriver`.
-rme9iwvGwjOLq1mpUvjbGw `tcp_bind` / `tcp_listen` / `tcp_local_addr` / `tcp_peer_addr` / `tcp_set_nodelay`.
-O52LAyU2YVfKzeVULSy02w `tcp_accept_unbound`: return an unregistered handle and the peer address; the handle is later adopted via `sock_adopt`.
-7gjXl2L3VYVZDEQsG5zhsg `tcp_connect` / `tcp_connect_with`: the latter can carry the first payload segment inside the handshake; backends that cannot do so send it after the connection completes.
-wLe515_KAQ1Z3UvHq3MazQ `tcp_recv` / `tcp_recv_vec` / `tcp_recv_managed`: the last one retrieves a `ManagedBuf` directly from the pool instead of returning a byte count.
-2CfuxWURXSvkDaUYANssXQ `tcp_send` / `tcp_send_vec` / `tcp_send_zc`: falls back to a regular send when zero-copy is unavailable; returns the byte count handed to the kernel, with no guarantee that no copy occurred.
-QzOQ1jR98nEusoN2w_HMqA `tcp_shutdown`: half-close or full-close per `Shutdown`.
-N2WMbU0jyqjDjBrO4Y5LiQ `AsDriverSock<D>` exposes the driver and handle from a socket wrapper: `driver` returns `&Rc<D>`, `driver_sock` returns `&D::Sock`.
-TA-WwyOGZAYNmRZbXSmgMQ `KtlsKey` stores kernel TLS offload key material: `version`, `cipher`, `key`, `key_len`, `iv`, `iv_len`, `salt`, and `seq`; `key_slice` / `iv_slice` return only the valid bytes; `Debug` redacts the key; deallocation zeroes via volatile writes. `KtlsVersion` is `Tls12` / `Tls13`, `KtlsCipher` is `Aes128Gcm` / `Aes256Gcm` / `Chacha20Poly1305`.
-EkqDsSBiFwVZiPfzr_YK3Q `AsKtlsFd` provides optional offload: `ktls_supported` returns `false` by default, `ktls_raw_fd` returns `None`, and `install_ktls` returns unsupported; `&T` and `&mut T` forward automatically.
-xCwKVpe6-WmdcFwia1-anA `UdpDriver` provides both async and non-blocking paths.
-NJsuudkssNEeG1NQlUvY8A `udp_bind` / `udp_connect` / `udp_local_addr`; once connected, cheaper connected-datagram calls become available.
-BqBjdjNGcE2cnMccxASluA `set_gro` / `gso_max_seg` / `set_tos_ecn`: backends may accept and ignore; `gso_max_seg` is the per-segment payload byte count, where 1 means unavailable.
-1-87cpZGJWz4XntfqPnN3w `udp_recv_from` / `udp_send_to`: a single datagram.
-VAjZ1DcPicLgbPScO4INVA `udp_recv_meta_from`: a single datagram with its source address, offloaded segment length, and ECN bits; backends with no ancillary data report zeros.
-kEmk953mSrsYtDuuZqU7Ng `udp_recv_managed_from`: pulls a block from the pool to receive one datagram, returning metadata and the pooled buffer; the default uses the grab-block-plus-single-shot path, and `io_uring` overrides with kernel multishot.
-TJMfChI6iPL0KJIED8Nguw `udp_send_connected` / `try_send_connected`: connected sockets omit the destination address; the default returns unsupported, and backends override as needed.
-CDyr-xUALDtXtH9RSiR6SQ `udp_recv_batch` / `udp_send_batch`: returns the number of datagrams, not bytes. If any in-use slot in a receive batch has zero capacity, the entire batch is rejected, no system call is issued, and queued datagrams are not consumed.
-4YiJbZJAHlYtkRcYwTHuAQ `udp_send_gso`: split into consecutive segments of `seg_size`; returns total payload bytes, not segment count.
-r-J-ook1oLjchsRHCbmoOg `try_recv_from` / `try_send_to` / `try_recv_batch` / `try_send_batch` / `try_send_gso`: attempt once; only `WouldBlock` or `EAGAIN` yields `None`.
-rATHD6jL61kN78rbSX5zPQ `UdsDriver` unifies local streams via paths.
-uBI2Uvo7jLUmrPNFyAV6ag `uds_bind`: create and bind a listening handle, held directly by the driver.
-uG2DhvEo-0lYRtuDnvfO4w `uds_listen` / `uds_accept_unbound` / `uds_connect`.
-lD5eOsjyH3D0IQCtJWacrQ `uds_recv` / `uds_send` / `uds_shutdown`.
-K5WSqBIQuxNFCfXPr5WrBg `UdsHandlePassDriver`: Atomically sends and receives native handle lists with messages.
-N0xH2ZYvaCIl9-A32JNCTg `WatchDriver` and `MountWatchDriver` consolidate system monitoring and volume mount changes into a single event loop.
-NNKw8RmZ2Jeienzll3K5pA `WatchDriver`: `dir_watch_open`/`dir_watch_next`/`dir_watch_close`, `proc_wait_exit`, and `raw_fd_wait`.
--vclcArIxYBAtlabddCzSw `MountWatchDriver`: `mount_watch_open`/`mount_watch_next`/`mount_watch_close` and `mount_list` (`Mounted`/`Unmounted`/`Remounted`/`Overflow`).
-xJM6Whx2h-gAJqI48V9-LA `diff_mount_li`: merges two mount-point-sorted snapshots, emitting one event each for add, remove, and remount; capacity changes do not count as remounts.
-Zm1kcPZRVd7b4MZpjdGjyw `diff_mount_snapshot`: After a notification, merge the new snapshot into the event stream (first backfill `Overflow`, then diff against the new baseline), for reuse by mount listeners across platforms.
-Wbd0uejPoRNgRDRBrbUbrg `ProcSpawnDriver` and `TtyDriver` provide cross-platform process spawning and terminal mode contracts, where `ProcSignal` covers `Interrupt`, `Terminate`, `Kill`, `Suspend`, and `Resume`.
-s40ILANIDJ6Pa3RKNsc3hg `FsDriver` provides file and directory operations on top of `IoDriver`.
-I1LsiD8r05sDvolLLsYJ8Q Unbuffered opens are indicated by `Cap::direct_io`; when true, the caller attempts `OpenOpt::direct`, and the specific device may still refuse.
-BK9axip6ICW94L2XB_-a_g `file_open` / `file_read_at` / `file_write_at` / `file_sync` / `file_set_len` / `file_alloc` / `file_advise` / `file_stat`.
-8GRjfIAgtqKSIIpJABojhg `file_close`: consumes the handle; using it after close is a compile error.
-Vg1pqNuzsXJ1R6rsJkb7bQ `file_drop`: synchronous destructor contract, by default directly drops the handle. `File` destructors use it to free on the calling thread with zero allocation, forming a dual-track with `file_close`; backends may override to synchronously return the descriptor and lock state.
-uWz9HOUgieTBNItuw2HlPw `fs_stat` / `fs_mkdir` / `fs_mkdir_all` / `fs_unlink` / `fs_rmdir` / `fs_rename` / `fs_sync_dir` / `fs_read_dir`.
-pb0Rzq6NCpL5J6VpyefV0A `OpenOpt` describes open options: `read`, `write`, `create`, `create_new`, `truncate`, `append`, `direct`, `no_cache`, and `mode`; no permissions are requested by default, and `mode` defaults to `0o666`. If the backend cannot satisfy `direct`, the open fails rather than silently buffering; `no_cache` may be ignored.
-F9KE4fUOevhX4yXA8o7qcg `SyncMode` is `Data`, `Barrier`, and `Full`; the latter is strongest—when the device supports less, the strongest available flush is performed and success is reported. `Advise` is `DontNeed`, `Sequential`, and `Random`.
-SC0Z5rhfwsLxMV7Wxm0ttA `FileStat` contains `size`, `is_file`, `is_dir`, and `mtime_ns`; the modification time is signed nanoseconds and may predate the epoch. `DirEntry` contains `name`, `is_file`, and `is_dir`; `name_str` returns `None` when the name is not valid UTF-8.
-yrBfPDlKwimlYPP_4yxFqA `AsDriverFile<D>` exposes `driver` and `driver_file`. `SendFileDriver` requires both `TcpDriver` and `FsDriver`; `send_file_raw` sends a file range to a stream handle and returns the transferred byte count.
-w0OlPlVlKKGaBq502jEqdA # Stream Traits and Scheduling Hooks
-v8qnGpM4ijPO19d5IzVjPg Stream traits only rent ownership; returned futures carry no `Send` bound, and `use<..>` captures the borrow precisely, so wrapper types can hold `&mut` across `.await`.
-3_hZaqLTPEXrLwiVtBRo6A `AsyncReadRent` reads sequentially into owned buffers.
-W-OVlYdpCC0LlqzYbRuV_g `read`: on success `Ok(n)` falls in `0..=buf_cap()`, with the buffer having those `n` bytes as its initialized prefix; `Ok(0)` means end-of-input or no capacity provided.
-hr9ZF6niqE7lx3gU-lQBLA `read_vec`: writes across elements in order, equivalent to a single `read` on the concatenated buffer.
-zIBYlg0kKdUu7LfIBch1Ag `&mut T` forwards automatically.
-kqTiYKuHFbOGbEPDDMxgBw `AsyncWriteRent` writes sequentially from owned buffers.
-9snLEDr-5dKpVM6Q1PFgJw `write`: at most one submission per call; a short count is normal. `Ok(0)` means the buffer was empty or the receiver no longer accepts data.
-V-bli3XOVuJtYcki12083Q `write_vec`, `flush`, `shutdown`.
-zIBYlg0kKdUu7LfIBch1Ag `&mut T` forwards automatically.
-gECT16seX9JvsvlF1TNyLw `AsyncReadAtRent` reads at an offset via `&self` without advancing the file cursor; both `&T` and `&mut T` forward.
-tKPA1rFsXr0ICYIVsWuTIw `AsyncWriteAtRent` writes at an offset via `&self`, allowing concurrent writes to disjoint regions of the same handle; both `&T` and `&mut T` forward.
-CeQ2I75V5dJf0Nq-GKghrQ `AsyncReadManaged` lends a read-only window, avoiding byte-by-byte copying.
-yjKTvJBP8qXsJorGeQ3Jlg `fill_buf`: returns an immediately readable window; an empty window signals end-of-input, and the stream is immobile for the borrow's duration.
-LHtAA64t-14kMyff1_v12g `consume`: retires `amt` bytes from the head of the previous window; must not exceed that window's length—implementations may truncate or panic.
-zIBYlg0kKdUu7LfIBch1Ag `&mut T` forwards automatically.
-RH-SMraXG5yu-NPxeXcS_A `AsyncReadable` lets a stream avoid locking or allocating a receive buffer during the idle-wait phase, until the readable signal is ready.
-M7W6JYwv2W8hnRd6yKHU_A `has_buffered_read`: indicates whether unconsumed plaintext/bytes remain in the stream's own receive window.
-ZQBikVduthgiD_JdeIESaw `readable`: waits until the stream becomes readable, the peer closes, or an error occurs; waits for the readiness notification only and does not consume data.
-8UL3gEhWuPGkWxz6KS_cWw `LocalSpawn` enqueues a boxed task on its owning core; the task is not `Send` and may capture single-threaded state such as `Rc` and `RefCell`; `&T` and `Rc<T>` forward.
-eyKYeeJJ_751hmSWAV0mGA `Clock` reads monotonic nanoseconds on its owning core; the epoch is arbitrary and readings are only comparable within the same clock; `&T` and `Rc<T>` forward.
-MR8z8m95y6-ntJRwYQnpcQ `ReclaimHook` subscribes to low-frequency idle reclamation in the subscription loop; `on_reclaim` receives `now_ns` and the hook decides how much state to release; `has_reclaim` reports whether any memory is still releasable, and `is_alive` lets weak adapters return `false` once the owner has been dropped, so the loop decides whether to keep scheduling reclaim deadlines; methods take `&self` and can be registered directly as `Rc<dyn ReclaimHook>`; `&T` and `Rc<T>` forward.
-aQnLA3B17j-mzK-KJDayZA # Errors and Results
-1-G6MAeQ65TztWWhnPhmCw `BufResult<T, B>` is `(IoResult<T>, B)`, where `IoResult<T> = Result<T, IoError>`; even on failure the buffer is returned alongside, so you can destructure directly with `let (res, buf)`.
-9DZxlPv3zzIkSm3eFe-7XA `ErrorKind` is a portable classification of system failures; its discriminant is fixed to `repr(u8)` and, together with `IoError`, forms the ABI. It covers the stable standard-library classifications actually handled at runtime, plus `DirectoryNotEmpty`, `HostUnreachable`, and `NetworkUnreachable` supplied by hio; with `std` enabled, bidirectional mapping is available via `from_std` / `to_std`.
-o_kUfA633_tLZKo0VDnUWA `IoError` is a fixed eight bytes: one byte for the `ErrorKind` classification plus the raw system code, with no allocation. `new` carries no system code, `from_os` preserves the raw code, and `closed`, `would_block`, and `invalid_input` are common constructors; `kind` and `raw_os_error` read back the classification and code, `Display` emits a static English description, and with `std` enabled it converts bidirectionally with `io::Error`.
-uzD5j3xUJrhSkrYhwZVaDg `assert_size!` pins a byte size at compile time: `assert_size!(T, 64)` asserts exactly 64; `assert_size!(T <= 24)` only forbids exceeding 24.
-i1f7r6qt1p73AkZ9OYYWTg `assert_align!` pins alignment at compile time: `assert_align!(T, 64)` requires alignment to be exactly 64 bytes.

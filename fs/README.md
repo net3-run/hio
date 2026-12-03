@@ -18,6 +18,8 @@ Open options are bound to a specific driver and return a `File` directly. `File`
 
 Every path parameter owns an independent lifetime. A short-lived local path can be handed directly to any operation without extending the driver's borrow.
 
+Enabled by default, `std` provides convenient APIs for `Path`/`OsString` and conversion to and from `std::io::Error`; when disabled, the crate is built with `no_std + alloc`, and paths are passed via `PathArg`. `ext` enables extended metadata, range locking, scatter-gather I/O, and link operations, while `watch` enables `FileWatch`; both require `std`.
+
 - [Performance Evaluation](#performance-evaluation)
 - [Core Features](#core-features)
 - [File Layout](#file-layout)
@@ -25,6 +27,8 @@ Every path parameter owns an independent lifetime. A short-lived local path can 
 - [API](#api)
   - [Opening](#opening)
   - [Positional Transfers and Storage Governance](#positional-transfers-and-storage-governance)
+  - [I/O Scheduling](#io-scheduling)
+  - [Extended Operations](#extended-operations)
   - [Sector Writing](#sector-writing)
   - [Pooled Streaming I/O](#pooled-streaming-io)
   - [Zero-Copy File Transfer](#zero-copy-file-transfer)
@@ -49,15 +53,15 @@ Every path parameter owns an independent lifetime. A short-lived local path can 
 
 ## Performance Evaluation
 
-hio_fs covers 5 comparable scenarios, with a geometric mean speedup of ×1.1.
+hio_fs covers 5 comparable scenarios, with a geometric mean speedup of ×1.2.
 
-![Geometric mean speedup of hio_fs over each competitor](https://x-0.kdns.fr/xGZ8EMORjWuXoCE8OeNVCritT38souMTjL5efFQp6cY)
+![Geometric mean speedup of hio_fs relative to each competitor](https://x-0.kdns.fr/-FpAnNNz5Oqh1kRI4Zd-wpgP5-a2YKVsCziXaE-01lc)
 
 | Competitor | # Scenarios | Geometric Mean Speedup |
 | --- | ---: | ---: |
-| compio | 5 | 1.1 |
-| tokio | 4 | 1 |
-| smol | 2 | 1 |
+| compio | 5 | 1.2 |
+| smol | 2 | 1.1 |
+| tokio | 3 | 1 |
 
 > A value greater than 1 indicates hio is faster.
 
@@ -77,8 +81,10 @@ hio_fs covers 5 comparable scenarios, with a geometric mean speedup of ×1.1.
 - `src/opt.rs`: the `OpenOpt` chainable builder, covering read/write, create, exclusive-create, truncate, append, direct-write, no-cache, and permission bits.
 - `src/file.rs`: `File` open, positional transfers, fill-read and drain-write, sync, truncate, reserve, advise, metadata, and close.
 - `src/op.rs`: free functions for whole-file read/write and directory management, taking a driver and a path.
+- `src/sched.rs`: `IoSched`, `IoPermit`, `IoPermitFut`, and `DEFAULT_MAX_INFLIGHT_COST`, which limit in-flight bytes by I/O class.
 - `src/buf_io/`: `DirectBufWriter`, `FlushMode`, `FileBufReader`, and `FileBufWriter`, with shared interrupt-retry and staging loops.
-- `src/watch.rs`: `FileWatch`, narrowing directory watching to a single filename.
+- `src/ext.rs`: Extended operations available with the `ext` feature, including timestamps, inodes, range locking, and hard and symbolic links.
+- `src/watch.rs`: `FileWatch`, available with the `watch` feature, narrows directory monitoring to a single filename.
 - `src/send_file.rs`: `send_file` and `send_file_fallback`.
 - `examples/fs_direct.rs`: a complete demo that writes odd-length fragments unbuffered and then reads them back through a pooled reader for verification.
 
@@ -196,11 +202,26 @@ let file = OpenOpt::new(driver)
 
 ### Positional Transfers and Storage Governance
 
-`File::read_at` and `write_at` each perform a single transfer, returning the actual byte count and the buffer. `read_exact_at` and `write_all_at` loop internally, handing each iteration only the yet-unprocessed segment to a view of the same buffer—no bytes are copied throughout.
+Each `File::read_at` and `write_at` call initiates a single transfer and returns the actual number of bytes and the buffer. `read_exact_at` and `write_all_at` loop internally, passing only the remaining unprocessed portion through a view of the same buffer on each iteration, without copying any bytes. `readv_at` and `writev_at` require the driver to implement `FsExtDriver`, accept scatter-gather buffers, and are called with `&self`; `read_to_end(off, prealloc_max)` reads from the specified offset to the end of the file.
 
 `sync_data`, `sync_barrier`, and `sync_all` map to three persistence tiers; `set_len` truncates or extends, `allocate` reserves space without extending the file length, `advise` hints at the access pattern, `stat` reads metadata, and `close` consumes the handle and waits for release; the destructor returns it synchronously via `file_drop`—neither path leaks a descriptor.
 
 `File::open` opens read-only; `File::create` opens for writing with truncation; `File::from_raw` takes over an already-open handle from the backend.
+
+### I/O Scheduling
+
+`IoSched` limits in-flight bytes by `IoClass` and `IoOpKind`. Requests that exceed the budget are suspended until completed I/O returns quota, after which they are allowed to proceed.
+
+- `new(max_inflight_cost)` and `with_default` create a scheduler; `DEFAULT_MAX_INFLIGHT_COST` is 4 MiB.
+- `acquire` returns an `IoPermitFut`; once it resolves to an `IoPermit`, the operation can begin.
+- `read_at`, `write_at`, `readv_at`, and `writev_at` perform the corresponding positioned transfers under the permit; `read_at` and `readv_at` take `&File<D>`, `writev_at` also takes `&File<D>` and requires `FsExtDriver`, while `write_at` takes `&mut File<D>`.
+- `set_share`, `share`, and `set_class_cfg` adjust the shares and cost parameters for each I/O class.
+
+### Extended Operations
+
+With `ext` enabled, `hio_fs::ext` provides `birthtime_ns`, `ino`, `try_lock_range`, `unlock_range`, `read_link`, `symlink`, `hard_link`, `set_time`, and `unsafe fn from_raw`. Range locking and link operations require `FsExtDriver`.
+
+With `watch` enabled, `FileWatch::open` takes a driver, a path, and a `WatchFilter`; `next` writes directory events into the caller-provided `Vec<DirEvent>`, and `close` releases the watch.
 
 ### Sector Writing
 

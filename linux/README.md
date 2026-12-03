@@ -47,19 +47,19 @@ Completion-based kernel requests hold buffers and descriptor state until they re
 | Feature name | Enables | New capabilities |
 | -------- | --------------------- | ---------------------------------------------------------------------------------------------- |
 | Default features | `uring`, `poll` | Both backends selectable |
-| `uring` | None | `io_uring` completion-based loop, raw ring opcode `op_code` |
+| `uring`  | `hio_uring`           | `io_uring` completion-driven loop, raw ring opcode `op_code`                                                  |
 | `poll` | `hio_epoll` | `epoll` readiness-based loop |
-| `net` | None | Shared by both backends: `UnboundSock`, `LinuxSock`, `LinuxBufPool`, `LinuxManagedBuf`; `io_uring` fixed file slot table |
-| `tcp` | `net` | `TcpDriver`; `io_uring` buffer-ring managed receive (including `ENOBUFS` refill) and `SEND_ZC`, `epoll` readiness-driven send/receive |
-| `ktls` | None | `SOL_TLS` / `TCP_ULP` key installation; when `tcp` is also enabled, `LinuxSock` implements `AsKtlsFd` |
-| `udp` | `net` | `UdpDriver`, 64-packet batch send/receive, and non-blocking burst fast path; `io_uring` additionally has GSO/GRO segmentation aggregation |
-| `uds` | `net` | `UdsDriver` implementation, asynchronous connect/send/receive over `AF_UNIX` path and abstract sockets |
-| `fs` | None | `LinuxFile`, `FsDriver` positional read/write, `O_DIRECT`, `fsync`/`fdatasync`, preallocation, and directory management |
-| `signal` | None | `SignalDriver`, `LinuxSignal`; both backends share the `sigaction` handler and wake descriptor slot |
-| `shm` | None | `ShmDriver` and `LinuxShm` |
-| `proc` | None | `ProcSpawnDriver`, `proc_spawn`, and `proc_kill` |
-| `tty` | None | `TtyDriver` and `LinuxRawGuard` |
-| `watch` | None | `WatchDriver`, directory watching, process exit waiting, and raw descriptor waiting |
+| `net`    | `hio_posix/net`, `net` for both backends | `UnboundSock`, `LinuxSock`, `LinuxBufPool`, `LinuxManagedBuf`, and `LinuxManagedBufRaw` shared by both backends; `io_uring` fixed-file slot table |
+| `tcp`    | `net`, `hio_posix/tcp`, `tcp` for both backends | `TcpDriver`; `io_uring` buffer-ring-managed packet reception (including `ENOBUFS` replenishment) and `SEND_ZC`, with `epoll` readiness-driven send/receive |
+| `ktls`   | `hio_linux_sys/ktls`  | Key installation via `SOL_TLS` / `TCP_ULP`; when `tcp` is also enabled, `LinuxSock` implements `AsKtlsFd`. With this feature enabled, `ktls_supported` reports probe results, and `install_ktls` installs TX/RX keys via `install_ktls_stream` |
+| `udp`    | `net`, `hio_posix/udp`, `udp` for both backends | `UdpDriver`, 64-packet batched send/receive, `set_ttl` / `dont_frag_ok`, and nonblocking burst fast paths; `io_uring` additionally provides GSO/GRO segmentation and aggregation |
+| `uds`    | `net`, `hio_posix/uds`, `uds` for both backends | `UdsDriver` implementation, asynchronous connection establishment and I/O for `AF_UNIX` pathname and abstract sockets                                 |
+| `fs`     | `hio_posix/fs`, `hio_linux_sys/fs`, `fs` for both backends | `LinuxFile`, `FsDriver` positional reads/writes, `O_DIRECT`, `fsync`/`fdatasync`, preallocation, and directory management  |
+| `signal` | `hio_posix/signal`, `hio_linux_sys/signal`, `signal` for both backends | `SignalDriver`, `LinuxSignal`; `sigaction` handlers and wake-up descriptor slots shared by both backends |
+| `shm`    | `hio_linux_sys/shm`, `shm` for both backends | `ShmDriver` and `LinuxShm`                                                            |
+| `proc`   | `hio_linux_sys/proc`, `proc` for both backends | `ProcSpawnDriver`, `proc_spawn`, and `proc_kill`                                          |
+| `tty`    | `hio_posix/tty`, `tty` for both backends | `TtyDriver` and `LinuxRawGuard`                                                             |
+| `watch`  | `hio_linux_sys/watch`, `watch` for both backends | `WatchDriver`, directory monitoring, waiting for process exit, waiting on raw descriptors, and `LinuxMountWatch` / `LinuxMountWatchHandle` |
 
 At least one of `uring` or `poll` is required; otherwise Linux targets fail to compile. When both `fs` and `tcp` are enabled, `LinuxDriver` additionally implements `SendFileDriver`: `io_uring` uses a pipe pool with `splice`, while `epoll` uses `sendfile`.
 
@@ -69,10 +69,10 @@ This crate retains only backend selection and the portable handle layer; the imp
 
 - `src/lib.rs`: module organization, feature gating, and public exports from the crate root.
 - `src/tune.rs`: P/E core type and energy-efficient core list, cgroup CPU quota, low-power state, and NUMA local binding detection.
-- `src/select/mod.rs`: `LinuxBackend` selection, one-time probing, and contract forwarding for `LinuxDriver` / `LinuxWake` / `LinuxPlatform` and the various handle enums.
-- `src/select/net.rs`: the `UnboundSock`, `LinuxSock`, `LinuxBufPool`, and `LinuxManagedBuf` shared by both backends, as well as `AsKtlsFd` key installation for `LinuxSock`.
+- `src/select/mod.rs`: `LinuxBackend` selection, one-time probing, and contract forwarding for `LinuxDriver` / `LinuxWake` / `LinuxPlatform` and the handle enums; declarative macros such as `forward!`, `forward_pair!`, and `forward_triple!` generate forwarding implementations by variant.
+- `src/select/net.rs`: `UnboundSock`, `LinuxSock`, `LinuxBufPool`, and `LinuxManagedBuf` / `LinuxManagedBufRaw` shared by both backends, plus key installation through `LinuxSock`'s `AsKtlsFd`.
 - `src/select/tcp.rs`, `udp.rs`, `uds.rs`, `fs.rs`, `ext.rs`, `mount.rs`: forward each driver contract to `io_uring` or `epoll` according to the current backend.
-- Topology, clock, signal engine, bulk directory scanning, process spawning, shared memory, file watching, and kernel TLS are implemented by hio_linux_sys; the crate root only re-exports `LinuxTopo`, `LinuxClock`, `mono_now_ns`, `LinuxSignal`, `LinuxShm`, `LinuxDirWatch`, and the kTLS interfaces.
+- Topology, clocks, the signal engine, bulk directory scanning, process spawning, shared memory, file watching, and kernel TLS are implemented by hio_linux_sys; the crate root only re-exports `LinuxTopo`, `LinuxClock`, `mono_now_ns`, `LinuxSignal`, `LinuxShm`, `LinuxDirWatch`, `LinuxMountWatch`, `LinuxMountWatchHandle`, and the kTLS interfaces.
 - The `io_uring` completion-based implementation (kernel ABI, rings, cancellation, wakeup, sockets, buffer rings, and file primitives) lives in [hio_uring](https://docs.rs/hio_uring).
 - The `epoll` readiness-based implementation lives in [hio_epoll](https://docs.rs/hio_epoll).
 - `examples/wake_cancel.rs`: cross-thread wakeup, async no-op, and timeout buffer return demonstration.
@@ -176,19 +176,19 @@ The `net` feature must be enabled.
 
 - `UnboundSock` wraps a low-level socket descriptor not yet bound to a specific event loop (implements `AsRawFd` and `AsFd`; `domain` / `sock_type` inspect the protocol family and type), and can be migrated to a target core via `sock_adopt`.
 - `LinuxSock` consists of an `io_uring` or `epoll` variant, providing `raw_fd`, `domain`, `sock_type`, and `detach_fd`; the `io_uring` variant also has a fixed file slot index `fixed_idx`, and on ownership drop it automatically unregisters the slot and closes the descriptor.
-- `LinuxBufPool` and `LinuxManagedBuf` provide receive buffers managed as page-based arenas, observing `buf_cap`, `buf_len`, `live_buf_cnt`, `live_arena_cnt`, and `mapped_byte_cnt`; the `io_uring` variant additionally has `pbuf_active`, `enobuf_cnt`, and direct `alloc`, while the `epoll` variant rents on demand based on kernel byte hints.
+- `LinuxBufPool`, `LinuxManagedBuf`, and `LinuxManagedBufRaw` provide receive buffers managed by page-based arenas and expose `buf_cap`, `buf_len`, `live_buf_cnt`, `live_arena_cnt`, and `mapped_byte_cnt`; the `io_uring` variant additionally provides `pbuf_active`, `enobuf_cnt`, and direct `alloc`, while the `epoll` variant leases buffers on demand based on kernel byte-count hints.
 - Both backends of `LinuxDriver` implement `NetDriver` (`sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new`, `sock_close`, and the default `sock_drop`); fixed file table observations (`fixed_fd_cap`, `fixed_fd_live_cnt`, `fixed_fd_active`) return zero under `epoll`.
 
 ### TCP Transport and Kernel Encryption
 
 - With the `tcp` feature enabled, `LinuxDriver` implements `TcpDriver`, covering `tcp_bind`, `tcp_listen`, `tcp_local_addr`, `tcp_peer_addr`, `tcp_set_nodelay`, `tcp_accept_unbound`, `tcp_connect`, `tcp_connect_with` (supporting TFO connection establishment), `tcp_recv`, `tcp_recv_managed`, `tcp_recv_vec`, `tcp_send`, `tcp_send_zc`, `tcp_send_vec`, and `tcp_shutdown`.
-- When both `tcp` and `ktls` are enabled, it exports `install_ktls_key`, the `SOL_TLS`, `TCP_ULP`, `TLS_TX`/`TLS_RX`, `TLS_1_2_VERSION`/`TLS_1_3_VERSION`, and `TLS_CIPHER_*` constants, as well as the `TlsCryptoInfo` family of structs; `LinuxSock` provides a usable `AsKtlsFd` implementation to inject send/receive keys into the kernel.
+- When both `tcp` and `ktls` are enabled, the crate exports `install_ktls_key`, `SOL_TLS`, `TCP_ULP`, `TLS_TX`/`TLS_RX`, `TLS_1_2_VERSION`/`TLS_1_3_VERSION`, the `TLS_CIPHER_*` constants, and the `TlsCryptoInfo` family of structs. `LinuxSock`'s `AsKtlsFd` implementation reports the cached result of `probe_kernel_tls` through `ktls_supported`; `install_ktls` uses `install_ktls_stream` to reject non-stream handles before injecting TX/RX keys.
 
 ### UDP Batching and Segmentation Aggregation
 
 The `udp` feature must be enabled.
 
-- `LinuxDriver` implements `UdpDriver`, including synchronous configuration (`udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`), async single-packet and batch send/receive (`udp_recv_from`, `udp_send_to`, `udp_recv_batch`, `udp_send_batch`, `udp_send_gso`), and non-blocking fast paths (`try_recv_from`, `try_send_to`, `try_recv_batch`, `try_send_batch`, `try_send_gso`).
+- `LinuxDriver` implements `UdpDriver`, including synchronous configuration (`udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`, `set_ttl`, `dont_frag_ok`), asynchronous single-packet and batched send/receive operations (`udp_recv_from`, `udp_send_to`, `udp_recv_batch`, `udp_send_batch`, `udp_send_gso`), and nonblocking fast paths (`try_recv_from`, `try_send_to`, `try_recv_batch`, `try_send_batch`, `try_send_gso`).
 - The per-batch limit is 64 datagrams; the GSO single-packet payload limit is converged by protocol family to 65507 bytes for IPv4 / 65487 bytes for native IPv6 (`gso_max_seg` returns 1 when the probe fails or is downgraded); when the kernel does not support `UDP_SEGMENT` or errors on exceeding the limit, it automatically splits or switches to the `sendmmsg` path for sending.
 
 ### Unix Domain Sockets

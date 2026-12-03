@@ -42,12 +42,12 @@ Upper layers can write `get`, `post`, and `.await` just like common clients, whi
 
 hio_req covers 4 comparable scenarios with a geometric mean speedup of ×1.
 
-![hio_req geometric mean speedup vs. competitors](https://x-0.kdns.fr/5vUaXLKk_Ajv15ca3jHuHUtuCpZAo7ZdI2fQrjnOA58)
+![Geometric mean speedup of hio_req relative to each competitor](https://x-0.kdns.fr/BwuFPRy85MD7ddOb57kcqEwoFd59hxZQ9LhpK8vDtso)
 
 | Competitor | # of Scenarios | Geometric Mean Speedup |
 | --- | ---: | ---: |
 | hyper | 4 | 1 |
-| reqwest | 3 | 1 |
+| reqwest | 3 | 0.9 |
 
 > Greater than 1 indicates that hio is faster.
 
@@ -115,9 +115,8 @@ fn main() {
       }
     });
 
-    let clock: Rc<dyn Clock> = Rc::clone(&driver) as Rc<dyn Clock>;
     let client = ClientBuilder::new(Rc::clone(&driver))
-      .with_clock(clock)
+      .with_clock(Rc::clone(&driver))
       .build()
       .expect("client");
     let url = format!("http://127.0.0.1:{}/demo", addr.port());
@@ -232,8 +231,9 @@ async fn serve<S: AsyncReadRent + AsyncWriteRent>(mut stream: S, first: Rc<Cell<
 No optional dependencies are enabled by default.
 
 - `json`: enables `sonic-rs` codec, adds `.json_body()`, `Response::json()`, and `DefaultResponse::json()`.
-- `tls`: enables `hio_tls` and `rustls`, adding HTTPS, ALPN negotiation, and `ClientBuilder::with_tls_cfg`.
-- `ktls`: on top of `tls`, offloads the TLS record layer to the Linux kernel; after the handshake, connections no longer occupy userspace TLS state; automatically falls back to userspace when the kernel `tls` module is not loaded.
+- `tls`: enables `hio_tls` and `rustls`, adding HTTPS, ALPN negotiation, `ClientBuilder::with_tls_cfg`, and `with_root_cert`.
+
+kTLS has no standalone `hio_req` feature; it is governed by `hio_tls/ktls` in the dependency graph. `Client::ktls_conn_cnt()` and `user_tls_size()` report the offload status of idle connections.
 
 Enable as needed in the dependency section of `Cargo.toml`, e.g. enabling both JSON and TLS: `features = ["json", "tls"]`.
 
@@ -241,15 +241,16 @@ Enable as needed in the dependency section of `Cargo.toml`, e.g. enabling both J
 
 `ClientBuilder::new(driver)` takes a driver; building yields a cloneable `Client`. Cloning only increments the reference count once; all handles share the connection pool, resolver, and TLS configuration.
 
+The clock in `Client<D, C = SystemClock>` and `ClientBuilder<D, C = SystemClock>` is a generic parameter that defaults to the system clock.
+
 Common configuration:
 
 - `with_timeout(Duration)`: default deadline for the entire request; `.timeout()` can override per request.
 - `with_pool_cfg(PoolCfg)`: per-site and global idle connection limits and idle lifetime.
 - `with_alpn(AlpnPolicy)`: `Http1Only`, `Auto`, or `H2PriorKnowledge`.
-- `with_default_header(name, value)`: injects the field when a request is missing it.
 - `with_max_redirect(u32)`: default is 5; set to 0 to not follow redirects.
 - `with_resolver(Resolver)`: replaces the default DNS resolver.
-- `with_clock(Rc<dyn Clock>)`: replaces the clock used for idle timestamps; pass a simulated driver in deterministic tests.
+- `with_clock<C2: Clock + 'static>(Rc<C2>)`: replaces the clock used for idle timestamps and changes the builder's clock parameter to `C2`; in deterministic tests, pass a mock driver.
 - `with_tls_cfg(ClientConfig)`: uses a rustls config built by the caller; the builder still overrides `alpn_protocols` and enables traffic-key extraction.
 - `with_root_cert(der)`: appends a DER trust anchor to the default configuration.
 
@@ -319,7 +320,7 @@ let resp = stack(request).await?;
 
 Middleware that needs to store configuration is implemented with `Mid`: its `run` method takes the inner service as a generic parameter, so helper functions need not name a concrete service type and remain fully monomorphized.
 
-- `retry_mid(RetryCfg)`: retries only idempotent methods; defaults to two retries. `RetryCfg` supports `with_max_retry`, `with_delay`, `with_backoff`, and `with_retry_if`; built-in predicates cover `UnexpectedEof`, connection reset, broken pipe, and timeout. Requests with non-replayable response bodies (e.g. an open file) are not retried.
+- `retry_mid(RetryCfg)`: retries only idempotent methods; the default is two retries. `RetryCfg` supports `with_max_retry`, `with_delay`, and `with_backoff`; the built-in predicate covers `UnexpectedEof`, connection reset, broken pipe, and timeout. Requests whose response body is not replayable (e.g., an opened file) are not retried.
 - `timeout_mid(Duration)`: deadline for a single attempt; returns `ReqError::Timeout` on expiry.
 - `header_mid(name, value)`: injects the field when it is missing.
 - `bearer_auth_mid(token)`: injects `authorization: Bearer <token>`.
@@ -341,20 +342,20 @@ let resp = client
 use hio_req::{get, post, install_default_client};
 
 install_default_client(client);
-let body = get("http://127.0.0.1:8080/").send().await?.into_buf()?;
+let body = get("http://127.0.0.1:8080/").send().await?.into_buf().await?;
 let resp = post("http://127.0.0.1:8080/echo")
   .body_buf(b"hello".as_slice())
   .send()
   .await?;
 ```
 
-Free functions include `get`, `post`, `put`, `delete`, `head`, and `request(method, url)`, returning `DefaultRequestBuilder`; after sending you get `DefaultResponse`. The default slot is stored via `thread_local! { LazyCell<RefCell<Option<...>>> }` and is not allocated until used.
+Free functions include `get`, `post`, `put`, `delete`, `head`, `patch`, `options`, and `request(method, url)`, which return a `DefaultRequestBuilder`; after sending, you obtain a `DefaultResponse`. The default slot is stored in `thread_local! { LazyCell<RefCell<Option<...>>> }`, so no allocation occurs until it is first used.
 
 This convenience path must erase the concrete driver type, so each call boxes a local future; the typed `Client` and the entire middleware pipeline remain zero-boxing. Sending without an installed client returns `ReqError::NoDefaultClient`.
 
 ## Connection Reuse and Protocol Negotiation
 
-HTTP/1.1 connections are pooled per site in `ConnPool`. When the response body is fully drained and `keep-alive` is valid, the lease is returned to the pool via `mark_reusable`; if the request headers carry `Connection: close`, it is not returned to the pool even when the response declares a persistent connection, and connections that were dropped early, hit a protocol error, or timed out are closed directly. A 1 Hz reclamation hook on the executor cleans up expired idle connections; `Client::idle_conn_cnt()` and `idle_site_cnt()` let you observe pool state.
+HTTP/1.1 connections are pooled per site in `ConnPool`. When the response body is fully drained and `keep-alive` is in effect, the lease returns to the pool via `mark_reusable`; if the request carries `Connection: close`, the connection is not pooled even when the response declares persistent, and connections that were dropped early, hit a protocol error, or timed out are closed outright. A 1 Hz reclamation hook on the executor sweeps expired idle connections; `Client::idle_conn_cnt()` and `idle_site_cnt()` expose pool state, while `h2_conn_cnt`, `buf_live_block_cnt`, `buf_pool`, and `driver` are the remaining observability entry points.
 
 HTTP/2 connections are kept per site in a single-core map, and multiple requests on the same connection each hold their own `H2Stream`. After a connection receives `GOAWAY`, fails at the transport level, or closes, the next lookup removes it and creates a new one on demand; the map has a per-site cap, and when exceeded, unusable connections are evicted first. Concurrent stream counts track registered streams per RFC 9113 §5.1.2: a stream that has locally sent `END_STREAM` still counts as half-closed, occupying a peer slot until the response direction also ends. `1xx` interim responses are discarded and do not count toward the concurrency limit; a `1xx` with `END_STREAM`, or more than 8 `1xx` responses, resets the stream with a stream error; `te` is forwarded only when its value is `trailers`, and other connection-related fields are not sent on the wire.
 
@@ -379,7 +380,9 @@ Redirects follow at most 5 hops by default, supporting 301, 302, 303, 307, and 3
 - `src/h2/`: RFC 9113 frame encoding/decoding, bidirectional flow control, stream state machine, and connection entry point; split into `frame.rs`, `head.rs`, `state.rs`, `proto.rs`, `pump.rs`, `conn.rs`, and `stream.rs`.
 - `src/error.rs`: unified `ReqError` with transparent forwarding of dependency errors.
 - `tests/client.rs`: end-to-end cases for HTTP/1.1, HTTP/2, file upload, redirects, JSON, middleware, default client, and TLS.
+- `tests/h1.rs`: HTTP/1.1 message-scanning and header-parsing test cases.
 - `tests/h2.rs`: HPACK codec, frame state machine, flow control, cancellation, and wakeup regression cases.
+- `tests/pool.rs`: connection-pool lease, site-limit, and reclamation test cases.
 - `tests/miri_mem.rs`: cancellation, partial-packet retry, hundred-stream cancellation, reclaim-to-zero, and thousand-connection density audit.
 
 ## Testing
@@ -402,10 +405,10 @@ Event reactor: io_uring. Latency unit: nanoseconds (ns); speedup = competing pro
 
 | Scenario | hio fastest implementation | hio median latency | Best competing product | Competing product median latency | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| req/http_body_64k | hio-req | 132,179.7 | hyper-mt | 121,027.7 | 0.9 |
-| req/http_concurrent_16 | hio-req | 19,417.9 | hyper-mt | 14,991.7 | 0.8 |
-| req/http_keepalive | hio-req | 77,676.8 | hyper-ct | 77,142.9 | 1 |
-| req/https_keepalive | hio-req | 102,190.4 | hyper-mt | 84,016.2 | 0.8 |
+| req/http_body_64k | hio-req | 136,100.5 | hyper-mt | 115,783.1 | 0.9 |
+| req/http_concurrent_16 | hio-req | 20,580.1 | hyper-mt | 13,638.6 | 0.7 |
+| req/http_keepalive | hio-req | 75,971.4 | hyper-mt | 64,183.8 | 0.8 |
+| req/https_keepalive | hio-req | 84,919.3 | hyper-mt | 71,982.5 | 0.8 |
 
 #### Linux x86_64 · 8 cores
 
@@ -424,10 +427,10 @@ Event reactor: io_uring. Latency unit: nanoseconds (ns); speedup = competing pro
 
 | Scenario | hio fastest implementation | hio median latency | Best competing product | Competing product median latency | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| req/http_body_64k | hio-req | 883,268.6 | hyper-mt | 960,266.7 | 1.1 |
-| req/http_concurrent_16 | hio-req | 58,942 | hyper-mt | 86,787.2 | 1.5 |
-| req/http_keepalive | hio-req | 601,823.7 | hyper-ct | 710,504.7 | 1.2 |
-| req/https_keepalive | hio-req | 912,585 | reqwest | 688,133.7 | 0.8 |
+| req/http_body_64k | hio-req | 879,900.9 | hyper-ct | 876,082.4 | 1 |
+| req/http_concurrent_16 | hio-req | 71,941.5 | hyper-ct | 101,309.8 | 1.4 |
+| req/http_keepalive | hio-req | 641,352.5 | reqwest | 789,882 | 1.2 |
+| req/https_keepalive | hio-req | 694,150.6 | reqwest | 932,098.7 | 1.3 |
 
 #### Linux x86_64 · 4 cores
 
@@ -459,10 +462,10 @@ Event reactor: io_uring. Latency unit: nanoseconds (ns); speedup = competing pro
 
 | Scenario | hio fastest implementation | hio median latency | Best competing product | Competing product median latency | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| req/http_body_64k | hio-req | 226,396.6 | hyper-ct | 213,676.3 | 0.9 |
-| req/http_concurrent_16 | hio-req | 20,658.3 | hyper-mt | 15,840 | 0.8 |
-| req/http_keepalive | hio-req | 154,074.1 | hyper-mt | 137,391.4 | 0.9 |
-| req/https_keepalive | hio-req | 216,776.7 | hyper-ct | 190,207.9 | 0.9 |
+| req/http_body_64k | hio-req | 310,529.6 | hyper-ct | 203,758.1 | 0.7 |
+| req/http_concurrent_16 | hio-req | 26,174.4 | hyper-ct | 29,339.4 | 1.1 |
+| req/http_keepalive | hio-req | 210,206.9 | hyper-ct | 162,746.9 | 0.8 |
+| req/https_keepalive | hio-req | 286,453.7 | hyper-ct | 196,743 | 0.7 |
 
 #### Linux aarch64 · 1 core
 
@@ -470,10 +473,10 @@ Event reactor: epoll. Latency unit: nanoseconds (ns); speedup = competing produc
 
 | Scenario | hio fastest implementation | hio median latency | Best competing product | Competing product median latency | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| req/http_body_64k | hio-req | 412,094 | hyper-mt | 368,789.5 | 0.9 |
-| req/http_concurrent_16 | hio-req | 305,114 | hyper-ct | 238,276.4 | 0.8 |
-| req/http_keepalive | hio-req | 244,517.3 | hyper-mt | 177,127.8 | 0.7 |
-| req/https_keepalive | hio-req | 291,473.4 | hyper-mt | 205,397.4 | 0.7 |
+| req/http_body_64k | hio-req | 441,624.5 | hyper-mt | 376,196.2 | 0.9 |
+| req/http_concurrent_16 | hio-req | 243,851.4 | hyper-mt | 202,514.8 | 0.8 |
+| req/http_keepalive | hio-req | 238,054.6 | hyper-mt | 174,089.1 | 0.7 |
+| req/https_keepalive | hio-req | 286,723.1 | hyper-mt | 209,637.6 | 0.7 |
 
 ### macOS aarch64
 
@@ -494,10 +497,10 @@ Event reactor: kqueue. Latency unit: nanoseconds (ns); speedup = competing produ
 
 | Scenario | hio fastest implementation | hio median latency | Best competing product | Competing product median latency | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| req/http_body_64k | hio-req | 27,635.1 | hyper-ct | 29,935.8 | 1.1 |
-| req/http_concurrent_16 | hio-req | 8,282 | hyper-mt | 6,908.4 | 0.8 |
-| req/http_keepalive | hio-req | 19,634.2 | hyper-mt | 20,361.1 | 1 |
-| req/https_keepalive | hio-req | 20,378.2 | hyper-mt | 21,371.3 | 1 |
+| req/http_body_64k | hio-req | 39,601.6 | hyper-ct | 39,239.7 | 1 |
+| req/http_concurrent_16 | hio-req | 10,819.3 | hyper-mt | 10,846.6 | 1 |
+| req/http_keepalive | hio-req | 22,759.6 | hyper-ct | 23,992.4 | 1.1 |
+| req/https_keepalive | hio-req | 24,115 | hyper-ct | 23,658.5 | 1 |
 
 ### Windows x86_64
 
@@ -507,10 +510,10 @@ Event reactor: iocp. Latency unit: nanoseconds (ns); speedup = competing product
 
 | Scenario | hio fastest implementation | hio median latency | Best competing product | Competing product median latency | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| req/http_body_64k | hio-req | 89,308.9 | hyper-mt | 109,688.1 | 1.2 |
-| req/http_concurrent_16 | hio-req | 58,051.2 | hyper-mt | 32,807 | 0.6 |
-| req/http_keepalive | hio-req | 75,238 | hyper-mt | 72,888 | 1 |
-| req/https_keepalive | hio-req | 91,271 | hyper-ct | 79,949.5 | 0.9 |
+| req/http_body_64k | hio-req | 85,678.8 | hyper-mt | 102,543.4 | 1.2 |
+| req/http_concurrent_16 | hio-req | 52,958.4 | hyper-mt | 32,993.8 | 0.6 |
+| req/http_keepalive | hio-req | 81,104.9 | hyper-mt | 89,912.4 | 1.1 |
+| req/https_keepalive | hio-req | 79,461.1 | hyper-ct | 79,772.9 | 1 |
 
 ### Windows aarch64
 
@@ -520,9 +523,9 @@ Event reactor: iocp. Latency unit: nanoseconds (ns); speedup = competing product
 
 | Scenario | hio fastest implementation | hio median latency | Best competing product | Competing product median latency | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| req/http_body_64k | hio-req | 159,154 | hyper-mt | 176,595.2 | 1.1 |
-| req/http_concurrent_16 | hio-req | 107,188 | hyper-mt | 42,837.2 | 0.4 |
-| req/http_keepalive | hio-req | 93,668 | hyper-mt | 121,308.8 | 1.3 |
-| req/https_keepalive | hio-req | 140,693.5 | hyper-mt | 112,428.1 | 0.8 |
+| req/http_body_64k | hio-req | 157,588.9 | hyper-mt | 176,342.4 | 1.1 |
+| req/http_concurrent_16 | hio-req | 98,139.9 | hyper-mt | 42,498.3 | 0.4 |
+| req/http_keepalive | hio-req | 95,810.5 | hyper-mt | 126,527.7 | 1.3 |
+| req/https_keepalive | hio-req | 137,848 | hyper-mt | 141,501.6 | 1 |
 
 

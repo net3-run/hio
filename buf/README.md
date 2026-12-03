@@ -46,11 +46,11 @@ During a completion-based read/write call, while the kernel holds the buffer, us
 
 hio_buf covers 7 comparable scenarios with a geometric mean speedup of ×1.4.
 
-![Geometric mean speedup of hio_buf relative to each competitor](https://x-0.kdns.fr/tbl0c1nAX8sDmky6gXoZX8BIYbxg4B-8KDr-sW2REDA)
+![Geometric mean speedup of hio_buf over competing alternatives](https://x-0.kdns.fr/c0J_yZ7O5j_k7sfSCz1tePxctKxmtUNwlbclG14qb_k)
 
 | Competitor | # of Scenarios | Geometric Mean Speedup |
 | --- | ---: | ---: |
-| bytes | 7 | 1.4 |
+| bytes | 6 | 1.5 |
 | vec | 5 | 1 |
 
 > Greater than 1 indicates that hio is faster.
@@ -383,8 +383,11 @@ After decomposing the first buffer, a guard holds its token; if the second decom
 
 `LocalBuf` and `LocalBufMut` belong to a single core; the reference count lives in a `Cell<u32>`, and the types are neither `Send` nor `Sync`.
 
-`LocalBuf` has three storage modes: payloads up to 23 bytes (`INLINE_CAP`) are stored inline in the value; static payloads borrow `&'static [u8]`; larger payloads go into a shared block. Shared blocks have two header types: a plain block places the 16-byte `RcShared` and the payload in the same allocation, while a `DetachedShared` header is separately allocated and points to a precisely-sized raw block. Only `LocalBuf` implements `Clone`: inline payloads are copied byte-for-byte, static payloads are shared, and shared blocks have their ref count incremented by one.
+`LocalBuf` has three storage modes: payloads no larger than `INLINE_CAP` (23 bytes) are stored inline in the value; static payloads borrow `&'static [u8]`; larger payloads go into shared blocks. Shared blocks have two kinds of headers: normal blocks place the 16-byte `RcShared` and payload in the same allocation; the detached header `DetachedShared` is allocated separately and points to an exactly-sized raw block. Only `LocalBuf` implements `Clone`: inline payloads are copied byte by byte, static payloads are shared, and shared blocks increment the count by one.
 
+`LocalBuf` implements `Deref<Target = [u8]>` and `AsRef<[u8]>`; `LocalBufMut` additionally implements `DerefMut` and `AsMut<[u8]>`.
+
+- `INLINE_CAP`: the upper limit for inline payloads, a constant of 23.
 - `new` / `from_static`: empty values do not allocate; static payloads are not copied.
 - `copy_from_slice`: copies the payload into an inline value or a plain shared block.
 - `from_vec`: payloads up to `INLINE_CAP` are copied inline; larger payloads directly take over the `Vec`'s heap allocation with no copy or reallocation; empty vectors are handled as a plain copy and self-freed.
@@ -397,6 +400,7 @@ After decomposing the first buffer, a guard holds its token; if the second decom
 
 `LocalBufMut` has no inline path and does not implement `Clone`: `with_cap` directly allocates a headerless raw block of exactly `cap` bytes when `cap > 0`, with no header at all, so a 4 KiB request hits the allocator's 4 KiB size class precisely; `cap == 0` does not allocate, same as `new`. Exclusive drop frees the raw block directly.
 
+- `new` / `with_cap` / `with_shared_cap`: create an empty value, allocate a raw block of exactly `cap` bytes, or allocate the shared header and payload at once for direct handover by a subsequent `freeze`.
 - `len` / `cap` / `is_empty` / `remaining_mut`: visible length, capacity, emptiness check, and remaining writable space.
 - `as_slice` / `as_mut_slice` / `truncate` / `set_len`: read/write and length adjustment of visible bytes; `set_len` is `unsafe`.
 - `clear`: hides all bytes and, when it is the sole owner, counts the prefix freed at the block head back into capacity; a detached-header block detaches the header simultaneously, restoring the headerless state.
@@ -434,7 +438,7 @@ After decomposing the first buffer, a guard holds its token; if the second decom
 - `new` / `with_cfg` / `cfg`: creates the pool and reads or sets the policy.
 - `alloc` / `alloc_for`: borrows a block of a specified tier or the smallest tier that fits; the latter returns `None` for zero or oversized inputs.
 - `trim_idle_rss`: accepts a monotonically increasing nanosecond reading, estimates the high-water mark via integer exponential weighted moving average, unmaps idle arenas or discards resident pages in place, and returns the number reclaimed.
-- `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: active blocks, mapped arenas, and mapped byte count.
+- `live_block_cnt` / `total_live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: live block count for a single tier or all tiers, mapped page block regions, and mapped byte count.
 - Cloning only increments the handle count; when the last handle is dropped, fully idle arenas are immediately unmapped, while busy arenas are released when their last block is returned.
 - `PoolInner` implements `ReclaimHook`; `BufPool`'s `on_reclaim` forwards to `trim_idle_rss`.
 - `reclaim_weak`: returns a `Weak<dyn ReclaimHook>` bound to the shared pool state. The hook lives as long as the page-block arena; registering the reclaim hook on the driver no longer requires holding an extra `Rc<BufPool>` that exists solely for the `Weak`.
@@ -456,7 +460,7 @@ After decomposing the first buffer, a guard holds its token; if the second decom
 - `write_all`: writes out the entire initialized prefix; the first pass similarly hands the buffer directly, returning once fully written; the receiver accepting zero bytes reports `WriteZero`.
 - `write_vec_all`: writes the entire vector up to `total_len`; after a partial write, an internal cursor hides the accepted bytes and the next iteration resumes from the correct position; returns `(Result, accepted_bytes, original_vec)`, providing the written prefix on failure so the caller can decide whether a full replay is safe.
 - `read_exact_at`: sequentially reads at position `off` with `&self`, advancing the offset with progress; offset addition exceeding `u64` reports `BufError::OffsetOverflow`.
-- `write_all_at`: exclusively writes at a position with `&mut self`, avoiding write interleaving on the same handle.
+- `write_all_at`: locate and write the entire initialized prefix using `&self`, allowing concurrent writes to disjoint regions on the same handle.
 
 On any method error, the buffer is returned alongside the error.
 

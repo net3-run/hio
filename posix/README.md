@@ -13,6 +13,8 @@ The two system backends differ in their readiness loops, but the underlying sysc
 - [File Layout](#file-layout)
 - [Usage and Interfaces](#usage-and-interfaces)
   - [Socket Addresses](#socket-addresses)
+  - [Socket Tuning](#socket-tuning)
+  - [Datagram Offload](#datagram-offload)
   - [Syscall Retry](#syscall-retry)
   - [File Descriptor Helpers](#file-descriptor-helpers)
   - [Weak Hook Registry](#weak-hook-registry)
@@ -24,21 +26,22 @@ The two system backends differ in their readiness loops, but the underlying sysc
 - Unified signal mapping: the conversion between POSIX signal numbers and `SignalKind` is maintained in a single place. Linux's `sigaction` handler, wakeup-descriptor slots, and process-level registry are carried by hio_linux_sys; macOS `kqueue` retains its own installation and propagation mechanism.
 - Portable shared memory: `PosixShm` unifies `MAP_SHARED` mapping, backing-object length validation, descriptor adoption, and release; the creation method is still provided by each backend.
 - Child-process foundation: `encode_env_pair` / `build_envp` complete environment encoding before fork or `posix_spawn`; `proc_kill` delivers standard signals uniformly.
-- Weak hook registry: `AuxList` uses [hio_slab](https://docs.rs/hio_slab)'s `WeakHookList` to store drain hooks, upgrading live hooks to `Rc` each round and handing them to the caller; callbacks run after the borrow ends and are reentrant within the loop; dead hooks are pruned during the same drain pass.
+- Weak hook registry: `AuxList` stores drain hooks in [hio_slab](https://docs.rs/hio_slab)'s `HookDrainList`, upgrading live hooks to `Rc` each round for the caller; callbacks run after the borrow ends and may re-enter the loop, while dead hooks are pruned in the same drain pass.
 
 ## Feature Gates
 
 | Feature       | Enables   | New Capabilities                                                          |
 | ------------ | -------- | -------------------------------------------------------------------------- |
-| Default empty features   | None       | `retry_eintr`, `AuxDrain`, `AuxList`, `check_raw_fd`, `set_cloexec`        |
-| `net`        | none      | `SockAddrBuf`, `sock_name`, integer socket options, non-blocking configuration, listen helpers, and explicit `sock_fionread` |
-| `tcp`        | `net`     | `iov_dst` and `class_for_hint`                                            |
-| `udp`        | `net`     | Datagram traffic-class receive option                                       |
-| `uds`        | `net`     | `SockAddrUn`, `open_unix`, `bind_fd`, `reclaim_stale`                    |
+| Default empty feature   | None       | `retry_eintr`, `retry_eintr_size`, `AuxDrain`, `AuxList`, `check_raw_fd`, `set_cloexec`, `MAX_IOV_CNT` |
+| `net`        | None       | `SockAddrBuf`, `sock_name`, integer socket options, `configure_fd`, `apply_sock_cfg`, `iov_dst`; `net_ext` keepalive, linger, broadcast, TTL, multicast, `sock_fionread`, batch limits and auxiliary data helpers |
+| `tcp`        | `net`, `hio_buf` | `class_for_hint`; `connect_in_progress` / `take_sock_error` (shared with `uds`) |
+| `udp`        | `net`    | `enable_dgram_ecn`, `is_dont_frag`, `set_sock_tos` / `set_sock_ttl`; Linux additionally has `UdpAux`, `set_gro` and `GSO_OFF` / `GSO_STUCK` states |
+| `uds`        | `net`    | `SockAddrUn`, `open_unix`, `bind_fd`, `reclaim_stale`, `connect_in_progress` / `take_sock_error`, `uds_pass`'s `MAX_PASS_FD` / `RecvFdGuard` and `SCM_RIGHTS` helpers |
 | `fs`         | none      | POSIX open/sync/preallocate/advise/range-lock/link helpers                |
 | `signal`     | none      | `POSIX_SUPPORTED`, `kind_to_sig`, `sig_to_kind`                           |
 | `shm`        | none      | `PosixShm`, `check_shm_len`, `map_shared_fd`, `shm_from_raw_fd`           |
 | `proc`       | none      | `encode_env_pair`, `build_envp`, `proc_kill`                               |
+| `tty`        | None       | `PosixRawGuard`, `tty_info`, `tty_set_raw`                                 |
 
 Non-Unix targets compile no modules; the crate still builds cleanly, facilitating workspace-wide slice checks.
 
@@ -46,14 +49,18 @@ Non-Unix targets compile no modules; the crate still builds cleanly, facilitatin
 
 - `src/lib.rs`: Module organization and feature gating.
 - `src/err.rs`: Error capture, signal-interruption retry, and invalid-argument construction.
-- `src/aux.rs`: Auxiliary completion-hook registry `AuxList` (backed by `hio_slab::WeakHookList`) and wakeup-list reclamation.
+- `src/aux.rs`: Auxiliary completion hook registry `AuxList` (backed by `hio_slab::HookDrainList`) and wake-list reclamation.
 - `src/guard.rs`: raw file descriptor helpers `check_raw_fd` and `set_cloexec`.
-- `src/net.rs`: Socket addresses, name lookup, integer options, and send/receive size classification.
+- `src/net.rs`: Socket address, name lookup, integer options, configuration application and I/O size classification.
+- `src/net_ext.rs`: Keepalive, linger, broadcast, TTL, multicast, `sock_fionread`, batch limits and auxiliary data decoding.
+- `src/udp.rs`: GSO/GRO probe state `UdpAux` and `set_gro` for Linux datagrams.
 - `src/uds.rs`: Unix domain socket addresses, open, bind, and stale file reclamation.
+- `src/uds_pass.rs`: `SCM_RIGHTS` descriptor passing, `RecvFdGuard` and control message helpers.
 - `src/fs.rs`: POSIX file and directory syscall helpers.
 - `src/signal.rs`: Mapping between POSIX signal numbers and signal kinds, shared across backends and hio_linux_sys.
 - `src/shm.rs`: `MAP_SHARED` mapping and shared-memory descriptor adoption.
 - `src/proc.rs`: Child-process environment encoding and signal delivery.
+- `src/tty.rs`: Terminal information lookup and raw-mode guard.
 
 ## Usage and Interfaces
 
@@ -85,6 +92,14 @@ fn main() -> hio_trait::IoResult<()> {
 
 `SockAddrBuf` accommodates both Linux fixed-length addresses and Darwin's `sin_len` prefix; `from_addr`, `as_ptr`, `addr_len`, and `to_addr` cover bind, connect, accept, and name lookup.
 
+### Socket Tuning
+
+The `net` module provides basic functions for address encoding and integer options; `net_ext` builds on it to implement keepalive, linger, broadcast, TTL, IPv4 multicast, `sock_fionread` and `sock_peer`. `apply_sock_cfg` applies `SockCfg` to a file descriptor; `connect_in_progress` and `take_sock_error` handle async connection establishment. With `udp` enabled, `set_sock_tos` / `set_sock_ttl` additionally write IPv4 or IPv6 fields based on the address family.
+
+### Datagram Offload
+
+`UdpAux` caches the `UDP_SEGMENT` probe state for each Linux datagram socket: `GSO_OFF` means the kernel rejected or disabled it; `GSO_STUCK` means the neutral reset failed and the kernel will segment at the probed length from then on. Both states are treated as disabled; `gso_max_seg` returns 1 and `GSO_PROBE_SEG` respectively. `set_gro` toggles receive-side coalescing; when the kernel does not implement the option, the original behavior is preserved.
+
 ### Syscall Retry
 
 `retry_eintr` re-executes the closure when `EINTR` is returned; `retry_eintr_size` handles syscalls returning `isize`. Other errors are returned immediately as `IoError`; `interrupted` and `would_block` distinguish retry from readiness.
@@ -95,5 +110,5 @@ fn main() -> hio_trait::IoResult<()> {
 
 ### Weak Hook Registry
 
-`AuxList` registers drain hooks as `Weak<dyn AuxDrain>`; `register` adds entries, `reclaim_idle` prunes dead entries per capacity, and `has_idle_capacity` lets the event loop determine whether a drain is needed.
+`AuxList` registers drain hooks via `Weak<dyn AuxDrain>`; `register` adds a hook, `take_live` upgrades live hooks, `give_back` returns them, `reclaim_idle` prunes dead entries by capacity, `has_idle_capacity` lets the event loop decide whether a drain is needed, and `wake_li` runs callbacks after the borrow ends.
 
