@@ -335,8 +335,11 @@ Etter at det første bufferet er brote ned, held ein guard på tokenet; om nedbr
 
 `LocalBuf` og `LocalBufMut` høyrer berre til éin kjerne, referanseteljinga ligg i `Cell<u32>`, og typane er markerte som verken `Send` eller `Sync`.
 
-`LocalBuf` har tre lagringsmåtar: last på inntil 23 byte (`INLINE_CAP`) lagast inne i verdien; statiske lastar lånar `&'static [u8]`; større lastar lagast i delte blokkar. Delte blokkar har to hovudtypar: vanlege blokkar lagar 16 byte `RcShared` og lasta i same allokering, medan separert hovud `DetachedShared` blir allokert for seg åleine og peikar mot ein råblokk av nøyaktig storleik. Berre `LocalBuf` implementerer `Clone`: inlinelast kopierast byte for byte, statiske lastar delast, referansetalet på delte blokkar aukast med éin.
+`LocalBuf` har tre lagringsmåtar: last som ikkje overstig `INLINE_CAP` (23 byte) vert lagra i verdien; statisk last lener på `&'static [u8]`; større last vert lagra i delte blokkar. Delte blokkar har to typar hoder: vanlege blokkar legg 16 byte `RcShared` og last i same allokering, medan det fraskilte hodet `DetachedShared` vert allokert for seg sjølv og peikar på ei naken blokk av nøyaktig storleik. Berre `LocalBuf` implementerer `Clone`: innleggslast kopierast byte for byte, statisk last er delt, referanseatla i delte blokkar aukar med éin.
 
+`LocalBuf` implementerer `Deref<Target = [u8]>` og `AsRef<[u8]>`, medan `LocalBufMut` i tillegg har `DerefMut` og `AsMut<[u8]>`.
+
+- `INLINE_CAP`: øvre grense for innleggslast, konstant 23.
 - `new` / `from_static`: tomme verdiar tildeler ikkje, og statisk nyttelast blir ikkje kopiert.
 - `copy_from_slice`: kopierer lasta inn i inlinverdi eller vanleg delt blokk.
 - `from_vec`: last på inntil `INLINE_CAP` kopierast inlinest; større lastar tek direkte eigarskap over `Vec` si heap-allokering, kopierer ikkje og allokerer ikkje på nytt; tom vektor blir hanelt som vanleg kopiering og frigitt sjølv.
@@ -349,6 +352,7 @@ Etter at det første bufferet er brote ned, held ein guard på tokenet; om nedbr
 
 `LocalBufMut` har ingen inlin-sti, og implementerer ikkje `Clone`: `with_cap` allokerer direkte nøyaktig `cap` byte som ein hovudlaus råblokk når `cap > 0`, utan noko hovud, slik at ein 4 KiB-forespurnad treffer nøyaktig 4 KiB-størrelsklassen hos allokeraren; `cap == 0` allokerer ikkje, på same måte som `new`. Einaukastig destruksjon frir råblokka direkte.
 
+- `new` / `with_cap` / `with_shared_cap`: opprett ein tom verdi, alloker ei naken blokk med nøyaktig `cap` byte, eller alloker delte hode og last i éin gong, slik at ein seinare `freeze` kan overta direkte.
 - `len` / `cap` / `is_empty` / `remaining_mut`: synleg lengd, kapasitet, sjekk av tomme og attverande skrivbar kapasitet.
 - `as_slice` / `as_mut_slice` / `truncate` / `set_len`: lesing og skriving av synlege byte samt lengdejustering; `set_len` er `unsafe`.
 - `clear`: skjuler alle byte, og når objektet er den einaste eigaren, tel den tomme prefikset ved blokkstarta tilbake i kapasiteten; ein separert-hovud-blokk blir også separert frå hovudet og gjenoppregt i hovudlaus tilstand.
@@ -386,7 +390,7 @@ Etter at det første bufferet er brote ned, held ein guard på tokenet; om nedbr
 - `new` / `with_cfg` / `cfg`: opprettar poolen og les eller set strategien.
 - `alloc` / `alloc_for`: låner ut ei blokk i oppgjeven klasse eller den minste blokka som har plass til storleiken; den siste returnerer `None` for null og for store storleikar.
 - `trim_idle_rss`: tek imot ei monoton nanosekundavlesing, estimerer høgvassmerket med heiltalsbasert eksponentielt vekta glidande gjennomsnitt, avmappar ledige arenaer eller forkastar residente sider på staden, og returnerer talet gjenvunne.
-- `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: aktive blokker, mappede arenaer og tal mappede byte.
+- `live_block_cnt` / `total_live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: aktive blokkar i éin eller alle arenaar, arenaar med kartlagde sider og antal kartlagde byte.
 - Kloning aukar berre handtaksteljaren; når det siste handtaket blir frigjeve, blir heilt ledige arenaer avmappa med det same, medan opptekne arenaer frigjer seg sjølve når den siste blokka kjem tilbake.
 - `PoolInner` implementerar `ReclaimHook`, `on_reclaim` i `BufPool` videresend til `trim_idle_rss`.
 - `reclaim_weak`: gjev att `Weak<dyn ReclaimHook>` bunde til delt poolstate. Haken lev med sideblokkarenaen; ved registrerjing av reikningshake krevst ikkje eit ekstra `Rc<BufPool>` halde berre for `Weak`-si skuld.
@@ -408,7 +412,7 @@ Etter at det første bufferet er brote ned, held ein guard på tokenet; om nedbr
 - `write_all`: skriv heile det initialiserte prefikset; første runde leverer buffertet direkte og returnerer når det er fullt skrive; mottaker som ikkje accepterer eitt einaste byte gir `WriteZero`.
 - `write_vec_all`: skriv heile vekten til `total_len`, delvis skriving skuler accepterte byte ved ein indre kurser, neste runde held fram frå rett posisjon; gjev att `(resultat, accepterte byte, opphavleg vekt)`, ved feil gjevst også den skrivne prefiksen slik at kallar kan avgjera om heil omgrein er mogleg.
 - `read_exact_at`: med `&self` blir det lese posisjonert frå `off` i ein samanhengande sekvens, og offsetet flyttast fram med framdrifta; når summen av offset overstig `u64`, blir `BufError::OffsetOverflow` rapportert.
-- `write_all_at`: med `&mut self` blir det skrive eksklusivt og posisjonert, slik at skrivingar på same handtak ikkje flettast.
+- `write_all_at`: skriv heile den initialiserte forstykket ved hjelp av `&self`, og gjer det mogleg å skrive samstundes til disjunkte delar på same handtering.
 
 Når ein metode feilar, blir bufferet returnert saman med feilen.
 

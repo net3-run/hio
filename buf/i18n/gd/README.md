@@ -335,8 +335,11 @@ An dèidh a' chiad bhufradh a bhriseadh, tha an dìon a' cumail a' chomharra; ma
 
 Tha `LocalBuf` is `LocalBufMut` a' buntainn ri aon chèit a-mhàin; tha àireamh iomraidh ann an `Cell<u32>`; tha an seòrach a' ciallachadh nach eil e na `Send` is nach eil e na `Sync`.
 
-Tha trì dòighean stòraidh aig `LocalBuf`: tha bàraidean nach fheàrr ri 23 bhiot (`INLINE_CAP`) air an cumail sa luach; tha bàraidean staitigeach a' faighinn `&'static [u8]`; tha bàraidean nas motha air an cur a-steach do bhlocaichean roinnte. Tha dà sheòrs de chin aig blocaichean roinnte: chuireas blocaichean àbhaisteach 16 bhiot de `RcShared` is an bàradh sa stèidh aon; tha cinn air falbh `DetachedShared` air a stèidheadh gu h-eadar-dhealaichte, a' comharrachadh bloc amhaireach de mheud ceart. Chan eil ach `LocalBuf` a' cur `Clone` an gnìomh: thèid bàraidean sa luach a chopaigeadh bhiot air bhiot, thèid bàraidean staitigeach a roinn, agus thèid cunntas a mheudachadh air blocaichean roinnte.
+Tha trì dòighean-stòraidh aig `LocalBuf`: tha na targaid nach tèid thairis air `INLINE_CAP` (23 bheath) air an cur a-staigh san luach; bidh targaid stèidhichte a' cur bàrrachd air `&'static [u8]`; tha targaid nas motha air an cur ann am blocaichean co-roinnte. Tha dà sheòrsa cheann aig blocaichean co-roinnte: bidh blocaichean àbhaisteach a' cur 16 bheath `RcShared` 's a' thargaid ann an aon sgaoileadh; tha an ceann sgaraichte `DetachedShared` air a shgaoileadh gu h-eadar-dhealaichte, a' comharrachadh bloc amhaideach aig meud mionaideach. Chan eil ach `LocalBuf` a' cur an gnìomh `Clone`: bidh an targaid a-staigh air a copaidh bho bheath gu beath, bidh an targaid stèidhichte air a roinn, agus bidh an bloc co-roinnte a' cur aonad ris an àireamh.
 
+Bidh `LocalBuf` a' cur an gnìomh `Deref<Target = [u8]>` 's `AsRef<[u8]>`, agus tha `DerefMut` 's `AsMut<[u8]>` aig `LocalBufMut` cuideachd.
+
+- `INLINE_CAP`: crìoch a' thargaid a-staigh, luach cunbhalach 23.
 - `new` / `from_static`: chan eil luach falamh a' roinn; chan eil tasgadh seasmhach a' còip.
 - Tha `copy_from_slice` a' copaidh a' bhàraidh a-steach don luach sa luach no do bhloc roinnte àbhaisteach.
 - Tha `from_vec` a' copaidh gu h-innse a-muigh bàraidean nach fheàrr ri `INLINE_CAP`; tha bàraidean nas motha a' gabhail thairis stèidh dhealaichte a' `Vec` gun chopaigeadh no ath-stèidheadh; tha beacaidh fhalamh air a làimhseachadh mar chopaigeadh àbhaisteach is a' leigeil ma th' air fhèin.
@@ -349,6 +352,7 @@ Tha trì dòighean stòraidh aig `LocalBuf`: tha bàraidean nach fheàrr ri 23 b
 
 Chan eil slighe sa luach aig `LocalBufMut`, chan eil `Clone` a' cur an gnìomh: nuair `cap > 0`, thèid `with_cap` stèidh a dhèanamh de bhiot `cap` de bhloc amhaireach gun chin, gun chin sam bith air a chur ris, mar sin bidh iarrtas 4 KiB a' bualadh ri gèine 4 KiB aig an t-seòrsaichear gu mìn; chan eil `cap == 0` is `new` a' stèidheadh dad. Thèid an leaghadh sònraichte a leigeil ma th' sa bhiot amhaireach gu dìreach.
 
+- `new` / `with_cap` / `with_shared_cap`: cruthaich luach falamh, sgaoil bloc amhaideach aig dìreach `cap` bheath, no sgaoil aon-ùine ceann co-roinnte 's an targaid, airson `freeze` a thaghasg gu dìreach an dèidh sin.
 - `len` / `cap` / `is_empty` / `remaining_mut`: fad so-leabhair, comas, dearbhadh falamh is sgìr sgrìobhail a tha air fhaid.
 - `as_slice` / `as_mut_slice` / `truncate` / `set_len`: leugh is sgrìobh byte so-leabhair is fhad a dh'atharrachadh; `set_len` na `unsafe`.
 - Tha `clear` a' falach gach bhiot, is ma 's e an t-ùidhrich a' aon e, a' cur a' phrìomh-phàirt aig toiseach a' bhloc air ais don chumail; thèid cinn air falbh a dhìol aig an aon àm, a' toirt air ais gu staid gun chin.
@@ -386,7 +390,7 @@ Tha `BufPool` a' cumail còig ìre de roinnean blocaichean-làir aig aon chrìoc
 - `new` / `with_cfg` / `cfg`: cruthaich a' lòn is leugh no suidhich am poileasaidh.
 - `alloc` / `alloc_for`: iarr bloca den chlàras sònraichte no den chlàras as lugha a ghabh an meud; an dàrna a' cur air ais `None` airson nialas is meudan ro mhòr.
 - `trim_idle_rss`: gabh leugh nanoseconds monotonach; meudachadh àrd-uisge le cuibheas easponantach cuaimhichte gluais eadar-àireamh; dì-mheòrachadh lòn falamh no caochlaidh duilleagan còmhnaigich san àite; cur air ais àireamh na h-ais-ghabhal.
-- `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: blocaichean gnìomhach, lòn duilleag-bhloc meòrachadh is àireamh byte meòrachadh.
+- `live_block_cnt` / `total_live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: blocaichean beotha aon no uile, raon beatha mappada 's àireamh nan beatha mappada.
 - Clònochan dìreach a' meudachadh àireamh nan làimh; nuair a thèid an làmh mu dheireadh a sgur, lòn falamh gu tur air a dhi-mheòrachadh sa bhad; lòn trang air a sgur gu fèin-fhulachadh nuair a thilleas a' bhloc mu dheireadh.
 - Tha `PoolInner` a' cur an gnìomh `ReclaimHook`; tha `on_reclaim` aig `BufPool` a' seirbheiseachadh gu `trim_idle_rss`.
 - `reclaim_weak`: a' tilleadh `Weak<dyn ReclaimHook>` ceangailte ris an linn cho-roinn. Tha an croig beò leis a' linn-bloca-duilleig; nuair a chleachdar croig thuairt, chan eil `Rc<BufPool>` fa leth airson `Weak` a chumail a dhìth.
@@ -408,7 +412,7 @@ Tha `ReadRentExt`, `WriteRentExt`, `ReadAtRentExt` is `WriteAtRentExt` air an cu
 - Tha `write_all` a' sgrìobhadh a' phrìomh-phàirt air a chur ann gu lèir; anns a' chiad chuairt thèid am bùfar a thairgheadh gu dìreach, nuair a sgrìobhas e aon uair thèid a thilgeadh; ma gheibh an t-òrach aon bhiot gu b' fheàrr thèid `WriteZero` a chur.
 - `write_vec_all`: sgrìobh an abhladh gu lèir a-rèir `total_len`; às dèidh sgrìobh pàirteach, tha cuursar in-imrich a' falach na bheid a ghabhad; bheir e air adhart bhon àite ceart; a' tilleadh `(toradh, bheid ghabhail, am bhall tùsail)`; air fàilligeadh, a' toirt seachad a' phrìomh roinn sgrìobhte cuideachd, gus am faic an cur-tarraidh anail a dh'fhaodras iomadh ath-ghluasad.
 - `read_exact_at`: le `&self`, leugh leantainneach stèidhichte air `off`, sgaoileadh a' gluasad le adhartas; ma thèid suim sgaoileadh thar `u64`, `BufError::OffsetOverflow`.
-- `write_all_at`: le `&mut self`, sgrìobhadh stèidhichte gu sònraichte, eileamaid sgrìobhadh air an aon làimh a sheachnadh.
+- `write_all_at`: le `&self`, lorg 's sgrìobh an roinn tùsail air a shuidheachadh gu lèir, a' leigeil le sgrìobhadh co-thaisg air earrainn nach eadar-chruinnich air an aon làmh.
 
 Nuair a thachras mearachd airson gin de na dòighean, a' bhufradh air a chur air ais còmhla ris a' mhhearachd.
 

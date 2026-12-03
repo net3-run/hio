@@ -335,8 +335,11 @@ fn main() {
 
 `LocalBuf` ແລະ `LocalBufMut` ເປັນຂອງ 1 core ເທົ່ານັ້ນ, reference count ໃນ `Cell<u32>`, type ເປັນ neither `Send` ຫຼື `Sync`.
 
-`LocalBuf` ມີວິທີເກັບຮັກສາສາມແບບ：payload ທີ່ບໍ່ເກີນ 23 ໄບທ໌（`INLINE_CAP`）ຈະຮັກສາໄວ້ໃນຕົວຄ່າ；payload ຖາວອນຈະນຳໃຊ້ແບບ borrow ຕໍ່ `&'static [u8]`；payload ທີ່ໃຫຍ່ກວ່ານັ້ນຈະຮັກສາໄວ້ໃນ block ຮ່ວມໃຊ້。Block ຮ່ວມໃຊ້ມີ header ສອງປະເພດ：block ທຳມະດາຈະໄວ້ 16 ໄບທ໌ `RcShared` ພ້ອມ payload ໃນ allocation ເດີ່ມດຽວກັນ，header ແຍກອອກ `DetachedShared` ຈະ allocate ແຍກອອກ ແລະ ຊີ້ໄປຫາ raw block ທີ່ມີຂະໜາດພໍດີ。ພຽງແຕ່ `LocalBuf` ເທົ່ານັ້ນທີ່ implement `Clone`：payload ທີ່ໄວ້ inline ຈະ copy ເຊື່ອມ byte，payload ຖາວອນຈະ share，block ຮ່ວມໃຊ້ຈະເພີ່ມ ref count ຂຶ້ນ 1。
+`LocalBuf` ມີວິທີເກັບ 3 ແບບ: payload ທີ່ບໍ່ເກີນ `INLINE_CAP` (23 ບາຍ) ເກັບໃນຄ່າ; payload ສະຖາບິດ ຊືມຈາກ `&'static [u8]`; payload ທີ່ໃຫຍ່ກວ່ານັ້ນ ໄວ້ໃນ block ສ່ວນປະກອບ. block ສ່ວນປະກອບມີ header 2 ແບບ: block ທຳມະດາ ໃຫ້ 16 ບາຍ `RcShared` ແລະ payload ໃນ allocation ດຽວກັນ, header ແຍກ `DetachedShared` ແຈ່ງໃຊ້ແຍກ ຕຶ້ນໄປຫາ raw block ຂະໜາດແຈ້ງແນ່. ມີແຕ່ `LocalBuf` ທີ່ implement `Clone`: payload ໂອນ ຊຳລຸມ byte ໄປ byte, payload ສະຖາບິດ ຊ່ຽງປະກອບ, block ສ່ວນປະກອບ ເພີ່ມ 1.
 
+`LocalBuf` ເກີດ `Deref<Target = [u8]>` ແລະ `AsRef<[u8]>`, `LocalBufMut` ຕື່ມ `DerefMut` ແລະ `AsMut<[u8]>`.
+
+- `INLINE_CAP`: ຂີດເທິງຂອງ payload ໂອນ, ຄ່າຕັ້ງ 23.
 - `new` / `from_static`: empty value ບໍ່ allocate, static payload ບໍ່ copy.
 - `copy_from_slice`：copy payload ເຂົ້າໃນ inline value ຫຼື normal shared block。
 - `from_vec`：payload ທີ່ບໍ່ເກີນ `INLINE_CAP` ຈະ copy ເຂົ້າ inline；payload ທີ່ໃຫຍ່ກວ່ານັ້ນຈະ takeover heap allocation ຂອງ `Vec` ໂດຍກົງ，ບໍ່ copy ແລະ ບໍ່ reallocate；empty vector ຈະ process ຄື normal copy ແລ້ວ free ໂດຍຕົນເອງ。
@@ -349,6 +352,7 @@ fn main() {
 
 `LocalBufMut` ບໍ່ມີ inline path ແລະ ບໍ່ implement `Clone`：`with_cap` ເມື່ອ `cap > 0` ຈະ allocate raw headless block ຂະໜາດພໍດີ `cap` ໄບທ໌，ບໍ່ມີ header ໃດໆ，ດັ່ງນັ້ນ request 4 KiB ຈະ hit ຕົວ size class 4 KiB ຂອງ allocator ເລີຍ；`cap == 0` ຄືກັບ `new` ບໍ່ allocate。Exclusive drop ຈະ free raw block ໂດຍກົງ。
 
+- `new` / `with_cap` / `with_shared_cap`: ສ້າງຄ່າປາຍ, ແຈ່ງໃຊ້ raw block ຂະໜາດແປ້ງ `cap` ບາຍ, ຫຼື ແຈ່ງໃຊ້ header ສ່ວນປະກອບກັບ payload ໃນການແຈ່ງຄັ້ງດຽວ ເພື່ອໃຫ້ `freeze` ທີ່ຕາມມາຮັບໄປໃຊ້ໄດ້ກົງໆ.
 - `len` / `cap` / `is_empty` / `remaining_mut`: visible length, capacity, ກວດປົກກະຕິ ແລະ ສ່ວນ writable ທີ່ເຫຼືມ.
 - `as_slice` / `as_mut_slice` / `truncate` / `set_len`: ອ່ານ-ຂຽນ visible byte ແລະ length adjustment, `set_len` ເປັນ `unsafe`.
 - `clear`：hide byte ທັງໝົດ，ແລະ ເມື່ອເປັນ sole owner ຈະນຳ prefix ທີ່ຫວ່າງຢູ່ຕົ້ນ block ກັບຄືນເຂົ້າ capacity；detached header block ຈະ detach header ກັບໄປພ້ອມ，ກັບຄືນເປັນ headless state。
@@ -386,7 +390,7 @@ fn main() {
 - `new` / `with_cfg` / `cfg`: ສ້າງ pool ແລະ ອ່ານ ຫຼື set strategy.
 - `alloc` / `alloc_for`: ໃຫ້ ຕົ້ນ tier ທີ່ກຳນົດ ຫຼື ນ້ອຍສູງສຸດ, ທີ່ສອງ ຕົ້ນ zero ແລະ oversized ກັບ `None`.
 - `trim_idle_rss`: ຮັບ monotonic nanosecond reading, ສະທ້ອນ high watermark ດ້ວຍ integer exponential weighted moving average, unmap idle page block arena ຫຼື ຕັດ resident page ນາທີ່, ກັບ reclaim count.
-- `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: active block, mapped page block arena ແລະ mapped byte count.
+- `live_block_cnt` / `total_live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: ຈຳນວນ block ທີ່ເຮັດວຽກ, arena ຂອງ block ທີ່ມາບ, ແລະ ຈຳນວນ byte ທີ່ມາບ ໃນລະດັບດຽວ ຫຼື ທັງໝົດ.
 - Clone ເພາະແຕ່ increment handle count; ຕົ້ນ handle ທີ່ຫຼັງຖືກ reclaim, fully idle page block arena ຈະ unmap ທັນທີ, active page block arena ຈະ free ດ້ວຍຕົວເມື່ອ last block ກັບມາ.
 - `PoolInner` implement `ReclaimHook`, `BufPool` ຂອງ `on_reclaim` forward ເຖິງ `trim_idle_rss`.
 - `reclaim_weak`: ກັບຄືນ `Weak<dyn ReclaimHook>` ທີ່ bind ແລ້ວກັບ shared pool state. Hook ມັ່ງຢູ່ຕາມ page block arena, ເມື່ອ driver ນຳ register reclaim hook ບໍ່ຕ້ອງຮັກສາ `Rc<BufPool>` ທີ່ມີຢູ່ເພື່ອ `Weak` ເທົ່ານັ້ນ.
@@ -408,7 +412,7 @@ fn main() {
 - `write_all`：write entire initialized prefix；first pass ຄືກັນ hand buffer ໂດຍກົງ，write ທ້າຍເດັດຖ້າ return；receiver ບໍ່ accept byte ແທັງໜຶ່ງຈະ report `WriteZero`。
 - `write_vec_all`: ຂຽນ vector ທັງໝົດຕາມ `total_len`, ເມື່ອ partial write ກຽນແລ້ວ internal cursor ແກບ accepted bytes, ວົນຕໍ່ໄປຕັ້ງຂໍ້ຕໍ່ຈາກຕຳແໜ່ງທີ່ຖືກຕ້ອງ; ກັບຄືນ `(result, accepted bytes count, original vector)`, ເມື່ອ fail ກໍຍັງໃຫ້ written prefix, ຜູ້ເອີ້ງຕັດສິນຈາກນັ້ນວ່າສາມາດ replay ທັງໝົດໄດ້ບໍ່.
 - `read_exact_at`: ດ້ວຍ `&self` ອ່ານ positioned ຕໍ່ເນື່ອງຈາກ `off`, offset ກ້າວຕາມ progress; offset ຜົນບວກເກີນ `u64` ກ່ອນ `BufError::OffsetOverflow`.
-- `write_all_at`: ດ້ວຍ `&mut self` exclusive positioned write, ຫຼຸດການ write ຕ້ອງໄປກັນໃນ same handle.
+- `write_all_at`: ໃຊ້ `&self` ເພື່ອຊຸກຂຽນ prefix ທີ່ init ເດັດດຽນແລ້ວທັງໝົດ, ໃຫ້ສາມາດຂຽນ segment ທີ່ບໍ່ປະທົບກັນໄດ້ພ້ອມກັນໃນ handle ແດກັນ.
 
 ເມື່ອ method ທຸກຂ້າງ error, buffer ສົ່ງກັບ error ແໜ່ງກັນ.
 

@@ -335,8 +335,11 @@ Lehen bufferra desmuntatu ondoren, guardak tokena edukitzen du lehenik; bigarren
 
 `LocalBuf` eta `LocalBufMut` nukleo bakar bati soilik dagozkio; erreferentzia-kontagailua `Cell<u32>`-n dago; mota ez `Send` eta ez `Sync` gisa markatuta dago.
 
-`LocalBuf`-k hiru biltegiratze modu ditu: 23 byte edo gutxiago (`INLINE_CAP`) diren kargak balioaren barruan gordetzen dira; karga estatikoak `&'static [u8]` mailean hartzen dituzte; karga handiagoak bloke partekatuetan jartzen dira. Bloke partekatuek bi buru mota dituzte: bloke arronek 16 byte-ko `RcShared` eta karga banaketa berean jartzen dituzte; buru bereiztua `DetachedShared` banaketa bereizian alokatzen da, tamaina zehatzeko bloke gurrutsu bati doakio. Bakarrik `LocalBuf`-k `Clone` inplementatzen du: karga inlinak bytez byte kopiatzen dira, karga estatikoak partekatzen dira, bloke partekatuak kontagailua bat goranzko lantzen du.
+`LocalBuf`-k gordetze modu hiru ditu: `INLINE_CAP` (23 byte) gainditzen ez duten kargak balioan bertan gordetzen dira; karga estatikoek `&'static [u8]` mailegura erabiltzen dute; handiagoak kargak bloke partekatuetan sartzen dira. Bloke partekatuek bi buru-mota dituzte: bloke arronek 16 byteko `RcShared` eta karga banaketa berean jartzen ditu, buru bereiztua (`DetachedShared`) banaketa bereizian dago, tamaina zehatzeko bloke zurrun batera erreferentzia egiten duena. `LocalBuf`-k soilik `Clone` betetzen du: karga inlineak bytez byte kopiatzen dira, karga estatikoak partekatuta egoten dira, bloke partekatuen zenbakia bat igotzen da.
 
+`LocalBuf`-k `Deref<Target = [u8]>` eta `AsRef<[u8]>` betetzen ditu, `LocalBufMut`-k, gainera, `DerefMut` eta `AsMut<[u8]>` ere.
+
+- `INLINE_CAP`: karga inlinearen goi-muga, konstantea 23.
 - `new` / `from_static`: balio hutsak ez du esleipenik egiten; karga estatikoak ez ditu kopiatzen.
 - `copy_from_slice`: karga balio inlinerara edo bloke partekatu arrunera kopiatzen du.
 - `from_vec`: `INLINE_CAP`-tik gora ez diren kargak inlinan kopiatzen dira; handiagoak `Vec`-en banaketa gorratza zuzenean hartzen du, ez kopiatu ez berriz alokatu; bektore hutsa kopia arrunt gisa tratatzen da eta bere buru askatzen du.
@@ -349,6 +352,7 @@ Lehen bufferra desmuntatu ondoren, guardak tokena edukitzen du lehenik; bigarren
 
 `LocalBufMut` ez du bide inlinerik, eta ez du `Clone` inplementatzen: `with_cap`-ek `cap > 0` denean zehazki `cap` byte-ko bururik gabeko bloke gurrutsua alokatzen du, bururik gabe, beraz 4 KiB-ko eskakizunak banatzailearen 4 KiB tamaina-taldea zuzenean jaso egiten du; `cap == 0` denean `new`-ren antzera ez da ezer allokatzen. Deskonexio bakandua bloke gurrutsua zuzenean askatzen du.
 
+- `new` / `with_cap` / `with_shared_cap`: balio hutsa sortu, zehazki `cap` byteko bloke zurrun bat banatu, edo behin-behinean buru partekatua eta karga banatu, geroagoko `freeze`-k zuzenean transferitzeko.
 - `len` / `cap` / `is_empty` / `remaining_mut`: ikusgai den luzera, kapazitatea, hutsik dagoen egiaztatzea eta geratzen den idazgunea.
 - `as_slice` / `as_mut_slice` / `truncate` / `set_len`: ikusgai dauden byteak irakurtzea/idaztea eta luzera doitzea; `set_len` `unsafe` da.
 - `clear`: byte guztiak ezkutatzen ditu, eta jabe bakarra denean blokearen hasieran utzitako atsa gaitasunari berriro erantszten dio; buru bereiztuko blokeak burua deskonektatzen du eta bururik gabeko egoerara itzultzen da.
@@ -386,7 +390,7 @@ Lehen bufferra desmuntatu ondoren, guardak tokena edukitzen du lehenik; bigarren
 - `new` / `with_cfg` / `cfg`: pool-a sortu eta politika irakurri edo ezarri.
 - `alloc` / `alloc_for`: zehaztutako mailako edo tamaina sar dezakeen gutxieneko bloke bat maileguan ematen dute; bigarrenak `None` itzultzen du zero eta tamaina handiegi kasuetan.
 - `trim_idle_rss`: nanosegundo irakurketa monotonoak jasotzen ditu; ur-marka altua zenbaki osoen batez besteko mugikor esponentzialki haztatuaren bidez kalkulatzen du; arena alferrak mapatik kentzen ditu edo residente orrialdeak tokian bertan botatzen ditu; berreskuratutako kopurua itzultzen du.
-- `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: bloke aktiboak, mapatutako arena-k eta mapatutako byte-kopurua.
+- `live_block_cnt` / `total_live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: solako edo guztien aktibo diren blokeak, orrialde mapeatuetako bloke-arena-k, eta mapeatutako byte kopurua.
 - Clonak soilik helduleku-kontagailua handitzen du; azken heldulekua askatzean, erabat alfer dauden arenak berehala mapatik kentzen dira; arena lanpetuak azken blokea itzultzean askatzen dira bere kabuz.
 - `PoolInner`-k `ReclaimHook` zehazten du, `BufPool`-ren `on_reclaim`-k `trim_idle_rss`-ra aurreratzen du.
 - `reclaim_weak`: tenpolaka partekatuen egoerari lotutako `Weak<dyn ReclaimHook>`-a itzultzen du. Hotsak orrialde-tximela eremuekin bizitzen dira, gidagailuak berreskuratze-ooksak izendatzean ez du `Weak`-rako soilik dauden `Rc<BufPool>` bat gehiago gordetzen.
@@ -408,7 +412,7 @@ Lehen bufferra desmuntatu ondoren, guardak tokena edukitzen du lehenik; bigarren
 - `write_all`: hasieratutako atsa osoa idazten du; lehen pasadan buferra zuzenean ematen da, behin idazita itzultzen da; jasoak ez du byte bakarra ere onartzen `WriteZero` ematen da.
 - `write_vec_all`: `total_len`-aren arabera bektore osoa idatzi, idatzi partzialean barneko kursorrak onartutako bideoak ezkutatzen ditu, hurrengo itzulera posizio zuzenetik jarraitzen du; `(emaitza, onartutako bidero kopurua, bektore jatorria)` itzultzen du, akatsak ere idatzitako aurrealdea ematen du, deitzailek zehazten duen arabera osoa berrantolatu dezakeen.
 - `read_exact_at`: `&self` erabiliz, `off`-tik hasita posizio bidezko irakurketa jarraitua egiten du; desplazamendua aurrerapenarekin batera aurreratzen da; desplazamenduen batura `u64`-tik kanpo geratzen bada `BufError::OffsetOverflow` ematen du.
-- `write_all_at`: `&mut self` erabiliz, posizio bidezko idazketa esklusiboa egiten du; helduleku bereko idazketak elkar gurutzatzea saihesten du.
+- `write_all_at`: `&self`-rekin hasierako aurrez-zeheztaturiko atala osoa idatzi, eskuaren berera segmentu bananduak idazteko aukera ematen duena.
 
 Metodoek errorea ematen dutenean, bufferra errorearekin batera itzultzen da.
 

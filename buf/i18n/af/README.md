@@ -335,8 +335,11 @@ Na die eerste buffer se ontbinding hou die wagter eers die teken, as die tweede 
 
 `LocalBuf` en `LocalBufMut` behoor slegs tot een kern, verwysingsrekening is in `Cell<u32>`, die tipe is as nog `Send` ook `Sync` gemerk.
 
-`LocalBuf` het drie stoorwyses: payloads van nie meer as 23 byte (`INLINE_CAP`) word binne die waarde self geplaas; statiese payloads len `&'static [u8]`; groter payloads word in 'n gedeelde blok geplaas. Gedeelde blokke het twee koptepes: 'n gewone blok plaas 16 byte `RcShared` saam met die payload in dieselfde toewysing, terwyl 'n losgekop `DetachedShared` aparte toewysing het en na 'n bloot blok van presiese grootte wys. Slegs `LocalBuf` implementeer `Clone`: inline payloads word byt-vir-byt gekopieer, statiese payloads word gedeel, en gedeelde blokke se telling word met een verhoog.
+`LocalBuf` het drie stoormaniere: lasse wat nie `INLINE_CAP` (23 bytes) oorskry nie, word in die waarde self gestoor; statiese lasse lei `&'static [u8]`; groter lasse word in 'n gedeelde blok geplaas. Gedeelde blokke het twee koppe: 'n gewone blok plaas die 16-byt `RcShared` en die las in dieselfde toewysing, terwyl die loskop `DetachedShared` aparte toewysing het en na 'n naakte blok van presiese grootte wys. Slegs `LocalBuf` implementeer `Clone`: inlyn-lasse word byt vir byt gekopies, statiese lasse word gedeel, en gedeelde blokke kry een by.
 
+`LocalBuf` implementeer `Deref<Target = [u8]>` en `AsRef<[u8]>`, en `LocalBufMut` voeg `DerefMut` en `AsMut<[u8]>` by.
+
+- `INLINE_CAP`: binnelimit vir inlyn-lasse, konstante 23.
 - `new` / `from_static`: leë waardes allokeer nie, statiese laades word nie gekopieer nie.
 - `copy_from_slice`: kopieer die payload na 'n inline waarde of 'n gewone gedeelde blok.
 - `from_vec`: payloads van nie meer as `INLINE_CAP` word inline gekopieer; groter payloads neem direk die `Vec` se hoop-toewysing oor, sonder kopieer of hertoewysing; 'n leë vektor word as 'n gewone kopieer behandel en self vrygestel.
@@ -349,6 +352,7 @@ Na die eerste buffer se ontbinding hou die wagter eers die teken, as die tweede 
 
 `LocalBufMut` het geen inline pad nie en implementeer ook nie `Clone` nie: `with_cap` toewys direk presies `cap` byte van 'n koplose bloot blok wanneer `cap > 0`, sonder enige kop, sodat 'n 4 KiB-versoeek presies die toewisser se 4 KiB-grootteklas tref; `cap == 0` toewys nie, soos `new` nie. Uitsluitlike ontmanteling stel die bloot blok direk vry.
 
+- `new` / `with_cap` / `with_shared_cap`: skep 'n leë waarde, wys 'n naakte blok van presies `cap` bytes, of wys in een slag 'n gedeelde kop saam met die las, sodat 'n latere `freeze` dit direk kan oorhandig.
 - `len` / `cap` / `is_empty` / `remaining_mut`: sigbare lengte, kapasiteit, leegheidstoets en oorblywende skryfbaarheid.
 - `as_slice` / `as_mut_slice` / `truncate` / `set_len`: lees/skryf van sigbare byte en lengte-aanpassing, `set_len` is `unsafe`.
 - `clear`: verberg alle bytes en tel die voorstuk wat aan die blok se kop gevry is terug in die kapasiteit wanneer dit die enigste eienaar is; 'n losgekop blok los die kop gelyktydig en herstel na 'n koplose toestand.
@@ -386,7 +390,7 @@ Na die eerste buffer se ontbinding hou die wagter eers die teken, as die tweede 
 - `new` / `with_cfg` / `cfg`: skep die poel en lees of stel die strategie.
 - `alloc` / `alloc_for`: leen 'n blok van 'n aangedui vlak of die kleinste akkommoderende maat, die laaste gee `None` vir nul en oormatige maten terug.
 - `trim_idle_rss`: ontvang monotoen nanosekonde-leeswaardes, skat die hoogwatermerk met 'n heelgetal-eksponensiële geweegde bewegende gemiddeld, ontkoppel vrye blaaiblok-arena's of gooi permanente blaaie op-plek weg, gee die herwonne aantal terug.
-- `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: aktiewe blokke, gekoppelde blaaiblok-arena's en gekoppelde byte-aantal.
+- `live_block_cnt` / `total_live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: een of alle aktiewe blokke, gemapte blaaiblokarene en gemapte byte-aantale.
 - Kloning verhoog slegs die handvatsel-telling; wanneer die laaste handvatsel vrygestel word, word volledig vrye blaaiblok-arena's onmiddellik ontkoppel, besige blaaiblok-arena's word vrygestel wanneer die laaste blok teruggee word.
 - `PoolInner` implementeer `ReclaimHook`, en `BufPool` se `on_reclaim` stuur na `trim_idle_rss`.
 - `reclaim_weak`: Gee 'n `Weak<dyn ReclaimHook>` terug wat aan die gedeelde poolstoel toekoppel. Die haak leef saam met die bladblokreeks; die bestuurder hoef nie 'n ekstra `Rc<BufPool>` te behou wat slegs vir `Weak` bestaan nie.
@@ -408,7 +412,7 @@ Na die eerste buffer se ontbinding hou die wagter eers die teken, as die tweede 
 - `write_all`: skryf die hele gearbeide voorstuk uit; die eerste paskie gee die buffer ook direk oor en terugkeer nadat dit in een keer geskryf is; as die ontvanger nie 'n enkele byte aanvaar nie, word `WriteZero` gerapporteer.
 - `write_vec_all`: Skryf die hele vektor volgens `total_len`; na gedeelde skryfing verborg die interne wyser die geaanepte byte en die volgende ronde begin by die regte posisie; gee `(uitslag, geaanepte byte, oorspronklike vektor)` terug; by swak word ook die geskrewe voorwoorde gegee, sodat die aanroper kan bepaal of 'n volledige herhulp moontlik is.
 - `read_exact_at`: lees aaneenlopende geposisioneerde lees vanaf `off` met `&self`, die afstand skuif saam met vordering; afstand-optelling wat oor `u64` skuif gee `BufError::OffsetOverflow`.
-- `write_all_at`: eksklusiewe geposisioneerde skryf met `&mut self`, voorkom skryfverstrengeling op dieselfde handvatsel.
+- `write_all_at`: skryf die volledige geïnisialiseerde voorstek met `&self` as verwyssing, en maak parallelle skryf in nie-oorvleuelende segmente op dieselfde handvatsel moontlik.
 
 By fout in enige metode word die buffer saam met die fout teruggegee.
 

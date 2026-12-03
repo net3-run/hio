@@ -335,8 +335,11 @@ Complete runnable demo [examples/buf_basic.rs](https://atomgit.com/net3/hio/blob
 
 `LocalBuf` සහ `LocalBufMut` අයිති වන්නේ එක් හරසකට පමණක් වන අතර, යොමු ගණන `Cell<u32>` තුළ තබා ඇත, වර්ග `Send` හෝ `Sync` නොවන ලෙස සලකුණු කර ඇත。
 
-`LocalBuf` සඳහා සුළු ආකාර තුනක් ඇත: බයිට 23 (`INLINE_CAP`) ඉක්මවා නොයන payload අගයේ අභ්‍යන්තරයේ සුළු කෙරේ; ස්ථාවර payload `&'static [u8]` ආශ්‍රිත කරයි; විශාල payload සහගත block වලට යොදවයි. සහගත block වල header ආකාර දෙකක් ඇත: සාමාන්‍ය block 16 බයිට `RcShared` සහ payload එකම allocation එකේ සුළු කරන අතර, වෙන් header `DetachedShared` වෙනම allocation කර නිශ්චිත ප්‍රමාණයේ raw block එකකට ඉශාරා කරයි. `Clone` ක්‍රියාත්මක කරන්නේ `LocalBuf` විසින් පමණි: අභ්‍යන්තර payload බයිට බයිට පිටපත් කෙරේ, ස්ථාවර payload සහගත කෙරේ, සහගත block ගණන එකක් වැඩි කරයි.
+`LocalBuf` වලට ගබඩා කිරීමේ ක්‍රම තුනක් ඇත: `INLINE_CAP` (බයිට් 23) ඉක්මවා නොයන payload එක value එක තුළ තබා ඇත; ස්ථාවර payload `&'static [u8]` borrow කරයි; විශාල payload shared block එකකට යොමු කරයි. Shared block වලට header වර්ග දෙකක් ඇත: සාමාන්‍ය block එකේ 16-බයිට් `RcShared` සහ payload එක එකම allocation එකේ තබා ඇති අතර, `DetachedShared` detached header වෙනම allocation කර නිශ්චිත ප්‍රමාණයේ raw block එකකට pointer දක්වයි. `LocalBuf` පමණක් `Clone` implement කරයි: inline payload byte-by-byte කිණි, ස්ථාවර payload share කරයි, shared block එකකට increment එකක් එකතු කරයි.
 
+`LocalBuf` `Deref<Target = [u8]>` සහ `AsRef<[u8]>` implement කරන අතර, `LocalBufMut` වෙනුවෙන් `DerefMut` සහ `AsMut<[u8]>` අමතර කර ඇත.
+
+- `INLINE_CAP`: inline payload උපරිමය, constant 23.
 - `new` / `from_static`: හිස් අගය සඳහා වෙන් කිරීමක් නොමැති අතර, ස්ථාවර පූරණය පිටපත් නොකෙරේ。
 - `copy_from_slice`: payload අභ්‍යන්තර අගයට හෝ සාමාන්‍ය සහගත block එකට පිටපත් කරයි.
 - `from_vec`: `INLINE_CAP` ඉක්මවා නොයන payload අභ්‍යන්තරයට පිටපත් කරයි; විශාල payload `Vec` හි heap allocation එක හිමක් ගනී, පිටපත් නොකර නැවත allocation නොකරයි; හිස් vector සාමාන්‍ය පිටපත් ලෙස සලකා ඉතා මුද්දා දයි.
@@ -349,6 +352,7 @@ Complete runnable demo [examples/buf_basic.rs](https://atomgit.com/net3/hio/blob
 
 `LocalBufMut` සඳහා අභ්‍යන්තර මාර්ගයක් නොමැති අතර `Clone` ක්‍රියාත්මක නොකරයි: `with_cap` සඳහා `cap > 0` විට `cap` බයිටවලට හිමි header-රහිත raw block එකක් වෙන් කරයි, header එකක් නොඑකතු කරයි, එබැවින් 4 KiB ඉල්ලීම allocation එකේ 4 KiB size class එකට හිම්බැවින්; `cap == 0` විට `new` හා සමානව allocation නොකරයි. අභ්‍යන්තර විනාශකරණය raw block එක ඉතා මුද්දා දයි.
 
+- `new` / `with_cap` / `with_shared_cap`: හිස් value එකක් සෑදීම, `cap` බයිට් තරම් raw block එකක් allocation කිරීම, හෝ shared header සහ payload එක වරකේ allocation කරීම, පසුව `freeze` ට අනිවාර්ත handoff සඳහා.
 - `len` / `cap` / `is_empty` / `remaining_mut`: දෘශ්‍ය දිග, ධාරිතාව, හිස් දැයි පරීක්ෂා කිරීම සහ ලිවීමට ඉතිරි ධාරිතාව。
 - `as_slice` / `as_mut_slice` / `truncate` / `set_len`: දෘශ්‍ය බයිට කියවීම/ලිවීම සහ දිග සකස් කිරීම, `set_len` `unsafe` වේ。
 - `clear`: සියලු බයිට සැඟවන අතර, එය එකම හිමිකරු වන විට block මුල ඉවත් කළ prefix capability ආපසු ගණනය කරයි; වෙන් header block header එකත් ඉවත් කර header-රහිත තත්ත්වයට ප්‍රතිස්ථාපනය කරයි.
@@ -386,7 +390,7 @@ Complete runnable demo [examples/buf_basic.rs](https://atomgit.com/net3/hio/blob
 - `new` / `with_cfg` / `cfg`: තටාකය සාදා ප්‍රතිපත්තිය කියවීම හෝ සැකසීම。
 - `alloc` / `alloc_for`: නිශ්චිත පංතියේ හෝ ප්‍රමාණය රඳවා ගත හැකි කුඩාම කොටස ණයට දෙන අතර, දෙවැන්න ශුන්‍ය හෝ අතිවිශාල ප්‍රමාණ සඳහා `None` ආපසු දෙයි。
 - `trim_idle_rss`: ඒකාකාරී නැනෝතත්පර කියවීමක් ලබාගෙන, පූර්ණ සංඛ්‍ාත්මක ඝාතීය බරිත චලන සාමාන්‍යයෙන් උච්ච මට්ටම තක්සේරු කර, නිදහස් පිටු-කොටස් ප්‍රදේශවල සිතියම්ගත කිරීම ඉවත් කිරීම හෝ පදිංචි පිටු ස්ථානයේම බැහැර කිරීම සිදු කර, ප්‍රතිසාධනය කළ සංඛ්‍යාව ආපසු දෙයි。
-- `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: සක්‍රීය කොටස්, සිතියම්ගත පිටු-කොටස් ප්‍රදේශ සහ සිතියම්ගත බයිට සංඛ්‍යා。
+- `live_block_cnt` / `total_live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: තනි හෝ සියලුම active block, mapped page block arena සහ mapped බයිට් ගණන.
 - ක්ලෝන කිරීමෙන් වැඩි වන්නේ හැන්ඩල් ගණන පමණි; අවසන් හැන්ඩලය මුදා හරින විට සම්පූර්ණයෙන් නිදහස් පිටු-කොටස් ප්‍රදේශ වහාම සිතියම්ගත කිරීමෙන් ඉවත් කරන අතර, කාර්යබහුල ප්‍රදේශ අවසන් කොටස ආපසු එවන විට ස්වයංව මුදා හැරේ。
 - `PoolInner` `ReclaimHook` implement කරයි, `BufPool` හි `on_reclaim` `trim_idle_rss` වෙත forward කරයි.
 - `reclaim_weak`: shared pool state ට bind වූ `Weak<dyn ReclaimHook>` ආපසු දෙයි. Hook page block area ට සමඟ survive වන අතර, driver reclaim hook register කරන විට `Weak` සඳහා පමණක් existing `Rc<BufPool>` එකක් ඉවත්ව නොදකි.
@@ -408,7 +412,7 @@ Complete runnable demo [examples/buf_basic.rs](https://atomgit.com/net3/hio/blob
 - `write_all`: initialized prefix සම්පූර්ණය ලියයි; පළමු pass buffer සෘජුවම hand over කරයි, එකට ලියා අවසන් වූ විට ආපසු දේ; receiver එකක් පමණ බයිටවත් නොගත් විට `WriteZero` දක්වයි.
 - `write_vec_all`: `total_len` අනුව full vector write කරයි, partial write පසු internal cursor accepted bytes mask කරයි, ඊළඟ round එක නිවැරදි position සිට ආරම්භ කරයි; `(result, accepted_bytes, original_vector)` ආපසු දෙයි, failure විට ද written prefix සපයන අතර, caller full replay කළ හැකි ද යන්න judge කරයි.
 - `read_exact_at`: `&self` භාවිතයෙන් `off` සිට අඛණ්ඩව පිහිටීමේ කියවීම් සිදු කරන අතර, ප්‍රගතිය සමඟ ඕෆ්සෙටය ඉදිරියට යයි; ඕෆ්සෙට් එකතු කිරීම `u64` ඉක්මවන්නේ නම් `BufError::OffsetOverflow` වාර්තා කරයි。
-- `write_all_at`: `&mut self` භාවිතයෙන් සුවිශේෂී පිහිටීමේ ලිවීම් සිදු කරන අතර, එම හැන්ඩලයම මත ලිවීම් අතරින් පතර වීම වළක්වයි。
+- `write_all_at`: `&self` ඔස්සේ initialized prefix සම්පූර්ණයෙන් ලිවීම, එකම handle එකක disjoint segment වලට සමාන්තර ලිවීම ඉඩ දෙයි.
 
 එක් එක් ක්‍රමය දෝෂයකට ලක් වූ විට බෆර්ය දෝෂය සමඟම ආපසු දෙනු ලැබේ。
 
