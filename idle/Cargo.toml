@@ -37,7 +37,7 @@ version = "0.1.5"
 path = "../net"
 
 [dependencies.hio_slab]
-version = "0.1.7"
+version = "0.1.8"
 path = "../slab"
 
 [dependencies.hio_tcp]
@@ -45,7 +45,7 @@ version = "0.1.3"
 path = "../tcp"
 
 [dependencies.hio_trait]
-version = "0.1.6"
+version = "0.1.7"
 path = "../trait"
 features = ["std"]
 

@@ -40,7 +40,7 @@ version = "0.1.5"
 path = "../exec"
 
 [dependencies.hio_trait]
-version = "0.1.6"
+version = "0.1.7"
 path = "../trait"
 
 [dev-dependencies.hio_mock]

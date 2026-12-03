@@ -60,12 +60,12 @@ version = "0.1.5"
 
 [dependencies.hio_trait]
 path = "../trait"
-version = "0.1.6"
+version = "0.1.7"
 features = ["std"]
 
 [dependencies.hio_buf]
 path = "../buf"
-version = "0.1.8"
+version = "0.1.9"
 
 [dependencies.hio_exec]
 path = "../exec"

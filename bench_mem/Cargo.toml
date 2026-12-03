@@ -38,7 +38,7 @@ version = "0.1.4"
 [dependencies.hio_trait]
 path = "../trait"
 features = ["std"]
-version = "0.1.6"
+version = "0.1.7"
 
 [dependencies.tokio]
 version = "1.54.1"

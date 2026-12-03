@@ -45,16 +45,16 @@ workspace = true
 libc = "0.2.191"
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_trait]
-version = "0.1.6"
+version = "0.1.7"
 path = "../trait"
 features = ["std"]
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_slab]
-version = "0.1.7"
+version = "0.1.8"
 path = "../slab"
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_buf]
-version = "0.1.8"
+version = "0.1.9"
 path = "../buf"
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_fsblock]
@@ -72,6 +72,6 @@ path = "../posix"
 optional = true
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_queue]
-version = "0.1.7"
+version = "0.1.8"
 path = "../queue"
 default-features = false

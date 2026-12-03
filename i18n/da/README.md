@@ -21,7 +21,7 @@ Synkroniseringsprimitiver (×6,6), domænenavnløsning (×4,4), timer (×3,8), s
 ## Kerneegenskaber
 
 - Enkelkernet-scheduling: 56 bytes bias-baseret task-header, 2 KB fast ready-ringe med invasiv overflow-liste, 4 KB bitmap-baseret hierarkisk tidshjul, enkeltkernet resident hukommelse under 64 KB, nul atomare instruktioner i den varme sti.
-- Elastisk genoptagelse af fysiske sider: 4 KB mikro-siders to-lags bitmønster-slottetabel med monotone generations-undretningsgrænse mod falske treffere; fem-trins sidejusterede bufferpuljer returnerer automatisk fysisk minde ved glidende vandstand; 100.000 inaktive forbindelser bruger under 13 MB brugerminde.
+- Elastisk tilbagevinning af fysiske sider: En slot-tabel baseret på to-lags bitmaps for 4 KB-mikrosider og den diskriminantfri `PagedGenSlab` forebygger fejlagtige treffere via en monoton generationsnedre grænse; en fem-trins sideudjusteret bufferpool returnerer fysisk hukommelse automatisk baseret på glidende vandstand. Kombineret med det uafhængige crate `hio_idle` bruger 20.000 inaktive TCP-tilslutninger på Linux kun 15 bytes heap pr. tilslutning (311,2 KiB samlet heap-hukommelse; se [hio_idle](https://atomgit.com/net3/hio/blob/main/idle/i18n/zh/README.md) og [hio_bench_mem](https://atomgit.com/net3/hio/tree/main/bench_mem)).
 - Native tværplatformsdrev: Linux bruger som standard `io_uring` på moderne kernel (5.1+) med bevaret kernel-offload og går automatisk tilbage til `epoll` på ældre kernel eller i begrænsede containere. Backend kan angives via `RuntimeBuilder::backend` / `Backend` eller `HIO_LINUX_BACKEND`, og den faktiske backend kan slås op via `Runtime::backend()`; macOS tilpasser servicegrad for performance-/effektivitetskernel og eventbytehints; Windows integrerer nulbytes-sondering og trådløse I/O-ringe. Hver platform kompileres isoleret i separate pakker.
 - Platformtilpasset optimering: Ved bygtid detekteres lavt strømforbrug, cgroup CPU-kvota og NUMA-lokale noder, hvorefter afbrydtsvent anvendes, kernel-polling-tråde undgås, og ringekøer allokeres på den lokale node; blokerende tråde nedgraderes pr. platform (macOS baggrundsservicegrad, Windows EcoQoS, Linux begrænsning til energieffektive kernetil). `HIO_LOW_POWER`, `HIO_CGROUP_CPU_QUOTA` og `HIO_NO_NUMA_LOCAL` kan bruges til at overskrive.
 - Ortogonale evneskær: netværksfundament, strømmende transport, datagrammer, lokale domænesockets, fil-I/O, DNS-opsløsning, krypteret transport og HTTP-anmodninger er gensidigt løsrevet; funktioner aktiveres efter behov, uaktiverede moduler med nul kompilieringsomkostning.
@@ -29,17 +29,17 @@ Synkroniseringsprimitiver (×6,6), domænenavnløsning (×4,4), timer (×3,8), s
 
 ## Lagdelt pakkestruktur
 
-Projektet indeholder 32 workspace-medlemmer: 30 kerne-crate fordelt på syv grupper – kontrakter, fundament, POSIX-baser, bagende, orkestrering, domæne og facade – samt tværgående runtime-evalueringssuite `hio_bench` og Ctrl+C-adapterpakke `hio_ctrl_c`.
+Projektet omfatter 33 workspace-medlemmer: 30 kerne-crates fordelt på syv grupper – kontrakt, fundament, POSIX-basis, backend, planlægning, domæne og facade – samt tværruntime-evalueringssuiten `hio_bench`, det uafhængige inaktive-hukommelses-sammenligningsbenchmark `hio_bench_mem` og Ctrl+C-tilpasningspakken `hio_ctrl_c`.
 
 1. Kontraktlag: `hio_trait` (bufferdekonstruktionsprotokol, hardwaretopologi, inter-core-ophed og ortogonale drevtræk).
 2. Grundlaglag: `hio_slab` (intrusiv kædelist og mikroside-slåetabel), `hio_buf` (råmarkørdekonstruktion, ikke-atomære slice-buffer, femtrins hukommelsespulje og generelle stream-kombinatorer), `hio_queue` (procesmellemliggende spirløse delte hukommelserringe, sekvenslåsbaseret slåetabel og adressebaseret vent-synkronisering).
 3. POSIX-bundlag: `hio_posix` (POSIX-inkapsling delagt af Linux- og macOS-backends), `hio_linux_sys` (systemprimitiver delagt af de to Linux-eventloop), `hio_fsblock` (blokerende filmotor, genererer fildriver-videresendelse via `fs_driver_impl!`), `hio_reactor` (ready-motor delagt af de to POSIX-eventloop, genererer sokkeldriver-videresendelse via `tcp_driver_impl!`, `udp_driver_impl!`, `net_driver_impl!` og `uds_driver_impl!`).
 4. Backend-lag: `hio_uring` (direkte tilkobling til `io_uring`-ringe uden inkapsling; multi-shot-ventere deler `multishot`-tilstandsmaskinen), `hio_linux` (automatisk tilpasning mellem `io_uring` og `epoll`), `hio_epoll`, `hio_mac`, `hio_win`, ren minne-baseret deterministisk chaos-testbackend `hio_mock` og bare-metal-baseret backend `hio_bare`. Sokkel- og fildriverne i `hio_epoll` og `hio_mac` genereres af bundlagets makroer; der opretholdes kun eventloop, offentlige håndtag og platformsspecifikke systemkald.
 5. Schedulerlag: `hio_exec` (enkeltkernel eventsløkke og lazy-start blokerende pulje), `hio_sync` (stackinline nul-hed-allokeringssynkroniseringsprimitiver), `hio_mesh` (på-efterførsel lazy-allokeret inter-core kanalgrid), `hio_chan` (blokerende og asynkron spirløse kanaler).
-6. Domænelag: `hio_signal`, `hio_net`, `hio_tcp`, `hio_udp`, `hio_uds`, `hio_fs`, `hio_dns`, `hio_tls` og `hio_req`.
-7. Facade-lag: `hio_macro` (procesmakroer baseret udelukkende på standardbiblioteket uden afhængigheder) og topniveauets statiske samlingsfacade `hio` (både paketnavn og biblioteksnavn er `hio`; interne tilpasnings- og forbindings-symboler samles via `#[doc(hidden)]`).
+6. Domænelag: `hio_signal`, `hio_net`, `hio_tcp`, `hio_idle`, `hio_udp`, `hio_uds`, `hio_fs`, `hio_dns`, `hio_tls` og `hio_req`.
+7. Facadelag: `hio_macro` (ren standardbibliotek, nul afhængigheder, procedure-macro) og det øverste statiske sammensætningsfacade `hio` (både pakkenavn og biblioteknavn er `hio`; interne optimerings- og wiring-symboler lukkes med `#[doc(hidden)]`, og `idle-poll`-feature bevares kun i dette facadelag).
 8. Adapterlag: `hio_ctrl_c` (en `Ctrl+C`-polling-latch oven på facaden, der afhænger af `hio`s `signal`-feature).
-9. Evalueringssuite: `hio_bench` (tvær-runtime referencemåling).
+9. Evalueringssuit: `hio_bench` (tværruntime ydelsesbenchmark) og `hio_bench_mem` (isoleret proces inaktive tilslutninger hukommelsesbevis).
 
 ## Brug og grænseflader
 

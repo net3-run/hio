@@ -35,12 +35,12 @@ default-features = false
 
 [dependencies.hio_trait]
 path = "../trait"
-version = "0.1.6"
+version = "0.1.7"
 default-features = false
 
 [dependencies.hio_buf]
 path = "../buf"
-version = "0.1.8"
+version = "0.1.9"
 default-features = false
 
 [dependencies.hio_exec]

@@ -23,16 +23,16 @@ workspace = true
 
 [dependencies]
 ihash = "0.2.4"
-hio_queue = { version = "0.1.7", path = "../queue" }
+hio_queue = { version = "0.1.8", path = "../queue" }
 
 [dependencies.hio_trait]
 path = "../trait"
-version = "0.1.6"
+version = "0.1.7"
 features = ["std"]
 
 [dependencies.hio_slab]
 path = "../slab"
-version = "0.1.7"
+version = "0.1.8"
 
 [dependencies.fastrand]
 version = "2.5.0"
