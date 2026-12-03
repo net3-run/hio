@@ -1,5 +1,3 @@
-#[cfg(feature = "idle-poll")]
-use std::io;
 use std::{
   cell::RefCell,
   mem::{replace, size_of},
@@ -152,6 +150,9 @@ impl UringSock {
   /// released and no multishot entry is dropped. A busy driver borrow or an
   /// in-flight reference reports [`io::ErrorKind::WouldBlock`] instead, so a
   /// caller can hand the unchanged handle back and retry later.
+  ///
+  /// A busy driver borrow or an in-flight reference reports
+  /// [`ErrorKind::WouldBlock`](hio_trait::ErrorKind::WouldBlock) instead.
   #[cfg(feature = "idle-poll")]
   pub(crate) fn try_detach_fd(&mut self) -> Result<OwnedFd, IoError> {
     let slot = self.fd_slot;
@@ -162,16 +163,10 @@ impl UringSock {
       return Err(closed_input());
     };
     let Ok(mut inner) = rc.try_borrow_mut() else {
-      return Err(IoError::from(io::Error::new(
-        io::ErrorKind::WouldBlock,
-        TXT_FD_BUSY,
-      )));
+      return Err(IoError::new(ErrorKind::WouldBlock));
     };
     let Some(fd) = inner.take_detachable_fd(slot) else {
-      return Err(IoError::from(io::Error::new(
-        io::ErrorKind::WouldBlock,
-        TXT_FD_BUSY,
-      )));
+      return Err(IoError::new(ErrorKind::WouldBlock));
     };
     // The descriptor is already owned by this call, so every remaining step is
     // infallible: the fixed slot returns and the handle fields clear in place.

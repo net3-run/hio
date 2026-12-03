@@ -99074,3 +99074,333 @@ poKragILYLYgze79K3O9rw # Грешке
 7VqfcHP6nea_10nFP_VZUQ `BufError` има три варијанте: `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` и `OffsetOverflow { off, delta }`. Када је `std` укључено, конверзија у `io::Error` се мапира на `InvalidInput`; у било којој комбинацији карактеристика може се конвертовати у `hio_trait::IoError`.
 GNakZMKWONZNsIWmoFjxLQ # Detalji procene performansi
 CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }
+@README.md/tt/P0YDIoKFr6-uVU5_XuqHkg
+dOZTkDp0xuEJ4lp68JdmLQ # hio_buf
+3GYdNWzWz8APzVWjVw4Fng hio runtime-ның буфер нигез катлавы: бер ядролы вакыйга циклы өчен тигезләнгән саклау, тыгыз карашлар, атомсыз җирле иялек, бит-тигез бит-блок пулы һәм коробкага салмасыз укыру-язу комбинаторлары тәкъдим итә.
+ZNE2gIc8eYp2S3ePgMXGrA Тәмамланучы укыру-язу чакыруларында: ядро буферне тотканда, колданучы тәртибендә аерым указер калдырырга ярамый; кире кайткач буфер башлангыч халәттә тапшырырга тиеш. `hio_buf` бу чикләүләрне төрләргә беркетә: адрес гамәль вакытында туры, иялек бөтенле тапшырылып яңадан төзелә, үзәксезлек яки баш тартканда бүленеш югалмый.
+hSPAURM6WzjoR7hZLeSyMA # Эшчәнлекне бәяләү
+Gg9tu7ev0fmbvOYk-7djzg ${ ./bench.md }
+_80e2-l1a72VuFQgP6SQvA # Нигезле үзенчәлекләр
+4wTCQXRKlOBmUGD4ChhJfA Тапшыруда алиас калмый: токен тулы блок эяләтүен тотып тора, kernel куллану вакытында аскыручы чыгарма юк.
+zA_D10rINNRJXKL_zE8grQ Адрес тотрыклы: инлайн йөк kernel-га тапшырылганчы уртак блокка күтәрелә, токенне алып китү указательне бозмый.
+ZX847SwBiBn7ZL9_jtQaGQ Тыгыз күренмә: офслар `u32` белән саклана, кабат кисү яңадан аллокациятми.
+BCar5YEkxUAkdq1LSbaMPA Атомиксыз санау: бер үзәк эчендә гади сан белән эяләтүчәнләр саны тотыла, атомик команда кирәкми.
+8bbSUwtwbQ6-hnbjiSnTyA Тыгыз үзгәрүчән иялек: `LocalBufMut` тамгаланган `Backing` аша «чумалы бүленеш»не һәм «уртак баш»ны 32 байтка сыера, алдынгы кире кайтаруда аерым базис адресы кырыны калмый.
+1NGKKx4kIA5OFNfk1jUKug Бер тапкыр бүленеш туңуы: `LocalBufMut::with_shared_cap` баш һәм йөкләмәне турыдан-туры бүлә, аннары `freeze` бары тик бар башны тапшыра, икенче бүленешне юкка чыгара.
+XZn-4l92k0ZlidcxrxJpiA Актив блок статистикасы: `BufPool::total_live_block_cnt` биш зурлык төренең кулланыла торган блоклар санын җыя.
+wze2Aoqp0lXvK-rzQB1lhg Пулы нуль көчәрү: катыту бары тик эяләтүне тапшыра, блок соңгы күренмә азартылганда кайтарыла.
+eZKwmkcKy8MEZyl06aGW1Q Бошлыкта азарту: актив югары сәвәр буенча картауны баш тарту яки урынында торучы битне ыргайту билгеләнә.
+ya7bBmlsYwHm7YyXqAQ-5A Бит зурлыгы бердәйлек: `page_byte` процесс нигезе битен укый, `io_align` нигез бит белән `ALIGN_4K` арасындагы зурракны ала, `page_round_up` / `page_round_down` бит-блок картасы һәм кире кайтару аралыгы өчен кулланыла; Apple Silicon-ның 16 КиБ битләре 4 КиБ дип саналмый.
+tNyhnlIY12ZZh7yi9yL1zQ Уңышсызлык буферны югалтмый: комбинатор хата белән бергә буферне кайтарып бирә.
+lH-vzEuTcacYw_LSsxDF7g Ихтималы `bytes`: `Bytes` һәм `BytesMut` өчен бәйләүләр.
+I7HDcM1u52HgSyzTQSHn2Q Билгесез `no_std` + `alloc`: операция системасы булмаса да компиляцияләнә, `std` бары тик стандарт китапханә хатасын әйләндерү өстенә өсти.
+FUjSdWX5QRplGnSFU0CTbw # Файл үзәге
+h-0SE9_QPds5cmhEM1Gkkw `src/lib.rs`: модуль экспорты, барлык җәмәгатьле типлар crate тамырыннан кертелә.
+ilUxf7Dvf-gVDQltqRjwGQ `src/error.rs`: `BufError` һәм `io::Error`-га әйләнерү.
+sI9FH8GIUZNo4LgmgkehuQ `src/sys.rs`: приват систем чакырулары һәм бит зурлыгы кэш, зур бит тәкъдиме, бит-блок картасы һәм азат итү, тоташ бит ташлау.
+CFIHVI22D_NzCxAtKOkjGA `src/raw.rs`: `IoPair`, шулай ук ихтималы `bytes` тәүләнеше астындагы `ByteBuf` һәм `ByteBufMut`.
+anh-LyqgomOULbGbB9rLDg `src/aligned.rs`: `ALIGN_4K` һәм `AlignedBuf`.
+G3thR0rJ3_uC6mOEssb8hQ `src/slice.rs`: `Slice` һәм укыу-язу якларындагы кисү киңәйтүчәлекләре `IoBufExt`, `IoBufMutExt`.
+zRELvJLvrh61apeUxb1DiA `src/local/`：`LocalBuf`, `LocalBufMut` һәм токеннар `LocalRaw`, `LocalMutRaw`.
+dafrsySC2wf0WybrNlMMwg `src/pool/`：`BufPool`, `PoolCfg`, `PooledBuf`, `PooledRaw`, `SizeClass` һәм `CLASS_CNT`.
+Ks-PXJgFywv3xaiCLaEE8Q `src/managed.rs`: `ManagedBufPool` һәм `ManagedBuf`, торма арыягының идарә ителгән кабул буферларын кабат куллану өчен; `new` төзелгәндә `buf_len`не зурлык төренә ачыклый һәм кэш итә, `acquire` шушы дәрәҗәне турыдан-туры бүлә, иң зур дәрәҗәдән чыкканда ярамый икән дип хәбәр итә.
+thjFo38aC4qTc-a4ESyE1A `src/comb.rs`: дүрт комбинатор киңәйтүчәлеге, шулай ук `copy_managed` һәм `copy_managed_pooled`.
+F_8gaOOpdcSv7iHAk9JmHg `examples/buf_basic.rs`: тулы эшләүче демонстрация.
+BXoO_HU2cZBOVow1rNM8zA # Куллану һәм интерфейс
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+KPxHlW6WwSCV1myu13LXuQ //! `hio_buf` төшен ишкәп: тигезләнгән саклау һәм тыгыз карашлар, атомсыз җирле иялек,
+hlrpMIW6jhF9YLJYdr_ymA //! бит-тигез бит-блок пулы, һәм ыраулау нигезле агым комбинаторлары,
+9gbI5V7_8YKYjDsRNELc0A //! барысы да шартлау симуляция агымындагы гади бер файллы аткарлы белән җитәкләнә.
+nSw0a2_7JpcPIFsYnAIvMg use std::{
+PChS3HIjARhm-A9k6gz2ZQ future::Future,
+9ZCB-GX0g_Ra5kdJYDgx4w io::{self, Error, ErrorKind},
+vdQcJwngJWpCyWX7Exj70Q pin::pin,
+ewRFWTALUT4DTovrrYPRVA ptr::copy_nonoverlapping,
+VRwkLnX5GsP_mCc7PPKiUA slice::from_raw_parts,
+AnQZmfN3eATi8fDyzj7PWg task::{Context, Poll, Waker},
+5mbAAiHoKrMu2YJOUFU-_w use hio_buf::{
+lPVSyBCzonv2A-FBx5QvOA ALIGN_4K, AlignedBuf, BufPool, IoBufExt, IoBufMutExt, IoPair, LocalBuf, LocalBufMut, PoolCfg,
+BaWAyOWbLLYuFDor6dBD2g PooledBuf, ReadRentExt, SizeClass, WriteRentExt, copy_managed_pooled,
+oHXjAa8RI7fSsWXsZCUSEA use hio_trait::{
+WTpfca3_k0jk8uYZVcE_mw AsyncReadManaged, AsyncReadRent, AsyncWriteRent, BufResult, IoBuf, IoBufMut, IoSliceRaw,
+3kh18q-pMDT5scRhVyZmwQ IoVecBuf, IoVecBufMut, SetLen,
+NPLNtRcTP3wc_Kk8LXG0kA /// Актуаль ялда `fut`не тәмамга җиткерә.
+gr3HzjBFC6qmHrelsQeRiw /// Түбәндәге шартлау агымының һәрберсе уяну көтмичә тәмамлана, бер ялсыз циклы җитәрлек.
+f5ZSWgiLnUHXjTPZagXl-w fn block_on<F: Future>(fut: F) -> F::Output {
+62GnbCG0RfNFzYaRBn3zOw let mut fut = pin!(fut);
+sJsOwDwspCQOcre6PmW6bw let mut cx = Context::from_waker(Waker::noop());
+BJx_PDIHhT35WYV1u_-KnQ loop {
+LzI1m5VcveugKVQCNS9B8Q if let Poll::Ready(out) = fut.as_mut().poll(&mut cx) {
+8LJD7QTRCEhPLp3HCyEb6g return out;
+nVN9ciPI8NDtogoGt-5Onw /// Шартлау чыганагы: бер `read` иң күбе `frag` байт тапшыра.
+dYZJwNFxqFi3Zc2wwnMXpw struct FragRead {
+A7tf13RG1fR2YPoqqMZuQA payload: &'static [u8],
+YlMDYewkw1NwNlP-B-Wfkg pos: usize,
+wYNJSoBrGPjULKts1xsRiQ frag: usize,
+v2bFM-nNEPOgU86UA0me2g impl FragRead {
+hM7uxxDjp4v5X3FRznyb8g fn new(payload: &'static [u8], frag: usize) -> Self {
+dEQbVKVC8ozkGSV9pw1yAw Self {
+N0718XqOjAotNlaaDh333A payload,
+htJDktIgzqUXs5nx8kREJA pos: 0,
+Gdoogp_j_pzqORHCM5Zwbw frag,
+79sh2rM7gVJF7ImXZ1teug impl AsyncReadRent for FragRead {
+dmaF6pF3jlCCY6tWgddyfw async fn read<B: IoBufMut>(&mut self, mut buf: B) -> BufResult<usize, B> {
+dWImc2UAwBEnKO_il6bB7g let take = (self.payload.len() - self.pos)
+1Lvz9G-Gm1rcZocEbOCnwA .min(self.frag)
+uwqWJ9GBmz3cDBaYwHcknA .min(buf.buf_cap());
+FSeglt-ht7apoGbfQfPXPQ let head = buf.as_uninit().as_mut_ptr().cast::<u8>();
+ae7OgK9iVhwM95ki7VfKwg // АЯЗЫ: йөкләмә эченнән `pos`тан `take` укылыр байт бар,
+I7fyYxpzVVcsllUjuiTvsQ // максат буферы `buf_cap()` яздырыр байт тотыла.
+pDuqR1Sj_pKAuYyXlYk-sg unsafe { copy_nonoverlapping(self.payload[self.pos..].as_ptr(), head, take) };
+hxqXvYf4Y2F7Sq-uAkzjPg // АЯЗЫ: югарыдагы копия нәкъ беренче `take` байтны гына башта укып тапшыра.
+8tLHmAYfTMAsbHAtR8hpdA unsafe { SetLen::set_len(&mut buf, take) };
+rTliaRQwmp-wiWNjoVO75w self.pos += take;
+np7cca7FDPk9THvUj9ZVTQ (Ok(take), buf)
+6_G62sO9J1paE52k2DInvw async fn read_vec<B: IoVecBufMut>(&mut self, buf: B) -> BufResult<usize, B> {
+wuu9T89KfBNoNlF59CXgBw Err(Error::new(ErrorKind::Unsupported, "read_vec unused")),
+dBaAFbjH61K8pU490ol3xw buf,
+ZwKl3d69TU0OE3t_l50Pag /// Шартлау өсте: бер `write` иң күбе `frag` байт кабул итә.
+C7ZBr2kauALAti-8dniNmw struct FragSink {
+lFu9cNahQG-JcOaDKOj82w out: Vec<u8>,
+wYNJSoBrGPjULKts1xsRiQ frag: usize,
+ODeVEoevQTmOV7ZV44iLIQ impl FragSink {
+1a0pUb7PvtgTNzxdBa55uA fn new(frag: usize) -> Self {
+dEQbVKVC8ozkGSV9pw1yAw Self {
+Jt84er6pluCqBnSmVYAwiQ out: Vec::new(),
+Gdoogp_j_pzqORHCM5Zwbw frag,
+bmWjtXN2C2_e2TtfYqrpAQ impl AsyncWriteRent for FragSink {
+ODVxkhsNgE-Cyu5fh0RBbg async fn write<B: IoBuf>(&mut self, buf: B) -> BufResult<usize, B> {
+ug2hNrRvbQ1-RbAd8Vq9bQ let take = buf.buf_len().min(self.frag);
+5DkyZ6jCQCUhb7GUX6we3g self.out.extend_from_slice(&buf.as_init()[..take]);
+np7cca7FDPk9THvUj9ZVTQ (Ok(take), buf)
+8Hgrn5Neq6w9dzSjTr55GA async fn write_vec<B: IoVecBuf>(&mut self, buf: B) -> BufResult<usize, B> {
+_tV7HEHcLljHIEdPv8j85w let mut table = [IoSliceRaw::EMPTY; 2];
+KOQmukllsVjx8OHd7kOF9A let (raw, cnt) = buf.into_raw_vec(&mut table);
+lwehZAxArVQotiZ6kyftww let mut left = self.frag;
+P7aZ_1TiuagrzlkIGn3Amg let mut done = 0;
+UCgHcTLWRCychXIATe3jRA for entry in &table[..cnt] {
+yO3dKwtdDBOK_7ppKdJsLA if left == 0 {
+RD4wEnhGzN0pEaRLziPG7w break;
+a9r6RuDL0mgt4OujqA9j8A let take = entry.len.min(left);
+ycgH_2fBO40A1E9t7kk4KA if take == 0 {
+w468E0PLXUKYdbou34bucw continue;
+gR4clUccM3dev-cNrjvCGg // АЯЗЫ: бүленгәннән соң һәр ия буфер дөрес язмасыга туры килә,
+GFbVEUUuF7L07JqdLQU4hg // `take` һаман шул укылыр аралыкка керә.
+cOrRio9Bwd3-CSh2zT4v5Q let part = unsafe { from_raw_parts(entry.ptr, take) };
+ChmKaVNDIOsehxgDIXc_mg self.out.extend_from_slice(part);
+go079RFIu3FJKdYw_o95ng done += take;
+G_axAXQQYcP1z1jHSvId0g left -= take;
+Q-_8R_fJ2xXl77DwAUlJFQ // АЯЗЫ: `raw` бу чакыруда бары тик кире кайтырмаган тамга.
+XXSdISvcWLfajHBji9KG8A (Ok(done), unsafe { B::from_raw(raw) })
+2k3ykElBa0N5ERw-W_Yhkg async fn flush(&mut self) -> io::Result<()> {
+IiaUsE3iirBwE11e74ZaEA Ok(())
+DFmPbOPArt4E0u_V46eLZg async fn shutdown(&mut self) -> io::Result<()> {
+IiaUsE3iirBwE11e74ZaEA Ok(())
+Wf1jYd_VSAbTeVbYyk7DIg /// Идарә ителгән чыганак: `fill_buf` иң күбе `frag` байт тәрәзәсен ыраулый.
+b80Qj5lz_Y_8JIc1Y_wnPA struct FragReader {
+A7tf13RG1fR2YPoqqMZuQA payload: &'static [u8],
+YlMDYewkw1NwNlP-B-Wfkg pos: usize,
+wYNJSoBrGPjULKts1xsRiQ frag: usize,
+CWWGu-_ux_ANcWUbaGVPvg impl FragReader {
+hM7uxxDjp4v5X3FRznyb8g fn new(payload: &'static [u8], frag: usize) -> Self {
+dEQbVKVC8ozkGSV9pw1yAw Self {
+N0718XqOjAotNlaaDh333A payload,
+htJDktIgzqUXs5nx8kREJA pos: 0,
+Gdoogp_j_pzqORHCM5Zwbw frag,
+3wDNIeKO3odd4HXz_MmqDQ impl AsyncReadManaged for FragReader {
+jBqXdn2awWqsqPpULJLJfQ async fn fill_buf(&mut self) -> io::Result<&[u8]> {
+XfxHbSxjG0u42q2QU9t-Mg let end = (self.pos + self.frag).min(self.payload.len());
+gxnuCEoLpG5_MFfNBQYnlw Ok(&self.payload[self.pos..end])
+jUpoKAAymQ5sbta7oG3FZw fn consume(&mut self, amt: usize) {
+nU8Tbl4o38L6saVUeaCk2Q self.pos += amt;
+53yoarXKcgMFjPUtlkeeYw fn main() {
+3ChdKAIpD0O4tzgYqi2Z3A // Тигезләнгән саклау һәм тыгыз караш. `slice_mut` яздырыр тәрәзәне ача,
+qTOtTj1FljnhUJq7lWfRdw // `read_exact` аны җыя, `into_inner` иялекне кире кайтара, аннан `slice`
+Td61BkxaX4SRTL16xHyapA // башта укып тәэсир ителгән алдынгы өлешне укый, икенче бүленеш таләп ителми.
+AX_ZXU7CdD-aKzXdF1YV0g let aligned = AlignedBuf::with_cap(ALIGN_4K);
+vP2SLDjPzUtbdI987vzY0Q assert_eq!(aligned.as_ptr() as usize % ALIGN_4K, 0);
+gxuhVaZJ_GaRPpjCglm_CA let mut stream = FragRead::new(b"aligned slice demo", 4);
+RlcSW3-9kxbSTiofkz6tNA let win = aligned.slice_mut(0..8);
+r2V9CNx629OuJUnWZOzaiw let (res, win) = block_on(stream.read_exact(win));
+RnxEJyd2_PTP_KfrMeaJ-Q res.unwrap();
+MmKt1H1RVMwXei3-n5Avog let aligned = win.into_inner();
+hiQLz5FydMTCcWBE99UMVA assert_eq!(aligned.as_slice(), b"aligned ");
+qWIYzkriIucM8U-K9aLFSA // Ике ия буфер бер таратып-җыю векторына берләштерелә, бер чакыру өчен кулланыла.
+lkzoBP-DkN1cgF09OwiUyA let head = aligned.slice(..7);
+1UoVDx-zXZNoLw9QXtaFTg let tail = LocalBuf::from_static(b" demo");
+G9vm5ivAWJ_dwjPkXhLgyA let pair = IoPair::new(head, tail);
+35asuYcfHqUdRhhW6RiLLw let mut sink = FragSink::new(4);
+9U-8dB5gCtuJwKxqOclyZQ let (res, cnt, pair) = block_on(sink.write_vec_all(pair));
+RnxEJyd2_PTP_KfrMeaJ-Q res.unwrap();
+BUA5jmhb9dtRMgsyBYXpOA assert_eq!(cnt, 12);
+qqEoiJcvDi6Gt9As-wfkkQ assert_eq!(sink.out.as_slice(), b"aligned demo");
+OGMLxXg9YTWbS8lLk03aPw let (head, tail) = pair.into_inner();
+IyLCXWrvECzQXE5J86WFgA assert_eq!(head.as_init(), b"aligned");
+465ov0bmvacPHCxWjOqfsA assert_eq!(tail.as_slice(), b" demo");
+l7PhknPJSKaQhR1NK6Obgw // Җирле иялек. Туңдырылган алдынгы өлеш һәм туңдырылган ахыргы өлеш бер бүленешне уртаклаштыра,
+BZCwDExj2FpT4x1MhLBbGQ // кисем көчле күчерми, блок бердәнбер ия икәнчә кире алына.
+Qr5qnbM084IgPH5Lsfv8hg let mut local = LocalBufMut::with_cap(64);
+N3WIV7OyWH4Mdd1WGZlTZQ local.put_slice(b"hello world");
+hOIIpfubkbp6xYrnn-0bwg let head = local.split_to_frozen(5);
+ODuyWwEwj5IXGH_Q80LdEQ let tail = local.freeze();
+7i_8Nu_edxak7eDnPA4OYw assert_eq!(head.as_slice(), b"hello");
+yuzGAldW7OjCmopr3O5bEw assert_eq!(LocalBuf::slice(&tail, 1..).as_slice(), b"world");
+5-PgZ2V1ShWg7guHX5woxQ let mut seed = LocalBufMut::with_cap(64);
+I3fvNCVJUSbF1W72a8G1TQ seed.put_slice(b"reuse me: this payload outlives the inline slot");
+E5Fl_5HVh5B2Ch7KiMNmsg let frozen = seed.freeze();
+pVVRhGgRE6PoQ8ZbQWg2-Q let view = LocalBuf::slice(&frozen, ..4);
+oRJoGAVp0AfboRSslLicwg let frozen = frozen.try_into_mut().unwrap_err();
+QemyQypXjaYq4yL5z1640Q drop(view);
+zRbQ0j7Zk6jr2E0H3SDDRg let mut again = frozen.try_into_mut().unwrap();
+QgWgXXw3LeLRSvfC7h6C3A again.clear();
+SBhFVubx333l-7jmTP26FA again.put_slice(b"rewritten");
+tFFqU9N2eUh_9ZsP213HCw assert_eq!(again.as_slice(), b"rewritten");
+jw6eR9ejF52Yxo6ipji2-Q // Бит-блок пулы. Иң кечкенә уңайлы зурлыктагы бер блок алына, шартлау укыру белән җыела һәм көчле күчешсез туңдырыла;
+dHuVdSNgLvrrdaxIfPYLjQ // туңдырылган караш ташлангач блок кире кайта, ирекле бит-блок өлкәсе икенче террәклаүдә картасыз кылына.
+u9LEkG3wous1QVNMEdmq5Q let pool = BufPool::with_cfg(PoolCfg::new().with_idle_tick_min(1));
+41WtIpP3jzzm7paY81Af7g let block: PooledBuf = pool.alloc_for(2048).expect("a 2 KB block fits");
+-hT2gv-sxRFxzUcpzRDNUw assert_eq!(block.class(), SizeClass::K2);
+52ZYaG469Yjflg1FzXBbUw assert_eq!(pool.live_block_cnt(SizeClass::K2), 1);
+QWwPWGcfCyEhi8U0sMbvcA let mut stream = FragRead::new(b"pooled block", 3);
+syasnq-DbqhU4gWzGCwydA let win = block.slice_mut(0..12);
+r2V9CNx629OuJUnWZOzaiw let (res, win) = block_on(stream.read_exact(win));
+RnxEJyd2_PTP_KfrMeaJ-Q res.unwrap();
+Gjd9f0NvdLmpVSw0nk-5Nw let block = win.into_inner();
+Mzen4k7N8V4wwoFbMFnfsA let frozen = block.freeze();
+qn7zgMfSzbslnvAxRHFeJA assert_eq!(frozen.as_slice(), b"pooled block");
+52ZYaG469Yjflg1FzXBbUw assert_eq!(pool.live_block_cnt(SizeClass::K2), 1);
+DEJWrY5naOvvIfcjt9M8Tg drop(frozen);
+LnaWm_ecpEUMSfczESksUA assert_eq!(pool.live_block_cnt(SizeClass::K2), 0);
+B9cEJHYPI7VI_4VNxiBTHg let reclaimed = pool.trim_idle_rss(1);
+VvjpkpRrtT0czy8jYC-ImQ assert_eq!(reclaimed, 1);
+KCBeNcs6z-y_1FV3V27xaA assert_eq!(pool.live_arena_cnt(SizeClass::K2), 0);
+YpSCLrsz1jOdiiC-QBiKsQ println!("pool reclaimed {reclaimed} idle arena");
+TtTy9CV-Y6Y8jfpxXesWZw // Ыраулау комбинаторы. `read_exact` шартлау чыганагын җыя, `write_all` шартлау өстен боза,
+ffdIxF1wzA4sEGeqE5nW2Q // `copy_managed_pooled` идарә ителгән укучы тәрәзәсен шул ук пуллы блок аша үткәрә.
+Cp9kYjb8_o5gXUEvXGxFgQ let payload = b"fragmented rental transport";
+wxIFhYdGJUire2SZEGUJtA let mut src = FragRead::new(payload, 3);
+tFGjz4T4ZVzIsZKxkxyBFw let (res, out) = block_on(src.read_exact(LocalBufMut::with_cap(payload.len())));
+RnxEJyd2_PTP_KfrMeaJ-Q res.unwrap();
+PwjXq9wgXsvFNTOK6a82wQ assert_eq!(out.as_slice(), payload);
+35asuYcfHqUdRhhW6RiLLw let mut sink = FragSink::new(4);
+oNwECgehVWzJV2jrqrRBCA let (res, back) = block_on(sink.write_all(out.freeze()));
+RnxEJyd2_PTP_KfrMeaJ-Q res.unwrap();
+aQd8BUGrFWW3hfSoedvEFQ assert_eq!(sink.out.as_slice(), payload);
+SLnliXOTaZlKwLNcK_SUSQ assert_eq!(back.as_slice(), payload);
+S-4jLkvh4QqfcSawmLxhkA let mut reader = FragReader::new(payload, 5);
+35asuYcfHqUdRhhW6RiLLw let mut sink = FragSink::new(4);
+0gjR3nDR6egSMYC9iIA7YQ let pool = BufPool::new();
+xlR9z7Y5a5c8UoAK5JrlZg let total = block_on(copy_managed_pooled(&mut reader, &mut sink, &pool)).unwrap();
+y13FFGBtK0Em2x_BcEQ_0Q assert_eq!(total, payload.len() as u64);
+aQd8BUGrFWW3hfSoedvEFQ assert_eq!(sink.out.as_slice(), payload);
+8V93Kv5Dl-CpXjqlzbUPUg assert_eq!(pool.live_block_cnt(SizeClass::K1), 0);
+pGQ_xO72u7uw1nCHh7zLzQ println!("copied {total} byte through a pooled block");
+j9puHgaNvpb1sY_XsgqlVw ```
+LiakJBkZXl0bRG1Uz_W8jw Тулы ишкәп эшләүче демонстрация [examples/buf_basic.rs](https://atomgit.com/net3/hio/blob/main/buf/examples/buf_basic.rs) файлында.
+chuYXfB1PfdE_QTkVw4REw # Интерфейс
+1l9ETxPjRX2ylbgAt1lf8g # Сызыклы саклау
+TXPFEJBb3cn9rb-beoLaJQ `AlignedBuf` башлангыч адресы `ALIGN_4K` (4096 байт) буенча сызылган, структура 24 байтны били, туры укыу-язу өчен кулланыла; ул тулы блок аллокациясен эксклюзив тотып тора, тредлар аша күчерергә мөмкин, ләкин язучы байтларны уртакләштерми.
+0KbGUfSh1aQxtVjUsmrMCg `try_with_cap` / `with_cap`: `cap` байт аллокацияли, күренмә озынлыгы нуль; раскладка буе аңлатып булмаганда беренчесе `BufError::CapOverflow` кайтара, икенчесе турыдан-туры паника ясый.
+iPTKxvWMCrprvV1tTo65ag `with_zeroed`: `cap` байт аллокацияли һәм нуль инициализацияли, күренмә озынлык кыйммәткә тигез.
+ifcMlWi12-f5EQlvSxGZpQ `from_slice`: аллокацияли һәм `src` көчәрә, күренмә озынлык катлам озынлыгына тигез.
+qSFvWv82CQY9UliDnIG2EA `cap` / `len` / `is_empty`: кыйммәт, күренмә озынлык һәм бушлык тикшәре.
+skiHAWHsv-zozgiiJA4Ddg `as_ptr` / `as_mut_ptr` / `as_slice` / `as_mut_slice`: беренче байт адресы һәм күренмә алмалы.
+oXcpLWog-QAMh_6ODAHauQ `clear` / `truncate` / `set_len`: барлык байтларны яшерү, кисү, күренмә озынлыкны үзгәртү; `set_len` — `unsafe`, кыйммәттән арту очагында кыйммәткә киселә.
+uXoQ2HNQUKQvoXva_bI1Ew Буш кыйммәт `ALIGN_4K` адреслы аскыручы указатель куллана, нуль озынлыклы катлам әлегә дә законлы; `Deref`, `AsRef` һәм `AsMut` барысы да күренмә алмалыга күрсәтә. `IoBuf` токен — адрес, кыйммәт һәм озынлык, `IoBufMut` өстәвенә тулы кыйммәтне kernel-га тапшыра.
+ejBAoDP_r1mbjKR6ZFTfGg # Тыгыз күренмә
+6oABlLAbg-R1ZKEgtS6L5w `Slice<B>` аскы буфер өстендә `start..end` тотып, ике офсетын `u32`-ка сыера; `Slice<Vec<u8>>` 64 битле максатта нәкъ 32 байт, 32 битле максатта 20 байт, кабат кискәндә бүленеш таләп ителми.
+MeGT-S4c0EBfc8iPPFZ9pQ `Slice::new` / `new_mut`: аерым-аерым инициализацияләнгән алмалы һәм язучы кыйммәт буенча диапазон тикшерә; чиктән арту `BufError::SliceOutOfBound` кайтара, ахыр офсы `u32`-гә сыймаса `CapOverflow` кайтара.
+-IiENwlehnIX29xC1dINgw `into_inner` / `as_inner` / `as_inner_mut`: эяләтүчәнен кайтару яки алышу, соңгы икесе күренмәнән чыга.
+xv3GlyXbQBl5Lhn7ohoLqA `start` / `end` / `range`: аскы буфер эчендәге күренмәнең абсолют офслары.
+R1iJbVlNPHOS1pVBKWfwlg `flatten`: ике катламлы карашны бер катламга берләштерә, офсетлар иң тышкы буферга карата.
+00ugPmMMcpdzA_VEH8hG5A `IoBufExt::try_slice` / `slice`: һәр укырга-күзәтү буферыннан күренмә кисә, `slice` чиктән арту вакытында паника ясый.
+hscJoMzTy16RjXfizmLM9g `IoBufMutExt::try_slice_mut` / `slice_mut`: һәр язучы буфердан язучы күренмә кисә.
+Yr9uMH9aWrQcM7RU1qNShQ `Slice` `IoBuf`, `IoBufMut` һәм `SetLen` үтәли: таркату очагында аскы адресны күренмә башына күчерә, токен тулы блок аллокациясен тотып тора, торгызу очагында токен буенча шул ук күренмәне яңадан төзи.
+CQWpWtL-ovekUj0V0OLyYw # Ике сегментлы вектор
+fjtAC6AdvqYGmLgMDHzNZA `IoPair<A, B>` — ике буферның ике элементлы пары, кырлар җәмәгатьле, бер чакыру белән ике сегментны бирергә мөмкин.
+YHiwWZMlDRd0hFwEnzUAhA `new` / `into_inner`: ике эяләтүчәнгә бәйләү һәм кайтару.
+hxLmU5obGSGoi1z_VqyzzA `IoVecBuf`: `vec_len` һәрвакыт 2, `total_len` — ике инициализацияләнгән озынлыкның суммасы, `into_raw_vec` иң күп ике элемент язый ала.
+R8SPEUIO3kYoZ6gGqW8opw `IoVecBufMut`: `total_cap` — ике кыйммәтнең суммасы, `into_raw_mut_vec` иң күп ике язучы элемент язый ала, `set_vec_len` иң беренче сегментны тулысынча тутыра, аннары икенчесен аллокацияли.
+0rAhvUGS9ZYxv3KEcxLUqw Беренче буфер таркатылганнан соң токены башта саклагыч тотып тора, икенчесе таркату вакытында паника булса саклагыч беренчесен торгыза, һичшикем югалмый һәм кабат азарту булмый.
+XqxMgPaqfu5kHqElM1adyw # Урынылык эяләтү
+po1Yrjh1EqsO4ZmjJQ4ikg `LocalBuf` һәм `LocalBufMut` бары тик бер үзәккә генә карый, сыгылма санау `Cell<u32>` эчендә, тип һич `Send` тә, `Sync` тә түгел дип билгеләнә.
+Uhv5CEQc7mY5lkCNNc5OBw `LocalBuf` өч саклау ысулы белән эшли: `INLINE_CAP` (23 байт) чигеннән чыкмаган йөкләмә кыйммәт эчендә саклана; статик йөкләмә `&'static [u8]` сылтамасы белән килә; зуррак йөкләмәләр уртак блокларга җыелына. Уртак блокның ике төр башы бар: гадии блок 16 байтлы `RcShared` һәм йөкләмәне бер бүлеп бирү эчендә тотып тора; аерылган баш `DetachedShared` аерым бүлеп бирелә, төгәл зурлыктагы ирекле блодка күрсәтә. Тик `LocalBuf` гына `Clone` гамәлгә ашрый: inline йөкләмә байт-байт күчерелә, статик йөкләмә уртаклана, уртак блок сылтамасы +1 арта.
+y-BzNaxcgODHUwDX27CG8g `LocalBuf` `Deref<Target = [u8]>` һәм `AsRef<[u8]>` гамәлгә ашрый; `LocalBufMut` өстәвеннән `DerefMut` һәм `AsMut<[u8]>` тота.
+76nZyNyXI3bMgG8jMIQAjQ `INLINE_CAP`: inline йөкләмә өске чиге, даими 23.
+rRizPo4I1dcdkf7g8EBl9w `new` / `from_static`: буш кыйммәт аллокациятми, статик йөк көчәрелмий.
+2V_ACGpGeA7gkaMnlYbKFA `copy_from_slice`: йөкләмәне инлайн кыйммәткә яки гадәти уртак блокка күчерү.
+G5rrPgnjUCSqXjhi0e6S6Q `from_vec`: `INLINE_CAP` ташламаган йөкләмә инлайн күчерелә; зуррак йөкләмә турыдан-туры `Vec` ың куча бүленмәсен кабыл ала, күчермә яки яңадан бүленми; буш вектор гадәти күчеш кебек эшләнә һәм үз куча бүленмәсен җибәрә.
+8BBsIgIYwYhSGwRP7bVL0A `len` / `is_empty` / `as_slice`: күренмә байтлар.
+059C-3kGELZGGnaJw4IhYw `slice`: инлайн йөк яңа инлайн кыйммәткә көчәрәлә; статик һәм уртак блок нуль көчерле уртаклаша, уртак блокта башта бер өстәлеп, аннары указатель алга күчерелә.
+FwawxNg9K8hKcaXDMba8Hw `split_to` / `split_off`: билгеләнгән урында күренмә байтларны икегә бүлә, уртак блокта бары тик сыгылма өстәлә һәм указатель күчерелә, инлайн йөк урынында көчәрәлә.
+mVMy0onX-QX311A54zqPfA `try_into_mut`: йөкләмә гадәти уртак блок яки аерылган баш булганда һәм `ref_cnt == 1` булганда гына уңайлы; инлайн, статик, башка ияләр һәм пулдан чыккан блоклар үзгәрешсез кайтарыла. Аерылган баш блок башыннан да аерыла, башлангыч төп күрсәткеч һәм сыйдырыш буенча башсыз язылырга яраклы буфергә әйләнә. Уңай булганда `len > 0` булса `ptr` тан блок ахырына кадәр язылырга мөмкин, `len == 0` булса алдынны җибәрә.
+j1ixPPM-iah6Pkfr02j9SA `LocalBuf`-ның `IoBuf::into_raw` буш булмаган инлайн йөкне башта уртак блокка күтәрә, токенне алып китү kernel-га тапшырылган адресны бозмый; буш инлайн озынлыгы нуль аскыручы адрес кайтара. Токен `LocalRaw` башлангыч кыйммәтне тулысынча тотып тора, `from_raw` аны турыдан-туры кайтара.
+mck8SM6WMCiw37WCL7WdcA `LocalBufMut` та инлайн юл юк, `Clone` да үтәлми: `with_cap` `cap > 0` булганда төгәл `cap` байт башсыз ялангы блок бүлә, бернинди баш өстәмәми, шуңа 4 КиБ соравы бүлүченең 4 КиБ зурлык клаассына төгәл тәэсир итә; `cap == 0` һәм `new` кебек бүленми. Ялгыз бина ялангы блокны турыдан-туры җибәрә.
+N-357ZUco1EaB_KyRwR1dQ `new` / `with_cap` / `with_shared_cap`: буш кыйммәт тудыру, төгәл `cap` байтлы ирекле блок бүлеп бирү яки уртак баш белән йөкләмәне бер тапшырымда бүлеп бирү — соңрак `freeze` аша турыдан-туры тапшыру өчен.
+DfEwzPX4Lo1PICz-QANKlw `len` / `cap` / `is_empty` / `remaining_mut`: күренмә озынлык, кыйммәт, бушлык тикшәре һәм калган язучы.
+lh7a_UWFIGVOzUIucvozxA `as_slice` / `as_mut_slice` / `truncate` / `set_len`: күренмә байтларның укылуы-язылуы һәм озынлыкны үзгәртү, `set_len` — `unsafe`.
+gKCcTZBoPD3D35qFFAo8Ng `clear`: бар байтларны яшерү, һәм ул бердәнбер ия булганда блок башында бушланган алдынны сыйдырышка кайтарырга; аерылган баш блок башыннан да аерыла, башсыз халәткә кайта.
+Tg-S5HA6BKI0srpVg56ZMA `reserve`: калган сыйдырыш җитәрлек булганда бүленми; бердәнбер ия һәм бөтен блок җитәрлек булганда алдынны блок башына күчереп алдынны җибәрә; әлләсә яңа ялангы блок бүлә, сыйдырыш өч зурраксыны ала: `len + additional`, `GROW_MIN` (64), элекке сыйдырышның икесе, аннан алдынны күчерә.
+clh7OPfXqPXkAJlmHVHa6Q `put_slice` / `put_u8`: башта урынны тәэмин итеп, аннары өсти.
+8O43uOl9ZYTZgnDMiXoO2Q `split_to_frozen` / `freeze`: беренче `at` байтны яки барлык сегментны укыла торган `LocalBuf` ка ягымлау, үзгәртергә яраклы кыйммәт белән бер блокны уртаклана һәм аралар кисешми; башсыз блок беренче уртакланганда аерылган баш өстәлә, `freeze` `INLINE_CAP` ташламаган йөкләмә өчен инлайн күчешкә әйләнә һәм ялангы блокны җибәрә.
+thynktiyXeVdMRONUp5faA `LocalMutRaw` — kernel-га тапшырылган токен; `LocalBufMut`-ның `into_raw` күренмә алмалысыны тапшыра, `into_raw_mut` тулы кыйммәтне тапшыра.
+aHRXTSnk5QgpQuBPLF8kZw # Бит зурлыгы һәм тигезләү
+hpVN9ss8k-5ljLJAhOvSEA `ALIGN_4K` (4096) бары тик турыдан-туры I/O иң кечкенә тигезләвен гый, ядро нигезе битенә тигез түел: Apple Silicon нигезе бите 16 КиБ, кайбер arm64 Linux-та 64 КиБ. `PageArena` картасы озынлыгы, `discard_range` кире кайтару аралыгы һәм арыякның `F_NOCACHE`/туры язу офсетлары нигез бите буйлап исәпләнәргә тиеш.
+90OkjziEpjwpJFudkKW-iw `page_byte`: актуаль процесс нигезе бите, Unix-та `sysconf(_SC_PAGESIZE)` аша ачыклана; `feature = "std"` булганда `OnceLock` белән бер тапкыр кэш ителә, `no_std + alloc` төзентеләндә һәр сорауда кэшсез, `OnceLock` кулланылмый; Windows, Miri һәм чәкмә максатлар `ALIGN_4K`-ка кайта.
+ZgMzYflj3y5bymOIzx0RVw `io_align`: `ALIGN_4K.max(page_byte())`, турыдан-туры I/O һәм тасваф дәрәҗәсендә кэшсез тотыш бу бәяләүне бердәй куллана.
+CQVGhipulZc51C4qfDcfDw `page_round_up` / `page_round_down`: озынлыкны өстән/астан тулы нигез бите итеп түгәрәклә; өстән түгәрәкләү артык чыгу `usize::MAX`-ка туенучысына җитә, бүленеш кирәк булганда да үзлек тикшерүе кире кайтара.
+OH4E6uyFHRjjZhs9OmnQjQ `PageArena`: `try_new` сыйдырманы тулы нигез бите итеп өстән түгәрәклә, `len` һаман нигез битенең бөтен тапкырчысы; `discard_range` бары тик эчкә тулы нигез бите итеп кими, бит аралыгы яшәүдәге алып бит мәгълүматына зыян күрми.
+WStAm_ubq8sIP2oB1miA0Q # Бит блок пулы
+qS0VLlNrEWjpKS8Dm1j-uA `SizeClass` — биш дәрәҗәле блок зурлыгы, `CLASS_CNT` — 5.
+IHaApBKvEK_fHy9NneYqog `K1` / `K2` / `K4` / `K16` / `K64`: `block_size` аерым-аерым 1, 2, 4, 16 һәм 64 KB.
+qbkplLSeeZWgCpgV-iUMiQ `block_per_arena`: беренче өч дәрәҗәдә һәр бит блок өлкәсендә 64 блок, `K16`-да 32 блок, `K64`-та 16 блок.
+NmQrIETJD4934Jk-A_6W-Q `arena_byte_len`: блок зурлыгына блок санын тапкылау, һәрвакыт 4KB-ның бөтен тапкырчысы.
+AaYFspzrby3fvltxzjNjcQ `for_size`: бу үлчәмен сыдырып җәя алган иң кечкенә дәрәҗә, нуль яки 64 KB-тан арту өчен `None` кайтара.
+wJMnvvwNPet7-jLJyS_JLA `PoolCfg` азарту стратегиясен тасвирлый, `new` булганча бит блок өлкәсен сакламый, ике бәйле бош такыттан соң гына азартый.
+Lyn9nLHisew3wdSHv9eOQg `with_min_keep_arena` / `min_keep_arena`: һәр дәрәҗәдә бошлыкта иң аз сакланучы бит блок өлкәләре саны.
+PiMLHnfYGYiKPgWBxvUi7Q `with_idle_tick_min` / `idle_tick_min`: бәйле бош ничә такыттан соң азарту рөхсәте бирелә.
+3fITQLDW4CAxx8BfeCtYDw `BufPool` бер ядрода биш дәрәҗәле бит блок бүлексәсен тотырга, һәр бит блок бүлексәсе турыдан-туры тәүшәдән бәйләнә, блок халәтләре `u64` бит картасына баерыла: беренче 64 бит блок бүлексәсенең ирәк битләре саватка инлайн итеп урнаштырыла, калганнары өстәмә бит картасына куела. Бүлү һәм кайтару инлайн җылы юл; кайтарганда бары тик бит блок бүлексәсе тулысынча ирәк блокка күчкәндә генә ирәк бит язела, башка хәлләрдә бит картасына тегмәү. Сават халәтләре `UnsafeCell` дә тотыла, һәр гамәлдә бер үк чакыру эчендә бердәнбер мөхрем булу алына һәм шунда ук бетерелә, шулай булу сәбәпле мөхрем бәрелешүе булмый, `RefCell` ың йөрү вакыты тикшерүе түләми; `handle_cnt` структурасының беренче кысәгенә куела, `Rc` исәбе һәм беренче саватның җылы кысәкләре белән беренче кэш сызыкка уртаклана, кайтару юлы башта аны укый, аннан ирәк халәткә тегәрлек түгел икәнен билгелә.
+BtJGKXMT9SpKDD6b8jGGWg `new` / `with_cfg` / `cfg`: пул төзергә һәм стратегияне укырга яки билгеләргә.
+AKGSp4N_Xf3X3cuS6Id5Tw `alloc` / `alloc_for`: билгеләнгән дәрәҗәне яки иң кечкенә сыдырып җәя үлчәнен блок алу, икенчесе нуль һәм зур үлчәм өчен `None` кайтара.
+0YP4S5j4Be_xIOySqBiLiQ `trim_idle_rss`: монотон наносекунд укылышларын кабул итә, бөтен санлы экспоненциаль өлгерә торучы уртача белән югары сәвәрне бәяли, бош бит блок өлкәләренең картауын баш тартып яки урынында торучы битне ыргайта, азартылган санын кайтара.
+ciR_zUYxl8EQa1t2SrsMeQ `live_block_cnt` / `total_live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: бер яки барлык актив блоклар, карталанган бит блок аренасы һәм карталанган байтлар саны.
+dpITRB996STQYkPq2MalOA Күчерү бары тик куелык санауын гына арттыра; соңгы куелык азартылганда, тулысынча бош бит блок өлкәсенең картауы яңадан баш тартыла, шөгыльле бит блок өлкәсе соңгы блок кайтылганда үзе азартыла.
+6qNl-MPQuiPuqdBY1KOkVg `PoolInner` `ReclaimHook` үтәлешен, `BufPool`-ның `on_reclaim` `trim_idle_rss`-кә тапшыра.
+hqlbtrEhboSIZ-y8BbLxNw `reclaim_weak`: уртак пул халәтенә бәйле `Weak<dyn ReclaimHook>` кайтара. Хук итү бит-блок өлкәсе белән яши, ырау итүче хук итүне теркәгәндә `Weak` өчен генә булган `Rc<BufPool>` тотып калудан котыла.
+bPbsw38w49G0T40mPlMzrw `PooledBuf` — алган язучы блок, таркату, катыту яки токен азарту блокны бит блок өлкәсенә кайтара.
+00Uhi98GcK0Zdy_iG1IT6g `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: күренмә озынлык, блок зурлыгы, дәрәҗә һәм озынлыкны үзгәртү.
+zNX-hmlI127mGUyogrwaKA `as_slice` / `as_mut_slice` / `set_len`: күренмә байтлар һәм `unsafe` озынлыкны үзгәртү.
+8PX1JkYzxYKfbxhrOPwwIA `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: бөтен блокның башта укып тапшырылмаган карашы һәм беренче байт адресы, `len` белән кысылмый; headroom/tailroom тотып торган чакыручылар `len` нуль булса да теләсә нинди офсета турыдан-туры адреслый ала, үз базис адресын кэш итәр кирәк түел.
+au85xZ9py9T7EvnvjQ6XhA `open_mut`: кирәк булганда күренмәлек озынлыгын `offset + need` ка кадәр киңәйтеп, язалы кисемнә кайтара; тулы блок инициализацияләнгән блоклардагы кабат нульләүне юк итә; бары тик башта инициализацияләнмәгән күренмә аша тулы блок мәгънәсен бүлгән очракта гына кирәк булганда ахырдагы язылмаган өлкәне нуль белән тутыра.
+cG0AHPPhS-m1ElWBxOSDCg `freeze`: күренмә байтларны `LocalBuf`-ка катыра, башны үзәтәләнгән азарту кире чакыруы белән блок башына алына; пул куелыкларының барысы да азартылганда да, соңгы күренмә таркатылганда блок дөрес бит блок өлкәсенә кайтарыла, буш кыйммәт турыдан-туры кайтара.
+YCWuDBhM0WpwD_g1jfbKSA `IoBuf`, `IoBufMut` һәм `SetLen` үтәләнә; токен `PooledRaw` тулы блокны тотып тора.
+NfRfJpaMVyKLy-6EyzxoSA # Комбинаторлар
+ZOTfGJJKOcojm0b_kZomLQ `ReadRentExt`, `WriteRentExt`, `ReadAtRentExt` һәм `WriteAtRentExt` барлык тиешле агымнар өчен автоматик үтәлә, туган `impl Future` кайтара, җыелыштырмый.
+YaFMlTBbTVqy4ZneVLSQWQ `read_exact`: `0..buf_cap()` ны тулысынча тутырырга; беренче тапшыруда буферны турыдан-туры агымга бирү, `Slice` белән бөтелми, тутырылса кайтырга, өлешчә укучы яки `Interrupted` булганда генә дәвам цикллына керү; сыйдырыш нуль булганда турыдан-туры уңай, `u32::MAX` тан зуррак булганда бирүдән алда кире кагу; чыганак алдан тәмамланса `UnexpectedEof` хатасы, агым буферны кечкенәйтсе `InvalidData`.
+BSx_Uq0SX4YJWa4_PInNYw `write_all`: барлык башланган алдынны язу; беренче тапшыруда да буферны турыдан-туры бирү, бер тапшырышта язарга; алучы бер дә байт кабул итмәсә `WriteZero`.
+SErNmvbWxizqNPnH65gL2g `write_vec_all`: `total_len` буйлап бөтен векторны яза, өлешчә язу аннан соң эчке сызык кабул ителгән байтларны яшерә, икенче адым дөрес урыннан дәвам итә; `(нәтиҗә, кабул ителгән байтлар саны, башлангыч вектор)` кайтара, үзәксез булса да язылган алдынгы өлешне бирә, чакыручы бөтен аралыкны кабат язарга мөмкинлеген бәяли.
+JmiZrzrdENCMq9CmYi8Myg `read_exact_at`: `&self` белән `off`-тан башлап өзлексез урынны укый, офсл прогресс белән алга күчә; офслар суммасы `u64`-тан артканда `BufError::OffsetOverflow`.
+k07O8Y4apyCEKs6FcaPdEg `write_all_at`: `&self` аша бөтен башлангычланган алмалы кисәкне урнаштырып яза; бер ук куелышта кисешмәгән кисәкләргә параллель язуны мөмкин итә.
+kzx86e17HWNffNFajPmYxg Һәр метод хата булганда буфер хата белән бергә кайтара.
+DLhnK_pQIbU6BWL4mxDecQ # Тотонылган көчәрү
+L68sJCFX13luO2RUJzlEig `copy_managed` һәм `copy_managed_pooled` тотонылган укыучының һәр тапкыр алган тәрәзәсен язу чыганагына яздыра, тәрәзә башта вакытлы саклагычка көчәрәлә, аннары `consume` белән кире чакырыла, аннары язу тапшырыла, шуңа язу укыучының түгәрәк буферен ала.
+y4q-ITHYSCBWdpfg6CPh2Q Икесе бердәй циклны уртаклаштыра: вакытлык сыйдырма актуаль тәрәзә өчен җитәрлек түел яңадан ала, югыйсә кабат куллана; тәрәзә башта вакытлыкка чумалы күчерелә һәм `set_len` ителә, аннары `consume` белән калдырыла.
+yrkHzSgPsYLwhs0iGTMwCA `copy_managed`: беренче адымда туктаган 64 КиБ башсыз `LocalBufMut` вакытлык бүлә.
+rb5zWVqZhYFN-AFnIfH0Dg `copy_managed_pooled`: беренче әйләндә тәрәзә үлчәменнән пулдан иң кечкенә сыдырып җәя блок ала, тәрәзә зурлаганда иң күп `K64`-гә кадәр күтәрелә, барлык дәрәҗәләрне арттырганда `InvalidInput`; вакытлы блок пулдан алына, уңышсызлык яки баш тарту очагында турыдан-туры кайтарыла.
+04hsi1xZodmT3-7jMjytBQ Икесе дә язу чыганагы кабул ителгән байтларның гомуми санын кайтара, сан `u64`-тан артканда `InvalidData`.
+8ahGbc3hY8CASZM3yRN8lQ Икесе арасындагы аерма бары тик вакытлы саклагыч чыганагында: беренчесе үз җыю блокын ясый, икенчесе пул блокларын кабат куллана.
+YwGC61PiPBuce3LGiOs4EQ # Ихтималы байт куелыклары
+DkI0hl3h0eM3OVtnV-jXSg Ихтималы `bytes` тәүләнеше активланганда, `ByteBuf` үзгәрмәс `Bytes`-ны бәйли, `ByteBufMut` `BytesMut`-ны бәйли, икесе дә `#[repr(transparent)]`.
+815YrYv7NGCi6J8Svq-mCQ `ByteBuf`: `new`, `into_inner`, `as_inner`, һәм `Bytes` белән ике яклы әйләнерү; `IoBuf` үтәлә, токен — `Bytes`.
+0WRCajtdeCk4-_ikOzd0-g `ByteBufMut`: `new`, `with_cap`, `into_inner`, `as_inner`, `as_inner_mut`, `freeze`; `IoBuf`, `IoBufMut` һәм `SetLen` үтәләнә, язучы адрес тулы кыйммәтне капрый.
+tA23ZZlj9wBszk_tJgd2Ng # Функцияләр һәм компиляция тикшерүләре
+IbwZ13g_pjQFzdcrcXQTAw Билгесез `std` ачык; ябылса `#![no_std]` + `alloc` белән компиляцияләнә, `aarch64-unknown-none`, `x86_64-unknown-none` кебек операция системасы булмаган максатларда кулланыла ала.
+-MxO-5B-z9asO_auuUT47Q `default = ["std"]`: хуҗа тәртибе үзгәрми.
+6-AVvPMdyzrLjNP6LPbr0w `std`: бары тик `std::io::Error` әйләндерүсен өсти, һәм `hio_trait/std`, `thiserror/std` һәм мөмкин `bytes/std` үткәрә.
+yv-MfG0D9OFCWQSdZ2B-6w `bytes`: `ByteBuf` һәм `ByteBufMut` ача; `bytes` үзенең билгесез функцияләрне яба, шуңа `no_std`-та да кулланыла ала.
+0UTdH_Ult6r3VZZb1YY2lg Unix `libc` бәйлеге билгесез функцияләрне яба, шуңа `--no-default-features` белән `#![no_std]` төзентең кулланыла ала.
+33NHb8l53DH1eXEsc6nuWw `std` булмаса, `BufError` тагын да `hio_trait::IoError`-гә әйләнә ала, бары `std::io::Error` әйләндерүе генә тикшерелә. Чәкмә максатларда бит-блок бүленеше глобаль бүленештән `alloc_zeroed` аша бара, азат итү `dealloc` аша, `discard_chunk` `false` кайтара.
+poKragILYLYgze79K3O9rw # Хаталар
+7VqfcHP6nea_10nFP_VZUQ `BufError` өч варианты бар: `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` һәм `OffsetOverflow { off, delta }`. `std` ачык булганда `io::Error`-га әйләндерү бердәй `InvalidInput`-ка ташлана; теләсә нинди функция комбинациясендә дә `hio_trait::IoError`-гә әйләнә ала.
+GNakZMKWONZNsIWmoFjxLQ # Xезмәт чыгармачылыгы бәяләү детальләре
+CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }
