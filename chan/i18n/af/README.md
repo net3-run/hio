@@ -27,6 +27,9 @@ ${ ./bench.md }
 | -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
 | Verstrokkopbou | Leë kenmerk | Kanale, blokkeer- en asinchronie-eindes, rutering, waggruppe, eenmalige kanale en sluit-broadcasting                                                          |
 | `rt`     | Nie-verstrokk | Voer [hio_exec](https://docs.rs/hio_exec) in; voeg by asinchronie-eindes: `send_timeout`, `recv_timeout`, asook `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` en die UI-wakker-por |
+| `spin-stats` | Nie-standaard | Stuur `hio_queue/spin-stats` deur; die router registreer slot-ondersoektelte per draad; wanneer die standaardwaarde af is, is die tellingkoste nul |
+
+Die `rt`-module is self `pub(crate)` en word nie buite-aan blootgestel nie; nadat dit geaktiveer is, word slegs `TrimSpare` via die crate-wortel geëksporteer; die UI-opwekpoort word via die `ui_wake`-module en `ChanUiGate` geëksporteer.
 
 Asinchronie-eindes is nie van `rt` afhanklik nie: `send` en `recv` genereer nul-verpakkende futures; `send_with_timer` en `recv_with_timer` aanvaar enige getyde future.
 
@@ -44,9 +47,9 @@ Asinchronie-eindes is nie van `rt` afhanklik nie: `send` en `recv` genereer nul-
 - `src/mpmc.rs`: multi-produkter-multi-verbruiker opbou, asook `Ring`, `One`, `Seg`, `Null` soorte-aliasse.
 - `src/flavor.rs`: `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi` statiese soorte-definisies.
 - `src/shared.rs`: `ChanShared` kern, wat met 'n 128-bite kassery die kwou en koue verwysingsgetal isoleer.
-- `src/wait.rs`: wagregister `WaitReg`, blokkeer-knoppie `BlockNode`, asinchronie-knoppie wat in 'n future vasgepen kan word, en inligte `SingleWait`.
+- `src/wait/`: wagregistrasie `WaitReg`, blokkernode `BlockNode`, asinkroniese node wat in die toekoms vasgestel kan word `WaitNode` en inlyn `SingleWait`.
 - `src/wait_multi.rs`: multi-wagter register `MultiWait`.
-- `src/select.rs`: `Select`, `SelectMode`, `SelectToken` en `SelectRx`.
+- `src/select/`: `Select`, `SelectMode`, `SelectToken` en `SelectRx`, met asinkroniese ingang en slot-implementasie.
 - `src/typed.rs`: `Select` se gelyktipe-omhulsel `TypedSelect` en `TypedToken`, gebruik tipeparameters om die ontvanger by die kompilasietyd te fikseer.
 - `src/sel_state.rs`: deelsel ongesperde aankoms-bitkaart en wagtoestand vir `Select` en `Multiplex`.
 - `src/mux.rs`: geweegde bondel-onlaai `Multiplex`, `Mux` en `DEFAULT_WEIGHT`.
@@ -54,7 +57,7 @@ Asinchronie-eindes is nie van `rt` afhanklik nie: `send` en `recv` genereer nul-
 - `src/null.rs`: nul-buffer sluit-broadcast kwou `NullQueue` en `CloseHandle`.
 - `src/wg.rs`: `WaitGroup`, `InlineWaitGroup` en `WaitGuard`.
 - `src/stream.rs`: getyde wedloop-hulp en hergebruikbare `AsyncStream`, `AsyncSink` polstoestand.
-- `src/rt.rs`: `TrimSpare` en vrye-blok herwinningshaak onder die `rt` kenmerk.
+- `src/rt.rs`: privaat module onder die `rt`-kenmerk; verskaf `TrimSpare` en 'n leë-blok-herwinningshok, en word slegs via die crate-wortel geëksporteer as `TrimSpare`.
 - `src/ui_wake.rs`: eenrand-kant UI-wakker-por `ChanUiGate` onder die `rt` kenmerk, wat [hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs) se `SleepGate` hergebruik.
 - `examples/basic.rs`: volledige demonstrasie van blokkeer-rutering en blokkeer-na-asinchronie omskakeling.
 - `examples/typed_select.rs`: blokkeer-rutering-demonstrasie van gelyksoortige kanaal `TypedSelect`.
@@ -146,7 +149,9 @@ Die demonstrasie-uitvoer toon twee reëls: `blocking select received: ["alpha", 
 - `unbounded_block_fifo()`, `unbounded_async_fifo()`: globale eerste-in-eerste-uit variant van die oneindige segmenteerde kwou (`SegFifo`); biljetnommers verseker ontvangsvolgorde oor alle produksiedraade, selfs nadat handvatsels oor draade verskuif is, met die koste dat multi-produksiedraade een biljetnommer-ry deel. `mpmc` en `mpsc` verskaf dit beide.
 - `bounded_local_async(cap)`, `one_local_async()`, `unbounded_local_async()`: gelyk-draad kanale vir `spsc` en `mpsc`; keer `LocalTx` en `LocalRx` terug.
 - `mpsc` en `mpmc` het addisioneel `null_block()`, `null_async()`: sluit-broadcast kanale; keer `CloseHandle` en ontvang-einde terug.
-- `build(flavor)` en `new::<F, S, R>()`: bou eindes uit 'n aangepaste `Flavor`.
+- `build(flavor)`, `build_sc(flavor, rx_sc, tx_sc)` en `new::<F, S, R>()`: bou 'n eindpunt uit 'n aangepaasde `Flavor`; `build_sc` dwing die opwek-protokol aan beide kante af.
+
+Konstrukteurs keer eindpuntpaar-bienames terug: `BlockPair<F>`, `AsyncPair<F>`, `BlockAsyncPair<F>` en `AsyncBlockPair<F>`; `spsc` en `mpsc` het ook 'n dieselfde-draad `LocalPair<F>`.
 
 `mpsc::unbounded_block()`, `mpsc::unbounded_async()` en `mpsc::unbounded_local_async()` se `Seg` is 'n oneindige kwou wat per produksiedraad in banings verdeel is: stuur binne dieselfde produksiedraad is streng eerste-in-eerste-uit; tussen verskillende produksiedraade is geen volgordegarantoe nie. Baning is per draad en nie per stuurhandvat nie, dus nadat 'n `MTx` of `MAsyncTx` handvat na 'n ander draad verskuif is, kan die handvat se vroeë boodskappe later ontvang word as dié wat die nuwe draad verstuur. Waar enkel-handvat volgorde na oor-draad-verskuiwing behou moet word, laat die handvat op een draad stuur of sink stuur self.
 
@@ -158,13 +163,13 @@ Die verstrokke `Seg` se 16 banings word na eis geïnstalleer; elkeen kassif sleg
 
 ### Blokkeer-eindes
 
-`Tx`, `MTx` verskaf `try_send`, `send`, `send_timeout`, `send_batch`; `Rx`, `MRx` verskaf `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter`.
+`Tx` en `MTx` verskaf `try_send`, `send`, `send_timeout`, `send_batch` en `send_batch_vec`; `Rx` en `MRx` verskaf `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter` en `iter`.
 
 Beide eindes het `len`, `cap`, `is_empty`, `is_full`, `is_closed`, `tx_cnt`, `rx_cnt` toestand-queries; `into_async` skakel oor na asinchronie-eindes. `MTx`, `MRx` se `downgrade` gee `WeakTx`, `WeakRx`; swak handvatsels verleng nie kanaallewensduur nie.
 
 ### Asinchronie-eindes
 
-`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` verskaf `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, asook `send_with_timer`, `recv_with_timer`. Nadat `rt` geaktiveer is, addisioneel `send_timeout`, `recv_timeout`, `bind_ui_wake` en `register_reclaim`.
+`AsyncTx`, `MAsyncTx`, `AsyncRx` en `MAsyncRx` verskaf `try_send`, `send`, `try_recv`, `recv`, `try_send_batch` en `try_recv_batch`, asook `send_with_timer` en `recv_with_timer`. Nadat `rt` geaktiveer is, is daar addisionele `send_timeout`, `recv_timeout`, `bind_ui_wake` en `register_reclaim`. Die `downgrade` van `MAsyncTx` en `MAsyncRx` gee `WeakAsyncTx` en `WeakAsyncRx`; swak handvatsels verleng die lewensduur van die kanaal nie.
 
 `AsyncStream`, `AsyncSink` bewaar future-toestand oor polssikels, vir select-sikels om stuur/ontvang herhaaldelik te pols.
 

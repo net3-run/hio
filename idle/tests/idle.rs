@@ -20,8 +20,8 @@ mod mock_suite {
   use hio_mock::MockDriver;
   use hio_net::Unbound;
   use hio_trait::{
-    AsyncReadManaged, AsyncReadRent, AsyncWriteRent, Domain, ErrorKind, IoError, NetDriver, SockCfg,
-    SockType,
+    AsyncReadManaged, AsyncReadRent, AsyncWriteRent, Domain, ErrorKind, IoError, NetDriver,
+    SockCfg, SockType,
   };
 
   use super::*;

@@ -194857,3 +194857,196 @@ cVaWUGlUgn2xYFUs09bqOA `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` omogućava
 -QUa5Hy6v3wYiTwPVhlZ8A Greške se razlikuju po operaciji: `TrySendErr` ima `Full` i `Closed`; `SendErr` označava da su svi primaćki krajevi zatvoreni; `SendTimeoutErr` ima `Timeout` i `Closed`; `TryRecvErr` ima `Empty` i `Closed`; `RecvErr` označava da su svi pošiljateljski krajevi zatvoreni; `RecvTimeoutErr` ima `Timeout` i `Closed`. Greške neuspjeha slanja sve omogućavaju oporavak poruke preko `into_inner`.
 GNakZMKWONZNsIWmoFjxLQ # Detalji procjene performansi
 CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }
+@README.md/af/US9elZJykok13YgrqpsyBA
+2l8oxlIQNyLBYZFjR-VXQw # hio_chan
+QTugqgwSUW5rCuKIC9fWuQ hio se kanaalbiblioteek: dieselfde stel ongesperde kwouekerns verskaf tegelyk blokkeer- en asinchronie-eindes.
+xFTTD-fipyDj5DL13vPPlA Statische soorte word by kanaalopbou vasgestel; eindes kan sonder kopiëer omrig word. Gesuspendeerde en wakker word wagknoppies vas in futures of roeperse stakraam vasgepen; normale stuur/ontvang het geen hoop-geheue-allokasie nie.
+hSPAURM6WzjoR7hZLeSyMA # Prestasie-evaluering
+Gg9tu7ev0fmbvOYk-7djzg ${ ./bench.md }
+_80e2-l1a72VuFQgP6SQvA # Kernkenmerke
+krbGnq8UUxzHpLXhzlKc0Q Stakraam-vas wagknoppies: `SingleWait` word in die kanaalkern ingeëntegreer; `WaitNode` is direk 'n veld van `RecvFut` en `SendFut`; asinchronie-suspendering en blokkeer-suspendering deel dieselfde stietmasien; wagpaaie word nie verpak nie.
+HP9tA8FxScruEVAKpztmVA Statische soorte: `spsc`, `mpsc`, `mpmc` kies op kompileertyd die kwouekimplementasie, produksie- en verbruik-basis en die wagregister; `Single` en `Multi` merk of handvatsels gekloon en oor draade gedeel kan word.
+qPBqcVo1V_yBowPD6O4nIQ Blokkeer- en asinchronie-eindes deurdring mekaar: vier opboukombinasies dek blokkeer stuur/ontvang, asinchronie stuur/ontvang en gemengde stuur/ontvang; `into_async` en `into_blocking` verskaf direk kernbesit sonder datakopies.
+CLy9Eg_iNw0Ov8zfKiy9Zw Eenmalige kanaal met 'n enkele atoom lees/skryf-hervat: `oneshot` gebruik stuur- en ontvangkante se eie uitmerke om kernbesit vas te stel; 'n voltooide ronde het geen atoomoperasies op die ontvangkant nie; `OneshotPool` hergebruik kernes om herhaalde allokasie te vermy.
+rn1SsxyKkxS1PFpsm5m5Yg Sluit-broadcasting: `NullQueue` dra nie boodskappe nie; dit broadcast slegs dat alle stuurders gesluit het. `CloseHandle` is kloonbaar; die laaste handvatvrylating of uitdruklike `close` wek die ontvangkant.
+hieOu5MIK_K10pu-ZyjYEA Kompakte waggruppe: `WaitGroup` pak wagbit, wagtergetal en eienaarsgetal in 'n enkele 64-bit atoom-woord; `guard` en wagterontbinding voer elkeen een atoom-opdatering uit; `InlineWaitGroup` kan direk ingebed word.
+Goby57-Rz5LXcueEbyBnhQ Verkeersprimitiewe: `Select` registreer aankomstevenemente vir tot 64 kanale met 'n bitkaart en heg oorloopwoorde aan soos nodig; ondersteun blokkerende en asinkrone wagte; wanneer aktiewe slotte gelyktipe is, word die volledige ronde-skandering in 'n monomorfiese funksie voltooi. `TypedSelect` fikseer die ontvanger-tipe in die handtekening en loop tydens uitvoering dieselfde ronde-roetekaalsel as `Select` en gebruik slegs tipeparameters om onpassende ontvangers te verwerp by die kompilasietyd; `Multiplex` leeg gelykvormige kanale volgens per-kanal geweegte.
+ltZIvbkrEh_rnoVXKb_WLw Gelyk-draad kanale: `*_local_async` keer `!Send` eindes terug; die kompilieraar verseker dat beide eindes op dieselfde draad bly, en die kern sluit dus alle inter-kern wakker-hindernisse af.
+u5N73NrXdjM7rPjSmU1RJQ Wakkerprotokole word per platform en kapasiteit gekies: by asinchronie-einde-opbou word die protokol bepaal deur `barrier::light_barrier_free()` en kapasiteit; waar Linux 'n versnelde `membarrier` registreer, of op Windows, volg groot-kapasiteit en oneindige eindes die asimetrie-protokol van "warm pad nul hardeware-hindernisse + een proses-vernuwing aan die stopkant"; klein kapasiteit (`cap <= 8`) en oorblywende platforms behou simmetrie-se SC, sien `shared::async_sc_bounded`.
+polWlcXuCxS2CrStjuKtMw Opsionele uitvoertyd-integrasie: nadat `rt` geaktiveer is, word gelyk-kern wakker met 0 atoom LIFO in die reeks ingesorteer; timeout hergebruik 'n 4KB getyd-wiel; 'n 1Hz haak herwin vrye blokke in segmenteerde kwoue.
+CKU7q6XlSFSJfryah5zwWg # Kenmerk-pore
+ZXj6nzwWcmqhYmpveQwCvA | Kenmerk  | Status | Doel                                                                                                              |
+K9gV19U4s3OZLsN35Hu6BQ | Verstrokkopbou | Leë kenmerk | Kanale, blokkeer- en asinchronie-eindes, rutering, waggruppe, eenmalige kanale en sluit-broadcasting                                                          |
+dXfGwmjzX7YnTFH79Ic1PA | `rt`     | Nie-verstrokk | Voer [hio_exec](https://docs.rs/hio_exec) in; voeg by asinchronie-eindes: `send_timeout`, `recv_timeout`, asook `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` en die UI-wakker-por |
+LwQvxuBHyBgUX9b-FIAp7Q | `spin-stats` | Nie-standaard | Stuur `hio_queue/spin-stats` deur; die router registreer slot-ondersoektelte per draad; wanneer die standaardwaarde af is, is die tellingkoste nul |
+WtJqDH7PPMnTiYkFDjGdIQ Die `rt`-module is self `pub(crate)` en word nie buite-aan blootgestel nie; nadat dit geaktiveer is, word slegs `TrimSpare` via die crate-wortel geëksporteer; die UI-opwekpoort word via die `ui_wake`-module en `ChanUiGate` geëksporteer.
+Ir97hfFperfFMc3wUlbBvg Asinchronie-eindes is nie van `rt` afhanklik nie: `send` en `recv` genereer nul-verpakkende futures; `send_with_timer` en `recv_with_timer` aanvaar enige getyde future.
+FUjSdWX5QRplGnSFU0CTbw # Lê-uitleg
+yQcWXF7RmfVu3KUEO6d5Og `src/lib.rs`: modul-verklaring, einde- en fout-tipe her-eksport, asook `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` verenigde trait.
+bZ444uEeyhDNLWHQqi_wGQ `src/error.rs`: kanaaloperasie- en timeout-fout tipes.
+q0iFwS0duGYxArx4I2qgwA `src/block_tx.rs`: blokkeer-stureinde `Tx`, `MTx` en `WeakTx`.
+pmu6d2wjEGOINXcNCcyNIQ `src/block_rx.rs`: blokkeer-ontvang-eindes `Rx`, `MRx`, `WeakRx` en iteratorkwartiere.
+ayjpPSZ6Cav1E-1UNISdMg `src/async_tx.rs`: asinchronie-stureindes `AsyncTx`, `MAsyncTx` en nul-verpakkende stuur-future `SendFut`.
+6iJO3g1TcywWhi0_41sSZg `src/async_rx.rs`: asinchronie-ontvang-eindes `AsyncRx`, `MAsyncRx` en nul-verpakkende ontvang-future `RecvFut`.
+9SV45xNK29_ykEpJdDmz4A `src/local.rs`: gelyk-draad eindes `LocalTx`, `LocalRx` en `!Send` futures `LocalSendFut`, `LocalRecvFut`.
+VWE3-rIW40CzW3G55MYssg `src/spsc.rs`: enkel-produkter-enkels-verbruiker opbou, asook `Ring`, `One`, `Seg` soorte-aliasse.
+thM-hiB-xcPjfp6ULGCZOQ `src/mpsc.rs`: multi-produkter-enkels-verbruiker opbou, asook `Ring`, `One`, `Seg`, `Null` soorte-aliasse.
+WtkvGUAoHxnf-yJqABWV9g `src/mpmc.rs`: multi-produkter-multi-verbruiker opbou, asook `Ring`, `One`, `Seg`, `Null` soorte-aliasse.
+of9iJ_a2f_tVsClUq3IO6g `src/flavor.rs`: `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi` statiese soorte-definisies.
+8r7Hg935udRJQqYkY02EQg `src/shared.rs`: `ChanShared` kern, wat met 'n 128-bite kassery die kwou en koue verwysingsgetal isoleer.
+uZ6_XVnd763c6svpNWiYcQ `src/wait/`: wagregistrasie `WaitReg`, blokkernode `BlockNode`, asinkroniese node wat in die toekoms vasgestel kan word `WaitNode` en inlyn `SingleWait`.
+aTLPiER-5ahcU4ldg9EJiw `src/wait_multi.rs`: multi-wagter register `MultiWait`.
+i5NUc3L3hSX9mNyP0dLRcQ `src/select/`: `Select`, `SelectMode`, `SelectToken` en `SelectRx`, met asinkroniese ingang en slot-implementasie.
+2Nlnsbhy6BVpOJ0U3qCsmg `src/typed.rs`: `Select` se gelyktipe-omhulsel `TypedSelect` en `TypedToken`, gebruik tipeparameters om die ontvanger by die kompilasietyd te fikseer.
+btbj5yYvv5Xjk9qlVolZ2w `src/sel_state.rs`: deelsel ongesperde aankoms-bitkaart en wagtoestand vir `Select` en `Multiplex`.
+FA9hXfmRhRvu1hLysY5E0w `src/mux.rs`: geweegde bondel-onlaai `Multiplex`, `Mux` en `DEFAULT_WEIGHT`.
+CmLXyw8VBj7WzD86PS7OVA `src/oneshot.rs`: eenmalige kanaal `OneshotTx`, `OneshotRx` en kernpoel `OneshotPool`.
+0SoJUPYK8MtmWF9fCTeiHg `src/null.rs`: nul-buffer sluit-broadcast kwou `NullQueue` en `CloseHandle`.
+Ds2iytUTr32VyDsHmpdFZg `src/wg.rs`: `WaitGroup`, `InlineWaitGroup` en `WaitGuard`.
+5Q_2hzVromElP9e4V6oXSw `src/stream.rs`: getyde wedloop-hulp en hergebruikbare `AsyncStream`, `AsyncSink` polstoestand.
+Bb6xQ6sv267Ctz4R7wv1Cg `src/rt.rs`: privaat module onder die `rt`-kenmerk; verskaf `TrimSpare` en 'n leë-blok-herwinningshok, en word slegs via die crate-wortel geëksporteer as `TrimSpare`.
+yuylF3pjLvt6VNXyjV0IUw `src/ui_wake.rs`: eenrand-kant UI-wakker-por `ChanUiGate` onder die `rt` kenmerk, wat [hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs) se `SleepGate` hergebruik.
+FUdeuEmi3E4sjjBrx5jnHg `examples/basic.rs`: volledige demonstrasie van blokkeer-rutering en blokkeer-na-asinchronie omskakeling.
+jAkPTq8iGvQjC42kYoWUKQ `examples/typed_select.rs`: blokkeer-rutering-demonstrasie van gelyksoortige kanaal `TypedSelect`.
+VZ0cIGiXmSPFMmErsc4x1Q `examples/mem_audit.rs`: meet vrye kanaal se permanente geheue; verslaan allokasie-gebeure oor drie items: opbou, enkele stuur, en onlaai-nag.
+BXoO_HU2cZBOVow1rNM8zA # Gebruik en interfasie
+i8-tlwG3prSvh5mIQ17vbQ Die volgende volledige voorbeeld kom ooreen met `examples/basic.rs`:
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+RUG-ZlLmwvCxAqe61iB4cA //! Demo van gemengde blokkeer en asinchronie hio_chan, Select-rutering en rt-timeout.
+-6wRnkObQ0QD8NTvAXmARg #[cfg(feature = "rt")]
+HA8z4_Zywhe6saSzh0gSEw use core::time::Duration;
+ND2qJt4B3O-aSJ5Uci_g3w use std::thread;
+-6wRnkObQ0QD8NTvAXmARg #[cfg(feature = "rt")]
+M5uYxhZmjhrAogojOqK8IA use hio_chan::RecvTimeoutErr;
+8_puY-dYlm7yqPIjwI-IQA use hio_chan::{Select, SelectMode, mpsc, spsc};
+-6wRnkObQ0QD8NTvAXmARg #[cfg(feature = "rt")]
+j5ULgrt1Hhl9dR2DNptUlA use hio_exec::Executor;
+-6wRnkObQ0QD8NTvAXmARg #[cfg(feature = "rt")]
+n3ILgLojTGYivJFhTu5uwA use hio_trait::DriverCfg;
+53yoarXKcgMFjPUtlkeeYw fn main() {
+t5TEayWxt2klcCj7yhL0qA // 1. Blokkeer MPSC en multi-kanaal Select oor stelseldraade.
+pDeHPfiIorhgX79mA0x5ww let (tx_a, rx_a) = mpsc::bounded_block::<&'static str>(4);
+1u-9NBKqOzMtzhIY8Rqy0w let (tx_b, rx_b) = spsc::bounded_block::<&'static str>(4);
+a3UF37KoKBGVBx2SyCZJEQ let prod_a = thread::spawn(move || tx_a.send("alpha").expect("send alpha"));
+h9tbcv35St7SjJj9jmdwqg let prod_b = thread::spawn(move || tx_b.send("beta").expect("send beta"));
+mWt_JUKzWS7ptrQBVPpPQg let mut sel = Select::new(SelectMode::Rr);
+0HAFQm1xP0ih5Btcn8STDA let ia = sel.add(&rx_a);
+faIFz801Ek2ERO8PYnQZeQ let ib = sel.add(&rx_b);
+I0qJpYcmHZoZ4DfJSB9ftw let mut msg_li = Vec::new();
+uFwzL-PaUZhym2a5wJZAug while msg_li.len() < 2 {
+q9cS0qO8m5e8H4oFP-COoQ let tok = sel.select().expect("select ready");
+S1JyThiYZbXH9rDmiDEWxw if tok.slot_idx() == ia {
+Nw1qIJYl-E6QnWr9wbe2vw msg_li.push(tok.recv(&rx_a));
+qQQ3WJBZVv3PdcB7alcA2w } else if tok.slot_idx() == ib {
+0fchfgcccb5LKeHmPZiWoQ msg_li.push(tok.recv(&rx_b));
+SVgNUJma26fGNTWkgWaGjg prod_a.join().expect("join a");
+lOLrPb1IQRPxzCbi3OXQ2Q prod_b.join().expect("join b");
+rjlKHnUyXel8N2h0P2Jw8A println!("blocking select received: {msg_li:?}");
+cEBkkA4nPgXZQxO_cNA44g // 2. Blokkeer produksie -> asinchronie hio_exec ontvang-einde, met 4KB getyd-wiel timeout.
+-6wRnkObQ0QD8NTvAXmARg #[cfg(feature = "rt")]
+kX9Q1pUEAWIub8bfN639sw use hio_mock::MockPlatform;
+NSmfzs6zkOCHcRrGIIYzOA use hio_trait::Platform;
+Hud7uRWe-Xrga1Guf35Www let (btx, arx) = mpsc::bounded_block_async::<u64>(4);
+DsNoyovio3PngOnPXPJLbg let h = thread::spawn(move || btx.send(42).expect("hybrid send"));
+wGHU6Cti9ghdHZXEWSTh6A let (drv, _w) = MockPlatform::new_driver(&DriverCfg::new()).expect("mock driver");
+sI9xu1jTT1IBS41NsUrVyg let exec = Executor::new(drv);
+rCf_R6csbiPdSrzuuIqakQ let got = exec.block_on(async move {
+klRQGyztyESwY5Tzlh9PpA let val = arx
+WikSMztYB8nImSRySighPQ .recv_timeout(Duration::from_millis(50))
+H0k-4hG7ND0b8E19Bdb10Q .await
+k5LFqdTeWicqi9BLJ71PMA .expect("async recv");
+4UK2O8xYruJ3jpyAtMWZjQ assert!(matches!(
+YPBVgeQ3mDSSGSV22i2KPw arx.recv_timeout(Duration::from_millis(1)).await,
+DM-VYfMm4fZ8fwJ1bZTDRw Err(RecvTimeoutErr::Timeout) | Err(RecvTimeoutErr::Closed)
+FzzKVOMabCLzqMEpJk6Y6Q val
+xWN9Zpn5VjllVSMjU7nZkg h.join().expect("join hybrid producer");
+aTQGYUVizuTRbtKE0N5l4Q println!("hybrid async value: {got}");
+j9puHgaNvpb1sY_XsgqlVw ```
+reHThqpM-Dgtq-_x1367uw Die demonstrasie-uitvoer toon twee reëls: `blocking select received: ["alpha", "beta"]` (volgorde hang af van die twee produksiedraade) en `hybrid async value: 42`. Die tweede afdeling vereis die `rt` kenmerk.
+DCUNeINqEpSiUV9_cVYdIw # Opbouers
+lGW7GQ_y17UNYh1SwwoGTg `hio_chan::spsc`, `mpsc`, `mpmc` eksporteer elk die volgende funksies:
+6TBwhkMsw0WSvnS3kHZFgg `bounded_block(cap)`: begrensde ring, blokkeer-stureinde en blokkeer-ontvang-einde.
+0m3vXDZx51TvBfpBRadniw `bounded_async(cap)`: begrensde ring, asinchronie-stureinde en asinchronie-ontvang-einde.
+dM8-xEQAr4_O3A63BKvA1g `bounded_block_async(cap)`: begrensde ring, blokkeer-stureinde en asinchronie-ontvang-einde.
+qu3x0GO_1Op-eABvRZPKmg `bounded_async_block(cap)`: begrensde ring, asinchronie-stureinde en blokkeer-ontvang-einde.
+GJIgVBCNkFKfvaL1wRH7Kw `one_block()`, `one_async()`: oorgafkwou met kapasiteit 1.
+HIOpOtWOn_P4X7rU0_UT-w `unbounded_block()`, `unbounded_async()`: oneindige segmenteerde kwou.
+JSeoua6jVFvA6EdARdP9EA `unbounded_block_fifo()`, `unbounded_async_fifo()`: globale eerste-in-eerste-uit variant van die oneindige segmenteerde kwou (`SegFifo`); biljetnommers verseker ontvangsvolgorde oor alle produksiedraade, selfs nadat handvatsels oor draade verskuif is, met die koste dat multi-produksiedraade een biljetnommer-ry deel. `mpmc` en `mpsc` verskaf dit beide.
+h7CGLt8MP7qFGWBlNQAX9A `bounded_local_async(cap)`, `one_local_async()`, `unbounded_local_async()`: gelyk-draad kanale vir `spsc` en `mpsc`; keer `LocalTx` en `LocalRx` terug.
+hw3ygy2aOkQUfS2Urkfmng `mpsc` en `mpmc` het addisioneel `null_block()`, `null_async()`: sluit-broadcast kanale; keer `CloseHandle` en ontvang-einde terug.
+hNaJ095MX54IuAy4eelnPQ `build(flavor)`, `build_sc(flavor, rx_sc, tx_sc)` en `new::<F, S, R>()`: bou 'n eindpunt uit 'n aangepaasde `Flavor`; `build_sc` dwing die opwek-protokol aan beide kante af.
+LmNAVq7hW_41_EvFCC3vhw Konstrukteurs keer eindpuntpaar-bienames terug: `BlockPair<F>`, `AsyncPair<F>`, `BlockAsyncPair<F>` en `AsyncBlockPair<F>`; `spsc` en `mpsc` het ook 'n dieselfde-draad `LocalPair<F>`.
+yp5gRttDMPfKvotyC_4aYg `mpsc::unbounded_block()`, `mpsc::unbounded_async()` en `mpsc::unbounded_local_async()` se `Seg` is 'n oneindige kwou wat per produksiedraad in banings verdeel is: stuur binne dieselfde produksiedraad is streng eerste-in-eerste-uit; tussen verskillende produksiedraade is geen volgordegarantoe nie. Baning is per draad en nie per stuurhandvat nie, dus nadat 'n `MTx` of `MAsyncTx` handvat na 'n ander draad verskuif is, kan die handvat se vroeë boodskappe later ontvang word as dié wat die nuwe draad verstuur. Waar enkel-handvat volgorde na oor-draad-verskuiwing behou moet word, laat die handvat op een draad stuur of sink stuur self.
+dOYvnL1MmSy_WKaLS_aHhQ Waar globale volgorde nodig is, gebruik `mpsc::unbounded_block_fifo()` of `mpsc::unbounded_async_fifo()` (`SegFifo`): dit behou 'n enkele biljetketting, die ontvang-einde sien alle produsent se boodskappe in stuurvolgorde, en handvat-oor-draad-verskuiwing verwarrel nie die volgorde nie; die koste is dat multi-produkters vir elke boodskap om dieselfde biljetnommer-kassery stry, en deurgang daal met die aantal produksiedraade. Waar deurgang prioriteit het en slegs binne-draad-volgorde tel, gebruik die verstrokke `Seg`.
+KHvWpwSXr5Y1gu_GZezw2w `mpmc::unbounded_block()` en `mpmc::unbounded_async()` se `Seg` is ook per produksiedraad gebaneer: 16 onafhanklike `MpmcSeg` banings hanteer elk multi-produkters en multi-verbruikers; verbruikers skandeer op rond-roer oor banings. Eerste-in-eerste-uit binne dieselfde produksiedraad; geen volgorde tussen verskillende produksiedraade nie; handvat-oor-draad-verskuiwing se effek is dieselfde as `mpsc`. Vir enkel-handvat oor-draad volgorde of globale biljetnommer-volgorde, gebruik `mpmc::unbounded_block_fifo()` en `mpmc::unbounded_async_fifo()` (`SegFifo`), wat terugkeer na 'n enkele `tail`/`head` ketting, met die koste dat alle draade om dieselfde biljetnommer-ry stry.
+aaxEYKLZUeM_YMCuU9VnJA Die verstrokke `Seg` se 16 banings word na eis geïnstalleer; elkeen kassif slegs 1 / 2 reserveblokke. 'n Leë kanaal se permanente voetafdruk is ~1,2 KB (MPSC) en 0,9 KB (MPMC); enkel-baning `SegFifo` ~2,0 KB en 1,4 KB (`u64` las). Gebruik-ontbanings allokeer geen boodskapblokke nie; elke produksiedraad-baning installeer die omhulsel en allokeer die eerste blok eers by die eerste stuur (`u64`: omhulsel 512 biete, blok 2072 / 1024 biete). Verbruikers skandeer die `used` bitkaart; 'n enkele produkter op 'n hoë-baningsnommer word ook slegs een banklaai verkenn. By baie kanale maar min stuurdraade, verkies `Ring` of `SegFifo`.
+bvSgvLHCp0WPbCxq0rmflg # Blokkeer-eindes
+4-MUN8ttSc2ge0_tUmWevw `Tx` en `MTx` verskaf `try_send`, `send`, `send_timeout`, `send_batch` en `send_batch_vec`; `Rx` en `MRx` verskaf `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter` en `iter`.
+zA1dzAbAn9xunhOzhiDJ4g Beide eindes het `len`, `cap`, `is_empty`, `is_full`, `is_closed`, `tx_cnt`, `rx_cnt` toestand-queries; `into_async` skakel oor na asinchronie-eindes. `MTx`, `MRx` se `downgrade` gee `WeakTx`, `WeakRx`; swak handvatsels verleng nie kanaallewensduur nie.
+ypNTTVBaShFxESrUkz6qaA # Asinchronie-eindes
+CvPIanXtvgj7k9EHIS_hTw `AsyncTx`, `MAsyncTx`, `AsyncRx` en `MAsyncRx` verskaf `try_send`, `send`, `try_recv`, `recv`, `try_send_batch` en `try_recv_batch`, asook `send_with_timer` en `recv_with_timer`. Nadat `rt` geaktiveer is, is daar addisionele `send_timeout`, `recv_timeout`, `bind_ui_wake` en `register_reclaim`. Die `downgrade` van `MAsyncTx` en `MAsyncRx` gee `WeakAsyncTx` en `WeakAsyncRx`; swak handvatsels verleng die lewensduur van die kanaal nie.
+oBtSqeR7gNIXm_7NJ1sPSQ `AsyncStream`, `AsyncSink` bewaar future-toestand oor polssikels, vir select-sikels om stuur/ontvang herhaaldelik te pols.
+6ONCFPLB_LQW5g28SOaehQ # Gelyk-draad kanale
+ApCvNw8me6GP5prZQSdYeQ Waar beide eindes op dieselfde draad gebruik word, is wakkerprotokol se hindernisse slegs koste. `spsc::bounded_local_async`, `mpsc::bounded_local_async` en sulke opbouers keer `LocalTx`, `LocalRx` terug; hul `PhantomData<Rc<()>>` maak die eindes en die deur `send`, `recv` gegenereerde futures almal `!Send`; die kompilieraar verwerp oor-draad-verskuiwing, en die kern skuif dus `sc_fence`, `light_barrier` en stopkant-hindernisse oor.
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+3gCZMAzMkhx0N9TxVCDRxg use hio_chan::spsc;
+PpCAidwMfkZl90_df9gqjw let (tx, rx) = spsc::bounded_local_async::<u32>(4);
+QLFF8yTgRNxivV0SQJHExA // Binne dieselfde draad kan direk nie-blokkeer stuur/ontvang plaasvind; by afwisseling suspendeer dit nooit.
+emmPNnc1uVTFa3v98K_Rew tx.try_send(1).expect("het vrye ruimte");
+8E97O7BrYGPJ1X7dgRmUgQ assert_eq!(rx.try_recv().expect("ingestuur"), 1);
+N6mEpRcwOKvU42xS8dH3zg // By 'n vol ring registreer die send future 'n wakker en wag tot die gelyk-draad-tegenkant uitqueue.
+KEAhEguTxOxtlD9W9ZLPlA let send_fut = tx.send(2);
+mOJZiQ7cKPLMzV0j62-F1w drop(send_fut);
+j9puHgaNvpb1sY_XsgqlVw ```
+OmmZDNB5Mv9e81dZxbM7Cg `LocalTx` verskaf `try_send`, `send`, `try_send_batch` en toestand-queries; `LocalRx` verskaf `try_recv`, `recv`, `try_recv_batch` en toestand-queries. `mpsc` se `LocalTx` kan binne dieselfde draad gekloon word; `spsc` se is nie kloonbaar nie.
+FS8_AdhIM0RZmptgOorufw Gelyk-draad eindes verskaf nie blokkeer stuur/ontvang, `into_blocking`, swak handvatsels, `Select`-registrasie en `register_reclaim` nie: hierdie interfasies sou die kern aan 'n ander draad oorlewer of 'n oor-draad-verbond inbring, wat met die geen-hindernis-voorwaarde bots.
+WStQavuP24GLD_A5zGiAQg # Wakkerprotokole
+GWrgPsOu6tR1YXIrvBxJzQ Oor-draad eindes het twee roetes om Dekker-rande te sluit; by opbou word een per platform en kapasiteit gekies (`shared::async_sc` / `shared::async_sc_bounded`; blokkeer-eindes volg altyd die asimetrie-se):
+aW1N-m6d1GEcwUpNjQUiIQ Asimetrie: op die warm pad doen produsiente slegs 'n `light_barrier`; waar Linux `MEMBARRIER_CMD_PRIVATE_EXPEDITED` registreer (of Windows), is dit 'n `compiler_fence`, d.w.s. nul hardeware-hindernisse per boodskap; die stopkant betaal een proses-vlak `heavy_barrier` (`SYS_membarrier` / `FlushProcessWriteBuffers`).
+GDAtoBxarDJVc12KpsLkNg Simmetrie-se SC: beide eindes voer elkeen een `fence(SeqCst)` tussen publikasie en verkenning uit, ~7,5 ns per boodskap, maar stop vereis geen proses-vlak vernuwing nie.
+9Dxwn7AH6wlZcXSQRV5WYg Die asimmetriese skema bespaar twee skirme per boodskap; die koste geld slegs by werklike parkeer. By 'n lae parkeerkoeersit is dit vinniger (deputs-senario's −25% −44%), maar by digte parkeer is dit eerder 1,5–1,6 keer stadiger (ping-pong-vorm met kapasiteit 1). Daarom is die verstekwaarde vir begrensde eindpunte: `cap <= ASYNC_SC_MAX_BOUND` (256) gebruik SC, `cap > 256` en onbegrensde eindpunte gebruik die platform se verstek-asimmetries protokol; `Multiplex` kies 'n kant per stroom volgens sy eie kapasiteit. `chan/rt_*_park`-senario's het `_asym`-verwysingsrye, `chan/rt_*_b100`-senario's het `_sc`-verwysingsrye, en `./tool/benchGuard.js` gebruik hul mediaan-verhoudings om beide uiterstes van hierdie reël te bewaak.
+GciwrcIXfpRnpTHonara-A # Rutering
+HozlJTdRD9xSC3RS_-hXsw `Select::new(mode)` skep die keurmaker; `add` keer die slotnommer terug; `remove` herroep die registrasie; `active_cnt` tel geregistarde kanale.
+2ZUmfFbrSO3vTT5UASQuQg Blokkeerwag gebruik `try_select`, `select`, `select_timeout`; asinchroniewag gebruik `select_async`, `select_with_timer`; `select_timeout_async` hergebruik die getyd-wiel onder `rt`. `SelectMode` se `Rr`, `Rand`, `Bias` bepaal die skandeervolgorde wanneer multi-kanale gelyktydig gereed is.
+IIEZUvews8MhS5uOlQVA_g `SelectToken::slot_idx` lees die slotnommer uit; `recv` haal die boodskap uit die ooreenstemsende ontvang-einde; as die token ongebruik ontleed word, word die vooraf-gereserve slot vrygestel.
+ShC9TOLkUJMllRlEjCIy1w Wanneer verskeie ontvanger-tipes gelyk is, kan `TypedSelect` gebruik word: dit fikseer die ontvanger-tipe in die handtekening en loop tydens uitvoering `Select` met `SelectMode::Rr`; slotte, bitkaarte, gelyktipe-skandering en wekkingsprotokolle is heeltemal identies; tipeparameters is slegs verantwoordelik vir die verwerping van onpassende ontvangers by die kompilasietyd. Die koppelvlak is dieselfde as `Select`: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, en onder `rt` daarbenewens `select_timeout_async`. `TypedToken::slot_idx` gee die slot, en `recv(&R)` haal die boodskap op.
+9gCkj12O9lk8iG5G4gLNDg Die volgende demonstrasie kom ooreen met `examples/typed_select.rs`:
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+eflAPsFKoqDNNOM8Iama8w use hio_chan::{TypedSelect, mpsc};
+ExUrxzxtLxMmky3Ev6OdWg let (tx0, rx0) = mpsc::bounded_block_async::<u32>(4);
+-oTDHEUbq8x0qOy82hE3QQ let (tx1, rx1) = mpsc::bounded_block_async::<u32>(4);
+cnWf2ZR1m9pS1URmwxPuiw // Gelyksoortige ontvangeindes saam; lewensduur dek die keurmaker
+AlkcGxGi4r01dNtIXm-7MQ let rx_li = [rx0, rx1];
+n2ZMHelgB8gUMaQA9UHIBw let mut sel = TypedSelect::new();
+it5iqA24Pztx-g7RZnQxCg for rx in &rx_li {
+4_kEkyGG8tq3HzjTpwDaZQ sel.add(rx);
+pePUOayJNJ6Gh1ywdAU8jw tx0.send(1).expect("stuur na die eerste ring");
+GA73gFEUsdgGwRMBFqVOzw tx1.send(2).expect("stuur na die tweede ring");
+Ac-mcw2qoWdx1hxhzjiSNA let mut sum = 0;
+Zq-BE3LyanAT62q_DmJCKQ for _ in 0..2 {
+P7gCvejPY73KSSPrfV2jSA let tok = sel.select().expect("elke ring het 'n boodskap");
+FeG25c1uYPschJHqYuzGnw let idx = tok.slot_idx();
+otFvuQtHQjkhoURDDgC5cA sum += tok.recv(&rx_li[idx]);
+Oi9sYZXSilmXqhj3U0-N0A assert_eq!(sum, 3);
+j9puHgaNvpb1sY_XsgqlVw ```
+vKvt5oDZl5pXkAoJd_95iA `Multiplex::new()` skep 'n isomorfiese multi-stroom-multiplexer; `bounded_tx` en `bounded_tx_with_weight` skakel stureindes in en keer `MTx` terug. Blokkeer-onlaai gebruik `try_recv`, `recv`, `recv_timeout`; asinchronie-onlaai gebruik `recv_async`, `recv_with_timer`; `recv_timeout_async` hergebruik die getyd-wiel onder `rt`. Elke kanaal onlaai per ronde hoogstens gewet aantal boodskappe; `DEFAULT_WEIGHT` is 128.
+abxY0T9Dur6Jg69HkTLeDw # Eenmalige kanale
+IHSxqQTCaZSMG82ks9st7Q `oneshot::channel()` keer `(OneshotTx, OneshotRx)` terug. Die stureinde `send(self, val)` kan slegs een keer aangeroop word; die ontvang-einde lees met `try_recv`, `recv`, `recv_timeout`.
+84-yZ7fHVy3PsH_4uqha7Q `OneshotPool::new(cap)` kassif hoogstens `cap` kernes; `channel()` haal een op en staan dit terug nadat voltooiing; navolgende versoekings hergebruik kas-kernes met voorkeur.
+WqlSdLZgYjNucNVpOalvAA # Sluit-broadcasting
+D5nUY5EnzqzLe_XFsDJA2w `mpsc::null_block()`, `mpsc::null_async()`, `mpmc::null_block()`, `mpmc::null_async()` keer `CloseHandle` en ontvang-einde terug.
+AtXo5b5eeJCXrYI153Yw3g `CloseHandle` is kloonbaar; `tx_cnt` keer die oorblywende handvatgetal terug; `is_rx_dropped` toets of alle ontvangeindes uitgedink het; `close` verbruik uitdruklik die huidige handvat. By die laaste handvat se vrylating keer die ontvang-einde se `recv` 'n geslote-fout terug.
+sxJxYhwy2n3atCSHJtdReQ # Waggruppe
+UunOA_xTTKKldZgKmwbLDw `WaitGroup::new`, `with_data`, `with_threshold` skep waggruppe; `guard` aflei `WaitGuard`; by wagterontbinding daal die telling met een; `set_threshold` pas die wakkerdrempel dinamies aan; `cnt`, `is_ready`, `data`, `wait`, `wait_timeout` query en wag.
+6QTV-2T-Zbjub7Rlbv82CQ `InlineWaitGroup` gee 'n konstante generiese drempel en verskaf `add`, `done`, `done_many`, `cnt`, `is_ready`, `wait`, `wait_timeout`; dit kan self ingebed word in strukture.
+LMe2so4LmoxwRTht-Bvn0A # Geheuemeting
+aT8kw0Nk7UCGKLIAxSiaMg `examples/mem_audit.rs` installeer 'n tellende allokator en druk drie presiese hoop-allokasie-gebeure per kanaal: na opbou, na 'n enkele boodskap gestuur, en die reserveblokke wat na onlaai nog gehou word.
+IvYB-8GN3Em4pXgppeN0-w ```sh
+xD9GDEP15kGZXy8H1K3MTQ cargo run -p hio_chan --example mem_audit
+j9puHgaNvpb1sY_XsgqlVw ```
+HlV5embwvIZJuxUYSvovqA Die inlig-deel word ook afsonderlik met `size_of` gedruk. Begrenste ringe en boodskapblokke is hoofsaaklik hoop-deel; handvatsels en banings-laanings-arrays is hoofsaaklik inlig-deel.
+uIo_uPgngDuzYh-L8-k6fA # Verenigde operasies en foute
+cVaWUGlUgn2xYFUs09bqOA `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` laat generiese kode gelyke eindes op 'n eenvormige manier hanteer.
+-QUa5Hy6v3wYiTwPVhlZ8A Foute word per operasie verskei: `TrySendErr` het `Full`, `Closed`; `SendErr` beteken alle ontvangeindes is gesluit; `SendTimeoutErr` het `Timeout`, `Closed`; `TryRecvErr` het `Empty`, `Closed`; `RecvErr` beteken alle stureindes is gesluit; `RecvTimeoutErr` het `Timeout`, `Closed`. Stuurmislukking-foute kan almal deur `into_inner` die boodskap terughaal.
+GNakZMKWONZNsIWmoFjxLQ # Prestasie-evaluasiedetails
+CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }

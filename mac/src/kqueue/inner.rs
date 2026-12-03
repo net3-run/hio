@@ -20,11 +20,11 @@ use hio_slab::{DeferQueue, ReadyKey};
 use hio_trait::DriverCfg;
 #[cfg(feature = "net")]
 use ihash::HashMap;
-#[cfg(feature = "net")]
-use libc::{EINTR, EV_DELETE, EVFILT_READ, EVFILT_WRITE, KEVENT_FLAG_NONE, c_int, kevent64};
 #[cfg(any(feature = "net", test))]
 use libc::EV_RECEIPT;
 use libc::kevent64_s;
+#[cfg(feature = "net")]
+use libc::{EINTR, EV_DELETE, EVFILT_READ, EVFILT_WRITE, KEVENT_FLAG_NONE, c_int, kevent64};
 
 #[cfg(feature = "net")]
 use super::DEAD_UDATA;
