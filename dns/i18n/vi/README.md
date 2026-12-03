@@ -4,6 +4,8 @@ Lớp phân giải DNS của hio. Nó thực hiện truy vấn tên miền trong
 
 Gói truy vấn được ghi vào bộ đệm ngăn xếp cố định, gói phản hồi được phân tích ngay trên gói tin gốc; kết quả phân tích được lưu đệm trong core theo TTL, các truy vấn đồng thời cùng tên chỉ gửi một gói mạng. Tên miền dual-stack được phân giải song song `A` và `AAAA` theo RFC 8305, rồi dùng danh sách địa chỉ xen kẽ để chạy đua thiết lập kết nối.
 
+Mặc định chỉ dùng UDP. Khi bật tính năng `tcp`, thêm `resolve_auto`, `connect_happy` và `connect_happy_with`; phản hồi bị cắt sẽ tự động chuyển sang truy vấn TCP.
+
 ## Đánh giá hiệu năng
 
 ${ ./bench.md }
@@ -203,7 +205,9 @@ Nó trả về `ResolveFuture`: khi bảng máy chủ địa chỉ đơn hit, b�
 
 `connect_happy` cũng phân giải địa chỉ dual-stack thông qua `Resolver::resolve_auto`, vì vậy phản hồi UDP bị cắt cụt sẽ được truy vấn bổ sung qua TCP trước, sau đó mới bước vào chạy đua thiết lập kết nối.
 
-`Resolver::new` dùng đồng hồ hệ thống và bộ đệm mặc định; `Resolver::with_cache` nhận bộ đệm tùy chỉnh, thuận tiện cho kiểm thử hoặc chia sẻ kết quả sẵn có.
+`connect_happy_with` là dạng tổng quát của cùng quy trình: ngoài bộ phân giải, tên miền và cổng, nó còn nhận `dial: FnMut(SocketAddr) -> Future<Output = IoResult<Conn>>`, để bên gọi quyết định cách thiết lập kết nối; người thắng cuộc được trả về cùng địa chỉ của nó. `connect_happy` chỉ là `dial` tích hợp sẵn dùng `NetCore` để mở và tiếp quản luồng TCP.
+
+Đồng hồ của `Resolver<D, C = SystemClock>` có thể thay thế. `Resolver::new` sử dụng đồng hồ hệ thống và bộ đệm mặc định; `Resolver::with_cache` nhận `Rc<DnsCache<C>>` với đồng hồ tùy chỉnh, thuận tiện cho việc kiểm thử hoặc chia sẻ kết quả có sẵn; `core`, `cfg` và `cache` lần lượt tham chiếu lõi mạng, cấu hình và bộ đệm.
 
 ## API mã hóa/giải mã
 
@@ -217,7 +221,7 @@ Nó trả về `ResolveFuture`: khi bảng máy chủ địa chỉ đơn hit, b�
 
 ## API bộ đệm
 
-`DnsCache` lưu danh sách địa chỉ với `QueryKey` làm khóa. `insert` ghi với TTL tính bằng giây, `get` đọc và cập nhật thứ tự LRU, `evict_expired` ngay lập tức dọn các mục hết hạn. Khi tạo bộ đệm, nếu đã ở trong ngữ cảnh core, hook thu dọn 1 Hz sẽ tự động được đăng ký.
+`DnsCache<C = SystemClock>` lưu danh sách địa chỉ với `QueryKey` làm khóa. `new` sử dụng đồng hồ hệ thống, `with_clock` nhận đồng hồ tùy chỉnh; cả hai khi đã vào ngữ cảnh lõi đều gọi `enable_reclaim` để đăng ký hook thu hồi 1 Hz. Hook được giữ bằng tham chiếu yếu qua `hio_exec::WeakReclaim`, không kéo dài thời gian sống của bộ đệm, hủy đăng ký khi `Drop`. `insert` ghi theo TTL tính bằng giây, `get` đọc và cập nhật thứ tự LRU, `evict_expired` dọn ngay các mục hết hạn; `now_ns`, `len` và `is_empty` dùng để quan sát.
 
 ## API chạy đua
 
@@ -227,7 +231,7 @@ Nó trả về `ResolveFuture`: khi bảng máy chủ địa chỉ đơn hit, b�
 
 `race_connect` khởi động lần lượt các lần thử kết nối theo khoảng thởi gian đã cho, và hủy các tác vụ còn lại sau khi kết quả thành công đầu tiên được trả về.
 
-`connect_happy` khả dụng khi bật tính năng `tcp`, kết hợp phân giải, xen kẽ địa chỉ và chạy đua thiết lập kết nối trong một lờI gọi, trả về stream thắng cuộc và địa chỉ phía đối tác.
+`connect_happy_with` khả dụng khi bật tính năng `tcp`, gộp phân giải, xen kẽ địa chỉ và đua kết nối vào một lần gọi, do bên gọi cung cấp `dial`, trả về kết nối thắng và địa chỉ đầu kia. `connect_happy` là phiên bản TCP tích hợp sẵn của nó, trực tiếp trả về `D::Sock`.
 
 ## Chi tiết đánh giá hiệu năng
 

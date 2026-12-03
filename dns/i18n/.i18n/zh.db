@@ -49951,3 +49951,853 @@ NN1wFPcKbFpea7v2izb6bA `race_connect` با فاصلهٔ داده‌شده، تل
 RahPtN1ms0unCWvmFIfx_w `connect_happy_with` با فعال‌سازی ویژگی `tcp` در دسترس است؛ تحلیل، تناوب آدرس‌ها و رقابت برقراری اتصال را در یک فراخوانی واحد ترکیب می‌کند. فراخوان `dial` را فراهم می‌کند و اتصال برنده را همراه با آدرس طرف مقابل برمی‌گرداند. `connect_happy` نسخه TCP داخلی آن است و مستقیماً `D::Sock` را برمی‌گرداند.
 GNakZMKWONZNsIWmoFjxLQ # جزئیات ارزیابی عملکرد
 CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }
+@README.md/ro/kok9q8NgDnLK4ZTQQxDB4Q
+_WLqmQ57ClR0RKkevYTvcQ # hio_dns
+UYipxaKSwL3xqYmgX9Bulw Stratul de rezolvare DNS din hio. Efectuează interogări de nume de gazdă într-un runtime asincron monocore, fără a mai trimite apeluri sincrone blochante precum `getaddrinfo` într-un thread pool. Soclele provin din [hio_net](https://docs.rs/hio_net), iar contractul pentru driverele de trimiteri/primire provine din [hio_trait](https://docs.rs/hio_trait).
+AKhH8TFIpmNO7eYGHvsHWw Mesajele de interogare sunt scrise într-un buffer de stivă fix, iar răspunsurile sunt analizate direct pe mesajul original; rezultatele de analiză sunt stocate în memoria cache internă a nucleului în funcție de TTL, iar interogările concurente cu același nume trimit doar un singur mesaj de rețea. Domeniile dual-stack sunt rezolvate în paralel pentru `A` și `AAAA` conform RFC 8305, iar conectarea se face prin cursă cu liste de adrese intercalate.
+Gds_ZtEKyUspTv8L3QNZdQ Implicit se folosește doar UDP. După activarea caracteristicii `tcp` se adaugă `resolve_auto`, `connect_happy` și `connect_happy_with`; răspunsurile trunchiate sunt comutate automat către interogări TCP.
+hSPAURM6WzjoR7hZLeSyMA # Evaluarea performanței
+Gg9tu7ev0fmbvOYk-7djzg ${ ./bench.md }
+_80e2-l1a72VuFQgP6SQvA # Puncte cheie
+PkUd6DitR8NDV2QHBOFyCA Codare/decodare fără alocare pe heap: `encode_query` scrie întrebarea într-un vector stivă de 1232 de octeți, cu o înregistrare EDNS0 OPT care declară o sarcină UDP de 1232 de octeți; `decode_reply` citește răspunsul pe loc și ocolește înregistrările OPT. Indicatorii de compresie permit doar salturi strict înapoi, iar numărul de salturi, limitele țintei și lungimea numelui au cote maxime; indicatorii de buclă malițioși vor primi `PointerLoop` sau `MalformedPkt`.
+NgXef5PRzVZONvklGzB8pg Cache compact pe TTL: LRU dubl-lansat cu limită fixă; sloturile sunt reutilizate din lista de golire, iar după atingerea limitelor cache-ul nu mai crește. Fiecare intrare înregistrează momentul absolut de expirare; un cârlig de recuperare la 1 Hz elimină intrările expirate.
+QjzgsAogSKMJHueRhczHHw Unificarea interogărilor în așteptare: interogările concurente cu același `(nume, tip)` împărtășesc un singur `Notify`; doar primul apelant accesează rețeaua, iar ceilalți citesc același rezultat după trezire. Când liderul este anulat, se publică și un rezultat de expirare; interogările ulterioare nu rămân blocate la infinit.
+fRZxQwFWouij1LLBi9EKdw Concurență dual-stack: interogări simultane pentru `AAAA` și `A`. Când `A` reușește prima, `AAAA` primește 50 de milisecunde de timp de recuperare; când `AAAA` reușește prima, `A` continuă interogarea, deoarece după eșecul tuturor încercărilor IPv6 singura listă de rezervă este cea IPv4. Dacă o familie eșuează sau esteGoală, cealaltă familie așteaptă până la expirarea propriei interogări, fără a renunța prematur din cauza unui singur eșec de familie. La stabilirea conexiunii, adresele sunt ordonate alternativ IPv6, IPv4, cu încercări lansate la intervale de 250 de milisecunde; dacă singura încercare în curs eșuează, adresa următoare este lansată imediat, iar prima conexiune reușită anulează toate task-urile în pierdere și eliberează soclele acestora.
+_d3boHYYLW8kx4m-9uSCCA Două căi de transport: UDP și TCP. Răspunsurile obișnuite merg pe UDP, soclurile serverelor de nume și bufferul de primire fiind reutilizate per server; când traseul `tcp` este activat și driverul implementează `TcpDriver`, răspunsurile cu flag de trunchiere sunt convertite automat în interogări TCP cu prefix de lungime de doi octeți.
+iiC6wNGktKhQAuEVS0GkOg Configurația sistemului: `load_system_cfg` citește `/etc/resolv.conf` și `/etc/hosts` pe Unix; pe Windows citește `%SystemRoot%\System32\drivers\etc\hosts` și completează întotdeauna adresa de loopback pentru `localhost`. În lipsa fișierelor, se revine la `127.0.0.1:53` și la o listă de gazde goală, comportamentul fiind consistent în medii sandbox și Miri.
+FUjSdWX5QRplGnSFU0CTbw # Structura fișierelor
+vF7WlELTEpiHCEFsQCt4jQ `src/codec.rs`: `QType`, `encode_query`, `decode_reply`, `DnsReply` și protecția indicatorilor de compresare.
+xUhq8BeEYB1QV5mDQ_zLmg `src/conf.rs`: `DnsCfg`, `parse_resolv_conf`, `parse_host_file` și `load_system_cfg`.
+cFRJQk66GUmfih9l-KvGMA `src/cache.rs`: `DnsCache`, `QueryKey`, tabelul de sloturi LRU și unificarea interogărilor în așteptare.
+JvxTeiQdtOCGQwXzycPy7g `src/resolver/`: `Resolver` – responsabil pentru lista de gazde, memoria cache, interogările UDP și fallback-ul TCP; `mod.rs` – starea partajată și punctul de intrare unic pentru interogări, `future.rs` – tipul de returnare pentru rezultat gata sau pendinte, `udp.rs` și `tcp.rs` – cele două căi de transport, respectiv.
+TFzni5gbJQUD_4pA4t417g `src/eyeball.rs`: intercalarea adreselor, cursa de rezolvare dual-stack și cursa de conectare.
+ebLiMDdDpRsd-PaxZPbYyA `examples/dns_resolve.rs`: demonstrație completă a rezolvării, intercalării adreselor și a cursei.
+BXoO_HU2cZBOVow1rNM8zA # Utilizare și interfață
+kJkqSu2ruVJ4ML3tC6sAIw Următorul exemplu complet și rullabil corespunde fișierului `examples/dns_resolve.rs`:
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+L2eiAFOePagGPmHIbtpd0g //! Rezolvă un nume de gazdă dual-stack și lansează o concurență pe adresele obținute.
+y43W2ns9gU7lsG8owYBuTA //! Programul rulează pe un backend de memorie determinist: o task joacă rolul serverului de nume, iar resolverul, prin rețeaua
+9YQremfq8ff3o2DorALLJA //! simulată, trimite/primește datagrame reale, executorul avansând ceasul simulat. Astfel, ordinea adreselor afișate este identică pe orice
+ioykJ-wtEfVWjRMfzbJCtw //! platformă.
+pG5v2a4WWMuHvR5u7uV5WA //! Cu `--features tcp` activat, exemplul mai rezolvă și conectează prin [`hio_dns::connect_happy`]:
+6rtSF_Oi8GY3TMNf5xnHOA //! mai întâi reia pe TCP răspunsurile UDP trunchiate, apoi aplică aceeași concurență de conectare.
+nSw0a2_7JpcPIFsYnAIvMg use std::{
+bhkN4EsRb9JqR9wDU_qCyg error::Error,
+8x17ZiWKYmNaHAVIcon33Q net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
+9q9lyw7kcFMj8oaLiN8yyg rc::Rc,
+BxWm2z2W00EKLWbtHXRo0w time::Duration,
+uWxgXrZS6QLhiecs-il1qA use hio_buf::{LocalBuf, LocalBufMut};
+AyDM1rTCoofZhRcYHPN-bQ #[cfg(feature = "tcp")]
+UQ9_LYU70_jn6UvK03-Gug use hio_dns::connect_happy;
+BmpYud_-5vLk2w2vyv--yg use hio_dns::{
+Gin_8kgnjXykXeCmqODz9w DnsCfg, EDNS_OPT_LEN, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect,
+j5ULgrt1Hhl9dR2DNptUlA use hio_exec::Executor;
+sTGn6lV8za4JASk4wVFJuw use hio_mock::{MockDriver, MockSock};
+e0gWFH4Ux5jCyyYfKsHTyw use hio_net::{NetCore, SockOpt};
+16ycRImWjTfOi6YgAXNQaA use hio_trait::{Domain, DriverCfg, IoResult, SockType, TcpDriver, UdpDriver};
+YU92vbA7awRqfjijwnuARw /// Portul conexiunii de exemplu.
+IXqx58OrOCZM1nC4mhn4KA const PORT: u16 = 8080;
+8gMT6F6rcBC7WJOdpou6Ag /// TTL-ul fiecărui răspuns returnat de serverul de exemplu.
+XcbPTfz2bOcpJI1jIKfIhw const TTL: u32 = 60;
+EkDHVN5Rt-8uf1SPKLp8Ig /// Deschide și preia un soclu de flux neasumat.
+EKFIr31XdQ1YO7yUXgfsbw fn open_stream(core: &NetCore<MockDriver>) -> IoResult<MockSock> {
+PdprY9DxigJFT06g33axvQ let unbound = core.open_unbound(Domain::V4, SockType::Stream, &SockOpt::new())?;
+qFKKT4yDd7e7K3lmC4Xl7A unbound.adopt(core.driver())
+aJ1X1Z9sm4banRjz4UaWsQ /// Leagă un soclu de datagramă pe un port temporar de loopback.
+gVwSXMYQwukYnNmeOG2RKA fn bind_udp(core: &NetCore<MockDriver>) -> IoResult<(MockSock, SocketAddr)> {
+XoEKKF0BN_u9vujHNKGULA let unbound = core.open_unbound(Domain::V4, SockType::Dgram, &SockOpt::new())?;
+_jfiAfUgGqW5-_es6N48rQ let sock = unbound.adopt(core.driver())?;
+MhY95u5qvobj1s_IAe5qNw core
+pbqYoxtrHYgZPUHdTY47nw .driver()
+eRfAX_Cjhf8EryBbrMruQQ .udp_bind(&sock, SocketAddr::from((Ipv4Addr::LOCALHOST, 0)))?;
+ay05IDsLVfYST8LltmEyAw let local = core.driver().udp_local_addr(&sock)?;
+FSJKeIr4IiQrGwTN79MCNQ Ok((sock, local))
+K0NrjJ9vQKb_HU-0FxDK6A /// Construiește cuvântul de flags al răspunsului, cu flag de trunchiere opțional.
+C0alYsuwp3NMFStT5WduzA fn reply_flag(truncated: bool, rcode: u8) -> u16 {
+7iYbB2JwjGoHclQmkeqLtg let base = 0x8000 | 0x0100 | 0x0080 | u16::from(rcode & 0x0F);
+XAIZZmlsFE8XwLlFHGG6KQ if truncated { base | 0x0200 } else { base }
+pozHu1_PAyloiN-KzY_Nhw /// Retransmite întrebarea din `query`, completată cu un răspuns de adresă de loopback.
+FLNacnd7MDXaNFzPjUkv7A fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
+IFqdvgaDlzSvl9VyVIeQjA // EDNS0 OPT de la finalul interogării nu este retrimis în răspuns.
+6wuaQR8pXb3u3UWVtphp5A let question = &query[..query.len() - EDNS_OPT_LEN];
+SYYAz4GxhJJAGCIWML4eoA let mut out = question.to_vec();
+sMoWdfSfTc8KCfgUQVBNDQ out[2..4].copy_from_slice(&reply_flag(false, 0).to_be_bytes());
+MUY3-Jx2ZSNIwWv48XCeMQ out[6..8].copy_from_slice(&1u16.to_be_bytes());
+IZpMf2laAJiVYImDG3hl_w out[8..12].fill(0);
+BatpI9JRe46dC1lXViuOBA let qtype_off = question.len() - 4;
+TX1mfH5bWqeSruYIdFYX6A let qtype = u16::from_be_bytes([question[qtype_off], question[qtype_off + 1]]);
+Nsw60v_oGe_IPfPEAPoLsA out.extend_from_slice(&[0xC0, 0x0C]);
+JUgnqmiW_3iWtjLFrMLC-Q out.extend_from_slice(&qtype.to_be_bytes());
+1yFq0EydSe9h5O7ALX3rhQ out.extend_from_slice(&1u16.to_be_bytes());
+MMLoFdcsHZ1RM_VrVEnC-w out.extend_from_slice(&TTL.to_be_bytes());
+jaCv_sR1YDgBiKPVHrEtHw match ip {
+MpjiHxpaPuYBQ9kTK2BYsA IpAddr::V4(v4) => {
+LQcLptreo6a-NzwUP62mNA out.extend_from_slice(&4u16.to_be_bytes());
+JFALcAjMHijdsFJpaf6hnA out.extend_from_slice(&v4.octets());
+9NCcZo5eUX4jhQS2uq7vpw IpAddr::V6(v6) => {
+4XBUXadvDWTjftFBb4o0Eg out.extend_from_slice(&16u16.to_be_bytes());
+EL7aSG7pif3ysKwwjTiUGQ out.extend_from_slice(&v6.octets());
+GsHIyJMNlpV4lAXM2Cx6ew out
+6ylk91jBymOhHJ2uRzK0yA /// Răspunde la `A` cu `127.0.0.1` și la `AAAA` cu `::1`, până când bucla este eliberată.
+LLy8yWs-3Hnrdc4afsnYOg async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
+BJx_PDIHhT35WYV1u_-KnQ loop {
+rEj7yzoCZYfk_nTS6LIWgQ let (res, buf) = driver
+9nM3AqS84JSB5_aUYddx0Q .udp_recv_from(&sock, LocalBufMut::with_cap(MAX_PKT_LEN))
+sWR13uaev6ryVgOdGcZ_-g .await;
+fUEyoPn4Z3GxqhSMeJCLbQ let Ok((n, src)) = res else {
+w468E0PLXUKYdbou34bucw continue;
+Qml2LsE5nM3PhbBEUxOkdQ let query = &buf.as_slice()[..n];
+r7rSGf6tBMgfXc2yM6eU9w let qtype_off = query.len() - 4 - EDNS_OPT_LEN;
+JXkf0d0npxHEi9XQZkfuMg let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
+2UlCVrVfGNeoKA9Or0IRFg let ip = if qtype == QType::Aaaa.code() {
+AKg_QtAiv6tAL2x6lOaCSw IpAddr::V6(Ipv6Addr::LOCALHOST)
+OuzFO8WFicja7VjHdkmsdg } else {
+mXhbfqLV8CH13oEesqaurQ IpAddr::V4(Ipv4Addr::LOCALHOST)
+3KQOOXJ077SjFLceRY4tZQ let pkt = reply_pkt(query, ip);
+rhbQ3oQGdW8Is3ECYShBcA let _ = driver
+cV3-JsS4A5_bSe7mm0eWKw .udp_send_to(&sock, LocalBuf::copy_from_slice(&pkt), src)
+sWR13uaev6ryVgOdGcZ_-g .await;
+lDo5Pxod6_q7Sp1uDCwoyw fn main() -> Result<(), Box<dyn Error>> {
+b9NoDBcG6XsuyPHWf0cu-g let (driver, _wake) = MockDriver::new(&DriverCfg::new())?;
+QYMQB-P1YiWjXkRjTYt91g let core = NetCore::new(Rc::clone(&driver));
+_xmyv2sKB1f6qT4W9CtCdw let exec = Executor::with_driver_clock(Rc::clone(&driver));
+vzFQvFBnSdjxO3qE3TDfPg let (server, nameserver) = bind_udp(&core)?;
+MPNC19HczSQ5QFJAWXsX6A let _server_task = exec.spawn(serve(Rc::clone(&driver), server));
+6LK0X_dDDc-A3CcXcvA0Eg let cfg = DnsCfg::new()
+x0_vGbfxslpzhZw8McbUvQ .with_nameserver_li(vec![nameserver])
+FmniyzlHcnFvU49myq5Frw .with_timeout(Duration::from_secs(5))
+vrkZDAo6rEa3EZrmBtFfKA .with_attempt_cnt(1);
+Z22jWMaEBCAV9tjbAieocw let resolver = Resolver::new(core.clone(), cfg);
+ilhJ3OfqwNkPZeOPHInbgg let listener = open_stream(&core)?;
+MhY95u5qvobj1s_IAe5qNw core
+pbqYoxtrHYgZPUHdTY47nw .driver()
+wWWbgWHI-hp98-XYr1ruGA .tcp_bind(&listener, SocketAddr::from((Ipv4Addr::LOCALHOST, PORT)))?;
+dBujNJIH7YgEHgGUsGIzHA core.driver().tcp_listen(&listener, 16)?;
+aPlWlyy-IXS_MMLn52MMcA exec.block_on(async {
+9yXnECW2qan_5_LvNjoF6w let v4_li = resolver.resolve("example.com", QType::A).await?;
+4oOTamIrG5KrvfNM2GR8dw let v6_li = resolver.resolve("example.com", QType::Aaaa).await?;
+8CN_hkg5KvWhXeINXgBG7g println!("A    {v4_li:?}");
+c2NfsWeWmILbY0WEBo-IGA println!("AAAA {v6_li:?}");
+VSAdk-hA_ZgQxsvewLFTWw let addr_li = interleave_addr_li(&v6_li, &v4_li, PORT);
+uQVaDLV2OS_jgbTOcyPkZQ println!("race {addr_li:?}");
+xTqdNpvXdIr71S8O-ObuPA let dial_core = core.clone();
+bfdi8SzHiWxhF6O_SOOQRw let sock = race_connect(addr_li, Duration::from_millis(250), move |addr| {
+4LN5h6ifX_CJ8u4sQITj3A let core = dial_core.clone();
+AWxGNm7Jj-MrmPShikhhXQ async move {
+Y0hMLa9jCtxElAXpsiUm6g let unbound =
+WV_db7MXMdbZSQgxKNxCrQ core.open_unbound(Domain::from_addr(addr), SockType::Stream, &SockOpt::new())?;
+_jfiAfUgGqW5-_es6N48rQ let sock = unbound.adopt(core.driver())?;
+lbe_6PdkQ2qVZt07XPQq9g core.driver().tcp_connect(&sock, addr).await?;
+hmnSjDAmBBCXQi0LpZeKmw Ok(sock)
+bjV-xUabXpSLx3Gc8w-l5g .await?;
+NUCmVgglDeCCaPEkLj3SxA println!("connected {:?}", core.driver().tcp_peer_addr(&sock)?);
+ft7oWUzn7PcGp5u0tVFrQw drop(sock);
+AyDM1rTCoofZhRcYHPN-bQ #[cfg(feature = "tcp")]
+DFKixSxI8ax2C080iKCUmg let (sock, peer) = connect_happy(&resolver, "example.com", PORT).await?;
+dF-1W89ISffKtRiALRNSKA println!("happy {peer:?}");
+ft7oWUzn7PcGp5u0tVFrQw drop(sock);
+QPPnYEPkE3JQV-H0PL9Rog Ok::<(), Box<dyn Error>>(())
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+auQDzaDkfHt7vMpmJBLHDg # Interfața de rezolvare
+IMYUdM6ntR25H02o8IwdSQ `Resolver::resolve` preia valorile în ordinea: lista de gazde, memoria cache TTL, fuziunea cererilor în curs, interogare UDP, și returnează lista de adrese de tipul solicitat `AddrList` (`SmallVec<[IpAddr; 4]>`, una până la patru adrese obișnuite nu ocupă heap). Numele de domeniu sunt normalizate la minuscule, iar punctul final este eliminat; literalurile IP sunt returnate direct.
+-qs1RIKMfhB-6uqrX4bXlQ `Resolver::resolve_one` este o sondă sincronă de adresă unică pe aceeași listă de gazde: când numele este deja normalizat și intrarea corespunde unei singure adrese din familia solicitată, se returnează direct un `IpAddr`, fără a construi un future – potrivit pentru apelanții care știu că le trebuie o singură adresă; în celelalte cazuri se returnează `None`, iar `resolve` continuă cu memoria cache și rețeaua.
+2xeY7Tl3RQG9eHGr5AwJ0Q Returnează `ResolveFuture`: la o potrivire din lista de gazde cu o singură adresă, normalizarea numelui este omită, se păstrează doar adresa unică și este asamblată la primul poll, căutarea și asamblarea fiind inline în apelant; potrivirea din cache sau din restul listei de gazde returnează de asemenea rezultatul direct la primul poll; doar interogarea efectivă suportă costul de boxing și al transportului, iar mașina de stări a rețelei este boxată ca trait object, astfel încât tipul futur nu mai poartă parametrul de tip concret.
+BN7BFEffTxQxMSDTdY_LTA `Resolver::resolve_auto` este disponibil cu traseul `tcp` activat. Parcurge mai întâi aceeași cale UDP, iar la primirea flag-ului de trunchiere comută automat la interogare TCP, scriind rezultatul complet în aceeași memorie cache; răspunsurile care nu au flag de trunchiere dar nu pot fi parsate pentru că nucleul a trunchiat datagramele excesiv la bufferul propriu sunt, de asemenea, direcționate pe TCP.
+a-1tBDly0Pq_b-OaT5i-KA `connect_happy` rezolvă de asemenea adresele dual-stack prin `Resolver::resolve_auto`, astfel încât un răspuns UDP trunchiat va fi completat prin TCP înainte de a intra în cursa de conectare.
+cNSKfQuBkCdmLW0OKtW-mA `connect_happy_with` este forma generică a aceluiași flux: în plus față de rezolvatorul de nume, domeniul și portul, primește și `dial: FnMut(SocketAddr) -> Future<Output = IoResult<Conn>>`, lăsând apelantului să decidă modul de stabilire a conexiunii; câștigătorul este returnat împreună cu adresa sa. `connect_happy` este doar `dial`-ul integrat care deschide și preia fluxul TCP prin `NetCore`.
+nHSxoNpTYX_hgHfDCiwBeg Ceasul lui `Resolver<D, C = SystemClock>` poate fi înlocuit. `Resolver::new` folosește ceasul sistem și memoria cache implicită; `Resolver::with_cache` acceptă un `Rc<DnsCache<C>>` cu ceas personalizat, util pentru testare sau pentru partajarea rezultatelor existente; `core`, `cfg` și `cache` împrumută respectiv nucleul de rețea, configurația și memoria cache.
+D-4VUTlqUwqBpoePTziY8A # Interfața de codare-decodificare
+eBVl3KnWDIHB3H-QY2H_2A `QType` reprezintă `A`, `AAAA` sau `TXT`. `encode_query` scrie o interogare recursivă cu EDNS0 OPT în vectorul de 1232 de octeți al apelantului și returnează lungimea; `decode_reply` validează numărul de tranzacție, bitul de răspuns și indicatorii de compresie, extrage flag-ul de trunchiere, TTL-ul minim și înregistrările de adresă. `decode_txt_li` parsează înregistrările TXT din același datagram.
+HgHQ63VSLB79M_FGkrs0mQ # Interfața de configurare
+0JHBAROI6amjt6tpVwOmjQ `DnsCfg` stochează lista serverelor de nume, lista de gazde, timeout-ul per interogare și numărul de runde de reîncercare. Timeout-ul implicit este de 250 de milisecunde, cu două runde de reîncercare. `with_host_map` acceptă orice valoare convertibilă în `AddrList`; atât `HashMap<String, Vec<IpAddr>>`, cât și rezultatul `parse_host_file` pot fi transmise direct.
+s9t-WuCQDGl05FTm7MfEoA `parse_resolv_conf` și `parse_host_file` sunt funcții de analiză pur textuală, care nu accesează sistemul de fișiere. `load_system_cfg` citește fișierele platformei și completează configurația; în absența fișierelor, se păstrează serverul de loopback și tabela de gazde goală.
+bKlF-nJQacu9eGn5OKpMQg # Interfața de memorare
+NOuA33gw5LGXBrQRaOJWLw `DnsCache<C = SystemClock>` stochează liste de adrese cu chei de tip `QueryKey`. `new` folosește ceasul sistem, iar `with_clock` acceptă un ceas personalizat; ambele apelează `enable_reclaim` pentru a înregistra un hook de reclaimare la 1 Hz atunci când se află deja într-un context de nucleu. Hook-ul deține o referință slabă prin `hio_exec::WeakReclaim`, nu prelungește durata de viață a memoriei cache și este deregistrat la `Drop`. `insert` scrie cu un TTL la nivel de secunde, `get` citește și actualizează ordinea LRU, `evict_expired` curăță imediat intrările expirate; `now_ns`, `len` și `is_empty` servesc la monitorizare.
+62uzpvRwo3duyLy2LP5dcA # Interfața de cursă
+J3zI6yRh8IlhpOFz0PK5wQ `interleave_addr_li` generează lista de adrese-țintă în alternanța IPv6, IPv4.
+6pCsEiQ0lETkr7SQeFKPuA `race_resolve` rezolvă în paralel adresele ambelor familii. Când `A` sosește prima, `AAAA` primește 50 de milisecunde de timp de recuperare; când `AAAA` sosește prima, `A` continuă, păstrând lista de rezervă IPv4.
+NN1wFPcKbFpea7v2izb6bA `race_connect` lansează încercările de conectare una câte una, la intervalele date; după ce primul rezultat reușit este returnat, se anulează restul task-urilor.
+RahPtN1ms0unCWvmFIfx_w `connect_happy_with` este disponibil la activarea caracteristicii `tcp`, combinând rezolvarea, intercalarea adreselor și concurarea conexiunilor într-o singură apelare; apelantului i se furnizează `dial`, iar rezultatul este conexiunea câștigătoare împreună cu adresa partenerului. `connect_happy` este versiunea TCP integrată a acesteia, returnând direct `D::Sock`.
+GNakZMKWONZNsIWmoFjxLQ # Detaliile evaluării performanței
+CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }
+@README.md/ur/kok9q8NgDnLK4ZTQQxDB4Q
+_WLqmQ57ClR0RKkevYTvcQ # hio_dns
+UYipxaKSwL3xqYmgX9Bulw hio کا ڈی این ایس ریزالویشن لیئر۔ یہ سٹاکٹرک غیر ہم وقت رن ٹائم میں ڈومین ناموں کی تفتیش مکمل کرتا ہے، اب `getaddrinfo` جیسی سینکرونس بلاکنگ کالز کو تھریڈ پول میں نہیں دیا جاتا۔ سوکٹ [hio_net](https://docs.rs/hio_net) سے آتے ہیں، ٹرانسمیشن ڈرائیور کا معاہدہ [hio_trait](https://docs.rs/hio_trait) سے ملتا ہے۔
+AKhH8TFIpmNO7eYGHvsHWw پوچھ گچھ پیغام کو ایک مقررہ اسٹیک بفر میں لکھا جاتا ہے، جواب اصل پیغام پر ہی تحلیل ہوتا ہے؛ تحلیل شدہ نتائج کو TTL کے مطابق کور کے اندر کیش کیا جاتا ہے، ایک ہی نام کی متوازی پوچھ گچھ صرف ایک نیٹ ورک پیغام بھیجتی ہے۔ ڈوئل اسٹیک ڈومینز RFC 8305 کے مطابق `A` اور `AAAA` کی متوازی تحلیل کرتے ہیں، پھر ملٹی سل شدہ ایڈریس فہرست سے مقابلے میں کنکشن بناتے ہیں۔
+Gds_ZtEKyUspTv8L3QNZdQ ڈیفالٹ طور پر صرف UDP استعمال ہوتی ہے۔ `tcp` فیچر فعال کرنے پر `resolve_auto`، `connect_happy` اور `connect_happy_with` شامل ہو جاتے ہیں، اور منقطع ردعمل خودکار طور پر TCP کوئری میں بدل جاتے ہیں۔
+hSPAURM6WzjoR7hZLeSyMA # کارکرد کی جانچ
+Gg9tu7ev0fmbvOYk-7djzg ${ ./bench.md }
+_80e2-l1a72VuFQgP6SQvA # مرکزی خصوصیات
+PkUd6DitR8NDV2QHBOFyCA بغیر ہِپ کے جوڑنے والا انکوڈنگ/ڈیکوڈنگ: `encode_query` سوال کو 1232 بائٹ کے اسٹیک ایرے میں لکھتا ہے، اور EDNS0 OPT ریکارڈ شامل کرتا ہے جو 1232 بائٹ UDP لوڈ کی وضاحت کرتا ہے؛ `decode_reply` جواب کو جگہ پر پڑھتا ہے اور OPT کو چھوڑ دیتا ہے۔ کمپریشن پوائنٹر صرف سخت پیچھے کی جانب چھلانگ کی اجازت دیتا ہے، چھلانگوں کی تعداد، منزل کی حد اور نام کی لمبائی سب کی حدیں مقرر ہیں، بدعتمد لوپنگ پوائنٹر `PointerLoop` یا `MalformedPkt` دے گا۔
+NgXef5PRzVZONvklGzB8pg مختصر TTL کیش: مقررہ حد کی ڈبل لنکڈ LRU، خانے فری لنک لیست سے دوبارہ استعمال ہوتے ہیں، کیش حد تک پہنچنے کے بعد مزید نہیں بڑھتا۔ ہر اندازے میں مطلق ختم ہونے کا وقت درج ہوتا ہے، 1 Hz واپسی ہُک ختم شدہ اندازے صاف کر دیتی ہے۔
+QjzgsAogSKMJHueRhczHHw زیرِ عمل پوچھ گچھ کے ملاپ: ایک ہی `(ڈومین، قسم)` کی متوازی پوچھ گچھ ایک `Notify` شیئر کرتی ہیں، صرف پہلا کالر نیٹ ورک تک رسائی حاصل کرتا ہے، باقی کالرز بیدار ہونے کے بعد اسی نتیجے کو پڑھتے ہیں۔ لیڈر منسوخ ہو تو ٹائم آؤٹ نتیجہ بھی شائع ہوتا ہے، بعد والے کالرز ہمیشہ کے لیے پھنسے نہیں رہتے۔
+fRZxQwFWouij1LLBi9EKdw ڈبل اسٹیک ریس: `AAAA` اور `A` دونوں کی تفتیش ایک ساتھ۔ `A` پہلے کامیاب ہو تو `AAAA` کو 50 ملی سیکنڈ کا پیچھا کرنے کا وقت دیا جاتا ہے؛ `AAAA` پہلے کامیاب ہو تو `A` تفتیش جاری رکھتا ہے، کیونکہ تمام IPv6 کوششوں کے ناکام ہونے پر صرف IPv4 فہرست موجود رہتی ہے۔ ایک فیملی ناکام یا خالی ہو تو دوسری فیملی اپنی تفتیش کے ٹائمو آؤٹ تک انتظار جاری رکھتی ہے، ایک فیملی کی ناکامی سے قبل وقت پر دست برداری نہیں کی جاتی۔ کنکشن بناتے وقت IPv6، IPv4 کو باقاعدگی سے ترتیب دیا جاتا ہے، 250 ملی سیکنڈ کے وقفے سے کوششیں شروع کی جاتی ہیں؛ واحد جاری کوشش ناکام ہو تو اگلے ایڈریس پر فوری کوشش شروع کی جاتی ہے، پہلی کامیاب کنکشن تمام ہارنے والے ٹاسک منسوخ کرے گی اور ان کے سوکٹ واپس لے لے گی۔
+_d3boHYYLW8kx4m-9uSCCA UDP اور TCP دو راستے: عام جوابات UDP سے گزرتے ہیں، نیوم سروسر کے سوکٹ اور وصولی بافر سروسر کے حساب سے دوبارہ استعمال ہوتے ہیں؛ `tcp` فیچر آن ہونے پر اور ڈرائیور `TcpDriver` عمل دے تو، ٹرنکیشن فلگ والا جواب خودکار طور پر دو بائٹ لمبائی پریفکس والے TCP سوال میں تبدیل ہو جاتا ہے۔
+iiC6wNGktKhQAuEVS0GkOg سسٹم کنفیگ: `load_system_cfg` Unix پر `/etc/resolv.conf` اور `/etc/hosts` پڑھتا ہے؛ Windows پر `%SystemRoot%\System32\drivers\etc\hosts` پڑھتا ہے، اور ہمیشہ `localhost` کا لو بیک ایڈریس شامل کر دیتا ہے۔ فائل غائب ہو تو `127.0.0.1:53` اور خالی ہوسٹ میپ پر واپسی کی جاتی ہے، سنبکس اور Miri ماحول میں رویہ یکساں رہتا ہے۔
+FUjSdWX5QRplGnSFU0CTbw # فائل لے آؤٹ
+vF7WlELTEpiHCEFsQCt4jQ `src/codec.rs`: `QType`، `encode_query`، `decode_reply`، `DnsReply` اور کمپرڈ پوائنٹر تحفظ۔
+xUhq8BeEYB1QV5mDQ_zLmg `src/conf.rs`: `DnsCfg`، `parse_resolv_conf`، `parse_host_file` اور `load_system_cfg`۔
+cFRJQk66GUmfih9l-KvGMA `src/cache.rs`: `DnsCache`، `QueryKey`، LRU خانہ فہرست اور زیرِ عمل پوچھ گچھ کے ملاپ۔
+JvxTeiQdtOCGQwXzycPy7g `src/resolver/`: `Resolver`، ہوسٹ میپ، کیش، UDP تفتیش اور TCP فоллбэк کی ذمہ دار؛ `mod.rs` مشترکہ حالت اور واحد سوالی انٹری پوائنٹ، `future.rs` تیار یا فیصلہ ناپاس ریٹرن ٹائپ، `udp.rs` اور `tcp.rs` بالترتیب دو ٹرانسمیشن راستے۔
+TFzni5gbJQUD_4pA4t417g `src/eyeball.rs`: ایڈریس ملٹی سل، ڈوئل اسٹیک تحلیل مقابلہ اور کنکشن مقابلہ۔
+ebLiMDdDpRsd-PaxZPbYyA `examples/dns_resolve.rs`: تحلیل، ایڈریس ملٹی سل اور مقابلے کا مکمل نمونہ۔
+BXoO_HU2cZBOVow1rNM8zA # استعمال اور انٹرفیس
+kJkqSu2ruVJ4ML3tC6sAIw درج ذیل مکمل قابلِ عمل نمونہ `examples/dns_resolve.rs` سے مطابقت رکھتا ہے:
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+L2eiAFOePagGPmHIbtpd0g //! ایک ڈبل اسٹیک ڈومین نام کو حل کرنا اور حاصل شدہ ایڈریسز پر ریس شروع کرنا۔
+y43W2ns9gU7lsG8owYBuTA //! پروگرام ایک متعین میموری بیک اینڈ پر چلتا ہے: ایک ٹاسک نیوم سروسر کا کردار ادا کرتا ہے، ریزولور متعارف
+9YQremfq8ff3o2DorALLJA //! نیٹ ورک کے ذریعے حقیقی ڈیٹاگرام بھیجتا اور موصول کرتا ہے، ایکزیوٹر متعارف گھڑی کو آگے بڑھاتا ہے۔ لہذا چھپائے گئے ایڈریسز کا ترتیب کسی بھی
+ioykJ-wtEfVWjRMfzbJCtw //! پلیٹ فارم پر یکساں ہوتا ہے۔
+pG5v2a4WWMuHvR5u7uV5WA //! `--features tcp` آن کرنے پر، مثال [`hio_dns::connect_happy`] کے ذریعے بھی حل
+6rtSF_Oi8GY3TMNf5xnHOA //! اور کنکشن بناتا ہے: یہ پہلے ٹرنکیٹ شدہ UDP جواب کی TCP پر ازسر نو کوشش کرتا ہے، پھر وہی کنکشن ریس لاگو کرتا ہے۔
+nSw0a2_7JpcPIFsYnAIvMg use std::{
+bhkN4EsRb9JqR9wDU_qCyg error::Error,
+8x17ZiWKYmNaHAVIcon33Q net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
+9q9lyw7kcFMj8oaLiN8yyg rc::Rc,
+BxWm2z2W00EKLWbtHXRo0w time::Duration,
+uWxgXrZS6QLhiecs-il1qA use hio_buf::{LocalBuf, LocalBufMut};
+AyDM1rTCoofZhRcYHPN-bQ #[cfg(feature = "tcp")]
+UQ9_LYU70_jn6UvK03-Gug use hio_dns::connect_happy;
+BmpYud_-5vLk2w2vyv--yg use hio_dns::{
+Gin_8kgnjXykXeCmqODz9w DnsCfg, EDNS_OPT_LEN, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect,
+j5ULgrt1Hhl9dR2DNptUlA use hio_exec::Executor;
+sTGn6lV8za4JASk4wVFJuw use hio_mock::{MockDriver, MockSock};
+e0gWFH4Ux5jCyyYfKsHTyw use hio_net::{NetCore, SockOpt};
+16ycRImWjTfOi6YgAXNQaA use hio_trait::{Domain, DriverCfg, IoResult, SockType, TcpDriver, UdpDriver};
+YU92vbA7awRqfjijwnuARw /// مثال کے کنکشن کا پورٹ۔
+IXqx58OrOCZM1nC4mhn4KA const PORT: u16 = 8080;
+8gMT6F6rcBC7WJOdpou6Ag /// مثال کے سروسر سائیڈ کی جانب سے ہر جواب کا TTL۔
+XcbPTfz2bOcpJI1jIKfIhw const TTL: u32 = 60;
+EkDHVN5Rt-8uf1SPKLp8Ig /// ایک غیر منسلک اسٹریم سوکٹ کھولنا اور اس پر کنٹرول سنبھالنا۔
+EKFIr31XdQ1YO7yUXgfsbw fn open_stream(core: &NetCore<MockDriver>) -> IoResult<MockSock> {
+PdprY9DxigJFT06g33axvQ let unbound = core.open_unbound(Domain::V4, SockType::Stream, &SockOpt::new())?;
+qFKKT4yDd7e7K3lmC4Xl7A unbound.adopt(core.driver())
+aJ1X1Z9sm4banRjz4UaWsQ /// لو بیک ٹیمپوری پورٹ پر ایک ڈیٹاگرام سوکٹ منسلک کرنا۔
+gVwSXMYQwukYnNmeOG2RKA fn bind_udp(core: &NetCore<MockDriver>) -> IoResult<(MockSock, SocketAddr)> {
+XoEKKF0BN_u9vujHNKGULA let unbound = core.open_unbound(Domain::V4, SockType::Dgram, &SockOpt::new())?;
+_jfiAfUgGqW5-_es6N48rQ let sock = unbound.adopt(core.driver())?;
+MhY95u5qvobj1s_IAe5qNw core
+pbqYoxtrHYgZPUHdTY47nw .driver()
+eRfAX_Cjhf8EryBbrMruQQ .udp_bind(&sock, SocketAddr::from((Ipv4Addr::LOCALHOST, 0)))?;
+ay05IDsLVfYST8LltmEyAw let local = core.driver().udp_local_addr(&sock)?;
+FSJKeIr4IiQrGwTN79MCNQ Ok((sock, local))
+K0NrjJ9vQKb_HU-0FxDK6A /// جواب کے فلگ ورڈ بنانا، اختیاری طور پر ٹرنکیشن فلگ سیٹ کر سکتے ہیں۔
+C0alYsuwp3NMFStT5WduzA fn reply_flag(truncated: bool, rcode: u8) -> u16 {
+7iYbB2JwjGoHclQmkeqLtg let base = 0x8000 | 0x0100 | 0x0080 | u16::from(rcode & 0x0F);
+XAIZZmlsFE8XwLlFHGG6KQ if truncated { base | 0x0200 } else { base }
+pozHu1_PAyloiN-KzY_Nhw /// `query` کا سوال واپس کرنا، اور ایک لو بیک ایڈریس جواب لگایا۔
+FLNacnd7MDXaNFzPjUkv7A fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
+IFqdvgaDlzSvl9VyVIeQjA // سوال کے آخر میں EDNS0 OPT جواب میں واپس نہیں کی جاتی۔
+6wuaQR8pXb3u3UWVtphp5A let question = &query[..query.len() - EDNS_OPT_LEN];
+SYYAz4GxhJJAGCIWML4eoA let mut out = question.to_vec();
+sMoWdfSfTc8KCfgUQVBNDQ out[2..4].copy_from_slice(&reply_flag(false, 0).to_be_bytes());
+MUY3-Jx2ZSNIwWv48XCeMQ out[6..8].copy_from_slice(&1u16.to_be_bytes());
+IZpMf2laAJiVYImDG3hl_w out[8..12].fill(0);
+BatpI9JRe46dC1lXViuOBA let qtype_off = question.len() - 4;
+TX1mfH5bWqeSruYIdFYX6A let qtype = u16::from_be_bytes([question[qtype_off], question[qtype_off + 1]]);
+Nsw60v_oGe_IPfPEAPoLsA out.extend_from_slice(&[0xC0, 0x0C]);
+JUgnqmiW_3iWtjLFrMLC-Q out.extend_from_slice(&qtype.to_be_bytes());
+1yFq0EydSe9h5O7ALX3rhQ out.extend_from_slice(&1u16.to_be_bytes());
+MMLoFdcsHZ1RM_VrVEnC-w out.extend_from_slice(&TTL.to_be_bytes());
+jaCv_sR1YDgBiKPVHrEtHw match ip {
+MpjiHxpaPuYBQ9kTK2BYsA IpAddr::V4(v4) => {
+LQcLptreo6a-NzwUP62mNA out.extend_from_slice(&4u16.to_be_bytes());
+JFALcAjMHijdsFJpaf6hnA out.extend_from_slice(&v4.octets());
+9NCcZo5eUX4jhQS2uq7vpw IpAddr::V6(v6) => {
+4XBUXadvDWTjftFBb4o0Eg out.extend_from_slice(&16u16.to_be_bytes());
+EL7aSG7pif3ysKwwjTiUGQ out.extend_from_slice(&v6.octets());
+GsHIyJMNlpV4lAXM2Cx6ew out
+6ylk91jBymOhHJ2uRzK0yA /// `A` پر `127.0.0.1` جواب، `AAAA` پر `::1` جواب، جب تک لوپ خارج نہ ہو جائے۔
+LLy8yWs-3Hnrdc4afsnYOg async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
+BJx_PDIHhT35WYV1u_-KnQ loop {
+rEj7yzoCZYfk_nTS6LIWgQ let (res, buf) = driver
+9nM3AqS84JSB5_aUYddx0Q .udp_recv_from(&sock, LocalBufMut::with_cap(MAX_PKT_LEN))
+sWR13uaev6ryVgOdGcZ_-g .await;
+fUEyoPn4Z3GxqhSMeJCLbQ let Ok((n, src)) = res else {
+w468E0PLXUKYdbou34bucw continue;
+Qml2LsE5nM3PhbBEUxOkdQ let query = &buf.as_slice()[..n];
+r7rSGf6tBMgfXc2yM6eU9w let qtype_off = query.len() - 4 - EDNS_OPT_LEN;
+JXkf0d0npxHEi9XQZkfuMg let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
+2UlCVrVfGNeoKA9Or0IRFg let ip = if qtype == QType::Aaaa.code() {
+AKg_QtAiv6tAL2x6lOaCSw IpAddr::V6(Ipv6Addr::LOCALHOST)
+OuzFO8WFicja7VjHdkmsdg } else {
+mXhbfqLV8CH13oEesqaurQ IpAddr::V4(Ipv4Addr::LOCALHOST)
+3KQOOXJ077SjFLceRY4tZQ let pkt = reply_pkt(query, ip);
+rhbQ3oQGdW8Is3ECYShBcA let _ = driver
+cV3-JsS4A5_bSe7mm0eWKw .udp_send_to(&sock, LocalBuf::copy_from_slice(&pkt), src)
+sWR13uaev6ryVgOdGcZ_-g .await;
+lDo5Pxod6_q7Sp1uDCwoyw fn main() -> Result<(), Box<dyn Error>> {
+b9NoDBcG6XsuyPHWf0cu-g let (driver, _wake) = MockDriver::new(&DriverCfg::new())?;
+QYMQB-P1YiWjXkRjTYt91g let core = NetCore::new(Rc::clone(&driver));
+_xmyv2sKB1f6qT4W9CtCdw let exec = Executor::with_driver_clock(Rc::clone(&driver));
+vzFQvFBnSdjxO3qE3TDfPg let (server, nameserver) = bind_udp(&core)?;
+MPNC19HczSQ5QFJAWXsX6A let _server_task = exec.spawn(serve(Rc::clone(&driver), server));
+6LK0X_dDDc-A3CcXcvA0Eg let cfg = DnsCfg::new()
+x0_vGbfxslpzhZw8McbUvQ .with_nameserver_li(vec![nameserver])
+FmniyzlHcnFvU49myq5Frw .with_timeout(Duration::from_secs(5))
+vrkZDAo6rEa3EZrmBtFfKA .with_attempt_cnt(1);
+Z22jWMaEBCAV9tjbAieocw let resolver = Resolver::new(core.clone(), cfg);
+ilhJ3OfqwNkPZeOPHInbgg let listener = open_stream(&core)?;
+MhY95u5qvobj1s_IAe5qNw core
+pbqYoxtrHYgZPUHdTY47nw .driver()
+wWWbgWHI-hp98-XYr1ruGA .tcp_bind(&listener, SocketAddr::from((Ipv4Addr::LOCALHOST, PORT)))?;
+dBujNJIH7YgEHgGUsGIzHA core.driver().tcp_listen(&listener, 16)?;
+aPlWlyy-IXS_MMLn52MMcA exec.block_on(async {
+9yXnECW2qan_5_LvNjoF6w let v4_li = resolver.resolve("example.com", QType::A).await?;
+4oOTamIrG5KrvfNM2GR8dw let v6_li = resolver.resolve("example.com", QType::Aaaa).await?;
+8CN_hkg5KvWhXeINXgBG7g println!("A    {v4_li:?}");
+c2NfsWeWmILbY0WEBo-IGA println!("AAAA {v6_li:?}");
+VSAdk-hA_ZgQxsvewLFTWw let addr_li = interleave_addr_li(&v6_li, &v4_li, PORT);
+uQVaDLV2OS_jgbTOcyPkZQ println!("race {addr_li:?}");
+xTqdNpvXdIr71S8O-ObuPA let dial_core = core.clone();
+bfdi8SzHiWxhF6O_SOOQRw let sock = race_connect(addr_li, Duration::from_millis(250), move |addr| {
+4LN5h6ifX_CJ8u4sQITj3A let core = dial_core.clone();
+AWxGNm7Jj-MrmPShikhhXQ async move {
+Y0hMLa9jCtxElAXpsiUm6g let unbound =
+WV_db7MXMdbZSQgxKNxCrQ core.open_unbound(Domain::from_addr(addr), SockType::Stream, &SockOpt::new())?;
+_jfiAfUgGqW5-_es6N48rQ let sock = unbound.adopt(core.driver())?;
+lbe_6PdkQ2qVZt07XPQq9g core.driver().tcp_connect(&sock, addr).await?;
+hmnSjDAmBBCXQi0LpZeKmw Ok(sock)
+bjV-xUabXpSLx3Gc8w-l5g .await?;
+NUCmVgglDeCCaPEkLj3SxA println!("connected {:?}", core.driver().tcp_peer_addr(&sock)?);
+ft7oWUzn7PcGp5u0tVFrQw drop(sock);
+AyDM1rTCoofZhRcYHPN-bQ #[cfg(feature = "tcp")]
+DFKixSxI8ax2C080iKCUmg let (sock, peer) = connect_happy(&resolver, "example.com", PORT).await?;
+dF-1W89ISffKtRiALRNSKA println!("happy {peer:?}");
+ft7oWUzn7PcGp5u0tVFrQw drop(sock);
+QPPnYEPkE3JQV-H0PL9Rog Ok::<(), Box<dyn Error>>(())
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+auQDzaDkfHt7vMpmJBLHDg # تحلیل انٹرفیس
+IMYUdM6ntR25H02o8IwdSQ `Resolver::resolve` ہوسٹ میپ، TTL کیش، جاری میں ملاپ، اور UDP تفتیش کے ترتیب سے ویلیو اخذ کرتا ہے، مطلوبہ ٹائپ کی ایڈریس فہرست `AddrList` (`SmallVec<[IpAddr; 4]>`، عام ایک سے چار ایڈریسز ہِپ نہیں لیتے) واپس کرتا ہے۔ ڈومین نام یونیفارمی طور پر چھوٹے حروف میں تبدیل اور آخری پوائنٹ ہٹا دیا جاتا ہے؛ IP لیٹرل خود کو واپس کر دیتا ہے۔
+-qs1RIKMfhB-6uqrX4bXlQ `Resolver::resolve_one` اسی ہوسٹ میپ کا سینکرونس سنگل ایڈریس پروب ہے: جب نام نرمل کر دیا گیا ہو اور میپ انٹری صرف ایک مطلوبہ فیملی ایڈریس پر مشتمل ہو تو براہِ راست `IpAddr` واپس کیا جاتا ہے، فیوچر نہیں بنایا جاتا، یہ ان کالرز کے موزوں ہے جنہیں معلوم ہو کہ صرف ایک ایڈریس درکار ہے؛ باقی صورتوں میں `None` واپس کیا جاتا ہے، اور `resolve` کیش اور نیٹ ورک کی تفتیش جاری رکھتا ہے۔
+2xeY7Tl3RQG9eHGr5AwJ0Q یہ `ResolveFuture` واپس کرتا ہے: سنگل ایڈریس ہوسٹ میپ ہٹ پر نام کی نرملائزیشن چھوڑ دی جاتی ہے، صرف ایک ایڈریس محفوظ کی جاتی ہے اور پہلی پولینگ پر اسامبل کر کے واپس کیا جاتا ہے، میپ کی تفتیش اور یہ اسامبل دونوں کالنگ سائیڈ میں ان لائن کیے جاتے ہیں؛ کیش یا باقی ہوسٹ میپ ہٹ بھی پہلی پولینگ پر براہِ راست نتیجہ دیتا ہے؛ صرف حقیقی تفتیش شروع ہونے پر ایکس بینگ اور ٹرانسمیشن کی قیمت ادا کی جاتی ہے، اور نیٹ ورک اسٹیٹ مشین کو ٹریٹ آبیکٹ میں ڈالا جاتا ہے، فیوچر ٹائپ اب اس کی مخصوص ٹائپ پیرامیٹرز کو نہیں لیتا۔
+BN7BFEffTxQxMSDTdY_LTA `Resolver::resolve_auto` `tcp` فیچر آن ہونے پر دستیاب ہے۔ یہ پہلے اسی UDP راستے سے گزرتا ہے، ٹرنکیشن فلگ موصول ہونے پر خودکار طور پر TCP تفتیش پر منتقل ہو جاتا ہے، اور مکمل نتیجہ اسی کیش میں لکھ دیتا ہے؛ کرنل نے طویل ڈیٹاگرام کو اپنے بافر پر چھوٹا کیا ہو اور اس لیے ٹرنکیشن فلگ نہ ہو مگر حل نہ ہو سکے تو بھی TCP پر منتقلی کی جاتی ہے۔
+a-1tBDly0Pq_b-OaT5i-KA `connect_happy` بھی `Resolver::resolve_auto` کے ذریعے ڈوئل اسٹیک ایڈریسز حل کرتا ہے، اس لیے truncation شدہ UDP جوابات پہلے TCP سے مکمل ہوتے ہیں، پھر کنکشن مقابلے میں داخل ہوتے ہیں۔
+cNSKfQuBkCdmLW0OKtW-mA `connect_happy_with` اس ہی عمل کی عمومی شکل ہے: ریزولور، ڈومین اور پورٹ کے علاوہ یہ `dial: FnMut(SocketAddr) -> Future<Output = IoResult<Conn>>` بھی قبول کرتی ہے، جس سے کالر فیصلہ کرتا ہے کہ کنکشن کیسے قائم کیا جائے، اور فاتح اپنا پتہ سمیت واپس ملتا ہے۔ `connect_happy` صرف وہ داخلی `dial` ہے جو `NetCore` کے ذریعے TCP اسٹریم کھولتی ہے اور اسے اپنی گرفت میں لیتی ہے۔
+nHSxoNpTYX_hgHfDCiwBeg `Resolver<D, C = SystemClock>` میں گھڑی تبدیل کی جا سکتی ہے۔ `Resolver::new` سسٹم کلاک اور ڈیفالٹ کیش استعمال کرتا ہے؛ `Resolver::with_cache` کسٹم کلاک والے `Rc<DnsCache<C>>` کو قبول کرتا ہے، جو ٹیسٹنگ یا موجودہ نتائج کے اشتراک کے لیے مفید ہے؛ `core`، `cfg` اور `cache` بالترتیب نیٹ ورک کور، کنفیگریشن اور کیش کو باور کرتے ہیں۔
+D-4VUTlqUwqBpoePTziY8A # انکوڈنگ/ڈیکوڈنگ انٹرفیس
+eBVl3KnWDIHB3H-QY2H_2A `QType` `A`، `AAAA` یا `TXT` کو ظاہر کرتا ہے۔ `encode_query` کالنگ سائیڈ کے 1232 بائٹ ایرے میں EDNS0 OPT والا ایک ریکرسیو سوال لکھتا ہے اور لمبائی واپس کرتا ہے؛ `decode_reply` ٹرانزیکشن نمبر، ریسپانس بیٹ اور کمپریشن پوائنٹرز کی تصدیق کرتا ہے، ٹرنکیشن فلگ، کم از کم TTL اور ایڈریس ریکارڈز خارج کرتا ہے۔ `decode_txt_li` اسی پیٹرم کے TXT ریکارڈز کو حل کرتا ہے۔
+HgHQ63VSLB79M_FGkrs0mQ # کنفیگریشن انٹرفیس
+0JHBAROI6amjt6tpVwOmjQ `DnsCfg` نیوم سروسرز کی فہرست، ہوسٹ میپ، سنگل ٹائمو آؤٹ اور ری ٹرائل روینڈز کی تعداد محفوظ کرتا ہے۔ ڈیفالٹ ٹائمو آؤٹ 250 ملی سیکنڈ ہے، دو روینڈز ری ٹرائل۔ `with_host_map` کسی بھی ویلیو کو قبول کرتا ہے جو `AddrList` میں تبدیل کی جا سکتی ہے، `HashMap<String, Vec<IpAddr>>` اور `parse_host_file` کے نتائج دونوں براہِ راست داخل کیے جا سکتے ہیں۔
+s9t-WuCQDGl05FTm7MfEoA `parse_resolv_conf` اور `parse_host_file` خالص ٹیکسٹ پارسنگ فنکشن ہیں، فائل سسٹم تک رسائی نہیں کرتے۔ `load_system_cfg` پلیٹ فارم فائلیں پڑھتا ہے اور کنفیگریشن بھرتا ہے؛ فائلیں نہ ہوں تو لوپ بیک سرور اور خالی ہوسٹ ٹیبل برقرار رہتا ہے۔
+bKlF-nJQacu9eGn5OKpMQg # کیش انٹرفیس
+NOuA33gw5LGXBrQRaOJWLw `DnsCache<C = SystemClock>` `QueryKey` کو کلید بنا کر ایڈریس کی فہرستیں محفوظ کرتا ہے۔ `new` سسٹم کلاک استعمال کرتا ہے، `with_clock` کسٹم کلاک قبول کرتا ہے؛ دونوں جب کور کنٹیکسٹ میں پہلے سے داخل ہوں تو `enable_reclaim` کو کال کر کے 1 Hz ریکلیم ہک رجسٹر کرتے ہیں۔ ہک `hio_exec::WeakReclaim` کے ذریعے کمزور حوالہ رکھتا ہے اور کیش کی عمر میں اضافہ نہیں کرتا، `Drop` پر یہ ناامال کیا جاتا ہے۔ `insert` سیکنڈ کے درجے کے TTL کے ساتھ لکھتا ہے، `get` پڑھتا ہے اور LRU ترتیب تازہ کرتا ہے، `evict_expired` فوری طور پر میعاد گزرنے والے اندراجات صاف کرتا ہے؛ `now_ns`، `len` اور `is_empty` مشاہدے کے لیے ہیں۔
+62uzpvRwo3duyLy2LP5dcA # مقابلہ انٹرفیس
+J3zI6yRh8IlhpOFz0PK5wQ `interleave_addr_li` IPv6، IPv4 کی متبادل ترتیب سے مقصد ایڈریس فہرست پیدا کرتا ہے۔
+6pCsEiQ0lETkr7SQeFKPuA `race_resolve` دونوں فیملیز کے ایڈریسز کو متوازی طور پر حل کرتا ہے۔ `A` پہلے پہنچے تو `AAAA` کو 50 ملی سیکنڈ کا پیچھا کرنے کا وقت دیا جاتا ہے؛ `AAAA` پہلے پہنچے تو `A` چلتا رہتا ہے، IPv4 فоллбэк فہرست محفوظ رہتی ہے۔
+NN1wFPcKbFpea7v2izb6bA `race_connect` دیا گیا وقفہ ہر کوشش کو الگ الگ شروع کرتا ہے، پہلا کامیاب نتیجہ واپس آنے پر باقی ٹیمز منسوخ ہو جاتے ہیں۔
+RahPtN1ms0unCWvmFIfx_w `connect_happy_with` `tcp` فیچر فعال ہونے پر دستیاب ہوتی ہے؛ یہ ریزولوشن، ایڈریس انٹرلیونگ اور کنکشن ریسنگ کو ایک ہی کال میں جمع کر دیتی ہے، جہاں کالر `dial` فراہم کرتا ہے، اور فاتح کنکشن کے ساتھ کائی کا پتہ واپس ملتا ہے۔ `connect_happy` اس کا داخلی TCP ورژن ہے، جو براہِ راست `D::Sock` واپس کرتا ہے۔
+GNakZMKWONZNsIWmoFjxLQ # کارکرد کی جانچ کی تفصیلات
+CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }
+@README.md/da/kok9q8NgDnLK4ZTQQxDB4Q
+_WLqmQ57ClR0RKkevYTvcQ # hio_dns
+UYipxaKSwL3xqYmgX9Bulw hios DNS-resolutionslag. Det udfører domainnavnsforespørgsler i en single-core asynkron runtime uden at lægge synkrone blokerende kald som `getaddrinfo` ud i en trådpulje. Sockets leveres af [hio_net](https://docs.rs/hio_net), og send/modtag-driverkontrakten af [hio_trait](https://docs.rs/hio_trait).
+AKhH8TFIpmNO7eYGHvsHWw Spørgselsbeskeder skrives til en fast stakkobuffer, og svarene parse's på den oprindelige besked; de parsete resultater cache's efter TTL i kerne, og samtidige opslag med samme navn udsender kun én netværksbesked. Dual-stack-domæner løses parallel efter RFC 8305 for `A` og `AAAA`, hvorefter en skiftende adresseliste bruges til konkurrence ved opbygning af forbindelse.
+Gds_ZtEKyUspTv8L3QNZdQ Som standard bruges kun UDP. Når `tcp`-featuret aktiveres, tilføjes `resolve_auto`, `connect_happy` og `connect_happy_with`, og afklippede svar skiftes automatisk til TCP-spørgsmål.
+hSPAURM6WzjoR7hZLeSyMA # Ydeevneevaluering
+Gg9tu7ev0fmbvOYk-7djzg ${ ./bench.md }
+_80e2-l1a72VuFQgP6SQvA # Kærnemæssige egenskaber
+PkUd6DitR8NDV2QHBOFyCA Kodning/dkodning uden heap: `encode_query` skriver spørgsmålet til et 1232-bytes stakarray og inkluderer en EDNS0 OPT-record, der erklærer 1232 bytes UDP-payload; `decode_reply` læser responsen in-place og springer OPT over. Kompressionspegepeger tillader kun strengt baglæns spring; springantal, målgrenser og navnelængde er alle begrænset, og onde cirkulære pegepeger giver `PointerLoop` eller `MalformedPkt`.
+NgXef5PRzVZONvklGzB8pg Kompakt TTL-cache: Dobbeltlænket LRU med fast grænse, hvor pladser genbruges fra en ledig list; cache'ns stør fastes når grænsen er nået. Hver post registrerer et absolut udløbetidspunkt, og en 1 Hz genopvindingskrog fjerner forældede poster.
+QjzgsAogSKMJHueRhczHHw Samling af igangværende opslag: Samtidige opslag for samme `(domæne, type)` deler én `Notify`; kun den første kalder tilgår netværket, mens de øvrige kalder læser samme resultat efter opvågning. Hvis lederen afbrydes, offentliggøres et timeout-resultat, så senere kalder ikke hænger evigt.
+fRZxQwFWouij1LLBi9EKdw Dual-stack race: `AAAA` og `A` forespørges samtidigt. Hvis `A` lykkes først, får `AAAA` 50 millisekunders grace-tid; hvis `AAAA` lykkes først, fortsætter `A` med at forespørge, da kun IPv4-listen kan bruges som fallback efter at alle IPv6-forsøg er fejlet. Hvis en familie fejler eller er tom, fortsætter den anden familie med at vente indtil sin egen forespørgselstid udløber, i stedet for at opgive for tidligt på grund af en enkelt families fejl. Ved oprettelse af forbindelse sorteres IPv6 og IPv4 skiftevis, og forsøg initieres med 250 millisekunders interval; hvis det eneste pågående forsøg fejler, initieres næste adresse umiddelbart, og den første vellykkede forbindelse annullerer alle tabende opgaver og frigiver deres sockets.
+_d3boHYYLW8kx4m-9uSCCA To stier: UDP og TCP. Almindelige svar går over UDP; navneservers' sockets og modtagebuffere genbruges pr. server; når `tcp`-feature er aktiveret og driveren implementerer `TcpDriver`, oversættes svar med truncation-flag automatisk til TCP-forespørgsler med to bytes længdepræfiks.
+iiC6wNGktKhQAuEVS0GkOg Systemkonfiguration: `load_system_cfg` læser `/etc/resolv.conf` og `/etc/hosts` på Unix; på Windows læses `%SystemRoot%\System32\drivers\etc\hosts`, og loopback-adressen for `localhost` tilføjes altid. Hvis filer mangler, falder systemet tilbage til `127.0.0.1:53` og en tom hostmap; adfærden er konsistent i sandbox- og Miri-miljøer.
+FUjSdWX5QRplGnSFU0CTbw # Filstruktur
+vF7WlELTEpiHCEFsQCt4jQ `src/codec.rs`: `QType`, `encode_query`, `decode_reply`, `DnsReply` og beskyttelse mod komprimerede pointer.
+xUhq8BeEYB1QV5mDQ_zLmg `src/conf.rs`: `DnsCfg`, `parse_resolv_conf`, `parse_host_file` og `load_system_cfg`.
+cFRJQk66GUmfih9l-KvGMA `src/cache.rs`: `DnsCache`, `QueryKey`, LRU-pladsetabel og samling af igangværende opslag.
+JvxTeiQdtOCGQwXzycPy7g `src/resolver/`: `Resolver` ansvarlig for hostmap, cache, UDP-forespørgsler og TCP-fallback; `mod.rs` indeholder delte tilstande og en enkelt forespørgselsindgang, `future.rs` er returntypen for enten klar eller ubesvaret, `udp.rs` og `tcp.rs` er henholdsvis de to transmissionsveje.
+TFzni5gbJQUD_4pA4t417g `src/eyeball.rs`: Adresseskiftning, dual-stack opløsningskonkurrence og forbindelseskonkurrence.
+ebLiMDdDpRsd-PaxZPbYyA `examples/dns_resolve.rs`: Fulldemonstration af opløsning, adresseskiftning og konkurrence.
+BXoO_HU2cZBOVow1rNM8zA # Brug og interface
+kJkqSu2ruVJ4ML3tC6sAIw Følgende fuldt kørbart eksempel svarer til `examples/dns_resolve.rs`:
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+L2eiAFOePagGPmHIbtpd0g //! Resolvent en dual-stack-domain og initier racet på de modtagne adresser.
+y43W2ns9gU7lsG8owYBuTA //! Programmet kører på en deterministisk hukommelsesbagende: en opgave optræder som navneserver, og resolveren sender/modtager
+9YQremfq8ff3o2DorALLJA //! virkelige datagrammer over den simulerede netværksforbindelse, mens eksekventoren fremrykker den simulerede clock. Derfor er rækkefølgen af udskrevne adresser konsistent på alle
+ioykJ-wtEfVWjRMfzbJCtw //! platforme.
+pG5v2a4WWMuHvR5u7uV5WA //! Når `--features tcp` er aktiveret, bruger eksemplet også [`hio_dns::connect_happy`] til at
+6rtSF_Oi8GY3TMNf5xnHOA //! resolve og oprette forbindelse: den genforespørger først truncerede UDP-svar over TCP og anvender derefter samme forbindelsesrace.
+nSw0a2_7JpcPIFsYnAIvMg use std::{
+bhkN4EsRb9JqR9wDU_qCyg error::Error,
+8x17ZiWKYmNaHAVIcon33Q net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
+9q9lyw7kcFMj8oaLiN8yyg rc::Rc,
+BxWm2z2W00EKLWbtHXRo0w time::Duration,
+uWxgXrZS6QLhiecs-il1qA use hio_buf::{LocalBuf, LocalBufMut};
+AyDM1rTCoofZhRcYHPN-bQ #[cfg(feature = "tcp")]
+UQ9_LYU70_jn6UvK03-Gug use hio_dns::connect_happy;
+BmpYud_-5vLk2w2vyv--yg use hio_dns::{
+Gin_8kgnjXykXeCmqODz9w DnsCfg, EDNS_OPT_LEN, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect,
+j5ULgrt1Hhl9dR2DNptUlA use hio_exec::Executor;
+sTGn6lV8za4JASk4wVFJuw use hio_mock::{MockDriver, MockSock};
+e0gWFH4Ux5jCyyYfKsHTyw use hio_net::{NetCore, SockOpt};
+16ycRImWjTfOi6YgAXNQaA use hio_trait::{Domain, DriverCfg, IoResult, SockType, TcpDriver, UdpDriver};
+YU92vbA7awRqfjijwnuARw /// Porten for eksempel-forbindelsen.
+IXqx58OrOCZM1nC4mhn4KA const PORT: u16 = 8080;
+8gMT6F6rcBC7WJOdpou6Ag /// TTL for hvert svar returneret af eksemplets server.
+XcbPTfz2bOcpJI1jIKfIhw const TTL: u32 = 60;
+EkDHVN5Rt-8uf1SPKLp8Ig /// Åbn og overtage en ubunden streaming-socket.
+EKFIr31XdQ1YO7yUXgfsbw fn open_stream(core: &NetCore<MockDriver>) -> IoResult<MockSock> {
+PdprY9DxigJFT06g33axvQ let unbound = core.open_unbound(Domain::V4, SockType::Stream, &SockOpt::new())?;
+qFKKT4yDd7e7K3lmC4Xl7A unbound.adopt(core.driver())
+aJ1X1Z9sm4banRjz4UaWsQ /// Bind et datagram-socket på en midlertidig loopback-port.
+gVwSXMYQwukYnNmeOG2RKA fn bind_udp(core: &NetCore<MockDriver>) -> IoResult<(MockSock, SocketAddr)> {
+XoEKKF0BN_u9vujHNKGULA let unbound = core.open_unbound(Domain::V4, SockType::Dgram, &SockOpt::new())?;
+_jfiAfUgGqW5-_es6N48rQ let sock = unbound.adopt(core.driver())?;
+MhY95u5qvobj1s_IAe5qNw core
+pbqYoxtrHYgZPUHdTY47nw .driver()
+eRfAX_Cjhf8EryBbrMruQQ .udp_bind(&sock, SocketAddr::from((Ipv4Addr::LOCALHOST, 0)))?;
+ay05IDsLVfYST8LltmEyAw let local = core.driver().udp_local_addr(&sock)?;
+FSJKeIr4IiQrGwTN79MCNQ Ok((sock, local))
+K0NrjJ9vQKb_HU-0FxDK6A /// Konstruer svar-flagordet med valgfrit truncation-flag.
+C0alYsuwp3NMFStT5WduzA fn reply_flag(truncated: bool, rcode: u8) -> u16 {
+7iYbB2JwjGoHclQmkeqLtg let base = 0x8000 | 0x0100 | 0x0080 | u16::from(rcode & 0x0F);
+XAIZZmlsFE8XwLlFHGG6KQ if truncated { base | 0x0200 } else { base }
+pozHu1_PAyloiN-KzY_Nhw /// Echo `query`s spørgsmål med en loopback-adresse som svar.
+FLNacnd7MDXaNFzPjUkv7A fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
+IFqdvgaDlzSvl9VyVIeQjA // EDNS0 OPT i slutningen af forespørgslen echoes ikke i svaret.
+6wuaQR8pXb3u3UWVtphp5A let question = &query[..query.len() - EDNS_OPT_LEN];
+SYYAz4GxhJJAGCIWML4eoA let mut out = question.to_vec();
+sMoWdfSfTc8KCfgUQVBNDQ out[2..4].copy_from_slice(&reply_flag(false, 0).to_be_bytes());
+MUY3-Jx2ZSNIwWv48XCeMQ out[6..8].copy_from_slice(&1u16.to_be_bytes());
+IZpMf2laAJiVYImDG3hl_w out[8..12].fill(0);
+BatpI9JRe46dC1lXViuOBA let qtype_off = question.len() - 4;
+TX1mfH5bWqeSruYIdFYX6A let qtype = u16::from_be_bytes([question[qtype_off], question[qtype_off + 1]]);
+Nsw60v_oGe_IPfPEAPoLsA out.extend_from_slice(&[0xC0, 0x0C]);
+JUgnqmiW_3iWtjLFrMLC-Q out.extend_from_slice(&qtype.to_be_bytes());
+1yFq0EydSe9h5O7ALX3rhQ out.extend_from_slice(&1u16.to_be_bytes());
+MMLoFdcsHZ1RM_VrVEnC-w out.extend_from_slice(&TTL.to_be_bytes());
+jaCv_sR1YDgBiKPVHrEtHw match ip {
+MpjiHxpaPuYBQ9kTK2BYsA IpAddr::V4(v4) => {
+LQcLptreo6a-NzwUP62mNA out.extend_from_slice(&4u16.to_be_bytes());
+JFALcAjMHijdsFJpaf6hnA out.extend_from_slice(&v4.octets());
+9NCcZo5eUX4jhQS2uq7vpw IpAddr::V6(v6) => {
+4XBUXadvDWTjftFBb4o0Eg out.extend_from_slice(&16u16.to_be_bytes());
+EL7aSG7pif3ysKwwjTiUGQ out.extend_from_slice(&v6.octets());
+GsHIyJMNlpV4lAXM2Cx6ew out
+6ylk91jBymOhHJ2uRzK0yA /// Svar `127.0.0.1` på `A` og `::1` på `AAAA`, indtil loopet droppes.
+LLy8yWs-3Hnrdc4afsnYOg async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
+BJx_PDIHhT35WYV1u_-KnQ loop {
+rEj7yzoCZYfk_nTS6LIWgQ let (res, buf) = driver
+9nM3AqS84JSB5_aUYddx0Q .udp_recv_from(&sock, LocalBufMut::with_cap(MAX_PKT_LEN))
+sWR13uaev6ryVgOdGcZ_-g .await;
+fUEyoPn4Z3GxqhSMeJCLbQ let Ok((n, src)) = res else {
+w468E0PLXUKYdbou34bucw continue;
+Qml2LsE5nM3PhbBEUxOkdQ let query = &buf.as_slice()[..n];
+r7rSGf6tBMgfXc2yM6eU9w let qtype_off = query.len() - 4 - EDNS_OPT_LEN;
+JXkf0d0npxHEi9XQZkfuMg let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
+2UlCVrVfGNeoKA9Or0IRFg let ip = if qtype == QType::Aaaa.code() {
+AKg_QtAiv6tAL2x6lOaCSw IpAddr::V6(Ipv6Addr::LOCALHOST)
+OuzFO8WFicja7VjHdkmsdg } else {
+mXhbfqLV8CH13oEesqaurQ IpAddr::V4(Ipv4Addr::LOCALHOST)
+3KQOOXJ077SjFLceRY4tZQ let pkt = reply_pkt(query, ip);
+rhbQ3oQGdW8Is3ECYShBcA let _ = driver
+cV3-JsS4A5_bSe7mm0eWKw .udp_send_to(&sock, LocalBuf::copy_from_slice(&pkt), src)
+sWR13uaev6ryVgOdGcZ_-g .await;
+lDo5Pxod6_q7Sp1uDCwoyw fn main() -> Result<(), Box<dyn Error>> {
+b9NoDBcG6XsuyPHWf0cu-g let (driver, _wake) = MockDriver::new(&DriverCfg::new())?;
+QYMQB-P1YiWjXkRjTYt91g let core = NetCore::new(Rc::clone(&driver));
+_xmyv2sKB1f6qT4W9CtCdw let exec = Executor::with_driver_clock(Rc::clone(&driver));
+vzFQvFBnSdjxO3qE3TDfPg let (server, nameserver) = bind_udp(&core)?;
+MPNC19HczSQ5QFJAWXsX6A let _server_task = exec.spawn(serve(Rc::clone(&driver), server));
+6LK0X_dDDc-A3CcXcvA0Eg let cfg = DnsCfg::new()
+x0_vGbfxslpzhZw8McbUvQ .with_nameserver_li(vec![nameserver])
+FmniyzlHcnFvU49myq5Frw .with_timeout(Duration::from_secs(5))
+vrkZDAo6rEa3EZrmBtFfKA .with_attempt_cnt(1);
+Z22jWMaEBCAV9tjbAieocw let resolver = Resolver::new(core.clone(), cfg);
+ilhJ3OfqwNkPZeOPHInbgg let listener = open_stream(&core)?;
+MhY95u5qvobj1s_IAe5qNw core
+pbqYoxtrHYgZPUHdTY47nw .driver()
+wWWbgWHI-hp98-XYr1ruGA .tcp_bind(&listener, SocketAddr::from((Ipv4Addr::LOCALHOST, PORT)))?;
+dBujNJIH7YgEHgGUsGIzHA core.driver().tcp_listen(&listener, 16)?;
+aPlWlyy-IXS_MMLn52MMcA exec.block_on(async {
+9yXnECW2qan_5_LvNjoF6w let v4_li = resolver.resolve("example.com", QType::A).await?;
+4oOTamIrG5KrvfNM2GR8dw let v6_li = resolver.resolve("example.com", QType::Aaaa).await?;
+8CN_hkg5KvWhXeINXgBG7g println!("A    {v4_li:?}");
+c2NfsWeWmILbY0WEBo-IGA println!("AAAA {v6_li:?}");
+VSAdk-hA_ZgQxsvewLFTWw let addr_li = interleave_addr_li(&v6_li, &v4_li, PORT);
+uQVaDLV2OS_jgbTOcyPkZQ println!("race {addr_li:?}");
+xTqdNpvXdIr71S8O-ObuPA let dial_core = core.clone();
+bfdi8SzHiWxhF6O_SOOQRw let sock = race_connect(addr_li, Duration::from_millis(250), move |addr| {
+4LN5h6ifX_CJ8u4sQITj3A let core = dial_core.clone();
+AWxGNm7Jj-MrmPShikhhXQ async move {
+Y0hMLa9jCtxElAXpsiUm6g let unbound =
+WV_db7MXMdbZSQgxKNxCrQ core.open_unbound(Domain::from_addr(addr), SockType::Stream, &SockOpt::new())?;
+_jfiAfUgGqW5-_es6N48rQ let sock = unbound.adopt(core.driver())?;
+lbe_6PdkQ2qVZt07XPQq9g core.driver().tcp_connect(&sock, addr).await?;
+hmnSjDAmBBCXQi0LpZeKmw Ok(sock)
+bjV-xUabXpSLx3Gc8w-l5g .await?;
+NUCmVgglDeCCaPEkLj3SxA println!("connected {:?}", core.driver().tcp_peer_addr(&sock)?);
+ft7oWUzn7PcGp5u0tVFrQw drop(sock);
+AyDM1rTCoofZhRcYHPN-bQ #[cfg(feature = "tcp")]
+DFKixSxI8ax2C080iKCUmg let (sock, peer) = connect_happy(&resolver, "example.com", PORT).await?;
+dF-1W89ISffKtRiALRNSKA println!("happy {peer:?}");
+ft7oWUzn7PcGp5u0tVFrQw drop(sock);
+QPPnYEPkE3JQV-H0PL9Rog Ok::<(), Box<dyn Error>>(())
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+auQDzaDkfHt7vMpmJBLHDg # Opløsningsgrænseflade
+IMYUdM6ntR25H02o8IwdSQ `Resolver::resolve` henter værdier i rækkefølgen hostmap, TTL-cache, in-flight konsolidering og UDP-forespørgsel, og returnerer en adresseliste af den anmodede type `AddrList` (`SmallVec<[IpAddr; 4]>`, almindelige 1-4 adresser optager ikke heap). Domainnavne normaliseres til små bogstaver, og en afsluttende prik fjernes; IP-litteraler returneres som sig selv.
+-qs1RIKMfhB-6uqrX4bXlQ `Resolver::resolve_one` er en synkron enkeltadresseprobe på samme hostmap: hvis navnet er normaliseret og posten kun mapper én adresse fra den anmodede familie, returneres `IpAddr` direkte uden at konstruere en future — velegnet til kaldere, der kun behøver én adresse; ellers returneres `None`, og `resolve` fortsætter med at tjekke cache og netværk.
+2xeY7Tl3RQG9eHGr5AwJ0Q Den returnerer `ResolveFuture`: et single-addresse-hostmap-hit springer navne-normalisering over, gemmer kun den enkelte adresse og samler den ved første poll — både opslaget og denne samling inlines i kalderen; cache- eller andre hostmap-hits giver ligeså resultatet direkte ved første poll; kun en reel forespørgsel medfører boxing- og transmissionsomkostninger, og netværksstatemaskinen er boxed som trait-object, så den fremtidige type bærer ikke længere dens konkrete typeparameter.
+BN7BFEffTxQxMSDTdY_LTA `Resolver::resolve_auto` er tilgængelig, når `tcp`-feature er aktiveret. Den følger først samme UDP-sti og skifter ved modtagelse af truncation-flag automatisk til TCP-forespørgsel og skriver det fulde resultat i den samme cache; datagrammer, som kernelen har beskåret til sin egen buffer og som derfor ikke bærer truncation-flag men ikke kan parses, skifter også til TCP.
+a-1tBDly0Pq_b-OaT5i-KA `connect_happy` bruger også `Resolver::resolve_auto` til dual-stack opløsning, så trunkeerede UDP-svar først udfyldes via TCP, før forbindelseskonkurrence påbegyndes.
+cNSKfQuBkCdmLW0OKtW-mA `connect_happy_with` er den generelle form af samme proces: ud over resolver, domænenavn og port accepteres også `dial: FnMut(SocketAddr) -> Future<Output = IoResult<Conn>>`, hvor kalleren bestemmer, hvordan forbindelsen oprettes; vinderen returneres sammen med sin adresse. `connect_happy` er blot den indbyggede `dial`, der bruger `NetCore` til at åbne og overtage TCP-streamen.
+nHSxoNpTYX_hgHfDCiwBeg Uret i `Resolver<D, C = SystemClock>` kan udskiftes. `Resolver::new` bruger systemuret og standardcachen; `Resolver::with_cache` accepterer `Rc<DnsCache<C>>` med et brugerdefineret ur, hvilket letter test eller deling af eksisterende resultater; `core`, `cfg` og `cache` låner henholdsvis netværkernen, konfigurationen og cachen.
+D-4VUTlqUwqBpoePTziY8A # Kodekgrænseflade
+eBVl3KnWDIHB3H-QY2H_2A `QType` repræsenterer `A`, `AAAA` eller `TXT`. `encode_query` skriver en rekursiv forespørgsel med EDNS0 OPT i kalderens 1232-bytes array og returnerer længden; `decode_reply` validerer transaktionsnummer, responsbit og kompressionspegepeger, og ekstraherer truncation-flag, minimum TTL og adresse-records. `decode_txt_li` parser TXT-records i samme datagram.
+HgHQ63VSLB79M_FGkrs0mQ # Konfigurationsgrænseflade
+0JHBAROI6amjt6tpVwOmjQ `DnsCfg` gemmer navneserverliste, hostmap, enkelttimeout og antallet af retry-runder. Standardtimeout er 250 millisekunder, to retry-runder. `with_host_map` accepterer enhver værdi, der kan konverteres til `AddrList`; både `HashMap<String, Vec<IpAddr>>` og resultatet af `parse_host_file` kan indgives direkte.
+s9t-WuCQDGl05FTm7MfEoA `parse_resolv_conf` og `parse_host_file` er rene tekstparsefunktioner, der ikke tilgår filsystemet. `load_system_cfg` læser platformfiler og udfylder konfigurationen; ved manglende filer bevares loopback-server og tom værteliste.
+bKlF-nJQacu9eGn5OKpMQg # Cachegrænseflade
+NOuA33gw5LGXBrQRaOJWLw `DnsCache<C = SystemClock>` gemmer adresselister med `QueryKey` som nøgle. `new` bruger systemuret, `with_clock` accepterer et brugerdefineret ur; begge kalder `enable_reclaim` for at registrere en 1 Hz reclamationshook, når de allerede befinder sig i en kernecontext. Hook'en holder en svag reference via `hio_exec::WeakReclaim` og forlænger ikke cacheens levetid; den afregistreres ved `Drop`. `insert` skriver med sekunds-TTL, `get` læser og opdaterer LRU-ordningen, `evict_expired` rydder forældede poster øjeblikkeligt; `now_ns`, `len` og `is_empty` bruges til observation.
+62uzpvRwo3duyLy2LP5dcA # Konkurrencegrænseflade
+J3zI6yRh8IlhpOFz0PK5wQ `interleave_addr_li` genererer en skiftende liste over måladresser, alternerende IPv6 og IPv4.
+6pCsEiQ0lETkr7SQeFKPuA `race_resolve` resolver de to adressefamilier parallelt. Hvis `A` ankommer først, får `AAAA` 50 millisekunders grace-tid; hvis `AAAA` ankommer først, fortsætter `A`, og IPv4-fallbacklisten bevares.
+NN1wFPcKbFpea7v2izb6bA `race_connect` starter forbindelsesforsøg én ad gangen med givet interval; når det første vellykkede resultat returneres, afbrydes de øvrige opgaver.
+RahPtN1ms0unCWvmFIfx_w `connect_happy_with` er tilgængelig, når `tcp`-featuret er aktiveret, og samler opsløsning, adresseinterleaving og forbindelsesrace i ét kald, hvor kalleren stiller `dial` til rådighed; den vinnende forbindelse samt modpartens adresse returneres. `connect_happy` er den indbyggede TCP-udgave, der direkte returnerer `D::Sock`.
+GNakZMKWONZNsIWmoFjxLQ # Detaljeret ydeevneevaluering
+CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }
+@README.md/vi/kok9q8NgDnLK4ZTQQxDB4Q
+_WLqmQ57ClR0RKkevYTvcQ # hio_dns
+UYipxaKSwL3xqYmgX9Bulw Lớp phân giải DNS của hio. Nó thực hiện truy vấn tên miền trong môi trường runtime bất đồng bộ đơn lõi, không còn đẩy các lời gọi đồng bộ chặn như `getaddrinfo` vào pool luồng. Socket lấy từ [hio_net](https://docs.rs/hio_net), giao ước driver gửi/nhận lấy từ [hio_trait](https://docs.rs/hio_trait).
+AKhH8TFIpmNO7eYGHvsHWw Gói truy vấn được ghi vào bộ đệm ngăn xếp cố định, gói phản hồi được phân tích ngay trên gói tin gốc; kết quả phân tích được lưu đệm trong core theo TTL, các truy vấn đồng thời cùng tên chỉ gửi một gói mạng. Tên miền dual-stack được phân giải song song `A` và `AAAA` theo RFC 8305, rồi dùng danh sách địa chỉ xen kẽ để chạy đua thiết lập kết nối.
+Gds_ZtEKyUspTv8L3QNZdQ Mặc định chỉ dùng UDP. Khi bật tính năng `tcp`, thêm `resolve_auto`, `connect_happy` và `connect_happy_with`; phản hồi bị cắt sẽ tự động chuyển sang truy vấn TCP.
+hSPAURM6WzjoR7hZLeSyMA # Đánh giá hiệu năng
+Gg9tu7ev0fmbvOYk-7djzg ${ ./bench.md }
+_80e2-l1a72VuFQgP6SQvA # Đặc điểm cốt lõi
+PkUd6DitR8NDV2QHBOFyCA Mã hóa/giải mã không ghép heap: `encode_query` ghi câu hỏi vào mảng stack 1232 byte, kèm bản ghi EDNS0 OPT tuyên bố tải UDP 1232 byte; `decode_reply` đọc phản hồi tại chỗ và bỏ qua OPT. Con trỏ nén chỉ cho phép nhảy ngược nghiêm ngặt, số lần nhảy, ranh giới đích và độ dài tên đều có giới hạn, con trỏ vòng lặp ác ý sẽ trả về `PointerLoop` hoặc `MalformedPkt`.
+NgXef5PRzVZONvklGzB8pg Bộ đệm TTL gọn nhẹ: LRU dùng danh sách liên kết đôi và có giới hạn cố định, các slot được tái sử dụng từ danh sách rảnh, bộ đệm không tăng thêm sau khi đạt giới hạn. Mỗi mục ghi lại thời điểm hết hạn tuyệt đối, hook thu dọn 1 Hz sẽ xóa các mục đã hết hạn.
+QjzgsAogSKMJHueRhczHHw Hợp nhất truy vấn đang thực hiện: các truy vấn đồng thời có cùng `(tên miền, loại)` chia sẻ một `Notify`, chỉ người gọi đầu tiên truy cập mạng, những người gọi còn lại đọc cùng kết quả sau khi được đánh thức. Khi bên dẫn đầu bị hủy, kết quả hết thởi gian chờ cũng được công bố, nên những ngườI gọi đến sau sẽ không bị treo vĩnh viễn.
+fRZxQwFWouij1LLBi9EKdw Đua song stack: truy vấn đồng thời `AAAA` và `A`. Khi `A` thành công trước, `AAAA` được 50 mili giây đuổi theo; khi `AAAA` thành công trước, `A` tiếp tục truy vấn, vì sau khi mọi thử IPv6 thất bại chỉ còn danh sách IPv4 để dự phòng. Khi một họ thất bại hoặc trống, họ kia tiếp tục chờ đến khi hết thời gian truy vấn của mình, không bỏ cuộc sớm do một họ thất bại. Khi thiết lập kết nối, sắp xếp xen kẽ IPv6, IPv4, khởi động thử cách 250 mili giây; khi thử duy nhất đang chạy thất bại thì lập tức khởi động địa chỉ tiếp theo, kết nối thành công đầu tiên sẽ hủy tất cả tác vụ thua và thu hồi socket của chúng.
+_d3boHYYLW8kx4m-9uSCCA Hai đường đi UDP và TCP: phản hồi thông thường đi qua UDP, socket máy phân giải tên và bộ đệm nhận được tái sử dụng theo từng máy; khi bật tính năng `tcp` và driver triển khai `TcpDriver`, phản hồi mang cờ cắt sẽ tự động chuyển thành truy vấn TCP có tiền tố độ dài hai byte.
+iiC6wNGktKhQAuEVS0GkOg Cấu hình hệ thống: `load_system_cfg` đọc `/etc/resolv.conf` và `/etc/hosts` trên Unix; trên Windows đọc `%SystemRoot%\System32\drivers\etc\hosts`, và luôn bổ sung địa chỉ vòng lặp của `localhost`. Khi tệp thiếu, rơi về `127.0.0.1:53` và bảng máy chủ trống, hành vi nhất quán trong môi trường sandbox và Miri.
+FUjSdWX5QRplGnSFU0CTbw # Bố cục tệp
+vF7WlELTEpiHCEFsQCt4jQ `src/codec.rs`: `QType`, `encode_query`, `decode_reply`, `DnsReply` và các biện pháp bảo vệ đối với con trỏ nén.
+xUhq8BeEYB1QV5mDQ_zLmg `src/conf.rs`: `DnsCfg`, `parse_resolv_conf`, `parse_host_file` và `load_system_cfg`.
+cFRJQk66GUmfih9l-KvGMA `src/cache.rs`: `DnsCache`, `QueryKey`, bảng slot LRU và cơ chế hợp nhất truy vấn đang thực hiện.
+JvxTeiQdtOCGQwXzycPy7g `src/resolver/`: `Resolver`, chịu trách nhiệm bảng máy chủ, bộ đệm, truy vấn UDP và dự phòng TCP; `mod.rs` trạng thái chia sẻ và điểm vào duy nhất cho truy vấn, `future.rs` loại trả về đã sẵn sàng hoặc chưa quyết, `udp.rs` và `tcp.rs` tương ứng là hai đường truyền.
+TFzni5gbJQUD_4pA4t417g `src/eyeball.rs`: xen kẽ địa chỉ, chạy đua phân giải dual-stack và chạy đua thiết lập kết nối.
+ebLiMDdDpRsd-PaxZPbYyA `examples/dns_resolve.rs`: minh họa đầy đủ việc phân giải, xen kẽ địa chỉ và chạy đua.
+BXoO_HU2cZBOVow1rNM8zA # Sử dụng và giao diện
+kJkqSu2ruVJ4ML3tC6sAIw Ví dụ hoàn chỉnh và có thể chạy được dưới đây tương ứng với `examples/dns_resolve.rs`:
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+L2eiAFOePagGPmHIbtpd0g //! Phân giải một tên miền song stack và đua các địa chỉ nhận được.
+y43W2ns9gU7lsG8owYBuTA //! Chương trình chạy trên phía sau bộ nhớ xác định: một tác vụ đóng vai máy phân giải tên, bộ phân giải qua mạng
+9YQremfq8ff3o2DorALLJA //! mô phỏng gửi/nhận datagram thực, bộ thực thi tiến bộ đồng hồ mô phỏng. Do đó thứ tự địa chỉ in ra trên bất kỳ
+ioykJ-wtEfVWjRMfzbJCtw //! nền tảng nào cũng nhất quán.
+pG5v2a4WWMuHvR5u7uV5WA //! Khi bật `--features tcp`, ví dụ còn thông qua [`hio_dns::connect_happy`] phân giải
+6rtSF_Oi8GY3TMNf5xnHOA //! và kết nối: trước tiên dùng TCP thử lại phản hồi UDP bị cắt, sau đó áp dụng đua kết nối tương tự.
+nSw0a2_7JpcPIFsYnAIvMg use std::{
+bhkN4EsRb9JqR9wDU_qCyg error::Error,
+8x17ZiWKYmNaHAVIcon33Q net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
+9q9lyw7kcFMj8oaLiN8yyg rc::Rc,
+BxWm2z2W00EKLWbtHXRo0w time::Duration,
+uWxgXrZS6QLhiecs-il1qA use hio_buf::{LocalBuf, LocalBufMut};
+AyDM1rTCoofZhRcYHPN-bQ #[cfg(feature = "tcp")]
+UQ9_LYU70_jn6UvK03-Gug use hio_dns::connect_happy;
+BmpYud_-5vLk2w2vyv--yg use hio_dns::{
+Gin_8kgnjXykXeCmqODz9w DnsCfg, EDNS_OPT_LEN, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect,
+j5ULgrt1Hhl9dR2DNptUlA use hio_exec::Executor;
+sTGn6lV8za4JASk4wVFJuw use hio_mock::{MockDriver, MockSock};
+e0gWFH4Ux5jCyyYfKsHTyw use hio_net::{NetCore, SockOpt};
+16ycRImWjTfOi6YgAXNQaA use hio_trait::{Domain, DriverCfg, IoResult, SockType, TcpDriver, UdpDriver};
+YU92vbA7awRqfjijwnuARw /// Cổng của kết nối trong ví dụ.
+IXqx58OrOCZM1nC4mhn4KA const PORT: u16 = 8080;
+8gMT6F6rcBC7WJOdpou6Ag /// TTL của mỗi phản hồi do máy chủ trong ví dụ trả về.
+XcbPTfz2bOcpJI1jIKfIhw const TTL: u32 = 60;
+EkDHVN5Rt-8uf1SPKLp8Ig /// Mở và tiếp quản một socket dòng chưa gắn.
+EKFIr31XdQ1YO7yUXgfsbw fn open_stream(core: &NetCore<MockDriver>) -> IoResult<MockSock> {
+PdprY9DxigJFT06g33axvQ let unbound = core.open_unbound(Domain::V4, SockType::Stream, &SockOpt::new())?;
+qFKKT4yDd7e7K3lmC4Xl7A unbound.adopt(core.driver())
+aJ1X1Z9sm4banRjz4UaWsQ /// Gắn một socket datagram trên cổng tạm vòng lặp.
+gVwSXMYQwukYnNmeOG2RKA fn bind_udp(core: &NetCore<MockDriver>) -> IoResult<(MockSock, SocketAddr)> {
+XoEKKF0BN_u9vujHNKGULA let unbound = core.open_unbound(Domain::V4, SockType::Dgram, &SockOpt::new())?;
+_jfiAfUgGqW5-_es6N48rQ let sock = unbound.adopt(core.driver())?;
+MhY95u5qvobj1s_IAe5qNw core
+pbqYoxtrHYgZPUHdTY47nw .driver()
+eRfAX_Cjhf8EryBbrMruQQ .udp_bind(&sock, SocketAddr::from((Ipv4Addr::LOCALHOST, 0)))?;
+ay05IDsLVfYST8LltmEyAw let local = core.driver().udp_local_addr(&sock)?;
+FSJKeIr4IiQrGwTN79MCNQ Ok((sock, local))
+K0NrjJ9vQKb_HU-0FxDK6A /// Xây dựng từ cờ phản hồi, tùy chọn đặt cờ cắt.
+C0alYsuwp3NMFStT5WduzA fn reply_flag(truncated: bool, rcode: u8) -> u16 {
+7iYbB2JwjGoHclQmkeqLtg let base = 0x8000 | 0x0100 | 0x0080 | u16::from(rcode & 0x0F);
+XAIZZmlsFE8XwLlFHGG6KQ if truncated { base | 0x0200 } else { base }
+pozHu1_PAyloiN-KzY_Nhw /// Lặp lại câu hỏi của `query`, kèm một đáp án địa chỉ vòng lặp.
+FLNacnd7MDXaNFzPjUkv7A fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
+IFqdvgaDlzSvl9VyVIeQjA // EDNS0 OPT ở cuối truy vấn không được lặp lại trong phản hồi.
+6wuaQR8pXb3u3UWVtphp5A let question = &query[..query.len() - EDNS_OPT_LEN];
+SYYAz4GxhJJAGCIWML4eoA let mut out = question.to_vec();
+sMoWdfSfTc8KCfgUQVBNDQ out[2..4].copy_from_slice(&reply_flag(false, 0).to_be_bytes());
+MUY3-Jx2ZSNIwWv48XCeMQ out[6..8].copy_from_slice(&1u16.to_be_bytes());
+IZpMf2laAJiVYImDG3hl_w out[8..12].fill(0);
+BatpI9JRe46dC1lXViuOBA let qtype_off = question.len() - 4;
+TX1mfH5bWqeSruYIdFYX6A let qtype = u16::from_be_bytes([question[qtype_off], question[qtype_off + 1]]);
+Nsw60v_oGe_IPfPEAPoLsA out.extend_from_slice(&[0xC0, 0x0C]);
+JUgnqmiW_3iWtjLFrMLC-Q out.extend_from_slice(&qtype.to_be_bytes());
+1yFq0EydSe9h5O7ALX3rhQ out.extend_from_slice(&1u16.to_be_bytes());
+MMLoFdcsHZ1RM_VrVEnC-w out.extend_from_slice(&TTL.to_be_bytes());
+jaCv_sR1YDgBiKPVHrEtHw match ip {
+MpjiHxpaPuYBQ9kTK2BYsA IpAddr::V4(v4) => {
+LQcLptreo6a-NzwUP62mNA out.extend_from_slice(&4u16.to_be_bytes());
+JFALcAjMHijdsFJpaf6hnA out.extend_from_slice(&v4.octets());
+9NCcZo5eUX4jhQS2uq7vpw IpAddr::V6(v6) => {
+4XBUXadvDWTjftFBb4o0Eg out.extend_from_slice(&16u16.to_be_bytes());
+EL7aSG7pif3ysKwwjTiUGQ out.extend_from_slice(&v6.octets());
+GsHIyJMNlpV4lAXM2Cx6ew out
+6ylk91jBymOhHJ2uRzK0yA /// Trả lời `127.0.0.1` cho `A`, trả lời `::1` cho `AAAA`, cho đến khi vòng lặp bị hủy.
+LLy8yWs-3Hnrdc4afsnYOg async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
+BJx_PDIHhT35WYV1u_-KnQ loop {
+rEj7yzoCZYfk_nTS6LIWgQ let (res, buf) = driver
+9nM3AqS84JSB5_aUYddx0Q .udp_recv_from(&sock, LocalBufMut::with_cap(MAX_PKT_LEN))
+sWR13uaev6ryVgOdGcZ_-g .await;
+fUEyoPn4Z3GxqhSMeJCLbQ let Ok((n, src)) = res else {
+w468E0PLXUKYdbou34bucw continue;
+Qml2LsE5nM3PhbBEUxOkdQ let query = &buf.as_slice()[..n];
+r7rSGf6tBMgfXc2yM6eU9w let qtype_off = query.len() - 4 - EDNS_OPT_LEN;
+JXkf0d0npxHEi9XQZkfuMg let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
+2UlCVrVfGNeoKA9Or0IRFg let ip = if qtype == QType::Aaaa.code() {
+AKg_QtAiv6tAL2x6lOaCSw IpAddr::V6(Ipv6Addr::LOCALHOST)
+OuzFO8WFicja7VjHdkmsdg } else {
+mXhbfqLV8CH13oEesqaurQ IpAddr::V4(Ipv4Addr::LOCALHOST)
+3KQOOXJ077SjFLceRY4tZQ let pkt = reply_pkt(query, ip);
+rhbQ3oQGdW8Is3ECYShBcA let _ = driver
+cV3-JsS4A5_bSe7mm0eWKw .udp_send_to(&sock, LocalBuf::copy_from_slice(&pkt), src)
+sWR13uaev6ryVgOdGcZ_-g .await;
+lDo5Pxod6_q7Sp1uDCwoyw fn main() -> Result<(), Box<dyn Error>> {
+b9NoDBcG6XsuyPHWf0cu-g let (driver, _wake) = MockDriver::new(&DriverCfg::new())?;
+QYMQB-P1YiWjXkRjTYt91g let core = NetCore::new(Rc::clone(&driver));
+_xmyv2sKB1f6qT4W9CtCdw let exec = Executor::with_driver_clock(Rc::clone(&driver));
+vzFQvFBnSdjxO3qE3TDfPg let (server, nameserver) = bind_udp(&core)?;
+MPNC19HczSQ5QFJAWXsX6A let _server_task = exec.spawn(serve(Rc::clone(&driver), server));
+6LK0X_dDDc-A3CcXcvA0Eg let cfg = DnsCfg::new()
+x0_vGbfxslpzhZw8McbUvQ .with_nameserver_li(vec![nameserver])
+FmniyzlHcnFvU49myq5Frw .with_timeout(Duration::from_secs(5))
+vrkZDAo6rEa3EZrmBtFfKA .with_attempt_cnt(1);
+Z22jWMaEBCAV9tjbAieocw let resolver = Resolver::new(core.clone(), cfg);
+ilhJ3OfqwNkPZeOPHInbgg let listener = open_stream(&core)?;
+MhY95u5qvobj1s_IAe5qNw core
+pbqYoxtrHYgZPUHdTY47nw .driver()
+wWWbgWHI-hp98-XYr1ruGA .tcp_bind(&listener, SocketAddr::from((Ipv4Addr::LOCALHOST, PORT)))?;
+dBujNJIH7YgEHgGUsGIzHA core.driver().tcp_listen(&listener, 16)?;
+aPlWlyy-IXS_MMLn52MMcA exec.block_on(async {
+9yXnECW2qan_5_LvNjoF6w let v4_li = resolver.resolve("example.com", QType::A).await?;
+4oOTamIrG5KrvfNM2GR8dw let v6_li = resolver.resolve("example.com", QType::Aaaa).await?;
+8CN_hkg5KvWhXeINXgBG7g println!("A    {v4_li:?}");
+c2NfsWeWmILbY0WEBo-IGA println!("AAAA {v6_li:?}");
+VSAdk-hA_ZgQxsvewLFTWw let addr_li = interleave_addr_li(&v6_li, &v4_li, PORT);
+uQVaDLV2OS_jgbTOcyPkZQ println!("race {addr_li:?}");
+xTqdNpvXdIr71S8O-ObuPA let dial_core = core.clone();
+bfdi8SzHiWxhF6O_SOOQRw let sock = race_connect(addr_li, Duration::from_millis(250), move |addr| {
+4LN5h6ifX_CJ8u4sQITj3A let core = dial_core.clone();
+AWxGNm7Jj-MrmPShikhhXQ async move {
+Y0hMLa9jCtxElAXpsiUm6g let unbound =
+WV_db7MXMdbZSQgxKNxCrQ core.open_unbound(Domain::from_addr(addr), SockType::Stream, &SockOpt::new())?;
+_jfiAfUgGqW5-_es6N48rQ let sock = unbound.adopt(core.driver())?;
+lbe_6PdkQ2qVZt07XPQq9g core.driver().tcp_connect(&sock, addr).await?;
+hmnSjDAmBBCXQi0LpZeKmw Ok(sock)
+bjV-xUabXpSLx3Gc8w-l5g .await?;
+NUCmVgglDeCCaPEkLj3SxA println!("connected {:?}", core.driver().tcp_peer_addr(&sock)?);
+ft7oWUzn7PcGp5u0tVFrQw drop(sock);
+AyDM1rTCoofZhRcYHPN-bQ #[cfg(feature = "tcp")]
+DFKixSxI8ax2C080iKCUmg let (sock, peer) = connect_happy(&resolver, "example.com", PORT).await?;
+dF-1W89ISffKtRiALRNSKA println!("happy {peer:?}");
+ft7oWUzn7PcGp5u0tVFrQw drop(sock);
+QPPnYEPkE3JQV-H0PL9Rog Ok::<(), Box<dyn Error>>(())
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+auQDzaDkfHt7vMpmJBLHDg # API phân giải
+IMYUdM6ntR25H02o8IwdSQ `Resolver::resolve` lấy giá trị theo thứ tự bảng máy chủ, bộ đệm TTL, hợp nhất đang chạy, truy vấn UDP, trả về danh sách địa chỉ theo kiểu yêu cầu `AddrList` (`SmallVec<[IpAddr; 4]>`, một đến bốn địa chỉ thông thường không chiếm heap). Tên miền sẽ được thống nhất chuyển chữ thường và bỏ dấu chấm cuối; hằng IP trả về chính nó.
+-qs1RIKMfhB-6uqrX4bXlQ `Resolver::resolve_one` là bộ dò địa chỉ đơn đồng bộ trên cùng bảng máy chủ: khi tên đã chuẩn hóa và mục bảng chỉ ánh xạ một địa chỉ của họ yêu cầu thì trả về `IpAddr` trực tiếp, không xây dựng future, phù hợp với người gọi đã biết chỉ cần một địa chỉ; các trường hợp khác trả về `None`, để `resolve` tiếp tục tra bộ đệm và mạng.
+2xeY7Tl3RQG9eHGr5AwJ0Q Nó trả về `ResolveFuture`: khi bảng máy chủ địa chỉ đơn hit, bỏ qua chuẩn hóa tên, chỉ lưu một địa chỉ và lắp ráp trả về khi poll lần đầu, tra bảng và lắp ráp này đều inline vào người gọi; hit bộ đệm hoặc bảng máy chủ khác cũng trả kết quả trực tiếp khi poll lần đầu; chỉ khi thực sự khởi động truy vấn mới chịu chi phí đóng gói và truyền tải, và trạng thái mạng đóng gói dạng trait object, loại future không còn mang tham số kiểu cụ thể của nó.
+BN7BFEffTxQxMSDTdY_LTA `Resolver::resolve_auto` khả dụng khi bật tính năng `tcp`. Nó trước đi qua đường UDP như nhau, nhận cờ cắt thì tự chuyển sang truy vấn TCP, và ghi kết quả đầy đủ vào cùng bộ đệm; phản hồi mà kernel cắt datagram quá dài xuống buffer của nó, do đó không mang cờ cắt nhưng không giải được, cũng chuyển sang TCP.
+a-1tBDly0Pq_b-OaT5i-KA `connect_happy` cũng phân giải địa chỉ dual-stack thông qua `Resolver::resolve_auto`, vì vậy phản hồi UDP bị cắt cụt sẽ được truy vấn bổ sung qua TCP trước, sau đó mới bước vào chạy đua thiết lập kết nối.
+cNSKfQuBkCdmLW0OKtW-mA `connect_happy_with` là dạng tổng quát của cùng quy trình: ngoài bộ phân giải, tên miền và cổng, nó còn nhận `dial: FnMut(SocketAddr) -> Future<Output = IoResult<Conn>>`, để bên gọi quyết định cách thiết lập kết nối; người thắng cuộc được trả về cùng địa chỉ của nó. `connect_happy` chỉ là `dial` tích hợp sẵn dùng `NetCore` để mở và tiếp quản luồng TCP.
+nHSxoNpTYX_hgHfDCiwBeg Đồng hồ của `Resolver<D, C = SystemClock>` có thể thay thế. `Resolver::new` sử dụng đồng hồ hệ thống và bộ đệm mặc định; `Resolver::with_cache` nhận `Rc<DnsCache<C>>` với đồng hồ tùy chỉnh, thuận tiện cho việc kiểm thử hoặc chia sẻ kết quả có sẵn; `core`, `cfg` và `cache` lần lượt tham chiếu lõi mạng, cấu hình và bộ đệm.
+D-4VUTlqUwqBpoePTziY8A # API mã hóa/giải mã
+eBVl3KnWDIHB3H-QY2H_2A `QType` biểu diễn `A`, `AAAA` hoặc `TXT`. `encode_query` ghi một truy vấn đệ quy kèm EDNS0 OPT vào mảng 1232 byte của người gọi và trả về độ dài; `decode_reply` kiểm tra số giao dịch, bit phản hồi và con trỏ nén, trích cờ cắt, TTL tối thiểu và bản ghi địa chỉ. `decode_txt_li` phân tích bản ghi TXT của cùng gói tin.
+HgHQ63VSLB79M_FGkrs0mQ # API cấu hình
+0JHBAROI6amjt6tpVwOmjQ `DnsCfg` lưu danh sách máy phân giải tên, bảng máy chủ, thời gian chờ mỗi lần và số vòng thử lại. Thời gian chờ mặc định 250 mili giây, thử lại hai vòng. `with_host_map` chấp nhận bất kỳ giá trị nào chuyển được thành `AddrList`, kết quả của `HashMap<String, Vec<IpAddr>>` và `parse_host_file` đều truyền trực tiếp được.
+s9t-WuCQDGl05FTm7MfEoA `parse_resolv_conf` và `parse_host_file` là các hàm phân tích văn bản thuần túy, không truy cập hệ thống tệp. `load_system_cfg` đọc các tệp của nền tảng và điền vào cấu hình; khi tệp không tồn tại, máy chủ loopback và bảng host rỗng vẫn được giữ lại.
+bKlF-nJQacu9eGn5OKpMQg # API bộ đệm
+NOuA33gw5LGXBrQRaOJWLw `DnsCache<C = SystemClock>` lưu danh sách địa chỉ với `QueryKey` làm khóa. `new` sử dụng đồng hồ hệ thống, `with_clock` nhận đồng hồ tùy chỉnh; cả hai khi đã vào ngữ cảnh lõi đều gọi `enable_reclaim` để đăng ký hook thu hồi 1 Hz. Hook được giữ bằng tham chiếu yếu qua `hio_exec::WeakReclaim`, không kéo dài thời gian sống của bộ đệm, hủy đăng ký khi `Drop`. `insert` ghi theo TTL tính bằng giây, `get` đọc và cập nhật thứ tự LRU, `evict_expired` dọn ngay các mục hết hạn; `now_ns`, `len` và `is_empty` dùng để quan sát.
+62uzpvRwo3duyLy2LP5dcA # API chạy đua
+J3zI6yRh8IlhpOFz0PK5wQ `interleave_addr_li` tạo danh sách địa chỉ đích theo thứ tự xen kẽ IPv6, IPv4.
+6pCsEiQ0lETkr7SQeFKPuA `race_resolve` phân giải song song hai họ địa chỉ. Khi `A` đến trước, `AAAA` được 50 mili giây đuổi theo; khi `AAAA` đến trước, `A` tiếp tục chạy, giữ danh sách dự phòng IPv4.
+NN1wFPcKbFpea7v2izb6bA `race_connect` khởi động lần lượt các lần thử kết nối theo khoảng thởi gian đã cho, và hủy các tác vụ còn lại sau khi kết quả thành công đầu tiên được trả về.
+RahPtN1ms0unCWvmFIfx_w `connect_happy_with` khả dụng khi bật tính năng `tcp`, gộp phân giải, xen kẽ địa chỉ và đua kết nối vào một lần gọi, do bên gọi cung cấp `dial`, trả về kết nối thắng và địa chỉ đầu kia. `connect_happy` là phiên bản TCP tích hợp sẵn của nó, trực tiếp trả về `D::Sock`.
+GNakZMKWONZNsIWmoFjxLQ # Chi tiết đánh giá hiệu năng
+CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }
+@README.md/bn/kok9q8NgDnLK4ZTQQxDB4Q
+_WLqmQ57ClR0RKkevYTvcQ # hio_dns
+UYipxaKSwL3xqYmgX9Bulw hio-এর DNS রিজল্যুশন লেয়ার। সিঙ্গেল-কোর অ্যাসিঙ্ক রানটাইমে ডোমেন কয়েরি এখানেই সম্পন্ন হয়, আর `getaddrinfo`-র মতো সিঙ্ক্রোনাস ব্লকিং কল আর থ্রেড পুলে পাঠানো হয় না। সকেট [hio_net](https://docs.rs/hio_net)-এর থেকে আসে, সেন্ড/রিসিভ ড্রাইভার চুক্তি [hio_trait](https://docs.rs/hio_trait)-এর থেকে।
+AKhH8TFIpmNO7eYGHvsHWw কোয়েরি মেসেজ একটি ফিক্সড স্ট্যাক বফারে লেখা হয়, এবং রেসপন্স সেই একই মেসেজের উপর প্যার্স করা হয়; নিরীক্ষণ ফলাফল TTL অনুযায়ী কোর-ইন্টারনালভাবে ক্যাশ করা হয়, একই নামের সমান্তরাল কোয়েরি মাত্র একবার নেটওয়ার্ক মেসেজ পাঠায়। ডুয়াল-স্ট্যাক ডোমেইন RFC 8305 অনুযায়ী সমান্তরালভাবে `A` ও `AAAA` নিরীক্ষণ করে, তারপর ইন্টারলিউভড ঠিকানা তালিকার মাধ্যমে রেস-ভিত্তিক সংযোগ স্থাপন করে।
+Gds_ZtEKyUspTv8L3QNZdQ ডিফল্টে শুধুমাত্র UDP ব্যবহার হয়। `tcp` ফিচার চালু করলে `resolve_auto`, `connect_happy` ও `connect_happy_with` যুক্ত হয়; truncated রেসপন্স স্বয়ংক্রিয়ভাবে TCP কেরি হিসেবে পরিবর্তিত হয়।
+hSPAURM6WzjoR7hZLeSyMA # পারফরম্যান্স মূল্যায়ন
+Gg9tu7ev0fmbvOYk-7djzg ${ ./bench.md }
+_80e2-l1a72VuFQgP6SQvA # মূল বৈশিষ্ট্য
+PkUd6DitR8NDV2QHBOFyCA জিরো-অ্যালোকেশন ইনকোড/ডিকোড: `encode_query` প্রশ্ন ১২৩২ বাইটের স্ট্যাক অ্যারেতে লেখে, সাথে EDNS0 OPT রেকর্ড দিয়ে ১২৩২ বাইটের UDP পেইলোড ঘোষণা করে; `decode_reply` রেসপন্স ইন-প্লেস পড়ে এবং OPT স্কিপ করে। কমপ্রেসড পন্টার শুধু কঠোরভাবে পেছনে জাম্প করবে, জাম্প সংখ্যা, টার্গেট বাউন্ডারি আর নামের দৈর্ঘ্যে সীমা আছে, দুষ্টুমি লুপ পন্টার `PointerLoop` বা `MalformedPkt` পাবে।
+NgXef5PRzVZONvklGzB8pg সংকলন TTL ক্যাশ: নির্ধারিত সীমার ডুয়াল-লিঙ্কড LRU, স্লট ফ্রি লিস্ট থেকে পুনর্ব্যবহার করা হয়, ক্যাশ সীমায় পৌঁছালে আর বৃদ্ধি পায় না। প্রতিটি এন্ট্রি পরম মেয়াদোত্তীর্ণ সময় লেখে, 1 Hz রিকোভারি হুক মেয়াদোত্তীর্ণ এন্ট্রি মুছে ফেলে।
+QjzgsAogSKMJHueRhczHHw চলমান কোয়েরি মার্জ: একই `(ডোমেইন, টাইপ)`-এর সমান্তরাল কোয়েরি একটি `Notify` ভাগ করে, শুধু প্রথম কলার নেটওয়ার্ক অ্যাক্সেস করে, বাকি কলাররা জাগানো হওয়ার পর একই ফলাফল পড়ে। লিডার বাতিল হলেও টাইমআউট ফলাফল প্রকাশ করা হয়, পরবর্তী কলাররা স্থায়ীভাবে ঝুলে থাকবে না।
+fRZxQwFWouij1LLBi9EKdw ডুয়াল-স্ট্যাক রেসিং: `AAAA` আর `A` একসাথে কয়েরি করা হয়। `A` আগে সফল হলে `AAAA`-কে ৫০ মিলিসেকেন্ডের ক্যাচ-আপ সময় দেওয়া হয়; `AAAA` আগে সফল হলে `A` চালিয়ে যায়, কারণ সব IPv6 চেষ্টা ব্যর্থ হলে শুধু IPv4 লিস্টই ফলব্যাক। এক ফ্যামিলি ব্যর্থ বা খালি হলে আরেকটা নিজের কয়েরি টাইমআউট পর্যন্ত অপেক্ষা করে, এক ফ্যামিলির ব্যর্থতায় আগেই ছেড়ে দেওয়া হয় না। কানেকশন গড়ার সময় IPv6, IPv4 অল্টারনেটিংভাবে সাজিয়ে ২৫০ মিলিসেকেন্ড বিরতিতে চেষ্টা শুরু করা হয়; একমাত্র ইন-ফ্লাইট চেষ্টা ব্যর্থ হলে তৎক্ষণাৎ পরবর্তী ঠিকানা শুরু করা হয়, প্রথম সফল কানেকশন সব হারানো টাস্ক বাতিল করে এবং তাদের সকেট রিক্লেম করে।
+_d3boHYYLW8kx4m-9uSCCA UDP আর TCP — দুই পথ: সাধারণ রেসপন্স UDP দিয়ে যায়, নেম সার্ভার সকেট আর রিসিভ বুফার সার্ভার অনুযায়ী রিইউজড; `tcp` ফিচার চালু এবং ড্রাইভার `TcpDriver` ইমপ্লিমেন্ট করলে, ট্রাঙ্কেশন ফ্ল্যাগওয়ালা রেসপন্স স্বয়ংক্রিয়ভাবে ২-বাইট লেনথ প্রিফিক্সওয়ালা TCP কয়েরিতে বদলে যায়।
+iiC6wNGktKhQAuEVS0GkOg সিস্টেম কনফিগ: `load_system_cfg` Unix-এ `/etc/resolv.conf` আর `/etc/hosts` পড়ে; Windows-এ `%SystemRoot%\System32\drivers\etc\hosts` পড়ে, আর সবসময় `localhost`-এর লুপব্যাক ঠিকানা যোগ করে। ফাইল না থাকলে `127.0.0.1:53` আর খালি হোস্ট টেবিলে ফলব্যাক, স্যান্ডবক্স আর Miri পরিবেশেও আচরণ একই থাকে।
+FUjSdWX5QRplGnSFU0CTbw # ফাইল লেআউট
+vF7WlELTEpiHCEFsQCt4jQ `src/codec.rs`: `QType`, `encode_query`, `decode_reply`, `DnsReply` এবং কমপ্রেসড পয়েন্টার সুরক্ষা।
+xUhq8BeEYB1QV5mDQ_zLmg `src/conf.rs`: `DnsCfg`, `parse_resolv_conf`, `parse_host_file` এবং `load_system_cfg`।
+cFRJQk66GUmfih9l-KvGMA `src/cache.rs`: `DnsCache`, `QueryKey`, LRU স্লট টেবিল এবং চলমান কোয়েরি মার্জ।
+JvxTeiQdtOCGQwXzycPy7g `src/resolver/`: `Resolver` — হোস্ট টেবিল, ক্যাশ, UDP কয়েরি আর TCP ফলব্যাকের দায়িত্ব; `mod.rs` — শেয়ার্ড স্টেট আর একক কয়েরি এন্ট্রি পয়েন্ট, `future.rs` — রেডি বা পেন্ডিং রিটার্ন টাইপ, `udp.rs` আর `tcp.rs` — দুই ট্রান্সপোর্ট পথ।
+TFzni5gbJQUD_4pA4t417g `src/eyeball.rs`: ঠিকানা ইন্টারলিভিং, ডুয়াল-স্ট্যাক রিজল্যুশন রেস এবং সংযোগ রেস।
+ebLiMDdDpRsd-PaxZPbYyA `examples/dns_resolve.rs`: রিজল্যুশন, ঠিকানা ইন্টারলিভিং ও রেসের সম্পূর্ণ প্রদর্শন।
+BXoO_HU2cZBOVow1rNM8zA # ব্যবহার আর ইন্টারফেস
+kJkqSu2ruVJ4ML3tC6sAIw নিচের সম্পূর্ণ রানযোগ্য উদাহরণটি `examples/dns_resolve.rs`-এর সাথে মিলে যায়:
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+L2eiAFOePagGPmHIbtpd0g //! একটি ডুয়াল-স্ট্যাক ডোমেন রিজলভ করে পাওয়া ঠিকানাতে রেসিং শুরু করো।
+y43W2ns9gU7lsG8owYBuTA //! প্রোগ্রামটি ডিটারমিনিস্টিক মেমোরি ব্যাকেণ্ডে চলে: একটা টাস্ক নেম সার্ভারের ভূমিকা নেয়, রিজলভার সিমুলেটেড
+9YQremfq8ff3o2DorALLJA //! নেটওয়ার্কে বাস্তব ডেটাগ্রাম আদান-প্রদান করে, এক্সিকিউটর সিমুলেটেড ঘড়ি এগিয়ে দেয়। তাই কোনো প্ল্যাটফর্মেই প্রিন্ট
+ioykJ-wtEfVWjRMfzbJCtw //! করা ঠিকানার ক্রম একই থাকে।
+pG5v2a4WWMuHvR5u7uV5WA //! `--features tcp` চালু করলে, উদাহরণ [`hio_dns::connect_happy`] দিয়ে রিজলভ
+6rtSF_Oi8GY3TMNf5xnHOA //! আর কানেকশনও করে: প্রথমে TCP দিয়ে ট্রাঙ্কেটেড UDP রিপ্লাই রিট্রাই করে, তারপর একই কানেকশন রেসিং প্রয়োগ করে।
+nSw0a2_7JpcPIFsYnAIvMg use std::{
+bhkN4EsRb9JqR9wDU_qCyg error::Error,
+8x17ZiWKYmNaHAVIcon33Q net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
+9q9lyw7kcFMj8oaLiN8yyg rc::Rc,
+BxWm2z2W00EKLWbtHXRo0w time::Duration,
+uWxgXrZS6QLhiecs-il1qA use hio_buf::{LocalBuf, LocalBufMut};
+AyDM1rTCoofZhRcYHPN-bQ #[cfg(feature = "tcp")]
+UQ9_LYU70_jn6UvK03-Gug use hio_dns::connect_happy;
+BmpYud_-5vLk2w2vyv--yg use hio_dns::{
+Gin_8kgnjXykXeCmqODz9w DnsCfg, EDNS_OPT_LEN, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect,
+j5ULgrt1Hhl9dR2DNptUlA use hio_exec::Executor;
+sTGn6lV8za4JASk4wVFJuw use hio_mock::{MockDriver, MockSock};
+e0gWFH4Ux5jCyyYfKsHTyw use hio_net::{NetCore, SockOpt};
+16ycRImWjTfOi6YgAXNQaA use hio_trait::{Domain, DriverCfg, IoResult, SockType, TcpDriver, UdpDriver};
+YU92vbA7awRqfjijwnuARw /// উদাহরণ কানেকশনের পোর্ট।
+IXqx58OrOCZM1nC4mhn4KA const PORT: u16 = 8080;
+8gMT6F6rcBC7WJOdpou6Ag /// উদাহরণ সার্ভারের প্রতিটি রিপ্লাইয়ের TTL।
+XcbPTfz2bOcpJI1jIKfIhw const TTL: u32 = 60;
+EkDHVN5Rt-8uf1SPKLp8Ig /// একটি আনবাউন্ডেড স্ট্রিমিং সকেট খুলে নিয়ন্ত্রণে নিয়ে আসে।
+EKFIr31XdQ1YO7yUXgfsbw fn open_stream(core: &NetCore<MockDriver>) -> IoResult<MockSock> {
+PdprY9DxigJFT06g33axvQ let unbound = core.open_unbound(Domain::V4, SockType::Stream, &SockOpt::new())?;
+qFKKT4yDd7e7K3lmC4Xl7A unbound.adopt(core.driver())
+aJ1X1Z9sm4banRjz4UaWsQ /// লুপব্যাক টেম্প পোর্টে একটি ডেটাগ্রাম সকেট বাউন্ড করে।
+gVwSXMYQwukYnNmeOG2RKA fn bind_udp(core: &NetCore<MockDriver>) -> IoResult<(MockSock, SocketAddr)> {
+XoEKKF0BN_u9vujHNKGULA let unbound = core.open_unbound(Domain::V4, SockType::Dgram, &SockOpt::new())?;
+_jfiAfUgGqW5-_es6N48rQ let sock = unbound.adopt(core.driver())?;
+MhY95u5qvobj1s_IAe5qNw core
+pbqYoxtrHYgZPUHdTY47nw .driver()
+eRfAX_Cjhf8EryBbrMruQQ .udp_bind(&sock, SocketAddr::from((Ipv4Addr::LOCALHOST, 0)))?;
+ay05IDsLVfYST8LltmEyAw let local = core.driver().udp_local_addr(&sock)?;
+FSJKeIr4IiQrGwTN79MCNQ Ok((sock, local))
+K0NrjJ9vQKb_HU-0FxDK6A /// রিপ্লাই ফ্ল্যাগ ওয়ার্ড গঠন করে, ঐচ্ছিকভাবে ট্রাঙ্কেশন ফ্ল্যাগ সেট করে।
+C0alYsuwp3NMFStT5WduzA fn reply_flag(truncated: bool, rcode: u8) -> u16 {
+7iYbB2JwjGoHclQmkeqLtg let base = 0x8000 | 0x0100 | 0x0080 | u16::from(rcode & 0x0F);
+XAIZZmlsFE8XwLlFHGG6KQ if truncated { base | 0x0200 } else { base }
+pozHu1_PAyloiN-KzY_Nhw /// `query`-এর প্রশ্ন ইকো করে, সাথে একটি লুপব্যাক ঠিকানার আনসারসহ।
+FLNacnd7MDXaNFzPjUkv7A fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
+IFqdvgaDlzSvl9VyVIeQjA // কয়েরির শেষের EDNS0 OPT রিপ্লায়ে ইকো হয় না।
+6wuaQR8pXb3u3UWVtphp5A let question = &query[..query.len() - EDNS_OPT_LEN];
+SYYAz4GxhJJAGCIWML4eoA let mut out = question.to_vec();
+sMoWdfSfTc8KCfgUQVBNDQ out[2..4].copy_from_slice(&reply_flag(false, 0).to_be_bytes());
+MUY3-Jx2ZSNIwWv48XCeMQ out[6..8].copy_from_slice(&1u16.to_be_bytes());
+IZpMf2laAJiVYImDG3hl_w out[8..12].fill(0);
+BatpI9JRe46dC1lXViuOBA let qtype_off = question.len() - 4;
+TX1mfH5bWqeSruYIdFYX6A let qtype = u16::from_be_bytes([question[qtype_off], question[qtype_off + 1]]);
+Nsw60v_oGe_IPfPEAPoLsA out.extend_from_slice(&[0xC0, 0x0C]);
+JUgnqmiW_3iWtjLFrMLC-Q out.extend_from_slice(&qtype.to_be_bytes());
+1yFq0EydSe9h5O7ALX3rhQ out.extend_from_slice(&1u16.to_be_bytes());
+MMLoFdcsHZ1RM_VrVEnC-w out.extend_from_slice(&TTL.to_be_bytes());
+jaCv_sR1YDgBiKPVHrEtHw match ip {
+MpjiHxpaPuYBQ9kTK2BYsA IpAddr::V4(v4) => {
+LQcLptreo6a-NzwUP62mNA out.extend_from_slice(&4u16.to_be_bytes());
+JFALcAjMHijdsFJpaf6hnA out.extend_from_slice(&v4.octets());
+9NCcZo5eUX4jhQS2uq7vpw IpAddr::V6(v6) => {
+4XBUXadvDWTjftFBb4o0Eg out.extend_from_slice(&16u16.to_be_bytes());
+EL7aSG7pif3ysKwwjTiUGQ out.extend_from_slice(&v6.octets());
+GsHIyJMNlpV4lAXM2Cx6ew out
+6ylk91jBymOhHJ2uRzK0yA /// `A`-এর জন্য `127.0.0.1`, `AAAA`-এর জন্য `::1` রিপ্লাই, লুপ ড্রপ হওয়া পর্যন্ত।
+LLy8yWs-3Hnrdc4afsnYOg async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
+BJx_PDIHhT35WYV1u_-KnQ loop {
+rEj7yzoCZYfk_nTS6LIWgQ let (res, buf) = driver
+9nM3AqS84JSB5_aUYddx0Q .udp_recv_from(&sock, LocalBufMut::with_cap(MAX_PKT_LEN))
+sWR13uaev6ryVgOdGcZ_-g .await;
+fUEyoPn4Z3GxqhSMeJCLbQ let Ok((n, src)) = res else {
+w468E0PLXUKYdbou34bucw continue;
+Qml2LsE5nM3PhbBEUxOkdQ let query = &buf.as_slice()[..n];
+r7rSGf6tBMgfXc2yM6eU9w let qtype_off = query.len() - 4 - EDNS_OPT_LEN;
+JXkf0d0npxHEi9XQZkfuMg let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
+2UlCVrVfGNeoKA9Or0IRFg let ip = if qtype == QType::Aaaa.code() {
+AKg_QtAiv6tAL2x6lOaCSw IpAddr::V6(Ipv6Addr::LOCALHOST)
+OuzFO8WFicja7VjHdkmsdg } else {
+mXhbfqLV8CH13oEesqaurQ IpAddr::V4(Ipv4Addr::LOCALHOST)
+3KQOOXJ077SjFLceRY4tZQ let pkt = reply_pkt(query, ip);
+rhbQ3oQGdW8Is3ECYShBcA let _ = driver
+cV3-JsS4A5_bSe7mm0eWKw .udp_send_to(&sock, LocalBuf::copy_from_slice(&pkt), src)
+sWR13uaev6ryVgOdGcZ_-g .await;
+lDo5Pxod6_q7Sp1uDCwoyw fn main() -> Result<(), Box<dyn Error>> {
+b9NoDBcG6XsuyPHWf0cu-g let (driver, _wake) = MockDriver::new(&DriverCfg::new())?;
+QYMQB-P1YiWjXkRjTYt91g let core = NetCore::new(Rc::clone(&driver));
+_xmyv2sKB1f6qT4W9CtCdw let exec = Executor::with_driver_clock(Rc::clone(&driver));
+vzFQvFBnSdjxO3qE3TDfPg let (server, nameserver) = bind_udp(&core)?;
+MPNC19HczSQ5QFJAWXsX6A let _server_task = exec.spawn(serve(Rc::clone(&driver), server));
+6LK0X_dDDc-A3CcXcvA0Eg let cfg = DnsCfg::new()
+x0_vGbfxslpzhZw8McbUvQ .with_nameserver_li(vec![nameserver])
+FmniyzlHcnFvU49myq5Frw .with_timeout(Duration::from_secs(5))
+vrkZDAo6rEa3EZrmBtFfKA .with_attempt_cnt(1);
+Z22jWMaEBCAV9tjbAieocw let resolver = Resolver::new(core.clone(), cfg);
+ilhJ3OfqwNkPZeOPHInbgg let listener = open_stream(&core)?;
+MhY95u5qvobj1s_IAe5qNw core
+pbqYoxtrHYgZPUHdTY47nw .driver()
+wWWbgWHI-hp98-XYr1ruGA .tcp_bind(&listener, SocketAddr::from((Ipv4Addr::LOCALHOST, PORT)))?;
+dBujNJIH7YgEHgGUsGIzHA core.driver().tcp_listen(&listener, 16)?;
+aPlWlyy-IXS_MMLn52MMcA exec.block_on(async {
+9yXnECW2qan_5_LvNjoF6w let v4_li = resolver.resolve("example.com", QType::A).await?;
+4oOTamIrG5KrvfNM2GR8dw let v6_li = resolver.resolve("example.com", QType::Aaaa).await?;
+8CN_hkg5KvWhXeINXgBG7g println!("A    {v4_li:?}");
+c2NfsWeWmILbY0WEBo-IGA println!("AAAA {v6_li:?}");
+VSAdk-hA_ZgQxsvewLFTWw let addr_li = interleave_addr_li(&v6_li, &v4_li, PORT);
+uQVaDLV2OS_jgbTOcyPkZQ println!("race {addr_li:?}");
+xTqdNpvXdIr71S8O-ObuPA let dial_core = core.clone();
+bfdi8SzHiWxhF6O_SOOQRw let sock = race_connect(addr_li, Duration::from_millis(250), move |addr| {
+4LN5h6ifX_CJ8u4sQITj3A let core = dial_core.clone();
+AWxGNm7Jj-MrmPShikhhXQ async move {
+Y0hMLa9jCtxElAXpsiUm6g let unbound =
+WV_db7MXMdbZSQgxKNxCrQ core.open_unbound(Domain::from_addr(addr), SockType::Stream, &SockOpt::new())?;
+_jfiAfUgGqW5-_es6N48rQ let sock = unbound.adopt(core.driver())?;
+lbe_6PdkQ2qVZt07XPQq9g core.driver().tcp_connect(&sock, addr).await?;
+hmnSjDAmBBCXQi0LpZeKmw Ok(sock)
+bjV-xUabXpSLx3Gc8w-l5g .await?;
+NUCmVgglDeCCaPEkLj3SxA println!("connected {:?}", core.driver().tcp_peer_addr(&sock)?);
+ft7oWUzn7PcGp5u0tVFrQw drop(sock);
+AyDM1rTCoofZhRcYHPN-bQ #[cfg(feature = "tcp")]
+DFKixSxI8ax2C080iKCUmg let (sock, peer) = connect_happy(&resolver, "example.com", PORT).await?;
+dF-1W89ISffKtRiALRNSKA println!("happy {peer:?}");
+ft7oWUzn7PcGp5u0tVFrQw drop(sock);
+QPPnYEPkE3JQV-H0PL9Rog Ok::<(), Box<dyn Error>>(())
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+auQDzaDkfHt7vMpmJBLHDg # রিজল্যুশন ইন্টারফেস
+IMYUdM6ntR25H02o8IwdSQ `Resolver::resolve` হোস্ট টেবিল, TTL ক্যাশ, ইন-ফ্লাইট কোয়ালেশিং, UDP কয়েরির ক্রমানুসারে মান নেয়, রিকোয়েস্টেড টাইপের ঠিকানার লিস্ট `AddrList` (`SmallVec<[IpAddr; 4]>`, সাধারণত ১-৪টি ঠিকানা হীপ নেয় না) রিটার্ন করে। ডোমেন নাম এক্সপ্লিসিটলি লোয়ারকেস করে শেষের ডট বাদ দেওয়া হয়; IP লিটারাল সরাসরি নিজেকে রিটার্ন করে।
+-qs1RIKMfhB-6uqrX4bXlQ `Resolver::resolve_one` একই হোস্ট টেবিলের সিঙ্ক্রোনাস সিঙ্গেল-ঠিকানা প্রোব: নাম নরমালাইজড এবং টেবিল এন্ট্রি শুধু একটি রিকোয়েস্টেড ফ্যামিলির ঠিকানায় ম্যাপ করলে সরাসরি `IpAddr` রিটার্ন করে, future তৈরি করে না — শুধু একটি ঠিকানা দরকার এমন কলারের জন্য উপযুক্ত; অন্য ক্ষেত্রে `None` রিটার্ন করে, `resolve` ক্যাশ আর নেটওয়ার্ক চেক চালিয়ে যায়।
+2xeY7Tl3RQG9eHGr5AwJ0Q এটি `ResolveFuture` রিটার্ন করে: সিঙ্গেল-ঠিকানা হোস্ট টেবিল হিটে নাম নরমালাইজেশন স্কিপ করে, শুধু একটি ঠিকানা সেভ করে প্রথম পোলে সমাবেশ করে রিটার্ন, টেবিল লুকআপ আর সমাবেশ উভয়ই কলারে ইনলাইনড; ক্যাশ বা অন্য হোস্ট টেবিল হিটও প্রথম পোলেই সরাসরি ফলাফল দেয়; শুধু আসল কয়েরি শুরু করলেই বক্সিং আর ট্রান্সমিশন খরচ বহন হয়, আর নেটওয়ার্ক স্টেট মেশিন trait object হিসেবে বক্সড, ফিউচার টাইপ আর তার কনক্রিট টাইপ প্যারামিটার বহন করে না।
+BN7BFEffTxQxMSDTdY_LTA `Resolver::resolve_auto` `tcp` ফিচার চালু থাকলে ব্যবহারযোগ্য। প্রথমে একই UDP পথে যায়, ট্রাঙ্কেশন ফ্ল্যাগ পেয়ে স্বয়ংক্রিয়ভাবে TCP কয়েরিতে বদলে, সম্পূর্ণ ফলাফল একই ক্যাশে লেখে; নিউকেল ওভারসাইজড ডেটাগ্রাম নিজের বুফারে ট্রাঙ্কেট করে, ফলে ট্রাঙ্কেশন ফ্ল্যাগ ছাড়াও পার্স করা যায় না এমন রেসপন্সও TCP-এ বদলে যায়।
+a-1tBDly0Pq_b-OaT5i-KA `connect_happy` একইভাবে `Resolver::resolve_auto`-এর মাধ্যমে ডুয়াল-স্ট্যাক ঠিকানা নিরীক্ষণ করে, তাই ট্রাঙ্কেটেড UDP রেসপন্স প্রথমে TCP-এ পূরণ হয়, তারপর সংযোগ রেসে প্রবেশ করে।
+cNSKfQuBkCdmLW0OKtW-mA `connect_happy_with` একই প্রক্রিয়ার সাধারণ রূপ: রেজোলভার, ডোমেইন ও পোর্টের পাশাপাশি এটি `dial: FnMut(SocketAddr) -> Future<Output = IoResult<Conn>>` গ্রহণ করে, যেখানে কলার সংযোগ স্থাপনের পদ্ধতি নির্ধারণ করেন এবং জয়ী সংযোগ ও তার ঠিকানা একসঙ্গে ফেরত দেওয়া হয়। `connect_happy` মূলত `NetCore` ব্যবহার করে TCP স্ট্রিম খুলে নেওয়া builtin `dial`।
+nHSxoNpTYX_hgHfDCiwBeg `Resolver<D, C = SystemClock>`-এর ক্লক পরিবর্তনযোগ্য। `Resolver::new` সিস্টেম ক্লক ও ডিফল্ট ক্যাশ ব্যবহার করে; `Resolver::with_cache` কাস্টম ক্লকের `Rc<DnsCache<C>>` গ্রহণ করে, যা টেস্টিং বা বিদ্যমান ফলাফল ভাগ করতে সুবিধাজনক; `core`, `cfg` ও `cache` যথাক্রমে নেটওয়ার্ক কোর, কনফিগারেশন ও ক্যাশ ঋণ হিসেবে গ্রহণ করে।
+D-4VUTlqUwqBpoePTziY8A # এনকোড-ডিকোড ইন্টারফেস
+eBVl3KnWDIHB3H-QY2H_2A `QType` `A`, `AAAA` বা `TXT` প্রকাশ করে। `encode_query` কলারের ১২৩২ বাইটের অ্যারেতে EDNS0 OPTসহ একটি রিকার্সিভ কয়েরি লেখে এবং লেনথ রিটার্ন করে; `decode_reply` ট্রানজ্যাকশন আইডি, রেসপন্স বিট আর কমপ্রেসড পন্টার যাচাই করে, ট্রাঙ্কেশন ফ্ল্যাগ, মিনিমাল TTL আর ঠিকানা রেকর্ড বের করে। `decode_txt_li` একই প্যাকেটের TXT রেকর্ড পার্স করে।
+HgHQ63VSLB79M_FGkrs0mQ # কনফিগারেশন ইন্টারফেস
+0JHBAROI6amjt6tpVwOmjQ `DnsCfg` নেম সার্ভার লিস্ট, হোস্ট টেবিল, সিঙ্গেল টাইমআউট আর রিট্রাই রাউন্ড সংখ্যা সেভ করে। ডিফল্ট টাইমআউট ২৫০ মিলিসেকেন্ড, দুই রাউন্ড রিট্রাই। `with_host_map` যেকোনো মান গ্রহণ করে যা `AddrList`-এ কনভার্ট করা যায়, `HashMap<String, Vec<IpAddr>>` আর `parse_host_file`-এর ফলাফল সরাসরি পাস করা যায়।
+s9t-WuCQDGl05FTm7MfEoA `parse_resolv_conf` এবং `parse_host_file` বিশুদ্ধ টেক্সট পার্সিং ফাংশন, ফাইল সিস্টেম অ্যাক্সেস করে না। `load_system_cfg` প্ল্যাটফর্ম ফাইল পড়ে এবং কনফিগারেশনে পূরণ করে; ফাইল না থাকলে লুপব্যাক সার্ভার ও খালি হোস্ট টেবিল অপরিবর্তিত থাকে।
+bKlF-nJQacu9eGn5OKpMQg # ক্যাশ ইন্টারফেস
+NOuA33gw5LGXBrQRaOJWLw `DnsCache<C = SystemClock>` `QueryKey` কী হিসেবে ঠিকানার তালিকা সংরক্ষণ করে। `new` সিস্টেম ক্লক ব্যবহার করে, `with_clock` কাস্টম ক্লক গ্রহণ করে; দুটোই কোর কনটেক্সটে প্রবেশ করলে `enable_reclaim` কল করে 1 Hz রিক্লেইম হুক নথিভুক্ত করে। হুকটি `hio_exec::WeakReclaim`-এর মাধ্যমে weak reference ধারণ করে, ক্যাশের জীবনকাল বাড়ায় না, `Drop`-এর সময় আনরেজিস্টার্ড হয়। `insert` সেকেন্ড-স্তরের TTL দিয়ে লেখে, `get` পড়ে এবং LRU ক্রম রিফ্রেশ করে, `evict_expired` তৎক্ষণাৎ মেয়াদোত্তীর্ণ এন্ট্রি পরিষ্কার করে; `now_ns`, `len` ও `is_empty` পর্যবেক্ষণের জন্য ব্যবহৃত হয়।
+62uzpvRwo3duyLy2LP5dcA # রেস ইন্টারফেস
+J3zI6yRh8IlhpOFz0PK5wQ `interleave_addr_li` IPv6, IPv4 ধারাবাহিকভাবে টার্গেট ঠিকানা তালিকা তৈরি করে।
+6pCsEiQ0lETkr7SQeFKPuA `race_resolve` দুই ফ্যামিলির ঠিকানা সমান্তরালে রিজলভ করে। `A` আগে পেলে `AAAA`-কে ৫০ মিলিসেকেন্ডের ক্যাচ-আপ সময়; `AAAA` আগে পেলে `A` চালিয়ে যাওয়া হয়, IPv4 ফলব্যাক লিস্ট ধরে রাখা হয়।
+NN1wFPcKbFpea7v2izb6bA `race_connect` নির্ধারিত ব্যবধানে একে একে সংযোগ চেষ্টা শুরু করে, প্রথম সফল ফলাফল ফেরত এলে বাকি সব টাস্ক বাতিল হয়।
+RahPtN1ms0unCWvmFIfx_w `connect_happy_with` `tcp` ফিচার চালু থাকলে উপলব্ধ, যা রেজোলিউশন, ঠিকানা আন্তর্ভুক্তি ও সংযোগ-রেসিংকে একটি কলে একত্রিত করে; কলার `dial` প্রদান করেন এবং জয়ী সংযোগ ও পিয়ার ঠিকানা ফেরত দেওয়া হয়। `connect_happy` এর builtin TCP সংস্করণ, যা সরাসরি `D::Sock` ফেরত দেয়।
+GNakZMKWONZNsIWmoFjxLQ # পারফরম্যান্স মূল্যায়ন বিবরণ
+CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }

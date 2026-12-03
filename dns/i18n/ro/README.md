@@ -4,6 +4,8 @@ Stratul de rezolvare DNS din hio. Efectuează interogări de nume de gazdă înt
 
 Mesajele de interogare sunt scrise într-un buffer de stivă fix, iar răspunsurile sunt analizate direct pe mesajul original; rezultatele de analiză sunt stocate în memoria cache internă a nucleului în funcție de TTL, iar interogările concurente cu același nume trimit doar un singur mesaj de rețea. Domeniile dual-stack sunt rezolvate în paralel pentru `A` și `AAAA` conform RFC 8305, iar conectarea se face prin cursă cu liste de adrese intercalate.
 
+Implicit se folosește doar UDP. După activarea caracteristicii `tcp` se adaugă `resolve_auto`, `connect_happy` și `connect_happy_with`; răspunsurile trunchiate sunt comutate automat către interogări TCP.
+
 ## Evaluarea performanței
 
 ${ ./bench.md }
@@ -203,7 +205,9 @@ Returnează `ResolveFuture`: la o potrivire din lista de gazde cu o singură adr
 
 `connect_happy` rezolvă de asemenea adresele dual-stack prin `Resolver::resolve_auto`, astfel încât un răspuns UDP trunchiat va fi completat prin TCP înainte de a intra în cursa de conectare.
 
-`Resolver::new` utilizează ceasul de sistem și cache-ul implicit; `Resolver::with_cache` acceptă un cache personalizat, util pentru teste sau pentru partajarea unor rezultate existente.
+`connect_happy_with` este forma generică a aceluiași flux: în plus față de rezolvatorul de nume, domeniul și portul, primește și `dial: FnMut(SocketAddr) -> Future<Output = IoResult<Conn>>`, lăsând apelantului să decidă modul de stabilire a conexiunii; câștigătorul este returnat împreună cu adresa sa. `connect_happy` este doar `dial`-ul integrat care deschide și preia fluxul TCP prin `NetCore`.
+
+Ceasul lui `Resolver<D, C = SystemClock>` poate fi înlocuit. `Resolver::new` folosește ceasul sistem și memoria cache implicită; `Resolver::with_cache` acceptă un `Rc<DnsCache<C>>` cu ceas personalizat, util pentru testare sau pentru partajarea rezultatelor existente; `core`, `cfg` și `cache` împrumută respectiv nucleul de rețea, configurația și memoria cache.
 
 ## Interfața de codare-decodificare
 
@@ -217,7 +221,7 @@ Returnează `ResolveFuture`: la o potrivire din lista de gazde cu o singură adr
 
 ## Interfața de memorare
 
-`DnsCache` stochează listele de adrese cu `QueryKey` ca cheie. `insert` scrie cu TTL la nivel de secundă, `get` citește și actualizează ordinea LRU, `evict_expired` elimină imediat intrările expirate. La crearea cache-ului, dacă se află deja în contextul nucleului, se înregistrează automat un cârlig de recuperare la 1 Hz.
+`DnsCache<C = SystemClock>` stochează liste de adrese cu chei de tip `QueryKey`. `new` folosește ceasul sistem, iar `with_clock` acceptă un ceas personalizat; ambele apelează `enable_reclaim` pentru a înregistra un hook de reclaimare la 1 Hz atunci când se află deja într-un context de nucleu. Hook-ul deține o referință slabă prin `hio_exec::WeakReclaim`, nu prelungește durata de viață a memoriei cache și este deregistrat la `Drop`. `insert` scrie cu un TTL la nivel de secunde, `get` citește și actualizează ordinea LRU, `evict_expired` curăță imediat intrările expirate; `now_ns`, `len` și `is_empty` servesc la monitorizare.
 
 ## Interfața de cursă
 
@@ -227,7 +231,7 @@ Returnează `ResolveFuture`: la o potrivire din lista de gazde cu o singură adr
 
 `race_connect` lansează încercările de conectare una câte una, la intervalele date; după ce primul rezultat reușit este returnat, se anulează restul task-urilor.
 
-`connect_happy` este disponibil când feature-ul `tcp` este activat; combină rezolvarea, intercalarea adreselor și cursa de conectare într-o singură apelare, returnând fluxul câștigător și adresa partenerului.
+`connect_happy_with` este disponibil la activarea caracteristicii `tcp`, combinând rezolvarea, intercalarea adreselor și concurarea conexiunilor într-o singură apelare; apelantului i se furnizează `dial`, iar rezultatul este conexiunea câștigătoare împreună cu adresa partenerului. `connect_happy` este versiunea TCP integrată a acesteia, returnând direct `D::Sock`.
 
 ## Detaliile evaluării performanței
 
