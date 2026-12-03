@@ -116,6 +116,24 @@ impl TlsAcceptor {
     stream.offload()?;
     Ok(stream)
   }
+
+  /// Runs a server handshake over `io` and returns any client SNI hostname.
+  ///
+  /// The hostname is captured during the handshake and survives kernel TLS
+  /// offload without adding per-connection state to [`TlsStream`].
+  ///
+  /// # Errors
+  ///
+  /// Returns any rustls or transport failure during the handshake, and
+  /// [`TlsError::HandshakeIncomplete`] when the peer closes before keys exist.
+  pub async fn accept_with_sni<S: TlsIo>(&self, io: S) -> Result<(TlsStream<S>, Option<Box<str>>)> {
+    let conn = UnbufferedServerConnection::new(self.share())?;
+    let extract = self.cfg.enable_secret_extraction;
+    let mut stream = TlsStream::new(io, Rc::clone(&self.pool), UserConn::Server(conn), extract);
+    let sni = stream.handshake_with_sni().await?;
+    stream.offload()?;
+    Ok((stream, sni))
+  }
 }
 
 impl Clone for TlsAcceptor {

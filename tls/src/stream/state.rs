@@ -91,6 +91,17 @@ impl TlsCore {
     }
   }
 
+  /// Last `cnt` ciphertext bytes just committed to the receive window.
+  #[inline]
+  pub(super) fn rx_tail(&self, cnt: usize) -> Option<&[u8]> {
+    let Some(TlsMode::User(user)) = self.state.as_ref() else {
+      return None;
+    };
+    let buf = user.rx_buf.as_ref()?;
+    let start = user.rx_len.checked_sub(cnt)?;
+    buf.as_slice().get(start..user.rx_len)
+  }
+
   /// Copies parked plaintext into a contiguous destination.
   pub(super) fn copy_plain_into(&mut self, dst: &mut [MaybeUninit<u8>]) -> usize {
     match self.state.as_mut() {
