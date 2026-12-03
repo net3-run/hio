@@ -73,7 +73,12 @@ impl IdlePollDriver for MockDriver {
   }
 
   #[inline]
-  fn idle_try_recv<T>(&self, set: &mut Self::IdleSet<T>, key: IdleKey, _buf: &mut [u8]) -> IoResult<usize> {
+  fn idle_try_recv<T>(
+    &self,
+    set: &mut Self::IdleSet<T>,
+    key: IdleKey,
+    _buf: &mut [u8],
+  ) -> IoResult<usize> {
     if set.slab.get(key.0).is_none() {
       return Err(IoError::closed());
     }
@@ -83,7 +88,12 @@ impl IdlePollDriver for MockDriver {
   }
 
   #[inline]
-  fn idle_try_send<T>(&self, set: &mut Self::IdleSet<T>, key: IdleKey, _buf: &[u8]) -> IoResult<usize> {
+  fn idle_try_send<T>(
+    &self,
+    set: &mut Self::IdleSet<T>,
+    key: IdleKey,
+    _buf: &[u8],
+  ) -> IoResult<usize> {
     if set.slab.get(key.0).is_none() {
       return Err(IoError::closed());
     }

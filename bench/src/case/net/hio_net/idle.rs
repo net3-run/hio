@@ -62,7 +62,10 @@ impl SyncCase for IdleWake64 {
         client.set_nodelay(true).expect("client nodelay");
         let (srv, _) = listener.accept().await.expect("accept idle srv");
         srv.set_nodelay(true).expect("srv nodelay");
-        let _key = set.park(srv).map_err(|(_, err)| err).expect("park idle srv");
+        let _key = set
+          .park(srv)
+          .map_err(|(_, err)| err)
+          .expect("park idle srv");
         client_li.push(client);
       }
       (client_li, set)
@@ -112,9 +115,8 @@ impl SyncCase for IdleWake64 {
             let mut rem = MSG;
             if rem > 0 {
               match sock.read_exact(sbuf).await {
-                (Ok(n), back) => {
+                (Ok(_), back) => {
                   sbuf = back;
-                  let _ = n;
                   rem = 0;
                 }
                 (Err(err), back) if err.kind() == ErrorKind::WouldBlock => {
@@ -127,7 +129,10 @@ impl SyncCase for IdleWake64 {
             let (res, back) = sock.write_all(sbuf).await;
             res.expect("idle srv write");
             sbuf = back;
-            let _ = set.park(sock).map_err(|(_, err)| err).expect("repark handle");
+            let _ = set
+              .park(sock)
+              .map_err(|(_, err)| err)
+              .expect("repark handle");
             done += 1;
           }
         }

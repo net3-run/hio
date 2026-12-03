@@ -96,21 +96,27 @@ pub trait IdlePollDriver: TcpDriver {
   fn idle_get_mut<T>(set: &mut Self::IdleSet<T>, key: IdleKey) -> Option<&mut T>;
 
   /// Issues one non-blocking read on parked `key`, or reports `WouldBlock`.
-  fn idle_try_recv<T>(&self, set: &mut Self::IdleSet<T>, key: IdleKey, buf: &mut [u8]) -> IoResult<usize>;
+  fn idle_try_recv<T>(
+    &self,
+    set: &mut Self::IdleSet<T>,
+    key: IdleKey,
+    buf: &mut [u8],
+  ) -> IoResult<usize>;
 
   /// Issues one non-blocking write on parked `key`, or reports `WouldBlock`.
-  fn idle_try_send<T>(&self, set: &mut Self::IdleSet<T>, key: IdleKey, buf: &[u8]) -> IoResult<usize>;
+  fn idle_try_send<T>(
+    &self,
+    set: &mut Self::IdleSet<T>,
+    key: IdleKey,
+    buf: &[u8],
+  ) -> IoResult<usize>;
 
   /// Re-arms one-shot readiness on parked `key` after inline handling.
   fn idle_rearm<T>(&self, set: &mut Self::IdleSet<T>, key: IdleKey) -> IoResult<()>;
 
   /// Removes `key` from `set` and returns a driver socket ready for full async I/O
   /// alongside its caller metadata `T`.
-  fn idle_unpark<T>(
-    &self,
-    set: &mut Self::IdleSet<T>,
-    key: IdleKey,
-  ) -> IoResult<(Self::Sock, T)>;
+  fn idle_unpark<T>(&self, set: &mut Self::IdleSet<T>, key: IdleKey) -> IoResult<(Self::Sock, T)>;
 
   /// Closes `key` and releases its descriptor and metadata without re-adopting it.
   fn idle_close<T>(&self, set: &mut Self::IdleSet<T>, key: IdleKey) -> Option<T>;
@@ -195,11 +201,7 @@ impl<D: IdlePollDriver, T> IdleTcpSet<D, T> {
   /// # Errors
   ///
   /// Returns `(stream, err)` on buffered read windows or backend failures.
-  pub fn park_with(
-    &mut self,
-    stream: TcpStream<D>,
-    meta: T,
-  ) -> IdleParkResult<TcpStream<D>> {
+  pub fn park_with(&mut self, stream: TcpStream<D>, meta: T) -> IdleParkResult<TcpStream<D>> {
     let (core, sock) = match stream.into_raw_sock() {
       Ok((core, sock)) => (core, sock),
       Err(stream) => return Err((stream, IoError::new(ErrorKind::WouldBlock))),

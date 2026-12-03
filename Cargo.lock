@@ -941,6 +941,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "hio_bench_mem"
+version = "0.1.0"
+dependencies = [
+ "hio",
+ "hio_trait",
+ "libc",
+ "tokio",
+ "windows-sys 0.101.0",
+]
+
+[[package]]
 name = "hio_buf"
 version = "0.1.8"
 dependencies = [

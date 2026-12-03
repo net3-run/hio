@@ -34,7 +34,7 @@ use std::{
   net::SocketAddr,
   os::windows::io::{FromRawSocket, OwnedSocket, RawSocket},
   ptr,
-  rc::Rc,
+  rc::{Rc, Weak},
   task::{Context, Poll},
 };
 

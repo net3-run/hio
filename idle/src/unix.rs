@@ -71,7 +71,10 @@ pub(crate) trait UnixPoller: Sized {
   fn rearm(&mut self, set_fd: RawFd, fd: RawFd, key: u64) -> IoResult<bool>;
 
   /// Cancels any unsubmitted queued `rearm` entry for `fd`.
-  fn cancel_queued(&mut self, fd: RawFd);
+  ///
+  /// Returns `true` when an unsubmitted queued change was removed so the
+  /// kernel registration does not need an explicit delete syscall.
+  fn cancel_queued(&mut self, fd: RawFd) -> bool;
 
   /// Removes `fd` from the kernel poller when re-adopting it back to the main loop.
   fn unregister(&mut self, set_fd: RawFd, fd: RawFd);
@@ -150,11 +153,7 @@ pub(crate) fn park_unix<S: AsRawFd, P: UnixPoller, T>(
   if set_fd < 0 || raw_fd < 0 {
     return Err(((sock, user), IoError::closed()));
   }
-  let UnixIdleSet {
-    slot_slab,
-    ops,
-    ..
-  } = set;
+  let UnixIdleSet { slot_slab, ops, .. } = set;
   let meta = match domain {
     Domain::V6 => BIT_V6,
     Domain::V4 => 0,
@@ -164,9 +163,7 @@ pub(crate) fn park_unix<S: AsRawFd, P: UnixPoller, T>(
   let mut detach_opt = Some(detach);
   match slot_slab.try_insert_with(|key| {
     let raw_key = key.to_u64();
-    if let Err(err) = ops.register(set_fd, raw_fd, raw_key) {
-      return Err(err);
-    }
+    ops.register(set_fd, raw_fd, raw_key)?;
     let Some(sock) = sock_opt.take() else {
       unreachable!("sock_opt was initialized above");
     };
@@ -178,7 +175,11 @@ pub(crate) fn park_unix<S: AsRawFd, P: UnixPoller, T>(
         let Some(val) = user_opt.take() else {
           unreachable!("user_opt was initialized above");
         };
-        Ok(ParkedUnix { fd, meta, user: val })
+        Ok(ParkedUnix {
+          fd,
+          meta,
+          user: val,
+        })
       }
       Err((back, err)) => {
         ops.unregister(set_fd, raw_fd);
@@ -295,7 +296,9 @@ pub(crate) fn unpark_unix<S: AsRawFd, P: UnixPoller, T>(
   let domain = parked.domain();
   let raw_fd = parked.fd.as_raw_fd();
   if (parked.meta & BIT_REARM_QUEUED) != 0 {
-    set.ops.cancel_queued(raw_fd);
+    if !set.ops.cancel_queued(raw_fd) {
+      set.ops.unregister(set.poller.as_raw_fd(), raw_fd);
+    }
   } else if !(P::AUTO_DEL_ON_FIRE && (parked.meta & BIT_FIRED) != 0) {
     set.ops.unregister(set.poller.as_raw_fd(), raw_fd);
   }
@@ -310,7 +313,7 @@ pub(crate) fn close_unix<S: AsRawFd, P: UnixPoller, T>(
 ) -> Option<T> {
   let parked = set.slot_slab.remove(key.0)?;
   if (parked.meta & BIT_REARM_QUEUED) != 0 {
-    set.ops.cancel_queued(parked.fd.as_raw_fd());
+    let _ = set.ops.cancel_queued(parked.fd.as_raw_fd());
   }
   Some(parked.user)
 }
@@ -324,11 +327,7 @@ fn drain_live<S: AsRawFd, P: UnixPoller, T>(
   if set_fd < 0 {
     return Err(IoError::closed());
   }
-  let UnixIdleSet {
-    slot_slab,
-    ops,
-    ..
-  } = set;
+  let UnixIdleSet { slot_slab, ops, .. } = set;
   let mut emitted = 0usize;
   while emitted < out.len() {
     let want = (out.len() - emitted).min(DRAIN_BATCH_CAP);

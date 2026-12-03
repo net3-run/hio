@@ -159,19 +159,31 @@ fn drop_and_try_insert_with_are_leak_and_rollback_safe() {
       .try_insert_with::<()>(|_k| Ok(Counted::new(&live)))
       .expect("insert ok");
     assert_eq!(live.get(), 1);
-    assert!(slab.try_insert_with::<&'static str>(|_| Err("boom")).is_err());
+    assert!(
+      slab
+        .try_insert_with::<&'static str>(|_| Err("boom"))
+        .is_err()
+    );
     assert_eq!(slab.len(), 1);
     assert_eq!(live.get(), 1);
 
     let k2 = slab.insert(Counted::new(&live));
-    assert_eq!(k2.index(), k1.index() + 1, "rollback left the next slot untouched");
+    assert_eq!(
+      k2.index(),
+      k1.index() + 1,
+      "rollback left the next slot untouched"
+    );
     assert_eq!(live.get(), 2);
 
     drop(slab.remove(k1));
     assert_eq!(live.get(), 1);
   }
   assert_eq!(live.get(), 0, "Page::drop must drop remaining live slots");
-  assert_eq!(size_of::<Option<u64>>(), 16, "sanity: Option<u64> adds discriminant");
+  assert_eq!(
+    size_of::<Option<u64>>(),
+    16,
+    "sanity: Option<u64> adds discriminant"
+  );
 }
 
 #[test]
@@ -195,5 +207,9 @@ fn reclaim_idle_with_and_hole_reuse() {
     reuse_key_li.push(slab.insert(idx));
   }
   assert_eq!(slab.page_cnt(), 4);
-  assert!(reuse_key_li.iter().any(|k| (k.index() as usize / PAGE_SLOT_CNT) == 1));
+  assert!(
+    reuse_key_li
+      .iter()
+      .any(|k| (k.index() as usize / PAGE_SLOT_CNT) == 1)
+  );
 }

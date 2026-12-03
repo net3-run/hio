@@ -182,7 +182,9 @@ unsafe fn release_wake_page(page_ptr: *const WakePage) {
 #[inline]
 fn decode_slot_ptr(ptr: *const ()) -> (*const WakePage, usize) {
   let local_idx = (ptr.addr() & WAKE_PAGE_MASK) / size_of::<Cell<u32>>();
-  let page_ptr = ptr.map_addr(|addr| addr & !WAKE_PAGE_MASK).cast::<WakePage>();
+  let page_ptr = ptr
+    .map_addr(|addr| addr & !WAKE_PAGE_MASK)
+    .cast::<WakePage>();
   (page_ptr, local_idx)
 }
 
@@ -284,8 +286,8 @@ impl<T> WinIdleSet<T> {
       self.wake_page_li.resize_with(page_idx + 1, || None);
     }
     let owner = Rc::downgrade(&self.wake);
-    let page = self.wake_page_li[page_idx]
-      .get_or_insert_with(|| WakePageHandle::new(page_idx, owner));
+    let page =
+      self.wake_page_li[page_idx].get_or_insert_with(|| WakePageHandle::new(page_idx, owner));
     page.make_waker(local_idx, key.r#gen())
   }
 
@@ -407,7 +409,12 @@ impl IdlePollDriver for WinDriver {
   }
 
   #[inline]
-  fn idle_try_recv<T>(&self, set: &mut Self::IdleSet<T>, key: IdleKey, buf: &mut [u8]) -> IoResult<usize> {
+  fn idle_try_recv<T>(
+    &self,
+    set: &mut Self::IdleSet<T>,
+    key: IdleKey,
+    buf: &mut [u8],
+  ) -> IoResult<usize> {
     let Some(entry) = set.slab.get(key.0) else {
       return Err(IoError::closed());
     };
@@ -415,7 +422,12 @@ impl IdlePollDriver for WinDriver {
   }
 
   #[inline]
-  fn idle_try_send<T>(&self, set: &mut Self::IdleSet<T>, key: IdleKey, buf: &[u8]) -> IoResult<usize> {
+  fn idle_try_send<T>(
+    &self,
+    set: &mut Self::IdleSet<T>,
+    key: IdleKey,
+    buf: &[u8],
+  ) -> IoResult<usize> {
     let Some(entry) = set.slab.get(key.0) else {
       return Err(IoError::closed());
     };
@@ -426,7 +438,7 @@ impl IdlePollDriver for WinDriver {
     let Some(entry) = set.slab.get(key.0) else {
       return Err(IoError::closed());
     };
-    if (entry.state & BIT_HAS_PROBE) != 0 {
+    if (entry.state & (BIT_HAS_PROBE | BIT_READY)) != 0 {
       return Ok(());
     }
     let arm = self.arm_zero_recv(&entry.sock)?;
@@ -488,7 +500,8 @@ impl IdlePollDriver for WinDriver {
       wake_page_li.pop();
     }
     if (wake_page_li.is_empty() && wake_page_li.capacity() > 0)
-      || (wake_page_li.capacity() > PAGE_SLOT_CNT && wake_page_li.len() * 4 <= wake_page_li.capacity())
+      || (wake_page_li.capacity() > PAGE_SLOT_CNT
+        && wake_page_li.len() * 4 <= wake_page_li.capacity())
     {
       wake_page_li.shrink_to_fit();
     }
@@ -536,9 +549,8 @@ impl IdlePollDriver for WinDriver {
           let probe_key = entry.probe_key;
           entry.state &= !BIT_HAS_PROBE;
           let waker = set.make_slot_waker(key);
-          let entry = match set.slab.get_mut(key) {
-            Some(entry) => entry,
-            None => continue,
+          let Some(entry) = set.slab.get_mut(key) else {
+            continue;
           };
           match drive_arm(self, &entry.sock, ZeroRecvArm::Pending(probe_key), &waker) {
             ProbeStep::Pending(next_key) => {

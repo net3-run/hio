@@ -77,7 +77,9 @@ impl UnixPoller for LinuxPoller {
   }
 
   #[inline]
-  fn cancel_queued(&mut self, _fd: RawFd) {}
+  fn cancel_queued(&mut self, _fd: RawFd) -> bool {
+    false
+  }
 
   #[inline]
   fn unregister(&mut self, set_fd: RawFd, fd: RawFd) {
@@ -164,12 +166,22 @@ impl IdlePollDriver for LinuxDriver {
   }
 
   #[inline]
-  fn idle_try_recv<T>(&self, set: &mut Self::IdleSet<T>, key: IdleKey, buf: &mut [u8]) -> IoResult<usize> {
+  fn idle_try_recv<T>(
+    &self,
+    set: &mut Self::IdleSet<T>,
+    key: IdleKey,
+    buf: &mut [u8],
+  ) -> IoResult<usize> {
     try_recv_unix(&mut set.0, key, buf)
   }
 
   #[inline]
-  fn idle_try_send<T>(&self, set: &mut Self::IdleSet<T>, key: IdleKey, buf: &[u8]) -> IoResult<usize> {
+  fn idle_try_send<T>(
+    &self,
+    set: &mut Self::IdleSet<T>,
+    key: IdleKey,
+    buf: &[u8],
+  ) -> IoResult<usize> {
     try_send_unix(&mut set.0, key, buf)
   }
 

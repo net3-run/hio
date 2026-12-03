@@ -28,10 +28,7 @@ fn main() {
       core.driver().tcp_listen(&sock, 16).expect("listen");
       sock
     };
-    let addr = core
-      .driver()
-      .tcp_local_addr(&listener)
-      .expect("local addr");
+    let addr = core.driver().tcp_local_addr(&listener).expect("local addr");
 
     let mut client = TcpStream::connect(core.clone(), addr)
       .await

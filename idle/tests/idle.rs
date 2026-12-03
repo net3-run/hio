@@ -26,8 +26,8 @@ mod mock_suite {
   use hio_mock::MockDriver;
   use hio_net::Unbound;
   use hio_trait::{
-    AsyncReadManaged, AsyncReadRent, AsyncWriteRent, Domain, ErrorKind, IoError, NetDriver, SockCfg,
-    SockType,
+    AsyncReadManaged, AsyncReadRent, AsyncWriteRent, Domain, ErrorKind, IoError, NetDriver,
+    SockCfg, SockType,
   };
 
   use super::*;
@@ -91,7 +91,7 @@ mod mock_suite {
   fn mock_idle_wait_wakes_under_the_executor() {
     let (driver, _wake) = MockDriver::new(&DriverCfg::new()).expect("mock driver");
     let (mut client, server) = open_pair(&driver);
-    let core = NetCore::new(Rc::clone(driver));
+    let core = NetCore::new(Rc::clone(&driver));
     let mut set = idle_set_with::<MockDriver, u64>(core).expect("idle set");
     let key = set
       .park_with(server, 31)
@@ -156,7 +156,7 @@ mod mock_suite {
   fn mock_peer_close_reports_a_hang_up() {
     let (driver, _wake) = MockDriver::new(&DriverCfg::new()).expect("mock driver");
     let (client, server) = open_pair(&driver);
-    let core = NetCore::new(Rc::clone(driver));
+    let core = NetCore::new(Rc::clone(&driver));
     let mut set = idle_set_with::<MockDriver, u64>(core).expect("idle set");
 
     let key = set
@@ -186,7 +186,7 @@ mod mock_suite {
       assert!(!pending.is_empty(), "the window holds the queued bytes");
     }
 
-    let core = NetCore::new(Rc::clone(driver));
+    let core = NetCore::new(Rc::clone(&driver));
     let mut set = idle_set(core).expect("idle set");
     match set.park(server) {
       Ok(_) => panic!("a buffered window must not be parked"),
@@ -200,7 +200,7 @@ mod mock_suite {
   #[test]
   fn mock_close_and_reclaim_release_endpoints_and_pages() {
     let (driver, _wake) = MockDriver::new(&DriverCfg::new()).expect("mock driver");
-    let core = NetCore::new(Rc::clone(driver));
+    let core = NetCore::new(Rc::clone(&driver));
     let mut set = idle_set(core).expect("idle set");
     let mut client_li = Vec::with_capacity(CONN_CNT);
     let mut key_li = Vec::with_capacity(CONN_CNT);
@@ -238,7 +238,7 @@ mod mock_suite {
   #[test]
   fn mock_empty_output_slice_yields_zero_and_rejects_unconnected() {
     let (driver, _wake) = MockDriver::new(&DriverCfg::new()).expect("mock driver");
-    let core = NetCore::new(Rc::clone(driver));
+    let core = NetCore::new(Rc::clone(&driver));
     let mut set = idle_set(core.clone()).expect("idle set");
 
     let unbound = driver
@@ -247,8 +247,7 @@ mod mock_suite {
     let stray = TcpStream::from_unbound(core, Unbound::from_raw(unbound)).expect("adopt");
     let err = set
       .park(stray)
-      .err()
-      .expect("unconnected stream cannot park")
+      .expect_err("unconnected stream cannot park")
       .1;
     assert_eq!(err.kind(), IoError::closed().kind());
 
@@ -360,7 +359,9 @@ mod real_loop {
     ));
     assert_eq!(set.try_send(key, b"y").expect("inline try_send"), 1);
     let mut reply = [0u8; 1];
-    client.read_exact(&mut reply).expect("client read inline echo");
+    client
+      .read_exact(&mut reply)
+      .expect("client read inline echo");
     assert_eq!(&reply, b"y");
 
     set.rearm(key).expect("inline rearm");
@@ -541,14 +542,8 @@ mod real_loop {
       let (mut client1, server1) = open_std_pair(&core);
       let (_client2, server2) = open_std_pair(&core);
       let mut set = idle_set(core.clone()).expect("idle set");
-      let key1 = set
-        .park(server1)
-        .map_err(|(_, err)| err)
-        .expect("park one");
-      let _key2 = set
-        .park(server2)
-        .map_err(|(_, err)| err)
-        .expect("park two");
+      let key1 = set.park(server1).map_err(|(_, err)| err).expect("park one");
+      let _key2 = set.park(server2).map_err(|(_, err)| err).expect("park two");
 
       let mut server1 = set.unpark(key1).expect("unpark before ready");
       client1.write_all(b"k").expect("write after unpark");

@@ -6,7 +6,6 @@
 
 use std::{
   io,
-  mem::take,
   os::fd::{AsRawFd, FromRawFd, OwnedFd, RawFd},
   ptr,
 };
@@ -15,8 +14,8 @@ use hio_mac::{MacDriver, MacSock, UnboundSock};
 use hio_trait::{Domain, IoError, IoResult, NetDriver, SockType};
 use libc::{
   EINTR, EV_ADD, EV_DELETE, EV_ENABLE, EV_EOF, EV_ERROR, EV_ONESHOT, EV_RECEIPT, EVFILT_READ,
-  F_SETFD, FD_CLOEXEC, KEVENT_FLAG_IMMEDIATE, KEVENT_FLAG_NONE, c_int, fcntl, kevent64,
-  kevent64_s, kqueue, timespec,
+  F_SETFD, FD_CLOEXEC, KEVENT_FLAG_IMMEDIATE, KEVENT_FLAG_NONE, c_int, fcntl, kevent64, kevent64_s,
+  kqueue, timespec,
 };
 
 use crate::{
@@ -62,30 +61,34 @@ pub struct MacPoller {
 }
 
 impl MacPoller {
-  /// Flushes `self.rearm_li` synchronously when the batch reaches `DRAIN_BATCH_CAP`.
+  /// Flushes `self.rearm_li` non-blockingly without pulling pending events off the kqueue.
   fn flush_rearm(&mut self, set_fd: RawFd) -> IoResult<()> {
     if self.rearm_li.is_empty() {
       return Ok(());
     }
-    let changes = take(&mut self.rearm_li);
-    let mut receipts = [ZERO_KEVENT; DRAIN_BATCH_CAP];
-    let want = changes.len().min(DRAIN_BATCH_CAP);
+    let zero = timespec {
+      tv_sec: 0,
+      tv_nsec: 0,
+    };
+    let change_cnt = self.rearm_li.len();
     loop {
-      // SAFETY: `changes` and `receipts` hold valid `kevent64_s` entries for `want` items.
+      // SAFETY: `self.rearm_li` holds `change_cnt` valid changes and `KEVENT_FLAG_IMMEDIATE`
+      // with zero events submits changes synchronously without blocking or consuming ready events.
       let res = unsafe {
         kevent64(
           set_fd,
-          changes.as_ptr(),
-          want as c_int,
-          receipts.as_mut_ptr(),
-          want as c_int,
-          KEVENT_FLAG_NONE,
-          ptr::null(),
+          self.rearm_li.as_ptr(),
+          change_cnt as c_int,
+          ptr::null_mut(),
+          0,
+          KEVENT_FLAG_IMMEDIATE,
+          &raw const zero,
         )
       };
       if res < 0 && io::Error::last_os_error().raw_os_error() == Some(EINTR) {
         continue;
       }
+      self.rearm_li.clear();
       if res < 0 {
         return Err(IoError::from(io::Error::last_os_error()));
       }
@@ -155,17 +158,17 @@ impl UnixPoller for MacPoller {
   fn rearm(&mut self, set_fd: RawFd, fd: RawFd, key: u64) -> IoResult<bool> {
     if self.rearm_li.len() >= DRAIN_BATCH_CAP {
       self.flush_rearm(set_fd)?;
-      self.rearm_li.push(one_shot_kev(fd, key, EV_RECEIPT));
-      return Ok(true);
     }
     self.rearm_li.push(one_shot_kev(fd, key, 0));
     Ok(true)
   }
 
   #[inline]
-  fn cancel_queued(&mut self, fd: RawFd) {
+  fn cancel_queued(&mut self, fd: RawFd) -> bool {
+    let before = self.rearm_li.len();
     let ident = fd as u64;
     self.rearm_li.retain(|kev| kev.ident != ident);
+    self.rearm_li.len() != before
   }
 
   fn unregister(&mut self, set_fd: RawFd, fd: RawFd) {
@@ -303,12 +306,22 @@ impl IdlePollDriver for MacDriver {
   }
 
   #[inline]
-  fn idle_try_recv<T>(&self, set: &mut Self::IdleSet<T>, key: IdleKey, buf: &mut [u8]) -> IoResult<usize> {
+  fn idle_try_recv<T>(
+    &self,
+    set: &mut Self::IdleSet<T>,
+    key: IdleKey,
+    buf: &mut [u8],
+  ) -> IoResult<usize> {
     try_recv_unix(&mut set.0, key, buf)
   }
 
   #[inline]
-  fn idle_try_send<T>(&self, set: &mut Self::IdleSet<T>, key: IdleKey, buf: &[u8]) -> IoResult<usize> {
+  fn idle_try_send<T>(
+    &self,
+    set: &mut Self::IdleSet<T>,
+    key: IdleKey,
+    buf: &[u8],
+  ) -> IoResult<usize> {
     try_send_unix(&mut set.0, key, buf)
   }
 
