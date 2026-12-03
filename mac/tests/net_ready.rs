@@ -407,6 +407,7 @@ fn early_close_purges_staged_registration() {
 fn residual_socket_fails_after_the_loop_is_gone() {
   use hio_reactor::net::{sock_from_std_tcp, wait_read};
 
+  let _guard = process_guard();
   let (driver, _wake) = MacPlatform::new_driver(&DriverCfg::new()).expect("create the loop");
   let listener = TcpListener::bind("127.0.0.1:0").expect("bind the listener");
   let addr = listener.local_addr().expect("read the bound address");
