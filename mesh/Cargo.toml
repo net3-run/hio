@@ -1,5 +1,5 @@
 [package]
-version = "0.1.3"
+version = "0.1.4"
 readme = "README.md"
 name = "hio_mesh"
 description = "Cross-core mesh for hio: lazily allocated SPSC matrix, segmented MPSC inbox, three-state sleep-edge wake, !Send spawn_on and power-of-two socket dispatch"
@@ -38,7 +38,7 @@ features = ["std"]
 
 [dependencies.hio_exec]
 path = "../exec"
-version = "0.1.5"
+version = "0.1.6"
 
 [lints]
 workspace = true

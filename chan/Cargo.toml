@@ -1,5 +1,5 @@
 [package]
-version = "0.1.7"
+version = "0.1.8"
 readme = "README.md"
 name = "hio_chan"
 description = "Hybrid blocking and async lock-free channels with zero-heap wait queues and hio_exec fast wake"
@@ -49,7 +49,7 @@ version = "0.1.8"
 [dependencies.hio_exec]
 path = "../exec"
 optional = true
-version = "0.1.5"
+version = "0.1.6"
 
 [lints]
 workspace = true

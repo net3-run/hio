@@ -25,7 +25,7 @@ workspace = true
 all-features = true
 
 [dependencies.hio_exec]
-version = "0.1.5"
+version = "0.1.6"
 path = "../exec"
 optional = true
 

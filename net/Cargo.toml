@@ -45,7 +45,7 @@ default-features = false
 
 [dependencies.hio_exec]
 path = "../exec"
-version = "0.1.5"
+version = "0.1.6"
 default-features = false
 
 [dev-dependencies.hio_mock]

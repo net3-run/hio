@@ -109,7 +109,7 @@ version = "0.1.9"
 path = "../buf"
 
 [dependencies.hio_chan]
-version = "0.1.7"
+version = "0.1.8"
 path = "../chan"
 optional = true
 features = ["rt"]
@@ -120,11 +120,11 @@ path = "../dns"
 optional = true
 
 [dependencies.hio_exec]
-version = "0.1.5"
+version = "0.1.6"
 path = "../exec"
 
 [dependencies.hio_fs]
-version = "0.1.5"
+version = "0.1.6"
 path = "../fs"
 
 [dependencies.hio_idle]

@@ -56,7 +56,7 @@ optional = true
 
 [dependencies.hio_fs]
 path = "../fs"
-version = "0.1.5"
+version = "0.1.6"
 
 [dependencies.hio_trait]
 path = "../trait"
@@ -69,7 +69,7 @@ version = "0.1.9"
 
 [dependencies.hio_exec]
 path = "../exec"
-version = "0.1.5"
+version = "0.1.6"
 
 [dependencies.hio_net]
 path = "../net"
