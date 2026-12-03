@@ -60,7 +60,8 @@ members = [
   "ctrl_c",
 
   # Cross-runtime benchmark suite of the components above.
-  "bench"
+  "bench",
+  "bench_mem"
 ]
 
 # Members carry their own `version`: each crate is released and bumped on its

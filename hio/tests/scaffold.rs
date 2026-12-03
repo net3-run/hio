@@ -8,7 +8,7 @@
 use hio_trait::{assert_align, assert_size};
 
 /// Workspace member directories fixed by the scaffold, in layer order.
-const MEMBER_LI: [&str; 32] = [
+const MEMBER_LI: [&str; 33] = [
   "trait",
   "slab",
   "buf",
@@ -41,6 +41,7 @@ const MEMBER_LI: [&str; 32] = [
   "macro",
   "hio",
   "bench",
+  "bench_mem",
 ];
 
 /// Root manifest declaring the workspace member list.
