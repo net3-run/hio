@@ -47,7 +47,7 @@ struct WakeState {
   /// FIFO queue of slot keys signaled by IOCP harvest.
   ready_queue: VecDeque<SlabKey>,
   /// Per-slot bitset preventing duplicate pushes of the same `index` into `ready_queue`.
-  queued_bits: Vec<u64>,
+  queued_bit_li: Vec<u64>,
   /// Active `idle_wait` task waker parked while `ready_queue` was empty.
   waiter: Option<Waker>,
 }
@@ -57,7 +57,7 @@ impl WakeState {
   fn new() -> Self {
     Self {
       ready_queue: VecDeque::new(),
-      queued_bits: Vec::new(),
+      queued_bit_li: Vec::new(),
       waiter: None,
     }
   }
@@ -66,15 +66,15 @@ impl WakeState {
   #[inline]
   fn test_and_set_queued(&mut self, index: usize) -> bool {
     let word_idx = index / 64;
-    if self.queued_bits.len() <= word_idx {
-      self.queued_bits.resize(word_idx + 1, 0);
+    if self.queued_bit_li.len() <= word_idx {
+      self.queued_bit_li.resize(word_idx + 1, 0);
     }
     let bit = 1u64 << (index % 64);
-    let prev = self.queued_bits[word_idx];
+    let prev = self.queued_bit_li[word_idx];
     if (prev & bit) != 0 {
       return false;
     }
-    self.queued_bits[word_idx] = prev | bit;
+    self.queued_bit_li[word_idx] = prev | bit;
     true
   }
 
@@ -82,7 +82,7 @@ impl WakeState {
   #[inline]
   fn clear_queued(&mut self, index: usize) {
     let word_idx = index / 64;
-    if let Some(word) = self.queued_bits.get_mut(word_idx) {
+    if let Some(word) = self.queued_bit_li.get_mut(word_idx) {
       *word &= !(1u64 << (index % 64));
     }
   }
@@ -469,6 +469,7 @@ impl IdlePollDriver for WinDriver {
     let Some(parked) = set.slab.remove(key.0) else {
       return Err(IoError::closed());
     };
+    set.wake.borrow_mut().clear_queued(key.index() as usize);
     if (parked.state & BIT_HAS_PROBE) != 0 {
       set.owner.cancel(&parked.sock, parked.probe_key);
     }
@@ -478,6 +479,7 @@ impl IdlePollDriver for WinDriver {
   fn idle_close<T>(&self, set: &mut Self::IdleSet<T>, key: IdleKey) -> Option<T> {
     set.clear_slot_waker(key.0);
     let parked = set.slab.remove(key.0)?;
+    set.wake.borrow_mut().clear_queued(key.index() as usize);
     if (parked.state & BIT_HAS_PROBE) != 0 {
       set.owner.cancel(&parked.sock, parked.probe_key);
     }
@@ -510,10 +512,10 @@ impl IdlePollDriver for WinDriver {
       wake_inner.ready_queue.shrink_to_fit();
     }
     let keep_words = slab.capacity().div_ceil(PAGE_SLOT_CNT);
-    if wake_inner.queued_bits.len() > keep_words {
-      wake_inner.queued_bits.truncate(keep_words);
-      if wake_inner.queued_bits.capacity() > PAGE_SLOT_CNT {
-        wake_inner.queued_bits.shrink_to_fit();
+    if wake_inner.queued_bit_li.len() > keep_words {
+      wake_inner.queued_bit_li.truncate(keep_words);
+      if wake_inner.queued_bit_li.capacity() > PAGE_SLOT_CNT {
+        wake_inner.queued_bit_li.shrink_to_fit();
       }
     }
     freed
@@ -530,17 +532,15 @@ impl IdlePollDriver for WinDriver {
     poll_fn(|cx| {
       let mut cnt = 0usize;
       while cnt < out.len() {
-        let key = {
-          let mut wake = set.wake.borrow_mut();
-          let Some(key) = wake.ready_queue.pop_front() else {
-            break;
-          };
-          wake.clear_queued(key.index() as usize);
-          key
+        let Some(key) = set.wake.borrow_mut().ready_queue.pop_front() else {
+          break;
         };
         let Some(entry) = set.slab.get_mut(key) else {
+          // Stale queued entry from a removed slot: skip without clearing any
+          // bit that a newer generation in this slot may already own.
           continue;
         };
+        set.wake.borrow_mut().clear_queued(key.index() as usize);
         let ready = if (entry.state & BIT_READY) != 0 {
           let hup = (entry.state & BIT_HUP) != 0;
           entry.state &= !(BIT_READY | BIT_HUP);

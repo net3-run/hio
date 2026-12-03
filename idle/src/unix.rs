@@ -101,17 +101,17 @@ pub(crate) struct UnixIdleSet<S, P, T> {
   /// Nested poller fd adopted as a driver socket so `tcp_readable` awaits it.
   poller: S,
   /// Backend-specific poller state (ZST on Linux, queued batch changes on macOS).
-  ops: P,
+  poller_state: P,
 }
 
 impl<S, P: UnixPoller, T> UnixIdleSet<S, P, T> {
   /// Creates a batch set around an already-adopted poller socket.
   #[inline]
-  pub(crate) fn new(poller: S, ops: P) -> Self {
+  pub(crate) fn new(poller: S, poller_state: P) -> Self {
     Self {
       slot_slab: PagedGenSlab::new(),
       poller,
-      ops,
+      poller_state,
     }
   }
 
@@ -153,7 +153,11 @@ pub(crate) fn park_unix<S: AsRawFd, P: UnixPoller, T>(
   if set_fd < 0 || raw_fd < 0 {
     return Err(((sock, user), IoError::closed()));
   }
-  let UnixIdleSet { slot_slab, ops, .. } = set;
+  let UnixIdleSet {
+    slot_slab,
+    poller_state,
+    ..
+  } = set;
   let meta = match domain {
     Domain::V6 => BIT_V6,
     Domain::V4 => 0,
@@ -163,7 +167,7 @@ pub(crate) fn park_unix<S: AsRawFd, P: UnixPoller, T>(
   let mut detach_opt = Some(detach);
   match slot_slab.try_insert_with(|key| {
     let raw_key = key.to_u64();
-    ops.register(set_fd, raw_fd, raw_key)?;
+    poller_state.register(set_fd, raw_fd, raw_key)?;
     let Some(sock) = sock_opt.take() else {
       unreachable!("sock_opt was initialized above");
     };
@@ -182,7 +186,7 @@ pub(crate) fn park_unix<S: AsRawFd, P: UnixPoller, T>(
         })
       }
       Err((back, err)) => {
-        ops.unregister(set_fd, raw_fd);
+        poller_state.unregister(set_fd, raw_fd);
         sock_opt = Some(back);
         Err(err)
       }
@@ -274,9 +278,12 @@ pub(crate) fn rearm_unix<S: AsRawFd, P: UnixPoller, T>(
   let Some(entry) = set.slot_slab.get_mut(key.0) else {
     return Err(IoError::closed());
   };
+  if (entry.meta & BIT_REARM_QUEUED) != 0 {
+    return Ok(());
+  }
   let fd = entry.fd.as_raw_fd();
   entry.meta &= !BIT_FIRED;
-  if set.ops.rearm(set_fd, fd, key.to_u64())? {
+  if set.poller_state.rearm(set_fd, fd, key.to_u64())? {
     entry.meta |= BIT_REARM_QUEUED;
   } else {
     entry.meta &= !BIT_REARM_QUEUED;
@@ -296,11 +303,11 @@ pub(crate) fn unpark_unix<S: AsRawFd, P: UnixPoller, T>(
   let domain = parked.domain();
   let raw_fd = parked.fd.as_raw_fd();
   if (parked.meta & BIT_REARM_QUEUED) != 0 {
-    if !set.ops.cancel_queued(raw_fd) {
-      set.ops.unregister(set.poller.as_raw_fd(), raw_fd);
+    if !set.poller_state.cancel_queued(raw_fd) {
+      set.poller_state.unregister(set.poller.as_raw_fd(), raw_fd);
     }
   } else if !(P::AUTO_DEL_ON_FIRE && (parked.meta & BIT_FIRED) != 0) {
-    set.ops.unregister(set.poller.as_raw_fd(), raw_fd);
+    set.poller_state.unregister(set.poller.as_raw_fd(), raw_fd);
   }
   let sock = adopt(parked.fd, domain)?;
   Ok((sock, parked.user))
@@ -313,7 +320,7 @@ pub(crate) fn close_unix<S: AsRawFd, P: UnixPoller, T>(
 ) -> Option<T> {
   let parked = set.slot_slab.remove(key.0)?;
   if (parked.meta & BIT_REARM_QUEUED) != 0 {
-    let _ = set.ops.cancel_queued(parked.fd.as_raw_fd());
+    let _ = set.poller_state.cancel_queued(parked.fd.as_raw_fd());
   }
   Some(parked.user)
 }
@@ -327,11 +334,15 @@ fn drain_live<S: AsRawFd, P: UnixPoller, T>(
   if set_fd < 0 {
     return Err(IoError::closed());
   }
-  let UnixIdleSet { slot_slab, ops, .. } = set;
+  let UnixIdleSet {
+    slot_slab,
+    poller_state,
+    ..
+  } = set;
   let mut emitted = 0usize;
   while emitted < out.len() {
     let want = (out.len() - emitted).min(DRAIN_BATCH_CAP);
-    let raw_cnt = ops.drain_with(set_fd, want, |raw_key, hup| {
+    let raw_cnt = poller_state.drain_with(set_fd, want, |raw_key, hup| {
       let key = SlabKey::from_u64(raw_key);
       if let Some(entry) = slot_slab.get_mut(key) {
         entry.meta = (entry.meta | BIT_FIRED) & !BIT_REARM_QUEUED;
@@ -352,7 +363,7 @@ fn drain_live<S: AsRawFd, P: UnixPoller, T>(
 /// Reclaims completely empty slab pages and trims idle poller scratch buffers.
 #[inline]
 pub(crate) fn reclaim_unix<S, P: UnixPoller, T>(set: &mut UnixIdleSet<S, P, T>) -> usize {
-  set.ops.reclaim();
+  set.poller_state.reclaim();
   set.slot_slab.reclaim_idle()
 }
 

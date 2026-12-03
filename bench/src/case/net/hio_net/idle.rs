@@ -103,32 +103,46 @@ impl SyncCase for IdleWake64 {
             let key = ev.key;
             // Fast path: non-blocking inline read+write without unparking when
             // all `MSG` bytes fit in one syscall pair.
-            if let Ok(read) = set.try_recv(key, &mut sbuf)
-              && read == MSG
-              && matches!(set.try_send(key, &sbuf[..MSG]), Ok(sent) if sent == MSG)
-            {
+            let mut read_cnt = 0usize;
+            while read_cnt < MSG {
+              match set.try_recv(key, &mut sbuf[read_cnt..MSG]) {
+                Ok(0) => panic!("unexpected EOF in idle_wake"),
+                Ok(n) => read_cnt += n,
+                Err(err) if err.kind() == ErrorKind::WouldBlock => break,
+                Err(err) => panic!("idle srv try_recv: {err}"),
+              }
+            }
+            let mut sent_cnt = 0usize;
+            if read_cnt == MSG {
+              while sent_cnt < MSG {
+                match set.try_send(key, &sbuf[sent_cnt..MSG]) {
+                  Ok(0) => panic!("zero send in idle_wake"),
+                  Ok(n) => sent_cnt += n,
+                  Err(err) if err.kind() == ErrorKind::WouldBlock => break,
+                  Err(err) => panic!("idle srv try_send: {err}"),
+                }
+              }
+            }
+            if read_cnt == MSG && sent_cnt == MSG {
               set.rearm(key).expect("rearm idle handle");
               done += 1;
               continue;
             }
             let mut sock = set.unpark(key).expect("unpark handle");
-            let mut rem = MSG;
-            if rem > 0 {
-              match sock.read_exact(sbuf).await {
-                (Ok(_), back) => {
-                  sbuf = back;
-                  rem = 0;
-                }
-                (Err(err), back) if err.kind() == ErrorKind::WouldBlock => {
-                  sbuf = back;
-                }
-                (Err(err), _) => panic!("idle srv read: {err}"),
-              }
+            if read_cnt < MSG {
+              let rem_buf = vec![0_u8; MSG - read_cnt];
+              let (res, back) = sock.read_exact(rem_buf).await;
+              res.expect("idle srv read");
+              sbuf[read_cnt..MSG].copy_from_slice(&back[..MSG - read_cnt]);
             }
-            let _ = rem;
-            let (res, back) = sock.write_all(sbuf).await;
-            res.expect("idle srv write");
-            sbuf = back;
+            if sent_cnt == 0 {
+              let (res, back) = sock.write_all(sbuf).await;
+              res.expect("idle srv write");
+              sbuf = back;
+            } else if sent_cnt < MSG {
+              let (res, _) = sock.write_all(sbuf[sent_cnt..MSG].to_vec()).await;
+              res.expect("idle srv write tail");
+            }
             let _ = set
               .park(sock)
               .map_err(|(_, err)| err)

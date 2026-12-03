@@ -193,7 +193,7 @@ impl<D: IdlePollDriver, T> IdleTcpSet<D, T> {
     D::idle_page_cnt(&self.set)
   }
 
-  /// Parks `stream` alongside `meta`, returning both intact on error.
+  /// Parks `stream` alongside `meta`, returning the untouched stream on error.
   ///
   /// A stream whose managed receive window holds unconsumed bytes is rejected
   /// with [`ErrorKind::WouldBlock`].
@@ -206,7 +206,7 @@ impl<D: IdlePollDriver, T> IdleTcpSet<D, T> {
       Ok((core, sock)) => (core, sock),
       Err(stream) => return Err((stream, IoError::new(ErrorKind::WouldBlock))),
     };
-    match core.driver().idle_park(&mut self.set, sock, meta) {
+    match self.core.driver().idle_park(&mut self.set, sock, meta) {
       Ok(key) => Ok(key),
       Err(((sock, _meta), err)) => Err((TcpStream::from_raw_sock(core, sock), err)),
     }

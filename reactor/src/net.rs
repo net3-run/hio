@@ -160,7 +160,16 @@ impl<H: ReactorHost> Sock<H> {
   /// The kernel interest and the readiness slot are dropped without closing the
   /// descriptor, so another owner may register it again. The handle is consumed
   /// either way; on failure the unchanged handle comes back when already closed.
-  pub fn detach_fd(self) -> Result<OwnedFd, Self> {
+  pub(crate) fn detach_fd(self) -> Result<OwnedFd, Self> {
+    let owner = self.owner.upgrade();
+    let borrowed = if let Some(owner) = owner.as_ref() {
+      match owner.try_borrow_mut() {
+        Ok(inner) => Some(inner),
+        Err(_) => return Err(self),
+      }
+    } else {
+      None
+    };
     let Some(owned) = self.ready.take_fd() else {
       return Err(self);
     };
@@ -168,37 +177,15 @@ impl<H: ReactorHost> Sock<H> {
     self.ready.closed.set(true);
     let key = self.ready.key();
     let registered = self.ready.registered();
-    let mut fd = Some(owned);
-    if let Some(owner) = self.owner.upgrade() {
-      match owner.try_borrow_mut() {
-        Ok(mut inner) => H::detach_sock(&mut inner, key, raw_fd, registered),
-        // A detach from inside a loop callback cannot reach the borrow. The
-        // release is queued, and the caller receives a duplicate so the
-        // descriptor stays open until that queued release runs.
-        Err(_) => {
-          if let Some(original) = fd.take() {
-            match original.try_clone() {
-              Ok(clone) => {
-                H::defer_unregister(&self.owner, key, original);
-                fd = Some(clone);
-              }
-              // The duplicate failed, so the original stays with the caller and
-              // the queued release is skipped to avoid closing it twice.
-              Err(_) => fd = Some(original),
-            }
-          }
-        }
-      }
+    if let Some(mut inner) = borrowed {
+      H::detach_sock(&mut inner, key, raw_fd, registered);
     }
     let mut waker_li = Vec::new();
     self.ready.take_waker(&mut waker_li);
     for waker in waker_li {
       waker.wake();
     }
-    match fd {
-      Some(fd) => Ok(fd),
-      None => Err(self),
-    }
+    Ok(owned)
   }
 
   /// Whether this handle was adopted by `inner`.
