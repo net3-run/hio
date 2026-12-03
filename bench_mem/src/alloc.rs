@@ -16,50 +16,43 @@ static ALLOC: CountingAlloc = CountingAlloc;
   clippy::disallowed_types,
   reason = "global allocator accounting runs before executor state and across OS callbacks"
 )]
-static LIVE_BYTES: AtomicUsize = AtomicUsize::new(0);
+static LIVE_BYTE_CNT: AtomicUsize = AtomicUsize::new(0);
 
 #[expect(
   clippy::disallowed_types,
   reason = "global allocator accounting runs before executor state and across OS callbacks"
 )]
-static PEAK_BYTES: AtomicUsize = AtomicUsize::new(0);
+static PEAK_BYTE_CNT: AtomicUsize = AtomicUsize::new(0);
 
 #[inline]
 fn record_alloc(size: usize) {
-  let prev = LIVE_BYTES.fetch_add(size, Ordering::Relaxed);
+  let prev = LIVE_BYTE_CNT.fetch_add(size, Ordering::Relaxed);
   let next = prev.saturating_add(size);
-  PEAK_BYTES.fetch_max(next, Ordering::Relaxed);
+  PEAK_BYTE_CNT.fetch_max(next, Ordering::Relaxed);
 }
 
 #[inline]
 fn record_dealloc(size: usize) {
-  let mut cur = LIVE_BYTES.load(Ordering::Relaxed);
-  loop {
-    let next = cur.saturating_sub(size);
-    match LIVE_BYTES.compare_exchange_weak(cur, next, Ordering::Relaxed, Ordering::Relaxed) {
-      Ok(_) => break,
-      Err(observed) => cur = observed,
-    }
-  }
+  LIVE_BYTE_CNT.fetch_sub(size, Ordering::Relaxed);
 }
 
 /// Returns current live heap bytes observed by [`CountingAlloc`].
 #[inline]
-pub fn live_bytes() -> u64 {
-  LIVE_BYTES.load(Ordering::SeqCst) as u64
+pub fn live_byte_cnt() -> u64 {
+  LIVE_BYTE_CNT.load(Ordering::SeqCst) as u64
 }
 
 /// Returns peak live heap bytes observed since process start or [`reset_peak`].
 #[inline]
-pub fn peak_bytes() -> u64 {
-  PEAK_BYTES.load(Ordering::SeqCst) as u64
+pub fn peak_byte_cnt() -> u64 {
+  PEAK_BYTE_CNT.load(Ordering::SeqCst) as u64
 }
 
 /// Resets the peak watermark to the current live byte count.
 #[inline]
 pub fn reset_peak() {
-  let live = LIVE_BYTES.load(Ordering::SeqCst);
-  PEAK_BYTES.store(live, Ordering::SeqCst);
+  let live = LIVE_BYTE_CNT.load(Ordering::SeqCst);
+  PEAK_BYTE_CNT.store(live, Ordering::SeqCst);
 }
 
 // SAFETY: All `GlobalAlloc` methods delegate directly to `System` with unchanged pointers and layouts.

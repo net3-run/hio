@@ -8,9 +8,9 @@
 //! key handed out before the release can never reach the value of the next
 //! occupant.
 //!
-//! The implementation is entirely safe Rust: slots are `Option<T>` values in a
-//! boxed page, and the occupancy map is a plain integer. It therefore carries no
-//! provenance question for Miri to answer.
+//! Each page packs slots as `[MaybeUninit<T>; PAGE_SLOT_CNT]` guarded by a
+//! 64-bit occupancy mask (`occ`) and a `Page::drop` guard that cleans up
+//! remaining live slots on teardown, verified under Miri.
 
 use alloc::{boxed::Box, vec::Vec};
 use core::{

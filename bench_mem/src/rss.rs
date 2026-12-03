@@ -117,7 +117,7 @@ pub fn rss_byte() -> Option<u64> {
 #[cfg(target_os = "windows")]
 pub fn rss_byte() -> Option<u64> {
   use core::mem::size_of;
-  let mut counters = PROCESS_MEMORY_COUNTERS {
+  let mut counter = PROCESS_MEMORY_COUNTERS {
     cb: size_of::<PROCESS_MEMORY_COUNTERS>() as u32,
     PageFaultCount: 0,
     PeakWorkingSetSize: 0,
@@ -129,18 +129,18 @@ pub fn rss_byte() -> Option<u64> {
     PagefileUsage: 0,
     PeakPagefileUsage: 0,
   };
-  // SAFETY: `GetCurrentProcess()` returns a valid pseudo-handle and `counters.cb` is exact.
+  // SAFETY: `GetCurrentProcess()` returns a valid pseudo-handle and `counter.cb` is exact.
   let ok = unsafe {
     GetProcessMemoryInfo(
       GetCurrentProcess(),
-      &raw mut counters,
+      &raw mut counter,
       size_of::<PROCESS_MEMORY_COUNTERS>() as u32,
     )
   };
   if ok == 0 {
     None
   } else {
-    Some(counters.WorkingSetSize as u64)
+    Some(counter.WorkingSetSize as u64)
   }
 }
 

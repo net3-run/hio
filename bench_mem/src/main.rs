@@ -61,8 +61,8 @@ struct Snap {
 impl Snap {
   fn take() -> Self {
     Self {
-      heap_live: alloc::live_bytes(),
-      heap_peak: alloc::peak_bytes(),
+      heap_live: alloc::live_byte_cnt(),
+      heap_peak: alloc::peak_byte_cnt(),
       rss: rss::rss_byte().unwrap_or(0),
     }
   }
@@ -541,6 +541,14 @@ struct PartialFrame {
   len: u8,
 }
 
+fn partial_remaining(partial_li: &[PartialFrame], key: IdleKey) -> usize {
+  let raw = key.to_u64();
+  partial_li
+    .iter()
+    .find(|entry| entry.key == raw)
+    .map_or(ECHO_LEN, |entry| ECHO_LEN - usize::from(entry.len))
+}
+
 fn store_partial(partial_li: &mut Vec<PartialFrame>, key: IdleKey, data: &[u8]) {
   let raw = key.to_u64();
   if let Some(entry) = partial_li.iter_mut().find(|entry| entry.key == raw) {
@@ -660,7 +668,8 @@ fn run_hio_idle_server(conn_cnt: usize, port_cnt: usize) {
         let mut saw_close = false;
         let mut need_rearm = true;
         loop {
-          match idle.try_recv(ev.key, &mut scratch) {
+          let want = partial_remaining(&partial_li, ev.key);
+          match idle.try_recv(ev.key, &mut scratch[..want]) {
             Ok(0) => {
               let _ = idle.close(ev.key);
               closed_cnt += 1;
@@ -668,7 +677,7 @@ fn run_hio_idle_server(conn_cnt: usize, port_cnt: usize) {
               need_rearm = false;
               break;
             }
-            Ok(n) if n == ECHO_LEN && !partial_li.iter().any(|e| e.key == ev.key.to_u64()) => {
+            Ok(n) if n == ECHO_LEN && want == ECHO_LEN => {
               let frame: [u8; ECHO_LEN] = scratch;
               p ^= fnv1a64(&frame);
               try_send_all_idle(&mut idle, ev.key, &frame).expect("idle try_send");
@@ -951,6 +960,7 @@ fn main() {
     }
     "client" => run_client(&ports_raw, conn_cnt),
     "all" => {
+      assert!(!rt_li.is_empty(), "--rt must specify at least one runtime");
       let exe = env::current_exe().expect("current_exe");
       let mut row_li = Vec::with_capacity(rt_li.len());
       for rt_name in &rt_li {

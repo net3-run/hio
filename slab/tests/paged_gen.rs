@@ -179,11 +179,6 @@ fn drop_and_try_insert_with_are_leak_and_rollback_safe() {
     assert_eq!(live.get(), 1);
   }
   assert_eq!(live.get(), 0, "Page::drop must drop remaining live slots");
-  assert_eq!(
-    size_of::<Option<u64>>(),
-    16,
-    "sanity: Option<u64> adds discriminant"
-  );
 }
 
 #[test]

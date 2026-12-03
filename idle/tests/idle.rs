@@ -7,10 +7,14 @@ use std::{
   task::{Context, Poll, Waker},
 };
 
-use hio_idle::{IdleEvent, IdleKey, IdlePollDriver, IdleTcpSet, idle_set, idle_set_with};
+use hio_idle::{IdleEvent, IdleKey, idle_set, idle_set_with};
+#[cfg(not(miri))]
+use hio_idle::{IdlePollDriver, IdleTcpSet};
 use hio_net::NetCore;
 use hio_tcp::TcpStream;
-use hio_trait::{DriverCfg, IoDriver, TcpDriver};
+#[cfg(not(miri))]
+use hio_trait::IoDriver;
+use hio_trait::{DriverCfg, TcpDriver};
 
 /// Sentinel key used to prefill event slices.
 const ZERO_EVENT: IdleEvent = IdleEvent {
