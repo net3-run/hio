@@ -1,10 +1,10 @@
-hio_dns aptver 5 salīdzināmus scenārijus, ģeometriskais vidējais paātrājuma koeficients ×4,4.
+hio_dns aptver 5 salīdzināmus scenārijus ar ģeometrisku vidējo paātrinojuma koeficientu ×4,7.
 
-![hio_dns ģeometriskais vidējais paātrinājums salīdzinājumā ar konkurentiem](https://x-0.kdns.fr/zQg2uokpz-1srQUg9aui1Ug-VzyBU3lTqVEUOlL7Ay0)
+![hio_dns ģeometriskais vidējais paātrinojuma koeficients attiecībā pret konkurentiem](https://x-0.kdns.fr/wqCUmtiaYPLfw0mp1MiY_Ds7fd4-EOUqQafd7dYZWzY)
 
 | Konkurents | Scenāriju skaits | Ģeometriskais vidējais paātrājuma koeficients |
 | --- | ---: | ---: |
-| hickory | 2 | 9.2 |
-| tokio | 3 | 2.7 |
+| hickory | 2 | 9.5 |
+| tokio | 3 | 2.9 |
 
 > Lielāks par 1 nozīmē, ka hio ir ātrāks.

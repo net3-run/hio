@@ -1,10 +1,10 @@
-hio_dns aptveria 5 lyginamąsias scenas, geometrinis vidutinis greitėjimas ×4,4.
+hio_dns apima 5 palyginamus scenarijus, geometrinis vidurkinis pagreitinimo santykis ×4.7.
 
-![hio_dns palyginus su konkurentais – geometrinis vidutinis pagreitėjimo koeficientas](https://x-0.kdns.fr/zQg2uokpz-1srQUg9aui1Ug-VzyBU3lTqVEUOlL7Ay0)
+![hio_dns geometrinis vidurkinis pagreitinimo santykis palyginti su konkurentais](https://x-0.kdns.fr/wqCUmtiaYPLfw0mp1MiY_Ds7fd4-EOUqQafd7dYZWzY)
 
 | Konkurentas | Scenų skaičius | Geometrinis vidutinis greitėjimas |
 | --- | ---: | ---: |
-| hickory | 2 | 9.2 |
-| tokio | 3 | 2.7 |
+| hickory | 2 | 9.5 |
+| tokio | 3 | 2.9 |
 
 > Didesnė už 1 reikšmė reiškia, kad hio veikia greičiau.

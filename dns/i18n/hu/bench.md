@@ -1,10 +1,10 @@
-hio_dns 5 összehasonlítható forgatókönyvet fed le, a geometriai átlagos sebességgyarapodás ×4,4.
+Az hio_dns 5 összehasonlítható forgatókönyvet fed le, a geometriai átlagos gyorsítási arány ×4,7.
 
-![hio_dns geometriai átlagú gyorsítási aránya a versenytársakhoz képest](https://x-0.kdns.fr/zQg2uokpz-1srQUg9aui1Ug-VzyBU3lTqVEUOlL7Ay0)
+![Az hio_dns a versenytársakhoz viszonyított geometriai átlagos gyorsítási aránya](https://x-0.kdns.fr/wqCUmtiaYPLfw0mp1MiY_Ds7fd4-EOUqQafd7dYZWzY)
 
 | Versenytárs | Forgatókönyvek száma | Geometriai átlagos sebességgyarapodás |
 | --- | ---: | ---: |
-| hickory | 2 | 9.2 |
-| tokio | 3 | 2.7 |
+| hickory | 2 | 9.5 |
+| tokio | 3 | 2.9 |
 
 > 1-nél nagyobb érték esetén a hio gyorsabb.

@@ -4,6 +4,8 @@
 
 ພວກເຊັນ query ຖືກຂຽນລົງໃນ stack buffer ເກາະ, response ຖືກ parse ໃນພວກເຊັນເດີມ; ຜົນການແກ້ໄຂຖືກຖ້ວຍໄວ້ໃນ cache ຕາມ TTL ຢູ່ໃນ core, query ແບບ concurrent ທີ່ມີຊື່ດຽວກັນຈະສົ່ງພວກເຊັນເຄືອຂ່າຍພຽງຄັ້ງດຽວ. ໂດເມັນ dual-stack ຖືກ parse ແບບ parallel ຕາມ RFC 8305 ຕັ້ງ `A` ກັບ `AAAA`, ຈາກນັ້ນໃຊ້ລາຍການ address ແບບຂ້າມກັນເພື່ອແຂ່ງເສັມ connection.
 
+ຕາມປະຈຳໃຊ້ສະເພາະ UDP. ເມື່ອເປີດ feature `tcp` ຈະເພີ່ມ `resolve_auto`, `connect_happy` ແລະ `connect_happy_with`, ຄຳຕອບທີ່ຖືກຕັດດອກຈະປ່ຽນເປັນຄຳຖາມ TCP ຢ່າງອັດຕະໂນມັດ.
+
 ## ການທົດສອບປະສິດທິພາບ
 
 ${ ./bench.md }
@@ -203,7 +205,9 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 `connect_happy` ກໍ່ຜ່ານ `Resolver::resolve_auto` ເພື່ອແກ້ໄຂ address dual-stack, ດັ່ງນັ້ນ truncated UDP response ຈະໄປ TCP ກ່ອນ, ຈາກນັ້ນຈຶ່ງເຂົ້າການແຂ່ງເສັມ connection.
 
-`Resolver::new` ໃຊ້ system clock ແລະ cache ແບບ default; `Resolver::with_cache` ຮັບ cache ຂອງຕົນເອງ, ລາບສຳລັບການ test ຫຼື ແບ່ງຫຼາຍຜົນທີ່ມີແລ້ວ.
+`connect_happy_with` ເປັນຮູບແບບທົ່ວໄປຂອງ flow ແດ່ເດີມ: ນອກຈາກ resolver, ຊື່ເຊີວັດ ແລະ ຊອງ, ຍັງຮັບ `dial: FnMut(SocketAddr) -> Future<Output = IoResult<Conn>>`, ໃຫ້ຜູ້ເອີ້ນຕັດສິນວ່າຈະສ້າງການເຊື່ອມຕໍ່ແນວໃດ, ຜູ້ເຮັດໄດ້ຈະຖືກຄາບຮັບລວມທັງທີ່ຢູ່ຂອງມັນ. `connect_happy` ແມ່ນພຽງແຕ່ໃຊ້ `NetCore` ເປີດ ແລະ ນຳໃຊ້ TCP stream ດ້ວຍ `dial` ທີ່ແກ້ວມາໃນ.
+
+ເສັງໂລກຂອງ `Resolver<D, C = SystemClock>` ຈະແລກປ່ຽນໄດ້. `Resolver::new` ໃຊ້ເສັງໂລກລະບົບ ແລະ cache ຕາມປະຈຳ; `Resolver::with_cache` ຮັບ `Rc<DnsCache<C>>` ທີ່ໃຊ້ເສັງໂລກແຕ່ງໂຕ, ເພື່ອໃຫ້ເສື່ອມທົດສອບ ຫຼື ສືບໃຊ້ຜົລທີ່ມີຢູ່ແລ້ວ; `core`, `cfg` ແລະ `cache` ແຍກກັນເອົາ network core, ການຕັ້ງຄ່າ ແລະ cache ມາໃຊ້.
 
 ## API encode/decode
 
@@ -217,7 +221,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## API cache
 
-`DnsCache` ໃຊ້ `QueryKey` ເປັນ key ສຳລັບຖ້ວຍ address list. `insert` ຂຽນຕາມ TTL ຕໍ່ວິນາທີ, `get` ຕັດສອບ ແລະ refresh ລຳດັບ LRU, `evict_expired` ລ້າລາຍການທີ່ໝົດອາຍຸທັນທີ. ເມື່ອ cache ຖືກສ້າງຢູ່ໃນ core context, ຈະ auto-register 1 Hz eviction hook.
+`DnsCache<C = SystemClock>` ໃຊ້ `QueryKey` ເປັນປະໂຫຍກ ຫຼັກຮັກສາລາຍການທີ່ຢູ່. `new` ໃຊ້ເສັງໂລກລະບົບ, `with_clock` ຮັບເສັງໂລກແຕ່ງໂຕ; ທັງສອງເມື່ອຢູ່ໃນ core context ຈະເອີ້ນ `enable_reclaim` ນຳລົງ registration ເກີດ reclaim hook 1 Hz. Hook ຖື weak reference ຜ່ານ `hio_exec::WeakReclaim`, ບໍ່ໄດ້ຍືດອາຍຸຂອງ cache, ເມື່ອ `Drop` ຈະຍົກເລີກ. `insert` ຂຽນຕາມ TTL ຕາມວິນາທີ, `get` ລາຍໃສ່ ແລະ ເພີ່ມລຳດັບ LRU, `evict_expired` ລ້າງຂໍ້ມູນທີ່ຜ່າດົນຕາມວິນາທີຢ່າງທັນທີ; `now_ns`, `len` ແລະ `is_empty` ໃຊ້ສຳລັບການສັງເກດ.
 
 ## API ແຂ່ງເກນ
 
@@ -227,7 +231,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 `race_connect` ເລີ່ມ connection attempt ແຕ່ລະຕົວຕາມ interval ທີ່ກຳນົດ, ເມື່ອຜົນສຳເລັດທຳອິດກັບຄືນ, ຈະ cancel ທຸກໆຕົວທີ່ເຫຼືອ.
 
-`connect_happy` ໃຊ້ໄດ້ເມື່ອ active feature `tcp`, ສັງຄັບການແກ້ໄຂ, ລາຍການ address ແບບຂ້າມກັນ ແລະ ການແຂ່ງເສັມ connection ເປັນການເອີ້ນດຽວ, ກັບຄືນ stream ທີ່ຊະນຳ ແລະ address ຂອງ peer.
+`connect_happy_with` ໃຊ້ໄດ້ເມື່ອເປີດ feature `tcp`, ນຳ resolution, ການປະມູນທີ່ຢູ່ ແລະ ການແກ້ງການເຊື່ອມຕໍ່ລວມເປັນການເອີ້ນດຽວ, ໃຫ້ຜູ້ເອີ້ນໃຫ້ `dial`, ຄາບຮັບການເຊື່ອມຕໍ່ທີ່ເຮັດໄດ້ ແລະ ທີ່ຢູ່ຂອງເນື້ອ. `connect_happy` ແມ່ນຟີ້ງສູນຂອງມັນ, ຄາບຮັບ `D::Sock` ຈົບໆ.
 
 ## ລາຍລະອຽດການທົດສອບປະສິດທິພາບ
 

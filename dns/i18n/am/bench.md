@@ -1,10 +1,10 @@
-hio_dns ለግምገማ የሚችሉ 5 ሁኔታዎችን ይገልጋል፣ ጂኦሜትሪክ አማካይ ፈጣነት ሬሾ ×4.4።
+hio_dns ለውድድር የሚፈቀዱ 5 ሁኔታዎችን ይጠቃል፣ የጂኦሜትሪክ አማካይ ፍጥነት ጥገስ ×4.7 ነው።
 
-![hio_dns ከእያንዳንዱ ተገላብጥ ጋር ጂኦሜትሪክ አማካይ የፍጥነት ጥገኝነት](https://x-0.kdns.fr/zQg2uokpz-1srQUg9aui1Ug-VzyBU3lTqVEUOlL7Ay0)
+![hio_dns ለእያንዳንዱ ውድዳሪ አቀላይ የጂኦሜትሪክ አማካይ ፍጥነት ጥገስ](https://x-0.kdns.fr/wqCUmtiaYPLfw0mp1MiY_Ds7fd4-EOUqQafd7dYZWzY)
 
 | ውድኳር | የሁኔታ ቁጠር | ጂኦሜትሪክ አማካይ ፈጣነት ሬሾ |
 | --- | ---: | ---: |
-| hickory | 2 | 9.2 |
-| tokio | 3 | 2.7 |
+| hickory | 2 | 9.5 |
+| tokio | 3 | 2.9 |
 
 > ከ1 በለጠ ማለት hio የፈጠነ ነው።

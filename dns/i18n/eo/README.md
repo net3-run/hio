@@ -4,6 +4,8 @@ La DNS-rezolva nivelo de hio. Ĝi plenumas domajnomrezolvon en ununukla asinka e
 
 Pridemandaj mesaĝoj skribiĝas en fiksan stekan bufron; respondoj analiziĝas sur la originala mesaĝo; analitaj rezultoj kaŝiĝas laŭ TTL ene de la kerno, kaj samnomaj paralelaj pridemandoj sendas nur unu retnan mesaĝon. Duŝtalan domajnon oni laŭ RFC 8305 paralele analizu `A`-n kaj `AAAA`-n, poste per interkruciĝanta adreslisto konkurad-konektu.
 
+Per ĝentumado nur UDP estas uzata. Post la aktivigo de la karakterizaĵo `tcp`, oni aldonas `resolve_auto`, `connect_happy` kaj `connect_happy_with`; trunkitaj respondoj aŭtomate ŝanĝiĝas al TCP-demandoj.
+
 ## Rendimeca pruvtesto
 
 ${ ./bench.md }
@@ -203,7 +205,9 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 `connect_happy` ankaŭ per `Resolver::resolve_auto` analizas duŝtalajn adresojn, do trunkenitaj UDP-respondoj unue kompletege tra TCP, antaŭ ol eniri la konektan konkuradon.
 
-`Resolver::new` uzas la sisteman horloĝon kaj defaŭltan kaŝmemon; `Resolver::with_cache` akceptas propraĵan kaŝmemon, faciligante provojn aŭ komunaĵon de ekzistantaj rezultoj.
+`connect_happy_with` estas la ĝenerala formo de la sama procezo: krom la solvilo, domajno kaj poŝto, ĝi ankaŭ akceptas `dial: FnMut(SocketAddr) -> Future<Output = IoResult<Conn>>`, kie la vokanto decidas, kiel fari la konekton; la venkinto estas returita kune kun sia adreso. `connect_happy` simple estas la enkonstruita `dial`, kiu per `NetCore` malfermas kaj prenas la TCP-fluon.
+
+La horloĝo de `Resolver<D, C = SystemClock>` estas anstataŭebla. `Resolver::new` uzas la sisteman horloĝon kaj la ĝentuman kaŝmemoron; `Resolver::with_cache` akceptas `Rc<DnsCache<C>>` kun propra horloĝo, taŭga por testoj aŭ por komuni jam havatajn rezultojn; `core`, `cfg` kaj `cache` respektive prenas la reteran kernon, la agordon kaj la kaŝmemoron.
 
 ## Enkoda/denkoda interfaco
 
@@ -217,7 +221,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## Kaŝmemora interfaco
 
-`DnsCache` konservu adreslistojn kun `QueryKey` kiel ŝlosilo. `insert` skribas per sekundara TTL; `get` legas kaj ĝisdatigas LRU-ordigon; `evict_expired` tuj puras ekspirintajn enirojn. Kiam la kaŝmemo kreiĝas kaj oni jam estas en la kerna kunteksto, aŭtomate registriĝas 1 Hz rekuperta hooko.
+`DnsCache<C = SystemClock>` konservas adreslistojn ŝlositajn per `QueryKey`. `new` uzas la sisteman horloĝon; `with_clock` akceptas propran horloĝon; ambaŭ vokas `enable_reclaim` por registri 1 Hz-an purigan hookon, kiam la kerna konteksto jam estas enuzata. La hooko tenas malfortan referencon tra `hio_exec::WeakReclaim` kaj ne longigas la vivdaŭron de la kaŝmemoro; ĝi estas malregistrita dum `Drop`. `insert` skribas per sekundanivela TTL; `get` legas kaj ĝisdatigas la LRU-ordon; `evict_expired` tuj purigas eksvalidigitajn enigojn; `now_ns`, `len` kaj `is_empty` servas por observo.
 
 ## Konkura interfaco
 
@@ -227,7 +231,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 `race_connect` lanĉu konekt-provojn unu post unu per la donita intervalo; post reveno de la unua sukcesa rezulto, la ceteraj taskoj nuligiĝas.
 
-`connect_happy` estas uzebla kiam la `tcp`-eco estas ebligita; ĝi kombinas analizon, adresalan interkrucigon kaj konektan konkuradon en unu voko kaj revas la venkintan fluon kaj la kontraman adreson.。
+`connect_happy_with` estas havebla, kiam la karakterizaĵo `tcp` estas aktivigita; ĝi kombinas solvadon, adresan intermetadon kaj konektan kuradon en unu vokon, kie la vokanto provizas `dial`, kaj la venkanta konekto kune kun la remota adreso estas returata. `connect_happy` estas ĝia enkonstruita TCP-versio, kiu rekte returas `D::Sock`.
 
 ## Detaloj de la rendimeca pruvtesto
 

@@ -21,30 +21,31 @@ Linux-бэкенд по готовности (readiness-based) для ранта
 - Повторное использование общего фундамента: [hio_posix](https://docs.rs/hio_posix) обеспечивает файловый пул потоков и вспомогательные функции для сокетов, [hio_linux_sys](https://docs.rs/hio_linux_sys) — топологию, часы, движок сигналов, пакетное сканирование каталогов, создание процессов, общую память, наблюдение за файлами и опрос сырых дескрипторов; оба Linux-бэкенда используют одну и ту же реализацию.
 - Нулевое копирование в ядре: при одновременном включении `fs` и `tcp` реализуется `SendFileDriver`, который через `libc::sendfile` передаёт область файла в потоковый сокет; за один вызов максимум 1 МиБ, при заполнении буфера отправки останавливается на готовности к записи и продолжает передачу.
 - Синхронное уничтожение: `Drop` для `EpollSock` в потоке вызывающего cancel-безопасно снимает интерес, возвращает слот, закрывает дескриптор и пробуждает заблокированные задачи. `EpollFile` разделяет дескриптор через `Rc<OwnedFd>`, каждая незавершённая операция держит свою копию, последняя закрывает дескриптор. Верхний уровень через дефолтные `sock_drop` / `file_drop` просто отбрасывает дескриптор — освобождение не создаёт задач.
-- Независимые фичи-слайсы: `net`, `tcp`, `udp`, `uds`, `fs`, `signal`, `shm`, `proc`, `tty`, `watch` — каждая включается отдельно, соответствующие примитивы подтягиваются по необходимости; для не-Linux целей crate всё равно компилируется.
+- Ортогональные срезы фич: `net`, `tcp`, `udp`, `uds`, `fs`, `ktls`, `signal`, `shm`, `proc`, `tty`, `watch` — каждый закрывается отдельной фичей, соответствующие примитивы подтягиваются по требованию; не-Linux-цели по-прежнему компилируются.
 
 ## Включение фич
 
 | Имя фичи | Включает вместе | Новые возможности |
 | ---------- | -------- | --------------------------------------------------------------------------------------------------------- |
 | Фичи по умолчанию (пусто) | Нет | `EpollPlatform`, `EpollDriver`, `EpollWake` |
-| `net` | Нет | `UnboundSock`, `EpollSock`, `EpollBufPool`, `EpollManagedBuf`, состояния готовности сокетов и `NetDriver` / `NetStdDriver` |
-| `tcp` | `net` | Реализация `TcpDriver`, векторная отправка и приём, управляемые приёмы с арендой блоков по адаптивным классам размера; реализация `AsKtlsFd` для `EpollSock` |
-| `udp` | `net` | Реализация `UdpDriver`, пакетная отправка/приём до 64 пакетов, ECN и сегментация (GSO) |
-| `uds` | `net` | Реализация `UdsDriver`, сокеты по пути и в абстрактном пространстве имён |
-| `fs` | Нет | `EpollFile`, `FsDriver`, `FsExtDriver`, общий движок [hio_fsblock](https://atomgit.com/net3/hio/blob/main/fsblock/src/lib.rs) |
-| `signal` | Нет | `SignalDriver`, дескриптор сигнала — `LinuxSignal` из hio_linux_sys |
-| `shm` | Нет | `ShmDriver` и `EpollShm` |
-| `proc` | Нет | `ProcSpawnDriver`, `proc_spawn` и `proc_kill` |
-| `tty` | Нет | `TtyDriver` и `EpollRawGuard` |
-| `watch` | Нет | `WatchDriver`, наблюдение за каталогами, ожидание завершения процессов и ожидание сырых дескрипторов |
+| `net`      | `hio_posix/net`, `hio_reactor/net`, `hio_buf` | `UnboundSock`, `EpollSock`, `EpollBufPool`, `EpollManagedBuf`, состояния готовности сокета и `NetDriver` / `NetStdDriver` |
+| `tcp`      | `net`, `hio_posix/tcp`, `hio_reactor/tcp` | реализация `TcpDriver`, векторный ввод-вывод, управляемое получение пакетов через арендные slab-блоки адаптивных размерных классов                                  |
+| `udp`      | `net`, `hio_posix/udp`, `hio_reactor/udp` | реализация `UdpDriver`, пакетный ввод-вывод (64 пакета), приём/отправка ECN и сегментная отправка                                          |
+| `uds`      | `net`, `hio_posix/uds`, `hio_reactor/uds` | реализация `UdsDriver`, сокеты по пути и в абстрактном namespace                                                 |
+| `fs`       | `hio_posix/fs`, `hio_linux_sys/fs`, `hio_fsblock` | `EpollFile`, `FsDriver`, `FsExtDriver`, общий движок [hio_fsblock](https://atomgit.com/net3/hio/blob/main/fsblock/src/lib.rs)                              |
+| `ktls`     | `hio_linux_sys/ktls` | при одновременном включении `tcp` `EpollSock` реализует `AsKtlsFd`: `ktls_supported` сообщает результаты зондирования, `install_ktls` через `install_ktls_stream` устанавливает TX/RX-ключи |
+| `signal`   | `hio_posix/signal`, `hio_linux_sys/signal` | `SignalDriver`, дескриптор сигнала — `LinuxSignal` из hio_linux_sys                                  |
+| `shm`      | `hio_linux_sys/shm` | `ShmDriver` и `EpollShm`                                                                        |
+| `proc`     | `hio_linux_sys/proc` | `ProcSpawnDriver`, `proc_spawn` и `proc_kill`                                                   |
+| `tty`      | `hio_posix/tty` | `TtyDriver` и `EpollRawGuard`                                                                     |
+| `watch`    | `hio_linux_sys/watch` | `WatchDriver`, наблюдение за директориями, ожидание выхода процесса, ожидание по дескрипторам и наблюдение за таблицей монтирования `EpollMountWatch`            |
 
 При одновременном включении `fs` и `tcp` `EpollDriver` дополнительно реализует `SendFileDriver`.
 
 ## Структура файлов
 
 - `src/lib.rs`: организация модулей, включение фич и публичные экспорт на корневом уровне crate.
-- `src/epoll/`: `EpollPlatform`, `EpollDriver`, цикл событий `epoll`, общее состояние готовности `ReactorInner` и вспомогательный дренаж.
+- `src/epoll/`: `EpollPlatform`, `EpollDriver`, цикл событий `epoll`, общее состояние готовности `ReactorInner`, вспомогательная дренировка и очередь отложенных действий `hio_slab::DeferQueue` (изменения интереса на запись, освобождение сокетов/слушателей).
 - `src/wake.rs`: `EpollWake` на основе `eventfd` и `AwakeFlag`.
 - `src/net.rs`: `UnboundSock`, `EpollSock`, `EpollBufPool`, `EpollManagedBuf`, реализация `ReactorHost`, пересылка `NetDriver` / `NetStdDriver` в общий движок, а также гейтинг кэша готовности на стороне чтения (`note_stream_read`).
 - `src/tcp.rs`: пересылка `TcpDriver` и разбросанная отправка через `StreamVecHost` с `MSG_NOSIGNAL`.
@@ -62,6 +63,7 @@ Linux-бэкенд по готовности (readiness-based) для ранта
 - `src/net_ext.rs`: тюнинг сокетов `NetExtDriver` и экспорт нативных дескрипторов.
 - `src/uds_pass.rs`: передача нескольких дескрипторов; `MAX_PASS_FD` и вспомогательные функции отправки/приёма берутся из общего движка.
 - `src/tty.rs`: режим «сырого» терминала и чтение/запись размеров.
+- `tests/unit/`: `net.rs`, `mount.rs`, `watch.rs` и `epoll.rs` покрывают гейтинг готовности, таблицу слотов и очередь отложенных действий; интеграционные тесты находятся в корне `tests/`.
 - Топология и часы предоставляются hio_linux_sys; в этом crate они не экспортируются повторно.
 
 ## Использование и интерфейс
@@ -114,12 +116,13 @@ fn run() -> std::io::Result<()> {
 - `tcp_recv_managed` принимает только готовность к чтению от ядра, арендует блоки пула по 3-битному адаптивному классу размера на сокет (K1/K2/K4/K16/K64, начальный K4): при полном заполнении блока класс увеличивается на один, после серии коротких чтений — уменьшается, при `EAGAIN` класс сохраняется. В горячем пути `FIONREAD` больше не вызывается, а повторная проверка устаревших фронтов через `MSG_PEEK` не требуется; `FIONREAD` остаётся только как публичный запрос в `NetExtDriver::sock_fionread`.
 - Векторный приём использует `readv`, векторная отправка — `sendmsg` с `MSG_NOSIGNAL`; до 16 элементов `iovec` размещаются в стеке, при превышении перемещаются в кучу и ограничены `UIO_MAXIOV`. `tcp_send_zc` в `epoll` не имеет пути нулевого копирования и эквивалентна `tcp_send`.
 - При одновременном включении `fs` и `tcp` `SendFileDriver::send_file_raw` перемещает область файла через `sendfile`; смещение за пределами диапазона `i64` порождает ошибку, длина обрезается по оставшемуся представляемому интервалу, запрос нулевой длины завершается сразу.
+- После включения `ktls` реализация `AsKtlsFd` в `EpollSock` сообщает кэшированный результат `probe_kernel_tls` через `ktls_supported`, `install_ktls` через `install_ktls_stream` отклоняет нестриминговые дескрипторы и устанавливает TX/RX-ключи; при отключённой фиче `AsKtlsFd` — пустая реализация, бит возможности равен false.
 
 ### UDP-транспортировка
 
 Требуется включённая фича `udp`.
 
-- `EpollDriver` реализует `UdpDriver`: синхронная настройка — `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`; асинхронный обмен — `udp_recv_from`, `udp_send_to`, `udp_recv_batch`, `udp_send_batch`, `udp_send_gso`; неблокирующие быстрые пути — `try_recv_from`, `try_send_to`, `try_recv_batch`, `try_send_batch`, `try_send_gso`.
+- `EpollDriver` реализует `UdpDriver`: синхронная настройка — `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`, `set_ttl`, `dont_frag_ok`; асинхронный ввод-вывод — `udp_recv_from`, `udp_send_to`, `udp_recv_batch`, `udp_send_batch`, `udp_send_gso`; неблокирующий быстрый путь — `try_recv_from`, `try_send_to`, `try_recv_batch`, `try_send_batch`, `try_send_gso`.
 - Верхний предел одной партии — 64 датаграммы. Пакетный обмен по возможности выполняется одним вызовом `recvmmsg`/`sendmmsg`; если ядро их не поддерживает, выполняется поштучно через `recvmsg`/`sendmsg`.
 - `set_gro` устанавливает `UDP_GRO`; `gso_max_seg` зондирует поддержку `UDP_SEGMENT` одной пробной установкой и возвращает предел полезной нагрузки по семейству адресов (IPv4 — 65507, IPv6 — 65487); при неудаче зонда или сброса возвращается 1; `udp_send_gso` объединяет до 64 сегментов в один вызов `sendmsg` с `UDP_SEGMENT`.
 - Для подключённого сокета адрес назначения проверяется по кэшу из присоединения и `udp_connect`; пакетная отправка не вызывает `getpeername` для каждой партии; при несовпадении адреса назначения отправка отклоняется с `EISCONN`.

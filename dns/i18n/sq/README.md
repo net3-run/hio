@@ -4,6 +4,8 @@ Shtresa e zgjidhjes së DNS-it për hio. E kryen kërkesat e emrave në një run
 
 Paketet e kërkesave shkruhen në një bufer fikse mbi shtrydheshëm, ndërsa përgjigjet interpretohet mbi paketën origjinale; rezultati i zgjidhjes ruhet me TTL brenda bërthorës, dhe kërkesat e njëkohshme me të njëjtin emër kryhen me vetëm një paketë në rrugë. Domenet me dy-stak zgjidhen në paralel sipas RFC 8305 për `A` dhe `AAAA`, pastaj ndërthurin listën e adresave për garën e lidhjes.
 
+Në mënyrë të parazgjedhur përdoret vetëm UDP. Pas aktivizimit të veçorisë `tcp`, shtohen `resolve_auto`, `connect_happy` dhe `connect_happy_with`; përgjigjet e tranguara ndryshohen automatikisht në pyetje TCP.
+
 ## Vlerësimi i performancës
 
 ${ ./bench.md }
@@ -203,7 +205,9 @@ Kthen `ResolveFuture`: goditja në tabelë hostesh me një adresë kalo normaliz
 
 `connect_happy` gjithashtu përdor `Resolver::resolve_auto` për të zgjidhur adresat me dy-stak, prandaj përgjigjet e prera UDP plotësohen së pari me TCP, pastaj hyjnë në garën e lidhjes.
 
-`Resolver::new` përdor orën e sistemit dhe koshe default; `Resolver::with_cache` pranon një kosh të personalizuar, të dobishëm për testime ose për pjestim rezultatish ekzistues.
+`connect_happy_with` është forma e përgjithshme e të njëjtit proces: përveç zgjidhësit, emrit të domenit dhe portit, pranohet edhe `dial: FnMut(SocketAddr) -> Future<Output = IoResult<Conn>>`, ku thirrësi vendos se si të formohet lidhja; fituesi kthehet bashkë me adresën e tij. `connect_happy` është thjesht `dial`-i i integruar që përdor `NetCore` për të hapur dhe marrë në dorë rrjedhjen TCP.
+
+Orari i `Resolver<D, C = SystemClock>` është i zëvendësueshëm. `Resolver::new` përdor orarin e sistemit dhe keshën e parazgjedhur; `Resolver::with_cache` pranon `Rc<DnsCache<C>>` me orari të personalizuar, të dobishëm për testime ose ndarjen e rezultateve ekzistuese; `core`, `cfg` dhe `cache` huazojnë përkatësisht bërthamën e rrjetit, konfigurimin dhe keshën.
 
 ## Ndërfaqja e kodekut
 
@@ -217,7 +221,7 @@ Kthen `ResolveFuture`: goditja në tabelë hostesh me një adresë kalo normaliz
 
 ## Ndërfaqja e koshe
 
-`DnsCache` ruaj listat e adresave me çelës `QueryKey`. `insert` shkruan me TTL në sekonda, `get` lexon dhe rifreskon rendin LRU, `evict_expired` pastron menjëherë njisitë e skaduara. Nëse koshi krijohet brenda kontekstit të bërthorës, regjistron automatikisht një çapësojë 1 Hz.
+`DnsCache<C = SystemClock>` ruaj listat e adresave me çelës `QueryKey`. `new` përdor orarin e sistemit, `with_clock` pranon orari të personalizuar; të dyja thirrjen `enable_reclaim` për të regjistruar një hook rikuperimi me frekuencë 1 Hz kur janë tashmë në kontekstin e bërthamës. Hook-u mban një referencë të dobët përmes `hio_exec::WeakReclaim`, nuk zgjat jetëgjatësinë e keshës dhe anulohet gjatë `Drop`-it. `insert` shkruan me TTL në nivel sekondash, `get` lexon dhe rinovon rendin LRU, `evict_expired` pastroh menjëherë hyjet e skaduara; `now_ns`, `len` dhe `is_empty` përdoren për observim.
 
 ## Ndërfaqja e garës
 
@@ -227,7 +231,7 @@ Kthen `ResolveFuture`: goditja në tabelë hostesh me një adresë kalo normaliz
 
 `race_connect` nis tentativat e lidhjes një nga një me intervalin e dhënë; pas kthimit të rezultati të parë suksesor, anulohen të gjitha detyrat e mbetura.
 
-`connect_happy` është i dësyshëm kur veçoria `tcp` është aktivizuar; bashkon zgjidhjen, ndërthurjen e adresave dhe garën e lidhjes në një thirrje të vetme dhe kthen rrudhën fituese dhe adresën e përballë.
+`connect_happy_with` është i disponueshëm kur veçoria `tcp` është aktivizuar, bashkon zgjidhjen, ndërthurjen e adresave dhe garën e lidhjeve në një thirrje të vetme; thirrësi ofron `dial`, kthehet lidhja fituese dhe adresa e palës tjetër. `connect_happy` është versioni i integruar TCP i tij, kthen direkt `D::Sock`.
 
 ## Detajet e vlerësimit të performancës
 

@@ -1,10 +1,10 @@
-hio_dns dekt 5 vergelijkbare scenario's, met een geometrisch gemiddelde versnellingsfactor van ×4,4.
+hio_dns dekt 5 vergelijkbare scenario's, met een geometrische gemiddelde versnelling van ×4.7.
 
-![Geometrisch gemiddelde speedup van hio_dns ten opzichte van de concurrenten](https://x-0.kdns.fr/zQg2uokpz-1srQUg9aui1Ug-VzyBU3lTqVEUOlL7Ay0)
+![Geometrische gemiddelde versnelling van hio_dns ten opzichte van concurrenten](https://x-0.kdns.fr/wqCUmtiaYPLfw0mp1MiY_Ds7fd4-EOUqQafd7dYZWzY)
 
 | Concurrentie | Aantal scenario's | Geometrisch gemiddelde versnellingsfactor |
 | --- | ---: | ---: |
-| hickory | 2 | 9.2 |
-| tokio | 3 | 2.7 |
+| hickory | 2 | 9.5 |
+| tokio | 3 | 2.9 |
 
 > Groter dan 1 betekent dat hio sneller is.

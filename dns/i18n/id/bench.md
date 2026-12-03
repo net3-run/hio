@@ -1,10 +1,10 @@
-hio_dns mencakup 5 skenario yang dapat dibandingkan, dengan rasio percepatan rata-rata geometris ×4,4.
+hio_dns mencakup 5 skenario yang dapat dibandingkan, rasio percepatan rata-rata geometris ×4.7.
 
-![Rasio percepatan rata-rata geometri hio_dns terhadap masing-masing pesaing](https://x-0.kdns.fr/zQg2uokpz-1srQUg9aui1Ug-VzyBU3lTqVEUOlL7Ay0)
+![Rasio percepatan rata-rata geometris hio_dns dibanding masing-masing pesaing](https://x-0.kdns.fr/wqCUmtiaYPLfw0mp1MiY_Ds7fd4-EOUqQafd7dYZWzY)
 
 | Kompetitor | Jumlah skenario | Rasio percepatan rata-rata geometris |
 | --- | ---: | ---: |
-| hickory | 2 | 9.2 |
-| tokio | 3 | 2.7 |
+| hickory | 2 | 9.5 |
+| tokio | 3 | 2.9 |
 
 > Lebih besar dari 1 menunjukkan hio lebih cepat.
