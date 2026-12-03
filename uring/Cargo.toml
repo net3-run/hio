@@ -58,12 +58,12 @@ version = "0.1.9"
 path = "../buf"
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_fsblock]
-version = "0.1.4"
+version = "0.1.5"
 path = "../fsblock"
 optional = true
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_linux_sys]
-version = "0.1.4"
+version = "0.1.5"
 path = "../linux_sys"
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_posix]

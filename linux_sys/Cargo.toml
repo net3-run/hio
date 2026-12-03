@@ -1,5 +1,5 @@
 [package]
-version = "0.1.4"
+version = "0.1.5"
 readme = "README.md"
 name = "hio_linux_sys"
 description = "Linux-only OS primitives shared by hio_uring and hio_epoll: topology, kTLS, signalfd, bulk directory scan, proc spawn, memfd shm and inotify/pidfd watch"
