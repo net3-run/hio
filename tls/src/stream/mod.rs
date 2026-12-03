@@ -45,6 +45,7 @@ mod idle;
 mod ktls;
 mod record;
 mod rw;
+mod sni;
 mod split;
 mod state;
 
@@ -54,6 +55,7 @@ use drive::{Session, SplitIo};
 use drive::{SplitShared, Whole};
 use handshake::{flush_via, handshake_via, shutdown_via};
 pub use idle::TlsState;
+use sni::SniSniffer;
 pub use split::{TlsReadHalf, TlsSplit, TlsWriteHalf};
 #[cfg(test)]
 use state::{PlainBuf, Step, TlsMode, Want};
@@ -342,12 +344,21 @@ impl<S: TlsIo> TlsStream<S> {
 
   /// Drives the machine until the handshake can carry application data.
   async fn handshake(&mut self) -> Result<()> {
-    handshake_via(self.whole()).await?;
+    handshake_via(self.whole(), None).await?;
     // The tag is copied out while the rustls machine still owns the protocol,
     // so `h2` and `http/1.1` survive the offload that drops the machine.
     let alpn = Alpn::from_proto(self.core.alpn_protocol());
     self.core.alpn = alpn;
     Ok(())
+  }
+
+  /// Drives the server handshake and returns any SNI hostname presented by the client.
+  async fn handshake_with_sni(&mut self) -> Result<Option<Box<str>>> {
+    let mut sniffer = SniSniffer::new();
+    handshake_via(self.whole(), Some(&mut sniffer)).await?;
+    let alpn = Alpn::from_proto(self.core.alpn_protocol());
+    self.core.alpn = alpn;
+    Ok(sniffer.into_sni())
   }
 }
 

@@ -6,6 +6,7 @@ use hio_buf::PooledBuf;
 
 use super::{
   drive::Session,
+  sni::SniSniffer,
   state::{Step, Want},
 };
 use crate::error::{Result, TlsError};
@@ -66,7 +67,10 @@ async fn flush_pending<D: Session>(session: &mut D, pending: &mut Option<PooledB
 }
 
 /// Drives the machine until the handshake can carry application data.
-pub(super) async fn handshake_via<D: Session>(mut session: D) -> Result<()> {
+pub(super) async fn handshake_via<D: Session>(
+  mut session: D,
+  mut sniffer: Option<&mut SniSniffer>,
+) -> Result<()> {
   let mut pending: Option<PooledBuf> = None;
   loop {
     let step = match session.step(Want::Park) {
@@ -97,8 +101,18 @@ pub(super) async fn handshake_via<D: Session>(mut session: D) -> Result<()> {
       }
       Step::Input => {
         flush_pending(&mut session, &mut pending).await?;
-        if session.fill().await? == 0 {
+        let cnt = session.fill().await?;
+        if cnt == 0 {
           return Err(TlsError::UnexpectedEof);
+        }
+        if let Some(sniffer) = sniffer.as_deref_mut()
+          && !sniffer.is_done()
+        {
+          session.with_core_ref(|core| {
+            if let Some(tail) = core.rx_tail(cnt) {
+              sniffer.feed(tail);
+            }
+          });
         }
       }
       Step::PeerClosed => {

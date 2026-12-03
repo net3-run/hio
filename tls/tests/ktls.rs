@@ -370,3 +370,29 @@ fn write_zc_crosses_an_offloaded_stream() {
   res.expect("receive the zero-copy payload");
   assert_eq!(got, body);
 }
+
+#[test]
+fn accept_with_sni_survives_kernel_offload() {
+  let (driver, _wake) = LinuxDriver::new(&DriverCfg::new()).expect("Linux driver");
+  let (client_cfg, server_cfg) = pair_cfg();
+  let connector = TlsConnector::new(client_cfg);
+  let acceptor = TlsAcceptor::new(server_cfg);
+  let core = NetCore::new(Rc::clone(&driver));
+  let listener =
+    TcpListener::bind_reused(core.clone(), (Ipv4Addr::LOCALHOST, 0)).expect("listener");
+  let addr = listener.local_addr().expect("listener address");
+  let (client, server) = block_on2(
+    &driver,
+    async { TcpSock::new_v4(core).set_nodelay(true).connect(addr).await },
+    async { listener.accept().await.map(|(stream, _peer)| stream) },
+  );
+  let (client, server) = block_on2(
+    &driver,
+    connector.connect(SERVER_NAME, client.expect("connect")),
+    acceptor.accept_with_sni(server.expect("accept")),
+  );
+  let _client = client.expect("client handshake");
+  let (_server, sni) = server.expect("server handshake");
+  assert_eq!(sni.as_deref(), Some(SERVER_NAME));
+  block_on(&driver, listener.close()).expect("close listener");
+}

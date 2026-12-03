@@ -1027,4 +1027,46 @@ mod wire {
     );
     assert!(block_on(&driver, <MockTls as AsyncReadable>::readable(&server)).is_ok());
   }
+
+  #[test]
+  fn server_accept_with_sni_reports_client_hostname() {
+    #[expect(
+      clippy::disallowed_types,
+      reason = "rustls requires Arc for shared TLS config"
+    )]
+    fn build_pair(host: &str) -> (Arc<ClientConfig>, Arc<ServerConfig>) {
+      let CertifiedKey { cert, signing_key } =
+        generate_simple_self_signed(vec![host.to_string()]).expect("self-signed certificate");
+      let cert_der: CertificateDer<'static> = cert.der().clone();
+      let key = PrivateKeyDer::from(PrivatePkcs8KeyDer::from(signing_key.serialize_der()));
+      let mut root_store = RootCertStore::empty();
+      root_store.add(cert_der.clone()).expect("trust anchor");
+      let client_cfg = Arc::new(
+        ClientConfig::builder()
+          .with_root_certificates(root_store)
+          .with_no_client_auth(),
+      );
+      let server_cfg = Arc::new(
+        ServerConfig::builder()
+          .with_no_client_auth()
+          .with_single_cert(vec![cert_der], key)
+          .expect("server configuration"),
+      );
+      (client_cfg, server_cfg)
+    }
+
+    let (client_cfg, server_cfg) = build_pair("tenant-a.example.com");
+    let (driver, _wake) = MockDriver::new(&DriverCfg::new()).expect("mock driver");
+    let connector = TlsConnector::new(client_cfg);
+    let acceptor = TlsAcceptor::new(server_cfg);
+    let (client, server) = open_pair(&driver);
+    let (client, server) = block_on2(
+      &driver,
+      connector.connect("tenant-a.example.com", client),
+      acceptor.accept_with_sni(server),
+    );
+    let _client = client.expect("client handshake");
+    let (_server, sni) = server.expect("server handshake");
+    assert_eq!(sni.as_deref(), Some("tenant-a.example.com"));
+  }
 }
