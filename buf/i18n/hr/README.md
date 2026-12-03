@@ -335,8 +335,11 @@ Nakon raskopavanja prvog međuspremika čuvar prvo drži token; ako raskopavanje
 
 `LocalBuf` i `LocalBufMut` pripadaju samo jednoj jezgri; referentno brojanje u `Cell<u32>`; tipi označeni ni `Send` ni `Sync`.
 
-`LocalBuf` ima tri načina pohrane: korisni podaci koji ne premašuju 23 bajta (`INLINE_CAP`) pohranjuju se unutar same vrijednosti; statički korisni podaci posuđuju `&'static [u8]`; veći korisni podaci smještaju se u zajednički blok. Zajednički blokovi imaju dvije vrste zaglavlja: obični blok 16-bajtno `RcShared` i korisne podatke smješta u istu alokaciju, dok se odvojeno zaglavlje `DetachedShared` alocira zasebno i pokazuje na sirovi blok točne veličine. Samo `LocalBuf` implementira `Clone`: ugrađeni korisni podaci kopiraju se bajt po bajt, statički se korisni podaci dijele, a brojač referenci zajedničkog bloka povećava se za jedan.
+`LocalBuf` ima tri načina pohrane: sadržaj koji ne premašuje `INLINE_CAP` (23 bajta) pohranjuje se unutar same vrijednosti; statički sadržaj posuđuje `&'static [u8]`; veći sadržaj smješta se u dijeljeni blok. Dijeljeni blokovi imaju dvije vrste zaglavlja: obični blok smješta 16-bajtni `RcShared` zajedno sa sadržajem u istu alokaciju, a odvojeno zaglavlje `DetachedShared` alocira se zasebno i pokazuje na sirovi blok točne veličine. Samo `LocalBuf` implementira `Clone`: inline sadržaj kopira se bajt po bajt, statički sadržaj dijeli se, a brojač referenci dijeljenog bloka povećava se za jedan.
 
+`LocalBuf` implementira `Deref<Target = [u8]>` i `AsRef<[u8]>`, a `LocalBufMut` dodatno implementira `DerefMut` i `AsMut<[u8]>`.
+
+- `INLINE_CAP`: gornja granica inline sadržaja, konstanta 23.
 - `new` / `from_static`: prazna vrijednost ne alokira; statičko opterećenje ne kopira.
 - `copy_from_slice`: kopira korisne podatke u ugrađenu vrijednost ili obični zajednički blok.
 - `from_vec`: korisni podaci koji ne premašuju `INLINE_CAP` kopiraju se u ugrađenu vrijednost; za veće korisne podatke izravno preuzima alokaciju `Vec`-a na gomili, bez kopiranja i ponovne alokacije; prazan vektor obrađuje se postupkom običnog kopiranja i sam se oslobađa.
@@ -349,6 +352,7 @@ Nakon raskopavanja prvog međuspremika čuvar prvo drži token; ako raskopavanje
 
 `LocalBufMut` nema putanju za ugrađenu pohranu i ne implementira `Clone`: `with_cap` za `cap > 0` izravno alocira sirovi blok bez zaglavlja od točno `cap` bajtova i ne dodaje nikakvo zaglavlje, pa zahtjev od 4 KiB točno odgovara klasi veličine alokatora od 4 KiB; za `cap == 0`, kao i `new`, ne alocira ništa. U slučaju isključivog vlasništva destruktor izravno oslobađa sirovi blok.
 
+- `new` / `with_cap` / `with_shared_cap`: stvaraju praznu vrijednost, alociraju sirovi blok od točno `cap` bajtova ili u jednoj alokaciji stvaraju dijeljeno zaglavlje i sadržaj, za izravnu predaju naknadnom `freeze`.
 - `len` / `cap` / `is_empty` / `remaining_mut`: vidljiva duljina, kapacitet, provjera praznine i preostali upisivi.
 - `as_slice` / `as_mut_slice` / `truncate` / `set_len`: čitanje i pisanje vidljivih bajtova te podešavanje duljine; `set_len` je `unsafe`.
 - `clear`: skriva sve bajtove i, ako je jedini vlasnik, oslobođeni prefiks na početku bloka ponovno uračunava u kapacitet; blok s odvojenim zaglavljem istodobno se odvaja od zaglavlja i vraća u stanje bez zaglavlja.
@@ -386,7 +390,7 @@ Nakon raskopavanja prvog međuspremika čuvar prvo drži token; ako raskopavanje
 - `new` / `with_cfg` / `cfg`: stvaranje bazena te čitanje ili postavljanje strategije.
 - `alloc` / `alloc_for`: posudba bloka zadane razreda ili minimalno odgovarajuće veličine; za nulu i prevelike veličine vraća `None`.
 - `trim_idle_rss`: prima monotona očitavanja u nanosekundama; procjenjuje visoki prag pomoću eksponencijalno ponderiranog pokretnog prosjeka s cjelobrojnim faktorom; poništava mapiranje praznih zona stranica ili na licu mjesta odbacuje rezidentne stranice; vraća broj oporavljenih.
-- `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: aktivni blokovi, mapirane zone stranica i mapirani bajtovi.
+- `live_block_cnt` / `total_live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: broj aktivnih blokova u jednom razredu veličine ili u svima, broj arena mapiranih straničnih blokova te broj mapiranih bajtova.
 - Kloniranje samo povećava broj ručka; pri oslobađanju zadnjeg ručka potpuno prazne zone stranica odmah poništavaju mapiranje; zauzete zone oslobađaju se same kad se vrati zadnji blok.
 - `PoolInner` implementira `ReclaimHook`, `on_reclaim` u `BufPool` proslijeđuje se u `trim_idle_rss`.
 - `reclaim_weak`: vraća `Weak<dyn ReclaimHook>` vezan uz stanje zajedničkog spremišta. Spona živi zajedno s blokom stranica; pri registraciji oporavne sponde u pogonu nije potrebno zadržavati `Rc<BufPool>` koji postoji isključivo zbog `Weak`.
@@ -408,7 +412,7 @@ Nakon raskopavanja prvog međuspremika čuvar prvo drži token; ako raskopavanje
 - `write_all`: zapisuje cijeli inicijalizirani prefiks; i u prvom prolazu međuspremnik predaje izravno te se vraća ako se sve zapiše jednim zapisivanjem; ako primatelj ne prihvati niti jedan bajt, prijavljuje `WriteZero`.
 - `write_vec_all`: upisuje cijeli vektor prema `total_len`; nakon djelomičnog upisa interni kursor skriva prihvaćene bajtove, sljedeći krug nastavlja s točnog položaja; vraća `(rezultat, broj prihvaćenih bajtova, izvorni vektor)`, pri neuspjehu također daje upisanu prefiksu, pozivatelj na njoj procjenjuje može li se cijeli segment ponovno pokrenuti.
 - `read_exact_at`: s `&self` kontinuirano čita na zadanoj poziciji od `off`; pomak se pomakne prema naprijed s napretkom; ako se zbroj pomaka izloži `u64` vraća `BufError::OffsetOverflow`.
-- `write_all_at`: s `&mut self` isključivo upisuje na zadanoj poziciji; sprječava preplitanje upisa na istom ručku.
+- `write_all_at`: pomoću `&self` pozicionirano upisuje cijeli inicijalizirani prefiks, omogućujući istodobne upise u međusobno nepreklapajuće segmente na istoj ručki.
 
 Pri pogrešci svake metode međuspremnik se vraća zajedno s pogreškom.
 

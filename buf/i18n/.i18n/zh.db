@@ -104024,3 +104024,333 @@ poKragILYLYgze79K3O9rw # Gwallau
 7VqfcHP6nea_10nFP_VZUQ Mae tair amrywiaeth i `BufError`: `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` a `OffsetOverflow { off, delta }`. Pan fo `std` wedi'i galluogi, mae trawsnewid i `io::Error` yn mapio i `InvalidInput` yn unedig; mae'n gallu trawsnewid i `hio_trait::IoError` o dan unrhyw gyfuniad nodweddion.
 GNakZMKWONZNsIWmoFjxLQ # Manyllion Gwerthusiad Perfformiad
 CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }
+@README.md/hr/P0YDIoKFr6-uVU5_XuqHkg
+dOZTkDp0xuEJ4lp68JdmLQ # hio_buf
+3GYdNWzWz8APzVWjVw4Fng Osnovni sloj za međuspremnike u hio runtime-u: osigurava poravnano pohranjivanje, kompaktni pregledi, neatomske lokalne vlasnike, poravnane bloke stranica te čitačko-pisani kompozitori bez pakiranja, za jednojezgrenu petlju događaja.
+ZNE2gIc8eYp2S3ePgMXGrA Kod završnih čitačkih/pisanih poziva, dok jezgra drži međuspremnik, korisnički sloj ne smije zadržavati isključivu pokazivač; nakon povratka međuspremnik se vraća nepromijenjen. `hio_buf` ta ograničenja utjelovljuje u tipovima: adresa je stabilna tijekom životnog ciklusa, vlasništvo se u cjelini predaje pa ponovno izgrađuje, a ni neuspjeh ni otkaživanje ne curi alokacije.
+hSPAURM6WzjoR7hZLeSyMA # Procjena performansi
+Gg9tu7ev0fmbvOYk-7djzg ${ ./bench.md }
+_80e2-l1a72VuFQgP6SQvA # Glavne značajke
+4wTCQXRKlOBmUGD4ChhJfA Prenos bez aliaseva: token drži vlasništvo nad cijelom blokom; tijekom korištenja u kernelu ne postoje viseće reference.
+zA_D10rINNRJXKL_zE8grQ Stabilna adresa: ugrađena opterećenja podižu se u dijeljeni blok prije predaje kernelu; oduzimanje tokena ne invalidira pokazivač.
+ZX847SwBiBn7ZL9_jtQaGQ Kompaktan pogled: pomaci se čuvaju kao `u32`; ponovno dijeljenje ne zahtijeva novu alokaciju.
+BCar5YEkxUAkdq1LSbaMPA Neatomsko brojanje: unutar jedne jezgre broj vlasnika održava se običnim cjelobrojnim brojem, bez atomskih naredbi.
+8bbSUwtwbQ6-hnbjiSnTyA Kompaktni mutabilni vlasnik: `LocalBufMut` uz pomoć označenog `Backing` stišće "sirovu alokaciju" i "podijeljeno zaglavlje" u 32 bajta, čime oporavak na granici više ne zahtijeva zasebno polje za početnu adresu.
+1NGKKx4kIA5OFNfk1jUKug Zamrzavanje s jednom alociranjem: `LocalBufMut::with_shared_cap` izravno alokira zaglavlje i opterećenje, nakon čega `freeze` samo predaje već postojeće zaglavlje, uštedjevši drugu alokaciju.
+XZn-4l92k0ZlidcxrxJpiA Statistika aktivnih blokova: `BufPool::total_live_block_cnt` zbraja broj blokova u upotrebi po pet razreda veličina.
+wze2Aoqp0lXvK-rzQB1lhg Bazen s nultim kopiranjem: zamrzavanje samo prebačuje vlasništvo; blok se vraća kad se oslobodi zadnji pogled.
+eZKwmkcKy8MEZyl06aGW1Q Reklamacija praznog: prema aktivnom vrhunskom razredu određuje se hoće li se poništiti mapiranje ili na licu mjesta odbaciti rezidentne stranice.
+ya7bBmlsYwHm7YyXqAQ-5A Ujednačavanje veličine stranice: `page_byte` čita osnovnu stranicu procesa, `io_align` uzima veći od osnovne stranice i `ALIGN_4K`, `page_round_up` / `page_round_down` služe za mapiranje i raspon oporavka blokova stranica; 16 KiB stranice na Apple Siliconu ne tretiraju se kao 4 KiB.
+tNyhnlIY12ZZh7yi9yL1zQ Neuspjeh ne gubi međuspremnik: kombinator vraća pogrešku zajedno s međuspremnikom.
+lH-vzEuTcacYw_LSsxDF7g Opcionala `bytes`: pruža omotače za `Bytes` i `BytesMut`.
+I7HDcM1u52HgSyzTQSHn2Q Zadano `no_std` + `alloc`: može se kompilirati i na ciljevima bez operativnog sustava; `std` samo dodaje pretvorbe pogrešaka standardne biblioteke.
+FUjSdWX5QRplGnSFU0CTbw # Raspored datoteka
+h-0SE9_QPds5cmhEM1Gkkw `src/lib.rs`: izvoz modula; svi javni tipovi uvođeni iz korijena cratea.
+ilUxf7Dvf-gVDQltqRjwGQ `src/error.rs`: `BufError` i pretvorba u `io::Error`.
+sI9FH8GIUZNo4LgmgkehuQ `src/sys.rs`: privatni sustavski pozivi i predmemorija veličine stranice, nagovještaji velikih stranica, mapiranje i oslobađanje blokova stranica, odbacivanje rezidentnih stranica.
+CFIHVI22D_NzCxAtKOkjGA `src/raw.rs`: `IoPair`, te `ByteBuf` i `ByteBufMut` pod opcionalom ovisnošću `bytes`.
+anh-LyqgomOULbGbB9rLDg `src/aligned.rs`: `ALIGN_4K` i `AlignedBuf`.
+G3thR0rJ3_uC6mOEssb8hQ `src/slice.rs`: `Slice` i proširena značajka za dijeljenje na čitaonoj i pisaonoj strani – `IoBufExt` i `IoBufMutExt`.
+zRELvJLvrh61apeUxb1DiA `src/local/`: `LocalBuf`, `LocalBufMut` i žetoni `LocalRaw`, `LocalMutRaw`.
+dafrsySC2wf0WybrNlMMwg `src/pool/`: `BufPool`, `PoolCfg`, `PooledBuf`, `PooledRaw`, `SizeClass` i `CLASS_CNT`.
+Ks-PXJgFywv3xaiCLaEE8Q `src/managed.rs`: `ManagedBufPool` i `ManagedBuf` za ponovnu upotrebu upravljanog primaćeg međuspremika u mrežnim pozadinskim slojevima; `new` pri izgradnji razluči `buf_len` u razred veličine i predmemorira ga, `acquire` izravno posuđuje blok te razine, a pri prelasku najveće razine javlja nepodržanost.
+thjFo38aC4qTc-a4ESyE1A `src/comb.rs`: četiri značajke kombinatora, te `copy_managed` i `copy_managed_pooled`.
+F_8gaOOpdcSv7iHAk9JmHg `examples/buf_basic.rs`: potpuna pokretljiva demonstracija.
+BXoO_HU2cZBOVow1rNM8zA # Korištenje i sučelja
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+KPxHlW6WwSCV1myu13LXuQ //! Pregled jezgre `hio_buf`: poravnano pohranjivanje i kompaktni pregledi, neatomske lokalne vlasnike,
+hlrpMIW6jhF9YLJYdr_ymA //! poravnane bloke stranica te posudbeni kompozitor strujanja,
+9gbI5V7_8YKYjDsRNELc0A //! sve pokreće jednostavni jednodatotečni izvođač na temelju simuliranog fragmentiranog prijenosa.
+nSw0a2_7JpcPIFsYnAIvMg use std::{
+PChS3HIjARhm-A9k6gz2ZQ future::Future,
+9ZCB-GX0g_Ra5kdJYDgx4w io::{self, Error, ErrorKind},
+vdQcJwngJWpCyWX7Exj70Q pin::pin,
+ewRFWTALUT4DTovrrYPRVA ptr::copy_nonoverlapping,
+VRwkLnX5GsP_mCc7PPKiUA slice::from_raw_parts,
+AnQZmfN3eATi8fDyzj7PWg task::{Context, Poll, Waker},
+5mbAAiHoKrMu2YJOUFU-_w use hio_buf::{
+lPVSyBCzonv2A-FBx5QvOA ALIGN_4K, AlignedBuf, BufPool, IoBufExt, IoBufMutExt, IoPair, LocalBuf, LocalBufMut, PoolCfg,
+BaWAyOWbLLYuFDor6dBD2g PooledBuf, ReadRentExt, SizeClass, WriteRentExt, copy_managed_pooled,
+oHXjAa8RI7fSsWXsZCUSEA use hio_trait::{
+WTpfca3_k0jk8uYZVcE_mw AsyncReadManaged, AsyncReadRent, AsyncWriteRent, BufResult, IoBuf, IoBufMut, IoSliceRaw,
+3kh18q-pMDT5scRhVyZmwQ IoVecBuf, IoVecBufMut, SetLen,
+NPLNtRcTP3wc_Kk8LXG0kA /// Pokreće `fut` do dovršetka u trenutnoj nitki.
+gr3HzjBFC6qmHrelsQeRiw /// Svaki od sljedećih simuliranih prijenosa završava bez čekanja buđenja; jedna vrteća petlja je dovoljna.
+f5ZSWgiLnUHXjTPZagXl-w fn block_on<F: Future>(fut: F) -> F::Output {
+62GnbCG0RfNFzYaRBn3zOw let mut fut = pin!(fut);
+sJsOwDwspCQOcre6PmW6bw let mut cx = Context::from_waker(Waker::noop());
+BJx_PDIHhT35WYV1u_-KnQ loop {
+LzI1m5VcveugKVQCNS9B8Q if let Poll::Ready(out) = fut.as_mut().poll(&mut cx) {
+8LJD7QTRCEhPLp3HCyEb6g return out;
+nVN9ciPI8NDtogoGt-5Onw /// Izvor fragmenata: pojedinačni `read` predaje najviše `frag` bajtova.
+dYZJwNFxqFi3Zc2wwnMXpw struct FragRead {
+A7tf13RG1fR2YPoqqMZuQA payload: &'static [u8],
+YlMDYewkw1NwNlP-B-Wfkg pos: usize,
+wYNJSoBrGPjULKts1xsRiQ frag: usize,
+v2bFM-nNEPOgU86UA0me2g impl FragRead {
+hM7uxxDjp4v5X3FRznyb8g fn new(payload: &'static [u8], frag: usize) -> Self {
+dEQbVKVC8ozkGSV9pw1yAw Self {
+N0718XqOjAotNlaaDh333A payload,
+htJDktIgzqUXs5nx8kREJA pos: 0,
+Gdoogp_j_pzqORHCM5Zwbw frag,
+79sh2rM7gVJF7ImXZ1teug impl AsyncReadRent for FragRead {
+dmaF6pF3jlCCY6tWgddyfw async fn read<B: IoBufMut>(&mut self, mut buf: B) -> BufResult<usize, B> {
+dWImc2UAwBEnKO_il6bB7g let take = (self.payload.len() - self.pos)
+1Lvz9G-Gm1rcZocEbOCnwA .min(self.frag)
+uwqWJ9GBmz3cDBaYwHcknA .min(buf.buf_cap());
+FSeglt-ht7apoGbfQfPXPQ let head = buf.as_uninit().as_mut_ptr().cast::<u8>();
+ae7OgK9iVhwM95ki7VfKwg // SAFETY: Od `pos` unutar opterećenja dostupno je `take` čitljivih bajtova,
+I7fyYxpzVVcsllUjuiTvsQ // ciljni međuspremnik drži `buf_cap()` upisabilih bajtova.
+pDuqR1Sj_pKAuYyXlYk-sg unsafe { copy_nonoverlapping(self.payload[self.pos..].as_ptr(), head, take) };
+hxqXvYf4Y2F7Sq-uAkzjPg // SAFETY: Gornje kopiranje točno je inicijaliziralo prva `take` bajta.
+8tLHmAYfTMAsbHAtR8hpdA unsafe { SetLen::set_len(&mut buf, take) };
+rTliaRQwmp-wiWNjoVO75w self.pos += take;
+np7cca7FDPk9THvUj9ZVTQ (Ok(take), buf)
+6_G62sO9J1paE52k2DInvw async fn read_vec<B: IoVecBufMut>(&mut self, buf: B) -> BufResult<usize, B> {
+wuu9T89KfBNoNlF59CXgBw Err(Error::new(ErrorKind::Unsupported, "read_vec unused")),
+dBaAFbjH61K8pU490ol3xw buf,
+ZwKl3d69TU0OE3t_l50Pag /// Odredište fragmenata: pojedinačni `write` prima najviše `frag` bajtova.
+C7ZBr2kauALAti-8dniNmw struct FragSink {
+lFu9cNahQG-JcOaDKOj82w out: Vec<u8>,
+wYNJSoBrGPjULKts1xsRiQ frag: usize,
+ODeVEoevQTmOV7ZV44iLIQ impl FragSink {
+1a0pUb7PvtgTNzxdBa55uA fn new(frag: usize) -> Self {
+dEQbVKVC8ozkGSV9pw1yAw Self {
+Jt84er6pluCqBnSmVYAwiQ out: Vec::new(),
+Gdoogp_j_pzqORHCM5Zwbw frag,
+bmWjtXN2C2_e2TtfYqrpAQ impl AsyncWriteRent for FragSink {
+ODVxkhsNgE-Cyu5fh0RBbg async fn write<B: IoBuf>(&mut self, buf: B) -> BufResult<usize, B> {
+ug2hNrRvbQ1-RbAd8Vq9bQ let take = buf.buf_len().min(self.frag);
+5DkyZ6jCQCUhb7GUX6we3g self.out.extend_from_slice(&buf.as_init()[..take]);
+np7cca7FDPk9THvUj9ZVTQ (Ok(take), buf)
+8Hgrn5Neq6w9dzSjTr55GA async fn write_vec<B: IoVecBuf>(&mut self, buf: B) -> BufResult<usize, B> {
+_tV7HEHcLljHIEdPv8j85w let mut table = [IoSliceRaw::EMPTY; 2];
+KOQmukllsVjx8OHd7kOF9A let (raw, cnt) = buf.into_raw_vec(&mut table);
+lwehZAxArVQotiZ6kyftww let mut left = self.frag;
+P7aZ_1TiuagrzlkIGn3Amg let mut done = 0;
+UCgHcTLWRCychXIATe3jRA for entry in &table[..cnt] {
+yO3dKwtdDBOK_7ppKdJsLA if left == 0 {
+RD4wEnhGzN0pEaRLziPG7w break;
+a9r6RuDL0mgt4OujqA9j8A let take = entry.len.min(left);
+ycgH_2fBO40A1E9t7kk4KA if take == 0 {
+w468E0PLXUKYdbou34bucw continue;
+gR4clUccM3dev-cNrjvCGg // SAFETY: Nakon razdvajanja svaki vlastiti međuspremnik odgovara jednom ispravnom stavku,
+GFbVEUUuF7L07JqdLQU4hg // `take` i dalje leži unutar tog čitljivog raspona.
+cOrRio9Bwd3-CSh2zT4v5Q let part = unsafe { from_raw_parts(entry.ptr, take) };
+ChmKaVNDIOsehxgDIXc_mg self.out.extend_from_slice(part);
+go079RFIu3FJKdYw_o95ng done += take;
+G_axAXQQYcP1z1jHSvId0g left -= take;
+Q-_8R_fJ2xXl77DwAUlJFQ // SAFETY: `raw` je jedini žeton koji se u ovom pozivu nije vratio.
+XXSdISvcWLfajHBji9KG8A (Ok(done), unsafe { B::from_raw(raw) })
+2k3ykElBa0N5ERw-W_Yhkg async fn flush(&mut self) -> io::Result<()> {
+IiaUsE3iirBwE11e74ZaEA Ok(())
+DFmPbOPArt4E0u_V46eLZg async fn shutdown(&mut self) -> io::Result<()> {
+IiaUsE3iirBwE11e74ZaEA Ok(())
+Wf1jYd_VSAbTeVbYyk7DIg /// Upravljeni izvor: `fill_buf` posuđuje prozor od najviše `frag` bajtova.
+b80Qj5lz_Y_8JIc1Y_wnPA struct FragReader {
+A7tf13RG1fR2YPoqqMZuQA payload: &'static [u8],
+YlMDYewkw1NwNlP-B-Wfkg pos: usize,
+wYNJSoBrGPjULKts1xsRiQ frag: usize,
+CWWGu-_ux_ANcWUbaGVPvg impl FragReader {
+hM7uxxDjp4v5X3FRznyb8g fn new(payload: &'static [u8], frag: usize) -> Self {
+dEQbVKVC8ozkGSV9pw1yAw Self {
+N0718XqOjAotNlaaDh333A payload,
+htJDktIgzqUXs5nx8kREJA pos: 0,
+Gdoogp_j_pzqORHCM5Zwbw frag,
+3wDNIeKO3odd4HXz_MmqDQ impl AsyncReadManaged for FragReader {
+jBqXdn2awWqsqPpULJLJfQ async fn fill_buf(&mut self) -> io::Result<&[u8]> {
+XfxHbSxjG0u42q2QU9t-Mg let end = (self.pos + self.frag).min(self.payload.len());
+gxnuCEoLpG5_MFfNBQYnlw Ok(&self.payload[self.pos..end])
+jUpoKAAymQ5sbta7oG3FZw fn consume(&mut self, amt: usize) {
+nU8Tbl4o38L6saVUeaCk2Q self.pos += amt;
+53yoarXKcgMFjPUtlkeeYw fn main() {
+3ChdKAIpD0O4tzgYqi2Z3A // Poravnano pohranjivanje i kompaktni pregled. `slice_mut` otvara upisabilu prozor,
+qTOtTj1FljnhUJq7lWfRdw // `read_exact` ga popunjava, `into_inner` vraća vlasnika, zatim `slice`
+Td61BkxaX4SRTL16xHyapA // čita inicijaliziranu prefiksu, bez ponovne alokacije.
+AX_ZXU7CdD-aKzXdF1YV0g let aligned = AlignedBuf::with_cap(ALIGN_4K);
+vP2SLDjPzUtbdI987vzY0Q assert_eq!(aligned.as_ptr() as usize % ALIGN_4K, 0);
+gxuhVaZJ_GaRPpjCglm_CA let mut stream = FragRead::new(b"aligned slice demo", 4);
+RlcSW3-9kxbSTiofkz6tNA let win = aligned.slice_mut(0..8);
+r2V9CNx629OuJUnWZOzaiw let (res, win) = block_on(stream.read_exact(win));
+RnxEJyd2_PTP_KfrMeaJ-Q res.unwrap();
+MmKt1H1RVMwXei3-n5Avog let aligned = win.into_inner();
+hiQLz5FydMTCcWBE99UMVA assert_eq!(aligned.as_slice(), b"aligned ");
+qWIYzkriIucM8U-K9aLFSA // Dva vlastita međuspremika spajaju se u jedan raspodijeljeno-agregirani vektor za upotrebu u jednom pozivu.
+lkzoBP-DkN1cgF09OwiUyA let head = aligned.slice(..7);
+1UoVDx-zXZNoLw9QXtaFTg let tail = LocalBuf::from_static(b" demo");
+G9vm5ivAWJ_dwjPkXhLgyA let pair = IoPair::new(head, tail);
+35asuYcfHqUdRhhW6RiLLw let mut sink = FragSink::new(4);
+9U-8dB5gCtuJwKxqOclyZQ let (res, cnt, pair) = block_on(sink.write_vec_all(pair));
+RnxEJyd2_PTP_KfrMeaJ-Q res.unwrap();
+BUA5jmhb9dtRMgsyBYXpOA assert_eq!(cnt, 12);
+qqEoiJcvDi6Gt9As-wfkkQ assert_eq!(sink.out.as_slice(), b"aligned demo");
+OGMLxXg9YTWbS8lLk03aPw let (head, tail) = pair.into_inner();
+IyLCXWrvECzQXE5J86WFgA assert_eq!(head.as_init(), b"aligned");
+465ov0bmvacPHCxWjOqfsA assert_eq!(tail.as_slice(), b" demo");
+l7PhknPJSKaQhR1NK6Obgw // Lokalni vlasnik. Zamrznuta prefiks i zamrznuta repa dijele istu alokaciju,
+BZCwDExj2FpT4x1MhLBbGQ // rezanje ne stvara kopiju, blok se oporavlja čim postane jedini vlasnik.
+Qr5qnbM084IgPH5Lsfv8hg let mut local = LocalBufMut::with_cap(64);
+N3WIV7OyWH4Mdd1WGZlTZQ local.put_slice(b"hello world");
+hOIIpfubkbp6xYrnn-0bwg let head = local.split_to_frozen(5);
+ODuyWwEwj5IXGH_Q80LdEQ let tail = local.freeze();
+7i_8Nu_edxak7eDnPA4OYw assert_eq!(head.as_slice(), b"hello");
+yuzGAldW7OjCmopr3O5bEw assert_eq!(LocalBuf::slice(&tail, 1..).as_slice(), b"world");
+5-PgZ2V1ShWg7guHX5woxQ let mut seed = LocalBufMut::with_cap(64);
+I3fvNCVJUSbF1W72a8G1TQ seed.put_slice(b"reuse me: this payload outlives the inline slot");
+E5Fl_5HVh5B2Ch7KiMNmsg let frozen = seed.freeze();
+pVVRhGgRE6PoQ8ZbQWg2-Q let view = LocalBuf::slice(&frozen, ..4);
+oRJoGAVp0AfboRSslLicwg let frozen = frozen.try_into_mut().unwrap_err();
+QemyQypXjaYq4yL5z1640Q drop(view);
+zRbQ0j7Zk6jr2E0H3SDDRg let mut again = frozen.try_into_mut().unwrap();
+QgWgXXw3LeLRSvfC7h6C3A again.clear();
+SBhFVubx333l-7jmTP26FA again.put_slice(b"rewritten");
+tFFqU9N2eUh_9ZsP213HCw assert_eq!(again.as_slice(), b"rewritten");
+jw6eR9ejF52Yxo6ipji2-Q // Blok stranica. Uzmi se najmanji prikladni razred, popuni se fragmentiranim čitanjem i zamrzne bez kopiranja;
+dHuVdSNgLvrrdaxIfPYLjQ // kod destrukcije zamrznutog pregleda blok se vraća, a slobodni blokovi stranica uklanjaju se iz mapiranja pri sljedećem orezivanju.
+u9LEkG3wous1QVNMEdmq5Q let pool = BufPool::with_cfg(PoolCfg::new().with_idle_tick_min(1));
+41WtIpP3jzzm7paY81Af7g let block: PooledBuf = pool.alloc_for(2048).expect("a 2 KB block fits");
+-hT2gv-sxRFxzUcpzRDNUw assert_eq!(block.class(), SizeClass::K2);
+52ZYaG469Yjflg1FzXBbUw assert_eq!(pool.live_block_cnt(SizeClass::K2), 1);
+QWwPWGcfCyEhi8U0sMbvcA let mut stream = FragRead::new(b"pooled block", 3);
+syasnq-DbqhU4gWzGCwydA let win = block.slice_mut(0..12);
+r2V9CNx629OuJUnWZOzaiw let (res, win) = block_on(stream.read_exact(win));
+RnxEJyd2_PTP_KfrMeaJ-Q res.unwrap();
+Gjd9f0NvdLmpVSw0nk-5Nw let block = win.into_inner();
+Mzen4k7N8V4wwoFbMFnfsA let frozen = block.freeze();
+qn7zgMfSzbslnvAxRHFeJA assert_eq!(frozen.as_slice(), b"pooled block");
+52ZYaG469Yjflg1FzXBbUw assert_eq!(pool.live_block_cnt(SizeClass::K2), 1);
+DEJWrY5naOvvIfcjt9M8Tg drop(frozen);
+LnaWm_ecpEUMSfczESksUA assert_eq!(pool.live_block_cnt(SizeClass::K2), 0);
+B9cEJHYPI7VI_4VNxiBTHg let reclaimed = pool.trim_idle_rss(1);
+VvjpkpRrtT0czy8jYC-ImQ assert_eq!(reclaimed, 1);
+KCBeNcs6z-y_1FV3V27xaA assert_eq!(pool.live_arena_cnt(SizeClass::K2), 0);
+YpSCLrsz1jOdiiC-QBiKsQ println!("pool reclaimed {reclaimed} idle arena");
+TtTy9CV-Y6Y8jfpxXesWZw // Posudbeni kompozitor. `read_exact` popunjava izvor fragmenata, `write_all` ispraznjava odredište fragmenata,
+ffdIxF1wzA4sEGeqE5nW2Q // `copy_managed_pooled` omogućuje da prozor upravljanog čitača teče kroz isti grupirani blok.
+Cp9kYjb8_o5gXUEvXGxFgQ let payload = b"fragmented rental transport";
+wxIFhYdGJUire2SZEGUJtA let mut src = FragRead::new(payload, 3);
+tFGjz4T4ZVzIsZKxkxyBFw let (res, out) = block_on(src.read_exact(LocalBufMut::with_cap(payload.len())));
+RnxEJyd2_PTP_KfrMeaJ-Q res.unwrap();
+PwjXq9wgXsvFNTOK6a82wQ assert_eq!(out.as_slice(), payload);
+35asuYcfHqUdRhhW6RiLLw let mut sink = FragSink::new(4);
+oNwECgehVWzJV2jrqrRBCA let (res, back) = block_on(sink.write_all(out.freeze()));
+RnxEJyd2_PTP_KfrMeaJ-Q res.unwrap();
+aQd8BUGrFWW3hfSoedvEFQ assert_eq!(sink.out.as_slice(), payload);
+SLnliXOTaZlKwLNcK_SUSQ assert_eq!(back.as_slice(), payload);
+S-4jLkvh4QqfcSawmLxhkA let mut reader = FragReader::new(payload, 5);
+35asuYcfHqUdRhhW6RiLLw let mut sink = FragSink::new(4);
+0gjR3nDR6egSMYC9iIA7YQ let pool = BufPool::new();
+xlR9z7Y5a5c8UoAK5JrlZg let total = block_on(copy_managed_pooled(&mut reader, &mut sink, &pool)).unwrap();
+y13FFGBtK0Em2x_BcEQ_0Q assert_eq!(total, payload.len() as u64);
+aQd8BUGrFWW3hfSoedvEFQ assert_eq!(sink.out.as_slice(), payload);
+8V93Kv5Dl-CpXjqlzbUPUg assert_eq!(pool.live_block_cnt(SizeClass::K1), 0);
+pGQ_xO72u7uw1nCHh7zLzQ println!("copied {total} byte through a pooled block");
+j9puHgaNvpb1sY_XsgqlVw ```
+LiakJBkZXl0bRG1Uz_W8jw Potpuni pokretan prikaz pogledajte u [examples/buf_basic.rs](https://atomgit.com/net3/hio/blob/main/buf/examples/buf_basic.rs).
+chuYXfB1PfdE_QTkVw4REw # Sučelje
+1l9ETxPjRX2ylbgAt1lf8g # Poravnano skladištenje
+TXPFEJBb3cn9rb-beoLaJQ Početna adresa `AlignedBuf` poravnana je prema `ALIGN_4K` (4096 bajtova); struktura zauzima 24 bajta i služi za direktno čitanje i pisanje; izlučuje cijelu alokaciju, može se pomicati preko nitki, ali ne dijeli upisive bajtove.
+0KbGUfSh1aQxtVjUsmrMCg `try_with_cap` / `with_cap`: dodjeljuje `cap` bajtova, vidljiva duljina je nula; ako raspored ne može prikazati, prvi vraća `BufError::CapOverflow`, drugi panikira.
+iPTKxvWMCrprvV1tTo65ag `with_zeroed`: dodjeljuje `cap` bajtova i inicijalizira nulama; vidljiva duljina jednaka je kapacitetu.
+ifcMlWi12-f5EQlvSxGZpQ `from_slice`: dodjeljuje i kopira `src`; vidljiva duljina jednaka je duljini isječka.
+qSFvWv82CQY9UliDnIG2EA `cap` / `len` / `is_empty`: kapacitet, vidljiva duljina i provjera praznine.
+skiHAWHsv-zozgiiJA4Ddg `as_ptr` / `as_mut_ptr` / `as_slice` / `as_mut_slice`: adresa prvog bajta i vidljivi prefiks.
+oXcpLWog-QAMh_6ODAHauQ `clear` / `truncate` / `set_len`: skrivanje svih bajtova, kraćenje, podešavanje vidljive duljine; `set_len` je `unsafe`, ako premaši kapacitet skraćuje se na kapacitet.
+uXoQ2HNQUKQvoXva_bI1Ew Prazna vrijednost koristi viseći pokazivač s adresom `ALIGN_4K`; isječak duljine nula i dalje je valjan. `Deref`, `AsRef` i `AsMut` svi pokazuju na vidljivi prefiks. `IoBuf` token je adresa, kapacitet i duljina; `IoBufMut` dodatno predaje cijeli kapacitet kernelu.
+ejBAoDP_r1mbjKR6ZFTfGg # Kompaktan pogled
+6oABlLAbg-R1ZKEgtS6L5w `Slice<B>` čuva `start..end` iznad osnovnog međuspremika, dvije odmakuće vrijednosti stisnute su u `u32`; `Slice<Vec<u8>>` na 64-bitnim ciljevima zauzima točno 32 bajta, na 32-bitnim 20 bajtova; ponovno rezanje ne alokira.
+MeGT-S4c0EBfc8iPPFZ9pQ `Slice::new` / `new_mut`: provjerava raspon prema inicijaliziranom prefiksu, odnosno upisivom kapacitetu; izvan granica vraća `BufError::SliceOutOfBound`; ako krajnji pomak ne stane u `u32` vraća `CapOverflow`.
+-IiENwlehnIX29xC1dINgw `into_inner` / `as_inner` / `as_inner_mut`: preuzima ili pozajmljuje vlasnika; zadnja dva izlaze iz pogleda.
+xv3GlyXbQBl5Lhn7ohoLqA `start` / `end` / `range`: apsolutni pomaci pogleda u donjem međuspremniku.
+R1iJbVlNPHOS1pVBKWfwlg `flatten`: spaja dva sloja pregleda u jedan, odmaci su relativni prema najvanjskom međuspremniku.
+00ugPmMMcpdzA_VEH8hG5A `IoBufExt::try_slice` / `slice`: za svaki samo-zčitani međuspremnik izdvaja pogled; `slice` panikira kod izlaska iz granica.
+hscJoMzTy16RjXfizmLM9g `IoBufMutExt::try_slice_mut` / `slice_mut`: za svaki upisiv međuspremnik izdvaja upisiv pogled.
+Yr9uMH9aWrQcM7RU1qNShQ `Slice` implementira `IoBuf`, `IoBufMut` i `SetLen`: pri raskopavanju donja adresa pomakne se do vidljive početne točke; token drži cijelu alokaciju; pri obnovi se iz tokena ponovno uspostavlja isti pogled.
+CQWpWtL-ovekUj0V0OLyYw # Dvostruki vektor
+fjtAC6AdvqYGmLgMDHzNZA `IoPair<A, B>` je uređeni par dva međuspremika; polja su javna; jednim pozivom predaju se dva segmenta.
+YHiwWZMlDRd0hFwEnzUAhA `new` / `into_inner`: omotavanje i preuzimanje dva vlasnika.
+hxLmU5obGSGoi1z_VqyzzA `IoVecBuf`: `vec_len` je uvijek 2; `total_len` je zbroj dva inicijalizirana duljina; `into_raw_vec` piše najviše dva elementa.
+R8SPEUIO3kYoZ6gGqW8opw `IoVecBufMut`: `total_cap` je zbroj dva kapaciteta; `into_raw_mut_vec` piše najviše dva upisiva elementa; `set_vec_len` prvo ispunjava prvi segment pa dodjeljuje drugi.
+0rAhvUGS9ZYxv3KEcxLUqw Nakon raskopavanja prvog međuspremika čuvar prvo drži token; ako raskopavanje drugog panikira, čuvar vraća prvi – bez curenja ni dvostrukog oslobađanja.
+XqxMgPaqfu5kHqElM1adyw # Lokalni vlasnik
+po1Yrjh1EqsO4ZmjJQ4ikg `LocalBuf` i `LocalBufMut` pripadaju samo jednoj jezgri; referentno brojanje u `Cell<u32>`; tipi označeni ni `Send` ni `Sync`.
+Uhv5CEQc7mY5lkCNNc5OBw `LocalBuf` ima tri načina pohrane: sadržaj koji ne premašuje `INLINE_CAP` (23 bajta) pohranjuje se unutar same vrijednosti; statički sadržaj posuđuje `&'static [u8]`; veći sadržaj smješta se u dijeljeni blok. Dijeljeni blokovi imaju dvije vrste zaglavlja: obični blok smješta 16-bajtni `RcShared` zajedno sa sadržajem u istu alokaciju, a odvojeno zaglavlje `DetachedShared` alocira se zasebno i pokazuje na sirovi blok točne veličine. Samo `LocalBuf` implementira `Clone`: inline sadržaj kopira se bajt po bajt, statički sadržaj dijeli se, a brojač referenci dijeljenog bloka povećava se za jedan.
+y-BzNaxcgODHUwDX27CG8g `LocalBuf` implementira `Deref<Target = [u8]>` i `AsRef<[u8]>`, a `LocalBufMut` dodatno implementira `DerefMut` i `AsMut<[u8]>`.
+76nZyNyXI3bMgG8jMIQAjQ `INLINE_CAP`: gornja granica inline sadržaja, konstanta 23.
+rRizPo4I1dcdkf7g8EBl9w `new` / `from_static`: prazna vrijednost ne alokira; statičko opterećenje ne kopira.
+2V_ACGpGeA7gkaMnlYbKFA `copy_from_slice`: kopira korisne podatke u ugrađenu vrijednost ili obični zajednički blok.
+G5rrPgnjUCSqXjhi0e6S6Q `from_vec`: korisni podaci koji ne premašuju `INLINE_CAP` kopiraju se u ugrađenu vrijednost; za veće korisne podatke izravno preuzima alokaciju `Vec`-a na gomili, bez kopiranja i ponovne alokacije; prazan vektor obrađuje se postupkom običnog kopiranja i sam se oslobađa.
+8BBsIgIYwYhSGwRP7bVL0A `len` / `is_empty` / `as_slice`: vidljivi bajtovi.
+059C-3kGELZGGnaJw4IhYw `slice`: ugrađeno opterećenje kopira se u novu ugrađenu vrijednost; statička i dijeljena bloka dijele se bez kopiranja – dijeljeni blok prvo se inkrementira pa se pokazivač pomakne naprijed.
+FwawxNg9K8hKcaXDMba8Hw `split_to` / `split_off`: na zadanom mjestu dijeli vidljive bajtove na dva; dijeljeni blok samo dodaje referencu i pomakne pokazivač; ugrađeno opterećenje kopira se na licu mjesta.
+mVMy0onX-QX311A54zqPfA `try_into_mut`: uspijeva samo ako su korisni podaci u običnom zajedničkom bloku ili bloku s odvojenim zaglavljem i ako je `ref_cnt == 1`; ugrađeni i statički korisni podaci, blokovi koji još imaju druge vlasnike te blokovi iz poola vraćaju se neizmijenjeni. Blok s odvojenim zaglavljem istodobno se odvaja od zaglavlja i, na temelju izvorne bazne adrese i kapaciteta, obnavlja kao zapisivi međuspremnik bez zaglavlja. U slučaju uspjeha, ako je `len > 0`, cijelo područje od `ptr` do kraja bloka zapisivo je, a ako je `len == 0`, prefiks se izravno oslobađa.
+j1ixPPM-iah6Pkfr02j9SA `IoBuf::into_raw` na `LocalBuf` prvo diže neprazno ugrađeno opterećenje u dijeljeni blok; uklanjanje tokena ne invalidira adresu predanu kernelu; prazno ugrađeno vraća viseću adresu duljine nula. Token `LocalRaw` u potpunosti drži izvornu vrijednost; `from_raw` ju neposredno preuzima.
+mck8SM6WMCiw37WCL7WdcA `LocalBufMut` nema putanju za ugrađenu pohranu i ne implementira `Clone`: `with_cap` za `cap > 0` izravno alocira sirovi blok bez zaglavlja od točno `cap` bajtova i ne dodaje nikakvo zaglavlje, pa zahtjev od 4 KiB točno odgovara klasi veličine alokatora od 4 KiB; za `cap == 0`, kao i `new`, ne alocira ništa. U slučaju isključivog vlasništva destruktor izravno oslobađa sirovi blok.
+N-357ZUco1EaB_KyRwR1dQ `new` / `with_cap` / `with_shared_cap`: stvaraju praznu vrijednost, alociraju sirovi blok od točno `cap` bajtova ili u jednoj alokaciji stvaraju dijeljeno zaglavlje i sadržaj, za izravnu predaju naknadnom `freeze`.
+DfEwzPX4Lo1PICz-QANKlw `len` / `cap` / `is_empty` / `remaining_mut`: vidljiva duljina, kapacitet, provjera praznine i preostali upisivi.
+lh7a_UWFIGVOzUIucvozxA `as_slice` / `as_mut_slice` / `truncate` / `set_len`: čitanje i pisanje vidljivih bajtova te podešavanje duljine; `set_len` je `unsafe`.
+gKCcTZBoPD3D35qFFAo8Ng `clear`: skriva sve bajtove i, ako je jedini vlasnik, oslobođeni prefiks na početku bloka ponovno uračunava u kapacitet; blok s odvojenim zaglavljem istodobno se odvaja od zaglavlja i vraća u stanje bez zaglavlja.
+Tg-S5HA6BKI0srpVg56ZMA `reserve`: ne alocira ako je preostali kapacitet dovoljan; ako je jedini vlasnik i cijeli blok dovoljno velik, prefiks premješta natrag na početak bloka i oslobađa prefiks; inače alocira novi sirovi blok čiji je kapacitet maksimum vrijednosti `len + additional`, `GROW_MIN` (64) i dvostrukog starog kapaciteta, a zatim kopira prefiks.
+clh7OPfXqPXkAJlmHVHa6Q `put_slice` / `put_u8`: prvo osigurava prostor pa dodaje.
+8O43uOl9ZYTZgnDMiXoO2Q `split_to_frozen` / `freeze`: zamrzavaju prvih `at` bajtova ili cijeli segment u `LocalBuf` samo za čitanje, koji s promjenjivom vrijednošću dijeli isti blok, a rasponi se ne preklapaju; bloku bez zaglavlja pri prvom dijeljenju dodaje se odvojeno zaglavlje, a `freeze` za korisne podatke koji ne premašuju `INLINE_CAP` umjesto toga kopira ih u ugrađenu vrijednost i oslobađa sirovi blok.
+thynktiyXeVdMRONUp5faA `LocalMutRaw` je token predan kernelu; `into_raw` na `LocalBufMut` predaje vidljivi prefiks; `into_raw_mut` predaje cijeli kapacitet.
+aHRXTSnk5QgpQuBPLF8kZw # Veličina stranice i poravnanje
+hpVN9ss8k-5ljLJAhOvSEA `ALIGN_4K` (4096) je samo najmanje poravnanje za izravan I/O, nije jednako osnovnoj stranici jezgre: osnovna stranica Apple Silicona iznosi 16 KiB, na nekim arm64 Linux distribucijama 64 KiB. Duljina mapiranja u `PageArena`, raspon oporavka u `discard_range` te odmaci za `F_NOCACHE`/izravno pisanje u pozadinskom sloju moraju se računati prema osnovnoj stranici.
+90OkjziEpjwpJFudkKW-iw `page_byte`: osnovna stranica trenutnog procesa, na Unixu riješena preko `sysconf(_SC_PAGESIZE)`; uz `feature = "std"` koristi se `OnceLock` za jednokratno predmemoriranje, `no_std + alloc` gradnje upituju svaki put bez `OnceLock`; na Windowsu, Miriju i bare-metal ciljevima vraća se na `ALIGN_4K`.
+ZgMzYflj3y5bymOIzx0RVw `io_align`: `ALIGN_4K.max(page_byte())`; izravan I/O i prenosi bez predmemoriranja na razini deskriptora jedinstveno koriste tu zrnatost.
+CQVGhipulZc51C4qfDcfDw `page_round_up` / `page_round_down`: zaokružuje duljinu prema gore/dolje na cijelu osnovnu stranicu; pri prepadu zaokruživanja prema gore vrijednost se zasićuje na `usize::MAX`, a kada je potrebna alokacija, provjera rasporeda i dalje odbija.
+OH4E6uyFHRjjZhs9OmnQjQ `PageArena`: `try_new` zaokružuje kapacitet prema gore na cijelu osnovnu stranicu, `len` je uvijek višekratnik osnovne stranice; `discard_range` skuplja se samo prema unutra do cijele osnovne stranice, rasponi preko stranica neće oštetiti podatke na još živim podstranicama.
+WStAm_ubq8sIP2oB1miA0Q # Bazen blokov stranica
+qS0VLlNrEWjpKS8Dm1j-uA `SizeClass` ima pet razreda veličina bloka; `CLASS_CNT` iznosi 5.
+IHaApBKvEK_fHy9NneYqog `K1` / `K2` / `K4` / `K16` / `K64`: `block_size` redom 1, 2, 4, 16 i 64 KB.
+qbkplLSeeZWgCpgV-iUMiQ `block_per_arena`: za prva tri razreda 64 bloka po zoni stranice; za `K16` 32 bloka; za `K64` 16 bloka.
+NmQrIETJD4934Jk-A_6W-Q `arena_byte_len`: veličina bloka pomnožena s brojem blokova; uvijek višekratnik od 4 KB.
+AaYFspzrby3fvltxzjNjcQ `for_size`: najmanji razred koji može primiti tu veličinu; nula ili iznad 64 KB vraća `None`.
+wJMnvvwNPet7-jLJyS_JLA `PoolCfg` opisuje strategiju oporavka; `new` po osnutku ne zadržava zone stranica; oporavak tek nakon dva uzastopna prazna tika.
+Lyn9nLHisew3wdSHv9eOQg `with_min_keep_arena` / `min_keep_arena`: najmanji broj zona stranica koje se po razredu zadržavaju u praznom stanju.
+PiMLHnfYGYiKPgWBxvUi7Q `with_idle_tick_min` / `idle_tick_min`: koliko uzastopnih praznih tikova prije dopuštenog oporavka.
+3fITQLDW4CAxx8BfeCtYDw `BufPool` unutar jedne procesorske jezgre drži pet klasa regija blokova stranica, a svaka se regija izravno mapira iz jezgre operacijskog sustava; stanja blokova zbijena su u `u64` bitmapu: bitovi dostupnosti prvih 64 regija blokova stranica ugrađeni su u sam spremnik, a bitovi za daljnje regije smještaju se u dodatnu bitmapu. Alokacija i vraćanje ugrađene su vruće putanje; pri vraćanju bit dostupnosti zapisuje se samo kada regija blokova stranica prijeđe iz potpuno popunjenog stanja u stanje sa slobodnim blokovima, a u ostalim slučajevima bitmapa se ne dira. Stanje spremnika nalazi se u `UnsafeCell`; svaka operacija samo jednom, unutar istog poziva, uzima isključivu posudbu i odmah je završava, pa ne može doći do sukoba posudbi niti se plaća trošak provjera `RefCell`-a tijekom izvođenja; `handle_cnt` smješten je u prvo polje strukture i prvu cache liniju dijeli s brojačem `Rc` i vrućim poljima prvog spremnika, a putanja vraćanja najprije ga čita, pa tek onda odlučuje hoće li dirati stanje slobodnih blokova.
+BtJGKXMT9SpKDD6b8jGGWg `new` / `with_cfg` / `cfg`: stvaranje bazena te čitanje ili postavljanje strategije.
+AKGSp4N_Xf3X3cuS6Id5Tw `alloc` / `alloc_for`: posudba bloka zadane razreda ili minimalno odgovarajuće veličine; za nulu i prevelike veličine vraća `None`.
+0YP4S5j4Be_xIOySqBiLiQ `trim_idle_rss`: prima monotona očitavanja u nanosekundama; procjenjuje visoki prag pomoću eksponencijalno ponderiranog pokretnog prosjeka s cjelobrojnim faktorom; poništava mapiranje praznih zona stranica ili na licu mjesta odbacuje rezidentne stranice; vraća broj oporavljenih.
+ciR_zUYxl8EQa1t2SrsMeQ `live_block_cnt` / `total_live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: broj aktivnih blokova u jednom razredu veličine ili u svima, broj arena mapiranih straničnih blokova te broj mapiranih bajtova.
+dpITRB996STQYkPq2MalOA Kloniranje samo povećava broj ručka; pri oslobađanju zadnjeg ručka potpuno prazne zone stranica odmah poništavaju mapiranje; zauzete zone oslobađaju se same kad se vrati zadnji blok.
+6qNl-MPQuiPuqdBY1KOkVg `PoolInner` implementira `ReclaimHook`, `on_reclaim` u `BufPool` proslijeđuje se u `trim_idle_rss`.
+hqlbtrEhboSIZ-y8BbLxNw `reclaim_weak`: vraća `Weak<dyn ReclaimHook>` vezan uz stanje zajedničkog spremišta. Spona živi zajedno s blokom stranica; pri registraciji oporavne sponde u pogonu nije potrebno zadržavati `Rc<BufPool>` koji postoji isključivo zbog `Weak`.
+bPbsw38w49G0T40mPlMzrw `PooledBuf` je posuđeni upisiv blok; destruktura, zamrzavanje ili oslobađanje tokena vraćaju blok u zonu stranica.
+00Uhi98GcK0Zdy_iG1IT6g `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: vidljiva duljina, veličina bloka, razred i podešavanje duljine.
+zNX-hmlI127mGUyogrwaKA `as_slice` / `as_mut_slice` / `set_len`: vidljivi bajtovi i `unsafe` podešavanje duljine.
+8PX1JkYzxYKfbxhrOPwwIA `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: neinicijalizirani pregled cijelog bloka i adresa prvog bajta, bez ograničenja od `len`; pozivači koji zadržavaju headroom/tailroom mogu s `len` nula izravno adresirati bilo koji odmak, bez vlastite predmemorije početne adrese.
+au85xZ9py9T7EvnvjQ6XhA `open_mut`: Po potrebi proširuje vidljivu duljinu do `offset + need` te vraća upisni rez, pri čemu se preskače višestruko postavljanje na nulu za već potpuno inicijalizirane blokove; tek ako je semantika cijelog bloka prethodno oštećena pisanjem kroz neinicijalizirani pogled, neupisani repni dio po potrebi se postavlja na nulu.
+cG0AHPPhS-m1ElWBxOSDCg `freeze`: vidljive bajtove zamrzne u `LocalBuf`; zaglavlje se zamijeni zaglavljem s vlastitim pozadnim pozivom za oslobađanje; čak i ako se svi ručki bazena oslobode, pri destrukturi zadnjeg pogleda blok se vraća u pravu zonu stranica; prazna vrijednost odmah se vraća.
+YCWuDBhM0WpwD_g1jfbKSA Implementira `IoBuf`, `IoBufMut` i `SetLen`; token `PooledRaw` drži cijeli blok.
+NfRfJpaMVyKLy-6EyzxoSA # Kombinatori
+ZOTfGJJKOcojm0b_kZomLQ `ReadRentExt`, `WriteRentExt`, `ReadAtRentExt` i `WriteAtRentExt` automatski su implementirani za sve odgovarajuće tokove; vraćaju nativni `impl Future`, bez boxinga.
+YaFMlTBbTVqy4ZneVLSQWQ `read_exact`: popunjava raspon `0..buf_cap()`; u prvom prolazu međuspremnik predaje izravno toku, bez omotavanja u `Slice`, i vraća se čim se napuni, dok samo djelomično čitanje ili `Interrupted` ulazi u petlju nastavka prijenosa; kod nultog kapaciteta odmah uspješno završava, a kapacitet veći od `u32::MAX` odbija se prije predaje; ako izvor završi prerano, prijavljuje `UnexpectedEof`, a ako tok smanji međuspremnik, prijavljuje `InvalidData`.
+BSx_Uq0SX4YJWa4_PInNYw `write_all`: zapisuje cijeli inicijalizirani prefiks; i u prvom prolazu međuspremnik predaje izravno te se vraća ako se sve zapiše jednim zapisivanjem; ako primatelj ne prihvati niti jedan bajt, prijavljuje `WriteZero`.
+SErNmvbWxizqNPnH65gL2g `write_vec_all`: upisuje cijeli vektor prema `total_len`; nakon djelomičnog upisa interni kursor skriva prihvaćene bajtove, sljedeći krug nastavlja s točnog položaja; vraća `(rezultat, broj prihvaćenih bajtova, izvorni vektor)`, pri neuspjehu također daje upisanu prefiksu, pozivatelj na njoj procjenjuje može li se cijeli segment ponovno pokrenuti.
+JmiZrzrdENCMq9CmYi8Myg `read_exact_at`: s `&self` kontinuirano čita na zadanoj poziciji od `off`; pomak se pomakne prema naprijed s napretkom; ako se zbroj pomaka izloži `u64` vraća `BufError::OffsetOverflow`.
+k07O8Y4apyCEKs6FcaPdEg `write_all_at`: pomoću `&self` pozicionirano upisuje cijeli inicijalizirani prefiks, omogućujući istodobne upise u međusobno nepreklapajuće segmente na istoj ručki.
+kzx86e17HWNffNFajPmYxg Pri pogrešci svake metode međuspremnik se vraća zajedno s pogreškom.
+DLhnK_pQIbU6BWL4mxDecQ # Upravljano kopiranje
+L68sJCFX13luO2RUJzlEig `copy_managed` i `copy_managed_pooled` upisuju u izlazni kraj svaki prozor koji upravljani čitač posudi; prozor se prvo kopira u međuspremnik za pripremu, zatim se `consume` povuče, tek onda se predaje za upis – pa izlazni ne posuđuje prstenasti međuspremnik čitača.
+y4q-ITHYSCBWdpfg6CPh2Q Oba dijele istu petlju: ponovno se stječe tek kad međuspohrana nije dovoljna za trenutni prozor, u suprotnom se ponovno koristi; prozor se prvo sirovski kopira u međuspohranu pa `set_len`, zatim `consume` povlači iz upotrebe.
+yrkHzSgPsYLwhs0iGTMwCA `copy_managed`: u prvom krugu alokira fiksnu 64 KB međuspohranu `LocalBufMut` bez zaglavlja.
+rb5zWVqZhYFN-AFnIfH0Dg `copy_managed_pooled`: prva rundna iz bazena uzima najmanji blok koji može primiti prozor; kad prozor raste, najviše do `K64`; iznad svih razreda vraća `InvalidInput`; međuspremnik za pripremu dolazi iz bazena, pri neuspjehu ili poništavanju odmah se vraća.
+04hsi1xZodmT3-7jMjytBQ Oba vraćaju ukupan broj bajtova koje izlazni kraj prihvaća; ako se brojanje izloži `u64` vraća `InvalidData`.
+8ahGbc3hY8CASZM3yRN8lQ Razlika je samo u izvoru međuspremka za pripremu: prvi samostalno gradi blok na gomili; drugi ponovno koristi blok iz bazena.
+YwGC61PiPBuce3LGiOs4EQ # Opcijski bytes ručki
+DkI0hl3h0eM3OVtnV-jXSg Kada se omogući opcionalna ovisnost `bytes`, `ByteBuf` omotava nemjenjivi `Bytes`, `ByteBufMut` omotava `BytesMut`; oba su `#[repr(transparent)]`.
+815YrYv7NGCi6J8Svq-mCQ `ByteBuf`: `new`, `into_inner`, `as_inner`, uz dvosmjernu pretvorbu s `Bytes`; implementira `IoBuf`; token je upravo `Bytes`.
+0WRCajtdeCk4-_ikOzd0-g `ByteBufMut`: `new`, `with_cap`, `into_inner`, `as_inner`, `as_inner_mut`, `freeze`; implementira `IoBuf`, `IoBufMut` i `SetLen`; upisiva adresa pokriva cijeli kapacitet.
+tA23ZZlj9wBszk_tJgd2Ng # Značajke i kompilacijska ograničenja
+IbwZ13g_pjQFzdcrcXQTAw Zadano je uključena značajka `std`; nakon isključivanja kompilira se s `#![no_std]` + `alloc`, dostupno na ciljevima bez operativnog sustava poput `aarch64-unknown-none`, `x86_64-unknown-none` itd.
+-MxO-5B-z9asO_auuUT47Q `default = ["std"]`: zadržava ponašanje domaćina nepromijenjeno.
+6-AVvPMdyzrLjNP6LPbr0w `std`: dodaje isključivo pretvorbe za `std::io::Error` i prosljeđuje `hio_trait/std`, `thiserror/std` te opcijski `bytes/std`.
+yv-MfG0D9OFCWQSdZ2B-6w `bytes`: omogućuje `ByteBuf` i `ByteBufMut`; `bytes` sam isključuje zadane značajke, pa je dostupan i pod `no_std`.
+0UTdH_Ult6r3VZZb1YY2lg Ovisnost o `libc` na Unixu isključuje zadane značajke, pa je `#![no_std]` gradnja s `--no-default-features` time omogućena.
+33NHb8l53DH1eXEsc6nuWw Bez `std`, `BufError` i dalje se može pretvoriti u `hio_trait::IoError`; ograničena je samo pretvorba u `std::io::Error`. Na bare-metal ciljevima alokacija blokova stranica ide preko `alloc_zeroed` globalnog alocatora, oslobađanje kroz `dealloc`, a `discard_chunk` vraća `false`.
+poKragILYLYgze79K3O9rw # Pogreške
+7VqfcHP6nea_10nFP_VZUQ `BufError` ima tri varijante: `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` i `OffsetOverflow { off, delta }`. Pri uključenoj značajci `std` pretvorba u `io::Error` jedinstveno se mapira na `InvalidInput`; pod bilo kojom kombinacijom značajki može se pretvoriti u `hio_trait::IoError`.
+GNakZMKWONZNsIWmoFjxLQ # Detalji evaluacije performansi
+CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }
