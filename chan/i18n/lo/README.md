@@ -27,6 +27,9 @@ ${ ./bench.md }
 | -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
 | ສ້າງດ້ວຍຄ່າເດີ | ບໍ່ມີ feature | ເຊັນເຄື່ອນ, ເທີບບໍລິເວນປິດລົກ ແລະ ບໍ່ປິດລົກ, ຊ່ວງເລືອກ, ກຸ່ມໄລ້, ເຊັນເຄື່ອນຂໍ້ມູນດຽວ ແລະ ສຳເລັດປິດ                                                          |
 | `rt`     | ບໍ່ເປັນ default | ນຳໃສ່ [hio_exec](https://docs.rs/hio_exec); ເພີ່ມ `send_timeout`, `recv_timeout` ໃຫ້ເທີບບໍລິເວນບໍ່ປິດລົກ, ລວມທັງ `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` ແລະ ເປ້ງຊຸກສະບາຍ UI |
+| `spin-stats` | ບໍ່ແມ່ນ default | ສົ່ງຕໍ່ `hio_queue/spin-stats`, ໂຣເຕີຈະປ້ອນທະບຽນຈຳນວນຄັ້ງກວດສອບ slot ຕາມ thread; ເມື່ອຢູ່ຄ່າ default ທີ່ປິດ, ຄ່າໃຊ້ຈ່າຍການ count ຈະເປັນສູນເສຍ |
+
+ໂມດຽວ `rt` ເອງແມ່ນ `pub(crate)`, ບໍ່ເປີດໃຫ້ພາຍນອກ; ຫຼັງຈາກເປີດໃຊ້, ຈະສົ່ງອອກພຽງ `TrimSpare` ຜ່ານ crate root, ເຕືອນ UI gate ສົ່ງອອກຜ່ານໂມດຽວ `ui_wake` ແລະ `ChanUiGate`.
 
 ເທີບບໍລິເວນບໍ່ປິດລົກ ບໍ່ຂຶ້ນກັບ `rt`: `send`, `recv` ສ້າງ future ທີ່ບໍ່ໄດ້ boxing, `send_with_timer`, `recv_with_timer` ຕີບຮຽບຈົ່ງ timer future ແບບໃດກໍໄດ້.
 
@@ -44,9 +47,9 @@ ${ ./bench.md }
 - `src/mpmc.rs`: ຕົວສ້າງຜູ້ຜະລິດຫຼາຍ-ຜູ້ບໍລິໂພກຫຼາຍ, ລວມທັງ alias ລັກສະໜາ `Ring`, `One`, `Seg`, `Null`.
 - `src/flavor.rs`: ການກຳນົດລັກສະໜາທາງຄອມພ `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi`.
 - `src/shared.rs`: ສະຖາບັນ `ChanShared`, ໃຊ້ cache line 128 ໄບ ເພື່ອແຍກແຖວ ແລະ ຈຳນວນອ້າງອີງເຟັ່ງ (cold refcount).
-- `src/wait.rs`: ການດາງທະບຽນໄລ້ `WaitReg`, ນອດປິດລົກ `BlockNode`, ນອດບໍ່ປິດລົກທີ່ສາມາດກຳແໜງໃສ່ເຄື່ອງໃກ້ຈອມ ແລະ `SingleWait` ເຊີນນູ້.
+- `src/wait/`: ລາຍການຄັດບັນທຶກການລໍຖ້າ `WaitReg`, ໂນດ blocking `BlockNode`, ໂນດ asynchronous `WaitNode` ທີ່ສາມາດແຕະຕິດໄວ້ໃນອະນາຄົດ ແລະ inline `SingleWait`.
 - `src/wait_multi.rs`: ການດາງທະບຽນໄລ້ຫຼາຍຝ່າງ `MultiWait`.
-- `src/select.rs`: `Select`, `SelectMode`, `SelectToken` ແລະ `SelectRx`.
+- `src/select/`: `Select`, `SelectMode`, `SelectToken` ແລະ `SelectRx`, ບັນຊາຈຸດເຂົ້າ asynchronous ແລະ ການຈະລິດ slot.
 - `src/typed.rs`: shell ປະເພດດຽວກັນຂອງ `Select` ແມ່ນ `TypedSelect` ແລະ `TypedToken`, ຕັ້ງປະເພດຜູ້ຮັບໃນ compile time ໂດຍໃຊ້ປາລາມິເຕີປະເພດ.
 - `src/sel_state.rs`: bitmap ສະຖານະການມາຮອດບໍ່ມີໂລກ ແລະ ສະຖານະໄລ້ ທີ່ `Select` ແລະ `Multiplex` ໃຊ້ປ່ວງກັນ.
 - `src/mux.rs`: `Multiplex`, `Mux` ທີ່ລ້າງ (drain) ລາຍການຕາມນໍ້າໜັກ ແລະ `DEFAULT_WEIGHT`.
@@ -54,7 +57,7 @@ ${ ./bench.md }
 - `src/null.rs`: ແຖວສຳເລັດປິດທີ່ບໍ່ມີບຸເຟີ `NullQueue` ແລະ `CloseHandle`.
 - `src/wg.rs`: `WaitGroup`, `InlineWaitGroup` ແລະ `WaitGuard`.
 - `src/stream.rs`: ເຄື່ອງມືເພື່ອຊ່ວຍ timing race ແລະ ສະຖານະການເກີນ (poll) ທີ່ສາມາດໃຊ້ຟັງຂອງ `AsyncStream`, `AsyncSink`.
-- `src/rt.rs`: `TrimSpare` ແລະ hook ສຳລັບການຮັກສາສະຖານທີ່ທີ່ຫວ່າງ ພາຍໃຕ້ feature `rt`.
+- `src/rt.rs`: ໂມດຽວເອກະຜະລິດຕາມ feature ຂອງ `rt`, ບໍລິການ `TrimSpare` ແລະ hook ເກັບຄືນ block ທີ່ຫວ່າງ, ສົ່ງອອກພຽງ `TrimSpare` ຜ່ານ crate root ເທົ່ານັ້ນ.
 - `src/ui_wake.rs`: ເປ້ງຊຸກສະບາຍ UI ຂ້າງດຽວພາຍໃຕ້ feature `rt` ຄຳວ່າ `ChanUiGate`, ໃຊ້ `SleepGate` ຈາກ [hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs) ຟັງ.
 - `examples/basic.rs`: ວາລະພາບໂດຍສົມບູນ ການຊ່ວງເລືອກປິດລົກ ແລະ ປ່ຽນຈາກປິດລົກເປັນບໍ່ປິດລົກ.
 - `examples/typed_select.rs`: ວາລະພາບການຊ່ວງເລືອກປິດລົກຂອງ `TypedSelect` ສຳລັບເຊັນເຄື່ອນລັກສະໜາດຽວ.
@@ -146,7 +149,9 @@ fn main() {
 - `unbounded_block_fifo()`, `unbounded_async_fifo()`: ແບບ global FIFO ຂອງແຖວ segment ບໍ່ມີຂີດ (`SegFifo`), ຖືກໂປລິ (token) ຮັບປະກັນວ່າລຳດັບການຮັບຍັງຖືກຕ້ອງ ທັງຂ້າມຜູ້ຜະລິດທັງໝົດ ແລະ ຫຼັງຈາກຫນິ່ງ (handle) ຖືກຍ້າຍຂ້າມເທັດ, ປະໂຫດຄ່າກໍແມ່ນຜູ້ຜະລິດຫຼາຍຝ່າງຕ້ອງໃຊ້ cache line ຂອງ token ດຽວກັນ. ທັງ `mpmc` ແລະ `mpsc` ສະໜອງ.
 - `bounded_local_async(cap)`, `one_local_async()`, `unbounded_local_async()`: ເຊັນເຄື່ອນເທັດດຽວກັນຂອງ `spsc` ແລະ `mpsc`, ກັບຄືນ `LocalTx` ແລະ `LocalRx`.
 - `mpsc` ແລະ `mpmc` ຍັງມີ `null_block()`, `null_async()` ດ້ວຍ: ເຊັນເຄື່ອນສຳເລັດປິດ, ກັບຄືນ `CloseHandle` ແລະ ເທີບບໍລິເວນຮັບ.
-- `build(flavor)` ແລະ `new::<F, S, R>()`: ສ້າງເທີບບໍລິເວນຈາກ `Flavor` ທີ່ກຳນົດເອງ.
+- `build(flavor)`, `build_sc(flavor, rx_sc, tx_sc)` ແລະ `new::<F, S, R>()`: ສ້າງ endpoint ຈາກ `Flavor` ທີ່ກຳນົດເອງ; `build_sc` ບັງຄັບ protocol ເຕືອນເຊື່ອມຕໍ່ທັງສອງຂ້າງ.
+
+Constructor ກັບຄືນ alias ຂອງຄູ່ endpoint: `BlockPair<F>`, `AsyncPair<F>`, `BlockAsyncPair<F>` ແລະ `AsyncBlockPair<F>`; `spsc` ແລະ `mpsc` ອີກທັງມີ `LocalPair<F>` ໃນ thread ດຽວກັນ.
 
 `Seg` ຂອງ `mpsc::unbounded_block()`, `mpsc::unbounded_async()` ແລະ `mpsc::unbounded_local_async()` ແມ່ນແຖວບໍ່ມີຂີດທີ່ແຍກຕາມເທັດຜູ້ຜະລິດ: ການສົ່ງໃນເທັດຜູ້ຜະລິດດຽວກັນ ສັ່ງເດັດຂາດກ່ອນ-ໃນ-ກ່ອນ (strict FIFO), ແຕ່ລະຫ່າງຜູ້ຜະລິດ ບໍ່ມີການຮັບປະກັນລຳດັບ. ການແຍກຮີ່ງຈາກເທັດ ບໍ່ແມ່ນຈາກຫນິ່ງສົ່ງ, ດັ່ງນັ້ນ ຫຼັງຈາກຍ້າຍ `MTx`, `MAsyncTx` ໄປເທັດໃໝ່, ຂໍ້ມູນຂອງຫນິ່ງນັ້ນກ່ອນໆມາ ອາດຈະຮອດຫຼັງຂໍ້ມູນທີ່ສົ່ງຈາກເທັດໃໝ່. ຖ້າຕ້ອງການລຳດັບດຽວຫນິ່ງຂ້າມເທັດ ຈົ່ງໃຫ້ຫນິ່ງນັ້ນສົ່ງໃນເທັດດຽວຢ່າງຄົງຄືນ ຫຼື ໃຫ້ປະສານການສົ່ງດ້ວຍເອງ.
 
@@ -158,13 +163,13 @@ fn main() {
 
 ### ເທີບບໍລິເວນປິດລົກ
 
-`Tx`, `MTx` ສະໜອງ `try_send`, `send`, `send_timeout`, `send_batch`; `Rx`, `MRx` ສະໜອງ `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter`.
+`Tx`, `MTx` ບໍລິການ `try_send`, `send`, `send_timeout`, `send_batch` ແລະ `send_batch_vec`; `Rx`, `MRx` ບໍລິການ `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter`.
 
 ທັງສອງເທີບບໍລິເວນມີ `len`, `cap`, `is_empty`, `is_full`, `is_closed`, `tx_cnt`, `rx_cnt` ສຳລັບກວດສອບສະຖານະ, `into_async` ປ່ຽນເປັນເທີບບໍລິເວນບໍ່ປິດລົກ. `downgrade` ຂອງ `MTx`, `MRx` ໄດ້ `WeakTx`, `WeakRx`, ຫນິ່ງແຫ່ງ (weak handle) ບໍ່ຍາວເຊັນເຄື່ອນ.
 
 ### ເທີບບໍລິເວນບໍ່ປິດລົກ
 
-`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` ສະໜອງ `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, ລວມທັງ `send_with_timer`, `recv_with_timer`. ເມື່ອເປີດ `rt` ແລ້ວ ຍັງມີ `send_timeout`, `recv_timeout`, `bind_ui_wake` ແລະ `register_reclaim` ຟ້ອມ.
+`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` ບໍລິການ `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, ແລະ `send_with_timer`, `recv_with_timer`. ຫຼັງຈາກເປີດໃຊ້ `rt`, ອີກທັງມີ `send_timeout`, `recv_timeout`, `bind_ui_wake` ແລະ `register_reclaim`. `downgrade` ຂອງ `MAsyncTx`, `MAsyncRx` ຈະໄດ້ `WeakAsyncTx`, `WeakAsyncRx`; weak handle ບໍ່ເພີ່ມອາຍຸຊີວິດຂອງ channel.
 
 `AsyncStream`, `AsyncSink` ບັນທຶກສະຖານະ future ທີ່ຂ້າມຮອດ (poll), ສຳລັບ select loop ເພື່ອ poll ສົ່ງ-ຮັບຊ້ຳໆ.
 

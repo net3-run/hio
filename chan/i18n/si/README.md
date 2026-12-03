@@ -27,6 +27,9 @@ ${ ./bench.md }
 | -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
 | Default build | No features | Channels, blocking & async endpoints, select, wait groups, oneshot channels & close broadcast                                                          |
 | `rt`     | Non-default | [hio_exec](https://docs.rs/hio_exec) introduce කරයි; async endpoints සඳහන් `send_timeout`, `recv_timeout`, සහ `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` සහ UI wake gate එකතු කිරීම |
+| `spin-stats` | පොහොයාත්ත නොවන | `hio_queue/spin-stats` ඉදිරිපත් කරයි, රවුටරය තන්තු අනුව ස්ලොට් පරීක්ෂා ගණන් සටහන් කරයි; පොහොයාත්තෙන් නොවිවූ විට ගණන වියදම ශූන්‍යයි |
+
+`rt` ඒකකය මොහු `pub(crate)` වන අතර පිටතට නොපෙන්වයි; විවූ වූ පසු crate මූලය හරහා `TrimSpare` පමණක් අගයනය කරයි, UI ධාවන ද්වාරය `ui_wake` ඒකකය හා `ChanUiGate` හරහා අගයනය වේ.
 
 Async endpoints `rt` depend නොකරයි: `send`, `recv` zero-boxing futures generate, `send_with_timer`, `recv_with_timer` arbitrary timer futures accept කරයි.
 
@@ -44,9 +47,9 @@ Async endpoints `rt` depend නොකරයි: `send`, `recv` zero-boxing futur
 - `src/mpmc.rs`: multi-producer multi-consumer constructors, සහ `Ring`, `One`, `Seg`, `Null` flavor aliases.
 - `src/flavor.rs`: `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi` static flavor definitions.
 - `src/shared.rs`: `ChanShared` kernel, 128-byte cache line මඟින් queue & cold ref-counts isolate කරයි.
-- `src/wait.rs`: wait registry `WaitReg`, blocking node `BlockNode`, future-embedded async nodes සහ inline `SingleWait`.
+- `src/wait/`: බලාපොරොත්තු පටිපුරාව `WaitReg`, අවහිරකරණ සන්දිය `BlockNode`, අනාගතයට බැඳිය හැකි අසමමිතික සන්දිය `WaitNode` සහ inline `SingleWait`.
 - `src/wait_multi.rs`: multi-waiter registry `MultiWait`.
-- `src/select.rs`: `Select`, `SelectMode`, `SelectToken` සහ `SelectRx`.
+- `src/select/`: `Select`, `SelectMode`, `SelectToken` සහ `SelectRx`, අසමමිතික ප්‍රවේශය සහ ස්ලොට් ක්‍රියාකාරිත්වය ඇතුළත්.
 - `src/typed.rs`: `Select` හි ඒකවර්ගීය වර්ග ආවරණ වන `TypedSelect` සහ `TypedToken`, වර්ග පරාමිතීන් මගින් සම්පාදන අවධියේදී ලැබීමේ අන්තය ස්ථාවර කරයි.
 - `src/sel_state.rs`: `Select` සහ `Multiplex` shared lock-free arrival bitmap & wait state.
 - `src/mux.rs`: weighted batch drain `Multiplex`, `Mux` සහ `DEFAULT_WEIGHT`.
@@ -54,7 +57,7 @@ Async endpoints `rt` depend නොකරයි: `send`, `recv` zero-boxing futur
 - `src/null.rs`: zero-buffer close broadcast queue `NullQueue` සහ `CloseHandle`.
 - `src/wg.rs`: `WaitGroup`, `InlineWaitGroup` සහ `WaitGuard`.
 - `src/stream.rs`: timer race helpers සහ reusable `AsyncStream`, `AsyncSink` poll state.
-- `src/rt.rs`: `rt` feature ඔවුගේ `TrimSpare` සහ idle block reclaim hooks.
+- `src/rt.rs`: `rt` විශේෂත්වය යටතේ අභ්‍යන්තර ඒකකය, `TrimSpare` සහ හිස් බ්ලොක් ප්‍රතිෂ්ඨාපන ඉදිමුළු සපයයි, crate මූලය හරහා `TrimSpare` පමණක් අගයනය කරයි.
 - `src/ui_wake.rs`: `rt` feature ඔවුගේ single-edge UI wake gate `ChanUiGate`, [hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs) හි `SleepGate` reuse කරයි.
 - `examples/basic.rs`: blocking select සහ blocking-to-async complete demonstration.
 - `examples/typed_select.rs`: same-type channel `TypedSelect` blocking select demonstration.
@@ -146,7 +149,9 @@ Demonstration output lines 2: `blocking select received: ["alpha", "beta"]` (ord
 - `unbounded_block_fifo()`, `unbounded_async_fifo()`: unbounded segmented queue global FIFO variants (`SegFifo`), ticket-number guarantee cross-all-producers සහ handle cross-thread move after still receive order, cost multi-producers share one ticket line. `mpmc` සහ `mpsc` දෙකම provide කරයි.
 - `bounded_local_async(cap)`, `one_local_async()`, `unbounded_local_async()`: `spsc` සහ `mpsc` same-thread channels, `LocalTx` සහ `LocalRx` return කරයි.
 - `mpsc` සහ `mpmc` අමතරව `null_block()`, `null_async()`: close broadcast channels, `CloseHandle` සහ receiver return කරයි.
-- `build(flavor)` සහ `new::<F, S, R>()`: custom `Flavor` ට endpoints construct කරයි.
+- `build(flavor)`, `build_sc(flavor, rx_sc, tx_sc)` සහ `new::<F, S, R>()`: ස්වයංචිත `Flavor` එකකින් අග්‍රය ගොඩනගයි; `build_sc` දෙපාර්ශ්ව ධාවන ප්‍රෝටොකෝලය අනිවාර්ය කරයි.
+
+නිර්මාපක අග්‍ර යුගල අහුම් දායි: `BlockPair<F>`, `AsyncPair<F>`, `BlockAsyncPair<F>` සහ `AsyncBlockPair<F>`; `spsc` සහ `mpsc` තවද එකම තන්තුවේ `LocalPair<F>` ද ඇත.
 
 `mpsc::unbounded_block()`, `mpsc::unbounded_async()` සහ `mpsc::unbounded_local_async()` හි `Seg` producer thread-based unbounded queues: same producer thread එක send strict FIFO, different producers අතර order guarantee නැත. Partition thread-based handle නොවේ, එබැවින් `MTx`, `MAsyncTx` handle එකක් different thread එකකට move කළ පසු, handle එකට අයත් previous messages new thread messages පසු receive විය හැක. Cross-thread move after still single-handle order maintain කළ යුතු නම්, handle එකක් single thread එකේ send කරන්න, හෝ send සාමාන්‍ය sync කරන්න.
 
@@ -158,13 +163,13 @@ Two default `Seg` lanes 16 on-demand install, lane එකක spare blocks 1/2 ca
 
 ### Blocking endpoints
 
-`Tx`, `MTx` provide `try_send`, `send`, `send_timeout`, `send_batch`; `Rx`, `MRx` provide `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter`.
+`Tx`, `MTx` `try_send`, `send`, `send_timeout`, `send_batch` සහ `send_batch_vec` සපයයි; `Rx`, `MRx` `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter` සපයයි.
 
 දෙව්ස්ම `len`, `cap`, `is_empty`, `is_full`, `is_closed`, `tx_cnt`, `rx_cnt` status queries, `into_async` async endpoint වලට convert. `MTx`, `MRx` හි `downgrade` `WeakTx`, `WeakRx` return කරයි, weak handles channel lifetime extend නොකරයි.
 
 ### Async endpoints
 
-`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` provide `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, සහ `send_with_timer`, `recv_with_timer`. `rt` enable කළ විට අමතරව `send_timeout`, `recv_timeout`, `bind_ui_wake` සහ `register_reclaim`.
+`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch` සහ `send_with_timer`, `recv_with_timer` සපයයි. `rt` විවූ වූ පසු තවද `send_timeout`, `recv_timeout`, `bind_ui_wake` සහ `register_reclaim` ඇත. `MAsyncTx`, `MAsyncRx` හි `downgrade` මගින් `WeakAsyncTx`, `WeakAsyncRx` ලැබේ, දුර්වල අත නාලිකා ජීවිත කාලය දිගු නොකරයි.
 
 `AsyncStream`, `AsyncSink` cross-poll future state save, select loops repeated poll send/recv සඳහන්.
 

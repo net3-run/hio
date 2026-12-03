@@ -27,6 +27,9 @@ ${ ./bench.md }
 | -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
 | ਡਿਫਾਰਲਟ ਬਿਲਡ | ਖਾਲੀ ਫੀਚਰ | ਚੈਨਲ, ਬਲਾਕਿੰਗ ਅਤੇ ਐਸਿੰਕ ਏਂਡਪੁਆਇੰਟ, ਸਲੈਕਸ਼ਨ, ਵੇਟ ਗਰੁੱਪ, ਇਕਸ਼ਾਟ ਚੈਨਲ ਅਤੇ ਕਲੋਜ਼ ਬ੍ਰਾਡਕਾਸਟ                                                          |
 | `rt`     | ਗੈਰ-ਡਿਫਾਰਲਟ | [hio_exec](https://docs.rs/hio_exec) ਲਿਆਉਂਦਾ ਹੈ; ਐਸਿੰਕ ਏਂਡਪੁਆਇੰਟਾਂ ਲਈ `send_timeout`, `recv_timeout`, ਤੇੜੀ `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` ਅਤੇ UI ਵੇਕ ਗੇਟ ਜੋੜਦਾ ਹੈ |
+| `spin-stats` | ਔਨ-ਡਿਫੌਲਟ | `hio_queue/spin-stats` ਤੋੜਦਾ ਹੈ, ਰਾਊਟਰ ਥ੍ਰੈਡ ਅਨੁਸਾਰ ਸਲਾਟ ਪ੍ਰੋਬਿੰਗ ਗਿਣਤੀ ਰਿਕਾਰਡ ਕਰਦਾ ਹੈ; ਡਿਫੌਲਟ ਬੰਦ ਹੋਣ 'ਤੇ ਗਿਣਤੀ ਦੀ ਲਾਗਤ ਸਿਫ਼ਰ ਹੁੰਦੀ ਹੈ |
+
+`rt` ਮੋਡੂਲ ਖੁਦ `pub(crate)` ਹੈ, ਬਾਹਰ ਨਹੀਂ ਪੇਸ਼ ਹੁੰਦਾ; ਚਾਲੂ ਕਰਨ 'ਤੇ ਸਿਰਫ਼ ਕਰੇਟ ਰੁੱਟ ਰਾਹੀਂ `TrimSpare` ਐਕਸਪੋਰਟ ਹੁੰਦਾ ਹੈ, UI ਵੇਕ ਗੇਟ `ui_wake` ਮੋਡੂਲ ਅਤੇ `ChanUiGate` ਰਾਹੀਂ ਐਕਸਪੋਰਟ ਹੁੰਦਾ ਹੈ।
 
 ਐਸਿੰਕ ਏਂਡਪੁਆਇੰਟ `rt` ਉੱਤੇ ਨਿਰਭਰ ਨਹੀਂ ਕਰਦੇ: `send`, `recv` ਜ਼ੀਰੋ-ਬਕਸਿੰਗ ਫਿਊਚਰ ਪੈਦਾ ਕਰਦੇ ਹਨ, `send_with_timer`, `recv_with_timer` ਕਿਸੇ ਵੀ ਟਾਈਮਿੰਗ ਫਿਊਚਰ ਨੂੰ ਮੰਨਦੇ ਹਨ।
 
@@ -44,9 +47,9 @@ ${ ./bench.md }
 - `src/mpmc.rs`: ਮਲਟੀ-ਪ੍ਰੋਡਿਊਸਰ ਮਲਟੀ-ਕੰਜੂਮਰ ਕੰਸਟ੍ਰਕਟਰ, ਤੇੜੀ `Ring`, `One`, `Seg`, `Null` ਕਿਸਮ ਐਲੀਅਸ।
 - `src/flavor.rs`: `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi` ਸਟੈਟਿਕ ਕਿਸਮ ਪਰਿਭਾਸ਼ਾਵਾਂ।
 - `src/shared.rs`: `ChanShared` ਕੋਰ, 128-ਬਾਈਟ ਕੈਸ਼ ਲਾਈਨ ਨਾਲ ਕੋਇੰਊ ਅਤੇ ਕੋਲ ਰਿਫਰੈਂਸ ਕਾਊਂਟ ਵੱਖ ਕਰਦਾ ਹੈ।
-- `src/wait.rs`: वेट रैजिस्टरी `WaitReg`, ब्लकिंग नोड `BlockNode`, फ़्यूचर में निश्चित करनयोग असिंक नोड और इनलाइन `SingleWait`।
+- `src/wait/`: ਵੇਟ ਰਿਜਿਸਟਰੀ `WaitReg`, ਬਲੋਕਿੰਗ ਨੋਡ `BlockNode`, ਭਵਿੱਖ ਵਿੱਚ ਫਿਕਸ ਕੀਤੇ ਜਾ ਸਕਣ ਵਾਲਾ ਅਸਿੰਕ੍ਰੋਨਸ ਨੋਡ `WaitNode` ਅਤੇ ਇਨਲਾਈਨ `SingleWait`।
 - `src/wait_multi.rs`: ਮਲਟੀ-ਵੇਟਰ ਰੈਜਿਸਟਰੀ `MultiWait`।
-- `src/select.rs`: `Select`, `SelectMode`, `SelectToken` ਅਤੇ `SelectRx`।
+- `src/select/`: `Select`, `SelectMode`, `SelectToken` ਅਤੇ `SelectRx`, ਅਸਿੰਕ੍ਰੋਨਸ ਐਂਟਰੀ ਅਤੇ ਸਲਾਟ ਅੰਵਿਯਾਪਕ ਸ਼ਾਮਲ।
 - `src/typed.rs`: `Select` ਦਾ ਸਮ-ਪ੍ਰਕਾਰ ਟਾਈਪ ਸ਼ੈੱਲ `TypedSelect` ਅਤੇ `TypedToken`, ਟਾਈਪ ਪੈਰਾਮੀਟਰ ਰਾਹੀਂ ਕੰਪਾਈਲ-ਟਾਈਮ 'ਤੇ ਰਿਸੀਵਰ ਨਿਰਧਾਰਤ ਕਰਦਾ ਹੈ।
 - `src/sel_state.rs`: `Select` ਅਤੇ `Multiplex` ਦੁਆਰਾ ਸਾਂਝੀ ਨਾ-ਲਾਕਿੰਗ ਅਰਾਈਵਲ ਬਿੱਟਮੈਪ ਅਤੇ ਵੇਟ ਸਟੇਟ।
 - `src/mux.rs`: ਵੇਧਨ-ਅਧਾਰਤ ਬੈਚ ਖਾਲੀ ਕਰਨ ਵਾਲਾ `Multiplex`, `Mux` ਅਤੇ `DEFAULT_WEIGHT`।
@@ -54,7 +57,7 @@ ${ ./bench.md }
 - `src/null.rs`: ਜ਼ੀਰੋ-ਬਫਰ ਕਲੋਜ਼ ਬ੍ਰਾਡਕਾਸਟ ਕੋਇੰਊ `NullQueue` ਅਤੇ `CloseHandle`।
 - `src/wg.rs`: `WaitGroup`, `InlineWaitGroup` ਅਤੇ `WaitGuard`।
 - `src/stream.rs`: ਟਾਈਮਿੰਗ ਰੇਸ ਐਡਜ਼ ਅਤੇ ਦੁਬਾਰਾ ਵਰਤਨਯੋਗ `AsyncStream`, `AsyncSink` ਪੋਲਿੰਗ ਸਟੇਟ।
-- `src/rt.rs`: `rt` ਫੀਚਰ ਹੇਠ `TrimSpare` ਅਤੇ ਖਾਲੀ ਬਲਾਕ ਰੀਕਲਮ ਹੁੱਕ।
+- `src/rt.rs`: `rt` ਫੀਚਰ ਹੇਠ ਪ੍ਰਾਈਵੇਟ ਮੋਡੂਲ, `TrimSpare` ਅਤੇ ਆਈਡਲ ਬਲਾਕ ਰੀਕਲੇਮ ਹੁੱਕ ਪ੍ਰਦਾਨ ਕਰਦਾ ਹੈ, ਸਿਰਫ਼ ਕਰੇਟ ਰੁੱਟ ਰਾਹੀਂ `TrimSpare` ਐਕਸਪੋਰਟ ਹੁੰਦਾ ਹੈ।
 - `src/ui_wake.rs`: `rt` ਫੀਚਰ ਹੇਠ ਇੱਕ-ਧੜੇ UI ਵੇਕ ਗੇਟ `ChanUiGate`, [hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs) ਦਾ `SleepGate` ਦੁਬਾਰਾ ਵਰਤਦਾ ਹੈ।
 - `examples/basic.rs`: ਬਲਾਕਿੰਗ ਸਲੈਕਸ਼ਨ ਅਤੇ ਬਲਾਕਿੰਗ-ਤੋਂ-ਐਸਿੰਕ ਪਹਿਲਾਂ ਤੱਕ ਦਾ ਪੂਰਾ ਡੈਮੋ।
 - `examples/typed_select.rs`: ਇੱਕੋ-ਤਰ੍ਹਾਂ ਚੈਨਲ `TypedSelect` ਲਈ ਬਲਾਕਿੰਗ ਸਲੈਕਸ਼ਨ ਡੈਮੋ।
@@ -146,7 +149,9 @@ fn main() {
 - `unbounded_block_fifo()`, `unbounded_async_fifo()`: ਅਨਬਾਊਂਡੇਡ ਸੈਗਮੈਂਟਡ ਕੋਇੰਊ ਦਾ ਗਲੋਬਲ ਫਾਰ-ਫਰਸਟ-ਆਊਟ ਵੇਰੀਐਂਟ (`SegFifo`), ਟਿਕਟ-ਨੰਬਰ ਨਾਲ ਸਾਰੇ ਪ੍ਰੋਡਿਊਸਰਾਂ ਅਤੇ ਹੈਂਡਲ ਥ੍ਰਿੱਡ ਟ੍ਰਾਂਸਫਰ ਬਾਅਦ ਵੀ ਮਿਲਣ-ਕ੍ਰਮ ਯਕੀਨੀ; ਖਰਾਚਾ ਮਲਟੀ-ਪ੍ਰੋਡਿਊਸਰ ਇੱਕੋ ਟਿਕਟ-ਲਾਈਨ ਸਾਂਝੀ ਕਰਦੇ ਹਨ। `mpmc` ਅਤੇ `mpsc` ਦੋਵੇਂ ਪ੍ਰਦਾਨ ਕਰਦੇ ਹਨ।
 - `bounded_local_async(cap)`, `one_local_async()`, `unbounded_local_async()`: `spsc` ਅਤੇ `mpsc` ਦੇ ਇੱਕੋ-ਥ੍ਰਿੱਡ ਚੈਨਲ, `LocalTx` ਅਤੇ `LocalRx` ਪ੍ਰਤਿਦਾਨ ਕਰਦੇ ਹਨ।
 - `mpsc` ਅਤੇ `mpmc` ਹੋਰ `null_block()`, `null_async()` ਵੀ ਦਿੰਦੇ ਹਨ: ਕਲੋਜ਼ ਬ੍ਰਾਡਕਾਸਟ ਚੈਨਲ, `CloseHandle` ਅਤੇ ਮਿਲਣ-ਏਂਡ ਪ੍ਰਤਿਦਾਨ ਕਰਦੇ ਹਨ।
-- `build(flavor)` ਅਤੇ `new::<F, S, R>()`: ਕਸਟਮ `Flavor` ਤੋਂ ਏਂਡਪੁਆਇੰਟ ਬਣਾਉਂਦੇ ਹਨ।
+- `build(flavor)`, `build_sc(flavor, rx_sc, tx_sc)` ਅਤੇ `new::<F, S, R>()`: ਕਸਟਮ `Flavor` ਤੋਂ ਐਂਡਪੁਆਇੰਟ ਬਣਾਉਣਾ; `build_sc` ਦੋਵਾਂ ਸਿਰਿਆਂ 'ਤੇ ਵੇਕ ਪ੍ਰੋਟੋਕੋਲ ਲਾਗੂ ਕਰਦਾ ਹੈ।
+
+ਕੰਸਟ੍ਰਕਟਰ ਐਂਡਪੁਆਇੰਟ ਜੋੜੇ ਦੇ ਅਲੀਅਸ ਮੁੱਦਦਾ ਹੈ: `BlockPair<F>`, `AsyncPair<F>`, `BlockAsyncPair<F>` ਅਤੇ `AsyncBlockPair<F>`; `spsc` ਅਤੇ `mpsc` ਵਿੱਚ ਸਾਥੀ ਥ੍ਰੈਡ ਵਾਲਾ `LocalPair<F>` ਵੀ ਹੈ।
 
 `mpsc::unbounded_block()`, `mpsc::unbounded_async()` ਅਤੇ `mpsc::unbounded_local_async()` ਦਾ `Seg` ਪ੍ਰੋਡਿਊਸਰ-ਥ੍ਰਿੱਡ ਅਨੁਸਾਰ ਲੇਨ-ਵੰਡ ਵਾਲਾ ਅਨਬਾਊਂਡੇਡ ਕੋਇੰਊ ਹੈ: ਇੱਕੋ ਪ੍ਰੋਡਿਊਸਰ ਥ੍ਰਿੱਡ ਵਿੱਚ ਭੇਜਣ ਸਖ਼ਤ ਫਾਰ-ਫਰਸਟ-ਆਊਟ ਹੈ, ਵੱਖ-ਵੱਖ ਪ੍ਰੋਡਿਊਸਰਾਂ ਵਿਚਕਾਰ ਕ੍ਰਮ-ਗਰੰਟੀ ਨਹੀਂ। ਲੇਨ-ਵੰਡ ਥ੍ਰਿੱਡ ਉੱਤੇ ਆਧਾਰਿਤ ਹੈ ਨਾ ਕਿ ਭੇਜਣ ਹੈਂਡਲ ਉੱਤੇ, ਇਸ ਲਈ ਇੱਕ `MTx`, `MAsyncTx` ਹੈਂਡਲ ਦੂਜੇ ਥ੍ਰਿੱਡ 'ਤੇ ਚਲਾਣ ਦੇ ਬਾਅਦ, ਉਹ ਹੈਂਡਲ ਆਪਣੇ ਪੂਰਵ ਸੁਨੇਹੇ ਨਵੇਂ ਥ੍ਰਿੱਡ ਦੇ ਸੁਨੇਹਿਆਂ ਤੋਂ ਬਾਅਦ ਮਿਲ ਸਕਦੇ ਹਨ। ਕ੍ਰਾਸ-ਥ੍ਰਿੱਡ ਟ੍ਰਾਂਸਫਰ ਬਾਅਦ ਵੀ ਇਕਹੈਂਡਲ ਕ੍ਰਮ ਬਣਾਈ ਰੱਖਣਾ ਹੋਵੇ ਤਾਂ ਉਹ ਹੈਂਡਲ ਇੱਕ ਥ੍ਰਿੱਡ ਉੱਤੇ ਟਿੱਕਿਆ ਰਹਿੰਦਾ ਭੇਜੇ ਜਾਂ ਖੁਦ ਸਿੰਕ੍ਰੋਨਾਈਜ਼ ਕਰੇ।
 
@@ -158,13 +163,13 @@ fn main() {
 
 ### ਬਲਾਕਿੰਗ ਏਂਡਪੁਆਇੰਟ
 
-`Tx`, `MTx` ਪ੍ਰਦਾਨ ਕਰਦੇ ਹਨ `try_send`, `send`, `send_timeout`, `send_batch`; `Rx`, `MRx` ਪ੍ਰਦਾਨ ਕਰਦੇ ਹਨ `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter`।
+`Tx`, `MTx` ਵਿੱਚ `try_send`, `send`, `send_timeout`, `send_batch` ਅਤੇ `send_batch_vec` ਮੌਜੂਦ ਹਨ; `Rx`, `MRx` ਵਿੱਚ `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter` ਮੌਜੂਦ ਹਨ।
 
 ਦੋਵੇਂ ਪਾਸੇ `len`, `cap`, `is_empty`, `is_full`, `is_closed`, `tx_cnt`, `rx_cnt` ਸਟੇਟ ਯੂਐਨਰੀ ਹਨ, `into_async` ਐਸਿੰਕ ਏਂਡਪੁਆਇੰਟ ਵਿੱਚ ਬਦਲਦਾ ਹੈ। `MTx`, `MRx` ਦਾ `downgrade` `WeakTx`, `WeakRx` ਦਿੰਦਾ ਹੈ, ਵਕ ਹੈਂਡਲ ਚੈਨਲ ਦੀ ਮਿਆਦ ਨਹੀਂ ਵਧਾਉਂਦਾ।
 
 ### ਐਸਿੰਕ ਏਂਡਪੁਆਇੰਟ
 
-`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` ਪ੍ਰਦਾਨ ਕਰਦੇ ਹਨ `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, ਤੇੜੀ `send_with_timer`, `recv_with_timer`। `rt` ਚਾਲੂ ਕਰਨ ਨਾਲ ਹੋਰ `send_timeout`, `recv_timeout`, `bind_ui_wake` ਅਤੇ `register_reclaim` ਵੀ ਮਿਲਦੇ ਹਨ।
+`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` ਵਿੱਚ `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, ਅਤੇ `send_with_timer`, `recv_with_timer` ਮੌਜੂਦ ਹਨ। `rt` ਚਾਲੂ ਕਰਨ 'ਤੇ `send_timeout`, `recv_timeout`, `bind_ui_wake` ਅਤੇ `register_reclaim` ਵੀ ਮਿਲਦੇ ਹਨ। `MAsyncTx`, `MAsyncRx` ਦਾ `downgrade` `WeakAsyncTx`, `WeakAsyncRx` ਦਿੰਦਾ ਹੈ, ਡੂੰਧਲੇ ਹੈਂਡਲ ਚੈਨਲ ਦੀ ਆਮਦਨੀ ਨਹੀਂ ਵਧਾਉਂਦੇ।
 
 `AsyncStream`, `AsyncSink` ਪੋਲਿੰਗ-ਵਿੱਚਕਾਰ ਫਿਊਚਰ ਸਟੇਟ ਸੰਭਾਲਦੇ ਹਨ, select ਲੂੱਪ ਲਈ ਦੁਹਰਾਈ ਪੋਲਿੰਗ ਭੇਜਣ-ਮਿਲਣ ਲਈ।
 

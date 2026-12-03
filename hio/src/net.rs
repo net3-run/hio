@@ -5,8 +5,6 @@ pub use hio_net::{
   SockOpt, ToSockAddr,
 };
 pub use hio_trait::{AsDriverSock, AsyncReadable, Domain, NetDriver, Shutdown, SockType};
-#[cfg(feature = "idle-poll")]
-pub use hio_trait::{IdleEvent, IdlePollDriver};
 #[cfg(feature = "ext")]
 pub use hio_trait::{NetExtDriver, SockKeepAlive};
 

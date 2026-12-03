@@ -4,6 +4,8 @@ hio-ren DNS ebazte-geruza da. Mononucleo asinkro exekutzaileran domeinu-izen kon
 
 Kontsulta-mesuak stack-eko atzizki finkoan idazten dira, eta erantzuna mesu berean aztertzen da; azterketa-emaitzak TTLren arabera nukleo barruan kaxean gordetzen dira, eta izen bereko kontsulta paraleloek sare-mezu bakarra bidaltzen dute. Bi-stack domeinuak RFC 8305 arren arabera `A` eta `AAAA` paraleloki aztertzen dira, eta gero, txertakailu helbide-zerrendarekin lasterketan konektatzen da.
 
+Isilean, UDP bakarrik erabiltzen da. `tcp` ezaugarria gaituta, `resolve_auto`, `connect_happy` eta `connect_happy_with` gehitzen dira; moztutako erantzunak automatikoki TCP kontsultetara aldatzen dira.
+
 ## Errendimendu-ebaluazioa
 
 ${ ./bench.md }
@@ -203,7 +205,9 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 `connect_happy`-k berdin `Resolver::resolve_auto` bidez bi-stack helbideak aztertzen ditu; beraz, trunkeatutako UDP erantzunek lehen TCP bidea osatzen dute, eta gero konektu lasterketan sartzen dira.
 
-`Resolver::new`-k sistemaren ordu-erlojua eta kaxe lehenetsia erabiltzen ditu; `Resolver::with_cache`-k kaxe pertsonalizatuak onartzen ditu, testak egiteko edo emaitza daudenak partekatzeko erraz.
+`connect_happy_with` prozesu berearen forma orokorra da: analizatzailea, domeinua eta portuak gainera, `dial: FnMut(SocketAddr) -> Future<Output = IoResult<Conn>>` ere onartzen du; deitzaileak konexioa nola ezarri erabakitzen du, eta irabazlea bere helbidearekin batera itzultzen da. `connect_happy` ez da besterik `NetCore` bidez TCP fluxua irekitzen eta harrapatzen duen `dial` barrukoa.
+
+`Resolver<D, C = SystemClock>`-ren erloja ordezka daiteke. `Resolver::new` sistemaren erloia eta lehenetsita dagoen cachea erabiltzen ditu; `Resolver::with_cache` erloia pertsonalizatuta duen `Rc<DnsCache<C>>` onartzen du, probak egiteko edo emaitza existenteak partekatzeko errazago; `core`, `cfg` eta `cache` hurrenez hurren sarearen nuklea, konfigurazioa eta cachea mailegatzen dituzte.
 
 ## Kodeketa-deskodeketa interfazea
 
@@ -217,7 +221,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## Kaxe interfazea
 
-`DnsCache`-k `QueryKey` giltzarrek helbide-zerrendak gordetzen ditu. `insert`-ek segundoko TTLren arabera idazten du, `get`-k irakurten eta LRU ordena berriztaten du, eta `evict_expired`-k kadututa dauden erregistroak berehala garbitzen ditu. Kaxea sortzean nukleo testuingurua sartuta badago, 1 Hz berreskuramendu hook-a automatikoki erregistratuko da.
+`DnsCache<C = SystemClock>`-k `QueryKey` giltza gisa helbide-zerrendak gordetzen ditu. `new` sistemaren erloia erabiltzen du, eta `with_clock` erloia pertsonalizatuta onartzen du; biak nukleoaren testuinguruan sartzean `enable_reclaim` deitzen dute 1 Hz berreskuratze hook-a izendatzeko. Hook-ak `hio_exec::WeakReclaim` bidez erreferentzia ahula dauka, cachearen bizitza ez du luzatzen, eta `Drop`-ean kendu egiten da. `insert` segundoko TTL erabiltzen du idazteko, `get` irakurten du eta LRU ordena freskatzen du, `evict_expired` berehala garbitzen du kadututako sarrerak; `now_ns`, `len` eta `is_empty` behar erabiltzen dira.
 
 ## Lasterketa interfazea
 
@@ -227,7 +231,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 `race_connect`-k emandako tartean, bat-bat konektu saioak abiarazten ditu; lehen emaitza arrakastatsua itzultzean, gainerako lanak bertan behera uzten ditu.
 
-`connect_happy`-k `tcp` ezaugarria gaituta erabilgarri dago; iresera, helbideen txertaketa eta konektu lasterketa deialdi bakarrean konbinatzen ditu, eta irabazlearen fluxua eta aurkako helbidea itzultzen ditu.
+`connect_happy_with` `tcp` ezaugarria gaituta erabilgarri dago: analisia, helbideen artean txandakatzea eta konexioaren lehia deitu bakarrean batzen ditu; deitzaileak `dial` ematen du, eta irabazten duen konexioa eta kontrako helbidea itzultzen ditu. `connect_happy` bere TCP bertsio barrukoa da, zuzenean `D::Sock` itzultzen duena.
 
 ## Errendimendu-ebaluazioaren xehetasunak
 

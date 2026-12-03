@@ -40,9 +40,7 @@ use hio_trait::{
   AuxDrain, Cap, DriverCfg, IoDriver, IoError, IoResult, Platform, PollMode, ReactorKind,
   ReclaimHook, SignalSet, Topology,
 };
-use ihash::HashMap;
-#[cfg(feature = "idle-poll")]
-use ihash::HashMapExt;
+use ihash::{HashMap, HashMapExt};
 #[cfg(any(feature = "net", feature = "fs", feature = "watch"))]
 use windows_sys::Win32::Foundation::ERROR_IO_PENDING;
 #[cfg(any(feature = "net", feature = "fs", feature = "watch"))]
@@ -73,8 +71,6 @@ use crate::key::{MOUNT_NOTIFY_KEY, WAIT_PACKET_KEY};
 #[cfg(feature = "watch")]
 use crate::mount::MountState;
 #[cfg(any(feature = "tcp", feature = "udp", feature = "uds"))]
-#[cfg(feature = "idle-poll")]
-use crate::idle::IdleSlotEntry;
 use crate::net::WsaExtCache;
 #[cfg(feature = "signal")]
 use crate::signal::{SignalState, WIN_SUPPORTED};
@@ -90,8 +86,8 @@ mod future;
 mod harvest;
 mod pump;
 mod slot;
-#[cfg(feature = "idle-poll")]
-pub(crate) use slot::orphan_slot;
+#[cfg(feature = "tcp")]
+pub(crate) use slot::{abandon_slot_in, poll_slot_in};
 mod table;
 
 use future::{NopBufFuture, NopFuture};
@@ -477,9 +473,6 @@ pub(crate) struct DriverInner {
   /// Cached Winsock extension function pointers.
   #[cfg(any(feature = "tcp", feature = "udp", feature = "uds"))]
   pub(crate) wsa_ext: WsaExtCache,
-  /// Pending zero-byte idle-watch slots indexed by their completion slot key.
-  #[cfg(feature = "idle-poll")]
-  pub(crate) idle_map: HashMap<SlotKey, IdleSlotEntry>,
 }
 
 /// Event loop driver backed by a private completion port.
@@ -574,8 +567,6 @@ impl WinDriver {
       dropped_buf: Vec::new(),
       #[cfg(any(feature = "tcp", feature = "udp", feature = "uds"))]
       wsa_ext: WsaExtCache::default(),
-      #[cfg(feature = "idle-poll")]
-      idle_map: HashMap::new(),
     };
     let driver = Rc::new(Self {
       inner: Rc::new(RefCell::new(inner)),

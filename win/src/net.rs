@@ -56,13 +56,11 @@ pub(crate) use ext::{WsaRecvMsgFn, WsaSendMsgFn};
 #[cfg(any(feature = "tcp", feature = "uds"))]
 pub(crate) use opt::set_nonblocking;
 pub(crate) use opt::set_sock_opt_int;
-#[cfg(feature = "idle-poll")]
-pub(crate) use ov::KIND_IDLE_RECV;
 #[cfg(feature = "tcp")]
 pub(crate) use ov::KIND_SEND;
 #[cfg(feature = "tcp")]
 pub(crate) use ov::recv_flag_ptr;
-#[cfg(any(feature = "tcp", feature = "idle-poll"))]
+#[cfg(feature = "tcp")]
 pub(crate) use ov::submit_zero_recv;
 #[cfg(any(feature = "tcp", feature = "uds"))]
 pub(crate) use ov::{

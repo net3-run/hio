@@ -27,6 +27,9 @@ ${ ./bench.md }
 | -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
 | Togail bhon toiseach | Feart falamh | Canail, ceann bhadhach is asynch, tagh-slighe, buinn fheithidh, canail aon-ùine is leudachadh dàmhachaidh                                                       |
 | `rt`     | Chan eil e bhon toiseach | Thig [hio_exec](https://docs.rs/hio_exec) a-steach; bidh `send_timeout`, `recv_timeout` air ceann asynch, cuideachd `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` is geata àrach UI |
+| `spin-stats` | neo-ghnàthaich | a' cur air adhart `hio_queue/spin-stats`; clàraichidh an roghnaiche slighe àireamh dheuchainnean slata a rè thread; nuair a tha e dhùinte gu àbhaisteach, tha còmhdach an àireimh neoni |
+
+Tha am module `rt` fhèin `pub(crate)`, chan eil e fosgailte a-muigh; nuair a bhios e air a chur an gnìomh, chan eil ach a' cur a-mach `TrimSpare` tro thùs an crate, is geata cuairt an UI air a chur a-mach tro mheadhan `ui_wake` is `ChanUiGate`.
 
 Chan eil ceann asynch an urra ri `rt`: bidh `send`, `recv` a' cruthachadh future gun phacadh, bidh `send_with_timer`, `recv_with_timer` a' gabhail ri future ùine sam bith.
 
@@ -44,9 +47,9 @@ Chan eil ceann asynch an urra ri `rt`: bidh `send`, `recv` a' cruthachadh future
 - `src/mpmc.rs`: cruthadair iomadh-chinneasach iomadh-chosnaiche, cuideachd `Ring`, `One`, `Seg`, `Null` àireamhan seòrsa.
 - `src/flavor.rs`: mìneachadh seòrsa staitigeach `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi`.
 - `src/shared.rs`: cridhe `ChanShared`, ag ionndrainn ciùban is àireamh iomraidh fuar le loidhne còcaireachd 128-bhite.
-- `src/wait.rs`: clàradh-fheitheamh `WaitReg`, nòid bhadhach `BlockNode`, nòid asynch a ghabhas suidheachadh ann an aonad àmhadail, agus `SingleWait` a-steach.
+- `src/wait/`: clàran a' feitheamh `WaitReg`, nòid bloca `BlockNode`, nòid asynch sgarraichte san àm ri teachd `WaitNode` is `SingleWait` a-staigh.
 - `src/wait_multi.rs`: clàradh iomadh-feithiche `MultiWait`.
-- `src/select.rs`: `Select`, `SelectMode`, `SelectToken` is `SelectRx`.
+- `src/select/`: `Select`, `SelectMode`, `SelectToken` is `SelectRx`, le a-steach asynch is cur an gnìomh slata.
 - `src/typed.rs`: casg-seòrsa aon-seòrsa do `Select`, `TypedSelect` is `TypedToken`, a' stèidheachadh seòrsa an ghabhaidair aig àm-tomhas le pàramadair-seòrsa.
 - `src/sel_state.rs`: mapa-bith tighinn gun-ruis is staid fheithidh roinnte eadar `Select` is `Multiplex`.
 - `src/mux.rs`: falamhachadh baileagair cuideamach `Multiplex`, `Mux` is `DEFAULT_WEIGHT`.
@@ -54,7 +57,7 @@ Chan eil ceann asynch an urra ri `rt`: bidh `send`, `recv` a' cruthachadh future
 - `src/null.rs`: ciùban leudachaidh dàmhachaidh gun bhuafair `NullQueue` is `CloseHandle`.
 - `src/wg.rs`: `WaitGroup`, `InlineWaitGroup` is `WaitGuard`.
 - `src/stream.rs`: cuideachadh faraise ùine is staid cùl-fhaireach ath-arrangach `AsyncStream`, `AsyncSink`.
-- `src/rt.rs`: `TrimSpare` is croc cùl-fhaireach blocaichean saor fo sheòrsachadh `rt`.
+- `src/rt.rs`: module prìobhaideach fo buntainneachd `rt`, a' toirt seachad `TrimSpare` is gathan a' cruinneachadh blocaan suaimhneach, chan eil ach a' cur a-mach `TrimSpare` tro thùs an crate.
 - `src/ui_wake.rs`: geata àrach UI aon-thaobh fo sheòrsachadh `rt` `ChanUiGate`, a' dhaingnadh `SleepGate` [hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs).
 - `examples/basic.rs`: sealladh slàn air tagh-slighe bhadhach is tionndadh bho bhhadhach gu asynch.
 - `examples/typed_select.rs`: sealladh tagh-slighe bhadhach airson `TypedSelect` dhan aon sheòrsa canal.
@@ -146,7 +149,9 @@ Bidh `hio_chan::spsc`, `mpsc`, `mpmc` a' toirt a-mach na gnìomhan a leanas:
 - `unbounded_block_fifo()`, `unbounded_async_fifo()`: bogsa FIFO buntainneach dhen chiùban roinneil gun chuingealachadh (`SegFifo`), a' dèanamh cinnteach gu bheil òrdugh ghabhail a' cumail thar gach neach-cinneasach, agus às deidh gluasad clàran eadar snàitheanan, aig cosg roinn aon loidhne-tichead le iomadh neach-cinneasach. Bidh `mpmc` is `mpsc` a' toirt seachad.
 - `bounded_local_async(cap)`, `one_local_async()`, `unbounded_local_async()`: canail san aon snàthain do `spsc` is `mpsc`, a' tilleadh `LocalTx` is `LocalRx`.
 - Tha `mpsc` is `mpmc` a' toirt seachad `null_block()`, `null_async()` eadhon: canal leudachaidh dàmhachaidh, a' tilleadh `CloseHandle` is ceann-ghabhail.
-- `build(flavor)` is `new::<F, S, R>()`: cruthachadh ceann bho `Flavor` sònraichte.
+- `build(flavor)`, `build_sc(flavor, rx_sc, tx_sc)` is `new::<F, S, R>()`: a' togail ceann-puing bho `Flavor` cuspaireach; tha `build_sc` a' cur an gnìomh phròiseas cuairt air gach ceann.
+
+Tha na cosgalaich a' tilleadh àlleanan paidhir ceann-puing: `BlockPair<F>`, `AsyncPair<F>`, `BlockAsyncPair<F>` is `AsyncBlockPair<F>`; aig `spsc` is `mpsc` còrr, tha `LocalPair<F>` aig aon thread ann.
 
 Tha `Seg` aig `mpsc::unbounded_block()`, `mpsc::unbounded_async()` is `mpsc::unbounded_local_async()` na chiùban gun chuingealachadh air an roinn a rèir snàthain neach-cinneasach: tha cur san aon snàthain neach-cinneasach gu sàsachd FIFO, chan eil gealltainn òrdha eadar cinneasachaidh eile. Tha an roinneadh stèidhichte air an snàthain seach clàr-cuir, mar sin nuair a ghluaisear clàr `MTx`, `MAsyncTx` gu snàthain eile, faodaidh teachdairean a' chlàir sin fhèin roimhe a bhith nas fhaide na teachdairean a chur an snàthain ùr. Ma tha feum agad air òrdugh aon-chlàir a chumail às deidh gluasad eadar-snàthain, cum an clàr suidhichte air aon snàthain airson cur, no co-chomhanaich cur fhèin.
 
@@ -158,13 +163,13 @@ Bidh na 16 loidhnichean aig an dà `Seg` mar thoisich air an stàladh a rèir fe
 
 ### Ceann bhadhach
 
-Bidh `Tx`, `MTx` a' toirt seachad `try_send`, `send`, `send_timeout`, `send_batch`; bidh `Rx`, `MRx` a' toirt seachad `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter`.
+Tha `Tx` is `MTx` a' toirt seachad `try_send`, `send`, `send_timeout`, `send_batch` is `send_batch_vec`; tha `Rx` is `MRx` a' toirt seachad `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter` is `iter`.
 
 Tha `len`, `cap`, `is_empty`, `is_full`, `is_closed`, `tx_cnt`, `rx_cnt` faidhleachd staid aig an dà cheann, bidh `into_async` a' tionndadh gu ceann asynch. Bidh `downgrade` air `MTx`, `MRx` a' toirt seachad `WeakTx`, `WeakRx`, chan eil clàran laigh a' leudachadh beatha chanail.
 
 ### Ceann asynch
 
-Bidh `AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` a' toirt seachad `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, cuideachd `send_with_timer`, `recv_with_timer`. Às deidh `rt` tha `send_timeout`, `recv_timeout`, `bind_ui_wake` is `register_reclaim` ri fhaighinn.
+Tha `AsyncTx`, `MAsyncTx`, `AsyncRx` is `MAsyncRx` a' toirt seachad `try_send`, `send`, `try_recv`, `recv`, `try_send_batch` is `try_recv_batch`, is `send_with_timer` is `recv_with_timer`. Nuair a bhios `rt` air a chur an gnìomh, tha `send_timeout`, `recv_timeout`, `bind_ui_wake` is `register_reclaim` ann cuideachd. Tha `downgrade` aig `MAsyncTx` is `MAsyncRx` a' tilleadh `WeakAsyncTx` is `WeakAsyncRx`, chan eil na cuibhlichean lag a' meudachadh beatha an t-seanail.
 
 Bidh `AsyncStream`, `AsyncSink` a' gleusadh staid future thar cùl-fhaireach, airson cearcall select a chur air adhart cùl-fhaireach cur is ghabhail.
 

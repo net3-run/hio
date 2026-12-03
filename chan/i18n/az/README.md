@@ -27,6 +27,9 @@ ${ ./bench.md }
 | -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
 | Default build | Boş xüsusiyyət | Kanallar, bloklayıcı və asinxron uçlar, seçmə, gözləmə qrupları, tək dəfəlik kanallar və bağlanma broadkasti                                                          |
 | `rt`     | Qeyri-default | [hio_exec](https://docs.rs/hio_exec) gətirir; asinxron uçlara `send_timeout`, `recv_timeout`, eləcə də `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` və UI oyanma qapısını əlavə edir |
+| `spin-stats` | Qeyri-default | `hio_queue/spin-stats`-i yönləndirir, yönləndirici slot aşkarlama sayını axın üzrə qeyd edir; default olaraq söndürüləndə sayma xərci sıfırdır |
+
+`rt` modulu özü `pub(crate)`-dir, xaricə açıq deyil; aktivləşdirildikdə yalnız crate kökündən `TrimSpare` ixrac olunur, UI oyanma qapısı isə `ui_wake` modulu və `ChanUiGate` vasitəsilə ixrac olunur.
 
 Asinxron uçlar `rt`-ə əsaslanmır: `send`, `recv` sıfır qutu futures yaradır, `send_with_timer`, `recv_with_timer` istənilən zaman futures qəbul edir.
 
@@ -44,9 +47,9 @@ Asinxron uçlar `rt`-ə əsaslanmır: `send`, `recv` sıfır qutu futures yarad�
 - `src/mpmc.rs`: çox istehsalçı çox istehlakçı konstruktoryu, eləcə də `Ring`, `One`, `Seg`, `Null` növ aliasları.
 - `src/flavor.rs`: `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi` statik növ tərifləri.
 - `src/shared.rs`: `ChanShared` nüvəsi, 128 baytlıq keş sətiri ilə növbəni və soyuq referans sayğıacını izolasiya edir.
-- `src/wait.rs`: gözləmə reestri `WaitReg`, bloklayıcı nod `BlockNode`, gələcəkdə sabitləşdirilə bilən asinxron nod və daxili `SingleWait`.
+- `src/wait/`: gözləmə reyestri `WaitReg`, bloklaşma düyümü `BlockNode`, gələcəkdə sabitlənə bilən asimmetric düyü `WaitNode` və daxili `SingleWait`.
 - `src/wait_multi.rs`: çox gözləyən reestri `MultiWait`.
-- `src/select.rs`: `Select`, `SelectMode`, `SelectToken` və `SelectRx`.
+- `src/select/`: `Select`, `SelectMode`, `SelectToken` və `SelectRx`; asimmetric girişi və slot tətbiqini əhatə edir.
 - `src/typed.rs`: `Select`-in eyni tipli qabığı `TypedSelect` və `TypedToken`, tip parametrləri ilə derliyə dövründə qəbuledici tipini sabitləşdirir.
 - `src/sel_state.rs`: `Select` və `Multiplex`-in ortaq qüvsüz çatma bitmapası və gözləmə vəziyyəti.
 - `src/mux.rs`: çəkili toplu boşaltma `Multiplex`, `Mux` və `DEFAULT_WEIGHT`.
@@ -54,7 +57,7 @@ Asinxron uçlar `rt`-ə əsaslanmır: `send`, `recv` sıfır qutu futures yarad�
 - `src/null.rs`: sıfır bufer bağlanma broadkast növbəsi `NullQueue` və `CloseHandle`.
 - `src/wg.rs`: `WaitGroup`, `InlineWaitGroup` və `WaitGuard`.
 - `src/stream.rs`: zaman yarışma köməkçiləri və təkrar istifadə olunan `AsyncStream`, `AsyncSink` sorğu vəziyyəti.
-- `src/rt.rs`: `rt` xüsusiyyəti altındakı `TrimSpare` və boş blok toplanma qolqası.
+- `src/rt.rs`: `rt` xüsusiyyəti altındakı private modul, `TrimSpare` və boş blok geri qaytarma qanacığını təqdim edir; yalnız crate kökündən `TrimSpare` ixrac olunur.
 - `src/ui_wake.rs`: `rt` xüsusiyyəti altındakı tək tərəfli UI oyanma qapısı `ChanUiGate`, [hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs)-dəki `SleepGate`-i yenidən istifadə edir.
 - `examples/basic.rs`: bloklayıcı seçmə və bloklayıcıdan asinxrona çevrilmənin tam demo'su.
 - `examples/typed_select.rs`: eyni növlü kanallar üçün `TypedSelect` bloklayıcı seçmə demo'su.
@@ -146,7 +149,9 @@ Demo iki sətir çap edir: `blocking select received: ["alpha", "beta"]` (sıra 
 - `unbounded_block_fifo()`, `unbounded_async_fifo()`: sərhədsiz parçalı növbənin qlobal FIFO variantı (`SegFifo`), çeki nömrəsinə görə bütün istehsalçılar arasında və sapların cross-thread köçürülməsindən sonra da qəbul növbəsini təmin edir; qiyməti çox istehsalçının bir çeki sətirini paylaşmasıdır. `mpmc` və `mpsc` hər ikisi təmin edir.
 - `bounded_local_async(cap)`, `one_local_async()`, `unbounded_local_async()`: `spsc` və `mpsc` eyni-thread kanalları, `LocalTx` və `LocalRx` qaytarır.
 - `mpsc` və `mpmc` əlavə olaraq `null_block()`, `null_async()`: bağlanma broadkast kanalı, `CloseHandle` və qəbul edən tərəfi qaytarır.
-- `build(flavor)` və `new::<F, S, R>()`: məxfi `Flavor`-dan uçlar konstruksiyası.
+- `build(flavor)`, `build_sc(flavor, rx_sc, tx_sc)` və `new::<F, S, R>()`: xüsusi `Flavor`-dan nöqtə qurmaq; `build_sc` hər iki uc üçün oyanma protokolunu məcburi edir.
+
+Konstruktor nöqtə cütü alaqələrini qaytarır: `BlockPair<F>`, `AsyncPair<F>`, `BlockAsyncPair<F>` və `AsyncBlockPair<F>`; `spsc` və `mpsc` əlavə olaraq eyni axın üçün `LocalPair<F>` təklir.
 
 `mpsc::unbounded_block()`, `mpsc::unbounded_async()` və `mpsc::unbounded_local_async()`-dəki `Seg` istehsalçı thread-ə görə ayrılışlı sərhədsiz növbədir: eyni istehsalçı thread daxilində göndərmə strikt FIFO, müxtəlif istehsalçılar arasında növbə zəmanəti yoxdur. Ayrılış thread-ə əsaslanır, göndərmə sapına yox; ona görə `MTx`, `MAsyncTx` sapını başqa thread-ə köçürdükdən sonra, həmin sapın əvvəlki mesajları yeni thread-in göndərdiyi mesajlardan sonra qəbul edilə bilər. Cross-thread köçürülmədən sonra tək sap növbəsini saxlamaq üçün həmin sapı bir thread-də sabit göndərməyə qoyun və ya göndərmələri özünüz sinxronlaşdırın.
 
@@ -158,13 +163,13 @@ Dəfəlik default `Seg`-in 16 şərabuğu tələbə görə quraşdırılır, hə
 
 ### Bloklayıcı uçlar
 
-`Tx`, `MTx` `try_send`, `send`, `send_timeout`, `send_batch` təmin edir; `Rx`, `MRx` `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter` təmin edir.
+`Tx`, `MTx` `try_send`, `send`, `send_timeout`, `send_batch` və `send_batch_vec` təklir; `Rx`, `MRx` isə `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter` təklir.
 
 Hər iki uçda `len`, `cap`, `is_empty`, `is_full`, `is_closed`, `tx_cnt`, `rx_cnt` vəziyyət sorğuları var, `into_async` asinxron uca çevrir. `MTx`, `MRx`-in `downgrade` `WeakTx`, `WeakRx` verir, zəif sap kanal ömrünü uzatmır.
 
 ### Asinxron uçlar
 
-`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, eləcə də `send_with_timer`, `recv_with_timer` təmin edir. `rt` aktiv olduqda əlavə olaraq `send_timeout`, `recv_timeout`, `bind_ui_wake` və `register_reclaim` var.
+`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, eləcə də `send_with_timer` və `recv_with_timer` təklir. `rt` aktivləşdirildikdə əlavə olaraq `send_timeout`, `recv_timeout`, `bind_ui_wake` və `register_reclaim` mövcuddur. `MAsyncTx`, `MAsyncRx` üçün `downgrade` `WeakAsyncTx` və `WeakAsyncRx` verir; zəif sapaklar kanalın ömrünü uzatmır.
 
 `AsyncStream`, `AsyncSink` sorğular arası future vəziyyətini saxlayır, select dövrü təkrar sorğu ilə göndərmə/qəbul üçün.
 

@@ -1,10 +1,10 @@
 hio_buf 7 ተነጻጻሪ ሁኔታዎችን ይሸፋል፣ ጂኦሜትሪያዊ አማካይ ስፒድ አፕ ×1.4።
 
-![hio_buf ከተለያዩ ውድጊቶች ጋር ጂኦሜትሪክ አማካይ ፍጥነት መጨመሪያ ሬሾ](https://x-0.kdns.fr/tbl0c1nAX8sDmky6gXoZX8BIYbxg4B-8KDr-sW2REDA)
+![የhio_buf ለእያንዳንዱ ውዳኳች የጂኦሜትሪክ አማካይ ፍጥነት ትንበያ](https://x-0.kdns.fr/c0J_yZ7O5j_k7sfSCz1tePxctKxmtUNwlbclG14qb_k)
 
 | ተዋናይ | የሁኔታ ቁጥር | ጂኦሜትሪያዊ አማካይ ስፒድ አፕ |
 | --- | ---: | ---: |
-| bytes | 7 | 1.4 |
+| bytes | 6 | 1.5 |
 | vec | 5 | 1 |
 
 > ከ1 የላይ hio ፈጣን መሆኑን ያሳያል።

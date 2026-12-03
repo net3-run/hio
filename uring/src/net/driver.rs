@@ -33,6 +33,9 @@ use crate::{
   uring::{DriverInner, UringDriver, abi::op_code},
 };
 
+/// Result of detaching a socket's descriptor from [`UringDriver`].
+pub type DetachResult = Result<(OwnedFd, Domain), (UringSock, IoError)>;
+
 impl UringDriver {
   /// Resolves the descriptor a direct system call addresses.
   ///
@@ -153,6 +156,20 @@ impl UringDriver {
       #[cfg(feature = "udp")]
       gso_aux: UdpAux::new(),
       fixed_state: Cell::new(0),
+    }
+  }
+
+  /// Releases `sock`'s loop registration when no in-flight request shares the
+  /// descriptor, yielding the descriptor and address family without closing it.
+  #[inline]
+  pub fn try_detach_sock(&self, mut sock: UringSock) -> DetachResult {
+    if !sock.belongs_to(&self.inner) {
+      return Err((sock, IoError::invalid_input(TXT_FOREIGN_SOCK)));
+    }
+    let domain = sock.domain();
+    match sock.try_detach_fd() {
+      Ok(fd) => Ok((fd, domain)),
+      Err(err) => Err((sock, err)),
     }
   }
 }

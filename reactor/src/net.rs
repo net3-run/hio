@@ -39,18 +39,18 @@ use hio_posix::net_ext::sock_peer;
 #[cfg(any(feature = "tcp", feature = "uds"))]
 use hio_trait::{BufResult, IoBuf, IoBufMut, Shutdown};
 use hio_trait::{
-  Domain, IoError, IoResult, SockCfg, SockType,
+  Domain, ErrorKind, IoError, IoResult, SockCfg, SockType,
   text::{TXT_FOREIGN_SOCK, TXT_POOL_CFG},
 };
 use libc::{AF_INET, AF_INET6, EBADF, SOCK_DGRAM, SOCK_STREAM, socket};
 #[cfg(any(feature = "tcp", feature = "uds"))]
 use libc::{SHUT_RD, SHUT_RDWR, SHUT_WR, c_int, listen, recv, send, shutdown};
 
-use crate::{host::ReactorHost, ready::SockReady};
 #[cfg(any(feature = "tcp", feature = "uds"))]
+use crate::op::{Attempt, Side, ready_op};
 use crate::{
-  op::{Attempt, Side, ready_op},
-  ready::READ_MASK,
+  host::ReactorHost,
+  ready::{READ_MASK, SockReady},
 };
 
 /// Configured socket that no loop owns yet.
@@ -142,6 +142,63 @@ impl<H: ReactorHost> Sock<H> {
   #[inline]
   pub fn ready(&self) -> &SockReady {
     &self.ready
+  }
+
+  /// Clears cached read readiness so the next readable wait observes a fresh
+  /// kernel edge.
+  #[inline]
+  pub fn clear_read_ready(&self) {
+    self.ready.clear(READ_MASK);
+  }
+
+  /// Releases this handle's loop registration and returns its descriptor.
+  ///
+  /// The kernel interest and the readiness slot are dropped without closing the
+  /// descriptor, so another owner may register it again. The handle is consumed
+  /// either way; on failure the unchanged handle comes back when already closed.
+  pub fn detach_fd(self) -> Result<OwnedFd, Self> {
+    let Some(fd) = self.ready.take_fd() else {
+      return Err(self);
+    };
+    self.ready.closed.set(true);
+    let key = self.ready.key();
+    let registered = self.ready.registered();
+    let mut fd = Some(fd);
+    if let Some(owner) = self.owner.upgrade() {
+      match owner.try_borrow_mut() {
+        Ok(mut inner) => H::unregister_sock(
+          &mut inner,
+          key,
+          fd.as_ref().map(AsRawFd::as_raw_fd),
+          registered,
+        ),
+        // A detach from inside a loop callback cannot reach the borrow. The
+        // release is queued, and the caller receives a duplicate so the
+        // descriptor stays open until that queued release runs.
+        Err(_) => {
+          if let Some(original) = fd.take() {
+            match original.try_clone() {
+              Ok(clone) => {
+                H::defer_unregister(&self.owner, key, original);
+                fd = Some(clone);
+              }
+              // The duplicate failed, so the original stays with the caller and
+              // the queued release is skipped to avoid closing it twice.
+              Err(_) => fd = Some(original),
+            }
+          }
+        }
+      }
+    }
+    let mut waker_li = Vec::new();
+    self.ready.take_waker(&mut waker_li);
+    for waker in waker_li {
+      waker.wake();
+    }
+    match fd {
+      Some(fd) => Ok(fd),
+      None => Err(self),
+    }
   }
 
   /// Whether this handle was adopted by `inner`.
@@ -440,6 +497,30 @@ pub fn sock_target<H: ReactorHost>(driver: &H, sock: &Sock<H>) -> IoResult<RawFd
   Ok(fd)
 }
 
+/// Result of detaching a socket's OS descriptor from its event loop.
+pub type DetachResult<S> = Result<(OwnedFd, Domain), (S, IoError)>;
+
+/// Releases `sock`'s loop registration and yields its descriptor and family.
+///
+/// Leaves `sock` intact if it belongs to another loop, if the loop state is
+/// mutably borrowed right now, or if the handle is already closed.
+pub fn try_detach_sock<H: ReactorHost>(host: &H, sock: Sock<H>) -> DetachResult<Sock<H>> {
+  if !sock.belongs_to(host.inner_rc()) {
+    return Err((sock, IoError::invalid_input(TXT_FOREIGN_SOCK)));
+  }
+  if host.inner_rc().try_borrow_mut().is_err() {
+    return Err((sock, IoError::new(ErrorKind::WouldBlock)));
+  }
+  if sock.raw_fd() < 0 {
+    return Err((sock, IoError::closed()));
+  }
+  let domain = sock.domain();
+  match sock.detach_fd() {
+    Ok(fd) => Ok((fd, domain)),
+    Err(back) => Err((back, IoError::closed())),
+  }
+}
+
 /// Parks until the socket cached one of the `mask` bits.
 ///
 /// The kernel delivers a readiness report only while the loop runs its wait
@@ -669,6 +750,16 @@ pub fn stream_shutdown<'a, H: ReactorHost>(
 macro_rules! net_driver_impl {
   ($driver:ty, $sock:path, $unbound:path, $buf_pool:path, $managed_buf:path) => {
     impl $unbound {
+      /// Wraps a raw descriptor before any loop adopts it.
+      #[inline]
+      pub fn from_raw(
+        fd: ::std::os::fd::OwnedFd,
+        domain: ::hio_trait::Domain,
+        ty: ::hio_trait::SockType,
+      ) -> Self {
+        Self($crate::UnboundSock::from_raw(fd, domain, ty))
+      }
+
       /// Address family of this socket.
       #[inline]
       pub fn domain(&self) -> ::hio_trait::Domain {
@@ -713,6 +804,22 @@ macro_rules! net_driver_impl {
       #[inline]
       pub fn sock_type(&self) -> ::hio_trait::SockType {
         self.0.sock_type()
+      }
+
+      /// Clears cached read readiness so the next readable wait observes a
+      /// fresh kernel edge.
+      #[inline]
+      pub fn clear_read_ready(&self) {
+        self.0.clear_read_ready();
+      }
+    }
+
+    impl $driver {
+      /// Releases `sock`'s loop registration and yields its descriptor and
+      /// address family without closing it.
+      #[inline]
+      pub fn try_detach_sock(&self, sock: $sock) -> $crate::DetachResult<$sock> {
+        $crate::net::try_detach_sock(self, sock.0).map_err(|(sock, err)| ($sock(sock), err))
       }
     }
 

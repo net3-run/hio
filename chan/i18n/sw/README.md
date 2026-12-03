@@ -27,6 +27,9 @@ ${ ./bench.md }
 | -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
 | Uundaji wa chaguo-msingi | Vipengele vidhoofu | Mchanganyiko, tamshi za kublokeshwa na za asynkroni, uchaguzi wa njia, vikundi vya kusubiri, mchanganyiko wa mara moja na uwasilishaji wa kufungwa |
 | `rt` | Si ya chaguo-msingi | Inaleta [hio_exec](https://docs.rs/hio_exec); inongeza `send_timeout`, `recv_timeout` kwa tamshi za asynkroni, pamoja na `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` na mlango wa kuwasisha UI |
+| `spin-stats` | si chaguo-msingi | kutuma `hio_queue/spin-stats`; router hukumbuka idadi ya uchanganuzi wa slot kwa kila thread; gharama ya kukadiria ni sifuri kwa chaguo-msingi |
+
+Module ya `rt` yenyewe ni `pub(crate)`, haiwazi kuonekana nje; baada ya kuwashwa, inatoa tu `TrimSpare` kupitia msingi wa crate; mlango wa kutawaza wa UI unatoa kupitia module ya `ui_wake` na `ChanUiGate`.
 
 Tamshi za asynkroni hazitegemei `rt`: `send`, `recv` zinaunda future isiyo na boxing, `send_with_timer`, `recv_with_timer` zinakubali future yoyote ya wakati.
 
@@ -44,9 +47,9 @@ Tamshi za asynkroni hazitegemei `rt`: `send`, `recv` zinaunda future isiyo na bo
 - `src/mpmc.rs`: muundo wa wazalishi wengi na watumizi wengi, pamoja na majina ya aina `Ring`, `One`, `Seg`, `Null`.
 - `src/flavor.rs`: mieleko ya aina za static `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi`.
 - `src/shared.rs`: kiini cha `ChanShared`, kinachogawanya mfululizo na hesabu ya marejeleo baridi kwa safu ya cache ya baiti 128.
-- `src/wait.rs`: rejista ya kusubiri `WaitReg`, nodi za kublokeshwa `BlockNode`, nodi za asynkroni zinazoweza kudhibitishwa kwenye future na `SingleWait` iliyowekwa ndani.
+- `src/wait/`: rejista ya kusubiri `WaitReg`, node ya kuzuia `BlockNode`, node ya asyn inayoweza kubaki mahali katika wakati ujao `WaitNode`, na `SingleWait` inayotumwa ndani.
 - `src/wait_multi.rs`: rejista ya wasubiri wengi `MultiWait`.
-- `src/select.rs`: `Select`, `SelectMode`, `SelectToken` na `SelectRx`.
+- `src/select/`: `Select`, `SelectMode`, `SelectToken` na `SelectRx`, ikiwa na eneo la kuingia la asyn na utebuzi wa slot.
 - `src/typed.rs`: `TypedSelect` na `TypedToken` ni viingawa vya aina sawa vya `Select`, vinavyothibitisha mpokeaji kwa vigezo vya aina kwenye awamu ya kufunga.
 - `src/sel_state.rs`: bitmap isiyo na kufungwa ya kufika na hali ya kusubiri ambazo `Select` na `Multiplex` zinazitumia pamoja.
 - `src/mux.rs`: `Multiplex`, `Mux` na `DEFAULT_WEIGHT` za ufutaji wa jumla wa uzito.
@@ -54,7 +57,7 @@ Tamshi za asynkroni hazitegemei `rt`: `send`, `recv` zinaunda future isiyo na bo
 - `src/null.rs`: mfululizo wa uwasilishaji wa kufungwa usio na buffer `NullQueue` na `CloseHandle`.
 - `src/wg.rs`: `WaitGroup`, `InlineWaitGroup` na `WaitGuard`.
 - `src/stream.rs`: msaidizi wa shindano la wakati na hali ya kupiga maswali zinazoweza kurudi kutumwa za `AsyncStream`, `AsyncSink`.
-- `src/rt.rs`: `TrimSpare` chini ya kipengele cha `rt` na hook ya kurejesha mabaka yaliyobaki.
+- `src/rt.rs`: module ya faraja chini ya sifa ya `rt`, inayotoa `TrimSpare` na mchemraba wa kurejesha vifungo vyenye nafasi; inatoa tu `TrimSpare` kupitia msingi wa crate.
 - `src/ui_wake.rs`: mlango wa kuwasisha UI wa mrembo mmoja chini ya kipengele cha `rt` `ChanUiGate`, inayorudi kutumia `SleepGate` kutoka [hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs).
 - `examples/basic.rs`: onyesho kamili la uchaguzi wa njia kwa kublokeshwa na mabadiliko kutoka kublokeshwa kwenda asynkroni.
 - `examples/typed_select.rs`: onyesho la uchaguzi wa njia kwa kublokeshwa wa `TypedSelect` ya mchanganyiko wa aina moja.
@@ -146,7 +149,9 @@ Onyesho linatoa mistari miwili: `blocking select received: ["alpha", "beta"]` (m
 - `unbounded_block_fifo()`, `unbounded_async_fifo()`: tofauti ya kwanza-kuja-kwanza-kutoka (FIFO) ya kimataifa ya mfululizo wa sehemu usio na mipaka (`SegFifo`), inayohakikisha mpangilio wa kupokea kwa wazalishi wote, na baada ya kufanya kifungo kugeuka kwenye ganda jingine; gharama ni kwamba wazalishi wengi wanaishiria safu moja ya ticket. `mpmc` na `mpsc` zote zinatoa.
 - `bounded_local_async(cap)`, `one_local_async()`, `unbounded_local_async()`: mchanganyiko wa ganda moja wa `spsc` na `mpsc`, inarudisha `LocalTx` na `LocalRx`.
 - `mpsc` na `mpmc` zina pia `null_block()`, `null_async()`: mchanganyiko wa uwasilishaji wa kufungwa, inarudisha `CloseHandle` na upande wa kupokea.
-- `build(flavor)` na `new::<F, S, R>()`: kunda tamshi kutoka `Flavor` ya binafsi.
+- `build(flavor)`, `build_sc(flavor, rx_sc, tx_sc)` na `new::<F, S, R>()`: kujenga pande kutoka `Flavor` ya kibinafsi; `build_sc` inategemea mkataba wa kutawaza wa pande zote mbili.
+
+Constructors zinarudisha majina ya jozi za pande: `BlockPair<F>`, `AsyncPair<F>`, `BlockAsyncPair<F>` na `AsyncBlockPair<F>`; `spsc` na `mpsc` zina pia `LocalPair<F>` ya thread moja.
 
 `Seg` ya `mpsc::unbounded_block()`, `mpsc::unbounded_async()` na `mpsc::unbounded_local_async()` ni mfululizo usio na mipaka wenye njia zilizogawanywa kulingana na ganda la mzalishi: kutuma ndani ya ganda moja la mzalishi ni mara kwa mara kwanza-kuja-kwanza-kutoka, kati ya wazalishi tofauti hakuna ushikamaji wa mpangilio. Mgawanyiko unategemea ganda sio kifungo cha kutuma, hivyo baada ya kuhamisha kifungo cha `MTx`, `MAsyncTx` kwenye ganda jingine, ujumbe uliopita wa kifungo hicho unaweza kufika baada ya ujumbe unaotumwa na ganda jipya. Unapohitaji kuondoa mpangilio wa kifungo kimoja baada ya kuhamisha kati ya nyanda, weka kifungo hicho kutuma kwenye ganda moja, au usambaze kutuma kwa wewe.
 
@@ -158,13 +163,13 @@ Njia 16 za `Seg` za chaguo-msingi zote mbili zinaundwa kwa mahitaji, kila moja i
 
 ### Tamshi za kublokeshwa
 
-`Tx`, `MTx` zinatoa `try_send`, `send`, `send_timeout`, `send_batch`; `Rx`, `MRx` zinatoa `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter`.
+`Tx` na `MTx` zinatoa `try_send`, `send`, `send_timeout`, `send_batch` na `send_batch_vec`; `Rx` na `MRx` zinatoa `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter` na `iter`.
 
 Upande wote una utafutaji wa hali `len`, `cap`, `is_empty`, `is_full`, `is_closed`, `tx_cnt`, `rx_cnt`, `into_async` inabadilisha kwenda tamshi ya asynkroni. `downgrade` ya `MTx`, `MRx` hutoa `WeakTx`, `WeakRx`, kifungo dhaifu hakiongezi maisha ya mchanganyiko.
 
 ### Tamshi za asynkroni
 
-`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` zinatoa `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, pamoja na `send_with_timer`, `recv_with_timer`. Baada ya kuwasha `rt` kuna pia `send_timeout`, `recv_timeout`, `bind_ui_wake` na `register_reclaim`.
+`AsyncTx`, `MAsyncTx`, `AsyncRx` na `MAsyncRx` zinatoa `try_send`, `send`, `try_recv`, `recv`, `try_send_batch` na `try_recv_batch`, pamoja na `send_with_timer` na `recv_with_timer`. Baada ya kuwasha `rt`, zipo zaidi `send_timeout`, `recv_timeout`, `bind_ui_wake` na `register_reclaim`. `downgrade` ya `MAsyncTx` na `MAsyncRx` inatoa `WeakAsyncTx` na `WeakAsyncRx`; handle dhaifu haiongezi uhai wa channel.
 
 `AsyncStream`, `AsyncSink` huhifadhi hali ya future kati ya kupiga maswali, kwa mzunguko wa select kupiga maswali tena na tena kutuma na kupokea.
 

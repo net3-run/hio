@@ -27,6 +27,9 @@ ${ ./bench.md }
 | -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
 | Προεπιλεγμένη συγκρότηση | Κενό χαρακτηριστικό | Κανάλια, μπλοκάρουσες και ασύγχρονες άκρες, διαδρομή, ομάδες αναμονής, μονοχρήστευτα κανάλια και διαβίβαση κλεισίματος                                                        |
 | `rt`     | Μη προεπιλεγμένο | Εισαγωγή [hio_exec](https://docs.rs/hio_exec). Προσθήκη `send_timeout`, `recv_timeout` στις ασύγχρονες άκρες, καθώς και `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` και πύλη αφύπνισης UI |
+| `spin-stats` | Μη προεπιλεγμένο | Προωθεί το `hio_queue/spin-stats`, ο router καταγράφει τον αριθμό εξερεύνησης θέσεων ανά thread· όταν απενεργοποιημένο εξ ορισμού, το κόστος μετρήσεων είναι μηδενικό |
+
+Το μονάδα `rt` είναι `pub(crate)` και δεν εκτίθεται εξωτερικά· κατά την ενεργοποίηση, μόνο το `TrimSpare` εξάγεται μέσω της ρίζας του crate, ενώ το UI wake gate εξάγεται μέσω της μονάδας `ui_wake` και του `ChanUiGate`.
 
 Οι ασύγχρονες άκρες δεν εξαρτώνται από `rt`: τα `send`, `recv` παράγουν zero-boxing futures, τα `send_with_timer`, `recv_with_timer` δέχονται οποιονδήποτε future χρονισμού.
 
@@ -44,9 +47,9 @@ ${ ./bench.md }
 - `src/mpmc.rs`: κατασκευαστής πολλών παραγωγών-πολλών καταναλωτών, καθώς και ψευδώνυμα ειδών `Ring`, `One`, `Seg`, `Null`.
 - `src/flavor.rs`: ορισμοί στατικών ειδών `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi`.
 - `src/shared.rs`: πυρήνας `ChanShared`, μεμόδιασμα ουρών και ψυχρού μετρητή αναφοράς σε γραμμή cache 128 bytes.
-- `src/wait.rs`: μητρώο αναμονής `WaitReg`, μπλοκάρουσα κόμβος `BlockNode`, ασύγχρονος κόμβος προσδιορίσιμος σε future και ενσωματωμένο `SingleWait`.
+- `src/wait/`: μητρώο αναμονής `WaitReg`, κόμβος μπλοκ `BlockNode`, ασύγχρονος κόμβος `WaitNode` που μπορεί να στερεωθεί σε future και inline `SingleWait`.
 - `src/wait_multi.rs`: μητρώο πολλαπλών αναπτύσσων `MultiWait`.
-- `src/select.rs`: `Select`, `SelectMode`, `SelectToken` και `SelectRx`.
+- `src/select/`: `Select`, `SelectMode`, `SelectToken` και `SelectRx`, συμπεριλαμβανομένων των ασύγχρονων σημείων εισόδου και των υλοποιήσεων θέσεων.
 - `src/typed.rs`: Τα `TypedSelect` και `TypedToken` είναι ομότυπα κελύφη τύπου του `Select`, που καθορίζουν σταθερά τα άκρα λήψης κατά τη μεταγλώττιση μέσω παραμέτρων τύπου.
 - `src/sel_state.rs`: lock-free bitmaps άφιξης και κατάσταση αναμονής κοινά για `Select` και `Multiplex`.
 - `src/mux.rs`: `Multiplex` και `Mux` βάρωσης παρτίδας εκκένωσης, μαζί με `DEFAULT_WEIGHT`.
@@ -54,7 +57,7 @@ ${ ./bench.md }
 - `src/null.rs`: μηδενικό buffer διαβίβαση κλεισίματος `NullQueue` και `CloseHandle`.
 - `src/wg.rs`: `WaitGroup`, `InlineWaitGroup` και `WaitGuard`.
 - `src/stream.rs`: βοηθητικά χρονισμένου τρεξίματος και επαναχρησιμοποιήσιμη κατάσταση ρωτήσεων `AsyncStream`, `AsyncSink`.
-- `src/rt.rs`: `TrimSpare` και hook ανακύκλωσης κενών μπλοκ υπό το χαρακτηριστικό `rt`.
+- `src/rt.rs`: ιδιωτική μονάδα υπό το feature `rt`, παρέχοντας το `TrimSpare` και hook ανάκτησης ελεύθερων μπλοκ· μόνο το `TrimSpare` εξάγεται μέσω της ρίζας του crate.
 - `src/ui_wake.rs`: μονόπλευρη πύλη αφύπνισης UI `ChanUiGate` υπό το `rt`, επαναχρησιμοποιώντας το `SleepGate` από το [hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs).
 - `examples/basic.rs`: πλήρης παρουσίαση μπλοκάρουσα διαδρομής και μετατροπής μπλοκάρουσα σε ασύγχρονη.
 - `examples/typed_select.rs`: παρουσίαση μπλοκάρουσα διαδρομής `TypedSelect` για ομαλά κανάλια.
@@ -146,7 +149,9 @@ fn main() {
 - `unbounded_block_fifo()`, `unbounded_async_fifo()`: παγκόσμια FIFO παραλλαγή τμηματικής ουράς χωρίς όριο (`SegFifo`), εξασφαλίζει σειρά λήψης δια όλους τους παραγωγούς και μετά από μετακίνηση χειριστηρίου δια-νήματος, μέσω αριθμού εισιτηρίου. Κόστος: πολλοί παραγωγοί μοιράζονται μία γραμμή εισιτηρίου. Διατίθενται από `mpmc` και `mpsc`.
 - `bounded_local_async(cap)`, `one_local_async()`, `unbounded_local_async()`: κανάλια στο ίδιο νήμα για `spsc` και `mpsc`, επιστρέφουν `LocalTx` και `LocalRx`.
 - Τα `mpsc` και `mpmc` προσφέρουν επίσης `null_block()`, `null_async()`: κανάλια διαβίβασης κλεισίματος, επιστρέφουν `CloseHandle` και δέκτη.
-- `build(flavor)` και `new::<F, S, R>()`: κατασκευή άκρων από προσαρμοσμένο `Flavor`.
+- `build(flavor)`, `build_sc(flavor, rx_sc, tx_sc)` και `new::<F, S, R>()`: κατασκευή ακροδέκων από προσαρμοσμένο `Flavor`· το `build_sc` επιβάλλει το πρωτόκολλο αφύπνισης και στα δύο άκρα.
+
+Οι κατασκευαστές επιστρέφουν αλίας ζευγών ακροδέκων: `BlockPair<F>`, `AsyncPair<F>`, `BlockAsyncPair<F>` και `AsyncBlockPair<F>`· τα `spsc` και `mpsc` έχουν επιπλέον `LocalPair<F>` του ίδιου thread.
 
 Το `Seg` στα `mpsc::unbounded_block()`, `mpsc::unbounded_async()` και `mpsc::unbounded_local_async()` είναι τμηματική ουρά διαχωρισμένη ανά νήμα παραγωγού: αποστολές εντός του ίδιου νήματος παραγωγού είναι αυστηρά FIFO, χωρίς εγγύηση σειράς μεταξύ διαφορετικών παραγωγών. Ο διαχωρισμός βασίζεται στο νήμα, όχι στο χειριστήριο αποστολής, άρα μετά τη μετακίνηση ενός `MTx` ή `MAsyncTx` σε άλλο νήμα, τα προηγούμενα μηνύματα του χειριστηρίου μπορεί να ληφθούν αργότερα από αυτά που αποστέλλει το νέο νήμα. Για διατήρηση σειράς μονού χειριστηρίου δια-νήματος, σταθεροποιήστε το χειριστήριο σε ένα νήμα ή συγχρονίστε μόνιμα τις αποστολές。
 
@@ -158,13 +163,13 @@ fn main() {
 
 ### Μπλοκάρουσες άκρες
 
-Τα `Tx`, `MTx` παρέχουν `try_send`, `send`, `send_timeout`, `send_batch`. Τα `Rx`, `MRx` παρέχουν `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter`.
+Τα `Tx`, `MTx` παρέχουν `try_send`, `send`, `send_timeout`, `send_batch` και `send_batch_vec`· τα `Rx`, `MRx` παρέχουν `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter`.
 
 Και τα δύο άκρα έχουν ερωτήματα κατάστασης `len`, `cap`, `is_empty`, `is_full`, `is_closed`, `tx_cnt`, `rx_cnt`, και `into_async` για μετατροπή σε ασύγχρονη άκρη. Το `downgrade` στα `MTx`, `MRx` επιστρέφει `WeakTx`, `WeakRx`. Αsteinés χειριστήρια δεν επιτείνουν τη διάρκεια του καναλιού.
 
 ### Ασύγχρονες άκρες
 
-Τα `AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` παρέχουν `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, καθώς και `send_with_timer`, `recv_with_timer`. Με `rt` ενεργό, προστίθενται `send_timeout`, `recv_timeout`, `bind_ui_wake` και `register_reclaim`.
+Τα `AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` παρέχουν `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, καθώς και `send_with_timer`, `recv_with_timer`. Με ενεργοποιημένο το `rt`, υπάρχουν επιπλέον τα `send_timeout`, `recv_timeout`, `bind_ui_wake` και `register_reclaim`. Το `downgrade` των `MAsyncTx` και `MAsyncRx` επιστρέφει `WeakAsyncTx`, `WeakAsyncRx`· οι αδύναμοι διαχειριστές δεν επεκτείνουν τη διάρκεια ζωής του καναλιού.
 
 Τα `AsyncStream`, `AsyncSink` διατηρούν κατάσταση futures δια-ρωτήσεων, για επαναλαμβανόμενες ρωτήσεις αποστολής/λήψης σε κύκλο select.
 

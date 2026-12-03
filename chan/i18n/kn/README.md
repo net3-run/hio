@@ -27,6 +27,9 @@ ${ ./bench.md }
 | -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
 | ಡೀಫಾಲ್ಟ್ ಬೀಲ್ಡ್ | ಖಾಲಿ ಫೀಚರ್ | ಚಾನೆಲ್‌ಗಳು, ಬ್ಲಾಕಿಂಗ್ ಮತ್ತು ಅಸಿಂಕ್ರನಸ್ ಎಂಡ್‌ಪಾಯಿಂಟ್‌ಗಳು, ರೂಟಿಂಗ್, ಒಡ್ಡಿ-ಗುಂಪು, ಒನ್‌ಶಾಟ್ ಚಾನೆಲ್ ಮತ್ತು ಸ್ವಚ್ಛನೆ ಬ್ರಾಡ್‌ಕಾಸ್ಟ್                                                          |
 | `rt`     | ಡೀಫಾಲ್ಟ್ ಅಲ್ಲ | [hio_exec](https://docs.rs/hio_exec) ಪರಿಚಯ; ಅಸಿಂಕ್ರನಸ್ ಎಂಡ್‌ಪಾಯಿಂಟ್‌ಗಳಿಗೆ `send_timeout`, `recv_timeout` ಹೆಚ್ಚಿಸುತ್ತದೆ, ಮತ್ತೂ `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` ಮತ್ತು UI ವೇಕ್-ಗೇಟ್ |
+| `spin-stats` | ಡಿಫಾಲ್ಟ್ ಅಲ್ಲ | `hio_queue/spin-stats` ಅನ್ನು ಫಾರ್ವರ್ಡ್ ಮಾಡುತ್ತದೆ, ರೌಟರ್ ಸ್ಲಾಟ್ ಪ್ರೋಬ್ ಬಾರಿಗಳನ್ನು ಟ್ರೀಡ್ ಪ್ರತಿ ದಾಖಲಿಸುತ್ತದೆ; ಡಿಫಾಲ್ಟ್ ಆಫ್ ಆಗಿರಲಿ ಗಣನೆ ವೆಚ್ಚ ಶೂನ್ಯ |
+
+`rt` ಮಾಡ್ಯೂಲ್ ಸ್ವಯಂ `pub(crate)` ಆಗಿದೆ, ಹೊರಗೆ ಎಕ್ಸ್‌ಪೋಸ್ ಮಾಡಲಾಗಿಲ್ಲ; ಅಕ್ಟಿವೇಟ್ ಮಾಡಿದ ನಂತರ crate ರೂಟ್ ಮೂಲಕ ಮಾತ್ರ `TrimSpare` ಅನ್ನು ಎಕ್ಸ್‌ಪೋರ್ಟ್ ಮಾಡುತ್ತದೆ, UI ಡಿಕ್ಯೂಟ್ ಗೇಟ್ `ui_wake` ಮಾಡ್ಯೂಲ್ ಮತ್ತು `ChanUiGate` ಮೂಲಕ ಎಕ್ಸ್‌ಪೋರ್ಟ್ ಮಾಡಲಾಗಿದೆ.
 
 ಅಸಿಂಕ್ರನಸ್ ಎಂಡ್‌ಪಾಯಿಂಟ್‌ಗಳು `rt` ಗೆ ಅವಲಂಬಿತವಲ್ಲಃ `send`, `recv` ಶೂನ್ಯ-ಬಾಕ್ಸಿಂಗ್ ಫ್ಯೂಚರ್‌ಗಳನ್ನು ಉತ್ಪಾದಿಸುತ್ತವೆ, `send_with_timer`, `recv_with_timer` ಯಾವುದೇ ಟೈಮರ್ ಫ್ಯೂಚರ್‌ನನ್ನು ಸ್ವೀಕರಿಸುತ್ತವೆ.
 
@@ -44,9 +47,9 @@ ${ ./bench.md }
 - `src/mpmc.rs`: ಬಹು-ಉತ್ಪಾದಕ ಬಹು-ಸೇವಕ ನಿರ್ಮಾಣಕಾರ, ಮತ್ತು `Ring`, `One`, `Seg`, `Null` ಪ್ರಕಾರ ಅಲಿಯಾಸ್‌ಗಳು.
 - `src/flavor.rs`: `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi` ಸ್ಥಿರ ಪ್ರಕಾರ ವ್ಯಾಖ್ಯಾನಗಳು.
 - `src/shared.rs`: `ChanShared` ಕರ್ನಲ್, 128-ಬೈಟ್ ಕ್ಯಾಶ್ ಲೈನ್‌ನಿಂದ ಕ್ಯೂ ಮತ್ತು ಕೋಲ್ ರಿಫರೆನ್ಸ್ ಕೌಂಟ್ ಅನ್ನು ಪ್ರತ್ಯೇಕಿಸುತ್ತದೆ.
-- `src/wait.rs`: ಒಡ್ಡಿ ರೆಜಿಸ್ಟ್ರಿ `WaitReg`, ಬ್ಲಾಕಿಂಗ್ ನೋಡ್ `BlockNode`, ಫ್ಯೂಚರ್‌ನಲ್ಲಿ ನೆಲೆಗಟ್ಟಬಹುದಾದ ಅಸಿಂಕ್ರನಸ್ ನೋಡ್ ಮತ್ತು ಇನ್‌ಲೈನ್ `SingleWait`.
+- `src/wait/`: ವೇಟ್ ರಜಿಸ್ಟ್ರಿ `WaitReg`, ಬ್ಲಾಕ್ ನೋಡ್ `BlockNode`, ಫ್ಯೂಚರ್‌ನಲ್ಲಿ ಫಿಕ್ಸ್ ಮಾಡಬಹುದಾದ ಆಸಿಂಕ್ ನೋಡ್ `WaitNode` ಮತ್ತು ಇನ್‌ಲೈನ್ `SingleWait`.
 - `src/wait_multi.rs`: ಬಹು-ಒಡ್ಡಿ-ಅವಾಳಿ ರೆಜಿಸ್ಟ್ರಿ `MultiWait`.
-- `src/select.rs`: `Select`, `SelectMode`, `SelectToken` ಮತ್ತು `SelectRx`.
+- `src/select/`: `Select`, `SelectMode`, `SelectToken` ಮತ್ತು `SelectRx`, ಆಸಿಂಕ್ ಎಂಟ್ರಿ ಪಾಯಿಂಟ್ ಮತ್ತು ಸ್ಲಾಟ್ ಅಭಿವೃದ್ಧಿ ಒಳಗೊಂಡಿದೆ.
 - `src/typed.rs`: `Select` ನ ಏಕರೂಪ ಟೈಪ್ ಹೊದಿಕೆಗಳು `TypedSelect` ಮತ್ತು `TypedToken`, ಟೈಪ್ ಪ್ಯಾರಾಮೀಟರ್‌ಗಳ ಮೂಲಕ ಕಂಪೈಲ್‌ಟೈಮ್‌ನಲ್ಲಿ ರಿಸೀವರ್ ಪ್ರಕಾರವನ್ನು ಸ್ಥಿರಗೊಳಿಸುತ್ತವೆ.
 - `src/sel_state.rs`: `Select` ಮತ್ತು `Multiplex` ಹಂಚಿಕೊಳ್ಳುವ ಲಾಕ್-ಫ್ರೀ ಆಗಮನ ಬಿಟ್‌ಮ್ಯಾಪ್ ಮತ್ತು ಒಡ್ಡಿ ಸ್ಥಿತಿ.
 - `src/mux.rs`: ತೂಕ-ಆಧಾರಿತ ಬ್ಯಾಚ್ ಖಾಲಿಮಾಡುವಿಕೆಯ `Multiplex`, `Mux` ಮತ್ತು `DEFAULT_WEIGHT`.
@@ -54,7 +57,7 @@ ${ ./bench.md }
 - `src/null.rs`: ಶೂನ್ಯ-ಬಫರ್ಡ್ ಸ್ವಚ್ಛನೆ ಬ್ರಾಡ್‌ಕಾಸ್ಟ್ ಕ್ಯೂ `NullQueue` ಮತ್ತು `CloseHandle`.
 - `src/wg.rs`: `WaitGroup`, `InlineWaitGroup` ಮತ್ತು `WaitGuard`.
 - `src/stream.rs`: ಟೈಮರ್ ರೇಸ್ ಸಹಾಯಕ ಮತ್ತು ಪುನರ್ಬಳಕೆಗೋಸ್ಕರ `AsyncStream`, `AsyncSink` ಪೋಲಿಂಗ್ ಸ್ಥಿತಿ.
-- `src/rt.rs`: `rt` ಫೀಚರ್ ಅಡಿಯಲ್ಲಿ `TrimSpare` ಮತ್ತು ಖಾಲಿ ಬ್ಲಾಕ್ ರಿಕಲಮ್ ಹೂಕ್.
+- `src/rt.rs`: `rt` ಫೀಚರ್ ಅಡಿಯಲ್ಲಿ ಖಾಸಗಿ ಮಾಡ್ಯೂಲ್, `TrimSpare` ಮತ್ತು ಖಾಲಿ ಬ್ಲಾಕ್ ರಿಕ್ಲೆಮ್ ಹೂಕ್ ಒದಗಿಸುತ್ತದೆ, crate ರೂಟ್ ಮೂಲಕ ಮಾತ್ರ `TrimSpare` ಅನ್ನು ಎಕ್ಸ್‌ಪೋರ್ಟ್ ಮಾಡಲಾಗಿದೆ.
 - `src/ui_wake.rs`: `rt` ಫೀಚರ್ ಅಡಿಯಲ್ಲಿ ಸಿಂಗಲ್-ಎಡ್ಜ್ UI ವೇಕ್-ಗೇಟ್ `ChanUiGate`, [hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs) ನ `SleepGate` ಅನ್ನು ಪುನರ್ಬಳಕೆ ಮಾಡುತ್ತದೆ.
 - `examples/basic.rs`: ಬ್ಲಾಕಿಂಗ್ ರೂಟಿಂಗ್ ಮತ್ತು ಬ್ಲಾಕಿಂಗ್-ಟು-ಅಸಿಂಕ್ರನಸ್ ಪರಿವರ್ತನೆಯ ಸಂಪೂರ್ಣ ಡೆಮೋ.
 - `examples/typed_select.rs`: ಏಕರೂಪದ ಚಾನೆಲ್ `TypedSelect` ನ ಬ್ಲಾಕಿಂಗ್ ರೂಟಿಂಗ್ ಡೆಮೋ.
@@ -146,7 +149,9 @@ fn main() {
 - `unbounded_block_fifo()`, `unbounded_async_fifo()`: ಅಂತ್ಯರಹಿತ ಸೆಗ್‌ಮೆಂಟೆಡ್ ಕ್ಯೂ‌ನ ಗ್ಲೋಬಲ್ ಫಿಫೋ ಫಾರ್ಮ್ (`SegFifo`), ಟಿಕೆಟ್ ಸಂಖ್ಯೆಗಳಿಂದ ಎಲ್ಲಾ ಪ್ರೊಡ್ಯೂಸರ್‌ಗಳ ನಡುವೆ ಮತ್ತು ಹ್ಯಾಂಡಲ್ ಕ್ರಾಸ್-ಥ್ರೆಡ್ ಮಾರಾಜಿ ನಂತರವೂ ಸ್ವೀಕರಣ ಕ್ರಮವನ್ನು ಖಾತರಿಪಡಿಸುತ್ತದೆ, ದೆಮೊಗು ಬಹು ಪ್ರೊಡ್ಯೂಸರ್‌ಗಳು ಒಂದೇ ಟಿಕೆಟ್ ಲೈನ್‌ನನ್ನು ಹಂಚಿಕೊಳ್ಳುವುದು. `mpmc` ಮತ್ತು `mpsc` ಎರಡೂ ಒದಗಿಸುತ್ತವೆ.
 - `bounded_local_async(cap)`, `one_local_async()`, `unbounded_local_async()`: `spsc` ಮತ್ತು `mpsc` ನ ಏಕ-ಥ್ರೆಡ್ ಚಾನೆಲ್‌ಗಳು, `LocalTx` ಮತ್ತು `LocalRx` ಅನ್ನು ಹಿಂತರುಸ್ಥಿರಿಸುತ್ತವೆ.
 - `mpsc` ಮತ್ತು `mpmc` ಇವುಗಳಿಗೆ `null_block()`, `null_async()` ಇವೆಃ ಸ್ವಚ್ಛನೆ ಬ್ರಾಡ್‌ಕಾಸ್ಟ್ ಚಾನೆಲ್‌ಗಳು, `CloseHandle` ಮತ್ತು ರಿಸೀವರ್‌ನನ್ನು ಹಿಂತರುಸ್ಥಿರಿಸುತ್ತವೆ.
-- `build(flavor)` ಮತ್ತು `new::<F, S, R>()`: ಕಸ್ಟಮ್ `Flavor` ನಿಂದ ಎಂಡ್‌ಪಾಯಿಂಟ್‌ಗಳನ್ನು ನಿರ್ಮಿಸುತ್ತದೆ.
+- `build(flavor)`, `build_sc(flavor, rx_sc, tx_sc)` ಮತ್ತು `new::<F, S, R>()`: ಕಸ್ಟಮ್ `Flavor` ಅನ್ನು ಡಿಸ್ಟ್ ಏಡ್ ಮಾಡುತ್ತದೆ; `build_sc` ಎರಡೂ ತುದಿಗಳ ಡಿಕ್ಯೂಟ್ ಪ್ರೋಟೋಕಾಲ್ ಅನ್ನು ಜಾಡಿಸುತ್ತದೆ.
+
+ಕಾನ್ಸ್ಟ್ರಕ್ಟರ್ ಎಂಡ್‌ಪಾಯಿಂಟ್ ಜೋಡಿ ಅಲಿಯಾಸುಗಳನ್ನು ವಾಪಸ್ ಮಾಡುತ್ತದೆ: `BlockPair<F>`, `AsyncPair<F>`, `BlockAsyncPair<F>` ಮತ್ತು `AsyncBlockPair<F>`; `spsc` ಮತ್ತು `mpsc` ಸ್ವಂತ ಟ್ರೀಡ್‌ನ `LocalPair<F>` ಇದೆ.
 
 `mpsc::unbounded_block()`, `mpsc::unbounded_async()` ಮತ್ತು `mpsc::unbounded_local_async()` ನ `Seg` ಪ್ರೊಡ್ಯೂಸರ್ ತ್ರೆಡ್‌ಗಳ ಪ್ರಕಾರ ವಿಭಜಿತ ಅಂತ್ಯರಹಿತ ಕ್ಯೂಃ ಒಂದೇ ಪ್ರೊಡ್ಯೂಸರ್ ತ್ರೆಡ್‌ನಲ್ಲಿ ಕಳುಹಿಸುವಿಕೆ ಕಟ್ಟುನಿಟ್ಟಾಗಿ ಫಿಫೋ, ಬೇರೆ ಬೇರೆ ಪ್ರೊಡ್ಯೂಸರ್‌ಗಳ ನಡುವೆ ಕ್ರಮ ಖಾತರಿ ಇಲ್ಲ. ವಿಭಜನೆ ತ್ರೆಡ್ ಆಧಾರದ, ಸೆಂಡ್ ಹ್ಯಾಂಡಲ್ ಆಧಾರದ ಅಲ್ಲ, ಆದ್ದರಿಂದ ಒಂದು `MTx`, `MAsyncTx` ಹ್ಯಾಂಡಲ್‌ನನ್ನು ಬೇರೆ ತ್ರೆಡ್‌ಗೆ ಮಾರಾಜಿ ನಂತರ, ಆ ಹ್ಯಾಂಡಲ್‌ನ ಪೂರ್ವದ ಸಂದೇಶಗಳು ಹೊಸ ತ್ರೆಡ್ ಕಳುಹಿಸಿದ ಸಂದೇಶಗಳ ನಂತರ ಬರಬಹುದು. ಕ್ರಾಸ್-ಥ್ರೆಡ್ ಮಾರಾಜಿ ನಂತರವೂ ಏಕ-ಹ್ಯಾಂಡಲ್ ಕ್ರಮವನ್ನು ಉಳಿಸಬೇಕಾದಲ್ಲಿ, ಆ ಹ್ಯಾಂಡಲ್‌ನನ್ನು ಒಂದೇ ತ್ರೆಡ್‌ನಲ್ಲಿ ಕಳುಹಿಸಲು ಖಚಿತಪಡಿಸಿಕೊಳ್ಳಿ, ಅಥವಾ ನಿಯೋಜಿಸಿ ಸೆಂಕರು.
 
@@ -158,13 +163,13 @@ fn main() {
 
 ### ಬ್ಲಾಕಿಂಗ್ ಎಂಡ್‌ಪಾಯಿಂಟ್‌ಗಳು
 
-`Tx`, `MTx` ಗಳು `try_send`, `send`, `send_timeout`, `send_batch` ನೀಡುತ್ತವೆ; `Rx`, `MRx` ಗಳು `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter` ನೀಡುತ್ತವೆ.
+`Tx`, `MTx` `try_send`, `send`, `send_timeout`, `send_batch` ಮತ್ತು `send_batch_vec` ಒದಗಿಸುತ್ತವೆ; `Rx`, `MRx` `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter` ಒದಗಿಸುತ್ತವೆ.
 
 ಎರಡೂ ತುದಿಗಳಲ್ಲಿ `len`, `cap`, `is_empty`, `is_full`, `is_closed`, `tx_cnt`, `rx_cnt` ಪ್ರಶ್ನಾ ಸ್ಥಿತಿಗಳಿವೆ, `into_async` ಅಸಿಂಕ್ರನಸ್ ಎಂಡ್‌ಪಾಯಿಂಟ್‌ಗೆ ಪರಿವರ್ತಿಸುತ್ತದೆ. `MTx`, `MRx` ಗಳ `downgrade` ನಿಂದ `WeakTx`, `WeakRx` ಪಡೆಯಲಾಗುತ್ತದೆ, ಡೀಬಲ್ ಹ್ಯಾಂಡಲ್‌ಗಳು ಚಾನೆಲ್ ಆಯುಷ್ಯವನ್ನು ಉದ್ದಮಾಡುವುದಿಲ್ಲ.
 
 ### ಅಸಿಂಕ್ರನಸ್ ಎಂಡ್‌ಪಾಯಿಂಟ್‌ಗಳು
 
-`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` ಗಳು `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, ಮತ್ತು `send_with_timer`, `recv_with_timer` ನೀಡುತ್ತವೆ. `rt` ಸಕ್ರಿಯಗೊಳಿಸಿದ ನಂತರ `send_timeout`, `recv_timeout`, `bind_ui_wake` ಮತ್ತು `register_reclaim` ಸಹ ಇವೆ.
+`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch` ಮತ್ತು `send_with_timer`, `recv_with_timer` ಒದಗಿಸುತ್ತವೆ. `rt` ಅಕ್ಟಿವೇಟ್ ಮಾಡಿದ ನಂತರ `send_timeout`, `recv_timeout`, `bind_ui_wake` ಮತ್ತು `register_reclaim` ಇದ್ದವು. `MAsyncTx`, `MAsyncRx` ನ `downgrade` `WeakAsyncTx`, `WeakAsyncRx` ನೀಡುತ್ತದೆ, ವೇಕ್ ಹ್ಯಾಂಡಲ್ ಚಾನಲ್ ಜೀವಿತಾವಧಿಯನ್ನು ವಿಸ್ತರಿಸುವುದಿಲ್ಲ.
 
 `AsyncStream`, `AsyncSink` ಪೋಲಿಂಗ್-ಕ್ರಾಸ್ ಫ್ಯೂಚರ್ ಸ್ಥಿತಿಯನ್ನು ಉಳಿಸಿಡುತ್ತವೆ, ಸೆಲೆಕ್ಟ್ ಲೂಪ್ ಮರುಪೋಲಿಂಗ್ ಸೆಂಡ್/ರಿಸೀವ್ ಗಾಗಿ.
 

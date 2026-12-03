@@ -27,6 +27,9 @@ ${ ./bench.md }
 | -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
 | Tógáil réamhshocraithe | Gnéanna folama | Ceantail, ceithrephointí blocálacha agus asinchrónacha, roghna, grúpaí fanachta, ceantail aonair agus comhartha dúnachta                              |
 | `rt`     | Ní réamhshocruithe | Iolraíonn [hio_exec](https://docs.rs/hio_exec); cuireann sé `send_timeout` agus `recv_timeout` le ceithrephointí asinchrónacha, chomh maith le `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` agus doras asuiscíonna UI     |
+| `spin-stats` | Ní ghné bhunaithe í | Aistíonn sé `hio_queue/spin-stats`; cláraíonn an rothlaí líon tástálacha slota de réir snáithe; nuair atá díchumasaithe go bhunúsach, níl aon chostas áirithe ann |
+
+Modún `pub(crate)` é `rt` féin, nach gcumhaítear é lasmuigh; nuair a bhíonn cumasaithe, ní eispórtaítear ach `TrimSpare` trí bhun na crate; eispórtaítear an gheata tuairimh UI trí mhodún `ui_wake` agus `ChanUiGate`.
 
 Ní bhraitheann ceithrephointí asinchrónacha ar `rt`: gineann `send`, `recv` todhchaí gan chlúdach, glacann `send_with_timer`, `recv_with_timer` aon todhchaí taimhe.
 
@@ -44,9 +47,9 @@ Ní bhraitheann ceithrephointí asinchrónacha ar `rt`: gineann `send`, `recv` t
 - `src/mpmc.rs`: cruthaíochtaí il-táirgeoire il-íocaire, chomh maith le haicme `Ring`, `One`, `Seg`, `Null`.
 - `src/flavor.rs`: sainionadaíochtaí cineálacha staiticiúla `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi`.
 - `src/shared.rs`: inniún `ChanShared`, ag glacadh sraithe buipéad 128-bhitéar chun an cuire agus táscaire tagairt oide a scaradh.
-- `src/wait.rs`: clárú faoin fhánú `WaitReg`, nóid blocálacha `BlockNode`, nóid asinchrónacha atá in ann a gcruthú ar todhchaí, agus `SingleWait` inmheánach.
+- `src/wait/`: clárlann feithimh `WaitReg`, nód blocála `BlockNode`, nód asinch a bhíonn greamaithe i bhfionraí amach `WaitNode` agus `SingleWait` inline.
 - `src/wait_multi.rs`: clárú ilfhánaithe `MultiWait`.
-- `src/select.rs`: `Select`, `SelectMode`, `SelectToken` agus `SelectRx`.
+- `src/select/`: `Select`, `SelectMode`, `SelectToken` agus `SelectRx`, lena bhunphointí asinch agus leathanna slota.
 - `src/typed.rs`: ceann cineála comhchineálach `TypedSelect` agus `TypedToken` do `Select`, a shocraíonn an glacadóir le paraiméid cineál ag an tréimhse comhail.
 - `src/sel_state.rs`: léarscáil bith tarlú gan chlúdaigh agus stáda fanachta a roinneann `Select` agus `Multiplex`.
 - `src/mux.rs`: `Multiplex`, `Mux` agus `DEFAULT_WEIGHT` do dhíothú meascach meáchain.
@@ -54,7 +57,7 @@ Ní bhraitheann ceithrephointí asinchrónacha ar `rt`: gineann `send`, `recv` t
 - `src/null.rs`: cuire comhartha dúnachta gan bhuipéad `NullQueue` agus `CloseHandle`.
 - `src/wg.rs`: `WaitGroup`, `InlineWaitGroup` agus `WaitGuard`.
 - `src/stream.rs`: cuimsí taimhe cnuicéireachta agus stáda ilchuardaíochta `AsyncStream`, `AsyncSink` atá in athúsáid.
-- `src/rt.rs`: `TrimSpare` agus huinín athfhaighe bloic saoire faoi ghné `rt`.
+- `src/rt.rs`: modún príobháideach faoi ghné `rt`, a sholáthraíonn `TrimSpare` agus hacha athgabháil bloic fhána; ní eispórtaítear ach `TrimSpare` trí bhun na crate.
 - `src/ui_wake.rs`: doras asuiscíonna UI aon-airde faoi ghné `rt` `ChanUiGate`, in athúsáid `SleepGate` ó [hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs).
 - `examples/basic.rs`: taispeánant iomlán roghna blocálacha agus troidíocht blocálach go hinsinchrónach.
 - `examples/typed_select.rs`: taispeánant roghna blocálacha `TypedSelect` do cheantail aonchineálacha.
@@ -146,7 +149,9 @@ Eascraíonn na feidhmeanna seo a leanas ó `hio_chan::spsc`, `mpsc`, `mpmc` go h
 - `unbounded_block_fifo()`, `unbounded_async_fifo()`: athrúchán FIFO cuimsitheach do chuire seicthe gan chríoch (`SegFifo`), cinnteann uimhir ticéid an t-ord glacadh tras gach táirgeoir, agus tar éis bogadh sláithimh an chlúdaigh, ag costas aon roe ticéid roinnte idir il-tháirgeoirí. Soláthraítear le `mpmc` agus `mpsc` araon.
 - `bounded_local_async(cap)`, `one_local_async()`, `unbounded_local_async()`: ceantail san amháin snáithín do `spsc` agus `mpsc`, ar ais `LocalTx` agus `LocalRx`.
 - Taitníonn `mpsc` agus `mpmc` `null_block()`, `null_async()` eile: ceantail comhartha dúnachta, ar ais `CloseHandle` agus íocaire.
-- `build(flavor)` agus `new::<F, S, R>()`: cruthaíonn ceithrephointí ó `Flavor` s
+- `build(flavor)`, `build_sc(flavor, rx_sc, tx_sc)` agus `new::<F, S, R>()`: comhghin teirminéal ó `Flavor` saincheaptha; déanann `build_sc` an prótacal tuairimh láimhe éigeantach ar an dá thaobh.
+
+Iarrann na comhghin teirminéal alaisanna péirí: `BlockPair<F>`, `AsyncPair<F>`, `BlockAsyncPair<F>` agus `AsyncBlockPair<F>`; tá `LocalPair<F>` ar an snáith chéanna ag `spsc` agus `mpsc` chomh maith.
 
 `Seg` ar `mpsc::unbounded_block()`, `mpsc::unbounded_async()` agus `mpsc::unbounded_local_async()` ná cuire gan chríoch a roinntear de réimh snáithín an táirgeoire: laistigh den amháin snáithín táirgeoire, is docht FIFO na seoltaí; idir táirgeoirí éagsúla, níl aon chaighdeán oirdreachais. Bunaithe ar an snáithín, ní ar an nasc seolta, mar sin nuair a bhogtar nasc `MTx`, `MAsyncTx` go dtí snáithín eile, d'fhéadfadh airíonna an naisc sin féin a bheith á gcloí níos mó ná airíonna a seolann an snáithín nua. Má theastaíonn ord aon-naisc tar éis bogadh tras-snáithín, coinneáil an nasc ar an snáithín amháin chun seoladh, nó comhshódigh seoladhu féin.
 
@@ -158,13 +163,13 @@ Nuair a theastaíonn oirdreachas cuimsitheach, bain úsáid as `mpsc::unbounded_
 
 ### Ceithrephointí blocálacha
 
-Soláthraíonn `Tx`, `MTx` `try_send`, `send`, `send_timeout`, `send_batch`; soláthraíonn `Rx`, `MRx` `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter`.
+Soláthraíonn `Tx` agus `MTx` `try_send`, `send`, `send_timeout`, `send_batch` agus `send_batch_vec`; soláthraíonn `Rx` agus `MRx` `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter` agus `iter`.
 
 Tá `len`, `cap`, `is_empty`, `is_full`, `is_closed`, `tx_cnt`, `rx_cnt` ag an dá thaobh mar iarrtaisi stádas, athraíonn `into_async` go ceithrephointí asinchrónacha. Faigheann `downgrade` ar `MTx`, `MRx` `WeakTx`, `WeakRx`, ní choinníonn nasc lag saol an cheantail。
 
 ### Ceithrephointí asinchrónacha
 
-Soláthraíonn `AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, chomh maith le `send_with_timer`, `recv_with_timer`. Nuair a chuirtear `rt` ar siúl, tá `send_timeout`, `recv_timeout`, `bind_ui_wake` agus `register_reclaim` ann freisin.
+Soláthraíonn `AsyncTx`, `MAsyncTx`, `AsyncRx` agus `MAsyncRx` `try_send`, `send`, `try_recv`, `recv`, `try_send_batch` agus `try_recv_batch`, chomh maith le `send_with_timer` agus `recv_with_timer`. Nuair a bhíonn `rt` cumasaithe, tá `send_timeout`, `recv_timeout`, `bind_ui_wake` agus `register_reclaim` ann freisin. Tugann `downgrade` ar `MAsyncTx` agus `MAsyncRx` `WeakAsyncTx` agus `WeakAsyncRx`; ní fhadaíonn cluascaigh lagsa saolré na canála.
 
 Coimeádann `AsyncStream`, `AsyncSink` stádas todhchaí tras-lárú, ar an rogha a chuireann cearcall ar aghaidh ar sholáthair agus ar ghlacadh.
 

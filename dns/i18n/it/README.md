@@ -4,6 +4,8 @@ Lo strato di risoluzione DNS di hio. Effettua le interrogazioni di dominio in un
 
 Le query vengono scritte in un buffer fisso sulla pila; le risposte vengono parseate in-place sul pacchetto originale. I risultati vengono memorizzati in cache in base al TTL nel contesto di core, e query concorrenti per lo stesso dominio generano un solo pacchetto di rete. I domini dual-stack vengono risolti in parallelo come `A` e `AAAA` in conformità a RFC 8305, poi si effettua una corsa per la connessione con un elenco di indirizzi intercalato.
 
+Per impostazione predefinita si usa solo UDP. Abilitando la feature `tcp` vengono aggiunti `resolve_auto`, `connect_happy` e `connect_happy_with`; le risposte troncate passano automaticamente a query TCP.
+
 ## Valutazione delle prestazioni
 
 ${ ./bench.md }
@@ -203,7 +205,9 @@ Restituisce un `ResolveFuture`: un hit nella tabella host a indirizzo singolo sa
 
 `connect_happy` risolve anch'esso gli indirizzi dual-stack tramite `Resolver::resolve_auto`; pertanto una risposta UDP troncata viene prima completata via TCP, poi si entra nella corsa di connessione.
 
-`Resolver::new` utilizza l'orologio di sistema e la cache predefinita; `Resolver::with_cache` accetta una cache personalizzata, utile per test o per condividere risultati esistenti.
+`connect_happy_with` è la forma generica dello stesso flusso: oltre a resolver, dominio e porta, accetta `dial: FnMut(SocketAddr) -> Future<Output = IoResult<Conn>>`, lasciando al chiamante la decisione di come stabilire la connessione; il vincente viene restituito insieme al suo indirizzo. `connect_happy` è semplicemente il `dial` integrato che apre e prende in carico il flusso TCP tramite `NetCore`.
+
+Il clock di `Resolver<D, C = SystemClock>` è sostituibile. `Resolver::new` usa il clock di sistema e la cache predefinita; `Resolver::with_cache` accetta una `Rc<DnsCache<C>>` con clock personalizzato, utile per test o per condividere risultati esistenti; `core`, `cfg` e `cache` sono rispettivamente i riferimenti al core di rete, alla configurazione e alla cache.
 
 ## Interfaccia di codifica/decodifica
 
@@ -217,7 +221,7 @@ Restituisce un `ResolveFuture`: un hit nella tabella host a indirizzo singolo sa
 
 ## Interfaccia cache
 
-`DnsCache` memorizza elenchi di indirizzi con chiave `QueryKey`. `insert` scrive con TTL in secondi, `get` legge e aggiorna l'ordine LRU, `evict_expired` rimuove immediatamente le voci scadute. Se alla creazione della cache ci si trova già in un contesto di core, viene registrato automaticamente un hook di reclamation a 1 Hz.
+`DnsCache<C = SystemClock>` conserva liste di indirizzi con chiave `QueryKey`. `new` usa il clock di sistema, `with_clock` accetta un clock personalizzato; entrambi, quando il contesto core è già attivo, chiamano `enable_reclaim` per registrare un hook di reclamation a 1 Hz. L'hook detiene un riferimento debole tramite `hio_exec::WeakReclaim`, non estende la durata della cache e viene disiscritto al `Drop`. `insert` scrive con TTL in secondi, `get` legge e aggiorna l'ordine LRU, `evict_expired` rimuove immediatamente le voci scadute; `now_ns`, `len` e `is_empty` sono a scopo di osservazione.
 
 ## Interfaccia di corsa
 
@@ -227,7 +231,7 @@ Restituisce un `ResolveFuture`: un hit nella tabella host a indirizzo singolo sa
 
 `race_connect` avvia i tentativi di connessione uno per uno con l'intervallo dato; al ritorno del primo risultato di successo, tutte le attività rimanenti vengono annullate.
 
-`connect_happy` è disponibile quando la feature `tcp` è abilitata; unisce risoluzione, intercalazione degli indirizzi e corsa di connessione in una singola chiamata, restituendo lo stream vincente e l'indirizzo del peer.
+`connect_happy_with` è disponibile con la feature `tcp` abilitata: sintetizza risoluzione, interscambio di indirizzi e race di connessione in un'unica chiamata, il chiamante fornisce `dial` e viene restituita la connessione vincente insieme all'indirizzo del peer. `connect_happy` ne è la versione TCP integrata e restituisce direttamente `D::Sock`.
 
 ## Dettagli valutazione delle prestazioni
 

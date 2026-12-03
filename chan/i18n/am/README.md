@@ -27,6 +27,9 @@ ${ ./bench.md }
 | -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
 | Default build | ባዶ features | Channels፣ blocking ከasync endpoints፣ routing፣ wait group፣ oneshot channel ከclose broadcast |
 | `rt` | ያል default | [hio_exec](https://docs.rs/hio_exec) ያስገባል፤ async endpoints ላይ `send_timeout`፣ `recv_timeout` ያክላል፣ እንዲሁም `select_timeout_async`፣ `recv_timeout_async`፣ `bind_ui_wake`፣ `register_reclaim`፣ `TrimSpare` ከUI wake gate |
+| `spin-stats` | ያልተመረጠ | `hio_queue/spin-stats` ወደገላ፤ መንገዳዊው ለእያንዳንዱ ቀለጣን የሶት ፍለጋ ቁጥሮችን ይመዘግባል፤ በግዝፈት ሲጠገብ የቁጥር ወጪ ባዶ ነው |
+
+`rt` ሞዲዩሉ በራሱ `pub(crate)` ስለሆነ ከውጭ አይገለጥም፤ ተስማሪ ሲሆን በ crate መሠረት ብቻ `TrimSpare` ይሰጣል፤ UI ጭማሪ በር ግን በ `ui_wake` ሞዲዩል እና `ChanUiGate` ይሰጣል።
 
 Async endpoints `rt` ላይ አይመሰረቱም፡ `send`፣ `recv` zero-boxing future ይፈጥራሉ፣ `send_with_timer`፣ `recv_with_timer` የማንኛውም timer futureን ይቀበላሉ።
 
@@ -44,9 +47,9 @@ Async endpoints `rt` ላይ አይመሰረቱም፡ `send`፣ `recv` zero-boxin
 - `src/mpmc.rs`፡ multi-producer multi-consumer constructors፣ እንዲሁም `Ring`፣ `One`፣ `Seg`፣ `Null` flavor aliases።
 - `src/flavor.rs`፡ `Flavor`፣ `FlavorMp`፣ `FlavorMc`፣ `FlavorSelect`፣ `Single`፣ `Multi` static flavor definitions።
 - `src/shared.rs`፡ `ChanShared` kernel፣ 128-byte cache line queueን ከcold reference countን ያነጻጸራል።
-- `src/wait.rs`፡ wait registry `WaitReg`፣ blocking node `BlockNode`፣ በfuture ውስጥ ሊጣጠፍ የሚችል async node ከinline `SingleWait`።
+- `src/wait/`፡ የመጠባበቅ ምዝገባ `WaitReg`፣ ማጭቀጫ ዳቦ `BlockNode`፣ በፋየር ውስጥ ሊቀመጥ የሚችል አሲንክሮናዝ ዳቦ `WaitNode` እና ውስጣዊ `SingleWait`።
 - `src/wait_multi.rs`፡ multi-waiter registry `MultiWait`።
-- `src/select.rs`፡ `Select`፣ `SelectMode`፣ `SelectToken` ከ`SelectRx`።
+- `src/select/`፡ `Select`፣ `SelectMode`፣ `SelectToken` እና `SelectRx`፣ አሲንክሮናዝ ግባቢ እና የሶት ትግባር ማካት።
 - `src/typed.rs`፡ `TypedSelect` እና `TypedToken` የ`Select` አንድ-አይነት መሸፈኛዎች ናቸው፤ የአይነት መለኪያዎችን በመጠቀም የተቀባያዎቹን አይነት በኮምፓይል ጊዜ ይקבዛሉ።
 - `src/sel_state.rs`፡ `Select` ከ`Multiplex` የሚጋሩ lock-free arrival bitmap ከwait state።
 - `src/mux.rs`፡ weighted batch drain `Multiplex`፣ `Mux` ከ`DEFAULT_WEIGHT`።
@@ -54,7 +57,7 @@ Async endpoints `rt` ላይ አይመሰረቱም፡ `send`፣ `recv` zero-boxin
 - `src/null.rs`፡ zero-buffer close broadcast queue `NullQueue` ከ`CloseHandle`።
 - `src/wg.rs`፡ `WaitGroup`፣ `InlineWaitGroup` ከ`WaitGuard`።
 - `src/stream.rs`፡ timer race helpers ከreusable `AsyncStream`፣ `AsyncSink` polling state።
-- `src/rt.rs`፡ በ`rt` feature ውስጥ `TrimSpare` ከidle block reclaim hook።
+- `src/rt.rs`፡ በ `rt` ባህሪ ዝርገት ውስጥ ሲኖር የውስጥ ሞዲዩል፣ `TrimSpare` እና የባዶ ቦታ ተመላሽ መገጣጥሪያ ይሰጣል፤ በ crate መሠረት ብቻ `TrimSpare` ይሰጣል።
 - `src/ui_wake.rs`፡ በ`rt` feature ውስጥ single-edge UI wake gate `ChanUiGate`፣ [hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs) `SleepGate`ን ይጠቀማል።
 - `examples/basic.rs`፡ blocking routing ከblocking-to-async ሙሉ demo።
 - `examples/typed_select.rs`፡ ለmonomorphic channels `TypedSelect` blocking routing demo።
@@ -146,7 +149,9 @@ Demo ሁለት linesን ይጫፍላል፡ `blocking select received: ["alpha", 
 - `unbounded_block_fifo()`፣ `unbounded_async_fifo()`፡ unbounded segmented queue global FIFO variant (`SegFifo`)፣ ticket number በመጠቀም ከሁሉም producers እና handle cross-thread move በኋላ የreceive orderን ያረጋግጣል፤ ዋጋው multi-producer አንድ ticket lineን ይጋራሉ። `mpmc` ከ`mpsc` ሁለቱም ይሰጣሉ።
 - `bounded_local_async(cap)`፣ `one_local_async()`፣ `unbounded_local_async()`፡ `spsc` ከ`mpsc` same-thread channels፣ `LocalTx` ከ`LocalRx` ይመልሳሉ።
 - `mpsc` ከ`mpmc` እንዲሁ `null_block()`፣ `null_async()` አሏቸው፡ close broadcast channel፣ `CloseHandle` ከreceive endpoint ይመልሳሉ።
-- `build(flavor)` ከ`new::<F, S, R>()`፡ ከcustom `Flavor` endpointsን ይገንባሉ።
+- `build(flavor)`፣ `build_sc(flavor, rx_sc, tx_sc)` እና `new::<F, S, R>()`፡ ከተመረጠ `Flavor` ጫፎች መገንባት፤ `build_sc` ሁለቱንም ጫፎች ጭማሪ ስምምነት ይገድባል።
+
+መገንባቾች የጫፍ ጥንዳት ልኬት ይመልሳሉ፡ `BlockPair<F>`፣ `AsyncPair<F>`፣ `BlockAsyncPair<F>` እና `AsyncBlockPair<F>`፤ `spsc` እና `mpsc` ተጨማሪ በራቀጣኝ `LocalPair<F>` አላቸው።
 
 `mpsc::unbounded_block()`፣ `mpsc::unbounded_async()` ከ`mpsc::unbounded_local_async()` `Seg` በproducer thread በመመሰረት lanes ያላቸው unbounded queue ነው፡ በአንድ producer thread ውስጥ send strict FIFO ነው፣ ልዩ producers መካከል order guarantee የለም። Lane division በthread ላይ ይመሰረታል ከsend handle ጋር አይደለም፣ ስለዚህ `MTx`፣ `MAsyncTx` handleን ወደ ሌላ thread ሲጓዙ፣ handleው ከዚያው ያልፉ መልዕክቶች ከአዲሱ thread የተላኩ መልዕክቶች ከጠዋቆ ይቀበላሉ። ከcross-thread move በኋላ single-handle orderን ለመጠበቅ፣ handleውን በአንድ thread ላይ ጣፋጭ ይያዙ ወይም sendን በራስዎ ያስተማሚያ ያድርጉ።
 
@@ -158,13 +163,13 @@ Global order ሲያስፈልግ `mpsc::unbounded_block_fifo()` ወይም `mpsc::
 
 ### Blocking endpoints
 
-`Tx`፣ `MTx` `try_send`፣ `send`፣ `send_timeout`፣ `send_batch` ይሰጣሉ፤ `Rx`፣ `MRx` `try_recv`፣ `recv`፣ `recv_timeout`፣ `recv_batch`፣ `try_iter`፣ `iter` ይሰጣሉ።
+`Tx`፣ `MTx` `try_send`፣ `send`፣ `send_timeout`፣ `send_batch` እና `send_batch_vec` ይሰጣሉ፤ `Rx`፣ `MRx` `try_recv`፣ `recv`፣ `recv_timeout`፣ `recv_batch`፣ `try_iter`፣ `iter` ይሰጣሉ።
 
 ሁለቱም `len`፣ `cap`፣ `is_empty`፣ `is_full`፣ `is_closed`፣ `tx_cnt`፣ `rx_cnt` query states አሏቸው፣ `into_async` ወደ async endpoint ይቀይራል። `MTx`፣ `MRx` `downgrade` `WeakTx`፣ `WeakRx` ይሰጣል፣ weak handles channel lifetimeን አያሻሽሉም።
 
 ### Async endpoints
 
-`AsyncTx`፣ `MAsyncTx`፣ `AsyncRx`፣ `MAsyncRx` `try_send`፣ `send`፣ `try_recv`፣ `recv`፣ `try_send_batch`፣ `try_recv_batch`፣ እንዲሁም `send_with_timer`፣ `recv_with_timer` ይሰጣሉ። `rt` ሲጠመድ እንዲሁም `send_timeout`፣ `recv_timeout`፣ `bind_ui_wake` ከ`register_reclaim` አሉ።
+`AsyncTx`፣ `MAsyncTx`፣ `AsyncRx`፣ `MAsyncRx` `try_send`፣ `send`፣ `try_recv`፣ `recv`፣ `try_send_batch`፣ `try_recv_batch` እና `send_with_timer`፣ `recv_with_timer` ይሰጣሉ። `rt` ሲጠቀም ተጨማሪ `send_timeout`፣ `recv_timeout`፣ `bind_ui_wake` እና `register_reclaim` አሉ። የ `MAsyncTx`፣ `MAsyncRx` `downgrade` `WeakAsyncTx`፣ `WeakAsyncRx` ይሰጣል፤ ደካማ መያዣ የመተሣሰብ ህይወት አይረዝም።
 
 `AsyncStream`፣ `AsyncSink` ከpolling በላይ future stateን ይጠብቃሉ፣ select loop የተደጋገመ polling send/recv ለማድረግ።
 

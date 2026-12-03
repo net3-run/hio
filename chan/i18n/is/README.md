@@ -27,6 +27,9 @@ ${ ./bench.md }
 | -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
 | Sjálfgefin smíð | Tomur eiginleiki | Rásir, spjaldandi og asynkrónir endapunktir, leiðbeining, bíðhópar, eittskotarásir og lokaútvarp                                                          |
 | `rt`     | Ekki sjálfgefið | Innleiða [hio_exec](https://docs.rs/hio_exec); bæta asynkrónum endapunktum `send_timeout`, `recv_timeout`, og `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` og UI vakningsgátt |
+| `spin-stats` | Ekki sjálfgefin | Endurrafsendar `hio_queue/spin-stats`, leiðskiptið skráir fjölda slóðgátta í hreining; þegar lokað sem sjálfgefið er talningarútgjald núll |
+
+`rt` eining er sjálf `pub(crate)`, ekki sýnileg ytra; virkjað ber eingöngu `TrimSpare` út með crate-róti, UI-vökunarhlið berin út með `ui_wake` eining og `ChanUiGate`.
 
 Asynkrónir endapunktir reiðst ekki á `rt`: `send` og `recv` búa til framtíðir án þega, `send_with_timer` og `recv_with_timer` gilda um hvaða tímuframtíð sem er.
 
@@ -44,9 +47,9 @@ Asynkrónir endapunktir reiðst ekki á `rt`: `send` og `recv` búa til framtí�
 - `src/mpmc.rs`: margir framleiðendur margir neytendur smíðunarfall, og `Ring`, `One`, `Seg`, `Null` tegundaheiti.
 - `src/flavor.rs`: `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi` staðbundnar tegundaheiti.
 - `src/shared.rs`: `ChanShared` kjarni, með 128-bæta minnislínu að aðskilja röð og kall viðvísbrotatal.
-- `src/wait.rs`: bíðskrá `WaitReg`, spjaldandi hnútur `BlockNode`, asynkrónur hnútur festanlegur í framtíð og innskráður `SingleWait`.
+- `src/wait/`: biðskrá `WaitReg`, stöðvarnóð `BlockNode`, samkvæmur nóð sem hægt er að festa í framtíð `WaitNode` og innfelldur `SingleWait`.
 - `src/wait_multi.rs`: margir bíðendur skrá `MultiWait`.
-- `src/select.rs`: `Select`, `SelectMode`, `SelectToken` og `SelectRx`.
+- `src/select/`: `Select`, `SelectMode`, `SelectToken` og `SelectRx`, með samkvæmum inngangi og slóðhöfnun.
 - `src/typed.rs`: Samegundahúf `TypedSelect` og `TypedToken` af `Select`, festir tegund móttakanda á smíðatíma með tegundargögnum.
 - `src/sel_state.rs`: lóslaus koma bitamynd og bíðstaða sem `Select` og `Multiplex` deila.
 - `src/mux.rs`: þyngdarmerktur fimm tæming `Multiplex`, `Mux` og `DEFAULT_WEIGHT`.
@@ -54,7 +57,7 @@ Asynkrónir endapunktir reiðst ekki á `rt`: `send` og `recv` búa til framtí�
 - `src/null.rs`: núllhlaða lokaútvarpsröð `NullQueue` og `CloseHandle`.
 - `src/wg.rs`: `WaitGroup`, `InlineWaitGroup` og `WaitGuard`.
 - `src/stream.rs`: tímatjörn keppni hjálparliðir og endurnýtanlegur `AsyncStream`, `AsyncSink` hringur staða.
-- `src/rt.rs`: `TrimSpare` og frjáls blokk endurheimta krókur undir `rt` eiginleika.
+- `src/rt.rs`: hin lokaða eining undir `rt` eiginleika, veitir `TrimSpare` og frjálseininga endurvinningsháka, ber aðeins út `TrimSpare` með crate-róti.
 - `src/ui_wake.rs`: `rt` eiginleika einra hliðar UI vakningsgátt `ChanUiGate`, endurnýtir `SleepGate` úr [hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs).
 - `examples/basic.rs`: fullkomið sýnilykl fyrir spjaldandi leiðbeiningu og spjaldandi-í-asynkróna umbreytingu.
 - `examples/typed_select.rs`: spjaldandi leiðbeining sýnilykl fyrir samsagla rás `TypedSelect`.
@@ -146,7 +149,9 @@ Sýnilykl skilar tveimur línum: `blocking select received: ["alpha", "beta"]` (
 - `unbounded_block_fifo()`, `unbounded_async_fifo()`: algjör fyrsti inn fyrsti út breyting (`SegFifo`) á ótakmarkaðri segmanta röð; við bilettatalu tryggir tekuröð yfir alla framleiðendur og eftir handfærslu milla þræða; kostnaður er að margir framleiðendur deili einni bilettatalu línunni. `mpmc` og `mpsc` aðrar báðar veita.
 - `bounded_local_async(cap)`, `one_local_async()`, `unbounded_local_async()`: sömu þræðar rásir fyrir `spsc` og `mpsc`, skilar `LocalTx` og `LocalRx`.
 - `mpsc` og `mpmc` hafa auk þess `null_block()`, `null_async()`: lokaútvarpsrása, skilar `CloseHandle` og tekum-endi.
-- `build(flavor)` og `new::<F, S, R>()`: smíða endapunkta úr sérstökum `Flavor`.
+- `build(flavor)`, `build_sc(flavor, rx_sc, tx_sc)` og `new::<F, S, R>()`: mynda endapunkta úr sérsniðnum `Flavor`; `build_sc` skyldar vökunarreglu á báðum endskorum.
+
+Myndanir snúa endapunktapara alias: `BlockPair<F>`, `AsyncPair<F>`, `BlockAsyncPair<F>` og `AsyncBlockPair<F>`; `spsc` og `mpsc` hafa einnig `LocalPair<F>` í sömu hreining.
 
 `mpsc::unbounded_block()`, `mpsc::unbounded_async()` og `mpsc::unbounded_local_async()` `Seg` er ótakmarkað röð skipt með þræðum: senda innan sama framleiðaraþráðs er stranga fyrsti inn fyrsti út, en milla mismunandi framleiðendur er engin röð tryggð. Skipting byggist á þræði frekar en sendi-handfærslu, þannig að ef `MTx`, `MAsyncTx` handfærsla er flýtt í annan þráð, getur handfærslan sjálf sent skilaboð sem eru tekn á eftir skilaboðum frá nýjum þræðinum. Þegar þarf að halda einn handfærslu röð eftir þræðaflyttingu, sendi handfærsluna á staðbundnum þráði eða samstillingi sjálfstæð.
 
@@ -158,13 +163,13 @@ Tvær sjálfgefnar `Seg` 16 farleiðir eru innréttaðar eftir þörf, hver geym
 
 ### Spjaldandi endapunktir
 
-`Tx` og `MTx` veita `try_send`, `send`, `send_timeout`, `send_batch`; `Rx` og `MRx` veita `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter`.
+`Tx`, `MTx` veita `try_send`, `send`, `send_timeout`, `send_batch` og `send_batch_vec`; `Rx`, `MRx` veita `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter`.
 
 Báðum endum eru `len`, `cap`, `is_empty`, `is_full`, `is_closed`, `tx_cnt`, `rx_cnt` staðarfrágreiðingar, `into_async` breytir í asynkrón endapunkta. `downgrade` á `MTx` og `MRx` gefur `WeakTx`, `WeakRx`, veiku handfærslur lengja ekki líftíma rásar.
 
 ### Asynkrónir endapunktir
 
-`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` veita `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, og `send_with_timer`, `recv_with_timer`. Þegar `rt` er virkjað, auk þess `send_timeout`, `recv_timeout`, `bind_ui_wake` og `register_reclaim`.
+`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` veita `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch` og `send_with_timer`, `recv_with_timer`. Þegar `rt` er virkjað eru einnig `send_timeout`, `recv_timeout`, `bind_ui_wake` og `register_reclaim`. `downgrade` í `MAsyncTx` og `MAsyncRx` gefur `WeakAsyncTx` og `WeakAsyncRx`; veikur handfangi eykur ekki líftíma kanals.
 
 `AsyncStream` og `AsyncSink` geyma framtíðastaða milla hringa, til endurtekinna sendi/toku hringa.
 

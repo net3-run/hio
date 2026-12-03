@@ -17,8 +17,6 @@ use hio_trait as _;
 
 #[cfg(unix)]
 pub mod host;
-#[cfg(all(unix, feature = "idle-poll"))]
-pub mod idle;
 #[cfg(all(unix, feature = "net"))]
 pub mod net;
 #[cfg(all(unix, feature = "net"))]
@@ -41,7 +39,7 @@ pub use host::ReactorHost;
 #[cfg(unix)]
 pub use host::ReactorInner;
 #[cfg(all(unix, feature = "net"))]
-pub use net::{Sock, UnboundSock};
+pub use net::{DetachResult, Sock, UnboundSock};
 #[cfg(all(unix, feature = "net"))]
 pub use ready::{
   INTEREST_ET, INTEREST_WRITE, RD_ASSUMED, RD_EOF, RD_ERR, RD_READY, READ_KERNEL_MASK, READ_MASK,

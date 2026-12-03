@@ -335,8 +335,11 @@ Post maldisenigo de la unua bufero, gardisto unue tenas la tokenon; ĉe paniko d
 
 `LocalBuf` kaj `LocalBufMut` apartenas nur al unu tero; referenca nombro estas en `Cell<u32>`; tipoj estas markitaj nek `Send` nek `Sync`.
 
-`LocalBuf` havas tri stokmanierojn: ŝarĝoj ne super 23 bajtoj (`INLINE_CAP`) estas metitaj ene de la valoro; statikaj ŝarĝoj estas tenataj kiel `&'static [u8]`; pli grandaj ŝarĝoj estas metitaj en komunan blokon. Komunaj blokoj havas du kapotipojn: normala bloko metas 16-bajtan `RcShared` kaj la ŝarĝon en la sama alokaĵo; la separita kapo `DetachedShared` estas aparte alokeble kaj indikas nuan blokon de ekzakta grandeco. Nur `LocalBuf` implementas `Clone`: enlinaj ŝarĝoj estas kopitaj bajto je bajto, statikaj ŝarĝoj estas komunaŭzitaj, kaj por komunaj blokoj la referencnombro pliiĝas per unu.
+`LocalBuf` havas tri stokmanierojn: ŝarĝaĵoj ne superantaj `INLINE_CAP` (23 bajtoj) estas metataj ene de la valoro; statikaj ŝarĝaĵoj pruntas `&'static [u8]`; pli grandaj ŝarĝaĵoj estas metataj en komunajn blokojn. Komunaj blokoj havas du ĉefojn: normala bloko metas 16 bajtojn da `RcShared` kaj la ŝarĝaĵon en la sama alokigo; apartigita ĉefo `DetachedShared` estas alokata aparte, indikante barem blokon de egza grando. Nur `LocalBuf` implementas `Clone`: intaj ŝarĝaĵoj estas kopiataj bajto post bajto, statikaj ŝarĝaĵoj estas komunataj, komuna bloko: referencumaro +1.
 
+`LocalBuf` implementas `Deref<Target = [u8]>` kaj `AsRef<[u8]>`; `LocalBufMut` aldonas `DerefMut` kaj `AsMut<[u8]>`.
+
+- `INLINE_CAP`: limo de intaj ŝarĝaĵoj, konstanto 23.
 - `new` / `from_static`: nula valoro ne aligas; statika ŝarĝo ne kopias.
 - `copy_from_slice`: kopias la ŝarĝon en la enlinan valoron aŭ en normalan komunan blokon.
 - `from_vec`: ŝarĝoj ne super `INLINE_CAP` estas kopitaj enline; pli grandaj ŝarĝoj rekte prenas la heap-allokaĵon de `Vec`, sen kopiado kaj sen re-alokado; malplena vektoro estas traktata kiel normala kopiado kaj mem liberita.
@@ -349,6 +352,7 @@ La `IoBuf::into_raw` de `LocalBuf` unue antaŭtigas ne-vakan enlinian ŝarĝon a
 
 `LocalBufMut` ne havas enlinan vojejon kaj ne implementas `Clone`: `with_cap` kiam `cap > 0` rekte allokas precize `cap` bajtojn de nuda bloko sen kapo, aldonante neniun kapon, do 4 KiB peto precize atingas la 4 KiB grandeklason de la alocilo; `cap == 0` kaj `new` ne allokas. Unika detruo rekte liberias la nudan blokon.
 
+- `new` / `with_cap` / `with_shared_cap`: krei malplenan valoron, alokigi barem blokon de precize `cap` bajtoj, aŭ unufoje alokigi komunajn ĉefon kaj ŝarĝaĵon, por ke la posta `freeze` povu ilin rekte preni.
 - `len` / `cap` / `is_empty` / `remaining_mut`: videbla longeco, kapacito, malplenaĝo-ekzamenado kaj restanta skribebleco。
 - `as_slice` / `as_mut_slice` / `truncate` / `set_len`: leg-skribo de videblaj bajtoj kaj longeco-ajustado; `set_len` estas `unsafe`.
 - `clear`: kaŝas ĉiujn bajtojn, kaj kiam ĝi estas la sola posedanto, la antaŭsufiĝo kiu nuliĝis ĉe la bloka komenco estas rekalkulata en la kapaciton; separita kapo bloko samtempe forigas la kapon kaj restarigas en senkapan staton.
@@ -386,7 +390,7 @@ La `IoBuf::into_raw` de `LocalBuf` unue antaŭtigas ne-vakan enlinian ŝarĝon a
 - `new` / `with_cfg` / `cfg`: kreu puto kaj legu aŭ definu strategion.
 - `alloc` / `alloc_for`: pruntu blokon de specita nivelo aŭ de la plej malgranda akceptebla grandeco; la dua revenas `None` por nulo kaj super-grandeco.
 - `trim_idle_rss`: ricevu monotone nanosekundajn legojn; per entiera ekponenca peza glitanta mezo taksi la akvoŝtelon; demapiigi liberajn paĝblos-areojn aŭ forĵeti loĝantajn paĝojn surloke; revenu la recuperitan kvanton.
-- `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: aktivaj blokoj, mapitaj paĝblos-areoj kaj mapitaj bajtoj.
+- `live_block_cnt` / `total_live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: unuopa aŭ ĉiuj aktivaj blokoj, mapitaj paĝ-blokojaroj kaj mapitaj bajtoj.
 - Klado nur pliiĝas la manĝilo-komputilon; kiam la lasta manĝilo estas liberigita, tute libera paĝblos-areo estas rekte demapiigita; okupata paĝblos-areo sinliberiĝas kiam la lasta bloko estas redonita.
 - `PoolInner` realigas `ReclaimHook`; `on_reclaim` de `BufPool` transdonas al `trim_idle_rss`.
 - `reclaim_weak`: donas `Weak<dyn ReclaimHook>`-on ligitan al la komuna pulo-stato. La hakilo vivas kun la paĝbloka areo; dum registri rekuperejan hakilon, ne plu bezonas teni `Rc<BufPool>`-on, kiu ekzistas nur por `Weak`.
@@ -408,7 +412,7 @@ La `IoBuf::into_raw` de `LocalBuf` unue antaŭtigas ne-vakan enlinian ŝarĝon a
 - `write_all`: skribas la tutan initacitan antaŭsufiĝon; la unua tramo samtempe rekte donas la buferon, skribante en unu fojo tuj reite; ricevinto ne akceptanta iun ajn bajton raportas `WriteZero`.
 - `write_vec_all`: skribas la tutan vektoron laŭ `total_len`; post parta skribo, la interna kursoro kaŝas la akceptitajn bajtojn, la sekva raŭndo daŭras de la ĝusta pozicio; donas `(rezulto, akceptitaj bajtoj, origina vektoro)`; eĉ ĉe malsukceso donas la skribitan antaŭparton, por ke la vokanto povu juĝi ĉu tuta repliko eblas.
 - `read_exact_at`: per `&self`, daŭra lokiza legado komenciĝante de `off`; la ofseto antaŭmilitas laŭ progreso; ofseta sumo super `u64` donas `BufError::OffsetOverflow`.
-- `write_all_at`: per `&mut self`, ekzkluziva lokiza skribo, evitante intermetiĝon de skriboj sur sama manĝilo.
+- `write_all_at`: per `&self` skribi la tutan inicializitan antaŭfikson, permesante konkurencajn skribojn al ne-intersekciantaj sekcioj sur la sama manĝilo.
 
 Kiam iu metodo eraras, la bufero revenas kun la eraro.
 

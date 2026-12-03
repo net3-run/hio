@@ -127,6 +127,10 @@ path = "../exec"
 version = "0.1.5"
 path = "../fs"
 
+[dependencies.hio_idle]
+version = "0.1.0"
+path = "../idle"
+
 [dependencies.hio_mock]
 version = "0.1.5"
 path = "../mock"
@@ -151,7 +155,6 @@ optional = true
 [dependencies.hio_tcp]
 version = "0.1.3"
 path = "../tcp"
-features = ["idle-poll"]
 
 [dependencies.hio_tls]
 version = "0.1.5"

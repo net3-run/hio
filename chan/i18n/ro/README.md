@@ -27,6 +27,9 @@ ${ ./bench.md }
 | -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
 | Construcție implicită | Fără funcții | Canale, puncte finale de blocare și asincrone, selecție, grupuri de așteptare, canale de unică utilizare și difuzare de închidere |
 | `rt`     | Neimplicit | Introduce [hio_exec](https://docs.rs/hio_exec); adaugă pentru punctele finale asincrone `send_timeout`, `recv_timeout`, precum și `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` și poarta de activare UI |
+| `spin-stats` | implicit | trimite `hio_queue/spin-stats`; rutatorul înregistrează pe thread numărul de probe ale sloturilor; când este dezactivat implicit, overhead-ul de contabilizare este zero |
+
+Modulul `rt` în sine este `pub(crate)`, nefiind expus extern; după activare, doar `TrimSpare` este exportat prin rădăcina crate-ului, iar poarta de trezire UI este exportată prin modulul `ui_wake` și `ChanUiGate`.
 
 Punctele finale asincrone nu depind de `rt`: `send` și `recv` produc viitoare fără empașare, iar `send_with_timer` și `recv_with_timer` acceptă orice viitor cu timer.
 
@@ -44,9 +47,9 @@ Punctele finale asincrone nu depind de `rt`: `send` și `recv` produc viitoare f
 - `src/mpmc.rs`: constructor pentru mai mulți producători și mai mulți consumatori, precum și aliazele de tip `Ring`, `One`, `Seg`, `Null`.
 - `src/flavor.rs`: definițiile statice de tip `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi`.
 - `src/shared.rs`: nucleul `ChanShared`, izolează coada de contorul de referințe rece printr-o linie de memorie-cash de 128 de octeți.
-- `src/wait.rs`: registru de așteptare `WaitReg`, nod blocant `BlockNode`, nod asincron fixabil într-un viitor și `SingleWait` încorporat.
+- `src/wait/`: registrul de așteptare `WaitReg`, nodul de blocare `BlockNode`, nodul asincron `WaitNode` care poate fi fixat în viitor și `SingleWait` inline.
 - `src/wait_multi.rs`: registru de așteptare pentru mai mulți așteptători `MultiWait`.
-- `src/select.rs`: `Select`, `SelectMode`, `SelectToken` și `SelectRx`.
+- `src/select/`: `Select`, `SelectMode`, `SelectToken` și `SelectRx`, inclusiv puncte de intrare asincrone și implementarea sloturilor.
 - `src/typed.rs`: coaja de tip izomorfă `TypedSelect` și `TypedToken` pentru `Select`, care fixează receptorul cu parametri de tip la compilare.
 - `src/sel_state.rs`: harta de biți fără blocare pentru sosire și starea de așteptare, partajate între `Select` și `Multiplex`.
 - `src/mux.rs`: golire în lot ponderată `Multiplex`, `Mux` și `DEFAULT_WEIGHT`.
@@ -54,7 +57,7 @@ Punctele finale asincrone nu depind de `rt`: `send` și `recv` produc viitoare f
 - `src/null.rs`: coadă de difuzare de închidere fără memorie tampon `NullQueue` și `CloseHandle`.
 - `src/wg.rs`: `WaitGroup`, `InlineWaitGroup` și `WaitGuard`.
 - `src/stream.rs`: utilitare de curse cronometrate și stări de pollare reutilizabile `AsyncStream`, `AsyncSink`.
-- `src/rt.rs`: `TrimSpare` și cârligul de recuperare a blocurilor libere, disponibile sub funcția `rt`.
+- `src/rt.rs`: modul privat sub trăsătura `rt`, oferă `TrimSpare` și cârlige de recuperare a blocurilor libere; doar `TrimSpare` este exportat prin rădăcina crate-ului.
 - `src/ui_wake.rs`: poarta de activare UI pe margine unică `ChanUiGate`, disponibilă sub funcția `rt`, care reutilizează `SleepGate` din [hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs).
 - `examples/basic.rs`: demonstrație completă de selecție blocantă și conversie din blocant în asincron.
 - `examples/typed_select.rs`: demonstrație de selecție blocantă cu `TypedSelect` pentru canale de același tip.
@@ -146,7 +149,9 @@ Ieșirea demonstrației produce două rânduri: `blocking select received: ["alp
 - `unbounded_block_fifo()`, `unbounded_async_fifo()`: varianta FIFO globală a cozii segmentate fără limită (`SegFifo`), garantată prin număr de bilet, care asigură ordinea de primire indiferent de toți producătorii și după mutarea mânerului în alt fir; prețul este o singură linie de bilet partajată de mai mulți producători. Disponibilă în `mpmc` și `mpsc`.
 - `bounded_local_async(cap)`, `one_local_async()`, `unbounded_local_async()`: canale în același fir pentru `spsc` și `mpsc`, care returnează `LocalTx` și `LocalRx`.
 - `mpsc` și `mpmc` oferă în plus `null_block()`, `null_async()`: canal de difuzare de închidere, care returnează `CloseHandle` și punctul final de primire.
-- `build(flavor)` și `new::<F, S, R>()`: construiește puncte finale dintr-un `Flavor` personalizat.
+- `build(flavor)`, `build_sc(flavor, rx_sc, tx_sc)` și `new::<F, S, R>()`: construiesc un endpoint dintr-un `Flavor` personalizat; `build_sc` impune protocolul de trezire pe ambele capete.
+
+Constructorii returnează aliasuri pentru perechile de endpoint-uri: `BlockPair<F>`, `AsyncPair<F>`, `BlockAsyncPair<F>` și `AsyncBlockPair<F>`; `spsc` și `mpsc` au în plus `LocalPair<F>` pentru același thread.
 
 `Seg` din `mpsc::unbounded_block()`, `mpsc::unbounded_async()` și `mpsc::unbounded_local_async()` este o coadă fără limită partajată pe fire de producere: trimiterea în interiorul aceluiași fir de producător este strict FIFO, iar între producători diferiți nu există nicio garanție de ordine. Divizarea se face pe fir, nu pe mâner de trimitere, deci după mutarea unui mâner `MTx` sau `MAsyncTx` într-un alt fir, mesajele anterioare ale acelui mâner pot fi primite după cele emise de firul nou. Pentru a păstra ordinea per mâner după o mutare între fire, fie fixați mânerul într-un singur fir pentru trimitere, fie sincronizați trimiterile în mod explicit.
 
@@ -158,13 +163,13 @@ Cele 16 benzi ale celor două `Seg` implicite sunt instalate la cerere, fiecare 
 
 ### Puncte finale de blocare
 
-`Tx`, `MTx` oferă `try_send`, `send`, `send_timeout`, `send_batch`; `Rx`, `MRx` oferă `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter`.
+`Tx`, `MTx` oferă `try_send`, `send`, `send_timeout`, `send_batch` și `send_batch_vec`; `Rx`, `MRx` oferă `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter`.
 
 Ambele capete au interogări de stare `len`, `cap`, `is_empty`, `is_full`, `is_closed`, `tx_cnt`, `rx_cnt`; `into_async` convertește în punct final asincron. `downgrade` pentru `MTx`, `MRx` produce `WeakTx`, `WeakRx`; mânerul slab nu prelungește durata de viață a canalului.
 
 ### Puncte finale asincrone
 
-`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` oferă `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, precum și `send_with_timer`, `recv_with_timer`. Cu `rt` activat, se adaugă `send_timeout`, `recv_timeout`, `bind_ui_wake` și `register_reclaim`.
+`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` oferă `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, precum și `send_with_timer`, `recv_with_timer`. După activarea `rt`, există în plus `send_timeout`, `recv_timeout`, `bind_ui_wake` și `register_reclaim`. `downgrade` de la `MAsyncTx`, `MAsyncRx` produce `WeakAsyncTx`, `WeakAsyncRx`; mâinile slabe nu prelungesc durata de viață a canalului.
 
 `AsyncStream` și `AsyncSink` păstrează starea viitoarelor între pollări, permițând buclelor de selecție să repoleze trimiterea și primirea.
 

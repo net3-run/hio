@@ -27,6 +27,9 @@ ${ ./bench.md }
 | -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
 | Privzeta gradnja | Prazne lastnosti | Kanali, blokirajoče in asinkrone konice, izbiranje poti, skupine čakanja, enkratni kanali in širjenje zapiranja |
 | `rt`     | Neprivzeta | Uvede [hio_exec](https://docs.rs/hio_exec); doda `send_timeout` in `recv_timeout` za asinkrone konice ter `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` in UI vrata za zbuditev |
+| `spin-stats` | Ni privzeto | Posreduje `hio_queue/spin-stats`, usmerjevalnik po nitah beleži število preiskov vtičnic; ko je privzeto izključeno, je strošek štetja nič |
+
+`rt` modul je sam `pub(crate)` in ni javno dostopen; po vkloplju se izvozi samo `TrimSpare` s korena cratea, UI vrat za prebujanje pa sta dostopna prek modula `ui_wake` in `ChanUiGate`.
 
 Asinkrone konice ne odvisujejo od `rt`: `send` in `recv` ustvarita bodočnosti brez škatle, `send_with_timer` in `recv_with_timer` pa sprejmeta poljubno časovno bodočnost.
 
@@ -44,9 +47,9 @@ Asinkrone konice ne odvisujejo od `rt`: `send` in `recv` ustvarita bodočnosti b
 - `src/mpmc.rs`: graditelj za več proizvajalcev in več potrošnikov ter vzdevki vrst `Ring`, `One`, `Seg`, `Null`.
 - `src/flavor.rs`: opredelitve statističnih vrst `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi`.
 - `src/shared.rs`: jedro `ChanShared`, ločeno s 128-bajtno predpomnjsko vrsto med vrsto in hladnim referentnim števcem.
-- `src/wait.rs`: registracija čakanja `WaitReg`, blokirajoča vozla `BlockNode`, asinkrona vozla, ki jih je mogoče pripeti na bodočnost, in vgrajeno `SingleWait`.
+- `src/wait/`: čakalni register `WaitReg`, blokirni vozli `BlockNode`, asinhroni vozli `WaitNode`, ki se lahko pričnejo v prihodnosti, ter vgrajen `SingleWait`.
 - `src/wait_multi.rs`: registracija za več čakalcev `MultiWait`.
-- `src/select.rs`: `Select`, `SelectMode`, `SelectToken` in `SelectRx`.
+- `src/select/`: `Select`, `SelectMode`, `SelectToken` in `SelectRx`, vključno s vstopišči in implementacijo vtičnic.
 - `src/typed.rs`: enotipna ovojnica `TypedSelect` in `TypedToken` za `Select`, s tipnimi parametri v času kompilacije fiksira tip prejemnika.
 - `src/sel_state.rs`: skupna bitna mapa prisotnosti brez zaklepanja in stanje čakanja za `Select` in `Multiplex`.
 - `src/mux.rs`: uteženo serijsko praznjenje `Multiplex`, `Mux` in `DEFAULT_WEIGHT`.
@@ -54,7 +57,7 @@ Asinkrone konice ne odvisujejo od `rt`: `send` in `recv` ustvarita bodočnosti b
 - `src/null.rs`: vrsta za širjenje zapiranja brez ponovnega pomnilnika `NullQueue` in `CloseHandle`.
 - `src/wg.rs`: `WaitGroup`, `InlineWaitGroup` in `WaitGuard`.
 - `src/stream.rs`: pomožniki za časovno tekmo in ponovno uporabljivo stanje izpolnitve `AsyncStream` in `AsyncSink`.
-- `src/rt.rs`: `TrimSpare` in kljukica za recikliranje prostih blokov pod lastnostjo `rt`.
+- `src/rt.rs`: zasebni modul pod lastnostjo `rt`, ponuja `TrimSpare` in kljuko za prevzem praznih blokov, izvozi se samo s korena cratea kot `TrimSpare`.
 - `src/ui_wake.rs`: enostranska robna UI vrata za zbuditev `ChanUiGate` pod lastnostjo `rt`, ponovna uporaba `SleepGate` iz [hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs).
 - `examples/basic.rs`: popoln prikaz blokirajočega izbiranja poti in preoblikovanja iz blokirajočega v asinkrono.
 - `examples/typed_select.rs`: prikaz blokirajočega izbiranja poti z `TypedSelect` za istovrstne kanale.
@@ -146,7 +149,9 @@ Moduli `hio_chan::spsc`, `mpsc` in `mpmc` izvažajo spodnje funkcije:
 - `unbounded_block_fifo()`, `unbounded_async_fifo()`: globalna FIFO varianta neomejene razdeljene vrste (`SegFifo`), s številko predpisa zagotovi vrstni red prejemanja prek vseh proizvajalcev in tudi po preselitvi ročišča v drugo nit; cena je skupna predpisna vrsta za več proizvajalcev. Ponujata ga `mpmc` in `mpsc`.
 - `bounded_local_async(cap)`, `one_local_async()`, `unbounded_local_async()`: kanali iste niti za `spsc` in `mpsc`, vrneta `LocalTx` in `LocalRx`.
 - `mpsc` in `mpmc` imata tudi `null_block()`, `null_async()`: kanal za širjenje zapiranja, vrne `CloseHandle` in prejemno konico.
-- `build(flavor)` in `new::<F, S, R>()`: gradnja konic iz lastne `Flavor`.
+- `build(flavor)`, `build_sc(flavor, rx_sc, tx_sc)` in `new::<F, S, R>()`: gradnja koncev iz lastnega `Flavor`a; `build_sc` prisili protokol prebujanja na obeh straneh.
+
+Konstruktor vrne sinonime za parje: `BlockPair<F>`, `AsyncPair<F>`, `BlockAsyncPair<F>` in `AsyncBlockPair<F>`; `spsc` in `mpsc` imata tudi `LocalPair<F>` v isti niti.
 
 `Seg` v `mpsc::unbounded_block()`, `mpsc::unbounded_async()` in `mpsc::unbounded_local_async()` je neomejena vrsta, razdeljena po proizvajalskih niti: pošiljanje znotraj iste proizvajalske niti je strogo FIFO, med različnimi proizvajalci pa ni zagotovljene vrstne. Razdelitev temelji na niti, ne na pošiljnem ročišču, zato se sporočila ročišča `MTx` ali `MAsyncTx`, ki ga preselimo v drugo nit, lahko prejmejo šele po sporočilih, ki jih pošlje nova nit. Če po preselitvi prek niti želimo ohraniti vrstni red posameznega ročišča, naj ročišče pošilja iz ene same niti ali pa pošiljanje uskladimo ročno.
 
@@ -158,13 +163,13 @@ Moduli `hio_chan::spsc`, `mpsc` in `mpmc` izvažajo spodnje funkcije:
 
 ### Blokirajoče konice
 
-`Tx` in `MTx` ponujata `try_send`, `send`, `send_timeout`, `send_batch`; `Rx` in `MRx` ponujata `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter`.
+`Tx`, `MTx` ponujata `try_send`, `send`, `send_timeout`, `send_batch` in `send_batch_vec`; `Rx`, `MRx` ponujata `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter`.
 
 Obe konici imata povpraševalne metode `len`, `cap`, `is_empty`, `is_full`, `is_closed`, `tx_cnt`, `rx_cnt`; `into_async` preoblikuje v asinkrono konico. `downgrade` na `MTx` in `MRx` vrne `WeakTx` oziroma `WeakRx`; šibko ročišče ne podaljša življenjske dobe kanala.
 
 ### Asinkrone konice
 
-`AsyncTx`, `MAsyncTx`, `AsyncRx` in `MAsyncRx` ponujajo `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch` ter `send_with_timer`, `recv_with_timer`. Ob omogočitvi `rt` so na voljo tudi `send_timeout`, `recv_timeout`, `bind_ui_wake` in `register_reclaim`.
+`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` ponujajo `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch` ter `send_with_timer`, `recv_with_timer`. Po vklopu `rt` so na voljo tudi `send_timeout`, `recv_timeout`, `bind_ui_wake` in `register_reclaim`. `downgrade` na `MAsyncTx` oziroma `MAsyncRx` da `WeakAsyncTx` oziroma `WeakAsyncRx`; šibki roki ne podaljšujeta življenjske dobe kanala.
 
 `AsyncStream` in `AsyncSink` ohranjata stanje bodočnosti med izpolnjenjem, kar omogoča ponovno izpolnjenje pošiljanja in prejemanja v zanki select.
 

@@ -1,0 +1,64 @@
+[package]
+version = "0.1.0"
+readme = "README.md"
+name = "hio_idle"
+description = "Idle TCP connection batch watch for hio: nested epoll, kqueue one-shot, IOCP zero-byte WSARecv and chaos mock with unified IdleTcpSet API"
+keywords = ["async", "tcp", "idle", "epoll", "kqueue"]
+categories = ["asynchronous", "network-programming"]
+
+[package.edition]
+workspace = true
+
+[package.rust-version]
+workspace = true
+
+[package.license]
+workspace = true
+
+[package.license-file]
+workspace = true
+
+[package.repository]
+workspace = true
+
+[package.metadata.docs.rs]
+all-features = true
+
+[features]
+default = []
+mock = ["dep:hio_mock"]
+
+[dependencies]
+hio_net = { version = "0.1.5", path = "../net" }
+hio_slab = { version = "0.1.7", path = "../slab" }
+hio_tcp = { version = "0.1.3", path = "../tcp" }
+hio_trait = { version = "0.1.6", path = "../trait", features = ["std"] }
+hio_mock = { version = "0.1.5", path = "../mock", optional = true }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2.191"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+hio_linux = { version = "0.1.3", path = "../linux", default-features = false, features = ["uring", "poll", "tcp"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+hio_mac = { version = "0.1.3", path = "../mac", default-features = false, features = ["tcp"] }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+hio_win = { version = "0.1.3", path = "../win", default-features = false, features = ["tcp"] }
+
+[dev-dependencies]
+hio_buf = { version = "0.1.7", path = "../buf" }
+hio_exec = { version = "0.1.5", path = "../exec" }
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+hio_linux = { version = "0.1.3", path = "../linux", features = ["tcp"] }
+
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+hio_mac = { version = "0.1.3", path = "../mac", features = ["tcp"] }
+
+[target.'cfg(target_os = "windows")'.dev-dependencies]
+hio_win = { version = "0.1.3", path = "../win", features = ["tcp"] }
+
+[lints]
+workspace = true

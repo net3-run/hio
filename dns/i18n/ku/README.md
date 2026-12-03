@@ -4,6 +4,8 @@ Qata çareserkirina DNS a hio. Li nav rewşa asînkron a tenê-karker pirsên na
 
 Peyama lêpirsînê di tampona stack a fixed de tê nivîsîn, bersiv li ser heman peyamê tê şîrovekirin; encamên şîrovekirinê li gorî TTL di navaqê de têne cachekirin û ji bo lêpirsînên hevpar ên heman navê tenê yek peyama torê tê şandin. Ji bo navdomanên dual-stack, `A` û `AAAA` li gorî RFC 8305 bi awayekî paralel têne çareserkirin û paşê bi lîsteya navnîşanên têkilhevkî re pêşbaziya avakirina girêdanê tê kirin。
 
+Bi serê xwe tenê UDP ye. Piştî vekekirina taybetmendiya `tcp`, `resolve_auto`, `connect_happy` û `connect_happy_with` tênê zêdekirin, bersivên qutkirî bi xweber wek pirsên TCP tênê guhertin.
+
 ## Nirxandina Karûdengiyê
 
 ${ ./bench.md }
@@ -203,7 +205,9 @@ Ew `ResolveFuture` vedigerîne: lêdana nexşeya xwedo ya yek-adres normalîzasy
 
 `connect_happy` her wiha navnîşanên dual-stack bi rêya `Resolver::resolve_auto` çareser dike, ji ber vê yekê bersivên UDP yên qutbûyî pêşî bi TCP têne temamkirin û paşê dikevin pêşbaziya avakirina girêdanê。
 
-`Resolver::new` demjimêra pergalê û cacheya default bikar tîne; `Resolver::with_cache` cacheyeke taybet qebul dike, da ku test an parvekirina encamên heyî hêsantir be。
+`connect_happy_with` şêweya giştî ya heman rêvîyê ye: ji ber çareserker, navê dîmenê û portê, wêrek `dial: FnMut(SocketAddr) -> Future<Output = IoResult<Conn>>` jî qebûl dike, kiryar diyar dike ka çawa girêdan tênê avakirin, serketî û nawîşa wî bi hev re tênê vegerandin. `connect_happy` tenê `dial` a navxweyî ye ku bi `NetCore` rêya TCP vedike û wê digire.
+
+Saeta `Resolver<D, C = SystemClock>` tênê guhertin. `Resolver::new` saeta sîstemê û depoya bi serê xwe bikar tîne; `Resolver::with_cache` `Rc<DnsCache<C>>` ya bi saeta xweser qebûl dike, ji bo ceribandin an parvekirina encamên hevinî; `core`, `cfg` û `cache` bi rêzê navenda torê, rêkxistina û depoya tênê birîndarkirin.
 
 ## APIya kodkirin û dekodkirinê
 
@@ -217,7 +221,7 @@ Ew `ResolveFuture` vedigerîne: lêdana nexşeya xwedo ya yek-adres normalîzasy
 
 ## APIya cacheyê
 
-`DnsCache` lîsteyên navnîşanan bi `QueryKey` wek kilît diparêze. `insert` bi TTLya asta çirkeyan dinivîse, `get` dixwîne û rêza LRU nû dike, `evict_expired` jî tomarên qediyayî tavilê paqij dike. Heke dema avakirina cacheyê contexta navaqê hatibe ketin, çenga vegerandinê ya 1 Hz bi xweber tê qeydkirin。
+`DnsCache<C = SystemClock>` bi `QueryKey` wek kîlîsk lişta addressan hildigire. `new` saeta sîstemê bikar tîne, `with_clock` saeta xweser qebûl dike; her du gava di nav koka bingehîn de bin, `enable_reclaim` dipirsin da ku xêzka bexşandina 1 Hz qeydkirin. Xêzka bi `hio_exec::WeakReclaim` referansa zêf dihewîne, jiyanê depoyê nayê dirêj kirin, di `Drop` de tênê betal kirin. `insert` bi TTL ya saniyeyî dinivîse, `get` dixwîne û rêza LRU nûjen dike, `evict_expired` bandorên derbasbûyî bi zû paqij dike; `now_ns`, `len` û `is_empty` ji bo çavdêriyê tên bikaranîn.
 
 ## APIya pêşbaziyê
 
@@ -227,7 +231,7 @@ Ew `ResolveFuture` vedigerîne: lêdana nexşeya xwedo ya yek-adres normalîzasy
 
 `race_connect` hewilên girêdanê bi navbera dayî yek bi yek dest pê dike û piştî vegere encama yekem a serketî, peywirên mayî betal dike。
 
-`connect_happy` dema ku taybetmendiya `tcp` vekirî be peyda ye; çareserkirinê, têkilhevkirina navnîşanan û pêşbaziya avakirina girêdanê di yek bangê de digihîne hev û herika serketî û navnîşana hevkar vedigere。
+`connect_happy_with` dema taybetmendiya `tcp` vekirî be bi kar e, çareserkirin, têkelkirina nawîşan û pêşbexşandina girêdanê di yek bixweber de tênê hevbirîn; kiryar `dial` pêşkêş dike, girêdana serketî û nawîşa aliyê din vedigere. `connect_happy` wergira TCP ya navxweyî ya wê ye, rasterast `D::Sock` vedigere.
 
 ## Hûrtayên Nirxandina Karûdengiyê
 

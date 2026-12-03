@@ -27,6 +27,9 @@ ${ ./bench.md }
 | -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
 | Build mặc định | Đặc trưng rỗng | Kênh, điểm cuối chặn và bất đồng bộ, định tuyến, nhóm chờ, kênh dùng một lần và phát tin đóng                                                          |
 | `rt`     | Không mặc định | Giới thiệu [hio_exec](https://docs.rs/hio_exec); thêm `send_timeout`, `recv_timeout` cho điểm cuối bất đồng bộ, cùng `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` và cổng đánh thức UI |
+| `spin-stats` | Không mặc định | Chuyển tiếp `hio_queue/spin-stats`; bộ định tuyến ghi lại số lần thăm dò slot theo mỗi luồng; khi tắt mặc định, chi phí đếm bằng 0 |
+
+Mô-đun `rt` bản thân có phạm vi `pub(crate)`, không phơi bày ra bên ngoài; khi kích hoạt, chỉ xuất `TrimSpare` qua gốc crate, cổng đánh thức UI được xuất qua mô-đun `ui_wake` và `ChanUiGate`.
 
 Điểm cuối bất đồng bộ không phụ thuộc `rt`: `send`, `recv` tạo future không đóng hộp, `send_with_timer`, `recv_with_timer` chấp nhận future định thời bất kỳ.
 
@@ -44,9 +47,9 @@ ${ ./bench.md }
 - `src/mpmc.rs`: cấu tạo viên đa sản xuất đa tiêu thụ, cùng biệt danh loại `Ring`, `One`, `Seg`, `Null`.
 - `src/flavor.rs`: định nghĩa loại tĩnh `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi`.
 - `src/shared.rs`: lõi `ChanShared`, cách ly hàng đợi và bộ đếm tham chiếu lạnh bằng dòng đệm 128 byte.
-- `src/wait.rs`: bảng đăng ký chờ `WaitReg`, nút chặn `BlockNode`, nút bất đồng bộ có thể cố định trong future và `SingleWait` nội tuyến.
+- `src/wait/`: bảng đăng ký chờ `WaitReg`, nút chặn `BlockNode`, nút bất đồng bộ có thể ghim vào Future `WaitNode` và `SingleWait` nạp trong.
 - `src/wait_multi.rs`: bảng đăng ký đa người chờ `MultiWait`.
-- `src/select.rs`: `Select`, `SelectMode`, `SelectToken` và `SelectRx`.
+- `src/select/`: `Select`, `SelectMode`, `SelectToken` và `SelectRx`, bao gồm lối vào bất đồng bộ và triển khai slot.
 - `src/typed.rs`: vỏ kiểu đồng nhất `TypedSelect` và `TypedToken` của `Select`, dùng tham số kiểu để cố định đầu nhận ở thời biên dịch.
 - `src/sel_state.rs`: bản đồ bit đến không khóa và trạng thái chờ dùng chung bởi `Select` và `Multiplex`.
 - `src/mux.rs`: `Multiplex`, `Mux` và `DEFAULT_WEIGHT` cho xả trống theo lô có trọng số.
@@ -54,7 +57,7 @@ ${ ./bench.md }
 - `src/null.rs`: hàng đợi phát tin đóng không đệm `NullQueue` và `CloseHandle`.
 - `src/wg.rs`: `WaitGroup`, `InlineWaitGroup` và `WaitGuard`.
 - `src/stream.rs`: trợ giúp chạy đua định thời và trạng thái tra vấn tái sử dụng của `AsyncStream`, `AsyncSink`.
-- `src/rt.rs`: `TrimSpare` và móc thu hồi khối nhàn rỗi dưới đặc trưng `rt`.
+- `src/rt.rs`: mô-đun riêng tư dưới tính năng `rt`, cung cấp `TrimSpare` và móc thu hồi khối nhàn rỗi, chỉ xuất `TrimSpare` qua gốc crate.
 - `src/ui_wake.rs`: cổng đánh thức UI một cạnh `ChanUiGate` dưới đặc trưng `rt`, tái sử dụng `SleepGate` của [hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs).
 - `examples/basic.rs`: demo đầy đủ định tuyến chặn và chuyển chặn sang bất đồng bộ.
 - `examples/typed_select.rs`: demo định tuyến chặn với `TypedSelect` kênh đồng dạng.
@@ -146,7 +149,9 @@ Demo in ra hai dòng: `blocking select received: ["alpha", "beta"]` (thứ tự 
 - `unbounded_block_fifo()`, `unbounded_async_fifo()`: biến thể FIFO toàn cục của hàng đợi phân đoạn không chặn (`SegFifo`), dùng số vé đảm bảo thứ tự nhận vượt tất cả nhà sản xuất và sau khi xử lý chuyển qua luồng, giá là nhiều nhà sản xuất dùng chung một dòng vé. Cả `mpmc` và `mpsc` đều cung cấp.
 - `bounded_local_async(cap)`, `one_local_async()`, `unbounded_local_async()`: kênh cùng luồng của `spsc` và `mpsc`, trả về `LocalTx` và `LocalRx`.
 - `mpsc` và `mpmc` có thêm `null_block()`, `null_async()`: kênh phát tin đóng, trả về `CloseHandle` và bên nhận.
-- `build(flavor)` và `new::<F, S, R>()`: xây dựng điểm cuối từ `Flavor` tùy chỉnh.
+- `build(flavor)`, `build_sc(flavor, rx_sc, tx_sc)` và `new::<F, S, R>()`: xây dựng điểm cuối từ `Flavor` tùy chỉnh; `build_sc` buộc áp dụng giao thức đánh thức ở cả hai đầu.
+
+Hàm dựng trả về alias cho cặp điểm cuối: `BlockPair<F>`, `AsyncPair<F>`, `BlockAsyncPair<F>` và `AsyncBlockPair<F>`; `spsc` và `mpsc` ngoài ra còn có `LocalPair<F>` cùng luồng.
 
 `Seg` của `mpsc::unbounded_block()`, `mpsc::unbounded_async()` và `mpsc::unbounded_local_async()` là hàng đợi không chặn phân theo luồng sản xuất: gửi trong cùng một luồng sản xuất là nghiêm ngặt FIFO, không đảm bảo thứ tự giữa các nhà sản xuất khác nhau. Phân đường dựa trên luồng chứ không phải xử lý gửi, vì vậy khi chuyển một xử lý `MTx`, `MAsyncTx` sang luồng khác, tin trước đó của xử lý đó có thể nhận muộn hơn tin từ luồng mới. Cần giữ thứ tự đơn xử lý sau khi chuyển luồng thì giữ xử lý đó gửi trên một luồng, hoặc tự đồng bộ gửi.
 
@@ -158,13 +163,13 @@ Cần thứ tự toàn cục thì dùng `mpsc::unbounded_block_fifo()` hoặc `m
 
 ### Điểm cuối chặn
 
-`Tx`, `MTx` cung cấp `try_send`, `send`, `send_timeout`, `send_batch`; `Rx`, `MRx` cung cấp `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter`.
+`Tx`, `MTx` cung cấp `try_send`, `send`, `send_timeout`, `send_batch` và `send_batch_vec`; `Rx`, `MRx` cung cấp `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter`.
 
 Cả hai đầu đều có truy vấn trạng thái `len`, `cap`, `is_empty`, `is_full`, `is_closed`, `tx_cnt`, `rx_cnt`, `into_async` chuyển sang điểm cuối bất đồng bộ. `downgrade` của `MTx`, `MRx` cho `WeakTx`, `WeakRx`, xử lý yếu không kéo dài tuổi thọ kênh.
 
 ### Điểm cuối bất đồng bộ
 
-`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` cung cấp `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, cùng `send_with_timer`, `recv_with_timer`. Kích hoạt `rt` thì thêm `send_timeout`, `recv_timeout`, `bind_ui_wake` và `register_reclaim`.
+`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` cung cấp `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, cùng `send_with_timer`, `recv_with_timer`. Khi kích hoạt `rt`, thêm `send_timeout`, `recv_timeout`, `bind_ui_wake` và `register_reclaim`. `downgrade` của `MAsyncTx`, `MAsyncRx` trả về `WeakAsyncTx`, `WeakAsyncRx`; xử lý yếu không kéo dài vòng đời kênh.
 
 `AsyncStream`, `AsyncSink` lưu trạng thái future xuyên lượt tra vấn, cho vòng lặp select tra vấn gửi/nhận lặp đi lặp lại.
 

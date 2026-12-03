@@ -27,6 +27,9 @@ ${ ./bench.md }
 | -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
 | Construcció per defecte | Característica buida | Canals, extrems bloquejants i asíncrons, selecció de ruta, grups d'espera, canals d'un sol ús i difusió de tancament                                                          |
 | `rt`     | No per defecte | Introdueix [hio_exec](https://docs.rs/hio_exec); afegeix `send_timeout` i `recv_timeout` als extrems asíncrons, així com `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` i la porta de despertada UI |
+| `spin-stats` | No predeterminat | Reenvia `hio_queue/spin-stats`; el router registra el nombre de sondatges de lloc per fil; desactivat per defecte, el cost de comptatge és zero |
+
+El mòdul `rt` és `pub(crate)` i no s'exposa cap a l'exterior; quan s'activa, només s'exporta `TrimSpare` des de l'arrel del crate; la porta de despertada d'UI s'exporta a través del mòdul `ui_wake` i `ChanUiGate`.
 
 Els extrems asíncrons no depenen de `rt`: `send` i `recv` generen futurs sense embalatge; `send_with_timer` i `recv_with_timer` accepten qualsevol futur de temporització.
 
@@ -44,9 +47,9 @@ Els extrems asíncrons no depenen de `rt`: `send` i `recv` generen futurs sense 
 - `src/mpmc.rs`: constructor de múltiples productors i múltiples consumidors, així com alies de família `Ring`, `One`, `Seg`, `Null`.
 - `src/flavor.rs`: definicions de família estàtica `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi`.
 - `src/shared.rs`: nucli `ChanShared`, aïlla la cua i el comptador de referències fredes en una línia de memòria cau de 128 bytes.
-- `src/wait.rs`: registre d'espera `WaitReg`, node bloquejant `BlockNode`, node asíncron fixable al futur i `SingleWait` inlinat.
+- `src/wait/`: registre d'espera `WaitReg`, node de bloqueig `BlockNode`, node asincrònic que es pot fixar a un futur `WaitNode` i `SingleWait` en línia.
 - `src/wait_multi.rs`: registre d'espera múltiple `MultiWait`.
-- `src/select.rs`: `Select`, `SelectMode`, `SelectToken` i `SelectRx`.
+- `src/select/`: `Select`, `SelectMode`, `SelectToken` i `SelectRx`, amb entrada asincrònica i implementació de llocs.
 - `src/typed.rs`: `TypedSelect` i `TypedToken`, embolcalls de tipus homogeni de `Select` que utilitzen paràmetres de tipus per fixar l'extrem receptor en temps de compilació.
 - `src/sel_state.rs`: mapa de bits d'arribada sense panderes i estat d'espera compartits entre `Select` i `Multiplex`.
 - `src/mux.rs`: `Multiplex` de buidada per lots ponderats, `Mux` i `DEFAULT_WEIGHT`.
@@ -54,7 +57,7 @@ Els extrems asíncrons no depenen de `rt`: `send` i `recv` generen futurs sense 
 - `src/null.rs`: cua de difusió de tancament sense bufera `NullQueue` i `CloseHandle`.
 - `src/wg.rs`: `WaitGroup`, `InlineWaitGroup` i `WaitGuard`.
 - `src/stream.rs`: auxiliars de carrera de temporització i estats de pol·linització reutilitzables de `AsyncStream` i `AsyncSink`.
-- `src/rt.rs`: `TrimSpare` i ganxó de recollida de blocs lliures sota la característica `rt`.
+- `src/rt.rs`: mòdul privat sota el tret `rt`, proporciona `TrimSpare` i gancs de recuperació de blocs inactius; només s'exporta `TrimSpare` des de l'arrel del crate.
 - `src/ui_wake.rs`: porta de despertada UI d'un sol cantó sota la característica `rt`, `ChanUiGate`, que reutilitza `SleepGate` de [hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs).
 - `examples/basic.rs`: demostració completa de selecció de ruta bloquejant i conversió de bloquejant a asíncron.
 - `examples/typed_select.rs`: demostració de selecció de ruta bloquejant amb `TypedSelect` de canals de tipus igual.
@@ -146,7 +149,9 @@ La sortida de la demostració emet dues línies: `blocking select received: ["al
 - `unbounded_block_fifo()`, `unbounded_async_fifo()`: variants FIFO globals de cua segmentada sense límit (`SegFifo`), que garanteixen l'ordre de recepció entre tots els productors i després del moviment del mànec entre fils mitjançant números de bitollet; el cost és que múltiples productors comparteixen una línia de bitollet. `mpmc` i `mpsc` ho proporcionen.
 - `bounded_local_async(cap)`, `one_local_async()`, `unbounded_local_async()`: canals del mateix fil de `spsc` i `mpsc`, retornen `LocalTx` i `LocalRx`.
 - `mpsc` i `mpmc` tenen també `null_block()`, `null_async()`: canals de difusió de tancament, retornen `CloseHandle` i l'extrem de recepció.
-- `build(flavor)` i `new::<F, S, R>()`: construeix extrems a partir d'un `Flavor` personalitzat.
+- `build(flavor)`, `build_sc(flavor, rx_sc, tx_sc)` i `new::<F, S, R>()`: construeixen punts d'extrem des d'un `Flavor` personalitzat; `build_sc` imposa el protocol de despertada en els dos extrems.
+
+Els constructors retornen àlies de parells de punts d'extrem: `BlockPair<F>`, `AsyncPair<F>`, `BlockAsyncPair<F>` i `AsyncBlockPair<F>`; `spsc` i `mpsc` tenen a més `LocalPair<F>` del mateix fil.
 
 El `Seg` de `mpsc::unbounded_block()`, `mpsc::unbounded_async()` i `mpsc::unbounded_local_async()` és una cua sense límit dividida per fil de productor: les transmissions dins del mateix fil de productor són estrictament primer-entrada-primer-sortida, i no hi ha garantia d'ordre entre productors diferents. La divisió es basa al fil, no al mànec d'enviament; de manera que en moure un mànec `MTx` o `MAsyncTx` a un altre fil, els missatges anteriors d'aquest mànec poden rebre's després dels missatges emesos des del nou fil. Quan calgui mantenir l'ordre d'un sol mànec després del moviment entre fils, feu que el mànec enviï des d'un sol fil fix, o sincronitzeu les transmissions manualment.
 
@@ -158,13 +163,13 @@ Les 16 carres de les dues variants per defecte de `Seg` es muntaran sota demanda
 
 ### Extrems bloquejants
 
-`Tx` i `MTx` proporcionen `try_send`, `send`, `send_timeout`, `send_batch`; `Rx` i `MRx` proporcionen `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter`.
+`Tx` i `MTx` proporcionen `try_send`, `send`, `send_timeout`, `send_batch` i `send_batch_vec`; `Rx` i `MRx` proporcionen `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter` i `iter`.
 
 Ambdós extrems tenen consulta d'estat: `len`, `cap`, `is_empty`, `is_full`, `is_closed`, `tx_cnt`, `rx_cnt`; `into_async` converteix a extrem asíncron. El `downgrade` de `MTx` i `MRx` dona `WeakTx` i `WeakRx`; els mànecs febles no allarguen la vida del canal.
 
 ### Extrems asíncrons
 
-`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` proporcionen `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, així com `send_with_timer` i `recv_with_timer`. Amb `rt` habilitat, a més `send_timeout`, `recv_timeout`, `bind_ui_wake` i `register_reclaim`.
+`AsyncTx`, `MAsyncTx`, `AsyncRx` i `MAsyncRx` proporcionen `try_send`, `send`, `try_recv`, `recv`, `try_send_batch` i `try_recv_batch`, així com `send_with_timer` i `recv_with_timer`. Amb `rt` activat, hi ha a més `send_timeout`, `recv_timeout`, `bind_ui_wake` i `register_reclaim`. El `downgrade` de `MAsyncTx` i `MAsyncRx` retorna `WeakAsyncTx` i `WeakAsyncRx`; els manenys febles no allarguen el cicle de vida del canal.
 
 `AsyncStream` i `AsyncSink` conserven l'estat del futur entre pol·linitzacions, per a bucles de selecció que pol·linitzen repetidament la transmissió i la recepció.
 

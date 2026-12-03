@@ -24,12 +24,10 @@ use std::{
 };
 
 use hio_net::{NetCore, NetError, OwnedSock, SockDropGuard, SockOpt, ToSockAddr, Unbound};
-#[cfg(feature = "idle-poll")]
-use hio_trait::NetDriver;
 use hio_trait::{
   AsDriverSock, AsKtlsFd, AsyncReadManaged, AsyncReadRent, AsyncReadable, AsyncWriteRent,
   BufResult, Domain, ErrorKind, IoBuf, IoBufMut, IoError, IoResult, IoVecBuf, IoVecBufMut, KtlsKey,
-  NetExtDriver, NetStdDriver, Shutdown, SockType, TcpDriver,
+  NetDriver, NetExtDriver, NetStdDriver, Shutdown, SockType, TcpDriver,
 };
 
 use crate::split::{OwnedReadHalf, OwnedWriteHalf, ReadHalf, WriteHalf};
@@ -102,9 +100,8 @@ pub(crate) async fn fill_window<'a, D: TcpDriver>(
 /// idle connection owns no window block at all.
 pub(crate) type RxSlot<D> = Option<Box<RxWindow<D>>>;
 
-/// Core, registered handle and pending window taken out of a stream.
-#[cfg(feature = "idle-poll")]
-pub(crate) type StreamParts<D> = (NetCore<D>, <D as NetDriver>::Sock, RxSlot<D>);
+/// Owning network core and registered driver socket returned by [`TcpStream::into_raw_sock`].
+pub type RawSockParts<D> = (NetCore<D>, <D as NetDriver>::Sock);
 
 /// Whether `slot` still holds bytes a later read must deliver first.
 #[inline]
@@ -364,7 +361,7 @@ pub struct TcpStream<D: TcpDriver> {
 impl<D: TcpDriver> TcpStream<D> {
   /// Wraps an already registered handle.
   #[inline]
-  pub(crate) fn from_raw_sock(core: NetCore<D>, sock: D::Sock) -> Self {
+  pub fn from_raw_sock(core: NetCore<D>, sock: D::Sock) -> Self {
     Self {
       rx: None,
       sock: OwnedSock::new(core, sock),
@@ -482,16 +479,21 @@ impl<D: TcpDriver> TcpStream<D> {
       .set_tcp_user_timeout(self.sock.sock(), dur)
   }
 
-  /// Takes the core and the registered handle back, with the pending window.
+  /// Unwraps the owning core and driver socket when no read window holds
+  /// buffered bytes.
   ///
-  /// The idle batch watch uses this to move a handle out of the stream without
-  /// losing a managed receive that still holds bytes.
-  #[cfg(feature = "idle-poll")]
+  /// # Errors
+  ///
+  /// Returns the unchanged stream when a managed receive window still holds
+  /// unconsumed bytes.
   #[inline]
-  pub(crate) fn into_parts_sock(self) -> StreamParts<D> {
+  pub fn into_raw_sock(self) -> Result<RawSockParts<D>, Self> {
+    if self.has_buffered_read() {
+      return Err(self);
+    }
     let Self { rx, sock } = self;
-    let (core, sock) = sock.into_parts();
-    (core, sock, rx)
+    drop(rx);
+    Ok(sock.into_parts())
   }
 
   /// Registers an unbound handle, such as one produced by an accept.

@@ -335,8 +335,11 @@ Empty value `ALIGN_4K` address-ലുള്ള dangling pointer ഉപയോഗ�
 
 `LocalBuf` ഉം `LocalBufMut`-ഉം ഒരു core-ക്ക് മാത്രം; reference count `Cell<u32>`-ൽ; type-ൽ `Send`-ഉം `Sync`-ഉം marker ഇല്ല.
 
-`LocalBuf`-ന് മൂന്ന് സംഭരണ രീതികളുണ്ട്: 23 ബൈറ്റുകൾ (`INLINE_CAP`) വരെയുള്ള പേലോഡ് മൂല്യത്തിനുള്ളിൽ സൂക്ഷിക്കുന്നു; സ്ഥിര പേലോഡ് `&'static [u8]` ബോർ ചെയ്യുന്നു; കൂടിയ പേലോഡ് പങ്കിട്ട ബ്ലോക്കിലേക്ക്. പങ്കിട്ട ബ്ലോക്കിന് ഹെഡർ തരം രണ്ടുണ്ട്: സാധാരണ ബ്ലോക്ക് 16 ബൈറ്റ് `RcShared`-ഉം പേലോഡും ഒരേ ഏലോക്കേഷനിൽ വെക്കുന്നു; ഡിറ്റാച്ച്ഡ് ഹെഡർ `DetachedShared` വെവ്വേറെ ഏലോക്കേഷൻ ചെയ്ത് കൃത്യ അളവിന്റെ ഒരു റോ ബ്ലോക്കിലേക്ക് ചൂണ്ടിക്കാണിക്കുന്നു. `LocalBuf`-ൽ മാത്രം `Clone` നടപ്പാക്കുന്നു: ഇൻലൈൻ പേലോഡ് ബൈറ്റ്-ബൈറ്റ് കോപ്പി, സ്ഥിര പേലോഡ് പങ്കിടൽ, പങ്കിട്ട ബ്ലോക്കിന്റെ റിഫറൻസ് കൗണ്ട് ഒന്ന് കൂട്ടുന്നു.
+`LocalBuf`-ന് മൂന്ന് സൂക്ഷണ രീതികളുണ്ട്: `INLINE_CAP` (23 ബൈറ്റുകൾ) കവിയാത്ത പേയ്‌ലോഡുകൾ മൂല്യത്തിനുള്ളിൽ സൂക്ഷിക്കുന്നു; സ്ഥിര പേയ്‌ലോഡുകൾ `&'static [u8]` റഫറൻസ് ചെയ്യുന്നു; കൂടാതെ വലിയ പേയ്‌ലോഡുകൾ പങ്കിട്ട ബ്ലോക്കുകളിലേക്ക് മാറ്റുന്നു. പങ്കിട്ട ബ്ലോക്കുകൾക്ക് രണ്ട് ഹെഡർ തരങ്ങളുണ്ട്: സാധാരണ ബ്ലോക്ക് 16 ബൈറ്റു `RcShared`-ഉം പേയ്‌ലോഡും ഒരേ അലോക്കേഷനിൽ വെക്കുന്നു; വിച്ഛേദിത ഹെഡർ `DetachedShared` വേറേ അലോക്കേഷനിൽ നിന്ന്, കൃത്യമായ വലിപ്പമുള്ള ഒരു റോ ബ്ലോക്കിനെ സൂചിപ്പിക്കുന്നു. `LocalBuf`-ന് മാത്രമേ `Clone` നടപ്പാക്കുന്നുള്ളൂ: ഇൻലൈൻ പേയ്‌ലോഡുകൾ ബൈറ്റ്-വൈ-ബൈറ്റ് പകർത്തുന്നു, സ്ഥിര പേയ്‌ലോഡുകൾ പങ്കിടുന്നു, പങ്കിട്ട ബ്ലോക്കുകളുടെ കൗണ്ട് ഒന്ന് വർദ്ധിക്കുന്നു.
 
+`LocalBuf` `Deref<Target = [u8]>` ഉം `AsRef<[u8]>` ഉം നടപ്പാക്കുന്നു; `LocalBufMut`-ന് `DerefMut` ഉം `AsMut<[u8]>` ഉം കൂടെ അനുവർത്ഥിച്ചിരിക്കുന്നു.
+
+- `INLINE_CAP`: ഇൻലൈൻ പേയ്‌ലോഡിന്റെ പരമാവധി പരിധി, സ്ഥിരാങ്കം 23.
 - `new` / `from_static`: empty value-ന് allocation ഇല്ല; static payload copy ചെയ്യില്ല.
 - `copy_from_slice`: പേലോഡ് ഇൻലൈൻ മൂല്യത്തിലോ സാധാരണ പങ്കിട്ട ബ്ലോക്കിലോ കോപ്പി ചെയ്യുന്നു.
 - `from_vec`: `INLINE_CAP` വരെയുള്ള പേലോഡ് ഇൻലൈൻ കോപ്പി; കൂടുതലുള്ള പേലോഡ് `Vec`-ന്റെ ഹീപ്പ് ഏലോക്കേഷൻ നേരിട്ട് ഏറ്റെടുക്കുന്നു, കോപ്പിയോ റീ-ഏലോക്കേഷനും ഇല്ല; ഖാലി വെക്ടർ സാധാരണ കോപ്പിയിൽ കൈലേക്കുന്നു, സ്വയം ഫ്രീ.
@@ -349,6 +352,7 @@ Empty value `ALIGN_4K` address-ലുള്ള dangling pointer ഉപയോഗ�
 
 `LocalBufMut`-ന് ഇൻലൈൻ പാത്ത് ഇല്ല, `Clone` നടപ്പാക്കുന്നില്ല: `cap > 0` ആയിരിക്കുമ്പോൾ `with_cap` കൃത്യം `cap` ബൈറ്റുകളുടെ ഹെഡർ-മുക്ത റോ ബ്ലോക്ക് നേരിട്ട് ഏലോക്കേറ്, ഏതെങ്കിലും ഹെഡറും കൂട്ടിച്ചേർക്കാതെ, അതിനാൽ 4 KiB റിക്കോർഡ് അലോക്കേറ്ററുടെ 4 KiB സൈസ് ക്ലാസ്-ൽ കൃത്യമായി പതിയുന്നു; `cap == 0` `new`- പോലെ ഏലോക്കേഷൻ ഇല്ല. പ്രത്യേക ഡിസ്ട്രക്ടർ റോ ബ്ലോക്ക് നേരിട്ട് ഫ്രീ ചെയ്യുന്നു.
 
+- `new` / `with_cap` / `with_shared_cap`: ശൂന്യ മൂല്യം സൃഷ്ടിക്കുക, കൃത്യം `cap` ബൈറ്റുകളുടെ റോ ബ്ലോക്ക് അലോക്കേഷൻ ചെയ്യുക, അല്ലെങ്കിൽ പങ്കിട്ട ഹെഡറും പേയ്‌ലോഡും ഒരേസമയം അലോക്കേഷൻ ചെയ്യുക — പിന്നീടുള്ള `freeze`-ന് നേരിട്ട് ഏൽപ്പിക്കാനുള്ളതായി.
 - `len` / `cap` / `is_empty` / `remaining_mut`: visible length, capacity, empty check, remaining writable.
 - `as_slice` / `as_mut_slice` / `truncate` / `set_len`: visible bytes read/write & length adjust; `set_len` `unsafe`.
 - `clear`: എല്ലാ ബൈറ്റുകളും ഒളിക്കുന്നു, ഒരൊറ്റ ഓണറർ ആയിരിക്കുമ്പോൾ ബ്ലോക്കിന്റെ തുടക്കത്തിലെ സ്വതന്ത്ര പ്രിവ് ഫോർവ് റൈറ്റ്-വേ കപ്പാസിറ്റിയിലേക്ക് തിരികെ കണക്കാക്കുന്നു; ഡിറ്റാച്ച്ഡ് ഹെഡർ ബ്ലോക്ക് ഹെഡർ വിടുന്നു, ഹെഡർ-മുക്ത അവസ്ഥയിലേക്ക് തിരികെ.
@@ -386,7 +390,7 @@ Empty value `ALIGN_4K` address-ലുള്ള dangling pointer ഉപയോഗ�
 - `new` / `with_cfg` / `cfg`: pool create & policy read/set.
 - `alloc` / `alloc_for`: നിർദ്ദിഷ്ട tier-ന്റെ അല്ലെങ്കിൽ minimum fit ചെയ്യാൻ സാധ്യതയുള്ള സൈസ്-ന്റെ block borrow; രണ്ടാമത്തെത് zero & oversized-ന് `None` return.
 - `trim_idle_rss`: monotonically increasing nanosecond reading receive; integer EWMA-ൽ high watermark estimate; idle page block arenas unmap അല്ലെങ്കിൽ resident pages in-place discard; reclaimed count return.
-- `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: active blocks, mapped page block arenas, mapped bytes count.
+- `live_block_cnt` / `total_live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: ഒറ്റ ടിയർ അല്ലെങ്കിൽ എല്ലാ സജീവ ബ്ലോക്കുകളും, മാപ്പ് ചെയ്ത പേജ് ബ്ലോക്ക് ഏരിനകളും, മാപ്പ് ചെയ്ത ബൈറ്റുകളുടെ എണ്ണവും.
 - Clone handle count +1 മാത്രം; last handle release ചെയ്യുമ്പോൾ, fully idle arenas instant unmap; busy arenas last block return ചെയ്യുമ്പോൾ self release.
 - `PoolInner` `ReclaimHook` നടപ്പിലാക്കുന്നു, `BufPool`-ന്റെ `on_reclaim` `trim_idle_rss`-ലേക്ക് ഫോർവേഡ് ചെയ്യുന്നു.
 - `reclaim_weak`: ഷെയർഡ് പൂൾ സ്റ്റേറ്റുമായി ബൈൻഡ് ചെയ്ത `Weak<dyn ReclaimHook>` മടക്കി നൽകുന്നു. ഹൂക്ക് പേജ്-ബ്ലോക്ക് റീജണിന്റെ ജീവനുമായി നിൽക്കുന്നു, റീക്കോലിം ഹൂക്ക് റജിസ്റ്റർ ചെയ്യുമ്പോൾ `Weak`-ക്കായി മാത്രം ജീവിക്കുന്ന `Rc<BufPool>` ഉൾകൊള്ളേണ്ട വേണ്ട.
@@ -408,7 +412,7 @@ Empty value `ALIGN_4K` address-ലുള്ള dangling pointer ഉപയോഗ�
 - `write_all`: മുഴുവൻ ഇനീഷ്യലൈസ്ഡ് പ്രിവ് ഫോർവ് റൈറ്റ്-വേ എഴുതുന്നു; ആദ്യ റൗഡിൽ ഇതേപോലെ ബഫർ നേരിട്ട് സമർപ്പിക്കുന്നു, ഒറ്റ റൗണ്ടിൽ എഴുതാൻ കഴിഞ്ഞാൽ തിരികെ; റിസീവർ ഒരു ബൈറ്റ് പോലും ഏറ്റുവാങ്ങാതിങ്ങിയാൽ `WriteZero`.
 - `write_vec_all`: `total_len` പ്രകാരം മുഴുവൻ വെക്ടർ റൈറ്റ് ചെയ്യുന്നു, പാർഷ്യൽ റൈറ്റ് ശേഷം ഇംനർ കർസർ അക്സാപ്റ്റ് ചെയ്ത ബൈറ്റുകൾ സ്വാര്യവൽക്കരിക്കുന്നു, അടുത്ത റൗണ്ട് ശരിയായ സ്ഥാനത്തുനിന്ന് തുടരുന്നു; `(res, accepted_bytes, original_vec)` മടക്കി നൽകുന്നു, പരാജയം സമയത്തും ലിഖിത പ്രീഫക്സ് നൽകുന്നു, കോളർ ഫുൾ-സെഗ്മെന്റ് റീപ്ലേ ചെയ്യാമോ എന്ന് നിർണയിക്കാൻ.
 - `read_exact_at`: `&self` ഉപയോഗിച്ച് `off` മുതൽ sequential positioned read; offset progress അനുസരിച്ച് advance; offset sum `u64`-ക്ക് മുകളിൽ `BufError::OffsetOverflow`.
-- `write_all_at`: `&mut self` ഉപയോഗിച്ച് exclusive positioned write; same handle-ൽ write interleaving ഒഴിവാക്കുന്നു.
+- `write_all_at`: `&self` ഉപയോഗിച്ച് മുഴുവൻ ഇഷ്തിയരിചെയ്ത മുൻഭാഗവും എഴുതുന്നു; ഒരേ ഹാൻഡലിൽ പരസ്പരം ഛേദിക്കാത്ത ഖണ്ഡങ്ങളിലേക്ക് സമാന്തര എഴുത്തുകൾ അനുവദിക്കുന്നു.
 
 foreach method-ൽ error വരുമ്പോൾ buffer error-മായി കൂടി return.
 

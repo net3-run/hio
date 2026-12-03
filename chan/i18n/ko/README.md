@@ -27,6 +27,9 @@ ${ ./bench.md }
 | -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
 | 기본 빌드 | 빈 기능 | 채널, 블로킹·비동기 엔드포인트, 라우팅, 웨이트그룹, 원샷 채널 및 종결 브로드캐스트                                                          |
 | `rt`     | 기본 아님 | [hio_exec](https://docs.rs/hio_exec) 도입; 비동기 엔드포인트의 `send_timeout`, `recv_timeout` 및 `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare`와 UI 웨이크업 게이트 추가 |
+| `spin-stats` | 비기본 | `hio_queue/spin-stats`로 전달하며, 라우터가 스레드별 슬롯 탐지 횟수를 기록합니다. 기본적으로 비활성화 상태에서는 카운팅 오버헤드가 0입니다 |
+
+`rt` 모듈 자체가 `pub(crate)`이며 대외적으로 노출되지 않습니다. 활성화 후에는 crate 루트를 통해 `TrimSpare`만 내보내고, UI 웨이크 게이트는 `ui_wake` 모듈과 `ChanUiGate`를 통해 내보냅니다.
 
 비동기 엔드포인트는 `rt`에 의존하지 않습니다: `send`, `recv`는 제로박싱 Future를 생성하며, `send_with_timer`, `recv_with_timer`는 임의의 타이머 Future를 수락합니다.
 
@@ -44,9 +47,9 @@ ${ ./bench.md }
 - `src/mpmc.rs`: 다중 생산자-다중 소비자 컨스트럭터 및 `Ring`, `One`, `Seg`, `Null` 플레버 별칭.
 - `src/flavor.rs`: `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi` 정적 플레버 정의.
 - `src/shared.rs`: `ChanShared` 코어, 128바이트 캐시 라인으로 큐와 콜드 참조 카운트를 격리.
-- `src/wait.rs`: 대기 등록표 `WaitReg`, 블로킹 노드 `BlockNode`, Future에 고정 가능한 비동기 노드 및 인라인 `SingleWait`.
+- `src/wait/`: 대기 레지스트리 `WaitReg`, 차단 노드 `BlockNode`, 미래에 고정 가능한 비동기 노드 `WaitNode` 및 인라인 `SingleWait`.
 - `src/wait_multi.rs`: 다중 대기자 등록표 `MultiWait`.
-- `src/select.rs`: `Select`, `SelectMode`, `SelectToken` 및 `SelectRx`.
+- `src/select/`: `Select`, `SelectMode`, `SelectToken` 및 `SelectRx`, 비동기 진입점과 슬롯 구현 포함.
 - `src/typed.rs`: `Select`의 동형 타입 래퍼인 `TypedSelect`와 `TypedToken`은 타입 매개변수를 사용해 컴파일 타임에 수신기를 고정한다.
 - `src/sel_state.rs`: `Select`와 `Multiplex`가 공유하는 무록 도달 비트맵 및 대기 상태.
 - `src/mux.rs`: 가중치 배치 드레인의 `Multiplex`, `Mux` 및 `DEFAULT_WEIGHT`.
@@ -54,7 +57,7 @@ ${ ./bench.md }
 - `src/null.rs`: 제로 버퍼 종결 브로드캐스트 큐 `NullQueue` 및 `CloseHandle`.
 - `src/wg.rs`: `WaitGroup`, `InlineWaitGroup` 및 `WaitGuard`.
 - `src/stream.rs`: 타이머 레이스 보조 및 재사용 가능한 `AsyncStream`, `AsyncSink` 폴링 상태.
-- `src/rt.rs`: `rt` 기능의 `TrimSpare` 및 유휴 블록 회수 훅.
+- `src/rt.rs`: `rt` 기능의 프라이빗 모듈로, `TrimSpare`와 유휴 블록 회수 후크를 제공하며 crate 루트를 통해 `TrimSpare`만 내보냅니다.
 - `src/ui_wake.rs`: `rt` 기능의 단측 엣지 UI 웨이크업 게이트 `ChanUiGate`, [hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs)의 `SleepGate` 재사용.
 - `examples/basic.rs`: 블로킹 라우팅 및 블로킹→비동기 전환의 완전한 데모.
 - `examples/typed_select.rs`: 동형 채널 `TypedSelect`의 블로킹 라우팅 데모.
@@ -146,7 +149,9 @@ fn main() {
 - `unbounded_block_fifo()`, `unbounded_async_fifo()`: 무한정 세그먼트 큐의 글로벌 FIFO 변형(`SegFifo`). 티켓 번호로 모든 생산자 간 및 핸들 스레드 이동 후에도 수신 순서를 보장하며, 대가로 다중 생산자가 하나의 티켓 번호 캐시 라인을 공유합니다. `mpmc`와 `mpsc` 모두 지원합니다.
 - `bounded_local_async(cap)`, `one_local_async()`, `unbounded_local_async()`: `spsc` 및 `mpsc`의 동일 스레드 채널, `LocalTx`와 `LocalRx` 반환.
 - `mpsc` 및 `mpmc`에는 추가로 `null_block()`, `null_async()`가 있습니다: 종결 브로드캐스트 채널, `CloseHandle`과 수신 엔드 반환.
-- `build(flavor)` 및 `new::<F, S, R>()`: 커스텀 `Flavor`로 엔드포인트 생성.
+- `build(flavor)`, `build_sc(flavor, rx_sc, tx_sc)` 및 `new::<F, S, R>()`: 커스텀 `Flavor`로 엔드포인트를 구성합니다. `build_sc`는 양쪽 끝의 웨이크 프로토콜을 강제합니다.
+
+생성기는 엔드포인트 쌍의 별칭을 반환합니다: `BlockPair<F>`, `AsyncPair<F>`, `BlockAsyncPair<F>` 및 `AsyncBlockPair<F>`. `spsc`와 `mpsc`에는 같은 스레드를 위한 `LocalPair<F>`가 추가로 있습니다.
 
 `mpsc::unbounded_block()`, `mpsc::unbounded_async()` 및 `mpsc::unbounded_local_async()`의 `Seg`는 생산자 스레드별로 차등(lane)된 무한정 큐입니다: 동일 생산자 스레드 내의 송신은 엄격한 FIFO이며, 다른 생산자 간에는 순서 보장이 없습니다. 차등 기준은 스레드이지 송신 핸들이 아니므로, `MTx`·`MAsyncTx` 핸들을 다른 스레드로 이동하면 해당 핸들의 이전 메시지가 새 스레드에서 보낸 메시지보다 늦게 수신될 수 있습니다. 스레드 이동 후에도 단일 핸들 순서를 유지하려면 해당 핸들을 한 스레드에 고정하여 송신하거나, 사용자의 송신을 자체 동기화하세요.
 
@@ -158,13 +163,13 @@ fn main() {
 
 ### 블로킹 엔드포인트
 
-`Tx`, `MTx`는 `try_send`, `send`, `send_timeout`, `send_batch`를 제공하며; `Rx`, `MRx`는 `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter`를 제공합니다.
+`Tx`, `MTx`는 `try_send`, `send`, `send_timeout`, `send_batch` 및 `send_batch_vec`를 제공합니다. `Rx`, `MRx`는 `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter`를 제공합니다.
 
 양쪽 모두 `len`, `cap`, `is_empty`, `is_full`, `is_closed`, `tx_cnt`, `rx_cnt` 상태 쿼리를 제공하며, `into_async`로 비동기 엔드포인트로 전환할 수 있습니다. `MTx`, `MRx`의 `downgrade`로 `WeakTx`, `WeakRx`를 얻으며, 약한 핸들은 채널 수명을 연장하지 않습니다.
 
 ### 비동기 엔드포인트
 
-`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx`는 `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch` 및 `send_with_timer`, `recv_with_timer`를 제공합니다. `rt` 활성화 시 `send_timeout`, `recv_timeout`, `bind_ui_wake`, `register_reclaim`이 추가로 제공됩니다.
+`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx`는 `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch` 및 `send_with_timer`, `recv_with_timer`를 제공합니다. `rt`를 활성화하면 `send_timeout`, `recv_timeout`, `bind_ui_wake` 및 `register_reclaim`이 추가로 있습니다. `MAsyncTx`, `MAsyncRx`의 `downgrade`는 `WeakAsyncTx`, `WeakAsyncRx`를 반환하며, 약한 핸들은 채널 수명을 연장하지 않습니다.
 
 `AsyncStream`, `AsyncSink`는 폴링 간 Future 상태를 저장하여 select 루프에서 반복 폴링 송수신에 사용할 수 있게 합니다.
 

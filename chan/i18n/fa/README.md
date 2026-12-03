@@ -27,6 +27,9 @@ ${ ./bench.md }
 | -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
 | ساخت پیش‌فرض | ویژگی خالی | کانال، انتهای مسدود و ناهمگام، مسیریابی، گروه انتظار، کانال یکبار مصرف و پخش بستن                                                          |
 | `rt`     | غیرپیش‌فرض | معرفی [hio_exec](https://docs.rs/hio_exec)؛ افزودن `send_timeout` و `recv_timeout` به انتهای ناهمگام، به‌علاوه `select_timeout_async`، `recv_timeout_async`، `bind_ui_wake`، `register_reclaim`، `TrimSpare` و دروازه بیداری UI |
+| `spin-stats` | غیرپیش‌فرض | فوروارد می‌کند `hio_queue/spin-stats`؛ مسیریاب بارش‌نمایی اسلات را به‌ازای هر رشته ثبت می‌کند؛ با پیش‌فرض غیرفعال، هزینهٔ شمارش صفر است |
+
+ماژول `rt` خود `pub(crate)` است و به‌صورت خارجی در دسترس قرار نمی‌گیرد؛ پس از فعال‌سازی، تنها از طریق ریشهٔ crate نماد `TrimSpare` را خروجی می‌دهد و دروازهٔ بیدارباش UI از طریق ماژول `ui_wake` و `ChanUiGate` در دسترس است.
 
 انتهای ناهمگام به `rt` وابسته نیست: `send` و `recv` future بدون جعبه‌بندی تولید می‌کنند، `send_with_timer` و `recv_with_timer` هر future زمان‌سنج دلخواه را می‌پذیرند.
 
@@ -44,9 +47,9 @@ ${ ./bench.md }
 - `src/mpmc.rs`: سازنده چندتولیدکننده چندهم‌مصرف‌کننده، به‌علاوه مستعارهای نوع `Ring`، `One`، `Seg`، `Null`.
 - `src/flavor.rs`: تعریف انواع ثابت `Flavor`، `FlavorMp`، `FlavorMc`، `FlavorSelect`، `Single`، `Multi`.
 - `src/shared.rs`: هسته `ChanShared`، که با خط کشش‌محل 128 بایتی صف و شمارنده ارجاع سرد را از هم جدا می‌کند.
-- `src/wait.rs`: رگستر انتظار `WaitReg`، گره مسدود `BlockNode`، گره ناهمگام قابل تثبیت روی future و `SingleWait` درون‌خطی.
+- `src/wait/`: ثبت‌نامدهٔ انتظار `WaitReg`، گرهٔ مسدودکنندهٔ `BlockNode`، گرهٔ ناهمگام `WaitNode` قابل تثبیت در آینده و `SingleWait` درون‌خطی.
 - `src/wait_multi.rs`: رگستر چندانظار `MultiWait`.
-- `src/select.rs`: `Select`، `SelectMode`، `SelectToken` و `SelectRx`.
+- `src/select/`: `Select`، `SelectMode`، `SelectToken` و `SelectRx`، شامل ورودی ناهمگام و پیاده‌سازی اسلات.
 - `src/typed.rs`: پوسته‌ی هم‌تیپ `TypedSelect` و `TypedToken` برای `Select`؛ با پارامتر نوع، گیرنده را در زمان کامپایل ثابت می‌کند.
 - `src/sel_state.rs`: نقشه بیتی رسیدن بدون قفل و حالت انتظار مشترک `Select` و `Multiplex`.
 - `src/mux.rs`: تخلیه دسته‌ای وزن‌دار `Multiplex`، `Mux` و `DEFAULT_WEIGHT`.
@@ -54,7 +57,7 @@ ${ ./bench.md }
 - `src/null.rs`: صف پخش بستن بدون بافر `NullQueue` و `CloseHandle`.
 - `src/wg.rs`: `WaitGroup`، `InlineWaitGroup` و `WaitGuard`.
 - `src/stream.rs`: راهنمای مسابقه زمان‌سنجی و حالت پالس قابل استفاده مجدد `AsyncStream`، `AsyncSink`.
-- `src/rt.rs`: `TrimSpare` و قلاب بازیابی بلوک‌های آزاد تحت ویژگی `rt`.
+- `src/rt.rs`: ماژول خصوصی زیر ویژگی `rt`، که `TrimSpare` و قلاب بازیابی بلوک‌های متروکه را فراهم می‌کند؛ تنها از طریق ریشهٔ crate نماد `TrimSpare` را خروجی می‌دهد.
 - `src/ui_wake.rs`: دروازه بیداری UI لبه تک‌جهت `ChanUiGate` تحت ویژگی `rt`، با استفاده مجدد از `SleepGate` در [hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs).
 - `examples/basic.rs`: نمایش کامل مسیریابی مسدود و تبدیل مسدود به ناهمگام.
 - `examples/typed_select.rs`: نمایش مسیریابی مسدود `TypedSelect` برای کانال‌های هم‌نوع.
@@ -146,7 +149,9 @@ fn main() {
 - `unbounded_block_fifo()`، `unbounded_async_fifo()`: نسخه FIFO سراسری صف قطعه‌ای نامحدود (`SegFifo`)، ترتیب دریافت را بر اساس شماره بلیت برای همه تولیدکننده‌ها و حتی پس از جابه‌جایی دستگیره بین رشته‌ها تضمین می‌کند؛ هزینه این است که چند تولیدکننده یک خط بلیت را به اشتراک می‌گذارند. `mpmc` و `mpsc` هر دو ارائه می‌دهند.
 - `bounded_local_async(cap)`، `one_local_async()`، `unbounded_local_async()`: کانال هم‌رشته `spsc` و `mpsc`، `LocalTx` و `LocalRx` برمی‌گردانند.
 - `mpsc` و `mpmc` همچنین `null_block()`، `null_async()` ارائه می‌دهند: کانال پخش بستن، `CloseHandle` و انتهای دریافت برمی‌گردانند.
-- `build(flavor)` و `new::<F, S, R>()`: ساخت انتها از `Flavor` دلخواه.
+- `build(flavor)`، `build_sc(flavor, rx_sc, tx_sc)` و `new::<F, S, R>()`: ساخت سرانه از `Flavor` سفارشی؛ `build_sc` پروتکل بیدارباش را در هر دو سر اجباری می‌کند.
+
+سازنده‌ها نام مستعار جفت سرانه را بازمی‌گردانند: `BlockPair<F>`، `AsyncPair<F>`، `BlockAsyncPair<F>` و `AsyncBlockPair<F>`؛ افزون بر این، `spsc` و `mpsc` دارای `LocalPair<F>` هم‌رشته هستند.
 
 `Seg` در `mpsc::unbounded_block()`، `mpsc::unbounded_async()` و `mpsc::unbounded_local_async()` صف نامحدودی است که بر اساس رشته تولیدکننده لانه‌ای است: ارسال درون یک رشته تولیدکننده به‌صورت دقیق FIFO است، اما بین تولیدکننده‌های مختلف تضمین ترتیبی وجود ندارد. تقسیم‌بندی بر اساس رشته نه دستگیره ارسال است، بنابراین پس از جابه‌جایی یک دستگیره `MTx`، `MAsyncTx` به رشته دیگر، پیام‌های قبلی همان دستگیره ممکن است دیرتر از پیام‌های رشته جدید دریافت شوند. اگر پس از جابه‌جایی بین‌رشته‌ای همچنان ترتیب تک‌دستگیره را نیاز دارید، آن دستگیره را روی یک رشته ثابت نگه دارید یا ارسال را خودتان همگام کنید.
 
@@ -158,13 +163,13 @@ fn main() {
 
 ### انتهای مسدود
 
-`Tx`، `MTx` توابع `try_send`، `send`، `send_timeout`، `send_batch` ارائه می‌دهند؛ `Rx`، `MRx` توابع `try_recv`، `recv`، `recv_timeout`، `recv_batch`، `try_iter`، `iter` ارائه می‌دهند.
+`Tx` و `MTx` متدهای `try_send`، `send`، `send_timeout`، `send_batch` و `send_batch_vec` را فراهم می‌کنند؛ `Rx` و `MRx` متدهای `try_recv`، `recv`، `recv_timeout`، `recv_batch`، `try_iter` و `iter` را در اختیار دارند.
 
 هر دو انتها `len`، `cap`، `is_empty`، `is_full`، `is_closed`، `tx_cnt`، `rx_cnt` برای استعلام حالت دارند، `into_async` به انتهای ناهمگام تبدیل می‌کند. `downgrade` در `MTx`، `MRx` منجر به `WeakTx`، `WeakRx` می‌شود، دستگیره ضعیف عمر کانال را افزایش نمی‌دهد.
 
 ### انتهای ناهمگام
 
-`AsyncTx`، `MAsyncTx`، `AsyncRx`، `MAsyncRx` توابع `try_send`، `send`، `try_recv`، `recv`، `try_send_batch`، `try_recv_batch` و همچنین `send_with_timer`، `recv_with_timer` ارائه می‌دهند. با فعال‌سازی `rt`، `send_timeout`، `recv_timeout`، `bind_ui_wake` و `register_reclaim` نیز در دسترس‌اند.
+`AsyncTx`، `MAsyncTx`، `AsyncRx` و `MAsyncRx` متدهای `try_send`، `send`، `try_recv`، `recv`، `try_send_batch`، `try_recv_batch` و همچنین `send_with_timer` و `recv_with_timer` را فراهم می‌کنند. پس از فعال‌سازی `rt`، متدهای `send_timeout`، `recv_timeout`، `bind_ui_wake` و `register_reclaim` نیز در دسترس هستند. `downgrade` در `MAsyncTx` و `MAsyncRx` به ترتیب `WeakAsyncTx` و `WeakAsyncRx` را بازمی‌گرداند؛ دستگیره‌های ضعیف عمر کانال را افزایش نمی‌دهند.
 
 `AsyncStream`، `AsyncSink` حالت future را بین پالس‌های متوالی ذخیره می‌کنند، تا حلقه select بتواند به‌طور مکرر بپرسد/دریافت کند.
 

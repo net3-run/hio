@@ -27,6 +27,9 @@ ${ ./bench.md }
 | -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
 | Build default | Fitur kosong | Kanal, endpoint pemblokir dan asinkron, pemilihan jalur, grup tunggu, kanal sekali-pakai, dan broadcast penutupan |
 | `rt` | Non-default | Memperkenalkan [hio_exec](https://docs.rs/hio_exec); menambah `send_timeout`, `recv_timeout` untuk endpoint asinkron, serta `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` dan gerbang wake-up UI |
+| `spin-stats` | Non-default | Meneruskan `hio_queue/spin-stats`, router mencatat jumlah probing slot per thread; saat dinonaktifkan secara default, overhead penghitungan adalah nol |
+
+Modul `rt` itu sendiri berstatus `pub(crate)` dan tidak diekspos ke luar; setelah diaktifkan, hanya `TrimSpare` yang dieksport melalui akar crate, sedangkan UI wake gate dieksport melalui modul `ui_wake` dan `ChanUiGate`.
 
 Endpoint asinkron tidak bergantung pada `rt`: `send`, `recv` menghasilkan future tanpa boxing; `send_with_timer`, `recv_with_timer` menerima future penjadwalan apa pun.
 
@@ -44,9 +47,9 @@ Endpoint asinkron tidak bergantung pada `rt`: `send`, `recv` menghasilkan future
 - `src/mpmc.rs`: konstruktor multi-producer multi-consumer, serta alias jenis `Ring`, `One`, `Seg`, `Null`.
 - `src/flavor.rs`: definisi jenis statis `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi`.
 - `src/shared.rs`: inti `ChanShared`, mengisolasi antrean dan penghitung referensi dingin dengan baris cache 128 byte.
-- `src/wait.rs`: register tunggu `WaitReg`, node pemblokir `BlockNode`, node asinkron yang dapat terikat pada future, dan `SingleWait` inline.
+- Di `src/wait/`: wait registry `WaitReg`, blocking node `BlockNode`, node asinkron `WaitNode` yang dapat dipin di future, serta `SingleWait` inline.
 - `src/wait_multi.rs`: register multi-waiter `MultiWait`.
-- `src/select.rs`: `Select`, `SelectMode`, `SelectToken` dan `SelectRx`.
+- Di `src/select/`: `Select`, `SelectMode`, `SelectToken`, dan `SelectRx`, termasuk entri asinkron dan implementasi slot.
 - `src/typed.rs`: `TypedSelect` dan `TypedToken`, pembungkus tipe homogen untuk `Select`, yang menggunakan parameter tipe untuk mematok ujung penerima pada waktu kompilasi.
 - `src/sel_state.rs`: bitset arrival bebas-unci dan keadaan tunggu yang dipakai bersama oleh `Select` dan `Multiplex`.
 - `src/mux.rs`: `Multiplex`, `Mux` dan `DEFAULT_WEIGHT` untuk drain batch berbobot.
@@ -54,7 +57,7 @@ Endpoint asinkron tidak bergantung pada `rt`: `send`, `recv` menghasilkan future
 - `src/null.rs`: antrean broadcast penutupan tanpa buffer `NullQueue` dan `CloseHandle`.
 - `src/wg.rs`: `WaitGroup`, `InlineWaitGroup` dan `WaitGuard`.
 - `src/stream.rs`: bantuan race penjadwal dan keadaan polling `AsyncStream`, `AsyncSink` yang dapat dipakai ulang.
-- `src/rt.rs`: `TrimSpare` dan hook pengumpulan blok idle di bawah fitur `rt`.
+- Di `src/rt.rs`: modul privat di bawah fitur `rt`, menyediakan `TrimSpare` dan hook reiklaim blok idle; hanya `TrimSpare` yang dieksport melalui akar crate.
 - `src/ui_wake.rs`: gerbang wake-up UI edge-satu `ChanUiGate` di bawah fitur `rt`, memakai ulang `SleepGate` dari [hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs).
 - `examples/basic.rs`: demonstrasi lengkap pemilihan jalur pemblokir dan konversi pemblokir ke asinkron.
 - `examples/typed_select.rs`: demonstrasi pemilihan jalur pemblokir `TypedSelect` untuk kanal bertipe sama.
@@ -146,7 +149,9 @@ Output demo dua baris: `blocking select received: ["alpha", "beta"]` (urutan ter
 - `unbounded_block_fifo()`, `unbounded_async_fifo()`: varian FIFO global antrean bersegmen tanpa batas (`SegFifo`); menjamin urutan terima lintas semua produsen dan setelah handle dipindah lintas-thread berdasarkan nomor tiket; biayanya multi-produsen berbagi satu baris nomor tiket. `mpmc` dan `mpsc` keduanya menyediakan.
 - `bounded_local_async(cap)`, `one_local_async()`, `unbounded_local_async()`: kanal sama-thread untuk `spsc` dan `mpsc`, mengembalikan `LocalTx` dan `LocalRx`.
 - `mpsc` dan `mpmc` juga menyediakan `null_block()`, `null_async()`: kanal broadcast penutupan, mengembalikan `CloseHandle` dan ujung terima.
-- `build(flavor)` dan `new::<F, S, R>()`: membuat endpoint dari `Flavor` kustom.
+- `build(flavor)`, `build_sc(flavor, rx_sc, tx_sc)`, dan `new::<F, S, R>()`: membangun endpoint dari `Flavor` kustom; `build_sc` memaksakan protokol wake di kedua ujung.
+
+Konstruktor mengembalikan alias pasangan endpoint: `BlockPair<F>`, `AsyncPair<F>`, `BlockAsyncPair<F>`, dan `AsyncBlockPair<F>`; `spsc` dan `mpsc` juga memiliki `LocalPair<F>` same-thread.
 
 `Seg` dari `mpsc::unbounded_block()`, `mpsc::unbounded_async()` dan `mpsc::unbounded_local_async()` adalah antrean tanpa batas yang di-lane-kan per thread produsen: pengiriman dalam thread produsen yang sama secara ketat FIFO, tidak ada jaminan urutan antar-produsen yang berbeda. Lane-kan berdasarkan thread bukan handle kirim, jadi setelah handle `MTx`, `MAsyncTx` dipindah ke thread lain, pesan sebelumnya dari handle tersebut bisa diterima lebih lambat daripada pesan yang dikirim thread baru. Jika urutan per-handle perlu dipertahankan setelah perpindahan lintas-thread, tetapkan handle tersebut di satu thread untuk mengirim, atau sinkronkan pengiriman sendiri.
 
@@ -158,13 +163,13 @@ Jika urutan global diperlukan, gunakan `mpsc::unbounded_block_fifo()` atau `mpsc
 
 ### Endpoint Pemblokir
 
-`Tx`, `MTx` menyediakan `try_send`, `send`, `send_timeout`, `send_batch`; `Rx`, `MRx` menyediakan `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter`.
+`Tx` dan `MTx` menyediakan `try_send`, `send`, `send_timeout`, `send_batch`, dan `send_batch_vec`; `Rx` dan `MRx` menyediakan `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, dan `iter`.
 
 Kedua ujung memiliki kueri `len`, `cap`, `is_empty`, `is_full`, `is_closed`, `tx_cnt`, `rx_cnt`; `into_async` mengonversi ke endpoint asinkron. `downgrade` dari `MTx`, `MRx` menghasilkan `WeakTx`, `WeakRx`; handle lemah tidak memperpanjang umur kanal.
 
 ### Endpoint Asinkron
 
-`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` menyediakan `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, serta `send_with_timer`, `recv_with_timer`. Setelah `rt` diaktifkan, tersedia juga `send_timeout`, `recv_timeout`, `bind_ui_wake` dan `register_reclaim`.
+`AsyncTx`, `MAsyncTx`, `AsyncRx`, dan `MAsyncRx` menyediakan `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, serta `send_with_timer` dan `recv_with_timer`. Setelah `rt` diaktifkan, tersedia tambahan `send_timeout`, `recv_timeout`, `bind_ui_wake`, dan `register_reclaim`. `downgrade` pada `MAsyncTx` dan `MAsyncRx` menghasilkan `WeakAsyncTx` dan `WeakAsyncRx`; weak handle tidak memperpanjang umur channel.
 
 `AsyncStream`, `AsyncSink` menyimpan keadaan future lintas-polling, untuk loop select yang mem-poll kirim-terima berulang.
 

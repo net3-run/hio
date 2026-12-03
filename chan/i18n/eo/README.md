@@ -27,6 +27,9 @@ ${ ./bench.md }
 | -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
 | Defaŭta konstruo | Nulaj trajtoj | Kanaloj, blokaj kaj asinkronaj pintoj, routoj, atendgrupoj, unufojaj kanaloj kaj fermo-bastono                                                          |
 | `rt`     | Nedafaŭta | Enkondukas [hio_exec](https://docs.rs/hio_exec); aldonas `send_timeout` kaj `recv_timeout` por asinkronaj pintoj, krome `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` kaj la UI-veko-pordo |
+| `spin-stats` | ne defaŭla | transigu `hio_queue/spin-stats`; la eligilo per fadenaro registru la kvanton de ĉelprovadoj; kiam defaŭlte malŝaltita, la nombra burdo estas nula |
+
+La modulo `rt` mem estas `pub(crate)` kaj ne eksteren eksponatas; post ŝalto nur per la crate-radiko eksportatas `TrimSpare`, kaj la UI-vekpordon oni eksportas tra la modulo `ui_wake` kaj `ChanUiGate`.
 
 Asinkronaj pintoj ne dependas de `rt`: `send` kaj `recv` produktas nulskatalajn estontecojn; `send_with_timer` kaj `recv_with_timer` akceptas ajnan ŝtelon estontecon.
 
@@ -44,9 +47,9 @@ Asinkronaj pintoj ne dependas de `rt`: `send` kaj `recv` produktas nulskatalajn 
 - `src/mpmc.rs`: mult-produkta mult-konsuma konstruilo, krome `Ring`, `One`, `Seg`, `Null` specalioj.
 - `src/flavor.rs`: difinoj de statikaj specoj `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi`.
 - `src/shared.rs`: `ChanShared` kerno, per 128-bajta kasklinio izolas vortumo kaj malvarman citnombron.
-- `src/wait.rs`: atendregistro `WaitReg`, blokaj nodoj `BlockNode`, asinkronaj nodoj fikseblaj en estonteco kaj enliniita `SingleWait`.
+- `src/wait/`: atend-registro `WaitReg`, blok-nodo `BlockNode`, asimila nodo `WaitNode`, kiu fiksiĝeblas ene de estonteco, kaj enlinia `SingleWait`.
 - `src/wait_multi.rs`: pluatendanta registro `MultiWait`.
-- `src/select.rs`: `Select`, `SelectMode`, `SelectToken` kaj `SelectRx`.
+- `src/select/`: `Select`, `SelectMode`, `SelectToken` kaj `SelectRx`, kun asimila enirejo kaj ĉelrealigo.
 - `src/typed.rs`: la samtipa typesko `TypedSelect` kaj `TypedToken` de `Select`, fiksanta la ricevilon en la kompiltempo per tipecaj parametroj.
 - `src/sel_state.rs`: senŝlosa alvena bitampo kaj atenda stato kompartata inter `Select` kaj `Multiplex`.
 - `src/mux.rs`: peza batch-malplenigo `Multiplex`, `Mux` kaj `DEFAULT_WEIGHT`.
@@ -54,7 +57,7 @@ Asinkronaj pintoj ne dependas de `rt`: `send` kaj `recv` produktas nulskatalajn 
 - `src/null.rs`: nulkushiona fermo-bastona vortumo `NullQueue` kaj `CloseHandle`.
 - `src/wg.rs`: `WaitGroup`, `InlineWaitGroup` kaj `WaitGuard`.
 - `src/stream.rs`: ŝtelon-rajaj helptaj funkcioj kaj reuzebla `AsyncStream`, `AsyncSink` enket-stato.
-- `src/rt.rs`: `TrimSpare` kaj libera-bloko rekolo-ŝnuro sub la trajto `rt`.
+- `src/rt.rs`: privata modulo sub la eco `rt`, provizanta `TrimSpare` kaj la rekupernan hakilon por liberaj blokoj; nur per la crate-radiko eksportatas `TrimSpare`.
 - `src/ui_wake.rs`: unuflanka flanko UI-veko-pordo `ChanUiGate` sub la trajto `rt`, reuzas `SleepGate` el [hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs).
 - `examples/basic.rs`: plena demonstrado de blokanta routo kaj bloka al asinkrona transiro.
 - `examples/typed_select.rs`: blokanta routo-demonstrado per `TypedSelect` por samaj kanaloj.
@@ -146,7 +149,9 @@ La demonstrado eldonas du liniojn: `blocking select received: ["alpha", "beta"]`
 - `unbounded_block_fifo()`, `unbounded_async_fifo()`: globala FIFO-varianto de malfinitaj segmentaj vortumo (`SegFifo`); garantas per bileto-numeroj ke la ricevordo restas post ĉiuj produktantoj kaj post tranfadena movo de pozoj; la kosto estas ke multaj produktantoj kompartas unu bileto-linion. `mpmc` kaj `mpsc` ambaŭ provizas.
 - `bounded_local_async(cap)`, `one_local_async()`, `unbounded_local_async()`: samfadenaj kanaloj de `spsc` kaj `mpsc`; redonas `LocalTx` kaj `LocalRx`.
 - `mpsc` kaj `mpmc` havas ankaŭ `null_block()`, `null_async()`: fermo-bastona kanalo; redonas `CloseHandle` kaj ricevanton.
-- `build(flavor)` kaj `new::<F, S, R>()`: konstrui pintojn el uzada `Flavor`.
+- `build(flavor)`, `build_sc(flavor, rx_sc, tx_sc)` kaj `new::<F, S, R>()`: konstru finpunkton el propra `Flavor`; `build_sc` devigas la vek-protokolon de ambaŭ finoj.
+
+La konstruiloj revenas pseŭdonimojn por finpunkta paroj: `BlockPair<F>`, `AsyncPair<F>`, `BlockAsyncPair<F>` kaj `AsyncBlockPair<F>`; `spsc` kaj `mpsc` havas krome samfadenaran `LocalPair<F>`.
 
 La `Seg` de `mpsc::unbounded_block()`, `mpsc::unbounded_async()` kaj `mpsc::unbounded_local_async()` estas per-produktanta-fadeno dividita malfinita vortumo: sendoj ene de unu produktanta fadeno estas strikte FIFO, sed inter diversaj produktantoj ne estas ordo-garantio. La divido bazas sur la fadeno ne sur la send-poza, do post movado de `MTx` aŭ `MAsyncTx` pozo al alia fadeno, la propra antaŭa mesaĝo de tiu pozo povas esti ricevita malfrue ol mesaĝoj elsenditaj de la nova fadeno. Se post tranfadena movo oni bezonas konservi la ordo de unu pozo, oni tenu la pozon fiksitan en unu fadeno por sendado, aŭ sin kunsinkronizu la sendojn.
 
@@ -158,13 +163,13 @@ La 16 vojoj de la du defaŭltaj `Seg` instalas sin laŭ bezono, ĉiu kaskas nur 
 
 ### Blokaj pintoj
 
-`Tx`, `MTx` provizas `try_send`, `send`, `send_timeout`, `send_batch`; `Rx`, `MRx` provizas `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter`.
+`Tx` kaj `MTx` provizas `try_send`, `send`, `send_timeout`, `send_batch` kaj `send_batch_vec`; `Rx` kaj `MRx` provizas `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter` kaj `iter`.
 
 Ambaŭ pintoj havas `len`, `cap`, `is_empty`, `is_full`, `is_closed`, `tx_cnt`, `rx_cnt` por stat-kontrolo; `into_async` transformas al asinkrona pinto. `downgrade` de `MTx`, `MRx` redonas `WeakTx`, `WeakRx`; malfortaj pozoj ne longigas la vivdaŭron de kanalo.
 
 ### Asinkronaj pintoj
 
-`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` provizas `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, krome `send_with_timer`, `recv_with_timer`. Post aktivigo de `rt` ankaŭ `send_timeout`, `recv_timeout`, `bind_ui_wake` kaj `register_reclaim`.
+`AsyncTx`, `MAsyncTx`, `AsyncRx` kaj `MAsyncRx` provizas `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, krome `send_with_timer` kaj `recv_with_timer`. Post ŝalto de `rt` aldonas `send_timeout`, `recv_timeout`, `bind_ui_wake` kaj `register_reclaim`. La `downgrade` de `MAsyncTx` kaj `MAsyncRx` donas `WeakAsyncTx` kaj `WeakAsyncRx`; malfortaj pozoj ne etendas la vivdaŭron de la kanalo.
 
 `AsyncStream` kaj `AsyncSink` konservas la estontecon inter enketoj, por ripeta enket-sendado kaj -ricevo en select-ciklo.
 

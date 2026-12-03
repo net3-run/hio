@@ -1,14 +1,14 @@
 hio_chan ले 36 तुलनायोग्य परिदृश्य समेट्छ, ज्यामितीय औसत गतिबृद्धि अनुपात ×1।
 
-![hio_chan को विभिन्न प्रतिस्पर्धीको तुलनामा ज्यामितीय माध्य स्पीडअप](https://x-0.kdns.fr/WKtV8tvZtpTh6nKGqEjQ7jFYy715P6Bk80uuPbbIj_c)
+![hio_chan विभिन्न प्रतिस्पर्धीहरूको तुलनामा ज्यामितीय औसत स्पीडअप अनुपात](https://x-0.kdns.fr/yaCYgvReTqrV27w2X2OIX2qErc0u4WmxouYJ-WpjQps)
 
 | प्रतिस्पर्धी | परिदृश्य संख्या | ज्यामितीय औसत त्वरण गुणोत्तर |
 | --- | ---: | ---: |
 | tokio | 4 | 1.5 |
-| kanal | 25 | 1 |
-| crossfire | 28 | 1 |
-| crossbeam | 21 | 0.9 |
+| kanal | 27 | 1 |
+| crossfire | 29 | 1 |
+| std | 4 | 1 |
+| crossbeam | 20 | 0.9 |
 | flume | 5 | 0.9 |
-| std | 2 | 0.8 |
 
 > १ भन्दा ठूलो भूकाल hio बढी छिटो हुन्छ।

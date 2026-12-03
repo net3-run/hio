@@ -27,6 +27,9 @@ ${ ./bench.md }
 | -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
 | Default build | Empty features | चॅनल, blocking व async endpoints, select, wait groups, one-shot चॅनल व close broadcast                                                          |
 | `rt`     | Non-default | [hio_exec](https://docs.rs/hio_exec) include करते; async endpoints च्या `send_timeout`, `recv_timeout`, तसेच `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` व UI wake gate जोडते |
+| `spin-stats` | ग्राह्य नसलेली | `hio_queue/spin-stats` पुढे पाठवते; रूटर्स थ्रेडनुसार स्लॉट प्रोब संख्या नोंदवतात; मुबंलक बंद असताना गणना खर्च शून्य असतो |
+
+`rt` मोड्यूल स्वतः `pub(crate)` असून बाहेर उघडले जात नाही; सक्षम केल्यान फक्त crate मुळावरून `TrimSpare` निर्यात होते, UI जागारावाटा `ui_wake` मोड्यूल आणि `ChanUiGate` मध्ये निर्यात होते.
 
 Async endpoints `rt` वर अवलंबून नाहीत: `send`, `recv` zero-boxing futures तयार करतात, `send_with_timer`, `recv_with_timer` कोणतीही timer future स्वीकारतात.
 
@@ -44,9 +47,9 @@ Async endpoints `rt` वर अवलंबून नाहीत: `send`, `recv
 - `src/mpmc.rs`: multi-producer multi-consumer constructor, तसेच `Ring`, `One`, `Seg`, `Null` kind aliases.
 - `src/flavor.rs`: `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi` static प्रकार definitions.
 - `src/shared.rs`: `ChanShared` कर्नाल, 128-बाइट cache line ने queue व cold refcount वेगळे ठेवते.
-- `src/wait.rs`: wait registry `WaitReg`, blocking node `BlockNode`, future मध्ये fix करण्यायोग्य async node व inline `SingleWait`.
+- `src/wait/`: प्रतीक्षा नोंदवृत्त `WaitReg`, ब्लाकिंग नोड `BlockNode`, भविष्यात निश्चित करता येणारे सिंकरोनस नोड `WaitNode` आणि इनलाइन `SingleWait`.
 - `src/wait_multi.rs`: multi-waiter registry `MultiWait`.
-- `src/select.rs`: `Select`, `SelectMode`, `SelectToken` व `SelectRx`.
+- `src/select/`: `Select`, `SelectMode`, `SelectToken` आणि `SelectRx`, सिंकरोनस प्रवेश आणि स्लॉट अंमलबजावणीसह.
 - `src/typed.rs`: `Select` चे एकाच प्रकाराचे रूपांतर `TypedSelect` व `TypedToken`, टायप पॅरामीटरद्वारे कंपाइल टाइमवर स्वीकारक निश्चित करते.
 - `src/sel_state.rs`: `Select` व `Multiplex` दोन्ही वापरणारी lock-free arrival bitmap व wait state.
 - `src/mux.rs`: weighted batch drain `Multiplex`, `Mux` व `DEFAULT_WEIGHT`.
@@ -54,7 +57,7 @@ Async endpoints `rt` वर अवलंबून नाहीत: `send`, `recv
 - `src/null.rs`: zero-buffer close broadcast queue `NullQueue` व `CloseHandle`.
 - `src/wg.rs`: `WaitGroup`, `InlineWaitGroup` व `WaitGuard`.
 - `src/stream.rs`: timer race helpers व reusable `AsyncStream`, `AsyncSink` poll state.
-- `src/rt.rs`: `rt` feature खालील `TrimSpare` व free block reclaim hooks.
+- `src/rt.rs`: `rt` विशेषताखालील खाजगी मोड्यूल, जो `TrimSpare` आणि सुचल ब्लॉक वसुली हुक प्रदान करतो; फक्त crate मुळावरून `TrimSpare` निर्यात होते.
 - `src/ui_wake.rs`: `rt` feature खालील single-edge UI wake gate `ChanUiGate`, [hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs) चे `SleepGate` reuse करते.
 - `examples/basic.rs`: blocking select व blocking-to-async चा पूर्ण demo.
 - `examples/typed_select.rs`: सम प्रकाराच्या चॅनल्स साठी `TypedSelect` blocking select demo.
@@ -146,7 +149,9 @@ Demo दोन lines print करते: `blocking select received: ["alpha", "b
 - `unbounded_block_fifo()`, `unbounded_async_fifo()`: unbounded segmented queue ची global FIFO variant (`SegFifo`), ticket number वापरून सर्व producers मध्ये व handle cross-thread move नंतरही receive order guarantee करते, खर्च म्हणजे multiple producers एका ticket line share करतात. `mpmc` व `mpsc` दोन्ही हे provide करतात.
 - `bounded_local_async(cap)`, `one_local_async()`, `unbounded_local_async()`: `spsc` व `mpsc` ची same-thread चॅनल, `LocalTx` व `LocalRx` परत देते.
 - `mpsc` व `mpmc` मध्ये `null_block()`, `null_async()`: close broadcast चॅनल, `CloseHandle` व receiver परत देते.
-- `build(flavor)` व `new::<F, S, R>()`: custom `Flavor` मधून endpoints construct करतो.
+- `build(flavor)`, `build_sc(flavor, rx_sc, tx_sc)` आणि `new::<F, S, R>()`: कस्टम `Flavor` वरून एंडपॉइंट तयार करणे; `build_sc` दोन्ही टोकाला जागारा प्रोटोकॉल बलादेशाकरीत करतो.
+
+कंडक्टर एंडपॉइंट जोडींचे पर्यायी नाव परत करतो: `BlockPair<F>`, `AsyncPair<F>`, `BlockAsyncPair<F>` आणि `AsyncBlockPair<F>`; `spsc` आणि `mpsc` मध्ये समथ्रेडचा वेगळा `LocalPair<F>` आहे.
 
 `mpsc::unbounded_block()`, `mpsc::unbounded_async()` व `mpsc::unbounded_local_async()` मधील `Seg` हे producer thread-wise lane केलेले unbounded queue आहे: एकाच producer thread मधील sends strict FIFO असतात, विभिन्न producers मध्ये order guarantee नाही. Lanes threads वर आधारित आहेत sender handles वर नाही, त्यामुळे एका `MTx`, `MAsyncTx` handle ला दुसऱ्या thread वर move केल्यावर, त्या handle ने पूर्वी पाठवलेले messages नव्या thread ने पाठवलेल्या messages पेक्षा उशिरा receive होऊ शकतात. Cross-thread move नंतरही single-handle order राखायचा असेल तर त्या handle ला एका thread वर fixed करून send करा, किंवा स्वतः sync करून send करा.
 
@@ -158,13 +163,13 @@ Global order हवा असेल तर `mpsc::unbounded_block_fifo()` कि
 
 ### Blocking endpoints
 
-`Tx`, `MTx` मध्ये `try_send`, `send`, `send_timeout`, `send_batch` उपलब्ध; `Rx`, `MRx` मध्ये `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter` उपलब्ध.
+`Tx`, `MTx` हे `try_send`, `send`, `send_timeout`, `send_batch` आणि `send_batch_vec` प्रदान करतात; `Rx`, `MRx` हे `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter` प्रदान करतात.
 
 दोन्ही ends मध्ये `len`, `cap`, `is_empty`, `is_full`, `is_closed`, `tx_cnt`, `rx_cnt` query states उपलब्ध, `into_async` ने async endpoint मध्ये convert होते. `MTx`, `MRx` चे `downgrade` केल्यावर `WeakTx`, `WeakRx` मिळते, weak handles चॅनल lifetime वाढवत नाहीत.
 
 ### Async endpoints
 
-`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` मध्ये `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, तसेच `send_with_timer`, `recv_with_timer` उपलब्ध. `rt` enable केल्यावर `send_timeout`, `recv_timeout`, `bind_ui_wake` व `register_reclaim`ही उपलब्ध.
+`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` हे `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch` तसेच `send_with_timer`, `recv_with_timer` प्रदान करतात. `rt` सक्षम केल्यानंतर `send_timeout`, `recv_timeout`, `bind_ui_wake` आणि `register_reclaim` देखील उपलब्ध होतात. `MAsyncTx`, `MAsyncRx` च्या `downgrade` मधून `WeakAsyncTx`, `WeakAsyncRx` मिळतात; कमजोर हँडल चॅनेलचा आयुर्मान वाढवत नाही.
 
 `AsyncStream`, `AsyncSink` cross-poll future state साठवतात, select loop ने repeatedly poll करून send/receive करण्यासाठी.
 

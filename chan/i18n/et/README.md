@@ -27,6 +27,9 @@ ${ ./bench.md }
 | -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
 | Vaikimisi ehitus | Tühj omadus | Kanalid, blokeerivad ja asünkroonsed lõppepunktid, suunamine, ootegrupid, ühekordsed kanalid ja suletuste hääletus                                                          |
 | `rt`     | Mittetua | Toob sisse [hio_exec](https://docs.rs/hio_exec); lisab asünkroonsete lõppepunktide `send_timeout` ja `recv_timeout` ning `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` ja UI ärkamisukse |
+| `spin-stats` | Mitteamend | Ebitab edasi `hio_queue/spin-stats`; ruuter registreerib sloti uuringute arvu vorti kaupa; kui omadus on vaikimisi suletud, on loenduskulud null |
+
+`rt` moodul on ise `pub(crate)` ja ei avaldata väljapoole; lubamisel eksportida ainult `TrimSpare` crate juure kaudu, UI ärkamisvaht eksportida `ui_wake` mooduli ja `ChanUiGate` kaudu.
 
 Asünkroonsed lõppepunktid ei sõltu `rt`-st: `send` ja `recv` loovad null-pakendiga future, `send_with_timer` ja `recv_with_timer` aktsepteerivad suvalisi taimeriga future.
 
@@ -44,9 +47,9 @@ Asünkroonsed lõppepunktid ei sõltu `rt`-st: `send` ja `recv` loovad null-pake
 - `src/mpmc.rs`: mitme tootja ja mitme tarbija konstruktorid ning `Ring`, `One`, `Seg`, `Null` liikide sünonüümid.
 - `src/flavor.rs`: `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi` staatsete liikide määramised.
 - `src/shared.rs`: `ChanShared` tuum, mis eraldab 128-bajti kahe puhvrirea abil järjekorda ja külmaks viidatud-arvu.
-- `src/wait.rs`: oote-reister `WaitReg`, blokeeriv node `BlockNode`, future'sse fikseeritav asünkroonne node ja sisetatud `SingleWait`.
+- `src/wait/`: oote register `WaitReg`, blokeeriv sõlm `BlockNode`, asünkroonne sõlm `WaitNode`, mida saab fikseerida Future'isse, ja sissesõritud `SingleWait`.
 - `src/wait_multi.rs`: mitme ootaja reister `MultiWait`.
-- `src/select.rs`: `Select`, `SelectMode`, `SelectToken` ja `SelectRx`.
+- `src/select/`: `Select`, `SelectMode`, `SelectToken` ja `SelectRx`, sealhulgas asünkroonsed sisened ja sloti implementatsioonid.
 - `src/typed.rs`: `Select`-i homogeense tüübi karp `TypedSelect` ja `TypedToken`, fikseerib vastuvõtja koompileerimisel tüüpiparameetritega.
 - `src/sel_state.rs`: `Select` ja `Multiplex` jagatud lukuvaba saabumise bitikaart ja ooteolek.
 - `src/mux.rs`: kaalustatud partiipõhise tühjendamise `Multiplex`, `Mux` ja `DEFAULT_WEIGHT`.
@@ -54,7 +57,7 @@ Asünkroonsed lõppepunktid ei sõltu `rt`-st: `send` ja `recv` loovad null-pake
 - `src/null.rs`: nullpuhverdusega suletuste hääletusjärjekord `NullQueue` ja `CloseHandle`.
 - `src/wg.rs`: `WaitGroup`, `InlineWaitGroup` ja `WaitGuard`.
 - `src/stream.rs`: aegumise võiduabiabi ning taaskasutatavad `AsyncStream`, `AsyncSink` ringiküsimise olekud.
-- `src/rt.rs`: `rt` omaduse all `TrimSpare` ja vaba blokkide kordamishakk.
+- `src/rt.rs`: privaatne moodul `rt` funktsionaalsuse all; pakub `TrimSpare` ja vabade plokkide taastamishaake, eksportida ainult `TrimSpare` crate juure kaudu.
 - `src/ui_wake.rs`: `rt` omaduse all ühepoolse serva UI ärkamisukse `ChanUiGate`, taaskasutab [hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs) `SleepGate`-i.
 - `examples/basic.rs`: täisdemo blokeerivast suunamisest ja blokeeriva üleminekust asünkroonseks.
 - `examples/typed_select.rs`: samatüübi kanalite `TypedSelect`-i blokeeriva suunamise demo.
@@ -146,7 +149,9 @@ Demo väljund on kaks rida: `blocking select received: ["alpha", "beta"]` (järj
 - `unbounded_block_fifo()`, `unbounded_async_fifo()`: piiramata segmentaarkärjekorra globaalne FIFO-variant (`SegFifo`); piletinumber tagab vastuvõtmise järjekorra üle kõigi tootjate ning käsitse threadidevahelise liikumise järelgi, hinnana mitme tootja jagatud üks piletinumbri rida. `mpmc` ja `mpsc` pakuvad mõlemad.
 - `bounded_local_async(cap)`, `one_local_async()`, `unbounded_local_async()`: `spsc` ja `mpsc` sama-threadi kanalid, tagastavad `LocalTx` ja `LocalRx`.
 - `mpsc` ja `mpmc` pakuvad lisaks `null_block()`, `null_async()`: suletuste hääletuskanal, tagastab `CloseHandle` ja vastuvõtjapool.
-- `build(flavor)` ja `new::<F, S, R>()`: lõppepunktide loomine kohandatud `Flavor`-ist.
+- `build(flavor)`, `build_sc(flavor, rx_sc, tx_sc)` ja `new::<F, S, R>()`: moodustavad lõppu punkti kohandatud `Flavor`'st; `build_sc` seab mõlema lõpu ärkamiskokkuleppe.
+
+Konstruktored tagastavad lõppupunkti paari pseudonime: `BlockPair<F>`, `AsyncPair<F>`, `BlockAsyncPair<F>` ja `AsyncBlockPair<F>`; `spsc` ja `mpsc` omavad lisaks sama vörtsu `LocalPair<F>`.
 
 `mpsc::unbounded_block()`, `mpsc::unbounded_async()` ja `mpsc::unbounded_local_async()` `Seg` on tootja-threadi kaupa jagatud piiramata kärjekord: sama tootja-threadi sisetamine on rangelt FIFO, erinevate tootjate vahel ei ole järjekorra garantiid. Jagamine põhineb threadil, mitte saatja käsitsel, seega kui `MTx` või `MAsyncTx` käsitse viiakse teise threadi, võib selle käsitse enda varasemad sõnumid saabuda hiljem kui uue threadi saadetud sõnumid. Kui vajalik säilitada ühe käsitse järjekord threadidevahelise liikumise järel, hoidke seda käsitsel ühes threadis saatmiseks või sünkroonige saatmist ise.
 
@@ -158,13 +163,13 @@ Kahe vaikimisi `Seg`-i 16 liini paigaldatakse vastavalt vajadusele, igaüks kahe
 
 ### Blokeerivad lõppepunktid
 
-`Tx` ja `MTx` pakuvad `try_send`, `send`, `send_timeout`, `send_batch`; `Rx` ja `MRx` pakuvad `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter`.
+`Tx` ja `MTx` pakuvad `try_send`, `send`, `send_timeout`, `send_batch` ja `send_batch_vec`; `Rx` ja `MRx` pakuvad `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter`.
 
 Mõlemad pooled omavad `len`, `cap`, `is_empty`, `is_full`, `is_closed`, `tx_cnt`, `rx_cnt` olekute küsijaid; `into_async` muudab asünkroonseks lõppepunkti. `MTx` ja `MRx` `downgrade` annab `WeakTx` ja `WeakRx`; nõrk käsitse ei pika kanali elu.
 
 ### Asünkroonsed lõppepunktid
 
-`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` pakuvad `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch` ning `send_with_timer`, `recv_with_timer`. `rt` lubamisel lisaks `send_timeout`, `recv_timeout`, `bind_ui_wake` ja `register_reclaim`.
+`AsyncTx`, `MAsyncTx`, `AsyncRx` ja `MAsyncRx` pakuvad `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch` ning `send_with_timer` ja `recv_with_timer`. `rt` lubamisel lisaks `send_timeout`, `recv_timeout`, `bind_ui_wake` ja `register_reclaim`. `MAsyncTx` ja `MAsyncRx` `downgrade` annab `WeakAsyncTx` ja `WeakAsyncRx`; nõrgad käepited ei venita kanali eluiga.
 
 `AsyncStream` ja `AsyncSink` säilitavad ringiküsimiste vahelise future oleku, et select-tsüklus saaks korduvalt küsida saatmist ja vastuvõtmist.
 

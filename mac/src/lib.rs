@@ -35,8 +35,6 @@ mod kqueue;
 #[cfg(all(target_os = "macos", feature = "watch"))]
 mod mount;
 
-#[cfg(all(target_os = "macos", feature = "idle-poll"))]
-mod idle;
 #[cfg(all(target_os = "macos", feature = "net"))]
 mod net;
 #[cfg(all(target_os = "macos", feature = "net"))]

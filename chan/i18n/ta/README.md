@@ -27,6 +27,9 @@ ${ ./bench.md }
 | -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
 | துணிவான உருவாக்கம் | காலி இயல்பு | குமிழ், தடுப்பு மற்றும் இழுவை முனைகள், பாதை தேர்வு, காத்திருப்பு குழு, ஒரேமுறை குமிழ் மற்றும் முடிவூட்ட அறிவிப்பு                                                          |
 | `rt`     | துணிவற்ற | [hio_exec](https://docs.rs/hio_exec) இணைக்கிறது; இழுவை முனைகளில் `send_timeout`, `recv_timeout`, மற்றும் `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` மற்றும் UI எழுப்பல் வலியம் சேர்க்கிறது |
+| `spin-stats` | விபரவாரி இல்லை | `hio_queue/spin-stats`-ஐ முன்னோக்கி அனுப்புகிறது; நேவ் ரோட்டர் துருவம் முறைமை மூலம் குகை ஆய்வு எண்ணிக்கையைப் பதிவு செய்கிறது; விபரவாரி இயக்கம் இல்லாதபோது எண்ணிக்கைச் செலவு பூஜ்ஜியம் |
+
+`rt` தொகுப்பு `pub(crate)` ஆக உள்ளதால் வெளிநோக்கி காட்டப்படாது; இயக்கப்பட்ட பிறகு crate மூலம் `TrimSpare` மட்டுமே எக்போர்ட் செய்யப்படுகிறது, UI எழுப்பல் தடுப்புச்சுவல் `ui_wake` தொகுப்பு மற்றும் `ChanUiGate` மூலம் எக்போர்ட் செய்யப்படுகிறது.
 
 இழுவை முனைகள் `rt`-ஐ நம்பவில்லை: `send`, `recv` பூஜ்ஜிய-பெட்டி இடுபாடுகளை உருவாக்குகின்றன, `send_with_timer`, `recv_with_timer` எந்த நேரமான இடுபாட்டையும் ஏற்கின்றன.
 
@@ -44,9 +47,9 @@ ${ ./bench.md }
 - `src/mpmc.rs`: பல உற்பத்திப்பவர்கள்-பல உபயோகிப்பவர்கள் உருவாக்கி, மற்றும் `Ring`, `One`, `Seg`, `Null` வகை புறநாசுகள்.
 - `src/flavor.rs`: `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi` நிலையான வகை வரையறைகள்.
 - `src/shared.rs`: `ChanShared` உள்ளகம், 128-பைட்டு நகல் வரி மூலம் திரள் மற்றும் குளிர் சுட்டி எண்ணிக்கையை தனிமைப்படுத்துகிறது.
-- `src/wait.rs`: காத்திருப்பு பதிவுப்பலகை `WaitReg`, தடுப்பு முகடு `BlockNode`, இடுபாட்டில் நிலைப்படுத்தக்கூடிய இழுவை முகடு மற்றும் உள்ளமைக்கப்பட்ட `SingleWait`.
+- `src/wait/`: காத்திருப்பு பதிவுப்படி `WaitReg`, தடையூட்டச் சந்தி `BlockNode`, எதிர்காலத்தில் நிலையானது ஆகக்கூடிய நோன்-சிங்க் சந்தி `WaitNode` மற்றும் இன்லைன் `SingleWait`.
 - `src/wait_multi.rs`: பல காத்திருப்பாளர் பதிவுப்பலகை `MultiWait`.
-- `src/select.rs`: `Select`, `SelectMode`, `SelectToken` மற்றும் `SelectRx`.
+- `src/select/`: `Select`, `SelectMode`, `SelectToken` மற்றும் `SelectRx`, நோன்-சிங்க் நுழைவாயில்கள் மற்றும் குகை நடைமுறைகள் உள்ளடக்கியது.
 - `src/typed.rs`: `Select`-இன் ஒத்த வகை சீல் `TypedSelect` மற்றும் `TypedToken`, வகை மேருப்பெயர்கள் மூலம் கட்டுப்பாட்டு நேரத்தில் வசூலிப்பு முனையை நிலைப்படுத்துகிறது.
 - `src/sel_state.rs`: `Select` மற்றும் `Multiplex` பகிர்வதன் பூட்டற்ற வரவு பிடமேப் மற்றும் காத்திருப்பு நிலை.
 - `src/mux.rs`: எடை-தொகுப்பு காலிப்படுத்தலின் `Multiplex`, `Mux` மற்றும் `DEFAULT_WEIGHT`.
@@ -54,7 +57,7 @@ ${ ./bench.md }
 - `src/null.rs`: பூஜ்ஜிய-திறன் முடிவூட்ட அறிவிப்பு திரள் `NullQueue` மற்றும் `CloseHandle`.
 - `src/wg.rs`: `WaitGroup`, `InlineWaitGroup` மற்றும் `WaitGuard`.
 - `src/stream.rs`: நேர சண்டை உதவியாளர் மற்றும் மீதீட்டக்கூடிய `AsyncStream`, `AsyncSink` பொலிங் நிலை.
-- `src/rt.rs`: `rt` இயல்பின் கீழ் `TrimSpare` மற்றும் வெறிவாய் தொகுப்பு மீட்பு அடைவுகள்.
+- `src/rt.rs`: `rt` அம்சத்தின் கீழ் தனியார் தொகுப்பு; `TrimSpare` மற்றும் நியூட்ரி கட்டம் மீட்பு இழுவுகளை வழங்குகிறது, crate மூலம் `TrimSpare` மட்டுமே எக்போர்ட் செய்யப்படுகிறது.
 - `src/ui_wake.rs`: `rt` இயல்பின் கீழ் ஒற்றை-விளிம UI எழுப்பல் வலியம் `ChanUiGate`, [hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs)-இன் `SleepGate`-ஐ மீதீட்டுகிறது.
 - `examples/basic.rs`: தடுப்பு பாதை தேர்வும் தடுப்பு-இழுவை மாற்றமும் முழு காட்சி.
 - `examples/typed_select.rs`: ஒத்த வகை குமிழ் `TypedSelect`-இன் தடுப்பு பாதை தேர்வு காட்சி.
@@ -146,7 +149,9 @@ fn main() {
 - `unbounded_block_fifo()`, `unbounded_async_fifo()`: எல்லை இல்லாத பகுதி திரளின் இலகு-துணிவு FIFO மாற்றம் (`SegFifo`), இரட்டை-எண்ணால் அனைத்து உற்பத்திப்பவர்களிடையிலும் மற்றும் கையாள்வி இரட்டை-எல்லை நகர்வுக்கு பினும் பெறு வரிசையை உறுதிசெய்கிறது, விலை பல உற்பத்திப்பவர்கள் ஒரு இரட்டை-எண் வரியை பகிர்வது. `mpmc` மற்றும் `mpsc` இருவரும் வழங்குகின்றன.
 - `bounded_local_async(cap)`, `one_local_async()`, `unbounded_local_async()`: `spsc` மற்றும் `mpsc`-இன் ஒரே எல்லை குமிழ்கள், `LocalTx` மற்றும் `LocalRx` தருகின்றன.
 - `mpsc` மற்றும் `mpmc`-இல் கூடுதலாக `null_block()`, `null_async()`: முடிவூட்ட அறிவிப்பு குமிழ், `CloseHandle` மற்றும் பெறும் முனையை தருகிறது.
-- `build(flavor)` மற்றும் `new::<F, S, R>()`: தனிப்பயன் `Flavor`-இலிருந்து முனைகளை உருவாக்குகிறது.
+- `build(flavor)`, `build_sc(flavor, rx_sc, tx_sc)` மற்றும் `new::<F, S, R>()`: தனிப்பயன் `Flavor`-இலிருந்து முனைகளை உருவாக்குகிறது; `build_sc` இரு முனைகளுக்கும் எழுப்பல் சாதனத்தை உறுதிப்படுத்துகிறது.
+
+உருவாக்கிகள் முனை ஜோடி அலியஸ்களை திரும்பப்பெறும்: `BlockPair<F>`, `AsyncPair<F>`, `BlockAsyncPair<F>` மற்றும் `AsyncBlockPair<F>`; `spsc` மற்றும் `mpsc`-க்கு அதே துருவத்தின் `LocalPair<F>` கூடுதலாக உள்ளது.
 
 `mpsc::unbounded_block()`, `mpsc::unbounded_async()` மற்றும் `mpsc::unbounded_local_async()`-இன் `Seg` உற்பத்திப்பவர் எல்லையின் படி பிரிந்த எல்லை இல்லாத திரள்: ஒரே உற்பத்திப்பவர் எல்லையில் உள்ள அனுப்புதல் கண்டிப்பாக FIFO, வேறு உற்பத்திப்பவர்களிடையே வரிசை உத்தரவாதம் இல்லை. பிரிவு எல்லையின் அடிப்படையாக உள்ளது, அனுப்பு கையாள்வின் அல்ல; எனவே ஒரு `MTx`, `MAsyncTx` கையாள்வியை வேறு எல்லையில் நகர்த்திய பின், அந்த கையாள்வி சார்ந்த முந்தைய செய்திகள் புதிய எல்லையின் செய்திகளுக்கு பிறகும் பெறப்படலாம். இரட்டை-எல்லை நகர்வுக்கு பினும் ஒரு-கையாள்வி வரிசையை வைத்திருக்க வேண்டுமானால், அந்த கையாள்வியை ஒரு எல்லையில் நிலைப்படுத்தி அனுப்பவும் அல்லது அனுப்புதலை நீங்களே சமநிலைப்படுத்தவும்.
 
@@ -158,13 +163,13 @@ fn main() {
 
 ### தடுப்பு முனைகள்
 
-`Tx`, `MTx` `try_send`, `send`, `send_timeout`, `send_batch` வழங்குகின்றன; `Rx`, `MRx` `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter` வழங்குகின்றன.
+`Tx`, `MTx` `try_send`, `send`, `send_timeout`, `send_batch` மற்றும் `send_batch_vec`-ஐ வழங்குகின்றன; `Rx`, `MRx` `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter`-ஐ வழங்குகின்றன.
 
 இரு முனைகளும் `len`, `cap`, `is_empty`, `is_full`, `is_closed`, `tx_cnt`, `rx_cnt` நிலைக் கேள்விகள் உள்ளன, `into_async` இழுவை முனையாக மாற்றுகிறது. `MTx`, `MRx`-இன் `downgrade` `WeakTx`, `WeakRx` தரவும், வலிமையற்ற கையாள்விகள் குமிழ் ஆயுளை நீட்டிப்பதில்லை.
 
 ### இழுவை முனைகள்
 
-`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, மற்றும் `send_with_timer`, `recv_with_timer` வழங்குகின்றன. `rt` இயக்கப்பட்டால் கூடுதலாக `send_timeout`, `recv_timeout`, `bind_ui_wake` மற்றும் `register_reclaim` உள்ளன.
+`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`-ஐ, மேலும் `send_with_timer`, `recv_with_timer`-ஐ வழங்குகின்றன. `rt` இயக்கப்பட்ட பிறகு `send_timeout`, `recv_timeout`, `bind_ui_wake` மற்றும் `register_reclaim` ஆகியவை கூடுதலாக உள்ளன. `MAsyncTx`, `MAsyncRx`-இன் `downgrade` `WeakAsyncTx`, `WeakAsyncRx`-ஐ தரும்; வலுத்தளையற்ற கைப்பரிமாற்றங்கள் தடையின் ஆயுளை நீட்டிப்பதில்லை.
 
 `AsyncStream`, `AsyncSink` பொலிங் இடையே இடுபாடு நிலையை சேமிக்கின்றன, select சுற்று மீண்டும்-மீண்டும் பொலிங் அனுப்பு/பெறு செய்ய முடியும்.
 

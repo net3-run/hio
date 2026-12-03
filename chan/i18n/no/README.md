@@ -27,6 +27,9 @@ ${ ./bench.md }
 | -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
 | Standardbygging | Tom | Kanaler, blokkerende og asynkrone endepunkter, rutingsvalg, ventegrupper, en-gang-kanaler og lukke-broadcast |
 | `rt` | Ikke-standard | Introducerer [hio_exec](https://docs.rs/hio_exec); legger til `send_timeout` og `recv_timeout` for asynkrone endepunkter, samt `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` og UI-vekkingsport |
+| `spin-stats` | Ikke standard | Viderekobler `hio_queue/spin-stats`; ruten registrerer antall slot-sondinger per tråd; når deaktivert som standard, er tellingskostnaden null |
+
+`rt`-modulen er per seg `pub(crate)` og eksponeres ikke eksternt; når aktivert eksporteres kun `TrimSpare` via rot i crate, mens UI-våkporten eksporteres via `ui_wake`-modulen og `ChanUiGate`.
 
 Asynkrone endepunkter avhenger ikke av `rt`: `send` og `recv` genererer null-boxing futurer; `send_with_timer` og `recv_with_timer` aksepterer vilkårlige tidfuturer.
 
@@ -44,9 +47,9 @@ Asynkrone endepunkter avhenger ikke av `rt`: `send` og `recv` genererer null-box
 - `src/mpmc.rs`: flere-produsere-flere-forbrukere-konstruktør, samt `Ring`, `One`, `Seg`, `Null` variantaliaser.
 - `src/flavor.rs`: statisk variantdefinisjoner for `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi`.
 - `src/shared.rs`: `ChanShared` kjernen, med 128 bytes cache-line isolasjon av kø og kalde referansetellere.
-- `src/wait.rs`: venteregistert `WaitReg`, blokkerende noder `BlockNode`, asynkrone noder som kan forankres i en fremtid, og innebygd `SingleWait`.
+- `src/wait/`: ventingsregister `WaitReg`, blokkerende noder `BlockNode`, asynkrone noder som kan forankres i fremtiden `WaitNode` og inlinjet `SingleWait`.
 - `src/wait_multi.rs`: flere-ventere-registert `MultiWait`.
-- `src/select.rs`: `Select`, `SelectMode`, `SelectToken` og `SelectRx`.
+- `src/select/`: `Select`, `SelectMode`, `SelectToken` og `SelectRx`, inkludert asynkron inngang og slot-implementering.
 - `src/typed.rs`: `TypedSelect` og `TypedToken`, typeskall for `Select` der alle mottakere har samme type, med typeparametere som fester mottakertypen ved kompilering.
 - `src/sel_state.rs`: delte låsfrie ankomstbitmapp og ventetilstand for `Select` og `Multiplex`.
 - `src/mux.rs`: vektbasert bulk-tømme `Multiplex`, `Mux` og `DEFAULT_WEIGHT`.
@@ -54,7 +57,7 @@ Asynkrone endepunkter avhenger ikke av `rt`: `send` og `recv` genererer null-box
 - `src/null.rs`: null-buffet lukke-broadcast-kø `NullQueue` og `CloseHandle`.
 - `src/wg.rs`: `WaitGroup`, `InlineWaitGroup` og `WaitGuard`.
 - `src/stream.rs`: tidssprint-hjelpemiddel og gjenbrukbare `AsyncStream`, `AsyncSink` polling-tilstander.
-- `src/rt.rs`: `TrimSpare` og tom blokkgjenopptakskrok under `rt`-funksjonen.
+- `src/rt.rs`: privat modul under `rt`-egenskapen; tilbyr `TrimSpare` og hake for gjenvinning av ubrukte blokker, eksporterer kun `TrimSpare` via rot i crate.
 - `src/ui_wake.rs`: én-kants UI-vekkingsport `ChanUiGate` under `rt`-funksjonen, gjenbruker `SleepGate` fra [hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs).
 - `examples/basic.rs`: full demonstrasjon av blokkerende rutingsvalg og blokkerende-til-asynkron konvertering.
 - `examples/typed_select.rs`: blokkerende rutingsvalgdemostrasjon for monotype kanaler med `TypedSelect`.
@@ -146,7 +149,9 @@ Demonstrasjon viser to linjer: `blocking select received: ["alpha", "beta"]` (re
 - `unbounded_block_fifo()`, `unbounded_async_fifo()`: globalt først-til-firste (FIFO)-variant for uavgrensde segmenterte køer (`SegFifo`); garanterer mottaksrekkefølge tværfor alle produsenter og også etter handler-movering tværtråds, med pris av delt billettpost for flere produsenter. Tilgjengelig for både `mpmc` og `mpsc`.
 - `bounded_local_async(cap)`, `one_local_async()`, `unbounded_local_async()`: samme-tråd-kanaler for `spsc` og `mpsc`, returnerer `LocalTx` og `LocalRx`.
 - `mpsc` og `mpmc` har i tillegg `null_block()`, `null_async()`: lukke-broadcast-kanaler som returnerer `CloseHandle` og mottaker.
-- `build(flavor)` og `new::<F, S, R>()`: konstruere endepunkter fra tilpasset `Flavor`.
+- `build(flavor)`, `build_sc(flavor, rx_sc, tx_sc)` og `new::<F, S, R>()`: konstruerer endepunkter fra tilpasset `Flavor`; `build_sc` gjør vekkeprotokollen obligatorisk for begge ender.
+
+Konstruktørene returnerer aliaser for endepunkt-par: `BlockPair<F>`, `AsyncPair<F>`, `BlockAsyncPair<F>` og `AsyncBlockPair<F>`; `spsc` og `mpsc` har i tillegg trådbundne `LocalPair<F>`.
 
 `Seg` for `mpsc::unbounded_block()`, `mpsc::unbounded_async()` og `mpsc::unbounded_local_async()` er en uavgrenset kø delt per produsenttråd: sending innenfor samme produsenttråd er strengt FIFO, mens det ikke er rekkefølgegjerde mellom ulike produsenter. Fordelingen baseres på tråd ikke sendingshandler, så når en `MTx` eller `MAsyncTx` handler flyttes til en annen tråd, kan tidligere meldinger fra handleren ha lavere mottaksrekkefølge enn meldinger sendt fra den nye tråden. For å opprettholde enkelt-hander-rekkefølge etter tværtråds flytting, la handleren sende fast fra én tråd eller synkroniser sending selv.
 
@@ -158,13 +163,13 @@ De to standard `Seg` sine 16 baner installeres etter behov, hver缓存 bare 1/2 
 
 ### Blokkerende endepunkter
 
-`Tx`, `MTx` tilbyr `try_send`, `send`, `send_timeout`, `send_batch`; `Rx`, `MRx` tilbyr `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter`.
+`Tx` og `MTx` tilbyr `try_send`, `send`, `send_timeout`, `send_batch` og `send_batch_vec`; `Rx` og `MRx` tilbyr `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter` og `iter`.
 
 Begge ender har `len`, `cap`, `is_empty`, `is_full`, `is_closed`, `tx_cnt`, `rx_cnt` tilstandsspørsmål; `into_async` konverterer til asynkront endepunkt. `downgrade` på `MTx`, `MRx` gir `WeakTx`, `WeakRx`; svake handlere forlenger ikke kanalens levetid.
 
 ### Asynkrone endepunkter
 
-`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` tilbyr `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, samt `send_with_timer`, `recv_with_timer`. Med `rt` aktivert, i tillegg `send_timeout`, `recv_timeout`, `bind_ui_wake` og `register_reclaim`.
+`AsyncTx`, `MAsyncTx`, `AsyncRx` og `MAsyncRx` tilbyr `try_send`, `send`, `try_recv`, `recv`, `try_send_batch` og `try_recv_batch`, samt `send_with_timer` og `recv_with_timer`. Når `rt` er aktivert finnes i tillegg `send_timeout`, `recv_timeout`, `bind_ui_wake` og `register_reclaim`. `downgrade` på `MAsyncTx` og `MAsyncRx` gir `WeakAsyncTx` og `WeakAsyncRx`; svake håndtak forlenger ikke levetiden til kanalen.
 
 `AsyncStream`, `AsyncSink` lagrer futur-tilstand tværpolling, for select-løkke gjentatt send/mottak-polling.
 

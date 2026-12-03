@@ -75,6 +75,33 @@ pub(crate) fn orphan_slot<R: 'static>(
   inner.slab.get_ptr_checked(key).map(overlay_ptr)
 }
 
+/// Polls one submitted slot in `owner` and frees it once the completion arrived.
+pub(crate) fn poll_slot_in(
+  owner: &Rc<RefCell<DriverInner>>,
+  key: SlotKey,
+  cx: &mut Context<'_>,
+) -> Poll<IoResult<usize>> {
+  let mut inner = owner.borrow_mut();
+  let Some(slot) = inner.slab.get_checked_mut(key) else {
+    return Poll::Ready(Err(IoError::from(io::Error::from_raw_os_error(
+      ERROR_INVALID_HANDLE as i32,
+    ))));
+  };
+  let Some((res, byte_cnt)) = slot.take_result() else {
+    slot.register_waker(cx.waker());
+    // The slot borrow ends here, before the next poll of this table.
+    return Poll::Pending;
+  };
+  inner.slab.free(key);
+  Poll::Ready(match res {
+    0 => Ok(byte_cnt as usize),
+    // A cancelled operation lost its handle; the portable answer keeps the
+    // same classification the Linux backend reports for `EBADF`.
+    code if cancelled_status(code as u32) => Err(IoError::closed()),
+    code => Err(IoError::from(io::Error::from_raw_os_error(code))),
+  })
+}
+
 impl WinDriver {
   /// Reserves one slot and zeroes the inline `OVERLAPPED` the kernel will use.
   ///
@@ -134,25 +161,7 @@ impl WinDriver {
 
   /// Polls one submitted slot and frees it once the completion arrived.
   pub(crate) fn poll_slot(&self, key: SlotKey, cx: &mut Context<'_>) -> Poll<IoResult<usize>> {
-    let mut inner = self.inner.borrow_mut();
-    let Some(slot) = inner.slab.get_checked_mut(key) else {
-      return Poll::Ready(Err(IoError::from(io::Error::from_raw_os_error(
-        ERROR_INVALID_HANDLE as i32,
-      ))));
-    };
-    let Some((res, byte_cnt)) = slot.take_result() else {
-      slot.register_waker(cx.waker());
-      // The slot borrow ends here, before the next poll of this table.
-      return Poll::Pending;
-    };
-    inner.slab.free(key);
-    Poll::Ready(match res {
-      0 => Ok(byte_cnt as usize),
-      // A cancelled operation lost its handle; the portable answer keeps the
-      // same classification the Linux backend reports for `EBADF`.
-      code if cancelled_status(code as u32) => Err(IoError::closed()),
-      code => Err(IoError::from(io::Error::from_raw_os_error(code))),
-    })
+    poll_slot_in(&self.inner, key, cx)
   }
 
   /// Hands an abandoned future to the completion that will release it.

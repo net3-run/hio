@@ -27,6 +27,9 @@ ${ ./bench.md }
 | -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
 | ഡിഫോൾട്ട് ബിൽഡ് | ഖാലി ഫീച്ചർ | ചാനലുകൾ, ബ്ലോക്കിംഗും ഏസിംക്രണസും എൻഡ്പോയിന്റുകൾ, സെലക്ഷൻ, വെയ്റ്റ് ഗ്രൂപ്പുകൾ, ഓട്ടിംഗ് ചാനലുകളും ക്ലോസ് ബ്രോഡ്കാസ്റ്റും                                                          |
 | `rt`     | നോൺ-ഡിഫോൾട്ട് | [hio_exec](https://docs.rs/hio_exec) ഇംപോർട്ട് ചെയ്യുന്നു; ഏസിംക്രണസ് എൻഡ്പോയിന്റുകൾക്കായി `send_timeout`, `recv_timeout` കൂടെ `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` അല്ലെങ്കിൽ UI വേക്കിംഗ് ഗേറ്റ് കൂട്ടിച്ചേർക്കുന്നു |
+| `spin-stats` | ഡിഫോൾട്ട് അല്ല | `hio_queue/spin-stats` ഫോർവാർഡ് ചെയ്യുന്നു; റൂട്ടർ ഓരോ ത്രെഡിനും സോട്ട് പ്രോബ് എണ്ണം രേഖപ്പെടുത്തുന്നു; ഡിഫോൾട്ട് ഓഫ് ആകുമ്പോൾ കൗണ്ടിംഗ് ഓവർഹെഡ് പൂജ്യം |
+
+`rt` മൊഡ്യൂൾ സ്വയം `pub(crate)` ആണ്, പുറമേ എക്സ്പോസ് ചെയ്യില്ല; പ്രാപ്തമാക്കിയാൽ crate റൂട്ടിലൂടെ മാത്രം `TrimSpare` എക്സ്‌പോർട്ട് ചെയ്യുന്നു, UI വേക്ക് ഗേറ്റ് `ui_wake` മൊഡ്യൂളിലൂടെയും `ChanUiGate`-ഉടനും എക്സ്‌പോർട്ട് ചെയ്യുന്നു.
 
 ഏസിംക്രണസ് എൻഡ്പോയിന്റുകൾ `rt`-ൽ ആശ്രിതമല്ല: `send`, `recv` ഓഴ്-ബോക്സ്ഡ് ഫ്യൂച്ചറുകൾ ജനറേറ്റ് ചെയ്യുന്നു, `send_with_timer`, `recv_with_timer` ഏതെങ്കിലും ടൈമർ ഫ്യൂച്ചർ അംഗീകരിക്കുന്നു.
 
@@ -44,9 +47,9 @@ ${ ./bench.md }
 - `src/mpmc.rs`: മൾട്ടി-പ്രൊഡ്യൂസർ മൾട്ടി-കൺസ്യൂമർ കോൺസ്ട്രക്റ്റർ, കൂടെ `Ring`, `One`, `Seg`, `Null` ഫ്ലേവർ ആലിയാസുകൾ.
 - `src/flavor.rs`: `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi` സ്റ്റാറ്റിക് ഫ്ലേവർ ഡിഫിനിഷനുകൾ.
 - `src/shared.rs`: `ChanShared` കോയർ, 128-ബൈറ്റ് കാഷ് ലൈൻ ഉപയോഗിച്ച് ക്യൂവും കോൾഡ് റഫറൻസ് കൗണ്ടും ഐസൊലേറ്റ് ചെയ്യുന്നു.
-- `src/wait.rs`: വെയ്റ്റ് റെജിസ്ട്രി `WaitReg`, ബ്ലോക്കിംഗ് നോഡ് `BlockNode`, ഫ്യൂച്ചറിൽ ഫിക്സ് ചെയ്യാനാകുന്ന ഏസിംക്രണസ് നോഡുകൾ അല്ലെങ്കിൽ ഇൻലൈൻ `SingleWait`.
+- `src/wait/`: വെയ്റ്റ് റെജിസ്‌ട്രി `WaitReg`, ബ്ലോക്ക് നോഡ് `BlockNode`, ഫ്യൂച്ചറിൽ ഫിക്സ് ചെയ്യാൻ കഴിയുന്ന അസിംക് നോഡ് `WaitNode` ഉം ഇന്ലൈൻ `SingleWait` ഉം.
 - `src/wait_multi.rs`: മൾട്ടി-വെയ്റ്റർ റെജിസ്ട്രി `MultiWait`.
-- `src/select.rs`: `Select`, `SelectMode`, `SelectToken` അല്ലെങ്കിൽ `SelectRx`.
+- `src/select/`: `Select`, `SelectMode`, `SelectToken` ഉം `SelectRx` ഉം, അസിംക് ഏൻട്രി പോയിന്റും സോട്ട് നടപ്പാതയും ഉൾപ്പെടെ.
 - `src/typed.rs`: `Select`-ന്റെ homogeneous type shell ആയ `TypedSelect`-ഉം `TypedToken`-ഉം, type parameters compile time-ൽ receiver fixed ആക്കുന്നു.
 - `src/sel_state.rs`: `Select` അല്ലെങ്കിൽ `Multiplex` പങ്കിടുന്ന ലോക്ക്-ലസ് അറൈവൽ ബിറ്റ്മാപ്പ് അല്ലെങ്കിൽ വെയ്റ്റ് സ്റ്റേറ്റ്.
 - `src/mux.rs`: വെയിറ്റഡ് ബാച്ച് ഡ്രെയിൻഡിംഗ് `Multiplex`, `Mux` അല്ലെങ്കിൽ `DEFAULT_WEIGHT`.
@@ -54,7 +57,7 @@ ${ ./bench.md }
 - `src/null.rs`: ഓഴ്-ബഫറോഡ് ക്ലോസ് ബ്രോഡ്കാസ്റ്റ് ക്യൂ `NullQueue` അല്ലെങ്കിൽ `CloseHandle`.
 - `src/wg.rs`: `WaitGroup`, `InlineWaitGroup` അല്ലെങ്കിൽ `WaitGuard`.
 - `src/stream.rs`: ടൈമർ റേസ് ഹെൽപ്പർ അല്ലെങ്കിൽ റീയൂസ് ചെയ്യാനാകുന്ന `AsyncStream`, `AsyncSink` പോളിംഗ് സ്റ്റേറ്റ്.
-- `src/rt.rs`: `rt` ഫീച്ചറിന് താഴെ `TrimSpare` അല്ലെങ്കിൽ ഫ്രീ-ബ്ലോക്ക് റീക്ലെയിം ഹൂക്കുകൾ.
+- `src/rt.rs`: `rt` ഫീച്ചറിൻ്റെ കീഴിലുള്ള പ്രൈവറ്റ് മൊഡ്യൂൾ; `TrimSpare` ഉം ഐഡിൽ ബ്ലോക്ക് റീകിപ്പിംഗ് ഹൂക്ക് ഉം നൽകുന്നു; crate റൂട്ടിലൂടെ മാത്രം `TrimSpare` എക്സ്‌പോർട്ട് ചെയ്യുന്നു.
 - `src/ui_wake.rs`: `rt` ഫീച്ചറിന് താഴെ സിംഗിൾ-എഡ്ജ് UI വേക്കിംഗ് ഗേറ്റ് `ChanUiGate`, [hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs) യുടെ `SleepGate` റീയൂസ് ചെയ്യുന്നു.
 - `examples/basic.rs`: ബ്ലോക്കിംഗ് സെലക്ഷൻ അല്ലെങ്കിൽ ബ്ലോക്കിംഗ്-ടു-ഏസിംക്രണസ് പൂർണ്ണ ഡെമോ.
 - `examples/typed_select.rs`: ടൈപ്പ്-മേച്ച് ചാനൽ `TypedSelect`-ന്റെ ബ്ലോക്കിംഗ് സെലക്ഷൻ ഡെമോ.
@@ -146,7 +149,9 @@ fn main() {
 - `unbounded_block_fifo()`, `unbounded_async_fifo()`: അൻബൗണ്ടഡ് സെഗ്മെന്റഡ് ക്യൂയുടെ ഗ്ലോബൽ ഫൈർസ്റ്റ്-ഇൻ-ഫൈർസ്റ്റ്-ഔട്ട് വേരിയന്റ് (`SegFifo`), ടിക്കറ്റ് നമ്പർ പ്രകാരം എല്ലാ പ്രൊഡ്യൂസറുകളിലും, കൂടെ ഹാൻഡിൾ ത്രെഡ്-ക്രോസ് മൂവിംഗ്-ആഫ്റ്ററും റീസീവൽ ഓർഡർ ഉറപ്പുവരുത്തുന്നു, വില പ്രൊഡ്യൂസർ-പെർ ഒരേ ടിക്കറ്റ്-നമ്പർ റോ. `mpmc` അല്ലെങ്കിൽ `mpsc` രണ്ടും നൽകുന്നു.
 - `bounded_local_async(cap)`, `one_local_async()`, `unbounded_local_async()`: `spsc` അല്ലെങ്കിൽ `mpsc`-ന്റെ സാം-ത്രെഡ് ചാനലുകൾ, `LocalTx` അല്ലെങ്കിൽ `LocalRx` തിരികെ നൽകുന്നു.
 - `mpsc` അല്ലെങ്കിൽ `mpmc`-ന് താഴെ പറയുന്നവ കൂടി ഉണ്ട് `null_block()`, `null_async()`: ക്ലോസ് ബ്രോഡ്കാസ്റ്റ് ചാനൽ, `CloseHandle` അല്ലെങ്കിൽ റീസീവർ എൻഡ് തിരികെ നൽകുന്നു.
-- `build(flavor)` അല്ലെങ്കിൽ `new::<F, S, R>()`: കസ്റ്റം `Flavor`-ൽ നിന്ന് എൻഡ്പോയിന്റുകൾ കോൺസ്ട്രക്റ്റ് ചെയ്യുന്നു.
+- `build(flavor)`, `build_sc(flavor, rx_sc, tx_sc)` ഉം `new::<F, S, R>()` ഉം: കസ്റ്റം `Flavor`-ൽ നിന്ന് എൻഡ്‌പോയിന്റുകൾ നിർമ്മിക്കുന്നു; `build_sc` രണ്ടറ്റത്തിനും വേക്ക് പ്രോട്ടോക്കോൾ ബാർഡ് ചെയ്യുന്നു.
+
+കൺസ്ട്രക്ടർ എൻഡ്‌പോയ്റ്റ് ജോഡി അലിയാസുകൾ മടക്കി നൽകുന്നു: `BlockPair<F>`, `AsyncPair<F>`, `BlockAsyncPair<F>` ഉം `AsyncBlockPair<F>` ഉം; `spsc`-ഉം `mpsc`-ഉം സമാന ത്രെഡിൻ്റെ `LocalPair<F>` ഉം ഉണ്ട്.
 
 `mpsc::unbounded_block()`, `mpsc::unbounded_async()` അല്ലെങ്കിൽ `mpsc::unbounded_local_async()`-ന്റെ `Seg` പ്രൊഡ്യൂസർ ത്രെഡ് അനുസരിച്ച് ലേൻ-സ്പ്ലിറ്റ് ചെയ്ത അൻബൗണ്ടഡ് ക്യൂയാണ്: ഒരേ പ്രൊഡ്യൂസർ ത്രെഡിനുള്ളിൽ സെൻഡ് കർശനമായ ഫൈർസ്റ്റ്-ഇൻ-ഫൈർസ്റ്റ്-ഔട്ട്, വ്യത്യസ്ത പ്രൊഡ്യൂസറുകൾക്കിടയിൽ ഓർഡർ ഗ്യാരണ്ടി ഇല്ല. ലേൻ-സ്പ്ലിറ്റ് ത്രെഡ് അടിസ്ഥാനമാക്കിയാണ്, സെൻഡ് ഹാൻഡിൾ അല്ല, അതുകൊണ്ട് `MTx`, `MAsyncTx` ഹാൻഡിൾ മറ്റൊരു ത്രെഡിലേക്ക് മൂവ് ചെയ്താൽ, ആ ഹാൻഡിളിന്റെ അതിനു മുൻപത്തെ മെസ്സേജുകൾ പുതിയ ത്രെഡിൽ നിന്നുള്ള മെസ്സേജുകൾക്ക് ശേഷം റീസീവ് ചെയ്യപ്പെടാം. ത്രെഡ്-ക്രോസ് മൂവിംഗ്-ആഫ്റ്ററും സിംഗിൾ-ഹാൻഡിൾ ഓർഡർ നിലനിർത്തണം എന്നാൽ, ആ ഹാൻഡിൾ ഒരേ ത്രെഡിൽ ഫിക്സ് ചെയ്ത് സെൻഡ് ചെയ്യുക, അല്ലെങ്കിൽ സ്വയം സിംഗ്ക്രണൈസ്ഡ് സെൻഡ് ചെയ്യുക.
 
@@ -158,13 +163,13 @@ fn main() {
 
 ### ബ്ലോക്കിംഗ് എൻഡ്പോയിന്റുകൾ
 
-`Tx`, `MTx` നൽകുന്നു `try_send`, `send`, `send_timeout`, `send_batch`; `Rx`, `MRx` നൽകുന്നു `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter`.
+`Tx`, `MTx` `try_send`, `send`, `send_timeout`, `send_batch` ഉം `send_batch_vec` ഉം നൽകുന്നു; `Rx`, `MRx` `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter` നൽകുന്നു.
 
 രണ്ട് വശങ്ങളിലും `len`, `cap`, `is_empty`, `is_full`, `is_closed`, `tx_cnt`, `rx_cnt` സ്റ്റേറ്റ് ക്വേരി, `into_async` ഏസിംക്രണസ് എൻഡ്പോയിന്റിലേക്ക് ട്രാൻസ്ഫോം ചെയ്യുന്നു. `MTx`, `MRx`-ന്റെ `downgrade` `WeakTx`, `WeakRx` നൽകുന്നു, വീക്ക് ഹാൻഡിളുകൾ ചാനൽ ലൈഫ്‌സ്പാൻ എക്സറ്റെൻഡ് ചെയ്യുന്നില്ല.
 
 ### ഏസിംക്രണസ് എൻഡ്പോയിന്റുകൾ
 
-`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` നൽകുന്നു `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, കൂടെ `send_with_timer`, `recv_with_timer`. `rt` ഇനബിൾ ചെയ്താൽ കൂടെ `send_timeout`, `recv_timeout`, `bind_ui_wake` അല്ലെങ്കിൽ `register_reclaim`.
+`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch` നൽകുന്നു, കൂടാതെ `send_with_timer`, `recv_with_timer` ഉം. `rt` പ്രാപ്തമാക്കിയാൽ `send_timeout`, `recv_timeout`, `bind_ui_wake` ഉം `register_reclaim` ഉം അധികമായി ഉണ്ട്. `MAsyncTx`, `MAsyncRx`-യുടെ `downgrade` `WeakAsyncTx`, `WeakAsyncRx` നൽകുന്നു; വീക്ക് ഹാൻഡ്‌ലുകൾ ചാനൽ ജീവൻ നീളത്തിനായി നീട്ടില്ല.
 
 `AsyncStream`, `AsyncSink` പോൾ-ക്രോസ് ഫ്യൂച്ചർ സ്റ്റേറ്റ് സേവ് ചെയ്യുന്നു, സെലക്റ്റ് ലൂപ്പിൽ റീപ്ലൈഡ് പൊൾ ചെയ്യാൻ സെൻഡ്/റിസീവ്.
 

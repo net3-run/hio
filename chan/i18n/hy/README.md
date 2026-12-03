@@ -27,6 +27,9 @@ ${ ./bench.md }
 | -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
 | Վերադարձնական կառուցում | Դատարկ հատկանիշներ | Աղբյուրներ, բլոկիող և ասինկրոն ծայրակետեր, ուղղում, սպասող խմբեր, մեկ-գործող աղբյուր և փակման ազգացում                                                          |
 | `rt` | Ոչ Վերադարձնական | Մտնում է [hio_exec](https://docs.rs/hio_exec)-ում: Ավելացնում է ասինկրոն ծայրակետերի `send_timeout`-ը, `recv_timeout`-ը, ինչպես նաև `select_timeout_async`-ը, `recv_timeout_async`-ը, `bind_ui_wake`-ը, `register_reclaim`-ը, `TrimSpare`-ը և UI արթնացման դարպասը |
+| `spin-stats` | Ոչ լքնաբեր | Փոխանցում է `hio_queue/spin-stats` հրամանը, ռոուտերը ըստ թելի գրանցում է բջջի պահանջների անգամները. լքնաբեր անջատված լինելիս հաշվարկի լրացուցիչ բեռը զրո է |
+
+`rt` մոդուլը ինքնին `pub(crate)` է, արտաքին չի բացվում. ակտիվացնելուց հետո միայն crate-ի արմատից է արտահանվում `TrimSpare`-ը, իսկ UI արթնացման դարպասը՝ `ui_wake` մոդուլով և `ChanUiGate`-ով։
 
 Ասինկրոն ծայրակետերը չի ապավինում `rt`-ին: `send`-ը և `recv`-ը ստեղծում են զրո-փաթաթված future, `send_with_timer`-ը և `recv_with_timer`-ը ընդունում են ցանկացած ժամանակացույցային future:
 
@@ -44,9 +47,9 @@ ${ ./bench.md }
 - `src/mpmc.rs`: բազմա-արտադրող-բազմա-ծիմրող կառուցող, ինչպես նաև `Ring`, `One`, `Seg`, `Null` տեսակների անվանումներ:
 - `src/flavor.rs`: `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi` կայուն տեսակների սահմանումներ:
 - `src/shared.rs`: `ChanShared` միջուկ, 128 բայտանոց քեշի շարքով անջատում ցուցակը և շարժված հղումների հաշվիչը:
-- `src/wait.rs`: սպասող գրանցամատյան `WaitReg`, բլոկիող չոթան `BlockNode`, Future-ում ֆիքսվող ասինկրոն չոթան և ներդիրված `SingleWait`:
+- `src/wait/`․ սպասման գրանցամատյան `WaitReg`, արգելված պտտակ `BlockNode`, ապագայում ամրանքելի ասինխրոն պտտակ `WaitNode` և ներգծյալ `SingleWait`։
 - `src/wait_multi.rs`: բազմա-սպասող գրանցամատյան `MultiWait`:
-- `src/select.rs`: `Select`, `SelectMode`, `SelectToken` և `SelectRx`:
+- `src/select/`․ `Select`, `SelectMode`, `SelectToken` և `SelectRx`, ներառյալ ասինխրոն մուտքը և ցամաթի իրականացումը։
 - `src/typed.rs`՝ `Select`-ի նույն տեսակի փաթթը՝ `TypedSelect`-ը և `TypedToken`-ը, տեսակի պարամետրերով կոմպիլացիայի փուլում ամրագրում է ընդունողը։
 - `src/sel_state.rs`: `Select` և `Multiplex` ընդհանուր ատոմական ժամանման բիթմաքարտ և սպասող վիճակ:
 - `src/mux.rs`: ավարտով բաժին-ամբողջացման `Multiplex`, `Mux` և `DEFAULT_WEIGHT`:
@@ -54,7 +57,7 @@ ${ ./bench.md }
 - `src/null.rs`: զրո-բուֆերավոր փակման ազգացման ցուցակ `NullQueue` և `CloseHandle`:
 - `src/wg.rs`: `WaitGroup`, `InlineWaitGroup` և `WaitGuard`:
 - `src/stream.rs`: ժամանակացույցի մարթի օգնականներ և վերօգտագործվող `AsyncStream`, `AsyncSink` զննման վիճակ:
-- `src/rt.rs`: `rt` հատկանիշի տակ `TrimSpare` և ազատ բաժինների վերադարձման դիմիչ:
+- `src/rt.rs`․ `rt` լայնույթի տակ մասնավոր մոդուլ, ապահովում է `TrimSpare`-ը և դատարկ բլոկների վերադարձման հուկը. միայն crate-ի արմատից է արտահանվում `TrimSpare`-ը։
 - `src/ui_wake.rs`: `rt` հատկանիշի տակ մեկ եզրի UI արթնացման դարպաս `ChanUiGate`, վերօգտագործում է [hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs)-ի `SleepGate`-ը:
 - `examples/basic.rs`: բլոկիող ուղղումի և բլոկիոլից ասինկրոն անցման ամբողջական ցուցադրություն:
 - `examples/typed_select.rs`: նույնատիպ աղբյուրների `TypedSelect` բլոկիող ուղղումի ցուցադրություն:
@@ -146,7 +149,9 @@ fn main() {
 - `unbounded_block_fifo()`, `unbounded_async_fifo()`: անսահման բաժին-ցուցակի գլոբալ FIFO տարբերակ (`SegFifo`), տոմսի համարով ապահովում ստացման հաջորդականությունը բոլոր արտադրողների միջև և դեպքի ալիքային տեղափոխումից հետո, արժեքը բազմա-արտադրողների միասնական տոմսի շարքն է: `mpmc`-ն և `mpsc`-ը երկուսն էլ առաջարկում են:
 - `bounded_local_async(cap)`, `one_local_async()`, `unbounded_local_async()`: `spsc` և `mpsc` նույն ալիքի աղբյուրներ, վերադարձնում են `LocalTx` և `LocalRx`:
 - `mpsc` և `mpmc` լրացուցիչ ունեն `null_block()`, `null_async()`: փակման ազգացման աղբյուր, վերադարձնում է `CloseHandle` և ստացող ծայրակետ:
-- `build(flavor)` և `new::<F, S, R>()`: ինքնավալ `Flavor`-ից ծայրակետերի կառուցում:
+- `build(flavor)`, `build_sc(flavor, rx_sc, tx_sc)` և `new::<F, S, R>()`․ անհատականացված `Flavor`-ից էնդպոյնտների կոնստրուկտոր. `build_sc` բաղադրում է երկու ծայրերի արթնացման պրոտոկոլը։
+
+Կոնստրուկտորները վերադարձնում են էնդպոյնտների զույգերի ալիասներ․ `BlockPair<F>`, `AsyncPair<F>`, `BlockAsyncPair<F>` և `AsyncBlockPair<F>`. `spsc`-ը և `mpsc`-ը ունեն նույն թելի `LocalPair<F>`։
 
 `mpsc::unbounded_block()`, `mpsc::unbounded_async()` և `mpsc::unbounded_local_async()` `Seg`-ը արտադրող ալիքերի ըստ անվակային անսահման ցուցակ է: Նույն արտադրող ալիքում ուղարկումը խիստ FIFO է, տարբեր արտադրողների միջև հաջորդականություն ապահովված չէ: Անվակումը հիմնված է ալիքի վրա, ոչ թե ուղարկման դեպքի, ուստի `MTx`, `MAsyncTx` դեպքը մեկ այլ ալիք տեղափոխելուց հետո, այդ դեպքի իր նախորդ զրկերը կարող են ստացվել ուշ, քան նոր ալիքի ուղարկածները: Եթե անհրաժեշտ է ալիքային տեղափոխումից հետո շարունակել պահպանել մեկ դեպքի հաջորդականությունը, ապա պատվիրված է այդ դեպքը մեկ ալիքի հետ կապել ուղարկման համար, կամ սինխրոնացնել ուղարկումները ձեռքով:
 
@@ -158,13 +163,13 @@ fn main() {
 
 ### Բլոկիող ծայրակետեր
 
-`Tx`, `MTx` առաջարկում են `try_send`, `send`, `send_timeout`, `send_batch`: `Rx`, `MRx` առաջարկում են `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter`:
+`Tx`, `MTx` ապահովում են `try_send`, `send`, `send_timeout`, `send_batch` և `send_batch_vec`. `Rx`, `MRx` ապահովում են `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter`։
 
 Երկու ծայրակետերն ունեն `len`, `cap`, `is_empty`, `is_full`, `is_closed`, `tx_cnt`, `rx_cnt` վիճակի հարցումներ, `into_async`-ը անցնում է ասինկրոն ծայրակետ: `MTx`, `MRx` `downgrade`-ը ստանում են `WeakTx`, `WeakRx`, թույլ դեպքերը չեն շարունակում աղբյուրի կյանքը:
 
 ### Ասինկրոն ծայրակետեր
 
-`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` առաջարկում են `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, ինչպես նաև `send_with_timer`, `recv_with_timer`: `rt`-ի ակտիվացումից հետո լրացուցիչ ունեն `send_timeout`, `recv_timeout`, `bind_ui_wake` և `register_reclaim`:
+`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` ապահովում են `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, ինչպես նաև `send_with_timer`, `recv_with_timer`։ Ակտիվացնելով `rt`-ը, կան նաև `send_timeout`, `recv_timeout`, `bind_ui_wake` և `register_reclaim`։ `MAsyncTx`-ի և `MAsyncRx`-ի `downgrade`-ը տալիս է `WeakAsyncTx` և `WeakAsyncRx`. թուլ խցիկները չեն երկարացնում անցման կյանքը։
 
 `AsyncStream`, `AsyncSink` պահում են զննումների միջև future-ի վիճակը, select ցիկլի համար կրկնվող զննում-ուղարկում-ստացում:
 

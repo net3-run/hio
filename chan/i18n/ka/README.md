@@ -27,6 +27,9 @@ ${ ./bench.md }
 | -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
 | ნაგულისხმევი build | ცარიელი ფუნქცია | არხი, ბლოკირებადი და ასინქრონული ბოლო წერტილები, მარშრუტირება, მოლოდინის ჯგუფი, ერთჯერადი არხი და დახურვის ხმაურობა                                                          |
 | `rt`     | ნაგულისხმევი არა | [hio_exec](https://docs.rs/hio_exec)-ის შემტყობინება; ასინქრონული ბოლო წერტილის `send_timeout`, `recv_timeout`, ასევე `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` და UI გამოღვიძების კარები |
+| `spin-stats` | არ არის ნაგულისხმევი | ატარებს `hio_queue/spin-stats`-ს; router-ი thread-ის მიხედვით ატენიანებს სლოტების გამოკვლივის რაოდენობას; დეფოლტულად გამორთულია, ჩარჩენის ხარჯი ნულია |
+
+`rt` მოდული თავად `pub(crate)`-ია და გარს არ ღია; გააქტიურების შემდეგ მხოლოდ crate root-ის მეშვეობით ექსპორტდება `TrimSpare`, UI-ის გამოღვიძების gate `ui_wake` მოდულისა და `ChanUiGate`-ის მეშვეობით ექსპორტდება.
 
 ასინქრონული ბოლო წერტილი `rt`-ზე არ არის დამოკიდებული: `send`, `recv` zero-boxing future-ს ქმნის, `send_with_timer`, `recv_with_timer` ნებისმიერ ტაიმერის future-ს იღებს.
 
@@ -44,9 +47,9 @@ ${ ./bench.md }
 - `src/mpmc.rs`: multi-producer multi-consumer კონსტრუქტორები, ასევე `Ring`, `One`, `Seg`, `Null` სახეობის ალიასები.
 - `src/flavor.rs`: `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi` სტატიკური სახეობის განმარტებები.
 - `src/shared.rs`: `ChanShared` ბირთვი, 128-ბაითიანი cache line-ით იზოლირებული რიგი და ცივი reference counting.
-- `src/wait.rs`: მოლოდინის რეესტრი `WaitReg`, ბლოკირებადი კვები `BlockNode`, future-ში ფიქსირებადი ასინქრონული კვები და ინლაინი `SingleWait`.
+- `src/wait/`: await registry `WaitReg`, blocking node `BlockNode`, async node `WaitNode` (რომელიც future-ში შეიძლება გაფიქსირდეს) და inline `SingleWait`.
 - `src/wait_multi.rs`: მრავალმოლოდინის რეესტრი `MultiWait`.
-- `src/select.rs`: `Select`, `SelectMode`, `SelectToken` და `SelectRx`.
+- `src/select/`: `Select`, `SelectMode`, `SelectToken` და `SelectRx`, async entry point-ით და slot-ის implementation-ით.
 - `src/typed.rs`: `Select`-ის ტიპობრივი ქუსლი `TypedSelect` და `TypedToken`, ტიპის პარამეტრით კომპილაციის დროს განსაზღვრავს მიღების მხარეს.
 - `src/sel_state.rs`: `Select`-ისა და `Multiplex`-ის საერთო lock-free მისვლის ბიტური რუკა და მოლოდინის მდგომარეობა.
 - `src/mux.rs`: წონის მიხედვით batch drain-ის `Multiplex`, `Mux` და `DEFAULT_WEIGHT`.
@@ -54,7 +57,7 @@ ${ ./bench.md }
 - `src/null.rs`: zero-buffer დახურვის broadcast რიგი `NullQueue` და `CloseHandle`.
 - `src/wg.rs`: `WaitGroup`, `InlineWaitGroup` და `WaitGuard`.
 - `src/stream.rs`: ტაიმერის race დახმარებები და ხელახლა გამოყენებადი `AsyncStream`, `AsyncSink` პოლინგის მდგომარეობა.
-- `src/rt.rs`: `rt` ფუნქციის ქვეშ `TrimSpare` და ცარიელი ბლოკების გამოთავისუფლების hook-ები.
+- `src/rt.rs`: `rt` feature-ის ქვეშ private მოდული, რომელიც მოწოდებს `TrimSpare`-ს და idle-block reclaim hook-ს; მხოლოდ crate root-ის მეშვეობით ექსპორტდება `TrimSpare`.
 - `src/ui_wake.rs`: `rt` ფუნქციის ქვეშ ერთი გვერდის UI გამოღვიძების კარები `ChanUiGate`, ხელახლა იყენებს [hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs)-ის `SleepGate`-ს.
 - `examples/basic.rs`: ბლოკირებული მარშრუტირებისა და ბლოკირებიდან async-ზე გადასვლის სრული დემო.
 - `examples/typed_select.rs`: ერთსი არხის `TypedSelect` ბლოკირებული მარშრუტირების დემო.
@@ -146,7 +149,9 @@ fn main() {
 - `unbounded_block_fifo()`, `unbounded_async_fifo()`: unbounded სეგმენტირებული რიგის globaL FIFO ვარიანტი (`SegFifo`), ticket ნომრით გარანტი, რომ ყველა მწარმოებელს შორის, ასევე handle-ის thread-ზე გადატანის შემდეგაც, მიღების თანმიმდევრობა ინახება; საფასოა მრავალი მწარმოებლის ერთი ticket cache line-ის გაზიარება. `mpmc` და `mpsc` ორივე მისდის.
 - `bounded_local_async(cap)`, `one_local_async()`, `unbounded_local_async()`: `spsc` და `mpsc` same-thread არხები, `LocalTx` და `LocalRx` ბრუნვს.
 - `mpsc` და `mpmc` ამოწმებული აქვთ `null_block()`, `null_async()`: დახურვის broadcast არხი, `CloseHandle` და მიღების ბოლო წერტილი ბრუნვს.
-- `build(flavor)` და `new::<F, S, R>()`: კუსტომი `Flavor`-დან endpoint-ების კონსტრუქცია.
+- `build(flavor)`, `build_sc(flavor, rx_sc, tx_sc)` და `new::<F, S, R>()`: endpoint-ის construction custom `Flavor`-დან; `build_sc` ახვედებს ორივე endpoint-ის wake protocol-ს.
+
+constructor-ები devorts endpoint pair-ის alias-ებს: `BlockPair<F>`, `AsyncPair<F>`, `BlockAsyncPair<F>` და `AsyncBlockPair<F>`; `spsc`-სა და `mpsc`-ს აქვთ additional same-thread `LocalPair<F>`.
 
 `mpsc::unbounded_block()`, `mpsc::unbounded_async()` და `mpsc::unbounded_local_async()`-ის `Seg` thread-split unbounded რიგია: იმავე მწარმოებლის thread-ში გაგზავნა სტრიქტიული FIFO-აა, სხვადასხვა მწარმოებელს შორის თანმიმდევრობის გარანტია არ არის. split-ი thread-ზეა დაფუძნებული და არა გაგზავნის handle-ზე, ამიტომ `MTx`, `MAsyncTx` handle-ის სხვა thread-ზე გადატანის შემდეგ, ამ handle-ის ადრინდელი შეტყობინებები შეიძლება ახალი thread-ის შეტყობინებების შემდეგ მიიღოს. single-handle cross-thread order-ის საჭიროებისას, ამ handle-ს ერთ thread-ზე გაგზავნაზე დაიჯვარეთ, ან საკუთარი გაგზავნის სინქრონიზაცია გააკეთეთ.
 
@@ -158,13 +163,13 @@ globaL თანმიმდევრობის საჭიროების
 
 ### ბლოკირებული ბოლო წერტილები
 
-`Tx`, `MTx` გულისხმობს `try_send`, `send`, `send_timeout`, `send_batch`; `Rx`, `MRx` გულისხმობს `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter`.
+`Tx`, `MTx` მოწოდებს `try_send`, `send`, `send_timeout`, `send_batch` და `send_batch_vec`; `Rx`, `MRx` მოწოდებს `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter`.
 
 ორივე მხარეს აქვს `len`, `cap`, `is_empty`, `is_full`, `is_closed`, `tx_cnt`, `rx_cnt` სტატუსის ცვლადები, `into_async` async endpoint-ად გარდაქმნის. `MTx`, `MRx`-ის `downgrade` `WeakTx`, `WeakRx`-ს ბრუნვს, weak handle არხის ხანგრძლივობას არ აგრძელებს.
 
 ### ასინქრონული ბოლო წერტილები
 
-`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` გულისხმობს `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, ასევე `send_with_timer`, `recv_with_timer`. `rt`-ის ჩართვის შემდეგ დამატებით `send_timeout`, `recv_timeout`, `bind_ui_wake` და `register_reclaim`.
+`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` მოწოდებს `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, ამასთანავე `send_with_timer` და `recv_with_timer`. `rt`-ის გააქტიურების შემდეგ ზემოთ ჩამოთვლილს ჰყავს აგრეთვე `send_timeout`, `recv_timeout`, `bind_ui_wake` და `register_reclaim`. `MAsyncTx`-ისა და `MAsyncRx`-ის `downgrade` იღებს `WeakAsyncTx` და `WeakAsyncRx`; weak handle არ აგრძელებს channel-ის lifetime-ს.
 
 `AsyncStream`, `AsyncSink` პოლინგს შორის future-ის მდგომარეობას ინახავს, select ციკლისთვის რეგულარული პოლინგის მიღება/გაგზავნისთვის.
 

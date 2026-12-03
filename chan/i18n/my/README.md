@@ -27,6 +27,9 @@ ${ ./bench.md }
 | -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
 | Default build | Empty feature | Channel များ၊blocking နှင့် async endpoint များ၊select၊wait group များ၊one-shot channel နှင့် close broadcast                                                          |
 | `rt`     | Non-default | [hio_exec](https://docs.rs/hio_exec) ကို ထည့်သွင်းသည်။Async endpoint အတွက် `send_timeout`၊`recv_timeout` တို့နှင့် `select_timeout_async`၊`recv_timeout_async`၊`bind_ui_wake`၊`register_reclaim`၊`TrimSpare` နှင့် UI wake gate တို့ကို ပိုမို ထည့်သွင်းသည် |
+| `spin-stats` | နှစ်သက်စွဲမဟုတ် | `hio_queue/spin-stats` သို့ ပွတ်တင်ပို့သည်၊ router သည် thread အလိုက် slot probe ကိန်းဂဏန်း မှတ်တမ်းတင်သည်; နှစ်သက်စွဲ ပိတ်ထားသည့်အခါ count overhead သည် သုညဖြစ်သည် |
+
+`rt` module မှာ `pub(crate)` ဖြစ်ပြီး ပြင်ပသို့ မဖော်ပြပါ။ အသုံးပြုလုပ်ပြီးသည့်အခါ crate root အားဖြင့် `TrimSpare` ဟောင်းသီးသန့် export လုပ်ပြီး၊ UI wake gate ကို `ui_wake` module နှင့် `ChanUiGate` မှ export လုပ်သည်။
 
 Async endpoint များသည် `rt` ကို မမူတည်ပါ: `send`၊`recv` များသည် zero-boxed future များကို ထုတ်လုပ်ပြီး၊`send_with_timer`၊`recv_with_timer` များသည် timing future မည်သည့်မျိုးမဆိုကို accept လုပ်သည်။
 
@@ -44,9 +47,9 @@ Async endpoint များသည် `rt` ကို မမူတည်ပါ: `s
 - `src/mpmc.rs`: multi-producer multi-constructor၊နှင့် `Ring`၊`One`၊`Seg`၊`Null` kind alias များ။
 - `src/flavor.rs`: `Flavor`၊`FlavorMp`၊`FlavorMc`၊`FlavorSelect`၊`Single`၊`Multi` static kind definition များ။
 - `src/shared.rs`: `ChanShared` kernel၊128-byte cache line ဖြင့် queue နှင့် cold reference count ကို isolate လုပ်ထားသည်။
-- `src/wait.rs`: wait registry `WaitReg`၊blocking node `BlockNode`၊future တွင် pin နိုင်သော async node နှင့် inline `SingleWait`။
+- `src/wait/`: wait registry `WaitReg`, blocking node `BlockNode`, future တွင် fixed လုပ်နိုင်သည့် async node `WaitNode` နှင့် inline `SingleWait`။
 - `src/wait_multi.rs`: multi-waiter registry `MultiWait`။
-- `src/select.rs`: `Select`၊`SelectMode`၊`SelectToken` နှင့် `SelectRx`။
+- `src/select/`: `Select`၊ `SelectMode`၊ `SelectToken` နှင့် `SelectRx`၊ async entry နှင့် slot implementation ပါဝင်သည်။
 - `src/typed.rs` တွင် `Select` ၏ တစ်သားတည်း type shell ဖြစ်သော `TypedSelect` နှင့် `TypedToken` များရှိပြီး၊ type parameter များဖြင့် compile-time တွင် receiver ကို အတိအကျသတ်မှတ်သည်။
 - `src/sel_state.rs`: `Select` နှင့် `Multiplex` ၏ shared lock-free arrival bitmap နှင့် wait state။
 - `src/mux.rs`: weighted batch drain `Multiplex`၊`Mux` နှင့် `DEFAULT_WEIGHT`။
@@ -54,7 +57,7 @@ Async endpoint များသည် `rt` ကို မမူတည်ပါ: `s
 - `src/null.rs`: zero-buffer close broadcast queue `NullQueue` နှင့် `CloseHandle`။
 - `src/wg.rs`: `WaitGroup`၊`InlineWaitGroup` နှင့် `WaitGuard`။
 - `src/stream.rs`: timing race helper နှင့် reusable `AsyncStream`၊`AsyncSink` polling state။
-- `src/rt.rs`: `rt` feature အောက်ရှိ `TrimSpare` နှင့် idle-block reclaim hook။
+- `src/rt.rs`: `rt` feature အောက် private module၊ `TrimSpare` နှင့် idle block reclaim hook ပေးသည်၊ crate root မှ `TrimSpare` ဟောင်းသီးသန့် export ပြီး။
 - `src/ui_wake.rs`: `rt` feature အောက်ရှိ single-edge UI wake gate `ChanUiGate`၊[hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs) ၏ `SleepGate` ကို reuse လုပ်သည်။
 - `examples/basic.rs`: blocking select နှင့် blocking-to-async ၏ complete demo။
 - `examples/typed_select.rs`: homogeneous channel `TypedSelect` ၏ blocking select demo။
@@ -146,7 +149,9 @@ Demo output သည် line ၂ တန်း ထုတ်သည်: `blocking sel
 - `unbounded_block_fifo()`၊`unbounded_async_fifo()`: unbounded segmented queue ၏ global FIFO variant (`SegFifo`)၊ticket number ဖြင့် producer အားလုံး နှင့် thread handle move ဖြစ်ပြီးနောက် reception order ကို အာမခံသည်။Producer များစုံအတွက် ticket line တစ်ခုတည်းကို share လုပ်ရသည့် ကုန်စရိတ်ဖြင့်။`mpmc` နှင့် `mpsc` နှစ်ခုစလုံးတွင် ရရှိနိုင်သည်။
 - `bounded_local_async(cap)`၊`one_local_async()`၊`unbounded_local_async()`: `spsc` နှင့် `mpsc` ၏ same-thread channel များ၊`LocalTx` နှင့် `LocalRx` ကို return လုပ်သည်။
 - `mpsc` နှင့် `mpmc` တွင် `null_block()`၊`null_async()` တို့လည်း ရှိသည်: close broadcast channel များ၊`CloseHandle` နှင့် receiver ကို return လုပ်သည်။
-- `build(flavor)` နှင့် `new::<F, S, R>()`: custom `Flavor` မှ endpoint များကို construct လုပ်သည်။
+- `build(flavor)`၊ `build_sc(flavor, rx_sc, tx_sc)` နှင့် `new::<F, S, R>()`: custom `Flavor` မှ endpoint တည်ဆောက်သည်; `build_sc` သည် နှစ်ဖက် wakeup protocol ကို သတ်မှတ်လိုက်သည်။
+
+constructor သည် endpoint pair alias များ return လုပ်သည်: `BlockPair<F>`၊ `AsyncPair<F>`၊ `BlockAsyncPair<F>` နှင့် `AsyncBlockPair<F>`; `spsc` နှင့် `mpsc` တွင် ထပ်တူ thread `LocalPair<F>` ရှိသည်။
 
 `mpsc::unbounded_block()`၊`mpsc::unbounded_async()` နှင့် `mpsc::unbounded_local_async()` တွင် `Seg` သည် producer thread အလိုက် shard လုပ်ထားသော unbounded queue ဖြစ်သည်: same producer thread အတွင်း send များသည် strict FIFO ဖြစ်ပြီး၊producer မတူညီကြကုန်လျှင် order guarantee မရှိ။Sharding သည် thread အလိုက်ဖြစ်ပြီး sender handle အလိုက်မဟုတ်သဖြင့်၊`MTx`၊`MAsyncTx` handle တစ်ခုကို thread ဂဲသို့ move လုပ်ပါက၊ထို handle ၏ prior messages များသည် thread အသစ်မှ ပေးပို့သော messages များထက် နောက်မှ ရရှိနိုင်သည်။Cross-thread move ဖြစ်ပြီးနောက် single-handle order ကို ထိန်းသိမ်းလိုပါက ထို handle ကို thread တစ်ခုတည်းတွင် fixed ထား၍ send လုပ်ပါ သို့မဟုတ် send များကို အตัวเอง sync လုပ်ပါ။
 
@@ -158,13 +163,13 @@ Default `Seg` နှစ်ခုလုံးတွင် ၁၆ lane မျာ�
 
 ### Blocking Endpoints
 
-`Tx`၊`MTx` များတွင် `try_send`၊`send`၊`send_timeout`၊`send_batch` ရှိပြီး၊`Rx`၊`MRx` များတွင် `try_recv`၊`recv`၊`recv_timeout`၊`recv_batch`၊`try_iter`၊`iter` ရှိသည်။
+`Tx`၊ `MTx` မှာ `try_send`၊ `send`၊ `send_timeout`၊ `send_batch` နှင့် `send_batch_vec` ပေးသည်; `Rx`၊ `MRx` မှာ `try_recv`၊ `recv`၊ `recv_timeout`၊ `recv_batch`၊ `try_iter`၊ `iter` ပေးသည်။
 
 နှစ်ဖက်လုံးတွင် `len`၊`cap`၊`is_empty`၊`is_full`၊`is_closed`၊`tx_cnt`၊`rx_cnt` status query များရှိပြီး၊`into_async` ဖြင့် async endpoint သို့ convert လုပ်နိုင်သည်။`MTx`၊`MRx` တွင် `downgrade` လုပ်၍ `WeakTx`၊`WeakRx` ကို ရရှိပြီး၊weak handle များသည် channel lifetime ကို မကြာစေပါ။
 
 ### Async Endpoints
 
-`AsyncTx`၊`MAsyncTx`၊`AsyncRx`၊`MAsyncRx` များတွင် `try_send`၊`send`၊`try_recv`၊`recv`၊`try_send_batch`၊`try_recv_batch` နှင့် `send_with_timer`၊`recv_with_timer` ရှိသည်။`rt` ကို enable လုပ်ပါက `send_timeout`၊`recv_timeout`၊`bind_ui_wake` နှင့် `register_reclaim` တို့လည်း ရှိသည်။
+`AsyncTx`၊ `MAsyncTx`၊ `AsyncRx`၊ `MAsyncRx` မှာ `try_send`၊ `send`၊ `try_recv`၊ `recv`၊ `try_send_batch`၊ `try_recv_batch` နှင့် `send_with_timer`၊ `recv_with_timer` ပေးသည်။ `rt` အသုံးပြုပြီးနောက် `send_timeout`၊ `recv_timeout`၊ `bind_ui_wake` နှင့် `register_reclaim` အပေါ်မကြာမီ ရှိသည်။ `MAsyncTx`၊ `MAsyncRx` ၏ `downgrade` မှ `WeakAsyncTx`၊ `WeakAsyncRx` ရသည်၊ weak handle သည် channel lifetime ကို မတိုးစေပါ။
 
 `AsyncStream`၊`AsyncSink` များသည် cross-poll future state ကို store လုပ်ပြီး၊select loop တွင် send/recv polling ကို ပြန်ပြန်လုပ်ရန် အသုံးပြုသည်။
 

@@ -27,6 +27,9 @@ ${ ./bench.md }
 | -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
 | ڈیفالٹ بلڈ | خالی فیچر | چینلز، بلاکنگ اور ایسنکرونیس اینڈ پوائنٹس، روٹنگ، ویٹ گروپس، ون شوٹ چینلز اور کلوزنگ برڈکاسٹ                                                          |
 | `rt`     | غیر ڈیفالٹ | [hio_exec](https://docs.rs/hio_exec) شامل کیا جاتا ہے؛ ایسنکرونیس اینڈ پوائنٹس میں `send_timeout`、`recv_timeout`،اور `select_timeout_async`、`recv_timeout_async`、`bind_ui_wake`、`register_reclaim`、`TrimSpare` اور UI ویکنگ گیٹ شامل ہوتے ہیں |
+| `spin-stats` | غیر ڈیفالٹ | `hio_queue/spin-stats` آگے بھیجتا ہے، راؤٹر تھریڈ کے مطابق سلوٹ پروب کائونٹ ریکارڈ کرتا ہے؛ ڈیفالٹ طور پر بند ہونے پر کائونٹنگ اوورہیڈ صفر ہوتا ہے |
+
+`rt` ماڈیول خود `pub(crate)` ہے، بیرونی طور پر ظاہر نہیں ہوتا؛ فعال کرنے کے بعد صرف crate جڑ سے `TrimSpare` ایکسپورٹ ہوتا ہے، UI ویکنگ گیٹ `ui_wake` ماڈیول اور `ChanUiGate` کے ذریعے ایکسپورٹ ہوتا ہے۔
 
 ایسنکرونیس اینڈ پوائنٹس `rt` پر انحصار نہیں کرتے: `send`、`recv` زیرو بکسنگ فیوچر جنریٹ کرتے ہیں،`send_with_timer`、`recv_with_timer` کسی بھی ٹائمر فیوچر کو قبول کرتے ہیں۔
 
@@ -44,9 +47,9 @@ ${ ./bench.md }
 - `src/mpmc.rs`: ملٹی پروڈیوسر ملٹی کنزیومر کنسٹرکٹر،اور `Ring`、`One`、`Seg`、`Null` فلیور ایلیاس۔
 - `src/flavor.rs`: `Flavor`、`FlavorMp`、`FlavorMc`、`FlavorSelect`、`Single`、`Multi` اسٹیٹک فلیور ڈیفنیشنز۔
 - `src/shared.rs`: `ChanShared` کور، 128 بائٹ کیش لائن سے کویو اور کلڈ رفرنس کائونٹ کی علیحدگی۔
-- `src/wait.rs`: ویٹنگ رجسٹریشن `WaitReg`、بلاکنگ نَڈ `BlockNode`、فیوچر میں فکس کرنے کے قابل ایسنکرونیس نَڈ اور ان لائن `SingleWait`۔
+- `src/wait/`: واٹنگ رجسٹری `WaitReg`، بلاکنگ نوڈ `BlockNode`، مستقبل میں قفل کیے جا سکنے والا ایسینک نوڈ `WaitNode` اور ان لائن `SingleWait`۔
 - `src/wait_multi.rs`: ملٹی ویٹر رجسٹریشن `MultiWait`۔
-- `src/select.rs`: `Select`、`SelectMode`、`SelectToken` اور `SelectRx`۔
+- `src/select/`: `Select`، `SelectMode`، `SelectToken` اور `SelectRx`، جن میں ایسینک انٹری اور سلوٹ امپلیمنٹیشن شامل ہیں۔
 - `src/typed.rs` میں: `Select` کا یکساں قسم کا ٹائپ شیل `TypedSelect` اور `TypedToken`، ٹائپ پیرامیٹرز کے ذریعے کمپائل ٹائم پر ریسیور کو مقرر کیا جاتا ہے۔
 - `src/sel_state.rs`: `Select` اور `Multiplex` میں شیئرڈ لاک فری ایراول بیت میپ اور ویٹنگ اسٹیٹ۔
 - `src/mux.rs`: ویٹڈ بیلک ڈریئنیگ کا `Multiplex`、`Mux` اور `DEFAULT_WEIGHT`۔
@@ -54,7 +57,7 @@ ${ ./bench.md }
 - `src/null.rs`: زیرو بفر کلوزنگ برڈکاسٹ کویو `NullQueue` اور `CloseHandle`۔
 - `src/wg.rs`: `WaitGroup`、`InlineWaitGroup` اور `WaitGuard`۔
 - `src/stream.rs`: ٹائمر ریسی کی مدد اور دوبارہ استعمال ہونے والے `AsyncStream`、`AsyncSink` پولنگ اسٹیٹ۔
-- `src/rt.rs`: `rt` فیچر کے تحت `TrimSpare` اور سلی بلاک ریکلائم ہُک۔
+- `src/rt.rs`: `rt` فیچر کے تحت پرائیویٹ ماڈیول، جو `TrimSpare` اور آئڈل بلاک ری کولم ہک فراہم کرتا ہے، صرف crate جڑ سے `TrimSpare` ایکسپورٹ ہوتا ہے۔
 - `src/ui_wake.rs`: `rt` فیچر کے تحت سنگل ایج UI ویکنگ گیٹ `ChanUiGate`، [hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs) کا `SleepGate` دباور استعمال کرتا ہے۔
 - `examples/basic.rs`: بلاکنگ روٹنگ اور بلاکنگ سے ایسنکرونیس کنورژن کا مکمل ڈیمو۔
 - `examples/typed_select.rs`: ایک ہی ٹائپ چینلز `TypedSelect` کا بلاکنگ روٹنگ ڈیمو۔
@@ -146,7 +149,9 @@ fn main() {
 - `unbounded_block_fifo()`、`unbounded_async_fifo()`: یون باؤنڈڈ سگمینٹڈ کویو کا گلوبل افرسٹ ان فارسٹ اؤٹ ویریئنٹ (`SegFifo`)،ٹکٹ نمبر کے ذریعے تمام پروڈیوسرز کے درمیان اور ہینڈل کراس تھریڈ منتقلی کے بعد بھی ریسیو ترتیب کی ضمانت،لاگت یہ کہ ملٹی پروڈیوسر ایک ہی ٹکٹ نمبر لائن شیئر کرتے ہیں۔`mpmc` اور `mpsc` دونوں میں دستیاب۔
 - `bounded_local_async(cap)`、`one_local_async()`、`unbounded_local_async()`: `spsc` اور `mpsc` کے سیمل تھریڈ چینلز،`LocalTx` اور `LocalRx` واپس کرتے ہیں۔
 - `mpsc` اور `mpmc` میں اضافی طور پر `null_block()`、`null_async()`: کلوزنگ برڈکاسٹ چینل،`CloseHandle` اور ریسیور واپس کرتا ہے۔
-- `build(flavor)` اور `new::<F, S, R>()`: کسٹم `Flavor` سے اینڈ پوائنٹس کی تعمیر۔
+- `build(flavor)`، `build_sc(flavor, rx_sc, tx_sc)` اور `new::<F, S, R>()`: کسٹم `Flavor` سے اینڈ پوائنٹ بنانا؛ `build_sc` دونوں سروں کا ویکنگ پروٹوکول لازمی بناتا ہے۔
+
+کنسٹرکٹر اینڈ پوائنٹ جوڑے کے علی اسمس لوٹاتا ہے: `BlockPair<F>`، `AsyncPair<F>`، `BlockAsyncPair<F>` اور `AsyncBlockPair<F>`؛ `spsc` اور `mpsc` میں اسی تھریڈ کا `LocalPair<F>` بھی موجود ہے۔
 
 `mpsc::unbounded_block()`、`mpsc::unbounded_async()` اور `mpsc::unbounded_local_async()` کا `Seg` پروڈیوسر تھریڈ کے لحاظ سے ڈویڈ شدہ یون باؤنڈڈ کویو ہے: ایک ہی پروڈیوسر تھریڈ کے اندر سینڈنگ سختی سے افرسٹ ان فارسٹ اؤٹ ہوتی ہے،مختلف پروڈیوسرز کے درمیان کوئی ترتیب کی ضمانت نہیں۔ڈوئڈنگ تھریڈ کے بجائے سینڈنگ ہینڈل پر مبنی نہیں ہوتی،اس لیے ایک `MTx`、`MAsyncTx` ہینڈل کو دوسرے تھریڈ میں منتقل کرنے کے بعد،اس ہینڈل کے پہلے کے پیغامات نئے تھریڈ کے پیغامات سے بعد میں موصول ہو سکتے ہیں۔کراس تھریڈ منتقلی کے بعد بھی سنگل ہینڈل ترتیب برقرار رکھنی ہو تو اس ہینڈل کو ایک تھریڈ پر فکس کریں یا خود سنکرنائزڈ سینڈنگ کریں۔
 
@@ -158,13 +163,13 @@ fn main() {
 
 ### بلاکنگ اینڈ پوائنٹس
 
-`Tx`、`MTx` میں `try_send`、`send`、`send_timeout`、`send_batch` دستیاب ہیں؛`Rx`、`MRx` میں `try_recv`、`recv`、`recv_timeout`、`recv_batch`、`try_iter`、`iter` دستیاب ہیں۔
+`Tx`، `MTx` میں `try_send`، `send`، `send_timeout`، `send_batch` اور `send_batch_vec` فراہم ہیں؛ `Rx`، `MRx` میں `try_recv`، `recv`، `recv_timeout`، `recv_batch`، `try_iter`، `iter` فراہم ہیں۔
 
 دونوں سروں پر `len`、`cap`、`is_empty`、`is_full`、`is_closed`、`tx_cnt`、`rx_cnt` کیویری اسٹیٹس دستیاب ہیں،`into_async` ایسنکرونیس اینڈ پوائنٹ میں تبدیلی کرتا ہے۔`MTx`、`MRx` کا `downgrade` `WeakTx`、`WeakRx` دیتا ہے،ورک ہینڈل چینل کی زندگی نہیں بڑھاتے۔
 
 ### ایسنکرونیس اینڈ پوائنٹس
 
-`AsyncTx`、`MAsyncTx`、`AsyncRx`、`MAsyncRx` میں `try_send`、`send`、`try_recv`、`recv`、`try_send_batch`、`try_recv_batch` اور `send_with_timer`、`recv_with_timer` دستیاب ہیں۔`rt` آن کرنے پر اضافی طور پر `send_timeout`、`recv_timeout`、`bind_ui_wake` اور `register_reclaim` دستیاب ہیں۔
+`AsyncTx`، `MAsyncTx`، `AsyncRx`، `MAsyncRx` میں `try_send`، `send`، `try_recv`، `recv`، `try_send_batch`، `try_recv_batch` اور `send_with_timer`، `recv_with_timer` فراہم ہیں۔ `rt` فعال کرنے کے بعد `send_timeout`، `recv_timeout`، `bind_ui_wake` اور `register_reclaim` بھی دستیاب ہیں۔ `MAsyncTx`، `MAsyncRx` کا `downgrade` `WeakAsyncTx`، `WeakAsyncRx` دیتا ہے، ضعیف ہینڈل چینل کی زندگی نہیں بڑھاتا۔
 
 `AsyncStream`、`AsyncSink` کراس پولنگ فیوچر اسٹیٹ محفوظ رکھتے ہیں،سلیکٹ لوپ میں بار بار پولنگ سینڈ/ریسیو کے لیے۔
 

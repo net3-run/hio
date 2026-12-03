@@ -372,7 +372,6 @@ impl DriverInner {
   /// own, so the handle cannot yield the descriptor while either is live. The
   /// check and the removal happen under one borrow, which lets a caller reject
   /// the detach before touching any handle field.
-  #[cfg(feature = "idle-poll")]
   #[inline]
   pub(crate) fn take_detachable_fd(&mut self, slot: u32) -> Option<OwnedFd> {
     let entry = self.fd_slab.get(slot)?;

@@ -335,8 +335,11 @@ empty value သည် `ALIGN_4K` address ၌သော dangling pointer ကို
 
 `LocalBuf` နှင့် `LocalBufMut` သည် core တစ်ခုတည်းကိုပဲ သက်ဆိုင်ပြီး၊ reference count ကို `Cell<u32>` မှာ ထားကာ၊ type ကို `Send` နှင့် `Sync` နှစ်ခုလုံးမဟုတ်ကြောင်း သွေ့ကြားထားသည်။
 
-`LocalBuf` သည် storage ပုံစံ (၃) မျိုးရှိသည် - byte ၂၃ (`INLINE_CAP`) မှမလွန်သော payload ကို value ထဲတွင် တွဲဖက်ထိန်းသိမ်းသည်; static payload သည် `&'static [u8]` ကို borrow လုပ်သည်; ပိုမိုကြီးသော payload များကို shared block ထဲသို့ ထည့်သည်။ Shared block တွင် header (၂) မျိုးရှိသည် - ordinary block သည် byte ၁၆ ရှိ `RcShared` နှင့် payload ကို allocation တစ်ခုတည်းတွင် တွဲဖက်ထည့်သွင်းပြီး၊ detached header `DetachedShared` သည် သီးခြား allocation ပြုလုပ်ကာ exact size ရှိသော raw block သို့ ညွှန်ညှိသည်။ `LocalBuf` သာ `Clone` ကို implement လုပ်သည် - inline payload ကို byte-by-byte copy လုပ်သည်၊ static payload သည် share လုပ်သည်၊ shared block တွင် ref count increment လုပ်သည်။
+`LocalBuf` တွင် သိမ်းဆည်းနည်း ၃ မျိုးရှိသည်- `INLINE_CAP` (ဘိုင် ၂၃) မကျော်လွန်သော payload များကို တန်ဖိုးအတွင်း ထားရှိသည်၊ static payload များကို `&'static [u8]` မှ loan ယူသည်၊ ပိုကြီးသော payload များကို shared block တွင်းသို့ ထည့်သိမ်းသည်။ Shared block တွင် header ၂ မျိုးရှိသည်- ပုံမှန် block သည် ဘိုင် ၁၆ ရှိသော `RcShared` နှင့် payload ကို allocation တစ်ခုတည်းတွင် ထားရှိသည်၊ သီးသန့် header `DetachedShared` သည် အခြား allocation တစ်ခုတွင် ထားရှိပြီး အတိအကျအရွယ်ရှိသော raw block တစ်ခုသို့ ညွှန်ပြသည်။ `LocalBuf` သာ `Clone` ကို implement လုပ်သည်- inline payload များကို ဘိုင်အလိုက် ပွက်လိုက်သည်၊ static payload များကို shared လုပ်သည်၊ shared block များ၏ ref count ကို ၁ ဖင့် တင်သည်။
 
+`LocalBuf` သည် `Deref<Target = [u8]>` နှင့် `AsRef<[u8]>` ကို implement လုပ်ပြီး၊ `LocalBufMut` သည် ထပ်မံ `DerefMut` နှင့် `AsMut<[u8]>` ကို implement လုပ်သည်။
+
+- `INLINE_CAP`- inline payload အများဆုံး၊ ကိန်းသေ ၂၃။
 - `new` / `from_static` - empty value သည် allocate မလုပ်၊ static payload သည် copy မလုပ်။
 - `copy_from_slice` - payload ကို inline value သို့ ordinary shared block ထဲသို့ copy လုပ်သည်။
 - `from_vec` - `INLINE_CAP` မှမလွန်သော payload ကို inline copy လုပ်သည်; ပိုမိုကြီးသော payload များကို `Vec` ၏ heap allocation ကို တိုက်ရိုက် take over လုပ်ပြီး copy မလုပ်၊ realloc မလုပ်; empty vector ကို ordinary copy အဖြစ် handle လုပ်ပြီး ကိုယ်တိုင် release လုပ်သည်။
@@ -349,6 +352,7 @@ empty value သည် `ALIGN_4K` address ၌သော dangling pointer ကို
 
 `LocalBufMut` တွင် inline path မရှိ၊ `Clone` ကို implement မလုပ်ဘူး: `with_cap` သည် `cap > 0` ဖြစ်လျှင် `cap` byte တိတိရအတွက် header မပါသော raw block ကို တိုက်ရိုက် allocate လုပ်ပြီး header တစ်မျိုးမှ မထည့်သွင်းရသဖြင့် byte 4 KiB request သည် allocator ၏ byte 4 KiB size class ကို တိတိရ hit လုပ်သည်; `cap == 0` ဖြစ်လျှင် `new` အတိုင်း allocation မပြုလုပ်။ Exclusive destructor သည် raw block ကို တိုက်ရိုက် release လုပ်သည်။
 
+- `new` / `with_cap` / `with_shared_cap`- ပြေထဲသော တန်ဖိုး ဖွဲ့စည်းသည်၊ `cap` ဘိုင်အတိအကျရှိသော raw block ကို ခွဲဝေပေးသည်၊ သို့မဟုတ် shared header နှင့် payload ကို မြှင်တစ်ကြိမ် allocation လုပ်သည်- ပြီးလျှင် `freeze` ဖင့် တိုက်ရိုက် handover ပေးနိုင်ရန်။
 - `len` / `cap` / `is_empty` / `remaining_mut` - visible length၊ capacity၊ empty check နှင့် remaining writable။
 - `as_slice` / `as_mut_slice` / `truncate` / `set_len` - visible bytes များ၏ read/write နှင့် length adjustment၊ `set_len` သည် `unsafe` ဖြစ်သည်။
 - `clear` - byte အားလုံးကို hide လုပ်ပြီး၊ သာမက owner တစ်ဦးတည်းဖြစ်လျှင် block ရှေ့ဖတ်တွင် ကွက်နေသော prefix ကို capacity ပြန်ထည့်သည်; detached header block သည် header ကိုပါ detach လုပ်ပြီး header မပါသော အခြေအနေသို့ ပြန်လည်ရရှိသည်။
@@ -386,7 +390,7 @@ empty value သည် `ALIGN_4K` address ၌သော dangling pointer ကို
 - `new` / `with_cfg` / `cfg` - pool ကို create လုပ်ပြီး strategy ကို read သို့မဟုတ် set လုပ်သည်။
 - `alloc` / `alloc_for` - သတ်မှတ် tier သို့မဟုတ် အငယ်ဆုံး accommodate ပိုင်နက် size ၏ block ကို lend out လုပ်သည်။ နောက် function သည် zero နှင့် oversized size များအတွက် `None` ကို return လုပ်သည်။
 - `trim_idle_rss` - monotonic nanosecond reading ကို receive လုပ်ပြီး၊ integer exponentially weighted moving average ဖြင့် high water mark ကို estimate လုပ်ကာ၊ idle page block arenas များ၏ mapping ကို unmap လုပ်သို့မဟုတ် resident pages များကို in-place discard လုပ်ပြီး၊ reclaimed quantity ကို return လုပ်သည်။
-- `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt` - active blocks၊ mapped page block arenas နှင့် mapped byte count များ။
+- `live_block_cnt` / `total_live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`- တစ်ခုတည်း သို့မဟုတ် အားလုံးသော active block၊ mapped page arena block နှင့် mapped byte နံပါတ်။
 - Clone လုပ်လျှင် handle count +1 သာဖြစ်သည်။ last handle ကို release လျှင် fully idle ဖြစ်သော page block arena များကို immediately unmap လုပ်ပြီး၊ busy ဖြစ်သော page block arena များသည် last block ကို return လုပ်ချိန်တွင် self-release လုပ်သည်။
 - `PoolInner` သည် `ReclaimHook` ကို implement လုပ်ပြီး၊ `BufPool` ၏ `on_reclaim` သည် `trim_idle_rss` သို့ forward လုပ်သည်။
 - `reclaim_weak` - shared pool state နှင့် ချိတ်ဆက်ထားသော `Weak<dyn ReclaimHook>` ကို return လုပ်သည်。hook သည် page block arena နှင့်တစ်ပါတည်း ပြင်ဆင်ပြီး၊ driver က reclaim hook ကို register လုပ်ရာတွင် `Weak` အတွက်သာ ဖြစ်သည့် `Rc<BufPool>` ကို ထပ်မံသိမ်းရန် မလိုတော့ပါ。
@@ -408,7 +412,7 @@ empty value သည် `ALIGN_4K` address ၌သော dangling pointer ကို
 - `write_all` - initialized prefix တစ်ခုလုံးကို write လုပ်သည်; ပထမ pass တွင် buffer ကို တိုက်ရိုက် pass လုပ်၊ တစ်ကြိမ်တည်းတွင် ပြီးပါက return လုပ်; receiver က ဟပ်သော်လည်း byte (၁) မခံစားပါက `WriteZero` report လုပ်သည်။
 - `write_vec_all` - `total_len` ဖြင့် vector တစ်ခုလုံးကို ဖတ်မိတ်ပြီး၊ partial write ဖြစ်လျှင် internal cursor က accepted byte များကို မြှောက်ဖုံးသည်၊ နောက် round တွင် မှန်ကန်သော position ထဲမှ ဆက်လုပ်သည်။ return မှ `(result, accepted byte count, original vector)` ကို ပေးသွင်းပြီး၊ failure ဖြစ်လျှင်လည်း written prefix ကို ပေးသွင်းကာ caller သည် full replay လုပ်နိုင်မည့်အမဟု ဆုံးဖြတ်နိုင်သည်။
 - `read_exact_at` - `&self` ဖြင့် `off` မှစတင်၍ sequential positioned read လုပ်ပြီး၊ offset သည် progress အတိုင်း forward move လုပ်သည်။ offset addition သည် `u64` ကျော်လွန်လျှင် `BufError::OffsetOverflow` ကို report လုပ်သည်။
-- `write_all_at` - `&mut self` ဖြင့် exclusive positioned write လုပ်ပြီး၊ same handle တွင် writes များ interleave မဖြစ်အောင် ကာကွယ်သည်။
+- `write_all_at`- `&self` ဖင့် initialized prefix အတစ်ခုလုံးကို ရှာဖွေရေးဖတ်၍ ရေးသားသည်၊ တူညီသော handle တစ်ခုပေါ်တွင် မပြန်ဆုံသော segment များအပေါ် concurrent write ကို ခွင့်ပြုသည်။
 
 method များအားလုံးတွင် error ဖြစ်လျှင် buffer ကို error နှင့်အတူ return လုပ်သည်။
 

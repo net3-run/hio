@@ -41,7 +41,6 @@ use crate::error::Result;
 mod connector;
 mod drive;
 mod handshake;
-#[cfg(feature = "idle-poll")]
 mod idle;
 mod ktls;
 mod record;
@@ -54,7 +53,6 @@ pub use connector::{TlsAcceptor, TlsConnector};
 use drive::{Session, SplitIo};
 use drive::{SplitShared, Whole};
 use handshake::{flush_via, handshake_via, shutdown_via};
-#[cfg(feature = "idle-poll")]
 pub use idle::TlsState;
 pub use split::{TlsReadHalf, TlsSplit, TlsWriteHalf};
 #[cfg(test)]

@@ -1,7 +1,6 @@
 //! 64-connection idle batch-watch wake scene using `IdleTcpSet`.
 
-use hio_tcp::{IdleTcp, IdleTcpSet, idle_set};
-use hio_trait::IdleEvent;
+use hio_idle::{IdleEvent, IdleTcp, IdleTcpSet, idle_set};
 
 use super::*;
 

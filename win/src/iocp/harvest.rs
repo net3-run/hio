@@ -4,8 +4,6 @@ use super::{
   table::{apply_slot_completion, take_scratch},
   *,
 };
-#[cfg(feature = "idle-poll")]
-use crate::{idle::on_idle_complete, net::KIND_IDLE_RECV};
 
 /// Work the loop finishes after it releases the cell borrow.
 pub(super) struct Harvest {
@@ -157,18 +155,6 @@ impl WinDriver {
       // projects that context at offset zero without forming a reference.
       let status = unsafe { (*ctx_ov).Internal } as NTSTATUS;
       let err_code = ntstatus_to_win32(status);
-      #[cfg(feature = "idle-poll")]
-      if inner
-        .slab
-        .get_checked(key)
-        .is_some_and(|slot| slot.kind() == KIND_IDLE_RECV)
-        && let Some(idle_entry) = inner.idle_map.remove(&key)
-      {
-        inner.slab.free(key);
-        harvest.done += 1;
-        on_idle_complete(idle_entry, key, err_code, &mut harvest.waker_li);
-        continue;
-      }
       apply_slot_completion(
         &mut inner.slab,
         &mut inner.orphan,

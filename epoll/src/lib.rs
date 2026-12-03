@@ -10,8 +10,6 @@ pub mod platform {
 #[cfg(target_os = "linux")]
 mod epoll;
 
-#[cfg(all(target_os = "linux", feature = "idle-poll"))]
-mod idle;
 #[cfg(all(target_os = "linux", feature = "net"))]
 mod net;
 #[cfg(all(target_os = "linux", feature = "net"))]

@@ -27,6 +27,9 @@ ${ ./bench.md }
 | -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
 | Construcción por defecto | Característica vacía | Canales, endpoints bloqueantes y asíncronos, enrutamiento, grupos de espera, canales de uso único y broadcast de cierre                                                          |
 | `rt`     | No por defecto | Introduce [hio_exec](https://docs.rs/hio_exec); añade a los endpoints asíncronos `send_timeout` y `recv_timeout`, así como `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` y la puerta de despertar de UI |
+| `spin-stats` | No predeterminado | Reenvía `hio_queue/spin-stats`; el enrutador registra el número de sondas de ranuras por hilo; cuando está desactivado por defecto, el coste de conteo es cero |
+
+El módulo `rt` es `pub(crate)` en sí mismo y no se expone externamente; una vez habilitado, solo se exporta `TrimSpare` a través de la raíz del crate, mientras que la puerta de activación de UI se exporta mediante el módulo `ui_wake` y `ChanUiGate`.
 
 Los endpoints asíncronos no dependen de `rt`: `send` y `recv` generan futuros sin empaquetado; `send_with_timer` y `recv_with_timer` aceptan cualquier futuro con temporización.
 
@@ -44,9 +47,9 @@ Los endpoints asíncronos no dependen de `rt`: `send` y `recv` generan futuros s
 - `src/mpmc.rs`: constructores de varios productores / varios consumidores, y los alias de tipo `Ring`, `One`, `Seg`, `Null`.
 - `src/flavor.rs`: definiciones de tipos estáticos `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi`.
 - `src/shared.rs`: núcleo `ChanShared` que aísla la cola y el recuento de referencias en frío mediante una línea de caché de 128 bytes.
-- `src/wait.rs`: registro de espera `WaitReg`, nodo bloqueante `BlockNode`, nodo asíncrono fijable en un futuro y `SingleWait` en línea.
+- `src/wait/`: registro de espera `WaitReg`, nodo de bloqueo `BlockNode`, nodo asíncrono que puede fijarse en un futuro `WaitNode` y `SingleWait` en línea.
 - `src/wait_multi.rs`: registro de múltiples esperadores `MultiWait`.
-- `src/select.rs`: `Select`, `SelectMode`, `SelectToken` y `SelectRx`.
+- `src/select/`: `Select`, `SelectMode`, `SelectToken` y `SelectRx`, que incluyen entrada asíncrona e implementación de ranuras.
 - `src/typed.rs`: cáscaras de tipo homogéneo de `Select`, `TypedSelect` y `TypedToken`, que fijan el tipo del receptor en tiempo de compilación mediante parámetros de tipo.
 - `src/sel_state.rs`: mapa de bits de llegada sin bloqueo y estado de espera compartidos entre `Select` y `Multiplex`.
 - `src/mux.rs`: `Multiplex`, `Mux` y `DEFAULT_WEIGHT` para vaciado por lotes ponderados.
@@ -54,7 +57,7 @@ Los endpoints asíncronos no dependen de `rt`: `send` y `recv` generan futuros s
 - `src/null.rs`: cola de broadcast de cierre sin colchón `NullQueue` y `CloseHandle`.
 - `src/wg.rs`: `WaitGroup`, `InlineWaitGroup` y `WaitGuard`.
 - `src/stream.rs`: auxiliares para carreras con temporización y estado de sondeo reutilizable de `AsyncStream` y `AsyncSink`.
-- `src/rt.rs`: `TrimSpare` y el hook de recuperación de bloques libres bajo la característica `rt`.
+- `src/rt.rs`: módulo privado bajo la característica `rt`; proporciona `TrimSpare` y ganchos de recuperación de bloques inactivos. Solo se exporta `TrimSpare` a través de la raíz del crate.
 - `src/ui_wake.rs`: puerta de despertar de UI de flanco simple `ChanUiGate` bajo la característica `rt`, que reutiliza `SleepGate` de [hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs).
 - `examples/basic.rs`: demostración completa de enrutamiento bloqueante y conversión de bloqueante a asíncrono.
 - `examples/typed_select.rs`: demostración de enrutamiento bloqueante con `TypedSelect` para canales homotípicos.
@@ -146,7 +149,9 @@ La demostración imprime dos líneas: `blocking select received: ["alpha", "beta
 - `unbounded_block_fifo()`, `unbounded_async_fifo()`: variante FIFO global de la cola segmentada sin límite (`SegFifo`), que garantiza el orden de recepción mediante números de ticket para todos los productores y también tras mover un handle a otro hilo; el coste es que varios productores comparten una línea de caché de tickets. `mpmc` y `mpsc` la proporcionan ambas.
 - `bounded_local_async(cap)`, `one_local_async()`, `unbounded_local_async()`: canales de mismo hilo para `spsc` y `mpsc`; devuelven `LocalTx` y `LocalRx`.
 - `mpsc` y `mpmc` ofrecen además `null_block()` y `null_async()`: canal de broadcast de cierre que devuelve `CloseHandle` y el extremo de recepción.
-- `build(flavor)` y `new::<F, S, R>()`: construyen endpoints a partir de un `Flavor` personalizado.
+- `build(flavor)`, `build_sc(flavor, rx_sc, tx_sc)` y `new::<F, S, R>()`: construyen extremos a partir de un `Flavor` personalizado; `build_sc` fuerza el protocolo de activación en ambos extremos.
+
+Los constructores devuelven alias de pares de extremos: `BlockPair<F>`, `AsyncPair<F>`, `BlockAsyncPair<F>` y `AsyncBlockPair<F>`; `spsc` y `mpsc` incluyen además `LocalPair<F>` del mismo hilo.
 
 La `Seg` de `mpsc::unbounded_block()`, `mpsc::unbounded_async()` y `mpsc::unbounded_local_async()` es una cola sin límite particionada por hilo de productor: los envíos dentro del mismo hilo de productor son estrictamente FIFO, pero entre productores distintos no hay garantía de orden. La partición se basa en el hilo, no en el handle de envío; por tanto, tras mover un handle `MTx` o `MAsyncTx` a otro hilo, los mensajes previos de ese handle pueden recibirse después de los emitidos por el nuevo hilo. Si se necesita mantener el orden de un solo handle tras el movimiento entre hilos, fije dicho handle en un solo hilo para el envío o sincronice los envíos por su cuenta.
 
@@ -158,13 +163,13 @@ Los 16 carriles de las dos `Seg` por defecto se instalan bajo demanda; cada uno 
 
 ### Endpoints bloqueantes
 
-`Tx` y `MTx` ofrecen `try_send`, `send`, `send_timeout`, `send_batch`; `Rx` y `MRx` ofrecen `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter`.
+`Tx` y `MTx` ofrecen `try_send`, `send`, `send_timeout`, `send_batch` y `send_batch_vec`; `Rx` y `MRx` ofrecen `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter` y `iter`.
 
 Ambos extremos disponen de consultas de estado: `len`, `cap`, `is_empty`, `is_full`, `is_closed`, `tx_cnt`, `rx_cnt`; `into_async` convierte en endpoint asíncrono. `downgrade` de `MTx` y `MRx` produce `WeakTx` y `WeakRx`; los handles débiles no prolongan la vida del canal.
 
 ### Endpoints asíncronos
 
-`AsyncTx`, `MAsyncTx`, `AsyncRx` y `MAsyncRx` ofrecen `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, así como `send_with_timer` y `recv_with_timer`. Con `rt` habilitado, además `send_timeout`, `recv_timeout`, `bind_ui_wake` y `register_reclaim`.
+`AsyncTx`, `MAsyncTx`, `AsyncRx` y `MAsyncRx` ofrecen `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, así como `send_with_timer` y `recv_with_timer`. Tras habilitar `rt`, además se incluyen `send_timeout`, `recv_timeout`, `bind_ui_wake` y `register_reclaim`. El método `downgrade` de `MAsyncTx` y `MAsyncRx` produce `WeakAsyncTx` y `WeakAsyncRx`; los handles débiles no extienden la vida del canal.
 
 `AsyncStream` y `AsyncSink` conservan el estado de futuros entre sondeos, permitiendo que el bucle de select sondee repetidamente el envío y la recepción.
 

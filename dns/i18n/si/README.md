@@ -4,6 +4,8 @@ hio හි DNS විභේදන මට්ටමය. එය තනි-කර්
 
 විමසුම් පණිවිඩ නිශ්චිත stack buffer එකකට ලියන අතර, ප්‍රතිචාර මුල් පණිවිඩ මත විග්‍රහණය කරයි; විග්‍රහණ ප්‍රතිඵල TTL අනුව මූලය තුළ තැන්පත් කරන අතර, එකම නාමය සඳහා සමකාලීය විමසුම්වලට ජාල පණිවිඩය එකක් පමණි යවයි. ද්වි-ස්ථර නාම RFC 8305 අනුව `A` සහ `AAAA` සමාන්තරව විග්‍රහණය කරන අතර, අදාළ-පිළිවෙල ලිපින ලැයිස්තුවක් හරහා ඉක්මන්තර ඒකාබද්ධය සිදු කරයි.
 
+default එක UDP පමණි. `tcp` feature එක enable කළ පසු `resolve_auto`, `connect_happy` සහ `connect_happy_with` එකතු වන අතර, truncated responses ස්වයංක්‍රීයව TCP queries ලෙස query වේ.
+
 ## කාර්ය සාධනය ඇගයීම
 
 ${ ./bench.md }
@@ -203,7 +205,9 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 `connect_happy` ද `Resolver::resolve_auto` හරහා ද්වි-ස්ථර ලිපින විග්‍රහණය කරයි, එබැවින් කපන ලද UDP ප්‍රතිචාරය මුලින් TCP හරහා සම්පූර්ණ කර පසුව ඒකාබද්ධ ඉක්මන්තරයට පිවිසේ.
 
-`Resolver::new` පද්ධති වේලාව සහ default cache භාවිතා කරයි; `Resolver::with_cache` custom cache එකක් පිළිගනී, testing හෝ පවතින ප්‍රතිඵල බෙදාගැනීම පහසු කරයි.
+`connect_happy_with` යනු එකම flow එකේ generic form එකයි: resolver, domain සහ port වලට අමතරව `dial: FnMut(SocketAddr) -> Future<Output = IoResult<Conn>>` ද පිළිගනී; caller connection establish කරන ආකාරය තීරණය කරන අතර, winner එක එයේ address එකත් සමඟ return වේ. `connect_happy` යනු `NetCore` භාවිතයෙන් TCP stream එක open කර take over කරන built-in `dial` ය.
+
+`Resolver<D, C = SystemClock>` හි clock එක replace කළ හැක. `Resolver::new` system clock සහ default cache භාවිතා කරයි; `Resolver::with_cache` custom clock සහිත `Rc<DnsCache<C>>` පිළිගනී, testing හෝ existing results බෙදාහැරීම සඳහා ප්‍රයෝජනවත්ය; `core`, `cfg` සහ `cache` යනු network core, config සහ cache borrow වේ.
 
 ## encode/decode අතුරු-පUIViewරුව
 
@@ -217,7 +221,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## cache අතුරු-පUIViewරුව
 
-`DnsCache` `QueryKey` යට ලිපින ලැයිස්තු ගබඩා කරයි. `insert` තත්පර-ස්ථායී TTL නිරූපණයෙන් ලියයි, `get` කියවා LRU පිළිපිළිවෙල අරුණා කරයි, `evict_expired` ඉවත්වූ ප්‍රවේශයන් අද්‍ය ඉවත් කරයි. cache නිර්මාණය වූ විට core context එකට ඇතුළත් වී ඇත්නම්, 1 Hz ඉවත්වීමේ hook එක ස්වයංක්‍රීයව ලියාපදිංචි වේ.
+`DnsCache<C = SystemClock>` යනු `QueryKey` key භාවිතයෙන් address lists store කරයි. `new` system clock භාවිතා කරයි, `with_clock` custom clock පිළිගනී; දෙකම core context එකක ඇති විට `enable_reclaim` කියවා 1 Hz reclaim hook එක register කරයි. hook එක `hio_exec::WeakReclaim` හරහා weak reference hold කරන අතර, cache lifetime වැඩි නොකරයි, `Drop` විට unregister වේ. `insert` second-level TTL සමඟ write කරයි, `get` read කර LRU order refresh කරයි, `evict_expired` expired entries වහාම clean කරයි; `now_ns`, `len` සහ `is_empty` observation සඳහා භාවිතා වේ.
 
 ## ඉක්මන්තර අතුරු-පUIViewරුව
 
@@ -227,7 +231,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 `race_connect` දැක්වූ පරතරයෙන් එකක්-එකක් ඒකාබද්ධ උත්සාහයන් අරඹයි, ප්‍රථම සාර්ථක ප්‍රතිඵලය ආපසු පැවැත්වූ පසු අනෙක් කාර්යයන් ඉවත් කරයි.
 
-`connect_happy` `tcp` ගුණාංගය ඔව්වා විට භාවිතා කළ හැක. විග්‍රහණය, ලිපින අදාළ-පිළිවෙල සහ ඒකාබද්ධ ඉක්මන්තරය එක ඇඟවීමක් ලෙස එකතු කර, ජයග්‍රහණය කරන stream එක හා විරුද්ධ-පාර්ශ්ව ලිපිනය ආපසු ලබා දේ.
+`connect_happy_with` යනු `tcp` feature on වූ විට available වන අතර, resolution, address interleaving සහ connection racing එක call එකකට combine කරයි; caller `dial` සපයන අතර, winning connection සහ peer address return වේ. `connect_happy` යනු එහි built-in TCP version වන අතර, සෘජුව `D::Sock` return කරයි.
 
 ## කාර්ය සාධනය ඇගයීම් විස්තර
 

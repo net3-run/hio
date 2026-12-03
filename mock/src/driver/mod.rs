@@ -40,7 +40,6 @@ use crate::{
 
 mod fs;
 mod fut;
-mod idle;
 mod inner;
 mod net;
 mod platform;
@@ -816,6 +815,26 @@ impl Drop for MockDriver {
   fn drop(&mut self) {
     let driver_id = self.inner.borrow().driver_id;
     unregister(driver_id);
+  }
+}
+
+impl MockDriver {
+  /// Returns `(readable, hangup)` of `sock`, or `None` when closed.
+  ///
+  /// Reports an error if `sock` belongs to another driver instance.
+  #[inline]
+  pub fn sock_idle_state(&self, sock: &MockSock) -> IoResult<Option<(bool, bool)>> {
+    if !sock.belongs_to(&self.inner) {
+      return Err(foreign_err());
+    }
+    Ok(self.inner.borrow().net.idle_state(sock.ep_id))
+  }
+
+  /// Registers `waker` to be notified on the next read-state transition or
+  /// driver step.
+  #[inline]
+  pub fn park_read_waker(&self, waker: &Waker) {
+    self.inner.borrow_mut().park_read_waker(waker);
   }
 }
 

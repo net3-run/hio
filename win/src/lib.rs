@@ -37,8 +37,6 @@ mod fs;
 mod fs_bulk;
 #[cfg(all(target_os = "windows", feature = "fs"))]
 mod fs_ext;
-#[cfg(all(target_os = "windows", feature = "idle-poll"))]
-mod idle;
 #[cfg(all(target_os = "windows", feature = "fs"))]
 mod ioring;
 #[cfg(all(target_os = "windows", feature = "watch"))]
@@ -101,6 +99,8 @@ pub use signal::WinSignal;
   any(test, feature = "test-support")
 ))]
 pub use signal::simulate_ctrl_event;
+#[cfg(all(target_os = "windows", feature = "tcp"))]
+pub use tcp::ZeroRecvProbe;
 #[cfg(target_os = "windows")]
 pub use topo::{
   WinClock, WinTopo, apply_worker_qos, eco_qos_enabled, low_power, mono_now_ns,

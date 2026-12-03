@@ -27,6 +27,9 @@ ${ ./bench.md }
 | -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
 | ডিফল্ট বিল্ড | খালী ফিচাৰ | চেনেল, ব্লকিং আৰু এচিঞ্জকাছ এণ্ডপয়েণ্ট, ছেলেৰেছিং, ৱেইট গ্ৰুপ, একে-বাৰ চেনেল আৰু ক্ল'জ ব্ৰডক'ষ্ট                                                          |
 | `rt`     | অ-ডিফল্ট | [hio_exec](https://docs.rs/hio_exec) অন্তৰ্ভুক্ত কৰে; এচিঞ্জকাছ এণ্ডপয়েণ্টত `send_timeout`, `recv_timeout` যোগ কৰে, লগতে `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` আৰু UI উয়েক গেট |
+| `spin-stats` | নন-ডিফল্ট | `hio_queue/spin-stats` ফৰৱাৰ্ড কৰা হয়; ৰুটাৰে থ্ৰেড অনুসৰি স্লট প্ৰ'বিং গণনা কৰে; ডিফল্ট বন্ধ হৈলে গণনা খৰচ শূন্য |
+
+`rt` ম'ডুলটো নিজেই `pub(crate)`, বাহিৰলৈ প্ৰকাশ নকৰে; সক্ৰিয় কৰাৰ পিছত ক্ৰেটৰ মূলৰ জৰিয়তে কেৱল `TrimSpare` প্ৰকাশ কৰা হয়, UI ৰেখি গেট `ui_wake` ম'ডুল আৰু `ChanUiGate`-ৰ জৰিয়তে প্ৰকাশ কৰা হয়।
 
 এচিঞ্জকাছ এণ্ডপয়েণ্টবোৰ `rt`-ৰ ওপৰত নিৰ্ভৰ্য নহয়: `send`, `recv`-এ জেৰো-বক্সিং ফিউচাৰ উৎপন্ন কৰে, `send_with_timer`, `recv_with_timer`-এ যিকোনো টাইমাৰ ফিউচাৰ গ্ৰহণ কৰে।
 
@@ -44,9 +47,9 @@ ${ ./bench.md }
 - `src/mpmc.rs`: বহু-প্ৰ'ডিউছাৰ বহু-কনজিউমাৰ কনষ্ট্ৰাক্টাৰ, লগতে `Ring`, `One`, `Seg`, `Null` ফ্লেভাৰ এলিয়েছ।
 - `src/flavor.rs`: `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi` ষ্টেটিক ফ্লেভাৰ সংজ্ঞা।
 - `src/shared.rs`: `ChanShared` কেনেইল, ১২৮-বাইট কেশ লাইনে কুইউ আৰু কল্ড ৰেফাৰেন্স কাউণ্ট আঁতৰা কৰে।
-- `src/wait.rs`: ৱেইট ৰেজিষ্ট্ৰী `WaitReg`, ব্লকিং নোড `BlockNode`, ফিউচাৰত পিন কৰিব পৰা এচিঞ্জকাছ নোড আৰু ইনলাইন `SingleWait`।
+- `src/wait/`: ৰৈ-ৰেজিষ্টাৰী `WaitReg`, আৱদ্ধ ন'ড `BlockNode`, ভৱিষ্যতত স্থিৰ কৰিব পৰা অ-সংক্ৰিয় ন'ড `WaitNode` আৰু ইনলাইন `SingleWait`।
 - `src/wait_multi.rs`: বহু-ৱেইটাৰ ৰেজিষ্ট্ৰী `MultiWait`।
-- `src/select.rs`: `Select`, `SelectMode`, `SelectToken` আৰু `SelectRx`।
+- `src/select/`: `Select`, `SelectMode`, `SelectToken` আৰু `SelectRx`, অ-সংক্ৰিয় প্ৰৱেশ আৰু স্লট প্ৰতিৰূপ সহ।
 - `src/typed.rs`:`Select`-ৰ একে ধৰণৰ ধৰণৰ খোলা `TypedSelect` আৰু `TypedToken`, ধৰণ পৰামিতিৰে কম্পাইল টাইমত ৰিসিভাৰ স্থিৰ কৰে।
 - `src/sel_state.rs`: `Select` আৰু `Multiplex`-এ ভাগি ব্যৱহাৰ কৰা লক-ফ্ৰী অৰাইভেল বিটমেপ আৰু ৱেইট স্টেট।
 - `src/mux.rs`: ওজন-ভিত্তিক বেল্‌ড ড্ৰেইণৰ `Multiplex`, `Mux` আৰু `DEFAULT_WEIGHT`।
@@ -54,7 +57,7 @@ ${ ./bench.md }
 - `src/null.rs`: শূন্য-বাফাৰ ক্ল'জ ব্ৰডক'ষ্ট কুইউ `NullQueue` আৰু `CloseHandle`।
 - `src/wg.rs`: `WaitGroup`, `InlineWaitGroup` আৰু `WaitGuard`।
 - `src/stream.rs`: টাইমাৰ ৰেচ সহকাৰী আৰু পুনৰ্বব্যৱহাৰযোগ্য `AsyncStream`, `AsyncSink` প'লিং স্টেট।
-- `src/rt.rs`: `rt` ফিচাৰৰ তলত `TrimSpare` আৰু ঐডল ব্লক পুনৰুদ্ধাৰ হুক।
+- `src/rt.rs`: `rt` ফিচাৰৰ তলৰ ব্যক্তিগত ম'ডুল, `TrimSpare` আৰু খালী ব্ল'ক পুনৰুদ্ধাৰ হুক প্ৰদান কৰে, কেৱল ক্ৰেটৰ মূলৰ জৰিয়তে `TrimSpare` প্ৰকাশ কৰা হয়।
 - `src/ui_wake.rs`: `rt` ফিচাৰৰ তলত এক-এজ/UI উয়েক গেট `ChanUiGate`, [hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs)-ৰ `SleepGate` পুনৰ্বব্যৱহাৰ কৰে।
 - `examples/basic.rs`: ব্লকিং ছেলেৰেছিং আৰু ব্লকিংৰ পৰা এচিঞ্জকাছলৈ পৰিৱৰ্তনৰ সম্পূৰ্ণ প্ৰদৰ্শন।
 - `examples/typed_select.rs`: একে-তীপৰ চেনেলৰ `TypedSelect` ব্লকিং ছেলেৰেছিং প্ৰদৰ্শন।
@@ -146,7 +149,9 @@ fn main() {
 - `unbounded_block_fifo()`, `unbounded_async_fifo()`: আনবাউণ্ডেডেড ছেমেণ্টেড কুইউৰ গ্ল'বেল FIFO ভেৰিয়েণ্ট (`SegFifo`), টিকেট নম্বৰৰে সকলো প্ৰ'ডিউছাৰৰ মাজত আৰু হেণ্ডল ক্ৰছ-থ্ৰেডত স্থানান্তৰ কৰাৰ পিছতো গ্ৰহণ ক্ৰম নিশ্চিত কৰে, মূল্য হিচাপে বহু প্ৰ'ডিউছাৰে একে টিকেট নম্বৰ ৰে' শেয়াৰ কৰে। `mpmc` আৰু `mpsc` দুয়োটাই প্ৰদান কৰে।
 - `bounded_local_async(cap)`, `one_local_async()`, `unbounded_local_async()`: `spsc` আৰু `mpsc`-ৰ একে-থ্ৰেড চেনেল, `LocalTx` আৰু `LocalRx` উলিয়ায়।
 - `mpsc` আৰু `mpmc`-ত `null_block()`, `null_async()` আছে: ক্ল'জ ব্ৰডক'ষ্ট চেনেল, `CloseHandle` আৰু ৰিচিভাৰ উলিয়ায়।
-- `build(flavor)` আৰু `new::<F, S, R>()`: নিজৰ `Flavor`-ৰ পৰা এণ্ডপয়েণ্ট কনষ্ট্ৰাক্ট কৰে।
+- `build(flavor)`, `build_sc(flavor, rx_sc, tx_sc)` আৰু `new::<F, S, R>()`: নিৰ্ধাৰিত `Flavor`-ৰ পৰা এণ্ডপইন্ট নিৰ্মাণ কৰা; `build_sc` দুয়োপাইৰা ৰেখি প্ৰট'কল জাৰী কৰে।
+
+কনস্ট্ৰাক্টাৰে এণ্ডপইন্ট যোৰৰ উপাধি ঘূৰাই দিয়ে: `BlockPair<F>`, `AsyncPair<F>`, `BlockAsyncPair<F>` আৰু `AsyncBlockPair<F>`; `spsc` আৰু `mpsc`-ত একেই থ্ৰেডৰ `LocalPair<F>` থাকে।
 
 `mpsc::unbounded_block()`, `mpsc::unbounded_async()` আৰু `mpsc::unbounded_local_async()`-ৰ `Seg` হ'ল প্ৰ'ডিউছাৰ ত্ৰেড অনুসৰি ব'ৰ্বন কৰা আনবাউণ্ডেডেড কুইউ: একে প্ৰ'ডিউছাৰ ত্ৰেডৰ ভিতৰত প্ৰেৰণ নিখুঁত FIFO, বেলেগ প্ৰ'ডিউছাৰৰ মাজত কোনো ক্ৰম নিশ্চয়তা নাই। ব'ৰ্বনৰ ভিত্তি ত্ৰেড, প্ৰেৰণ হেণ্ডল নহয়, গতিকে এটা `MTx`, `MAsyncTx` হেণ্ডল বেলেগ ত্ৰেডলৈ স্থানান্তৰ কৰিলে, সেই হেণ্ডলে আগতাই পঠিয়াৱা মেছেজবোৰ নতুন ত্ৰেডৰ পঠিয়াৱা মেছেজৰ পিছত পোৱা যায়। ক্ৰছ-থ্ৰেড স্থানান্তৰৰ পিছতো এক-হেণ্ডল ক্ৰম বজাই ৰাখিব লাগলে, তেন্তে সেই হেণ্ডলে একে ত্ৰেডত স্থিৰ কৰি পঠিয়াওক বা নিজে সংগতি সাধন কৰক।
 
@@ -158,13 +163,13 @@ fn main() {
 
 ### ব্লকিং এণ্ডপয়েণ্ট
 
-`Tx`, `MTx`-এ `try_send`, `send`, `send_timeout`, `send_batch` প্ৰদান কৰে; `Rx`, `MRx`-এ `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter` প্ৰদান কৰে।
+`Tx`, `MTx`-য়ে `try_send`, `send`, `send_timeout`, `send_batch` আৰু `send_batch_vec` প্ৰদান কৰে; `Rx`, `MRx`-য়ে `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter` প্ৰদান কৰে।
 
 দুয়ো মূৰত `len`, `cap`, `is_empty`, `is_full`, `is_closed`, `tx_cnt`, `rx_cnt` স্টেট পুছ কৰা যায়, `into_async`-এ এচিঞ্জকাছ এণ্ডপয়েণ্টলৈ ৰূপান্তৰ কৰে। `MTx`, `MRx`-ৰ `downgrade`-এ `WeakTx`, `WeakRx` উলিয়ায়, ৱিউক হেণ্ডলে চেনেলৰ ৰাজি বৃদ্ধি নকৰে।
 
 ### এচিঞ্জকাছ এণ্ডপয়েণ্ট
 
-`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx`-এ `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, লগতে `send_with_timer`, `recv_with_timer` প্ৰদান কৰে। `rt` সক্ৰিয় হ'লে আনকি `send_timeout`, `recv_timeout`, `bind_ui_wake` আৰু `register_reclaim` আছে।
+`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx`-য়ে `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, আৰু `send_with_timer`, `recv_with_timer` প্ৰদান কৰে। `rt` সক্ৰিয় কৰাৰ পিছত অতিৰিক্ত `send_timeout`, `recv_timeout`, `bind_ui_wake` আৰু `register_reclaim` থাকে। `MAsyncTx`, `MAsyncRx`-ৰ `downgrade`-ৰ পৰা `WeakAsyncTx`, `WeakAsyncRx` পোৱা যায়, দুৰ্বল হেণ্ডলে চেনেলৰ আয়ু অধিক কৰে না।
 
 `AsyncStream`, `AsyncSink`-এ প'লিংৰ মাজৰ ফিউচাৰ স্টেট ৰাখে, select লুপত পুনৰাবৃত্তি প'লিংৰ বাবে প্ৰেৰণ-গ্ৰহণৰ বাবে ব্যৱহাৰ কৰিব পাৰি।
 

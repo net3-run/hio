@@ -27,6 +27,9 @@ ${ ./bench.md }
 | -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
 | Төгәл төзелеш | Бур функция | Каналлар, блоклаучы һәм асинхрон учалар, юл сайлау, көтү төркеме, бервакытлык канал һәм ябу таратылмасы                                                          |
 | `rt`     | Төгәл түгел | [hio_exec](https://docs.rs/hio_exec) кертә; асинхрон учаларның `send_timeout`, `recv_timeout`, шулай ук `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` һәм UI уяту капкасын өсти |
+| `spin-stats` | башлангыч түгел | `hio_queue/spin-stats` җибәрә, маршрутлаучы тредлар буенча слот тикшерү санын теркәлештерә; башлангычча ябык булганда санау чыгымнары нуль |
+
+`rt` модуле үзе `pub(crate)` булганлыктан тышкыга ачыклмый; активлаштыргач, crate тамыры аша бары тик `TrimSpare` экспортлана, UI уяту ишеге `ui_wake` модуле һәм `ChanUiGate` аша экспортлана.
 
 Асинхрон учалар `rt` тәэсир итми: `send`, `recv` нуль җыю-иректәштерү кәләшләрен тудыра, `send_with_timer`, `recv_with_timer` теләсә нинди вакыт кәләш кабул итә.
 
@@ -44,9 +47,9 @@ ${ ./bench.md }
 - `src/mpmc.rs`: күп җитүче күп кабул итүче төзелешчеләре, шулай ук `Ring`, `One`, `Seg`, `Null` төр алиаслары.
 - `src/flavor.rs`: `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi` статик төр билгеләмәләре.
 - `src/shared.rs`: `ChanShared` ядросы, 128 байт кэш юлы белән очередь һәм суык санакны аерта.
-- `src/wait.rs`: көтү регистры `WaitReg`, блоклаучы төеннәр `BlockNode`, кәләштә тирелә ала торган асинхрон төеннәр һәм эчке `SingleWait`.
+- `src/wait/`: көтү теркелеме `WaitReg`, блокловыучы төер `BlockNode`, киләчәктә ныгытылган асинхрон төер `WaitNode` һәм инлайн `SingleWait`.
 - `src/wait_multi.rs`: бернәрсә көтүчеләр регистры `MultiWait`.
-- `src/select.rs`: `Select`, `SelectMode`, `SelectToken` һәм `SelectRx`.
+- `src/select/`: `Select`, `SelectMode`, `SelectToken` һәм `SelectRx`, асинхрон керү нокталары һәм слот реализацияләре бар.
 - `src/typed.rs`: `Select`-ның бертип тип кабыгы `TypedSelect` һәм `TypedToken`, тип параметрлары белән компиляция вакытында кабул итүчеләрне бәйли.
 - `src/sel_state.rs`: `Select` һәм `Multiplex` уртак блокировкасыз килү бит картасы һәм көтү халәте.
 - `src/mux.rs`: авырлыклы түшәкләп бушату `Multiplex`, `Mux` һәм `DEFAULT_WEIGHT`.
@@ -54,7 +57,7 @@ ${ ./bench.md }
 - `src/null.rs`: нуль буфер ябу таратылмасы очередь `NullQueue` һәм `CloseHandle`.
 - `src/wg.rs`: `WaitGroup`, `InlineWaitGroup` һәм `WaitGuard`.
 - `src/stream.rs`: вакыт чыгыш ярыш ярдәмләре һәм кабат кулланыла ала торган `AsyncStream`, `AsyncSink` түшәк халәтләре.
-- `src/rt.rs`: `rt` функцияс астындагы `TrimSpare` һәм буш бүлек кире алу хаклары.
+- `src/rt.rs`: `rt` мөмкинлеге астындагы эчке модуль, `TrimSpare` һәм ирек блокларны җыю хукиларын тәкъдим итә, crate тамыры аша бары тик `TrimSpare` экспортлана.
 - `src/ui_wake.rs`: `rt` функцияс астындагы бер яклы UI уяту капкасы `ChanUiGate`, [hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs) ның `SleepGate` кабат куллана.
 - `examples/basic.rs`: блоклаучы юл сайлау һәм блоклаучыдан асинхронга күчү тулы демонстрациясе.
 - `examples/typed_select.rs`: бер үк типтагы каналлар `TypedSelect` блоклаучы юл сайлау демонстрациясе.
@@ -146,7 +149,9 @@ fn main() {
 - `unbounded_block_fifo()`, `unbounded_async_fifo()`: чиксез бүленгән очереднең глобаль илкен-илкен булган вариантлар (`SegFifo`), билет номеры барлык җитүчеләр арасында, шулай ук кулланма чылбыр аша күчерелгәннән соң да кабул итү тәртибен тәэмин итә, бәя - күп җитүчеләр бер үк билет юлын уртак итәләр. `mpmc` һәм `mpsc` икесе дә тәкъдим итә.
 - `bounded_local_async(cap)`, `one_local_async()`, `unbounded_local_async()`: `spsc` һәм `mpsc` бер чылбыр каналлары, `LocalTx` һәм `LocalRx` кайтара.
 - `mpsc` һәм `mpmc` иңде `null_block()`, `null_async()`: ябу таратылмасы каналлары, `CloseHandle` һәм кабул итүче кайтара.
-- `build(flavor)` һәм `new::<F, S, R>()`: үз `Flavor` тан учаларны төзи.
+- `build(flavor)`, `build_sc(flavor, rx_sc, tx_sc)` һәм `new::<F, S, R>()`: максатчан `Flavor` дан endpoint төзү; `build_sc` ике якта да уяту протоколын мәҗбүр итә.
+
+Конструкторлар endpoint парлары алиасларын кайтара: `BlockPair<F>`, `AsyncPair<F>`, `BlockAsyncPair<F>` һәм `AsyncBlockPair<F>`; `spsc` һәм `mpsc` өстәмә бер үк тредтагы `LocalPair<F>` белән бирелә.
 
 `mpsc::unbounded_block()`, `mpsc::unbounded_async()` һәм `mpsc::unbounded_local_async()` ның `Seg` җитүчеләр чылбыры буенча бүленгән чиксез очередь: бер үк җитүче чылбыр эчендә җитүләр тигез илкен-илкен тәртиптә, төрле җитүчеләр арасында тәртип гарантиясе юк. Бүленү чылбырга карап, җитү кулланмасына карап түгел, шуңа күрә бер `MTx`, `MAsyncTx` кулланмасын икенче чылбырга күчкәндән соң, ул кулланманың үзенең алдынгы хәбәрләре яңа чылбырдан җиткән хәбәрләрдән соң кабыл ителергә мөмкин. Чылбыр аша күчкәннән соң да бер кулланма тәртибен сакларга кирәк булса, шул кулланманы бер чылбырга бәйләп җитергә яки үзегез синхрон җитерергә кирәк.
 
@@ -158,13 +163,13 @@ fn main() {
 
 ### Блоклаучы учалар
 
-`Tx`, `MTx` `try_send`, `send`, `send_timeout`, `send_batch` тәкъдим итә; `Rx`, `MRx` `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter` тәкъдим итә.
+`Tx`, `MTx` `try_send`, `send`, `send_timeout`, `send_batch` һәм `send_batch_vec` тәкъдим итә; `Rx`, `MRx` `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter` тәкъдим итә.
 
 Ике яктан да `len`, `cap`, `is_empty`, `is_full`, `is_closed`, `tx_cnt`, `rx_cnt` халәт соравлары, `into_async` асинхрон учка әйләндерә. `MTx`, `MRx` ның `downgrade` `WeakTx`, `WeakRx` кайтара, әлгән кулланмалар канал тормышын озынлатмый.
 
 ### Асинхрон учалар
 
-`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, шулай ук `send_with_timer`, `recv_with_timer` тәкъдим итә. `rt` активлангач иңде `send_timeout`, `recv_timeout`, `bind_ui_wake` һәм `register_reclaim` бар.
+`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch` тәкъдим итә, шулай ук `send_with_timer`, `recv_with_timer`. `rt` активлаштыргач өстәмә `send_timeout`, `recv_timeout`, `bind_ui_wake` һәм `register_reclaim` бар. `MAsyncTx`, `MAsyncRx` ның `downgrade` `WeakAsyncTx`, `WeakAsyncRx` бирә; зәгъиф ручкалар канал өмерен озынрак итми.
 
 `AsyncStream`, `AsyncSink` түшәкләр арасындагы кәләш халәтен саклый, select түшәгендә кабат кабул-җитерү өчен.
 

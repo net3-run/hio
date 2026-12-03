@@ -27,6 +27,9 @@ ${ ./bench.md }
 | -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
 | Binaan lalai | Ciri kosong | Saluran, hujung bersangkut dan asinkron, penentuan laluan, kumpulan menunggu, saluran sekali-guna dan siaran penutupan |
 | `rt`     | Bukan lalai | Memperkenalkan [hio_exec](https://docs.rs/hio_exec); menambah `send_timeout` dan `recv_timeout` untuk hujung asinkron, serta `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` dan pintu pengaktifan UI |
+| `spin-stats` | bukan lalai | Teruskan `hio_queue/spin-stats`; penyalur merekodkan bilangan pementesan slat mengikut benang; apabila ditutup secara lalai, kos pengiraan adalah sifar |
+
+Modul `rt` pada asasnya berstatus `pub(crate)`, tidak didedahkan kepada pihak luar; apabila diaktifkan, hanya dieksportkan melalui akar crate iaitu `TrimSpare`, manakala pintu pembangkit UI dieksportkan melalui modul `ui_wake` dan `ChanUiGate`.
 
 Hujung asinkron tidak bergantung pada `rt`: `send` dan `recv` menghasilkan future tanpa pembungkusan, `send_with_timer` dan `recv_with_timer` menerima future pengiraan masa apa jua.
 
@@ -44,9 +47,9 @@ Hujung asinkron tidak bergantung pada `rt`: `send` dan `recv` menghasilkan futur
 - `src/mpmc.rs`: konstruktor banyak pengeluar banyak pengguna, serta alias jenis `Ring`, `One`, `Seg`, `Null`.
 - `src/flavor.rs`: definisi jenis statik `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi`.
 - `src/shared.rs`: teras `ChanShared`, mengasingkan antrean dan kiraan rujukan sejuk dengan baris cache 128 bait.
-- `src/wait.rs`: daftar menunggu `WaitReg`, nod bersangkut `BlockNode`, nod asinkron yang boleh ditetapkan dalam future, dan `SingleWait` sebaris.
+- `src/wait/`: daftar tunggu `WaitReg`, nod pemblokan `BlockNode`, nod asinkron yang boleh ditetapkan pada masa hadapan `WaitNode`, dan `SingleWait` dalam talian.
 - `src/wait_multi.rs`: daftar banyak penguinng `MultiWait`.
-- `src/select.rs`: `Select`, `SelectMode`, `SelectToken` dan `SelectRx`.
+- `src/select/`: `Select`, `SelectMode`, `SelectToken`, dan `SelectRx`, termasuk punca masuk asinkron dan pelaksanaan slat.
 - `src/typed.rs`: selongsong jenis sejenis `TypedSelect` dan `TypedToken` bagi `Select`, menetapkan hujung penerima pada waktu kompilasi melalui parameter jenis.
 - `src/sel_state.rs`: peta bit tiba tanpa kunci dan keadaan menunggu yang dikongsi antara `Select` dan `Multiplex`.
 - `src/mux.rs`: pengosongan berbatch berberat `Multiplex`, `Mux` dan `DEFAULT_WEIGHT`.
@@ -54,7 +57,7 @@ Hujung asinkron tidak bergantung pada `rt`: `send` dan `recv` menghasilkan futur
 - `src/null.rs`: antrean siaran penutupan tanpa penimbal `NullQueue` dan `CloseHandle`.
 - `src/wg.rs`: `WaitGroup`, `InlineWaitGroup` dan `WaitGuard`.
 - `src/stream.rs`: bantuan lumba pengiraan masa dan keadaan soal boleh guna semula `AsyncStream`, `AsyncSink`.
-- `src/rt.rs`: `TrimSpare` dan hook pengutipan blok bebas di bawah ciri `rt`.
+- `src/rt.rs`: modul persendirian di bawah ciri `rt`, menyediakan `TrimSpare` dan hook pemulihan blok lapang, hanya dieksportkan melalui akar crate sebagai `TrimSpare`.
 - `src/ui_wake.rs`: pintu pengaktifan UI tepi-satu-sisi `ChanUiGate` di bawah ciri `rt`, menggunakan semula `SleepGate` daripada [hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs).
 - `examples/basic.rs`: demonstrasi lengkap penentuan laluan bersangkut dan penukaran bersangkut ke asinkron.
 - `examples/typed_select.rs`: demonstrasi penentuan laluan bersangkut `TypedSelect` untuk saluran sejenis.
@@ -146,7 +149,9 @@ Demonstrasi mencetak dua baris: `blocking select received: ["alpha", "beta"]` (u
 - `unbounded_block_fifo()`, `unbounded_async_fifo()`: variasi FIFO global antrean bersegmen tanpa had (`SegFifo`), urutan penerimaan dijamin mengikut nombor tiket merentas semua pengeluar dan setelah pemegang dipindahkan antara huraian, kosnya ialah banyak pengeluar kongsi satu baris nombor tiket. `mpmc` dan `mpsc` kedua-duanya menyediakan.
 - `bounded_local_async(cap)`, `one_local_async()`, `unbounded_local_async()`: saluran huraian-sama untuk `spsc` dan `mpsc`, mengembalikan `LocalTx` dan `LocalRx`.
 - `mpsc` dan `mpmc` turut mempunyai `null_block()`, `null_async()`: saluran siaran penutupan, mengembalikan `CloseHandle` dan hujung penerimaan.
-- `build(flavor)` dan `new::<F, S, R>()`: mengkonstruktor hujung dari `Flavor` tersuai.
+- `build(flavor)`, `build_sc(flavor, rx_sc, tx_sc)`, dan `new::<F, S, R>()`: membina hujung dari `Flavor` tersuai; `build_sc` memaksa protokol pembangkit di kedua-dua hujung.
+
+Pembina mengembalikan alias pasangan hujung: `BlockPair<F>`, `AsyncPair<F>`, `BlockAsyncPair<F>`, dan `AsyncBlockPair<F>`; `spsc` dan `mpsc` turut mempunyai `LocalPair<F>` pada benang yang sama.
 
 `Seg` bagi `mpsc::unbounded_block()`, `mpsc::unbounded_async()` dan `mpsc::unbounded_local_async()` adalah antrean tanpa had yang berjalur mengikut huraian pengeluar: penghantaran dalam huraian pengeluar yang sama adalah FIFO ketat, tiada jaminan urutan antara pengeluar berbeza. Penjajaran berdasarkan huraian, bukan pemegang penghantaran, maka setelah pemegang `MTx` atau `MAsyncTx` dipindahkan ke huraian lain, mesej sebelumnya oleh pemegang tersebut mungkin tiba lebih lewat daripada mesej yang dihantar oleh huraian baharu. Apabila perlu mengekalkan urutan pemegang tunggal selepas pemindahan antara huraian, pastikan pemegang tersebut tetap dihantar dari satu huraian, atau sinkronkan penghantaran secara sendiri.
 
@@ -158,13 +163,13 @@ Untuk urutan global, gunakan `mpsc::unbounded_block_fifo()` atau `mpsc::unbounde
 
 ### Hujung bersangkut
 
-`Tx` dan `MTx` menyediakan `try_send`, `send`, `send_timeout`, `send_batch`; `Rx` dan `MRx` menyediakan `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter`.
+`Tx`, `MTx` menyediakan `try_send`, `send`, `send_timeout`, `send_batch`, dan `send_batch_vec`; `Rx`, `MRx` menyediakan `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, dan `iter`.
 
 Kedua-dua hujung mempunyai pertanyaan keadaan `len`, `cap`, `is_empty`, `is_full`, `is_closed`, `tx_cnt`, `rx_cnt`, dan `into_async` menukar kepada hujung asinkron. `downgrade` bagi `MTx` dan `MRx` menghasilkan `WeakTx` dan `WeakRx`; pemegang lemah tidak memperpanjang hayat saluran.
 
 ### Hujung asinkron
 
-`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` menyediakan `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, serta `send_with_timer`, `recv_with_timer`. Setelah `rt` didayakan, turut ada `send_timeout`, `recv_timeout`, `bind_ui_wake` dan `register_reclaim`.
+`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` menyediakan `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, serta `send_with_timer` dan `recv_with_timer`. Selepas `rt` diaktifkan, terdapat juga `send_timeout`, `recv_timeout`, `bind_ui_wake`, dan `register_reclaim`. `downgrade` pada `MAsyncTx` dan `MAsyncRx` menghasilkan `WeakAsyncTx` dan `WeakAsyncRx`; pemegang lemah tidak memanjangkan hayat saluran.
 
 `AsyncStream` dan `AsyncSink` menyimpan keadaan future merentas soal, untuk kitaran select mengulangi soal penghantaran dan penerimaan.
 

@@ -27,6 +27,9 @@ ${ ./bench.md }
 | -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
 | Standaard build | Leeg feature | Kanalen, blokkerende en asynchrone eindpunten, routing, wachtrondes, eenmalige kanalen en sluit-broadcast                                                    |
 | `rt`     | Niet-standaard | Introduceert [hio_exec](https://docs.rs/hio_exec); voegt aan asynchrone eindpunten `send_timeout`, `recv_timeout` toe, alsook `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` en UI wake-up-gate |
+| `spin-stats` | Niet standaard | Geeft `hio_queue/spin-stats` door; de router registreert per thread het aantal slotprobes; de teloverhead is nul wanneer standaard uitgeschakeld |
+
+Het `rt`-module is zelf `pub(crate)` en wordt niet naar buiten blootgesteld; nadat het is ingeschakeld, wordt alleen `TrimSpare` via de crate-root geëxporteerd; de UI-wek-poort wordt geëxporteerd via het `ui_wake`-module en `ChanUiGate`.
 
 Asynchrone eindpunten zijn niet afhankelijk van `rt`: `send` en `recv` genereren nul-boxing futures; `send_with_timer` en `recv_with_timer` accepteren willekeurige timer-futures.
 
@@ -44,9 +47,9 @@ Asynchrone eindpunten zijn niet afhankelijk van `rt`: `send` en `recv` genereren
 - `src/mpmc.rs`: multi-producer multi-consumer constructoren, alsook `Ring`, `One`, `Seg`, `Null` type-aliassen.
 - `src/flavor.rs`: definities van de statische types `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi`.
 - `src/shared.rs`: de `ChanShared`-kern, die de queue en de koude referentieteller isoleert in een 128-byte cache line.
-- `src/wait.rs`: wachtregistratie `WaitReg`, blokkerende node `BlockNode`, asynchrone node die in een future vastgelegd kan worden, en inline `SingleWait`.
+- `src/wait/`: wachttabel `WaitReg`, blokkerende node `BlockNode`, asynchrone node die in een future kan worden gepind `WaitNode` en inline `SingleWait`.
 - `src/wait_multi.rs`: multi-wachter registratie `MultiWait`.
-- `src/select.rs`: `Select`, `SelectMode`, `SelectToken` en `SelectRx`.
+- `src/select/`: `Select`, `SelectMode`, `SelectToken` en `SelectRx`, met asynchrone ingang en slotimplementatie.
 - `src/typed.rs`: het homogene typeschil `TypedSelect` en `TypedToken` van `Select`, waarbij typeparameters het ontvangertype op compileertijd fixeren.
 - `src/sel_state.rs`: lock-free aankomst-bitmap en wachtoestand die door `Select` en `Multiplex` worden gedeeld.
 - `src/mux.rs`: gewogen batch-drainage `Multiplex`, `Mux` en `DEFAULT_WEIGHT`.
@@ -54,7 +57,7 @@ Asynchrone eindpunten zijn niet afhankelijk van `rt`: `send` en `recv` genereren
 - `src/null.rs`: nul-buffer sluit-broadcast queue `NullQueue` en `CloseHandle`.
 - `src/wg.rs`: `WaitGroup`, `InlineWaitGroup` en `WaitGuard`.
 - `src/stream.rs`: timer-race hulpfuncties en herbruikbare poll-toestanden van `AsyncStream` en `AsyncSink`.
-- `src/rt.rs`: `TrimSpare` en free-block reclaim hook onder het `rt`-feature.
+- `src/rt.rs`: privaat module onder de `rt`-feature; biedt `TrimSpare` en een hook voor het terughalen van idle-blokken; alleen `TrimSpare` wordt via de crate-root geëxporteerd.
 - `src/ui_wake.rs`: single-edge UI wake-up gate `ChanUiGate` onder het `rt`-feature, hergebruikt `SleepGate` uit [hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs).
 - `examples/basic.rs`: volledige demonstratie van blokkerende routing en omzetting van blokkerend naar asynchroon.
 - `examples/typed_select.rs`: blokkerende routing-demonstratie van `TypedSelect` voor homogene kanalen.
@@ -146,7 +149,9 @@ De demo produceert twee regels: `blocking select received: ["alpha", "beta"]` (d
 - `unbounded_block_fifo()`, `unbounded_async_fifo()`: wereldwijde FIFO-variant (`SegFifo`) van de onbeperkte segmentele queue; de ticketvolgorde garandeert ontvangstroord voor alle producers én na het verplaatsen van een handle over threads, tegen de prijs dat meerdere producers één ticket-cache-line delen. Beide `mpmc` en `mpsc` bieden dit.
 - `bounded_local_async(cap)`, `one_local_async()`, `unbounded_local_async()`: zelfde-thread kanalen van `spsc` en `mpsc`, retourneert `LocalTx` en `LocalRx`.
 - `mpsc` en `mpmc` hebben tevens `null_block()`, `null_async()`: sluit-broadcast kanalen, retourneert `CloseHandle` en de ontvangstzijde.
-- `build(flavor)` en `new::<F, S, R>()`: construeert eindpunten vanuit een aangepaste `Flavor`.
+- `build(flavor)`, `build_sc(flavor, rx_sc, tx_sc)` en `new::<F, S, R>()`: een endpoint construeren uit een aangepaste `Flavor`; `build_sc` dwingt het wekprotocol af aan beide uiteinden.
+
+Constructoren retourneren aliasn voor endpoint-paren: `BlockPair<F>`, `AsyncPair<F>`, `BlockAsyncPair<F>` en `AsyncBlockPair<F>`; `spsc` en `mpsc` hebben bovendien een `LocalPair<F>` voor dezelfde thread.
 
 De `Seg` van `mpsc::unbounded_block()`, `mpsc::unbounded_async()` en `mpsc::unbounded_local_async()` is een onbeperkte queue met per-producer-thread banen: verzending binnen dezelfde producerende thread is strikt FIFO, tussen verschillende producers is geen volgorde gegarandeerd. De baneindeling is op thread gebaseerd, niet op de zendhandle; als een `MTx`- of `MAsyncTx`-handle naar een andere thread wordt verplaatst, kunnen eerdere berichten van die handle later binnenkomen dan berichten van de nieuwe thread. Wanneer per-handle volgorde na een cross-thread-verplaatsing moet gehandhaafd blijven, vast de handle aan één thread voor verzending of synchroniseer de verzendingen zelf.
 
@@ -158,13 +163,13 @@ De 16 banen van de standaard `Seg` worden op afroep geïnstalleerd, elke cache a
 
 ### Blokkerende eindpunten
 
-`Tx` en `MTx` bieden `try_send`, `send`, `send_timeout`, `send_batch`; `Rx` en `MRx` bieden `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter`.
+`Tx` en `MTx` bieden `try_send`, `send`, `send_timeout`, `send_batch` en `send_batch_vec`; `Rx` en `MRx` bieden `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter` en `iter`.
 
 Beide eindpunten bieden `len`, `cap`, `is_empty`, `is_full`, `is_closed`, `tx_cnt`, `rx_cnt` statusqueries; `into_async` convert naar asynchrone eindpunten. `downgrade` van `MTx` en `MRx` levert `WeakTx` en `WeakRx`, zwakke handles verlengen de levensduur van het kanaal niet.
 
 ### Asynchrone eindpunten
 
-`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` bieden `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, alsook `send_with_timer`, `recv_with_timer`. Met `rt` ingeschakeld tevens `send_timeout`, `recv_timeout`, `bind_ui_wake` en `register_reclaim`.
+`AsyncTx`, `MAsyncTx`, `AsyncRx` en `MAsyncRx` bieden `try_send`, `send`, `try_recv`, `recv`, `try_send_batch` en `try_recv_batch`, alsmede `send_with_timer` en `recv_with_timer`. Nadat `rt` is ingeschakeld, zijn er tevens `send_timeout`, `recv_timeout`, `bind_ui_wake` en `register_reclaim`. `downgrade` van `MAsyncTx` en `MAsyncRx` levert `WeakAsyncTx` respectievelijk `WeakAsyncRx` op; zwakke handvatten verlengen de levensduur van de kanaal niet.
 
 `AsyncStream` en `AsyncSink` bewaren de future-toestand over polls, voor herhaald pollen in select-lussen.
 

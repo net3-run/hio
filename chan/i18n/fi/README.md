@@ -27,6 +27,9 @@ ${ ./bench.md }
 | -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
 | Oletusrakennus | Tyhjät ominaisuudet | Kanavat, estävät ja asynkroniset päätepisteet, valinnat, odotusryhmät, kertakanavat ja sulkeilmoitus |
 | `rt` | Ei-oletus | Tuottaa [hio_exec](https://docs.rs/hio_exec); lisää asynkronisille päätepisteille `send_timeout`, `recv_timeout`, sekä `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` ja UI-herätysportti |
+| `spin-stats` | Ei oletus | Vientaa `hio_queue/spin-stats`:n; reititin kirjaa lohkopaikkatutkintojen määrän säieittäin; oletuksena poissa käytöstä laskentakustannus on nolla |
+
+`rt`-moduuli on sisäinen `pub(crate)`-moduuli, eikä sitä paljasteta ulospäin; aktivoituna se vie ainoastaan `TrimSpare`:n crate-jurta. UI-herätysportti viedään `ui_wake`-moduulin ja `ChanUiGate`:n kautta.
 
 Asynkroniset päätepisteet eivät riipu `rt`:stä: `send`, `recv` tuottavat nollalaaditut futuret, `send_with_timer`, `recv_with_timer` hyväksyvät kielin ajastetut futuret.
 
@@ -44,9 +47,9 @@ Asynkroniset päätepisteet eivät riipu `rt`:stä: `send`, `recv` tuottavat nol
 - `src/mpmc.rs`: Monto lähettäjää, monta vastaanottajaa -rakentaja, sekä `Ring`, `One`, `Seg`, `Null` tyyppialiaseet.
 - `src/flavor.rs`: `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi` staattiset tyypindefiniot.
 - `src/shared.rs`: `ChanShared` ydin, jossa 128 tavun välimuistin rivi eristää jonon ja kylmän viitelaskurin.
-- `src/wait.rs`: Odotusrekisteri `WaitReg`, estävä solmu `BlockNode`, futureen kiinnitettävä asynkroninen solmu ja upoitetut `SingleWait`.
+- `src/wait/`: odotusrekisteri `WaitReg`, estojuurus `BlockNode`, asynkroninen juurus `WaitNode`, joka voidaan kiinnittää tulevaisuuteen, sekä inline `SingleWait`.
 - `src/wait_multi.rs`: Monen odottajan rekisteri `MultiWait`.
-- `src/select.rs`: `Select`, `SelectMode`, `SelectToken` ja `SelectRx`.
+- `src/select/`: `Select`, `SelectMode`, `SelectToken` ja `SelectRx`, mukaan lukien asynkroniset sisäänpääsykojat ja lohkopaikkatoteutukset.
 - `src/typed.rs`: `Select`in saman tyyppinen kuori `TypedSelect` ja `TypedToken`, jotka lukittavat vastaanottajan käännösaikassa tyyppiparametreilla.
 - `src/sel_state.rs`: `Select`:n ja `Multiplex`:n yhteinen lukollonvapaa saapumiskartta ja odotustila.
 - `src/mux.rs`: Painotettu batch-tyhjennyksen `Multiplex`, `Mux` ja `DEFAULT_WEIGHT`.
@@ -54,7 +57,7 @@ Asynkroniset päätepisteet eivät riipu `rt`:stä: `send`, `recv` tuottavat nol
 - `src/null.rs`: Nollapuskuri sulkeilmoitusjono `NullQueue` ja `CloseHandle`.
 - `src/wg.rs`: `WaitGroup`, `InlineWaitGroup` ja `WaitGuard`.
 - `src/stream.rs`: Ajastuskilpailun apurit ja uudelleenkäytettävät `AsyncStream`, `AsyncSink` pyyntötila.
-- `src/rt.rs`: `rt`-ominaisuuden alla `TrimSpare` ja tyhjien liitosten siivouskide.
+- `src/rt.rs`: `rt`-ominaisuuden alainen sisäinen moduuli, joka tarjoaa `TrimSpare`:n ja tyhjien lohkojen palautuskipaukset; ainoastaan `TrimSpare` viedään crate-jurta.
 - `src/ui_wake.rs`: `rt`-ominaisuuden alla yksipuoleisen UI-herätysportti `ChanUiGate`, uudelleenkäyttää [hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs):n `SleepGate`:ä.
 - `examples/basic.rs`: Estävä valinta ja estävästä asynkroniseen muuntamisen täydessä esitelmä.
 - `examples/typed_select.rs`: Samatyyppisten kanavien `TypedSelect` estävä valinta esitelmä.
@@ -146,7 +149,9 @@ Esitys tulostaa kaksi riviä: `blocking select received: ["alpha", "beta"]` (jä
 - `unbounded_block_fifo()`, `unbounded_async_fifo()`: rajoittamattoman segmentoidun jonon globaali FIFO-muoto (`SegFifo`), lipunumero varmistaa vastaanottojärjestyksen kaikille lähettäjille sekä kahvan säienvälisen siirron jälkeenkin, hinta on, että useat lähettäjät jakavat saman lipunumerorivin. `mpmc` ja `mpsc` molemmat tarjoavat.
 - `bounded_local_async(cap)`, `one_local_async()`, `unbounded_local_async()`: `spsc` ja `mpsc` samatyöskentelykanavat, palauttavat `LocalTx` ja `LocalRx`.
 - `mpsc` ja `mpmc` tarjoavat lisäksi `null_block()`, `null_async()`: sulkeilmoituskanavat, palauttavat `CloseHandle` ja vastaanotuspäätepiste.
-- `build(flavor)` ja `new::<F, S, R>()`: rakentaa päätepisteet mukautetusta `Flavor`:sta.
+- `build(flavor)`, `build_sc(flavor, rx_sc, tx_sc)` ja `new::<F, S, R>()`: rakentaa liittymiä mukautetusta `Flavor`ista; `build_sc` pakottaa kummankin päässä herätysprotokollan.
+
+Rakennimet palauttavat liittymäparien aliasit: `BlockPair<F>`, `AsyncPair<F>`, `BlockAsyncPair<F>` ja `AsyncBlockPair<F>`; `spsc` ja `mpsc` tarjoavat lisäksi saman säteen `LocalPair<F>`:n.
 
 `mpsc::unbounded_block()`, `mpsc::unbounded_async()` ja `mpsc::unbounded_local_async()` `Seg` on säiekohtaisesti jaettu rajoittamaton jono: saman tuottajasäieen lähetykset ovat tiukasti FIFO, eri tuottajien välillä järjestystä ei taata. Jako perustuu säieeseen eikä lähetyskahvaan, joten kun `MTx` tai `MAsyncTx` kahva siirretään toiseen säieeseen, kyseisen kahvan aiemmat viestit saattavat tulla vastaan myöhemmin kuin uuden säieen lähettämät. Jos tarvitsee säilyttää yhden kahvan järjestyksen säienvälisen siirron jälkeen, pitää kahvan lähettää pysyvästi samassa säieessä tai synkronoida lähetykset erikseen.
 
@@ -158,13 +163,13 @@ Oletus `Seg` 16 kaistaa asennetaan tarvittaessa, jokainen tallentaa vain 1 / 2 v
 
 ### Estävät päätepisteet
 
-`Tx`, `MTx` tarjoavat `try_send`, `send`, `send_timeout`, `send_batch`; `Rx`, `MRx` tarjoavat `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter`.
+`Tx` ja `MTx` tarjoavat `try_send`, `send`, `send_timeout`, `send_batch` ja `send_batch_vec`; `Rx` ja `MRx` tarjoavat `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter` ja `iter`.
 
 Molemmat päät tarjoavat `len`, `cap`, `is_empty`, `is_full`, `is_closed`, `tx_cnt`, `rx_cnt` tilakyselyt, `into_async` muuntaa asynkroniseksi päätepisteeksi. `MTx`, `MRx` `downgrade` tuottaa `WeakTx`, `WeakRx`, heikot kahvat eivät pidennä kanavan elinikää.
 
 ### Asynkroniset päätepisteet
 
-`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` tarjoavat `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, sekä `send_with_timer`, `recv_with_timer`. `rt`-ominaisuuden aktivoinnin jälkeen lisänä `send_timeout`, `recv_timeout`, `bind_ui_wake` ja `register_reclaim`.
+`AsyncTx`, `MAsyncTx`, `AsyncRx` ja `MAsyncRx` tarjoavat `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch` sekä `send_with_timer` ja `recv_with_timer`. Kun `rt` on aktivoitu, saatavilla on myös `send_timeout`, `recv_timeout`, `bind_ui_wake` ja `register_reclaim`. `MAsyncTx`:n ja `MAsyncRx`:n `downgrade` tuottaa `WeakAsyncTx`:n ja `WeakAsyncRx`:n; heikot kohdistimet eivät pidentä kanavan elinikää.
 
 `AsyncStream`, `AsyncSink` säilyttävät pyyntöväliin跨越en future-tilaa, valintasilmukan toistuvaan pyyntöön lähetyksille ja vastaanotoille.
 

@@ -27,6 +27,9 @@ ${ ./bench.md }
 | -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
 | Default build | Walang feature | Mga channel, blocking at async endpoints, routing, wait groups, one-shot channels at close broadcast                                                          |
 | `rt`     | Hindi default | Nagpapakilala ng [hio_exec](https://docs.rs/hio_exec); nagdarami ng `send_timeout`, `recv_timeout` ng async endpoints, at `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` at UI wakeup gate |
+| `spin-stats` | Hindi default | Nag-i-forward ng `hio_queue/spin-stats`; ina-record ng router ang bilang ng slot probe bawat thread; kapag naka-off sa default, zero ang overhead ng pagkuwenta |
+
+Ang `rt` module mismo ay `pub(crate)` at hindi iina-expose pataas; pagkatapos i-enable, inii-export lamang ang `TrimSpare` sa pamamagitan ng crate root, samantalang ang UI wake gate ay inii-export sa pamamagitan ng `ui_wake` module at `ChanUiGate`.
 
 Hindi nagdepende ang async endpoints sa `rt`: ang `send`, `recv` ay gumagawa ng zero-boxing future, ang `send_with_timer`, `recv_with_timer` ay tumatanggap ng anumang timer future.
 
@@ -44,9 +47,9 @@ Hindi nagdepende ang async endpoints sa `rt`: ang `send`, `recv` ay gumagawa ng 
 - `src/mpmc.rs`: multi-producer multi-consumer constructors, at `Ring`, `One`, `Seg`, `Null` flavor aliases.
 - `src/flavor.rs`: `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi` na static flavor definitions.
 - `src/shared.rs`: `ChanShared` kernel, 128-byte cache-line separation ng queue at cold reference count.
-- `src/wait.rs`: wait registry na `WaitReg`, blocking node na `BlockNode`, mga async node na maaaring i-pin sa future, at inline `SingleWait`.
+- `src/wait/`: wait registry `WaitReg`, blocking node `BlockNode`, asynchronous node `WaitNode` na maaaring ipakulong sa isang future, at inline `SingleWait`.
 - `src/wait_multi.rs`: multi-waiter registry na `MultiWait`.
-- `src/select.rs`: `Select`, `SelectMode`, `SelectToken` at `SelectRx`.
+- `src/select/`: `Select`, `SelectMode`, `SelectToken`, at `SelectRx`, kasama ang asynchronous entry point at slot implementation.
 - `src/typed.rs`: Ang same-type type shell ng `Select` — ang `TypedSelect` at `TypedToken` — na gumagamit ng type parameter upang itakda ang receiver sa compile-time.
 - `src/sel_state.rs`: lock-free arrival bitmap at wait state na ginagamit ng `Select` at `Multiplex`.
 - `src/mux.rs`: weighted batch drain na `Multiplex`, `Mux` at `DEFAULT_WEIGHT`.
@@ -54,7 +57,7 @@ Hindi nagdepende ang async endpoints sa `rt`: ang `send`, `recv` ay gumagawa ng 
 - `src/null.rs`: zero-buffer close broadcast queue na `NullQueue` at `CloseHandle`.
 - `src/wg.rs`: `WaitGroup`, `InlineWaitGroup` at `WaitGuard`.
 - `src/stream.rs`: timer race helper at reusable `AsyncStream`, `AsyncSink` poll state.
-- `src/rt.rs`: `TrimSpare` at idle block reclaim hook sa ilalim ng `rt` feature.
+- `src/rt.rs`: private module sa ilalim ng `rt` feature; nagbibigay ng `TrimSpare` at idle block reclaim hook, inii-export lamang ang `TrimSpare` sa pamamagitan ng crate root.
 - `src/ui_wake.rs`: single-edge UI wakeup gate na `ChanUiGate` sa ilalim ng `rt` feature, gumagamit ng `SleepGate` ng [hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs).
 - `examples/basic.rs`: buong demo ng blocking routing at blocking-to-async conversion.
 - `examples/typed_select.rs`: blocking routing demo ng `TypedSelect` sa same-type channels.
@@ -146,7 +149,9 @@ Ang demo output ay dalawang linya: `blocking select received: ["alpha", "beta"]`
 - `unbounded_block_fifo()`, `unbounded_async_fifo()`: global FIFO variant ng unbounded segmented queue (`SegFifo`), pinapanatili ang receive order sa pamamagitan ng ticket numbers kahit multiple producers at pag-move ng handles sa ibang threads, ang bayad ay isang shared ticket line ng multiple producers. Available sa `mpmc` at `mpsc`.
 - `bounded_local_async(cap)`, `one_local_async()`, `unbounded_local_async()`: same-thread channels ng `spsc` at `mpsc`, nagbabalik ng `LocalTx` at `LocalRx`.
 - `mpsc` at `mpmc` ay may karagdagang `null_block()`, `null_async()`: close broadcast channels, nagbabalik ng `CloseHandle` at receiver.
-- `build(flavor)` at `new::<F, S, R>()`: pagkukumpila ng endpoints mula sa custom `Flavor`.
+- `build(flavor)`, `build_sc(flavor, rx_sc, tx_sc)`, at `new::<F, S, R>()`: nagbuuo ng endpoint mula sa custom `Flavor`; pinipilit ng `build_sc` ang wake protocol sa dalawang dulo.
+
+Ang constructor ay nagbabalik ng endpoint pair aliases: `BlockPair<F>`, `AsyncPair<F>`, `BlockAsyncPair<F>`, at `AsyncBlockPair<F>`; para sa `spsc` at `mpsc`, mayroon pang same-thread `LocalPair<F>`.
 
 `mpsc::unbounded_block()`, `mpsc::unbounded_async()` at `mpsc::unbounded_local_async()` na `Seg` ay per-producer-thread lane unbounded queue: ang send sa iisang producer thread ay strict FIFO, walang order guarantee sa pagitan ng iba't ibang producers. Ang lane division ay base sa thread, hindi sa send handle, kaya pag-i-move ng `MTx`, `MAsyncTx` handle sa ibang thread, ang mga nakaraang message ng handle na iyon ay maaaring mas mahuli kaysa sa mga message na ginawa ng bagong thread. Kung kailangan ng single-handle order na mananatili kahit pag-move sa ibang thread, siguraduhing i-pin ang handle sa iisang thread para sa sending, o i-synchronize ang sending sa sarili mo.
 
@@ -158,13 +163,13 @@ Ang 16 lanes ng default `Seg` ay inilalagay as needed, bawat isa ay may 1/2 spar
 
 ### Mga Blocking Endpoint
 
-`Tx`, `MTx` ay may `try_send`, `send`, `send_timeout`, `send_batch`; `Rx`, `MRx` ay may `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter`.
+`Tx` at `MTx` ay nagbibigay ng `try_send`, `send`, `send_timeout`, `send_batch`, at `send_batch_vec`; `Rx` at `MRx` ay nagbibigay ng `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, at `iter`.
 
 Ang parehong dulo ay may `len`, `cap`, `is_empty`, `is_full`, `is_closed`, `tx_cnt`, `rx_cnt` na query states, `into_async` ay nagpapalit sa async endpoint. Ang `downgrade` ng `MTx`, `MRx` ay nagbibigay ng `WeakTx`, `WeakRx`, ang weak handles ay hindi pinapalawak ang buhay ng channel.
 
 ### Mga Async Endpoint
 
-`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` ay may `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, at `send_with_timer`, `recv_with_timer`. Pag-nag-enable ng `rt`, may karagdagang `send_timeout`, `recv_timeout`, `bind_ui_wake` at `register_reclaim`.
+`AsyncTx`, `MAsyncTx`, `AsyncRx`, at `MAsyncRx` ay nagbibigay ng `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, pati na rin ang `send_with_timer` at `recv_with_timer`. Pagkatapos i-enable ang `rt`, mayroon pa ang `send_timeout`, `recv_timeout`, `bind_ui_wake`, at `register_reclaim`. Ang `downgrade` ng `MAsyncTx` at `MAsyncRx` ay nagbabalik ng `WeakAsyncTx` at `WeakAsyncRx`; ang weak handle ay hindi nagpapahaba ng buhay ng channel.
 
 `AsyncStream`, `AsyncSink` ay nagpapatnugot ng cross-poll future state, para sa repeated polling ng send/recv sa select loop.
 

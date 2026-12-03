@@ -27,6 +27,9 @@ ${ ./bench.md }
 | -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
 | ડીફોલ્ટ બિલ્ડ | ખાલી ફીચર | ચેનલ, બ્લોકિંગ અને એસિન્ક્રનસ એન્ડપોઇન્ટ, સેલેક્શન, વેઇટિંગ ગ્રુપ, ઓનશોટ ચેનલ અને ક્લોઝ બ્રોડકાસ્ટ                                                          |
 | `rt`     | ડીફોલ્ટ નથી | [hio_exec](https://docs.rs/hio_exec) નો પ્રવેશ; એસિન્ક્રનસ એન્ડપોઇન્ટ માટે `send_timeout`, `recv_timeout`, તથા `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` અને UI વેક-અપ ગેટ ઉમેરે છે |
+| `spin-stats` | મૂળભૂત નહીં | `hio_queue/spin-stats` અગ્રિમ કરે છે, રાઉટર થ્રેડ પ્રમાણે સ્લોટ પ્રોબિંગ ગણતરી નોંધે છે; મૂળભૂત રીતે બંધ હોવા પર ગણતરીનું સ્ટ્રન શૂન્ય છે |
+
+`rt` મોડ્યૂલ પોતે `pub(crate)` છે, બાહ્ય રીતે પ્રદર્શિત નથી; સક્રિય કર્યા પછી ફક્ત crate મૂળ દ્વારા `TrimSpare` નિકાસ થાય છે, UI જાગૃતિ દ્વાર `ui_wake` મોડ્યૂલ અને `ChanUiGate` દ્વારા નિકાસ થાય છે.
 
 એસિન્ક્રનસ એન્ડપોઇન્ટ `rt` પર આધારિત નથી : `send`, `recv` શૂન્ય-બોક્સિંગ ફ્યુચર પેન્દ કરે છે, `send_with_timer`, `recv_with_timer` કોઈ પણ ટાઇમર ફ્યુચર સ્વીકારે છે.
 
@@ -44,9 +47,9 @@ ${ ./bench.md }
 - `src/mpmc.rs` : મલ્ટિ-પ્રોડ્યુસર-મલ્ટિ-કન્સ્યુમર કન્સ્ટ્રક્ટર, તથા `Ring`, `One`, `Seg`, `Null` પ્રકારના આલિયાસ.
 - `src/flavor.rs` : `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi` સ્થિર પ્રકારની વ્યાખ્યા.
 - `src/shared.rs` : `ChanShared` કાર્નેલ, 128-બાઇટ કેશ લાઇનથી ક્યુ અને કોલ્ડ રિફરન્સ કાઉન્ટ અલગ કરે છે.
-- `src/wait.rs` : વેઇટિંગ રેજિસ્ટ્રી `WaitReg`, બ્લોકિંગ નોડ `BlockNode`, ફ્યુચરમાં ફિક્સ કરી શકાય તેવો એસિન્ક્રનસ નોડ અને ઇનલાઇન `SingleWait`.
+- `src/wait/`**: રાહ નોંધપુસ્તક `WaitReg`, અવરોધક નોડ `BlockNode`, ભવિષ્યમાં પિન કરી શકાય તેવું async નોડ `WaitNode` અને ઇનલાઇન `SingleWait`.
 - `src/wait_multi.rs` : મલ્ટિ-વેઇટર રેજિસ્ટ્રી `MultiWait`.
-- `src/select.rs` : `Select`, `SelectMode`, `SelectToken` અને `SelectRx`.
+- `src/select/`**: `Select`, `SelectMode`, `SelectToken` અને `SelectRx`, async એન્ટ્રી પોઇન્ટ અને સ્લોટ અમલીકરણ સહિત.
 - `src/typed.rs` : `Select` નું સેમ-ટાઇપ ટાઇપ શેલ `TypedSelect` અને `TypedToken`, ટાઇપ પેરેમીટરથી કંપાઇલ-ટાઇમ પર રિસિવર ફિક્સ.
 - `src/sel_state.rs` : `Select` અને `Multiplex` માટે સહીભૂત લોક-ફ્રી આગમન બીટમેપ અને વેઇટિંગ સ્ટેટ.
 - `src/mux.rs` : વેઇટેડ બેચ ડ્રેઇનનું `Multiplex`, `Mux` અને `DEFAULT_WEIGHT`.
@@ -54,7 +57,7 @@ ${ ./bench.md }
 - `src/null.rs` : શૂન્ય-બફર ક્લોઝ બ્રોડકાસ્ટ ક્યુ `NullQueue` અને `CloseHandle`.
 - `src/wg.rs` : `WaitGroup`, `InlineWaitGroup` અને `WaitGuard`.
 - `src/stream.rs` : ટાઇમર રેસ ઓગેસિસ્ટેન્સ અને રીયુઝ-એબલ `AsyncStream`, `AsyncSink` પોલિંગ સ્ટેટ.
-- `src/rt.rs` : `rt` ફીચર હેઠળ `TrimSpare` અને ઇડલ-બ્લોક રિક્લેમેશન હૂક.
+- `src/rt.rs`**: `rt` લક્ષણ હેઠળનું ખાનગી મોડ્યૂલ, `TrimSpare` અને ખાલી બ્લોક પુનઃપ્રાપ્તિ હૂક પ્રદાન કરે છે, ફક્ત crate મૂળ દ્વારા `TrimSpare` નિકાસ થાય છે.
 - `src/ui_wake.rs` : `rt` ફીચર હેઠળ સિંગલ-એજ UI વેક-અપ ગેટ `ChanUiGate`, [hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs) નું `SleepGate` રીયુઝ કરે છે.
 - `examples/basic.rs` : બ્લોકિંગ સેલેક્શન અને બ્લોકિંગ-થી-એસિન્ક્રનસનું પૂર્ણ ડેમો.
 - `examples/typed_select.rs` : સેમ-ટાઇપ ચેનલ `TypedSelect` નું બ્લોકિંગ સેલેક્શન ડેમો.
@@ -146,7 +149,9 @@ fn main() {
 - `unbounded_block_fifo()`, `unbounded_async_fifo()` : અનબાઉન્ડેડ સેગમેન્ટેડ ક્યુનું ગ્લોબલ-એફએફઓ વેરિયન્ટ (`SegFifo`), ટિક્ટ નંબરથી બધા પ્રોડ્યુસર અને હેન્ડલ ક્રોસ-થ્રેડ ખસેડ્યા પછી પણ રિસિવ ક્રમ યથાવત રહે તે ખાતરી કરે છે, કિંમત બધા પ્રોડ્યુસર એક જ ટિક્ટ રો શેર કરે છે. `mpmc` અને `mpsc` બંનેમાં ઉપલબ્ધ.
 - `bounded_local_async(cap)`, `one_local_async()`, `unbounded_local_async()` : `spsc` અને `mpsc` નું સેમ-થ્રેડ ચેનલ, `LocalTx` અને `LocalRx` પાછા આપે છે.
 - `mpsc` અને `mpmc` માં વધારે `null_block()`, `null_async()` : ક્લોઝ બ્રોડકાસ્ટ ચેનલ, `CloseHandle` અને રિસિવર પાછા આપે છે.
-- `build(flavor)` અને `new::<F, S, R>()` : કસ્ટમ `Flavor` થી એન્ડપોઇન્ટ રચના.
+- `build(flavor)`, `build_sc(flavor, rx_sc, tx_sc)` અને `new::<F, S, R>()`: કસ્ટમ `Flavor` થી એન્ડપોઇન્ટ રચના; `build_sc` બંને છેડાનાં જાગૃતિ પ્રોટોકોલને ફરજિયાત કરે છે.
+
+ડિફોલ્ટર એન્ડપોઇન્ટ જોડીના ઓળખ પ્રદાન કરે છે: `BlockPair<F>`, `AsyncPair<F>`, `BlockAsyncPair<F>` અને `AsyncBlockPair<F>`; `spsc` અને `mpsc` માં સમાન-થ્રેડ `LocalPair<F>` પણ છે.
 
 `mpsc::unbounded_block()`, `mpsc::unbounded_async()` અને `mpsc::unbounded_local_async()` નું `Seg` પ્રોડ્યુસર થ્રેડ પ્રમાણે વિભાજિત અનબાઉન્ડેડ ક્યુ છે : એક જ પ્રોડ્યુસર થ્રેડની અંદર સેન્ડ સખત FIFO છે, બીના પ્રોડ્યુસર વચ્ચે ક્રમની ગવરાણી નથી. વિભાજન થ્રેડ પર આધારિત છે સેન્ડ હેન્ડલ પર નહીં, એટલે એક `MTx`, `MAsyncTx` હેન્ડલ બીજા થ્રેડમાં ખસેડ્યા પછી, એ હેન્ડલ પહેલાંના સંદેશો નવા થ્રેડના સંદેશો પછી પહોંચી શકે છે. ક્રોસ-થ્રેડ ખસેડ્યા પછી પણ એક-હેન્ડલ ક્રમ જાળવવો હોય તો એ હેન્ડલ એક જ થ્રેડમાં ફિક્સ કરી સેન્ડ કરો, અથવા સ્વ-સિંક્રનાઇઝેશન કરો.
 
@@ -158,13 +163,13 @@ fn main() {
 
 ### બ્લોકિંગ એન્ડપોઇન્ટ
 
-`Tx`, `MTx` માં `try_send`, `send`, `send_timeout`, `send_batch` ઉપલબ્ધ છે; `Rx`, `MRx` માં `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter` ઉપલબ્ધ છે.
+`Tx`, `MTx` `try_send`, `send`, `send_timeout`, `send_batch` અને `send_batch_vec` પ્રદાન કરે છે; `Rx`, `MRx` `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter` પ્રદાન કરે છે.
 
 બંને પડખે `len`, `cap`, `is_empty`, `is_full`, `is_closed`, `tx_cnt`, `rx_cnt` સ્ટેટ ક્વેરી ઉપલબ્ધ છે, `into_async` દ્વારા એસિન્ક્રનસ એન્ડપોઇન્ટમાં રૂપાંતરિત થાય છે. `MTx`, `MRx` નું `downgrade` કરવાથી `WeakTx`, `WeakRx` મળે છે, ક્ષિપ્રિ હેન્ડલ ચેનલની આયુ વધારતું નથી.
 
 ### એસિન્ક્રનસ એન્ડપોઇન્ટ
 
-`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` માં `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, તથા `send_with_timer`, `recv_with_timer` ઉપલબ્ધ છે. `rt` સક્ષમ કર્યા પછી વધારે `send_timeout`, `recv_timeout`, `bind_ui_wake` અને `register_reclaim` ઉપલબ્ધ છે.
+`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, સાથે `send_with_timer`, `recv_with_timer` પ્રદાન કરે છે. `rt` સક્રિય કર્યા પછી વધારામાં `send_timeout`, `recv_timeout`, `bind_ui_wake` અને `register_reclaim` ઉપલબ્ધ. `MAsyncTx`, `MAsyncRx` ના `downgrade` થી `WeakAsyncTx`, `WeakAsyncRx` મળે છે, વિક્ષેભ હૅન્ડલ ચેનલની આયુષ્યને વધારતા નથી.
 
 `AsyncStream`, `AsyncSink` ક્રોસ-પોલ ફ્યુચર સ્ટેટ સચવાય છે, select લૂપ દ્વારા ફરી-ફરી પોલિંગથી સેન્ડ/રિસિવ માટે વપરાય.
 

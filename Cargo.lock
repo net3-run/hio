@@ -857,6 +857,7 @@ dependencies = [
  "hio_dns",
  "hio_exec",
  "hio_fs",
+ "hio_idle",
  "hio_linux",
  "hio_mac",
  "hio_macro",
@@ -907,6 +908,7 @@ dependencies = [
  "hio_dns",
  "hio_exec",
  "hio_fs",
+ "hio_idle",
  "hio_mock",
  "hio_net",
  "hio_queue",
@@ -1035,6 +1037,23 @@ dependencies = [
  "hio_queue",
  "hio_slab",
  "hio_trait",
+ "libc",
+]
+
+[[package]]
+name = "hio_idle"
+version = "0.1.0"
+dependencies = [
+ "hio_buf",
+ "hio_exec",
+ "hio_linux",
+ "hio_mac",
+ "hio_mock",
+ "hio_net",
+ "hio_slab",
+ "hio_tcp",
+ "hio_trait",
+ "hio_win",
  "libc",
 ]
 

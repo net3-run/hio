@@ -4,6 +4,8 @@ DNS-greiningarslag hio. Hún framkvæmir vettunarupprótun í einkjarna ósamstu
 
 Kvótakort eru ritað í fastan stakbúnað og svar er túlkuð á sama korti; leiðritunarútkoma er geymd í kjarna TLL-búnaði og samstíðir kvótar með sömu nöfnum senda einungis einn netkvóta. Tvísmíð dómennir eru leiðir samstíðir `A` og `AAAA` samkvæmt RFC 8305 og keppni um tengingu fer fram með skiptilegum vistburðalista.
 
+Sjálfgefið er aðeins notað UDP. Þegar `tcp` eiginleiki er virkjaður bætast við `resolve_auto`, `connect_happy` og `connect_happy_with`; skertar svöru skipta sjálfvirki yfir í TCP-fyrirspurnir.
+
 ## Afkörmæling
 
 ${ ./bench.md }
@@ -203,7 +205,9 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 `connect_happy` fer einnig í gegnum `Resolver::resolve_auto` til að leiða tvísmíð vistburði, svo skurður UDP svar fer fyrst í gegnum TCP og síðan í tengingu keppni.
 
-`Resolver::new` notar kerfisklukka og sjálfgefinn búnað; `Resolver::with_cache` tekur inn sérsniðinn búnað, hentugt fyrir prófanir eða deilingu af fyrri niðurstöðum.
+`connect_happy_with` er almeinu formið af sama ferlinu: að auki á leifarana, dómenheiti og gátt tekur við `dial: FnMut(SocketAddr) -> Future<Output = IoResult<Conn>>`, þar sem boðsendandi ákvarðar hvernig tengingu er stofnuð, og vinnandinn kemur á bak ásamt vistunarstað sínum. `connect_happy` er einfaldlega innbyggð `dial` sem opnar og tekur yfir TCP-straum með `NetCore`.
+
+Tímamælið í `Resolver<D, C = SystemClock>` má skipta út. `Resolver::new` notar kerfis-tímamælið og sjálfgefna geymsluna; `Resolver::with_cache` tekur við `Rc<DnsCache<C>>` með sérsniðnu tímamæli, sem er hentugt til prófana eða til að deila niðurstöðum sem þegar eru til; `core`, `cfg` og `cache` vísa í netgrunn, stillingar og geymslu hvor sinnum.
 
 ## Róðunarhnútur
 
@@ -217,7 +221,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## Búnaðarhnútur
 
-`DnsCache` geymir vistburðalista með `QueryKey` sem lykil. `insert` skrefar samkvæmt sekunda TLL, `get` les og endurnýyr LRU röð, `evict_expired` eyðir útrunnum færslum strax. Ef búnaður er búin til á kjarna samhengi, er 1 Hz endurnýtingarhákur skrástrautur sjálfvirkilega.
+`DnsCache<C = SystemClock>` geymir netfangalista með `QueryKey` sem lykil. `new` notar kerfis-tímamælið, `with_clock` tekur við sérsniðnu tímamæli; bæði kalla `enable_reclaim` til að skrá 1 Hz auðkavísl þegar inni er í grunnsamhengi. Víslin heldur veiku vísun með `hio_exec::WeakReclaim`, línar ekki út líftíma geymslunnar og er afskráð við `Drop`. `insert` skrifar með TTL á sekúndustigum, `get` les og endurnýjar LRU-röðina, `evict_expired` hreinsar strax útrakinir hluta; `now_ns`, `len` og `is_empty` eru notuð til athugunar.
 
 ## Keppni hnútur
 
@@ -227,7 +231,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 `race_connect` rækir tengingu tilraunir ein eftir annað með gefnu bili, fyrsta sigrandi niðurstaða sigrar öll hin verkin.
 
-`connect_happy` er aðgengileg þegar `tcp` eiginleiki er virkjaður, og sameinar leiðritun, vistburðaskipti og tengingu keppni í eina kalli og skilar sigrandi straumi og mótaðan vistburð.
+`connect_happy_with` er til boða þegar `tcp` eiginleiki er virkjaður, sameinar leifarann, míslun netfanga og tengingskeppni í eitt boð, boðsendandi veitir `dial`, og vinnandi tengingin ásamt netfanga mótparts kemur á bak. `connect_happy` er innbyggð TCP-útgáfa hennar, kemur beint á bak `D::Sock`.
 
 ## Smáatriði um afkörmælingu
 

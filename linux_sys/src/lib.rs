@@ -11,8 +11,6 @@ pub mod topo;
 
 #[cfg(all(target_os = "linux", feature = "fs"))]
 pub mod fs_bulk;
-#[cfg(all(target_os = "linux", feature = "idle-poll"))]
-pub mod idle;
 #[cfg(all(target_os = "linux", feature = "ktls"))]
 pub mod ktls;
 #[cfg(all(target_os = "linux", feature = "watch"))]

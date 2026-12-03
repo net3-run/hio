@@ -58,6 +58,8 @@ pub mod chan {
 pub mod dns;
 #[cfg(feature = "fs")]
 pub mod fs;
+#[cfg(all(feature = "idle-poll", not(target_os = "none")))]
+pub mod idle;
 #[cfg(feature = "macro")]
 pub use hio_macro::{main, test};
 #[cfg(all(feature = "mesh", not(target_os = "none")))]
@@ -192,12 +194,11 @@ pub mod tls {
   // the offload result. The userspace record size is measured by the buffer
   // audit bench, while the raw key helpers stay reachable through `hio_tls`.
   #[cfg(feature = "idle-poll")]
-  pub use hio_tls::TlsState;
   #[doc(hidden)]
   pub use hio_tls::USER_TLS_SIZE;
   pub use hio_tls::{
     KtlsState, Result, SecretExtract, TlsAcceptor, TlsConnector, TlsError, TlsIo, TlsReadHalf,
-    TlsSplit, TlsStream, TlsWriteHalf, ktls_compiled,
+    TlsSplit, TlsState, TlsStream, TlsWriteHalf, ktls_compiled,
   };
 }
 #[cfg(not(target_os = "none"))]
@@ -262,6 +263,7 @@ compile_error!("hio on a bare-metal target requires the `bare` feature for its s
   any(
     feature = "chan",
     feature = "dns",
+    feature = "idle-poll",
     feature = "mesh",
     feature = "mock",
     feature = "signal",
@@ -270,5 +272,5 @@ compile_error!("hio on a bare-metal target requires the `bare` feature for its s
 ))]
 compile_error!(
   "hio on a bare-metal target cannot enable the hosted-only features \
-   `chan`, `dns`, `mesh`, `mock`, `signal` and `tls`; their crates need std"
+   `chan`, `dns`, `idle-poll`, `mesh`, `mock`, `signal` and `tls`; their crates need std"
 );

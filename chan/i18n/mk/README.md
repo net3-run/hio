@@ -27,6 +27,9 @@ ${ ./bench.md }
 | -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
 | Подразбирано изградување | Празна карактеристика | Канали, блокирачки и асинхрони краеви, routing, групи за чекање, еднаштен канал и дифузија на затворање                                                          |
 | `rt`     | Не-подразбирано | Воведува [hio_exec](https://docs.rs/hio_exec); додава `send_timeout`, `recv_timeout` на асинхроните краеви, како и `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` и UI бариера за будење |
+| `spin-stats` | Не по подразбирање | Го пренасочува `hio_queue/spin-stats`; рутерот ги регистрира бројките на истражувања на слотови по нитка; кога по подразбирање е исклучено, трошокот на броење е нула |
+
+Модулот `rt` сам по себе е `pub(crate)` и не се изложува надвор; кога е овозможено, само преку коренот на crate се извезува `TrimSpare`, а вратата за UI пробудување се извезува преку модулот `ui_wake` и извозот `ChanUiGate`.
 
 Асинхроните краеви не зависат од `rt`: `send` и `recv` генерираат иднини без пакување во кутија, `send_with_timer` и `recv_with_timer` прифаќаат произволни временски иднини.
 
@@ -44,9 +47,9 @@ ${ ./bench.md }
 - `src/mpmc.rs`: Конструктор за повеќе продуценти-повеќе консументи, како и алиси `Ring`, `One`, `Seg`, `Null` за типови.
 - `src/flavor.rs`: Дефиниции на статички типови `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi`.
 - `src/shared.rs`: Кернел `ChanShared`, изолирајќи го редот и студиот бројач на референци со 128-бајтна линија на кеш.
-- `src/wait.rs`: Табела за регистрација на чекање `WaitReg`, блокирачки чвор `BlockNode`, асинхрон чвор што може да се фиксира во иднина и инлајн `SingleWait`.
+- `src/wait/`: Регистар за чекање `WaitReg`, чвор за блокирање `BlockNode`, асинхрон чвор `WaitNode` што може да се зацврсти во иднина и вграден `SingleWait`.
 - `src/wait_multi.rs`: Табела за регистрација на повеќе чекачки `MultiWait`.
-- `src/select.rs`: `Select`, `SelectMode`, `SelectToken` и `SelectRx`.
+- `src/select/`: `Select`, `SelectMode`, `SelectToken` и `SelectRx`, со асинхрон влез и спроведување на слотови.
 - `src/typed.rs`: истотипни овивки `TypedSelect` и `TypedToken` за `Select`, кои со типови параметри го фиксираат типот на примачот во фаза на компилација.
 - `src/sel_state.rs`: Заедничка безбловкова битова карта за пристигнување и состојба на чекање за `Select` и `Multiplex`.
 - `src/mux.rs`: `Multiplex` со тежински пакетно изпишување, `Mux` и `DEFAULT_WEIGHT`.
@@ -54,7 +57,7 @@ ${ ./bench.md }
 - `src/null.rs`: Ред за дифузија на затворање со нула буфер `NullQueue` и `CloseHandle`.
 - `src/wg.rs`: `WaitGroup`, `InlineWaitGroup` и `WaitGuard`.
 - `src/stream.rs`: Помошни функции за временско надметкање и повторливо користливи состојби на poll за `AsyncStream` и `AsyncSink`.
-- `src/rt.rs`: `TrimSpare` и хук за собирање на слободни блокови под карактеристиката `rt`.
+- `src/rt.rs`: Приватен модул под feature-от `rt`, нуди `TrimSpare` и hook за враќање на слободни блокови; само преку коренот на crate се извезува `TrimSpare`.
 - `src/ui_wake.rs`: UI бариера за будење со еден раб `ChanUiGate` под карактеристиката `rt`, повторно користи `SleepGate` од [hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs).
 - `examples/basic.rs`: Комплетна демонстрација за блокирачко routing и претворање од блокирачко во асинхрон.
 - `examples/typed_select.rs`: Демонстрација за блокирачко routing со `TypedSelect` на истотипни канали.
@@ -146,7 +149,9 @@ fn main() {
 - `unbounded_block_fifo()`, `unbounded_async_fifo()`: Глобална FIFO-варијанта на безграничниот сегментиран ред (`SegFifo`), со броеви на картици гарантира редослед на примање низ сите продуценти и по преместување на рачки меѓу нитки, цена е дека повеќе продуценти споделуваат една линија на картици. Достапен кај `mpmc` и `mpsc`.
 - `bounded_local_async(cap)`, `one_local_async()`, `unbounded_local_async()`: Канали во иста нитка за `spsc` и `mpsc`, врати `LocalTx` и `LocalRx`.
 - `mpsc` и `mpmc` дополнително нудат `null_block()`, `null_async()`: Канал за дифузија на затворање, врати `CloseHandle` и примајки крај.
-- `build(flavor)` и `new::<F, S, R>()`: Конструирање на краеви од сопствен `Flavor`.
+- `build(flavor)`, `build_sc(flavor, rx_sc, tx_sc)` и `new::<F, S, R>()`: Конструираат крајни точки од сопствен `Flavor`; `build_sc` го наметнува протоколот за пробудување на двете краишта.
+
+Конструкторите враќаат алијаси за парови на крајни точки: `BlockPair<F>`, `AsyncPair<F>`, `BlockAsyncPair<F>` и `AsyncBlockPair<F>`; `spsc` и `mpsc` дополнително имаат `LocalPair<F>` за иста нитка.
 
 `Seg` во `mpsc::unbounded_block()`, `mpsc::unbounded_async()` и `mpsc::unbounded_local_async()` е безграничен ред делен по нитки на продуцентот: праќањето во иста продуцентска нитка е стриктно FIFO, меѓу различни продуценти нема гаранција на редослед. Деленето се врши по нитка, а не по рачка за праќање, па кога ќе се помести `MTx` или `MAsyncTx` рачка во друга нитка, претходните пораки на таа рачка може да се примат подоцна отколку пораките испратени од новата нитка. Кога по преместување меѓу нитки треба да се задржи редослед на една рачка, нека таа рачка следи да праќа фиксирана во една нитка, или самосинхронизирајте ги праќањата.
 
@@ -158,13 +163,13 @@ fn main() {
 
 ### Блокирачки краеви
 
-`Tx`, `MTx` нудат `try_send`, `send`, `send_timeout`, `send_batch`; `Rx`, `MRx` нудат `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter`.
+`Tx`, `MTx` нудат `try_send`, `send`, `send_timeout`, `send_batch` и `send_batch_vec`; `Rx`, `MRx` нудат `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter`.
 
 Двајата краева имаат упитни состојби `len`, `cap`, `is_empty`, `is_full`, `is_closed`, `tx_cnt`, `rx_cnt`, `into_async` претвора во асинхрон крај. `downgrade` на `MTx`, `MRx` дава `WeakTx`, `WeakRx`, слабите рачки не го продолжуваат животот на каналот.
 
 ### Асинхрони краеви
 
-`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` нудат `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, како и `send_with_timer`, `recv_with_timer`. По овозможување на `rt` дополнително има `send_timeout`, `recv_timeout`, `bind_ui_wake` и `register_reclaim`.
+`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` нудат `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, како и `send_with_timer`, `recv_with_timer`. Со овозможен `rt`, дополнително `send_timeout`, `recv_timeout`, `bind_ui_wake` и `register_reclaim`. `downgrade` на `MAsyncTx` и `MAsyncRx` дава `WeakAsyncTx` и `WeakAsyncRx`; слабите рачки не го продолжуваат животниот век на каналот.
 
 `AsyncStream`, `AsyncSink` ги зачувуваат состојбите на иднини низ poll, за select циклусот повторно да poll-ува праќање и примање.
 

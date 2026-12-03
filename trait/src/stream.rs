@@ -245,3 +245,16 @@ impl<'t, T: AsyncReadManaged + ?Sized> AsyncReadManaged for &'t mut T {
     T::consume(&mut **self, amt);
   }
 }
+
+/// Stream transport that can tell a caller whether a read would block.
+///
+/// Used by wrapper streams such as TLS so callers know whether decrypted bytes
+/// or unconsumed frames already sit in user space before parking the
+/// underlying socket for OS readiness.
+pub trait AsyncReadable {
+  /// Whether a read would make progress without waiting for the transport.
+  fn has_buffered_read(&self) -> bool;
+
+  /// Waits until a read would make progress.
+  fn readable(&self) -> impl Future<Output = IoResult<()>>;
+}

@@ -27,6 +27,9 @@ ${ ./bench.md }
 | -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
 | بۇلۇڭمۇش قۇرۇلما | بوش ئالاھىدىلىك | ھۆججە، توسالغۇلۇق ۋە ئاسىنخرون ئاخىرلىق نۇقتىلىرى، يۆللىتۈش، كۈتۈش گۇرۇپپىسى، بىر قېتىملىق ھۆججە ۋە تاقاش خەۋەر قىلىش                                                          |
 | `rt` | بۇلۇڭمۇش ئەمەس | [hio_exec](https://docs.rs/hio_exec) كىرىلدى؛ ئاسىنخرون ئاخىرلىق نۇقتىلارغا `send_timeout`، `recv_timeout`، شۇنداقلا `select_timeout_async`، `recv_timeout_async`، `bind_ui_wake`، `register_reclaim`، `TrimSpare` ۋە UI ئويلاشتۇرۇش پۈتۈرۈشى قوشۇلدى |
+| `spin-stats` | تەسۋىپىي ئەمەس | `hio_queue/spin-stats` نى يوللايدۇ؛ رۇتر ھەر ئۇسكىنى ئۈچۈن سلىت تەكشۈرۈش قېتىملىرىنى تىزىملايدۇ؛ تەسۋىپىي ياپىلغان بولسا ھېسابلاش قۇرۋنىسى نۆل |
+
+`rt` مودۇلىنىڭ ئۆزى `pub(crate)` بولۇپ، سىرتقا ئوچۇق ئەمەس؛ ئالقىنىلغاندىن كېيىن پەقەت crate يىرىدىن `TrimSpare` چىقىرىلىدۇ، UI ئويىغىش دىۋارى `ui_wake` مودۇلى ۋە `ChanUiGate` ئارقىلىق چىقىرىلىدۇ.
 
 ئاسىنخرون ئاخىرلىق نۇقتىلار `rt` غا باغلىنىشمايدۇ: `send`، `recv` نۆل قۇتىلاشتۇرۇش كەلگۈسى يارىتىدۇ، `send_with_timer`، `recv_with_timer` ھەر قانداق ۋاقىتلاش كەلگۈسىنى قوبۇل قىلىدۇ.
 
@@ -44,9 +47,9 @@ ${ ./bench.md }
 - `src/mpmc.rs`: كۆپ ھاسىلەتكۇچ كۆپ سەئىلگۇچ قۇرۇلغۇچى، شۇنداقلا `Ring`، `One`، `Seg`، `Null` تۈر ئالماشتۇرغۇچلىرى.
 - `src/flavor.rs`: `Flavor`، `FlavorMp`، `FlavorMc`، `FlavorSelect`، `Single`، `Multi` ستاتىك تۈر ئېلان قىلىشلىرى.
 - `src/shared.rs`: `ChanShared` يادرى، 128 بايتلىق كەشەت سەيرىسى بىلەن تىزىق ۋە سوغۇق ئىسسىن سىانىنى ئايرىيدۇ.
-- `src/wait.rs`: كۈتۈش رېېستىرېتسى `WaitReg`، توسالغۇلۇق تۈگۈن `BlockNode`، كەلگۈسىدە مۇقىملاشتۇرۇشقا بولىدىغان ئاسىنخرون تۈگۈن ۋە ئىچكى `SingleWait`.
+- `src/wait/`: كۈتۈش تىزىملىكى `WaitReg`، توسالغۇ تۈگۈنى `BlockNode`، كەلگۈسىگە مۇقىپ قويغىلى بولىدىغان ئاسىنخرون تۈگۈن `WaitNode` ۋە ئىچكى `SingleWait`.
 - `src/wait_multi.rs`: كۆپ كۈتۈنچى رېېستىرېتسى `MultiWait`.
-- `src/select.rs`: `Select`، `SelectMode`، `SelectToken` ۋە `SelectRx`.
+- `src/select/`: `Select`، `SelectMode`، `SelectToken` ۋە `SelectRx`، ئاسىنخرون كىرىش يولى ۋە سلىت ئىجرا قىلىنىشى كىرىدۇ.
 - `src/typed.rs`: `Select` نىڭ بىر خىل تىپ قالىپى `TypedSelect` ۋە `TypedToken`، تىپ پارامېتىرى ئارقىلىق compilation دورىسىدا قوبۇلچىنى مەڭگۈلۈك بېكىتىدۇ.
 - `src/sel_state.rs`: `Select` ۋە `Multiplex` ئورتاق ئىشلىتىدىغان قۇلۇپسىز كېلىش بىت خەرىتىسى ۋە كۈتۈش ھالەت.
 - `src/mux.rs`: ۋەزن بويىچە بوشىتىش `Multiplex`، `Mux` ۋە `DEFAULT_WEIGHT`.
@@ -54,7 +57,7 @@ ${ ./bench.md }
 - `src/null.rs`: نۆل بۇففېرلىق تاقاش خەۋەر قىلىش تىزىقى `NullQueue` ۋە `CloseHandle`.
 - `src/wg.rs`: `WaitGroup`، `InlineWaitGroup` ۋە `WaitGuard`.
 - `src/stream.rs`: ۋاقىتلاش مۇسابىقە يېتەكلەش ۋە قايتا ئىشلىتىلگەن `AsyncStream`، `AsyncSink` سۈرۈلۈش ھالەت.
-- `src/rt.rs`: `rt` ئالاھىدىلىكى ئاستىدىكى `TrimSpare` ۋە بوشتان بۆلەك قايتا يىغىش ھۇكچىسى.
+- `src/rt.rs`: `rt` ئالاھىدە خاسلىقى ئاستىدىكى ياقىملىق مودۇل، `TrimSpare` ۋە بوش بۆلەك قايتۇرۇش ھۈكىمىسىنى تەمىنلەيدۇ، پەقەت crate يىرىدىن `TrimSpare` چىقىرىلىدۇ.
 - `src/ui_wake.rs`: `rt` ئالاھىدىلىكى ئاستىدىكى بىر تەرەپلىك يىلتىز UI ئويلاشتۇرۇش پۈتۈرۈشى `ChanUiGate`، [hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs) نىڭ `SleepGate` نى قايتا ئىشلىتىدۇ.
 - `examples/basic.rs`: توسالغۇلۇق يۆللىتۈش ۋە توسالغۇلۇقتىن ئاسىنخرونغا ئۆتۈشنىڭ پۈتۈنلەي كۆرسىتىلىشى.
 - `examples/typed_select.rs`: بىر تۈر ھۆججە `TypedSelect` نىڭ توسالغۇلۇق يۆللىتۈش كۆرسىتىلىشى.
@@ -146,7 +149,9 @@ fn main() {
 - `unbounded_block_fifo()`، `unbounded_async_fifo()`: چەكسىز بۆلەن تىزىقنىڭ ئومۇمىي FIFO تۈرى (`SegFifo`)، چەك بىلەن بارلىق ھاسىلەتكۇچلار ئارىسىدا ھەم ئۈستىل خەت ئۈزۈلۈش يۆتكىلىشتىن كېيىنمۇ ئېلىش تەرتىپى ساقلىنىدۇ، ھەقسى بولسا كۆپ ھاسىلەتكۇچ بىر چەك سەيرىسىنى ئورتاق ئىشلىتىدۇ. `mpmc` ۋە `mpsc` ھەر ئىككىسى بېرىدۇ.
 - `bounded_local_async(cap)`، `one_local_async()`، `unbounded_local_async()`: `spsc` ۋە `mpsc` نىڭ بىر خىل خەت ھۆججىلىرى، `LocalTx` ۋە `LocalRx` قايتۇرىدۇ.
 - `mpsc` ۋە `mpmc` دا ئۆزگىچە `null_block()`، `null_async()`: تاقاش خەۋەر قىلىش ھۆججىسى، `CloseHandle` ۋە ئالىدىغان تەرەپ قايتۇرىدۇ.
-- `build(flavor)` ۋە `new::<F, S, R>()`: ئۆزىڭىز بەلگىلەنگەن `Flavor` تىن ئاخىرلىق نۇقتا قۇرۇش.
+- `build(flavor)`، `build_sc(flavor, rx_sc, tx_sc)` ۋە `new::<F, S, R>()`: مۇقەددەس `Flavor` دىن نۇقتا ياساش؛ `build_sc` ئىككى تەرەپنىڭ ئويىغىش كېلىشىمىنى مەجبۇرلايدۇ.
+
+قۇرغۇچ نۇقتا جۈپىنىڭ باشقا ئىسمىنى قايتۇرىدۇ: `BlockPair<F>`، `AsyncPair<F>`، `BlockAsyncPair<F>` ۋە `AsyncBlockPair<F>`؛ `spsc` ۋە `mpsc` دا ئوخشاش ئۇسكىنىدىكى `LocalPair<F>` بار.
 
 `mpsc::unbounded_block()`، `mpsc::unbounded_async()` ۋە `mpsc::unbounded_local_async()` نىڭ `Seg` ھاسىلەتكۇچ خەت بويىچە بۆلەنگەن چەكسىز تىزىق: بىر خىل ھاسىلەتكۇچ خەت ئىچىدىكى يوللاش قاتتىق FIFO، پەرقلىق ھاسىلەتكۇچلار ئارىسىدا تەرتىپ كاپالىتى يوق. بۆلەش ئاساسى خەت بولۇپ يوللاش ئۈستىلى ئەمەس، شۇڭا بىر `MTx`، `MAsyncTx` ئۈستىلىنى باشقا خەتكە يۆتكىگەندىن كېيىن، شۇ ئۈستىلنىڭ بۇرۇنقى ئۇچۇرلىرى يېڭى خەتتىن چىققان ئۇچۇرلاردىن كېچىكىپ ئېلىنىشى مۇمكىن. خەت ئۈزۈلۈش يۆتكىلىشتىن كېيىنمۇ بىر ئۈستىل تەرتىپىنى ساقلاش كېرەك بولسا، شۇ ئۈستىلنى بىر خەتتە مۇقىملاشتۇرۇپ يوللاڭ، ياكى ئۆزىڭىز يوللاشنى ماس قىلىڭ.
 
@@ -158,13 +163,13 @@ fn main() {
 
 ### توسالغۇلۇق ئاخىرلىق نۇقتىلىرى
 
-`Tx`، `MTx` تە `try_send`، `send`، `send_timeout`، `send_batch`؛ `Rx`، `MRx` تە `try_recv`، `recv`، `recv_timeout`، `recv_batch`، `try_iter`، `iter`.
+`Tx`، `MTx` `try_send`، `send`، `send_timeout`، `send_batch` ۋە `send_batch_vec` نى تەمىنلەيدۇ؛ `Rx`، `MRx` `try_recv`، `recv`، `recv_timeout`، `recv_batch`، `try_iter`، `iter` نى تەمىنلەيدۇ.
 
 ئىككى تەرەپتە `len`، `cap`، `is_empty`، `is_full`، `is_closed`، `tx_cnt`، `rx_cnt` ھالەت سوراقلارى بار، `into_async` بىلەن ئاسىنخرون ئاخىرلىق نۇقتىسىغا ئايلاندۇرىدۇ. `MTx`، `MRx` نىڭ `downgrade` بىلەن `WeakTx`، `WeakRx` ئالىدۇ، ئاجىز ئۈستىل ھۆججە تۇرمۇلۇقىنى ئۇزارتىلمايدۇ.
 
 ### ئاسىنخرون ئاخىرلىق نۇقتىلىرى
 
-`AsyncTx`، `MAsyncTx`، `AsyncRx`، `MAsyncRx` تە `try_send`، `send`، `try_recv`، `recv`، `try_send_batch`، `try_recv_batch`، شۇنداقلا `send_with_timer`، `recv_with_timer`. `rt` ئېتىۋېتىلگەندە `send_timeout`، `recv_timeout`، `bind_ui_wake` ۋە `register_reclaim` بار.
+`AsyncTx`، `MAsyncTx`، `AsyncRx`، `MAsyncRx` `try_send`، `send`، `try_recv`، `recv`، `try_send_batch`، `try_recv_batch` ۋە `send_with_timer`، `recv_with_timer` نى تەمىنلەيدۇ. `rt` ئالقىنىلغان بولسا يەنە `send_timeout`، `recv_timeout`، `bind_ui_wake` ۋە `register_reclaim` بار. `MAsyncTx`، `MAsyncRx` نىڭ `downgrade` قىلغىنى `WeakAsyncTx`، `WeakAsyncRx` بولىدۇ، ئاجىز قوللىق قانىل مۇددىتىنى ئۇزارتمايدۇ.
 
 `AsyncStream`، `AsyncSink` قاناق ئارىسىدىكى كەلگۈسى ھالەتنى ساقلايدۇ، select قاناق يولغا ئېلىش/يوللاش ئۈچۈن قايتا-قايتا سۈرۈلۈشنى قوللايدۇ.
 

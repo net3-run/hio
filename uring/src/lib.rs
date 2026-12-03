@@ -60,8 +60,6 @@ mod watch;
 
 #[cfg(all(target_os = "linux", any(feature = "net", feature = "fs")))]
 mod fixedfd;
-#[cfg(all(target_os = "linux", feature = "idle-poll"))]
-mod idle;
 #[cfg(all(target_os = "linux", feature = "net"))]
 mod net;
 #[cfg(all(target_os = "linux", feature = "net"))]

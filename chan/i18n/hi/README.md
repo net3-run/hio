@@ -27,6 +27,9 @@ ${ ./bench.md }
 | -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
 | डिफ़ॉल्ट बिल्ड | खाली फ़ीचर | चैनल, ब्लॉकिंग और असिंक्रोनस एंडपॉइंट, मार्ग-चयन, वेट ग्रुप, वन-शॉट चैनल और बंद-प्रसार                                                          |
 | `rt`     | नॉन-डिफ़ॉल्ट | [hio_exec](https://docs.rs/hio_exec) प्रवेश; असिंक्रोनस एंडपॉइंट के लिए `send_timeout`, `recv_timeout` जोड़ता है, साथ में `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` और UI वेकअप गेट |
+| `spin-stats` | गैर-डिफ़ॉल्ट | `hio_queue/spin-stats` फॉरवर्ड करता है; राउटर प्रत्येक थ्रेड के लिए स्लॉट प्रोब की संख्या दर्ज करता है; डिफ़ॉल्ट रूप से बंद होने पर गणना की लागत शून्य होती है |
+
+`rt` मॉड्यूल स्वयं `pub(crate)` है, बाहर प्रकट नहीं होता; सक्षम करने पर केवल crate रूट से `TrimSpare` निर्यातित होता है, UI जागृति गेट `ui_wake` मॉड्यूल और `ChanUiGate` के माध्यम से निर्यातित होता है।
 
 असिंक्रोनस एंडपॉइंट `rt` पर निर्भर नहीं करते: `send`, `recv` शून्य-बॉक्सिंग फ्यूचर उत्पन्न करते हैं, `send_with_timer`, `recv_with_timer` किसी भी टाइमर फ्यूचर को स्वीकार करते हैं।
 
@@ -44,9 +47,9 @@ ${ ./bench.md }
 - `src/mpmc.rs`: मल्टी-प्रोड्यूसर मल्टी-कन्ज़्यूमर कंस्ट्रक्टर, साथ में `Ring`, `One`, `Seg`, `Null` फ्लेवर एलियस।
 - `src/flavor.rs`: `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi` स्टैटिक फ्लेवर विवरण।
 - `src/shared.rs`: `ChanShared` कोर, 128-बाइट कैश लाइन से क्यू और कूल रेफ़रेंस काउंट को अलग रखा जाता है।
-- `src/wait.rs`: वेट रजिस्ट्री `WaitReg`, ब्लॉकिंग नोड `BlockNode`, फ्यूचर में स्थिर करने योग्य असिंक्रोनस नोड और इनलाइन `SingleWait`।
+- `src/wait/`: प्रतीक्षा पंजीकरण-पुस्तिका `WaitReg`, ब्लॉकिंग नोड `BlockNode`, भविष्य में निश्चित किया जा सकने वाला असिंक नोड `WaitNode` और इनलाइन `SingleWait`।
 - `src/wait_multi.rs`: मल्टी-वेटर रजिस्ट्री `MultiWait`।
-- `src/select.rs`: `Select`, `SelectMode`, `SelectToken` और `SelectRx`।
+- `src/select/`: `Select`, `SelectMode`, `SelectToken` और `SelectRx`, असिंक प्रवेश-द्वार और स्लॉट अभियोजन सहित।
 - `src/typed.rs`: `Select` के समान-प्रकार टाइप शेल `TypedSelect` और `TypedToken`, जो प्रकार पैरामीटर के माध्यम से कम्पाइल-टाइम पर रिसीवर को स्थिर करते हैं।
 - `src/sel_state.rs`: `Select` और `Multiplex` साझा लॉक-मुक्त अनुप्रण-निरंतरता बिटमैप और वेट अवस्था।
 - `src/mux.rs`: भार-समूह खाली करने वाला `Multiplex`, `Mux` और `DEFAULT_WEIGHT`।
@@ -54,7 +57,7 @@ ${ ./bench.md }
 - `src/null.rs`: शून्य-बफ़र बंद-प्रसार क्यू `NullQueue` और `CloseHandle`।
 - `src/wg.rs`: `WaitGroup`, `InlineWaitGroup` और `WaitGuard`।
 - `src/stream.rs`: टाइमर रेस सहायक और पुनर्उपयोग योग्य `AsyncStream`, `AsyncSink` पोलिंग अवस्था।
-- `src/rt.rs`: `rt` फ़ीचर के तहत `TrimSpare` और खाली ब्लॉक रिक्लेम हुक।
+- `src/rt.rs`: `rt` विशेषता के तहत निजी मॉड्यूल, जो `TrimSpare` और रिक्त ब्लॉक रिक्लेम हुक प्रदान करता है; केवल crate रूट से `TrimSpare` निर्यातित होता है।
 - `src/ui_wake.rs`: `rt` फ़ीचर के तहत एक-किनारा UI वेकअप गेट `ChanUiGate`, [hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs) का `SleepGate` पुनर्उपयोग करता है।
 - `examples/basic.rs`: ब्लॉकिंग मार्ग-चयन और ब्लॉकिंग-से-असिंक्रोनस का पूर्ण डेमो।
 - `examples/typed_select.rs`: समान-प्रकार चैनल `TypedSelect` का ब्लॉकिंग मार्ग-चयन डेमो।
@@ -146,7 +149,9 @@ fn main() {
 - `unbounded_block_fifo()`, `unbounded_async_fifo()`: असीम सेगमेंटेड क्यू का ग्लोबल फर्स्ट-इन-फर्स्ट-आउट विरूप (`SegFifo`), टिकेट नंबर द्वारा सभी प्रोड्यूसर के बीच, तथा हैंडल क्रॉस-थ्रेड स्थानांतरण के बाद भी प्राप्तक क्रम की गारंटी, कीमत सभी प्रोड्यूसर एक टिकेट लाइन साझा करते हैं। `mpmc` और `mpsc` दोनों प्रदान करते हैं।
 - `bounded_local_async(cap)`, `one_local_async()`, `unbounded_local_async()`: `spsc` और `mpsc` के सम-थ्रेड चैनल, `LocalTx` और `LocalRx` लौटाते हैं।
 - `mpsc` और `mpmc` में अतिरिक्त `null_block()`, `null_async()`: बंद-प्रसार चैनल, `CloseHandle` और रिसीवर एंड लौटाते हैं।
-- `build(flavor)` और `new::<F, S, R>()`: कस्टम `Flavor` से एंडपॉइंट निर्माण।
+- `build(flavor)`, `build_sc(flavor, rx_sc, tx_sc)` और `new::<F, S, R>()`: कस्टम `Flavor` से एंडपॉइंट निर्माण; `build_sc` दोनों सिरोटों पर जागृति प्रोटोकॉल को बंधनाकारी बनाता है।
+
+कंसट्रक्टर एंडपॉइंट जोड़ी के एलियास लौटते हैं: `BlockPair<F>`, `AsyncPair<F>`, `BlockAsyncPair<F>` और `AsyncBlockPair<F>`; `spsc` और `mpsc` में सम-थ्रेड `LocalPair<F>` भी उपलब्ध है।
 
 `mpsc::unbounded_block()`, `mpsc::unbounded_async()` और `mpsc::unbounded_local_async()` का `Seg` प्रोड्यूसर थ्रेड के अनुसार लेन-विभाजित असीम क्यू है: समान प्रोड्यूसर थ्रेड में भेजना कड़ा FIF, विभिन्न प्रोड्यूसर के बीच क्रम गारंटी नहीं है। लेन-विभाजन थ्रेड पर आधारित है, ट्रांसमिट हैंडल पर नहीं, इसलिए एक `MTx`, `MAsyncTx` हैंडल को दूसरे थ्रेड में ले जाने पर, उस हैंडल का अपना पिछला संदेश नए थ्रेड से भेजे गए संदेशों के बाद प्राप्त हो सकता है। क्रॉस-थ्रेड स्थानांतरण के बाद भी एकल-हैंडल क्रम बनाए रखने के लिए, उस हैंडल को एक थ्रेड पर स्थिर रखकर भेजें, या स्वयं भेजने का समन्वय करें।
 
@@ -158,13 +163,13 @@ fn main() {
 
 ### ब्लॉकिंग एंडपॉइंट
 
-`Tx`, `MTx` प्रदान करते हैं `try_send`, `send`, `send_timeout`, `send_batch`; `Rx`, `MRx` प्रदान करते हैं `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter`।
+`Tx`, `MTx` में `try_send`, `send`, `send_timeout`, `send_batch` और `send_batch_vec` उपलब्ध हैं; `Rx`, `MRx` में `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter` उपलब्ध हैं।
 
 दोनों सिरों में `len`, `cap`, `is_empty`, `is_full`, `is_closed`, `tx_cnt`, `rx_cnt` अवस्था-पूछताछ, `into_async` असिंक्रोनस एंडपॉइंट में परिवर्तन। `MTx`, `MRx` का `downgrade` `WeakTx`, `WeakRx` देता है, वीक हैंडल चैनल आयु विस्तार नहीं करते।
 
 ### असिंक्रोनस एंडपॉइंट
 
-`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` प्रदान करते हैं `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, साथ में `send_with_timer`, `recv_with_timer`। `rt` सक्रिय करने पर अतिरिक्त `send_timeout`, `recv_timeout`, `bind_ui_wake` और `register_reclaim`।
+`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` में `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, तथा `send_with_timer`, `recv_with_timer` उपलब्ध हैं। `rt` सक्षम करने पर अतिरिक्त रूप से `send_timeout`, `recv_timeout`, `bind_ui_wake` और `register_reclaim` उपलब्ध हैं। `MAsyncTx`, `MAsyncRx` का `downgrade` `WeakAsyncTx`, `WeakAsyncRx` देता है; दुर्बल हैंडल चैनल की आयु नहीं बढ़ाते।
 
 `AsyncStream`, `AsyncSink` पोलिंग-से-पोलिंग फ्यूचर अवस्था संग्रहीत करते हैं, select लूप द्वारा पुनरावृत्ति पोलिंग भेज-प्राप्ति के लिए।
 

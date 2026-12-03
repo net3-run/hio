@@ -4,6 +4,8 @@ Razreševalna plast DNS-ja za hio. V enojedrnu asinčnem okolju izvede poizvedbe
 
 Poizvedbeni paketi se zapišejo v fiksne kockovske pomnilnike, odzivi pa se razčlenijo v izvornem paketu; rezultati razčlenitve se po TTL predpomnijo v jedrnem kontekstu, sočasne poizvedbe z istim imenom pa po omrežju pošljejo le en paket. Dvojni-protokol domeni se po RFC 8305 vzporedno razrešita za `A` in `AAAA`, nato pa se prepleten seznami naslovov tekmovalno vzpostavlja povezavo.
 
+Po privzeto se uporablja izključno UDP. Po omogočitvi lastnosti `tcp` se dodajo `resolve_auto`, `connect_happy` in `connect_happy_with`; odrezani odgovori se samodejno preklopijo na TCP poizkose.
+
 ## Ocena zmogljivosti
 
 ${ ./bench.md }
@@ -203,7 +205,9 @@ Vrne `ResolveFuture`: zadetek v seznamu gostov z enim naslovom preskoči normali
 
 `connect_happy` prav tako z `Resolver::resolve_auto` razreši naslove dvojnega protokola, zato se prekinjen UDP odziv najprej dopolni s TCP, nato pa vstopi v tekmovanje za vzpostavljanje povezave.
 
-`Resolver::new` uporabi sistemsko uro in privzeti predpomnilnik; `Resolver::with_cache` sprejme prilagojen predpomnilnik, kar olajša teste ali deljenje obstoječih rezultatov.
+`connect_happy_with` je splošna oblika istega postopka: poleg reševalnika, imena domene in vrat sprejme tudi `dial: FnMut(SocketAddr) -> Future<Output = IoResult<Conn>>`, pri čemer klicevalec odloči, kako vzpostaviti povezavo; zmagovalna povezava se vrne skupaj s svojim naslovom. `connect_happy` je le vgrajen `dial`, ki prek `NetCore` odpre in prevzame TCP tok.
+
+Urnik v `Resolver<D, C = SystemClock>` je zamenljiv. `Resolver::new` uporabi sistemski urnik in privzeti predpomnilnik; `Resolver::with_cache` sprejme `Rc<DnsCache<C>>` s prilagojenim urnikom, kar olajša testiranje ali deljenje obstoječih rezultatov; `core`, `cfg` in `cache` posami izposojajo mrežno jedro, konfiguracijo in predpomnilnik.
 
 ## Vmesnik za kodiranje in razkodiranje
 
@@ -217,7 +221,7 @@ Vrne `ResolveFuture`: zadetek v seznamu gostov z enim naslovom preskoči normali
 
 ## Vmesnik predpomnilnika
 
-`DnsCache` seznami naslovov shranjuje s ključem `QueryKey`. `insert` zapiše s sekundnim TTL, `get` prebere in osveži LRU vrstni red, `evict_expired` pa takoj počisti iztekle postavke. Če je ob ustvarjanju predpomnilnika že v jedrnem kontekstu, se samodejno prijavi klešče za ponovno porabo ob 1 Hz.
+`DnsCache<C = SystemClock>` shrani sezname naslovov z ključem `QueryKey`. `new` uporabi sistemski urnik, `with_clock` sprejme prilagojen urnik; oba v že aktivnem jedrnem kontekstu pokličeta `enable_reclaim` in registrirata povrnitveno sponko z frekvenco 1 Hz. Sponka prek `hio_exec::WeakReclaim` drži šibko referenco, ne podaljša življenjske dobe predpomnilnika; odjaví se ob `Drop`. `insert` zapiše z TTL v sekundah, `get` prebere in osveži LRU vrstni red, `evict_expired` takoj odstrani potekle vnosov; `now_ns`, `len` in `is_empty` služijo opazovanju.
 
 ## Vmesnik tekmovanja
 
@@ -227,7 +231,7 @@ Vrne `ResolveFuture`: zadetek v seznamu gostov z enim naslovom preskoči normali
 
 `race_connect` s podanim presledkom posamezno zagnava poskuse povezave; po vrnitvi prvega uspešnega rezultata prekliče preostale naloge.
 
-`connect_happy` je na voljo, ko je omogočena funkcija `tcp`; razreševanje, prepletanje naslovov in tekmovanje vzpostavljanja povezave združi v en klic in vrne zmagovalni tok ter naslov nasprotnika.
+`connect_happy_with` je na voljo po omogočitvi lastnosti `tcp`; reševanje, prepletanje naslovov in tekma pri vzpostavitvi povezave združi v en sam klic, klicevalec pa zagotovi `dial`; vrne zmagovalno povezavo skupaj z naslovom nasprotnika. `connect_happy` je njena vgrajena TCP različica in neposredno vrne `D::Sock`.
 
 ## Podrobnosti ocene zmogljivosti
 

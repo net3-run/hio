@@ -18,7 +18,6 @@ mod driver;
 mod error;
 mod ewma;
 mod fs;
-mod idle;
 mod io_class;
 mod mount;
 mod net;
@@ -57,7 +56,6 @@ pub use fs::{
   Advise, AsDriverFile, BulkDirEntry, DirEntry, FileStat, FsBulkDirDriver, FsDriver, FsExtDriver,
   OpenOpt, SendFileDriver, SyncMode, VolumeInfo,
 };
-pub use idle::{AsyncReadable, IdleEvent, IdleParkResult, IdlePollDriver};
 pub use io_class::{DEFAULT_IO_SHARE, IoClass, IoClassCfg, IoOpKind, MAX_IO_CLASS};
 pub use mount::{
   MountEvent, MountEventKind, MountWatchDriver, diff_mount_li, diff_mount_snapshot, overflow_event,
@@ -74,7 +72,7 @@ pub use sched::{Clock, LocalSpawn, ReclaimHook};
 pub use shm::{SharedPark, ShmDriver, ShmRegion, SyncScope, WaitOutcome};
 pub use signal::{SignalDriver, SignalKind, SignalSet, SignalSetIter};
 pub use stream::{
-  AsyncReadAtRent, AsyncReadManaged, AsyncReadRent, AsyncWriteAtRent, AsyncWriteRent,
+  AsyncReadAtRent, AsyncReadManaged, AsyncReadRent, AsyncReadable, AsyncWriteAtRent, AsyncWriteRent,
 };
 pub use tcp::{AsDriverSock, AsKtlsFd, KtlsCipher, KtlsKey, KtlsVersion, TcpDriver};
 pub use topo::{CoreId, CoreKind, CpuInfo, NumaId, Placement, Topology};

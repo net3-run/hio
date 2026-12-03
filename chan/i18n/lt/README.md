@@ -27,6 +27,9 @@ ${ ./bench.md }
 | -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
 | Numatytoji | Tuščia | Kanalai, blokuojantys ir asinchroniniai baiginiai, maršrutų parinkimas, laukimo grupės, vienkartiniai kanalai ir uždarymo skelbimas  |
 | `rt`     | Ne numatyta | Įveda [hio_exec](https://docs.rs/hio_exec); prideda asinchroniniams baiginiams `send_timeout`, `recv_timeout` bei `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` ir UI budinimo vartus |
+| `spin-stats` | ne numatyta | perduoda `hio_queue/spin-stats`; maršrutizatorius kiekvienam gąstui įrašo lizdo tyrimų skaičių; kai numatytoji neįjungta, skaičiavimo kaštai lygūs nuliui |
+
+`rt` modulis pats yra `pub(crate)` ir neatskleidžiamas išorėje; įjungus, per kratos šaknį eksportuojamas tik `TrimSpare`, o UI pabudimo vartai – per `ui_wake` modulį ir `ChanUiGate`.`
 
 Asinchroniniai baiginiai nepriklauso nuo `rt`: `send` ir `recv` sukuria be pakavimo būsimuosius, `send_with_timer` ir `recv_with_timer` priima bet kokį laiko matavimo būsimąjį.
 
@@ -44,9 +47,9 @@ Asinchroniniai baiginiai nepriklauso nuo `rt`: `send` ir `recv` sukuria be pakav
 - `src/mpmc.rs`: daugelio gamintojų daugelio vartotojų konstitucija, taip pat `Ring`, `One`, `Seg`, `Null` rūšių sinonimai.
 - `src/flavor.rs`: `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi` statinių rūšių apibrėžimai.
 - `src/shared.rs`: `ChanShared` branduolys, 128 baitų kešos eilute atskiriantis eilutę ir šaltą nuorodų skaitiklį.
-- `src/wait.rs`: laukimo registras `WaitReg`, blokuojamasis mazgas `BlockNode`, būsimajame fiksuojamas asinchroninis mazgas ir įterptas `SingleWait`.
+- `src/wait/`: laukimo registras `WaitReg`, blokavimo mazgas `BlockNode`, į ateities užfiksuojamas asinchroninis mazgas `WaitNode` ir įterptas `SingleWait`.`
 - `src/wait_multi.rs`: daugelio laukiklių registras `MultiWait`.
-- `src/select.rs`: `Select`, `SelectMode`, `SelectToken` ir `SelectRx`.
+- `src/select/`: `Select`, `SelectMode`, `SelectToken` ir `SelectRx`, įskaitant asinchroninį įėjimą ir lizdo įgyvendinimą.`
 - `src/typed.rs`: `Select` to paties tipo apvalkalas `TypedSelect` ir `TypedToken`, tipų parametru kompiliavimo etape fiksuojamas gavėjas.
 - `src/sel_state.rs`: `Select` ir `Multiplex` bendrinamas besavarčių atvykimo bitų žemėlapis ir laukimo būsena.
 - `src/mux.rs`: svoriu apmarginta grupinė ištušinanti `Multiplex`, `Mux` ir `DEFAULT_WEIGHT`.
@@ -54,7 +57,7 @@ Asinchroniniai baiginiai nepriklauso nuo `rt`: `send` ir `recv` sukuria be pakav
 - `src/null.rs`: nulinės buferio uždarymo skelbimo eilutė `NullQueue` ir `CloseHandle`.
 - `src/wg.rs`: `WaitGroup`, `InlineWaitGroup` ir `WaitGuard`.
 - `src/stream.rs`: laiko matavimo lenktynių pagalba ir kartotinai naudojami `AsyncStream`, `AsyncSink` apžiūros būsenos.
-- `src/rt.rs`: `rt` savybės `TrimSpare` ir laisvų blokų grąžinimo kabliukas.
+- `src/rt.rs`: privatus `rt` savybės modulis, teikiantis `TrimSpare` ir laisvo bloko atkūrimo kabliuką; per kratos šaknį eksportuojamas tik `TrimSpare`.`
 - `src/ui_wake.rs`: `rt` savybės vienašalio krašto UI budinimo vartai `ChanUiGate`, kartotinai naudoja [hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs) `SleepGate`.
 - `examples/basic.rs`: pilnas blokuojamo maršrutų parinkimo ir blokuojamo į asinchroninį pervedimo pavyzdys.
 - `examples/typed_select.rs`: vienodo tipo kanalų `TypedSelect` blokuojamo maršrutų parinkimo pavyzdys.
@@ -146,7 +149,9 @@ Demonstracijos išvestis du eilutes: `blocking select received: ["alpha", "beta"
 - `unbounded_block_fifo()`, `unbounded_async_fifo()`: neribotos segmentuotos eilutės globalus pirmas-įvestas-pirmas-įvykdytas variantas (`SegFifo`), pagal bilietų numerį užtikrina, kad per visus gamintojus, taip pat rankenų perkėlus tarp gijų, išlieka gavimo tvarka, kaina – daug gamintojų dalijasi viena bilietai eilute. Tiek `mpmc`, tiek `mpsc` teikia.
 - `bounded_local_async(cap)`, `one_local_async()`, `unbounded_local_async()`: `spsc` ir `mpsc` to paties gijos kanalai, grąžina `LocalTx` ir `LocalRx`.
 - `mpsc` ir `mpmc` taip pat turi `null_block()`, `null_async()`: uždarymo skelbimo kanalai, grąžina `CloseHandle` ir gavimo baiginius.
-- `build(flavor)` ir `new::<F, S, R>()`: baiginių konstitucija iš savitaikio `Flavor`.
+- `build(flavor)`, `build_sc(flavor, rx_sc, tx_sc)` ir `new::<F, S, R>()`: galinių taškų konstrukcija iš savito `Flavor`; `build_sc` pritaiko abiejų galų pabudimo protokolą.`
+
+Konstruktoriai grąžina galinių porų aliasius: `BlockPair<F>`, `AsyncPair<F>`, `BlockAsyncPair<F>` ir `AsyncBlockPair<F>`; `spsc` ir `mpsc` turi dar to paties gauto `LocalPair<F>`.`
 
 `mpsc::unbounded_block()`, `mpsc::unbounded_async()` ir `mpsc::unbounded_local_async()` `Seg` yra pagal gamintojo giją skirstoma neribota eilutė: toje pačioje gamintojo gijoje siuntimas griežtai pirmas-įvestas-pirmas-įvykdytas, tarp skirtingų gamintojų tvarka negarantuojama. Skirstymas vyksta pagal giją, o ne pagal siuntimo rankeną, todėl `MTx` ar `MAsyncTx` rankeną perkėlus į kitą giją, tos rankenos anksčiau išsiųstos žinutės gali būti priimtos vėliau nei naujoje gijoje išsiųstos. Jei po perkėlimo tarp gijų reikia išlaikyti vienos rankenos tvarką, leiskite tai rankenai siųsti vienoje gijoje arba sinchronizuokite siuntimą patys.
 
@@ -158,13 +163,13 @@ Dviejų numatytų `Seg` 16 juostų diegiamos pagal poreikį, kiekviena kešo tik
 
 ### Blokuojantys baiginiai
 
-`Tx` ir `MTx` teikia `try_send`, `send`, `send_timeout`, `send_batch`; `Rx` ir `MRx` teikia `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter`.
+`Tx`, `MTx` teikia `try_send`, `send`, `send_timeout`, `send_batch` ir `send_batch_vec`; `Rx`, `MRx` teikia `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter`.`
 
 Abi pusės turi `len`, `cap`, `is_empty`, `is_full`, `is_closed`, `tx_cnt`, `rx_cnt` būsenos užklausas, `into_async` paverčia asinchroniniu baiginiu. `MTx` ir `MRx` `downgrade` gauna `WeakTx`, `WeakRx`, silpnos rankenos neištęsia kanalo gyvavimo.
 
 ### Asinchroniniai baiginiai
 
-`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` teikia `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, taip pat `send_with_timer`, `recv_with_timer`. Įjungus `rt` dar `send_timeout`, `recv_timeout`, `bind_ui_wake` ir `register_reclaim`.
+`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` teikia `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, taip pat `send_with_timer`, `recv_with_timer`. Įjungus `rt`, papildomai teikia `send_timeout`, `recv_timeout`, `bind_ui_wake` ir `register_reclaim`. `MAsyncTx`, `MAsyncRx` `downgrade` grąžina `WeakAsyncTx`, `WeakAsyncRx`; silpnos rankenos nepratęsia kanalo gyvenimo.`
 
 `AsyncStream` ir `AsyncSink` saugo tarp apžiurų būsimųjų būseną, leidžiant select ciklui kartotinai apžiūrėti siuntimą ir gavimą.
 

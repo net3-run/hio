@@ -1,14 +1,14 @@
 hio_chan 36 ግጥጦ ማዕዛዝ ንድፈፈታዎችን ያጠቃል፣ የጂኦሜትሪክ አማካይ የፍጥነት ጨዋታ ×1።
 
-![hio_chan ከተቋቋሚዎች ጋር በመነፃጸር የጂኦሜትሪክ አማካይ ፈጥነት ሬሾ](https://x-0.kdns.fr/WKtV8tvZtpTh6nKGqEjQ7jFYy715P6Bk80uuPbbIj_c)
+![የhio_chan ከእያንዳንዱ አግራጊ ጋር ጂኦሜትሪክ አማካይ ፍጥነት መጨመሪያ](https://x-0.kdns.fr/yaCYgvReTqrV27w2X2OIX2qErc0u4WmxouYJ-WpjQps)
 
 | ወዳጅ ምርት | የኩህ ክልል ቁጥር | የጂኦሜትሪክ አማካይ ፍጥነት ግብ |
 | --- | ---: | ---: |
 | tokio | 4 | 1.5 |
-| kanal | 25 | 1 |
-| crossfire | 28 | 1 |
-| crossbeam | 21 | 0.9 |
+| kanal | 27 | 1 |
+| crossfire | 29 | 1 |
+| std | 4 | 1 |
+| crossbeam | 20 | 0.9 |
 | flume | 5 | 0.9 |
-| std | 2 | 0.8 |
 
 > ከ1 በላይ hio ተጨማሪ ፈጣን መሆኑን ያሳያል።

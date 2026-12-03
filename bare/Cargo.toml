@@ -27,7 +27,6 @@ workspace = true
 [features]
 default = []
 net = ["dep:hio_slab"]
-idle-poll = ["net"]
 fs = ["dep:hio_slab"]
 watch = ["dep:hio_slab"]
 shm = []

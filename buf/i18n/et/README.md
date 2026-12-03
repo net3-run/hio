@@ -335,8 +335,11 @@ Esimese puhvri kokku panekust peab esmalt kaitsja hoidma sümbooli, kui teise ko
 
 `LocalBuf` ja `LocalBufMut` kuuluvad ainult ühele tuulele, viideteluge salvestatakse `Cell<u32>`-s, tüüp on märgitud nii `Send`-i kui `Sync`-i mittetoeta.
 
-`LocalBuf` on omab kolm salvestusviisi: mitte-rohkem kui 23 baadi (`INLINE_CAP`) koormus asub väärtuses; staatiline koormus laenab `&'static [u8]`; suurem koormus käib jagatud bloki sisse. Jagatud blokil on kaks pead: tavaline blokk hoiab 16-baidist `RcShared` ja koormust ühes eraldises, eraldatud peaga `DetachedShared` eraldatakse eraldi ja viitab täpselt suurusjärgus raamle. Ainult `LocalBuf` rakendab `Clone`: sisseehitatud koormus kopeeritakse baidi kaupa, staatiline koormus jagatakse, jagatud blokki viidete arvu suurendatakse.
+`LocalBuf` kolm salvestusviisi: koormus, mis ei ületa `INLINE_CAP` (23 baiti), hoiustatakse väärtuse sees; staatiline koormus laenutakse `&'static [u8]` kaudu; suurem koormus pannakse jagatudkotti. Jagatudkottidel on kaks pealiiki: tavaline kott hoiab 16 baity `RcShared` ja koormust samas eralduses, eraldatud pea `DetachedShared` eraldatakse eraldi ning viitab täpselt vastava suurusega naaskotile. Ainult `LocalBuf` toetab `Clone`: inline-koormust kopeeritakse baity kaupa, staatilist koormust jagatakse, jagatudkoti viidetelisas lisatakse ühe võrral.
 
+`LocalBuf` toetab `Deref<Target = [u8]>` ja `AsRef<[u8]>`, `LocalBufMut` lisaks veel `DerefMut` ja `AsMut<[u8]>`.
+
+- `INLINE_CAP`: inline-koormuse ülempiir, konstant 23.
 - `new` / `from_static`: tühiväärtus ei eralda, staatiline koormus ei kopeerita.
 - `copy_from_slice`: kopiereerib koormuse sisseehitatud väärtusse või tavalisse jagatud blokki.
 - `from_vec`: mitte-rohkem kui `INLINE_CAP` koormus kopeeritakse sisseehitatult; suurem koormus võtab `Vec`i mälueraldise otse üle, ei kopeeri ega uuesti eralda; tühi vektor käsitletakse tavalise kopeerimisena ja vabastatakse iseeneslikult.
@@ -349,6 +352,7 @@ Esimese puhvri kokku panekust peab esmalt kaitsja hoidma sümbooli, kui teise ko
 
 `LocalBufMut`-il puudub sisseehitatud tee ja ta ei rakenda `Clone`-i: `with_cap` eraldab `cap > 0` korral otse täpselt `cap` baidi peata raambloki ilma ühegi peata, seega 4 KiB taotlus tabab täpselt eraldaja 4 KiB suurusklassi; `cap == 0` ei eralda midagi sarnaselt `new`-iga. Eksklusiivne lammutamine vabastab raambloki otse.
 
+- `new` / `with_cap` / `with_shared_cap`: loob tühja väärtuse, eraldab naaskoti täpselt `cap` baity või ühes eralduses jagatud pea ja koormuse, et hiljem `freeze` saaks selle otse üle anda.
 - `len` / `cap` / `is_empty` / `remaining_mut`: nähtav pikkus, mahtuvus, tühjuse kontroll ja allesjäänud kirjutatav.
 - `as_slice` / `as_mut_slice` / `truncate` / `set_len`: nähtavate baitide lugemine/kirjutamine ja pikkuse reguleerimine, `set_len` on `unsafe`.
 - `clear`: peidab kõik baasid ja ainuke omanikuna arvestab bloki alguses vabanenud prefiksi uuesti võimsusega; eraldatud peaga blokilt eemaldatakse ka pea, taastades peata oleku.
@@ -386,7 +390,7 @@ Esimese puhvri kokku panekust peab esmalt kaitsja hoidma sümbooli, kui teise ko
 - `new` / `with_cfg` / `cfg`: loob püüdi ning loeb või määrab strateegia.
 - `alloc` / `alloc_for`: laenab määratud taseme või väikimaima mahutava suurusega blokki, teine tagastab nulli ja üle 64 KB juures `None`.
 - `trim_idle_rss`: võtab vastu moneotoonse nanosekundide lugemisnäidu, hindab kõrget taset täisarvulise eksponentsiaalse kaaluga liikuva keskmisena, tühistab vabade leheküljeblokkide mapingud või viskab residentseid lehekülgi kohapeal ära, tagastab taastatud arvu.
-- `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: aktiivsed blokid, mapitud leheküljeblokid ja mapitud baitide arv.
+- `live_block_cnt` / `total_live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: üksik või kõik aktiivsed kotid, kaardestatud lehekoti alad ja kaardestatud baitude arv.
 - Kloonimine suurendab ainult käepide loendurit; viimase käepide vabastamisel tühistatakse täielikult vaba leheküljeblokkide maping koheselt, hõivatud leheküljeblokid vabastavad ise viimase bloki tagastamisel.
 - `PoolInner` teostab `ReclaimHook`-i, `BufPool` `on_reclaim` edastab `trim_idle_rss`-ile.
 - `reclaim_weak`: tagastab jagatud pooli olekule seotud `Weak<dyn ReclaimHook>`-i. Konks elab leheblokkude alaga; draiveri registreerides taastamiskonksi ei pea hoidma `Rc<BufPool>`-i, mis eksisteerib ainult `Weak`-i jaoks.
@@ -408,7 +412,7 @@ Esimese puhvri kokku panekust peab esmalt kaitsja hoidma sümbooli, kui teise ko
 - `write_all`: kirjutab kogu alguseiniitialiseeritud prefiksi; esimesel käigul antakse puhver otse, ühel kirjutamisel naabetakse; vastuvõtja ei poogu ühtegi baiti, annab `WriteZero`.
 - `write_vec_all`: kirjutab `total_len` järgi kogu vektori, osalise kirjutise järel peidab sisemine kursor aktsepteeritud bidad, järgmine voor jätkab õigest kohast; tagastab `(tulemus, aktsepteeritud bidad, originaalvektor)`, ebaõnnestumisel annab samuti kirjutatud prefiksi, kutsumis saab selle alusel otsustada, kas kogu lõiku saab uuesti taastada.
 - `read_exact_at`: `&self` kaudu `off`-ist algav jättevaba lukitud lugemine, nihed nihkuvad edasiminekuga; nihkude summa `u64`-st ületades annab `BufError::OffsetOverflow`.
-- `write_all_at`: `&mut self` kaudu eksklusiivne lukitud kirjutamine, väldib sama käepide kirjutuste kattumist.
+- `write_all_at`: `&self` abil kirjutab kogu initialiseeritud eesliidese, lubades samal käitsel paralleelselt mitte kattuvaid segmente kirjutada.
 
 Kõigi meetodite vea puhul tagastatakse puhver koos veaga.
 

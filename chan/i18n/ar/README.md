@@ -27,6 +27,9 @@ ${ ./bench.md }
 | -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
 | البناء الافتراضي | ميزة فارغة | قنوات، نقاط نهاية حاصرة وغير متزامنة، اختيار مسار، مجموعات انتظار، قنوات استخدام مرّة واحدة، وبثّ إغلاق                                                          |
 | `rt`     | غير افتراضية | إدخال [hio_exec](https://docs.rs/hio_exec)؛ إضافة `send_timeout` و`recv_timeout` لنقاط النهاية غير المتزامنة، بالإضافة إلى `select_timeout_async` و`recv_timeout_async` و`bind_ui_wake` و`register_reclaim` و`TrimSpare` وبوّابة استيقاظ واجهة المستخدم |
+| `spin-stats` | غير افتراضي | يعيد توجيه `hio_queue/spin-stats`، يسجّل الموجِّه عدد مرات استكشاف الفتحات لكل خيط؛ عند كونه معطَّلًا افتراضيًا تكون تكلفة العدّ صفرًا |
+
+الوحدة `rt` ذاتها من نوع `pub(crate)`، غير معرَّضة خارجيًا؛ عند تفعيلها لا تُصدَّر إلا عبر جذر crate: `TrimSpare`، أما بوابة استيقاظ واجهة المستخدم فتُصدَّر عبر وحدة `ui_wake` و`ChanUiGate`.
 
 نقاط النهاية غير المتزامنة لا تعتمد على `rt`: `send` و`recv` يولّدان مستقبِلات (futures) غير مُغلَّفة، و`send_with_timer` و`recv_with_timer` يقبلان أي مستقبَل مؤقّت.
 
@@ -44,9 +47,9 @@ ${ ./bench.md }
 - `src/mpmc.rs`: مُنشِئ متعدّد المنتجين والمستهلكين، بالإضافة إلى ألقاب الأنواع `Ring` و`One` و`Seg` و`Null`.
 - `src/flavor.rs`: تعريفات الأنواع الثابتة `Flavor` و`FlavorMp` و`FlavorMc` و`FlavorSelect` و`Single` و`Multi`.
 - `src/shared.rs`: نواة `ChanShared`، معزولة على سطر كاش 128 بايت بين الطابور وعدّاد الرجوع البارد.
-- `src/wait.rs`: سِجِل الانتظار `WaitReg`، عقدة حاصرة `BlockNode`، عقدة غير متزامنة قابلة للثبات داخل مستقبَل، و`SingleWait` المضمّن.
+- `src/wait/`: سجلّ الانتظار `WaitReg`، عقدة الحجب `BlockNode`، العقدة غير المتزامنة القابلة للتثبيت في المستقبل `WaitNode`، و`SingleWait` المضمَّنة.
 - `src/wait_multi.rs`: سِجِل انتظار متعدّد المنتظرين `MultiWait`.
-- `src/select.rs`: `Select` و`SelectMode` و`SelectToken` و`SelectRx`.
+- `src/select/`: `Select`، `SelectMode`، `SelectToken` و`SelectRx`، وتشمل مدخلات غير متزامنة وتنفيذ الفتحات.
 - `src/typed.rs`: غلاف نوعي متطابق لـ `Select` وهو `TypedSelect` و `TypedToken`، يثبّت المستلِم في مرحلة الترجمة عبر معامِل النوع.
 - `src/sel_state.rs`: خريطة بتّ وصول خالية من القفل وحالة الانتظار المشتركة بين `Select` و`Multiplex`.
 - `src/mux.rs`: `Multiplex` الفرّغ الدُفعي الموزون، و`Mux` و`DEFAULT_WEIGHT`.
@@ -54,7 +57,7 @@ ${ ./bench.md }
 - `src/null.rs`: طابور بثّ إغلاق بلا تخزين `NullQueue` و`CloseHandle`.
 - `src/wg.rs`: `WaitGroup` و`InlineWaitGroup` و`WaitGuard`.
 - `src/stream.rs`: مساعد سباق التوقيت وحالات استطلاع `AsyncStream` و`AsyncSink` القابلة لإعادة الاستخدام.
-- `src/rt.rs`: `TrimSpare` وخطّاف استرداد الكتل الخاملة تحت ميزة `rt`.
+- `src/rt.rs`: وحدة خاصة تحت خاصية `rt`، تُوفِّر `TrimSpare` وخطافات استرجاع الكتَل الخاملة، ولا تُصدَّر إلا عبر جذر crate: `TrimSpare`.
 - `src/ui_wake.rs`: بوّابة استيقاظ واجهة المستخدم بحافة مفردة `ChanUiGate` تحت ميزة `rt`، تعيد استخدام `SleepGate` من [hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs).
 - `examples/basic.rs`: عرض كامل لاختيار مسار حاصر وتحويل الحاصر إلى غير متزامن.
 - `examples/typed_select.rs`: عرض اختيار مسار حاصر لقناة متجانسة عبر `TypedSelect`.
@@ -146,7 +149,9 @@ fn main() {
 - `unbounded_block_fifo()` و`unbounded_async_fifo()`: متغيّر أول-يصل-أول-يخرج عالمي (`SegFifo`) للطابور المقسّم غير المحدود، يضمن ترتيب الاستقبال عبر جميع المنتجين وحتى بعد نقل المقبض بين الخيوط اعتمادًا على أرقام التذاكر؛ الثمن هو مشاركة جميع المنتجين سطر تذاكر واحد. متوفّر في كل من `mpmc` و`mpsc`.
 - `bounded_local_async(cap)` و`one_local_async()` و`unbounded_local_async()`: قنوات ذاتية الخيط في `spsc` و`mpsc`، تعيد `LocalTx` و`LocalRx`.
 - `mpsc` و`mpmc` توفّران أيضًا `null_block()` و`null_async()`: قناة بثّ إغلاق، تعيد `CloseHandle` وطرف الاستقبال.
-- `build(flavor)` و`new::<F, S, R>()`: بناء نقاط النهاية من `Flavor` مخصّص.
+- `build(flavor)` و`build_sc(flavor, rx_sc, tx_sc)` و`new::<F, S, R>()`: بناء نقاط نهاية من `Flavor` مخصَّص؛ يفرض `build_sc` بروتوكول الاستيقاظ على الطرفين.
+
+تُعيد المُنشِّئات أزواج نقاط النهاية كاستعارات: `BlockPair<F>`، `AsyncPair<F>`، `BlockAsyncPair<F>` و`AsyncBlockPair<F>`؛ ولعقدي `spsc` و`mpsc` استعارة إضافية `LocalPair<F>` تخصّ الخيط نفسه.
 
 `Seg` في `mpsc::unbounded_block()` و`mpsc::unbounded_async()` و`mpsc::unbounded_local_async()` طابور غير محدود مقسّم عبر خيوط المنتجين: الإرسال داخل خيط منتج واحد يلتزم بأول-يصل-أول-يخرج، أما بين منتجات مختلفة فلا ضمان للترتيب. التقسيم يعتمد على الخيط وليس على مقبض الإرسال، لذا عند نقل مقبض `MTx` أو `MAsyncTx` إلى خيط آخر، قد تصل رسائله السابقة بعد رسائل الخيط الجديد. للحفاظ على ترتيب مقبض واحد بعد النقل بين الخيوط، ثبّت هذا المقبض على خيط واحد للإرسال، أو زامن الإرسال بنفسك.
 
@@ -158,13 +163,13 @@ fn main() {
 
 ### نقاط النهاية الحاصرة
 
-`Tx` و`MTx` يوفّران `try_send` و`send` و`send_timeout` و`send_batch`؛ `Rx` و`MRx` يوفّران `try_recv` و`recv` و`recv_timeout` و`recv_batch` و`try_iter` و`iter`.
+تُوفِّر `Tx` و`MTx` كلًّا من `try_send`، `send`، `send_timeout`، `send_batch` و`send_batch_vec`؛ وتُوفِّر `Rx` و`MRx` كلًّا من `try_recv`، `recv`، `recv_timeout`، `recv_batch`، `try_iter` و`iter`.
 
 كلا الطرفين يوفّران الاستعلام عن `len` و`cap` و`is_empty` و`is_full` و`is_closed` و`tx_cnt` و`rx_cnt`، و`into_async` لتحويل إلى نقطة نهاية غير متزامنة. `downgrade` في `MTx` و`MRx` يعيد `WeakTx` و`WeakRx`؛ المقابض الضعيفة لا تمدّد عمر القناة.
 
 ### نقاط النهاية غير المتزامنة
 
-`AsyncTx` و`MAsyncTx` و`AsyncRx` و`MAsyncRx` يوفّرون `try_send` و`send` و`try_recv` و`recv` و`try_send_batch` و`try_recv_batch`، بالإضافة إلى `send_with_timer` و`recv_with_timer`. عند تفعيل `rt` يتوفّر أيضًا `send_timeout` و`recv_timeout` و`bind_ui_wake` و`register_reclaim`.
+تُوفِّر `AsyncTx` و`MAsyncTx` و`AsyncRx` و`MAsyncRx` كلًّا من `try_send`، `send`، `try_recv`، `recv`، `try_send_batch`، `try_recv_batch`، فضلًا عن `send_with_timer` و`recv_with_timer`. بعد تفعيل `rt` تُضاف `send_timeout`، `recv_timeout`، `bind_ui_wake` و`register_reclaim`. يُعيد `downgrade` على `MAsyncTx` و`MAsyncRx` مقابض `WeakAsyncTx` و`WeakAsyncRx`، ولا تمُدّ المقابض الضعيفة عمر القناة.
 
 `AsyncStream` و`AsyncSink` تحفظان حالة المستقبَلات عبر دورات الاستطلاع، لتمكين حلقة select من الاستطلاع المتكرر للإرسال والاستقبال.
 

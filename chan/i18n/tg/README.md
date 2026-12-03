@@ -27,6 +27,9 @@ ${ ./bench.md }
 | -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
 | Сохтори пешфарз | Хусусияти хол | Канал, нуқтаҳои блокӣ ва асинхронӣ, роҳбарӣ, гурӯҳи интизорӣ, канали якдафъаина ва пахши пӯшидан                                                          |
 | `rt`     | Ғайри пешфарз | [hio_exec](https://docs.rs/hio_exec) -ро илова мекунад; `send_timeout` ва `recv_timeout` барои нуқтаҳои асинхронӣ, инчунин `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` ва дарвозаи бодории UI илова мекунад |
+| `spin-stats` | нопоумумӣ | гузаронидани `hio_queue/spin-stats`, роутер шумораи санҷиши слотҳоро аз рӯи охир сабт мекунад; агар поумумӣ баста бошад, сарфсозии ҳисоб баробар ба сифр аст |
+
+`rt`: худи ин модули `pub(crate)` буда, ба бер наомошадан аст; пас аз фаъолшавӣ танҳо аз решаи crate `TrimSpare` экспорт мешавад, дари будононии UI аз модули `ui_wake` бо `ChanUiGate` экспорт мешавад.
 
 Нуқтаҳои асинхронӣ ба `rt` вобаста нестанд: `send`, `recv` фанни бе-дохилӣ истеҳсол мекунанд, `send_with_timer`, `recv_with_timer` ҳар гуна фанни таймерро қабул мекунанд.
 
@@ -44,9 +47,9 @@ ${ ./bench.md }
 - `src/mpmc.rs`: сохторкунандаи бозистеҳсолкунанда ва бозистеъмолкунанда, инчунин алиасҳои навъи `Ring`, `One`, `Seg`, `Null`.
 - `src/flavor.rs`: муайян кардани намуди статикӣ `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi`.
 - `src/shared.rs`: ядрои `ChanShared`, бо сатри кэши 128-байтӣ навбати ва шумораи ишораи сард ҷудо карда мешавад.
-- `src/wait.rs`: ба қайд гирифти интизорӣ `WaitReg`, нодаи блокӣ `BlockNode`, нодаи асинхронӣ, ки метавонад дар фанн сабт шавад ва `SingleWait` дарунҷо.
+- `src/wait/`: ройхати навбати интизорӣ `WaitReg`, нуқтаи боздорӣ `BlockNode`, нуқтаи асинхронии `WaitNode`, ки дар оянда собит карда мешавад, ва `SingleWait`-и даромада.
 - `src/wait_multi.rs`: ба қайд гирифти бозинтизоранда `MultiWait`.
-- `src/select.rs`: `Select`, `SelectMode`, `SelectToken` ва `SelectRx`.
+- `src/select/`: `Select`, `SelectMode`, `SelectToken` ва `SelectRx`, ки дар баргирифтани воридоти асинхронӣ ва амаликунии слотҳоро дорад.
 - `src/typed.rs`: қабураи якнавъи `Select` бо номҳои `TypedSelect` ва `TypedToken`, бо параметри навъ дар давраи компилатсия қабулкунандаро собит мекунад.
 - `src/sel_state.rs`: нақши битҳои омад ва ҳолати интизории бидуни қулфи муштарак байни `Select` ва `Multiplex`.
 - `src/mux.rs`: `Multiplex`, `Mux` ва `DEFAULT_WEIGHT` бо ҳаҷми вазнӣ.
@@ -54,7 +57,7 @@ ${ ./bench.md }
 - `src/null.rs`: навбати пахши пӯшидан бо бӯфери сифрӣ `NullQueue` ва `CloseHandle`.
 - `src/wg.rs`: `WaitGroup`, `InlineWaitGroup` ва `WaitGuard`.
 - `src/stream.rs`: кӯмакгузи рақобати таймер ва ҳолати савол-ҷавобии такрористифодашавандаи `AsyncStream`, `AsyncSink`.
-- `src/rt.rs`: `TrimSpare` ва кушодаи барқароркунии блоки холӣ дар хусусияти `rt`.
+- `src/rt.rs`: модули махфии зери хусусияти `rt`, `TrimSpare` ва хӯки барқароркунии блокҳои ройғоро мепайда мекунад, танҳо аз решаи crate `TrimSpare` экспорт мешавад.
 - `src/ui_wake.rs`: дарвозаи бодории UI дар тарафи ягонаи хат `ChanUiGate` дар хусусияти `rt`, ки `SleepGate`-и [hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs)-ро такрор истифода мебарад.
 - `examples/basic.rs`: намоиши пурраи роҳбарии блокӣ ва гузариш аз блокӣ ба асинхронӣ.
 - `examples/typed_select.rs`: намоиши роҳбарии блокӣ барои `TypedSelect`-и каналҳои якнавид.
@@ -146,7 +149,9 @@ fn main() {
 - `unbounded_block_fifo()`, `unbounded_async_fifo()`: варианти умумии қафо-ақиб (FIFO) барои навбати қисматҳои бемаҳдуд (`SegFifo`), бо рақами чек кафолат медиҳад, ки тартиби қабул миёнаи ҳамаи истеҳсолкунандагон ва пас аз интиқоли ишора миёнаи потокҳо нигоҳ дошта мешавад; нархаш ин аст, ки бозистеҳсолкунанда як сатри рақами чекиро муштарак истифода мебаранд. `mpmc` ва `mpsc` ҳарду таъмин мекунанд.
 - `bounded_local_async(cap)`, `one_local_async()`, `unbounded_local_async()`: каналҳои ҳампоток барои `spsc` ва `mpsc`, ки `LocalTx` ва `LocalRx`-ро бармегардонанд.
 - `mpsc` ва `mpmc` инчунин `null_block()`, `null_async()` доранд: канали пахши пӯшидан, ки `CloseHandle` ва нуқтаи қабулро бармегардонад.
-- `build(flavor)` ва `new::<F, S, R>()`: сохтани нуқтаҳо аз `Flavor`-и худӣ.
+- `build(flavor)`, `build_sc(flavor, rx_sc, tx_sc)` ва `new::<F, S, R>()`: нуқтаи анҷомро аз `Flavor`-и худкорӣ месозад; `build_sc` протоколи будононӣ дар ҳарду тарафро маҷбур мекунад.
+
+Созконҳо алиси ҷуфти нуқтаи анҷомро бармегардонанд: `BlockPair<F>`, `AsyncPair<F>`, `BlockAsyncPair<F>` ва `AsyncBlockPair<F>`; `spsc` ва `mpsc` шӯни ҳамон охир `LocalPair<F>` доранд.
 
 `Seg`-и `mpsc::unbounded_block()`, `mpsc::unbounded_async()` ва `mpsc::unbounded_local_async()` навбати бемаҳдудест, ки ба потоки истеҳсолкунанда ҷудо шудааст: фиристодан дохили як потоки истеҳсолкунанда қатъан қафо-ақиб аст, миёнаи истеҳсолкунандаҳои гуногун кафолати тартиб нест. Ҷудошавӣ ба поток аст, на ба ишораи фиристодан, бинобар ин пас аз интиқоли як ишораи `MTx`, `MAsyncTx` ба потоки дигар, паёмҳои пешинаи ҳамон ишора метавонанд баъдтар аз паёмҳои фиристодаи потоки нав қабул шаванд. Агар лозим бошад, ки пас аз интиқоли миёнаи потокҳо тартиби як ишора нигоҳ дошта шавад, ҳамон ишораеро ба як поток асабий дода фиристед, ё худи худ синхрон фиристед.
 
@@ -158,13 +163,13 @@ fn main() {
 
 ### Нуқтаҳои блокӣ
 
-`Tx`, `MTx` `try_send`, `send`, `send_timeout`, `send_batch`-ро пешниҳод мекунанд; `Rx`, `MRx` `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter`-ро пешниҳод мекунанд.
+`Tx` ва `MTx` `try_send`, `send`, `send_timeout`, `send_batch` ва `send_batch_vec`-ро мепайда мекунанд; `Rx` ва `MRx` `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter` ва `iter`-ро мепайда мекунанд.
 
 Ҳар ду сатҳ `len`, `cap`, `is_empty`, `is_full`, `is_closed`, `tx_cnt`, `rx_cnt`-ро барои фармоиши ҳолат доранд, `into_async` ба нуқтаи асинхронӣ табдил мекунад. `downgrade`-и `MTx`, `MRx` `WeakTx`, `WeakRx`-ро медиҳад, ишораи заиф умри каналро дароз намекунад.
 
 ### Нуқтаҳои асинхронӣ
 
-`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, инчунин `send_with_timer`, `recv_with_timer`-ро пешниҳод мекунанд. Пас аз фаъол кардани `rt` инчунин `send_timeout`, `recv_timeout`, `bind_ui_wake` ва `register_reclaim` доранд.
+`AsyncTx`, `MAsyncTx`, `AsyncRx` ва `MAsyncRx` `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch` ва инчунин `send_with_timer`, `recv_with_timer`-ро мепайда мекунанд. Пас аз фаъол кардани `rt` низ `send_timeout`, `recv_timeout`, `bind_ui_wake` ва `register_reclaim` доранд. `downgrade`-и `MAsyncTx` ва `MAsyncRx` ба `WeakAsyncTx` ва `WeakAsyncRx` мерасад; дастарони камқувват умри каналиро дароз намерасонад.
 
 `AsyncStream`, `AsyncSink` ҳолати фаннҳоро миёнаи чархзанҳо нигоҳ медоранд, барои савол-ҷавобии такрорӣ дар ҳалқаи select барои фиристодан ва қабул.
 

@@ -42,6 +42,7 @@ members = [
   "signal",
   "net",
   "tcp",
+  "idle",
   "udp",
   "uds",
   "fs",

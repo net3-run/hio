@@ -103,11 +103,9 @@ mod wire {
   use hio_net::{NetCore, Unbound};
   use hio_tcp::TcpStream;
   use hio_tls::{SecretExtract, TlsAcceptor, TlsConnector, TlsError as HioTlsTlsError, TlsStream};
-  #[cfg(feature = "idle-poll")]
-  use hio_trait::AsyncReadManaged;
   use hio_trait::{
-    AsDriverSock, AsyncReadRent, AsyncReadable, AsyncWriteRent, Domain, DriverCfg, IoError,
-    IoResult, NetDriver, SockCfg, SockType, TcpDriver,
+    AsDriverSock, AsyncReadManaged, AsyncReadRent, AsyncReadable, AsyncWriteRent, Domain,
+    DriverCfg, IoError, IoResult, NetDriver, SockCfg, SockType, TcpDriver,
   };
   use rcgen::{CertifiedKey, generate_simple_self_signed};
   use rustls::{
@@ -969,7 +967,6 @@ mod wire {
     handshake(driver, &connector, &acceptor, client, server)
   }
 
-  #[cfg(feature = "idle-poll")]
   #[test]
   fn state_parts_round_trip_keeps_the_stream_usable() {
     let (driver, _wake) = MockDriver::new(&DriverCfg::new()).expect("mock driver");
@@ -998,7 +995,6 @@ mod wire {
     assert!(block_on(&driver, <MockTls as AsyncReadable>::readable(&server)).is_ok());
   }
 
-  #[cfg(feature = "idle-poll")]
   #[test]
   fn into_inner_ktls_refuses_a_userspace_stream() {
     let (driver, _wake) = MockDriver::new(&DriverCfg::new()).expect("mock driver");
@@ -1009,7 +1005,6 @@ mod wire {
     );
   }
 
-  #[cfg(feature = "idle-poll")]
   #[test]
   fn async_readable_reports_buffered_bytes_on_the_transport() {
     let (driver, _wake) = MockDriver::new(&DriverCfg::new()).expect("mock driver");

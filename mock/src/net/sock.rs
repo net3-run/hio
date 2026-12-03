@@ -133,8 +133,6 @@ pub struct MockSock {
   pub(crate) ep_id: u64,
   /// State of the driver that owns the endpoint.
   owner: Rc<RefCell<MockInner>>,
-  /// Set when the endpoint moves into an idle batch watch instead of closing.
-  parked: bool,
   _not_send: PhantomData<*mut ()>,
 }
 
@@ -144,7 +142,6 @@ impl MockSock {
     Self {
       ep_id,
       owner,
-      parked: false,
       _not_send: PhantomData,
     }
   }
@@ -154,23 +151,10 @@ impl MockSock {
   pub(crate) fn belongs_to(&self, inner: &Rc<RefCell<MockInner>>) -> bool {
     Rc::ptr_eq(&self.owner, inner)
   }
-
-  /// Hands the endpoint id to an idle batch watch without closing it.
-  ///
-  /// The handle's driver reference is released as usual, but the endpoint stays
-  /// registered until the watch unparks or closes it.
-  #[inline]
-  pub(crate) fn into_parked(mut self) -> u64 {
-    self.parked = true;
-    self.ep_id
-  }
 }
 
 impl Drop for MockSock {
   fn drop(&mut self) {
-    if self.parked {
-      return;
-    }
     let waker_li = {
       let mut inner = self.owner.borrow_mut();
       inner.close_ep(self.ep_id);

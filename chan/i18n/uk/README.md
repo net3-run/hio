@@ -27,6 +27,9 @@ ${ ./bench.md }
 | -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
 | За замовчуванням | Порожній набір | Канали, блокуючі та асинхронні кінці, маршрутизація, групи очікування, разові канали та оповіщення про закриття    |
 | `rt` | Не за замовчуванням | Впроваджує [hio_exec](https://docs.rs/hio_exec); додає для асинхронних кінців `send_timeout`, `recv_timeout`, а також `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` та гейт пробудження UI |
+| `spin-stats` | не типово | переказує `hio_queue/spin-stats`; маршрутизатор фіксує кількість зондувань слотів за ниткою; при вимкненому стані за замовчуванням витрати на лічбі дорівнюють нулю |
+
+Модуль `rt` сам по собі є `pub(crate)` і не експортується назовні; після увімкнення через корінь crate експортується лише `TrimSpare`, а шлюз пробудження UI — через модуль `ui_wake` та `ChanUiGate`.
 
 Асинхронні кінці не залежать від `rt`: `send` та `recv` генерують future без боксингу, `send_with_timer` та `recv_with_timer` приймають будь-який таймерний future.
 
@@ -44,9 +47,9 @@ ${ ./bench.md }
 - `src/mpmc.rs`: конструктори «багато виробників — багато споживачів» та псевдоніми видів `Ring`, `One`, `Seg`, `Null`.
 - `src/flavor.rs`: визначення статичних видів `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi`.
 - `src/shared.rs`: ядро `ChanShared`, ізольоване 128-байтовим рядком кешу між чергою та холодним лічильником посилань.
-- `src/wait.rs`: реєстр очікування `WaitReg`, блокувальний вузол `BlockNode`, асинхронний вузол, що можна закріпити у future, та інлайнований `SingleWait`.
+- `src/wait/`: реєстр очікування `WaitReg`, вузол блокування `BlockNode`, асинхронний вузол, що може бути закріплений у майбутньому `WaitNode`, та інлайновий `SingleWait`.
 - `src/wait_multi.rs`: реєстр багатьох очікуючих `MultiWait`.
-- `src/select.rs`: `Select`, `SelectMode`, `SelectToken` та `SelectRx`.
+- `src/select/`: `Select`, `SelectMode`, `SelectToken` та `SelectRx`, включаючи асинхронний вхідний порт та реалізацію слотів.
 - `src/typed.rs`: однотипова обгортка `TypedSelect` та `TypedToken` для `Select`, типове параметрування фіксує тип отримувача на етапі компіляції.
 - `src/sel_state.rs`: безблокова бітова карта входу та стан очікування, спільні для `Select` і `Multiplex`.
 - `src/mux.rs`: `Multiplex` із зваженим пакетним порожненням, `Mux` та `DEFAULT_WEIGHT`.
@@ -54,7 +57,7 @@ ${ ./bench.md }
 - `src/null.rs`: черга оповіщення про закриття без буфера `NullQueue` та `CloseHandle`.
 - `src/wg.rs`: `WaitGroup`, `InlineWaitGroup` та `WaitGuard`.
 - `src/stream.rs`: допоміжні засоби таймерного змагання та повторно використовуваний стан опитування `AsyncStream`, `AsyncSink`.
-- `src/rt.rs`: `TrimSpare` та гак відновлення вільних блоків у функціональності `rt`.
+- `src/rt.rs`: приватний модуль, доступний за прапорцем `rt`, надає `TrimSpare` та гачок відновлення вільних блоків; через корінь crate експортується лише `TrimSpare`.
 - `src/ui_wake.rs`: односторонній гейт пробудження UI за фронтом `ChanUiGate` у функціональності `rt`, що повторно використовує `SleepGate` з [hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs).
 - `examples/basic.rs`: повна демонстрація блокувальної маршрутизації та переходу з блокуючих на асинхронні кінці.
 - `examples/typed_select.rs`: демонстрація блокувальної маршрутизації для однотипних каналів `TypedSelect`.
@@ -146,7 +149,9 @@ fn main() {
 - `unbounded_block_fifo()`, `unbounded_async_fifo()`: глобальний FIFO-варіант нескінченної сегментованої черги (`SegFifo`): за номером квитка гарантується порядок отримання незалежно від усіх виробників і навіть після переміщення дескриптора між потоками; ціна — спільний рядок кешу квитків для багатьох виробників. Надано і в `mpmc`, і в `mpsc`.
 - `bounded_local_async(cap)`, `one_local_async()`, `unbounded_local_async()`: канали в межах потоку для `spsc` і `mpsc`, повертають `LocalTx` та `LocalRx`.
 - `mpsc` та `mpmc` також мають `null_block()`, `null_async()`: канали оповіщення про закриття, повертають `CloseHandle` та отримувач.
-- `build(flavor)` та `new::<F, S, R>()`: конструкція кінців з власного `Flavor`.
+- `build(flavor)`, `build_sc(flavor, rx_sc, tx_sc)` та `new::<F, S, R>()`: створення кінцевих точок з кастомного `Flavor`; `build_sc` примушує протокол пробудження на обох кінцях.
+
+Конструктори повертають аліаси пар кінцевих точок: `BlockPair<F>`, `AsyncPair<F>`, `BlockAsyncPair<F>` та `AsyncBlockPair<F>`; для `spsc` та `mpsc` є також `LocalPair<F>` у тій самій нитці.
 
 `Seg` для `mpsc::unbounded_block()`, `mpsc::unbounded_async()` та `mpsc::unbounded_local_async()` — це нескінченна черга, розбита на смуги за потоком-виробником: надсилання в межах одного потоку-виробника є строго FIFO, між різними виробниками порядок не гарантується. Розбиття на смуги відбувається за потоком, а не за дескриптором надсилання, тому після переміщення дескриптора `MTx` або `MAsyncTx` в інший потік раніше надіслані ним повідомлення можуть бути отримані пізніше, ніж повідомлення, надіслані новим потоком. Якщо потрібно зберегти порядок одного дескриптора після переміщення між потоками, тримайте цей дескриптор на одному потоці або синхронізуйте надсилання самостійно.
 
@@ -158,13 +163,13 @@ fn main() {
 
 ### Блокуючі кінці
 
-`Tx` та `MTx` надають `try_send`, `send`, `send_timeout`, `send_batch`; `Rx` та `MRx` — `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter`.
+`Tx`, `MTx` надають `try_send`, `send`, `send_timeout`, `send_batch` та `send_batch_vec`; `Rx`, `MRx` надають `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter` та `iter`.
 
 Обидва кінці мають запити стану `len`, `cap`, `is_empty`, `is_full`, `is_closed`, `tx_cnt`, `rx_cnt`; `into_async` перетворює на асинхронний кінець. `downgrade` для `MTx` та `MRx` повертає `WeakTx` та `WeakRx`; слабкі дескриптори не продовжують життєвий цикл каналу.
 
 ### Асинхронні кінці
 
-`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` надають `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, а також `send_with_timer`, `recv_with_timer`. Після увімкнення `rt` додаються `send_timeout`, `recv_timeout`, `bind_ui_wake` та `register_reclaim`.
+`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` надають `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, а також `send_with_timer` і `recv_with_timer`. Після увімкнення `rt` доступні також `send_timeout`, `recv_timeout`, `bind_ui_wake` та `register_reclaim`. Метод `downgrade` у `MAsyncTx` і `MAsyncRx` повертає `WeakAsyncTx` та `WeakAsyncRx`; слабкі дескриптори не продовжують час життя каналу.
 
 `AsyncStream` та `AsyncSink` зберігають стан future між опитуваннями для повторного опитування надсилання й отримання в циклі select.
 

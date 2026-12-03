@@ -27,6 +27,9 @@ ${ ./bench.md }
 | -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
 | Ndërtimi parazgjedhje | Veçori bosh | Kanale, pika bllokuese dhe asinkrone, rrugëzim, grupe pritjeje, kanale të njëherëshe dhe dërgesë mbylljeje     |
 | `rt`    | Jo parazgjedhje | Shton [hio_exec](https://docs.rs/hio_exec); shton `send_timeout`, `recv_timeout` për pika asinkrone, si dhe `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` dhe derën e zgjimit UI |
+| `spin-stats` | Jo parazgjedhur | Përcjell `hio_queue/spin-stats`; router-i regjistron numrin e probave të slloqeve sipas thread-ës; kur është mbyllur si parazgjedhur, kostoja e numërimit është zero |
+
+Vetë moduli `rt` është `pub(crate)` dhe nuk ekspozohet jashtë; pas aktivizimit, eksportohet vetëm `TrimSpare` nga rrënjë e crate, ndërsa porta e zgjimit UI eksportohet përmes modulit `ui_wake` dhe `ChanUiGate`.
 
 Pikat asinkrone nuk varen nga `rt`: `send`, `recv` gjenerojnë futures pa paketim; `send_with_timer`, `recv_with_timer` pranojnë çdo future kohëmatës.
 
@@ -44,9 +47,9 @@ Pikat asinkrone nuk varen nga `rt`: `send`, `recv` gjenerojnë futures pa paketi
 - `src/mpmc.rs`: ndërtues i shumë prodhentësh shumë konsumues, si dhe aliaset e llojeve `Ring`, `One`, `Seg`, `Null`.
 - `src/flavor.rs`: përkufizimet e llojeve statike `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi`.
 - `src/shared.rs`: bërthama `ChanShared`, që ndan radhën nga numëruesi i referencave të ftohta me një vijë kashu të 128 byte.
-- `src/wait.rs`: regjistri i pritjes `WaitReg`, nyjet bllokuese `BlockNode`, nyjet asinkrone që mund të futen në future dhe `SingleWait` inline.
+- `src/wait/`: regjistri i pritjes `WaitReg`, nyja e bllokuar `BlockNode`, nyja asinkrone që mund të fiksohet në të ardhmen `WaitNode` dhe `SingleWait` i mbivendosur.
 - `src/wait_multi.rs`: regjistri i shumë pritësve `MultiWait`.
-- `src/select.rs`: `Select`, `SelectMode`, `SelectToken` dhe `SelectRx`.
+- `src/select/`: `Select`, `SelectMode`, `SelectToken` dhe `SelectRx`, përfshin hyrjen asinkrone dhe implementimin e slloqeve.
 - `src/typed.rs`: qarku i tipit monomorf `TypedSelect` dhe `TypedToken` për `Select`, i cili fikson pranuesin në kohën e kompilimit me parametrin e tipit.
 - `src/sel_state.rs`: harta e bitëve e mbërritjes pa bllokim dhe gjendja e pritjes të përbashkëta midis `Select` dhe `Multiplex`.
 - `src/mux.rs`: zbrazja e partive e peshuar `Multiplex`, `Mux` dhe `DEFAULT_WEIGHT`.
@@ -54,7 +57,7 @@ Pikat asinkrone nuk varen nga `rt`: `send`, `recv` gjenerojnë futures pa paketi
 - `src/null.rs`: radha e dërgesës së mbylljes me zero buffer `NullQueue` dhe `CloseHandle`.
 - `src/wg.rs`: `WaitGroup`, `InlineWaitGroup` dhe `WaitGuard`.
 - `src/stream.rs`: ndihmësit e garës me koha dhe gjendjet e rrjedhjes së ripërdorshme `AsyncStream`, `AsyncSink` për rrjedhje.
-- `src/rt.rs`: `TrimSpare` dhe hook-et e rikthimit të blloqeve të lira nën veçorinë `rt`.
+- `src/rt.rs`: moduli privat nën vetinë `rt`, ofron `TrimSpare` dhe kanca rikthimi të blloqeve të lira, eksportohet vetëm `TrimSpare` nga rrënjë e crate.
 - `src/ui_wake.rs`: derën e zgjimit UI me rrëshqitje njëanë `ChanUiGate` nën veçorinë `rt`, ripërdor `SleepGate` nga [hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs).
 - `examples/basic.rs`: demonstrim i plotë i rrugëzimit bllokues dhe kthimit nga bllokuem në asinkron.
 - `examples/typed_select.rs`: demonstrim i rrugëzimit bllokues me `TypedSelect` për kanale të njëjta tipi.
@@ -146,7 +149,9 @@ Demonstrimi sjell dy rreshta: `blocking select received: ["alpha", "beta"]` (ren
 - `unbounded_block_fifo()`, `unbounded_async_fifo()`: variacioni global FIFO i radhës segmentore pa kufizim (`SegFifo`), që garanton renditjen e pranimit mbi të gjithë prodhentët dhe pas lëvizjes së dorëzës midis thread-eve, me kusht që prodhentët e shumtë të ndajnë të njëjtën vijë biletash. `mpmc` dhe `mpsc` e ofrojnë të dyja.
 - `bounded_local_async(cap)`, `one_local_async()`, `unbounded_local_async()`: kanale të njëjta thread për `spsc` dhe `mpsc`, kthejnë `LocalTx` dhe `LocalRx`.
 - `mpsc` dhe `mpmc` kanë edhe `null_block()`, `null_async()`: kanale dërgese mbylljeje, kthejnë `CloseHandle` dhe anën e pranimit.
-- `build(flavor)` dhe `new::<F, S, R>()`: ndërtim pikash nga `Flavor` i personalizuar.
+- `build(flavor)`, `build_sc(flavor, rx_sc, tx_sc)` dhe `new::<F, S, R>()`: ndërton pikat nga `Flavor` i personalizuar; `build_sc` detyron protokolli zgjimit në të dya fundit.
+
+Konstruktoret kthejnë alias-e për çiftet e pikave: `BlockPair<F>`, `AsyncPair<F>`, `BlockAsyncPair<F>` dhe `AsyncBlockPair<F>`; `spsc` dhe `mpsc` kanë edhe `LocalPair<F>` në të njëjtën thread.
 
 `Seg` në `mpsc::unbounded_block()`, `mpsc::unbounded_async()` dhe `mpsc::unbounded_local_async()` është radhë pa kufizim e ndarë sipas thread-it të prodhentit: dërgimet brenda të njëjtit thread prodhent janë rrehatësisht FIFO, ndërsa midis prodhentëve nuk ka garanci renditjeje. Ndarja bëhet sipas thread-it, jo sipas dorëzës së dërgimit, prandaj nëse një dorëzë `MTx` ose `MAsyncTx` lëvizet në thread tjetër, mesazhet e mëparshme të kësaj dorëze mund të priten më vonë se mesazhet e dërguar nga thread-i i ri. Nëse keni nevojë për renditje me dorëzë të vetme pas lëvizjes midis thread-eve, e mbyllni dorëzën në një thread ose sinkronizoni dërgimet vetë.
 
@@ -158,13 +163,13 @@ Dy `Seg` parazgjedhje me 16 vija i vendosen sipas kërkesës; secila vijë kasho
 
 ### Pikat bllokuese
 
-`Tx`, `MTx` ofrojnë `try_send`, `send`, `send_timeout`, `send_batch`; `Rx`, `MRx` ofrojnë `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter`.
+`Tx` dhe `MTx` ofrojnë `try_send`, `send`, `send_timeout`, `send_batch` dhe `send_batch_vec`; `Rx` dhe `MRx` ofrojnë `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter`.
 
 Të dyja anët kanë `len`, `cap`, `is_empty`, `is_full`, `is_closed`, `tx_cnt`, `rx_cnt` për pyetje gjendjeje; `into_async` i kthen në pika asinkrone. `downgrade` i `MTx`, `MRx` jep `WeakTx`, `WeakRx`; dorëzat e dobëta nuk e zgjasin jetën e kanalit.
 
 ### Pikat asinkrone
 
-`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` ofrojnë `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, si dhe `send_with_timer`, `recv_with_timer`. Pas aktivizimit të `rt` ka edhe `send_timeout`, `recv_timeout`, `bind_ui_wake` dhe `register_reclaim`.
+`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` ofrojnë `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, si dhe `send_with_timer`, `recv_with_timer`. Pas aktivizimit të `rt` ka edhe `send_timeout`, `recv_timeout`, `bind_ui_wake` dhe `register_reclaim`. `downgrade` i `MAsyncTx` dhe `MAsyncRx` jep `WeakAsyncTx`, `WeakAsyncRx`; duart e dobëta nuk e zgjatnë jetën e kanalit.
 
 `AsyncStream`, `AsyncSink` mbajnë gjendjen e futures kryes rrjedhjeve, për rrjedhje të përsëritura në qarkun select.
 

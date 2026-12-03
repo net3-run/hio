@@ -27,6 +27,9 @@ ${ ./bench.md }
 | -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
 | Standart qurilish | Boʻsh xususiyat | Kanallar, bloklashuvchi va asinxron endpointlar, routa tanlash, kutish guruhlari, bir martalik kanallar va yopish kengaytmasi                                                    |
 | `rt`     | Standart boʻlmagan | [hio_exec](https://docs.rs/hio_exec) kiritadi; asinxron endpointlar uchun `send_timeout`, `recv_timeout`, shuningdek `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` va UI uygʻotish eshigʻini qoʻshadi |
+| `spin-stats` | default boʻlmagan | `hio_queue/spin-stats` ni yoʻnaltiradi, router thread boʻyicha slot soʻrovlarini yozib boradi; default oʻchiq boʻlmaganda hisoblash xarajati nolga teng |
+
+`rt` moduli oʻzi `pub(crate)` boʻlib, tashqariga ochilmaydi; yoqilganda faqat crate ildizidan `TrimSpare` eksport qilinadi, UI oʻrgin eshigi `ui_wake` moduli va `ChanUiGate` orqali eksport qilinadi.
 
 Asinxron endpointlar `rt` ga bogʻliq emas: `send`, `recv` nol qutiqa future larni hosil qiladi, `send_with_timer` va `recv_with_timer` istalgan taymer future ni qabul qiladi.
 
@@ -44,9 +47,9 @@ Asinxron endpointlar `rt` ga bogʻliq emas: `send`, `recv` nol qutiqa future lar
 - `src/mpmc.rs`: koʻp ishlab chiqaruvchi, koʻp isteʼmolchi quruvchisi, hamda `Ring`, `One`, `Seg`, `Null` tur aliaslari.
 - `src/flavor.rs`: `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi` statik turlar taʼrifi.
 - `src/shared.rs`: `ChanShared` yadro, 128 baytli kesh qatorida navbatni va sovuq referens hisoblashini ajratib turadi.
-- `src/wait.rs`: kutish reyestri `WaitReg`, bloklashuvchi tuzilish `BlockNode`, Future ichiga qatʼiy joylashadigan asinxron tuzilish va kirli `SingleWait`.
+- `src/wait/`: kutish reyestri `WaitReg`, bloklanuvchi tugi `BlockNode`, kelajakka oʻrnatiladigan asinxron tugi `WaitNode` va inline `SingleWait`.
 - `src/wait_multi.rs`: koʻp kutuvchi reyestri `MultiWait`.
-- `src/select.rs`: `Select`, `SelectMode`, `SelectToken` va `SelectRx`.
+- `src/select/`: `Select`, `SelectMode`, `SelectToken` va `SelectRx`, asinxron kirish nuqtalari va slot realizatsiyasi bilan.
 - `src/typed.rs`: `Select`ning bir xil turga asoslangan qobiq `TypedSelect` va `TypedToken`, tip parametrlari yordamida kompilyatsiya davrida qabul qiluvchi tipini mahkamalash.
 - `src/sel_state.rs`: `Select` va `Multiplex` ulashadigan yoki-eksiz kelish bitmasi va kutish holati.
 - `src/mux.rs`: ogʻirlik asosida parrtada boʻshatish `Multiplex`, `Mux` va `DEFAULT_WEIGHT`.
@@ -54,7 +57,7 @@ Asinxron endpointlar `rt` ga bogʻliq emas: `send`, `recv` nol qutiqa future lar
 - `src/null.rs`: nol buferli yopish kengaytmasi navbati `NullQueue` va `CloseHandle`.
 - `src/wg.rs`: `WaitGroup`, `InlineWaitGroup` va `WaitGuard`.
 - `src/stream.rs`: taymer poygasi yordamchi vositalari va qayta ishlatiladigan `AsyncStream`, `AsyncSink` polling holati.
-- `src/rt.rs`: `rt` xususiyati ostidagi `TrimSpare` va boʻsha bloklarni qayta olish xoki.
+- `src/rt.rs`: `rt` xususiyati ostidagi maxfiy modul, `TrimSpare` va boʻsh blokni qayta qoʻllash xudjonlari taqdim etadi, faqat crate ildizidan `TrimSpare` eksport qilinadi.
 - `src/ui_wake.rs`: `rt` xususiyati ostidagi bir tomonlama UI uygʻotish eshigi `ChanUiGate`, [hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs) ning `SleepGate` ini qayta ishlatadi.
 - `examples/basic.rs`: bloklashuvchi routa tanlash va bloklashuvchidan asinxronga oʻtishning toʻliq namoyishi.
 - `examples/typed_select.rs`: bir xil turdagi kanallar uchun `TypedSelect` bloklashuvchi routa tanlash namoyishi.
@@ -146,7 +149,9 @@ Namoyish ikki qator chiqaradi: `blocking select received: ["alpha", "beta"]` (ta
 - `unbounded_block_fifo()`, `unbounded_async_fifo()`: cheksiz segmentli navbatning global FIFo varianti (`SegFifo`), ticket raqamlari orqali barcha ishlab chiqaruvchilar orasida hamda ushbanda cross-thread siljitsishdan keyin ham qabul tartibini taʼminlaydi, narxi – koʻp ishlab chiqaruvchilar bir ticket qatorini ulashishi. `mpmc` va `mpsc` ikkalasida ham mavjud.
 - `bounded_local_async(cap)`, `one_local_async()`, `unbounded_local_async()`: `spsc` va `mpsc` uchun bir thread kanali, `LocalTx` va `LocalRx` qaytaradi.
 - `mpsc` va `mpmc` da qoʻshimcha ravishda `null_block()`, `null_async()`: yopish kengaytmasi kanali, `CloseHandle` va qabul qiluvchi qaytaradi.
-- `build(flavor)` va `new::<F, S, R>()`: maxsus `Flavor` asosida endpointlarni qurish.
+- `build(flavor)`, `build_sc(flavor, rx_sc, tx_sc)` va `new::<F, S, R>()`: moslashtirilgan `Flavor` dan endpoint yaratish; `build_sc` ikkala tomondagi oʻrgin protokolini majbur qiladi.
+
+Konstruktorlar endpoint juftliklariga alias qaytaradi: `BlockPair<F>`, `AsyncPair<F>`, `BlockAsyncPair<F>` va `AsyncBlockPair<F>`; `spsc` va `mpsc` da shu thread uchun `LocalPair<F>` ham mavjud.
 
 `mpsc::unbounded_block()`, `mpsc::unbounded_async()` va `mpsc::unbounded_local_async()` ning `Seg` i ishlab chiqaruvchi thread lar boʻyicha kanalga boʻlingan cheksiz navbat: bir ishlab chiqaruvchi thread ichidagi yuborish qatʼiy FIFO tartibda, turli ishlab chiqaruvchilar orasida tartib kafolatlanmaydi. Kanal thread asosida yuborish ushbandasi asosida emas, shuning uchun `MTx` yoki `MAsyncTx` ushbandasini boshqa thread ga koʻchirganda, ushbandaning oʻzi bundan oldin yuborgan xabarlari yangi thread yuborgan xabarlardan keyin kelishi mumkin. Cross-thread siljitsishdan keyin ham bitta ushbanda tartibini saqlash kerak boʻlsa, ushbandani bitta thread da yuborish uchun qatʼiylashtiring yoki yuborishni oʻzingiz sinxronlang.
 
@@ -158,13 +163,13 @@ Ikki default `Seg` ning 16 ta kanali zarur boʻlganda oʻrnatiladi, har biri faq
 
 ### Bloklashuvchi endpointlar
 
-`Tx`, `MTx` `try_send`, `send`, `send_timeout`, `send_batch` ni taqdim etadi; `Rx`, `MRx` `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter` ni taqdim etadi.
+`Tx`, `MTx` uchun `try_send`, `send`, `send_timeout`, `send_batch` va `send_batch_vec` mavjud; `Rx`, `MRx` uchun `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter` mavjud.
 
 Ikkala tugun ham `len`, `cap`, `is_empty`, `is_full`, `is_closed`, `tx_cnt`, `rx_cnt` holat soʻrovlariga ega, `into_async` orqali asinxron endpointga aylanadi. `MTx`, `MRx` ning `downgrade` si `WeakTx`, `WeakRx` ni beradi, zaif ushbanda kanal umrini uzaytirmaydi.
 
 ### Asinxron endpointlar
 
-`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, hamda `send_with_timer`, `recv_with_timer` ni taqdim etadi. `rt` yoqilganda qoʻshimcha ravishda `send_timeout`, `recv_timeout`, `bind_ui_wake` va `register_reclaim` mavjud.
+`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` uchun `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, shuningdek `send_with_timer` va `recv_with_timer` mavjud. `rt` yoqilganda qoʻshimcha `send_timeout`, `recv_timeout`, `bind_ui_wake` va `register_reclaim` mavjud. `MAsyncTx` va `MAsyncRx` ning `downgrade` orqali `WeakAsyncTx`, `WeakAsyncRx` olinadi, kuchsiz iboratlar kanal umrini uzaytirmaydi.
 
 `AsyncStream`, `AsyncSink` polling orasida future holatini saqlaydi, select siklida takroriy polling qabul/yuborish uchun.
 

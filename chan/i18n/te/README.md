@@ -27,6 +27,9 @@ ${ ./bench.md }
 | -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
 | default build | empty feature | ఛానెల్, blocking & async endpoints, routing, wait group, one-shot channel & close broadcast                                                          |
 | `rt`     | non-default | [hio_exec](https://docs.rs/hio_exec) introduce చేస్తుంది; async endpoints కు `send_timeout`, `recv_timeout`, అలాగే `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` మరియు UI wakeup gate కలపబడ్డాయి |
+| `spin-stats` | ప్రధానం కాదు | `hio_queue/spin-stats` ను ప్రభావితం చేస్తుంది, మార్గదర్శి అధ్రాదు రేంబులను అనుగుణంగా స్లాట్ అన్వేషణ లెక్కింపులను రికార్డ్ చేస్తుంది; డిఫాల్ట్‌గా విడుదల చేయని సందర్భంలో గణన ఖర్చు సున్నా |
+
+`rt` మోడ్యులు సామంహులు `pub(crate)`, బాహ్యంగా ప్రదర్శించబడదు; పనిచేయించిన తర్వాత కేవలం crate మూలం ద్వారా `TrimSpare` ను ఎగుమతి చేస్తుంది, UI జాగ్రత్త ద్వారం `ui_wake` మోడ్యులు మరియు `ChanUiGate` ద్వారా ఎగుమతి చేయబడుతుంది.
 
 async endpoints `rt` పై depend చేయవు: `send`, `recv` zero-boxing futures generate చేస్తాయి, `send_with_timer`, `recv_with_timer` arbitrary timer futures ను accept చేస్తాయి.
 
@@ -44,9 +47,9 @@ async endpoints `rt` పై depend చేయవు: `send`, `recv` zero-boxing f
 - `src/mpmc.rs`: multi-producer multi-consumer constructor, అలాగే `Ring`, `One`, `Seg`, `Null` type aliases.
 - `src/flavor.rs`: `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi` static type definitions.
 - `src/shared.rs`: `ChanShared` kernel, 128-byte cache line తో queue & cold refcount విభజన.
-- `src/wait.rs`: wait registry `WaitReg`, blocking node `BlockNode`, future లో fixed చేయగల async node మరియు inline `SingleWait`.
+- `src/wait/`: ప్రతీక్షా నమోదుపత్రం `WaitReg`, అడ్డంకి అనుభవం `BlockNode`, భవిష్యత్తులో స్థిరపరచదగిన అసింక్రస్ అనుభవం `WaitNode` మరియు ఇన్‌లైన్ `SingleWait`.
 - `src/wait_multi.rs`: multi-waiter registry `MultiWait`.
-- `src/select.rs`: `Select`, `SelectMode`, `SelectToken` మరియు `SelectRx`.
+- `src/select/`: `Select`, `SelectMode`, `SelectToken` మరియు `SelectRx`, అసింక్రస్ ప్రవేశ ద్వారం మరియు స్లాట్ అంప్లిమెంటేషన్‌లతో.
 - `src/typed.rs`：`Select` యొక్క ఏకరూప టైప్ షెల్‌లు `TypedSelect` మరియు `TypedToken`，టైప్ పారామీటర్‌లతో కంపైల్ టైమ్‌లో రిసీవర్‌ను స్థిరపరుస్తాయి。
 - `src/sel_state.rs`: `Select` మరియు `Multiplex` share చేసే lock-free arrival bitmap & wait state.
 - `src/mux.rs`: weighted batch drain `Multiplex`, `Mux` మరియు `DEFAULT_WEIGHT`.
@@ -54,7 +57,7 @@ async endpoints `rt` పై depend చేయవు: `send`, `recv` zero-boxing f
 - `src/null.rs`: zero-buffer close broadcast queue `NullQueue` మరియు `CloseHandle`.
 - `src/wg.rs`: `WaitGroup`, `InlineWaitGroup` మరియు `WaitGuard`.
 - `src/stream.rs`: timer race helper మరియు reusable `AsyncStream`, `AsyncSink` polling state.
-- `src/rt.rs`: `rt` feature పై `TrimSpare` మరియు idle block reclaim hook.
+- `src/rt.rs`: `rt` లక్షణం క్రింద ప్రైవేట్ మోడ్యులు, `TrimSpare` మరియు ఖాళీ బ్లక్ పునర్వినియోగం హుక్‌లను అందిస్తుంది, కేవలం crate మూలం ద్వారా `TrimSpare` ను ఎగుమతి చేస్తుంది.
 - `src/ui_wake.rs`: `rt` feature పై single-edge UI wakeup gate `ChanUiGate`, [hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs) యొక్క `SleepGate` ను reuse చేస్తుంది.
 - `examples/basic.rs`: blocking routing మరియు blocking-to-async conversion యొక్క complete demo.
 - `examples/typed_select.rs`: same-type channels `TypedSelect` blocking routing demo.
@@ -146,7 +149,9 @@ demo output రెండు lines: `blocking select received: ["alpha", "beta"]`
 - `unbounded_block_fifo()`, `unbounded_async_fifo()`: unbounded segmented queue యొక్క global FIFO variant (`SegFifo`), ticket number తో అన్ని producers మధ్య, handle cross-thread move తర్వాత కూడా reception order ని ensure చేస్తుంది, అధికం multi-producers ఒకే ticket line ను share చేయడం. `mpmc` మరియు `mpsc` రెండూ provide చేస్తాయి.
 - `bounded_local_async(cap)`, `one_local_async()`, `unbounded_local_async()`: `spsc` మరియు `mpsc` యొక్క same-thread channel, `LocalTx` మరియు `LocalRx` return చేస్తుంది.
 - `mpsc` మరియు `mpmc` లో `null_block()`, `null_async()` కూడా ఉన్నాయి: close broadcast channel, `CloseHandle` మరియు receiver return చేస్తుంది.
-- `build(flavor)` మరియు `new::<F, S, R>()`: custom `Flavor` నుండి endpoints construct చేయడం.
+- `build(flavor)`, `build_sc(flavor, rx_sc, tx_sc)` మరియు `new::<F, S, R>()`: అధ్యయనం `Flavor` నుండి ఎండ్‌పాయింట్‌లను నిర్మాణం; `build_sc` రెండు వైపులనూ జాగ్రత్త అనుసంధానాన్ని అవసరం చేస్తుంది.
+
+నిర్మాత ఎండ్‌పాయింట్ జంట అలీసులను పరిచయం చేస్తుంది: `BlockPair<F>`, `AsyncPair<F>`, `BlockAsyncPair<F>` మరియు `AsyncBlockPair<F>`; `spsc` మరియు `mpsc` లోనే అదే ధ్రేడ్‌లో `LocalPair<F>` అదనంగా ఉంది.
 
 `mpsc::unbounded_block()`, `mpsc::unbounded_async()` మరియు `mpsc::unbounded_local_async()` యొక్క `Seg` producer thread ప్రకారం sharded unbounded queue: ఒకే producer thread లోని sends strict FIFO, వేల different producers మధ్య order guarantee లేదు. sharding thread ఆధారంగా ఉంటుంది send handle కాదు, అందువల్ల `MTx`, `MAsyncTx` handle ని వేరే thread కు move చేసిన తర్వాత, ఆ handle యొక్క previous messages అ కొత్త thread నుండి పంపిన messages కంటే తర్వాత receive అవ్వవచ్చు. cross-thread move తర్వాత single-handle order ని maintain చేయాలంటే, ఆ handle ను ఒక thread లో fixed గా ఉంచుని send చేయండి, లేదా మీరే synchronization చేసి send చేయండి.
 
@@ -158,13 +163,13 @@ global order అవసరమైతే `mpsc::unbounded_block_fifo()` లేద�
 
 ### blocking endpoints
 
-`Tx`, `MTx` లో `try_send`, `send`, `send_timeout`, `send_batch` ఉన్నాయి; `Rx`, `MRx` లో `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter` ఉన్నాయి.
+`Tx`, `MTx` లకు `try_send`, `send`, `send_timeout`, `send_batch` మరియు `send_batch_vec` అందుబాటులో ఉన్నాయి; `Rx`, `MRx` లకు `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter` అందుబాటులో ఉన్నాయి.
 
 రెండు ends లో `len`, `cap`, `is_empty`, `is_full`, `is_closed`, `tx_cnt`, `rx_cnt` query status ఉన్నాయి, `into_async` async endpoint కి convert చేస్తుంది. `MTx`, `MRx` యొక్క `downgrade` `WeakTx`, `WeakRx` ఇస్తుంది, weak handles channel lifetime ని extend చేయవు.
 
 ### async endpoints
 
-`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` లో `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, అలాగే `send_with_timer`, `recv_with_timer` ఉన్నాయి. `rt` enable చేస్తే `send_timeout`, `recv_timeout`, `bind_ui_wake` మరియు `register_reclaim` కూడా ఉన్నాయి.
+`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` లకు `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, అలాగే `send_with_timer`, `recv_with_timer` అందుబాటులో ఉన్నాయి. `rt` పనిచేయించిన తర్వాత `send_timeout`, `recv_timeout`, `bind_ui_wake` మరియు `register_reclaim` అదనంగా ఉన్నాయి. `MAsyncTx`, `MAsyncRx` ల `downgrade` నుండి `WeakAsyncTx`, `WeakAsyncRx` పరిచయం చేయబడుతుంది, యావ్ హ్యాండుల్స్ ఛానల్ జీవితకాలాన్ని విస్తరించవు.
 
 `AsyncStream`, `AsyncSink` cross-poll future state ని store చేస్తాయి, select loop లో repeated polling send/recv కు.
 

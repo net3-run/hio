@@ -27,6 +27,9 @@ ${ ./bench.md }
 | -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
 | Default build | Empty feature | Channels, blocking and async endpoints, select routing, wait groups, one-shot channels, and close broadcast |
 | `rt`     | Non-default | Introduces [hio_exec](https://docs.rs/hio_exec); adds `send_timeout`, `recv_timeout` for async endpoints, plus `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare`, and the UI wakeup gate |
+| `spin-stats` | Non-default | Forwards `hio_queue/spin-stats`; the router records slot probe counts per thread; counting overhead is zero when disabled by default |
+
+The `rt` module itself is `pub(crate)` and not exposed externally; once enabled, only `TrimSpare` is re-exported from the crate root, while the UI wake gate is exported via the `ui_wake` module and `ChanUiGate`.
 
 Async endpoints do not depend on `rt`: `send` and `recv` generate zero-boxing futures, and `send_with_timer` and `recv_with_timer` accept any timer future.
 
@@ -44,9 +47,9 @@ Async endpoints do not depend on `rt`: `send` and `recv` generate zero-boxing fu
 - `src/mpmc.rs`: multi-producer multi-consumer constructors, and the `Ring`, `One`, `Seg`, `Null` kind aliases.
 - `src/flavor.rs`: static kind definitions for `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi`.
 - `src/shared.rs`: the `ChanShared` core, with 128-byte cache lines isolating the queue from cold reference counts.
-- `src/wait.rs`: wait registry `WaitReg`, blocking node `BlockNode`, an async node pinnable into a future, and inline `SingleWait`.
+- `src/wait/`: Wait registry `WaitReg`, blocking node `BlockNode`, async node `WaitNode` that can be pinned to a future, and inline `SingleWait`.
 - `src/wait_multi.rs`: multi-waiter registry `MultiWait`.
-- `src/select.rs`: `Select`, `SelectMode`, `SelectToken`, and `SelectRx`.
+- `src/select/`: `Select`, `SelectMode`, `SelectToken`, and `SelectRx`, including async entry points and slot implementations.
 - `src/typed.rs`: `TypedSelect` and `TypedToken`, the homogeneous type shell for `Select`, pin the receiver at compile time via the type parameter.
 - `src/sel_state.rs`: the lock-free arrival bitmap and wait state shared by `Select` and `Multiplex`.
 - `src/mux.rs`: weighted bulk draining `Multiplex`, `Mux`, and `DEFAULT_WEIGHT`.
@@ -54,7 +57,7 @@ Async endpoints do not depend on `rt`: `send` and `recv` generate zero-boxing fu
 - `src/null.rs`: zero-buffer close broadcast queue `NullQueue` and `CloseHandle`.
 - `src/wg.rs`: `WaitGroup`, `InlineWaitGroup`, and `WaitGuard`.
 - `src/stream.rs`: timing race helpers and reusable `AsyncStream`, `AsyncSink` polling state.
-- `src/rt.rs`: `TrimSpare` and the free-block reclaim hook under the `rt` feature.
+- `src/rt.rs`: Private module under the `rt` feature, providing `TrimSpare` and idle-block reclamation hooks; only `TrimSpare` is re-exported from the crate root.
 - `src/ui_wake.rs`: the single-edge UI wakeup gate `ChanUiGate` under the `rt` feature, reusing [hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs)'s `SleepGate`.
 - `examples/basic.rs`: a complete demonstration of blocking select routing and blocking-to-async conversion.
 - `examples/typed_select.rs`: a blocking select routing demonstration for same-type channels with `TypedSelect`.
@@ -146,7 +149,9 @@ The demo outputs two lines: `blocking select received: ["alpha", "beta"]` (the o
 - `unbounded_block_fifo()`, `unbounded_async_fifo()`: global first-in-first-out variants of the unbounded segmented queue (`SegFifo`), guaranteeing receive order by ticket number across all producers and also after a handle moves across threads, at the cost of multiple producers sharing a single ticket row. Provided by both `mpmc` and `mpsc`.
 - `bounded_local_async(cap)`, `one_local_async()`, `unbounded_local_async()`: same-thread channels for `spsc` and `mpsc`, returning `LocalTx` and `LocalRx`.
 - `mpsc` and `mpmc` additionally have `null_block()`, `null_async()`: close broadcast channels, returning `CloseHandle` and the receive end.
-- `build(flavor)` and `new::<F, S, R>()`: construct endpoints from a custom `Flavor`.
+- `build(flavor)`, `build_sc(flavor, rx_sc, tx_sc)`, and `new::<F, S, R>()`: Construct endpoints from a custom `Flavor`; `build_sc` enforces the wake protocols on both ends.
+
+Constructors return endpoint-pair aliases: `BlockPair<F>`, `AsyncPair<F>`, `BlockAsyncPair<F>`, and `AsyncBlockPair<F>`; `spsc` and `mpsc` additionally offer a same-thread `LocalPair<F>`.
 
 `mpsc::unbounded_block()`, `mpsc::unbounded_async()` and `mpsc::unbounded_local_async()`'s `Seg` are unbounded queues sharded by producer thread: sends within the same producer thread are strictly FIFO, with no ordering guarantee between different producers. Sharding is based on the thread rather than the send handle, so after moving an `MTx`, `MAsyncTx` handle to another thread, that handle's own earlier messages may be received later than messages sent by the new thread. When single-handle ordering must be preserved across thread moves, pin that handle to one thread for sending or synchronize sends yourself.
 
@@ -158,13 +163,13 @@ The 16 lanes of both default `Seg` are installed on demand, each caching only 1/
 
 ### Blocking Endpoints
 
-`Tx` and `MTx` provide `try_send`, `send`, `send_timeout`, `send_batch`; `Rx` and `MRx` provide `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter`.
+`Tx` and `MTx` provide `try_send`, `send`, `send_timeout`, `send_batch`, and `send_batch_vec`; `Rx` and `MRx` provide `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, and `iter`.
 
 Both ends have `len`, `cap`, `is_empty`, `is_full`, `is_closed`, `tx_cnt`, `rx_cnt` for querying state, and `into_async` to convert to an async endpoint. `MTx` and `MRx`'s `downgrade` yields `WeakTx`, `WeakRx`; weak handles do not extend the channel's lifetime.
 
 ### Async Endpoints
 
-`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` provide `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, as well as `send_with_timer`, `recv_with_timer`. With `rt` enabled, there are also `send_timeout`, `recv_timeout`, `bind_ui_wake`, and `register_reclaim`.
+`AsyncTx`, `MAsyncTx`, `AsyncRx`, and `MAsyncRx` provide `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, and `try_recv_batch`, as well as `send_with_timer` and `recv_with_timer`. With `rt` enabled, `send_timeout`, `recv_timeout`, `bind_ui_wake`, and `register_reclaim` are additionally available. `downgrade` on `MAsyncTx` and `MAsyncRx` yields `WeakAsyncTx` and `WeakAsyncRx`; weak handles do not extend the channel's lifetime.
 
 `AsyncStream`, `AsyncSink` hold future state across polls, for a select loop to repeatedly poll send/receive.
 

@@ -4,6 +4,8 @@ Haen datrys DNS hio. Mae'n gwblhau ymgeisiodau enwog yn weithredyn angenhyfeiria
 
 Mae gwybodaeth holi yn cael ei ysgrifennu i ffiniau stac sefydlog, ac mae'r ateb yn cael ei ddeall ar y gwybodaeth wreiddiol; mae canlyniadau dad-ddeallu yn cael eu cachio yn ôl TTL o fewn y craidd, ac mae holi paralel yr un enw ond yn anfon un gwybodaeth rhwydwaith. Mae enwau meysydd ddwy stac yn cael eu dad-ddeallu'n gyfoethraidd yn ôl RFC 8305 ar gyfer `A` a `AAAA`, ac yna'n defnyddio rhestr cyfeiriadau gwrthgwrth mewn ras sefydlu cysylltiad.
 
+By amrywiad, dim ond UDP sy'n cael ei ddefnyddio. Ar ôl galluogi nodwedd `tcp`, caiff `resolve_auto`, `connect_happy` a `connect_happy_with` eu hychwanegu, ac mae atebion trinciedig yn awtomatig yn cael eu newid i ymholion TCP.
+
 ## Asesu Perfformiad
 
 ${ ./bench.md }
@@ -203,7 +205,9 @@ Mae'n dychwelyd `ResolveFuture`: prynhwr tabl hostiau sengl cyfeiriad yn llechu 
 
 `connect_happy` yn deilwng drwy `Resolver::resolve_auto` hefyd yn dad-deallu cyfeiriadau ddwy stac, felly bydd atebion UDP torri'n mynd trwy TCP yn gyntaf, ac yna'n mynd i mewn i rasio cysylltu.
 
-`Resolver::new` yn defnyddio cloc y system a chach rhagosodiad; `Resolver::with_cache` yn derbyn cach addasiadol, yn hawdd ar arholi neu rannu canlyniadau presennol.
+Mae `connect_happy_with` yn ffurf gyffredin yr un broses: yn ogystal â'r datrysydd, y parth a'r porth, mae hefyd yn derbyn `dial: FnMut(SocketAddr) -> Future<Output = IoResult<Conn>>`, gan i'r alwyr benderfynu sut i sefydlu'r cysylltiad; dychelir yr enillydd ynghŷ â'i gyfeiriad. Mae `connect_happy` yn dim ond `dial` fewnol sy'n defnyddio `NetCore` i agor a chymryd dros ofn llif TCP.
+
+Gellir amnewid cloc `Resolver<D, C = SystemClock>`. Mae `Resolver::new` yn defnyddio cloc y system a chachyn wrth gwneud; mae `Resolver::with_cache` yn derbyn `Rc<DnsCache<C>>` gyda chloc custom, sy'n ddefnw i brofion neu i rannu canlyniadau presennol; mae `core`, `cfg` a `cache` yn borwyo ganol y rhwydwaith, y cyfluniad a'r cachyn yn annibynnol.
 
 ## Ryngwynebau Arlosgi/Adran Rhain
 
@@ -217,7 +221,7 @@ Mae `DnsCfg` yn cadw rhestr o weinwyr enwog, tabl hostiau, amser terfyn unigol a
 
 ## Ryngwynebau Cech
 
-`DnsCache` yn cadw rhestr cyfeiriadau gyda `QueryKey` fel allwedd. `insert` yn ysgrifennu yn ôl TTL eiliadol, `get` yn darllen ac yn adfer trefn LRU, `evict_expired` yn glirio eitemau hynodol ar unwaith. Ar greu'r cach, os yw eisoes mewn cyd-destun craidd, bydd hwc adferol 1 Hz yn cael ei gofrestru'n awtomatig.
+Mae `DnsCache<C = SystemClock>` yn cadw rhestrau cyfeiriadau gyda `QueryKey` fel allwedd. Mae `new` yn defnyddio cloc y system; mae `with_clock` yn derbyn cloc custom; pan fo eisoes mewn cyd-destun craidd, mae'r ddau yn galw `enable_reclaim` i gofrestru crochen adfer 1 Hz. Mae'r crochen yn dal cyfeirnod gwan drwy `hio_exec::WeakReclaim`, nid yn estyn oes y cachyn, ac yn cael ei ddadcofrestru ar `Drop`. Mae `insert` yn ysgrifennu gydag TTL eiliwod; mae `get` yn darllen ac yn adfer drefn LRU; mae `evict_expired` yn glirio eitemau terfynol ar unwaith; mae `now_ns`, `len` a `is_empty` ar gyfer arsylhad.
 
 ## Ryngwynebau Rasio
 
@@ -227,7 +231,7 @@ Mae `race_resolve` yn datrys dau groes o gyfeiriadau yn gyfoelyd. Pan fo `A` yn 
 
 `race_connect` yn dechrau ceisiadau cysylltu un wrth un ar y pellter a roddir, pan ddychwela'r canlyniad llwyddiannus cyntaf, canslio'r gweithiau eraill.
 
-`connect_happy` ar gael pan fo nodwedd `tcp` yn agored, yn cyfuno dad-ddeallu, gwrthgwrth cyfeiriadau a rasio cysylltu mewn un galwad, gan ddychwelyd y llif gwnaedol a chyfeiriant yr arall.
+Mae `connect_happy_with` ar gael pryd y gall nodwedd `tcp` ei galluogi, yn cyfuno datrys, croesdroi cyfeiriadau a rhwyf sefydlu cysylltiadau mewn alw unigol; mae'r alwyr yn darparu `dial`, ac yn dychwelyd y cysylltiad enillydd a chyfeiriad yr allben. Mae `connect_happy` yn ei fersiwn TCP fewnol, yn dychwelyd `D::Sock` yn uniongyrchol.
 
 ## Manylebau Asesu Perfformiad
 

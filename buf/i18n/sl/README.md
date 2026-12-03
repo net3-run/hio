@@ -335,8 +335,11 @@ Po razredu prvega medpomnika žeton najprej drži stražar, če panika razredu d
 
 `LocalBuf` in `LocalBufMut` pripadajo samo enemu jedru, števec referenc je v `Cell<u32>`, tip pa je označen kot niti `Send` niti `Sync`.
 
-`LocalBuf` ima tri načine shranjevanja: obremenitve, ki ne presegajo 23 bajtov (`INLINE_CAP`), se shranijo v vrednosti; statične obremenitve posodljujejo `&'static [u8]`; večje obremenitve se postavijo v skupne bloke. Skupni bloki imajo dva tipa glave: navadni blok postavi 16-bajtno `RcShared` in obremenitev v isto alokacijo, ločena glava `DetachedShared` se alokira ločeno in kaže na gol blok natančne velikosti. Le `LocalBuf` implementira `Clone`: vgrajene obremenitve se kopirajo bajt za bajtom, statične obremenitve se delijo, pri skupnih blokih pa se števec poveča za eno.
+`LocalBuf` ima tri načine shranjevanja: obremenitve, ki ne presegajo `INLINE_CAP` (23 bajtov), se shranijo neposredno v vrednost; statične obremenitve posodbi `&'static [u8]`; večje obremenitve se dajo v skupne bloke. Skupni bloki imajo dve vrsti glave: običajni blok postavi 16 bajtov `RcShared` in obremenitev v isto dodelitev; ločena glava `DetachedShared` je ločeno dodeljena in kaže na surov blok točne velikosti. Samo `LocalBuf` implementira `Clone`: vgrajene obremenitve se kopirajo bajt za bajtom, statične obremenitve so skupne, referenčno število skupnega bloka pa se poveča za eno.
 
+`LocalBuf` implementira `Deref<Target = [u8]>` in `AsRef<[u8]>`; `LocalBufMut` pa doda še `DerefMut` in `AsMut<[u8]>`.
+
+- `INLINE_CAP`: zgornja meja vgrajene obremenitve, konstanta 23.
 - `new` / `from_static`: prazna vrednost ne dodeljuje, statična naložba se ne kopira.
 - `copy_from_slice`: kopira obremenitev v vgrajeno vrednost ali v navadni skupni blok.
 - `from_vec`: obremenitve, ki ne presegajo `INLINE_CAP`, se kopirajo vgrajeno; večje obremenitve pa neposredno prevzamejo podpisno alokacijo `Vec` brez kopičenja in brez ponovne alokacije; prazen vektor se obravnava kot navadno kopičenje in se samostojno sprosti.
@@ -349,6 +352,7 @@ Po razredu prvega medpomnika žeton najprej drži stražar, če panika razredu d
 
 `LocalBufMut` nima vgrajenega poteka in ne implementira `Clone`: `with_cap` ob `cap > 0` neposredno alokira točno `cap` bajtov gola brezglava blok, brez kakršnekoli glave, zato zahteva 4 KiB točno zadane velikostni razred alokatorja 4 KiB; `cap == 0` enako kot `new` ničesar ne alokira. Ekskluzivni destruktor gola blok neposredno sprosti.
 
+- `new` / `with_cap` / `with_shared_cap`: ustvari prazno vrednost, dodeli surov blok točno `cap` bajtov ali pa v eni dodelitvi skupno glavo in obremenitev, da naslednji `freeze` neposredno prevzame.
 - `len` / `cap` / `is_empty` / `remaining_mut`: vidna dolžina, kapaciteta, preverjanje praznosti in preostanek zapisljivega.
 - `as_slice` / `as_mut_slice` / `truncate` / `set_len`: branje in pisanje vidnih bajtov ter prilagajanje dolžine, `set_len` je `unsafe`.
 - `clear`: skrije vse bajte in, če je edini lastnik, vrne glavi del bloka nazaj v kapaciteto; bloki z ločeno glavo hkrati odtrgajo glavo in se obnovijo v brezglavo stanje.
@@ -386,7 +390,7 @@ Po razredu prvega medpomnika žeton najprej drži stražar, če panika razredu d
 - `new` / `with_cfg` / `cfg`: ustvari pool in prebere oziroma nastavi strategijo.
 - `alloc` / `alloc_for`: izposodi blok določenega razreda oziroma najmanjšega razreda, ki vsebova dan velikost, slednji za nič in preveliko velikost vrne `None`.
 - `trim_idle_rss`: prejme monotono nansesekunde odčitek, po celoštevilčni eksponentno uteženi držeči povprečju oceni vrhunsko oznako, sprostí preslikavo neaktivnih predelov oziroma na mestu odpade rezidentne strani, vrne število poklica.
-- `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: aktivni blokovi, preslikani predeli in število preslikanih bajtov.
+- `live_block_cnt` / `total_live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: število aktivnih blokov ene ali vseh ravni, dodeljena polja za strani in število dodeljenih bajtov.
 - Kloniranje samo poveča število ročnic; ob sprostitvi zadnje ročnice se povsem neaktivni predeli takoj sprostijo iz preslikave, zasedeni predeli pa se sprostijo ob vrnitvi zadnjega bloka.
 - `PoolInner` implementira `ReclaimHook`, `on_reclaim` v `BufPool` usmeri v `trim_idle_rss`.
 - `reclaim_weak`: vrne `Weak<dyn ReclaimHook>`, vezanega na skupno stanje bazena. Kljukica živi skupaj s straničnim blokom, pri registraciji kljuke za prevzem v gonilniku ni treba ohranjati `Rc<BufPool>` le zato, da bi podprl `Weak`.
@@ -408,7 +412,7 @@ Po razredu prvega medpomnika žeton najprej drži stražar, če panika razredu d
 - `write_all`: izpiše celoten inicializiran glavi del; v prvi začetni krog se pufer prav tako neposredno preda, enkratno zapisovanje se takoj vrne; če prejemnik ne sprejme nobenega bajta, se vrne `WriteZero`.
 - `write_vec_all`: zapiše celoten vektor po `total_len`, po delnem zapisu notranji kazalec skrije sprejete bajte, naslednji krog se nadaljuje s pravilne točke; vrne `(rezultat, število sprejetih bajtov, izvirni vektor)`, ob neuspehu prav tako vrne že napisano prednost, klicatelj pa na podlagi tega odloči, ali je mogoče ponoviti celoten odsek.
 - `read_exact_at`: s `&self` neprekinjeno branje na določeni lokaciji od `off`, odmik se s postopkom pomika naprej; če seštevek odmikov preseže `u64`, poroča `BufError::OffsetOverflow`.
-- `write_all_at`: izključno pisanje na določeni lokaciji s `&mut self`, da prepreči prepletanje zapisov na isti ročnici.
+- `write_all_at`: s `&self` zapiše celotno inicializirano predpono na določenem položaju; omogoča hkratno pisanje v odseke, ki se med seboj ne prekrivajo, na istem kazalniki.
 
 Ob napaki se medpomnilnik v vsaki metodi vrne skupaj z napako.
 

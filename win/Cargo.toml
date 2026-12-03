@@ -29,7 +29,6 @@ net = [
   "windows-sys/Win32_Storage_FileSystem",
   "windows-sys/Win32_System_WindowsProgramming"
 ]
-idle-poll = ["net"]
 tcp = ["net"]
 udp = ["net"]
 uds = ["net"]

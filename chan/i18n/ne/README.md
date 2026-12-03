@@ -27,6 +27,9 @@ ${ ./bench.md }
 | -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
 | डिफोल्ट बिल्ड | खाली फिचर | च्यानल, ब्लकिङ र एसिन्क्रोनस एण्डपवाइट, राउटिङ, प्रतीक्षा समूह, वान-साट च्यानल र बन्द ब्रोडकास्ट                                                        |
 | `rt`     | गैर-डिफोल्ट | [hio_exec](https://docs.rs/hio_exec) पेश गर्छ; एसिन्क्रोनस एण्डपवाइटमा `send_timeout`, `recv_timeout`, साथै `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` र UI वेक गेट थप्छ |
+| `spin-stats` | अनुमानित नभएको | `hio_queue/spin-stats` फरवार्ड गर्दछ, रूटरले थ्रेड अनुसार स्लट प्रोब गणना अभिलेख गर्दछ; अनुमानित रूपमा बन्द हुँदा गणना कोस्ट शून्य हुन्छ |
+
+`rt` मड्यूल आफै `pub(crate)` हुन्छ, बाहिर खुलाएँदैन; सक्रिय गर्पछ crate root बाट मात्र `TrimSpare` निर्यात हुन्छ, UI wake gate ले `ui_wake` मड्यूल र `ChanUiGate` मार्फत निर्यात हुन्छ।
 
 एसिन्क्रोनस एण्डपवाइट `rt` मा निर्भर गर्दैन: `send`, `recv` ले शून्य-बक्सिङ फ्युचर उत्पादन गर्छ, `send_with_timer`, `recv_with_timer` ले कुनै पनि टाइमर फ्युचर स्वीकार गर्छ।
 
@@ -44,9 +47,9 @@ ${ ./bench.md }
 - `src/mpmc.rs`: बहु-उत्पादक बहु-उपभोक्ता कन्स्ट्रक्टर, साथै `Ring`, `One`, `Seg`, `Null` किसम एलियस।
 - `src/flavor.rs`: `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi` स्थिर किसम परिभाषा।
 - `src/shared.rs`: `ChanShared` कर्नल, 128-बाइट क्याश लाइनले क्यु र ठण्डा रेफरेन्स गणक छुट्याउँछ।
-- `src/wait.rs`: प्रतीक्षा रेजिस्ट्रि `WaitReg`, ब्लकिङ नोड `BlockNode`, फ्युचरमा स्थिर गर्न सकिने एसिन्क्रोनस नोड र इनलाइन `SingleWait`।
+- `src/wait/`: प्रतीक्षा रेजिस्ट्री `WaitReg`, ब्लकिङ नोड `BlockNode`, भविष्यमा फिक्स गर्न सकिने एसाङक नोड `WaitNode` र इनलाइन `SingleWait`।
 - `src/wait_multi.rs`: बहु-प्रतीक्षाकर्ता रेजिस्ट्रि `MultiWait`।
-- `src/select.rs`: `Select`, `SelectMode`, `SelectToken` र `SelectRx`।
+- `src/select/`: `Select`, `SelectMode`, `SelectToken` र `SelectRx`, एसाङक इनपुट र स्लट कार्यान्वयनसहित।
 - `src/typed.rs`: `Select` का समान-प्रकारका टाइप शेल `TypedSelect` र `TypedToken` हुन्, जसले टाइप प्यारामिटर प्रयोग गरी कम्पाइल समयमा रिसिभरको प्रकार निश्चित गर्छन्।
 - `src/sel_state.rs`: `Select` र `Multiplex` ले साझा गर्ने लक-मुक्त अराइभल बिटम्याप र प्रतीक्षा अवस्था।
 - `src/mux.rs`: वजन-आधारित ब्याच खाली गर्ने `Multiplex`, `Mux` र `DEFAULT_WEIGHT`।
@@ -54,7 +57,7 @@ ${ ./bench.md }
 - `src/null.rs`: शून्य-बफर बन्द ब्रोडकास्ट क्यु `NullQueue` र `CloseHandle`।
 - `src/wg.rs`: `WaitGroup`, `InlineWaitGroup` र `WaitGuard`।
 - `src/stream.rs`: टाइमर रेसिङ सहायक र पुनर्वापत योग्य `AsyncStream`, `AsyncSink` पोलिङ अवस्था।
-- `src/rt.rs`: `rt` फिचर अन्तर्गत `TrimSpare` र खाली ब्लक रिक्लेम हुक।
+- `src/rt.rs`: `rt` feature तहको निजी मड्यूल, `TrimSpare` र आइडल ब्लक क्लेम हुक प्रदान गर्दछ, crate root बाट मात्र `TrimSpare` निर्यात हुन्छ।
 - `src/ui_wake.rs`: `rt` फिचर अन्तर्गत सिंगल-इज UI वेक गेट `ChanUiGate`, [hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs) को `SleepGate` पुनर्वापत गर्छ।
 - `examples/basic.rs`: ब्लकिङ राउटिङ र ब्लकिङ-देखि-एसिन्क्रोनस परिवर्तनको पूरा डेमो।
 - `examples/typed_select.rs`: समान-किसम च्यानल `TypedSelect` को ब्लकिङ राउटिङ डेमो।
@@ -146,7 +149,9 @@ fn main() {
 - `unbounded_block_fifo()`, `unbounded_async_fifo()`: अनबान्डेड सेगमेन्टेड क्युको ग्लोबल FIFO भेरिएन्ट (`SegFifo`), टिकट नम्बरले सबै उत्पादकहरूमा र ह्यान्डल क्रस-थ्रेड सर्ने पछि पनि रिसेभ क्रम ग्यारेन्टी गर्छ, खर्च भनेकै बहु-उत्पादकहरूले एउटा टिकट-नम्बर लाइन साझा गर्छन्। `mpmc` र `mpsc` दुवैले प्रदान गर्छन्।
 - `bounded_local_async(cap)`, `one_local_async()`, `unbounded_local_async()`: `spsc` र `mpsc` को सम-थ्रेड च्यानल, `LocalTx` र `LocalRx` फर्काउँछ।
 - `mpsc` र `mpmc` मा थप `null_block()`, `null_async()` छन्: बन्द ब्रोडकास्ट च्यानल, `CloseHandle` र रिसेभर फर्काउँछ।
-- `build(flavor)` र `new::<F, S, R>()`: कस्टम `Flavor` बाट एण्डपवाइट निर्माण गर्छ।
+- `build(flavor)`, `build_sc(flavor, rx_sc, tx_sc)` र `new::<F, S, R>()`: कस्टम `Flavor` बाट एण्डप्वॉइन्ट बनाउन; `build_sc` ले दुवै तिरको wake protocol अनिवार्य गर्दछ।
+
+कन्स्ट्रक्टरले एण्डप्वॉइन्ट जोडी एलियस फिर्ता गर्दछ: `BlockPair<F>`, `AsyncPair<F>`, `BlockAsyncPair<F>` र `AsyncBlockPair<F>`; `spsc` र `mpsc` मा यस्तै एउटै थ्रेडको `LocalPair<F>` पनि छ।
 
 `mpsc::unbounded_block()`, `mpsc::unbounded_async()` र `mpsc::unbounded_local_async()` को `Seg` उत्पादक थ्रेड अनुसार लेन-बाँड अनबान्डेड क्यु हो: एउटै उत्पादक थ्रेडभित्रको प्रसारण कठोर FIFO हुन्छ, फरक उत्पादकहरूबीच क्रम ग्यारेन्टी हुँदैन। लेन-बाँडको आधार थ्रेड हो सेन्ड ह्यान्डल होइन, त्यसैले एउटा `MTx`, `MAsyncTx` ह्यान्डल अर्को थ्रेडमा सार्दा, त्यो ह्यान्डलले पहिले पठाएका सन्देशहरू नयाँ थ्रेडले पठाएका सन्देशहरू भन्दा पछि आउन सक्छन्। क्रस-थ्रेड सर्ने पछि पनि एउटा-ह्यान्डल क्रम कायम राख्न चाहिन्छ भने त्यो ह्यान्डल एउटै थ्रेडमा स्थिर गरी पठाउनुहोस्, वा स्वयं सेन्ड सिङक्रनाइज गर्नुहोस्।
 
@@ -158,13 +163,13 @@ fn main() {
 
 ### ब्लकिङ एण्डपवाइट
 
-`Tx`, `MTx` ले `try_send`, `send`, `send_timeout`, `send_batch` प्रदान गर्छन्; `Rx`, `MRx` ले `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter` प्रदान गर्छन्।
+`Tx`, `MTx` ले `try_send`, `send`, `send_timeout`, `send_batch` र `send_batch_vec` प्रदान गर्दछ; `Rx`, `MRx` ले `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter` प्रदान गर्दछ।
 
 दुवै सिमेमा `len`, `cap`, `is_empty`, `is_full`, `is_closed`, `tx_cnt`, `rx_cnt` अवस्था प्रश्न, `into_async` ले एसिन्क्रोनस एण्डपवाइटमा परिणत गर्छ। `MTx`, `MRx` को `downgrade` ले `WeakTx`, `WeakRx` दिन्छ, वीक ह्यान्डलले च्यानल आयु बढाउँदैन।
 
 ### एसिन्क्रोनस एण्डपवाइट
 
-`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` ले `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, साथै `send_with_timer`, `recv_with_timer` प्रदान गर्छन्। `rt` सञ्चालन गर्दा थप `send_timeout`, `recv_timeout`, `bind_ui_wake` र `register_reclaim` छन्।
+`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` ले `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, र `send_with_timer`, `recv_with_timer` प्रदान गर्दछ। `rt` सक्रिय गर्पछ अतिरिक्त `send_timeout`, `recv_timeout`, `bind_ui_wake` र `register_reclaim` उपलब्ध हुन्छ। `MAsyncTx`, `MAsyncRx` को `downgrade` ले `WeakAsyncTx`, `WeakAsyncRx` प्राप्त हुन्छ, कमजोर ह्यान्डलले च्यानलको आयु बढाउँदैन।
 
 `AsyncStream`, `AsyncSink` ले क्रस-पोल फ्युचर अवस्था राख्छ, select लुपले बारम्बार पोलिङ गर्नुका लागि।
 

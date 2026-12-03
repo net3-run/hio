@@ -27,6 +27,9 @@ ${ ./bench.md }
 | -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
 | Noklusētais būvējums | Bez funkcijām | Kanāli, bloķējošie un asinhronie galpunkti, maršrutēšana, gaidīšanas grupas, viencipari kanāli un aizvērtā plašsaziņa |
 | `rt` | Nevis noklusēta | Ievieš [hio_exec](https://docs.rs/hio_exec); pievieno asinhrono galpunktu `send_timeout`, `recv_timeout` kā arī `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` un UI pamodināšanas slēdzi |
+| `spin-stats` | Nav noklusējums | Pārsūta `hio_queue/spin-stats`, maršrutētājs pēc šķiedras ieraksta slota izpētes skaitu; noklusējumā, kad izslēgts, skaitīšanas izmaksas ir nulle |
+
+`rt` modulis pats par sevi ir `pub(crate)` un netiek publiski atklāts; aktivizējot, caur crate sakni eksportē tikai `TrimSpare`, bet UI modinājuma vārta tiek eksportēta caur `ui_wake` moduli un `ChanUiGate`.
 
 Asinhronie galpunkti nav atkarīgi no `rt`: `send`, `recv` ģenerē bez pakojuma future, `send_with_timer`, `recv_with_timer` pieņem jebkuru laika mērīšanas future.
 
@@ -44,9 +47,9 @@ Asinhronie galpunkti nav atkarīgi no `rt`: `send`, `recv` ģenerē bez pakojuma
 - `src/mpmc.rs`: daudzu ražotāju daudzu patērētāju konstruētājs, kā arī `Ring`, `One`, `Seg`, `Null` tipu alias.
 - `src/flavor.rs`: `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi` statisko tipu definīcijas.
 - `src/shared.rs`: `ChanShared` kodols, kas ar 128 baitu kešas rindu atdala rindkopu no auklā norāžu skaitītāja.
-- `src/wait.rs`: gaidīšanas reģistrs `WaitReg`, bloķējošs mezgls `BlockNode`, asinhrons mezgls, ko var nostiprināt nākotnē, un iekļauts `SingleWait`.
+- `src/wait/`: gaidīšanas reģistrs `WaitReg`, blokējošs mezgls `BlockNode`, asinhronais mezgls `WaitNode`, ko var piefiksēt nākotnē, un iekļautais `SingleWait`.
 - `src/wait_multi.rs`: daudzu gaidītāju reģistrs `MultiWait`.
-- `src/select.rs`: `Select`, `SelectMode`, `SelectToken` un `SelectRx`.
+- `src/select/`: `Select`, `SelectMode`, `SelectToken` un `SelectRx`, ieskaitot asinhrono ieejas punktu un slotu ievadīšanu.
 - `src/typed.rs`: `Select` monomorfsais tipa apvalks `TypedSelect` un `TypedToken`, ar tipa parametru kompilācijas laikā fiksējot saņēmēju.
 - `src/sel_state.rs`: `Select` un `Multiplex` kopīgā bezslēdžu ierašanās bitu karte un gaidīšanas stāvoklis.
 - `src/mux.rs`: svaru noteikta partijas iztukšošanas `Multiplex`, `Mux` un `DEFAULT_WEIGHT`.
@@ -54,7 +57,7 @@ Asinhronie galpunkti nav atkarīgi no `rt`: `send`, `recv` ģenerē bez pakojuma
 - `src/null.rs`: nulles buferēta aizvērtā plašsaziņas rindkopas `NullQueue` un `CloseHandle`.
 - `src/wg.rs`: `WaitGroup`, `InlineWaitGroup` un `WaitGuard`.
 - `src/stream.rs`: laika sacīkstes palīgi un atkārtoti izmantojamie `AsyncStream`, `AsyncSink` apkopotie stāvokļi.
-- `src/rt.rs`: `rt` funkcijas ietvaros `TrimSpare` un brīvo bloku atgūšanas āķis.
+- `src/rt.rs`: privāts modulis zem `rt` iespējas, nodrošina `TrimSpare` un tukšo bloku atgriešanas āķi; caur crate sakni eksportē tikai `TrimSpare`.
 - `src/ui_wake.rs`: `rt` funkcijas ietvaros vienas malas UI pamodināšanas slēdzis `ChanUiGate`, kas atkārtoti izmanto [hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs) `SleepGate`.
 - `examples/basic.rs`: pilns bloķējošās maršrutēšanas un pārejas no bloķējošās uz asinhrono demonstrējums.
 - `examples/typed_select.rs`: vienāda tipa kanālu `TypedSelect` bloķējošās maršrutēšanas demonstrējums.
@@ -146,7 +149,9 @@ Demonstrējuma izvade satur divas rīkas: `blocking select received: ["alpha", "
 - `unbounded_block_fifo()`, `unbounded_async_fifo()`: neierobežotas segmentētās rindkopas globālā FIFO versija (`SegFifo`), kas ar biļetes numuru garantē saņemšanas secību visiem ražotājiem un pēc rokturu pārvietošanas starp dzīmeslaidēm; izmaksas par to, ka daudzi ražotāji koplieto vienu biļetes numura rindu. `mpmc` un `mpsc` to abi piedāvā.
 - `bounded_local_async(cap)`, `one_local_async()`, `unbounded_local_async()`: `spsc` un `mpsc` viena dzīmeslaidas kanāli, kas atgriež `LocalTx` un `LocalRx`.
 - `mpsc` un `mpmc` turklāt piedāvā `null_block()`, `null_async()`: aizvērtā plašsaziņas kanāli, kas atgriež `CloseHandle` un saņēmēju.
-- `build(flavor)` un `new::<F, S, R>()`: galpunktu konstruēšana no pielāgotas `Flavor`.
+- `build(flavor)`, `build_sc(flavor, rx_sc, tx_sc)` un `new::<F, S, R>()`: galapunkta konstruēšana no pielāgotas `Flavor`; `build_sc` piespiedu izmanto modinājuma protokolu abos galos.
+
+Konstruktors atgriež galapunkta pāra pārdēvējumus: `BlockPair<F>`, `AsyncPair<F>`, `BlockAsyncPair<F>` un `AsyncBlockPair<F>`; `spsc` un `mpsc` papildus piedāvā tajā pašā šķiedrā `LocalPair<F>`.
 
 `mpsc::unbounded_block()`, `mpsc::unbounded_async()` un `mpsc::unbounded_local_async()` `Seg` ir pēc ražotāja dzīmeslaidēm sadalīta neierobežota rindkopas: viena ražotāja dzīmeslaide iekšienē sūtīšana ir stingri FIFO, starp dažādiem ražotājiem nav secības garantijas. Sadalīšana ir balstīta uz dzīmeslaide, nevis sūtīšanas rokturi, tāpēc, pārvietojot `MTx` vai `MAsyncTx` rokturi uz citu dzīmeslaidi, šī roktura iepriekšējās ziņas var tikt saņeltas vēlāk nekā jaunās dzīmeslaide sūtītās ziņas. Ja pēc dzīmeslaides pārvietošanas jāturpina viena roktura secība, atstājiet šo rokturi fiksēti vienā dzīmeslaidē vai sinhronizējiet sūtīšanu pats.
 
@@ -158,13 +163,13 @@ Abām noklusētajām `Seg` 16 bēgu tiek uzstādītas pēc vajadzības, katra ke
 
 ### Bloķējošie galpunkti
 
-`Tx`, `MTx` piedāvā `try_send`, `send`, `send_timeout`, `send_batch`; `Rx`, `MRx` piedāvā `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter`.
+`Tx` un `MTx` nodrošina `try_send`, `send`, `send_timeout`, `send_batch` un `send_batch_vec`; `Rx` un `MRx` nodrošina `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter`.
 
 Abi gali piedāvā `len`, `cap`, `is_empty`, `is_full`, `is_closed`, `tx_cnt`, `rx_cnt` stāvokļa vaicājumus; `into_async` pārveido uz asinhrono galpunktu. `MTx`, `MRx` `downgrade` dod `WeakTx`, `WeakRx` – vāji rokturi nepagarina kanāla mūžu.
 
 ### Asinhronie galpunkti
 
-`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` piedāvā `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, kā arī `send_with_timer`, `recv_with_timer`. Aktivizējot `rt`, pieejami arī `send_timeout`, `recv_timeout`, `bind_ui_wake` un `register_reclaim`.
+`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` nodrošina `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, kā arī `send_with_timer`, `recv_with_timer`. Aktivizējot `rt`, papildus pieejami `send_timeout`, `recv_timeout`, `bind_ui_wake` un `register_reclaim`. `MAsyncTx` un `MAsyncRx` metodes `downgrade` dod `WeakAsyncTx` un `WeakAsyncRx`; vājie rokas nepailgina kanāla dzīves ilgumu.
 
 `AsyncStream`, `AsyncSink` saglabā starp apkopojumiem turpināmo future stāvokli, lai select cikls varētu atkārtoti apkopot sūtīšanu un saņemšanu.
 

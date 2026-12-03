@@ -335,8 +335,11 @@ Pas zbërthimit të buferit të parë, guardi mban fillimisht token-in; kur zbë
 
 `LocalBuf` dhe `LocalBufMut` i përkisnin vetëm një bërthame, numërimi i referencave ruhet në `Cell<u32>`, llojet janë të shënuara as `Send` as `Sync`.
 
-`LocalBuf` ka tre mënyra ruajtjeje: ngarkesa deri në 23 bajte (`INLINE_CAP`) vendoset brenda vlerës; ngarkesa statike merr hua `&'static [u8]`; ngarkesat më të mëdha vendosen në një bllok të përbashkët. Blloku i përbashkët ka dy lloje kokash: blloku i zakonshëm vendos një `RcShared` prej 16 bajtesh dhe ngarkesën në të njëjtin alokim, ndërsa koka e ndarë `DetachedShared` alokohet veçmas dhe tregon drejt një blloku të papërpunuar me madhësi të saktë. Vetëm `LocalBuf` implementon `Clone`: ngarkesa inline kopjohet bajt për bajt, ngarkesa statike ndahet dhe numëruesi i referencave të bllokut të përbashkët rritet me një.
+`LocalBuf` ka tre mënyra ruajtjeje: ngarkesa që nuk tejkalojnë `INLINE_CAP` (23 bajte) vendosen brenda vlerës; ngarkesa statike i marrin huaj `&'static [u8]`; ngarkesat më të mëdha vendosen në blloqe të përbashkëta. Blloqet e përbashkëta kanë dy lloje kokash: blloku i zakonshëm vendos 16 bajte `RcShared` dhe ngarkesën në të njëjtin alokim, ndërsa koka e shkëputur `DetachedShared` alokohet veçmas dhe tregon drejt një blloku të zheshëm me madhësi të saktë. Vetëm `LocalBuf` zbaton `Clone`: ngarkesat e inkrujta kopjohen bajte-për-bajte, ngarkesat statike ndahen, ndërsa numri i referencave të blloqeve të përbashkëta rritet me një
 
+`LocalBuf` zbaton `Deref<Target = [u8]>` dhe `AsRef<[u8]>`, ndërsa `LocalBufMut` shton edhe `DerefMut` dhe `AsMut<[u8]>`
+
+- `INLINE_CAP`: kufiri i ngarkesës së inkruajt, konstanta 23
 - `new` / `from_static`: vlera bosh nuk alokon, ngarkesa statike nuk kopjohet.
 - `copy_from_slice`: kopjon ngarkesën në vlerën inline ose në bllokun e zakonshëm të përbashkët.
 - `from_vec`: ngarkesat që nuk e kalojnë `INLINE_CAP` kopjohen inline; ngarkesat më të mëdha marrin drejtpërdrejt në pronësi alokimin e heap-it të `Vec`, pa kopjim dhe pa realokim; vektori bosh trajtohet me kopjim të zakonshëm dhe lirohet vetë.
@@ -349,6 +352,7 @@ Pas zbërthimit të buferit të parë, guardi mban fillimisht token-in; kur zbë
 
 `LocalBufMut` nuk ka shteg inline dhe nuk implementon `Clone`: `with_cap`, kur `cap > 0`, alokon drejtpërdrejt një bllok të papërpunuar pa kokë me saktësisht `cap` bajte, pa i shtuar asnjë kokë, kështu që një kërkesë prej 4 KiB bie saktësisht në klasën e madhësisë 4 KiB të alokatorit; `cap == 0` nuk alokon, ashtu si `new`. Kur vlera është në pronësi ekskluzive, destruktori liron drejtpërdrejt bllokun e papërpunuar.
 
+- `new` / `with_cap` / `with_shared_cap`: krijojnë vlerë bosh, alokojnë një bllok të zheshëm me saktësisht `cap` bajte, ose alokojnë kokën e përbashkët me ngarkesën njëherësh, për t'u dorëzuar drejtpërdrejt nga `freeze` që ndodh më pas
 - `len` / `cap` / `is_empty` / `remaining_mut`: gjatësia e dukshme, kapaciteti, kontrolli i zboshjes dhe mbetje e shkruajshme.
 - `as_slice` / `as_mut_slice` / `truncate` / `set_len`: lexim/shkrim i bajteve të dukshëm dhe rregullim gjatësie, `set_len` është `unsafe`.
 - `clear`: i fsheh të gjithë bajtët dhe, kur është pronari i vetëm i bllokut, e shton përsëri në kapacitet prefiksin e liruar në fillim të bllokut; blloku me kokë të ndarë shkëputet njëkohësisht nga koka dhe rikthehet në gjendje pa kokë.
@@ -386,7 +390,7 @@ Pas zbërthimit të buferit të parë, guardi mban fillimisht token-in; kur zbë
 - `new` / `with_cfg` / `cfg`: krijohet baza dhe lexohet ose ceket strategjia.
 - `alloc` / `alloc_for`: huazohet bllok nga klasa e caktuar ose klasa minimale që e mban madhësinë, e dyta kthen `None` për zero dhe madhësi të tejuara.
 - `trim_idle_rss`: pranon lexim monotone nanosekondesh, vlerëson nivelin e lartë me mesatare të lëvizur me peshë eksponenciale të numrave të plotë, lirohet mapimi i arenavë faqe bllokesh hapur ose hidhen faqet rezidente në vend, kthen numrin e rimëkthyer.
-- `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: bllokat aktive, arenat e mapuara faqe bllokesh dhe numri i bajteve me mapim.
+- `live_block_cnt` / `total_live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: blloqe aktive në një nivel ose në të gjitha, rajonet e blloqeve të faqeve të mapuara dhe numri i bajteve të mapuara
 - Klonimi vetëm rrit numrin e handle-eve; kur handle-i i fundit lirohet, arenat faqe bllokesh plotësisht hapur lirohen nga mapimi menjëherë, arenat e mbushura lirohen vetë kur blloku i fundit kthehet.
 - `PoolInner` zbaton `ReclaimHook`, `on_reclaim` i `BufPool` përpara te `trim_idle_rss`.
 - `reclaim_weak`: kthen `Weak<dyn ReclaimHook>` të lidhur me gjendjen e përbashkët të pishit. Kançi jeton me zonën e blloqeve faqeje, kur drejtuesi regjistron kançin e rikthimit nuk duhet ruajtur një `Rc<BufPool>` ekzistues vetëm për `Weak`.
@@ -408,7 +412,7 @@ Pas zbërthimit të buferit të parë, guardi mban fillimisht token-in; kur zbë
 - `write_all`: shkruan të gjithë prefiksin e inicializuar; edhe në kalimin e parë buffer-i dorëzohet drejtpërdrejt dhe, nëse shkruhet i gjithi me një herë, kthehet; nëse marrësi nuk pranon asnjë bajt, raportohet `WriteZero`.
 - `write_vec_all`: shkruan tërë vektorin sipas `total_len`, pas shkruajt pjeshm, kursori i brendshëm fsheh bajtet e pranuar, raundi tjetër vazhdon nga pozicioni i duhur; kthen `(rezultati, numri i bajteve të pranuar, vektori origjinal)`, dështimi jep gjithashtu prefiksin e shkruar, thirrësi vlerëson nëse mund ta rishkruajë tërësinë.
 - `read_exact_at`: lexim i vazhdueshëm me pozicion me `&self` që fillon nga `off`, zhvendosja zhvendoset me progresin; kur shuma e zhvendosjeve tejet `u64` raportohet `BufError::OffsetOverflow`.
-- `write_all_at`: shkrim me pozicion i vetëm me `&mut self`, shmang kryqëzimin e shkrimeve në të njëjtin handle.
+- `write_all_at`: me `&self` lokalizon dhe shkruan të gjithë prefiksin e inicializuar, duke lejuar shkrime paralele në segmente të palëpruara mbi të njëjtën handle
 
 Kur ndonjë metodë gabon, buferi kthehet bashkë me gabimin.
 

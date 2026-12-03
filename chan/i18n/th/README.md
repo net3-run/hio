@@ -27,6 +27,9 @@ ${ ./bench.md }
 | -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
 | build เริ่มต้น | feature ว่าง | ช่อง, จุดต่อแบบบล็อกและอสังโครน, routing, wait group, ช่องครั้งเดียว และการแพร่ปิด                                                          |
 | `rt`     | ไม่ใช่ default | นำเข้า [hio_exec](https://docs.rs/hio_exec); เพิ่ม `send_timeout`, `recv_timeout` ของจุดต่ออสังโครน พร้อม `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` และ UI wake gate |
+| `spin-stats` | ไม่ใช้ค่าเริ่มต้น | ส่งต่อ `hio_queue/spin-stats` ตัวเลือกเส้นทางบันทึกจำนวนครั้งการสำรวจสล็อตแยกตาม thread; เมื่อปิดค่าเริ่มต้น ค่าใช้จ่ายการนับเป็นศูนย์ |
+
+โมดูล `rt` โดยตัวมันเองเป็น `pub(crate)` ไม่เปิดเผยต่อภายนอก; เมื่อเปิดใช้จะส่งออก `TrimSpare` ผ่านรากของ crate เท่านั้น ส่วน UI wake gate ส่งออกผ่านโมดูล `ui_wake` และ `ChanUiGate`
 
 จุดต่ออสังโครนไม่ขึ้นกับ `rt`: `send`, `recv` สร้าง future แบบไม่ boxing, `send_with_timer`, `recv_with_timer` รับ future วัดเวลาใดก็ได้
 
@@ -44,9 +47,9 @@ ${ ./bench.md }
 - `src/mpmc.rs`: คอนสตรักเตอร์ multi-producer multi-consumer พร้อม alias ชนิด `Ring`, `One`, `Seg`, `Null`
 - `src/flavor.rs`: คำนิยามชนิดสถิต `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi`
 - `src/shared.rs`: แกน `ChanShared` ใช้ cache line 128 ไบต์แยกคิวและ ref count แบบ cold ออกจากกัน
-- `src/wait.rs`: ตารางลงทะเบียนรอ `WaitReg`, โหนดบล็อก `BlockNode`, โหนดอสังโครนที่ตรึงใน future ได้ และ `SingleWait` แบบ inline
+- `src/wait/`: registry การรอ `WaitReg` โหนดบล็อก `BlockNode` โหนด async ที่ตรึงไว้ในอนาคตได้ `WaitNode` และ `SingleWait` แบบ inline
 - `src/wait_multi.rs`: ตารางลงทะเบียนรอแบบ multi-waiter `MultiWait`
-- `src/select.rs`: `Select`, `SelectMode`, `SelectToken` และ `SelectRx`
+- `src/select/`: `Select`, `SelectMode`, `SelectToken` และ `SelectRx` รวมจุดเข้าแบบ async และ implementation ของสล็อต
 - `src/typed.rs`: เปลือกชนิดแบบเดียวกันของ `Select` คือ `TypedSelect` และ `TypedToken` ใช้พารามิเตอร์ชนิดยึดล็อกปลายทางรับที่ compile-time.
 - `src/sel_state.rs`: บิตแมปก่อนรับแบบไร้ล็อกและสถานะรอที่ `Select` กับ `Multiplex` ใช้ร่วมกัน
 - `src/mux.rs`: `Multiplex` ระบายแบบ batch ถ่วงน้ำหนัก, `Mux` และ `DEFAULT_WEIGHT`
@@ -54,7 +57,7 @@ ${ ./bench.md }
 - `src/null.rs`: คิวแพร่ปิดแบบ zero-buffer `NullQueue` และ `CloseHandle`
 - `src/wg.rs`: `WaitGroup`, `InlineWaitGroup` และ `WaitGuard`
 - `src/stream.rs`: หมายเหตุสำหรับ timer race และสถานะ poll ที่นำกลับมาใช้ใหม่ของ `AsyncStream`, `AsyncSink`
-- `src/rt.rs`: `TrimSpare` และ hook เก็บ block ว่างภายใต้ feature `rt`
+- `src/rt.rs`: โมดูล private ภายใต้ feature `rt` ให้ `TrimSpare` และ hook กู้คืนบล็อกว่าง ส่งออก `TrimSpare` ผ่านรากของ crate เท่านั้น
 - `src/ui_wake.rs`: UI wake gate แบบ single-edge `ChanUiGate` ภายใต้ feature `rt` นำ `SleepGate` จาก [hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs) มาใช้ซ้ำ
 - `examples/basic.rs`: เดโมครบวงจรของ routing แบบบล็อกและการเปลี่ยนบล็อกเป็นอสังโครน
 - `examples/typed_select.rs`: เดโม routing แบบบล็อกของ `TypedSelect` สำหรับช่องชนิดเดียวกัน
@@ -146,7 +149,9 @@ fn main() {
 - `unbounded_block_fifo()`, `unbounded_async_fifo()`: ตัวแปร FIFO ทั่วโลกของคิว segment ไม่จำกัด (`SegFifo`) ใช้ ticket number รับรองลำดับการรับข้ามผู้ผลิตทั้งหมด รวมถึงหลังย้าย handle ข้าม thread โดยแลกกับการที่ multi-producer แชร์ ticket line เดียว `mpmc` และ `mpsc` ล้วนให้
 - `bounded_local_async(cap)`, `one_local_async()`, `unbounded_local_async()`: ช่อง thread เดียวของ `spsc` กับ `mpsc` คืนค่า `LocalTx` และ `LocalRx`
 - `mpsc` และ `mpmc` มี `null_block()`, `null_async()` เพิ่มเติม: ช่องแพร่ปิด คืนค่า `CloseHandle` และฝั่งรับ
-- `build(flavor)` และ `new::<F, S, R>()`: สร้างจุดต่อจาก `Flavor` กายที่กำหนดเอง
+- `build(flavor)`, `build_sc(flavor, rx_sc, tx_sc)` และ `new::<F, S, R>()`: สร้าง endpoint จาก `Flavor` ที่กำหนดเอง; `build_sc` บังคับโปรโตคอลการปลุกทั้งสองฝั่ง
+
+ตัวสร้างคืนค่า alias ของคู่อินเทอร์เน็ต: `BlockPair<F>`, `AsyncPair<F>`, `BlockAsyncPair<F>` และ `AsyncBlockPair<F>`; `spsc` และ `mpsc` มี `LocalPair<F>` สำหรับ thread เดียวกันแยกต่างหาก
 
 `Seg` ของ `mpsc::unbounded_block()`, `mpsc::unbounded_async()` และ `mpsc::unbounded_local_async()` เป็นคิวไม่จำกัดที่แยก lane ตาม thread ผู้ผลิต: การส่งภายใน thread ผู้ผลิตเดียวกันเป็น FIFO เคร่งครัด แต่ข้ามผู้ผลิตไม่มี guarantee ลำดับ การแยก lane ขึ้นกับ thread ไม่ใช่ handle การส่ง ดังนั้นเมื่อย้าย `MTx` หรือ `MAsyncTx` ไป thread อื่น ข้อความก่อนหน้าของ handle นั้นอาจถูกรับหลังข้อความที่ thread ใหม่ส่ง หากต้องการรักษาลำดับต่อ handle เดียวหลังย้ายข้าม thread ให้ตรึง handle นั้นส่งใน thread เดียว หรือซิงค์การส่งเอง
 
@@ -158,13 +163,13 @@ fn main() {
 
 ### จุดต่อแบบบล็อก
 
-`Tx`, `MTx` ให้ `try_send`, `send`, `send_timeout`, `send_batch`; `Rx`, `MRx` ให้ `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter`
+`Tx` และ `MTx` ให้ `try_send`, `send`, `send_timeout`, `send_batch` และ `send_batch_vec`; `Rx` และ `MRx` ให้ `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter`
 
 ทั้งสองฝั่งมี `len`, `cap`, `is_empty`, `is_full`, `is_closed`, `tx_cnt`, `rx_cnt` สำหรับ query สถานะ `into_async` เปลี่ยนเป็นจุดต่ออสังโครน `downgrade` ของ `MTx`, `MRx` ได้ `WeakTx`, `WeakRx` weak handle ไม่ยืดอายุช่อง
 
 ### จุดต่อแบบอสังโครน
 
-`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` ให้ `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch` รวมถึง `send_with_timer`, `recv_with_timer` เปิด `rt` แล้วมี `send_timeout`, `recv_timeout`, `bind_ui_wake` และ `register_reclaim` เพิ่ม
+`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` ให้ `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch` รวมถึง `send_with_timer`, `recv_with_timer` เมื่อเปิดใช้ `rt` แล้ว จะมี `send_timeout`, `recv_timeout`, `bind_ui_wake` และ `register_reclaim` เพิ่มเติม การ `downgrade` ของ `MAsyncTx`, `MAsyncRx` จะได้ `WeakAsyncTx`, `WeakAsyncRx` โดย weak handle ไม่ยืดอายุของ channel
 
 `AsyncStream`, `AsyncSink` ฝากสถานะ future ข้ามรอบ poll ให้ select loop poll ส่ง/รับซ้ำ
 

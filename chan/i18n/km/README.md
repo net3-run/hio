@@ -27,6 +27,9 @@ ${ ./bench.md }
 | -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
 | build លំនាំ | គ្មាន feature | បងបំពូង endpoint blocking និង async  routing  wait group  one-shot បងបំពូង និង close broadcast                                                          |
 | `rt`     | មិន default | បញ្ចូល [hio_exec](https://docs.rs/hio_exec) បង្កើន endpoint async ជាមួយ `send_timeout` `recv_timeout` ព្រមទាំង `select_timeout_async` `recv_timeout_async` `bind_ui_wake` `register_reclaim` `TrimSpare` និង UI wakeup gate |
+| `spin-stats` | មិនមែនជា default | បញ្ជូន `hio_queue/spin-stats` router កតត្តាចំនួន probe រន្ធតាម thread; ពេលបិទដោយលំនាំដើម overhead រាប់ស្មើ 0 |
+
+ម៉ូឌុល `rt` ខ្លួនជា `pub(crate)` មិនបង្ហាញខាងក្រៅ; បើកហើយ export តាម root របស់ crate គឺ `TrimSpare` បង្អែក wake UI export តាម ម៉ូឌុល `ui_wake` ជាមួយ `ChanUiGate`។
 
 Endpoint async មិនអាស្រ័យលើ `rt`: `send` `recv` បង្កើត zero-box future `send_with_timer` `recv_with_timer` ទទួល timer future គ្រប់ប្រភេទ។
 
@@ -44,9 +47,9 @@ Endpoint async មិនអាស្រ័យលើ `rt`: `send` `recv` បង�
 - `src/mpmc.rs`: multi producer multi consumer កំណត់ ព្រមទាំង `Ring` `One` `Seg` `Null` flavor alias។
 - `src/flavor.rs`: កំណត់ `Flavor` `FlavorMp` `FlavorMc` `FlavorSelect` `Single` `Multi` static flavor។
 - `src/shared.rs`: ក្នុងស្នូរ `ChanShared` ប្រើ 128-byte cache line ដាច់ queue និង cold ref count។
-- `src/wait.rs`: wait registry `WaitReg` blocking node `BlockNode` async node អាច pin នៅ future និង inline `SingleWait`។
+- `src/wait/`: តារាងកត់ពេឈរ `WaitReg` ឆ្នេររាំងស្ទះ `BlockNode` ឆ្នេរ async ដែលអាចរក្សានៅពេលអនាគត `WaitNode` ជាមួយ `SingleWait` inline។
 - `src/wait_multi.rs`: multi-waiter registry `MultiWait`។
-- `src/select.rs`: `Select` `SelectMode` `SelectToken` និង `SelectRx`។
+- `src/select/`: `Select` `SelectMode` `SelectToken` ជាមួយ `SelectRx` រួមមានចំណុចចូល async ជាមួយការប្រើប្រាស់រន្ធ។
 - `src/typed.rs`៖ ស្បត្តិប្រភេទដូចគ្នា `TypedSelect` និង `TypedToken` របស់ `Select` ប្រើប៉ារ៉ាម៉ែត្រប្រភេទកក់ចុងទទួលនៅពេលបង្រួម។
 - `src/sel_state.rs`: lock-free arrival bitmap និង wait state ដែល `Select` និង `Multiplex` ប្រើរួម។
 - `src/mux.rs`: weighted batch drain `Multiplex` `Mux` និង `DEFAULT_WEIGHT`។
@@ -54,7 +57,7 @@ Endpoint async មិនអាស្រ័យលើ `rt`: `send` `recv` បង�
 - `src/null.rs`: zero-buffer close broadcast queue `NullQueue` និង `CloseHandle`។
 - `src/wg.rs`: `WaitGroup` `InlineWaitGroup` និង `WaitGuard`។
 - `src/stream.rs`: timer race helper និង reusable poll state សម្រាប់ `AsyncStream` `AsyncSink`។
-- `src/rt.rs`: `TrimSpare` និង idle block reclaim hook ក្នុង `rt` feature។
+- `src/rt.rs`: ម៉ូឌុលឯកជនក្រោម feature `rt` ផ្តល់ `TrimSpare` ជាមួយ hook សម្រាប់យកឡើងវិញ block ទទេ export តាម root របស់ crate គឺ `TrimSpare` ប៉ុណ្ណោះ។
 - `src/ui_wake.rs`: single-edge UI wakeup gate `ChanUiGate` ក្នុង `rt` feature ប្រើវិញ `SleepGate` ពី [hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs)។
 - `examples/basic.rs`: ការ demo ពេញលេញសម្រាប់ blocking routing និង blocking → async conversion។
 - `examples/typed_select.rs`: ការ demo blocking routing ជាមួយ `TypedSelect` សម្រាប់ same-type បងបំពូង។
@@ -146,7 +149,9 @@ fn main() {
 - `unbounded_block_fifo()` `unbounded_async_fifo()`: global FIFO variant នៃ unbounded segmented queue (`SegFifo`) តាម ticket number ធានាទម្លាប់ទទួល ទាំង cross ទាំង producer និង handle ដែល move cross-thread តម្លៃជា ពេល multi-producer share មួយ ticket line។ `mpmc` និង `mpsc` ទាំងពីរ provide។
 - `bounded_local_async(cap)` `one_local_async()` `unbounded_local_async()`: same-thread បងបំពូងសម្រាប់ `spsc` និង `mpsc` ត្រឡប់ `LocalTx` និង `LocalRx`។
 - `mpsc` និង `mpmc` មិនពិបាក `null_block()` `null_async()`: close broadcast បងបំពូង ត្រឡប់ `CloseHandle` និង receiver។
-- `build(flavor)` និង `new::<F, S, R>()`: បង្កើត endpoint ពី custom `Flavor`។
+- `build(flavor)` `build_sc(flavor, rx_sc, tx_sc)` ជាមួយ `new::<F, S, R>()`: សង់ endpoint ពី `Flavor` កំណត់ខ្លួន; `build_sc` កម្ចី wake protocol ចំណុងទាំងពីរ។
+
+Constructor ត្រឡប់ alias គូ endpoint: `BlockPair<F>` `AsyncPair<F>` `BlockAsyncPair<F>` ជាមួយ `AsyncBlockPair<F>`; `spsc` ជាមួយ `mpsc` មាន `LocalPair<F>` ក្នុង thread តែមួយផង។
 
 `Seg` នៃ `mpsc::unbounded_block()` `mpsc::unbounded_async()` និង `mpsc::unbounded_local_async()` ជា unbounded queue ដែល split តាម producer thread: send នៅក្នុង producer thread តែមួយ ជា strict FIFO ឯ producer ផ្សេងគ្នាមិនមាន order ធានា។ Split ពឹងលើ thread មិនមែន send handle ដូច្នេះ ពេល move `MTx` `MAsyncTx` handle ទៅ thread ផ្សេង message ពីមុនរបស់ handle នោះ អាចឈានដល់យក្លជា message ដែល thread ថ្មី send បើត្រូវ order តាម handle តែមួយ ខណៈ cross-thread move ទេ សូម pin handle នៅ thread តែមួយ send ឬ sync send ខ្លួនឯង។
 
@@ -158,13 +163,13 @@ fn main() {
 
 ### Blocking endpoint
 
-`Tx` `MTx` ផ្តល់ `try_send` `send` `send_timeout` `send_batch`; `Rx` `MRx` ផ្តល់ `try_recv` `recv` `recv_timeout` `recv_batch` `try_iter` `iter`។
+`Tx` `MTx` ផ្តល់ `try_send` `send` `send_timeout` `send_batch` ជាមួយ `send_batch_vec`; `Rx` `MRx` ផ្តល់ `try_recv` `recv` `recv_timeout` `recv_batch` `try_iter` `iter`។
 
 ទាំង 2 ផ្តល់ `len` `cap` `is_empty` `is_full` `is_closed` `tx_cnt` `rx_cnt` ស្ថានភាព ប្រសួន `into_async` convert ទៅ async endpoint។ `downgrade` នៃ `MTx` `MRx` បាន `WeakTx` `WeakRx` weak handle មិន extend បងបំពូង យូរ។
 
 ### Async endpoint
 
-`AsyncTx` `MAsyncTx` `AsyncRx` `MAsyncRx` ផ្តល់ `try_send` `send` `try_recv` `recv` `try_send_batch` `try_recv_batch` ព្រមទាំង `send_with_timer` `recv_with_timer`។ បើ activate `rt` ទៀតមាន `send_timeout` `recv_timeout` `bind_ui_wake` និង `register_reclaim`។
+`AsyncTx` `MAsyncTx` `AsyncRx` `MAsyncRx` ផ្តល់ `try_send` `send` `try_recv` `recv` `try_send_batch` `try_recv_batch` ជាមួយ `send_with_timer` `recv_with_timer`។ បើក `rt` ហើយមាន `send_timeout` `recv_timeout` `bind_ui_wake` ជាមួយ `register_reclaim` ផង។ `downgrade` របស់ `MAsyncTx` `MAsyncRx` បាន `WeakAsyncTx` `WeakAsyncRx` weak handle មិនពង្រីកអាយុជីវិត channel។
 
 `AsyncStream` `AsyncSink` រក្សា future state ដែល cross-poll ឱ្យ select loop repeat poll send/recv។
 

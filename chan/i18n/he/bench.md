@@ -1,14 +1,14 @@
 hio_chan כולל 36 תרחישים ניתנים להשוואה, ממוצע גיאומטרי של יחס האצה ×1.
 
-![יחס האצה ממוצע גאומטרי של hio_chan עומת כל המתחרים](https://x-0.kdns.fr/WKtV8tvZtpTh6nKGqEjQ7jFYy715P6Bk80uuPbbIj_c)
+![האצה ממוצעת גיאומטרית של hio_chan ביחס לכל המתחרים](https://x-0.kdns.fr/yaCYgvReTqrV27w2X2OIX2qErc0u4WmxouYJ-WpjQps)
 
 | יריב | מספר תרחישים | ממוצע גיאומטרי של ההאצה |
 | --- | ---: | ---: |
 | tokio | 4 | 1.5 |
-| kanal | 25 | 1 |
-| crossfire | 28 | 1 |
-| crossbeam | 21 | 0.9 |
+| kanal | 27 | 1 |
+| crossfire | 29 | 1 |
+| std | 4 | 1 |
+| crossbeam | 20 | 0.9 |
 | flume | 5 | 0.9 |
-| std | 2 | 0.8 |
 
 > גדול מ־1 מעיד שה־hio מהיר יותר.

@@ -27,6 +27,9 @@ ${ ./bench.md }
 | -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
 | 預設建構 | 空特性 | 通道、阻塞與非同步端點、選路、等待組、一次性通道與關閉廣播                                                          |
 | `rt`     | 非預設 | 引入 [hio_exec](https://docs.rs/hio_exec)；增加非同步端點的 `send_timeout`、`recv_timeout`，以及 `select_timeout_async`、`recv_timeout_async`、`bind_ui_wake`、`register_reclaim`、`TrimSpare` 與 UI 喚醒閘 |
+| `spin-stats` | 非預設 | 轉發 `hio_queue/spin-stats`，路由器按執行緒記錄槽位探測次數；預設關閉時計數開銷為零 |
+
+`rt` 模組本身為 `pub(crate)`，不對外暴露；啟用後僅經 crate 根匯出 `TrimSpare`，UI 喚醒門經 `ui_wake` 模組與 `ChanUiGate` 匯出。
 
 非同步端點不依賴 `rt`：`send`、`recv` 產生零裝箱 future，`send_with_timer`、`recv_with_timer` 接受任意計時 future。
 
@@ -44,9 +47,9 @@ ${ ./bench.md }
 - `src/mpmc.rs`：多生產者多消費者建構器，以及 `Ring`、`One`、`Seg`、`Null` 種類別名。
 - `src/flavor.rs`：`Flavor`、`FlavorMp`、`FlavorMc`、`FlavorSelect`、`Single`、`Multi` 靜態種類定義。
 - `src/shared.rs`：`ChanShared` 內核，以 128 位元組快取行隔離佇列與冷引用計數。
-- `src/wait.rs`：等待註冊表 `WaitReg`、阻塞節點 `BlockNode`、可固定在未來中的非同步節點與內聯 `SingleWait`。
+- `src/wait/`：等待註冊表 `WaitReg`、阻塞節點 `BlockNode`、可固定於未來中的非同步節點 `WaitNode` 與行內 `SingleWait`。
 - `src/wait_multi.rs`：多等待者註冊表 `MultiWait`。
-- `src/select.rs`：`Select`、`SelectMode`、`SelectToken` 與 `SelectRx`。
+- `src/select/`：`Select`、`SelectMode`、`SelectToken` 與 `SelectRx`，含非同步入口與槽位實作。
 - `src/typed.rs`：`Select` 的同型型別殼 `TypedSelect` 與 `TypedToken`，用型別參數在編譯期固定接收端。
 - `src/sel_state.rs`：`Select` 與 `Multiplex` 共用的無鎖到達位圖與等待狀態。
 - `src/mux.rs`：加權批次排空的 `Multiplex`、`Mux` 與 `DEFAULT_WEIGHT`。
@@ -54,7 +57,7 @@ ${ ./bench.md }
 - `src/null.rs`：零緩衝關閉廣播佇列 `NullQueue` 與 `CloseHandle`。
 - `src/wg.rs`：`WaitGroup`、`InlineWaitGroup` 與 `WaitGuard`。
 - `src/stream.rs`：計時競賽輔助與可重用的 `AsyncStream`、`AsyncSink` 輪詢狀態。
-- `src/rt.rs`：`rt` 特性下的 `TrimSpare` 與閒置塊回收鉤子。
+- `src/rt.rs`：`rt` 特性下的私有模組，提供 `TrimSpare` 與閒置區塊回收掛鉤，僅經 crate 根匯出 `TrimSpare`。
 - `src/ui_wake.rs`：`rt` 特性下的單邊沿 UI 喚醒閘 `ChanUiGate`，重用 [hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs) 的 `SleepGate`。
 - `examples/basic.rs`：阻塞選路與阻塞轉非同步的完整示範。
 - `examples/typed_select.rs`：同型通道 `TypedSelect` 的阻塞選路示範。
@@ -146,7 +149,9 @@ fn main() {
 - `unbounded_block_fifo()`、`unbounded_async_fifo()`：無界分段佇列的全域先進先出變體（`SegFifo`），按票號保證跨所有生產者、以及句柄跨執行緒移動後仍是接收順序，代價是多生產者共享一條票號行。`mpmc` 與 `mpsc` 都提供。
 - `bounded_local_async(cap)`、`one_local_async()`、`unbounded_local_async()`：`spsc` 與 `mpsc` 的同執行緒通道，回傳 `LocalTx` 與 `LocalRx`。
 - `mpsc` 與 `mpmc` 另有 `null_block()`、`null_async()`：關閉廣播通道，回傳 `CloseHandle` 與接收端。
-- `build(flavor)` 與 `new::<F, S, R>()`：自訂 `Flavor` 建構端點。
+- `build(flavor)`、`build_sc(flavor, rx_sc, tx_sc)` 與 `new::<F, S, R>()`：從自訂 `Flavor` 建構端點；`build_sc` 強制兩端的喚醒協議。
+
+建構器回傳端點對別名：`BlockPair<F>`、`AsyncPair<F>`、`BlockAsyncPair<F>` 與 `AsyncBlockPair<F>`；`spsc` 與 `mpsc` 另有同執行緒的 `LocalPair<F>`。
 
 `mpsc::unbounded_block()`、`mpsc::unbounded_async()` 與 `mpsc::unbounded_local_async()` 的 `Seg` 是按生產者執行緒分道的無界佇列：同一生產者執行緒內的發送嚴格先進先出，不同生產者之間無順序保證。分道依據執行緒而非發送句柄，因此把一個 `MTx`、`MAsyncTx` 句柄移動到另一執行緒後，該句柄自己此前的訊息可能晚於新執行緒發出的訊息被收到。需要在跨執行緒移動後仍保持單句柄順序時，請讓該句柄固定在某一個執行緒上發送，或自行同步發送。
 
@@ -158,13 +163,13 @@ fn main() {
 
 ### 阻塞端點
 
-`Tx`、`MTx` 提供 `try_send`、`send`、`send_timeout`、`send_batch`；`Rx`、`MRx` 提供 `try_recv`、`recv`、`recv_timeout`、`recv_batch`、`try_iter`、`iter`。
+`Tx`、`MTx` 提供 `try_send`、`send`、`send_timeout`、`send_batch` 與 `send_batch_vec`；`Rx`、`MRx` 提供 `try_recv`、`recv`、`recv_timeout`、`recv_batch`、`try_iter`、`iter`。
 
 兩端均有 `len`、`cap`、`is_empty`、`is_full`、`is_closed`、`tx_cnt`、`rx_cnt` 查詢狀態，`into_async` 轉為非同步端點。`MTx`、`MRx` 的 `downgrade` 得到 `WeakTx`、`WeakRx`，弱句柄不延長通道壽命。
 
 ### 非同步端點
 
-`AsyncTx`、`MAsyncTx`、`AsyncRx`、`MAsyncRx` 提供 `try_send`、`send`、`try_recv`、`recv`、`try_send_batch`、`try_recv_batch`，以及 `send_with_timer`、`recv_with_timer`。啟用 `rt` 後另有 `send_timeout`、`recv_timeout`、`bind_ui_wake` 與 `register_reclaim`。
+`AsyncTx`、`MAsyncTx`、`AsyncRx`、`MAsyncRx` 提供 `try_send`、`send`、`try_recv`、`recv`、`try_send_batch`、`try_recv_batch`，以及 `send_with_timer`、`recv_with_timer`。啟用 `rt` 後另有 `send_timeout`、`recv_timeout`、`bind_ui_wake` 與 `register_reclaim`。`MAsyncTx`、`MAsyncRx` 的 `downgrade` 取得 `WeakAsyncTx`、`WeakAsyncRx`，弱句柄不延長通道壽命。
 
 `AsyncStream`、`AsyncSink` 儲存跨輪詢的 future 狀態，供 select 迴圈重複輪詢收發。
 

@@ -60,6 +60,12 @@ pub struct UringUnboundSock {
 }
 
 impl UringUnboundSock {
+  /// Wraps a raw descriptor before any loop adopts it.
+  #[inline]
+  pub fn from_raw(fd: OwnedFd, domain: Domain, ty: SockType) -> Self {
+    Self { fd, domain, ty }
+  }
+
   /// Wraps a descriptor an accept opened, before any loop owns it.
   #[cfg(any(feature = "tcp", feature = "uds"))]
   #[inline]

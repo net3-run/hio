@@ -4,6 +4,8 @@ DNS sloj rješavanja za hio. U jednokernom asinkronom izvršnom okruženju dovr�
 
 Upitne poruke upisuju se u fiksni stogovni buffer, a odgovori se dekodiraju na istoj poruci; rezultati dekodiranja predmemoravaju se prema TTL-u unutar jezgre, paralelni upiti iste domene šalju samo jednu mrežnu poruku. Dvojni stog domeni dekodiraju se paralelno za `A` i `AAAA` prema RFC 8305, nakon čega se isprepletenim popisom adresa izvodi trka povezivanja.
 
+Zasnano samo na UDP. Nakon uključivanja značajke `tcp` dodaju se `resolve_auto`, `connect_happy` i `connect_happy_with`, a odsječeni odgovori automatski se prebacuju na TCP upite.
+
 ## Procjena performansi
 
 ${ ./bench.md }
@@ -203,7 +205,9 @@ Vraća `ResolveFuture`: pogodak jednodomaćinske tablice preskače normalizaciju
 
 `connect_happy` također dekodira dvojni stog adresa putem `Resolver::resolve_auto`, pa pretrčani UDP odgovor prvo nadopuni TCP-om, tek onda uđe u trku povezivanja.
 
-`Resolver::new` koristi sustavski sat i zadanu predmemoriju; `Resolver::with_cache` prima prilagođenu predmemoriju, zgodno za testiranje ili dijeljenje postojećih rezultata.
+`connect_happy_with` je opći oblik istog procesa: osim rješavatelja, domene i porta, prima i `dial: FnMut(SocketAddr) -> Future<Output = IoResult<Conn>>`, pri čemu pozivnik određuje način uspostave povezivanja, a pobjednik se vraća zajedno sa svojom adresom. `connect_happy` je samo ugrađeni `dial` kojim `NetCore` otvara i preuzima TCP tok.
+
+Sats u `Resolver<D, C = SystemClock>` zamjenjiv je. `Resolver::new` koristi sustavski sat i zadani keš; `Resolver::with_cache` prihvaća `Rc<DnsCache<C>>` s prilagođenim satom, što olakšava testiranje ili dijeljenje postojećih rezultata; `core`, `cfg` i `cache` pozajmljuju mrežni core, konfiguraciju i keš, redom.
 
 ## Sučelje za kôdec
 
@@ -217,7 +221,7 @@ Vraća `ResolveFuture`: pogodak jednodomaćinske tablice preskače normalizaciju
 
 ## Sučelje za predmemoriju
 
-`DnsCache` pohranjuje popise adresa s ključem `QueryKey`. `insert` upisuje s sekundnim TTL-om, `get` čita i osvježava LRU redoslijed, `evict_expired` odmah ukloni istekle zapise. Kada se predmemorija stvori već u kontekstu jezgre, automatski se registrira hook za oporavak na 1 Hz.
+`DnsCache<C = SystemClock>` pohranjuje popise adresa s ključem `QueryKey`. `new` koristi sustavski sat, `with_clock` prihvaća prilagođeni sat; oba pozivaju `enable_reclaim` za registriranje hooka za oslobađanje s 1 Hz kada su već u core kontekstu. Hook drži slabu referencu putem `hio_exec::WeakReclaim`, ne produžuje trajanje keša, a poništava se pri `Drop`. `insert` upisuje s TTL-om u sekundama, `get` čita i osvježava LRU redoslijed, `evict_expired` odmah čisti istekle unose; `now_ns`, `len` i `is_empty` služe za promatranje.
 
 ## Sučelje za trku
 
@@ -227,7 +231,7 @@ Vraća `ResolveFuture`: pogodak jednodomaćinske tablice preskače normalizaciju
 
 `race_connect` pokreće pokušaje povezivanja jedan po jedan na zadani interval; nakon povratka prvog uspješnog rezultata otkaže se ostali zadatci.
 
-`connect_happy` dostupan je kada je uključena značajka `tcp`; spaja dekodiranje, isprepletanje adresa i trku povezivanja u jedan poziv, vraćajući pobjednički stream i adresu protivnika.
+`connect_happy_with` dostupan je pri uključenoj značajci `tcp`; spaja rješavanje, prepletanje adresa i utrku povezivanja u jedan poziv, pri čemu pozivnik daje `dial`, a vraća se pobjednička veza i adresa suprotnog kraja. `connect_happy` je ugrađena TCP verzija koja izravno vraća `D::Sock`.
 
 ## Detalji procjene performansi
 

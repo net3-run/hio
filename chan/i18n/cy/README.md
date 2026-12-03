@@ -27,6 +27,9 @@ ${ ./bench.md }
 | -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
 | Adeiladu ddiffer | Nodwedd wag | Sianelau, terfynau blocyddol ac asyncron, dewis llwybr, grŵp aros, sianelau unwaith ac rhaddelu cau          |
 | `rt`     | Naill ai | Denu [hio_exec](https://docs.rs/hio_exec); ychwanegu `send_timeout` a `recv_timeout` ar gyfer terfynau asyncron, yn ogystal â `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` a phorth deffro UI |
+| `spin-stats` | Ddim yn rhagosodedig | Yn ymlaen `hio_queue/spin-stats`, mae'r rhostywr yn cofnodi nifer o ymgwilio sbot fesul thrhied; pan yw wedi'i ddisymar yn rhagosodedig, mae'r tryledr cofnodi yn sero |
+
+Mae'r moddwl `rt` ei hun yn `pub(crate)`, heb ei arganfod yn allanol; ar ôl ei chymhwyso, dim ond `TrimSpare` a arganfyd trwy rhen wchod y crate, ac mae'r porth wach UI yn cael ei arganfod trwy'r moddwl `ui_wake` a `ChanUiGate`.
 
 Nid yw terfynau asyncron yn dibynnu ar `rt`: mae `send` a `recv` yn creu dyfodolheb heb bacio sero; mae `send_with_timer` a `recv_with_timer` yn derbyn unrhyw ddadlen amseru.
 
@@ -44,9 +47,9 @@ Nid yw terfynau asyncron yn dibynnu ar `rt`: mae `send` a `recv` yn creu dyfodol
 - `src/mpmc.rs`: creuwyr cynhyrchwyr-lluosog-difnyddwyr-lluosog, yn ogystal â aliases math `Ring`, `One`, `Seg`, `Null`.
 - `src/flavor.rs`: diffiniadau mathau statig `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi`.
 - `src/shared.rs`: craidd `ChanShared`, yn gwahaniaethu'r ciaw a chyfrif referiad oer gan ddefnyddio llinell cyflwr 128 byted.
-- `src/wait.rs`: cofrestr aros `WaitReg`, nodyn blocyddol `BlockNode`, nodi asyncron y gellir eu seilio ar y dyfodol a `SingleWait` fewnol.
+- `src/wait/`: rhestr gofnodi aros `WaitReg`, nŵd blocio `BlockNode`, nŵd anghynhwysol y gellir ei seilio yn y dyfodol `WaitNode` a `SingleWait` mewnol.
 - `src/wait_multi.rs`: cofrestr arosiwr lluosog `MultiWait`.
-- `src/select.rs`: `Select`, `SelectMode`, `SelectToken` a `SelectRx`.
+- `src/select/`: `Select`, `SelectMode`, `SelectToken` a `SelectRx`, gan gynnwys mewnffordd anghynhwysol a chynulliad sbot.
 - `src/typed.rs`: rywyn homogedig `TypedSelect` a `TypedToken` o `Select`, yn defnyddio paramedrau math i sefydlu derfnyddion ar amser cyflwyno.
 - `src/sel_state.rs`: llun bitiau cyrraedd heb lwc a chyflwr aros a rhannir rhwng `Select` a `Multiplex`.
 - `src/mux.rs`: `Multiplex` a `Mux` gwaedu batch pwysig a `DEFAULT_WEIGHT`.
@@ -54,7 +57,7 @@ Nid yw terfynau asyncron yn dibynnu ar `rt`: mae `send` a `recv` yn creu dyfodol
 - `src/null.rs`: ciaw rhaddelu cau heb gylch `NullQueue` a `CloseHandle`.
 - `src/wg.rs`: `WaitGroup`, `InlineWaitGroup` a `WaitGuard`.
 - `src/stream.rs`: help rhasio amseru a chyflwr pollinio aildddefnyddadwy `AsyncStream` a `AsyncSink`.
-- `src/rt.rs`: `TrimSpare` a phich adfer bloci gwag dan nodwedd `rt`.
+- `src/rt.rs`: moddwl preifat o dan nodwedd `rt`, sy'n darparu `TrimSpare` a chrochell adennill bloc tawdd, dim ond `TrimSpare` a arganfyd trwy rhen wchod y crate.
 - `src/ui_wake.rs`: porth deffro UI ymyl-un ochr `ChanUiGate` dan nodwedd `rt`, yn aildddefnyddio `SleepGate` o [hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs).
 - `examples/basic.rs`: arddangosiad cyflawn o ddewis llwybr blocyddol a newid o blocyddol i asyncron.
 - `examples/typed_select.rs`: arddangosiad dewis llwybr blocyddol ar gyfer `TypedSelect` sianelau yr un fath.
@@ -146,7 +149,9 @@ Mae `hio_chan::spsc`, `mpsc`, `mpmc` bob un yn allforio'r ffwythiannau canlynol:
 - `unbounded_block_fifo()`, `unbounded_async_fifo()`: amrywiaeth FFIO byd-eang o'r ciaw segment diffiniedig (`SegFifo`); mae'n sicrhau trefn derbyn traws bob cynhyrchydd ac ar ôl symud deal traws-ffwyth, gan ddefnyddio rhifau toc; y cost yw bod cynhyrchwyr lluosog yn rhannu un llinell toc. Mae `mpmc` a `mpsc` bob un yn darparu hyn.
 - `bounded_local_async(cap)`, `one_local_async()`, `unbounded_local_async()`: sianelau yr un ffwyth ar gyfer `spsc` a `mpsc`, yn dychwelyd `LocalTx` a `LocalRx`.
 - Mae `mpsc` a `mpmc` hefyd yn darparu `null_block()` a `null_async()`: sianelau rhaddelu cau, yn dychwelyd `CloseHandle` a therfyn derbyn.
-- `build(flavor)` a `new::<F, S, R>()`: adeiladu terfynau o `Flavor` cyfnewir.
+- `build(flavor)`, `build_sc(flavor, rx_sc, tx_sc)` a `new::<F, S, R>()`: adeiladu terfyn o `Flavor` arbenigol; mae `build_sc` yn gorfodi protocol wach ar y ddau ben.
+
+Mae gweithredu adeiladu yn dychwelyd enwau allanol par terfyn: `BlockPair<F>`, `AsyncPair<F>`, `BlockAsyncPair<F>` a `AsyncBlockPair<F>`; mae gan `spsc` a `mpsc` `LocalPair<F>` yr un thrhied hefyd.
 
 Mae `Seg` ar gyfer `mpsc::unbounded_block()`, `mpsc::unbounded_async()` a `mpsc::unbounded_local_async()` yn giaw diffiniedig wedi'i rhannu yn ôl ffwyth cynhyrchydd: mae anfon o fewn yr un ffwyth cynhyrchydd yn FFIO llym, ond nid oes sicrwydd trefn rhwng cynhyrchwyr gwahanol. Mae sail y rhannu yn ffwyth yn hytrach na deal anfon, felly ar ôl symud deal `MTx` neu `MAsyncTx` i ffwyth arall, efallai y bydd negeseuon blaenorol y deal hwnnw'n cael eu derbyn yn hwyrach na negeseuon y ffwyth newydd. Os oes angen cadw trefn deal sengl ar ôl symudiad traws-ffwyth, sicrhewch bod y deal yn seilio ar un ffwyth am anfon, neu gysoniwch anfon yn eich hun.
 
@@ -158,13 +163,13 @@ Mae 16 lôn y ddau `Seg` diffydd yn cael eu gosod wrth ofyn, yn cael 1/2 o floci
 
 ### Terfynau blocyddol
 
-Mae `Tx` a `MTx` yn darparu `try_send`, `send`, `send_timeout`, `send_batch`; mae `Rx` a `MRx` yn darparu `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter`.
+Mae `Tx`, `MTx` yn darparu `try_send`, `send`, `send_timeout`, `send_batch` a `send_batch_vec`; mae `Rx`, `MRx` yn darparu `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter`.
 
 Mae'r ddau derfyn yn cynnwys `len`, `cap`, `is_empty`, `is_full`, `is_closed`, `tx_cnt`, `rx_cnt` i wirio cyflwr; mae `into_async` yn newid i derfyn asyncron. Mae `downgrade` ar `MTx` a `MRx` yn rhoi `WeakTx` a `WeakRx`; nid yw deali wan yn ymestyn oes y sianel.
 
 ### Terfynau asyncron
 
-Mae `AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` yn darparu `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, yn ogystal â `send_with_timer` a `recv_with_timer`. Ar ôl galluogio `rt`, mae `send_timeout`, `recv_timeout`, `bind_ui_wake` a `register_reclaim` hefyd ar gael.
+Mae `AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` yn darparu `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, yn ogystal â `send_with_timer`, `recv_with_timer`. Ar ôl cymhwyso `rt`, mae `send_timeout`, `recv_timeout`, `bind_ui_wake` a `register_reclaim` hefyd ar gael. Mae `downgrade` `MAsyncTx`, `MAsyncRx` yn rhoi `WeakAsyncTx`, `WeakAsyncRx`; ni chynhalia delweddau gwan oes y sianel.
 
 Mae `AsyncStream` a `AsyncSink` yn cadw cyflwr dyfodolheb traws-bollinio, ar gyfer cylch select i bolio anfon a derbyn yn ailadroddus.
 

@@ -4,6 +4,8 @@ hio DNS skaidymo sluoksnis. Vienbrandukio asinchroninėje vykdymo aplinkoje jis 
 
 Užklausų paketai rašomi į fiksuotą stack'e esantį buferį, atsakymas skaičiuojamas tame pačiame pakete; sprendimo rezultatai pagal TTL talpinami branduolio viduje, to paties pavadinimo lygiagretūs užklausos tinklo paketą siunčia tik vieną kartą. Dvigubo stiklo domenas pagal RFC 8305 išsprendžiamas `A` ir `AAAA` lygiagrečiai, toliau persipynusiu adresų sąrašo vykdomas varžybinis ryšio įkūrimas.
 
+Numatytiškai naudojamas tik `UDP`. Įjungus `tcp` savybę pridedami `resolve_auto`, `connect_happy` ir `connect_happy_with`, nukirpti atsakymai automatiškai pakeičiami TCP užklausomis.
+
 ## Našumo vertinimas
 
 ${ ./bench.md }
@@ -203,7 +205,9 @@ Ji grąžina `ResolveFuture`: vieno adreso hostų lentelės hitas praleidžia va
 
 `connect_happy` taip pat per `Resolver::resolve_auto` išsprendžia dvigubo stiklo adresus, todėl nukirpimas UDP atsakymas pirmiausia papildomas TCP keliu, tada pereina prie ryšio varžybos.
 
-`Resolver::new` naudoja sistemos laikrodį ir numatytąją talpyklą; `Resolver::with_cache` priima pritaikytą talpyklą, palengvina testavimą ar dalijamąsi jau turimais rezultatais.
+`connect_happy_with` yra to paties proceso bendroji forma: be skeliksčiaus, domeną ir portą, taip pat priima `dial: FnMut(SocketAddr) -> Future<Output = IoResult<Conn>>`, o kviestovas pats nuspręsta, kaip įrengti ryšį; laimėtojas kartu su jo adresu grąžinamas. `connect_happy` yra tik įsibūdintas `dial`, kuris per `NetCore` atidaro ir perima TCP srautą.
+
+`Resolver<D, C = SystemClock>` laikrodį galima pakeisti. `Resolver::new` naudoja sistemos laikrodį ir numatytąją talpyklą; `Resolver::with_cache` priima `Rc<DnsCache<C>>` su tinkintu laikrodžiu, patogu testavimui ar esamų rezultatų dalijimuisi; `core`, `cfg` ir `cache` atitinkamai skolinasi tinklo branduolį, konfigūraciją ir talpyklą.
 
 ## Kodavimo ir dekodingo sąsaja
 
@@ -217,7 +221,7 @@ Ji grąžina `ResolveFuture`: vieno adreso hostų lentelės hitas praleidžia va
 
 ## Talpyklos sąsaja
 
-`DnsCache` su `QueryKey` raktu saugo adresų sąrašus. `insert` rašo pagal sekundžių TTL, `get` skaityja ir atnaujina LRU tvarką, `evict_expired` iškart valo pasenusius įrašus. Talpyklos sukūrimo metu, jei jau esamame branduolio kontekste, automatiškai registruojamas 1 Hz atkūrimo kabliukas.
+`DnsCache<C = SystemClock>` saugo adresų sąrašus, `QueryKey` naudojamas kaip raktas. `new` naudoja sistemos laikrodį, `with_clock` priima tinkintą laikrodį; abu, kai jau įėjus į branduolio kontekstą, pašaukia `enable_reclaim` ir registruoja 1 Hz grąžinimo hooką. Hookas per `hio_exec::WeakReclaim` laiko silpną nuorodą, neprailgina talpyklos gyvavimo trukmės, o `Drop` metu atregistruojamas. `insert` rašo pagal sekundžių lygio TTL, `get` skaito ir atnaujina LRU tvarką, `evict_expired` iškart išvalo pasenusius įrašus; `now_ns`, `len` ir `is_empty` naudojami stebėjimui.
 
 ## Varžybos sąsaja
 
@@ -227,7 +231,7 @@ Ji grąžina `ResolveFuture`: vieno adreso hostų lentelės hitas praleidžia va
 
 `race_connect` pagal duotą intervalą vienas po kito paleidžia ryšio bandymus, pirmam sėkmingam rezultatui grąžintam atšaukiami kiti uždaviniai.
 
-`connect_happy` naudojamas įjungus `tcp` savybę, jungia sprendimą, adresų persipynimą ir ryšio varžybą į vieną kvietimą, grąžina laimėtojo srautą ir priešingos pusės adresą.
+`connect_happy_with` prieinama įjungus `tcp` savybę; skaidymą, adresų persipynimą ir ryšių varžybą suveda į vieną pašaukimą, kuriame kviestovas tiekia `dial`, o grąžinamas laimėjusis ryšys su partnerio adresu. `connect_happy` yra jo įsibūdinta TCP versija, tiesiogiai grąžinanti `D::Sock`.
 
 ## Našumo vertinimo detalės
 

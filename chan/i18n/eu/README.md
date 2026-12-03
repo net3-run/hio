@@ -27,6 +27,9 @@ ${ ./bench.md }
 | -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
 | Eraikuntza lehenetsia | Ezaugarri hutsak | Kanalak, blokeante eta asinkrono muturrak, bide-hautaketa, itxaroten taldeak, kanal bakarrekoa eta itxita zabalkundea |
 | `rt` | Ez lehenetsia | [hio_exec](https://docs.rs/hio_exec) sartzen du; asinkrono muturrei `send_timeout`, `recv_timeout` eta `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` eta UI abiarazte matxinoa gehitzen ditu |
+| `spin-stats` | ez lehenetsia | `hio_queue/spin-stats` aurreratzen du, biderkatzaileak hodei bizi bakoitzeko slotaren azterketa-kopurua erregistratzen du; lehenetsita itxita dagoenean zenbaketa-kostua zero da |
+
+`rt` modulua bera `pub(crate)` da, kanpora ez du esportatzen; gaituta soilik crate-aren erro bidez `TrimSpare` esportatzen du, UI esnaren atea `ui_wake` modulua eta `ChanUiGate` bidez esportatzen da.
 
 Asinkrono muturrak ez du `rt`-ren mende: `send` eta `recv` zero-kaxa futureak sortzen dituzte, `send_with_timer` eta `recv_with_timer` edozein denbora future onartzen dute.
 
@@ -44,9 +47,9 @@ Asinkrono muturrak ez du `rt`-ren mende: `send` eta `recv` zero-kaxa futureak so
 - `src/mpmc.rs`: ekoizle anitzeko kontsumatze anitzeko eraikitzailea, eta `Ring`, `One`, `Seg`, `Null` mota aliasak.
 - `src/flavor.rs`: `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi` mota estatikoak definitzen.
 - `src/shared.rs`: `ChanShared` nuklea, 128 byte cache lerroa ilara eta hotza erreferentzia kontea bereizteko.
-- `src/wait.rs`: itxaroten erregistratzailea `WaitReg`, blokeante nodoa `BlockNode`, etorkizunean finkatu daitekeen asinkrono nodoak eta inlinitu `SingleWait`.
+- `src/wait/`: itxaronen erregistroa `WaitReg`, blokeo nodoa `BlockNode`, etorkizunean finkatu daitekeen asinkro nodoa `WaitNode` eta barruko `SingleWait`.
 - `src/wait_multi.rs`: itxaroten anitzeko erregistratzailea `MultiWait`.
-- `src/select.rs`: `Select`, `SelectMode`, `SelectToken` eta `SelectRx`.
+- `src/select/`: `Select`, `SelectMode`, `SelectToken` eta `SelectRx`, asinkro sarrera eta slotaren inplementazioa barne.
 - `src/typed.rs`: `Select`-en mota-berdineko gorputza `TypedSelect` eta `TypedToken`, mota-argumentuak konpilazio-garaidian jaso-lekuak finkatzeko.
 - `src/sel_state.rs`: `Select` eta `Multiplex` partekatzen duten lokoa gabako iritsi bit-mapa eta itxaroten egoera.
 - `src/mux.rs`: pisuak duten talde baleatzean `Multiplex`, `Mux` eta `DEFAULT_WEIGHT`.
@@ -54,7 +57,7 @@ Asinkrono muturrak ez du `rt`-ren mende: `send` eta `recv` zero-kaxa futureak so
 - `src/null.rs`: zero buffer itxita zabalkundeko ilara `NullQueue` eta `CloseHandle`.
 - `src/wg.rs`: `WaitGroup`, `InlineWaitGroup` eta `WaitGuard`.
 - `src/stream.rs`: denbora lasterketa laguntzak eta berrerabili daitezkeen `AsyncStream`, `AsyncSink` polling egoera.
-- `src/rt.rs`: `rt` ezaugarriaren azpiko `TrimSpare` eta bloke askeak berreskitzeko harrapila.
+- `src/rt.rs`: `rt` ezaugarriaren azpiko modulu pribatua, `TrimSpare` eta bloke liburu berreskura hook-a eskaintzen ditu, soilik crate-aren erro bidez `TrimSpare` esportatzen du.
 - `src/ui_wake.rs`: `rt` ezaugarriaren azpiko alde-erdiko UI abiarazte matxinoa `ChanUiGate`, [hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs) ren `SleepGate` berrerabiltzen du.
 - `examples/basic.rs`: blokeante bide-hautaketa eta blokeantetik asinkronora biraketaren demo osatua.
 - `examples/typed_select.rs`: mota berdin kanaleko `TypedSelect` bide-hautaketa blokeante demoa.
@@ -146,7 +149,9 @@ Demok bi lerro ateratzen ditu: `blocking select received: ["alpha", "beta"]` (or
 - `unbounded_block_fifo()`, `unbounded_async_fifo()`: mugagabeko segmentu ilararen FIFO global bariantea (`SegFifo`) bilketa-zenbakiaren bidez ekoizle guztien arteko jasotze ordena bermatzen du, kudeaketa-kontrolak thread artean mugitu ondoren ere; kostua ekoizle anitzek bilketa-zenbaki lerro berdinak partekatzea da. `mpmc` eta `mpsc` biak eskaintzen dute.
 - `bounded_local_async(cap)`, `one_local_async()`, `unbounded_local_async()`: `spsc` eta `mpsc` thread bereko kanalak, `LocalTx` eta `LocalRx` ematen ditu.
 - `mpsc` eta `mpmc` `null_block()` eta `null_async()` dituzte: itxita zabalkundeko kanala, `CloseHandle` eta jasotzalea ematen ditu.
-- `build(flavor)` eta `new::<F, S, R>()`: `Flavor` pertsonalizatututatik muturrak eraikitzen ditu.
+- `build(flavor)`, `build_sc(flavor, rx_sc, tx_sc)` eta `new::<F, S, R>()`: `Flavor` pertsonalizatutik endpointak eraikitzen dituzte; `build_sc` bi muturren esnaren protokoloa indartzen du.
+
+Konstruktoreek endpoint-pareen aliasak itzultzen dituzte: `BlockPair<F>`, `AsyncPair<F>`, `BlockAsyncPair<F>` eta `AsyncBlockPair<F>`; `spsc` eta `mpsc`-k, gainera, hodei bereko `LocalPair<F>` dute.
 
 `mpsc::unbounded_block()`, `mpsc::unbounded_async()` eta `mpsc::unbounded_local_async()` ren `Seg` ekoizle threaden arabera bereiztutako mugagabeko ilara da: ekoizle thread berean bidatzeak estoneki FIFO da, ekoizle desberdinak artean ez dago ordena ziurtapenik. Bereizketa threaden araberakoa da, kudeaketa-kontrolaren araberako ez; beraz, `MTx` edo `MAsyncTx` kudeaketa-kontrol bat thread bestera mugitu eta gero, kudeaketa-kontrol horren aurreko mezuek thread berriak bidazitakoak baino beranduago jasotzen dira. Thread artean mugitu ondoren ere kudeaketa-kontrol bakarreko ordena mantendu nahi bada, kudeaketa-kontrolak thread bakarrean finkatuz bidatu, edo bidatzeak bere bere bere bere bere.
 
@@ -158,13 +163,13 @@ Global ordena behar bada, `mpsc::unbounded_block_fifo()` edo `mpsc::unbounded_as
 
 ### Blokeante muturrak
 
-`Tx` eta `MTx` `try_send`, `send`, `send_timeout`, `send_batch` eskaintzen dituzte; `Rx` eta `MRx` `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter` eskaintzen dituzte.
+`Tx`, `MTx`-k `try_send`, `send`, `send_timeout`, `send_batch` eta `send_batch_vec` eskaintzen dituzte; `Rx`, `MRx`-k `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter` eta `iter` eskaintzen dituzte.
 
 Mutur biak `len`, `cap`, `is_empty`, `is_full`, `is_closed`, `tx_cnt`, `rx_cnt` egoera kontsulta dituzte, `into_async` asinkrono muturrera bihurtzen du. `MTx` eta `MRx` ren `downgrade` `WeakTx`, `WeakRx` ematen du, ahul kudeaketa-kontrolek kanalen bizi-epea ez dute luzatzen.
 
 ### Asinkrono muturrak
 
-`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch` eta `send_with_timer`, `recv_with_timer` eskaintzen dituzte. `rt` gaituta `send_timeout`, `recv_timeout`, `bind_ui_wake` eta `register_reclaim` gehiago.
+`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx`-k `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, gainera `send_with_timer`, `recv_with_timer` eskaintzen dituzte. `rt` gaituta gero, gainera `send_timeout`, `recv_timeout`, `bind_ui_wake` eta `register_reclaim` daude. `MAsyncTx`, `MAsyncRx`-ren `downgrade`-k `WeakAsyncTx`, `WeakAsyncRx` ematen du; maneska ahulak ez dute kanalaren bizitza luzatzen.
 
 `AsyncStream` eta `AsyncSink` polling arteko future egoera gordetzen dituzte, select zikloan bidatze-jaso polling errepika deitzeko.
 

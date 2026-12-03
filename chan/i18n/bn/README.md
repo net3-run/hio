@@ -27,6 +27,9 @@ ${ ./bench.md }
 | -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
 | ডিফল্ট বিল্ড | ফাঁকা ফিচার | চ্যানেল, ব্লকিং ও অসিঙ্ক্রোনাস এন্ডপয়েন্ট, সিলেকশন, ওয়েইট গ্রুপ, ওয়ানশট চ্যানেল ও ক্লোজ ব্রডকাস্ট                                                          |
 | `rt`     | অ-ডিফল্ট | [hio_exec](https://docs.rs/hio_exec) ইন্ট্রোডাকশন; অসিঙ্ক্রোনাস এন্ডপয়েন্টে `send_timeout`, `recv_timeout` যোগ হয়, সাথে `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` ও UI ওয়াইক গেট |
+| `spin-stats` | ডিফল্ট নয় | `hio_queue/spin-stats` পাঠায়; রাউটার প্রতিটি থ্রেড অনুযায়ী স্লট প্রোভ সংখ্যা রেকর্ড করে; ডিফল্ট বন্ধ থাকলে কাউন্টিং ওভারহেড শূন্য |
+
+`rt` মডিউল নিজেই `pub(crate)`, বাইরের জন্য প্রকাশ করা হয় না; চালু করার পর শুধুমাত্র crate রুট-এর মাধ্যমে `TrimSpare` এক্সপোর্ট করা হয়, UI ওয়েক-আপ গেট `ui_wake` মডিউল ও `ChanUiGate`-এর মাধ্যমে এক্সপোর্ট করা হয়।
 
 অসিঙ্ক্রোনাস এন্ডপয়েন্ট `rt`-এ নির্ভর করে না: `send`, `recv` জিরো-বক্সিং ফিউচার তৈরি করে, `send_with_timer`, `recv_with_timer` যেকোনো টাইমার ফিউচার গ্রহণ করে।
 
@@ -44,9 +47,9 @@ ${ ./bench.md }
 - `src/mpmc.rs`: মাল্টি প্রোডিউসার মাল্টি কনজিউমার কনস্ট্রাক্টর, এবং `Ring`, `One`, `Seg`, `Null` ফ্লেভার অ্যালিয়েস।
 - `src/flavor.rs`: `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi` স্ট্যাটিক ফ্লেভার সংজ্ঞা।
 - `src/shared.rs`: `ChanShared` ক্লার্নেল, 128 বাইট ক্যাশ লাইন দিয়ে কোয়ু ও কোল্ড রিফারেন্স কাউন্ট আইসোলেট করা হয়।
-- `src/wait.rs`: ওয়েইট রেজিস্ট্রি `WaitReg`, ব্লকিং নোড `BlockNode`, ফিউচারে ফিক্স করতে সক্ষম অসিঙ্ক্রোনাস নোড ও ইনলাইন `SingleWait`।
+- `src/wait/`: ওয়েটিং রেজিস্ট্রি `WaitReg`, ব্লকিং নোড `BlockNode`, ভবিষ্যতে ফিক্স করা যাবে এমন অ্যাসিঙ্ক নোড `WaitNode` এবং ইনলাইন `SingleWait`।
 - `src/wait_multi.rs`: মাল্টি-ওয়েটার রেজিস্ট্রি `MultiWait`।
-- `src/select.rs`: `Select`, `SelectMode`, `SelectToken` ও `SelectRx`।
+- `src/select/`: `Select`, `SelectMode`, `SelectToken` ও `SelectRx`, অ্যাসিঙ্ক এন্ট্রি পয়েন্ট ও স্লট ইমপ্লিমেন্টেশন সহ।
 - `src/typed.rs`: `Select`-এর একই-ধরনের টাইপ শেল `TypedSelect` ও `TypedToken`, টাইপ প্যারামিটার দিয়ে কম্পাইল টাইমে রিসিভার নির্ধারিত করে।
 - `src/sel_state.rs`: `Select` ও `Multiplex`-এর সাধারণ লকমুক্ত অ্যারাইভাল বিটম্যাপ ও ওয়েইটিং স্টেট।
 - `src/mux.rs`: ওয়েইটেড ব্যাচ ড্রেনের `Multiplex`, `Mux` ও `DEFAULT_WEIGHT`।
@@ -54,7 +57,7 @@ ${ ./bench.md }
 - `src/null.rs`: জিরো-বুফার ক্লোজ ব্রডকাস্ট কোয়ু `NullQueue` ও `CloseHandle`।
 - `src/wg.rs`: `WaitGroup`, `InlineWaitGroup` ও `WaitGuard`।
 - `src/stream.rs`: টাইমার-রেস সহকারক ও রিইউজেবল `AsyncStream`, `AsyncSink` পোলিং স্টেট।
-- `src/rt.rs`: `rt` ফিচারের নিচে `TrimSpare` ও মুক্ত ব্লক রিক্লাইম হুক।
+- `src/rt.rs`: `rt` ফিচারের অধীনে প্রাইভেট মডিউল, যা `TrimSpare` ও ইডল ব্লক রিক্ল্যাম হুক প্রদান করে; শুধুমাত্র crate রুট-এর মাধ্যমে `TrimSpare` এক্সপোর্ট করা হয়।
 - `src/ui_wake.rs`: `rt` ফিচারের নিচে সিঙ্গেল-এজ UI ওয়াইক গেট `ChanUiGate`, [hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs)-এর `SleepGate` রিইউজ করে।
 - `examples/basic.rs`: ব্লকিং সিলেকশন ও ব্লকিং-থেকে-অসিঙ্ক্রোনাস রূপান্তরের সম্পূর্ণ ডেমো।
 - `examples/typed_select.rs`: একই টাইপের চ্যানেলের `TypedSelect` ব্লকিং সিলেকশন ডেমো।
@@ -146,7 +149,9 @@ fn main() {
 - `unbounded_block_fifo()`, `unbounded_async_fifo()`: আনবাউন্ডেড সিজমেন্টেড কোয়ুর গ্লোবাল FIFO ভ্যারিয়েন্ট (`SegFifo`), টিকেট নম্বর দিয়ে সব প্রোডিউসার জুড়ে এবং হ্যান্ডেল ক্রস-থ্রেড মুভের পরেও রিসিভ ক্রম নিশ্চিত করে, খরচ হলো মাল্টি-প্রোডিউসার একটি টিকেট লাইন শেয়ার করে। `mpmc` ও `mpsc` উভয়ই দেয়।
 - `bounded_local_async(cap)`, `one_local_async()`, `unbounded_local_async()`: `spsc` ও `mpsc`-এর সম-থ্রেড চ্যানেল, `LocalTx` ও `LocalRx` প্রত্যারন করে।
 - `mpsc` ও `mpmc`-এর আরও আছে `null_block()`, `null_async()`: ক্লোজ ব্রডকাস্ট চ্যানেল, `CloseHandle` ও রিসিভার প্রত্যারন করে।
-- `build(flavor)` ও `new::<F, S, R>()`: কাস্টম `Flavor` থেকে এন্ডপয়েন্ট তৈরি।
+- `build(flavor)`, `build_sc(flavor, rx_sc, tx_sc)` ও `new::<F, S, R>()`: কাস্টম `Flavor` থেকে এন্ডপয়েন্ট তৈরি করে; `build_sc` দুই প্রান্তের ওয়েক-আপ প্রোটোকল জোর করে।
+
+কন্সট্রাক্টর এন্ডপয়েন্ট জোড়ের অ্যালিআস ফেরত দেয়: `BlockPair<F>`, `AsyncPair<F>`, `BlockAsyncPair<F>` ও `AsyncBlockPair<F>`; `spsc` ও `mpsc`-এর ক্ষেত্রে একই থ্রেডের `LocalPair<F>` অতিরিক্তভাবে রয়েছে।
 
 `mpsc::unbounded_block()`, `mpsc::unbounded_async()` ও `mpsc::unbounded_local_async()`-এর `Seg` প্রোডিউসার থ্রেড অনুযায়ী লেন-বিভক্ত আনবাউন্ডেড কোয়ু: একই প্রোডিউসার থ্রেডের ভেতর সেন্ড কঠোরভাবে FIFO, ভিন্ন প্রোডিউসারের মধ্যে ক্রম গ্যারান্টি নেই। লেন-বিভাগ থ্রেডের ওপর ভিত্তি করে, সেন্ড হ্যান্ডেলের ওপর নয়, তাই একটি `MTx`, `MAsyncTx` হ্যান্ডেল অন্য থ্রেডে সরালে সেই হ্যান্ডেলের পূর্বের মেসেজ নতুন থ্রেড থেকে পাঠানো মেসেজের পরে পৌঁছাতে পারে। ক্রস-থ্রেড মুভের পরেও সিঙ্গেল-হ্যান্ডেল ক্রম বজায় রাখতে চাইলে হ্যান্ডেলটি একটি থ্রেডে ফিক্স করে সেন্ড করুন, অথবা নিজে সেন্ড সিঙ্ক করুন।
 
@@ -158,13 +163,13 @@ fn main() {
 
 ### ব্লকিং এন্ডপয়েন্ট
 
-`Tx`, `MTx` দেয় `try_send`, `send`, `send_timeout`, `send_batch`; `Rx`, `MRx` দেয় `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter`।
+`Tx`, `MTx` প্রদান করে `try_send`, `send`, `send_timeout`, `send_batch` ও `send_batch_vec`; `Rx`, `MRx` প্রদান করে `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter`।
 
 দুই প্রান্তেই `len`, `cap`, `is_empty`, `is_full`, `is_closed`, `tx_cnt`, `rx_cnt` স্টেট কোয়েরি আছে, `into_async` অসিঙ্ক্রোনাস এন্ডপয়েন্টে রূপান্তর করে।`MTx`, `MRx`-এর `downgrade` থেকে `WeakTx`, `WeakRx` পাওয়া যায়, ওয়াক হ্যান্ডেল চ্যানেলের আয়ু বাড়ায় না।
 
 ### অসিঙ্ক্রোনাস এন্ডপয়েন্ট
 
-`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` দেয় `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, এবং `send_with_timer`, `recv_with_timer`।`rt` চালু করলে আরও আছে `send_timeout`, `recv_timeout`, `bind_ui_wake` ও `register_reclaim`।
+`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` প্রদান করে `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, এবং `send_with_timer`, `recv_with_timer`। `rt` চালু করার পর অতিরিক্তভাবে `send_timeout`, `recv_timeout`, `bind_ui_wake` ও `register_reclaim` রয়েছে। `MAsyncTx`, `MAsyncRx`-এর `downgrade`-এর ফলে `WeakAsyncTx`, `WeakAsyncRx` পাওয়া যায়; উইক হ্যান্ডল চ্যানেলের লাইফটাইম বাড়ায় না।
 
 `AsyncStream`, `AsyncSink` পোলিং-ক্রান্তি ফিউচার স্টেট সংরক্ষণ করে, select লুপে পুনরাবৃত্তি পোলিং সেন্ড-রিসিভের জন্য।
 

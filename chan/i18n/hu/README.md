@@ -27,6 +27,9 @@ ${ ./bench.md }
 | -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
 | Alapértelmezett build | Üres feature | Csatornák, blokkoló és aszinkron végpontok, irányítás, várócsoportok, egyszeri csatornák és lezárási közvetítés |
 | `rt` | Nem alapértelmezett | Bevezeti az [hio_exec](https://docs.rs/hio_exec)-t; az aszinkron végpontokhoz hozzáadja a `send_timeout`-ot, `recv_timeout`-ot, valamint a `select_timeout_async`-t, `recv_timeout_async`-t, `bind_ui_wake`-et, `register_reclaim`-et, `TrimSpare`-t és a UI ébresztési kaput |
+| `spin-stats` | Nem alapértelmezett | Tökvét a `hio_queue/spin-stats`-ra; az útválasztó szálanként rögzíti a slot-feltárások számát. Alapértelmezett kikapcsolt állapotban a számlálás overheadja nulla |
+
+A `rt` modul `pub(crate)`, tehát nem exportálható kifelé; engedélyezése után a crate gyökéren keresztül csak a `TrimSpare`-t teszi elérhetővé, az UI-ébresztőkaput pedig az `ui_wake` modul és a `ChanUiGate` exporton keresztül.
 
 Az aszinkron végpontok nem függnek az `rt`-től: a `send`, `recv` zero-box future-t generál, a `send_with_timer`, `recv_with_timer` tetszőleges időzítő future-t fogad el.
 
@@ -44,9 +47,9 @@ Az aszinkron végpontok nem függnek az `rt`-től: a `send`, `recv` zero-box fut
 - `src/mpmc.rs`: több termelő több fogyasztó konstruktora, valamint `Ring`, `One`, `Seg`, `Null` fajta-aliasok.
 - `src/flavor.rs`: `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi` statikus fajta-definíciók.
 - `src/shared.rs`: `ChanShared` mag, 128 bájtos cache-sorral választja el a sort a hideg referenciaszámlálótól.
-- `src/wait.rs`: váróregistry `WaitReg`, blokkoló csomópont `BlockNode`, future-ba rögzíthető aszinkron csomópont és inline `SingleWait`.
+- `src/wait/`: váróregiszter (`WaitReg`), blokkoló csomópont (`BlockNode`), a jövőbe rögzíthető aszinkron csomópont (`WaitNode`) és beágyazott `SingleWait`.
 - `src/wait_multi.rs`: több váró registry-ja `MultiWait`.
-- `src/select.rs`: `Select`, `SelectMode`, `SelectToken` és `SelectRx`.
+- `src/select/`: `Select`, `SelectMode`, `SelectToken` és `SelectRx`, aszinkron belépési ponttal és slot-megvalósítással.
 - `src/typed.rs`: a `Select` azonos típusú burkolt típusa, a `TypedSelect` és a `TypedToken`, amelyek a típusparaméterekkel fordítási időben rögzítik a fogadó típusát.
 - `src/sel_state.rs`: a `Select` és a `Multiplex` által közösen használt zárlatmentes érkezési bitmap és várakozási állapot.
 - `src/mux.rs`: súlyozott tömbi ürítés `Multiplex`, `Mux` és `DEFAULT_WEIGHT`.
@@ -54,7 +57,7 @@ Az aszinkron végpontok nem függnek az `rt`-től: a `send`, `recv` zero-box fut
 - `src/null.rs`: null buffer lezárási közvetítő sor `NullQueue` és `CloseHandle`.
 - `src/wg.rs`: `WaitGroup`, `InlineWaitGroup` és `WaitGuard`.
 - `src/stream.rs`: időzítő verseny segéde és újrahasznosítható `AsyncStream`, `AsyncSink` polling állapot.
-- `src/rt.rs`: az `rt` feature alatt a `TrimSpare` és az üres blokkok visszagyűjtő hook-ja.
+- `src/rt.rs`: a `rt` feature alatti privát modul, amely a `TrimSpare`-t és az inaktív blokkok visszanyerésének hook-ját biztosítja; a crate gyökéren keresztül csak a `TrimSpare`-t exportálja.
 - `src/ui_wake.rs`: az `rt` feature alatt egyoldali UI ébresztési kapu `ChanUiGate`, újrahasznosítja az [hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs) `SleepGate`-jét.
 - `examples/basic.rs`: blokkoló irányítás és blokkolóból aszinkronba konvertálás teljes demója.
 - `examples/typed_select.rs`: azonos típusú csatornák `TypedSelect` blokkoló irányítási demója.
@@ -146,7 +149,9 @@ A `hio_chan::spsc`, `mpsc`, `mpmc` mindegyike az alábbi függvényeket exportá
 - `unbounded_block_fifo()`, `unbounded_async_fifo()`: a határolatlan szegmentált sor globális FIFO változata (`SegFifo`), jegyszámokkal garantálja a fogadási sorrendet minden termelő között, valamint fogantyú szálközi áthelyezése után is; az ár, hogy több termelő egyetlen jegycache-sort oszt. Az `mpmc` és az `mpsc` mindkettő kínál.
 - `bounded_local_async(cap)`, `one_local_async()`, `unbounded_local_async()`: az `spsc` és `mpsc` ugyanazon szál csatornái, `LocalTx` és `LocalRx` visszatérési értékek.
 - Az `mpsc` és az `mpmc` emellett `null_block()`, `null_async()` is kínál: lezárási közvetítő csatorna, `CloseHandle` és fogadóvégpont visszatéréssel.
-- `build(flavor)` és `new::<F, S, R>()`: egyedi `Flavor` alapján végpontok konstruálása.
+- `build(flavor)`, `build_sc(flavor, rx_sc, tx_sc)` és `new::<F, S, R>()`: egyedi `Flavor` alapján végpontot konstruál; a `build_sc` mindkét végén kényszeríti az ébresztési protokollt.
+
+A konstruátorok végpont-párok alias-nevet adnak: `BlockPair<F>`, `AsyncPair<F>`, `BlockAsyncPair<F>` és `AsyncBlockPair<F>`; az `spsc` és `mpsc` emellett szálbelső `LocalPair<F>`-t is kínál.
 
 Az `mpsc::unbounded_block()`, `mpsc::unbounded_async()` és `mpsc::unbounded_local_async()` `Seg`-je termelőszál-alapú, sávokra osztott, határolatlan sor: ugyanabban a termelőszálban a küldés szigorúan FIFO, különböző termelők között nincs sorrendi garancia. A sávok szálra, nem a küldőfogantyúra osztottak, így egy `MTx`, `MAsyncTx` fogantyú másik szálra költöztetése után a fogantyú korábbi üzenetei később érkezhetnek, mint az új szál által kiküldöttek. Ha szálközi költöztetés után is biztosítani kell egy fogantyú sorrendjét, rögzítse a fogantyú egy szálra, vagy önmagában szinkronizálja a küldést.
 
@@ -158,13 +163,13 @@ A két alapértelmezett `Seg` 16 sávja igény szerint települ, mindegyik csak 
 
 ### Blokkoló végpontok
 
-A `Tx`, `MTx` a `try_send`, `send`, `send_timeout`, `send_batch`-et, a `Rx`, `MRx` pedig a `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter` műveleteket biztosítja.
+A `Tx` és `MTx` biztosít `try_send`, `send`, `send_timeout`, `send_batch` és `send_batch_vec` metódust; az `Rx` és `MRx` biztosít `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter` és `iter` metódust.
 
 Mindkét végponton elérhető a `len`, `cap`, `is_empty`, `is_full`, `is_closed`, `tx_cnt`, `rx_cnt` állapotlekérdezés; az `into_async` aszinkron végponttá konvertál. A `MTx`, `MRx` `downgrade`-ja `WeakTx`, `WeakRx` gyenge fogantyút ad, a gyenge fogantyú nem hosszabbítja meg a csatorna élettartamát.
 
 ### Aszinkron végpontok
 
-Az `AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` a `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, valamint a `send_with_timer`, `recv_with_timer` műveleteket biztosítja. Az `rt` engedélyezése után továbbiak: `send_timeout`, `recv_timeout`, `bind_ui_wake` és `register_reclaim`.
+`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` biztosít `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, valamint `send_with_timer` és `recv_with_timer` metódust. A `rt` engedélyezése után emellett `send_timeout`, `recv_timeout`, `bind_ui_wake` és `register_reclaim` is elérhető. A `MAsyncTx` és `MAsyncRx` `downgrade`-ja `WeakAsyncTx`-t ill. `WeakAsyncRx`-t ad; a gyenge referencia nem hosszabbítja meg a csatorna élettartamát.
 
 Az `AsyncStream`, `AsyncSink` a pollingek közötti future állapotot tárolja, hogy a select ciklus ismételt pollingre használja a küldést és fogadást.
 

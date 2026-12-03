@@ -27,6 +27,9 @@ ${ ./bench.md }
 | -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
 | ଡିଫଲ୍ଟ ବୁଲ୍ଡ | ଖାଲି ଫିଚର୍ | ଚ୍ୟାନେଲ୍, ବ୍ଲୋକିଂ ଓ ଏସିଙ୍କ୍ ଏଣ୍ଡପଏଣ୍ଟ, ସେଲେକ୍ଟ, ୱେଟିଂ ଗ୍ରୁପ୍, ଓନ୍-ସ୍ଟୋଟ୍ ଚ୍ୟାନେଲ୍ ଓ କ୍ଲୋଜ୍ ବ୍ରୋଡକାଷ୍ଟ                                                          |
 | `rt`     | ଅନ୍ତ-ଡିଫଲ୍ଟ | [hio_exec](https://docs.rs/hio_exec) ପ୍ରବେଶ କରେ; ଏସିଙ୍କ୍ ଏଣ୍ଡପଏଣ୍ଟ ପାଇଁ `send_timeout`, `recv_timeout`, ଏବଂ `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` ଓ UI ୱେକ୍-ଅପ୍ ଗେଟ୍ ଯୋଡେ |
+| `spin-stats` | ଅ-ମୂଳଦର୍ଶନ | `hio_queue/spin-stats` ପରିବହନ କରେ; ରୂଟର ପ୍ରତି-ଥ୍ରେଡ୍ ଅନୁଯାୟୀ ସ୍ଲଟ୍ ଯନ୍ତ୍ରଣା ସଂଖ୍ୟା ଅଭିଲେଖନ କରେ; ମୂଳଦର୍ଶନ ଭାବେ ବନ୍ଦ ଅବସ୍ଥାରେ ଗଣନା ଖର୍ଚ୍ଚ ଶୂନ |
+
+`rt` ମଡ୍ୟୁଲ୍ ନିଜେ `pub(crate)`, ବାହାରକୁ ପ୍ରକାଶ ନୁହେଁ; ସକ୍ରିୟ ହେଲେ କ୍ରେଟ୍ ମୂଳ ଦ୍ୱାରା କେବଳ `TrimSpare` ରପ୍ତାନୀ ହୁଏ, UI ଜାଗ୍ରତ ଦ୍ୱାର `ui_wake` ମଡ୍ୟୁଲ୍ ଓ `ChanUiGate` ମାଧ୍ୟମରେ ରପ୍ତାନୀ ହୁଏ।
 
 ଏସିଙ୍କ୍ ଏଣ୍ଡପଏଣ୍ଟ `rt` ଉପରେ ନିର୍ଭର୍ୟ ନୁହେଁ: `send`, `recv` ଶୂନ୍ୟ-ବକ୍ସିଂ ଫ୍ୟୁଚର ଜେନେରେଟ୍ କରେ, `send_with_timer`, `recv_with_timer` କୌଣସି ଟାଇମର୍ ଫ୍ୟୁଚର ସ୍ୱୀକାର କରେ।
 
@@ -44,9 +47,9 @@ ${ ./bench.md }
 - `src/mpmc.rs`: ମଲ୍ଟି-ପ୍ରୋଡ୍ୟୁସର ମଲ୍ଟି-କନ୍ସ୍ୟୁମର କନଷ୍ଟ୍ରକ୍ଟର, ଏବଂ `Ring`, `One`, `Seg`, `Null` ଫ୍ଲେଭର ଆଲିଆସ୍।
 - `src/flavor.rs`: `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi` ଷ୍ଟାଟିକ୍ ଫ୍ଲେଭର ନିଯୁକ୍ତି।
 - `src/shared.rs`: `ChanShared` କର୍ଣେଲ୍, ୧୨୮ ବାଇଟ୍ କ୍ୟାଶ୍ ଲାଇନ୍ ଦ୍ୱାରା କ୍ୟୁ ଓ କୋଲ୍ ରିଫରେନ୍ସ-କାଉଣ୍ଟ ଅଲଗା।
-- `src/wait.rs`: ୱେଟ୍ ରେଜିଷ୍ଟ୍ରି `WaitReg`, ବ୍ଲୋକିଂ ନୋଡ୍ `BlockNode`, ଭବିଷ୍ୟତରେ ଫିକ୍ସ୍ ହୋଇପାରୁଥିବା ଏସିଙ୍କ୍ ନୋଡ୍ ଓ ଇନଲାଇନ୍ `SingleWait`।
+- `src/wait/`: ଅପେକ୍ଷା ରିଜିଷ୍ଟ୍ରି `WaitReg`, ଅବରୋଧ ନୋଡ୍ `BlockNode`, ଭବିଷ୍ୟତରେ ନିବ୍ଧାରଣ-ଯୋଗ୍ୟ ଅସମ୍ପୂର୍ଣ୍ଣ ନୋଡ୍ `WaitNode` ଓ ଆନ୍-ଲାଇନ୍ `SingleWait`।
 - `src/wait_multi.rs`: ମଲ୍ଟି-ୱେଟର ରେଜିଷ୍ଟ୍ରି `MultiWait`।
-- `src/select.rs`: `Select`, `SelectMode`, `SelectToken` ଓ `SelectRx`।
+- `src/select/`: `Select`, `SelectMode`, `SelectToken` ଓ `SelectRx`, ଅସମ୍ପୂର୍ଣ୍ଣ ପ୍ରବେଶ ବିନ୍ଦୁ ଓ ସ୍ଲଟ୍ କାର୍ଯ୍ୟକରି ସହିତ।
 - `src/typed.rs`: `Select` ର ସମାନ ପ୍ରକାରର ଟାଇପ୍ ଷେଲ୍ `TypedSelect` ଓ `TypedToken`, ପ୍ରକାର ପ୍ରାମାଣିକ ଦ୍ୱାରା କମ୍ପାଇଲ୍ ପର୍ଯ୍ୟାୟରେ ପ୍ରାପ୍ତକାରୀ ନିର୍ଦ୍ଧାରଣ କରେ।
 - `src/sel_state.rs`: `Select` ଓ `Multiplex` ସାମ଼ୱୟିକ ଲକ୍-ଫ୍ରି ଅଭିସରଣ ବିଟମ୍ୟାପ୍ ଓ ୱେଟିଂ ଅବସ୍ଥା।
 - `src/mux.rs`: ୱେଟ୍ଡ ବ୍ୟାଚ୍ ଡ୍ରେନ୍ ର `Multiplex`, `Mux` ଓ `DEFAULT_WEIGHT`।
@@ -54,7 +57,7 @@ ${ ./bench.md }
 - `src/null.rs`: ଶୂନ୍ୟ-ବଫର୍ କ୍ଲୋଜ୍ ବ୍ରୋଡକାଷ୍ଟ କ୍ୟୁ `NullQueue` ଓ `CloseHandle`।
 - `src/wg.rs`: `WaitGroup`, `InlineWaitGroup` ଓ `WaitGuard`।
 - `src/stream.rs`: ଟାଇମର୍ ରେସ୍ ସହାୟକ ଓ ପୁନର୍ବ୍ୟବହାରଯୋଗ୍ୟ `AsyncStream`, `AsyncSink` ପୋଲିଂ ଅବସ୍ଥା।
-- `src/rt.rs`: `rt` ଫିଚର୍ ଅଧୀନରେ `TrimSpare` ଓ ଖାଲି ବ୍ଲକ୍ ପ୍ରାପ୍ତ ହୁକ୍।
+- `src/rt.rs`: `rt` ଲକ୍ଷଣ ଅଧୀନ ଖଚ୍ଚ ମଡ୍ୟୁଲ୍, `TrimSpare` ଓ ଖାଲି ଖଣ୍ଡ ପୁନଃପ୍ରାପ୍ତି ଘୁଞ୍ଚୁ ପ୍ରଦାନ କରେ; କେବଳ କ୍ରେଟ୍ ମୂଳ ଦ୍ୱାରା `TrimSpare` ରପ୍ତାନୀ ହୁଏ।
 - `src/ui_wake.rs`: `rt` ଫିଚର୍ ଅଧୀନରେ ଗୋଟିଏ-ପାର୍ଶ୍ୱ UI ୱେକ୍-ଅପ୍ ଗେଟ୍ `ChanUiGate`, [hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs) ର `SleepGate` ପୁନର୍ବ୍ୟବହାର କରେ।
 - `examples/basic.rs`: ବ୍ଲୋକିଂ ସେଲେକ୍ଟ ଓ ବ୍ଲୋକିଂ-ଠାରୁ-ଏସିଙ୍କ୍ ର ସମ୍ପୂର୍ଣ୍ଣ ଦେମୋ।
 - `examples/typed_select.rs`: ସମତୁଲ୍ୟ ଚ୍ୟାନେଲ୍ `TypedSelect` ର ବ୍ଲୋକିଂ ସେଲେକ୍ଟ ଦେମୋ।
@@ -146,7 +149,9 @@ fn main() {
 - `unbounded_block_fifo()`, `unbounded_async_fifo()`: ଅଅନନ୍ଦିତ ସେଗ୍ମେଣ୍ଟେଡ୍ କ୍ୟୁର ଗ୍ଲୋବାଲ୍ ଫର୍ଷ-ଇନ୍-ଫର୍ଷ-ଆଉଟ୍ ବାରିଆଣ୍ଟ (`SegFifo`), ଟିକେଟ୍-ନମ୍ବର ଦ୍ୱାରା ସମସ୍ତ ପ୍ରୋଡ୍ୟୁସର ମଧ୍ୟରେ, ଏବଂ ହାଣ୍ଡେଲ୍ କ୍ରସ୍-ଥ୍ରେଡ୍ ମୋଭ୍ ପରେ ମଧ୍ୟ ରିସିଭିଂ କ୍ରମ ନିଶ୍ଚିତ, ମାଗ ଦେୟ: ଅଧିକ ପ୍ରୋଡ୍ୟୁସର ଗୋଟିଏ ଟିକେଟ୍-ନମ୍ବର ଲାଇନ୍ ଶେୟାର୍ କରନ୍ତି। `mpmc` ଓ `mpsc` ଉଭୟ ପ୍ରଦାନ କରେ।
 - `bounded_local_async(cap)`, `one_local_async()`, `unbounded_local_async()`: `spsc` ଓ `mpsc` ର ସମ-ଥ୍ରେଡ୍ ଚ୍ୟାନେଲ୍, `LocalTx` ଓ `LocalRx` ପ୍ରତିସ୍ଥାପନ କରେ।
 - `mpsc` ଓ `mpmc` ରେ ଅତିରିକ୍ତ `null_block()`, `null_async()`: କ୍ଲୋଜ୍ ବ୍ରୋଡକାଷ୍ଟ ଚ୍ୟାନେଲ୍, `CloseHandle` ଓ ରିସିଭିଂ ଏଣ୍ଡ ପ୍ରତିସ୍ଥାପନ କରେ।
-- `build(flavor)` ଓ `new::<F, S, R>()`: ସ୍ୱ-ୱିନ୍ୟାସିତ `Flavor` ରୁ ଏଣ୍ଡପଏଣ୍ଟ ସୃଷ୍ଟି।
+- `build(flavor)`, `build_sc(flavor, rx_sc, tx_sc)` ଓ `new::<F, S, R>()`: ସ୍ୱ-ନିର୍ଦ୍ଧାରିତ `Flavor` ରୁ ଇଉ-ପଏଣ୍ଟ ଗଠନ କରେ; `build_sc` ଉଭୟ ପାର୍ଶ୍ୱରେ ଜାଗ୍ରତ ପ୍ରୋଟୋକଲ୍ ପ୍ରକୋଷ୍ଠ କରେ।
+
+ଗଠକ ଇଉ-ପଏଣ୍ଟ ଯୋଡ଼ିର ଅଭିସମ୍ମତି ନାମ ଫେରାଏ: `BlockPair<F>`, `AsyncPair<F>`, `BlockAsyncPair<F>` ଓ `AsyncBlockPair<F>`; `spsc` ଓ `mpsc` ରେ ସମ-ଥ୍ରେଡ୍ `LocalPair<F>` ଅତିରିକ୍ତ।
 
 `mpsc::unbounded_block()`, `mpsc::unbounded_async()` ଓ `mpsc::unbounded_local_async()` ର `Seg` ପ୍ରୋଡ୍ୟୁସର ଥ୍ରେଡ୍ ଅନୁସାରେ ବିଭାଜିତ ଅଅନନ୍ଦିତ କ୍ୟୁ: ସମାନ ପ୍ରୋଡ୍ୟୁସର ଥ୍ରେଡ୍ ଭିତରେ ସେଣ୍ଡ କଡାକଡ଼ି ଫର୍ଷ-ଇନ୍-ଫର୍ଷ-ଆଉଟ୍, ଭିନ୍ନ ପ୍ରୋଡ୍ୟୁସର ମଧ୍ୟରେ କୌଣସି କ୍ରମ ନୁହେଁ। ବିଭାଜନ ଥ୍ରେଡ୍ ଅନୁସାରେ ହାଣ୍ଡେଲ୍ ଅନୁସାରେ ନୁହେଁ, ତେଣୁ ଗୋଟିଏ `MTx`, `MAsyncTx` ହାଣ୍ଡେଲ୍ ଅନ୍ୟ ଥ୍ରେଡ୍ କୁ ମୋଭ୍ କଲେ, ସେହି ହାଣ୍ଡେଲ୍ ନିଜ ପୂର୍ବକାଳୀନ ଡାଟା ନୂଆ ଥ୍ରେଡ୍ ର ଡାଟା ପରେ ପହଞ୍ଚିପାରେ। କ୍ରସ୍-ଥ୍ରେଡ୍ ମୋଭ୍ ପରେ ଏକ-ହାଣ୍ଡେଲ୍ କ୍ରମ ରଖିବାକୁ ହେଲେ, ସେହି ହାଣ୍ଡେଲ୍ ଗୋଟିଏ ଥ୍ରେଡ୍ରେ ସ୍ଥିର କରି ସେଣ୍ଡ କରନ୍ତୁ, ଅଥବା ନିଜେ ସିଂକ୍ରୋନାଇଜ୍ ସେଣ୍ଡ କରନ୍ତୁ।
 
@@ -158,13 +163,13 @@ fn main() {
 
 ### ବ୍ଲୋକିଂ ଏଣ୍ଡପଏଣ୍ଟ
 
-`Tx`, `MTx` ପାଇଁ `try_send`, `send`, `send_timeout`, `send_batch`; `Rx`, `MRx` ପାଇଁ `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter` ପ୍ରଦାନ କରେ।
+`Tx`, `MTx` `try_send`, `send`, `send_timeout`, `send_batch` ଓ `send_batch_vec` ପ୍ରଦାନ କରେ; `Rx`, `MRx` `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter` ପ୍ରଦାନ କରେ।
 
 ଦୁଇ ପାର୍ଶ୍ୱରେ ମଧ୍ୟ `len`, `cap`, `is_empty`, `is_full`, `is_closed`, `tx_cnt`, `rx_cnt` ଯାଞ୍ଚ ଅବସ୍ଥା, `into_async` ମାଧ୍ୟମରେ ଏସିଙ୍କ୍ ଏଣ୍ଡପଏଣ୍ଟରେ ପରିବର୍ତ୍ତନ। `MTx`, `MRx` ର `downgrade` `WeakTx`, `WeakRx` ଦିଏ, ଦୁର୍ବଳ ହାଣ୍ଡେଲ୍ ଚ୍ୟାନେଲ୍ ର ଜୀବନକାଳ ବୃଦ୍ଧି କରେ ନାହିଁ।
 
 ### ଏସିଙ୍କ୍ ଏଣ୍ଡପଏଣ୍ଟ
 
-`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` ପାଇଁ `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, ଏବଂ `send_with_timer`, `recv_with_timer` ପ୍ରଦାନ କରେ। `rt` ସକ୍ରିୟ କଲେ ଅତିରିକ୍ତ `send_timeout`, `recv_timeout`, `bind_ui_wake` ଓ `register_reclaim`।
+`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, ଓ `send_with_timer`, `recv_with_timer` ପ୍ରଦାନ କରେ। `rt` ସକ୍ରିୟ କଲେ ଅତିରିକ୍ତ `send_timeout`, `recv_timeout`, `bind_ui_wake` ଓ `register_reclaim`। `MAsyncTx`, `MAsyncRx` ର `downgrade` `WeakAsyncTx`, `WeakAsyncRx` ଦିଏ; ଦୁର୍ବଳ ହ୍ୟାଣ୍ଡଲ୍ ଚ୍ୟାନେଲ୍ ଜୀବନକାଳ ବଢ଼ାଏ ନାହିଁ।
 
 `AsyncStream`, `AsyncSink` ପ୍ରତି-ପୋଲ୍ ଫ୍ୟୁଚର ଅବସ୍ଥା ସଂରକ୍ଷିତ କରେ, ସେଲେକ୍ଟ ଲୁପ୍ ପାଇଁ ପୁନରୁତ୍ପାଦନ ରିସିଭ୍-ସେଣ୍ଡ ପୋଲିଂ ପାଇଁ।
 

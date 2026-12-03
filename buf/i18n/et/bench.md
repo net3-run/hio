@@ -1,10 +1,10 @@
 hio_buf katavad 7 võrdluskõlbase stseenaariumi, geomeetriline keskmine kiirendustegur ×1,4.
 
-![hio_buf geomeetriline keskmine kiirustus võrreldes konkurentidega](https://x-0.kdns.fr/tbl0c1nAX8sDmky6gXoZX8BIYbxg4B-8KDr-sW2REDA)
+![hio_buf geomeetriline keskmine kiirendustegur iga konkurendi suhtes](https://x-0.kdns.fr/c0J_yZ7O5j_k7sfSCz1tePxctKxmtUNwlbclG14qb_k)
 
 | Konkurend | Stseenaariumide arv | Geomeetriline keskmine kiirendustegur |
 | --- | ---: | ---: |
-| bytes | 7 | 1.4 |
+| bytes | 6 | 1.5 |
 | vec | 5 | 1 |
 
 > Suurem kui 1 tähendab, et hio on kiirem.

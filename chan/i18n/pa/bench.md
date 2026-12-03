@@ -1,14 +1,14 @@
 hio_chan 36 ਤੁਲਨਾਯੋਗ ਸਨਾਂਭਾਂ ਢੱਕਦਾ ਹੈ, ਜਿਓਮੈਟ੍ਰਿਕ ਮੀਨ ਤੇਜ਼ੀ ਅਨੁਪਾਤ ×1।
 
-![hio_chan ਦਾ ਹਰੇਕ ਪ੍ਰਤੀਦੰਡੀ ਨਾਲ ਸਾਪੇਖਿਕ ਜਿਓਮੈਟ੍ਰਿਕ ਔਸਤ ਸਪੀਡਅੱਪ ਅਨੁਪਾਤ](https://x-0.kdns.fr/WKtV8tvZtpTh6nKGqEjQ7jFYy715P6Bk80uuPbbIj_c)
+![hio_chan ਦਾ ਸਾਰੇ ਮੁਕਾਬਲੀ ਉਤਪਾਦਾਂ ਨਾਲੋਂ ਜਿਓਮੈਟ੍ਰਿਕ ਔਸਤ ਤੇਜ਼ੀ ਅਨੁਪਾਤ](https://x-0.kdns.fr/yaCYgvReTqrV27w2X2OIX2qErc0u4WmxouYJ-WpjQps)
 
 | ਮੁਕਾਬਲਾ | ਸੰਦਰਭਾਂ ਦੀ ਗਿਣਤੀ | ਜਿਓਮੈਟ੍ਰਿਕ ਔਸਤੀ ਤੇਜ਼ੀ |
 | --- | ---: | ---: |
 | tokio | 4 | 1.5 |
-| kanal | 25 | 1 |
-| crossfire | 28 | 1 |
-| crossbeam | 21 | 0.9 |
+| kanal | 27 | 1 |
+| crossfire | 29 | 1 |
+| std | 4 | 1 |
+| crossbeam | 20 | 0.9 |
 | flume | 5 | 0.9 |
-| std | 2 | 0.8 |
 
 > 1 ਤੋਂ ਵੱਧ ਦਾ ਮਤਲਬ ਹੈ ਕਿ hio ਵਧੇਰੇ ਤੇਜ਼ ਹੈ।

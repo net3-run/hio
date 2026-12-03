@@ -4,6 +4,8 @@ A capa de resolución DNS de hio. Realiza a consulta de dominios nun tempo de ex
 
 A mensaxe de consulta escríbese nun búfer fixo na pila e a resposta analízase sobre a mensaxe orixinal; os resultados da análise gárdanse na caché do núcleo segundo o TTL e as consultas concurrentes do mesmo nome só envían unha mensaxe de rede. Nos dominios de dobre pila, resólvense `A` e `AAAA` en paralelo segundo a RFC 8305 e despois iníciase unha carreira de conexión cunha lista de enderezos intercalados。
 
+Por defecto só se usa UDP. Ao activar a característica `tcp`, engádense `resolve_auto`, `connect_happy` e `connect_happy_with`; as respostas truncadas cambian automaticamente a consultas TCP.
+
 ## Avaliación de rendemento
 
 ${ ./bench.md }
@@ -203,7 +205,9 @@ Devolve un `ResolveFuture`: un hit na táboa de hóspedes dun só enderezo salta
 
 `connect_happy` tamén resolve os enderezos de dobre pila mediante `Resolver::resolve_auto`, polo que as respostas UDP truncadas complétanse primeiro mediante TCP antes de iniciar a carreira de conexión。
 
-`Resolver::new` usa o reloxo do sistema e a caché predeterminada; `Resolver::with_cache` acepta unha caché personalizada, o que facilita as probas ou permite compartir resultados existentes。
+`connect_happy_with` é a forma xeral do mesmo fluxo: ademais do resolutor, o dominio e a porta, acepta `dial: FnMut(SocketAddr) -> Future<Output = IoResult<Conn>>`, onde a parte chamadora decide como establecer a conexión; o gañador devólvese xunto co seu enderezo. `connect_happy` é simplemente o `dial` integrado que abre e toma o control do fluxo TCP mediante `NetCore`.
+
+O reloxo de `Resolver<D, C = SystemClock>` é substituíbel. `Resolver::new` emprega o reloxo do sistema e a caché por defecto; `Resolver::with_cache` acepta un `Rc<DnsCache<C>>` cun reloxo personalizado, útil para probas ou para compartir resultados existentes; `core`, `cfg` e `cache` prestan respectivamente o núcleo de rede, a configuración e a caché.
 
 ## Interface de codificación e decodificación
 
@@ -217,7 +221,7 @@ Devolve un `ResolveFuture`: un hit na táboa de hóspedes dun só enderezo salta
 
 ## Interface da caché
 
-`DnsCache` garda listas de enderezos con `QueryKey` como chave. `insert` escribe cun TTL expresado en segundos, `get` le e actualiza a orde LRU, e `evict_expired` elimina inmediatamente as entradas caducadas. Se ao crear a caché xa se entrou no contexto do núcleo, rexístrase automaticamente un hook de limpeza de 1 Hz。
+`DnsCache<C = SystemClock>` garda listas de enderezos con `QueryKey` como clave. `new` emprega o reloxo do sistema; `with_clock` acepta un reloxo personalizado; ambos, cando xa se atopan nun contexto de núcleo, chaman a `enable_reclaim` para rexistrar un gancho de reciclaxe a 1 Hz. O gancho sostén unha referencia débil mediante `hio_exec::WeakReclaim`, non estende a vida útil da caché, e desréxistrase ao executar `Drop`. `insert` escribe cun TTL en segundos, `get` llee e actualiza a orde LRU, `evict_expired` limpa de inmediato as entradas caducadas; `now_ns`, `len` e `is_empty` son para observación.
 
 ## Interface de carreiras
 
@@ -227,7 +231,7 @@ Devolve un `ResolveFuture`: un hit na táboa de hóspedes dun só enderezo salta
 
 `race_connect` inicia intentos de conexión un a un co intervalo indicado; ao devolver o primeiro resultado con éxito, cancela as demais tarefas。
 
-`connect_happy` está dispoñible cando se activa a funcionalidade `tcp`; combina a resolución, a intercalación de enderezos e a carreira de conexión nunha soa chamada, e devolve o fluxo vencedor e o enderezo do par。
+`connect_happy_with` está dispoñible cando se activa a característica `tcp`; fusiona a resolución, o entrelazamento de enderezos e a carreira de conexións nunha sola chamada, na cal a parte chamadora fornece `dial`, e devolve a conexión gañadora xunto co enderezo remoto. `connect_happy` é a súa versión TCP integrada, que devolve directamente `D::Sock`.
 
 ## Detalles da avaliación de rendemento
 

@@ -335,8 +335,11 @@ Az első puffer szétbontása után egy őrjárat tartja a tokent; ha a második
 
 A `LocalBuf` és a `LocalBufMut` egyetlen maghoz tartozik, a referencia-számlálás `Cell<u32>`-ben van, a típus mind `Send`, mind `Sync` jegy nélkül rendelkezik.
 
-A `LocalBuf` három tárolási módot használ: a 23 bájt (`INLINE_CAP`) alatt maradó payload a változóban beágyazva tárolódik; a statikus payload `&'static [u8]`-ből kerül; a nagyobb payload közös blokkba helyezkedik. A közös blokknak két típusú fejléce van: a rendes blokkban a 16 bájt `RcShared` és a payload ugyanabba a memóriafoglalásba kerül, a leválasztott fejléc (`DetachedShared`) pedig külön foglalásban él, és egy pontos méretű nyers blokkra mutat. Csak a `LocalBuf` implementálja a `Clone`-t: a beágyazott payload bájt-bájton másolódik, a statikus payload megoszlik, a közös blokknál a referencia-számláló nő.
+A `LocalBuf` három tárolási móddal rendelkezik: az `INLINE_CAP` (23 bájt) határát nem haladó adat az értékben tárolódik; a statikus adatot `&'static [u8]`-ból kölcsönzik; a nagyobb adatot közös blokkba helyezi. A közös blokknak két fejléctípusa van: a szokványos blokkban a 16 bájtos `RcShared` és az adat ugyanabba a memóriafoglalásba kerül, az elválasztott `DetachedShared` fejlécet külön foglalják, egy pontosan méretezett nyers blokkra mutatva. Kizárólag a `LocalBuf` implementálja a `Clone`-t: az inline adatot bájtonta másolják, a statikus adatot megosztják, a közös blokk referenciaszámát pedig eggyel növelik.
 
+A `LocalBuf` implementálja a `Deref<Target = [u8]>`-t és az `AsRef<[u8]>`-t, a `LocalBufMut` emellett a `DerefMut`-ot és az `AsMut<[u8]>`-t is.
+
+- `INLINE_CAP`: az inline adat maximális mérete, 23-as konstans.
 - `new` / `from_static`: ürtérték esetén nincs elválasztás, statikus terhelés nem másolódik.
 - `copy_from_slice`: a payload-ot beágyazott változóba vagy rendes közös blokkba másolja.
 - `from_vec`: a `INLINE_CAP` alatt maradó payload beágyazva másolódik; a nagyobb payload közvetlenül átvesszi a `Vec` heap-foglalását, nem másol és nem foglal újra; az üres vektor rendes másolásként kezelődik és önállóan felszabadul.
@@ -349,6 +352,7 @@ A `LocalBuf` `IoBuf::into_raw` metódusa a nem-üres beágyazott terhelést elő
 
 A `LocalBufMut`-nak nincs beágyazott útja, és nem implementálja a `Clone`-t: a `with_cap` a `cap > 0` esetén közvetlenül pontosan `cap` bájt méretű, fejléctelen nyers blokkot foglal, nem ad hozzá fejlécet, így a 4 KiB kérés pontosan az allocator 4 KiB méretosztályába esik; `cap == 0` esetén a `new`-hez hasonlóan nem foglal. A kizárólagos destructor közvetlenül felszabadítja a nyers blokkot.
 
+- `new` / `with_cap` / `with_shared_cap`: üres érték létrehozása, pontosan `cap` bájt méretű nyers blokk foglalása, vagy a közös fejléc és az adat egyidejű, egyetlen foglalása, amelyet a későbbi `freeze` közvetlenül átvéve használhat.
 - `len` / `cap` / `is_empty` / `remaining_mut`: látható hossz, kapacitás, ürességellenőrzés és maradék írható.
 - `as_slice` / `as_mut_slice` / `truncate` / `set_len`: a látható bájtok olvasása-írása és hosszbeállítás, a `set_len` `unsafe`.
 - `clear`: elrejti az összes bájtot, és ha egyedüli tulajdonos, a blokk elején felszabadult prefixumot visszatermeli a kapacitásba; a leválasztott fejléces blokk egyben leválasztja a fejlécet, visszaáll a fejléctelen állapotba.
@@ -386,7 +390,7 @@ A `BufPool` magonként öt szintű lapblokk-területet kezel, minden lapblokk-te
 - `new` / `with_cfg` / `cfg`: pusztító létrehozása, illetve a stratégia beolvasása vagy beállítása.
 - `alloc` / `alloc_for`: meghatározott szintű vagy a mérethez minimálisan elegendő blokk kölcsönzése; az utóbbi nullára és túl nagy méretekre `None`-t ad vissza.
 - `trim_idle_rss`: monoton nanoszekundumos értékeket fogad, egész számú exponenciális súlyozott mozgó átlaggal becsüli meg a magasvízszintet, feloldja a pihent lapblokk-területek leképezését vagy helyben eldobja az állandó lapokat, a visszatérített mennyiséget adja vissza.
-- `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: aktív blokkok, leképezett lapblokk-területek és leképezett bájtszám.
+- `live_block_cnt` / `total_live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: egyetlen vagy összes aktív blokk, mappolt oldalblokk-tartomány és mappolt bájt száma.
 - A klónozás csak a fogantyú-számlálót növeli; az utolsó fogantyú felszabadításakor a teljesen üres lapblokk-területek azonnal leképezés-feloldást szenvednek, a foglaltak pedig az utolsó blokk visszatérítésekor szabadítják fel magukat.
 - A `PoolInner` a `ReclaimHook`-t implementálja, a `BufPool` `on_reclaim`-je a `trim_idle_rss`-ra terel.
 - a `reclaim_weak`: a megosztott pool-állapothoz köthető `Weak<dyn ReclaimHook>`-ot ad vissza. A hook az oldalkötettartománnyal együtt él, a meghajtó hook regisztrációja során nem kell külön `Rc<BufPool>`-t fenntartani, amely csak a `Weak`-ért létezik.
@@ -408,7 +412,7 @@ A `ReadRentExt`, `WriteRentExt`, `ReadAtRentExt` és `WriteAtRentExt` minden meg
 - `write_all`: a teljes inicializált prefixumot írja ki; az első körben szintén közvetlenül a puffer adása, egyszerben felírva visszatér; ha a fogadó egyetlen bájtot sem fogad el, `WriteZero`-t jelzi.
 - a `write_vec_all`: a `total_len` szerint a teljes vektort kiírja, részleges írás után a belső kurzor az elfogadott bájtokat rejt, a következő fordulat a helyes pozícióból folytatja; `(eredmény, elfogadott bájt, eredeti vektor)`-t ad vissza, hiba esetén szintén megadja az írt elöttagot, a hívó ebből dönti el, hogy egész szegmensre újrajátszhat.
 - `read_exact_at`: `&self` alapján az `off`-tól kezdve folyamatos pozícionált olvasás, az eltolás haladással előre tolódik; ha az eltolások összege meghaladja a `u64`-et, `BufError::OffsetOverflow`-t jelenti.
-- `write_all_at`: `&mut self` alapján kizárólagos pozícionált írás, elkerülve az azonos fogantyún belüli írás-átolvasásokat.
+- `write_all_at`: a `&self` használatával pozíciósan írja be az egész inicializált előtagot, lehetővé téve a nem metszeti szegmenseken párhuzamos írást az ugyanazon kezelőn.
 
 Minden metódus hiba esetén a pufferrel együtt adja vissza a hibát.
 

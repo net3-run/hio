@@ -12,9 +12,7 @@ use hio_linux_sys::ktls::{install_ktls_stream, probe_kernel_tls};
 use hio_trait::AsKtlsFd;
 #[cfg(all(feature = "tcp", feature = "ktls"))]
 use hio_trait::{AsKtlsFd, KtlsKey};
-#[cfg(feature = "idle-poll")]
-use hio_trait::ErrorKind;
-use hio_trait::{Domain, IoResult, SockType};
+use hio_trait::{Domain, ErrorKind, IoResult, SockType};
 
 use super::{
   fd::{PendingFdRelease, push_pending_fd_release},
@@ -153,7 +151,6 @@ impl UringSock {
   ///
   /// A busy driver borrow or an in-flight reference reports
   /// [`ErrorKind::WouldBlock`](hio_trait::ErrorKind::WouldBlock) instead.
-  #[cfg(feature = "idle-poll")]
   pub(crate) fn try_detach_fd(&mut self) -> Result<OwnedFd, IoError> {
     let slot = self.fd_slot;
     if slot == NO_FD_SLOT {

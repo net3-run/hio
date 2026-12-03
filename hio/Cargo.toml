@@ -30,7 +30,7 @@ name = "hio"
 [features]
 default = ["macro"]
 macro = ["dep:hio_macro"]
-mock = ["dep:hio_mock"]
+mock = ["dep:hio_mock", "hio_idle?/mock"]
 sync = ["dep:hio_sync"]
 mesh = ["dep:hio_mesh", "hio_tcp?/mesh"]
 chan = ["dep:hio_chan", "hio_chan/rt", "hio_signal?/chan"]
@@ -42,15 +42,7 @@ net = [
   "hio_win/net",
   "hio_bare?/net"
 ]
-idle-poll = [
-  "net",
-  "hio_linux/idle-poll",
-  "hio_mac/idle-poll",
-  "hio_win/idle-poll",
-  "hio_bare?/idle-poll",
-  "hio_tcp?/idle-poll",
-  "hio_tls?/idle-poll"
-]
+idle-poll = ["tcp", "dep:hio_idle"]
 tcp = [
   "net",
   "dep:hio_tcp",
@@ -220,6 +212,11 @@ path = "../net"
 version = "0.1.4"
 optional = true
 features = ["std"]
+
+[target."cfg(not(target_os = \"none\"))".dependencies.hio_idle]
+path = "../idle"
+version = "0.1.0"
+optional = true
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_fs]
 path = "../fs"

@@ -27,6 +27,9 @@ ${ ./bench.md }
 | -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
 | دروستکردنی بۆ تەنەهاو | تایبەتمەندی بەتاڵ | کەناڵ، ڕەندی ڕاوەستین و نەرەوا، هەڵبژاردنی ڕێ، گروپی ڕوان، کەناڵی یەک‌جار و بڵاوکردنەوەی داخستن                                                          |
 | `rt` | نا-تەنەهاو | داهێنانی [hio_exec](https://docs.rs/hio_exec)؛ زیادکردنی `send_timeout`، `recv_timeout` بۆ ڕەندی نەرەوا، و تەنانەت `select_timeout_async`، `recv_timeout_async`، `bind_ui_wake`، `register_reclaim`، `TrimSpare` و پۆرتی بڵاوکردنەوەی UI |
+| `spin-stats` | نەبنەڕەتی | `hio_queue/spin-stats` ڕەوان دەکاتەوە؛ ڕێبەر ژمارەی وەرگرتنی شوێنەکان بەپێی خەت تۆمار دەکات؛ کاتێک بنەڕەتییەکە داکراوە، بارەکی ژماردن سفرە |
+
+مۆدیوولی `rt` بەخۆی `pub(crate)`ە، بۆ دەرەوە نامێنرێتەوە؛ دوای چالاککردن تەنها لە ڕێی ڕەگی crate ەوە `TrimSpare` دەخرێتەوە، دەرگای ئاگرانی UI لە ڕێی مۆدیوولی `ui_wake` و `ChanUiGate` دەخرێتەوە.
 
 ڕەندی نەرەوا سەرنەکەوتن بەسەر `rt`: `send`، `recv` فیوتەری بێ‌بۆکس دروست دەکەن، `send_with_timer`، `recv_with_timer` هەر فیوتەری کاتی-نەرمێکی دەستدەست دەکەن.
 
@@ -44,9 +47,9 @@ ${ ./bench.md }
 - `src/mpmc.rs`: دروستکەری زۆر بەرهەم‌هێنەر زۆر بەکارهێنەر، و ناوی جۆری `Ring`، `One`، `Seg`، `Null`.
 - `src/flavor.rs`: دیاریکردنی جۆری ستاتیک `Flavor`، `FlavorMp`، `FlavorMc`، `FlavorSelect`، `Single`، `Multi`.
 - `src/shared.rs`: کۆرنی `ChanShared`، بە هێڵی 128 بایتی کاش مێمۆری ڕیز و ژمارەی ڕێفەرەنسی سارد جیادەکاتەوە.
-- `src/wait.rs`: تۆمارکردنی ڕوان `WaitReg`، گۆی ڕاوەستین `BlockNode`، گۆی نەرەوا کە دەکرێت لە فیوتەردا ڕێک بخرێت و `SingleWait` ئۆنلاین.
+- `src/wait/`：تۆماری چاوەڕوانی `WaitReg`، نۆدی گێڕانەوە `BlockNode`، نۆدی هاوسەگرتوو کە دەتوانرێت لە داهاتوودا ڕێک بخات `WaitNode` و `SingleWait`ی ناودا.
 - `src/wait_multi.rs`: تۆمارکردنی زۆر-ڕوان `MultiWait`.
-- `src/select.rs`: `Select`، `SelectMode`، `SelectToken` و `SelectRx`.
+- `src/select/`：`Select`، `SelectMode`، `SelectToken` و `SelectRx`، کە دەرگای هاوسەگرتوو و جێبەجێکردنی شوێنەکانیان تێدایە.
 - `src/typed.rs`: قەڵپووسی جۆری یەکجۆری `TypedSelect` بۆ `Select` و `TypedToken`، بە پارامەتری جۆر ڕیسێڤەر لە کاتی کۆمپایلکردن دیاری دەکرێت.
 - `src/sel_state.rs`: ڕوونی بیتی گەیشتنی بێ‌قەرەباڵ و دۆخی ڕوانی هاوبەشی `Select` و `Multiplex`.
 - `src/mux.rs`: `Multiplex`، `Mux` و `DEFAULT_WEIGHT` بۆ بۆشاییکردنی بە‌ئاسۆ و بە‌کۆمبووک.
@@ -54,7 +57,7 @@ ${ ./bench.md }
 - `src/null.rs`: ڕیزی بڵاوکردنەوەی داخستنی بێ‌بافر `NullQueue` و `CloseHandle`.
 - `src/wg.rs`: `WaitGroup`، `InlineWaitGroup` و `WaitGuard`.
 - `src/stream.rs`: یارمەتی سەرکێشەی کاتی و دۆخی ڕوونی-کراوی `AsyncStream`، `AsyncSink` کە دەکرێت دووبارە بەکاربهێنرێت.
-- `src/rt.rs`: `TrimSpare` و هێکی گەڕاندنەوەی بلۆکی بێ‌کاری لەژێر تایبەتمەندی `rt`.
+- `src/rt.rs`：مۆدیوولی نهێنی لەژێر تایبەتمەندی `rt`، `TrimSpare` و پێوەندی گەڕانەوەی بلۆکی بەتاڵ دەیەنێتەوە، تەنها لە ڕێی ڕەگی crate ەوە `TrimSpare` دەخرێتەوە.
 - `src/ui_wake.rs`: پۆرتی بڵاوکردنەوەی UI ی لایەکی یەکبوو لەژێر تایبەتمەندی `rt` `ChanUiGate`، گەڕاندنەوەی `SleepGate` ی [hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs).
 - `examples/basic.rs`: نموونەی تەواوی هەڵبژاردنی ڕێی ڕاوەستین و گۆڕینی ڕاوەستین بۆ نەرەوا.
 - `examples/typed_select.rs`: نموونەی هەڵبژاردنی ڕێی ڕاوەستین بۆ کەناڵی هەمان جۆر `TypedSelect`.
@@ -146,7 +149,9 @@ fn main() {
 - `unbounded_block_fifo()`، `unbounded_async_fifo()`: شێوەی گەل-پێش-گەل-دواتری ڕیزی بەش-دار بێ‌سنوور (`SegFifo`)، بە بەڵێنی ژمارەی تیکێت بۆ هەموو بەرهەم‌هێنەران و دوای جوڵاندنی ئامێر لە نێوان هێڵەکان هەمان ڕیزی وەرگرتن دەمێنێتەوە، بەرهەم‌هێنەری زۆر یەک ژمارەی تیکێت بەکاردەهێنن. `mpmc` و `mpsc` هەردووک پێشکەشی دەکەن.
 - `bounded_local_async(cap)`، `one_local_async()`، `unbounded_local_async()`: کەناڵی هێڵ-هاوبەشی `spsc` و `mpsc`، `LocalTx` و `LocalRx` دەگەڕێنێتەوە.
 - `mpsc` و `mpmc` هەروەها `null_block()`، `null_async()` هەیە: کەناڵی بڵاوکردنەوەی داخستن، `CloseHandle` و وەرگیرەوە دەگەڕێنێتەوە.
-- `build(flavor)` و `new::<F, S, R>()`: ڕەن لە `Flavor` خۆ-ڕێکخراوەوە دروست دەکات.
+- `build(flavor)`، `build_sc(flavor, rx_sc, tx_sc)` و `new::<F, S, R>()`：دروستکردنی کۆتایی لە `Flavor`ی تایبەتەوە؛ `build_sc` پرۆتۆکۆڵی ئاگران لە هەردوو لادا دەستپێکردن دەکات.
+
+دروستکەرەکان ناوی تر بۆ جووتی کۆتایی دەگەڕێنەوە: `BlockPair<F>`، `AsyncPair<F>`، `BlockAsyncPair<F>` و `AsyncBlockPair<F>`؛ `spsc` و `mpsc` هەروەها `LocalPair<F>`ی هەمان خەتیشیان هەیە.
 
 `Seg` ی `mpsc::unbounded_block()`، `mpsc::unbounded_async()` و `mpsc::unbounded_local_async()` ڕیزی بێ‌سنوورە کە بە هێڵی بەرهەم‌هێنەر بەش-دارە: خۆنکردن لەناو هێڵی هەمان بەرهەم‌هێنەردا ڕەسمی-پێش-ڕەسمی-دواترە، لەنێوان بەرهەم‌هێنەری جیاوازدا ڕیزبندی ڕاستنە. بەش-دارکردن بە هێڵە نەک بە ئامێری خۆنکەر، بۆیە دوای گواستنی ئامێرێکی `MTx`، `MAsyncTx` بۆ هێڵێکی تر، پەیامی پێشوو دەبێت دوا کاتێک پەیامی هێڵی نوێ وەرگیرێت. پێویستە دوای جوڵاندنی نێو-هێڵ هەمان ڕیزی ئامێری تکایەیی بمێنێتەوە، ئەو ئامێرە لەسەر هێڵێکی دیاریکراو خۆن بکە یان بە تەواوی ڕیزبەندی خۆن بکە.
 
@@ -158,13 +163,13 @@ fn main() {
 
 ### ڕەندی ڕاوەستین
 
-`Tx`، `MTx` `try_send`، `send`، `send_timeout`، `send_batch` پێشکەش دەکەن؛ `Rx`، `MRx` `try_recv`، `recv`، `recv_timeout`، `recv_batch`، `try_iter`، `iter` پێشکەش دەکەن.
+`Tx`، `MTx` `try_send`، `send`، `send_timeout`، `send_batch` و `send_batch_vec` دەیەنێنەوە؛ `Rx`، `MRx` `try_recv`، `recv`، `recv_timeout`، `recv_batch`، `try_iter` و `iter` دەیەنێنەوە.
 
 هەردوو ڕەن `len`، `cap`، `is_empty`، `is_full`، `is_closed`، `tx_cnt`، `rx_cnt` بۆ پرسیاری دۆخ هەیە، `into_async` بۆ ڕەندی نەرەوا دەگۆڕێت. `downgrade` ی `MTx`، `MRx` `WeakTx`، `WeakRx` دەداتەوە، ئامێری لاواز ژیانی کەناڵ ناکات.
 
 ### ڕەندی نەرەوا
 
-`AsyncTx`، `MAsyncTx`، `AsyncRx`، `MAsyncRx` `try_send`، `send`، `try_recv`، `recv`، `try_send_batch`، `try_recv_batch` و تەنانەت `send_with_timer`، `recv_with_timer` پێشکەش دەکەن. دوای چالاککردنی `rt` هەروەها `send_timeout`، `recv_timeout`، `bind_ui_wake` و `register_reclaim` هەیە.
+`AsyncTx`، `MAsyncTx`، `AsyncRx`، `MAsyncRx` `try_send`، `send`، `try_recv`، `recv`، `try_send_batch`، `try_recv_batch`، هەروەها `send_with_timer` و `recv_with_timer` دەیەنێنەوە. دوای چالاککردنی `rt` هەروەها `send_timeout`، `recv_timeout`، `bind_ui_wake` و `register_reclaim` بەردەستن. `downgrade`ی `MAsyncTx` و `MAsyncRx` دەگەڕێتەوە بۆ `WeakAsyncTx` و `WeakAsyncRx`؛ دڵنێوەری لاواز ژیانی چینەڵ نەدەکاتە درێژ.
 
 `AsyncStream`، `AsyncSink` دۆخی فیوتەری نێو-ڕوونی ڕادەگرێت، بۆ ڕوونی-دووبارەی select لۆپ خۆن و وەرگرتن.
 

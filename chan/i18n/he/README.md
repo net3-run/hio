@@ -27,6 +27,9 @@ ${ ./bench.md }
 | -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
 | בנייה כברירת מחדל | תכונה ריקה | ערוצים, קצוות חוסמים ואסינכרוניים, רימוט, קבוצות המתנה, ערוצים חד-פעמיים והפצת סגירה |
 | `rt` | לא ברירת מחדל | מביא את [hio_exec](https://docs.rs/hio_exec); מוסיף לקצוות האסינכרוניים `send_timeout`, `recv_timeout`, וכן `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` וקרס עירור UI |
+| `spin-stats` | לא ברירת מחדל | מועבר ל-`hio_queue/spin-stats`; הרוטר רשם את מספר ניסיונות בדיקת התא לפי thread; כאשר כבוי כברירת מחדל, עלות הספירה אפס |
+
+מודול `rt` עצמו הוא `pub(crate)` ואינו חשוף החוצה; לאחר הפעלה, נייצא דרך שורש ה-crate רק את `TrimSpare`, ושער ההערתה של ה-UI מונצא דרך מודול `ui_wake` ו-`ChanUiGate`.
 
 קצוות אסינכרוניים אינם תלויים ב-`rt`: `send`, `recv` יוצרים עתידיים ללא אריזה, ו-`send_with_timer`, `recv_with_timer` מקבלים כל עתידי מונה.
 
@@ -44,9 +47,9 @@ ${ ./bench.md }
 - `src/mpmc.rs`: בוני רב-מייצר רב-צורך, וכן כינויי סוג `Ring`, `One`, `Seg`, `Null`.
 - `src/flavor.rs`: הגדרות סוג סטטי – `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi`.
 - `src/shared.rs`: גרעין `ChanShared` המבודד את התור ואת מונה היחוסים הקרודים בשורת מטמון של 128 בתים.
-- `src/wait.rs`: טבלת רישום המתנה `WaitReg`, צומת חסימה `BlockNode`, צומת אסינכרוני המוכל על העתידי, ו-`SingleWait` מוטמע.
+- `src/wait/`: רישום ההמתנה `WaitReg`, צומת חסימת `BlockNode`, צומת אסינכרונית `WaitNode` שאפשר לאגור לתאריך עתידי, ו-`SingleWait` מוטמע.
 - `src/wait_multi.rs`: טבלת רישום רב-מתנאים `MultiWait`.
-- `src/select.rs`: `Select`, `SelectMode`, `SelectToken` ו-`SelectRx`.
+- `src/select/`: `Select`, `SelectMode`, `SelectToken` ו-`SelectRx`, כולל כניסה אסינכרונית וביצוע תאים.
 - `src/typed.rs`: קליפת סוגים `TypedSelect` ו-`TypedToken` – גרסת `Select` המשתמשת בפאראמטר סוג כדי לקבוע את סוג הקולט בשלב הקומפילציה.
 - `src/sel_state.rs`: מפת סיביות הגעה ללא נעילה ומצבי המתנה משותפים ל-`Select` ול-`Multiplex`.
 - `src/mux.rs`: `Multiplex`, `Mux` ו-`DEFAULT_WEIGHT` לריקון שיעורי משקל.
@@ -54,7 +57,7 @@ ${ ./bench.md }
 - `src/null.rs`: תור הפצת סגירה ללא מטמון – `NullQueue` ו-`CloseHandle`.
 - `src/wg.rs`: `WaitGroup`, `InlineWaitGroup` ו-`WaitGuard`.
 - `src/stream.rs`: עזרי תחרות מונה ומצבי סריקה חוזרים של `AsyncStream` ו-`AsyncSink`.
-- `src/rt.rs`: `TrimSpare` וגרביית איסוף בלוקים פנויים תחת תכונת `rt`.
+- `src/rt.rs`: מודול פרטי תחת התכונה `rt`, מספק את `TrimSpare` וקוורטייה לאיסוף בלוקים פנויים; מונצא דרך שורש ה-crate רק את `TrimSpare`.
 - `src/ui_wake.rs`: קרס עירור UI בגדר בודד תחת תכונת `rt` – `ChanUiGate`, משחזר את `SleepGate` מ-[hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs).
 - `examples/basic.rs`: הדגמה מלאה של רימוט חוסם והמרה מחוסם לאסינכרוני.
 - `examples/typed_select.rs`: הדגמת רימוט חוסם בערוצים בעלי סוג זהה – `TypedSelect`.
@@ -146,7 +149,9 @@ fn main() {
 - `unbounded_block_fifo()`, `unbounded_async_fifo()`: סעיף FIFO גלובלי של תור חתול ללא גבול (`SegFifo`); סדר קליטה מובטח לכל המייצרים וליחידות הקצה גם לאחר העברה בין חוטים, במחיר שורת תדריגה משותפת לכל המייצרים. זמין גם ב-`mpmc` וגם ב-`mpsc`.
 - `bounded_local_async(cap)`, `one_local_async()`, `unbounded_local_async()`: ערוצי אותו חוט של `spsc` ו-`mpsc`, מחזירים `LocalTx` ו-`LocalRx`.
 - `mpsc` ו-`mpmc` מציעים גם `null_block()`, `null_async()`: ערוצי הפצת סגירה, מחזירים `CloseHandle` וקצה קליטה.
-- `build(flavor)` ו-`new::<F, S, R>()`: בניית קצוות מ-`Flavor` מותאם.
+- `build(flavor)`, `build_sc(flavor, rx_sc, tx_sc)` ו-`new::<F, S, R>()`: בניית אנדפוינטים מ-`Flavor` מותאם אישית; `build_sc` מטיל את פרוטוקול ההערתה על שני הצדדים.
+
+פונקציות הבנייה מחזירות כינוי זוג אנדפוינטים: `BlockPair<F>`, `AsyncPair<F>`, `BlockAsyncPair<F>` ו-`AsyncBlockPair<F>`; ל-`spsc` ו-`mpsc` יש גם `LocalPair<F>` לאותו thread.
 
 `Seg` ב-`mpsc::unbounded_block()`, `mpsc::unbounded_async()` ו-`mpsc::unbounded_local_async()` הוא תור ללא גבול מחולק לפי חוט המייצר: שליחות באותו חוט מייצר הן FIFO קפדניות, אך בין מייצרים שונים אין הבטחת סדר. ההפרדה מבוססת על חוט ועל יחידת קצה, ולכן העברת יחידת `MTx` או `MAsyncTx` לחוט אחר עלולה לגרום להודעות שקדמו באותה יחידה להיתקבל לאחר הודעות שנשלחו מהחוט החדש. כדי לשמור על סדר יחידה אחת גם לאחר העברה בין חוטים, יש לקבע את היחידה בחוט אחד, או לסנכרן ידנית את השליחה.
 
@@ -158,13 +163,13 @@ fn main() {
 
 ### קצוות חוסמים
 
-`Tx`, `MTx` מציעים `try_send`, `send`, `send_timeout`, `send_batch`; `Rx`, `MRx` מציעים `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter`.
+`Tx` ו-`MTx` מספקות `try_send`, `send`, `send_timeout`, `send_batch` ו-`send_batch_vec`; `Rx` ו-`MRx` מספקות `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter`.
 
 לשני הקצוות יש `len`, `cap`, `is_empty`, `is_full`, `is_closed`, `tx_cnt`, `rx_cnt` לבדיקת סטטוס, ו-`into_async` להמרה לקצוות אסינכרוניים. `downgrade` של `MTx` או `MRx` יוצר `WeakTx` או `WeakRx`; יחידות חלשות אינן מאריכות את חיי הערוץ.
 
 ### קצוות אסינכרוניים
 
-`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` מציעים `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, וכן `send_with_timer`, `recv_with_timer`. לאחר הפעלת `rt` מצטרפים `send_timeout`, `recv_timeout`, `bind_ui_wake` ו-`register_reclaim`.
+`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` מספקות `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, וכן `send_with_timer`, `recv_with_timer`. לאחר הפעלת `rt` נוספות `send_timeout`, `recv_timeout`, `bind_ui_wake` ו-`register_reclaim`. `downgrade` ב-`MAsyncTx` ו-`MAsyncRx` מחזיר `WeakAsyncTx` ו-`WeakAsyncRx`; יד חלשה לא מאריכה את אורך החיים של הערוץ.
 
 `AsyncStream`, `AsyncSink` שומרים על מצב העתידי בין סריקות, לאימון סריקת שליחה-קליטה חוזרת במעגל select.
 

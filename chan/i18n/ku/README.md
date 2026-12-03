@@ -27,6 +27,9 @@ ${ ./bench.md }
 | -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
 | Avakirina bingehîn | Perçeyê vala | Kanala, xalên astengkirin û asînkron, hilbijartina rêyê, koma çavdêriyê, kanala yekcarî û peyama girtinê                                                          |
 | `rt`     | Ne-bêyên | [hio_exec](https://docs.rs/hio_exec) tê têkildar kirin; ji bo xalên asînkronê `send_timeout` û `recv_timeout` zêde dike, û `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` û perçeyê pîvandina UI |
+| `spin-stats` | ne-asayî | `hio_queue/spin-stats` pêşve dibêje; router li gorî threadan hejmara lêkolîna slotan tomar dike; dema ji asayî ve girtî be, bihayê hejmartinê sifir e |
+
+Modûla `rt` bi xwe `pub(crate)` ye, bi derveyî ve nayê nîşandan; pişta çalakirin, tenê `TrimSpare` bi rêya kokê crate tê berdan; girtina jiyanbûna UI bi rêya modûla `ui_wake` û `ChanUiGate` tê berdan.
 
 Xalên asînkronê ne girêdayî `rt` in: `send` û `recv` dembên bê-qutiyê çêdikin; `send_with_timer` û `recv_with_timer` her cureyê dembê dem-pîvandinê qebûl dikin.
 
@@ -44,9 +47,9 @@ Xalên asînkronê ne girêdayî `rt` in: `send` û `recv` dembên bê-qutiyê �
 - `src/mpmc.rs`: Avakêrên hilberîner-pir û vexwerîner-pir, û navê cudakirinê yên `Ring`, `One`, `Seg`, `Null`.
 - `src/flavor.rs`: Pênaseya cûreyên statîk ên `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi`.
 - `src/shared.rs`: Navoka `ChanShared`, bi rêza cache ya 128 byte rêzê ji hejmartina referansê ya sar veqetandî dike.
-- `src/wait.rs`: Tabloya qeydkirina çavdêriyê `WaitReg`, xala astengkirinê `BlockNode`, xala asînkron a ku dikare li nav dembê sabît bibe û `SingleWait` a navxweş.
+- `src/wait/`: Qeyda bawerkirina `WaitReg`, noda blokirî `BlockNode`, noda asînkron a ku di pêşerojê de tê sabitkirin `WaitNode` û `SingleWait` yê nav-xuyayî.
 - `src/wait_multi.rs`: Tabloya qeydkirina çavdêr-ên piraniyê `MultiWait`.
-- `src/select.rs`: `Select`, `SelectMode`, `SelectToken` û `SelectRx`.
+- `src/select/`: `Select`, `SelectMode`, `SelectToken` û `SelectRx`, bi vebûna asînkron û çareseriya slotan.
 - `src/typed.rs`: Qalikî cure-yekserê `TypedSelect` û `TypedToken` ji `Select`; bi parametreya cure di dema komîlê de aliyê wergir sabît dike.
 - `src/sel_state.rs`: Nexşeya bitê ya dîtinê ya bê-qûfiyê û rewşa çavdêriyê ya ku `Select` û `Multiplex` bi hev re bikar tînin.
 - `src/mux.rs`: `Multiplex`, `Mux` û `DEFAULT_WEIGHT` yên valakirina mezin a bi giraniyê.
@@ -54,7 +57,7 @@ Xalên asînkronê ne girêdayî `rt` in: `send` û `recv` dembên bê-qutiyê �
 - `src/null.rs`: Rêza peyama girtinê ya bê-mezûn `NullQueue` û `CloseHandle`.
 - `src/wg.rs`: `WaitGroup`, `InlineWaitGroup` û `WaitGuard`.
 - `src/stream.rs`: Alîkariya rêsişandina dem-pîvandinê û rewşa baskirina `AsyncStream`, `AsyncSink` yên ku dikarin dîsa bên bikaranîn.
-- `src/rt.rs`: `TrimSpare` û qapika veguherandina blokên valakirî li binê perçeya `rt`.
+- `src/rt.rs`: Modûla veşartî li binê taybetmendiya `rt`, `TrimSpare` û kîla veguherandina blokên vala peyda dike, tenê `TrimSpare` bi rêya kokê crate tê berdan.
 - `src/ui_wake.rs`: Perçeyê pîvandina UI yê aliyekî yek-lêrê li binê perçeya `rt`, `ChanUiGate`, ku `SleepGate` ya [hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs) dîsa bikar tîne.
 - `examples/basic.rs`: Dîmendeka temam a hilbijartina rêya astengkirinê û veguherandina astengkirinê bo asînkron.
 - `examples/typed_select.rs`: Dîmendeka hilbijartina rêyê ya astengkirinê ji bo `TypedSelect` a kanalên wekhev-cure.
@@ -146,7 +149,9 @@ Dîmendek du rêheke derdixe: `blocking select received: ["alpha", "beta"]` (ord
 - `unbounded_block_fifo()`, `unbounded_async_fifo()`: Guherîna giştî ya pêş-û-pêş (FIFO) a rêza bejkirî ya bê-sînor (`SegFifo`), bi jimareya tilkeyê garantî dike ku li ser hemû hilberîner û piştî ku ayn nav-xêzî hatibin veguherandin hîn jî rêza wergirtinê ye; bihayê wê ew e ku hilberînerên piraniyê heman rêza tilkeyê parve dikin. `mpmc` û `mpsc` her du pêşkêş dikin.
 - `bounded_local_async(cap)`, `one_local_async()`, `unbounded_local_async()`: Kanalên heman-xêzî yên `spsc` û `mpsc`, `LocalTx` û `LocalRx` vedigerînin.
 - `mpsc` û `mpmc` her wiha `null_block()`, `null_async()` hene: Kanala peyama girtinê, `CloseHandle` û xala wergirtinê vedigerîne.
-- `build(flavor)` û `new::<F, S, R>()`: Ji `Flavor`ê xwezayî xalan ava dike.
+- `build(flavor)`, `build_sc(flavor, rx_sc, tx_sc)` û `new::<F, S, R>()`: Xalên dawî ji `Flavor` a bi-xwe-veçûkirî ve ava dike; `build_sc` protokola jiyanbûna her du aliyan dayînê dike.
+
+Constraktor navguyandina cûpên xalên dawî vedigerîne: `BlockPair<F>`, `AsyncPair<F>`, `BlockAsyncPair<F>` û `AsyncBlockPair<F>`; `spsc` û `mpsc` herwiha `LocalPair<F>` yê heman threadê jî hene.
 
 `Seg` a `mpsc::unbounded_block()`, `mpsc::unbounded_async()` û `mpsc::unbounded_local_async()` rêza bê-sînor e ku li gorî xêzên hilberîner bej tê: şandin di nav xêza hilberînerê wekhev de qet pêş-û-pêş e; di navbera hilberînerên cuda de garantîya rêzê tune ye. Bejkirin li gorî xêzê ye ne li gorî aynê şandinê; ji ber vê, dema aynek `MTx` an `MAsyncTx` veguherin xêzeke din, peyamên berê yên wî aynê dikarin dûrê peyamên xêza nû hatine şandin werгirin. Heke hewce ye ku piştî veguherandina nav-xêzî rêza aynê yekane bimîne, bixwaze ku ayn li ser xêzekê sabît şandin bike, an bixwe şandina hemseng bike.
 
@@ -158,13 +163,13 @@ Dema rêza giştî hewce be, veguherî `mpsc::unbounded_block_fifo()` an `mpsc::
 
 ### Xalên astengkirinê
 
-`Tx` û `MTx` `try_send`, `send`, `send_timeout`, `send_batch` pêşkêş dikin; `Rx` û `MRx` `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter` pêşkêş dikin.
+`Tx` û `MTx` `try_send`, `send`, `send_timeout`, `send_batch` û `send_batch_vec` peyda dikin; `Rx` û `MRx` jî `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter` peyda dikin.
 
 Her du ali `len`, `cap`, `is_empty`, `is_full`, `is_closed`, `tx_cnt`, `rx_cnt` ji bo pirsina rewşê hene; `into_async` vediguherîne xala asînkron. `downgrade` ya `MTx` û `MRx` `WeakTx` û `WeakRx` didizênin; aynên lawaz jiyanê kanalê nadin dirêjkirin.
 
 ### Xalên asînkron
 
-`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch` pêşkêş dikin, û her wiha `send_with_timer`, `recv_with_timer`. Piştî çalakkirina `rt`, her wiha `send_timeout`, `recv_timeout`, `bind_ui_wake` û `register_reclaim` hene.
+`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, wekû jî `send_with_timer` û `recv_with_timer` peyda dikin. Pişta çalakkirina `rt`, herwiha `send_timeout`, `recv_timeout`, `bind_ui_wake` û `register_reclaim` jî hene. `downgrade` ya `MAsyncTx` û `MAsyncRx` dibe `WeakAsyncTx` û `WeakAsyncRx`; stûhêlaw jiyanê kanalê dirêj nake.
 
 `AsyncStream` û `AsyncSink` rewşa dembê ya nav-pollean diparêzin, ji bo baskirina dubare ya selectê di şandin û wergirtinê de.
 

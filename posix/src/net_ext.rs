@@ -19,15 +19,6 @@ use hio_trait::{
 };
 #[cfg(target_os = "macos")]
 use libc::TCP_KEEPALIVE as TCP_IDLE_OPT;
-#[cfg(any(
-  target_os = "linux",
-  target_os = "android",
-  target_os = "freebsd",
-  target_os = "macos",
-  target_os = "ios",
-  target_os = "netbsd"
-))]
-use libc::TCP_KEEPCNT;
 #[cfg(not(target_os = "macos"))]
 use libc::TCP_KEEPIDLE as TCP_IDLE_OPT;
 use libc::{
@@ -66,61 +57,66 @@ fn opt_overflow() -> IoError {
   invalid_input(TXT_OPT_RANGE)
 }
 
-/// Reads `TCP_KEEPCNT` on targets that define it.
-#[cfg(any(
-  target_os = "linux",
-  target_os = "android",
-  target_os = "freebsd",
-  target_os = "macos",
-  target_os = "ios",
-  target_os = "netbsd"
-))]
-fn get_keepcnt(fd: RawFd) -> IoResult<Option<u32>> {
-  match get_sock_opt_int(fd, IPPROTO_TCP, TCP_KEEPCNT) {
-    Ok(v) if v > 0 => Ok(Some(v as u32)),
-    Ok(_) => Ok(None),
-    Err(err) if opt_unsupported(&err) => Ok(None),
-    Err(err) => Err(err),
+/// `TCP_KEEPCNT` socket option helpers converged behind one platform switch.
+mod keepcnt {
+  use std::os::fd::RawFd;
+
+  use hio_trait::IoResult;
+  use libc::c_int;
+
+  #[cfg(any(
+    target_os = "linux",
+    target_os = "android",
+    target_os = "freebsd",
+    target_os = "macos",
+    target_os = "ios",
+    target_os = "netbsd"
+  ))]
+  mod imp {
+    use libc::{IPPROTO_TCP, TCP_KEEPCNT};
+
+    use super::*;
+    use crate::net_ext::{get_sock_opt_int, opt_unsupported, set_sock_opt_int};
+
+    /// Reads `TCP_KEEPCNT` on targets that define it.
+    pub(in crate::net_ext) fn get(fd: RawFd) -> IoResult<Option<u32>> {
+      match get_sock_opt_int(fd, IPPROTO_TCP, TCP_KEEPCNT) {
+        Ok(v) if v > 0 => Ok(Some(v as u32)),
+        Ok(_) => Ok(None),
+        Err(err) if opt_unsupported(&err) => Ok(None),
+        Err(err) => Err(err),
+      }
+    }
+
+    /// Validates and applies `TCP_KEEPCNT` when requested on supported targets.
+    pub(in crate::net_ext) fn set(fd: RawFd, cnt: c_int) -> IoResult<()> {
+      set_sock_opt_int(fd, IPPROTO_TCP, TCP_KEEPCNT, cnt)
+    }
   }
-}
 
-/// Returns `None` on targets without `TCP_KEEPCNT`.
-#[cfg(not(any(
-  target_os = "linux",
-  target_os = "android",
-  target_os = "freebsd",
-  target_os = "macos",
-  target_os = "ios",
-  target_os = "netbsd"
-)))]
-fn get_keepcnt(_fd: RawFd) -> IoResult<Option<u32>> {
-  Ok(None)
-}
+  #[cfg(not(any(
+    target_os = "linux",
+    target_os = "android",
+    target_os = "freebsd",
+    target_os = "macos",
+    target_os = "ios",
+    target_os = "netbsd"
+  )))]
+  mod imp {
+    use super::*;
 
-/// Validates and applies `TCP_KEEPCNT` when requested on supported targets.
-#[cfg(any(
-  target_os = "linux",
-  target_os = "android",
-  target_os = "freebsd",
-  target_os = "macos",
-  target_os = "ios",
-  target_os = "netbsd"
-))]
-fn set_keepcnt(fd: RawFd, cnt: c_int) -> IoResult<()> {
-  set_sock_opt_int(fd, IPPROTO_TCP, TCP_KEEPCNT, cnt)
-}
+    /// Returns `None` on targets without `TCP_KEEPCNT`.
+    pub(in crate::net_ext) fn get(_fd: RawFd) -> IoResult<Option<u32>> {
+      Ok(None)
+    }
 
-/// Ignores `TCP_KEEPCNT` on targets whose kernel does not define it.
-#[cfg(not(any(
-  target_os = "linux",
-  target_os = "android",
-  target_os = "freebsd",
-  target_os = "macos",
-  target_os = "ios",
-  target_os = "netbsd"
-)))]
-fn set_keepcnt(_fd: RawFd, _cnt: c_int) -> IoResult<()> {
-  Ok(())
+    /// Ignores `TCP_KEEPCNT` on targets whose kernel does not define it.
+    pub(in crate::net_ext) fn set(_fd: RawFd, _cnt: c_int) -> IoResult<()> {
+      Ok(())
+    }
+  }
+
+  pub(super) use imp::{get, set};
 }
 
 /// Reads the keep-alive schedule of `fd`.
@@ -139,7 +135,7 @@ pub fn sock_keepalive(fd: RawFd) -> IoResult<SockKeepAlive> {
     Err(err) if opt_unsupported(&err) => 0,
     Err(err) => return Err(err),
   };
-  let probe_cnt = get_keepcnt(fd)?;
+  let probe_cnt = keepcnt::get(fd)?;
   Ok(SockKeepAlive {
     enabled,
     idle_sec,
@@ -166,7 +162,7 @@ pub fn set_keepalive(fd: RawFd, cfg: SockKeepAlive) -> IoResult<()> {
     set_sock_opt_int(fd, IPPROTO_TCP, TCP_KEEPINTVL, interval)?;
   }
   if let Some(cnt) = probe_cnt {
-    set_keepcnt(fd, cnt)?;
+    keepcnt::set(fd, cnt)?;
   }
   Ok(())
 }

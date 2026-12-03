@@ -27,6 +27,9 @@ ${ ./bench.md }
 | -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
 | デフォルトビルド | 空フィーチャー | チャネル、ブロッキング・非同期端点、ルーティング、ウェイトグループ、ワンショットチャネル、クローズブロードキャスト                                                          |
 | `rt`     | デフォルト無 | [hio_exec](https://docs.rs/hio_exec) を導入。非同期端点に `send_timeout`、`recv_timeout`、および `select_timeout_async`、`recv_timeout_async`、`bind_ui_wake`、`register_reclaim`、`TrimSpare`、UI ウェイクゲートを追加 |
+| `spin-stats` | デフォルト外 | `hio_queue/spin-stats` を転送、ルーターがスレッドごとにスロットのプローブ回数を記録；デフォルトで無効時はカウントコストゼロ |
+
+`rt` モジュール自体は `pub(crate)` であり、対外に公開しない；有効化後は crate ルート経由で `TrimSpare` のみをエクスポート、UI ウェークゲートは `ui_wake` モジュールと `ChanUiGate` 経由でエクスポート。
 
 非同期端点は `rt` に依存しない：`send`、`recv` はゼロボックス future を生成し、`send_with_timer`、`recv_with_timer` は任意のタイミング future を受ける。
 
@@ -44,9 +47,9 @@ ${ ./bench.md }
 - `src/mpmc.rs`：複数生産者・複数消費者コンストラクタ、および `Ring`、`One`、`Seg`、`Null` の種別エイリアス。
 - `src/flavor.rs`：`Flavor`、`FlavorMp`、`FlavorMc`、`FlavorSelect`、`Single`、`Multi` の静的種別定義。
 - `src/shared.rs`：`ChanShared` カーネル。128 バイトキャッシュラインでキューとコールド参照カウントを分離。
-- `src/wait.rs`：待機レジストリ `WaitReg`、ブロッキングノード `BlockNode`、フューチャーに固定可能な非同期ノード、インライン `SingleWait`。
+- `src/wait/`：待機レジストリ `WaitReg`、ブロックノード `BlockNode`、将来に固定可能な非同期ノード `WaitNode` とインライン `SingleWait`。
 - `src/wait_multi.rs`：複数待機者レジストリ `MultiWait`。
-- `src/select.rs`：`Select`、`SelectMode`、`SelectToken` と `SelectRx`。
+- `src/select/`：`Select`、`SelectMode`、`SelectToken` と `SelectRx`、非同期エントリポイントとスロット実装を含む。
 - `src/typed.rs`：`Select` の同型タイプラッパー `TypedSelect` と `TypedToken`。型パラメータでコンパイル時に受信側を固定する。
 - `src/sel_state.rs`：`Select` と `Multiplex` が共用するロックフリー到達ビットマップと待機状態。
 - `src/mux.rs`：重み付きバッチ排空の `Multiplex`、`Mux` と `DEFAULT_WEIGHT`。
@@ -54,7 +57,7 @@ ${ ./bench.md }
 - `src/null.rs`：ゼロバッファクローズブロードキャストキュー `NullQueue` と `CloseHandle`。
 - `src/wg.rs`：`WaitGroup`、`InlineWaitGroup` と `WaitGuard`。
 - `src/stream.rs`：タイミングレースの補助機能と再利用可能な `AsyncStream`、`AsyncSink` のポーリング状態。
-- `src/rt.rs`：`rt` フィーチャー下の `TrimSpare` と空きブロック回収フック。
+- `src/rt.rs`：`rt` フィーチャー下のプライベートモジュール、`TrimSpare` と空きブロック回収フックを提供、crate ルート経由で `TrimSpare` のみをエクスポート。
 - `src/ui_wake.rs`：`rt` フィーチャー下の片側エッジ UI ウェイクゲート `ChanUiGate`。[hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs) の `SleepGate` を再利用。
 - `examples/basic.rs`：ブロッキングルーティングとブロッキング→非同期変換の完全デモ。
 - `examples/typed_select.rs`：同型チャネル `TypedSelect` のブロッキングルーティングデモ。
@@ -146,7 +149,9 @@ fn main() {
 - `unbounded_block_fifo()`、`unbounded_async_fifo()`：無界セグメントキューのグローバル FIFO 変種（`SegFifo`）。チケット番号で全生産者およびハンドルのスレッド間移動後も受信順序を保証し、コストは複数生産者が 1 つのチケットキャッシュラインを共有すること。`mpmc` と `mpsc` 双方が提供する。
 - `bounded_local_async(cap)`、`one_local_async()`、`unbounded_local_async()`：`spsc` と `mpsc` の同一スレッドチャネル。`LocalTx` と `LocalRx` を返す。
 - `mpsc` と `mpmc` に `null_block()`、`null_async()` があり：クローズブロードキャストチャネル。`CloseHandle` と受信端を返す。
-- `build(flavor)` と `new::<F, S, R>()`：カスタム `Flavor` から端点を構築。
+- `build(flavor)`、`build_sc(flavor, rx_sc, tx_sc)` と `new::<F, S, R>()`：カスタム `Flavor` からエンドポイントを構築；`build_sc` は両端のウェークプロトコルを強制する。
+
+コンストラクタはエンドポイント対の別名を返す：`BlockPair<F>`、`AsyncPair<F>`、`BlockAsyncPair<F>` と `AsyncBlockPair<F>`；`spsc` と `mpsc` は同一スレッドの `LocalPair<F>` を別途提供する。
 
 `mpsc::unbounded_block()`、`mpsc::unbounded_async()` と `mpsc::unbounded_local_async()` の `Seg` は生産者スレッドごとにレーンを分ける無界キュー：同一生産者スレッド内では送信が厳密に FIFO、異なる生産者の間には順序保証がない。レーン分けはスレッド単位で送信ハンドル単位ではないため、`MTx` や `MAsyncTx` ハンドルを別のスレッドに移動すると、そのハンドルが以前に送信したメッセージが新スレッドからのメッセージより遅れて受信される可能性がある。スレッド間移動後も単一ハンドルの順序を保つ必要がある場合は、そのハンドルを 1 つのスレッドに固定して送信するか、自身で送信を同期化する。
 
@@ -158,13 +163,13 @@ fn main() {
 
 ### ブロッキング端点
 
-`Tx`、`MTx` は `try_send`、`send`、`send_timeout`、`send_batch` を提供。`Rx`、`MRx` は `try_recv`、`recv`、`recv_timeout`、`recv_batch`、`try_iter`、`iter` を提供。
+`Tx`、`MTx` は `try_send`、`send`、`send_timeout`、`send_batch` と `send_batch_vec` を提供；`Rx`、`MRx` は `try_recv`、`recv`、`recv_timeout`、`recv_batch`、`try_iter`、`iter` を提供。
 
 両端とも `len`、`cap`、`is_empty`、`is_full`、`is_closed`、`tx_cnt`、`rx_cnt` の状態照会があり、`into_async` で非同期端点へ変換。`MTx`、`MRx` の `downgrade` で `WeakTx`、`WeakRx` を取得し、弱ハンドルはチャネルのライフタイムを延ばさない。
 
 ### 非同期端点
 
-`AsyncTx`、`MAsyncTx`、`AsyncRx`、`MAsyncRx` は `try_send`、`send`、`try_recv`、`recv`、`try_send_batch`、`try_recv_batch`、および `send_with_timer`、`recv_with_timer` を提供。`rt` を有効にすると `send_timeout`、`recv_timeout`、`bind_ui_wake`、`register_reclaim` が追加。
+`AsyncTx`、`MAsyncTx`、`AsyncRx`、`MAsyncRx` は `try_send`、`send`、`try_recv`、`recv`、`try_send_batch`、`try_recv_batch`、および `send_with_timer`、`recv_with_timer` を提供。`rt` を有効化すると `send_timeout`、`recv_timeout`、`bind_ui_wake` と `register_reclaim` が追加される。`MAsyncTx`、`MAsyncRx` の `downgrade` で `WeakAsyncTx`、`WeakAsyncRx` を取得し、弱ハンドルはチャネルの生存期間を延長しない。
 
 `AsyncStream`、`AsyncSink` がポーリング間の future 状態を保持し、select ループでの繰り返しポーリング送受信に供する。
 

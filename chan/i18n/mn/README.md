@@ -27,6 +27,9 @@ ${ ./bench.md }
 | -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
 | Default build | Холбоогүй feature | Канал, blocking болон async endpoint, routing, wait group, oneshot канал болон close broadcast                                                          |
 | `rt`     | Default биш | [hio_exec](https://docs.rs/hio_exec) нийлбэрлэх; async endpoint-д `send_timeout`, `recv_timeout`, мөн `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` болон UI wake gate нэмэх |
+| `spin-stats` | Түгжмэл биш | `hio_queue/spin-stats`-г шилгээнэ, роутер нь хулгис тус бүрээр слот илрүүлэлтийн тоог бүртгэнэ; түгжмэлээр унтарсан үед тоолох өртөг тэг |
+
+`rt` модуль нь өөрөө `pub(crate)` бөгөөд гадагш ил гаргахгүй; идэвхжүүлэхэд crate-ийн суургаас зөвхөн `TrimSpare`-г экспортлоно, UI босголтын хаалга нь `ui_wake` модуль ба `ChanUiGate`-ээр экспортлогдоно.
 
 Async endpoint нь `rt`-д хамааралгүй: `send`, `recv` нь zero-boxing future үүсгэх, `send_with_timer`, `recv_with_timer` нь arbitrary timer future хүлээж авна.
 
@@ -44,9 +47,9 @@ Async endpoint нь `rt`-д хамааралгүй: `send`, `recv` нь zero-box
 - `src/mpmc.rs`: MPMC constructor, мөн `Ring`, `One`, `Seg`, `Null` төрлийн alias.
 - `src/flavor.rs`: `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi` статик төрлийн definition.
 - `src/shared.rs`: `ChanShared` цөм, 128 byte cache line-ээр queue болон cold ref count-ийг тусдаа тусгаарлах.
-- `src/wait.rs`: Wait registry `WaitReg`, blocking node `BlockNode`, future-д fixed болгох async node болон inline `SingleWait`.
+- `src/wait/`: хүлээлтийн бүртгэл `WaitReg`, блок болгогч нөөт `BlockNode`, ирээдүйд тогтмол болгох боломжтой async нөөт `WaitNode` болон инлайн `SingleWait`.
 - `src/wait_multi.rs`: Multi-waiter registry `MultiWait`.
-- `src/select.rs`: `Select`, `SelectMode`, `SelectToken` болон `SelectRx`.
+- `src/select/`: `Select`, `SelectMode`, `SelectToken`, `SelectRx` — async нүүр ба слотын хийлтийг агуулсан.
 - `src/typed.rs`: `Select`-ийн ижил төрлийн төрлийн хавцал (shell) `TypedSelect` ба `TypedToken`, төрлийн параметрээр компилацийн үед хүлээн авагчийг тогтооно.
 - `src/sel_state.rs`: `Select` болон `Multiplex`-д хуваалагдсан lock-free arrival bitmap болон wait state.
 - `src/mux.rs`: Weighted batch drain `Multiplex`, `Mux` болон `DEFAULT_WEIGHT`.
@@ -54,7 +57,7 @@ Async endpoint нь `rt`-д хамааралгүй: `send`, `recv` нь zero-box
 - `src/null.rs`: Zero-buffer close broadcast queue `NullQueue` болон `CloseHandle`.
 - `src/wg.rs`: `WaitGroup`, `InlineWaitGroup` болон `WaitGuard`.
 - `src/stream.rs`: Timer race helper болон дахин ашиглах `AsyncStream`, `AsyncSink` poll state.
-- `src/rt.rs`: `rt` feature-ийн доор `TrimSpare` болон idle block reclaim hook.
+- `src/rt.rs`: `rt` онцлог дорх хувийн модуль, `TrimSpare` ба хоосон блок буцаалтын хөрхөөлийг өгнө, crate-ийн суургаас зөвхөн `TrimSpare`-г экспортлно.
 - `src/ui_wake.rs`: `rt` feature-ийн доор single-edge UI wake gate `ChanUiGate`, [hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs)-ийн `SleepGate`-ийг дахин ашиглах.
 - `examples/basic.rs`: Blocking routing болон blocking-ээс async шилжих бүтэн demo.
 - `examples/typed_select.rs`: Нэг төрлийн каналын `TypedSelect` blocking routing demo.
@@ -146,7 +149,9 @@ Demo нь хоёр мөр хандалгана: `blocking select received: ["alp
 - `unbounded_block_fifo()`, `unbounded_async_fifo()`: Unbounded segmented queue-ийн global FIFO variant (`SegFifo`), ticket number-аар бүх producer-үүдийн хооронд болон handle thread шилжүүлсний дараа ч receiver order-ыг хангах, төлбөр нь multi-producer нэг ticket line-ийг хуваалдаг. `mpmc` болон `mpsc` нь хоёул дэмждэг.
 - `bounded_local_async(cap)`, `one_local_async()`, `unbounded_local_async()`: `spsc` болон `mpsc`-ийн same-thread channel, `LocalTx` болон `LocalRx` буцаах.
 - `mpsc` болон `mpmc` нь өөр `null_block()`, `null_async()`: Close broadcast channel, `CloseHandle` болон receiver буцаах.
-- `build(flavor)` болон `new::<F, S, R>()`: Custom `Flavor`-аас endpoint үүсгэх.
+- `build(flavor)`, `build_sc(flavor, rx_sc, tx_sc)` болон `new::<F, S, R>()`: хувийн `Flavor`-аас төгсгөлийг бүрдүүлнэ; `build_sc` нь хоёр талын босголтын протоколыг хүчтэй шаардана.
+
+Үүсгэгчид нь төгсгөлийн хосын элбүүд: `BlockPair<F>`, `AsyncPair<F>`, `BlockAsyncPair<F>`, `AsyncBlockPair<F>`; `spsc` ба `mpsc`-д нэг хулгисын `LocalPair<F>`-ийн нэмэлтээр.
 
 `mpsc::unbounded_block()`, `mpsc::unbounded_async()` болон `mpsc::unbounded_local_async()`-ийн `Seg` нь producer thread-ээр хуваагдсан unbounded queue: Нэг producer thread доторх илгээлт нь нарийвчилсан FIFO, өөр өөр producer-үүдийн хооронд order guarantee хийхгүй. Хуваах үндэслэл нь thread буюу send handle биш, иймд нэг `MTx`, `MAsyncTx` handle-ийг өөр thread-д шилжүүлэхэд тухайн handle-ийн өмнөх messages нь шинэ thread-ийн message-үүдээс хоцрох боломжтой. Thread шилжүүлсний дараа ч single-handle order хэвээр байлгах хэрэгтэй бол тухайн handle-ийг нэг thread дээр бэхлэн илгээх эсвэл өөрөө synchronization хийх.
 
@@ -158,13 +163,13 @@ Global order шаардлага байвал `mpsc::unbounded_block_fifo()` эс
 
 ### Blocking endpoint
 
-`Tx`, `MTx` нь `try_send`, `send`, `send_timeout`, `send_batch` хангадаг; `Rx`, `MRx` нь `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter` хангадаг.
+`Tx`, `MTx` нь `try_send`, `send`, `send_timeout`, `send_batch`, `send_batch_vec` өгнө; `Rx`, `MRx` нь `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter` өгнө.
 
 Хоёр талд л `len`, `cap`, `is_empty`, `is_full`, `is_closed`, `tx_cnt`, `rx_cnt` status query, `into_async`-аар async endpoint-д шилжих. `MTx`, `MRx`-ийн `downgrade`-аар `WeakTx`, `WeakRx` авах, weak handle нь channel-ийн lifetime-ийг уртасгахгүй.
 
 ### Async endpoint
 
-`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` нь `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, мөн `send_with_timer`, `recv_with_timer` хангадаг. `rt` идэвхжүүлбэл өөр `send_timeout`, `recv_timeout`, `bind_ui_wake` болон `register_reclaim` нэмэгдэнэ.
+`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` нь `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, мөн `send_with_timer`, `recv_with_timer` өгнө. `rt` идэвхжүүлэхэд `send_timeout`, `recv_timeout`, `bind_ui_wake`, `register_reclaim` нэмэгдэнэ. `MAsyncTx`, `MAsyncRx`-ийн `downgrade`-ээр `WeakAsyncTx`, `WeakAsyncRx` гардаг, сул тулгаа нь сувгийн амьдралыг уртасгахгүй.
 
 `AsyncStream`, `AsyncSink` нь cross-poll future state-ийг хадгалах, select loop-д дахин илгээлт-авалт poll хийхэд зориулагдсан.
 

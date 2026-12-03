@@ -8,7 +8,7 @@
 use hio_trait::{assert_align, assert_size};
 
 /// Workspace member directories fixed by the scaffold, in layer order.
-const MEMBER_LI: [&str; 31] = [
+const MEMBER_LI: [&str; 32] = [
   "trait",
   "slab",
   "buf",
@@ -31,6 +31,7 @@ const MEMBER_LI: [&str; 31] = [
   "signal",
   "net",
   "tcp",
+  "idle",
   "udp",
   "uds",
   "fs",
@@ -71,14 +72,13 @@ const TLS_FORWARD_LI: [&str; 4] = [
 ];
 /// Items the `tls` feature must not activate.
 const TLS_FORBID_LI: [&str; 4] = ["dep:hio_req", "dep:hio_tcp", "dep:hio_net", "hio_linux/tcp"];
-/// Weak forwards required on `idle-poll` so it never activates optional layers.
-const IDLE_POLL_FORWARD_LI: [&str; 3] = [
-  "hio_bare?/idle-poll",
-  "hio_tcp?/idle-poll",
-  "hio_tls?/idle-poll",
+/// Lower backend manifests that must never carry `idle-poll` feature gates.
+const NO_IDLE_POLL_MANIFEST_LI: [(&str, &str); 4] = [
+  ("hio_linux", MANIFEST_LINUX),
+  ("hio_uring", MANIFEST_URING),
+  ("hio_linux_sys", MANIFEST_LINUX_SYS),
+  ("hio_tls", MANIFEST_TLS),
 ];
-/// Strong dependencies that `idle-poll` must not pull into the build graph.
-const IDLE_POLL_FORBID_LI: [&str; 3] = ["dep:hio_bare", "dep:hio_tcp", "dep:hio_tls"];
 
 /// Member names yielded lazily from the workspace `members` array.
 fn member_li(manifest: &str) -> impl Iterator<Item = &str> {
@@ -206,21 +206,23 @@ fn ktls_stays_orthogonal_to_tcp() {
   );
 }
 
-/// Enabling `idle-poll` forwards weak optional layers without activating them,
-/// and base transport features do not pull `idle-poll` in.
+/// Enabling `idle-poll` pulls `hio_idle` and `tcp` only in `hio`, while
+/// lower backends and base transport features carry no `idle-poll` gate.
 #[test]
 fn idle_poll_stays_opt_in() {
-  if let Some(feat) = IDLE_POLL_FORWARD_LI
-    .into_iter()
-    .find(|feat| !feature_has(MANIFEST_HIO, FEATURE_IDLE_POLL, feat))
-  {
-    panic!("idle-poll is missing {feat}");
-  }
-  if let Some(feat) = IDLE_POLL_FORBID_LI
-    .into_iter()
-    .find(|feat| feature_has(MANIFEST_HIO, FEATURE_IDLE_POLL, feat))
-  {
-    panic!("idle-poll must not activate {feat}");
+  assert!(
+    feature_has(MANIFEST_HIO, FEATURE_IDLE_POLL, "dep:hio_idle"),
+    "idle-poll must depend on hio_idle"
+  );
+  assert!(
+    feature_has(MANIFEST_HIO, FEATURE_IDLE_POLL, "tcp"),
+    "idle-poll must enable tcp"
+  );
+  for (name, manifest) in NO_IDLE_POLL_MANIFEST_LI {
+    assert!(
+      !manifest.contains(FEATURE_IDLE_POLL),
+      "{name} must not define or forward {FEATURE_IDLE_POLL}"
+    );
   }
   assert!(
     !feature_has(MANIFEST_HIO, "net", FEATURE_IDLE_POLL),

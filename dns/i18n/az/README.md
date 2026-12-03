@@ -4,6 +4,8 @@ hio-nun DNS həll qatı. O, tək nüvəli async işləmə mühitində domain ad�
 
 Sorğu paketləri sabit stek buferinə yazılır, cavablar orijinal paket üzərində təhlil olunur; təhlil nəticələri TTL-ə görə nüvə daxili keşdə saxlanılır, eyni adlı paralel sorğular yalnız bir şəbəkə paketi göndərir. Çift protokol stekli domen adları RFC 8305-ə uyğun paralel şəkildə `A` və `AAAA` sorğuları həyata keçirilir, daha sonra növbəli ünvan siyahısı ilə yarışıqlı bağlantı qurulur.
 
+Standart kimi yalnız UDP istifadə olunur. `tcp` xüsusiyyəti fəallaşdırıldıqda `resolve_auto`, `connect_happy` və `connect_happy_with` əlavə olunur; kəsilmiş cavablar avtomatik olaraq TCP sorğusuna çevrilir.
+
 ## Performans qiymətləndirməsi
 
 ${ ./bench.md }
@@ -203,7 +205,9 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 `connect_happy` eyni şəkildə `Resolver::resolve_auto` vasitəsilə çift protokol stekli ünvanları həll edir, ona görə kəsik UDP cavabı əvvəlcə TCP ilə tamamlandıqdan sonra bağlantı yarışına daxil olur.
 
-`Resolver::new` sistem saatı və standart keşdən istifadə edir; `Resolver::with_cache` müəyyən keşi qəbul edir, testlərdə və mövcud nəticələri ortaq istifadə üçün əlverişlidir.
+`connect_happy_with` həmin axının ümumi formasıdır: həll edici, domen adı və portdan əlavə `dial: FnMut(SocketAddr) -> Future<Output = IoResult<Conn>>` də qəbul edir, əlaqənin necə qurulacağını çağıran tərəf müəyyən edir, qalib ünvanı ilə birlikdə qaytarılır. `connect_happy` isə yalnız `NetCore` vasitəsilə TCP axınını açan və ələ keçirən daxili `dial`-dir.
+
+`Resolver<D, C = SystemClock>`-ün saati əvəzlənə bilər. `Resolver::new` sistem saatı və defolt keşiş istifadə edir; `Resolver::with_cache` öz saatı olan `Rc<DnsCache<C>>` qəbul edir, testlər üçün və ya mövcud nəticələri paylaşmaq üçün rahatdır; `core`, `cfg` və `cache` uyğun olaraq şəbəkə nüvəsini, konfiqurasiyayı və keşişi ödünç götürür.
 
 ## Kodlaşdırma/dekodlaşdırma interfeysi
 
@@ -217,7 +221,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## Keş interfeysi
 
-`DnsCache` `QueryKey` əsas kimi ünvan siyahılarını saxlayır. `insert` saniyə səviyyəli TTL ilə yazır, `get` oxuyub LRU ardıcıllığını təzələyir, `evict_expired` qərar günü keçmiş qeydləri dərhal təmizləyir. Keş yaradıldıqda artıq nüvə kontekstindədirlərsə, 1 Hz azad etmə xutu avtomatik qeyd olunur.
+`DnsCache<C = SystemClock>` ünvan siyahılarını `QueryKey` açarı ilə saxlayır. `new` sistem saatını istifadə edir, `with_clock` öz saatını qəbul edir; ikisi də artıq nüvə kontekstində olduqda `enable_reclaim` çağıraraq 1 Hz toparlama qancığını qeydiyyatdan keçirir. Qancık `hio_exec::WeakReclaim` vasitəsilə zəif referens saxlayır, keşişin ömrünü uzatmır, `Drop` zamanı ləğv olunur. `insert` saniyə səviyyəli TTL ilə yazır, `get` oxuyur və LRU ardıcıllığını yeniləyir, `evict_expired` möhləti bitən qeydləri dərhal təmizləyir; `now_ns`, `len` və `is_empty` müşahidə üçün xidmət edir.
 
 ## Yarış interfeysi
 
@@ -227,7 +231,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 `race_connect` verilmiş aralıqla bağlantı cəhdlərini ardıcıl başlatır, ilk uğurlu nəticə qaytarıldıqdan sonra qalan tapşırıqlar ləğv olunur.
 
-`connect_happy` `tcp` xüsusiyyəti aktiv olduqda mövcuddur, həll, ünvan növbələməsi və bağlantı yarışı bir çağırışda birləşdirir, qalib axını və qarşı ünvanı qaytarır.
+`connect_happy_with` `tcp` xüsusiyyəti fəallaşdırıldıqda mövcuddur, həll, ünvanların növbələnməsi və əlaqə yarışı bir çağırışda birləşdirilir, `dial`-ı çağıran tərəf təmin edir, qalib əlaqə və qarşı tərəfin ünvanı qaytarılır. `connect_happy` onun daxili TCP versiyasıdır, birbaşa `D::Sock` qaytarır.
 
 ## Performans qiymətləndirməsi detalları
 

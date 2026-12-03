@@ -23,8 +23,8 @@ use hio_trait::AsKtlsFd;
 #[cfg(all(feature = "tcp", feature = "ktls"))]
 use hio_trait::{AsKtlsFd, KtlsKey};
 use hio_trait::{
-  BufResult, Domain, IoBuf, IoBufMut, IoResult, IoVecBuf, IoVecBufMut, NetDriver, NetExtDriver,
-  NetStdDriver, SetLen, SockCfg, SockKeepAlive, SockType,
+  BufResult, Domain, IoBuf, IoBufMut, IoError, IoResult, IoVecBuf, IoVecBufMut, NetDriver,
+  NetExtDriver, NetStdDriver, SetLen, SockCfg, SockKeepAlive, SockType,
 };
 #[cfg(feature = "uring")]
 use hio_uring::{UringBufPool, UringManagedBuf, UringSock, UringUnboundSock};
@@ -203,6 +203,17 @@ impl LinuxSock {
       Self::Uring(sock) => sock.detach_fd(),
       #[cfg(feature = "poll")]
       Self::Poll(_) => None,
+    }
+  }
+
+  /// Clears cached read readiness on readiness-driven handles.
+  #[inline]
+  pub fn clear_read_ready(&self) {
+    match self {
+      #[cfg(feature = "uring")]
+      Self::Uring(_) => {}
+      #[cfg(feature = "poll")]
+      Self::Poll(sock) => sock.clear_read_ready(),
     }
   }
 }
@@ -415,6 +426,9 @@ unsafe impl IoBufMut for LinuxManagedBuf {
   }
 }
 
+/// Result of detaching a socket's descriptor from [`LinuxDriver`].
+pub type LinuxDetachResult = Result<(OwnedFd, Domain), (LinuxSock, IoError)>;
+
 impl LinuxDriver {
   /// Submits one poll that reports `mask` events on `sock`.
   ///
@@ -450,6 +464,39 @@ impl LinuxDriver {
   #[inline]
   pub fn fixed_fd_active(&self) -> bool {
     forward_or!(self, |driver| driver.fixed_fd_active(), false)
+  }
+
+  /// Adopts a previously detached stream descriptor onto this loop.
+  #[inline]
+  pub fn adopt_raw_fd(&self, fd: OwnedFd, domain: Domain) -> IoResult<LinuxSock> {
+    match self {
+      #[cfg(feature = "uring")]
+      Self::Uring(driver) => driver
+        .sock_adopt(UringUnboundSock::from_raw(fd, domain, SockType::Stream))
+        .map(LinuxSock::Uring),
+      #[cfg(feature = "poll")]
+      Self::Poll(driver) => driver
+        .sock_adopt(EpollUnboundSock::from_raw(fd, domain, SockType::Stream))
+        .map(LinuxSock::Poll),
+    }
+  }
+
+  /// Releases `sock`'s loop registration and yields its descriptor and family
+  /// without closing it.
+  #[inline]
+  pub fn try_detach_sock(&self, sock: LinuxSock) -> LinuxDetachResult {
+    match (self, sock) {
+      #[cfg(feature = "uring")]
+      (Self::Uring(driver), LinuxSock::Uring(sock)) => driver
+        .try_detach_sock(sock)
+        .map_err(|(sock, err)| (LinuxSock::Uring(sock), err)),
+      #[cfg(feature = "poll")]
+      (Self::Poll(driver), LinuxSock::Poll(sock)) => driver
+        .try_detach_sock(sock)
+        .map_err(|(sock, err)| (LinuxSock::Poll(sock), err)),
+      #[cfg(all(feature = "uring", feature = "poll"))]
+      (_, sock) => Err((sock, foreign_handle())),
+    }
   }
 }
 

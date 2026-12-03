@@ -4,6 +4,8 @@ hio ၏ DNS ချဉ်ချွတ်လွှာ။ တစ်ဦးတည်�
 
 Query message များကို fixed stack buffer တွင် ရေးသားပြီး response များကို မူလ message ပေါ်တွင် ဖတ်ရှုသည်။ ဖြေရှင်းရလဒ်များကို TTL အရ core အတွင်း cache ပြုလုပ်ပြီး၊ အမည်တူ concurrent query များသည် network message ကို တစ်ကြိမ်သာ ပေးပို့သည်။ Dual-stack domain များကို RFC 8305 အရ `A` နှင့် `AAAA` ကို ပြိုင်ဆိုင်ဖြေရှင်းပြီး၊ interleaved address list ဖြင့် racing connection တွင် ဦးတည်သည်။
 
+UDP ဖြင့်သာ လမ်းကြောင်းဝင်တယ်။ `tcp` feature ဖွင့်တင်ပြီးမှ `resolve_auto`၊ `connect_happy` နဲ့ `connect_happy_with` တို့ ထပ်ထည့်ပြီး၊ truncated response တွေကို TCP query အလိုအလျောက် ပြောင်းတယ်။
+
 ## စွမ်းဆောင်ရည် စမ်းသပ်
 
 ${ ./bench.md }
@@ -203,7 +205,9 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 `connect_happy` သည်လည်း `Resolver::resolve_auto` မှသော dual-stack address resolution ကို ကျော်ဖြတ်သဖြင့်၊ truncated UDP response များသည် TCP ကို ချက်ချင်း ဖြည့်ဆည်းသွားပြီး connection racing သို့ ဝင်သည်။
 
-`Resolver::new` သည် system clock နှင့် default cache ကို အသုံးပြုပြီး၊ `Resolver::with_cache` သည် custom cache ကို လက်ခံကာ test သို့မဟုတ် existing result sharing အတွက် ဝေသနပေးသည်။
+`connect_happy_with` က ဒီ process ရဲ့ generic form ပဲ—resolver၊ domain နဲ့ port အပြင် `dial: FnMut(SocketAddr) -> Future<Output = IoResult<Conn>>` ကိုလည်း receive လုပ်ပြီး၊ connection ဘယ်လိုတက်မယ် ဆိုတာ caller ကိုယ်တိုင် ချုပ်တယ်၊ winner ကို သူ့ address နဲ့အတူ return လုပ်တယ်။ `connect_happy` က `NetCore` နဲ့ TCP stream ဖွင့်ပြီး take over လုပ်တဲ့ built-in `dial` ပဲ။
+
+`Resolver<D, C = SystemClock>` ရဲ့ clock က replace လုပ်လို့ရတယ်။ `Resolver::new` က system clock နဲ့ default cache သုံးတယ်။ `Resolver::with_cache` က custom clock ရှိတဲ့ `Rc<DnsCache<C>>` ကို receive လုပ်ပြီး၊ test လုပ်ရအခါ ဒါမှမဟုတ် ရှိပြီးသား results ကို share လုပ်ရအခါ အသက်သုံးတယ်။ `core`၊ `cfg` နဲ့ `cache` တွေက network core၊ config နဲ့ cache တွေကို အသီးသီး borrow လုပ်တယ်။
 
 ## Encoding/Decoding interface
 
@@ -217,7 +221,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## Cache interface
 
-`DnsCache` သည် `QueryKey` ကို key အဖြစ် သုံးပြီး address list များကို သိမ်းဆည်းသည်။ `insert` သည် second-level TTL ဖြင့် ရေးသားပြီး၊ `get` သည် ဖတ်ရှုကာ LRU order ကို refresh လုပ်သည်၊ `evict_expired` သည် expired entry များကို ချက်ချင်း ရှင်းလင်းပေးသည်။ Cache ကို create လုပ်သောအခါ core context အတွင်း ရောက်ပါက 1 Hz reclamation hook ကို auto-register ပြုလုပ်သည်။
+`DnsCache<C = SystemClock>` က `QueryKey` ကို key တာနဲ့ address list တွေကို store လုပ်တယ်။ `new` က system clock သုံးတယ်၊ `with_clock` က custom clock ကို receive လုပ်တယ်။ နှစ်လုံးစလုံးက core context ထဲ ပြုပြီးရင် `enable_reclaim` ကို call လို့ reclaim hook (1 Hz) register လုပ်တယ်။ hook က `hio_exec::WeakReclaim` နဲ့ weak reference hold လုပ်ထားတာဖြစ်လို့ cache lifetime ကို မရှည်အောင်ဘူး၊ `Drop` ပဲ unregister လုပ်တယ်။ `insert` က second-level TTL နဲ့ write လုပ်တယ်၊ `get` က read လုပ်ပြီး LRU order ကို refresh လုပ်တယ်၊ `evict_expired` က expired entries တွေကို အခိုက်အတန့် မရှိဘဲ ဖြည်းရှင်းတယ်။ `now_ns`၊ `len` နဲ့ `is_empty` တွေက observe လုပ်ရတာအတွက် သုံးတယ်။
 
 ## Racing interface
 
@@ -227,7 +231,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 `race_connect` သည် ပေးထားသော interval ဖြင့် connection attempt များကို တစ်ခုချင်းစီ စတင်ပြီး၊ ပထမအောင်မြင်သော result ပြန်လာမှ ကျန် tasks များကို cancel ပြုလုပ်သည်။
 
-`connect_happy` သည် `tcp` feature ကို ဖွင့်ထားသောအခါ သုံးနိုင်ပြီး၊ resolution၊ address interleaving နှင့် connection racing ကို call တစ်ကြိမ်တွင် ပေါင်းစပ်ကာ winner flow နှင့် peer address ကို ပြန်သွင်းသည်။
+`connect_happy_with` က `tcp` feature ဖွင့်တင်ပြီးမှ use လုပ်လို့ရတယ်၊ resolve၊ address interleaving နဲ့ connection racing တွေကို call တစ်ခါထဲ ပေါင်းစပ်လိုက်ပြီး caller က `dial` ကို ပေးတဲ့ပုံ၊ return မှာ winner ဖြစ်တဲ့ connection နဲ့ peer address ပါတယ်။ `connect_happy` က သူ့ built-in TCP version ပဲ၊ `D::Sock` ကို တိုက်ရိုက် return လုပ်တယ်။
 
 ## စွမ်းဆောင်ရည် စမ်းသပ် အသေးစိတ်
 

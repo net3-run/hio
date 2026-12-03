@@ -27,7 +27,6 @@ all-features = true
 [features]
 default = []
 net = ["hio_posix/net", "hio_reactor/net", "dep:hio_buf"]
-idle-poll = ["net", "hio_linux_sys/idle-poll", "hio_reactor/idle-poll"]
 tcp = ["net", "hio_posix/tcp", "hio_reactor/tcp"]
 udp = ["net", "hio_posix/udp", "hio_reactor/udp"]
 uds = ["net", "hio_posix/uds", "hio_reactor/uds"]
