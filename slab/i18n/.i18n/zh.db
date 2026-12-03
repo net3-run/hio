@@ -18662,3 +18662,17 @@ a_IryzzIT8XmWGeIHjrqew | slab/gen_insert_remove | hio-gen | 11 | slab | 9.3 | 0.
 XR48Aae_nHBWXMyVvSzi5w | slab/gen_lookup_hot | hio-gen | 8.8 | slab | 6.4 | 0.7 |
 -qbzu_9qm_1-LUeQ9XXvkg | slab/insert_remove | hio-slab | 26.7 | slab | 9.2 | 0.3 |
 XKF0O7h05z1BWuulHrgcMw | slab/lookup_hot | hio-slab | 14.3 | slab | 6.4 | 0.4 |
+$wyn-vdIezRY31XvkGLJFjA
+DuNeGT8w2vNtYpfrvaxd4A hio_slab 覆盖 6 个可对比场景，几何平均加速比 ×0.6。
+4CE7R0UXmMz-1_t_9xDh-g ![hio_slab 相对各竞品的几何平均加速比](https://x-0.kdns.fr/6ldYPgKI7u5hrAkgP5WwSuIagaOpRPu5vLJoSUg8xVk)
+UEwryT-uxAqeTz14rGVIcw | 竞品 | 场景数 | 几何平均加速比 |
+v0HGLddzYGMf61GTxI57pA | slab | 6 | 0.6 |
+TBU_PtwjuShehwMq_i9Uaw | slotmap | 4 | 0.5 |
+5GLvxNU3BNYm7UD4al2bqA 大于 1 表示 hio 更快。
+@bench.md/en/wyn-vdIezRY31XvkGLJFjA
+DuNeGT8w2vNtYpfrvaxd4A hio_slab covers 6 comparable scenarios, with a geometric mean speedup of ×0.6.
+4CE7R0UXmMz-1_t_9xDh-g ![Geometric mean speedup of hio_slab relative to each competitor](https://x-0.kdns.fr/6ldYPgKI7u5hrAkgP5WwSuIagaOpRPu5vLJoSUg8xVk)
+UEwryT-uxAqeTz14rGVIcw | Competitor | Scenarios | Geometric Mean Speedup |
+v0HGLddzYGMf61GTxI57pA | slab | 6 | 0.6 |
+TBU_PtwjuShehwMq_i9Uaw | slotmap | 4 | 0.5 |
+5GLvxNU3BNYm7UD4al2bqA A value greater than 1 indicates that hio is faster.

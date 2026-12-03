@@ -52714,3 +52714,21 @@ HnluhxLWeYuYRCYwKZxhNA | net/tcp_proxy_4k | hio | 276,698 | std | 188,385.6 | 0.
 q_6s2ykLqYC_7_lswE8dBQ | net/udp_batch_64 | hio | 2,396,939.5 | std | 3,004,478.8 | 1.3 |
 p15ayv2Q68ZY9iw2sHw9kw | net/udp_managed_64 | hio-managed | 1,920,855.6 | - | - | - |
 Vi3ENfiBVkmmEm9ajfcoRA | net/udp_pingpong | hio | 155,399.3 | std | 62,404.5 | 0.4 |
+$vDKzZlAcAmL6AkTEn5gqsg
+kvvGO0PYnv53cRJsIXW3BQ hio_net 覆盖 8 个可对比场景，几何平均加速比 ×1。
+2PaGShPniKKHogt90mnaJA ![hio_net 相对各竞品的几何平均加速比](https://x-0.kdns.fr/ZZWN_DcT5Cbhb9AmuBAfHuv5249iK9-Fgu-DL7FelRY)
+UEwryT-uxAqeTz14rGVIcw | 竞品 | 场景数 | 几何平均加速比 |
+7acuGpJgY3Df2Ofa5M7Mbw | tokio | 8 | 1 |
+4yMaDRyJNu2DFkTO1Cj88g | smol | 5 | 1 |
+ihQtWM3-bcwz77wzjhfo_g | monoio | 7 | 0.9 |
+hN1_YEEXU9B8Lk5OyhKkpA | compio | 4 | 0.8 |
+5GLvxNU3BNYm7UD4al2bqA 大于 1 表示 hio 更快。
+@bench.md/en/vDKzZlAcAmL6AkTEn5gqsg
+kvvGO0PYnv53cRJsIXW3BQ hio_net covers 8 comparable scenarios, with a geometric mean speedup of ×1.
+2PaGShPniKKHogt90mnaJA ![Geometric mean speedup of hio_net relative to each competitor](https://x-0.kdns.fr/ZZWN_DcT5Cbhb9AmuBAfHuv5249iK9-Fgu-DL7FelRY)
+UEwryT-uxAqeTz14rGVIcw | Competitor | Scenarios | Geometric mean speedup |
+7acuGpJgY3Df2Ofa5M7Mbw | tokio | 8 | 1 |
+4yMaDRyJNu2DFkTO1Cj88g | smol | 5 | 1 |
+ihQtWM3-bcwz77wzjhfo_g | monoio | 7 | 0.9 |
+hN1_YEEXU9B8Lk5OyhKkpA | compio | 4 | 0.8 |
+5GLvxNU3BNYm7UD4al2bqA A value greater than 1 indicates that hio is faster.

@@ -65244,3 +65244,21 @@ brmU0V1N2NQZRQ8eDFPNxw | timer/arm_cancel | hio | 155.9 | compio | 427.1 | 2.7 |
 zvycVFH3ccudA2CI9LR-cg | timer/fire_batch | - | - | smol | 90,219.6 | - |
 u4dlqRBc1Uz32WhrZfkBbg | timer/fire_batch_virtual | hio | 205,389.1 | tokio-ct | 2,847,013.3 | 13.9 |
 r7sQyNVucPtvPJzajWSlRA | timer/timeout_ready | hio | 13.3 | compio | 18.6 | 1.4 |
+$x2H82OiAlYmIa7YC7MhuAw
+05aDS2oqWisHg55WXos8ow hio_exec 覆盖 8 个可对比场景，几何平均加速比 ×2.9。
+1Ij_dZ_bnikmZRYktYSCqQ ![hio_exec 相对各竞品的几何平均加速比](https://x-0.kdns.fr/bzyM99c_sromt5ypjTSoxei0XX2B6JQjJESL-lXf6wg)
+UEwryT-uxAqeTz14rGVIcw | 竞品 | 场景数 | 几何平均加速比 |
+RXuBpnmg4w9ouy6RNviP_g | tokio | 5 | 3.1 |
+QhkNbWI5h79c5IqB63tznw | monoio | 2 | 2.9 |
+66O7AM0LD43ree8B97V5dQ | smol | 3 | 2.7 |
+BN_o5WJP39EyTMJOnl5H_A | compio | 5 | 2.4 |
+5GLvxNU3BNYm7UD4al2bqA 大于 1 表示 hio 更快。
+@bench.md/en/x2H82OiAlYmIa7YC7MhuAw
+05aDS2oqWisHg55WXos8ow hio_exec covers 8 comparable scenarios, with a geometric mean speedup of ×2.9.
+1Ij_dZ_bnikmZRYktYSCqQ ![Geometric mean speedup of hio_exec relative to each competitor](https://x-0.kdns.fr/bzyM99c_sromt5ypjTSoxei0XX2B6JQjJESL-lXf6wg)
+UEwryT-uxAqeTz14rGVIcw | Competitor | Scenarios | Geometric Mean Speedup |
+RXuBpnmg4w9ouy6RNviP_g | tokio | 5 | 3.1 |
+QhkNbWI5h79c5IqB63tznw | monoio | 2 | 2.9 |
+66O7AM0LD43ree8B97V5dQ | smol | 3 | 2.7 |
+BN_o5WJP39EyTMJOnl5H_A | compio | 5 | 2.4 |
+5GLvxNU3BNYm7UD4al2bqA Greater than 1 indicates hio is faster.

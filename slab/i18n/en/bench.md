@@ -1,10 +1,10 @@
-hio_slab covers 6 comparable scenarios, with a geometric mean speedup of ×0.7.
+hio_slab covers 6 comparable scenarios, with a geometric mean speedup of ×0.6.
 
-![Geometric mean speedup of hio_slab compared to each competitor](https://x-0.kdns.fr/_9zX2DPwSpGcBWRe7hEmKHJN7r4Dbp2onl658OMu4hg)
+![Geometric mean speedup of hio_slab relative to each competitor](https://x-0.kdns.fr/6ldYPgKI7u5hrAkgP5WwSuIagaOpRPu5vLJoSUg8xVk)
 
 | Competitor | Scenarios | Geometric Mean Speedup |
 | --- | ---: | ---: |
-| slab | 6 | 0.7 |
-| slotmap | 4 | 0.6 |
+| slab | 6 | 0.6 |
+| slotmap | 4 | 0.5 |
 
 > A value greater than 1 indicates that hio is faster.
