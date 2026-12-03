@@ -22664,3 +22664,208 @@ B4VzY6skKrAvHCEiC66G3Q | dns/codec_decode_reply_a4 | hio | 616.5 | hickory | 4,2
 9MA82cx8XE-mV1XOnDJFcw | dns/codec_encode_query | hio | 159.8 | hickory | 6,127.4 | 38.4 |
 ot0Q_QCyeL4q8NlROcZrag | dns/local_udp_query | hio | 146,425 | tokio-udp | 394,186 | 2.7 |
 ai-pio8Ch921BL51HaZwog | dns/singleflight_64 | hio | 739,278.1 | tokio-udp | 29,087,350 | 39.3 |
+@README.md/hy/kok9q8NgDnLK4ZTQQxDB4Q
+_WLqmQ57ClR0RKkevYTvcQ # hio_dns
+UYipxaKSwL3xqYmgX9Bulw hio-ի DNS լուծման շերտ։ Այն դոմեյնների հարցումները հաշվարկում է մեկուս ասինխրոն առաքումայում, այլևս չի արձակում `getaddrinfo`-ի նման համատեղ կանգնեցնող հանգույցները հոսքերի ավազան։ Սոքետները [hio_net](https://docs.rs/hio_net)-ից են, իսկ ընդունելու/փոխանցման մղիչի պայմանագիրը [hio_trait](https://docs.rs/hio_trait)-ից։
+AKhH8TFIpmNO7eYGHvsHWw Հարցման հաղորդագրությունները գրվում են ֆիքսված ստեկային զանգվածաթել, պատասխանը բաժնվում է բնօրինակ հաղորդագրության վրա, իսկ բաժնման արդյունքը TTL-ով կաշ է դնվում արգելակումում, նույնանուն զուգահեռ հարցումները ցանցային հաղորդագրություն փնդում են միայն մեկ անգամ։ Կրկնակի ստվեր դոմենները RFC 8305-ով զուգահեռ բաժնվում են `A` և `AAAA` տիպերով, ապա փոխգործնակի հասցեների ցուցակով մրցավազքային միացում է հաստատվում։
+Gds_ZtEKyUspTv8L3QNZdQ Գործնականում միայն UDP-ն է օգտագործվում։ Երբ ընդգրկվում է `tcp` բնութագիրը, ավելանում են `resolve_auto`, `connect_happy` և `connect_happy_with`-ը, իսկ հատված պատասխաններն ավտոմատորեն փոխարինվում են TCP հարցումներով։
+hSPAURM6WzjoR7hZLeSyMA # Կատարվածության գնահատական
+Gg9tu7ev0fmbvOYk-7djzg ${ ./bench.md }
+_80e2-l1a72VuFQgP6SQvA # Կենտրոնական առանձնահատկություններ
+PkUd6DitR8NDV2QHBOFyCA Դիմահաշվե շարժակային կոդավորում/առաձևեցում՝ `encode_query`-ը հարցը գրում է 1232 բայթանոց շտաբի զանգված, EDNS0 OPT գրառմամբ, որը նշանակում է 1232 բայթանոց UDP բեռ։ `decode_reply`-ը հարաբերական դիրքում կարդում է պատասխանը և անտեսում է OPT-ն։ Սեղմված ցուցիչները թույլ են տալիս միայն խիստ հետադիմ անցումներ, իսկ անցումների քանակը, նպատակային սահմանները և անվան երկարությունը սահմանափակված են։ Ոճով ցիկլային ցուցիչները տալիս են `PointerLoop` կամ `MalformedPkt`։
+NgXef5PRzVZONvklGzB8pg Փաթեթաձև TTL կաշ. Ֆիքսված վերին սահմանով կրկնակի շղթայով LRU, բջիջները վերօգտագործվում են ազատ շղթայից, կաշը սահմանին հասնելուց հետո չի մեծանում։ Յուրաքանչյուր մուտք գրանցում է բացարձակ ամրագրման պահ, իսկ 1 Hz վերադարձման փականը մաքրում է ամրագրված մուտքերը։
+QjzgsAogSKMJHueRhczHHw Ուղևորվող հարցումների միավորում. նույն `(դոմեն, տիպ)`-ի զուգահեռ հարցումները բաժանում են մեկ `Notify` կառույց, միայն առաջին կանչողը ցանց է դիմում, իսկ մյուսները արթնումից հետո կարդում են նույն արդյունքը։ Ձեկավարի ընդհատման դեպքում անհապաղ արդյունք է հրապարակվում, և հետագա կանչողները չեն կարող հավերժ ընկել։
+fRZxQwFWouij1LLBi9EKdw Կրկնակի կույկի մրցավազա՝ միաժամանակ հարցնել `AAAA` և `A`։ `A`-ն առաջինն ավարտելիս `AAAA`-ն ստանում է 50 միլիվայրկյան ընտելու ժամանակ։ `AAAA`-ն առաջինն ավարտելիս `A`-ն շարունակում է հարցումը, քանի որ բոլոր IPv6 փորձերի անհաջողությունից հետո մնում է միայն IPv4 ցուցակը։ Մեկ ցանցի անհաջողություն կամ դատարկ լինելիս մյուս ցանցը շարունակում է սպասել իր հարցման ժամանակավաղումին, չի լքում առաջատար ձևով մեկ ցանցի անհաջողության պատճառով։ Կապի ստեղծման ժամանակ IPv6, IPv4 հերթականությամբ կարգադրվում են, փորձերը մեկնարկվում են 250 միլիվայրկյանից մեկնարկով։ Երբ միակ ընթացք փորձը մերժվում է, անմիջապես մեկնարկում է հաջորդ հասցեը։ Առաջին հաջող կապը դադարեցնում է բոլոր ձախողված խնդիրները և ապափափում է դրանց սոքետները։
+_d3boHYYLW8kx4m-9uSCCA UDP և TCP ճանապարհներ՝ զուտ պատասխանները անցնում են UDP-ով, անունների սերվերի սոքետները և ստացման զանգումները վերաօգտագործվում են սերվերով ըստ անհատական։ `tcp` հատկանիշը միացված լինելիս և մղիչի կողմից `TcpDriver` իրականացված լինելիս, կտրտվածության թվանշանով պատասխանները ավտոմատ փոխարինվում են երկբայթանոց երկարության թվանշանով TCP հարցումներով։
+iiC6wNGktKhQAuEVS0GkOg Համակարգի կարգավորում՝ `load_system_cfg`-ը Unix-ում կարդում է `/etc/resolv.conf` և `/etc/hosts`։ Windows-ում կարդում է `%SystemRoot%\System32\drivers\etc\hosts` և միշտ հանդիսավորում է `localhost`-ի հետադիմ հասցե։ Ֆայլի բացակայության դեպքում վերադարձում է `127.0.0.1:53` և դատարկ հյուրատիրոջ ցուցակ, ճարպիչ և Miri միջավայրերում վարվածքը մնում է միանշանակ։
+FUjSdWX5QRplGnSFU0CTbw # Ֆայլերի դասավորություն
+vF7WlELTEpiHCEFsQCt4jQ `src/codec.rs`. `QType`, `encode_query`, `decode_reply`, `DnsReply` և սեղմված ցուցիչների պաշտպանություն։
+xUhq8BeEYB1QV5mDQ_zLmg `src/conf.rs`. `DnsCfg`, `parse_resolv_conf`, `parse_host_file` և `load_system_cfg`։
+cFRJQk66GUmfih9l-KvGMA `src/cache.rs`. `DnsCache`, `QueryKey`, LRU բջիջների աղյուսակ և ուղևորվող հարցումների միավորում։
+JvxTeiQdtOCGQwXzycPy7g `src/resolver/`՝ `Resolver`-ը պատասխանատու է հյուրատիրոջ ցուցակի, պահպանման, UDP հարցումների և TCP վերադարձի համար։ `mod.rs`-ը՝ ընդհանուր վիճակ և միակ հարցման մուտք, `future.rs`-ը՝ պատրաստի կամ չհաշված վերադարձ տեսակ, `udp.rs` և `tcp.rs`՝ համապատասխանաբար երկու փոխանցման ճանապարհ։
+TFzni5gbJQUD_4pA4t417g `src/eyeball.rs`. Հասցեների փոխգործնակություն, կրկնակի ստվեր բաժնման մրցավազք և միացման մրցավազք։
+ebLiMDdDpRsd-PaxZPbYyA `examples/dns_resolve.rs`. Արդյունավոր ցուցադրում բաժնման, հասցեների փոխգործնակության և մրցավազքի։
+BXoO_HU2cZBOVow1rNM8zA # Օգտագործում և ինտերֆեյս
+kJkqSu2ruVJ4ML3tC6sAIw Ցանկալիս արդյունավոր գործարկվող օրինակը համապատասխանում է `examples/dns_resolve.rs`-ին.
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+L2eiAFOePagGPmHIbtpd0g //! Լուծել կրկնակի կույկի դոմեյն և իրականացնել ստացած հասցեների մրցավազա։
+y43W2ns9gU7lsG8owYBuTA //! Վերապահելը աշխատում է որոշիչ հիշողության հետևանքային միջավայրի վրա՝ մեկ խնդիր խաղում է անունների սերվեր, լուծիչը սիմուլյացիայով
+9YQremfq8ff3o2DorALLJA //! ցանցային փոխանցմամբ իրական տվյալներ, վարչիչը տեղաշարժում է սիմուլյացիոն ժամանակը։ Այսպիսով, տպագրված հասցեների հերթականությունը բոլոր
+ioykJ-wtEfVWjRMfzbJCtw //! հարթակներում նույնն է։
+pG5v2a4WWMuHvR5u7uV5WA //! `--features tcp` միացնելուց հետո օրինակը նաև [`hio_dns::connect_happy`] միջոցով լուծում
+6rtSF_Oi8GY3TMNf5xnHOA //! և կապ է ստեղծում՝ ըստ փոփոխված UDP պատասխանի համար TCP-ով նորից փորձել, ապա նույն կապի մրցավազան։
+nSw0a2_7JpcPIFsYnAIvMg use std::{
+bhkN4EsRb9JqR9wDU_qCyg error::Error,
+8x17ZiWKYmNaHAVIcon33Q net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
+9q9lyw7kcFMj8oaLiN8yyg rc::Rc,
+BxWm2z2W00EKLWbtHXRo0w time::Duration,
+uWxgXrZS6QLhiecs-il1qA use hio_buf::{LocalBuf, LocalBufMut};
+AyDM1rTCoofZhRcYHPN-bQ #[cfg(feature = "tcp")]
+UQ9_LYU70_jn6UvK03-Gug use hio_dns::connect_happy;
+BmpYud_-5vLk2w2vyv--yg use hio_dns::{
+Gin_8kgnjXykXeCmqODz9w DnsCfg, EDNS_OPT_LEN, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect,
+j5ULgrt1Hhl9dR2DNptUlA use hio_exec::Executor;
+sTGn6lV8za4JASk4wVFJuw use hio_mock::{MockDriver, MockSock};
+e0gWFH4Ux5jCyyYfKsHTyw use hio_net::{NetCore, SockOpt};
+16ycRImWjTfOi6YgAXNQaA use hio_trait::{Domain, DriverCfg, IoResult, SockType, TcpDriver, UdpDriver};
+YU92vbA7awRqfjijwnuARw /// Օրինակի կապի թվանշան։
+IXqx58OrOCZM1nC4mhn4KA const PORT: u16 = 8080;
+8gMT6F6rcBC7WJOdpou6Ag /// Օրինակի սերվերի կողմից վերադարձված յուրաքանչյուր պատասխանի TTL։
+XcbPTfz2bOcpJI1jIKfIhw const TTL: u32 = 60;
+EkDHVN5Rt-8uf1SPKLp8Ig /// Բացել և վերցնել անպայմանված հոսքային սոքետ։
+EKFIr31XdQ1YO7yUXgfsbw fn open_stream(core: &NetCore<MockDriver>) -> IoResult<MockSock> {
+PdprY9DxigJFT06g33axvQ let unbound = core.open_unbound(Domain::V4, SockType::Stream, &SockOpt::new())?;
+qFKKT4yDd7e7K3lmC4Xl7A unbound.adopt(core.driver())
+aJ1X1Z9sm4banRjz4UaWsQ /// Հետադիմ ժամանակավոր թվանշանին կապել տվյալների սոքետ։
+gVwSXMYQwukYnNmeOG2RKA fn bind_udp(core: &NetCore<MockDriver>) -> IoResult<(MockSock, SocketAddr)> {
+XoEKKF0BN_u9vujHNKGULA let unbound = core.open_unbound(Domain::V4, SockType::Dgram, &SockOpt::new())?;
+_jfiAfUgGqW5-_es6N48rQ let sock = unbound.adopt(core.driver())?;
+MhY95u5qvobj1s_IAe5qNw core
+pbqYoxtrHYgZPUHdTY47nw .driver()
+eRfAX_Cjhf8EryBbrMruQQ .udp_bind(&sock, SocketAddr::from((Ipv4Addr::LOCALHOST, 0)))?;
+ay05IDsLVfYST8LltmEyAw let local = core.driver().udp_local_addr(&sock)?;
+FSJKeIr4IiQrGwTN79MCNQ Ok((sock, local))
+K0NrjJ9vQKb_HU-0FxDK6A /// Կառուցել պատասխանի թվանշանը, պատահական կտրտվածության թվանշանով։
+C0alYsuwp3NMFStT5WduzA fn reply_flag(truncated: bool, rcode: u8) -> u16 {
+7iYbB2JwjGoHclQmkeqLtg let base = 0x8000 | 0x0100 | 0x0080 | u16::from(rcode & 0x0F);
+XAIZZmlsFE8XwLlFHGG6KQ if truncated { base | 0x0200 } else { base }
+pozHu1_PAyloiN-KzY_Nhw /// Անդրադարձնել `query`-ի հարցը, կցելով մեկ հետադիմ հասցե պատասխան։
+FLNacnd7MDXaNFzPjUkv7A fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
+IFqdvgaDlzSvl9VyVIeQjA // Հարցման ավարտի EDNS0 OPT-ն չի անդրադարձվում պատասխանում։
+6wuaQR8pXb3u3UWVtphp5A let question = &query[..query.len() - EDNS_OPT_LEN];
+SYYAz4GxhJJAGCIWML4eoA let mut out = question.to_vec();
+sMoWdfSfTc8KCfgUQVBNDQ out[2..4].copy_from_slice(&reply_flag(false, 0).to_be_bytes());
+MUY3-Jx2ZSNIwWv48XCeMQ out[6..8].copy_from_slice(&1u16.to_be_bytes());
+IZpMf2laAJiVYImDG3hl_w out[8..12].fill(0);
+BatpI9JRe46dC1lXViuOBA let qtype_off = question.len() - 4;
+TX1mfH5bWqeSruYIdFYX6A let qtype = u16::from_be_bytes([question[qtype_off], question[qtype_off + 1]]);
+Nsw60v_oGe_IPfPEAPoLsA out.extend_from_slice(&[0xC0, 0x0C]);
+JUgnqmiW_3iWtjLFrMLC-Q out.extend_from_slice(&qtype.to_be_bytes());
+1yFq0EydSe9h5O7ALX3rhQ out.extend_from_slice(&1u16.to_be_bytes());
+MMLoFdcsHZ1RM_VrVEnC-w out.extend_from_slice(&TTL.to_be_bytes());
+jaCv_sR1YDgBiKPVHrEtHw match ip {
+MpjiHxpaPuYBQ9kTK2BYsA IpAddr::V4(v4) => {
+LQcLptreo6a-NzwUP62mNA out.extend_from_slice(&4u16.to_be_bytes());
+JFALcAjMHijdsFJpaf6hnA out.extend_from_slice(&v4.octets());
+9NCcZo5eUX4jhQS2uq7vpw IpAddr::V6(v6) => {
+4XBUXadvDWTjftFBb4o0Eg out.extend_from_slice(&16u16.to_be_bytes());
+EL7aSG7pif3ysKwwjTiUGQ out.extend_from_slice(&v6.octets());
+GsHIyJMNlpV4lAXM2Cx6ew out
+6ylk91jBymOhHJ2uRzK0yA /// `A`-ի համար պատասխանել `127.0.0.1`-ով, `AAAA`-ի համար՝ `::1`-ով, մինչև ցիկլը փափթվի։
+LLy8yWs-3Hnrdc4afsnYOg async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
+BJx_PDIHhT35WYV1u_-KnQ loop {
+rEj7yzoCZYfk_nTS6LIWgQ let (res, buf) = driver
+9nM3AqS84JSB5_aUYddx0Q .udp_recv_from(&sock, LocalBufMut::with_cap(MAX_PKT_LEN))
+sWR13uaev6ryVgOdGcZ_-g .await;
+fUEyoPn4Z3GxqhSMeJCLbQ let Ok((n, src)) = res else {
+w468E0PLXUKYdbou34bucw continue;
+Qml2LsE5nM3PhbBEUxOkdQ let query = &buf.as_slice()[..n];
+r7rSGf6tBMgfXc2yM6eU9w let qtype_off = query.len() - 4 - EDNS_OPT_LEN;
+JXkf0d0npxHEi9XQZkfuMg let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
+2UlCVrVfGNeoKA9Or0IRFg let ip = if qtype == QType::Aaaa.code() {
+AKg_QtAiv6tAL2x6lOaCSw IpAddr::V6(Ipv6Addr::LOCALHOST)
+OuzFO8WFicja7VjHdkmsdg } else {
+mXhbfqLV8CH13oEesqaurQ IpAddr::V4(Ipv4Addr::LOCALHOST)
+3KQOOXJ077SjFLceRY4tZQ let pkt = reply_pkt(query, ip);
+rhbQ3oQGdW8Is3ECYShBcA let _ = driver
+cV3-JsS4A5_bSe7mm0eWKw .udp_send_to(&sock, LocalBuf::copy_from_slice(&pkt), src)
+sWR13uaev6ryVgOdGcZ_-g .await;
+lDo5Pxod6_q7Sp1uDCwoyw fn main() -> Result<(), Box<dyn Error>> {
+b9NoDBcG6XsuyPHWf0cu-g let (driver, _wake) = MockDriver::new(&DriverCfg::new())?;
+QYMQB-P1YiWjXkRjTYt91g let core = NetCore::new(Rc::clone(&driver));
+_xmyv2sKB1f6qT4W9CtCdw let exec = Executor::with_driver_clock(Rc::clone(&driver));
+vzFQvFBnSdjxO3qE3TDfPg let (server, nameserver) = bind_udp(&core)?;
+MPNC19HczSQ5QFJAWXsX6A let _server_task = exec.spawn(serve(Rc::clone(&driver), server));
+6LK0X_dDDc-A3CcXcvA0Eg let cfg = DnsCfg::new()
+x0_vGbfxslpzhZw8McbUvQ .with_nameserver_li(vec![nameserver])
+FmniyzlHcnFvU49myq5Frw .with_timeout(Duration::from_secs(5))
+vrkZDAo6rEa3EZrmBtFfKA .with_attempt_cnt(1);
+Z22jWMaEBCAV9tjbAieocw let resolver = Resolver::new(core.clone(), cfg);
+ilhJ3OfqwNkPZeOPHInbgg let listener = open_stream(&core)?;
+MhY95u5qvobj1s_IAe5qNw core
+pbqYoxtrHYgZPUHdTY47nw .driver()
+wWWbgWHI-hp98-XYr1ruGA .tcp_bind(&listener, SocketAddr::from((Ipv4Addr::LOCALHOST, PORT)))?;
+dBujNJIH7YgEHgGUsGIzHA core.driver().tcp_listen(&listener, 16)?;
+aPlWlyy-IXS_MMLn52MMcA exec.block_on(async {
+9yXnECW2qan_5_LvNjoF6w let v4_li = resolver.resolve("example.com", QType::A).await?;
+4oOTamIrG5KrvfNM2GR8dw let v6_li = resolver.resolve("example.com", QType::Aaaa).await?;
+8CN_hkg5KvWhXeINXgBG7g println!("A    {v4_li:?}");
+c2NfsWeWmILbY0WEBo-IGA println!("AAAA {v6_li:?}");
+VSAdk-hA_ZgQxsvewLFTWw let addr_li = interleave_addr_li(&v6_li, &v4_li, PORT);
+uQVaDLV2OS_jgbTOcyPkZQ println!("race {addr_li:?}");
+xTqdNpvXdIr71S8O-ObuPA let dial_core = core.clone();
+bfdi8SzHiWxhF6O_SOOQRw let sock = race_connect(addr_li, Duration::from_millis(250), move |addr| {
+4LN5h6ifX_CJ8u4sQITj3A let core = dial_core.clone();
+AWxGNm7Jj-MrmPShikhhXQ async move {
+Y0hMLa9jCtxElAXpsiUm6g let unbound =
+WV_db7MXMdbZSQgxKNxCrQ core.open_unbound(Domain::from_addr(addr), SockType::Stream, &SockOpt::new())?;
+_jfiAfUgGqW5-_es6N48rQ let sock = unbound.adopt(core.driver())?;
+lbe_6PdkQ2qVZt07XPQq9g core.driver().tcp_connect(&sock, addr).await?;
+hmnSjDAmBBCXQi0LpZeKmw Ok(sock)
+bjV-xUabXpSLx3Gc8w-l5g .await?;
+NUCmVgglDeCCaPEkLj3SxA println!("connected {:?}", core.driver().tcp_peer_addr(&sock)?);
+ft7oWUzn7PcGp5u0tVFrQw drop(sock);
+AyDM1rTCoofZhRcYHPN-bQ #[cfg(feature = "tcp")]
+DFKixSxI8ax2C080iKCUmg let (sock, peer) = connect_happy(&resolver, "example.com", PORT).await?;
+dF-1W89ISffKtRiALRNSKA println!("happy {peer:?}");
+ft7oWUzn7PcGp5u0tVFrQw drop(sock);
+QPPnYEPkE3JQV-H0PL9Rog Ok::<(), Box<dyn Error>>(())
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+auQDzaDkfHt7vMpmJBLHDg # Բաժնման հատված
+IMYUdM6ntR25H02o8IwdSQ `Resolver::resolve`-ը հաշվարկում է հյուրատիրոջ ցուցակի, TTL պահպանման, ընթացքի միավորման, UDP հարցման հերթականությամբ, վերադարձնում է հարցման տեսակի հասցեների ցուցակ՝ `AddrList` (`SmallVec<[IpAddr; 4]>`, խոշորը մեկ-որս հասցեներ չեն գրավում շարժակ)։ Դոմեյնները միաժամանակ նվազագիծ են և վերջի կետը հեռու է գնում։ IP արտահայտումները ուղիղ վերադարձվում են իրենք։
+-qs1RIKMfhB-6uqrX4bXlQ `Resolver::resolve_one`-ը նույն հյուրատիրոջ ցուցակի համատեղ մեկ հասցե փորձիչ է։ Անունը արդեն նորմալիզացված է և ցուցակի գրառումը մեկ ցանցի միայն մեկ հասցե է ուղարկում, ուղիղ վերադարձնում է `IpAddr`, առանց future կառուցելու, հարմար է այն հրավիրողների համար, որոնք գիտեն, որ օգտագործում են մեկ հասցե։ Մյուս դեպքերում վերադարձնում է `None`, և `resolve`-ը շարունակում է ստուգել պահպանումը և ցանցը։
+2xeY7Tl3RQG9eHGr5AwJ0Q Այն վերադարձնում է `ResolveFuture`՝ մեկ հասցե հյուրատիրոջ ցուցակի հայտնաբերումը սեղմում է անունի նորմալիզացիան, պահպանում է միայն մեկ հասցե և առաջին քայլում հաշվարկում ու վերադարձնում, ցուցակի ստուգումն ու այդ հաշվարկը միանում են հրավիրողի ներս։ Պահպանման կամ մյուս հյուրատիրոջ ցուցակի հայտնաբերումը նույնպես առաջին քայլում ուղիղ տալիս է արդյունքը։ Միայն իրական հարցման մեկնարկն է պարտադրում փաթեթավորման և փոխանցման ծախս, իսկ ցանցի վիճակային մեքենան փարեթ ոբյեկտ է փաթեթավորված, ինչը նշանակում է, որ ապագայի տեսակը արդեն չի կրում նրա կոնկրետ տեսակային պարամետրը։
+BN7BFEffTxQxMSDTdY_LTA `Resolver::resolve_auto`-ը հասանելի է `tcp` հատկանիշը միացնելիս։ Այն ըստ իսկապես նույն UDP ճանապարհով, կտրտվածության թվանշան ստանալուց հետո ավտոմատ անցնում է TCP հարցման և ամբողջական արդյունքը գրում է նույն պահպանման մեջ։ Երբ միջուկը չափազուց տվյալները կտրատում է իր զանգումը, չունենալով կտրտվածության թվանշան, բայց չկարողանալով լուծել պատասխանը, նույնպես անցնում է TCP-ով։
+a-1tBDly0Pq_b-OaT5i-KA `connect_happy`-ը նույնպես փոխադարձ բաժնում է կրկնակի ստվեր հասցեներ `Resolver::resolve_auto`-ով, ուստի կրճատված UDP պատասխանները նախ ավարտվում են TCP-ով, ապա անցնում միացման մրցավազք։
+cNSKfQuBkCdmLW0OKtW-mA `connect_happy_with`-ը նույն գործընթացի ընդհանուր ձևն է. բացի լուծիչից, դոմենի անունից և կոնդակից, ընդունում է նաև `dial: FnMut(SocketAddr) -> Future<Output = IoResult<Conn>>`-ը, որտեղ կանչողը որոշում է, թե ինչպես հաստատել կապը, իսկ հաղթողը և նրա հասցեն վերադարձվում են միասին։ `connect_happy`-ը միայն ներքին `dial` է, որը `NetCore`-ով բացում և ստանձնում է TCP հոսքը։
+nHSxoNpTYX_hgHfDCiwBeg `Resolver<D, C = SystemClock>`-ի ժամացույցը կարելի է փոխարինել։ `Resolver::new`-ը օգտագործում է համակարգային ժամացույց և նախնական քեշ. `Resolver::with_cache`-ը ընդունում է ինքնափոխ ժամացույցով `Rc<DnsCache<C>>`-ը, ինչը հարմար է փորձարկման կամ գոյություն ունեցող արդյունքների շատրվելու համար. `core`-ը, `cfg`-ը և `cache`-ը համապատասխանաբար փոխառեն ցանցային միջուկը, կարգավորումը և քեշը։
+D-4VUTlqUwqBpoePTziY8A # Կոդավորման/հակաքոդավորման հատված
+eBVl3KnWDIHB3H-QY2H_2A `QType`-ը նշանակում է `A`, `AAAA` կամ `TXT`։ `encode_query`-ը հրավիրողի 1232 բայթանոց զանգումում գրում է EDNS0 OPT ունեցող ռեկուրսիվ հարցում և վերադարձնում երկարությունը։ `decode_reply`-ը ստուգում է գործարանի թիվը, պատասխանի բիտը և սեղմված ցուցիչները, գործում է կտրտվածության թվանշանը, նվազագույն TTL-ը և հասցե գրառումները։ `decode_txt_li`-ը լուծում է նույն խառը տվյալների TXT գրառումները։
+HgHQ63VSLB79M_FGkrs0mQ # Կարգավորման հատված
+0JHBAROI6amjt6tpVwOmjQ `DnsCfg`-ը պահպանում է անունների սերվերների ցուցակ, հյուրատիրոջ ցուցակ, մեկական ժամանակավաղում և նորից փորձի փաթիքներ։ Նախնական ժամանակավաղումը 250 միլիվայրկյան է, փորձերը՝ երկու։ `with_host_map`-ը ընդունում է ցանկացած արժեք, որը կարելի է փոխարինել `AddrList`-ի, `HashMap<String, Vec<IpAddr>>`-ը և `parse_host_file`-ի արդյունքը ուղիղ փոխանցվում են։
+s9t-WuCQDGl05FTm7MfEoA `parse_resolv_conf` և `parse_host_file` զուտ տեքստային բաժնման ֆունկցիաներ են, որոնք չեն դիմում ֆայլային համակարգի։ `load_system_cfg`-ը կարդում է պլատֆորմի ֆայլերը և լցնում կարգավորումներ. ֆայլերի բացակայության դեպքում պահում է պետական սերվերն ու դատարկ համակարգիչների աղյուսակը։
+bKlF-nJQacu9eGn5OKpMQg # Կաշի հատված
+NOuA33gw5LGXBrQRaOJWLw `DnsCache<C = SystemClock>`-ը հասցեների ցուցակները պահպանում է `QueryKey` բանալիով։ `new`-ը օգտագործում է համակարգային ժամացույց, `with_clock`-ը ընդունում է ինքնափոխ ժամացույց. երկուսն էլ, երբ արդեն ներքին համատեքստում են, կանչում են `enable_reclaim`-ը՝ գրանցելու 1 Hz վերագրման լիք։ Լիքը `hio_exec::WeakReclaim`-ով ունի թույլ հղում և չի երկարեցնում քեշի կյանքը, `Drop`-ի դեպքում ջնջվում է։ `insert`-ը գրում է վարքական TTL-ով, `get`-ը կարդում է և թարմացնում LRU հերթականությունը, `evict_expired`-ը անմիջապես մաքրում է ժամկետանցված գրանցումները. `now_ns`-ը, `len`-ը և `is_empty`-ը ծառայում են հսկողության համար։
+62uzpvRwo3duyLy2LP5dcA # Մրցավազքի հատված
+J3zI6yRh8IlhpOFz0PK5wQ `interleave_addr_li`-ը փոխադարձաբար IPv6, IPv4 հերթականությամբ մշակում է թիրախային հասցեների ցուցակը։
+6pCsEiQ0lETkr7SQeFKPuA `race_resolve`-ը զուգահեռ լուծում է երկու ցանցի հասցեները։ `A`-ն առաջինն ավարտելիս `AAAA`-ն ստանում է 50 միլիվայրկյան ընտելու ժամանակ։ `AAAA`-ն առաջինն ավարտելիս `A`-ն շարունակում է աշխատել, պահպանելով IPv4 վերադարձի ցուցակը։
+NN1wFPcKbFpea7v2izb6bA `race_connect`-ը տրված միջակայքով առանձին-առանձին սկսում է միացման փորձեր, առաջին հաջող արդյունքի հետադարձումից հետո զրկում է մնացած անոցները։
+RahPtN1ms0unCWvmFIfx_w `connect_happy_with`-ը հասանելի է `tcp` բնութագրի ընդգրկման դեպքում. լուծումը, հասցեների փոխադարձ փորձը և կապի մրցավազքը միավորվում են մեկ կանչում, որտեղ `dial`-ը մատուցվում է կանչողի կողմից, իսկ վերադարձվում են հաղթող կապը և հակադիր կողմի հասցեն։ `connect_happy`-ը նրա ներքին TCP տարբերակն է, որը ուղղակիորեն վերադարձնում է `D::Sock`-ը։
+GNakZMKWONZNsIWmoFjxLQ # Կատարվածության գնահատման մանրամասներ
+CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }
+@bench.md/ne/KxJr1PSrVsAHWlw3pCm2Hw
+pjPK-rPZFsw0YM8ycPxlQg hio_dns ले 5 तुलनायोग्य दृश्यहरू समावेश गर्छ, ज्यामितीय मध्य त्वरण गुण ×4.7।
+x4exzXExWFjML--cdgFCNQ ![hio_dns को प्रतिस्पर्धीहरू सापेक्ष ज्यामितीय मध्य त्वरण गुण](https://x-0.kdns.fr/wqCUmtiaYPLfw0mp1MiY_Ds7fd4-EOUqQafd7dYZWzY)
+UEwryT-uxAqeTz14rGVIcw | प्रतिस्पर्धी | परिदृश्य संख्या | ज्यामितीय औसत त्वरण अनुपात |
+P6W4p7q0F9L_VYFSJ4Qcbw | hickory | 2 | 9.5 |
+B5kH_OuZB-jNZB1dtue4aA | tokio | 3 | 2.9 |
+5GLvxNU3BNYm7UD4al2bqA १ भन्दा बढीले hio बढी छिटो रहेको जनाउँछ।
+@bench.md/et/KxJr1PSrVsAHWlw3pCm2Hw
+pjPK-rPZFsw0YM8ycPxlQg hio_dns katab 5 võrreldavat stsenaariumi, geomeetriline keskmine kiirendus ×4.7.
+x4exzXExWFjML--cdgFCNQ ![hio_dns geomeetriline keskmine kiirendus võrreldes konkurentidega](https://x-0.kdns.fr/wqCUmtiaYPLfw0mp1MiY_Ds7fd4-EOUqQafd7dYZWzY)
+UEwryT-uxAqeTz14rGVIcw | Konkurent | Stsenaariumide arv | Geomeetriline keskmene kiirendussuhe |
+P6W4p7q0F9L_VYFSJ4Qcbw | hickory | 2 | 9.5 |
+B5kH_OuZB-jNZB1dtue4aA | tokio | 3 | 2.9 |
+5GLvxNU3BNYm7UD4al2bqA Suurem kui 1 tähendab, et hio on kiirem.
+@bench.md/tg/KxJr1PSrVsAHWlw3pCm2Hw
+pjPK-rPZFsw0YM8ycPxlQg hio_dns 5 сценарии муқоисашавандаро фаро мегирад, нисбати суръати миёнаи геометрӣ ×4.7.
+x4exzXExWFjML--cdgFCNQ ![Нисбати суръати миёнаи геометрии hio_dns нисбат ба рақибон](https://x-0.kdns.fr/wqCUmtiaYPLfw0mp1MiY_Ds7fd4-EOUqQafd7dYZWzY)
+UEwryT-uxAqeTz14rGVIcw | Рақиб | Шумораи сценариҳо | Тезшавии миёнаи геометрӣ |
+P6W4p7q0F9L_VYFSJ4Qcbw | hickory | 2 | 9.5 |
+B5kH_OuZB-jNZB1dtue4aA | tokio | 3 | 2.9 |
+5GLvxNU3BNYm7UD4al2bqA Аз 1 калон будан маънои онро дорад, ки hio тезтар аст.
+@bench.md/mk/KxJr1PSrVsAHWlw3pCm2Hw
+pjPK-rPZFsw0YM8ycPxlQg hio_dns покрива 5 споредливи сценарија, геометриска средна вредност на забрзување ×4,7.
+x4exzXExWFjML--cdgFCNQ ![геометриска средна вредност на забрзување на hio_dns во споредба со секој конкурент](https://x-0.kdns.fr/wqCUmtiaYPLfw0mp1MiY_Ds7fd4-EOUqQafd7dYZWzY)
+UEwryT-uxAqeTz14rGVIcw | Конкурент | Број на сценарија | Геометриско средно забрзување |
+P6W4p7q0F9L_VYFSJ4Qcbw | hickory | 2 | 9.5 |
+B5kH_OuZB-jNZB1dtue4aA | tokio | 3 | 2.9 |
+5GLvxNU3BNYm7UD4al2bqA Поголемо од 1 значи дека hio е побрзо.
+@bench.md/ckb/KxJr1PSrVsAHWlw3pCm2Hw
+pjPK-rPZFsw0YM8ycPxlQg hio_dns ٥ سیناریۆی ڕەوتکەری دەپۆشێت، نرخی خێرایتی مامناوەندی جیۆمەتریکی ×4.7 یە.
+x4exzXExWFjML--cdgFCNQ ![نرخی خێرایتی مامناوەندی جیۆمەتریکی hio_dns بەرامبەر هەموو ڕکابەرەکان](https://x-0.kdns.fr/wqCUmtiaYPLfw0mp1MiY_Ds7fd4-EOUqQafd7dYZWzY)
+UEwryT-uxAqeTz14rGVIcw | ڕەقەبە | ژمارەی سەناریۆ | تێکڕای ئەلگۆریتمی خێرایی |
+P6W4p7q0F9L_VYFSJ4Qcbw | hickory | 2 | 9.5 |
+B5kH_OuZB-jNZB1dtue4aA | tokio | 3 | 2.9 |
+5GLvxNU3BNYm7UD4al2bqA گەورەتر لە 1 واتە hio خێراترە.

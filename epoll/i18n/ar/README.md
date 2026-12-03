@@ -21,30 +21,31 @@
 - إعادة استخدام القاعدة المشتركة: يوفّر [hio_posix](https://docs.rs/hio_posix) مجموعة خيوط الملفات وأدوات المقابس، ويوفّر [hio_linux_sys](https://docs.rs/hio_linux_sys) البنية والساعة ومحرك الإشارات ومسح المجلدات الدفعي وتوليد العمليات والذاكرة المشتركة ومراقبة الملفات واستطلاع المُعرِّفات الخام، ويتشارك كلا خلفيتي Linux نفس التنفيذ.
 - نقل بدون نسخ داخل النواة: عند تفعيل `fs` و`tcp` معًا، يُنفَّذ `SendFileDriver` لنقل نطاقات الملفات إلى مَقبس تدفقي عبر `libc::sendfile`، بحد أقصى 1 MiB في المرة، وعند امتلاء مخزن الإرسال يتوقف على جاهزية الكتابة ليكمل الإرسال.
 - تدمير متزامن: `Drop` لـ`EpollSock` يلغي الاشتراك بأمان في الخيط الداعي، ويُرجع الخانة، ويُغلق المُعرِّف، ويُوقظ المهام المتوقفة؛ `EpollFile` يُشترك في المُعرِّف عبر `Rc<OwnedFd>`، وتمسك كل عملية جارية نسخة مُستنسَخة، ويُغلقها آخر حامل. يستوي المستوى العلوي من إسقاط المقبض/الملف عبر `sock_drop` / `file_drop` الافتراضيَّين دون جدولة مهام.
-- شرائح ميزات متعامدة: `net` و`tcp` و`udp` و`uds` و`fs` و`signal` و`shm` و`proc` و`tty` و`watch` مُتحكَّم بها بشكل مستقل، وتُستورد البدائل المقابلة حسب الحاجة؛ تبقى أهداف غير Linux قابلة للبناء.
+- شقوق ميزات متعامدة: `net`، `tcp`، `udp`، `uds`، `fs`، `ktls`، `signal`، `shm`، `proc`، `tty`، `watch` مُبوّابة كلٌّ على حدة، تُستَضاف المقادير الأساسية المقابلة عند الحاجة فقط؛ وتظلّ أهداف غير Linux قابلة للتجمّع.
 
 ## بوابة الميزات
 
 | اسم الميزة     | تفعّل معياري | القدرات المضافة                                                                                              |
 | ---------- | -------- | --------------------------------------------------------------------------------------------------------- |
 | ميزة فارغة افتراضية | لا       | `EpollPlatform`، `EpollDriver`، `EpollWake`                                                   |
-| `net`      | لا       | `UnboundSock`، `EpollSock`، `EpollBufPool`، `EpollManagedBuf`، حالة جاهزية المقابس مع `NetDriver` / `NetStdDriver` |
-| `tcp`      | `net`    | تنفيذ `TcpDriver`، إرسال واستقبال متجهي، استقبال مُدار يُستأجر بمئات موائع ذاتية التكيف؛ تنفيذ `AsKtlsFd` لـ`EpollSock`                  |
-| `udp`      | `net`    | تنفيذ `UdpDriver`، إرسال واستقبال دفعي 64 حزمة، إرسال واستقبال ECN وإرسال مُقطَّع                                                        |
-| `uds`      | `net`    | تنفيذ `UdsDriver`، مقابس بمسارات ومساحات أسماء مجرَّدة                                                               |
-| `fs`       | لا       | `EpollFile`، `FsDriver`، `FsExtDriver`، يشارك محرك [hio_fsblock](https://atomgit.com/net3/hio/blob/main/fsblock/src/lib.rs)                                          |
-| `signal`   | لا       | `SignalDriver`، مقبض الإشارة هو `LinuxSignal` من hio_linux_sys                                                |
-| `shm`      | لا       | `ShmDriver` و`EpollShm`                                                                                 |
-| `proc`     | لا       | `ProcSpawnDriver`، `proc_spawn` و`proc_kill`                                                            |
-| `tty`      | لا       | `TtyDriver` و`EpollRawGuard`                                                                            |
-| `watch`    | لا       | `WatchDriver`، مراقبة المجلدات، انتظار إنهاء العمليات واستطلاع المُعرِّفات الخام                                                     |
+| `net`      | `hio_posix/net`، `hio_reactor/net`، `hio_buf` | `UnboundSock`، `EpollSock`، `EpollBufPool`، `EpollManagedBuf`، حالة جاهزية الوصلات و `NetDriver` / `NetStdDriver` |
+| `tcp`      | `net`، `hio_posix/tcp`، `hio_reactor/tcp` | تنفيذ `TcpDriver`، إرسال واستقبال متجهي، استقبال مُدار بتخصيص كتل حسب فئة حجم تكيفية                                  |
+| `udp`      | `net`، `hio_posix/udp`، `hio_reactor/udp` | تنفيذ `UdpDriver`، إرسال واستقبال دفعات من 64 حزمة، إرسال واستقبال ECN وإرسال مُقطَّع                                          |
+| `uds`      | `net`، `hio_posix/uds`، `hio_reactor/uds` | تنفيذ `UdsDriver`، وصلات بمسار وفساحة أسماء مجردة                                                 |
+| `fs`       | `hio_posix/fs`، `hio_linux_sys/fs`، `hio_fsblock` | `EpollFile`، `FsDriver`، `FsExtDriver`، مشاركة محرّك [hio_fsblock](https://atomgit.com/net3/hio/blob/main/fsblock/src/lib.rs)                              |
+| `ktls`     | `hio_linux_sys/ktls` | عند تفعيل `tcp` معاً، تُنفِّذ `EpollSock` واجهة `AsKtlsFd`：تُبلّغ `ktls_supported` عن نتائج الاستكشاف، `install_ktls` تثبّت مفاتيح الإرسال والاستقبال عبر `install_ktls_stream` |
+| `signal`   | `hio_posix/signal`، `hio_linux_sys/signal` | `SignalDriver`، مقابض الإشارات هي `LinuxSignal` من hio_linux_sys                                  |
+| `shm`      | `hio_linux_sys/shm` | `ShmDriver` و `EpollShm`                                                                        |
+| `proc`     | `hio_linux_sys/proc` | `ProcSpawnDriver`، `proc_spawn` و `proc_kill`                                                   |
+| `tty`      | `hio_posix/tty` | `TtyDriver` و `EpollRawGuard`                                                                     |
+| `watch`    | `hio_linux_sys/watch` | `WatchDriver`، مراقبة المجلدات، انتظار انتهاء العمليات، انتظار مُعرِّفات خام، ومراقبة جدول التركيب `EpollMountWatch`            |
 
 عند تفعيل `fs` و`tcp` معًا، يُنفِّذ `EpollDriver` أيضًا `SendFileDriver`.
 
 ## توزيع الملفات
 
 - `src/lib.rs`: تنظيم الوحدات وبوابات الميزات والتصدير العام من جذر crate.
-- `src/epoll/`:`EpollPlatform`، `EpollDriver`، حلقة أحداث `epoll`، حالة الجاهزية المشتركة `ReactorInner` والاستنزاف المساعد.
+- `src/epoll/`: `EpollPlatform`، `EpollDriver`، حلقة أحداث `epoll`، حالة جاهزية مشتركة `ReactorInner`، تصريف مساعد، وبنية تأخير `hio_slab::DeferQueue` (تغييرات اهتمام الكتابة، تحرير الوصلات/المستمعات).
 - `src/wake.rs`: `EpollWake` المكوَّن من `eventfd` و`AwakeFlag`.
 - `src/net.rs`: `UnboundSock`، `EpollSock`، `EpollBufPool`، `EpollManagedBuf`، تنفيذ `ReactorHost`، إعادة توجيه `NetDriver` / `NetStdDriver` إلى المحرِّك المشترك، وتبديل كاش الجاهزية الجانبية للقراءة (`note_stream_read`).
 - `src/tcp.rs`: إعادة توجيه `TcpDriver` وإرسال مُشتَّت بـ`MSG_NOSIGNAL` عبر `StreamVecHost`.
@@ -62,6 +63,7 @@
 - `src/net_ext.rs`: ضبط المقابس وتصدير مقابض أصلية عبر `NetExtDriver`.
 - `src/uds_pass.rs`: تمرير مُعرِّفات متعددة، `MAX_PASS_FD` وأدوات الإرسال والاستقبال من المحرِّك المشترك.
 - `src/tty.rs`: وضع الطرفية الخام وقراءة/كتابة الأبعاد.
+- `tests/unit/`: `net.rs`، `mount.rs`، `watch.rs`، و `epoll.rs` تغطي بوابة الجاهزية، جداول الفتحات، وبنية التأخير؛ الاختبارات التكاملية في جذر `tests/`.
 - توفّر البنية والساعة من قِبل hio_linux_sys، ولا يعيد هذا crate تصديرها.
 
 ## الاستخدام والواجهات
@@ -114,12 +116,13 @@ fn run() -> std::io::Result<()> {
 - `tcp_recv_managed` يقبل فقط جاهزية القراءة المُقدَّمة من النواة، ويستأجر كتل المخزن المؤقت حسب فئات حجم تكيّفية (3 بت لكل مَقبس: K1/K2/K4/K16/K64، البداية K4): عند امتلاء سعة الكتلة يُصعَد درجة، وبعد قراءات قصيرة متتالية يُنزل درجة، `EAGAIN` يُبقي الدرجة. لم يعد المسار الساخن يستدعي `FIONREAD`، ولم تعد حاجة لـ`MSG_PEEK` لتدقيق حواف قديمة؛ `FIONREAD` يبقى فقط كواجهة استعلام قدرات عامة عبر `NetExtDriver::sock_fionread`.
 - يستخدم الاستقبال المتجهي `readv` والإرسال المتجهي `sendmsg` مع `MSG_NOSIGNAL`، لا تتجاوز 16 عنصر `iovec` تُوضع على المكدّس، وما يتجاوزها يُنقل إلى كومة وتخضع لحد `UIO_MAXIOV`. `tcp_send_zc` على `epoll` لا يملك مسار نقل بدون نسخ، ويتطابق مع `tcp_send`.
 - عند تفعيل `fs` و`tcp` معًا، ينقل `SendFileDriver::send_file_raw` نطاقات الملفات عبر `sendfile`؛ يُرجَع خطأ عند تجاوز الإزاحة نطاق `i64` القابل للتعبير، ويُقتطع الطول حسب النطاق المتبقي القابل للتعبير، والطلب بطول صفر يُرجَع مباشرةً.
+- عند تفعيل `ktls`، تُبلّغ تنفّيث `AsKtlsFd` على `EpollSock` عن نتائج `probe_kernel_tls` المخزَّنة عبر `ktls_supported`، وترفض `install_ktls` مقابض غير التدفُّقية ثمّ تثبّت مفاتيح الإرسال والاستقبال عبر `install_ktls_stream`؛ عند عدم تفعيل هذه الميزة تكون `AsKtlsFd` تنفيذاً فارغاً ويكون مؤشر الإمكانية غير مفعّل.
 
 ### نقل UDP
 
 يتطلب تفعيل ميزة `udp`.
 
-- `EpollDriver` ينفّذ `UdpDriver`: إعداد متزامن `udp_bind`، `udp_connect`، `udp_local_addr`، `set_gro`، `gso_max_seg`، `set_tos_ecn`؛ إرسال واستقبال غير متزامن `udp_recv_from`، `udp_send_to`، `udp_recv_batch`، `udp_send_batch`، `udp_send_gso`؛ مسارات سريعة غير مقيِّدة `try_recv_from`، `try_send_to`، `try_recv_batch`، `try_send_batch`، `try_send_gso`.
+- `EpollDriver` تنفّذ `UdpDriver`: تهيئة متزامنة `udp_bind`، `udp_connect`، `udp_local_addr`، `set_gro`، `gso_max_seg`، `set_tos_ecn`، `set_ttl`، `dont_frag_ok`؛ إرسال واستقبال غير متزامن `udp_recv_from`، `udp_send_to`، `udp_recv_batch`، `udp_send_batch`، `udp_send_gso`؛ مسارات سريعة غير حاضنة `try_recv_from`، `try_send_to`، `try_recv_batch`، `try_send_batch`، `try_send_gso`.
 - الحد الأقصى للدفع الواحد 64 حزمة. الإرسال والاستقبال الدفعي يُفضَّل `recvmmsg` و`sendmmsg` مرة واحدة لإكمال الدفع بالكامل، وعند عدم تنفيذ النواة يُرجَع إلى حزمة حزمة عبر `recvmsg` و`sendmsg`.
 - `set_gro` يُضبط `UDP_GRO`؛ `gso_max_seg` يكتشف دعم `UDP_SEGMENT` بإعداد تجريبي واحد، ويُرجع حد الحمولة حسب عائلة العنوان (IPv4: 65507، IPv6: 65487)، وعند فشل الاستكشاف أو الفتح يُرجع 1؛ `udp_send_gso` يدمج ما حتى 64 مقطعًا في `sendmsg` واحدة مع `UDP_SEGMENT`.
 - عنوان الوجهة للمقبس المتصل يُتحقَّق منه عبر الطرف المخزَّن عند التبني و`udp_connect`، ولا يُستدعى `getpeername` لكل دفع إرسال دفعي؛ عند عدم تطابق عنوان الوجهة يُرفض مع `EISCONN`.

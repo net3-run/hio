@@ -9499,3 +9499,815 @@ FeQTTankh9Yd7cvSlsUZig `EpollDriver` 實作 `SignalDriver`，`Cap::signal` 為 `
 Sk42DxdWczQWMbO7QU6cIg 布防狀態快取在驅動上，`signal_open` 置真、`signal_close` 與關閉迴圈時按真實狀態刷新；沒有監聽的輪次不借用訊號狀態。
 SI1mL15cksUSPpyCkfvbxg # 跨平台建置
 yVmC_suK1ODTiGxCVREerg 非 Linux 目標下 crate 主體為空，驅動、網路、檔案與訊號型別都不存在。上層工作區因此可以在 macOS、Windows 等環境完成跨平台編譯與檢查。
+@README.md/de/eiL3tbdwek_-brh_bx58HA
+hXfHbLpTuIWPiQ1Vkh1pRA # hio_epoll
+CbmRAfiDAltzLftBnnUqAA Das Linux-Readiness-Backend für das hio-Runtime. Es treibt einen Single-Core-Event-Loop über einen einzelnen `epoll`-Deskriptor und bietet Cross-Thread-Ackung, Topologie und Uhren, Socket-Readiness-Verwaltung, TCP, UDP, Unix-Domain-Sockets, Dateioperationen, Signal-Abfrage und `sendfile`-Transfer.
+s_2yebDzqenalolbQGW7Dw [hio_linux](https://atomgit.com/net3/hio/blob/main/linux/i18n/zh/README.md) kann dieses Crate direkt verwenden oder im Automatikmodus auf dieses Crate zurückfallen, wenn der Kernel `io_uring` nicht unterstützt (z.&nbsp;B. älter als 5.1) oder Container-Berechtigungen eingeschränkt sind. Beide teilen dieselben öffentlichen Typen und den [hio_trait](https://docs.rs/hio_trait)-Driver-Vertrag; Protokolle in oberen Schichten müssen nicht wissen, welcher Backend tatsächlich genutzt wird.
+nD7TPWZqdSRH5CYT6ZtESA `epoll` kann reguläre Dateien nicht antreiben; diskbezogene Aufrufe werden an einen bedarfsgesteuerten gemeinsamen Disk-Pool-Thread übergeben, und Abschlussereignisse kehren per Ackung in den Event-Loop zurück.
+_80e2-l1a72VuFQgP6SQvA # Kernfeatures
+GEnwLI3q_007r7Qvaz-lxQ Single-Deskriptor-Event-Loop: `epoll_create1` erzeugt den Loop, `epoll_pwait2` erntet Readiness-Events mit Nanosekunden-Timeout (ältere Kerne fallen auf `epoll_wait` mit Millisekunden-Obergrenze zurück), maximal 128 Events pro Runde; nach Idle-Reclaiming werden 32 Slots beibehalten.
+Lubv_E1pU1h1QXZTJxi0lQ Edge-Triggered: Bei Socket-Adoption wird das Leseinteresse `EPOLLIN | EPOLLET | EPOLLRDHUP` einmalig registriert; die Read-Edge meldet nur echte Zustandsübergänge. `HIO_EPOLL_ET=0` schaltet beim Loop-Aufbau auf Level-Triggered um. `EPOLLOUT` bleibt level-triggered und wird nur aktiviert, wenn ein Writer geparkt ist, damit der nahezu immer wahre Schreibzustand den Loop nicht am Schlafen hindert. Jeder Socket speichert das beim Kernel registrierte Interesse-Muster; `EPOLL_CTL_MOD` wird nur bei Musteränderung gesendet. Ein fehlgeschlagener Change löscht die gecachten Readiness-Bits und überträgt den Fehler auf den nächsten Wait – er wird niemals als Readiness gewertet.
+xB5e-vFfOrhhUVIBHu7eiw Read-Readiness-Cache-Gating: Ein Short Read (kleiner als die Buffer-Kapazität) belegt, dass der Socket geleert ist – sofort werden `RD_READY` / `RD_ASSUMED` gelöscht, der nächste Receive parkt in `epoll_pwait2`. Ein Full-Window-Read hält den Cache-Bit; der edge-triggered Kernel meldet denselben Read-Zustand nicht erneut, und der Cache-Bit ermöglicht dem nächsten Receive, direkt in den Kernel einzutauchen, ohne endgültig zu parken. Ein 0-Byte-Ergebnis (Peer-Half-Close) hält ebenfalls den Cache-Bit; nachfolgende Reads liefern weiterhin direkt 0. Die Modul-Dokumentation definiert dieses „Leeren bis `EAGAIN` oder Full-Window behalten“-Invariant.
+AYzswbeO_mgbMigvE-tHFQ Readiness-Cache und Generationsprüfung: Der Handle kapselt den [hio_reactor](https://atomgit.com/net3/hio/blob/main/reactor/src/lib.rs)-`Sock` der Shared Engine und hält `Rc<SockReady>` direkt; der Hot Path liest den Cache-Bit ohne Driver-Borrow und ohne Tabellensuche. `SockReadyTable` validiert den `ReadyKey`-Generationswert pro Slot, sodass verspätete Kernel-Events keine freigegebenen oder wiederverwendeten Slots treffe.
+HSbceC-fdmA07RIUdEF0eg Half-Close und Stale-Error-Isolation: `EPOLLRDHUP` wird als `RD_EOF` erfasst und bedeutet nur, dass der Peer die Schreibseite geschlossen hat – Write-Waiter werden nicht geweckt. Bei `WouldBlock` werden Cache-Bit und veralteter `RD_ERR` gelöscht; weiterhin bestehende Fehler meldet das nächste `EPOLLERR`.
+Q-dT8Q2Dz_v7I7XzNt4ryw Kein Signal-Handling: Der `send`-Pfad setzt einheitlich `MSG_NOSIGNAL`; ein Peer-Reset wird als Fehler zurückgegeben, ohne `SIGPIPE` zu erzeugen.
+DjN3YLFuly2SuIxSEJ6sDQ Socket-Busy-Polling: Ist `DriverCfg.net_busy_poll_us` ungleich null, wird bei adoptierten Sockets (einschließlich `sock_from_std_tcp` / `sock_from_std_udp`) `SO_BUSY_POLL` einmalig gesetzt und `SO_INCOMING_CPU` auf den aktuellen Kern des aufrufenden Threads festgelegt, damit die Network-Stack-RX-Softirq des Sockets auf demselben Kern bleibt. Unterstützt der Kernel eines der Optionen nicht oder lehnt sie ab, bleibt der Standard-Interrupt-Pfad bestehen; die Adoption gelingt weiterhin.
+JlXLCxJ2TuiyiDyarsvZyA Cross-Thread-Ackung: `EpollWake` besteht aus einem `eventfd` und einem geteilten `AwakeFlag`. Solange der Ziel-Loop läuft, wird nur der Flag gesetzt; erst wenn der Ziel-Loop schlafen gehen würde, wird der Counter geschrieben. Acken nach Loop-Shutdown ist ein No-Op.
+yMxDE7uIVE745wDgUrqw4Q Clean-Round-Null-Borrow: Der Signal-Arming-Zustand ist im `EpollDriver` gecacht; ohne aktive Listener wird das Signal-State-Borrowen für die gesamte Runde übersprungen. Die vier thread-lokalen Deferred-Release-Queues werden vorab auf Leerheit geprüft – leere Runden erzeugen weder Weak-Ref-Degradierung noch einen Queue-Borrow.
+bM2gC-QAd2V6MVZQr2Qsvw Generation-basierter Slot-Tabellen-Wiederverwendung: Slots für Directory- / Process- / Raw-Descriptor-Listener sowie Mount-Listener werden von [hio_slab](https://docs.rs/hio_slab)s `GenSlab` verwaltet; die Adressierung erfolgt per Index und Generation in O(1), sodass verspätete Kernel-Events keine freigegebenen oder wiederverwendeten Slots treffe.
+tiNXjkd3oxC6ymsneIQRkw Shared-Infrastruktur-Reuse: [hio_posix](https://docs.rs/hio_posix) liefert den Datei-Thread-Pool und Socket-Helfer, [hio_linux_sys](https://docs.rs/hio_linux_sys) liefert Topologie, Uhren, Signal-Engine, Bulk-Directory-Scan, Process-Spawn, Shared Memory, File Watching und Raw-Descriptor-Polling – beide Linux-Backends teilen dieselbe Implementierung.
+UZJQtJpSjXoSOOg6j44cMQ Kernel-internal Zero-Copy: Sind sowohl `fs` als auch `tcp` aktiviert, wird `SendFileDriver` implementiert; `libc::sendfile` überträgt Datei-Intervalle in Stream-Sockets, maximal 1 MiB pro Aufruf. Ist der Send-Buffer voll, wird auf Writable-Readiness geparkt und der Transfer fortgesetzt.
+1mpDe6iNMs_ZRwJpiCWl2w Synchroner Abbruch: `Drop` von `EpollSock` meldet das Interesse auf dem aufrufenden Thread cancel-sicher ab, gibt den Slot zurück, schließt den Deskriptor und weckt geparkte Tasks. `EpollFile` teilt den Deskriptor über `Rc<OwnedFd>`; jede in-flight-Operation hält einen Clone, und der letzte Inhaber schließt. Obere Ebenen verwerfen Handles über den standardmäßigen `sock_drop` / `file_drop`; die Freigabe dispatcht keine Tasks.
+G1awsGxrUI7QiegCGd5Hkg Orthogonale Featureschnitte: `net`, `tcp`, `udp`, `uds`, `fs`, `ktls`, `signal`, `shm`, `proc`, `tty`, `watch` – jeweils einzeln feature-gated, die entsprechenden Primitiven werden bei Bedarf eingebracht; Nicht-Linux-Ziele bleiben kompilierbar
+CKU7q6XlSFSJfryah5zwWg # Feature-Gates
+f4OMfA0t3Tej5IC7fczxFA | Feature | Aktiviert | Neue Funktionen |
+8_XKd22g7q6lkSJi8UonHA | Default (leer) | Keine | `EpollPlatform`, `EpollDriver`, `EpollWake` |
+f5n5jGtB7QQ6xPYn95efVA | `net`      | `hio_posix/net`, `hio_reactor/net`, `hio_buf` | `UnboundSock`, `EpollSock`, `EpollBufPool`, `EpollManagedBuf`, Socket-Bereitschaftszustände sowie `NetDriver` / `NetStdDriver` |
+ak6GQo_vSaZ3SOv_JAxEPw | `tcp`      | `net`, `hio_posix/tcp`, `hio_reactor/tcp` | Implementierung von `TcpDriver`, Vektor-Empfang/Sendung, verwaltetes Empfangen mit adaptiver Blockvermietung                                  |
+S6NIK-Caj5HLwZfoGmDqXw | `udp`      | `net`, `hio_posix/udp`, `hio_reactor/udp` | Implementierung von `UdpDriver`, 64-Paket-Batch-Empfang/Sendung, ECN-Empfang/Sendung sowie segmentierte Sendung                                          |
+xsIOKpqqabGOqA7GVjH0LQ | `uds`      | `net`, `hio_posix/uds`, `hio_reactor/uds` | Implementierung von `UdsDriver`, Pfad- und abstrakte-Namensraum-Sockets                                                 |
+0jKD8xfqJHdKx5-Nw6Sm3A | `fs`       | `hio_posix/fs`, `hio_linux_sys/fs`, `hio_fsblock` | `EpollFile`, `FsDriver`, `FsExtDriver`, gemeinsame [hio_fsblock](https://atomgit.com/net3/hio/blob/main/fsblock/src/lib.rs)-Engine                              |
+YK_9_k_nG_MSG10Z9TRTyQ | `ktls`     | `hio_linux_sys/ktls` | Bei gleichzeitiger Aktivierung von `tcp` implementiert `EpollSock` `AsKtlsFd`: `ktls_supported` meldet das Erkennungsergebnis, `install_ktls` installiert Send-/Empfangsschlüssel über `install_ktls_stream` |
+1ypU6EIPvlfFojkcRBLSHw | `signal`   | `hio_posix/signal`, `hio_linux_sys/signal` | `SignalDriver`, Signal-Handles sind `LinuxSignal` aus hio_linux_sys                                  |
+K7gJ2UkGRgh_-rMHu3c4bA | `shm`      | `hio_linux_sys/shm` | `ShmDriver` und `EpollShm`                                                                        |
+wkQsO1nPObqBgXXKrD-fDw | `proc`     | `hio_linux_sys/proc` | `ProcSpawnDriver`, `proc_spawn` und `proc_kill`                                                   |
+rEdQYGQYi2VQvBMZo-7bcA | `tty`      | `hio_posix/tty` | `TtyDriver` und `EpollRawGuard`                                                                     |
+js7M8vW2ih1bGChKWctRJg | `watch`    | `hio_linux_sys/watch` | `WatchDriver`, Verzeichnisüberwachung, Warten auf Prozessende, Warten auf rohe Deskriptoren sowie Einhängepunkt-Überwachung `EpollMountWatch`            |
+nje4YRBlWTPDY0lfk-sddQ Sind sowohl `fs` als auch `tcp` aktiviert, implementiert `EpollDriver` zusätzlich `SendFileDriver`.
+FUjSdWX5QRplGnSFU0CTbw # Datei-Layout
+CU3YItFQ0hORtrKxdJ58vw `src/lib.rs`: Modulorganisation, Feature-Gates und öffentliche Exporte der Crate-Root.
+OnCyjX_xB0__u4HEni3P7w `src/epoll/`: `EpollPlatform`, `EpollDriver`, `epoll`-Event-Loop, gemeinsamer Bereitschaftszustand `ReactorInner`, Hilfsdrain sowie `hio_slab::DeferQueue`-Spaltenwarteschlange (Schreibinteresse-Änderungen, Socket/Listener-Freigabe)
+e4zOSRH3DmbtMyTqSnjgFg `src/wake.rs`: `EpollWake`, zusammengesetzt aus `eventfd` und `AwakeFlag`.
+RRUVqWRPFYi7em8GhrOhrA `src/net.rs`: `UnboundSock`, `EpollSock`, `EpollBufPool`, `EpollManagedBuf`, `ReactorHost`-Implementierung, `NetDriver` / `NetStdDriver`-Forwarding an die Shared Engine sowie Read-Readiness-Cache-Gating (`note_stream_read`).
+hHqN123xk9IdW_nUksb7Sw `src/tcp.rs`: `TcpDriver`-Forwarding und `MSG_NOSIGNAL`-Scatter-Send von `StreamVecHost`.
+13fsQ_EP88jSDyfzx74UNg `src/udp.rs`: `UdpDriver`-Forwarding und per-Packet-Fallback von `UdpBatchHost`.
+RijXHLrSxBSUYaCuwaLDog `src/uds.rs`: `UdsDriver`-Forwarding; Pfad- und abstrakte Namespace-Adressierung werden von der Shared Engine kodiert.
+FLawCbKWOk4A_ehrITPE9w `src/fs.rs`: opakener `EpollFile`-Handle, `FsBlockHost`-Binding und `FsDriver`-Forwarding; generische Operationen werden von `hio_fsblock::op` bereitgestellt.
+AIOuch-rqF-APyA51xc_sQ `src/fs_ext.rs`: `FsExtDriver`, Scatter/Gather-I/O, Bereichs-Sperren, Links und Zeitstempel.
+NsTKDU8CyIYfm8H2rcFMZw `src/fs_bulk.rs`: Delegation von hio_linux_sys Bulk-Directory-Scans und Volume-Information-Queries an den Disk-Pool.
+gAgywb8Zbp-n42mBde3kFA `src/signal.rs`: `SignalDriver`, angebunden an die prozessweite Signal-Registry von hio_linux_sys.
+h0Pwd1Ds1q1plQAU4v9dPw `src/watch.rs`: `WatchDriver` und `GenSlab`-basierte Token-Slot-Tabellen; Directory-Watching, Process-Exit-Wait und Raw-Descriptor-Wait.
+7eUXaT_MhpEdly8VJA_N8Q `src/mount.rs`: Mount-Table-Listener `EpollMountWatch` und `GenSlab`-basierte Wait-Slot-Tabellen.
+_o8nzX4olY4ys-bc7JNgGg `src/proc.rs`: `ProcSpawnDriver`, angebunden an die Process-Spawn-Implementierung von hio_linux_sys.
+_KVfFE5Wr0EsoNkTyQcLAQ `src/shm.rs`: `ShmDriver` und `EpollShm`.
+zLD--AH63KK5Y2XDyn_SEA `src/splice.rs`: `SendFileDriver`, Datei-Intervall-Transfer über `libc::sendfile`.
+kizHUYgaqIJ4Rg_xLDhBlA `src/net_ext.rs`: `NetExtDriver` Socket-Tuning und Native-Handle-Export.
+HCq4g-D5_uXN6RfYQHAeDw `src/uds_pass.rs`: Multi-Descriptor-Passing; `MAX_PASS_FD` und I/O-Helfer stammen aus der Shared Engine.
+hE8exRWu09BdOnVdd61H8Q `src/tty.rs`: Terminal-Raw-Mode und Terminal-Größe lesen/schreiben.
+AiQPFHJH5IbfFva6FOD_Uw `tests/unit/`: `net.rs`, `mount.rs`, `watch.rs` und `epoll.rs` decken Readiness-Gating, Slot-Tabellen und Deferred-Queue ab; Integrationstests befinden sich im Stammverzeichnis von `tests/`
+HnbXy4pJK4cMh_2cjnMPOg Topologie und Uhren werden von hio_linux_sys bereitgestellt; dieses Crate exportiert sie nicht erneut.
+BXoO_HU2cZBOVow1rNM8zA # Verwendung und Schnittstellen
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+PZcM73mQLfRG4DSGjzl2hg use std::time::Duration;
+ZYCUcnkhWsqazOk6wpjliw use hio_epoll::EpollPlatform;
+VTAHIJEqQGBrmNSsYsvxvg use hio_trait::{DriverCfg, IoDriver, Platform, RemoteWake};
+eQodqRcwY5DAEg9MlY92Ng fn run() -> std::io::Result<()> {
+7NXKaW49uJV5MGkcU3kV8g let (driver, wake) = EpollPlatform::new_driver(&DriverCfg::new())?;
+9As9dNddfuNOMnNIBUayvg // Andere Threads können EpollWake klonen und dann wake aufrufen.
+Mvl1e8dc3qz7FMaVanK0eA wake.wake()?;
+-Y1iWIs-_k76ro0juXcl0A driver.submit_wait(Some(Duration::from_millis(1)))?;
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+F1oQ1ypxv3AvF8dxlK5dDw # Basis-Drive und Cross-Thread-Ackung
+oTiHr1OrkEHLkWqPMlxZ9A `EpollPlatform` implementiert `Platform`: `probe_topo` liefert hio_linux_sys `LinuxTopo` zurück; `new_driver` erstellt ein an den aktuellen Thread gebundenes `Rc<EpollDriver>` sowie ein cross-thread klonbares `EpollWake`. `EpollDriver::new` ist privat – die Konstruktion läuft ausschließlich über diesen Einstieg.
+UgLbfn_G7Lb11FT1p4AoUg `EpollDriver` implementiert `IoDriver`: `flush_submit` (das Readiness-Modell hat keine Submit-Queue; gibt die Anzahl der in dieser Runde bereits gebuchten Signal-Ablieferungen zurück), `submit_wait`, `reclaim_idle`, `has_dirty_reclaim`, `raw_poll_handle` (liefert den `epoll`-Deskriptor zurück) und `local_wake`.
+Bj9yqTwIvON9FBNdtiuMNw `EpollDriver::cfg()` gibt den beim Konstruktor aufgenommenen `DriverCfg` zurück; `register_aux_drain` registriert einen Weak-Ref-Auxiliary-Drain-Hook. Bei aktiviertem `fs` melden `fs_pool_started` und `fs_pool` den Disk-Pool dieses Loops ab bzw. starten ihn.
+xRuWIOxV31qhEfifgkhNjA `EpollWake` implementiert `RemoteWake`; `wake` ist von jedem Thread aus aufrufbar. Das Handle wird von `new_driver` erzeugt; Klone teilen dasselbe `eventfd`. Aufrufe nach Loop-Shutdown werden No-Ops.
+qmJXiAYmP2NJmd2mY-2vZA `hio_posix::aux::AuxDrain::drain` gibt die Anzahl der in dieser Runde verarbeiteten Einträge zurück. `submit_wait` leert registrierte Quellen vor dem Schlafen und nach der Rückkehr jeweils einmal; vom Core-Thread eingestellte Einträge müssen nicht auf einen Timer warten.
+IC3DofMmrPCOxX8QyuNCUg # Topologie und Uhren
+7VAyD7IxO__Z54lZKPQ7uQ hio_linux_sys `LinuxTopo` implementiert `Topology`, liest die erlaubten logischen CPUs und bietet `pin_current` bzw. `pin_verify` zum Kern-Pinning.
+YDhyJRrVRfjkL327Dqgc2Q hio_linux_sys `LinuxClock` implementiert `Clock`; `now_ns` liest die Monotone Uhr; `mono_now_ns` liefert einen Nanosekunden-Zeitstempel derselben Uhr.
+fWj0Z_ilymt__1zI06fh-g `platform::IS_NATIVE` kennzeichnet, ob der aktuelle Build auf die Linux-Plattform ausgerichtet ist.
+Tw5oT5p5xxTgu06kLk9JUA # Sockets und Buffer
+JkdR1qMzPo2XEWRFBUl_eg Erfordert das `net`-Feature.
+gYBOXxqy294ZGKYaCYNMlw `UnboundSock` kapselt einen noch keinem Loop zugeordneten Deskriptor, implementiert `AsRawFd` und `AsFd`; Protokollfamilie und Typ sind über `domain` bzw. `sock_type` abfragbar, und der Socket kann per Wert auf den Zielkern migriert werden.
+tx63HTJExMqYjn8OxYZp-w `EpollSock` ist ein vom Loop adoptierter Socket und bietet `raw_fd`, `domain`, `sock_type` und `AsRawFd`. Der Typ ist nicht `Send`; nach dem Schließen liefert `raw_fd` `-1`.
+e_x9eeANaT1b-iYvaR9JvA `EpollBufPool` und `EpollManagedBuf` sind Typ-Aliase für `ManagedBufPool` bzw. `ManagedBuf` in [hio_buf](https://docs.rs/hio_buf) und teilen dieselbe Implementierung mit den anderen Backends.
+w3ihtB-I_q2GrHEC-BRv2w `EpollDriver` implementiert `NetDriver`: `sock_open`, `sock_adopt`, `buf_pool_new`, `sock_close` sowie den Standard-`sock_drop`; zusätzlich `NetStdDriver` mit `sock_from_std_tcp` und `sock_from_std_udp`.
+Hhf6QOIxJdjYvky8KW3HXQ Neu angelegte Deskriptoren werden einheitlich non-blocking mit `FD_CLOEXEC` gesetzt; Adress-Reuse, Send/Receive-Buffer und `IPV6_V6ONLY` werden gemäß `SockCfg` angewendet.
+E6fT6pJZivnVPNEdwY9JKw # TCP und Sendfile
+WpHWJfGeufoeDfbUejnnNQ Erfordert das `tcp`-Feature.
+2DtdIGgTzU3Q11PAKzuxWQ `EpollDriver` implementiert `TcpDriver`: `tcp_bind`, `tcp_listen`, `tcp_local_addr`, `tcp_peer_addr`, `tcp_set_nodelay`, `tcp_accept_unbound`, `tcp_connect`, `tcp_connect_with`, `tcp_recv`, `tcp_recv_managed`, `tcp_recv_vec`, `tcp_send`, `tcp_send_zc`, `tcp_send_vec` und `tcp_shutdown`.
+IBiDBXZnfMxWw3_2WsMCRQ `tcp_connect_with` vollendet zuerst die reguläre Verbindung und sendet dann das erste Paket. Der asynchrone Connect wird per Writable-Readiness signalisiert; `SO_ERROR` unterscheidet Erfolg von Ablehnung.
+Y4jY9lSVhtdCfjgpxMqCUQ `tcp_recv_managed` akzeptiert nur kernelgelieferte Read-Readiness und mietet Pool-Blöcke nach einer 3-Bit-adaptiven Größenklasse pro Socket (K1/K2/K4/K16/K64, Start K4): ein Full-Block-Read steigert die Klasse um einen, aufeinanderfolgende Short Reads senken sie, `EAGAIN` hält die aktuelle Klasse. Der Hot Path ruft nicht mehr `FIONREAD` auf und benötigt auch kein `MSG_PEEK` zur Überprüfung veralteter Edges; `FIONREAD` bleibt ausschließlich als öffentliche Capability-Query-Schnittstelle über `NetExtDriver::sock_fionread` erhalten.
+mPqLb_kTE-zILjLc_ucg9w Vektor-Receive nutzt `readv`; Vektor-Send nutzt `sendmsg` mit `MSG_NOSIGNAL`. Bis zu 16 `iovec`-Einträge werden auf dem Stack abgelegt, darüber auf dem Heap und durch `UIO_MAXIOV` begrenzt. `tcp_send_zc` hat auf `epoll` keinen Zero-Copy-Pfad und verhält sich identisch wie `tcp_send`.
+Z8fZtwM4jYdFtQngoqyhig Sind sowohl `fs` als auch `tcp` aktiviert, überträgt `SendFileDriver::send_file_raw` Datei-Intervalle per `sendfile`. Eine Offset-Überschreitung des `i64`-Darstellungsbereichs führt zu einem Fehler; die Länge wird auf den verbliebenen darstellbaren Bereich abgeschnitten; Zero-Länge-Anfragen kehren sofort zurück.
+Rl6ViUgD2AMteyAvRhQIKw Nach Aktivierung von `ktls` meldet die `AsKtlsFd`-Implementierung von `EpollSock` per `ktls_supported` das zwischengespeicherte Ergebnis von `probe_kernel_tls`; `install_ktls` lehnt über `install_ktls_stream` nicht-Stream-Handles ab und installiert anschließend Send-/Empfangsschlüssel. Ohne diese Feature ist `AsKtlsFd` eine leere Implementierung und der Feature-Flag-Bit ist falsch
+f6xUEwnn5i3hdUdpfYJecQ # UDP-Transport
+RiOecgICpLeKLdv9cKjOyg Erfordert das `udp`-Feature.
+6625yNCFSxpOfaO1Uk24UA `EpollDriver` implementiert `UdpDriver`: Synchron-Konfiguration `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`, `set_ttl`, `dont_frag_ok`; asynchroner Empfang/Sendung `udp_recv_from`, `udp_send_to`, `udp_recv_batch`, `udp_send_batch`, `udp_send_gso`; nicht-blockierender Fast-Path `try_recv_from`, `try_send_to`, `try_recv_batch`, `try_send_batch`, `try_send_gso`
+BLWe5ynoawZKncBQo0gz_w Maximal 64 Datagramme pro Batch. Batch-I/O bevorzugt einen einzelnen `recvmmsg` / `sendmmsg`-Aufruf für die gesamte Charge; fehlt die Kernel-Implementierung, wird per Packet `recvmsg` / `sendmsg` ausgeführt.
+jC1HC9laqt1jZ5Lmb1YJag `set_gro` setzt `UDP_GRO`; `gso_max_seg` erkennt `UDP_SEGMENT`-Support per einmaligem Test-Set und liefert die Payload-Obergrenze je Adressfamilie (IPv4 65507, IPv6 65487) – bei Erkennungs- oder Reset-Fehlschlag wird 1 zurückgegeben. `udp_send_gso` bündelt bis zu 64 Segmente in einen `sendmsg` mit `UDP_SEGMENT`.
+tdAhiqlzcofQxgee_X5gRA Bei verbundenen Sockets wird die Zieladresse anhand des bei Adoption bzw. `udp_connect` gecachten Peers validiert; Batch-Sends rufen nicht pro Batch `getpeername` auf. Eine Adress-Diskrepanz wird weiterhin mit `EISCONN` abgewiesen.
+zCs0DBrTw4TdqXlGd830Dg # Unix Domain Sockets
+c-2TdRrzpsMYfaN4SfjSxw Erfordert das `uds`-Feature.
+rrdEF1ZVQ9dGoaqdUU5ZRw `EpollDriver` implementiert `UdsDriver`: `uds_bind`, `uds_listen`, `uds_accept_unbound`, `uds_connect`, `uds_recv`, `uds_send` und `uds_shutdown` – unterstützt Dateisystem-Pfade und abstrakte Namen (erstes Byte NUL).
+acM7AClUANqHUk2be_EKaw Begegnen `uds_bind` mit `EADDRINUSE`, wird der Pfad zuerst geprüft. Nur Stale-Einträge, die noch Socket-Dateien sind und Verbindungen ablehnen, werden gelöscht und neu versucht; aktive Listener und reguläre Dateien bleiben unverändert.
+-UyIVdSUpAqoKaFH3byLzg # Dateioperationen
+MAVfLY_M7scYlyiI3KFjgg Erfordert das `fs`-Feature.
+-vlGHRQjT_tYDn91Es-A-w `EpollFile` bietet `raw_fd`, `AsRawFd` und `Debug`. Nach dem Schließen liefert `raw_fd` `-1`.
+Nf65zyHVKwkLxTbSzzml1Q `EpollDriver` implementiert `FsDriver`: `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, Standard-`file_drop` sowie `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
+iaX3wdkuErW5EezX13IabA `file_open` unterstützt `O_DIRECT` und den No-Cache-Hint; positionierte Reads/Writes nutzen `pread` bzw. `pwrite` ohne Verschiebung des gemeinsamen Datei-Cursors. `file_sync` mit `SyncMode::Data` und `Barrier` ruft `fdatasync` auf, `Full` ruft `fsync` auf.
+LRkkODuLOIvH-vh5ZiA-tA `EpollDriver` implementiert `FsExtDriver`: `file_from_raw`, `file_readv_at`, `file_writev_at`, `file_try_lock_range`, `file_unlock_range`, `fs_read_link`, `fs_symlink`, `fs_hard_link` und `fs_set_time`.
+cVqpgdJNOFtXIFnar6kk1Q # Signale
+5TSfvfAPTgPl8WGve5kosA Erfordert das `signal`-Feature.
+FeQTTankh9Yd7cvSlsUZig `EpollDriver` implementiert `SignalDriver`; `Cap::signal` ist `POSIX_SUPPORTED`, und es stehen `signal_open`, `signal_next` und `signal_close` zur Verfügung. Das Signal-Handle ist `hio_linux_sys::signal::LinuxSignal` – dieselbe prozessweite Signal-Registry und Handlerinstanz wie beim `io_uring`-Backend.
+Sk42DxdWczQWMbO7QU6cIg Der Arming-Zustand ist im Driver gecacht; `signal_open` setzt ihn auf wahr, `signal_close` und Loop-Shutdown aktualisieren ihn gemäß dem tatsächlichen Zustand. Runden ohne aktive Signal-Listener borrowen den Signal-Zustand nicht.
+SI1mL15cksUSPpyCkfvbxg # Cross-Platform-Build
+yVmC_suK1ODTiGxCVREerg Auf Nicht-Linux-Targets ist der Crate-Körper leer – Drive-, Netzwerk-, Datei- und Signal-Typen existieren nicht. Das Workspace oben kann daher Cross-Platform-Kompilierung und Checks unter macOS, Windows u.&nbsp;a. durchlaufen.
+@README.md/es/eiL3tbdwek_-brh_bx58HA
+hXfHbLpTuIWPiQ1Vkh1pRA # hio_epoll
+CbmRAfiDAltzLftBnnUqAA Backend de listez por eventos para Linux en el runtime de hio. Soporta el bucle de eventos monocore sobre un único descriptor de `epoll` y ofrece activación entre hilos, topología y reloj, gestión de listez de sockets, TCP, UDP, sockets de dominio Unix, operaciones de archivo, escucha de señales y envío con `sendfile`.
+s_2yebDzqenalolbQGW7Dw [hio_linux](https://atomgit.com/net3/hio/blob/main/linux/i18n/zh/README.md) permite utilizar este crate directamente o, en modo automático, recurrir a él cuando el kernel no admite `io_uring` (por ejemplo, versiones anteriores a 5.1) o los permisos del contenedor están restringidos. Ambos comparten el mismo conjunto de tipos públicos y el contrato de driver de [hio_trait](https://docs.rs/hio_trait), de modo que los protocolos de nivel superior no necesitan conocer el backend concreto.
+nD7TPWZqdSRH5CYT6ZtESA `epoll` no puede gestionar archivos regulares; las invocaciones que implican disco se delegan en un hilo compartido del pool de disco que se arranca bajo demanda, y los eventos de finalización regresan al bucle de eventos mediante la activación.
+_80e2-l1a72VuFQgP6SQvA # Características principales
+GEnwLI3q_007r7Qvaz-lxQ Bucle de eventos de descriptor único: `epoll_create1` crea el bucle; `epoll_pwait2` recoge eventos listos con un tiempo de espera en nanosegundos (en kernels antiguos se degrada a `epoll_wait` con el valor en milisegundos redondeado hacia arriba). Cada ronda procesa como máximo 128 eventos y, tras la recolección en estado ocioso, se conservan 32 ranuras.
+Lubv_E1pU1h1QXZTJxi0lQ Disparo por flanco: al adoptar un socket se registra una sola vez el interés de lectura `EPOLLIN | EPOLLET | EPOLLRDHUP`; el flanco de lectura solo notifica transiciones reales de estado. Con `HIO_EPOLL_ET=0` se puede regresar a disparo por nivel al crear el bucle. `EPOLLOUT` permanece en modo nivel y solo se habilita cuando un escritor se ha detenido, evitando que el estado de «escribible» casi siempre verdadero impida que el bucle entre en espera. Cada socket almacena el patrón de interés registrado en el kernel y solo se emite `EPOLL_CTL_MOD` cuando el patrón cambia; si la modificación falla, se limpian los bits de listez en caché y el error se pospone a la siguiente espera, sin tratarse jamás como evento listo.
+xB5e-vFfOrhhUVIBHu7eiw Puerta de listez de lectura en caché: si una lectura es menor que la capacidad del búfer, se demuestra que el socket está vaciado y se limpian de inmediato `RD_READY` / `RD_ASSUMED`; la siguiente recepción queda detenida en `epoll_pwait2`. Si la lectura llena toda la ventana, se conservan los bits en caché: el kernel en modo flanco no volverá a notificar el mismo estado de «lecturable» y el bit en caché permite que la siguiente recepción entre directamente al kernel sin estancarse de forma permanente. Un resultado de cero bytes (medio cierre por el extremo remoto) también conserva el bit en caché, y las lecturas posteriores siguen devolviendo 0 directamente. La documentación del módulo establece la invariante de «vaciar hasta `EAGAIN` o conservar ventana llena».
+AYzswbeO_mgbMigvE-tHFQ Listez en caché y validación por generación: los manejadores envuelven el `Sock` de [hio_reactor](https://atomgit.com/net3/hio/blob/main/reactor/src/lib.rs) del motor compartido, poseen directamente un `Rc<SockReady>`; la ruta caliente lee los bits en caché sin tomar prestado del driver ni consultar una tabla. `SockReadyTable` valida la generación de `ReadyKey` por ranura para que eventos tardíos del kernel no impacten ranuras ya liberadas o reutilizadas.
+HSbceC-fdmA07RIUdEF0eg Aislamiento de medio cierre y errores obsoletos: `EPOLLRDHUP` se registra como `RD_EOF`, indica únicamente que el extremo remoto cerró el lado de escritura y no despierta la espera de escritura. Ante `WouldBlock` se limpian los bits en caché y el `RD_ERR` obsoleto; cualquier error que persista será notificado por la siguiente `EPOLLERR`.
+Q-dT8Q2Dz_v7I7XzNt4ryw Envío sin señal: todas las rutas de `send` incluyen `MSG_NOSIGNAL`; si el extremo remoto hace reset se devuelve como error y no se emite `SIGPIPE`.
+DjN3YLFuly2SuIxSEJ6sDQ Busy-polling de sockets: cuando `DriverCfg.net_busy_poll_us` no es cero, los sockets adoptados (incluidos `sock_from_std_tcp` / `sock_from_std_udp`) configuran `SO_BUSY_POLL` de una sola vez y fijan `SO_INCOMING_CPU` según el core en el que está el hilo invocante, de modo que la pila de red mantenga el IRQ de recepción de ese socket en el mismo core. Si el kernel no soporta o rechaza alguna de las opciones, se conserva la ruta de interrupción por defecto y la adopción sigue siendo exitosa.
+JlXLCxJ2TuiyiDyarsvZyA Activación entre hilos: `EpollWake` está formado por un `eventfd` y una bandera compartida `AwakeFlag`. Mientras el bucle objetivo está en ejecución solo se marca la bandera; el contador solo se escribe cuando el bucle está a punto de entrar en espera. Tras el cierre del bucle, la activación es una operación vacía.
+yMxDE7uIVE745wDgUrqw4Q Ronda limpia con cero préstamos: el estado de despliegue de señales se cachea en `EpollDriver`; si no hay escuchas, la ronda entera omite el préstamo del estado de señales. Las cuatro colas de liberación diferida por hilo se evalúan primero para vacío; en una ronda vacía no se realiza degradación a referencia débil ni se toma préstamo de la cola.
+bM2gC-QAd2V6MVZQr2Qsvw Reutilización de tabla de ranuras por generación: las ranuras de escuchas de directorio / proceso / descriptor crudo y de escuchas de montaje las mantiene `GenSlab` de [hio_slab](https://docs.rs/hio_slab), con localización O(1) por índice y generación; los eventos tardíos del kernel no impactan ranuras ya liberadas o reutilizadas.
+tiNXjkd3oxC6ymsneIQRkw Reutilización de la base compartida: [hio_posix](https://docs.rs/hio_posix) proporciona el pool de hilos de archivo y utilidades de socket; [hio_linux_sys](https://docs.rs/hio_linux_sys) proporciona topología, reloj, motor de señales, escaneo de directorios por lotes, derivación de procesos, memoria compartida, escucha de archivos y sondeo de descriptors crudos. Ambos backends de Linux comparten la misma implementación.
+UZJQtJpSjXoSOOg6j44cMQ Cero copias en kernel: con `fs` y `tcp` activos simultáneamente se implementa `SendFileDriver`, que traslada intervalos de archivo a sockets de flujo mediante `libc::sendfile`, hasta 1 MiB por operación; si el búfer de envío está lleno, se detiene en la listez de escritura y reanuda.
+1mpDe6iNMs_ZRwJpiCWl2w Destrucción síncrona: el `Drop` de `EpollSock` desregistra intereses de forma segura ante cancelación en el hilo llamante, devuelve la ranura, cierra el descriptor y despierta las tareas detenidas. `EpollFile` comparte el descriptor mediante `Rc<OwnedFd>`; cada operación en curso mantiene un clon y el último portador lo cierra. La capa superior descarta los manejadores directamente a través de `sock_drop` / `file_drop` por defecto; la liberación no despacha tareas.
+G1awsGxrUI7QiegCGd5Hkg Slice de características ortogonales: `net`, `tcp`, `udp`, `uds`, `fs`, `ktls`, `signal`, `shm`, `proc`, `tty`, `watch` están individualmente compuertadas, importando los primitivos correspondientes bajo demanda; los objetivos no Linux siguen siendo compilables.
+CKU7q6XlSFSJfryah5zwWg # Control por feature flags
+f4OMfA0t3Tej5IC7fczxFA | Nombre de feature | Activa también | Nuevas capacidades                                                                                          |
+8_XKd22g7q6lkSJi8UonHA | Feature vacía por defecto | Ninguna | `EpollPlatform`, `EpollDriver`, `EpollWake`                                                       |
+f5n5jGtB7QQ6xPYn95efVA | `net`      | `hio_posix/net`, `hio_reactor/net`, `hio_buf` | `UnboundSock`, `EpollSock`, `EpollBufPool`, `EpollManagedBuf`, estado de preparación de sockets y `NetDriver` / `NetStdDriver` |
+ak6GQo_vSaZ3SOv_JAxEPw | `tcp`      | `net`, `hio_posix/tcp`, `hio_reactor/tcp` | Implementación de `TcpDriver`, E/S vectorial, recepción administrada con asignación de bloques por clase de tamaño adaptativa                                  |
+S6NIK-Caj5HLwZfoGmDqXw | `udp`      | `net`, `hio_posix/udp`, `hio_reactor/udp` | Implementación de `UdpDriver`, E/S por lotes de 64 paquetes, envío/recepción ECN y envío por segmentos                                          |
+xsIOKpqqabGOqA7GVjH0LQ | `uds`      | `net`, `hio_posix/uds`, `hio_reactor/uds` | Implementación de `UdsDriver`, sockets de ruta y de espacio de nombres abstracto                                                 |
+0jKD8xfqJHdKx5-Nw6Sm3A | `fs`       | `hio_posix/fs`, `hio_linux_sys/fs`, `hio_fsblock` | `EpollFile`, `FsDriver`, `FsExtDriver`, motor compartido [hio_fsblock](https://atomgit.com/net3/hio/blob/main/fsblock/src/lib.rs)                              |
+YK_9_k_nG_MSG10Z9TRTyQ | `ktls`     | `hio_linux_sys/ktls` | Al habilitar también `tcp`, `EpollSock` implementa `AsKtlsFd`: `ktls_supported` informa el resultado de la exploración y `install_ktls` instala claves de envío/recepción mediante `install_ktls_stream` |
+1ypU6EIPvlfFojkcRBLSHw | `signal`   | `hio_posix/signal`, `hio_linux_sys/signal` | `SignalDriver`; el manejador de señales es `LinuxSignal` de hio_linux_sys                                  |
+K7gJ2UkGRgh_-rMHu3c4bA | `shm`      | `hio_linux_sys/shm` | `ShmDriver` y `EpollShm`                                                                        |
+wkQsO1nPObqBgXXKrD-fDw | `proc`     | `hio_linux_sys/proc` | `ProcSpawnDriver`, `proc_spawn` y `proc_kill`                                                   |
+rEdQYGQYi2VQvBMZo-7bcA | `tty`      | `hio_posix/tty` | `TtyDriver` y `EpollRawGuard`                                                                     |
+js7M8vW2ih1bGChKWctRJg | `watch`    | `hio_linux_sys/watch` | `WatchDriver`, vigilancia de directorios, espera de terminación de procesos, espera de descriptores crudos y vigilancia de la tabla de montajes `EpollMountWatch`            |
+nje4YRBlWTPDY0lfk-sddQ Con `fs` y `tcp` activos a la vez, `EpollDriver` implementa además `SendFileDriver`.
+FUjSdWX5QRplGnSFU0CTbw # Distribución de archivos
+CU3YItFQ0hORtrKxdJ58vw `src/lib.rs`: organización de módulos, control por feature flags y exportaciones públicas en la raíz del crate.
+OnCyjX_xB0__u4HEni3P7w `src/epoll/`: `EpollPlatform`, `EpollDriver`, bucle de eventos `epoll`, estado de preparación compartido `ReactorInner`, drenado auxiliar y cola diferida `hio_slab::DeferQueue` (cambios de interés de escritura, liberación de sockets/escuchadores).
+e4zOSRH3DmbtMyTqSnjgFg `src/wake.rs`: `EpollWake` compuesto por `eventfd` y `AwakeFlag`.
+RRUVqWRPFYi7em8GhrOhrA `src/net.rs`: `UnboundSock`, `EpollSock`, `EpollBufPool`, `EpollManagedBuf`, implementación de `ReactorHost`, reenvío de `NetDriver` / `NetStdDriver` al motor compartido y control por caché de listez de lectura (`note_stream_read`).
+hHqN123xk9IdW_nUksb7Sw `src/tcp.rs`: reenvío de `TcpDriver` y envío difuso con `MSG_NOSIGNAL` en `StreamVecHost`.
+13fsQ_EP88jSDyfzx74UNg `src/udp.rs`: reenvío de `UdpDriver` y degradación paquete a paquete en `UdpBatchHost`.
+RijXHLrSxBSUYaCuwaLDog `src/uds.rs`: reenvío de `UdsDriver`; la codificación de rutas y del espacio de nombres abstracto la realiza el motor compartido.
+FLawCbKWOk4A_ehrITPE9w `src/fs.rs`: manejador opaco `EpollFile`, enlace con `FsBlockHost` y reenvío de `FsDriver`; las operaciones genéricas las proporciona `hio_fsblock::op`.
+AIOuch-rqF-APyA51xc_sQ `src/fs_ext.rs`: `FsExtDriver`, lectura/escritura dispersa/agrupada, bloqueo por intervalos, enlaces y marcas de tiempo.
+NsTKDU8CyIYfm8H2rcFMZw `src/fs_bulk.rs`: delega en el pool de disco el escaneo de directorios por lotes y la consulta de información de volumen de hio_linux_sys.
+gAgywb8Zbp-n42mBde3kFA `src/signal.rs`: `SignalDriver`, conectado al registro de señales a nivel de proceso de hio_linux_sys.
+h0Pwd1Ds1q1plQAU4v9dPw `src/watch.rs`: `WatchDriver` y tabla de ranuras de tokens basada en `GenSlab`; esperas de directorio, terminación de procesos y descriptors crudos.
+7eUXaT_MhpEdly8VJA_N8Q `src/mount.rs`: escucha de la tabla de montajes `EpollMountWatch` y tabla de ranuras de espera basada en `GenSlab`.
+_o8nzX4olY4ys-bc7JNgGg `src/proc.rs`: `ProcSpawnDriver`, enlazado a la implementación de derivación de procesos de hio_linux_sys.
+_KVfFE5Wr0EsoNkTyQcLAQ `src/shm.rs`: `ShmDriver` y `EpollShm`.
+zLD--AH63KK5Y2XDyn_SEA `src/splice.rs`: `SendFileDriver`, traslada intervalos de archivo mediante `libc::sendfile`.
+kizHUYgaqIJ4Rg_xLDhBlA `src/net_ext.rs`: ajuste de sockets y exportación de manejadores nativos en `NetExtDriver`.
+HCq4g-D5_uXN6RfYQHAeDw `src/uds_pass.rs`: paso de múltiples descriptors; `MAX_PASS_FD` y las utilidades de envío/recepción provienen del motor compartido.
+hE8exRWu09BdOnVdd61H8Q `src/tty.rs`: modo crudo de terminal y lectura/escritura de dimensiones.
+AiQPFHJH5IbfFva6FOD_Uw `tests/unit/`: `net.rs`, `mount.rs`, `watch.rs` y `epoll.rs` cubren el control de preparación, las tablas de ranuras y las colas diferidas; las pruebas de integración están en el directorio raíz de `tests/`.
+HnbXy4pJK4cMh_2cjnMPOg La topología y el reloj los proporciona hio_linux_sys; este crate no los exporta duplicados.
+BXoO_HU2cZBOVow1rNM8zA # Uso e interfaz
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+PZcM73mQLfRG4DSGjzl2hg use std::time::Duration;
+ZYCUcnkhWsqazOk6wpjliw use hio_epoll::EpollPlatform;
+VTAHIJEqQGBrmNSsYsvxvg use hio_trait::{DriverCfg, IoDriver, Platform, RemoteWake};
+eQodqRcwY5DAEg9MlY92Ng fn run() -> std::io::Result<()> {
+7NXKaW49uJV5MGkcU3kV8g let (driver, wake) = EpollPlatform::new_driver(&DriverCfg::new())?;
+9As9dNddfuNOMnNIBUayvg // Desde otros hilos se puede clonar EpollWake y luego llamar a wake.
+Mvl1e8dc3qz7FMaVanK0eA wake.wake()?;
+-Y1iWIs-_k76ro0juXcl0A driver.submit_wait(Some(Duration::from_millis(1)))?;
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+F1oQ1ypxv3AvF8dxlK5dDw # Driver base y activación entre hilos
+oTiHr1OrkEHLkWqPMlxZ9A `EpollPlatform` implementa `Platform`: `probe_topo` devuelve `LinuxTopo` de hio_linux_sys; `new_driver` crea un `Rc<EpollDriver>` vinculado al hilo actual y un `EpollWake` clonable entre hilos. `EpollDriver::new` es privado; la construcción siempre pasa por esta entrada.
+UgLbfn_G7Lb11FT1p4AoUg `EpollDriver` implementa `IoDriver`: `flush_submit` (el modelo de listez no tiene cola de envío; devuelve el número de entregas de señales almacenadas en esta ronda), `submit_wait`, `reclaim_idle`, `has_dirty_reclaim`, `raw_poll_handle` (devuelve el descriptor de `epoll`) y `local_wake`.
+Bj9yqTwIvON9FBNdtiuMNw `EpollDriver::cfg()` devuelve el `DriverCfg` de construcción; `register_aux_drain` registra el gancho de drenado auxiliar por referencia débil; con `fs` activo, `fs_pool_started` y `fs_pool` informan y arrancan respectivamente el pool de disco de este bucle.
+xRuWIOxV31qhEfifgkhNjA `EpollWake` implementa `RemoteWake`; `wake` puede llamarse desde cualquier hilo. El manejador lo genera `new_driver` y sus clones comparten el mismo `eventfd`; tras el cierre del bucle, la llamada se convierte en una operación vacía.
+qmJXiAYmP2NJmd2mY-2vZA `hio_posix::aux::AuxDrain::drain` devuelve el número de entradas procesadas en esta ronda. `submit_wait` drena las fuentes registradas una vez antes de dormir y otra al regresar; las entradas inyectadas por el hilo central no necesitan esperar al temporizador.
+IC3DofMmrPCOxX8QyuNCUg # Topología y reloj
+7VAyD7IxO__Z54lZKPQ7uQ `LinuxTopo` de hio_linux_sys implementa `Topology`: lee los CPUs lógicos disponibles y ofrece `pin_current` y `pin_verify` para fijar el hilo a un core.
+YDhyJRrVRfjkL327Dqgc2Q `LinuxClock` de hio_linux_sys implementa `Clock`: `now_ns` lee el reloj monótono; `mono_now_ns` devuelve la marca de tiempo en nanosegundos del mismo reloj.
+fWj0Z_ilymt__1zI06fh-g `platform::IS_NATIVE` indica si la compilación actual está dirigida a una plataforma Linux.
+Tw5oT5p5xxTgu06kLk9JUA # Sockets y búferes
+JkdR1qMzPo2XEWRFBUl_eg Requiere la feature `net`.
+gYBOXxqy294ZGKYaCYNMlw `UnboundSock` encapsula un descriptor que aún no pertenece a ningún bucle; implementa `AsRawFd` y `AsFd`, permite consultar `domain` y `sock_type` para ver la familia de protocolos y el tipo, y puede migrar por valor al core destino.
+tx63HTJExMqYjn8OxYZp-w `EpollSock` es un socket ya adoptado por el bucle; ofrece `raw_fd`, `domain`, `sock_type` y `AsRawFd`. Este tipo no es `Send`; tras el cierre `raw_fd` devuelve `-1`.
+e_x9eeANaT1b-iYvaR9JvA `EpollBufPool` y `EpollManagedBuf` son alias de `ManagedBufPool` y `ManagedBuf` de [hio_buf](https://docs.rs/hio_buf) respectivamente, y comparten la misma implementación con los demás backends.
+w3ihtB-I_q2GrHEC-BRv2w `EpollDriver` implementa `NetDriver`: `sock_open`, `sock_adopt`, `buf_pool_new`, `sock_close` y `sock_drop` por defecto; además implementa `NetStdDriver`, que ofrece `sock_from_std_tcp` y `sock_from_std_udp`.
+Hhf6QOIxJdjYvky8KW3HXQ Los descriptors nuevos se configuran siempre en modo no bloqueante con `FD_CLOEXEC` y se aplican según `SockCfg` opciones como reutilización de dirección, búferes de envío/recepción e `IPV6_V6ONLY`.
+E6fT6pJZivnVPNEdwY9JKw # TCP y envío de archivos
+WpHWJfGeufoeDfbUejnnNQ Requiere la feature `tcp`.
+2DtdIGgTzU3Q11PAKzuxWQ `EpollDriver` implementa `TcpDriver`: `tcp_bind`, `tcp_listen`, `tcp_local_addr`, `tcp_peer_addr`, `tcp_set_nodelay`, `tcp_accept_unbound`, `tcp_connect`, `tcp_connect_with`, `tcp_recv`, `tcp_recv_managed`, `tcp_recv_vec`, `tcp_send`, `tcp_send_zc`, `tcp_send_vec` y `tcp_shutdown`.
+IBiDBXZnfMxWw3_2WsMCRQ `tcp_connect_with` completa primero la conexión estándar y luego envía el primer paquete; la conexión asíncrona usa la listez de escritura como señal y distingue éxito de rechazo mediante `SO_ERROR`.
+Y4jY9lSVhtdCfjgpxMqCUQ `tcp_recv_managed` solo acepta la listez de lectura entregada por el kernel y reserva bloques del pool según una clase de tamaño adaptativo de 3 bits por socket (K1/K2/K4/K16/K64, inicial K4): si la lectura llena la capacidad del bloque, sube un nivel; tras lecturas cortas consecutivas, baja un nivel; `EAGAIN` mantiene el nivel actual. La ruta caliente ya no llama a `FIONREAD` ni necesita `MSG_PEEK` para verificar flancos obsoletos; `FIONREAD` queda únicamente como consulta de capacidad pública vía `NetExtDriver::sock_fionread`.
+mPqLb_kTE-zILjLc_ucg9w La recepción vectorial usa `readv` y el envío vectorial usa `sendmsg` con `MSG_NOSIGNAL`; hasta 16 `iovec` se colocan en la pila y, si se excede, se mueven al heap sujetos a `UIO_MAXIOV`. `tcp_send_zc` no tiene ruta de cero copias en `epoll`, se comporta igual que `tcp_send`.
+Z8fZtwM4jYdFtQngoqyhig Con `fs` y `tcp` activos a la vez, `SendFileDriver::send_file_raw` traslada intervalos de archivo mediante `sendfile`; si el desplazamiento excede el rango representable en `i64` se devuelve error, la longitud se recorta al intervalo representable restante y una petición de longitud cero regresa directamente.
+Rl6ViUgD2AMteyAvRhQIKw Al habilitar `ktls`, la implementación `AsKtlsFd` de `EpollSock` informa el resultado en caché de `probe_kernel_tls` mediante `ktls_supported`, y `install_ktls` rechaza manejadores no de flujo a través de `install_ktls_stream` antes de instalar claves de envío/recepción; si la característica no está habilitada, `AsKtlsFd` es una implementación vacía y el bit de capacidad es falso.
+f6xUEwnn5i3hdUdpfYJecQ # Transporte UDP
+RiOecgICpLeKLdv9cKjOyg Requiere la feature `udp`.
+6625yNCFSxpOfaO1Uk24UA `EpollDriver` implementa `UdpDriver`: configuración síncrona `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`, `set_ttl`, `dont_frag_ok`; E/S asíncrona `udp_recv_from`, `udp_send_to`, `udp_recv_batch`, `udp_send_batch`, `udp_send_gso`; ruta rápida no bloqueante `try_recv_from`, `try_send_to`, `try_recv_batch`, `try_send_batch`, `try_send_gso`.
+BLWe5ynoawZKncBQo0gz_w El límite por lote es de 64 datagramas. El envío/recepción por lotes prefiere completar el lote entero con una sola `recvmmsg` / `sendmmsg`; si el kernel no lo soporta, se degrada a `recvmsg` / `sendmsg` paquete a paquete.
+jC1HC9laqt1jZ5Lmb1YJag `set_gro` configura `UDP_GRO`; `gso_max_seg` realiza una configuración de prueba para detectar el soporte de `UDP_SEGMENT` y devuelve el límite de carga según la familia de direcciones (65507 para IPv4, 65487 para IPv6); si la prueba o el restablecimiento falla, devuelve 1. `udp_send_gso` agrupa hasta 64 segmentos en una única `sendmsg` con `UDP_SEGMENT`.
+tdAhiqlzcofQxgee_X5gRA En sockets conectados, la dirección destino se valida contra la contra-parte cacheada durante la adopción y `udp_connect`; el envío por lotes no llama a `getpeername` por lote. Si la dirección destino no coincide, se rechaza con `EISCONN`.
+zCs0DBrTw4TdqXlGd830Dg # Sockets de dominio Unix
+c-2TdRrzpsMYfaN4SfjSxw Requiere la feature `uds`.
+rrdEF1ZVQ9dGoaqdUU5ZRw `EpollDriver` implementa `UdsDriver`: `uds_bind`, `uds_listen`, `uds_accept_unbound`, `uds_connect`, `uds_recv`, `uds_send` y `uds_shutdown`; admite rutas del sistema de archivos y nombres abstractos cuyo primer byte es NUL.
+acM7AClUANqHUk2be_EKaw `uds_bind` ante `EADDRINUSE` inspecciona primero la ruta; solo se elimina y reintenta si sigue siendo un archivo de socket obsoleto que rechaza la conexión; los escuchantes activos y los archivos normales se dejan intactos.
+-UyIVdSUpAqoKaFH3byLzg # Operaciones de archivo
+MAVfLY_M7scYlyiI3KFjgg Requiere la feature `fs`.
+-vlGHRQjT_tYDn91Es-A-w `EpollFile` ofrece `raw_fd`, `AsRawFd` y `Debug`. Tras el cierre, `raw_fd` devuelve `-1`.
+Nf65zyHVKwkLxTbSzzml1Q `EpollDriver` implementa `FsDriver`: `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, `file_drop` por defecto, así como `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
+iaX3wdkuErW5EezX13IabA `file_open` admite `O_DIRECT` y la pista de desactivar caché; la lectura/escritura posicionada usa `pread` y `pwrite` sin mover el cursor de archivo compartido; en `file_sync`, `SyncMode::Data` y `Barrier` pasan por `fdatasync`, y `Full` por `fsync`.
+LRkkODuLOIvH-vh5ZiA-tA `EpollDriver` implementa `FsExtDriver`: `file_from_raw`, `file_readv_at`, `file_writev_at`, `file_try_lock_range`, `file_unlock_range`, `fs_read_link`, `fs_symlink`, `fs_hard_link` y `fs_set_time`.
+cVqpgdJNOFtXIFnar6kk1Q # Señales
+5TSfvfAPTgPl8WGve5kosA Requiere la feature `signal`.
+FeQTTankh9Yd7cvSlsUZig `EpollDriver` implementa `SignalDriver`; `Cap::signal` es `POSIX_SUPPORTED` y ofrece `signal_open`, `signal_next` y `signal_close`. El manejador de señales es `hio_linux_sys::signal::LinuxSignal`, que comparte el mismo registro de señales y el procesador a nivel de proceso con el backend de `io_uring`.
+Sk42DxdWczQWMbO7QU6cIg El estado de despliegue se cachea en el driver; `signal_open` lo marca como verdadero y `signal_close` al cerrar el bucle lo actualiza según el estado real. En rondas sin escuchas no se toma préstamo del estado de señales.
+SI1mL15cksUSPpyCkfvbxg # Compilación multiplataforma
+yVmC_suK1ODTiGxCVREerg En objetivos no Linux el cuerpo del crate está vacío: no existen los tipos de driver, red, archivo ni señales. Así, el workspace de nivel superior puede completar compilaciones y chequeos multiplataforma en entornos como macOS o Windows.
+@README.md/ja/eiL3tbdwek_-brh_bx58HA
+hXfHbLpTuIWPiQ1Vkh1pRA # hio_epoll
+CbmRAfiDAltzLftBnnUqAA hio ランタイムの Linux 向けのレディ駆動型バックエンド。単一の `epoll` ファイルディスクリプタでシングルコアのイベントループを実行し、スレッド間ウェイクアップ、トポロジーとクロック、ソケットのレディ管理、TCP、UDP、Unix ドメインソケット、ファイル操作、シグナル監視、および `sendfile` 送信をサポートする。
+s_2yebDzqenalolbQGW7Dw [hio_linux](https://atomgit.com/net3/hio/blob/main/linux/i18n/zh/README.md) は本 crate を直接利用でき、また自動モードにおいてカーネルが `io_uring` をサポートしない場合（例：5.1 未満）やコンテナの権限が制限されている場合に本 crate へフォールバックする。両者は同一の公開タイプと [hio_trait](https://docs.rs/hio_trait) によるドライバー契約を共有しており、上位プロトコルは実際のバックエンドを認識する必要がない。
+nD7TPWZqdSRH5CYT6ZtESA `epoll` は通常のファイルを駆動できないため、ディスク関連の呼び出しは必要に応じて起動される共有ディスクプールのスレッドに委譲し、完了イベントはウェイクアップに伴いイベントループに戻る。
+_80e2-l1a72VuFQgP6SQvA # コア機能
+GEnwLI3q_007r7Qvaz-lxQ 単一ディスクリプタのイベントループ：`epoll_create1` でループを作成し、`epoll_pwait2` でナノ秒タイムアウトによりレディを収穫（旧カーネルではミリ秒に切り上げた `epoll_wait` にフォールバック）、1 ラウンド最大 128 イベント、アイドル回収後に 32 スロットを保持。
+Lubv_E1pU1h1QXZTJxi0lQ 端縁トリガー：ソケットのアドプテーション時に `EPOLLIN | EPOLLET | EPOLLRDHUP` の読み取り興味を一度だけ登録し、読み取り側の端縁は実際の状態遷移のみを報告する。`HIO_EPOLL_ET=0` でループ構築時にレベルトリガーへフォールバック可能。`EPOLLOUT` は常にレベルトリガーであり、書き込み側が滞留している場合のみ装備し、ほぼ常に真になる書き込み可能状態によりループがスリープできないことを防ぐ。各ソケットについてカーネルに登録された興味パターンを記録し、パターンが変更された場合のみ `EPOLL_CTL_MOD` を発行する。変更が失敗した場合はキャッシュされたレディビットをクリアし、エラーを次のウェイトに委譲し、決してレディとして扱わない。
+xB5e-vFfOrhhUVIBHu7eiw 読み取り側のレディキャッシュによるゲート制御：1 回の読み取りがバッファ容量より短かった場合、ソケットが排空済みであることを示すため、直ちに `RD_READY` / `RD_ASSUMED` をクリアし、次の受信は `epoll_pwait2` で停止する。ウィンドウ全体を読み取り尽くした場合はキャッシュビットを保持し、端縁トリガーのカーネルは同一の読み取り可能状態について再報告しないため、キャッシュビットにより次の受信がカーネルに直接進み、永続的に滞留しない。ゼロバイトの結果（対側の半閉止）でもキャッシュビットを保持し、後続の読み取りは引き続き 0 を直接返す。モジュールのドキュメントにはこの「`EAGAIN` まで排空するか、フルウィンドウを保持する」という不変条件が明記されている。
+AYzswbeO_mgbMigvE-tHFQ レディキャッシュと世代検証：ハンドルラッパーは共有エンジンの [hio_reactor](https://atomgit.com/net3/hio/blob/main/reactor/src/lib.rs) `Sock` をラップし、直接 `Rc<SockReady>` を保持する。ホットパスではキャッシュビットを読み取り、ドライバーを借用せずテーブルも参照しない。`SockReadyTable` は各スロットで `ReadyKey` の世代を検証し、遅延したカーネルイベントは解放済みまたは再利用されたスロットにヒットしない。
+HSbceC-fdmA07RIUdEF0eg 半閉止と期限切れエラーの隔離：`EPOLLRDHUP` は `RD_EOF` として記録され、対側が書き込み側を閉じたことを示すのみで、書き込みウェイトをウェイクアップしない。`WouldBlock` に遭遇した場合はキャッシュビットと期限切れの `RD_ERR` をクリアし、依然として存在するエラーは次の `EPOLLERR` で報告される。
+Q-dT8Q2Dz_v7I7XzNt4ryw シグナル非発生：`send` パスは一貫して `MSG_NOSIGNAL` を付帯し、対側のリセットはエラーとして返され、`SIGPIPE` は発生しない。
+DjN3YLFuly2SuIxSEJ6sDQ ソケットのバジープール：`DriverCfg.net_busy_poll_us` がゼロでない場合、アドプテーションされたソケット（`sock_from_std_tcp` / `sock_from_std_udp` を含む）に `SO_BUSY_POLL` を一度に設定し、呼び出しスレッドが現在所在するコアに対して `SO_INCOMING_CPU` を設定し、ネットワークスタックが当該ソケットの受信ソフト割り込みを同一コアに保持させる。カーネルがサポートしないかいずれかのオプションが拒否された場合は既定の割り込みパスを維持し、アドプテーションは依然として成功する。
+JlXLCxJ2TuiyiDyarsvZyA スレッド間ウェイクアップ：`EpollWake` は `eventfd` と共有 `AwakeFlag` で構成される。目標ループが実行中の場合はフラグを立てるのみで、目標がスリープ直前にのみカウンタに書き込む。ループ閉止後のウェイクアップは空操作となる。
+yMxDE7uIVE745wDgUrqw4Q クリーンラウンドのゼロ借用：シグナルのアーム状態は `EpollDriver` にキャッシュされ、監視がない場合、ラウンド全体でシグナル状態の借用をスキップする。4 つのスレッドローカル遅延解放キューは先に空判定を行い、空ラウンドでは弱参照のダウングレードもキューの借用もしない。
+bM2gC-QAd2V6MVZQr2Qsvw 世代スロットテーブルの再利用：ディレクトリ / プロセス / 生ディスクリプタの監視とマウント監視のスロットは [hio_slab](https://docs.rs/hio_slab) の `GenSlab` が管理し、インデックスと世代で O(1) で特定する。遅延したカーネルイベントは解放済みまたは再利用されたスロットにヒットしない。
+tiNXjkd3oxC6ymsneIQRkw 共有基盤の再利用：[hio_posix](https://docs.rs/hio_posix) がファイルスレッドプールとソケットヘルパーを提供し、[hio_linux_sys](https://docs.rs/hio_linux_sys) がトポロジー、クロック、シグナルエンジン、一括ディレクトリスキャン、プロセス派生、共有メモリ、ファイル監視、生ディスクリプタポーリングを提供する。両 Linux バックエンドは同一の実装を共有する。
+UZJQtJpSjXoSOOg6j44cMQ カーネル内ゼロコピー：`fs` と `tcp` を同時に有効にすると `SendFileDriver` を実装し、`libc::sendfile` 経由でファイル領域をストリーミングソケットに転送する。1 回最大 1 MiB、送信バッファが満杯になった場合は書き込み可能レディで停止して再開する。
+1mpDe6iNMs_ZRwJpiCWl2w 同期デストラクタ：`EpollSock` の `Drop` は呼び出しスレッドで安全に興味の登録を解除し、スロットを返還し、ディスクリプタを閉じ、滞留タスクをウェイクアップする。`EpollFile` は `Rc<OwnedFd>` でディスクリプタを共有し、インフライト操作中はそれぞれクローンを持ち、最後の保有者が閉じる。上位は既定の `sock_drop` / `file_drop` でハンドルを直接破棄し、解放はタスクをディスパッチしない。
+G1awsGxrUI7QiegCGd5Hkg 直交特性スライス：`net`、`tcp`、`udp`、`uds`、`fs`、`ktls`、`signal`、`shm`、`proc`、`tty`、`watch` はそれぞれゲート制御されており、必要に応じて対応するプリミティブを引入する；非 Linux ターゲットでもコンパイル可能。
+CKU7q6XlSFSJfryah5zwWg # 特性ゲート
+f4OMfA0t3Tej5IC7fczxFA | 特性名     | 連動有効化 | 追加機能                                                                                                  |
+8_XKd22g7q6lkSJi8UonHA | 既定の空特性 | なし       | `EpollPlatform`、`EpollDriver`、`EpollWake`                                                   |
+f5n5jGtB7QQ6xPYn95efVA | `net`      | `hio_posix/net`、`hio_reactor/net`、`hio_buf` | `UnboundSock`、`EpollSock`、`EpollBufPool`、`EpollManagedBuf`、ソケットのレディ状態と `NetDriver` / `NetStdDriver` |
+ak6GQo_vSaZ3SOv_JAxEPw | `tcp`      | `net`、`hio_posix/tcp`、`hio_reactor/tcp` | `TcpDriver` 実装、ベクトル送受信、適応サイズクラスに基づくブロックレンタルの管理受信バッファ                                  |
+S6NIK-Caj5HLwZfoGmDqXw | `udp`      | `net`、`hio_posix/udp`、`hio_reactor/udp` | `UdpDriver` 実装、64 パケット一括送受信、ECN 送受信およびセグメント化送信                                          |
+xsIOKpqqabGOqA7GVjH0LQ | `uds`      | `net`、`hio_posix/uds`、`hio_reactor/uds` | `UdsDriver` 実装、パスおよび抽象名前空間ソケット                                                 |
+0jKD8xfqJHdKx5-Nw6Sm3A | `fs`       | `hio_posix/fs`、`hio_linux_sys/fs`、`hio_fsblock` | `EpollFile`、`FsDriver`、`FsExtDriver`、共有 [hio_fsblock](https://atomgit.com/net3/hio/blob/main/fsblock/src/lib.rs) エンジン                              |
+YK_9_k_nG_MSG10Z9TRTyQ | `ktls`     | `hio_linux_sys/ktls` | `tcp` と同時に有効化すると `EpollSock` が `AsKtlsFd` を実装：`ktls_supported` がプロブ結果を報告、`install_ktls` が `install_ktls_stream` 経由で送受信鍵をインストール |
+1ypU6EIPvlfFojkcRBLSHw | `signal`   | `hio_posix/signal`、`hio_linux_sys/signal` | `SignalDriver`、シグナルハンドルは hio_linux_sys の `LinuxSignal`                                  |
+K7gJ2UkGRgh_-rMHu3c4bA | `shm`      | `hio_linux_sys/shm` | `ShmDriver` と `EpollShm`                                                                        |
+wkQsO1nPObqBgXXKrD-fDw | `proc`     | `hio_linux_sys/proc` | `ProcSpawnDriver`、`proc_spawn` と `proc_kill`                                                   |
+rEdQYGQYi2VQvBMZo-7bcA | `tty`      | `hio_posix/tty` | `TtyDriver` と `EpollRawGuard`                                                                     |
+js7M8vW2ih1bGChKWctRJg | `watch`    | `hio_linux_sys/watch` | `WatchDriver`、ディレクトリ監視、プロセス終了待機、生ディスクリプタ待機、マウントテーブル監視 `EpollMountWatch`            |
+nje4YRBlWTPDY0lfk-sddQ `fs` と `tcp` を同時に有効にすると、`EpollDriver` は `SendFileDriver` も追加で実装する。
+FUjSdWX5QRplGnSFU0CTbw # ファイル構成
+CU3YItFQ0hORtrKxdJ58vw `src/lib.rs`：モジュール組織、特性ゲートと crate ルートの公開エクスポート。
+OnCyjX_xB0__u4HEni3P7w `src/epoll/`：`EpollPlatform`、`EpollDriver`、`epoll` イベントループ、共有レディ状態 `ReactorInner`、補助ドレインと `hio_slab::DeferQueue` 遅延キュー（書き込み関心の変更、ソケット/リスナー解放）。
+e4zOSRH3DmbtMyTqSnjgFg `src/wake.rs`：`eventfd` と `AwakeFlag` から成る `EpollWake`。
+RRUVqWRPFYi7em8GhrOhrA `src/net.rs`：`UnboundSock`、`EpollSock`、`EpollBufPool`、`EpollManagedBuf`、`ReactorHost` 実装、`NetDriver` / `NetStdDriver` による共有エンジンへのフォワード、および読み取り側レディキャッシュゲート制御（`note_stream_read`）。
+hHqN123xk9IdW_nUksb7Sw `src/tcp.rs`：`TcpDriver` フォワードと `StreamVecHost` の `MSG_NOSIGNAL` 付きスキャター送信。
+13fsQ_EP88jSDyfzx74UNg `src/udp.rs`：`UdpDriver` フォワードと `UdpBatchHost` のパケットごとのフォールバック。
+RijXHLrSxBSUYaCuwaLDog `src/uds.rs`：`UdsDriver` フォワード；パスと抽象名前空間は共有エンジンがエンコード。
+FLawCbKWOk4A_ehrITPE9w `src/fs.rs`：不透明 `EpollFile` ハンドル、`FsBlockHost` バインドと `FsDriver` フォワード；汎用操作は `hio_fsblock::op` が提供する。
+AIOuch-rqF-APyA51xc_sQ `src/fs_ext.rs`：`FsExtDriver`、分散集約読み書き、範囲ロック、シンボリックリンクとタイムスタンプ。
+NsTKDU8CyIYfm8H2rcFMZw `src/fs_bulk.rs`：hio_linux_sys の一括ディレクトリスキャンとボリューム情報照会をディスクプールで実行する。
+gAgywb8Zbp-n42mBde3kFA `src/signal.rs`：`SignalDriver`、hio_linux_sys のプロセスレベルシグナルレジストリを接続。
+h0Pwd1Ds1q1plQAU4v9dPw `src/watch.rs`：`WatchDriver` と `GenSlab` ベースのトークンスロットテーブル；ディレクトリ、プロセス終了と生ディスクリプタの待機。
+7eUXaT_MhpEdly8VJA_N8Q `src/mount.rs`：マウントテーブル監視 `EpollMountWatch` と `GenSlab` ベースの待機スロットテーブル。
+_o8nzX4olY4ys-bc7JNgGg `src/proc.rs`：`ProcSpawnDriver`、hio_linux_sys のプロセス派生実装をバインド。
+_KVfFE5Wr0EsoNkTyQcLAQ `src/shm.rs`：`ShmDriver` と `EpollShm`。
+zLD--AH63KK5Y2XDyn_SEA `src/splice.rs`：`SendFileDriver`、`libc::sendfile` によるファイル領域の転送。
+kizHUYgaqIJ4Rg_xLDhBlA `src/net_ext.rs`：`NetExtDriver` のソケットチューニングとネイティブハンドルエクスポート。
+HCq4g-D5_uXN6RfYQHAeDw `src/uds_pass.rs`：複数ディスクリプタのパススルー、`MAX_PASS_FD` と送受信ヘルパーは共有エンジンから。
+hE8exRWu09BdOnVdd61H8Q `src/tty.rs`：ターミナルの生モードとサイズ読み書き。
+AiQPFHJH5IbfFva6FOD_Uw `tests/unit/`：`net.rs`、`mount.rs`、`watch.rs` と `epoll.rs` がレディゲート制御、スロットテーブル、遅延キューをカバー；統合テストは `tests/` ルートディレクトリに配置。
+HnbXy4pJK4cMh_2cjnMPOg トポロジーとクロックは hio_linux_sys が提供し、本 crate は再エクスポートしない。
+BXoO_HU2cZBOVow1rNM8zA # 使用とインターフェース
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+PZcM73mQLfRG4DSGjzl2hg use std::time::Duration;
+ZYCUcnkhWsqazOk6wpjliw use hio_epoll::EpollPlatform;
+VTAHIJEqQGBrmNSsYsvxvg use hio_trait::{DriverCfg, IoDriver, Platform, RemoteWake};
+eQodqRcwY5DAEg9MlY92Ng fn run() -> std::io::Result<()> {
+7NXKaW49uJV5MGkcU3kV8g let (driver, wake) = EpollPlatform::new_driver(&DriverCfg::new())?;
+9As9dNddfuNOMnNIBUayvg // 他のスレッドでは EpollWake をクローンして wake を呼び出せる。
+Mvl1e8dc3qz7FMaVanK0eA wake.wake()?;
+-Y1iWIs-_k76ro0juXcl0A driver.submit_wait(Some(Duration::from_millis(1)))?;
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+F1oQ1ypxv3AvF8dxlK5dDw # 基本ドライバーとスレッド間ウェイクアップ
+oTiHr1OrkEHLkWqPMlxZ9A `EpollPlatform` は `Platform` を実装：`probe_topo` は hio_linux_sys の `LinuxTopo` を返し、`new_driver` は現在のスレッドにバインドされた `Rc<EpollDriver>` とスレッド間でクローン可能な `EpollWake` を作成する。`EpollDriver::new` はプライベートであり、構築は常にこの入口経由。
+UgLbfn_G7Lb11FT1p4AoUg `EpollDriver` は `IoDriver` を実装：`flush_submit`（レディモデルには送信キューがないため、本ラウンドでロックされたシグナル送信数を返す）、`submit_wait`、`reclaim_idle`、`has_dirty_reclaim`、`raw_poll_handle`（`epoll` ディスクリプタを返す）、`local_wake`。
+Bj9yqTwIvON9FBNdtiuMNw `EpollDriver::cfg()` は構築時の `DriverCfg` を返す。`register_aux_drain` は弱参照の補助排空フックを登録する。`fs` を有効にすると、`fs_pool_started` と `fs_pool` がそれぞれ本ループのディスクプールの報告と起動を行う。
+xRuWIOxV31qhEfifgkhNjA `EpollWake` は `RemoteWake` を実装し、`wake` は任意のスレッドから呼び出せる。ハンドルは `new_driver` が生成し、クローンは同一の `eventfd` を共有する。ループ閉止後の呼び出しは空操作となる。
+qmJXiAYmP2NJmd2mY-2vZA `hio_posix::aux::AuxDrain::drain` は本ラウンドで処理したエントリ数を返す。`submit_wait` はスリープ前に 1 回、返却後に 1 回、登録済みソースを排空し、コアスレッドがプッシュしたエントリはタイマーを待たない。
+IC3DofMmrPCOxX8QyuNCUg # トポロジーとクロック
+7VAyD7IxO__Z54lZKPQ7uQ hio_linux_sys の `LinuxTopo` は `Topology` を実装し、使用可能な論理 CPU を読み取り、`pin_current`、`pin_verify` によるコアピンニングを提供する。
+YDhyJRrVRfjkL327Dqgc2Q hio_linux_sys の `LinuxClock` は `Clock` を実装し、`now_ns` はモノトニッククロックを読み取り、`mono_now_ns` は同一クロックのナノ秒タイムスタンプを返す。
+fWj0Z_ilymt__1zI06fh-g `platform::IS_NATIVE` は現在のビルドが Linux プラットフォーム向けかどうかを示す。
+Tw5oT5p5xxTgu06kLk9JUA # ソケットとバッファ
+JkdR1qMzPo2XEWRFBUl_eg `net` 特性の有効化が必要。
+gYBOXxqy294ZGKYaCYNMlw `UnboundSock` は特定のループに属さないディスクリプタをラップし、`AsRawFd` と `AsFd` を実装する。`domain`、`sock_type` でプロトコルファミリーとタイプを照査でき、値として目標コアへ移行可能。
+tx63HTJExMqYjn8OxYZp-w `EpollSock` はループにアドプテーションされたソケットであり、`raw_fd`、`domain`、`sock_type` と `AsRawFd` を提供する。この型はスレッド間移動不可。閉止後 `raw_fd` は `-1` を返す。
+e_x9eeANaT1b-iYvaR9JvA `EpollBufPool` と `EpollManagedBuf` は [hio_buf](https://docs.rs/hio_buf) における `ManagedBufPool` と `ManagedBuf` の型別名であり、他のバックエンドと同一実装を共有する。
+w3ihtB-I_q2GrHEC-BRv2w `EpollDriver` は `NetDriver` を実装：`sock_open`、`sock_adopt`、`buf_pool_new`、`sock_close` と既定の `sock_drop`。加えて `NetStdDriver` を実装し、`sock_from_std_tcp` と `sock_from_std_udp` を提供する。
+Hhf6QOIxJdjYvky8KW3HXQ 新規ディスクリプタは全て非ブロッキングと `FD_CLOEXEC` に設定し、`SockCfg` に基づきアドレス再利用、送受信バッファ、`IPV6_V6ONLY` などのオプションを適用する。
+E6fT6pJZivnVPNEdwY9JKw # TCP とファイル送信
+WpHWJfGeufoeDfbUejnnNQ `tcp` 特性の有効化が必要。
+2DtdIGgTzU3Q11PAKzuxWQ `EpollDriver` は `TcpDriver` を実装：`tcp_bind`、`tcp_listen`、`tcp_local_addr`、`tcp_peer_addr`、`tcp_set_nodelay`、`tcp_accept_unbound`、`tcp_connect`、`tcp_connect_with`、`tcp_recv`、`tcp_recv_managed`、`tcp_recv_vec`、`tcp_send`、`tcp_send_zc`、`tcp_send_vec`、`tcp_shutdown`。
+IBiDBXZnfMxWw3_2WsMCRQ `tcp_connect_with` は通常の接続確立後に最初のパケットを送信する。非同期接続は書き込み可能レディをシグナルとし、`SO_ERROR` で成功と拒否を区別する。
+Y4jY9lSVhtdCfjgpxMqCUQ `tcp_recv_managed` はカーネルが投入した読み取りレディのみを受け入れ、ソケットごとに 3 ビットの適応サイズクラス（K1/K2/K4/K16/K64、初期 K4）でプールブロックを租用する：ブロック容量を読み取り尽くすと 1 段階上げ、連続した短い読み取り後は 1 段階下げ、`EAGAIN` では段階を保持する。ホットパスでは `FIONREAD` を呼び出さず、`MSG_PEEK` による陳腐端縁の再確認も不要。`FIONREAD` は `NetExtDriver::sock_fionread` の公開能力照会インターフェースのみとして残す。
+mPqLb_kTE-zILjLc_ucg9w ベクター受信は `readv`、ベクター送信は `MSG_NOSIGNAL` 付き `sendmsg` を使用し、16 個以下の `iovec` はスタックに配置、超過時はヒープへ移動し `UIO_MAXIOV` に制限される。`tcp_send_zc` は `epoll` 上にはゼロコピーパスがなく、`tcp_send` と同一である。
+Z8fZtwM4jYdFtQngoqyhig `fs` と `tcp` を同時に有効にすると、`SendFileDriver::send_file_raw` は `sendfile` でファイル領域を転送する。オフセットが `i64` の表現範囲を超えた場合はエラーを返し、長さは残りの表現可能区間で切り捨てられる。ゼロ長の要求は即座に返す。
+Rl6ViUgD2AMteyAvRhQIKw `ktls` を有効化後、`EpollSock` の `AsKtlsFd` 実装は `ktls_supported` によって `probe_kernel_tls` のキャッシュ結果を報告し、`install_ktls` は `install_ktls_stream` 経由で非ストリーミングハンドルを拒否した上で送受信鍵をインストールする；当該機能を無効の場合、`AsKtlsFd` は空実装となり、能力ビットは偽。
+f6xUEwnn5i3hdUdpfYJecQ # UDP 転送
+RiOecgICpLeKLdv9cKjOyg `udp` 特性の有効化が必要。
+6625yNCFSxpOfaO1Uk24UA `EpollDriver` は `UdpDriver` を実装：同期設定 `udp_bind`、`udp_connect`、`udp_local_addr`、`set_gro`、`gso_max_seg`、`set_tos_ecn`、`set_ttl`、`dont_frag_ok`；非同期送受信 `udp_recv_from`、`udp_send_to`、`udp_recv_batch`、`udp_send_batch`、`udp_send_gso`；非ブロッキング高速パス `try_recv_from`、`try_send_to`、`try_recv_batch`、`try_send_batch`、`try_send_gso`。
+BLWe5ynoawZKncBQo0gz_w 1 バッチの上限は 64 データグラム。バッチ送受信は `recvmmsg`、`sendmmsg` で 1 回にバッチ全体を完了させることを優先し、カーネルが未実装の場合はパケットごとの `recvmsg`、`sendmsg` にフォールバックする。
+jC1HC9laqt1jZ5Lmb1YJag `set_gro` は `UDP_GRO` を設定する。`gso_max_seg` は一度の試行設定で `UDP_SEGMENT` のサポートを探査し、アドレスファミリーごとにペイロード上限を返す（IPv4 65507、IPv6 65487）。探査失敗またはリセット失敗時は 1 を返す。`udp_send_gso` は最大 64 セグメントを `UDP_SEGMENT` 付き `sendmsg` に統合する。
+tdAhiqlzcofQxgee_X5gRA 接続済みソケットの宛先アドレスはアドプテーションと `udp_connect` がキャッシュした対側で検証し、バッチ送信ではバッチごとに `getpeername` を呼び出さない。宛先アドレスが一致しない場合は `EISCONN` で拒否する。
+zCs0DBrTw4TdqXlGd830Dg # Unix ドメインソケット
+c-2TdRrzpsMYfaN4SfjSxw `uds` 特性の有効化が必要。
+rrdEF1ZVQ9dGoaqdUU5ZRw `EpollDriver` は `UdsDriver` を実装：`uds_bind`、`uds_listen`、`uds_accept_unbound`、`uds_connect`、`uds_recv`、`uds_send`、`uds_shutdown`。ファイルシステムパスと先頭バイトが NUL の抽象名をサポートする。
+acM7AClUANqHUk2be_EKaw `uds_bind` が `EADDRINUSE` に遭遇した場合はまずパスを探査する。依然としてソケットファイルであり、接続拒否された陈旧エントリのみを削除して再試行し、活動中のリスナーと通常ファイルはそのまま維持する。
+-UyIVdSUpAqoKaFH3byLzg # ファイル操作
+MAVfLY_M7scYlyiI3KFjgg `fs` 特性の有効化が必要。
+-vlGHRQjT_tYDn91Es-A-w `EpollFile` は `raw_fd`、`AsRawFd` と `Debug` を提供する。閉止後 `raw_fd` は `-1` を返す。
+Nf65zyHVKwkLxTbSzzml1Q `EpollDriver` は `FsDriver` を実装：`file_open`、`file_read_at`、`file_write_at`、`file_sync`、`file_set_len`、`file_alloc`、`file_advise`、`file_stat`、`file_close`、既定の `file_drop`、および `fs_stat`、`fs_mkdir`、`fs_mkdir_all`、`fs_unlink`、`fs_rmdir`、`fs_rename`、`fs_sync_dir`、`fs_read_dir`。
+iaX3wdkuErW5EezX13IabA `file_open` は `O_DIRECT` とキャッシュ無効のヒントをサポートする。位置付き読み書きは `pread` と `pwrite` を使用し、共有ファイルカーソルを移動しない。`file_sync` の `SyncMode::Data` と `Barrier` は `fdatasync`、`Full` は `fsync` を経る。
+LRkkODuLOIvH-vh5ZiA-tA `EpollDriver` は `FsExtDriver` を実装：`file_from_raw`、`file_readv_at`、`file_writev_at`、`file_try_lock_range`、`file_unlock_range`、`fs_read_link`、`fs_symlink`、`fs_hard_link`、`fs_set_time`。
+cVqpgdJNOFtXIFnar6kk1Q # シグナル
+5TSfvfAPTgPl8WGve5kosA `signal` 特性の有効化が必要。
+FeQTTankh9Yd7cvSlsUZig `EpollDriver` は `SignalDriver` を実装。`Cap::signal` は `POSIX_SUPPORTED`。`signal_open`、`signal_next`、`signal_close` を提供する。シグナルハンドルは `hio_linux_sys::signal::LinuxSignal` であり、`io_uring` バックエンドと同一のプロセスレベルシグナルレジストリとハンドラーを共有する。
+Sk42DxdWczQWMbO7QU6cIg アーム状態はドライバーにキャッシュされ、`signal_open` で真に設定し、`signal_close` とループ閉止時に実際の状態で更新する。監視のないラウンドではシグナル状態を借用しない。
+SI1mL15cksUSPpyCkfvbxg # クロスプラットフォームビルド
+yVmC_suK1ODTiGxCVREerg 非 Linux ターゲットでは crate 本体が空であり、ドライバー、ネットワーク、ファイル、シグナルのいずれの型も存在しない。上位ワークスペースは macOS、Windows などの環境でクロスプラットフォームコンパイルとチェックを完了できる。
+@README.md/pt/eiL3tbdwek_-brh_bx58HA
+hXfHbLpTuIWPiQ1Vkh1pRA # hio_epoll
+CbmRAfiDAltzLftBnnUqAA Backend de pronto-aguar do Linux para o runtime hio. Carrega o loop de eventos de núcleo único num único descritor `epoll`, fornecendo despertar entre threads, topologia e relógio, gestão de pronto-aguar de sockets, TCP, UDP, sockets de domínio Unix, operações de ficheiro, escuta de sinais e envio via `sendfile`.
+s_2yebDzqenalolbQGW7Dw [hio_linux](https://atomgit.com/net3/hio/blob/main/linux/i18n/zh/README.md) pode usar este crate diretamente ou, em modo automático, cair para este crate quando o kernel não suporta `io_uring` (ex., inferior a 5.1) ou quando as permissões do contentor são limitadas. Ambos partilham o mesmo conjunto de tipos públicos e o contrato de driver [hio_trait](https://docs.rs/hio_trait), de modo que as camadas de protocolo superiores não precisam de conhecer o backend real.
+nD7TPWZqdSRH5CYT6ZtESA `epoll` não pode conduzir ficheiros regulares; chamadas que envolvem disco são delegadas a uma thread partilhada do pool de disco, iniciada sob demanda; os eventos de conclusão regressam ao loop de eventos através do despertar.
+_80e2-l1a72VuFQgP6SQvA # Características principais
+GEnwLI3q_007r7Qvaz-lxQ Loop de eventos de descritor único: `epoll_create1` cria o loop, `epoll_pwait2` colhe pronto-aguar com timeout em nanossegundos (em kernels antigos, cai para `epoll_wait` com arredondamento para cima em milissegundos), até 128 eventos por ciclo, 32 slots retidos após reutilização de ociosos.
+Lubv_E1pU1h1QXZTJxi0lQ Pronto-aguar por flanco: ao acolher um socket, regista-se uma vez `EPOLLIN | EPOLLET | EPOLLRDHUP` para interesse de leitura; o flanco de leitura apenas reporta transições de estado reais; `HIO_EPOLL_ET=0` permite voltar para pronto-aguar por nível na criação do loop. `EPOLLOUT` mantém-se em nível e só é equipado quando o escritor fica parado, evitando que o estado quase sempre verdadeiro de escrevível impeça o loop de adormecer. Cada socket regista o padrão de interesse já registado no kernel; `EPOLL_CTL_MOD` só é emitido quando o padrão muda; em caso de falha na modificação, os bits de pronto-aguar em cache são limpos e o erro é repassado à próxima espera, nunca sendo tratado como pronto-aguar.
+xB5e-vFfOrhhUVIBHu7eiw Portões de cache de pronto-aguar na leitura: uma leitura mais curta que a capacidade do buffer prova que o socket foi esvaziado, limpando imediatamente `RD_READY` / `RD_ASSUMED`; a próxima recepção fica parada em `epoll_pwait2`. Quando a leitura enche a janela completa, os bits em cache são mantidos; o kernel com flanco não re-reporta o mesmo estado de legível, e o bit em cache permite que a próxima recepção vá diretamente ao kernel sem ficar permanentemente parada. Resultado de zero bytes (meio-encerramento pelo par) também mantém os bits em cache; leituras subsequentes continuam a retornar 0 diretamente. A documentação do módulo especifica esta invariante de "esvaziar até `EAGAIN` ou manter janela cheia".
+AYzswbeO_mgbMigvE-tHFQ Cache de pronto-aguar e verificação de geração: o manipulador em wrapping do `Sock` do [hio_reactor](https://atomgit.com/net3/hio/blob/main/reactor/src/lib.rs) no motor partilhado segura diretamente `Rc<SockReady>`; o caminho quente lê bits em cache sem tomar empréstimo ao driver nem consultar tabela; `SockReadyTable` valida a geração de `ReadyKey` para cada slot, garantindo que eventos de kernel atrasados não alcançam slots libertados ou reutilizados.
+HSbceC-fdmA07RIUdEF0eg Meio-encerramento e isolamento de erros expirados: `EPOLLRDHUP` é registado como `RD_EOF`, indicando apenas o fecho do lado de escrita pelo par, sem despertar esperas de escrita; ao encontrar `WouldBlock`, bits em cache e `RD_ERR` expirados são limpos; erros ainda presentes são reportados pelo próximo `EPOLLERR`.
+Q-dT8Q2Dz_v7I7XzNt4ryw Sem envio de sinais: o caminho `send` usa uniformemente `MSG_NOSIGNAL`; resets do par retornam como erro, sem gerar `SIGPIPE`.
+DjN3YLFuly2SuIxSEJ6sDQ Polling de busy de sockets: quando `DriverCfg.net_busy_poll_us` é não nulo, sockets acolhidos (incluindo `sock_from_std_tcp` / `sock_from_std_udp`) recebem `SO_BUSY_POLL` de uma vez, e `SO_INCOMING_CPU` é definido para o núcleo atual da thread de chamada, mantendo a interrupção de software de recepção desse socket no mesmo núcleo. Se o kernel não suportar ou rejeitar qualquer opção, apenas o caminho de interrupção por omissão é mantido; o acolhimento continua a ter sucesso.
+JlXLCxJ2TuiyiDyarsvZyA Despertar entre threads: `EpollWake` é composto por `eventfd` e `AwakeFlag` partilhado. Quando o loop alvo está em execução, apenas o sinalizador é definido; a contagem só é escrita quando o alvo está prestes a adormecer; despertar após o loop ser encerrado é uma operação nula.
+yMxDE7uIVE745wDgUrqw4Q Ciclo limpo sem empréstimos: o estado de configuração de sinais fica em cache em `EpollDriver`; sem escutas, o ciclo inteiro salta o empréstimo do estado de sinais; as quatro filas de liberação diferida thread-local verificam primeiro se estão vazias; ciclos vazios não degradam referências fracas nem tomam empréstimo da fila.
+bM2gC-QAd2V6MVZQr2Qsvw Reutilização de tabela de slots por geração: slots de escuta de diretórios / processos / descritores crus e de montagens são mantidos por `GenSlab` do [hio_slab](https://docs.rs/hio_slab), com posicionamento O(1) por índice e geração; eventos de kernel atrasados não alcançam slots libertados ou reutilizados.
+tiNXjkd3oxC6ymsneIQRkw Reutilização de base partilhada: [hio_posix](https://docs.rs/hio_posix) fornece pool de threads de ficheiro e auxiliares de sockets; [hio_linux_sys](https://docs.rs/hio_linux_sys) fornece topologia, relógio, motor de sinais, varrimento de diretórios em lote, derivação de processos, memória partilhada, escuta de ficheiros e polling de descritores crus; ambos os backends Linux partilham a mesma implementação.
+UZJQtJpSjXoSOOg6j44cMQ Cópia nula no kernel: com `fs` e `tcp` ambos ativos, implementa `SendFileDriver`; via `libc::sendfile` transfere intervalos de ficheiro para sockets de stream, até 1 MiB por chamada; quando o buffer de envio fica cheio, fica parado em pronto-aguar de escrevível para retomar a transferência.
+1mpDe6iNMs_ZRwJpiCWl2w Destruição síncrona: o `Drop` de `EpollSock` cancela de forma segura na thread de chamada, desregistra interesses, devolve slots, fecha o descritor e desperta tarefas paradas; `EpollFile` partilha o descritor via `Rc<OwnedFd>`, com operações em curso cada uma segurando um clone; o último detentor fecha. As camadas superiores descartam o manipulador diretamente via `sock_drop` / `file_drop` por omissão, sem despachar tarefas para libertação.
+G1awsGxrUI7QiegCGd5Hkg Fatias de características ortogonais: `net`, `tcp`, `udp`, `uds`, `fs`, `ktls`, `signal`, `shm`, `proc`, `tty`, `watch` — cada uma com gate próprio, importando os primitivos correspondentes sob demanda; alvos não Linux ainda compilam.
+CKU7q6XlSFSJfryah5zwWg # Gate de características
+f4OMfA0t3Tej5IC7fczxFA | Nome da característica | Ativa em cascata | Novas capacidades                                                                                       |
+8_XKd22g7q6lkSJi8UonHA | Característica vazia por omissão | Nenhum | `EpollPlatform`, `EpollDriver`, `EpollWake`                                                   |
+f5n5jGtB7QQ6xPYn95efVA | `net`      | `hio_posix/net`, `hio_reactor/net`, `hio_buf` | `UnboundSock`, `EpollSock`, `EpollBufPool`, `EpollManagedBuf`, estados de prontidão de soquete e `NetDriver` / `NetStdDriver` |
+ak6GQo_vSaZ3SOv_JAxEPw | `tcp`      | `net`, `hio_posix/tcp`, `hio_reactor/tcp` | Implementação de `TcpDriver`, transmissão/recepção vetorial, buffers de recepção gerenciados com alocação em slab por classes de tamanho adaptativas                                  |
+S6NIK-Caj5HLwZfoGmDqXw | `udp`      | `net`, `hio_posix/udp`, `hio_reactor/udp` | Implementação de `UdpDriver`, envio/recepção em lote de 64 pacotes, ECN e envio segmentado                                          |
+xsIOKpqqabGOqA7GVjH0LQ | `uds`      | `net`, `hio_posix/uds`, `hio_reactor/uds` | Implementação de `UdsDriver`, soquetes de caminho e de espaço de nomes abstrato                                                 |
+0jKD8xfqJHdKx5-Nw6Sm3A | `fs`       | `hio_posix/fs`, `hio_linux_sys/fs`, `hio_fsblock` | `EpollFile`, `FsDriver`, `FsExtDriver`, motor [hio_fsblock](https://atomgit.com/net3/hio/blob/main/fsblock/src/lib.rs) compartilhado                              |
+YK_9_k_nG_MSG10Z9TRTyQ | `ktls`     | `hio_linux_sys/ktls` | Com `tcp` habilitado, `EpollSock` implementa `AsKtlsFd`: `ktls_supported` relata os resultados de sondagem, `install_ktls` instala as chaves de transmissão/recepção via `install_ktls_stream` |
+1ypU6EIPvlfFojkcRBLSHw | `signal`   | `hio_posix/signal`, `hio_linux_sys/signal` | `SignalDriver`, handles de sinal: `LinuxSignal` do hio_linux_sys                                  |
+K7gJ2UkGRgh_-rMHu3c4bA | `shm`      | `hio_linux_sys/shm` | `ShmDriver` e `EpollShm`                                                                        |
+wkQsO1nPObqBgXXKrD-fDw | `proc`     | `hio_linux_sys/proc` | `ProcSpawnDriver`, `proc_spawn` e `proc_kill`                                                   |
+rEdQYGQYi2VQvBMZo-7bcA | `tty`      | `hio_posix/tty` | `TtyDriver` e `EpollRawGuard`                                                                     |
+js7M8vW2ih1bGChKWctRJg | `watch`    | `hio_linux_sys/watch` | `WatchDriver`, monitoramento de diretórios, espera de término de processo, espera de descritores brutos e monitoramento da tabela de montagem `EpollMountWatch`            |
+nje4YRBlWTPDY0lfk-sddQ Com `fs` e `tcp` ambos ativos, `EpollDriver` implementa adicionalmente `SendFileDriver`.
+FUjSdWX5QRplGnSFU0CTbw # Layout de ficheiros
+CU3YItFQ0hORtrKxdJ58vw `src/lib.rs`: organização de módulos, gate de características e exportações públicas da raiz do crate.
+OnCyjX_xB0__u4HEni3P7w `src/epoll/`: `EpollPlatform`, `EpollDriver`, loop de eventos `epoll`, estado de prontidão compartilhado `ReactorInner`, esvaziamento auxiliar e fila de adiamento `hio_slab::DeferQueue` (mudanças de interesse de escrita, liberação de soquetes/listeners).
+e4zOSRH3DmbtMyTqSnjgFg `src/wake.rs`: `EpollWake` composto por `eventfd` e `AwakeFlag`.
+RRUVqWRPFYi7em8GhrOhrA `src/net.rs`: implementação de `UnboundSock`, `EpollSock`, `EpollBufPool`, `EpollManagedBuf`, `ReactorHost`, encaminhamento de `NetDriver` / `NetStdDriver` para o motor partilhado, e portões de cache de pronto-aguar na leitura (`note_stream_read`).
+hHqN123xk9IdW_nUksb7Sw `src/tcp.rs`: encaminhamento de `TcpDriver` e envio disperso com `MSG_NOSIGNAL` para `StreamVecHost`.
+13fsQ_EP88jSDyfzx74UNg `src/udp.rs`: encaminhamento de `UdpDriver` e fallback por pacote individual para `UdpBatchHost`.
+RijXHLrSxBSUYaCuwaLDog `src/uds.rs`: encaminhamento de `UdsDriver`; caminhos e espaço de nomes abstrato são codificados pelo motor partilhado.
+FLawCbKWOk4A_ehrITPE9w `src/fs.rs`: manipulador opaco `EpollFile`, ligação `FsBlockHost` e encaminhamento de `FsDriver`; operações genéricas fornecidas por `hio_fsblock::op`.
+AIOuch-rqF-APyA51xc_sQ `src/fs_ext.rs`: `FsExtDriver`, leitura/escrita dispersa-agrupada, bloqueio de intervalos, ligações e timestamps.
+NsTKDU8CyIYfm8H2rcFMZw `src/fs_bulk.rs`: delega o varrimento de diretórios em lote e consulta de informações de volumes do hio_linux_sys ao pool de disco.
+gAgywb8Zbp-n42mBde3kFA `src/signal.rs`: `SignalDriver`, ligando ao registo de sinais a nível de processo do hio_linux_sys.
+h0Pwd1Ds1q1plQAU4v9dPw `src/watch.rs`: `WatchDriver` e tabela de slots por token baseada em `GenSlab`; escuta de diretórios, espera de saída de processos e espera de descritores crus.
+7eUXaT_MhpEdly8VJA_N8Q `src/mount.rs`: escuta da tabela de montagens `EpollMountWatch` e tabela de slots de espera baseada em `GenSlab`.
+_o8nzX4olY4ys-bc7JNgGg `src/proc.rs`: `ProcSpawnDriver`, ligando à implementação de derivação de processos do hio_linux_sys.
+_KVfFE5Wr0EsoNkTyQcLAQ `src/shm.rs`: `ShmDriver` e `EpollShm`.
+zLD--AH63KK5Y2XDyn_SEA `src/splice.rs`: `SendFileDriver`, transferindo intervalos de ficheiro via `libc::sendfile`.
+kizHUYgaqIJ4Rg_xLDhBlA `src/net_ext.rs`: ajuste de sockets e exportação de manipulador nativo de `NetExtDriver`.
+HCq4g-D5_uXN6RfYQHAeDw `src/uds_pass.rs`: passagem de múltiplos descritores; `MAX_PASS_FD` e auxiliares de I/O vêm do motor partilhado.
+hE8exRWu09BdOnVdd61H8Q `src/tty.rs`: modo bruto de terminal e leitura/escrita de dimensões.
+AiQPFHJH5IbfFva6FOD_Uw `tests/unit/`: `net.rs`, `mount.rs`, `watch.rs` e `epoll.rs` cobrem o gate de prontidão, a tabela de slots e a fila de adiamento; testes de integração estão no diretório raiz de `tests/`.
+HnbXy4pJK4cMh_2cjnMPOg Topologia e relógio são fornecidos pelo hio_linux_sys; este crate não os exporta novamente.
+BXoO_HU2cZBOVow1rNM8zA # Uso e interfaces
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+PZcM73mQLfRG4DSGjzl2hg use std::time::Duration;
+ZYCUcnkhWsqazOk6wpjliw use hio_epoll::EpollPlatform;
+VTAHIJEqQGBrmNSsYsvxvg use hio_trait::{DriverCfg, IoDriver, Platform, RemoteWake};
+eQodqRcwY5DAEg9MlY92Ng fn run() -> std::io::Result<()> {
+7NXKaW49uJV5MGkcU3kV8g let (driver, wake) = EpollPlatform::new_driver(&DriverCfg::new())?;
+9As9dNddfuNOMnNIBUayvg // Outra thread pode clonar EpollWake e chamar wake.
+Mvl1e8dc3qz7FMaVanK0eA wake.wake()?;
+-Y1iWIs-_k76ro0juXcl0A driver.submit_wait(Some(Duration::from_millis(1)))?;
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+F1oQ1ypxv3AvF8dxlK5dDw # Driver base e despertar entre threads
+oTiHr1OrkEHLkWqPMlxZ9A `EpollPlatform` implementa `Platform`: `probe_topo` retorna `LinuxTopo` do hio_linux_sys; `new_driver` cria `Rc<EpollDriver>` ligada à thread atual e `EpollWake` que pode ser clonado entre threads. `EpollDriver::new` é privado; a construção passa sempre por esta entrada.
+UgLbfn_G7Lb11FT1p4AoUg `EpollDriver` implementa `IoDriver`: `flush_submit` (o modelo de pronto-aguar não tem fila de submissão, retorna o número de entregas de sinais travados neste ciclo), `submit_wait`, `reclaim_idle`, `has_dirty_reclaim`, `raw_poll_handle` (retorna o descritor `epoll`) e `local_wake`.
+Bj9yqTwIvON9FBNdtiuMNw `EpollDriver::cfg()` retorna o `DriverCfg` da construção; `register_aux_drain` regista o hook de esvaziamento auxiliar por referência fraca; com `fs` ativo, `fs_pool_started` e `fs_pool` reportam e iniciam respetivamente o pool de disco deste loop.
+xRuWIOxV31qhEfifgkhNjA `EpollWake` implementa `RemoteWake`; `wake` pode ser chamado em qualquer thread. O manipulador é gerado por `new_driver`; clones partilham o mesmo `eventfd`; chamadas após o loop ser encerrado tornam-se operações nulas.
+qmJXiAYmP2NJmd2mY-2vZA `hio_posix::aux::AuxDrain::drain` retorna o número de itens processados neste ciclo. `submit_wait` esvazia uma vez antes de adormecer e após regressar, das origens registadas; itens empurrados por threads de núcleo não precisam de esperar por temporizadores.
+IC3DofMmrPCOxX8QyuNCUg # Topologia e relógio
+7VAyD7IxO__Z54lZKPQ7uQ `LinuxTopo` do hio_linux_sys implementa `Topology`, lê as CPUs lógicas permitidas e fornece `pin_current` e `pin_verify` para fixação a núcleo.
+YDhyJRrVRfjkL327Dqgc2Q `LinuxClock` do hio_linux_sys implementa `Clock`; `now_ns` lê o relógio monótono; `mono_now_ns` retorna um timestamp em nanossegundos do mesmo relógio.
+fWj0Z_ilymt__1zI06fh-g `platform::IS_NATIVE` indica se a compilação atual é para a plataforma Linux.
+Tw5oT5p5xxTgu06kLk9JUA # Sockets e buffers
+JkdR1qMzPo2XEWRFBUl_eg Requer a característica `net`.
+gYBOXxqy294ZGKYaCYNMlw `UnboundSock` encapsula um descritor ainda não associado a um loop; implementa `AsRawFd` e `AsFd`; pode-se consultar família de protocolo e tipo via `domain` e `sock_type`; migra por valor para o núcleo alvo.
+tx63HTJExMqYjn8OxYZp-w `EpollSock` é um socket já acolhido por um loop; fornece `raw_fd`, `domain`, `sock_type` e `AsRawFd`. Este tipo não pode ser usado entre threads; após fecho, `raw_fd` retorna `-1`.
+e_x9eeANaT1b-iYvaR9JvA `EpollBufPool` e `EpollManagedBuf` são aliases de tipo para `ManagedBufPool` e `ManagedBuf` em [hio_buf](https://docs.rs/hio_buf), partilhando a mesma implementação com outros backends.
+w3ihtB-I_q2GrHEC-BRv2w `EpollDriver` implementa `NetDriver`: `sock_open`, `sock_adopt`, `buf_pool_new`, `sock_close` e `sock_drop` por omissão; implementa também `NetStdDriver`, fornecendo `sock_from_std_tcp` e `sock_from_std_udp`.
+Hhf6QOIxJdjYvky8KW3HXQ Descritores novos são uniformemente definidos como não bloqueantes e com `FD_CLOEXEC`, aplicando-se opções de reutilização de endereço, buffers de I/O e `IPV6_V6ONLY` conforme `SockCfg`.
+E6fT6pJZivnVPNEdwY9JKw # TCP e envio de ficheiro
+WpHWJfGeufoeDfbUejnnNQ Requer a característica `tcp`.
+2DtdIGgTzU3Q11PAKzuxWQ `EpollDriver` implementa `TcpDriver`: `tcp_bind`, `tcp_listen`, `tcp_local_addr`, `tcp_peer_addr`, `tcp_set_nodelay`, `tcp_accept_unbound`, `tcp_connect`, `tcp_connect_with`, `tcp_recv`, `tcp_recv_managed`, `tcp_recv_vec`, `tcp_send`, `tcp_send_zc`, `tcp_send_vec` e `tcp_shutdown`.
+IBiDBXZnfMxWw3_2WsMCRQ `tcp_connect_with` completa primeiro a ligação normal e depois envia o primeiro pacote; ligação assíncrona usa pronto-aguar de escrevível como sinal e `SO_ERROR` para distinguir sucesso de rejeição.
+Y4jY9lSVhtdCfjgpxMqCUQ `tcp_recv_managed` apenas aceita pronto-aguar de leitura entregue pelo kernel, alugando blocos do pool por classe de tamanho adaptativo de 3 bits por socket (K1/K2/K4/K16/K64, inicial K4): leitura que enche a capacidade do bloco sobe um nível; leituras curtas consecutivas descem um nível; `EAGAIN` mantém o nível. O caminho quente não chama mais `FIONREAD` nem precisa de `MSG_PEEK` para revalidar flancos obsoletos; `FIONREAD` mantém-se apenas como interface de consulta pública de capacidade `NetExtDriver::sock_fionread`.
+mPqLb_kTE-zILjLc_ucg9w Recepção vetorial usa `readv`; envio vetorial usa `sendmsg` com `MSG_NOSIGNAL`; até 16 `iovec` ficam na pilha; acima disso movem-se para o heap sujeitos a `UIO_MAXIOV`. `tcp_send_zc` não tem caminho de cópia nula em `epoll`, idêntico a `tcp_send`.
+Z8fZtwM4jYdFtQngoqyhig Com `fs` e `tcp` ambos ativos, `SendFileDriver::send_file_raw` transfere intervalos de ficheiro via `sendfile`; offsets além do representável em `i64` retornam erro; comprimentos são truncados ao intervalo restante representável; pedidos de zero comprimento retornam diretamente.
+Rl6ViUgD2AMteyAvRhQIKw Com `ktls` habilitado, a implementação de `AsKtlsFd` em `EpollSock` relata os resultados em cache de `probe_kernel_tls` via `ktls_supported`, e `install_ktls` rejeita handles não em stream antes de instalar as chaves de transmissão/recepção via `install_ktls_stream`; sem essa característica, `AsKtlsFd` é uma implementação vazia, com o bit de capacidade definido como falso.
+f6xUEwnn5i3hdUdpfYJecQ # Transmissão UDP
+RiOecgICpLeKLdv9cKjOyg Requer a característica `udp`.
+6625yNCFSxpOfaO1Uk24UA `EpollDriver` implementa `UdpDriver`: configuração síncrona `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`, `set_ttl`, `dont_frag_ok`; transmissão/recepção assíncrona `udp_recv_from`, `udp_send_to`, `udp_recv_batch`, `udp_send_batch`, `udp_send_gso`; caminhos rápidos não bloqueantes `try_recv_from`, `try_send_to`, `try_recv_batch`, `try_send_batch`, `try_send_gso`.
+BLWe5ynoawZKncBQo0gz_w Limite por lote: 64 datagramas. I/O em lote prefere `recvmmsg` / `sendmmsg` numa única chamada; quando o kernel não implementa, cai para `recvmsg` / `sendmsg` por pacote individual.
+jC1HC9laqt1jZ5Lmb1YJag `set_gro` define `UDP_GRO`; `gso_max_seg` deteta suporte a `UDP_SEGMENT` com um único teste de configuração, retornando o limite de payload por família de endereços (IPv4 65507, IPv6 65487); em caso de falha na deteção ou no reset, retorna 1; `udp_send_gso` junta até 64 segmentos numa única chamada `sendmsg` com `UDP_SEGMENT`.
+tdAhiqlzcofQxgee_X5gRA Em sockets ligados, o endereço de destino é validado contra o par em cache do acolhimento e `udp_connect`; envio em lote não chama `getpeername` por lote; em caso de desajuste do endereço de destino, é rejeitado com `EISCONN`.
+zCs0DBrTw4TdqXlGd830Dg # Sockets de domínio Unix
+c-2TdRrzpsMYfaN4SfjSxw Requer a característica `uds`.
+rrdEF1ZVQ9dGoaqdUU5ZRw `EpollDriver` implementa `UdsDriver`: `uds_bind`, `uds_listen`, `uds_accept_unbound`, `uds_connect`, `uds_recv`, `uds_send` e `uds_shutdown`, suportando caminhos de sistema de ficheiros e nomes abstratos com primeiro byte NUL.
+acM7AClUANqHUk2be_EKaw `uds_bind` ao encontrar `EADDRINUSE` primeiro deteta o caminho; apenas itens obsoletos que ainda são ficheiros de socket e rejeitam ligação são removidos antes de nova tentativa; escutadores ativos e ficheiros regulares permanecem intactos.
+-UyIVdSUpAqoKaFH3byLzg # Operações de ficheiro
+MAVfLY_M7scYlyiI3KFjgg Requer a característica `fs`.
+-vlGHRQjT_tYDn91Es-A-w `EpollFile` fornece `raw_fd`, `AsRawFd` e `Debug`. Após fecho, `raw_fd` retorna `-1`.
+Nf65zyHVKwkLxTbSzzml1Q `EpollDriver` implementa `FsDriver`: `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, `file_drop` por omissão, além de `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
+iaX3wdkuErW5EezX13IabA `file_open` suporta `O_DIRECT` e hints de desativação de cache; leitura/escrita posicionada usa `pread` e `pwrite` sem mover o cursor de ficheiro partilhado; `SyncMode::Data` e `Barrier` de `file_sync` usam `fdatasync`; `Full` usa `fsync`.
+LRkkODuLOIvH-vh5ZiA-tA `EpollDriver` implementa `FsExtDriver`: `file_from_raw`, `file_readv_at`, `file_writev_at`, `file_try_lock_range`, `file_unlock_range`, `fs_read_link`, `fs_symlink`, `fs_hard_link` e `fs_set_time`.
+cVqpgdJNOFtXIFnar6kk1Q # Sinais
+5TSfvfAPTgPl8WGve5kosA Requer a característica `signal`.
+FeQTTankh9Yd7cvSlsUZig `EpollDriver` implementa `SignalDriver`; `Cap::signal` é `POSIX_SUPPORTED`; fornece `signal_open`, `signal_next` e `signal_close`; o manipulador de sinais é `hio_linux_sys::signal::LinuxSignal`, partilhando o mesmo registo e processador de sinais a nível de processo com o backend `io_uring`.
+Sk42DxdWczQWMbO7QU6cIg O estado de configuração fica em cache no driver; `signal_open` define verdadeiro, `signal_close` e o fecho do loop atualizam conforme o estado real; ciclos sem escutas não tomam empréstimo do estado de sinais.
+SI1mL15cksUSPpyCkfvbxg # Compilação entre plataformas
+yVmC_suK1ODTiGxCVREerg Em alvos não Linux, o corpo do crate é vazio; tipos de driver, rede, ficheiro e sinais não existem. O workspace superior pode assim completar compilação e verificação entre plataformas em macOS, Windows, etc.
+@README.md/it/eiL3tbdwek_-brh_bx58HA
+hXfHbLpTuIWPiQ1Vkh1pRA # hio_epoll
+CbmRAfiDAltzLftBnnUqAA Backend a readiness Linux per il runtime hio. Gestisce un event loop a singolo core tramite un singolo descrittore `epoll`, offrendo risveglio inter-thread, topologia e orologio, gestione della readiness dei socket, TCP, UDP, socket Unix domain, operazioni su file, ascolto dei segnali e invio tramite `sendfile`.
+s_2yebDzqenalolbQGW7Dw [hio_linux](https://atomgit.com/net3/hio/blob/main/linux/i18n/zh/README.md) può essere utilizzato direttamente tramite questo crate oppure, in modalità automatica, si ricade su questo crate quando il kernel non supporta `io_uring` (ad esempio versioni precedenti a 5.1) o quando i permessi del contenitore sono limitati. Entrambi condividono lo stesso insieme di tipi pubblici e il contratto di driver [hio_trait](https://docs.rs/hio_trait); i protocolli a livello superiore non devono essere a conoscenza del backend effettivo.
+nD7TPWZqdSRH5CYT6ZtESA `epoll` non può guidare file regolari; le chiamate che coinvolgono il disco vengono delegate a un thread di pool condiviso avviato on-demand, e gli eventi di completamento ritornano nell'event loop tramite il risveglio.
+_80e2-l1a72VuFQgP6SQvA # Caratteristiche principali
+GEnwLI3q_007r7Qvaz-lxQ Event loop a singolo descrittore: `epoll_create1` crea il loop, `epoll_pwait2` raccoglie gli eventi in ready con timeout in nanosecondi (su kernel vecchi si ricade su `epoll_wait` arrotondato al millisecondo superiore), massimo 128 eventi per giro; dopo il riutilizzo in idle si conservano 32 slot.
+Lubv_E1pU1h1QXZTJxi0lQ Edge-triggered: all'adozione del socket viene registrata una sola volta `EPOLLIN | EPOLLET | EPOLLRDHUP` per l'interesse in lettura; il lato edge in lettura riporta solo le transizioni di stato vere; `HIO_EPOLL_ET=0` consente di ricadere su level-triggered alla creazione del loop. `EPOLLOUT` resta level-triggered e viene equipaggiato solo quando lo scrittore è parcheggiato, per evitare che lo stato quasi sempre scrivibile impedisca al loop di addormentarsi. Per ogni socket viene registrato il pattern di interesse già noto al kernel e `EPOLL_CTL_MOD` viene emesso solo quando il pattern cambia; in caso di fallimento della modifica si cancellano i bit di readiness in cache e si passa l'errore alla prossima attesa, non si tratta mai come readiness.
+xB5e-vFfOrhhUVIBHu7eiw Gating della cache di readiness lato lettura: quando una lettura è più corta della capacità del buffer si dimostra che il socket è esaurito, si cancellano immediatamente `RD_READY` / `RD_ASSUMED` e la ricezione successiva si ferma su `epoll_pwait2`; quando la lettura riempie l'intera finestra si mantengono i bit in cache, il kernel edge-triggered non riporterà ripetutamente lo stesso stato di leggibilità e i bit in cache consentono alla ricezione successiva di entrare direttamente nel kernel senza parcheggiare permanentemente. Il risultato di zero byte (chiusura parziale della controparte) mantiene i bit in cache e le letture successive continuano a restituire 0. La documentazione del modulo specifica questo invariante di "esaurire fino a `EAGAIN` o mantenere finestra piena".
+AYzswbeO_mgbMigvE-tHFQ Cache di readiness e validazione generazionale: i handle che wrap l'engine condiviso [hio_reactor](https://atomgit.com/net3/hio/blob/main/reactor/src/lib.rs) `Sock` detengono direttamente `Rc<SockReady>`; il percorso caldo legge i bit in cache senza prendere in prestito il driver né fare ricerche tabellari; `SockReadyTable` valida la generazione di `ReadyKey` per ogni slot e gli eventi kernel in ritardo non colpiscono slot già rilasciati o riutilizzati.
+HSbceC-fdmA07RIUdEF0eg Isolamento di half-close ed errori scaduti: `EPOLLRDHUP` viene registrato come `RD_EOF`, indica solo che la controparte ha chiuso il lato di scrittura e non sveglia gli attesi in scrittura; in caso di `WouldBlock` si cancellano i bit in cache e il `RD_ERR` scaduto, gli errori ancora esistenti verranno riportati dal successivo `EPOLLERR`.
+Q-dT8Q2Dz_v7I7XzNt4ryw Invio senza segnali: il percorso di `send` usa uniformemente `MSG_NOSIGNAL`; il reset della controparte viene restituito come errore, senza generare `SIGPIPE`.
+DjN3YLFuly2SuIxSEJ6sDQ Busy polling dei socket: quando `DriverCfg.net_busy_poll_us` è diverso da zero, i socket adottati (inclusi `sock_from_std_tcp` / `sock_from_std_udp`) impostano `SO_BUSY_POLL` una sola volta e configurano `SO_INCOMING_CPU` in base alla CPU corrente del thread chiamante, lasciando lo soft IRQ di ricezione di quel socket sulla stessa CPU. Se il kernel non supporta o rifiuta una delle opzioni, si mantiene semplicemente il percorso di interruzione predefinito e l'adozione riesce comunque.
+JlXLCxJ2TuiyiDyarsvZyA Risveglio inter-thread: `EpollWake` è composto da `eventfd` e `AwakeFlag` condiviso. Se il loop di destinazione è in esecuzione si imposta solo la flag; si scrive sul contatore solo quando il loop sta per addormentarsi; il risveglio dopo la chiusura del loop è un'operazione nulla.
+yMxDE7uIVE745wDgUrqw4Q Giri puliti senza borrowing: lo stato di armo dei segnali è in cache su `EpollDriver`; in assenza di ascolto l'intero giro salta il borrowing dello stato dei segnali; le quattro code thread-local a rilascio differito verificano prima se sono vuote e i giri vuoti non fanno downgrade di riferimento debole né prendono borrowing della coda.
+bM2gC-QAd2V6MVZQr2Qsvw Riutilizzo della tabella a slot generazionali: gli slot per monitor di directory / processi / descrittori grezzi e monitor di mount sono gestiti da `GenSlab` di [hio_slab](https://docs.rs/hio_slab), individuati in O(1) per indice e generazione; gli eventi kernel in ritardo non colpiscono slot già rilasciati o riutilizzati.
+tiNXjkd3oxC6ymsneIQRkw Riutilizzo della base condivisa: [hio_posix](https://docs.rs/hio_posix) fornisce il pool di thread per file e ausili per socket; [hio_linux_sys](https://docs.rs/hio_linux_sys) fornisce topologia, orologio, engine dei segnali, scansione batch di directory, derivation di processi, memoria condivisa, monitoraggio file e polling di descrittori grezzi; i due backend Linux condividono la stessa implementazione.
+UZJQtJpSjXoSOOg6j44cMQ Zero-copy nel kernel: quando sia `fs` che `tcp` sono abilitate, implementa `SendFileDriver`; tramite `libc::sendfile` sposta intervalli di file nel socket di streaming, massimo 1 MiB per invio; quando il buffer di invio è pieno si ferma sulla readiness scrivibile per riprendere.
+1mpDe6iNMs_ZRwJpiCWl2w Distruzione sincrona: `Drop` di `EpollSock` deregistra gli interessi in modo sicuro alla cancellazione sul thread chiamante, restituisce lo slot, chiude il descrittore e sveglia i task parcheggiati; `EpollFile` condivide il descrittore tramite `Rc<OwnedFd>`, le operazioni in volo detengono ciascuna un clone e l'ultimo detentore chiude. Il livello superiore scarta il handle tramite `sock_drop` / `file_drop` predefiniti; il rilascio non dispatcha task.
+G1awsGxrUI7QiegCGd5Hkg Fette di funzionalità ortogonali: `net`, `tcp`, `udp`, `uds`, `fs`, `ktls`, `signal`, `shm`, `proc`, `tty`, `watch` sono ciascuna protetta da un feature gate, introducendo i relativi primitivi on demand; i target non Linux restano compilabili.
+CKU7q6XlSFSJfryah5zwWg # Gate delle feature
+f4OMfA0t3Tej5IC7fczxFA | Feature     | Abilita | Nuove capacità                                                                                           |
+8_XKd22g7q6lkSJi8UonHA | Feature predefinita vuota | Nessuna | `EpollPlatform`, `EpollDriver`, `EpollWake`                                                   |
+f5n5jGtB7QQ6xPYn95efVA | `net`      | `hio_posix/net`, `hio_reactor/net`, `hio_buf` | `UnboundSock`, `EpollSock`, `EpollBufPool`, `EpollManagedBuf`, stato di readiness dei socket e `NetDriver` / `NetStdDriver` |
+ak6GQo_vSaZ3SOv_JAxEPw | `tcp`      | `net`, `hio_posix/tcp`, `hio_reactor/tcp` | Implementazione di `TcpDriver`, I/O vettoriale, ricezione gestita con allocazione slab per classe di dimensione adattiva                                  |
+S6NIK-Caj5HLwZfoGmDqXw | `udp`      | `net`, `hio_posix/udp`, `hio_reactor/udp` | Implementazione di `UdpDriver`, invio/ricezione in batch di 64 pacchetti, invio/ricezione ECN e invio frammentato                                          |
+xsIOKpqqabGOqA7GVjH0LQ | `uds`      | `net`, `hio_posix/uds`, `hio_reactor/uds` | Implementazione di `UdsDriver`, socket a percorso e a spazio dei nomi astratto                                                 |
+0jKD8xfqJHdKx5-Nw6Sm3A | `fs`       | `hio_posix/fs`, `hio_linux_sys/fs`, `hio_fsblock` | `EpollFile`, `FsDriver`, `FsExtDriver`, motore condiviso di [hio_fsblock](https://atomgit.com/net3/hio/blob/main/fsblock/src/lib.rs)                              |
+YK_9_k_nG_MSG10Z9TRTyQ | `ktls`     | `hio_linux_sys/ktls` | Quando è abilitato anche `tcp`, `EpollSock` implementa `AsKtlsFd`: `ktls_supported` riporta il risultato della probe, `install_ktls` installa le chiavi di invio/ricezione tramite `install_ktls_stream` |
+1ypU6EIPvlfFojkcRBLSHw | `signal`   | `hio_posix/signal`, `hio_linux_sys/signal` | `SignalDriver`, l'handle del segnale è `LinuxSignal` di hio_linux_sys                                  |
+K7gJ2UkGRgh_-rMHu3c4bA | `shm`      | `hio_linux_sys/shm` | `ShmDriver` e `EpollShm`                                                                        |
+wkQsO1nPObqBgXXKrD-fDw | `proc`     | `hio_linux_sys/proc` | `ProcSpawnDriver`, `proc_spawn` e `proc_kill`                                                   |
+rEdQYGQYi2VQvBMZo-7bcA | `tty`      | `hio_posix/tty` | `TtyDriver` e `EpollRawGuard`                                                                     |
+js7M8vW2ih1bGChKWctRJg | `watch`    | `hio_linux_sys/watch` | `WatchDriver`, monitoraggio directory, attesa di terminazione processi, attesa su descrittori grezzi e monitoraggio della tabella di mount `EpollMountWatch`            |
+nje4YRBlWTPDY0lfk-sddQ Quando sia `fs` che `tcp` sono abilitate, `EpollDriver` implementa additionally `SendFileDriver`.
+FUjSdWX5QRplGnSFU0CTbw # Layout dei file
+CU3YItFQ0hORtrKxdJ58vw `src/lib.rs`: organizzazione dei moduli, gate delle feature ed esportazione pubblica alla radice del crate.
+OnCyjX_xB0__u4HEni3P7w `src/epoll/`: `EpollPlatform`, `EpollDriver`, ciclo di eventi `epoll`, stato di readiness condiviso `ReactorInner`, svuotamento ausiliario e coda differita `hio_slab::DeferQueue` (cambiamento di interesse in scrittura, rilascio di socket/listen).
+e4zOSRH3DmbtMyTqSnjgFg `src/wake.rs`: `EpollWake` composto da `eventfd` e `AwakeFlag`.
+RRUVqWRPFYi7em8GhrOhrA `src/net.rs`: `UnboundSock`, `EpollSock`, `EpollBufPool`, `EpollManagedBuf`, implementazioni di `ReactorHost`, forwarding di `NetDriver` / `NetStdDriver` verso l'engine condiviso, e gating della cache di readiness lato lettura (`note_stream_read`).
+hHqN123xk9IdW_nUksb7Sw `src/tcp.rs`: forwarding di `TcpDriver` e invio scatter `MSG_NOSIGNAL` di `StreamVecHost`.
+13fsQ_EP88jSDyfzx74UNg `src/udp.rs`: forwarding di `UdpDriver` e fallback pacchetto-per-pacchetto di `UdpBatchHost`.
+RijXHLrSxBSUYaCuwaLDog `src/uds.rs`: forwarding di `UdsDriver`; percorso e namespace astratto codificati dall'engine condiviso.
+FLawCbKWOk4A_ehrITPE9w `src/fs.rs`: handle opaco `EpollFile`, binding di `FsBlockHost` e forwarding di `FsDriver`; operazioni generali fornite da `hio_fsblock::op`.
+AIOuch-rqF-APyA51xc_sQ `src/fs_ext.rs`: `FsExtDriver`, I/O scatter-gather, lock a intervallo, link e timestamp.
+NsTKDU8CyIYfm8H2rcFMZw `src/fs_bulk.rs`: delega la scansione batch di directory e le query di informazioni su volume di hio_linux_sys al pool di disco.
+gAgywb8Zbp-n42mBde3kFA `src/signal.rs`: `SignalDriver`, collegato al registro di segnali a livello processo di hio_linux_sys.
+h0Pwd1Ds1q1plQAU4v9dPw `src/watch.rs`: `WatchDriver` e tabella a slot di token basata su `GenSlab`; attesa su directory, terminazione di processi e descrittori grezzi.
+7eUXaT_MhpEdly8VJA_N8Q `src/mount.rs`: ascolto della tabella di mount `EpollMountWatch` e tabella a slot di attesa basata su `GenSlab`.
+_o8nzX4olY4ys-bc7JNgGg `src/proc.rs`: `ProcSpawnDriver`, binding dell'implementazione di derivation di processi di hio_linux_sys.
+_KVfFE5Wr0EsoNkTyQcLAQ `src/shm.rs`: `ShmDriver` e `EpollShm`.
+zLD--AH63KK5Y2XDyn_SEA `src/splice.rs`: `SendFileDriver`, trasporto di intervalli di file tramite `libc::sendfile`.
+kizHUYgaqIJ4Rg_xLDhBlA `src/net_ext.rs`: tuning dei socket ed esportazione di handle nativi di `NetExtDriver`.
+HCq4g-D5_uXN6RfYQHAeDw `src/uds_pass.rs`: passaggio di più descrittori; `MAX_PASS_FD` e ausili di I/O provengono dall'engine condiviso.
+hE8exRWu09BdOnVdd61H8Q `src/tty.rs`: modalità raw del terminale e lettura/scrittura delle dimensioni.
+AiQPFHJH5IbfFva6FOD_Uw `tests/unit/`: `net.rs`, `mount.rs`, `watch.rs` ed `epoll.rs` coprono gate di readiness, tabella dei slot e coda differita; i test di integrazione si trovano nella directory radice di `tests/`.
+HnbXy4pJK4cMh_2cjnMPOg Topologia e orologio sono forniti da hio_linux_sys; questo crate non li ri-esporta.
+BXoO_HU2cZBOVow1rNM8zA # Uso e interfaccia
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+PZcM73mQLfRG4DSGjzl2hg use std::time::Duration;
+ZYCUcnkhWsqazOk6wpjliw use hio_epoll::EpollPlatform;
+VTAHIJEqQGBrmNSsYsvxvg use hio_trait::{DriverCfg, IoDriver, Platform, RemoteWake};
+eQodqRcwY5DAEg9MlY92Ng fn run() -> std::io::Result<()> {
+7NXKaW49uJV5MGkcU3kV8g let (driver, wake) = EpollPlatform::new_driver(&DriverCfg::new())?;
+9As9dNddfuNOMnNIBUayvg // Altri thread possono clonare EpollWake e quindi chiamare wake.
+Mvl1e8dc3qz7FMaVanK0eA wake.wake()?;
+-Y1iWIs-_k76ro0juXcl0A driver.submit_wait(Some(Duration::from_millis(1)))?;
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+F1oQ1ypxv3AvF8dxlK5dDw # Driver di base e risveglio inter-thread
+oTiHr1OrkEHLkWqPMlxZ9A `EpollPlatform` implementa `Platform`: `probe_topo` restituisce `LinuxTopo` di hio_linux_sys, `new_driver` crea un `Rc<EpollDriver>` legato al thread corrente e un `EpollWake` clonabile inter-thread. `EpollDriver::new` è privato; la costruzione avviene uniformemente tramite questa entry point.
+UgLbfn_G7Lb11FT1p4AoUg `EpollDriver` implementa `IoDriver`: `flush_submit` (il modello a readiness non ha una coda di submit, restituisce il numero di consegne di segnali già bloccati nel giro corrente), `submit_wait`, `reclaim_idle`, `has_dirty_reclaim`, `raw_poll_handle` (restituisce il descrittore `epoll`) e `local_wake`.
+Bj9yqTwIvON9FBNdtiuMNw `EpollDriver::cfg()` restituisce il `DriverCfg` della costruzione; `register_aux_drain` registra un hook di drain ausiliare a riferimento debole; con `fs` abilitata, `fs_pool_started` e `fs_pool` riportano rispettivamente e avviano il pool di disco del loop corrente.
+xRuWIOxV31qhEfifgkhNjA `EpollWake` implementa `RemoteWake`; `wake` può essere chiamato da qualsiasi thread. L'handle è generato da `new_driver`; i cloni condividono lo stesso `eventfd`; dopo la chiusura del loop le chiamate diventano operazioni nulle.
+qmJXiAYmP2NJmd2mY-2vZA `hio_posix::aux::AuxDrain::drain` restituisce il numero di elementi elaborati nel giro corrente. `submit_wait` esegue il drain delle fonti registrate una volta prima del sonno e una volta al ritorno; gli elementi inseriti dal thread core non richiedono l'attesa di un timer.
+IC3DofMmrPCOxX8QyuNCUg # Topologia e orologio
+7VAyD7IxO__Z54lZKPQ7uQ `LinuxTopo` di hio_linux_sys implementa `Topology`, legge le CPU logiche utilizzabili e fornisce `pin_current` e `pin_verify` per il binding alla CPU.
+YDhyJRrVRfjkL327Dqgc2Q `LinuxClock` di hio_linux_sys implementa `Clock`; `now_ns` legge l'orologio monotono; `mono_now_ns` restituisce il timestamp in nanosecondi dello stesso orologio.
+fWj0Z_ilymt__1zI06fh-g `platform::IS_NATIVE` indica se la build corrente è destinata alla piattaforma Linux.
+Tw5oT5p5xxTgu06kLk9JUA # Socket e buffer
+JkdR1qMzPo2XEWRFBUl_eg Richiede l'abilitazione della feature `net`.
+gYBOXxqy294ZGKYaCYNMlw `UnboundSock` incapsula un descrittore non ancora assegnato a un loop; implementa `AsRawFd` e `AsFd`; `domain` e `sock_type` consentono di ispezionare la famiglia di protocolli e il tipo; migrazione per valore alla CPU di destinazione.
+tx63HTJExMqYjn8OxYZp-w `EpollSock` è un socket già adottato dal loop; fornisce `raw_fd`, `domain`, `sock_type` e `AsRawFd`. Questo tipo non è Send; dopo la chiusura `raw_fd` restituisce `-1`.
+e_x9eeANaT1b-iYvaR9JvA `EpollBufPool` e `EpollManagedBuf` sono rispettivamente alias di tipo di `ManagedBufPool` e `ManagedBuf` in [hio_buf](https://docs.rs/hio_buf); condividono la stessa implementazione degli altri backend.
+w3ihtB-I_q2GrHEC-BRv2w `EpollDriver` implementa `NetDriver`: `sock_open`, `sock_adopt`, `buf_pool_new`, `sock_close` e il `sock_drop` predefinito; implementa inoltre `NetStdDriver`, fornendo `sock_from_std_tcp` e `sock_from_std_udp`.
+Hhf6QOIxJdjYvky8KW3HXQ I nuovi descrittori sono impostati uniformemente come non-bloccanti con `FD_CLOEXEC` e, in base a `SockCfg`, vengono applicate opzioni come riutilizzo dell'indirizzo, buffer di I/O e `IPV6_V6ONLY`.
+E6fT6pJZivnVPNEdwY9JKw # TCP e sendfile
+WpHWJfGeufoeDfbUejnnNQ Richiede l'abilitazione della feature `tcp`.
+2DtdIGgTzU3Q11PAKzuxWQ `EpollDriver` implementa `TcpDriver`: `tcp_bind`, `tcp_listen`, `tcp_local_addr`, `tcp_peer_addr`, `tcp_set_nodelay`, `tcp_accept_unbound`, `tcp_connect`, `tcp_connect_with`, `tcp_recv`, `tcp_recv_managed`, `tcp_recv_vec`, `tcp_send`, `tcp_send_zc`, `tcp_send_vec` e `tcp_shutdown`.
+IBiDBXZnfMxWw3_2WsMCRQ `tcp_connect_with` completa prima la normale connessione e poi invia il primo pacchetto; la connessione asincrona usa la readiness scrivibile come segnale e impiega `SO_ERROR` per distinguere successo da rifiuto.
+Y4jY9lSVhtdCfjgpxMqCUQ `tcp_recv_managed` accetta solo la readiness in lettura consegnata dal kernel e noleggia blocchi dal pool secondo la classe di dimensione adattiva a 3 bit per socket (K1/K2/K4/K16/K64, iniziale K4): se la lettura riempie la capacità del blocco si sale di un livello, dopo letture corte consecutive si scende di un livello, `EAGAIN` mantiene il livello corrente. Il percorso caldo non chiama più `FIONREAD` né richiede `MSG_PEEK` per rivedere edge datati; `FIONREAD` è conservato solo come interfaccia pubblica di query capability in `NetExtDriver::sock_fionread`.
+mPqLb_kTE-zILjLc_ucg9w La ricezione vettoriale usa `readv`, l'invio vettoriale usa `sendmsg` con `MSG_NOSIGNAL`; fino a 16 `iovec` sono allocati in stack, oltre vengono spostati in heap e sono soggetti a `UIO_MAXIOV`. `tcp_send_zc` su `epoll` non ha un percorso zero-copy ed è identico a `tcp_send`.
+Z8fZtwM4jYdFtQngoqyhig Quando sia `fs` che `tcp` sono abilitate, `SendFileDriver::send_file_raw` trasporta intervalli di file tramite `sendfile`; un offset che supera il range rappresentabile in `i64` genera un errore, la lunghezza viene troncata all'intervallo residuo rappresentabile e una richiesta di lunghezza zero viene restituita direttamente.
+Rl6ViUgD2AMteyAvRhQIKw Con `ktls` abilitato, l'implementazione di `AsKtlsFd` per `EpollSock` riporta tramite `ktls_supported` il risultato in cache di `probe_kernel_tls`, mentre `install_ktls` installa le chiavi di invio/ricezione tramite `install_ktls_stream` dopo aver rifiutato gli handle non stream; con il feature disabilitato, `AsKtlsFd` è un'implementazione vuota e il flag di capacità è false.
+f6xUEwnn5i3hdUdpfYJecQ # Trasferimento UDP
+RiOecgICpLeKLdv9cKjOyg Richiede l'abilitazione della feature `udp`.
+6625yNCFSxpOfaO1Uk24UA `EpollDriver` implementa `UdpDriver`: configurazione sincrona `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`, `set_ttl`, `dont_frag_ok`; invio/ricezione asincrona `udp_recv_from`, `udp_send_to`, `udp_recv_batch`, `udp_send_batch`, `udp_send_gso`; percorso rapido non bloccante `try_recv_from`, `try_send_to`, `try_recv_batch`, `try_send_batch`, `try_send_gso`.
+BLWe5ynoawZKncBQo0gz_w Il limite per batch è di 64 datagrammi. La ricezione/invio batch preferisce un singolo `recvmmsg` / `sendmmsg` per completare l'intero batch; se il kernel non li implementa si ricade su `recvmsg` / `sendmsg` pacchetto-per-pacchetto.
+jC1HC9laqt1jZ5Lmb1YJag `set_gro` imposta `UDP_GRO`; `gso_max_seg` esplora il supporto di `UDP_SEGMENT` con una singola prova di set e restituisce il limite di payload per famiglia di indirizzi (IPv4 65507, IPv6 65487); in caso di fallimento della prova o del reset restituisce 1; `udp_send_gso` fonde al massimo 64 segmenti in un singolo `sendmsg` con `UDP_SEGMENT`.
+tdAhiqlzcofQxgee_X5gRA Per i socket connessi l'indirizzo di destinazione è validato dalla controparte in cache dall'adozione e da `udp_connect`; l'invio batch non chiama `getpeername` per ogni batch; in caso di non corrispondenza dell'indirizzo di destinazione si rifiuta comunque con `EISCONN`.
+zCs0DBrTw4TdqXlGd830Dg # Socket Unix domain
+c-2TdRrzpsMYfaN4SfjSxw Richiede l'abilitazione della feature `uds`.
+rrdEF1ZVQ9dGoaqdUU5ZRw `EpollDriver` implementa `UdsDriver`: `uds_bind`, `uds_listen`, `uds_accept_unbound`, `uds_connect`, `uds_recv`, `uds_send` e `uds_shutdown`; supporta percorsi di filesystem e nomi astratti con primo byte NUL.
+acM7AClUANqHUk2be_EKaw `uds_bind` in caso di `EADDRINUSE` esplora prima il percorso; solo le voci stantie ancora esistenti come file di socket e con connessione rifiutata vengono rimosse e ritentate; i listener attivi e i file comuni restano invariati.
+-UyIVdSUpAqoKaFH3byLzg # Operazioni su file
+MAVfLY_M7scYlyiI3KFjgg Richiede l'abilitazione della feature `fs`.
+-vlGHRQjT_tYDn91Es-A-w `EpollFile` fornisce `raw_fd`, `AsRawFd` e `Debug`. Dopo la chiusura `raw_fd` restituisce `-1`.
+Nf65zyHVKwkLxTbSzzml1Q `EpollDriver` implementa `FsDriver`: `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, il `file_drop` predefinito, nonché `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
+iaX3wdkuErW5EezX13IabA `file_open` supporta `O_DIRECT` e l'indicazione per disattivare la cache; la lettura/scrittura posizionata usa `pread` e `pwrite` senza spostare il cursore del file condiviso; `SyncMode::Data` e `Barrier` di `file_sync` passano da `fdatasync`, `Full` passa da `fsync`.
+LRkkODuLOIvH-vh5ZiA-tA `EpollDriver` implementa `FsExtDriver`: `file_from_raw`, `file_readv_at`, `file_writev_at`, `file_try_lock_range`, `file_unlock_range`, `fs_read_link`, `fs_symlink`, `fs_hard_link` e `fs_set_time`.
+cVqpgdJNOFtXIFnar6kk1Q # Segnali
+5TSfvfAPTgPl8WGve5kosA Richiede l'abilitazione della feature `signal`.
+FeQTTankh9Yd7cvSlsUZig `EpollDriver` implementa `SignalDriver`; `Cap::signal` è `POSIX_SUPPORTED`; fornisce `signal_open`, `signal_next` e `signal_close`; l'handle del segnale è `hio_linux_sys::signal::LinuxSignal`, condiviso con il backend `io_uring` per la registrazione e il handler di segnali a livello di processo.
+Sk42DxdWczQWMbO7QU6cIg Lo stato di armo è in cache sul driver: `signal_open` lo pone a true, `signal_close` e la chiusura del loop lo aggiornano in base allo stato reale; i giri senza ascolto non fanno borrowing dello stato dei segnali.
+SI1mL15cksUSPpyCkfvbxg # Build multipiattaforma
+yVmC_suK1ODTiGxCVREerg Su target non Linux il corpo del crate è vuoto: i tipi per driver, rete, file e segnali non esistono. Il workspace a livello superiore può quindi completare la compilazione e i controlli multipiattaforma su ambienti come macOS, Windows e altro.
+@README.md/nl/eiL3tbdwek_-brh_bx58HA
+hXfHbLpTuIWPiQ1Vkh1pRA # hio_epoll
+CbmRAfiDAltzLftBnnUqAA Linux readiness-backend voor de hio-runtime. De single-core event loop wordt gedragen door één `epoll`-descriptor en biedt cross-thread wakeup, topologie en klok, socket readiness-beheer, TCP, UDP, Unix-domain sockets, bestandsoperaties, signaalbewaking en `sendfile`-verzend.
+s_2yebDzqenalolbQGW7Dw [hio_linux](https://atomgit.com/net3/hio/blob/main/linux/i18n/zh/README.md) kan deze crate rechtstreeks gebruiken, of in automatische modus terugvallen op deze crate wanneer de kernel `io_uring` niet ondersteunt (bijv. lager dan 5.1) of containerrechten beperkt zijn. Beide delen dezelfde set openbare types en het [hio_trait](https://docs.rs/hio_trait) drivercontract; bovenliggende protocollen hoeven niet te weten welke backend daadwerkelijk actief is.
+nD7TPWZqdSRH5CYT6ZtESA `epoll` kan geen reguliere bestanden aandrijven; schijfgerelateerde aanroepen worden toegewezen aan een gedeelde schijfpool-thread die op verzoek wordt gestart. Voltooiingseventen keren via wakeup terug in de event loop.
+_80e2-l1a72VuFQgP6SQvA # Kernkenmerken
+GEnwLI3q_007r7Qvaz-lxQ Single-descriptor event loop: `epoll_create1` maakt de loop aan, `epoll_pwait2` oogst ready-events met een nanoseconde-timeout (op oudere kernels terugval naar `epoll_wait` met milliseconden afgerond naar boven), maximaal 128 events per ronde, na idle-opname blijven 32 slots gereserveerd.
+Lubv_E1pU1h1QXZTJxi0lQ Edge-triggered: bij socketadoptie wordt eenmalig `EPOLLIN | EPOLLET | EPOLLRDHUP` leesinteresse geregistreerd; de read-side edge rapporteert alleen echte statusovergangen. `HIO_EPOLL_ET=0` schakelt bij loopcreatie terug naar level-triggered. `EPOLLOUT` blijft level-triggered en wordt alleen geactiveerd wanneer de schrijver stopt, zodat de bijna-constante schrijfbaar-status de loop niet van slapen voorkomt. Per socket wordt het door de kernel geregistreerde interessepatroon opgeslagen; `EPOLL_CTL_MOD` wordt alleen verzonden bij patroonsverandering. Een mislukte wijziging verwijdert de cached ready-bits en geeft de fout door aan de volgende wacht — nooit als ready.
+xB5e-vFfOrhhUVIBHu7eiw Read-side readiness-cache gating: als een leesoperatie korter is dan de buffergrootte, is de socket leeg; `RD_READY` / `RD_ASSUMED` worden onmiddellijk gewist en de volgende ontvangst stopt bij `epoll_pwait2`. Bij een volledige vensterlees worden de cached-bits behouden: de edge-triggered kernel rapporteert dezelfde leesbare status niet opnieuw, waardoor de cached-bits de volgende ontvangst rechtstreeks de kernel laten binnenspoelen zonder permanent te steken. Een nul-bytesresultaat (halve afsluiting door de tegenpartij) behoudt eveneens de cached-bits; opeenvolgende lezingen retourneren gewoon 0. De module-documentatie beschrijft deze invariant: 'leegmaken tot `EAGAIN` of een vol venster behouden'.
+AYzswbeO_mgbMigvE-tHFQ Readiness-cache en generatieverificatie: de handler wrappt de `Sock` van het gedeelde engine [hio_reactor](https://atomgit.com/net3/hio/blob/main/reactor/src/lib.rs) en houdt `Rc<SockReady>` direct vast; de hot path leest cached-bits zonder de driver te lenen of een tabel te raadplegen. `SockReadyTable` verifieert per slot de `ReadyKey`-generatie, zodat late kernel-events geen vrijgegeven of hergebruikte slots raken.
+HSbceC-fdmA07RIUdEF0eg Halve afsluiting en verouderde foutisolatie: `EPOLLRDHUP` wordt als `RD_EOF` geregistreerd, wat alleen betekent dat de tegenpartij de schrijfzijde heeft gesloten; write-waits worden niet gewekt. Bij `WouldBlock` worden de cached-bits en een verouderde `RD_ERR` gewist; nog bestaande fouten worden door de volgende `EPOLLERR` gerapporteerd.
+Q-dT8Q2Dz_v7I7XzNt4ryw Geen signaalverzending: alle `send`-paden dragen `MSG_NOSIGNAL`; een reset door de tegenpartij keert terug als fout zonder `SIGPIPE` te genereren.
+DjN3YLFuly2SuIxSEJ6sDQ Socket-busy polling: wanneer `DriverCfg.net_busy_poll_us` niet nul is, wordt bij socketadoptie (incl. `sock_from_std_tcp` / `sock_from_std_udp`) `SO_BUSY_POLL` eenmalig ingesteld en `SO_INCOMING_CPU` volgens de huidige core van de roepende thread, zodat de netwerkstack de receive-softirq van die socket op dezelfde core houdt. Ondersteunt of accepteert de kernel een van de opties niet, dan blijft de standaard interrupt-pad intact; de adoptie slaagt nog steeds.
+JlXLCxJ2TuiyiDyarsvZyA Cross-thread wakeup: `EpollWake` bestaat uit een `eventfd` en een gedeelde `AwakeFlag`. Terwijl de doelloop draait wordt alleen de vlag gezet; pas vlak voor de loop gaat slapen wordt de teller geschreven. Een wakeup na loopsluiting is een no-op.
+yMxDE7uIVE745wDgUrqw4Q Schone ronde zonder lenen: de signaalbewaaksstatus wordt gecached op `EpollDriver`; zonder bewakers slaat de hele ronde de signaalstatus-leningen over. De vier thread-local lazy-drop queues worden eerst op leeg gecheckt; lege ronden doen geen zwakke-referentie-degradatie en lenen de queue niet.
+bM2gC-QAd2V6MVZQr2Qsvw Generatie-slottabellenhergebruik: de slots voor directory-, proces-, raw-descriptor- en mount-listeners worden beheerd door `GenSlab` uit [hio_slab](https://docs.rs/hio_slab), op index en generatie O(1) opgezocht; late kernel-events raken geen vrijgegeven of hergebruikte slots.
+tiNXjkd3oxC6ymsneIQRkw Gedeelde basis hergebruiken: [hio_posix](https://docs.rs/hio_posix) levert file-threadpools en socket-hulpen; [hio_linux_sys](https://docs.rs/hio_linux_sys) levert topologie, klok, signaal-engine, batch directory-scans, processenafleiding, gedeeld geheugen, file listening en raw-descriptor polling. Beide Linux backends delen dezelfde implementatie.
+UZJQtJpSjXoSOOg6j44cMQ Zero-copy in kernel: met zowel `fs` als `tcp` ingeschakeld implementeert het `SendFileDriver` via `libc::sendfile` om bestandsintervallen naar een streamsocket te sturen, maximaal 1 MiB per call; bij een vol send-buffer pauzeert het op write-ready en hervat.
+1mpDe6iNMs_ZRwJpiCWl2w Synchrone destructie: `Drop` van `EpollSock` delegeert op de roepende thread cancel-safe interesseontkoppeling, slotterugkeer, descriptorafsluiting en wakeup van gestuurde taken. `EpollFile` deelt de descriptor via `Rc<OwnedFd>`; in-flight operaties houden elk een kloon en de laatste houder sluit. Bovenliggende code gooit handlers gewoon weg via de default `sock_drop` / `file_drop`; destructie dispatcheert geen taken.
+G1awsGxrUI7QiegCGd5Hkg Orthogonale feature-slices: `net`, `tcp`, `udp`, `uds`, `fs`, `ktls`, `signal`, `shm`, `proc`, `tty`, `watch` zijn elk afzonderlijk afgeschermd en voeren op basis van behoefte de bijbehorende primitieven in; niet-Linux doelen blijven compileerbaar.
+CKU7q6XlSFSJfryah5zwWg # Feature-gates
+f4OMfA0t3Tej5IC7fczxFA | Feature | Activeert ook | Toegevoegde mogelijkheden |
+8_XKd22g7q6lkSJi8UonHA | Default (lege) feature | Geen | `EpollPlatform`, `EpollDriver`, `EpollWake` |
+f5n5jGtB7QQ6xPYn95efVA | `net`      | `hio_posix/net`, `hio_reactor/net`, `hio_buf` | `UnboundSock`, `EpollSock`, `EpollBufPool`, `EpollManagedBuf`, socket-bereidheid en `NetDriver` / `NetStdDriver` |
+ak6GQo_vSaZ3SOv_JAxEPw | `tcp`      | `net`, `hio_posix/tcp`, `hio_reactor/tcp` | `TcpDriver`-implementatie, vectoriele verzending en ontvangst, beheerde ontvangst via geleende blokken met adaptieve groottes                                  |
+S6NIK-Caj5HLwZfoGmDqXw | `udp`      | `net`, `hio_posix/udp`, `hio_reactor/udp` | `UdpDriver`-implementatie, batch- verzending en ontvangst van 64 pakketten, ECN-verzending en -ontvangst en gesegmenteerde verzending                                          |
+xsIOKpqqabGOqA7GVjH0LQ | `uds`      | `net`, `hio_posix/uds`, `hio_reactor/uds` | `UdsDriver`-implementatie, socket via pad en abstracte namespace                                                 |
+0jKD8xfqJHdKx5-Nw6Sm3A | `fs`       | `hio_posix/fs`, `hio_linux_sys/fs`, `hio_fsblock` | `EpollFile`, `FsDriver`, `FsExtDriver`, gedeelde [hio_fsblock](https://atomgit.com/net3/hio/blob/main/fsblock/src/lib.rs)-engine                              |
+YK_9_k_nG_MSG10Z9TRTyQ | `ktls`     | `hio_linux_sys/ktls` | Wanneer `tcp` gelijktijdig is ingeschakeld, implementeert `EpollSock` `AsKtlsFd`: `ktls_supported` rapporteert het proefresultaat, `install_ktls` installeert verzend- en ontvangersleutels via `install_ktls_stream` |
+1ypU6EIPvlfFojkcRBLSHw | `signal`   | `hio_posix/signal`, `hio_linux_sys/signal` | `SignalDriver`, signaalhandvatten zijn `LinuxSignal` uit hio_linux_sys                                  |
+K7gJ2UkGRgh_-rMHu3c4bA | `shm`      | `hio_linux_sys/shm` | `ShmDriver` en `EpollShm`                                                                        |
+wkQsO1nPObqBgXXKrD-fDw | `proc`     | `hio_linux_sys/proc` | `ProcSpawnDriver`, `proc_spawn` en `proc_kill`                                                   |
+rEdQYGQYi2VQvBMZo-7bcA | `tty`      | `hio_posix/tty` | `TtyDriver` en `EpollRawGuard`                                                                     |
+js7M8vW2ih1bGChKWctRJg | `watch`    | `hio_linux_sys/watch` | `WatchDriver`, mapmonitoring, wachten op proceseindiging, wachten op ruwe descriptors en montagemtabelmonitoring `EpollMountWatch`            |
+nje4YRBlWTPDY0lfk-sddQ Met zowel `fs` als `tcp` ingeschakeld, implementeert `EpollDriver` additioneel `SendFileDriver`.
+FUjSdWX5QRplGnSFU0CTbw # Bestandsindeling
+CU3YItFQ0hORtrKxdJ58vw `src/lib.rs`: moduleorganisatie, feature-gates en openbare exports op crate-root.
+OnCyjX_xB0__u4HEni3P7w `src/epoll/`: `EpollPlatform`, `EpollDriver`, `epoll`-eventloop, gedeelde bereidheidsstatus `ReactorInner`, hulpontlasting en `hio_slab::DeferQueue`-vertragingwachtrij (wijzigingen in schrijfbelang, socket-/listener-vrijgave).
+e4zOSRH3DmbtMyTqSnjgFg `src/wake.rs`: `EpollWake`, samengesteld uit `eventfd` en `AwakeFlag`.
+RRUVqWRPFYi7em8GhrOhrA `src/net.rs`: `UnboundSock`, `EpollSock`, `EpollBufPool`, `EpollManagedBuf`, `ReactorHost`-implementatie, `NetDriver` / `NetStdDriver` forwarding naar de gedeelde engine, en read-side readiness-cache gating (`note_stream_read`).
+hHqN123xk9IdW_nUksb7Sw `src/tcp.rs`: `TcpDriver`-forwarding en `MSG_NOSIGNAL` scatter-send van `StreamVecHost`.
+13fsQ_EP88jSDyfzx74UNg `src/udp.rs`: `UdpDriver`-forwarding en per-packet fallback van `UdpBatchHost`.
+RijXHLrSxBSUYaCuwaLDog `src/uds.rs`: `UdsDriver`-forwarding; paden en abstracte namespaces worden gecodeerd door de gedeelde engine.
+FLawCbKWOk4A_ehrITPE9w `src/fs.rs`: ondoorzichtige `EpollFile`-handler, `FsBlockHost`-binding en `FsDriver`-forwarding; generieke operaties worden geleverd door `hio_fsblock::op`.
+AIOuch-rqF-APyA51xc_sQ `src/fs_ext.rs`: `FsExtDriver`, scatter-gather I/O, range locks, links en timestamps.
+NsTKDU8CyIYfm8H2rcFMZw `src/fs_bulk.rs`: stuurt batch directory-scans en volumeinformatiequeries van hio_linux_sys naar de schijfpool.
+gAgywb8Zbp-n42mBde3kFA `src/signal.rs`: `SignalDriver`, verbindt met de procesniveau-signaalregister van hio_linux_sys.
+h0Pwd1Ds1q1plQAU4v9dPw `src/watch.rs`: `WatchDriver` en token-slottabellen op basis van `GenSlab`; directory-, proceseinde- en raw-descriptor-wachten.
+7eUXaT_MhpEdly8VJA_N8Q `src/mount.rs`: mounttabellenbewaking `EpollMountWatch` en `GenSlab`-gebaseerde wacht-slottabellen.
+_o8nzX4olY4ys-bc7JNgGg `src/proc.rs`: `ProcSpawnDriver`, bindt de processenafleidingsimplementatie van hio_linux_sys.
+_KVfFE5Wr0EsoNkTyQcLAQ `src/shm.rs`: `ShmDriver` en `EpollShm`.
+zLD--AH63KK5Y2XDyn_SEA `src/splice.rs`: `SendFileDriver`, verplaatst bestandsintervallen via `libc::sendfile`.
+kizHUYgaqIJ4Rg_xLDhBlA `src/net_ext.rs`: socket-tuning en native handler-exports van `NetExtDriver`.
+HCq4g-D5_uXN6RfYQHAeDw `src/uds_pass.rs`: multi-descriptor passing; `MAX_PASS_FD` en I/O-hulpen komen uit de gedeelde engine.
+hE8exRWu09BdOnVdd61H8Q `src/tty.rs`: terminal raw mode en afmetings-I/O.
+AiQPFHJH5IbfFva6FOD_Uw `tests/unit/`: `net.rs`, `mount.rs`, `watch.rs` en `epoll.rs` dekken readiness-gating, slot-tabellen en de vertragingwachtrij; integratietesten bevinden zich in de hoofdmap `tests/`.
+HnbXy4pJK4cMh_2cjnMPOg Topologie en klok worden geleverd door hio_linux_sys; deze crate exporteert ze niet dubbel.
+BXoO_HU2cZBOVow1rNM8zA # Gebruik en interfaces
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+PZcM73mQLfRG4DSGjzl2hg use std::time::Duration;
+ZYCUcnkhWsqazOk6wpjliw use hio_epoll::EpollPlatform;
+VTAHIJEqQGBrmNSsYsvxvg use hio_trait::{DriverCfg, IoDriver, Platform, RemoteWake};
+eQodqRcwY5DAEg9MlY92Ng fn run() -> std::io::Result<()> {
+7NXKaW49uJV5MGkcU3kV8g let (driver, wake) = EpollPlatform::new_driver(&DriverCfg::new())?;
+9As9dNddfuNOMnNIBUayvg // Andere threads kunnen EpollWake klonen en wake aanroepen.
+Mvl1e8dc3qz7FMaVanK0eA wake.wake()?;
+-Y1iWIs-_k76ro0juXcl0A driver.submit_wait(Some(Duration::from_millis(1)))?;
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+F1oQ1ypxv3AvF8dxlK5dDw # Basisdriver en cross-thread wakeup
+oTiHr1OrkEHLkWqPMlxZ9A `EpollPlatform` implementeert `Platform`: `probe_topo` retourneert de `LinuxTopo` van hio_linux_sys, `new_driver` maakt een aan de huidige thread gebonden `Rc<EpollDriver>` en een cross-thread kloonbare `EpollWake`. `EpollDriver::new` is privat; alle constructie gaat via deze ingang.
+UgLbfn_G7Lb11FT1p4AoUg `EpollDriver` implementeert `IoDriver`: `flush_submit` (het readiness-model heeft geen submit-queue; retourneert het aantal in deze ronde gereserveerde signaalbezorgingen), `submit_wait`, `reclaim_idle`, `has_dirty_reclaim`, `raw_poll_handle` (retourneert de `epoll`-descriptor) en `local_wake`.
+Bj9yqTwIvON9FBNdtiuMNw `EpollDriver::cfg()` retourneert de `DriverCfg` van het moment van constructie. `register_aux_drain` registreert zwakke-referentie aux-drain hooks. Met `fs` ingeschakeld rapporteert `fs_pool_started` en start `fs_pool` de schijfpool van deze loop.
+xRuWIOxV31qhEfifgkhNjA `EpollWake` implementeert `RemoteWake`; `wake` kan op willekeurige threads worden aangeroepen. De handler wordt gegenereerd door `new_driver`; een kloon deelt dezelfde `eventfd`. Na loopsluiting wordt de call een no-op.
+qmJXiAYmP2NJmd2mY-2vZA `hio_posix::aux::AuxDrain::drain` retourneert het aantal in deze ronde verwerkte items. `submit_wait` draait voor het slapen en na terugkeer een keer alle geregistreerde bronnen leeg; items die door de core-thread worden geduwd hoeven niet op timers te wachten.
+IC3DofMmrPCOxX8QyuNCUg # Topologie en klok
+7VAyD7IxO__Z54lZKPQ7uQ De `LinuxTopo` van hio_linux_sys implementeert `Topology`, leest de toegestane logische CPUs en biedt `pin_current` en `pin_verify` voor core-pinning.
+YDhyJRrVRfjkL327Dqgc2Q De `LinuxClock` van hio_linux_sys implementeert `Clock`; `now_ns` leest de monotone klok, `mono_now_ns` retourneert de nanoseconde-tijdstempel van dezelfde klok.
+fWj0Z_ilymt__1zI06fh-g `platform::IS_NATIVE` geeft aan of de huidige build voor een Linux-platform is.
+Tw5oT5p5xxTgu06kLk9JUA # Sockets en buffers
+JkdR1qMzPo2XEWRFBUl_eg Vereist het `net`-feature.
+gYBOXxqy294ZGKYaCYNMlw `UnboundSock` wrapt een descriptor die nog niet aan een loop is toegewezen, implementeert `AsRawFd` en `AsFd`, laat via `domain` en `sock_type` de protocolfamilie en het type zien, en kan by-value naar de doelcore worden verplaatst.
+tx63HTJExMqYjn8OxYZp-w `EpollSock` is een door de loop geadopteerd socket en biedt `raw_fd`, `domain`, `sock_type` en `AsRawFd`. Dit type is niet thread-safe; na sluiting retourneert `raw_fd` `-1`.
+e_x9eeANaT1b-iYvaR9JvA `EpollBufPool` en `EpollManagedBuf` zijn respectievelijk typealiases van `ManagedBufPool` en `ManagedBuf` in [hio_buf](https://docs.rs/hio_buf), en delen dezelfde implementatie met andere backends.
+w3ihtB-I_q2GrHEC-BRv2w `EpollDriver` implementeert `NetDriver`: `sock_open`, `sock_adopt`, `buf_pool_new`, `sock_close` en de default `sock_drop`; eveneens `NetStdDriver` met `sock_from_std_tcp` en `sock_from_std_udp`.
+Hhf6QOIxJdjYvky8KW3HXQ Nieuwe descriptors worden standaard non-blocking en `FD_CLOEXEC` ingesteld; `SockCfg` past opties toe zoals adreshergebruik, receive/send-buffers en `IPV6_V6ONLY`.
+E6fT6pJZivnVPNEdwY9JKw # TCP en sendfile
+WpHWJfGeufoeDfbUejnnNQ Vereist het `tcp`-feature.
+2DtdIGgTzU3Q11PAKzuxWQ `EpollDriver` implementeert `TcpDriver`: `tcp_bind`, `tcp_listen`, `tcp_local_addr`, `tcp_peer_addr`, `tcp_set_nodelay`, `tcp_accept_unbound`, `tcp_connect`, `tcp_connect_with`, `tcp_recv`, `tcp_recv_managed`, `tcp_recv_vec`, `tcp_send`, `tcp_send_zc`, `tcp_send_vec` en `tcp_shutdown`.
+IBiDBXZnfMxWw3_2WsMCRQ `tcp_connect_with` voltooit eerst een gewone connectie en verstuurt dan het eerste pak. Asynchrone connectie gebruikt write-ready als signaal en `SO_ERROR` om succes van afwijzing te onderscheiden.
+Y4jY9lSVhtdCfjgpxMqCUQ `tcp_recv_managed` accepteert alleen door de kernel geleverde read-ready en huurt per socket poolblokken volgens een 3-bits adaptieve grootteclass (K1/K2/K4/K16/K64, initieel K4): een vol blok leest omhoog naar de volgende class, opeenvolgende korte lezingen stappen naar de lagere class, `EAGAIN` houdt de class. De hot path roept niet meer `FIONREAD` aan en heeft ook geen `MSG_PEEK` meer nodig om verouderde edges te verifiëren; `FIONREAD` blijft uitsluitend beschikbaar als openbaar capability-query via `NetExtDriver::sock_fionread`.
+mPqLb_kTE-zILjLc_ucg9w Vectorontvangst gebruikt `readv`, vectorverzend gebruikt `sendmsg` met `MSG_NOSIGNAL`; tot 16 `iovec` op de stack, daarbovenop op de heap met een `UIO_MAXIOV`-limiet. `tcp_send_zc` heeft op `epoll` geen zero-copy-pad en gedraagt zich identiek aan `tcp_send`.
+Z8fZtwM4jYdFtQngoqyhig Met zowel `fs` als `tcp` ingeschakeld verplaatst `SendFileDriver::send_file_raw` bestandsintervallen via `sendfile`. Een offset buiten het voor `i64` representeerbare bereik geeft een fout; de lengte wordt afgekapt naar het resterende representeerbare interval; nul-lengteverzoeken retourneren direct.
+Rl6ViUgD2AMteyAvRhQIKw Wanneer `ktls` is ingeschakeld, rapporteert de `AsKtlsFd`-implementatie van `EpollSock` via `ktls_supported` het gecachte resultaat van `probe_kernel_tls`; `install_ktls` weigeren niet-stromingshandvatten en installeert via `install_ktls_stream` verzend- en ontvangersleutels; wanneer deze feature niet is ingeschakeld, is `AsKtlsFd` een lege implementatie en zijn de capaciteitsbits onwaar.
+f6xUEwnn5i3hdUdpfYJecQ # UDP-overdracht
+RiOecgICpLeKLdv9cKjOyg Vereist het `udp`-feature.
+6625yNCFSxpOfaO1Uk24UA `EpollDriver` implementeert `UdpDriver`: synchrone configuratie `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`, `set_ttl`, `dont_frag_ok`; asynchrone verzending en ontvangst `udp_recv_from`, `udp_send_to`, `udp_recv_batch`, `udp_send_batch`, `udp_send_gso`; niet-blokkerende snelpaden `try_recv_from`, `try_send_to`, `try_recv_batch`, `try_send_batch`, `try_send_gso`.
+BLWe5ynoawZKncBQo0gz_w De batchlimiet is 64 datagrams. Batch I/O gebruikt voorkeursgewijs één `recvmmsg` of `sendmmsg` voor de hele batch; is dit in de kernel niet geïmplementeerd, dan wordt per-packet `recvmsg`/`sendmsg` gebruikt.
+jC1HC9laqt1jZ5Lmb1YJag `set_gro` stelt `UDP_GRO` in. `gso_max_seg` probeert `UDP_SEGMENT`-ondersteuning met eenmalige probe-setting en retourneert per address family de payloadlimiet (IPv4: 65507, IPv6: 65487); bij probe- of reset-falen retourneert het 1. `udp_send_gso` bundelt maximaal 64 segmenten in één `sendmsg` met `UDP_SEGMENT`.
+tdAhiqlzcofQxgee_X5gRA Voor geconnecteerde sockets wordt het bestemmingsadres geverifieerd via de bij adoptie en `udp_connect` gecachte tegenpartij; batch-verzend roept niet per batch `getpeername` aan. Bij een adressenmismatch wordt nog steeds `EISCONN` geretourneerd.
+zCs0DBrTw4TdqXlGd830Dg # Unix-domain sockets
+c-2TdRrzpsMYfaN4SfjSxw Vereist het `uds`-feature.
+rrdEF1ZVQ9dGoaqdUU5ZRw `EpollDriver` implementeert `UdsDriver`: `uds_bind`, `uds_listen`, `uds_accept_unbound`, `uds_connect`, `uds_recv`, `uds_send` en `uds_shutdown`, met ondersteuning voor bestandsysteemspaden en abstracte namen die beginnen met NUL.
+acM7AClUANqHUk2be_EKaw Bij `EADDRINUSE` in `uds_bind` wordt eerst het pad geëindigd; alleen stale entries die nog een socket-bestand zijn en connectie weigeren, worden verwijderd en opnieuw geprobeerd. Actieve listeners en reguliere bestanden blijven ongewijzigd.
+-UyIVdSUpAqoKaFH3byLzg # Bestandsoperaties
+MAVfLY_M7scYlyiI3KFjgg Vereist het `fs`-feature.
+-vlGHRQjT_tYDn91Es-A-w `EpollFile` biedt `raw_fd`, `AsRawFd` en `Debug`. Na sluiting retourneert `raw_fd` `-1`.
+Nf65zyHVKwkLxTbSzzml1Q `EpollDriver` implementeert `FsDriver`: `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, de default `file_drop`, evenals `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir` en `fs_read_dir`.
+iaX3wdkuErW5EezX13IabA `file_open` ondersteunt `O_DIRECT` en cache-flush hints. Positionele I/O gebruikt `pread` en `pwrite` en verplaatst de gedeelde file cursor niet. `SyncMode::Data` en `Barrier` van `file_sync` gebruiken `fdatasync`, `Full` gebruikt `fsync`.
+LRkkODuLOIvH-vh5ZiA-tA `EpollDriver` implementeert `FsExtDriver`: `file_from_raw`, `file_readv_at`, `file_writev_at`, `file_try_lock_range`, `file_unlock_range`, `fs_read_link`, `fs_symlink`, `fs_hard_link` en `fs_set_time`.
+cVqpgdJNOFtXIFnar6kk1Q # Signalen
+5TSfvfAPTgPl8WGve5kosA Vereist het `signal`-feature.
+FeQTTankh9Yd7cvSlsUZig `EpollDriver` implementeert `SignalDriver`; `Cap::signal` is `POSIX_SUPPORTED`. Biedt `signal_open`, `signal_next` en `signal_close`. De signaалhandler is `hio_linux_sys::signal::LinuxSignal`, deelt dezelfde procesniveau signaalregistratie en -handler met de `io_uring`-backend.
+Sk42DxdWczQWMbO7QU6cIg Bewaaksstatus wordt gecached op de driver: `signal_open` zet de vlag, `signal_close` en loopsluiting verversen op de daadwerkelijke status. Ronden zonder bewakers lenen geen signaalstatus.
+SI1mL15cksUSPpyCkfvbxg # Cross-platform build
+yVmC_suK1ODTiGxCVREerg Op niet-Linux doelen is de crate-richtlijden leeg; driver-, netwerk-, bestand- en signaaltypes bestaan niet. De bovenliggende workspace kan daardoor cross-platform compileren en checken op macOS, Windows e.d.
+@README.md/ar/eiL3tbdwek_-brh_bx58HA
+hXfHbLpTuIWPiQ1Vkh1pRA # hio_epoll
+CbmRAfiDAltzLftBnnUqAA خلفية جاهزية Linux لوقت التشغيل hio. تعتمد على مُعرِّف `epoll` واحد لحمل حلقة أحداث أحادية النواة، وتوفّر الاستيقاظ العابر للخيوط، والبنية والساعة، وإدارة جاهزية المقابس، وTCP وUDP ومقابس Unix الإقليمية، وعمليات الملفات، ومراقبة الإشارات، وإرسال `sendfile`.
+s_2yebDzqenalolbQGW7Dw [hio_linux](https://atomgit.com/net3/hio/blob/main/linux/i18n/zh/README.md) يُستخدم مباشرةً كـ crate، أو يُرجَع إليه تلقائيًا في الوضع التلقائي عندما لا تدعم النواة `io_uring` (مثل الإصدارات أدنى من 5.1) أو عندما تكون صلاحيات الحاوية مقيَّدة. يتشارك كلا الخلفيتين نفس الأنواع العامة وأقودس محرّك [hio_trait](https://docs.rs/hio_trait)، دون حاجة لبروتوكولات المستوى العلوي لمعرفة الخلفية الفعلية.
+nD7TPWZqdSRH5CYT6ZtESA `epoll` لا يستطيع قيادة الملفات الاعتيادية، فتُسلَّم التحديات المرتبطة بالقرص إلى خيوط مجموعة القرص المشتركة التي تُفعَّل عند الحاجة، وتعود أحداث الاكتمال إلى حلقة الأحداث مع الاستيقاظ.
+_80e2-l1a72VuFQgP6SQvA # الميزات الأساسية
+GEnwLI3q_007r7Qvaz-lxQ حلقة أحداث بمُعرِّف واحد: تُنشأ الحلقة عبر `epoll_create1`، وتُحصَد الجاهزية عبر `epoll_pwait2` بمهلة بالنانو ثانية (على أنوية قديمة يُرجَع إلى `epoll_wait` مع تقريب نحو الأعلى بالمللي ثانية)، بحد أقصى 128 حدثًا لكل دورة، ويُحتفظ بـ 32 خانة بعد استرداد الخمول.
+Lubv_E1pU1h1QXZTJxi0lQ إثارة على الحافة: عند تبَنِّي المقبس، تُسجَّل اهتمامات القراءة مرة واحدة كـ `EPOLLIN | EPOLLET | EPOLLRDHUP`، وحافة القراءة الجانبية تبلغ فقط عن الانتقالات الفعلية في الحالة؛ يمكن لـ`HIO_EPOLL_ET=0` الرجوع إلى الإثارة المستوية عند إنشاء الحلقة. يبقى `EPOLLOUT` على الإثارة المستوية ويُثبَّت فقط عندما يتوقّف الكاتب، لتجنُّب حالة القابلية للكتابة شبه الدائمة التي تمنع الحلقة من الخمول. يُسجَّل لكل مَقبس نمط الاهتمام المُسجَّل في النواة، ولا يُرسَل `EPOLL_CTL_MOD` إلا عند تغيُّر النمط؛ عند فشل التعديل تُصفَّر حقول الجاهزية المخزَّنة ويُسلَّم الخطأ إلى الانتظار التالي، ولا يُعتَرَد به كجاهزية قطُّ.
+xB5e-vFfOrhhUVIBHu7eiw تبديل كاش الجاهزية الجانبية للقراءة: عندما تكون القراءة أقصر من سعة المؤشِّر، يُثبت أنّ المقبس قد أفرِغ، فتُصفَّر `RD_READY` / `RD_ASSUMED` فورًا، ويتوقّف الاستقبال التالي عند `epoll_pwait2`؛ عند امتلاء النافذة كاملةً يُحتفظ بالبيت المخزَّن، لأن نواة الإثارة على الحافة لن تبلّغ عن حالة القابلية للقراءة ذاتها مرتين، فيسمح البيت المخزَّن للاستقبال التالي بالدخول المباشر إلى النواة دون توقّف دائم. النتيجة الصفرية (إغلاق جزئي من الطرف الآخر) تُحتفظ أيضًا بالبيت المخزَّن، وتبقى القراءات اللاحقة تُرجع 0 مباشرةً. يوضِّح توثيق الوحدة هذا القيد: «التفريغ حتى `EAGAIN` أو الاحتفاظ بنافذة ممتلئة».
+AYzswbeO_mgbMigvE-tHFQ كاش الجاهزية والتحقّق من الجيل: يغلّف المُقبض `Sock` من المحرِّك المشترك [hio_reactor](https://atomgit.com/net3/hio/blob/main/reactor/src/lib.rs) مباشرةً ويحمل `Rc<SockReady>`، وتقرأ المسار الساخن الحقول المخزَّنة دون استعارة المحرِّك أو الاستعلام من الجدول؛ يتحقّق `SockReadyTable` من جيل `ReadyKey` لكل خانة، فلا تُصاب أحداث النواة المتأخرة خانات مُطلَقة أو مُعاد استخدامها.
+HSbceC-fdmA07RIUdEF0eg عزل الإغلاق الجزئي والأخطاء المنقضية: يُسجَّل `EPOLLRDHUP` كـ `RD_EOF`، وهو يُشير فقط إلى أنّ الطرف الآخر أغلق جانب الكتابة، ولا يُستيقظ منتظرو الكتابة؛ عند مواجهة `WouldBlock` تُصفَّر الحقول المخزَّنة و`RD_ERR` منقضِية، وتُبلَّغ الأخطاء القائمة عبر `EPOLLERR` في الدورة التالية.
+Q-dT8Q2Dz_v7I7XzNt4ryw إرسال بدون إشارة: تُضاف `MSG_NOSIGNAL` بشكل موحَّد لمسار `send`، ويُرجَع إعادة تعيين الطرف الآخر كخطأ دون توليد `SIGPIPE`.
+DjN3YLFuly2SuIxSEJ6sDQ استطلاع نشِط للمقابس: عندما يكون `DriverCfg.net_busy_poll_us` غير صفر، يُضبط `SO_BUSY_POLL` مرة واحدة على المقابس المتبنَّاة (بما فيها `sock_from_std_tcp` / `sock_from_std_udp`)، ويُضبط `SO_INCOMING_CPU` حسب النواة التي يعمل عليها الخيط الداعي، ليُبقي طبقة الشبكة المقاطعات البرمجية لاستقبال حزم هذا المقبس على نفس النواة. عند عدم دعم النواة لأي خيار أو رفضه، يبقى مسار المقاطعة الافتراضي ساريًا ويبقى التبني ناجحًا.
+JlXLCxJ2TuiyiDyarsvZyA استيقاظ عابر للخيوط: يتكوَّن `EpollWake` من `eventfd` و`AwakeFlag` مشترك. أثناء تشغيل الحلقة الهدف يُضبط العلم فقط، ولا يُكتَب في العدّاد إلا عندما تكون الحلقة على وشك النوم؛ بعد إغلاق الحلقة يصبح الاستيقاظ عملية فارغة.
+yMxDE7uIVE745wDgUrqw4Q دورة نظيفة دون استعارة: يُخزَّن وضع مراقبة الإشارات في `EpollDriver`، فلا تُستعار حالة الإشارات طوال الدورة عندما لا يوجد مستمع؛ تتحقّق أربعة طوابير إفراج مؤجَّل محليّة الخيط من الفراغ أولًا، فالدورة الفارغة لا تُنزل إلى مُرجع ضعيف ولا تستعير الطابور.
+bM2gC-QAd2V6MVZQr2Qsvw إعادة استخدام جدول الخانات الجيلية: تدير `GenSlab` من [hio_slab](https://docs.rs/hio_slab) خانات مراقبة المجلدات / العمليات / المُعرِّفات الخام ومراقبة التركيب، وتُحدَّد بمؤشِّر وجيل بوقت O(1)، فلا تُصاب أحداث النواة المتأخرة خانات مُطلَقة أو مُعاد استخدامها.
+tiNXjkd3oxC6ymsneIQRkw إعادة استخدام القاعدة المشتركة: يوفّر [hio_posix](https://docs.rs/hio_posix) مجموعة خيوط الملفات وأدوات المقابس، ويوفّر [hio_linux_sys](https://docs.rs/hio_linux_sys) البنية والساعة ومحرك الإشارات ومسح المجلدات الدفعي وتوليد العمليات والذاكرة المشتركة ومراقبة الملفات واستطلاع المُعرِّفات الخام، ويتشارك كلا خلفيتي Linux نفس التنفيذ.
+UZJQtJpSjXoSOOg6j44cMQ نقل بدون نسخ داخل النواة: عند تفعيل `fs` و`tcp` معًا، يُنفَّذ `SendFileDriver` لنقل نطاقات الملفات إلى مَقبس تدفقي عبر `libc::sendfile`، بحد أقصى 1 MiB في المرة، وعند امتلاء مخزن الإرسال يتوقف على جاهزية الكتابة ليكمل الإرسال.
+1mpDe6iNMs_ZRwJpiCWl2w تدمير متزامن: `Drop` لـ`EpollSock` يلغي الاشتراك بأمان في الخيط الداعي، ويُرجع الخانة، ويُغلق المُعرِّف، ويُوقظ المهام المتوقفة؛ `EpollFile` يُشترك في المُعرِّف عبر `Rc<OwnedFd>`، وتمسك كل عملية جارية نسخة مُستنسَخة، ويُغلقها آخر حامل. يستوي المستوى العلوي من إسقاط المقبض/الملف عبر `sock_drop` / `file_drop` الافتراضيَّين دون جدولة مهام.
+G1awsGxrUI7QiegCGd5Hkg شقوق ميزات متعامدة: `net`، `tcp`، `udp`، `uds`، `fs`، `ktls`، `signal`، `shm`، `proc`، `tty`، `watch` مُبوّابة كلٌّ على حدة، تُستَضاف المقادير الأساسية المقابلة عند الحاجة فقط؛ وتظلّ أهداف غير Linux قابلة للتجمّع.
+CKU7q6XlSFSJfryah5zwWg # بوابة الميزات
+f4OMfA0t3Tej5IC7fczxFA | اسم الميزة     | تفعّل معياري | القدرات المضافة                                                                                              |
+8_XKd22g7q6lkSJi8UonHA | ميزة فارغة افتراضية | لا       | `EpollPlatform`، `EpollDriver`، `EpollWake`                                                   |
+f5n5jGtB7QQ6xPYn95efVA | `net`      | `hio_posix/net`، `hio_reactor/net`، `hio_buf` | `UnboundSock`، `EpollSock`، `EpollBufPool`، `EpollManagedBuf`، حالة جاهزية الوصلات و `NetDriver` / `NetStdDriver` |
+ak6GQo_vSaZ3SOv_JAxEPw | `tcp`      | `net`، `hio_posix/tcp`، `hio_reactor/tcp` | تنفيذ `TcpDriver`، إرسال واستقبال متجهي، استقبال مُدار بتخصيص كتل حسب فئة حجم تكيفية                                  |
+S6NIK-Caj5HLwZfoGmDqXw | `udp`      | `net`، `hio_posix/udp`، `hio_reactor/udp` | تنفيذ `UdpDriver`، إرسال واستقبال دفعات من 64 حزمة، إرسال واستقبال ECN وإرسال مُقطَّع                                          |
+xsIOKpqqabGOqA7GVjH0LQ | `uds`      | `net`، `hio_posix/uds`، `hio_reactor/uds` | تنفيذ `UdsDriver`، وصلات بمسار وفساحة أسماء مجردة                                                 |
+0jKD8xfqJHdKx5-Nw6Sm3A | `fs`       | `hio_posix/fs`، `hio_linux_sys/fs`، `hio_fsblock` | `EpollFile`، `FsDriver`، `FsExtDriver`، مشاركة محرّك [hio_fsblock](https://atomgit.com/net3/hio/blob/main/fsblock/src/lib.rs)                              |
+YK_9_k_nG_MSG10Z9TRTyQ | `ktls`     | `hio_linux_sys/ktls` | عند تفعيل `tcp` معاً، تُنفِّذ `EpollSock` واجهة `AsKtlsFd`：تُبلّغ `ktls_supported` عن نتائج الاستكشاف، `install_ktls` تثبّت مفاتيح الإرسال والاستقبال عبر `install_ktls_stream` |
+1ypU6EIPvlfFojkcRBLSHw | `signal`   | `hio_posix/signal`، `hio_linux_sys/signal` | `SignalDriver`، مقابض الإشارات هي `LinuxSignal` من hio_linux_sys                                  |
+K7gJ2UkGRgh_-rMHu3c4bA | `shm`      | `hio_linux_sys/shm` | `ShmDriver` و `EpollShm`                                                                        |
+wkQsO1nPObqBgXXKrD-fDw | `proc`     | `hio_linux_sys/proc` | `ProcSpawnDriver`، `proc_spawn` و `proc_kill`                                                   |
+rEdQYGQYi2VQvBMZo-7bcA | `tty`      | `hio_posix/tty` | `TtyDriver` و `EpollRawGuard`                                                                     |
+js7M8vW2ih1bGChKWctRJg | `watch`    | `hio_linux_sys/watch` | `WatchDriver`، مراقبة المجلدات، انتظار انتهاء العمليات، انتظار مُعرِّفات خام، ومراقبة جدول التركيب `EpollMountWatch`            |
+nje4YRBlWTPDY0lfk-sddQ عند تفعيل `fs` و`tcp` معًا، يُنفِّذ `EpollDriver` أيضًا `SendFileDriver`.
+FUjSdWX5QRplGnSFU0CTbw # توزيع الملفات
+CU3YItFQ0hORtrKxdJ58vw `src/lib.rs`: تنظيم الوحدات وبوابات الميزات والتصدير العام من جذر crate.
+OnCyjX_xB0__u4HEni3P7w `src/epoll/`: `EpollPlatform`، `EpollDriver`، حلقة أحداث `epoll`، حالة جاهزية مشتركة `ReactorInner`، تصريف مساعد، وبنية تأخير `hio_slab::DeferQueue` (تغييرات اهتمام الكتابة، تحرير الوصلات/المستمعات).
+e4zOSRH3DmbtMyTqSnjgFg `src/wake.rs`: `EpollWake` المكوَّن من `eventfd` و`AwakeFlag`.
+RRUVqWRPFYi7em8GhrOhrA `src/net.rs`: `UnboundSock`، `EpollSock`، `EpollBufPool`، `EpollManagedBuf`، تنفيذ `ReactorHost`، إعادة توجيه `NetDriver` / `NetStdDriver` إلى المحرِّك المشترك، وتبديل كاش الجاهزية الجانبية للقراءة (`note_stream_read`).
+hHqN123xk9IdW_nUksb7Sw `src/tcp.rs`: إعادة توجيه `TcpDriver` وإرسال مُشتَّت بـ`MSG_NOSIGNAL` عبر `StreamVecHost`.
+13fsQ_EP88jSDyfzx74UNg `src/udp.rs`: إعادة توجيه `UdpDriver` والرجوع حزمة بحزمة عبر `UdpBatchHost`.
+RijXHLrSxBSUYaCuwaLDog `src/uds.rs`: إعادة توجيه `UdsDriver`؛ تُشفَّر المسارات ومساحات الأسماء المجردة من قِبل المحرِّك المشترك.
+FLawCbKWOk4A_ehrITPE9w `src/fs.rs`: مقبض `EpollFile` معتم، ربط `FsBlockHost` وإعادة توجيه `FsDriver`؛ العمليات العامة يوفّرها `hio_fsblock::op`.
+AIOuch-rqF-APyA51xc_sQ `src/fs_ext.rs`: `FsExtDriver`، قراءة وكتابة مُبعثرة/مجمَّعة، قفل نطاقات، روابط وعلامات زمنية.
+NsTKDU8CyIYfm8H2rcFMZw `src/fs_bulk.rs`: يُسند مسح المجلدات الدفعي واستعلام بيانات الطُرقات من hio_linux_sys إلى مجموعة القرص للتنفيذ.
+gAgywb8Zbp-n42mBde3kFA `src/signal.rs`: `SignalDriver`، يتصل بجدول تسجيل الإشارات على مستوى العملية في hio_linux_sys.
+h0Pwd1Ds1q1plQAU4v9dPw `src/watch.rs`: `WatchDriver` وجدول خانات رموز مبني على `GenSlab`؛ انتظار المجلدات وإنهاء العمليات والمُعرِّفات الخام.
+7eUXaT_MhpEdly8VJA_N8Q `src/mount.rs`: مراقبة جدول التركيب `EpollMountWatch` وجدول خانات انتظار مبني على `GenSlab`.
+_o8nzX4olY4ys-bc7JNgGg `src/proc.rs`: `ProcSpawnDriver`، يربط تنفيذ توليد العمليات في hio_linux_sys.
+_KVfFE5Wr0EsoNkTyQcLAQ `src/shm.rs`: `ShmDriver` و`EpollShm`.
+zLD--AH63KK5Y2XDyn_SEA `src/splice.rs`: `SendFileDriver`، ينقل نطاقات الملفات عبر `libc::sendfile`.
+kizHUYgaqIJ4Rg_xLDhBlA `src/net_ext.rs`: ضبط المقابس وتصدير مقابض أصلية عبر `NetExtDriver`.
+HCq4g-D5_uXN6RfYQHAeDw `src/uds_pass.rs`: تمرير مُعرِّفات متعددة، `MAX_PASS_FD` وأدوات الإرسال والاستقبال من المحرِّك المشترك.
+hE8exRWu09BdOnVdd61H8Q `src/tty.rs`: وضع الطرفية الخام وقراءة/كتابة الأبعاد.
+AiQPFHJH5IbfFva6FOD_Uw `tests/unit/`: `net.rs`، `mount.rs`، `watch.rs`، و `epoll.rs` تغطي بوابة الجاهزية، جداول الفتحات، وبنية التأخير؛ الاختبارات التكاملية في جذر `tests/`.
+HnbXy4pJK4cMh_2cjnMPOg توفّر البنية والساعة من قِبل hio_linux_sys، ولا يعيد هذا crate تصديرها.
+BXoO_HU2cZBOVow1rNM8zA # الاستخدام والواجهات
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+PZcM73mQLfRG4DSGjzl2hg use std::time::Duration;
+ZYCUcnkhWsqazOk6wpjliw use hio_epoll::EpollPlatform;
+VTAHIJEqQGBrmNSsYsvxvg use hio_trait::{DriverCfg, IoDriver, Platform, RemoteWake};
+eQodqRcwY5DAEg9MlY92Ng fn run() -> std::io::Result<()> {
+7NXKaW49uJV5MGkcU3kV8g let (driver, wake) = EpollPlatform::new_driver(&DriverCfg::new())?;
+9As9dNddfuNOMnNIBUayvg // يمكن لأي خيط آخر استنساخ EpollWake ثم استدعاء wake.
+Mvl1e8dc3qz7FMaVanK0eA wake.wake()?;
+-Y1iWIs-_k76ro0juXcl0A driver.submit_wait(Some(Duration::from_millis(1)))?;
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+F1oQ1ypxv3AvF8dxlK5dDw # المحرِّك الأساسي والاستيقاظ العابر للخيوط
+oTiHr1OrkEHLkWqPMlxZ9A `EpollPlatform` ينفّذ `Platform`: `probe_topo` تُرجع `LinuxTopo` من hio_linux_sys، و`new_driver` تُنشئ `Rc<EpollDriver>` مرتبطًا بالخيط الحالي و`EpollWake` قابلًا للاستنساخ عابرًا للخيوط. `EpollDriver::new` خاصّ، والتعمير يمرّ حصريًا عبر هذه النقطة.
+UgLbfn_G7Lb11FT1p4AoUg `EpollDriver` ينفّذ `IoDriver`: `flush_submit` (لا يوجد طابور تقديم في نموذج الجاهزية، تُرجع عدد إشارات الإرسال المُقفلَة في هذه الدورة)، `submit_wait`، `reclaim_idle`، `has_dirty_reclaim`، `raw_poll_handle` (تُرجع مُعرِّف `epoll`) و`local_wake`.
+Bj9yqTwIvON9FBNdtiuMNw `EpollDriver::cfg()` تُرجع `DriverCfg` وقت الإنشاء؛ `register_aux_drain` تسجّل خطاف تفريغ مساند بمُرجع ضعيف؛ بعد تفعيل `fs`، تُبلّغ `fs_pool_started` وتُشغّل `fs_pool` مجموعة القرص الخاصة بهذه الحلقة.
+xRuWIOxV31qhEfifgkhNjA `EpollWake` ينفّذ `RemoteWake`، ويمكن استدعاء `wake` من أي خيط. يُنشأ المقبض عبر `new_driver`، والمُستنسخات تشارك نفس `eventfd`؛ بعد إغلاق الحلقة يصبح الاستدعاء عملية فارغة.
+qmJXiAYmP2NJmd2mY-2vZA `hio_posix::aux::AuxDrain::drain` تُرجع عدد العناصر المُعالجة في هذه الدورة. يُفرِّغ `submit_wait` المصادر المسجَّلة مرة قبل النوم ومرة بعد العودة، والعناصر التي يُدفعها خيط أساس لا تنتظر مؤقتًا.
+IC3DofMmrPCOxX8QyuNCUg # البنية والساعة
+7VAyD7IxO__Z54lZKPQ7uQ `LinuxTopo` من hio_linux_sys ينفّذ `Topology`، يقرأ المعالجات المنطقية المُسمَّح بها ويوفّر `pin_current` و`pin_verify` لربط النواة.
+YDhyJRrVRfjkL327Dqgc2Q `LinuxClock` من hio_linux_sys ينفّذ `Clock`، `now_ns` يقرأ الساعة الأحادية؛ `mono_now_ns` تُرجع طابعًا زمنيًا بالنانو ثانية من نفس الساعة.
+fWj0Z_ilymt__1zI06fh-g `platform::IS_NATIVE` يُبيّن ما إذا كان البناء الحالي موجَّهًا لمنصة Linux.
+Tw5oT5p5xxTgu06kLk9JUA # المقابس والمخازن المؤقتة
+JkdR1qMzPo2XEWRFBUl_eg يتطلب تفعيل ميزة `net`.
+gYBOXxqy294ZGKYaCYNMlw `UnboundSock` يغلّف مُعرِّفًا غير مُسند إلى حلقة بعد، ينفّذ `AsRawFd` و`AsFd`، ويُعرَض بروتوكول العائلة والنوع عبر `domain` و`sock_type`، وينتقل بالقيمة إلى النواة الهدف.
+tx63HTJExMqYjn8OxYZp-w `EpollSock` مَقبس مُتبَنًّى من قِبل الحلقة، يوفّر `raw_fd` و`domain` و`sock_type` و`AsRawFd`. لا يمكنه عبور الخيوط؛ بعد الإغلاق تُرجع `raw_fd` القيمة `-1`.
+e_x9eeANaT1b-iYvaR9JvA `EpollBufPool` و`EpollManagedBuf` هما مستعارا نوع لـ`ManagedBufPool` و`ManagedBuf` في [hio_buf](https://docs.rs/hio_buf) على التوالي، يشاركان الخلفيات الأخرى نفس التنفيذ.
+w3ihtB-I_q2GrHEC-BRv2w `EpollDriver` ينفّذ `NetDriver`: `sock_open`، `sock_adopt`، `buf_pool_new`، `sock_close` والإفتراضي `sock_drop`؛ كما ينفّذ `NetStdDriver` ويوفّر `sock_from_std_tcp` و`sock_from_std_udp`.
+Hhf6QOIxJdjYvky8KW3HXQ تُضبط المُعرِّفات الجديدة بشكل موحَّد على غير مقيِّد مع `FD_CLOEXEC`، وتُطبَّق خيارات إعادة استخدام العناوين ومخازن الإرسال/الاستقبال و`IPV6_V6ONLY` وغيرها وفق `SockCfg`.
+E6fT6pJZivnVPNEdwY9JKw # TCP وإرسال الملفات
+WpHWJfGeufoeDfbUejnnNQ يتطلب تفعيل ميزة `tcp`.
+2DtdIGgTzU3Q11PAKzuxWQ `EpollDriver` ينفّذ `TcpDriver`: `tcp_bind`، `tcp_listen`، `tcp_local_addr`، `tcp_peer_addr`، `tcp_set_nodelay`، `tcp_accept_unbound`، `tcp_connect`، `tcp_connect_with`، `tcp_recv`، `tcp_recv_managed`، `tcp_recv_vec`، `tcp_send`، `tcp_send_zc`، `tcp_send_vec` و`tcp_shutdown`.
+IBiDBXZnfMxWw3_2WsMCRQ `tcp_connect_with` يكمل الاتصال الاعتيادي أولًا ثم يرسل الحزمة الأولى؛ الاتصال غير المتزامن يُشار إليه بجاهزية الكتابة، ويُستخدَم `SO_ERROR` للتمييز بين النجاح والرفض.
+Y4jY9lSVhtdCfjgpxMqCUQ `tcp_recv_managed` يقبل فقط جاهزية القراءة المُقدَّمة من النواة، ويستأجر كتل المخزن المؤقت حسب فئات حجم تكيّفية (3 بت لكل مَقبس: K1/K2/K4/K16/K64، البداية K4): عند امتلاء سعة الكتلة يُصعَد درجة، وبعد قراءات قصيرة متتالية يُنزل درجة، `EAGAIN` يُبقي الدرجة. لم يعد المسار الساخن يستدعي `FIONREAD`، ولم تعد حاجة لـ`MSG_PEEK` لتدقيق حواف قديمة؛ `FIONREAD` يبقى فقط كواجهة استعلام قدرات عامة عبر `NetExtDriver::sock_fionread`.
+mPqLb_kTE-zILjLc_ucg9w يستخدم الاستقبال المتجهي `readv` والإرسال المتجهي `sendmsg` مع `MSG_NOSIGNAL`، لا تتجاوز 16 عنصر `iovec` تُوضع على المكدّس، وما يتجاوزها يُنقل إلى كومة وتخضع لحد `UIO_MAXIOV`. `tcp_send_zc` على `epoll` لا يملك مسار نقل بدون نسخ، ويتطابق مع `tcp_send`.
+Z8fZtwM4jYdFtQngoqyhig عند تفعيل `fs` و`tcp` معًا، ينقل `SendFileDriver::send_file_raw` نطاقات الملفات عبر `sendfile`؛ يُرجَع خطأ عند تجاوز الإزاحة نطاق `i64` القابل للتعبير، ويُقتطع الطول حسب النطاق المتبقي القابل للتعبير، والطلب بطول صفر يُرجَع مباشرةً.
+Rl6ViUgD2AMteyAvRhQIKw عند تفعيل `ktls`، تُبلّغ تنفّيث `AsKtlsFd` على `EpollSock` عن نتائج `probe_kernel_tls` المخزَّنة عبر `ktls_supported`، وترفض `install_ktls` مقابض غير التدفُّقية ثمّ تثبّت مفاتيح الإرسال والاستقبال عبر `install_ktls_stream`؛ عند عدم تفعيل هذه الميزة تكون `AsKtlsFd` تنفيذاً فارغاً ويكون مؤشر الإمكانية غير مفعّل.
+f6xUEwnn5i3hdUdpfYJecQ # نقل UDP
+RiOecgICpLeKLdv9cKjOyg يتطلب تفعيل ميزة `udp`.
+6625yNCFSxpOfaO1Uk24UA `EpollDriver` تنفّذ `UdpDriver`: تهيئة متزامنة `udp_bind`، `udp_connect`، `udp_local_addr`، `set_gro`، `gso_max_seg`، `set_tos_ecn`، `set_ttl`، `dont_frag_ok`؛ إرسال واستقبال غير متزامن `udp_recv_from`، `udp_send_to`، `udp_recv_batch`، `udp_send_batch`، `udp_send_gso`؛ مسارات سريعة غير حاضنة `try_recv_from`، `try_send_to`، `try_recv_batch`، `try_send_batch`، `try_send_gso`.
+BLWe5ynoawZKncBQo0gz_w الحد الأقصى للدفع الواحد 64 حزمة. الإرسال والاستقبال الدفعي يُفضَّل `recvmmsg` و`sendmmsg` مرة واحدة لإكمال الدفع بالكامل، وعند عدم تنفيذ النواة يُرجَع إلى حزمة حزمة عبر `recvmsg` و`sendmsg`.
+jC1HC9laqt1jZ5Lmb1YJag `set_gro` يُضبط `UDP_GRO`؛ `gso_max_seg` يكتشف دعم `UDP_SEGMENT` بإعداد تجريبي واحد، ويُرجع حد الحمولة حسب عائلة العنوان (IPv4: 65507، IPv6: 65487)، وعند فشل الاستكشاف أو الفتح يُرجع 1؛ `udp_send_gso` يدمج ما حتى 64 مقطعًا في `sendmsg` واحدة مع `UDP_SEGMENT`.
+tdAhiqlzcofQxgee_X5gRA عنوان الوجهة للمقبس المتصل يُتحقَّق منه عبر الطرف المخزَّن عند التبني و`udp_connect`، ولا يُستدعى `getpeername` لكل دفع إرسال دفعي؛ عند عدم تطابق عنوان الوجهة يُرفض مع `EISCONN`.
+zCs0DBrTw4TdqXlGd830Dg # مقابس Unix الإقليمية
+c-2TdRrzpsMYfaN4SfjSxw يتطلب تفعيل ميزة `uds`.
+rrdEF1ZVQ9dGoaqdUU5ZRw `EpollDriver` ينفّذ `UdsDriver`: `uds_bind`، `uds_listen`، `uds_accept_unbound`، `uds_connect`، `uds_recv`، `uds_send` و`uds_shutdown`، يدعم مسارات نظام الملفات وأسماء مجرَّدة يكون فيها البيت الأول NUL.
+acM7AClUANqHUk2be_EKaw عند مواجهة `EADDRINUSE` في `uds_bind`، يُستكشف المسار أولًا؛ فقط العنصر القديم الذي لا يزال ملف مَقبس ويرفض الاتصال يُحذَف ويُعاد، بينما يبقى المستمع النشط والملفات الاعتيادية كما هي.
+-UyIVdSUpAqoKaFH3byLzg # عمليات الملفات
+MAVfLY_M7scYlyiI3KFjgg يتطلب تفعيل ميزة `fs`.
+-vlGHRQjT_tYDn91Es-A-w `EpollFile` يوفّر `raw_fd` و`AsRawFd` و`Debug`. بعد الإغلاق تُرجع `raw_fd` القيمة `-1`.
+Nf65zyHVKwkLxTbSzzml1Q `EpollDriver` ينفّذ `FsDriver`: `file_open`، `file_read_at`، `file_write_at`، `file_sync`، `file_set_len`، `file_alloc`، `file_advise`، `file_stat`، `file_close`، والإفتراضي `file_drop`، وكذلك `fs_stat`، `fs_mkdir`، `fs_mkdir_all`، `fs_unlink`، `fs_rmdir`، `fs_rename`، `fs_sync_dir`، `fs_read_dir`.
+iaX3wdkuErW5EezX13IabA `file_open` يدعم `O_DIRECT` وتلميحات تعطيل التخزين المؤقت؛ القراءة والكتابة المُحدَّدة تستخدم `pread` و`pwrite` دون تحريك مؤشر الملف المشترك؛ `SyncMode::Data` و`Barrier` في `file_sync` تمرّ عبر `fdatasync`، و`Full` عبر `fsync`.
+LRkkODuLOIvH-vh5ZiA-tA `EpollDriver` ينفّذ `FsExtDriver`: `file_from_raw`، `file_readv_at`، `file_writev_at`، `file_try_lock_range`، `file_unlock_range`، `fs_read_link`، `fs_symlink`، `fs_hard_link` و`fs_set_time`.
+cVqpgdJNOFtXIFnar6kk1Q # الإشارات
+5TSfvfAPTgPl8WGve5kosA يتطلب تفعيل ميزة `signal`.
+FeQTTankh9Yd7cvSlsUZig `EpollDriver` ينفّذ `SignalDriver`،`Cap::signal` هي `POSIX_SUPPORTED`، وتوفّر `signal_open` و`signal_next` و`signal_close`؛ مقبض الإشارة هو `hio_linux_sys::signal::LinuxSignal`، يشارك الخلفية `io_uring` نفس تسجيل الإشارات ومعالجها على مستوى العملية.
+Sk42DxdWczQWMbO7QU6cIg وضع المراقبة يُخزَّن مؤقتًا في المحرِّك، `signal_open` يضبط الحقيقة، و`signal_close` وإغلاق الحلقة يُحدِّثان حسب الحالة الفعلية؛ الدورات بدون مستمع لا تستعير حالة الإشارات.
+SI1mL15cksUSPpyCkfvbxg # البناء متعدد المنصات
+yVmC_suK1ODTiGxCVREerg في أهداف غير Linux يكون جسم crate فارغًا، ولا وجود لمحرِّكات أو شبكات أو ملفات أو أنواع إشارات. لذا يمكن للمستوى العلوي إتمام البناء والفحص متعدد المنصات في بيئات macOS وWindows وغيرها.

@@ -56,6 +56,7 @@ version = "0.1.6"
 
 [dev-dependencies.hio_mock]
 path = "../mock"
+version = "0.1.5"
 
 [lints]
 workspace = true

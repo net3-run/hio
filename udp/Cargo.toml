@@ -1,5 +1,5 @@
 [package]
-version = "0.1.3"
+version = "0.1.4"
 readme = "README.md"
 name = "hio_udp"
 description = "UDP socket and batch datagram layer for hio: contiguous port pools, connected sockets, 64-datagram batches, GSO/GRO/ECN tuning and a non-blocking fast path"

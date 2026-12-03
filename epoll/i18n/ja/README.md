@@ -21,30 +21,31 @@ hio ランタイムの Linux 向けのレディ駆動型バックエンド。単
 - 共有基盤の再利用：[hio_posix](https://docs.rs/hio_posix) がファイルスレッドプールとソケットヘルパーを提供し、[hio_linux_sys](https://docs.rs/hio_linux_sys) がトポロジー、クロック、シグナルエンジン、一括ディレクトリスキャン、プロセス派生、共有メモリ、ファイル監視、生ディスクリプタポーリングを提供する。両 Linux バックエンドは同一の実装を共有する。
 - カーネル内ゼロコピー：`fs` と `tcp` を同時に有効にすると `SendFileDriver` を実装し、`libc::sendfile` 経由でファイル領域をストリーミングソケットに転送する。1 回最大 1 MiB、送信バッファが満杯になった場合は書き込み可能レディで停止して再開する。
 - 同期デストラクタ：`EpollSock` の `Drop` は呼び出しスレッドで安全に興味の登録を解除し、スロットを返還し、ディスクリプタを閉じ、滞留タスクをウェイクアップする。`EpollFile` は `Rc<OwnedFd>` でディスクリプタを共有し、インフライト操作中はそれぞれクローンを持ち、最後の保有者が閉じる。上位は既定の `sock_drop` / `file_drop` でハンドルを直接破棄し、解放はタスクをディスパッチしない。
-- 直交的特性スライス：`net`、`tcp`、`udp`、`uds`、`fs`、`signal`、`shm`、`proc`、`tty`、`watch` がそれぞれゲートされ、必要なプライミティブをオンデマンドで導入する。非 Linux ターゲットでもコンパイル可能。
+- 直交特性スライス：`net`、`tcp`、`udp`、`uds`、`fs`、`ktls`、`signal`、`shm`、`proc`、`tty`、`watch` はそれぞれゲート制御されており、必要に応じて対応するプリミティブを引入する；非 Linux ターゲットでもコンパイル可能。
 
 ## 特性ゲート
 
 | 特性名     | 連動有効化 | 追加機能                                                                                                  |
 | ---------- | -------- | --------------------------------------------------------------------------------------------------------- |
 | 既定の空特性 | なし       | `EpollPlatform`、`EpollDriver`、`EpollWake`                                                   |
-| `net`      | なし       | `UnboundSock`、`EpollSock`、`EpollBufPool`、`EpollManagedBuf`、ソケットのレディ状態と `NetDriver` / `NetStdDriver` |
-| `tcp`      | `net`    | `TcpDriver` 実装、ベクター送受信、適応サイズクラスによるプールブロック租用の管理受信；`EpollSock` の `AsKtlsFd` 実装                  |
-| `udp`      | `net`    | `UdpDriver` 実装、64 パケット一括送受信、ECN 送受信とセグメント送信                                                        |
-| `uds`      | `net`    | `UdsDriver` 実装、パスと抽象名前空間ソケット                                                               |
-| `fs`       | なし       | `EpollFile`、`FsDriver`、`FsExtDriver`、共有 [hio_fsblock](https://atomgit.com/net3/hio/blob/main/fsblock/src/lib.rs) エンジン                                          |
-| `signal`   | なし       | `SignalDriver`、シグナルハンドルは hio_linux_sys の `LinuxSignal`                                                |
-| `shm`      | なし       | `ShmDriver` と `EpollShm`                                                                                 |
-| `proc`     | なし       | `ProcSpawnDriver`、`proc_spawn` と `proc_kill`                                                            |
-| `tty`      | なし       | `TtyDriver` と `EpollRawGuard`                                                                            |
-| `watch`    | なし       | `WatchDriver`、ディレクトリ監視、プロセス終了待機と生ディスクリプタ待機                                                     |
+| `net`      | `hio_posix/net`、`hio_reactor/net`、`hio_buf` | `UnboundSock`、`EpollSock`、`EpollBufPool`、`EpollManagedBuf`、ソケットのレディ状態と `NetDriver` / `NetStdDriver` |
+| `tcp`      | `net`、`hio_posix/tcp`、`hio_reactor/tcp` | `TcpDriver` 実装、ベクトル送受信、適応サイズクラスに基づくブロックレンタルの管理受信バッファ                                  |
+| `udp`      | `net`、`hio_posix/udp`、`hio_reactor/udp` | `UdpDriver` 実装、64 パケット一括送受信、ECN 送受信およびセグメント化送信                                          |
+| `uds`      | `net`、`hio_posix/uds`、`hio_reactor/uds` | `UdsDriver` 実装、パスおよび抽象名前空間ソケット                                                 |
+| `fs`       | `hio_posix/fs`、`hio_linux_sys/fs`、`hio_fsblock` | `EpollFile`、`FsDriver`、`FsExtDriver`、共有 [hio_fsblock](https://atomgit.com/net3/hio/blob/main/fsblock/src/lib.rs) エンジン                              |
+| `ktls`     | `hio_linux_sys/ktls` | `tcp` と同時に有効化すると `EpollSock` が `AsKtlsFd` を実装：`ktls_supported` がプロブ結果を報告、`install_ktls` が `install_ktls_stream` 経由で送受信鍵をインストール |
+| `signal`   | `hio_posix/signal`、`hio_linux_sys/signal` | `SignalDriver`、シグナルハンドルは hio_linux_sys の `LinuxSignal`                                  |
+| `shm`      | `hio_linux_sys/shm` | `ShmDriver` と `EpollShm`                                                                        |
+| `proc`     | `hio_linux_sys/proc` | `ProcSpawnDriver`、`proc_spawn` と `proc_kill`                                                   |
+| `tty`      | `hio_posix/tty` | `TtyDriver` と `EpollRawGuard`                                                                     |
+| `watch`    | `hio_linux_sys/watch` | `WatchDriver`、ディレクトリ監視、プロセス終了待機、生ディスクリプタ待機、マウントテーブル監視 `EpollMountWatch`            |
 
 `fs` と `tcp` を同時に有効にすると、`EpollDriver` は `SendFileDriver` も追加で実装する。
 
 ## ファイル構成
 
 - `src/lib.rs`：モジュール組織、特性ゲートと crate ルートの公開エクスポート。
-- `src/epoll/`：`EpollPlatform`、`EpollDriver`、`epoll` イベントループ、共有レディ状態 `ReactorInner` と補助ドレイン。
+- `src/epoll/`：`EpollPlatform`、`EpollDriver`、`epoll` イベントループ、共有レディ状態 `ReactorInner`、補助ドレインと `hio_slab::DeferQueue` 遅延キュー（書き込み関心の変更、ソケット/リスナー解放）。
 - `src/wake.rs`：`eventfd` と `AwakeFlag` から成る `EpollWake`。
 - `src/net.rs`：`UnboundSock`、`EpollSock`、`EpollBufPool`、`EpollManagedBuf`、`ReactorHost` 実装、`NetDriver` / `NetStdDriver` による共有エンジンへのフォワード、および読み取り側レディキャッシュゲート制御（`note_stream_read`）。
 - `src/tcp.rs`：`TcpDriver` フォワードと `StreamVecHost` の `MSG_NOSIGNAL` 付きスキャター送信。
@@ -62,6 +63,7 @@ hio ランタイムの Linux 向けのレディ駆動型バックエンド。単
 - `src/net_ext.rs`：`NetExtDriver` のソケットチューニングとネイティブハンドルエクスポート。
 - `src/uds_pass.rs`：複数ディスクリプタのパススルー、`MAX_PASS_FD` と送受信ヘルパーは共有エンジンから。
 - `src/tty.rs`：ターミナルの生モードとサイズ読み書き。
+- `tests/unit/`：`net.rs`、`mount.rs`、`watch.rs` と `epoll.rs` がレディゲート制御、スロットテーブル、遅延キューをカバー；統合テストは `tests/` ルートディレクトリに配置。
 - トポロジーとクロックは hio_linux_sys が提供し、本 crate は再エクスポートしない。
 
 ## 使用とインターフェース
@@ -114,12 +116,13 @@ fn run() -> std::io::Result<()> {
 - `tcp_recv_managed` はカーネルが投入した読み取りレディのみを受け入れ、ソケットごとに 3 ビットの適応サイズクラス（K1/K2/K4/K16/K64、初期 K4）でプールブロックを租用する：ブロック容量を読み取り尽くすと 1 段階上げ、連続した短い読み取り後は 1 段階下げ、`EAGAIN` では段階を保持する。ホットパスでは `FIONREAD` を呼び出さず、`MSG_PEEK` による陳腐端縁の再確認も不要。`FIONREAD` は `NetExtDriver::sock_fionread` の公開能力照会インターフェースのみとして残す。
 - ベクター受信は `readv`、ベクター送信は `MSG_NOSIGNAL` 付き `sendmsg` を使用し、16 個以下の `iovec` はスタックに配置、超過時はヒープへ移動し `UIO_MAXIOV` に制限される。`tcp_send_zc` は `epoll` 上にはゼロコピーパスがなく、`tcp_send` と同一である。
 - `fs` と `tcp` を同時に有効にすると、`SendFileDriver::send_file_raw` は `sendfile` でファイル領域を転送する。オフセットが `i64` の表現範囲を超えた場合はエラーを返し、長さは残りの表現可能区間で切り捨てられる。ゼロ長の要求は即座に返す。
+- `ktls` を有効化後、`EpollSock` の `AsKtlsFd` 実装は `ktls_supported` によって `probe_kernel_tls` のキャッシュ結果を報告し、`install_ktls` は `install_ktls_stream` 経由で非ストリーミングハンドルを拒否した上で送受信鍵をインストールする；当該機能を無効の場合、`AsKtlsFd` は空実装となり、能力ビットは偽。
 
 ### UDP 転送
 
 `udp` 特性の有効化が必要。
 
-- `EpollDriver` は `UdpDriver` を実装：同期設定 `udp_bind`、`udp_connect`、`udp_local_addr`、`set_gro`、`gso_max_seg`、`set_tos_ecn`；非同期送受信 `udp_recv_from`、`udp_send_to`、`udp_recv_batch`、`udp_send_batch`、`udp_send_gso`；非ブロッキングファストパス `try_recv_from`、`try_send_to`、`try_recv_batch`、`try_send_batch`、`try_send_gso`。
+- `EpollDriver` は `UdpDriver` を実装：同期設定 `udp_bind`、`udp_connect`、`udp_local_addr`、`set_gro`、`gso_max_seg`、`set_tos_ecn`、`set_ttl`、`dont_frag_ok`；非同期送受信 `udp_recv_from`、`udp_send_to`、`udp_recv_batch`、`udp_send_batch`、`udp_send_gso`；非ブロッキング高速パス `try_recv_from`、`try_send_to`、`try_recv_batch`、`try_send_batch`、`try_send_gso`。
 - 1 バッチの上限は 64 データグラム。バッチ送受信は `recvmmsg`、`sendmmsg` で 1 回にバッチ全体を完了させることを優先し、カーネルが未実装の場合はパケットごとの `recvmsg`、`sendmsg` にフォールバックする。
 - `set_gro` は `UDP_GRO` を設定する。`gso_max_seg` は一度の試行設定で `UDP_SEGMENT` のサポートを探査し、アドレスファミリーごとにペイロード上限を返す（IPv4 65507、IPv6 65487）。探査失敗またはリセット失敗時は 1 を返す。`udp_send_gso` は最大 64 セグメントを `UDP_SEGMENT` 付き `sendmsg` に統合する。
 - 接続済みソケットの宛先アドレスはアドプテーションと `udp_connect` がキャッシュした対側で検証し、バッチ送信ではバッチごとに `getpeername` を呼び出さない。宛先アドレスが一致しない場合は `EISCONN` で拒否する。

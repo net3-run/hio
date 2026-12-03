@@ -21,30 +21,31 @@ Linux readiness-backend voor de hio-runtime. De single-core event loop wordt ged
 - Gedeelde basis hergebruiken: [hio_posix](https://docs.rs/hio_posix) levert file-threadpools en socket-hulpen; [hio_linux_sys](https://docs.rs/hio_linux_sys) levert topologie, klok, signaal-engine, batch directory-scans, processenafleiding, gedeeld geheugen, file listening en raw-descriptor polling. Beide Linux backends delen dezelfde implementatie.
 - Zero-copy in kernel: met zowel `fs` als `tcp` ingeschakeld implementeert het `SendFileDriver` via `libc::sendfile` om bestandsintervallen naar een streamsocket te sturen, maximaal 1 MiB per call; bij een vol send-buffer pauzeert het op write-ready en hervat.
 - Synchrone destructie: `Drop` van `EpollSock` delegeert op de roepende thread cancel-safe interesseontkoppeling, slotterugkeer, descriptorafsluiting en wakeup van gestuurde taken. `EpollFile` deelt de descriptor via `Rc<OwnedFd>`; in-flight operaties houden elk een kloon en de laatste houder sluit. Bovenliggende code gooit handlers gewoon weg via de default `sock_drop` / `file_drop`; destructie dispatcheert geen taken.
-- Orthogonale feature-slices: `net`, `tcp`, `udp`, `uds`, `fs`, `signal`, `shm`, `proc`, `tty`, `watch` worden elk apart ingeschakeld; de bijbehorende primitieven worden alleen gecompileerd wanneer nodig. Niet-Linux doelen blijven compileerbaar.
+- Orthogonale feature-slices: `net`, `tcp`, `udp`, `uds`, `fs`, `ktls`, `signal`, `shm`, `proc`, `tty`, `watch` zijn elk afzonderlijk afgeschermd en voeren op basis van behoefte de bijbehorende primitieven in; niet-Linux doelen blijven compileerbaar.
 
 ## Feature-gates
 
 | Feature | Activeert ook | Toegevoegde mogelijkheden |
 | ---------- | -------- | --------------------------------------------------------------------------------------------------------- |
 | Default (lege) feature | Geen | `EpollPlatform`, `EpollDriver`, `EpollWake` |
-| `net` | Geen | `UnboundSock`, `EpollSock`, `EpollBufPool`, `EpollManagedBuf`, socket readiness-status en `NetDriver` / `NetStdDriver` |
-| `tcp` | `net` | `TcpDriver`-implementatie, vector I/O, managed receive met adaptieve grootteclass poolblokken; `AsKtlsFd`-implementatie van `EpollSock` |
-| `udp` | `net` | `UdpDriver`-implementatie, batch I/O tot 64 pak, ECN I/O en segment-verzend |
-| `uds` | `net` | `UdsDriver`-implementatie, pad- en abstracte namespace sockets |
-| `fs` | Geen | `EpollFile`, `FsDriver`, `FsExtDriver`; gedeelde [hio_fsblock](https://atomgit.com/net3/hio/blob/main/fsblock/src/lib.rs) engine |
-| `signal` | Geen | `SignalDriver`; de signaалhandler is `LinuxSignal` uit hio_linux_sys |
-| `shm` | Geen | `ShmDriver` en `EpollShm` |
-| `proc` | Geen | `ProcSpawnDriver`, `proc_spawn` en `proc_kill` |
-| `tty` | Geen | `TtyDriver` en `EpollRawGuard` |
-| `watch` | Geen | `WatchDriver`, directory-bewaking, proceseinde-wachten en raw-descriptor-wachten |
+| `net`      | `hio_posix/net`, `hio_reactor/net`, `hio_buf` | `UnboundSock`, `EpollSock`, `EpollBufPool`, `EpollManagedBuf`, socket-bereidheid en `NetDriver` / `NetStdDriver` |
+| `tcp`      | `net`, `hio_posix/tcp`, `hio_reactor/tcp` | `TcpDriver`-implementatie, vectoriele verzending en ontvangst, beheerde ontvangst via geleende blokken met adaptieve groottes                                  |
+| `udp`      | `net`, `hio_posix/udp`, `hio_reactor/udp` | `UdpDriver`-implementatie, batch- verzending en ontvangst van 64 pakketten, ECN-verzending en -ontvangst en gesegmenteerde verzending                                          |
+| `uds`      | `net`, `hio_posix/uds`, `hio_reactor/uds` | `UdsDriver`-implementatie, socket via pad en abstracte namespace                                                 |
+| `fs`       | `hio_posix/fs`, `hio_linux_sys/fs`, `hio_fsblock` | `EpollFile`, `FsDriver`, `FsExtDriver`, gedeelde [hio_fsblock](https://atomgit.com/net3/hio/blob/main/fsblock/src/lib.rs)-engine                              |
+| `ktls`     | `hio_linux_sys/ktls` | Wanneer `tcp` gelijktijdig is ingeschakeld, implementeert `EpollSock` `AsKtlsFd`: `ktls_supported` rapporteert het proefresultaat, `install_ktls` installeert verzend- en ontvangersleutels via `install_ktls_stream` |
+| `signal`   | `hio_posix/signal`, `hio_linux_sys/signal` | `SignalDriver`, signaalhandvatten zijn `LinuxSignal` uit hio_linux_sys                                  |
+| `shm`      | `hio_linux_sys/shm` | `ShmDriver` en `EpollShm`                                                                        |
+| `proc`     | `hio_linux_sys/proc` | `ProcSpawnDriver`, `proc_spawn` en `proc_kill`                                                   |
+| `tty`      | `hio_posix/tty` | `TtyDriver` en `EpollRawGuard`                                                                     |
+| `watch`    | `hio_linux_sys/watch` | `WatchDriver`, mapmonitoring, wachten op proceseindiging, wachten op ruwe descriptors en montagemtabelmonitoring `EpollMountWatch`            |
 
 Met zowel `fs` als `tcp` ingeschakeld, implementeert `EpollDriver` additioneel `SendFileDriver`.
 
 ## Bestandsindeling
 
 - `src/lib.rs`: moduleorganisatie, feature-gates en openbare exports op crate-root.
-- `src/epoll/`: `EpollPlatform`, `EpollDriver`, de `epoll`-eventloop, de gedeelde gereedheidstoestand `ReactorInner` en de helper-ontruiming.
+- `src/epoll/`: `EpollPlatform`, `EpollDriver`, `epoll`-eventloop, gedeelde bereidheidsstatus `ReactorInner`, hulpontlasting en `hio_slab::DeferQueue`-vertragingwachtrij (wijzigingen in schrijfbelang, socket-/listener-vrijgave).
 - `src/wake.rs`: `EpollWake`, samengesteld uit `eventfd` en `AwakeFlag`.
 - `src/net.rs`: `UnboundSock`, `EpollSock`, `EpollBufPool`, `EpollManagedBuf`, `ReactorHost`-implementatie, `NetDriver` / `NetStdDriver` forwarding naar de gedeelde engine, en read-side readiness-cache gating (`note_stream_read`).
 - `src/tcp.rs`: `TcpDriver`-forwarding en `MSG_NOSIGNAL` scatter-send van `StreamVecHost`.
@@ -62,6 +63,7 @@ Met zowel `fs` als `tcp` ingeschakeld, implementeert `EpollDriver` additioneel `
 - `src/net_ext.rs`: socket-tuning en native handler-exports van `NetExtDriver`.
 - `src/uds_pass.rs`: multi-descriptor passing; `MAX_PASS_FD` en I/O-hulpen komen uit de gedeelde engine.
 - `src/tty.rs`: terminal raw mode en afmetings-I/O.
+- `tests/unit/`: `net.rs`, `mount.rs`, `watch.rs` en `epoll.rs` dekken readiness-gating, slot-tabellen en de vertragingwachtrij; integratietesten bevinden zich in de hoofdmap `tests/`.
 - Topologie en klok worden geleverd door hio_linux_sys; deze crate exporteert ze niet dubbel.
 
 ## Gebruik en interfaces
@@ -114,12 +116,13 @@ Vereist het `tcp`-feature.
 - `tcp_recv_managed` accepteert alleen door de kernel geleverde read-ready en huurt per socket poolblokken volgens een 3-bits adaptieve grootteclass (K1/K2/K4/K16/K64, initieel K4): een vol blok leest omhoog naar de volgende class, opeenvolgende korte lezingen stappen naar de lagere class, `EAGAIN` houdt de class. De hot path roept niet meer `FIONREAD` aan en heeft ook geen `MSG_PEEK` meer nodig om verouderde edges te verifiëren; `FIONREAD` blijft uitsluitend beschikbaar als openbaar capability-query via `NetExtDriver::sock_fionread`.
 - Vectorontvangst gebruikt `readv`, vectorverzend gebruikt `sendmsg` met `MSG_NOSIGNAL`; tot 16 `iovec` op de stack, daarbovenop op de heap met een `UIO_MAXIOV`-limiet. `tcp_send_zc` heeft op `epoll` geen zero-copy-pad en gedraagt zich identiek aan `tcp_send`.
 - Met zowel `fs` als `tcp` ingeschakeld verplaatst `SendFileDriver::send_file_raw` bestandsintervallen via `sendfile`. Een offset buiten het voor `i64` representeerbare bereik geeft een fout; de lengte wordt afgekapt naar het resterende representeerbare interval; nul-lengteverzoeken retourneren direct.
+- Wanneer `ktls` is ingeschakeld, rapporteert de `AsKtlsFd`-implementatie van `EpollSock` via `ktls_supported` het gecachte resultaat van `probe_kernel_tls`; `install_ktls` weigeren niet-stromingshandvatten en installeert via `install_ktls_stream` verzend- en ontvangersleutels; wanneer deze feature niet is ingeschakeld, is `AsKtlsFd` een lege implementatie en zijn de capaciteitsbits onwaar.
 
 ### UDP-overdracht
 
 Vereist het `udp`-feature.
 
-- `EpollDriver` implementeert `UdpDriver`: synchrone configuratie `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`; asynchrone I/O `udp_recv_from`, `udp_send_to`, `udp_recv_batch`, `udp_send_batch`, `udp_send_gso`; non-blocking fast path `try_recv_from`, `try_send_to`, `try_recv_batch`, `try_send_batch`, `try_send_gso`.
+- `EpollDriver` implementeert `UdpDriver`: synchrone configuratie `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`, `set_ttl`, `dont_frag_ok`; asynchrone verzending en ontvangst `udp_recv_from`, `udp_send_to`, `udp_recv_batch`, `udp_send_batch`, `udp_send_gso`; niet-blokkerende snelpaden `try_recv_from`, `try_send_to`, `try_recv_batch`, `try_send_batch`, `try_send_gso`.
 - De batchlimiet is 64 datagrams. Batch I/O gebruikt voorkeursgewijs één `recvmmsg` of `sendmmsg` voor de hele batch; is dit in de kernel niet geïmplementeerd, dan wordt per-packet `recvmsg`/`sendmsg` gebruikt.
 - `set_gro` stelt `UDP_GRO` in. `gso_max_seg` probeert `UDP_SEGMENT`-ondersteuning met eenmalige probe-setting en retourneert per address family de payloadlimiet (IPv4: 65507, IPv6: 65487); bij probe- of reset-falen retourneert het 1. `udp_send_gso` bundelt maximaal 64 segmenten in één `sendmsg` met `UDP_SEGMENT`.
 - Voor geconnecteerde sockets wordt het bestemmingsadres geverifieerd via de bij adoptie en `udp_connect` gecachte tegenpartij; batch-verzend roept niet per batch `getpeername` aan. Bij een adressenmismatch wordt nog steeds `EISCONN` geretourneerd.

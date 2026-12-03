@@ -21,7 +21,7 @@ Sinkronigaj primumoj (×6.6), domajna rezolvo (×4.4), tempigiloj (×3.8), signa
 ## Kernaj trajtoj
 
 - Ununura-nera planado: 56-bajta deviite-nombra taska kapo, 2 KB fiksa preta cirklo kun enpenstra superra ligo-listo, 4 KB bitmapa etaga temporoda, ununura-nera rezidanta memoro sub 64 KB, nul atomaj instrukcioj sur la varma vojo.
-- Fizika paĝa fleksebla reaperigo: 4-KB mikropaĝa duĉipa bita-mapo slototablo kun monotona generacia suba limo por eviti misklimpojn; kvin-ŝtupa paĝalinia bufrula poŝo laŭ glita akvokontero aŭtomate restarigas fizikan memoron; cent mil liberaj konektoj uzantspaca memoro sub 13 MB.
+- Fleksa rekvado de fizikaj paĝoj: 4 KB mikropaĝa duŝtupa bitara fosa tabelo kun nul-diskrimanta `PagedGenSlab`, kombinita kun monotona generacia malsupra limo por malhelpi misklopovojn; kvinŝtupa paĝalinia bufera pado laŭ glita akvoalto aŭtomate redonas fizikan memoron; kun la sendependa krato `hio_idle`, sub Linux 20,000 senokupaj TCP-konektoj konsumas nur 15 bajtojn de ŝtalo per konekto (311.2 KiB totala ŝtala memoro, vidu [hio_idle](https://atomgit.com/net3/hio/blob/main/idle/i18n/zh/README.md) kaj [hio_bench_mem](https://atomgit.com/net3/hio/tree/main/bench_mem)).
 - Naskaj ĉeplatformaj ŝofaroj: Linux defaŭlte uzas `io_uring` en modernaj kernoj (5.1+) kaj konservas la keron oflodaĵon; en malnovaj kernoj aŭ limigitaj konteneroj ĝi aŭtome rifalinĝas al `epoll`, speificebla per `RuntimeBuilder::backend` / `Backend` aŭ `HIO_LINUX_BACKEND`, kaj la realecan ŝofaron konsultu per `Runtime::backend()`; macOS adaptiĝas al grandaj/malgrandaj nukleaj servniveloj kaj eventaj bajtaj signaloj; Windows kunfuzas nulbajan vivecoprovon kaj senfadenajn enen-elfluajn ringojn. Ĉiu platformo sendepende pakigatas kaj izolite kompilatas.
 - Platformo-adapta agordo: dum la kompilo detektas malaltan potencon, cgroup-CPU-kvoton kaj NUMA-ankan nodon, aŭtome ŝanĝas al interrompa atendo, evitas kerajn rondirajn fadenojn kaj dividas ringajn vicojn sur la loka nodo; blokaj fadenoj malaltigiĝas laŭ platformo (macOS-fona servnivelo, Windows EcoQoS, Linux limigita al energisefika nuklea kunveno), superigebla per `HIO_LOW_POWER`, `HIO_CGROUP_CPU_QUOTA`, `HIO_NO_NUMA_LOCAL`.
 - Ortogonaj kapacitaj tranĉoj: reta bazo, flua transsendo, datogramoj, lokeca domena soĉeto, dosia lego-skrivo, domajna nombrigo, ĉifrita transsendo kaj hiperteksta petoj reciproke malkupligitaj; trajtoj aktivigataj laŭ bezono, neaktivigitaj moduloj nulaj kompilaj kosto.
@@ -29,17 +29,17 @@ Sinkronigaj primumoj (×6.6), domajna rezolvo (×4.4), tempigiloj (×3.8), signa
 
 ## Hierarhia pakstrukturo
 
-La projekto enhavas 32 laborspacajn membrojn: 30 kernaj crate-oj, divititaj en sep grupoj — kontraktoj, fundamento, POSIX-bazo, malantaŭo, agendigo, domajno kaj fasaĵo — krome inter-ekzeka evalu-sarĝo `hio_bench` kaj Ctrl+C adapt-pakaĵo `hio_ctrl_c`.
+La projekto enhavas 33 laborspacanojn: 30 kerno-kratoj divitaj en sep grupoj (kontrakto, bazo, POSIX-fundamento, malantaŭfluo, planado, domeno kaj fasado), krome trans-ekzekutmedia evala kunservico `hio_bench`, sendependa senokupa-memora kompara bazo `hio_bench_mem` kaj Ctrl+C adaptilo `hio_ctrl_c`.
 
 1. Kontrakta tavolo: `hio_trait` (bufera dekompona protokolo, ĉaspiececa topologio, inter-nuklea vekigo kaj perpendikulaj ŝofaraj trajtoj).
 2. Funda tavolo: `hio_slab` (enpenetra ligita listo kaj mikropaĝa fosa tabelo), `hio_buf` (nura-ptraj dekomponoj, neatomaj tranĉaj buferoj, kvinrangaj memorpoŝoj kaj universalaj fluaj kombiniloj), `hio_queue` (inter-procesaj senŝpantaj komuna-memoriaj ringoj, sekvenc-ŝpa fosa tabelo kaj adresa atend-sinkronigo).
 3. POSIX-baza nivelo: `hio_posix` (POSIX-ĉirkaŭaĵo komuna por la Linux- kaj macOS-fonoj), `hio_linux_sys` (sistemaj primitivoj komunalaj de la du Linux eventcirkloj), `hio_fsblock` (blokema dosi-motoro, kiu per `fs_driver_impl!` generas dosiajn transdonaĵojn), `hio_reactor` (preta motoro komuna por la du POSIX eventcirkloj, kiu per `tcp_driver_impl!`, `udp_driver_impl!`, `net_driver_impl!` kaj `uds_driver_impl!` generas soklajn transdonaĵojn).
 4. Fona nivelo: `hio_uring` (nula ĉirkaŭaĵo, rekta konekto al la `io_uring` ringo; multaŝaj atendiloj komunalas la `multishot` ŝtato-maŝinon), `hio_linux` (aŭtomata adapto inter `io_uring` kaj `epoll`), `hio_epoll`, `hio_mac`, `hio_win`, pura memora determinisma kaosa-testa fono `hio_mock` kaj nuda-maŝina fono `hio_bare`. La soklaj kaj dosiaj transdonaĵoj de `hio_epoll` kaj `hio_mac` estas generitaj per baznivelaj makroj, tenante nur eventcirklojn, publikajn pozojn kaj platformajn sistemajn alvokojn.
 5. Ordena tavolo: `hio_exec` (ununuklea eventa buklajo kaj malfru-ekigata blokeca poŝo), `hio_sync` (staka enlinia sinkroniga primumo kun nula kruta dividado), `hio_mesh` (laŭ-bezono malfrue dividata inter-nuklea kanala reto), `hio_chan` (blokaj kaj asinkaj senŝpantaj kanaloj).
-6. Domajna tavolo: `hio_signal`, `hio_net`, `hio_tcp`, `hio_udp`, `hio_uds`, `hio_fs`, `hio_dns`, `hio_tls` kaj `hio_req`.
-7. Fasada nivelo: `hio_macro` (pura standardbiblioteka, sensena dependeco proceza makro) kaj supra statika aranĝa fasado `hio` (paknomo kaj biblioteknomo ambaŭ `hio`; internaj regulpadaĵoj kaj konektaj simboloj fermataj per `#[doc(hidden)]`).
+6. Domena etoso: `hio_signal`, `hio_net`, `hio_tcp`, `hio_idle`, `hio_udp`, `hio_uds`, `hio_fs`, `hio_dns`, `hio_tls` kaj `hio_req`.
+7. Fasa etoso: `hio_macro` (pura normbilda nulkrompa proceza makro) kaj supranivela statika asambla fasado `hio` (la paketnomo kaj la biblioteknomo ambaŭ estas `hio`; internaj agordaj kaj kablaj simboloj estas fermataj per `#[doc(hidden)]`; la eco `idle-poll` estas konservata nur en ĉi tiu fasa etoso).
 8. Adapta tavolo: `hio_ctrl_c` (la `Ctrl+C`-polluma riglilo super la fasado, kiu dependas de la `signal` trajto de `hio`)。
-9. Evala kompleto: `hio_bench` (inter-rundtempa baza evalo).
+9. Evala kunservico: `hio_bench` (trans-ekzekutmedia funkcikapaca bazo) kaj `hio_bench_mem` (izolita proceza senokupa-konekta memora pruvo).
 
 ## Uzado kaj interfacoj
 

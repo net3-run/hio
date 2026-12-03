@@ -21,7 +21,7 @@ Synkroniseringsprinsippa (×6,6), domeneparsing (×4,4), timarar (×3,8), signal
 ## Kjerneegenskapar
 
 - Ein-kjernescheduling: 56-byte bias-teljing i oppgåvehode, 2 KB fastt beredskapsring med invasiv overflyttlenkeliste, 4 KB hierarkisk tidshjul med bitmap, fastt minne per kjerne under 64 KB, ingen atomære kommandoar på den varme bana.
-- Elastisk gjenvinning av fysiske sider: 4 KB mikrosider med tolags bitmaskeslottabell og monoton generasjonsnedre grense mot feilvising, femtrinn sidejustert buffertankar gjev automatisk fysisk minne til operativsystemet med glidande vassstand, brukarromsminne for 100 000 inaktive tilkoplingar under 13 MB.
+- Elastisk gjenvinning av fysiske sider: 4 KB-mikrosider med tolags bitmott-slottabell og null-diskriminant `PagedGenSlab`, i kombinasjon med monotont generasjonsnedre gren mot falske treff; femniveå sidejustert buffertank gjev automatisk attende fysisk minne ved glidande vassgrense; saman med uavhengig crate `hio_idle`, berre 20 000 idle TCP-tilkoplingar på Linux krev 15 byte haugbruk per tilkopling (311,2 KiB totalt haugminne, sjå [hio_idle](https://atomgit.com/net3/hio/blob/main/idle/i18n/zh/README.md) og [hio_bench_mem](https://atomgit.com/net3/hio/tree/main/bench_mem)).
 - Innbygde fullplattformsdtrar: Linux brukar som standard `io_uring` på moderne kjernar (5.1+) med bevart kjerneavlasting, fell automatisk tilbake til `epoll` på eldre kjernar eller avgrensa kontainerar; kan angis med `RuntimeBuilder::backend` / `Backend` eller `HIO_LINUX_BACKEND`, og den faktiske backend kan holtast med `Runtime::backend()`; macOS tilpassar tenenivå for store/små kjarnar og hendingbytes-hint; Windows smeltar saman nullbytes-livssjekk og trådlause inndata- og utdataringar. Kvart plattform pakkar eigen modul med isolert kompilering.
 - Plattformadaptiv justering: Ved bygging detekterer lågstrømsmodus, cgroup-CPU-kvote og NUMA-lokal node; byttar automatisk over til bruddventing, unngår kjernepollingstrådar og allokerer ringkjø på lokal node; blokkerande trådar nedgraderast etter plattform (macOS bakgrunns-tenenivå, Windows EcoQoS, Linux avgrensa til energieffektive kjarnar), kan overstyrast med `HIO_LOW_POWER`, `HIO_CGROUP_CPU_QUOTA`, `HIO_NO_NUMA_LOCAL`.
 - Ortogonale evneskive: nettverksgrunnlegg, strømsending, datagram, lokale domenetoppleggingar, fillesing og -skriving, domenenaamnauklaring, kryptert sending og hypertekstforespur er alle avkopla frå kvarandre. Aktivér funksjonar etter behov, uaktiverte modular gir null kompileringskostnad.
@@ -29,17 +29,17 @@ Synkroniseringsprinsippa (×6,6), domeneparsing (×4,4), timarar (×3,8), signal
 
 ## Lagdelt pakkstruktur
 
-Prosjektet inneheld 32 arbeidsromsmedlem: 30 kjernekratear fordelt over sju grupper – kontrakt, fundament, POSIX-grunnlag, backend, skeduling, domene og fasade – i tillegg til tverrgåande kjørnetids-testsett `hio_bench` og Ctrl+C-tilpassingspakke `hio_ctrl_c`.
+Prosjektet inneheld 33 arbeidsromsmedlemmar: 30 kjerne-crate fordelt på sju grupper – avtale, grunning, POSIX-grunnlag, backend, planleggjaring, domene og fasade – i tillegg til kross-runtime ytseingsuite `hio_bench`, uavhengig referanse for idle-minnesamanlikning `hio_bench_mem` og Ctrl+C-adapterpakke `hio_ctrl_c`.
 
 1. Kontraktlaget: `hio_trait` (bufferoppdelingsprotokoll, hardvarettopologi, tverrkjerne vekking og ortogonale drivartrekk).
 2. Grunnlagslaget: `hio_slab` (invasive lenkelister og mikrosideslottstabellar), `hio_buf` (råpeikargjenverdling, ikkje-atomære slice-buffar, femnivå minnepool og generiske straumkompositorar), `hio_queue` (tverr-prosess låslause delte minneringar, sekvenslåsslottstabellar og adresseventingssynkronisering).
 3. POSIX-grunnlag: `hio_posix` (POSIX-omslagg som delast mellom Linux- og macOS-bakende), `hio_linux_sys` (systemprimitive som delast mellom dei to Linux-hendingssykla), `hio_fsblock` (blokkerande filmotor, som med `fs_driver_impl!` genererar fildriverframoverføring), `hio_reactor` (beredskapsmotor som delast mellom dei to POSIX-hendingssykla, som med `tcp_driver_impl!`, `udp_driver_impl!`, `net_driver_impl!` og `uds_driver_impl!` genererar sokkeldriverframoverføring).
 4. Bakendelag: `hio_uring` (noll-omslagg direkte til `io_uring`-ring, flerskot-ventarar deler `multishot`-tilstandsmaskin), `hio_linux` (auto-tilpassing mellom `io_uring` og `epoll`), `hio_epoll`, `hio_mac`, `hio_win`, rein minnebasert deterministisk kaos-testbakende `hio_mock` og nakenmaskin-bakende `hio_bare`. Sokkel- og fildrivarar i `hio_epoll` og `hio_mac` genererast av makkar i grunnlaget; berre hendingssykla, opne handtak og plattform-systemkall er bevarte.
 5. Planleggjingslaget: `hio_exec` (enkjernes hendingsyklus og lat-start blokkerande pulle), `hio_sync` (stakk-inlinerte null-happallokering-synkroniseringsprimitivar), `hio_mesh` (etter-behov lat-allokerande tverrkjernes kanalnett), `hio_chan` (blokkerande og asynkrone låslause kanalar).
-6. Domenelaget: `hio_signal`, `hio_net`, `hio_tcp`, `hio_udp`, `hio_uds`, `hio_fs`, `hio_dns`, `hio_tls` og `hio_req`.
-7. Fasadlag: `hio_macro` (rein standardbibliotek-prosessmakro utan avheng) og toppnivå-statisk samansett fasade `hio` (pakkenamn og biblioteknamn er begge `hio`; indre justerings- og koplingssymbol er samla bak `#[doc(hidden)]`).
+6. Domenelag: `hio_signal`, `hio_net`, `hio_tcp`, `hio_idle`, `hio_udp`, `hio_uds`, `hio_fs`, `hio_dns`, `hio_tls` og `hio_req`.
+7. Fasadelag: `hio_macro` (rein standardbibliotek-prosessmakro med null avhengigheiter) og toppnivå statisk montert fasade `hio` (både pakkenamn og biblioteksnamn er `hio`, interne finjusterings- og opptakssymbol er lukka med `#[doc(hidden)]`, `idle-poll`-egenskapen er berre bevart i dette fasadelaget).
 8. Tilpassingslag: `hio_ctrl_c` (Ctrl+C-polling-lås ovanfor fasaden, avhengig av `signal`-eigenskapen i `hio`).
-9. Evalueringssett: `hio_bench` (tverr-runtime referansemåling).
+9. Evalueringssuite: `hio_bench` (kross-runtime ytseingsreferanse) og `hio_bench_mem` (minnenedvising for idle tilkoplingar i isolert prosess).
 
 ## Bruk og grensesnitt
 

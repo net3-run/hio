@@ -21,7 +21,7 @@
 ## លក្ខណៈសំខាន់
 
 - ការរៀបចំមួយស្កូរ៖ ក្បាលទំហាន់មានការរាប់តម្រង់ 56 បាយត, ម្លិះត្រៀមខ្លួនថេរ 2 KB ដ៏សម្របសម្រួលជាមួយលីសខ្វើលចូលជិត, កង់ពេលវេលាប្រឡាក់ផែនរូប 4 KB, អង្គរចង់មួយស្កូរក្រោម 64 KB, ផ្លូវក្តៅគ្មានបញ្ញាអតូមិក។
-- ការរើសរំលោបម៉ែម៉ូរីរូបរាងសរីរាង្គអេឡាសទិក៖ តារាងទ្រង់ម៉ែម៉ូរីមីក្រូ 4 KB ស្រទាប់ពីរ គ្រប់គ្រងជាមួយមាតិកាពេលវេលាតិចតួចបំផុតដើម្បីការពារករណីគ្រោះថ្នាក់, អាងរក្សាទុកទំព័រផ្ទុកសមាមាត្រ 5 កម្រិត ស្វ័យប្រវត្តិបញ្ជើញម៉ែម៉ូរីរូបរាងសរីរាង្គតាមទឹកក្តៅរលើង-ចុះ, ម៉ែម៉ូរីរូបរាងសរីរាង្គសម្រាប់ភ្ជាប់ទំនាក់ទំនងទទេ 100,000 ម៉ែម៉ូរីទាបជាង 13 MB។
+- ការចេញទឹកកម្ចង្គទំព័ររូបវន្តដោយប្រយុត៖ តារាងកន្លែងជម្រើសអង្គុយសង្វាក់ពីរស្រទាប់សម្រាប់ទំព័រតូច 4 KB រួមជាមួយរូបមន្តវិភាគសូន្យ `PagedGenSlab` គាំទ្រព្រំក្រោមជំនាន់មុខវិទ្យាល្មាណូតូនិចដើម្បីការពារមិនឱ្យច្លាងខុស អាងព្រំទ្រង់តុល្យភាពទំព័រ 5 កម្រិតប្រកាសម្នើវិញម៉េចអូទ័ររូបវន្តដោយស្វ័យប្រវត្តិតាមកម្រិតទឹករំកិល រួមជាមួយ crate ឯករាជ `hio_idle` នៅលើ Linux 20,000 តំណភ្ជាប់ TCP ទទួលទុកមានការប្រើប្រាស់ផ្ទាំងទ្រប្រចាំតំណភ្ជាប់គ្រាន់តែ 15 បៃ (ផ្ទាំងទ្រសរុប 311.2 KiB មើលលម្អិត [hio_idle](https://atomgit.com/net3/hio/blob/main/idle/i18n/zh/README.md) និង [hio_bench_mem](https://atomgit.com/net3/hio/tree/main/bench_mem))។
 - ដំណើរការកម្មវិធីបើក native សម្រាប់គ្រប់មូលដ្ឋាន៖ Linux ប្រើ `io_uring` ជាលំនាំដើមនៅ kernel ទំនើប (5.1+) រក្សា kernel offload, ហើយត្រឡប់ទៅ `epoll` ដោយស្វ័យប្រវត្តិក្នុង kernel ចាស់ ឬកុងទឺណែរមានកម្រិត; អាចកំណត់តាម `RuntimeBuilder::backend` / `Backend` ឬ `HIO_LINUX_BACKEND`, ហើយស្វែងរក backend ពិតជាក់ស្តែងតាម `Runtime::backend()`; macOS តម្រូវឱ្យសមស្របនឹងកម្រិតសេវា core ធំ/តូច និង tips អំពី byte ព្រឹត្តិការណ៍; Windows រួមបញ្ចូល 0-byte liveness probe និង ring I/O មិនប្រើ thread។ មូលដ្ឋាននីមួយៗបែងចែកជា package ដាច់ដោយខ្លួនឯង ហើយ compile ដាច់ដោយខ្លួនឯង។
 - ការតម្រូវឱ្យសមស្របតាមមូលដ្ឋាន៖ នៅពេល build រកឃើញ low power, cgroup CPU quota និង NUMA local node, ប្តូរទៅប្រើ interrupt wait ដោយស្វ័យប្រវត្តិ, ជៀសវាង kernel polling thread ហើយបែងចែក ring queue នៅ local node; blocking thread ត្រូវបានបង្វាក់ចុះតាមមូលដ្ឋាន (macOS background service level, Windows EcoQoS, Linux កំណត់ទៅ energy-efficient core set), អាច override ដោយ `HIO_LOW_POWER`, `HIO_CGROUP_CPU_QUOTA`, `HIO_NO_NUMA_LOCAL`។
 - កាក់ពិសេសតាមលក់ស៊ី៖ មូលដ្ឋានបណ្តាញ, ការផ្ទេរទិន្នន័យរលូត, ឯកសារទិន្នន័យ, សុកេតដែនក្នុង, អាន-សរសេរឯកសារ, បំបែកឈ្មោះដែន, ការផ្ទេរអ៊ែនក្រៀង និងការស្នើសុំអត្ថបទ ដកចេញពីគ្នា, បើកពិសេសតាមតម្រូវការ, ម៉ូឌុលមិនបើកមិនមានការខ្ពស់កំបង់។
@@ -29,17 +29,17 @@
 
 ## រចនាសាមញ្ញម៉ូឌុលស្តុកស្តា
 
-គម្រោងមានសមាជិក workspace 32 ៖ crate គោល 30 ចែកជា 7 ក្រុមគឺ contracts, foundation, មូលដ្ឋាន POSIX, backend, scheduling, domain និង facade, ក្រៅពីនេះមានស៊ុីតវាយតម្លៃ cross-runtime `hio_bench` និងកញ្ចប់សមាស Ctrl+C `hio_ctrl_c`។
+គម្រោងរួមបញ្ចូលសមាជិក workspace 33 គូ៖ crate ខ្លឹមសារ 30 ចែករៀងគ្នាជា 7 ក្រុម គឺកិច្ចសន្យា គោល មូលដ្ឋាន POSIX មុខខាងក្រោយ ការរៀបចំ វិសាល និងផ្ទាំងមុខ បន្ទាប់ពីនោះជាកម្មវិធីវិភាគឆ្លងរ៉ាណាយម `hio_bench` ស្តង់ដារប្រៀបធៀប memory ទទួលទុកឯករាជ `hio_bench_mem` និងកញ្ចប់ឧបករណ៍ Ctrl+C `hio_ctrl_c`។
 
 1. ក្រទមន្ទាត់៖ `hio_trait` (protocol បំបែក buffer, តុបតាំង hardware, រំលើក cross-core និង orthogonal driver trait)។
 2. ក្រមូលដ្ឋាន៖ `hio_slab` (intrusive linked list និង micro page slot table), `hio_buf` (raw pointer បំបែក, non-atomic slice buffer, 5 កម្រិត memory pool និង general-purpose stream combinator), `hio_queue` (cross-process lock-free shared memory ring, sequence lock slot table និង address wait synchronization)។
 3. ក្រាម POSIX មូលដ្ឋាន៖ `hio_posix` (ក្របខ័ណ្ឌ POSIX ដែល backend Linux និង macOS ចែករំលែក) `hio_linux_sys` (ឯកតានិទ្ធិប្រព័ន្ធដែល event loop Linux ទាំងពីរចែករំលែក) `hio_fsblock` (file engine បណ្តាប់ បង្កើត file driver forwarding ដោយ `fs_driver_impl!`) `hio_reactor` (readiness engine ដែល event loop POSIX ទាំងពីរចែករំលែក បង្កើត socket driver forwarding ដោយ `tcp_driver_impl!` `udp_driver_impl!` `net_driver_impl!` និង `uds_driver_impl!`)។
 4. ក្រាមខាងក្រោយ៖ `hio_uring` (តភ្ជាប់ `io_uring` ring ដោយផ្ទាល់ ឥតក្របខ័ណ្ឌ multi-shot waiter ចែករំលែក state machine `multishot`) `hio_linux` (auto-adaptation `io_uring` និង `epoll`) `hio_epoll` `hio_mac` `hio_win` backend សាកល្បង chaos ដាក់ជាក់លាក់ខាង memory `hio_mock` និង bare-metal backend `hio_bare`។ Socket និង file driver នៃ `hio_epoll` និង `hio_mac` ត្រូវបានបង្កើតដោយ macro នៃក្រាមមូលដ្ឋាន រក្សាតែ event loop public handle និង platform system call។
 5. ក្រស្ថិតិទិស័យ៖ `hio_exec` (single-core event loop និង lazy-start blocking pool), `hio_sync` (stack-inline zero-heap-allocation synchronization primitive), `hio_mesh` (lazy-allocation cross-core channel mesh តាមតម្រូវការ), `hio_chan` (blocking និង asynchronous lock-free channel)។
-6. ក្រដែន៖ `hio_signal`, `hio_net`, `hio_tcp`, `hio_udp`, `hio_uds`, `hio_fs`, `hio_dns`, `hio_tls` និង `hio_req`។
-7. ក្រាមផ្នែកមុខ៖ `hio_macro` (procedural macro ឥត dependency ប្រើ standard library ទេ) និង facade រៀបចំ static កម្រិតខ្ពស់ `hio` (ឈ្មោះ package និងឈ្មោះ library គឺ `hio` ដូចគ្នា ឯកតានិទ្ធិ tuning និង wiring ផ្នែកខាងក្នុងត្រូវបានបិទដោយ `#[doc(hidden)]`)។
+6. ជាន់វិសាល៖ `hio_signal` `hio_net` `hio_tcp` `hio_idle` `hio_udp` `hio_uds` `hio_fs` `hio_dns` `hio_tls` និង `hio_req`។
+7. ជាន់ផ្ទាំងមុខ៖ `hio_macro` (ម៉ាក្រូប្រតិកម្មស្តង់ដារស្វ័យប្រវត្តិរូប គ្មានសារពើពន) និងផ្ទាំងមុខប្រមូលផ្តុំស្តាទិកកម្រិតខាងលើ `hio` (ឈ្មោះកញ្ចប់ និងឈ្មោះវិទ្យុសិរភាពគឺ `hio` ប្រាហ្មណ៍ការរួមបញ្ចូល និងប្រព្រួលបញ្ចូលប្រគូរសម្គាល់ជាមួយ `#[doc(hidden)]` លក្ខណៈ `idle-poll` រក្សាទុកតែនៅជាន់ផ្ទាំងមុខនេះប៉ុណ្ណោះ)។
 8. ស្រទាប់អាដាប់ទ័រ៖ `hio_ctrl_c` (ឡាត់សម្រាប់ការស្ទង់សួរ `Ctrl+C` នៅពីលើ facade ដែលអាស្រ័យលើលក្ខណៈពិសេស `signal` របស់ `hio`)។
-9. វាយតម្លៃ suite៖ `hio_bench` (cross-runtime benchmark វាយតម្លៃ)។
+9. កម្មវិធីវិភាគ៖ `hio_bench` (ស្តង់ដារសមត្ថភាពឆ្លងរ៉ាណាយម) និង `hio_bench_mem` (ចម្បតិភាព memory តំណភ្ជាប់ទទួលទុកក្នុងដំណើរការបែងចែក)។
 
 ## ការប្រើប្រាស់ និងឯកសារ
 

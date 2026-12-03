@@ -1,5 +1,5 @@
 [package]
-version = "0.1.5"
+version = "0.1.6"
 readme = "README.md"
 name = "hio_req"
 description = "Thread-local HTTP client for hio: 24-byte inline authority, lock-free per-core connection pool, HTTP/1.1 and HTTP/2 framing, TLS and DNS integration"
@@ -77,7 +77,7 @@ version = "0.1.6"
 
 [dependencies.hio_tcp]
 path = "../tcp"
-version = "0.1.3"
+version = "0.1.4"
 
 [dependencies.hio_dns]
 path = "../dns"
@@ -87,7 +87,7 @@ features = ["tcp"]
 [dependencies.hio_tls]
 path = "../tls"
 optional = true
-version = "0.1.5"
+version = "0.1.6"
 
 [lints]
 workspace = true

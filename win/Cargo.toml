@@ -1,5 +1,5 @@
 [package]
-version = "0.1.4"
+version = "0.1.5"
 readme = "README.md"
 name = "hio_win"
 description = "Windows IOCP and IoRing backend for hio: processor-group pinning, private batch completion loop, inline-overlapped slots, TCP/UDP/UDS with USO/URO, and file primitives"

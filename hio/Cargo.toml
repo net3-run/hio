@@ -1,5 +1,5 @@
 [package]
-version = "0.1.4"
+version = "0.1.5"
 readme = "README.md"
 name = "hio"
 description = "Thread-per-core async runtime facade for hio: one dependency, one kernel driver per OS, and feature-gated net, fs, signal, sync, mesh and channel layers"
@@ -134,17 +134,17 @@ version = "0.1.8"
 [dependencies.hio_tcp]
 path = "../tcp"
 optional = true
-version = "0.1.3"
+version = "0.1.4"
 
 [dependencies.hio_udp]
 path = "../udp"
 optional = true
-version = "0.1.3"
+version = "0.1.4"
 
 [dependencies.hio_uds]
 path = "../uds"
 optional = true
-version = "0.1.3"
+version = "0.1.4"
 
 [dependencies.hio_dns]
 path = "../dns"
@@ -154,18 +154,18 @@ version = "0.1.6"
 [dependencies.hio_tls]
 path = "../tls"
 optional = true
-version = "0.1.5"
+version = "0.1.6"
 
 [dependencies.hio_req]
 path = "../req"
 optional = true
-version = "0.1.5"
+version = "0.1.6"
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_linux]
 path = "../linux"
 default-features = false
 features = ["uring", "poll"]
-version = "0.1.4"
+version = "0.1.5"
 
 [target."cfg(target_os = \"linux\")".dev-dependencies]
 libc = "0.2.191"
@@ -178,7 +178,7 @@ version = "0.1.5"
 [target."cfg(target_os = \"windows\")".dependencies.hio_win]
 path = "../win"
 default-features = false
-version = "0.1.4"
+version = "0.1.5"
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_trait]
 path = "../trait"

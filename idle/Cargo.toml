@@ -41,7 +41,7 @@ version = "0.1.8"
 path = "../slab"
 
 [dependencies.hio_tcp]
-version = "0.1.3"
+version = "0.1.4"
 path = "../tcp"
 
 [dependencies.hio_trait]
@@ -58,7 +58,7 @@ optional = true
 libc = "0.2.191"
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_linux]
-version = "0.1.4"
+version = "0.1.5"
 path = "../linux"
 default-features = false
 features = ["uring", "poll", "tcp"]
@@ -80,7 +80,7 @@ path = "../mac"
 features = ["tcp"]
 
 [target."cfg(target_os = \"windows\")".dependencies.hio_win]
-version = "0.1.4"
+version = "0.1.5"
 path = "../win"
 default-features = false
 features = ["tcp"]

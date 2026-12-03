@@ -100,7 +100,7 @@ features = ["async"]
 
 [dependencies.hio]
 package = "hio"
-version = "0.1.4"
+version = "0.1.5"
 path = "../hio"
 features = ["fs", "idle-poll", "net", "tcp", "udp", "uds", "sync", "mesh"]
 
@@ -153,11 +153,11 @@ path = "../sync"
 optional = true
 
 [dependencies.hio_tcp]
-version = "0.1.3"
+version = "0.1.4"
 path = "../tcp"
 
 [dependencies.hio_tls]
-version = "0.1.5"
+version = "0.1.6"
 path = "../tls"
 optional = true
 
@@ -166,11 +166,11 @@ version = "0.1.7"
 path = "../trait"
 
 [dependencies.hio_udp]
-version = "0.1.3"
+version = "0.1.4"
 path = "../udp"
 
 [dependencies.hio_uds]
-version = "0.1.3"
+version = "0.1.4"
 path = "../uds"
 
 [dependencies.rcgen]

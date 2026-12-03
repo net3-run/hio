@@ -21,30 +21,31 @@ Backend de listez por eventos para Linux en el runtime de hio. Soporta el bucle 
 - Reutilización de la base compartida: [hio_posix](https://docs.rs/hio_posix) proporciona el pool de hilos de archivo y utilidades de socket; [hio_linux_sys](https://docs.rs/hio_linux_sys) proporciona topología, reloj, motor de señales, escaneo de directorios por lotes, derivación de procesos, memoria compartida, escucha de archivos y sondeo de descriptors crudos. Ambos backends de Linux comparten la misma implementación.
 - Cero copias en kernel: con `fs` y `tcp` activos simultáneamente se implementa `SendFileDriver`, que traslada intervalos de archivo a sockets de flujo mediante `libc::sendfile`, hasta 1 MiB por operación; si el búfer de envío está lleno, se detiene en la listez de escritura y reanuda.
 - Destrucción síncrona: el `Drop` de `EpollSock` desregistra intereses de forma segura ante cancelación en el hilo llamante, devuelve la ranura, cierra el descriptor y despierta las tareas detenidas. `EpollFile` comparte el descriptor mediante `Rc<OwnedFd>`; cada operación en curso mantiene un clon y el último portador lo cierra. La capa superior descarta los manejadores directamente a través de `sock_drop` / `file_drop` por defecto; la liberación no despacha tareas.
-- Feature flags ortogonales: `net`, `tcp`, `udp`, `uds`, `fs`, `signal`, `shm`, `proc`, `tty`, `watch` se controlan de forma independiente para incorporar las primitivas correspondientes bajo demanda; los objetivos no Linux siguen compilando.
+- Slice de características ortogonales: `net`, `tcp`, `udp`, `uds`, `fs`, `ktls`, `signal`, `shm`, `proc`, `tty`, `watch` están individualmente compuertadas, importando los primitivos correspondientes bajo demanda; los objetivos no Linux siguen siendo compilables.
 
 ## Control por feature flags
 
 | Nombre de feature | Activa también | Nuevas capacidades                                                                                          |
 | ---------- | -------- | --------------------------------------------------------------------------------------------------------- |
 | Feature vacía por defecto | Ninguna | `EpollPlatform`, `EpollDriver`, `EpollWake`                                                       |
-| `net`       | Ninguna | `UnboundSock`, `EpollSock`, `EpollBufPool`, `EpollManagedBuf`, estado de listez de sockets y `NetDriver` / `NetStdDriver` |
-| `tcp`       | `net`   | Implementación de `TcpDriver`, envío/recepción vectorial, recepción gestionada con reserva de bloques por clase de tamaño adaptativo; implementación de `AsKtlsFd` en `EpollSock`                  |
-| `udp`       | `net`   | Implementación de `UdpDriver`, envío/recepción por lotes de 64 paquetes, envío/recepción ECN y envío segmentado                                                        |
-| `uds`       | `net`   | Implementación de `UdsDriver`, sockets por ruta y en el espacio de nombres abstracto                                                               |
-| `fs`        | Ninguna | `EpollFile`, `FsDriver`, `FsExtDriver`, motor compartido de [hio_fsblock](https://atomgit.com/net3/hio/blob/main/fsblock/src/lib.rs)                                          |
-| `signal`    | Ninguna | `SignalDriver`; el manejador de señales es `LinuxSignal` de hio_linux_sys                                                |
-| `shm`       | Ninguna | `ShmDriver` y `EpollShm`                                                                                 |
-| `proc`      | Ninguna | `ProcSpawnDriver`, `proc_spawn` y `proc_kill`                                                            |
-| `tty`       | Ninguna | `TtyDriver` y `EpollRawGuard`                                                                            |
-| `watch`     | Ninguna | `WatchDriver`, escucha de directorios, espera de terminación de procesos y espera de descriptors crudos                                                     |
+| `net`      | `hio_posix/net`, `hio_reactor/net`, `hio_buf` | `UnboundSock`, `EpollSock`, `EpollBufPool`, `EpollManagedBuf`, estado de preparación de sockets y `NetDriver` / `NetStdDriver` |
+| `tcp`      | `net`, `hio_posix/tcp`, `hio_reactor/tcp` | Implementación de `TcpDriver`, E/S vectorial, recepción administrada con asignación de bloques por clase de tamaño adaptativa                                  |
+| `udp`      | `net`, `hio_posix/udp`, `hio_reactor/udp` | Implementación de `UdpDriver`, E/S por lotes de 64 paquetes, envío/recepción ECN y envío por segmentos                                          |
+| `uds`      | `net`, `hio_posix/uds`, `hio_reactor/uds` | Implementación de `UdsDriver`, sockets de ruta y de espacio de nombres abstracto                                                 |
+| `fs`       | `hio_posix/fs`, `hio_linux_sys/fs`, `hio_fsblock` | `EpollFile`, `FsDriver`, `FsExtDriver`, motor compartido [hio_fsblock](https://atomgit.com/net3/hio/blob/main/fsblock/src/lib.rs)                              |
+| `ktls`     | `hio_linux_sys/ktls` | Al habilitar también `tcp`, `EpollSock` implementa `AsKtlsFd`: `ktls_supported` informa el resultado de la exploración y `install_ktls` instala claves de envío/recepción mediante `install_ktls_stream` |
+| `signal`   | `hio_posix/signal`, `hio_linux_sys/signal` | `SignalDriver`; el manejador de señales es `LinuxSignal` de hio_linux_sys                                  |
+| `shm`      | `hio_linux_sys/shm` | `ShmDriver` y `EpollShm`                                                                        |
+| `proc`     | `hio_linux_sys/proc` | `ProcSpawnDriver`, `proc_spawn` y `proc_kill`                                                   |
+| `tty`      | `hio_posix/tty` | `TtyDriver` y `EpollRawGuard`                                                                     |
+| `watch`    | `hio_linux_sys/watch` | `WatchDriver`, vigilancia de directorios, espera de terminación de procesos, espera de descriptores crudos y vigilancia de la tabla de montajes `EpollMountWatch`            |
 
 Con `fs` y `tcp` activos a la vez, `EpollDriver` implementa además `SendFileDriver`.
 
 ## Distribución de archivos
 
 - `src/lib.rs`: organización de módulos, control por feature flags y exportaciones públicas en la raíz del crate.
-- `src/epoll/`: `EpollPlatform`, `EpollDriver`, bucle de eventos de `epoll`, estado de listez compartida `ReactorInner` y drenado auxiliar.
+- `src/epoll/`: `EpollPlatform`, `EpollDriver`, bucle de eventos `epoll`, estado de preparación compartido `ReactorInner`, drenado auxiliar y cola diferida `hio_slab::DeferQueue` (cambios de interés de escritura, liberación de sockets/escuchadores).
 - `src/wake.rs`: `EpollWake` compuesto por `eventfd` y `AwakeFlag`.
 - `src/net.rs`: `UnboundSock`, `EpollSock`, `EpollBufPool`, `EpollManagedBuf`, implementación de `ReactorHost`, reenvío de `NetDriver` / `NetStdDriver` al motor compartido y control por caché de listez de lectura (`note_stream_read`).
 - `src/tcp.rs`: reenvío de `TcpDriver` y envío difuso con `MSG_NOSIGNAL` en `StreamVecHost`.
@@ -62,6 +63,7 @@ Con `fs` y `tcp` activos a la vez, `EpollDriver` implementa además `SendFileDri
 - `src/net_ext.rs`: ajuste de sockets y exportación de manejadores nativos en `NetExtDriver`.
 - `src/uds_pass.rs`: paso de múltiples descriptors; `MAX_PASS_FD` y las utilidades de envío/recepción provienen del motor compartido.
 - `src/tty.rs`: modo crudo de terminal y lectura/escritura de dimensiones.
+- `tests/unit/`: `net.rs`, `mount.rs`, `watch.rs` y `epoll.rs` cubren el control de preparación, las tablas de ranuras y las colas diferidas; las pruebas de integración están en el directorio raíz de `tests/`.
 - La topología y el reloj los proporciona hio_linux_sys; este crate no los exporta duplicados.
 
 ## Uso e interfaz
@@ -114,12 +116,13 @@ Requiere la feature `tcp`.
 - `tcp_recv_managed` solo acepta la listez de lectura entregada por el kernel y reserva bloques del pool según una clase de tamaño adaptativo de 3 bits por socket (K1/K2/K4/K16/K64, inicial K4): si la lectura llena la capacidad del bloque, sube un nivel; tras lecturas cortas consecutivas, baja un nivel; `EAGAIN` mantiene el nivel actual. La ruta caliente ya no llama a `FIONREAD` ni necesita `MSG_PEEK` para verificar flancos obsoletos; `FIONREAD` queda únicamente como consulta de capacidad pública vía `NetExtDriver::sock_fionread`.
 - La recepción vectorial usa `readv` y el envío vectorial usa `sendmsg` con `MSG_NOSIGNAL`; hasta 16 `iovec` se colocan en la pila y, si se excede, se mueven al heap sujetos a `UIO_MAXIOV`. `tcp_send_zc` no tiene ruta de cero copias en `epoll`, se comporta igual que `tcp_send`.
 - Con `fs` y `tcp` activos a la vez, `SendFileDriver::send_file_raw` traslada intervalos de archivo mediante `sendfile`; si el desplazamiento excede el rango representable en `i64` se devuelve error, la longitud se recorta al intervalo representable restante y una petición de longitud cero regresa directamente.
+- Al habilitar `ktls`, la implementación `AsKtlsFd` de `EpollSock` informa el resultado en caché de `probe_kernel_tls` mediante `ktls_supported`, y `install_ktls` rechaza manejadores no de flujo a través de `install_ktls_stream` antes de instalar claves de envío/recepción; si la característica no está habilitada, `AsKtlsFd` es una implementación vacía y el bit de capacidad es falso.
 
 ### Transporte UDP
 
 Requiere la feature `udp`.
 
-- `EpollDriver` implementa `UdpDriver`: configuración síncrona `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`; envío/recepción asíncrona `udp_recv_from`, `udp_send_to`, `udp_recv_batch`, `udp_send_batch`, `udp_send_gso`; rutas rápidas no bloqueantes `try_recv_from`, `try_send_to`, `try_recv_batch`, `try_send_batch`, `try_send_gso`.
+- `EpollDriver` implementa `UdpDriver`: configuración síncrona `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`, `set_ttl`, `dont_frag_ok`; E/S asíncrona `udp_recv_from`, `udp_send_to`, `udp_recv_batch`, `udp_send_batch`, `udp_send_gso`; ruta rápida no bloqueante `try_recv_from`, `try_send_to`, `try_recv_batch`, `try_send_batch`, `try_send_gso`.
 - El límite por lote es de 64 datagramas. El envío/recepción por lotes prefiere completar el lote entero con una sola `recvmmsg` / `sendmmsg`; si el kernel no lo soporta, se degrada a `recvmsg` / `sendmsg` paquete a paquete.
 - `set_gro` configura `UDP_GRO`; `gso_max_seg` realiza una configuración de prueba para detectar el soporte de `UDP_SEGMENT` y devuelve el límite de carga según la familia de direcciones (65507 para IPv4, 65487 para IPv6); si la prueba o el restablecimiento falla, devuelve 1. `udp_send_gso` agrupa hasta 64 segmentos en una única `sendmsg` con `UDP_SEGMENT`.
 - En sockets conectados, la dirección destino se valida contra la contra-parte cacheada durante la adopción y `udp_connect`; el envío por lotes no llama a `getpeername` por lote. Si la dirección destino no coincide, se rechaza con `EISCONN`.
