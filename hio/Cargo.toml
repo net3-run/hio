@@ -1,5 +1,5 @@
 [package]
-version = "0.1.5"
+version = "0.1.6"
 readme = "README.md"
 name = "hio"
 description = "Thread-per-core async runtime facade for hio: one dependency, one kernel driver per OS, and feature-gated net, fs, signal, sync, mesh and channel layers"
@@ -149,7 +149,7 @@ version = "0.1.4"
 [dependencies.hio_dns]
 path = "../dns"
 optional = true
-version = "0.1.6"
+version = "0.1.7"
 
 [dependencies.hio_tls]
 path = "../tls"
@@ -159,7 +159,7 @@ version = "0.1.6"
 [dependencies.hio_req]
 path = "../req"
 optional = true
-version = "0.1.6"
+version = "0.1.7"
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_linux]
 path = "../linux"

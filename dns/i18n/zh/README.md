@@ -215,7 +215,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## 配置接口
 
-`DnsCfg` 保存名称服务器列表、主机表、单次超时与重试轮数。默认超时 250 毫秒，重试两轮。`with_host_map` 接受任何能转成 `AddrList` 的值，`HashMap<String, Vec<IpAddr>>` 与 `parse_host_file` 的结果都可直接传入。
+`DnsCfg` 保存名称服务器列表、主机表、单次超时与重试轮数。默认超时 2 秒，重试两轮。`with_host_map` 接受任何能转成 `AddrList` 的值，`HashMap<String, Vec<IpAddr>>` 与 `parse_host_file` 的结果都可直接传入。
 
 `parse_resolv_conf` 与 `parse_host_file` 是纯文本解析函数，不访问文件系统。`load_system_cfg` 读取平台文件并填入配置；文件不存在时保留回环服务器与空主机表。
 
@@ -227,7 +227,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 `interleave_addr_li` 按 IPv6、IPv4 交替生成目标地址列表。
 
-`race_resolve` 并行解析两族地址。`A` 先到时 `AAAA` 获得 50 毫秒追赶时间；`AAAA` 先到时 `A` 继续运行，保留 IPv4 回退列表。
+`race_resolve` 并行解析两族地址。`A` 先到时 `AAAA` 获得 50 毫秒追赶时间；`AAAA` 先到时 `A` 继续运行，保留 IPv4 回退列表。开启 `tcp` 特性后还提供 `race_resolve_auto`，在 UDP 截断时自动回退到 TCP 查询。
 
 `race_connect` 按给定间隔逐个启动连接尝试，首个成功结果返回后取消其余任务。
 

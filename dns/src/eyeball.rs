@@ -419,7 +419,7 @@ where
 ///
 /// Polling the returned future outside a core context panics.
 #[cfg(feature = "tcp")]
-async fn race_resolve_auto<D: UdpDriver + TcpDriver + 'static, C: Clock + 'static>(
+pub async fn race_resolve_auto<D: UdpDriver + TcpDriver + 'static, C: Clock + 'static>(
   resolver: &Resolver<D, C>,
   host: &str,
 ) -> Result<(AddrList, AddrList)> {

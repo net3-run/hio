@@ -6,15 +6,17 @@
 //! platform files and falls back to a loopback server so a sandbox always has a
 //! deterministic configuration.
 
+#[cfg(windows)]
+use std::net::Ipv6Addr;
 use std::{
   borrow::Cow,
-  fs,
   net::{IpAddr, Ipv4Addr, SocketAddr},
-  path::PathBuf,
   time::Duration,
 };
-#[cfg(windows)]
-use std::{env, ffi::OsString, net::Ipv6Addr};
+#[cfg(all(windows, not(miri)))]
+use std::{env, ffi::OsString};
+#[cfg(not(miri))]
+use std::{fs, path::PathBuf};
 
 use ihash::{HashMap, HashMapExt};
 
@@ -23,16 +25,16 @@ use crate::AddrList;
 /// Port every plain DNS name server listens on.
 const DNS_PORT: u16 = 53;
 /// System name server configuration on every Unix platform.
-#[cfg(not(windows))]
+#[cfg(all(not(windows), not(miri)))]
 const RESOLV_CONF_PATH: &str = "/etc/resolv.conf";
 /// Static host table on every Unix platform.
-#[cfg(not(windows))]
+#[cfg(all(not(windows), not(miri)))]
 const HOST_FILE_PATH: &str = "/etc/hosts";
 /// Host table location below `%SystemRoot%` on Windows.
-#[cfg(windows)]
+#[cfg(all(windows, not(miri)))]
 const WINDOWS_HOSTS_REL: &str = r"System32\drivers\etc\hosts";
 /// Windows system root used when the environment variable is absent.
-#[cfg(windows)]
+#[cfg(all(windows, not(miri)))]
 const WINDOWS_ROOT: &str = r"C:\Windows";
 /// Name the built-in Windows host entry answers.
 #[cfg(windows)]
@@ -41,7 +43,7 @@ const LOCAL_HOST_NAME: &str = "localhost";
 pub const FALLBACK_NAMESERVER: SocketAddr =
   SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), DNS_PORT);
 /// Default per-attempt receive timeout.
-pub const DEFAULT_TIMEOUT: Duration = Duration::from_millis(250);
+pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(2);
 /// Default number of retry rounds over the name server list.
 pub const DEFAULT_ATTEMPT_CNT: u8 = 2;
 /// Head start given to the `AAAA` query when `A` resolves first.
@@ -251,6 +253,7 @@ pub fn parse_host_file(text: &str) -> HashMap<String, AddrList> {
 ///
 /// Windows keeps the table under `%SystemRoot%\System32\drivers\etc\hosts`,
 /// while every Unix platform uses `/etc/hosts`.
+#[cfg(not(miri))]
 fn host_file_path() -> PathBuf {
   #[cfg(windows)]
   {
@@ -294,7 +297,7 @@ fn seed_local_host(cfg: &mut DnsCfg) {
 /// the caller configured, or [`FALLBACK_NAMESERVER`], while the hosts file is
 /// read from the system directory and `localhost` is always answered locally.
 pub fn load_system_cfg(cfg: &mut DnsCfg) {
-  #[cfg(not(windows))]
+  #[cfg(all(not(windows), not(miri)))]
   if let Ok(text) = fs::read_to_string(RESOLV_CONF_PATH) {
     let nameserver_li = parse_resolv_conf(&text);
     if !nameserver_li.is_empty() {
@@ -304,6 +307,7 @@ pub fn load_system_cfg(cfg: &mut DnsCfg) {
   if cfg.nameserver_li.is_empty() {
     cfg.nameserver_li.push(FALLBACK_NAMESERVER);
   }
+  #[cfg(not(miri))]
   if let Ok(text) = fs::read_to_string(host_file_path()) {
     cfg.host_map = parse_host_file(&text);
   }

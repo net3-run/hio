@@ -1,5 +1,5 @@
 [package]
-version = "0.1.6"
+version = "0.1.7"
 readme = "README.md"
 name = "hio_dns"
 description = "Thread-free DNS resolver for hio: stack-buffer RFC 1035 codec, compact TTL cache, singleflight lookup coalescing and an RFC 8305 Happy Eyeballs v2 racer"

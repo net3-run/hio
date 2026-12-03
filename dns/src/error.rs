@@ -78,6 +78,9 @@ impl From<DnsError> for IoError {
 impl From<DnsError> for StdIoError {
   #[inline]
   fn from(err: DnsError) -> Self {
-    IoError::from(err).into()
+    match err {
+      DnsError::Io(err) => err.into(),
+      other => Self::new(other.io_kind().to_std(), other),
+    }
   }
 }

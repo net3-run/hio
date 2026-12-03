@@ -100,7 +100,7 @@ features = ["async"]
 
 [dependencies.hio]
 package = "hio"
-version = "0.1.5"
+version = "0.1.6"
 path = "../hio"
 features = ["fs", "idle-poll", "net", "tcp", "udp", "uds", "sync", "mesh"]
 
@@ -115,7 +115,7 @@ optional = true
 features = ["rt"]
 
 [dependencies.hio_dns]
-version = "0.1.6"
+version = "0.1.7"
 path = "../dns"
 optional = true
 

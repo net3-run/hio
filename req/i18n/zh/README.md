@@ -189,7 +189,7 @@ async fn serve<S: AsyncReadRent + AsyncWriteRent>(mut stream: S, first: Rc<Cell<
 默认不启用任何可选依赖。
 
 - `json`：启用 `sonic-rs` 编解码，增加 `.json_body()`、`Response::json()` 与 `DefaultResponse::json()`。
-- `tls`：启用 `hio_tls` 与 `rustls`，增加 HTTPS、ALPN 协商、`ClientBuilder::with_tls_cfg` 与 `with_root_cert`。
+- `tls`：启用 `hio_tls`、`rustls` 与 `webpki-roots`，增加 HTTPS、内置 Mozilla 根证书、ALPN 协商、`ClientBuilder::with_tls_cfg` 与 `with_root_cert`。
 
 kTLS 没有独立的 `hio_req` 特性：它由依赖图里的 `hio_tls/ktls` 决定。`Client::ktls_conn_cnt()` 与 `user_tls_size()` 报告空闲连接的卸载情况。
 
@@ -207,27 +207,17 @@ kTLS 没有独立的 `hio_req` 特性：它由依赖图里的 `hio_tls/ktls` 决
 - `with_pool_cfg(PoolCfg)`：每个站点与全局的空闲连接上限、空闲存活时间。
 - `with_alpn(AlpnPolicy)`：`Http1Only`、`Auto` 或 `H2PriorKnowledge`。
 - `with_max_redirect(u32)`：默认 5；设为 0 时不跟随重定向。
-- `with_resolver(Resolver)`：替换默认 DNS 解析器。
+- `with_resolver(Resolver)`：替换默认 DNS 解析器（默认通过 `load_system_cfg` 加载系统 DNS 配置）。
 - `with_clock<C2: Clock + 'static>(Rc<C2>)`：替换空闲时间戳使用的时钟，并把构建器的时钟参数改为 `C2`；确定测试里传入模拟驱动。
-- `with_tls_cfg(ClientConfig)`：使用调用方构建的 rustls 配置；构建时仍会覆盖 `alpn_protocols` 并开启流量密钥提取。
-- `with_root_cert(der)`：向默认配置追加一个 DER 信任锚。
+- `with_tls_cfg(ClientConfig)`：使用调用方构建的完整 rustls 配置（替换内置根证书）；构建时仍会覆盖 `alpn_protocols` 并开启流量密钥提取。
+- `with_root_cert(der)`：在内置 Mozilla 根证书（`webpki-roots`）之上追加一个 DER 信任锚。
 
-默认 TLS 配置的根证书集为空，HTTPS 必须显式提供信任锚或完整配置，否则握手会因无法验证服务端证书而失败。
+默认启用内置 Mozilla 根证书（`webpki-roots`），直接请求常见 HTTPS 站点无需额外配置；如需自签或私有 CA，可调用 `.with_root_cert(der)` 追加信任锚，或通过 `.with_tls_cfg(cfg)` 完全自定义配置。
 
 ```rust
-// system_root_li() 读平台证书库，返回 CertificateDer 列表。
-let mut root_li = rustls::RootCertStore::empty();
-for der in system_root_li() {
-  root_li.add(der)?;
-}
-let tls_cfg = rustls::ClientConfig::builder()
-  .with_root_certificates(root_li)
-  .with_no_client_auth();
-
-// 也可以只调用 .with_root_cert(der) 追加单个信任锚。
+// 直接使用内置根证书访问公网 HTTPS；私有 CA 可再调用 .with_root_cert(der) 追加信任锚
 let client = hio_req::ClientBuilder::new(driver.clone())
   .with_timeout(std::time::Duration::from_secs(30))
-  .with_tls_cfg(tls_cfg)
   .build()?;
 
 let resp = client

@@ -33,7 +33,7 @@ path = "src/main.rs"
 [dependencies.hio]
 path = "../hio"
 features = ["tcp", "idle-poll"]
-version = "0.1.5"
+version = "0.1.6"
 
 [dependencies.hio_trait]
 path = "../trait"

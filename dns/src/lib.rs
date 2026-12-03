@@ -40,6 +40,6 @@ pub use conf::{
 };
 pub use error::{DnsError, Result};
 #[cfg(feature = "tcp")]
-pub use eyeball::{connect_happy, connect_happy_with};
+pub use eyeball::{connect_happy, connect_happy_with, race_resolve_auto};
 pub use eyeball::{interleave_addr_li, race_connect, race_resolve};
 pub use resolver::Resolver;

@@ -15,6 +15,7 @@
 
 use std::{future::Future, time::Duration};
 
+use hio_dns::DnsError;
 use hio_exec::{sleep, timeout};
 
 use crate::{
@@ -190,15 +191,12 @@ impl RetryCfg {
     self.max_retry
   }
 
-  /// Whether `err` is worth another attempt.
-  fn should_retry(err: &ReqError) -> bool {
-    Self::is_transient(err)
-  }
-
-  /// Built-in classifier for a connection that failed without a response.
+  /// Built-in classifier for a connection or lookup that failed without a response.
   fn is_transient(err: &ReqError) -> bool {
     match err {
       ReqError::UnexpectedEof | ReqError::Timeout => true,
+      ReqError::Dns(DnsError::Timeout | DnsError::ServerFail) => true,
+      ReqError::Dns(DnsError::Io(err)) => is_transient_kind(err.kind().to_std()),
       // CANCEL, INTERNAL_ERROR, REFUSED_STREAM and ENHANCE_YOUR_CALM are
       // transient: the peer or the connection changed, not the request.
       ReqError::H2 { code, .. } => {
@@ -262,7 +260,7 @@ where
       match next.run(req).await {
         Ok(out) => return Ok(out),
         Err(err) => {
-          if attempt >= self.cfg.max_retry || !RetryCfg::should_retry(&err) {
+          if attempt >= self.cfg.max_retry || !RetryCfg::is_transient(&err) {
             return Err(err);
           }
           let Some(next_req) = backup else {

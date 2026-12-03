@@ -8,7 +8,7 @@ pub use hio_dns::{
   race_resolve,
 };
 #[cfg(feature = "tcp")]
-pub use hio_dns::{connect_happy, connect_happy_with};
+pub use hio_dns::{connect_happy, connect_happy_with, race_resolve_auto};
 
 use crate::rt::PlatDriver;
 #[cfg(not(target_os = "none"))]

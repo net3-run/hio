@@ -15,15 +15,21 @@ use std::{
 
 #[cfg(feature = "tls")]
 use hio_buf::BufPool;
-use hio_dns::{DnsCfg, Resolver};
+use hio_dns::{DnsCfg, Resolver, load_system_cfg};
 use hio_exec::SystemClock;
 use hio_net::NetCore;
 #[cfg(feature = "tls")]
-use hio_tls::{SecretExtract, TlsConnector};
+use hio_tls::{SecretExtract, TlsConnector, TlsError};
 use hio_trait::Clock;
 use ihash::{HashMap, HashMapExt};
 #[cfg(feature = "tls")]
-use rustls::{ClientConfig, RootCertStore, pki_types::CertificateDer};
+use rustls::{
+  ClientConfig, RootCertStore,
+  crypto::{CryptoProvider, ring::default_provider},
+  pki_types::CertificateDer,
+};
+#[cfg(feature = "tls")]
+use webpki_roots::TLS_SERVER_ROOTS;
 
 use super::{AlpnPolicy, Client, ClientCore, ReqDriver};
 #[cfg(feature = "tls")]
@@ -157,7 +163,7 @@ impl<D: ReqDriver, C: Clock + 'static> ClientBuilder<D, C> {
     self
   }
 
-  /// Adds one DER-encoded trust anchor to the default rustls store.
+  /// Adds one DER-encoded trust anchor on top of the built-in Mozilla roots.
   ///
   /// Added anchors are ignored when [`Self::with_tls_cfg`] supplies a complete
   /// configuration, because that configuration already owns its root store.
@@ -173,9 +179,11 @@ impl<D: ReqDriver, C: Clock + 'static> ClientBuilder<D, C> {
   ///
   /// Returns a TLS configuration failure.
   pub fn build(self) -> Result<Client<D, C>> {
-    let resolver = self
-      .resolver
-      .unwrap_or_else(|| Resolver::new(self.core.clone(), DnsCfg::new()));
+    let resolver = self.resolver.unwrap_or_else(|| {
+      let mut cfg = DnsCfg::new();
+      load_system_cfg(&mut cfg);
+      Resolver::new(self.core.clone(), cfg)
+    });
     // The arena pool of the network core backs the TLS and file buffers, so
     // their blocks are returned by the same 1 Hz reclaim tick as the connection
     // buffers.
@@ -220,12 +228,18 @@ fn build_tls(
     Some(cfg) => cfg,
     None => {
       let mut store = RootCertStore::empty();
+      store.extend(TLS_SERVER_ROOTS.iter().cloned());
       for der in root_li {
         store
           .add(der)
           .map_err(|_| ReqError::InvalidUrl("invalid TLS trust anchor"))?;
       }
-      ClientConfig::builder()
+      let provider = CryptoProvider::get_default()
+        .cloned()
+        .unwrap_or_else(|| Arc::new(default_provider()));
+      ClientConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()
+        .map_err(TlsError::from)?
         .with_root_certificates(store)
         .with_no_client_auth()
     }

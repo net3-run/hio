@@ -19,7 +19,7 @@ use std::{
 #[cfg(feature = "tls")]
 use hio_buf::{BufPool, SizeClass};
 use hio_buf::{LocalBuf, LocalBufMut, ReadRentExt, WriteRentExt};
-use hio_dns::{DnsCfg, Resolver};
+use hio_dns::{DnsCfg, DnsError, Resolver};
 use hio_exec::{Executor, spawn_local};
 use hio_fs::{File, OpenOpt, create_dir_all};
 use hio_mock::MockDriver;
@@ -27,7 +27,7 @@ use hio_net::NetCore;
 use hio_req::{
   AlpnPolicy, Client, ClientBuilder, HpackDecoder, HpackEncoder, Method, PREFACE, ReqError,
   Request, Response, StatusCode, clear_default_client, delete, get, install_default_client,
-  mid::{Next, RetryCfg, bearer_auth_mid, header_mid, pipe, retry_mid, timeout_mid},
+  mid::{Middleware, Next, RetryCfg, bearer_auth_mid, header_mid, pipe, retry_mid, timeout_mid},
   post, put, request,
 };
 use hio_tcp::TcpListener;
@@ -1260,6 +1260,46 @@ fn custom_resolver_resolves_localhost() {
   });
 }
 
+#[test]
+fn dns_timeout_surfaces_dns_error() {
+  let (driver, _wake) = MockDriver::new(&DriverCfg::new()).expect("mock driver");
+  let core = NetCore::new(Rc::clone(&driver));
+  let exec = Executor::with_driver_clock(Rc::clone(&driver));
+  exec.block_on(async {
+    let cfg = DnsCfg::new()
+      .with_nameserver_li(vec![SocketAddr::from(([127, 0, 0, 1], 5353))])
+      .with_timeout(Duration::from_millis(5))
+      .with_attempt_cnt(1);
+    let resolver = Resolver::new(core, cfg);
+    let client = ClientBuilder::new(Rc::clone(&driver))
+      .with_clock(Rc::clone(&driver))
+      .with_resolver(resolver)
+      .build()
+      .expect("client");
+    let err = client
+      .get("http://missing.example/")
+      .send()
+      .await
+      .expect_err("dns timeout");
+    assert!(matches!(err, ReqError::Dns(DnsError::Timeout)), "{err:?}");
+
+    let cnt = Rc::new(Cell::new(0usize));
+    let cnt_ref = Rc::clone(&cnt);
+    let svc = async |req: Request<MockDriver>| {
+      cnt_ref.set(cnt_ref.get() + 1);
+      client.execute(req).await
+    };
+    let stack = Middleware::new(svc).with_mid(retry_mid(RetryCfg::new().with_max_retry(2)));
+    let req = client
+      .get("http://missing.example/")
+      .into_request()
+      .expect("request");
+    let err = stack.run(req).await.expect_err("retried dns timeout");
+    assert!(matches!(err, ReqError::Dns(DnsError::Timeout)), "{err:?}");
+    assert_eq!(cnt.get(), 3, "initial attempt + 2 retries");
+  });
+}
+
 // ---------------------------------------------------------------------------
 // TLS and ALPN
 // ---------------------------------------------------------------------------
@@ -1559,6 +1599,69 @@ mod tls_case {
       )
       .await;
       assert!(out.is_err(), "the handshake must be cancelled");
+    });
+  }
+
+  #[test]
+  #[expect(
+    clippy::disallowed_types,
+    reason = "rustls requires Arc for shared TLS config"
+  )]
+  fn default_tls_accepts_extra_root_cert_and_rejects_untrusted() {
+    let (driver, _wake) = MockDriver::new(&DriverCfg::new()).expect("mock driver");
+    let core = NetCore::new(Rc::clone(&driver));
+    let exec = Executor::with_driver_clock(Rc::clone(&driver));
+    exec.block_on(async {
+      let CertifiedKey { cert, signing_key } =
+        generate_simple_self_signed(vec!["localhost".to_owned()]).expect("self-signed cert");
+      let cert_der: CertificateDer<'static> = cert.der().clone();
+      let key = PrivateKeyDer::from(PrivatePkcs8KeyDer::from(signing_key.serialize_der()));
+      let mut server_cfg = ServerConfig::builder()
+        .with_no_client_auth()
+        .with_single_cert(vec![cert_der.clone()], key)
+        .expect("server config");
+      server_cfg.send_tls13_tickets = 0;
+      server_cfg.alpn_protocols = vec![b"http/1.1".to_vec()];
+
+      let (listener, addr) = listen(&core);
+      let _server = spawn_local(accept_tls_h1(
+        listener,
+        TlsAcceptor::new(Arc::new(server_cfg)),
+      ));
+
+      let mut map = HashMap::new();
+      map.insert(
+        "localhost".to_owned(),
+        vec![IpAddr::V4(Ipv4Addr::LOCALHOST)],
+      );
+      let dns_cfg = DnsCfg::new().with_host_map(map);
+
+      // Default TLS config (webpki-roots) builds without `with_tls_cfg` and rejects untrusted self-signed certs
+      let untrusted = ClientBuilder::new(Rc::clone(&driver))
+        .with_clock(Rc::clone(&driver))
+        .with_resolver(Resolver::new(core.clone(), dns_cfg.clone()))
+        .build()
+        .expect("default TLS client");
+      let err = untrusted
+        .get(format!("https://localhost:{}/ok", addr.port()))
+        .send()
+        .await
+        .expect_err("untrusted cert must fail");
+      assert!(matches!(err, ReqError::Tls(_)), "{err:?}");
+
+      // `with_root_cert` appends an extra trust anchor on top of the built-in Mozilla roots
+      let trusted = ClientBuilder::new(Rc::clone(&driver))
+        .with_clock(Rc::clone(&driver))
+        .with_resolver(Resolver::new(core, dns_cfg))
+        .with_root_cert(cert_der.to_vec())
+        .build()
+        .expect("client with extra root");
+      let resp = trusted
+        .get(format!("https://localhost:{}/ok", addr.port()))
+        .send()
+        .await
+        .expect("trusted TLS request");
+      assert_eq!(resp.into_buf().await.expect("TLS body").as_slice(), b"ok");
     });
   }
 }

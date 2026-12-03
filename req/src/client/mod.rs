@@ -28,7 +28,9 @@ use std::{
 };
 
 use hio_buf::BufPool;
-use hio_dns::{Resolver, connect_happy_with};
+use hio_dns::{
+  CONNECT_DELAY, DnsError, Resolver, interleave_addr_li, race_connect, race_resolve_auto,
+};
 use hio_exec::{ReclaimId, SystemClock, timeout as exec_timeout};
 use hio_fs::{send_file, send_file_fallback};
 use hio_net::NetCore;
@@ -343,13 +345,19 @@ impl<D: ReqDriver, C: Clock + 'static> Client<D, C> {
     if let Some(ip) = ip_literal(auth.host()) {
       return Ok(dial(self.core.core.clone(), SocketAddr::new(ip, port)).await?);
     }
+    let (v6_li, v4_li) = race_resolve_auto(&self.core.resolver, auth.host()).await?;
+    let addr_li = interleave_addr_li(&v6_li, &v4_li, port);
     let core = self.core.core.clone();
-    let racer = move |addr: SocketAddr| {
+    match race_connect(addr_li, CONNECT_DELAY, move |addr| {
       let core = core.clone();
       async move { dial(core, addr).await }
-    };
-    let (tcp, _peer) = connect_happy_with(&self.core.resolver, auth.host(), port, racer).await?;
-    Ok(tcp)
+    })
+    .await
+    {
+      Ok(tcp) => Ok(tcp),
+      Err(DnsError::Io(err)) => Err(ReqError::Io(err.into())),
+      Err(err) => Err(ReqError::Dns(err)),
+    }
   }
 
   /// Sends one request over HTTP/1.1.

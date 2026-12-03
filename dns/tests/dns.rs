@@ -9,10 +9,9 @@ use core::{
   pin::pin,
   task::{Context, Poll, Waker},
 };
-#[cfg(feature = "tcp")]
-use std::io;
 use std::{
   cell::Cell,
+  io,
   net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
   rc::Rc,
   time::Duration,
@@ -1216,4 +1215,11 @@ fn ready_one_future_panics_when_polled_twice() {
   let mut cx = Context::from_waker(Waker::noop());
   assert!(matches!(fut.as_mut().poll(&mut cx), Poll::Ready(Ok(_))));
   let _ = fut.as_mut().poll(&mut cx);
+}
+
+#[test]
+fn dns_error_preserves_message_in_std_io() {
+  let err = io::Error::from(DnsError::Timeout);
+  assert_eq!(err.kind(), io::ErrorKind::TimedOut);
+  assert!(err.to_string().contains("DNS query timed out"), "{err}");
 }
