@@ -159,7 +159,7 @@ For global rekkefølge, bruk `mpsc::unbounded_block_fifo()` eller `mpsc::unbound
 
 `Seg` for `mpmc::unbounded_block()`, `mpmc::unbounded_async()` er også delt per produsenttråd: 16 uavhengige `MpmcSeg` baner håndterer hver flere produsenter og forbrukere, forbrukere roterer og scanner mellom baner. FIFO innenfor samme produsenttråd, ingen rekkefølge mellom ulike produsenter; effekten av handler-movering tværtråds er samme som for `mpsc`. For enkelt-hander tværtråds rekkefølge eller global billettsekvens, bruk `mpmc::unbounded_block_fifo()`, `mpmc::unbounded_async_fifo()` (`SegFifo`), som går tilbake til enkelt `tail`/`head`-kjede; prisen er at alle tråder konkurrerer om samme billettlinje.
 
-De to standard `Seg` sine 16 baner installeres etter behov, hver缓存 bare 1/2 reservede blokker; idle kanal tar omtrent 1,2 KB (MPSC) og 0,9 KB (MPMC) vedvarende minne, enkelt-bane `SegFifo` omtrent 2,0 KB og 1,4 KB (`u64` payload). Ub brukte baner allokerer ingen meldingsblokker; hver produsentbane installerer sitt skall og allokerer første blokk først ved første sending (ved `u64`: skall 512 bytes, blokk 2072/1024 bytes); forbrukere scanner via `used`-bitmapp, og én produsent i høy numerisk bane utfører kun én probe. Når det er mange kanaler men få sendetråder, foretrekke `Ring` eller `SegFifo`.
+De to standard `Seg`-kanalenes 16 kjøreturer installeres etter behov; hver bufferer kun 1/2 reserveblokker. En tom kanal holder omtrent 1,2 KB (MPSC) og 0,9 KB (MPMC), mens en enkelt `SegFifo`-kjøretur holder omtrent 2,0 KB og 1,4 KB (med `u64`-last). Ubrukte kjøreturer allokerer ikke meldingsblokker. Hver producer-kjøretur installerer skjellet og allokerer den første blokken først ved den første sendingen (for `u64`: skjell 512 byte, blokk 2072/1024 byte). Forbrukere skanner med `used`-bitmønstret, og selv om en enkelt producer havner i en høgnummerert kjøretur, sjekkes det kun én. Ved mange kanaler og få sendertråder foretrekkes `Ring` eller `SegFifo`.
 
 ### Blokkerende endepunkter
 
@@ -247,7 +247,7 @@ assert_eq!(sum, 3);
 
 `oneshot::channel()` returnerer `(OneshotTx, OneshotRx)`. Senderen `send(self, val)` kan kun kales én gang; mottakeren leser via `try_recv`, `recv`, `recv_timeout`.
 
-`OneshotPool::new(cap)` har i缓存 opptil `cap` kjerner; `channel()` henter og returnerer ved fullføring, etterfølgende forespørsler gjenbruker kjerne fra cach først.
+`OneshotPool::new(cap)` bufferer opptil `cap` kjerner. `channel()` henter en kjerne og leverer den tilbake ved fullføring; etterfølgende forespørsler gjenbruker prioritert bufferede kjerner.
 
 ### Lukke-broadcast
 

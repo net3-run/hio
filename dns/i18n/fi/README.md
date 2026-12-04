@@ -215,7 +215,7 @@ Se palauttaa `ResolveFuture`: yksittäisen osoitteen isäntätaulun osuma ohitta
 
 ## Asetusrajapinta
 
-`DnsCfg` tallentaa nimipalvelinlistan, isäntätaulun, yksittäisen aikakatkaisun ja uudelleenyrityskerrat. Oletusarvoinen aikakatkaisu on 250 millisekuntia ja kaksi uudelleenyrityskierrosta. `with_host_map` hyväksyy arvon, joka voidaan muuntaa `AddrList`-tyyppin; `HashMap<String, Vec<IpAddr>>`- ja `parse_host_file`-tulos voidaan siirtää suoraan.
+`DnsCfg` tallentaa nimipalvelinlistan, isäntätietueen, aikakatkaisun ja uudelleenyrityskierrosten määrän. Oletusaikakatkaisu on 2 sekuntia, uudelleenyrityksiä kaksi kierrosta. `with_host_map` hyväksyy minkä tahansa arvon, joka voidaan muuntaa `AddrList`-tyyppiin; sekä `HashMap<String, Vec<IpAddr>>`-tyyppinen arvo että `parse_host_file`-funktion tulos voidaan siirtää suoraan.
 
 `parse_resolv_conf` ja `parse_host_file` ovat puhtaan tekstin parseeraustietoka, jotka eivät käsittele tiedostojärjestelmää. `load_system_cfg` lukee alustan tiedostot ja täyttää asetukset; jos tiedostoja ei ole, käyttää oletuksena takaisinkytköspalvelintaa ja tyhjää isäntätietuehtoa.
 
@@ -227,7 +227,7 @@ Se palauttaa `ResolveFuture`: yksittäisen osoitteen isäntätaulun osuma ohitta
 
 `interleave_addr_li` luo tavoitusosoitteiden luettelon IPv6- ja IPv4-vaihteluna.
 
-`race_resolve` resoluuttaa kahden IP-perheen osoitteet rinnakkain. Kun `A` onnistuu ensin, `AAAA` saa 50 millisekunnin kiinnipääsyajan; kun `AAAA` onnistuu ensin, `A` jatkaa, säyttäen IPv4-vaihtoehdot.
+`race_resolve` ratkaisee molempien osoitteperheiden osoitteet rinnakkaisesti. Kun `A`-tulos saapuu ensin, `AAAA`-tulokselle jää 50 ms kiinni-ajan. Kun `AAAA`-tulos saapuu ensin, `A`-ratkaisu jatkaa suoritusta ja IPv4-varalistaa säilytetään. Kun `tcp`-ominaisuus on käytössä, tarjotaan myös `race_resolve_auto`, joka palautuu automaattisesti TCP-kyselyihin, jos UDP-vastaus on katkaistu.
 
 `race_connect` käynnistää yhteyden yrityksiä annetuilla välein yksi kerrallaan, ja ensimmäisen onnistuneen tuloksen palautuessa peruu loput tehtävät.
 

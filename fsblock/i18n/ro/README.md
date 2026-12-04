@@ -7,7 +7,7 @@ Ciclurile reactive nu pot conduce direct fișiere obișnuite, prin urmare toate 
 ## Caracteristici esențiale
 
 - Piscină de disc pornită la cerere: `FsPool` creează singurul fir de lucru abia la prima operațiune pe fișiere; ciclurile pur de rețea nu ocupă fir de disc și memorie de inele; `start_with_hook` poate solicita clasa de execuție sau atașarea la un nucleu la pornirea firului de lucru.
-- Cârlige de golire: `FsPool` implementează simultan `hio_posix::aux::AuxDrain` și `hio_trait::AuxDrain`; ciclul reactiv poate goli elementele finalizate înainte de a adormi folosind oricare dintre contracte.
+- Hook de golire: `FsPool` implementează `hio_trait::AuxDrain` (reexportat de `hio_posix::aux`); bucla de gata golește elementele finalizate înainte de a adormi.
 - Sloturi de inel pe o linie de memorie caché: nucleul și firul de lucru transferă sarcini prin două inele uniproducător/uniconsumator aliniate la 128 B; `FsOp`, `SubJob` și `DoneJob` sunt restricționate la o singură linie de memorie caché.
 - Manere sigure pe anulare: `BlockFile` partajează descriptorul prin `Rc<OwnedFd>`; operațiunile în curs fixează descriptorul chiar și când viitorul este abandonat, iar doar ultimul deținător îl închide efectiv.
 - Bufferul rămâne pe nucleul de origine: guard-ul restabilizat de [hio_slab](https://docs.rs/hio_slab) reconstruiește și eliberează bufferul la finalizare sau anulare; sarcinile abandonate se parcază lângă slot și sunt întotdeauna distruse pe nucleul care le-a creat.
@@ -19,7 +19,7 @@ Ciclurile reactive nu pot conduce direct fișiere obișnuite, prin urmare toate 
 
 | Nume trăsătură | Activează concomitent | Capacități noi |
 | ---------- | -------- | -------------------------------------------------------------- |
-| Trăsătură implicită goală | Nim | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost` |
+| Trăsătură implicită vidă | niciunul | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost`, `run_fd_blocking`, `detached_worker_cnt` |
 
 Pentru țintele non-Unix nu se compilează niciun modul, iar crate-ul se poate construi normal, ușorând verificarea prin felii pe tot spațiul de lucru.
 
@@ -28,7 +28,7 @@ Pentru țintele non-Unix nu se compilează niciun modul, iar crate-ul se poate c
 - `src/lib.rs`: organizarea modulelor și comutarea pe platformă.
 - `src/pool.rs`: piscină de disc pornită la cerere, două inele SPSC, trimitere, anulare, recuperare și fir de lucru.
 - `src/file.rs`: manerul `BlockFile` cu descriptor partajat, persistent la anulare.
-- `src/op.rs`: `FsBlockHost`, implementări generice de operații pentru `FsDriver`/`FsExtDriver`, și macro-urile `fs_driver_impl!` / `fs_ext_driver_impl!` pentru forward către backend.
+- `src/op/`: `FsBlockHost`, operații generice `FsDriver`/`FsExtDriver` din `file.rs` / `dir.rs`, precum și `impl_fsblock_file!`, `fs_driver_impl!` și `fs_ext_driver_impl!` din `macros.rs`.
 
 ## Utilizare și interfață
 
@@ -65,4 +65,4 @@ fn main() -> IoResult<()> {
 
 ### Operații de driver
 
-`FsBlockHost` abstragează ciclu-l backendului și piscina de disc; funcțiile generice din `hio_fsblock::op`, precum `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir`, trimit cererile către piscină și returnează implementări complete `FsDriver`/`FsExtDriver`.
+`FsBlockHost` abstracționează bucla backend și pool-ul de disc; funcțiile generice `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` etc. din `hio_fsblock::op` trimit cererile în pool și întorc implementări complete de `FsDriver`/`FsExtDriver`. `run_fd_blocking` permite unui closure să intre în firul de lucru deținând un `Rc<OwnedFd>`; `file_target` verifică mai întâi apartenența handle-ului, apoi obține descriptorul.

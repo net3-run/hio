@@ -11,7 +11,7 @@
 - ตัวเดียวเท่านั้น: แอปเขียนแค่ `use hio::...` ส่วนแบ็กเอนด์และแพ็กเกจโดเมนถูกประกอบแบบสถิตผ่าน features การเลือกแพลตฟอร์มจะไม่ตกถึงทุกการเรียก
 - เอกสารต่อ core: `Runtime` หนึ่งตัวขับเคลื่อน core หนึ่งตัว task ไม่ต้อง implement `Send` driver, buffer pool และ queue ไม่ข้าม thread
 - ชื่อแทนแพลตฟอร์มแบบสแตติก: `PlatPlatform`, `PlatDriver` และ `PlatTopo` ถูกผูกกับระบบเป้าหมาย ณ เวลาคอมไพล์, โค้ดธุรกิจจะทำ monomorphization ตามค่าเหล่านี้; `PlatWake` คือแฮนเดิลการปลุกที่ส่งคืนจาก `local_wake`.
-- ขั้นฮาร์ดแวร์: `RuntimeBuilder` คำนวณ ring depth, รูปแบบการรอ และ ceiling ของ blocking pool จาก preset และ hardware probe `Runtime::profile` รายงานค่าที่生效จริง
+- ระดับฮาร์ดแวร์: `RuntimeBuilder` ตีความความลึกของวงแหวน วิธีการรอ และขีดจำกัดพูลบล็อคโดยอิงจากค่ากำหนดล่วงหน้าและการสำรวจฮาร์ดแวร์ ส่วน `Runtime::profile` รายงานค่าที่ใช้งานจริง
 - จุดเข้าสองโหมด: `Runtime::block_on` ขับด้วยตนเอง, `#[hio::main]` และ `#[hio::test]` จะประกอบจุดเข้าแบบคอร์เดียวหรือ SMP ที่ขั้นตอนคอมไพล์
 - feature แบบ orthogonal: เน트워크, ไฟล์, DNS, TLS, HTTP, สัญญาณ, channel, cross-core mesh ถูก gate แยกกัน layer ที่ไม่ได้เปิดจะไม่เข้า dependency graph
 - façade แบบ bare-metal: ภายใต้ `target_os = "none"` compile ด้วย `#![no_std]` + `alloc` เก็บประเภท domain ไว้ แต่ตัด `Runtime` ที่ใช้เฉพาะ host ออก
@@ -35,7 +35,7 @@ fn main() -> io::Result<()> {
 }
 ```
 
-### Single-core runtime
+### รันไทม์คอร์เดียว
 
 `Runtime::new` สร้างด้วยค่า default; หากต้องการระบุ เบ็กเอนด์, ขั้น หรือ pin core ให้ใช้ `RuntimeBuilder`
 
@@ -95,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### Re-export ของ module
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` และ `hio::tty` เปิดเผยชนิดของ crate ที่สอดคล้องกันตามฟีเจอร์. `hio::rt` มี `Runtime`, `CoreCtx`, `run_each` และชื่อแทนแพลตฟอร์มแบบสแตติก โดยโมดูลย่อย `tuning` เปิดเผยการปรับแต่งกลุ่มการจัดกำหนดการ, preemption และสถานะคอร์; `hio::r#trait` มีสัญญาแบ็กเอนด์ เช่น `DriverCfg`, `PollMode` และ `SetupTier`. `hio::time` มี `sleep`, `timeout` และ `interval`; `hio::topo` มีการตรวจโทโพโลยี, รายการคอร์ที่ใช้งานได้ และการผูกคอร์.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::idle`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` และ `hio::tty` เปิดเผยประเภทของ crate ที่สอดคล้องตามฟีเจอร์ที่กำหนด `hio::rt` จัดให้ `Runtime`, `CoreCtx`, `run_each` และ alias แพลตฟอร์มแบบ static โดยตัวโมดูลย่อย `tuning` เปิดเผยการปรับแต่งกลุ่มตารางเวลา การพรีเอ็มป์ท และสถานะคอร์ ส่วน `hio::r#trait` จัดให้สัญญาแบ็กเอนด์เช่น `DriverCfg`, `PollMode` และ `SetupTier` `hio::time` จัดให้ `sleep`, `timeout` และ `interval` ส่วน `hio::topo` จัดให้การสำรวจโทโพโลยี รายการคอร์ที่พร้อมใช้งาน และการล็อกคอร์ `hio::tcp` จัดให้เพิ่มเติม `listen`, `listen_reused`, `connect` และ `connect_host` ส่วน `hio::idle` ภายใต้ฟีเจอร์ `idle-poll` จัดให้ `IdleTcpSet`, `IdleEvent`, `IdleKey`, `idle_set`, `idle_set_with` และ `idle_set_on` ส่วน `hio::dns` ภายใต้ฟีเจอร์ `tcp` รีส่งออก `connect_happy` และ `connect_happy_with` ส่วน `hio::tls` รีส่งออก `TlsSplit`, `TlsReadHalf`, `TlsWriteHalf` และ `ktls_compiled`
 
 ## Feature gate
 
@@ -110,20 +110,21 @@ async fn main() -> io::Result<()> {
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
 | `net`      | แบ็กเอนด์ `net`                | base ของ socket ใน `hio::net`                        |
 | `tcp`      | `net`                           | TCP stream และ listener ของ `hio::tcp`               |
+| `idle-poll`| `tcp`, `hio_idle`               | การฟัง TCP ออกจากกันแบบบัตช์ความหนาแน่นสูงใน `hio::idle` (ไม่มีโอเวอร์เฮดบนเส้นทางร้อนปกติ) |
 | `udp`      | `net`                           | datagram และการส่ง/รับเป็น batch ของ `hio::udp`     |
 | `uds`      | `net`                           | Unix domain socket ของ `hio::uds`                    |
 | `dns`      | `net`, `udp`, `sync`           | resolver ของ `hio::dns`                              |
 | `fs`       | แบ็กเอนด์ `fs`                 | async file ของ `hio::fs`                             |
-| `tls`      | `hio_tls/ktls`                  | TLS stream ของ `hio::tls`                            |
+| `tls`      | `hio_tls/ktls`, `hio_linux/ktls`, `hio_req?/tls` | สตรีม TLS ใน `hio::tls`                                    |
 | `req`      | `tcp`, `dns`, `tls`, `fs`      | HTTP client ของ `hio::req`                           |
 | `req-json`  | `req`                           | JSON request body                                     |
-| `signal`   | `hio_signal`                    | signal stream ของ `hio::signal`                      |
+| `signal`   | `hio_signal`, เบ็กเอนด์ `signal`     | สตรีมสัญญาณใน `hio::signal`                                 |
 | `shm`      | `chan`                          | shared memory ของ `hio::shm`                         |
 | `watch`    | แบ็กเอนด์ `watch`              | การ watch directory และ mount ของ `hio::watch`       |
 | `proc`     | แบ็กเอนด์ `proc`               | subprocess ของ `hio::proc`                            |
 | `tty`      | แบ็กเอนด์ `tty`                | terminal info ของ `hio::tty`                          |
 | `ext`       | extension ของ `fs`, `net`       | file และ socket options ขยาย                          |
-| `pass`      | `uds`                           | Unix domain file descriptor passing                   |
+| `pass`     | `uds`                           | การส่งผ่านดีสคริปเตอร์ Unix Domain                                    |
 | `bare`     | `hio_bare`                      | แบ็กเอนด์ bare-metal                                  |
 | `full`      | ทั้งหมด                          | ประกอบเต็มรูปแบบ                                     |
 

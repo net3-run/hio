@@ -23,7 +23,7 @@ ${ ./bench.md }
 
 ## Feature Gates
 
-| Feature | Status | Role                                                                                                              |
+| ဂုဏ်သတ္တိ     | အခြေအနေ   | လုပ်ဆောင်ချက်                                                                                                              |
 | -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
 | Default build | Empty feature | Channel များ၊blocking နှင့် async endpoint များ၊select၊wait group များ၊one-shot channel နှင့် close broadcast                                                          |
 | `rt`     | Non-default | [hio_exec](https://docs.rs/hio_exec) ကို ထည့်သွင်းသည်။Async endpoint အတွက် `send_timeout`၊`recv_timeout` တို့နှင့် `select_timeout_async`၊`recv_timeout_async`၊`bind_ui_wake`၊`register_reclaim`၊`TrimSpare` နှင့် UI wake gate တို့ကို ပိုမို ထည့်သွင်းသည် |
@@ -48,7 +48,7 @@ Async endpoint များသည် `rt` ကို မမူတည်ပါ: `s
 - `src/flavor.rs`: `Flavor`၊`FlavorMp`၊`FlavorMc`၊`FlavorSelect`၊`Single`၊`Multi` static kind definition များ။
 - `src/shared.rs`: `ChanShared` kernel၊128-byte cache line ဖြင့် queue နှင့် cold reference count ကို isolate လုပ်ထားသည်။
 - `src/wait/`: wait registry `WaitReg`, blocking node `BlockNode`, future တွင် fixed လုပ်နိုင်သည့် async node `WaitNode` နှင့် inline `SingleWait`။
-- `src/wait_multi.rs`: multi-waiter registry `MultiWait`။
+- `src/wait_multi.rs`：စောင့်ကြပ်သူများ registry `MultiWait`။
 - `src/select/`: `Select`၊ `SelectMode`၊ `SelectToken` နှင့် `SelectRx`၊ async entry နှင့် slot implementation ပါဝင်သည်။
 - `src/typed.rs` တွင် `Select` ၏ တစ်သားတည်း type shell ဖြစ်သော `TypedSelect` နှင့် `TypedToken` များရှိပြီး၊ type parameter များဖြင့် compile-time တွင် receiver ကို အတိအကျသတ်မှတ်သည်။
 - `src/sel_state.rs`: `Select` နှင့် `Multiplex` ၏ shared lock-free arrival bitmap နှင့် wait state။
@@ -60,10 +60,10 @@ Async endpoint များသည် `rt` ကို မမူတည်ပါ: `s
 - `src/rt.rs`: `rt` feature အောက် private module၊ `TrimSpare` နှင့် idle block reclaim hook ပေးသည်၊ crate root မှ `TrimSpare` ဟောင်းသီးသန့် export ပြီး။
 - `src/ui_wake.rs`: `rt` feature အောက်ရှိ single-edge UI wake gate `ChanUiGate`၊[hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs) ၏ `SleepGate` ကို reuse လုပ်သည်။
 - `examples/basic.rs`: blocking select နှင့် blocking-to-async ၏ complete demo။
-- `examples/typed_select.rs`: homogeneous channel `TypedSelect` ၏ blocking select demo။
+- `examples/typed_select.rs`：တူညီသောအမျိုးစား channel `TypedSelect` ၏ block select သရုပ်ပြ။
 - `examples/mem_audit.rs`: idle channel များ၏ resident memory ကို count လုပ်ပြီး၊construction ဖြစ်ပြီးနောက်၊single send ဖြစ်ပြီးနောက်၊drain ဖြစ်ပြီးနောက်ဟူ၍ allocation event ၃ မျိုးကို report လုပ်သည်။
 
-## Usage and Interface
+## အသုံးပြုပုံနှင့် interface
 
 အောက်ပါ complete example သည် `examples/basic.rs` နှင့် ကိုက်ညီသည်:
 
@@ -144,8 +144,8 @@ Demo output သည် line ၂ တန်း ထုတ်သည်: `blocking sel
 - `bounded_async(cap)`: bounded ring၊async sender နှင့် async receiver။
 - `bounded_block_async(cap)`: bounded ring၊blocking sender နှင့် async receiver။
 - `bounded_async_block(cap)`: bounded ring၊async sender နှင့် blocking receiver။
-- `one_block()`၊`one_async()`: capacity 1 handoff queue။
-- `unbounded_block()`၊`unbounded_async()`: unbounded segmented queue။
+- `one_block()`、`one_async()`：စွမ်းအင် ၁ လွှဲအပ် queue။
+- `unbounded_block()`、`unbounded_async()`：အကန့်အသတ်မရှိ segmented queue။
 - `unbounded_block_fifo()`၊`unbounded_async_fifo()`: unbounded segmented queue ၏ global FIFO variant (`SegFifo`)၊ticket number ဖြင့် producer အားလုံး နှင့် thread handle move ဖြစ်ပြီးနောက် reception order ကို အာမခံသည်။Producer များစုံအတွက် ticket line တစ်ခုတည်းကို share လုပ်ရသည့် ကုန်စရိတ်ဖြင့်။`mpmc` နှင့် `mpsc` နှစ်ခုစလုံးတွင် ရရှိနိုင်သည်။
 - `bounded_local_async(cap)`၊`one_local_async()`၊`unbounded_local_async()`: `spsc` နှင့် `mpsc` ၏ same-thread channel များ၊`LocalTx` နှင့် `LocalRx` ကို return လုပ်သည်။
 - `mpsc` နှင့် `mpmc` တွင် `null_block()`၊`null_async()` တို့လည်း ရှိသည်: close broadcast channel များ၊`CloseHandle` နှင့် receiver ကို return လုပ်သည်။
@@ -173,7 +173,7 @@ Default `Seg` နှစ်ခုလုံးတွင် ၁၆ lane မျာ�
 
 `AsyncStream`၊`AsyncSink` များသည် cross-poll future state ကို store လုပ်ပြီး၊select loop တွင် send/recv polling ကို ပြန်ပြန်လုပ်ရန် အသုံးပြုသည်။
 
-### Same-thread Channels
+### thread တူ channel
 
 နှစ်ဖက်လုံးကို same thread တွင် သုံးလျှင် wakeup protocol ၏ fence များသည် ကုန်စရိတ်သာ ဖြစ်သည်။`spsc::bounded_local_async`၊`mpsc::bounded_local_async` စသော constructor များသည် `LocalTx`၊`LocalRx` ကို return လုပ်ပြီး၊၎င်းတို့၏ `PhantomData<Rc<()>>` သည် endpoint များ နှင့် `send`၊`recv` များမှ ထွက်လာသော future များအားလုံးကို `!Send` ဖြစ်စေကာ，compiler သည် cross-thread move ကို reject လုပ်ပြီး，kernel သည် `sc_fence`၊`light_barrier` နှင့် parked-edge fence များကို skip လုပ်သည်။
 
@@ -243,7 +243,7 @@ assert_eq!(sum, 3);
 
 `Multiplex::new()` ဖြင့် homogeneous multi-stream multiplexer ကို ဖန်တီးပြီး，`bounded_tx`،`bounded_tx_with_weight` များသည် sender များကို attach လုပ်ကာ `MTx` ကို return လုပ်သည်။Blocking drain တွင် `try_recv`،`recv`،`recv_timeout` သုံးပြီး،async drain တွင် `recv_async`，`recv_with_timer` သုံးကာ،`recv_timeout_async` သည် `rt` တွင် timer wheel ကို reuse လုပ်သည်။Channel ငှက်လက်တွင် round တစ်ခုလျှင် weight ၏ message များကို drain လုပ်ပြီး，`DEFAULT_WEIGHT` သည် 128 ဖြစ်သည်။
 
-### One-shot Channels
+### တစ်ကြိမ်တည်း channel
 
 `oneshot::channel()` သည် `(OneshotTx, OneshotRx)` ကို return လုပ်သည်။Sender ၏ `send(self, val)` သည် တစ်ကြိမ်သာ call လုပ်နိုင်ပြီး،receiver သည် `try_recv`،`recv`，`recv_timeout` ဖြင့် ဖတ်သည်။
 
@@ -271,7 +271,7 @@ cargo run -p hio_chan --example mem_audit
 
 Inline portion များကို `size_of` ဖြင့် ခွဲထုတ် print လုပ်သည်။Bounded ring နှင့် message block များသည် heap portion အဓိကဖြစ်ပြီး၊handle များနှင့် shard lane array များသည် inline portion အဓိကဖြစ်သည်။
 
-### Unified Operations and Errors
+### ယှုပ်ချိုး operations နှင့် errors
 
 `BlockTx`၊`BlockRx`၊`AsyncTxOp`၊`AsyncRxOp` များသည် generic code ကို endpoint အမျိုးအစား တစ်မျိုးအတွက် unified handle လုပ်နိုင်စေသည်။
 

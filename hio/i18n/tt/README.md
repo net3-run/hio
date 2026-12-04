@@ -95,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### Модульләрне кабат эңертеү
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` һәм `hio::tty` үзенчәлекләре буенча тиешле crate типлларын ача. `hio::rt` `Runtime`, `CoreCtx`, `run_each` һәм статик платформа псевдонимнарын тәкъдим итә, аның `tuning` ярдәмче модуле планлаштыру төркемнәрен, preemption һәм ядрә хәлен көйләүне ача; `hio::r#trait` `DriverCfg`, `PollMode` һәм `SetupTier` кебек бэкенд килешүләрен тәкъдим итә. `hio::time` `sleep`, `timeout` һәм `interval` тәкъдим итә; `hio::topo` топологияне тикшерүне, мөмкин булган ядрәләр исемлеген һәм ядрәгә бәйләүне тәкъдим итә.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::idle`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` һәм `hio::tty` — тиешле crate-ларның типларын функцияләр буенча ачыклый. `hio::rt` `Runtime`, `CoreCtx`, `run_each` һәм статик платформ алиасларын тәкъдим итә; аның `tuning` түбән модуле графиклау төркемнәре, преемция һәм чәк халәтен көйләүне ачыклый; `hio::r#trait` `DriverCfg`, `PollMode` һәм `SetupTier` кебек backend килешүләрен тәкъдим итә. `hio::time` `sleep`, `timeout` һәм `interval` тәкъдим итә; `hio::topo` топологика ачыклау, мөмкин булган чәкләр исемлеге һәм чәккә бәйләүне тәкъдим итә. `hio::tcp` өстәмә рәвештә `listen`, `listen_reused`, `connect` һәм `connect_host` тәкъдим итә; `hio::idle` `idle-poll` функциясендә `IdleTcpSet`, `IdleEvent`, `IdleKey`, `idle_set`, `idle_set_with` һәм `idle_set_on` тәкъдим итә; `hio::dns` `tcp` функциясендә `connect_happy` һәм `connect_happy_with` яңадан экспортлый; `hio::tls` `TlsSplit`, `TlsReadHalf`, `TlsWriteHalf` һәм `ktls_compiled` яңадан экспортлый.
 
 ## Үзенчәлек капкасы
 
@@ -110,14 +110,15 @@ async fn main() -> io::Result<()> {
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
 | `net`      | бэкенд `net`                    | `hio::net` socket нигезе                              |
 | `tcp`      | `net`                           | `hio::tcp` TCP агымнары һәм тыңлау                  |
+| `idle-poll`| `tcp`, `hio_idle`               | `hio::idle` югары тыгызлык буш TCP пакет ишетү (нормаль кайнар юлда нуль чыгымнар) |
 | `udp`      | `net`                           | `hio::udp` датаграммалар һәм партияле җибәрү/алучы  |
 | `uds`      | `net`                           | `hio::uds` Unix өлкә socketлары                      |
 | `dns`      | `net`, `udp`, `sync`           | `hio::dns` резолвер                                  |
 | `fs`       | бэкенд `fs`                     | `hio::fs` асинхрон файллар                           |
-| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS агымнары                               |
+| `tls`      | `hio_tls/ktls`, `hio_linux/ktls`, `hio_req?/tls` | `hio::tls` TLS агымы                              |
 | `req`      | `tcp`, `dns`, `tls`, `fs`      | `hio::req` HTTP клиент                                |
 | `req-json` | `req`                           | JSON сорав теле                                       |
-| `signal`   | `hio_signal`                    | `hio::signal` сигнал агымнары                         |
+| `signal`   | `hio_signal`, backend `signal`  | `hio::signal` сигнал агымы                         |
 | `shm`      | `chan`                          | `hio::shm` уртак хәтер                                |
 | `watch`    | бэкенд `watch`                  | `hio::watch` директорияләр һәм монтаж тыңлавы        |
 | `proc`     | бэкенд `proc`                   | `hio::proc` алмашы процесслар                         |

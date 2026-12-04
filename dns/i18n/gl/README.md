@@ -215,7 +215,7 @@ O reloxo de `Resolver<D, C = SystemClock>` é substituíbel. `Resolver::new` emp
 
 ## Interface de configuración
 
-`DnsCfg` garda a lista de servidores de nomes, a táboa de hóspedes, o tempo de espera por consulta e o número de rodadas de reintento. O tempo de espera predeterminado é 250 milisegundos, con dúas rodadas de reintento. `with_host_map` acepta calquera valor convertible a `AddrList`; tanto o resultado de `HashMap<String, Vec<IpAddr>>` coma o de `parse_host_file` pódense pasar directamente.
+`DnsCfg` garda a lista de servidores de nomes, a táboa de hosts, o tempo de espera por intento e o número de roldas de reintentos. O tempo de espera por defecto é de 2 segundos, con dúas roldas de reintentos. `with_host_map` acepta calquera valor que se poida converter en `AddrList`; tanto `HashMap<String, Vec<IpAddr>>` coma o resultado de `parse_host_file` pódense pasar directamente.
 
 `parse_resolv_conf` e `parse_host_file` son funcións de análise de texto simple que non acceden ao sistema de ficheiros. `load_system_cfg` le os ficheiros da plataforma e carga os datos na configuración; se os ficheiros non existen, conserva o servidor de bucle local e a táboa de hosts baleira。
 
@@ -227,7 +227,7 @@ O reloxo de `Resolver<D, C = SystemClock>` é substituíbel. `Resolver::new` emp
 
 `interleave_addr_li` xera a lista de enderezos de destino alternando IPv6 e IPv4。
 
-`race_resolve` resolve en paralelo as dúas familias de enderezos. Cando `A` chega primeiro, `AAAA` obtén 50 milisegundos de tempo de persecución; cando `AAAA` chega primeiro, `A` continúa a executar, preservando a lista de volta atrás IPv4.
+`race_resolve` resolve en paralelo as dúas familias de enderezos. Cando `A` chega primeiro, `AAAA` recibe 50 milisegundos para acadar; cando `AAAA` chega primeiro, `A` segue en execución e consérvase a lista de reserva IPv4. Ao activar a característica `tcp` tamén se fornece `race_resolve_auto`, que recorre automaticamente ás consultas TCP cando a resposta UDP se trunca.
 
 `race_connect` inicia intentos de conexión un a un co intervalo indicado; ao devolver o primeiro resultado con éxito, cancela as demais tarefas。
 

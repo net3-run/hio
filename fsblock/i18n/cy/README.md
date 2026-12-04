@@ -7,7 +7,7 @@ Ni all y dyluniad paratoi gyrru ffeiliau arferol yn uniongyrchol, felly mae pob 
 ## Nodweddion Canol
 
 - Pool disg cychwyn anfad: nid yw `FsPool` yn creu'r unig gwreiddyn gwaith hyd nes yr weithrediad ffeil cyntaf; ni all gylchoedd rhwydweithiau pur ddefnyddio gwreiddynnau disg a hofran; gall `start_with_hook` ofyn am gell gweithrediad neu gysylltu craidd wrth i'r gwreiddyn gwaith gychwyn.
-- Hwch draenio: mae `FsPool` yn gweithredu `hio_posix::aux::AuxDrain` a `hio_trait::AuxDrain` ar yr un pryd; gall y dyluniad paratoi drafnewid eitemau cwblhau cyn gweddu gan ddefnyddio unrhyw gytundeb.
+- Bwysgl gwrw: mae `FsPool` yn gweithredu `hio_trait::AuxDrain` (a ail-allanforir gan `hio_posix::aux`), ac mae cylch paratoi'n gwrw erthyglau wedi'u cwblhau cyn sleo.
 - Slotiau cylch un linyn cwcio: mae'r craidd a'r gwreiddyn gwaith yn trosglwyddo tasgau trwy ddau gylch un cynhyrchydd/un defnyddiwr wedi'u alinio i 128 B; mae `FsOp`, `SubJob` a `DoneJob` i gyd wedi'u cyfyngu i un linyn cwcio.
 - Llawdal diogel canslo: mae `BlockFile` yn rhannu'r disgrifiwr trwy `Rc<OwnedFd>`; pan gaiff y dyfodol ei wrthdroi, mae gweithrediadau sy'n mynd yn dal yn pinnio'r disgrifiwr, a dim ond y berchennoydd olaf sy'n cau'n ddarben.
 - Rhennau sy'n aros ar y craidd sy'n eu beredu: mae rhennau wedi'u diddymoli'n cael eu haildeilio a'u rhyddhau gan gwrthgrym [hio_slab](https://docs.rs/hio_slab) wrth gwblhau neu ganslo; mae llwythau a chadwadau yn parhau yn y slot nesaf, ac yn dymro'r craidd a'u creu bob amser.
@@ -19,7 +19,7 @@ Ni all y dyluniad paratoi gyrru ffeiliau arferol yn uniongyrchol, felly mae pob 
 
 | Enw nodwedd     | Agor gyda | Gallu newydd                                                       |
 | ---------- | -------- | -------------------------------------------------------------- |
-| Nodwedd wag rhagosodiadol | Dim       | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost` |
+| Rhinoderen wag wrth le | Dim | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost`, `run_fd_blocking`, `detached_worker_cnt` |
 
 Nid yw targedau na-Unix yn cyfieithu unrhyw fodiwl; mae'r crate yn dal i adeiladu'n gyson, gan ganiatáu gwireddio trawsblan y goruchrif gyfan.
 
@@ -28,7 +28,7 @@ Nid yw targedau na-Unix yn cyfieithu unrhyw fodiwl; mae'r crate yn dal i adeilad
 - `src/lib.rs`: Trefnu'r modiwlaidd a chonc platfform.
 - `src/pool.rs`: Pool disg cychwyn anfad, dau gylch SPSC, cyflwyno, canslo, adfer a gwreiddyn gwaith.
 - `src/file.rs`: Llawdal `BlockFile` sy'n rhannu disgrifiwr trwy ganslo rhwng gwreiddynnau.
-- `src/op.rs`: `FsBlockHost`, gweithrediadau `FsDriver`/`FsExtDriver` cyffredinol, a'r macros `fs_driver_impl!` / `fs_ext_driver_impl!` ar gyfer trosglwyddo ôl-ennilltynnau.
+- `src/op/`: gweithrediadau rhwngyffredinol `FsDriver`/`FsExtDriver` ar gyfer `FsBlockHost`, `file.rs` / `dir.rs`, yn ogystal â `impl_fsblock_file!`, `fs_driver_impl!` a `fs_ext_driver_impl!` mewn `macros.rs`.
 
 ## Defnydd a Rhyngwyneb
 
@@ -65,4 +65,4 @@ fn main() -> IoResult<()> {
 
 ### Gweithrediadau Cyrrwr
 
-`FsBlockHost` yn adeileddu'r cylch ôl-ennilltyn a'r pool disg; mae ffwythiannau cyffredinol `hio_fsblock::op` fel `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` yn cyflwyno ceisiadau i'r pool, a dychwelyd gweithrediadau `FsDriver`/`FsExtDriver` cyflawn.
+Mae `FsBlockHost` yn cyffredinnoli'r cylch cefnwed a'r poel disg; mae ffwythiannau rhwngyffredinol fel `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` mewn `hio_fsblock::op` yn cyflwyno caisiau i'r poel ac yn ad-dychwelyd gweithreddiant cyflawn o `FsDriver`/`FsExtDriver`. Mae `run_fd_blocking` yn caniatáu i gloci unwaith fynd i mewn i dhread gweithio wrth gadw `Rc<OwnedFd>`, ac mae `file_target` yn dilysu perchedigaeth yr llawesyn cyn derbyn y disgrifeydd.

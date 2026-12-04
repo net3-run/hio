@@ -39,7 +39,7 @@ Mae'r enghraifft llawn gweithredu a ganlynol yn cyfateb i `examples/dns_resolve.
 //! yn anfon a derbyn datgymrydion go iawn trwy rhwydwaith modelaidd, ac mae'r gweithredydd yn symud yr gloc modelaidd ymlaen. Felly mae trefn
 //! y cyfeiriadau a argraffir yn gyson ar unrhyw blatfform.
 //!
-//! Pan fo `--features tcp` wedi'i agor, mae'r enghraifft hefyd yn datrys
+//! Ar ôl galluogi `--features tcp`, mae'r enghraifft hefyd yn datrys trwy [`hio_dns::connect_happy`]
 //! a chysylltu trwy [`hio_dns::connect_happy`]: mae'n ddefnyddio TCP i ailgael ymatebion UDP a ganfod, yna yn gweithredu'r un rasio cysylltu.
 
 use std::{
@@ -215,7 +215,7 @@ Mae `QType` yn cynrychioli `A`, `AAAA` neu `TXT`. Mae `encode_query` yn ysgrifen
 
 ## Ryngwynebau Gosodiad
 
-Mae `DnsCfg` yn cadw rhestr o weinwyr enwog, tabl hostiau, amser terfyn unigol a nifer o gylchoedd ailgael. Amser terfyn diofyn 250 milieil, dau gilch ailgael. Mae `with_host_map` yn derbyn unrhyw werth sy'n troi i `AddrList`, ac mae canlyniadau `HashMap<String, Vec<IpAddr>>` a `parse_host_file` yn cael eu pasio'n uniongyrchol.
+`DnsCfg` yn cadw rhestr gweinyddion enwau, tabl hosts, amser cau unigol a nifer y cylchoedd ailbrawf. Amser cau rhagosodol 2 eiliad, dau gylch ailbrawf. Mae `with_host_map` yn derbyn unrhyw werth y gellir ei drawsnewid i `AddrList`; gellir pasio canlyniau `HashMap<String, Vec<IpAddr>>` a `parse_host_file` yn uniongyrchol.
 
 `parse_resolv_conf` a `parse_host_file` yw ffwythiannau dad-ddeallu testun pur, dim mynediad at y ffiniau ffeil. `load_system_cfg` yn darllen ffeiliau'r platform ac yn llenwi'r gosodiad; pan na fydd ffeil yn bodoli, cadw'r gweinydd cydlo a'r tabl prif gyfeiriadau gwag.
 
@@ -227,7 +227,7 @@ Mae `DnsCache<C = SystemClock>` yn cadw rhestrau cyfeiriadau gyda `QueryKey` fel
 
 `interleave_addr_li` yn cynhyrchu rhestr cyfeiriadau targed yn gwrthgwrth rhwng IPv6 a IPv4.
 
-Mae `race_resolve` yn datrys dau groes o gyfeiriadau yn gyfoelyd. Pan fo `A` yn cyrraedd yn gyntaf, mae `AAAA` yn cael 50 milieil o amser cyrraedd; pan fo `AAAA` yn cyrraedd yn gyntaf, mae `A` yn parhau, yn cadw rhestr ddychwelyd IPv4.
+`race_resolve` yn datrys dau deulu o gyfeiriadau yn gyfochrog. Pan fydd `A` yn cyrraedd yn gyntaf, caiff `AAAA` amser olrhain o 50 milieiliad; pan fydd `AAAA` yn cyrraedd yn gyntaf, mae `A` yn parhau i weithio, gan gadw rhestr gorwedd IPv4. Ar ôl galluogi nodwedd `tcp`, darperir `race_resolve_auto` hefyd, sy'n gorwedd yn awtomatig at ymholiadau TCP pryd y caiff UDP ei drin.
 
 `race_connect` yn dechrau ceisiadau cysylltu un wrth un ar y pellter a roddir, pan ddychwela'r canlyniad llwyddiannus cyntaf, canslio'r gweithiau eraill.
 

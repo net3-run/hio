@@ -2,7 +2,7 @@
 
 គណ្ដងបងបំពូងរបស់ hio: ក្នុងស្នូរជួរ lock-free តែមួយ ផ្តល់ endpoint blocking និង endpoint async ក្នុងពេលតែមួយ។
 
-បងបំពូងកំណត់ flavor static នៅពេលបង្កើត ព្រមទាំង endpoint អាច flip ទិសដៅដោយ zero-copy។ 节点រង់ចាំសម្រាប់ suspend និង wakeup ត្រូវបាន pin នៅ future ឬ stack frame របស់ caller ការ send/recv ធម្មតាមិន alloc heap memory។
+ឆានែលកំណត់ប្រភេទស្តាទិចនៅពេលបង្កើត ចុងអាចប្តូរទិសដោយរាល់ការចម្លងសូន្យ។ អ្នករង់ចាំសម្រាប់បន្ទុះ និងភ្ញេងត្រូវបានកំណត់នៅ future ឬ stack frame នៃអ្នកបណ្តេញ ការផ្ញើ និងទទួលធម្មតាមិនចែកចាយ memory ក្នុង heap ទេ។
 
 ## ការវាយតម្លៃប្រសិទ្ធភាព
 
@@ -10,7 +10,7 @@ ${ ./bench.md }
 
 ## លក្ខណៈសកម្ម
 
-- 节点រង់ចាំ pin នៅ stack: `SingleWait` ត្រូវបាន inline នៅក្នុងស្នូរបងបំពូង `WaitNode` ដើរតួជា field នៃ `RecvFut` និង `SendFut` ផ្ទាល់ suspend async និង suspend blocking ប្រើ state machine តែមួយ ផ្លូវរង់ចាំមិន boxed។
+- អ្នករង់ចាំកំណត់នៅ stack៖ `SingleWait` ត្រូវបាន inline នៅក្នុង kernel នៃឆានែល `WaitNode` ជាវាលផ្ទាល់នៃ `RecvFut` និង `SendFut` បន្ទុះដោយ async និងបន្ទុះដោយ blocking ប្រើរួម state machine តែមួយ ផ្លូវរង់ចាំមិន boxing ទេ។
 - ប្រភេទ static: `spsc` `mpsc` `mpmc` ជ្រើសរើសការបញ្ចេញជួរ កម្រិត producer និង consumer ព្រមទាំង wait registry នៅ compile-time; `Single` និង `Multi` កំណត់ថា handle អាច clone និង share cross-thread បានឬអត់។
 - Endpoint blocking និង async អាច convert គ្នា: ការរៀបចំ 4 ប្រភេទ គ្របដណ្តាល blocking send/recv  async send/recv និង mixed send/recv; `into_async` និង `into_blocking` ផ្លាស់ប្តូរ ownership ក្នុងស្នូរផ្ទាល់ មិន copy ទិន្នន័យ។
 - បងបំពូង one-shot ដោយ atomic read-modify-write តែម្តង: `oneshot` ប្រើ exit flag របស់ sender និង receiver ដើម្បីកំណត់ ownership ក្នុងស្នូរ រាវដែលបានសម្រេចគ្មាន atomic op នៅ phía receiver; `OneshotPool` ប្រើវិញ k្នុងស្នូរ ដើម្បីជៀសវាងការ alloc ដោយស្ទួន។
@@ -48,7 +48,7 @@ Endpoint async មិនអាស្រ័យលើ `rt`: `send` `recv` បង�
 - `src/flavor.rs`: កំណត់ `Flavor` `FlavorMp` `FlavorMc` `FlavorSelect` `Single` `Multi` static flavor។
 - `src/shared.rs`: ក្នុងស្នូរ `ChanShared` ប្រើ 128-byte cache line ដាច់ queue និង cold ref count។
 - `src/wait/`: តារាងកត់ពេឈរ `WaitReg` ឆ្នេររាំងស្ទះ `BlockNode` ឆ្នេរ async ដែលអាចរក្សានៅពេលអនាគត `WaitNode` ជាមួយ `SingleWait` inline។
-- `src/wait_multi.rs`: multi-waiter registry `MultiWait`។
+- `src/wait_multi.rs`៖ registry សម្រាប់អ្នករង់ចាំច្រើន `MultiWait`។
 - `src/select/`: `Select` `SelectMode` `SelectToken` ជាមួយ `SelectRx` រួមមានចំណុចចូល async ជាមួយការប្រើប្រាស់រន្ធ។
 - `src/typed.rs`៖ ស្បត្តិប្រភេទដូចគ្នា `TypedSelect` និង `TypedToken` របស់ `Select` ប្រើប៉ារ៉ាម៉ែត្រប្រភេទកក់ចុងទទួលនៅពេលបង្រួម។
 - `src/sel_state.rs`: lock-free arrival bitmap និង wait state ដែល `Select` និង `Multiplex` ប្រើរួម។
@@ -106,7 +106,7 @@ fn main() {
   prod_b.join().expect("join b");
   println!("blocking select received: {msg_li:?}");
 
-  // 2. Blocking producer → 异步 hio_exec receiver ជាមួយ 4KB timer wheel timeout។
+  // 2. អ្នកផលិត blocking -> អ្នកទទួល hio_exec async ប្រើ timeout រ៉ាវណាពេលវេលា 4KB។
   #[cfg(feature = "rt")]
   {
     use hio_mock::MockPlatform;
@@ -145,7 +145,7 @@ fn main() {
 - `bounded_block_async(cap)`: bounded ring blocking sender និង async receiver។
 - `bounded_async_block(cap)`: bounded ring async sender និង blocking receiver។
 - `one_block()` `one_async()`: handoff queue ដែល capacity 1។
-- `unbounded_block()` `unbounded_async()`: unbounded segmented queue។
+- `unbounded_block()` និង `unbounded_async()`៖ បញ្ជីចែកដាសគ្មានដែនកំណត់។
 - `unbounded_block_fifo()` `unbounded_async_fifo()`: global FIFO variant នៃ unbounded segmented queue (`SegFifo`) តាម ticket number ធានាទម្លាប់ទទួល ទាំង cross ទាំង producer និង handle ដែល move cross-thread តម្លៃជា ពេល multi-producer share មួយ ticket line។ `mpmc` និង `mpsc` ទាំងពីរ provide។
 - `bounded_local_async(cap)` `one_local_async()` `unbounded_local_async()`: same-thread បងបំពូងសម្រាប់ `spsc` និង `mpsc` ត្រឡប់ `LocalTx` និង `LocalRx`។
 - `mpsc` និង `mpmc` មិនពិបាក `null_block()` `null_async()`: close broadcast បងបំពូង ត្រឡប់ `CloseHandle` និង receiver។

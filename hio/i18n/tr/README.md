@@ -95,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### Modül Yeniden Dışa Aktarma
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` ve `hio::tty`, özelliklere bağlı olarak ilgili crate'lerin türlerini sunar. `hio::rt`; `Runtime`, `CoreCtx`, `run_each` ve statik platform takma adlarını sağlar, `tuning` alt modülü ise zamanlama grupları, kesintiye uğratma ve çekirdek durumu için ayar öğeleri sunar; `hio::r#trait`, `DriverCfg`, `PollMode` ve `SetupTier` gibi arka uç sözleşmelerini sağlar. `hio::time`, `sleep`, `timeout` ve `interval` sağlar; `hio::topo` ise topoloji algılama, kullanılabilir çekirdek listesi ve çekirdeğe sabitleme sağlar.
+`hio::buf`、`hio::slab`、`hio::sync`、`hio::mesh`、`hio::chan`、`hio::signal`、`hio::net`、`hio::tcp`、`hio::idle`、`hio::udp`、`hio::uds`、`hio::fs`、`hio::dns`、`hio::tls`、`hio::req`、`hio::time`、`hio::topo`、`hio::watch`、`hio::shm`、`hio::proc` ve `hio::tty`, özellik bazında ilgili crate türlerini maruz bırakır. `hio::rt`, `Runtime`, `CoreCtx`, `run_each` ve statik platform takma adlarını sağlar; `tuning` alt modülü zamanlama grupları, önleme ve çekirdek durumu ayarlamalarını maruz bırakır. `hio::r#trait`, `DriverCfg`, `PollMode` ve `SetupTier` gibi arka uç sözleşmelerini sağlar. `hio::time`, `sleep`, `timeout` ve `interval` sağlar; `hio::topo`, topoloji algılama, kullanılabilir çekirdek listesi ve çekirdek bağlama sağlar. `hio::tcp` ek olarak `listen`, `listen_reused`, `connect` ve `connect_host` sağlar; `hio::idle`, `idle-poll` özelliğinde `IdleTcpSet`, `IdleEvent`, `IdleKey`, `idle_set`, `idle_set_with` ve `idle_set_on` sağlar; `hio::dns`, `tcp` özelliğinde `connect_happy` ve `connect_happy_with` yeniden dışa aktarır; `hio::tls`, `TlsSplit`, `TlsReadHalf`, `TlsWriteHalf` ve `ktls_compiled` yeniden dışa aktarır.
 
 ## Özellik Kapıları
 
@@ -110,14 +110,15 @@ async fn main() -> io::Result<()> {
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                               |
 | `net`      | Arka uç `net`                   | `hio::net` soket altyapısı                           |
 | `tcp`      | `net`                           | `hio::tcp` TCP akışı ve dinleme                      |
+| `idle-poll`| `tcp`、`hio_idle`               | `hio::idle` yüksek yoğunluklu boşta TCP toplu dinleme (sıfır normal sıcak yol ek maliyeti) |
 | `udp`      | `net`                           | `hio::udp` veriagram ve toplu gönderim/alma          |
 | `uds`      | `net`                           | `hio::uds` Unix alan soketi                          |
 | `dns`      | `net`, `udp`, `sync`            | `hio::dns` çözümleyici                               |
 | `fs`       | Arka uç `fs`                    | `hio::fs` eşzamanlı olmayan dosya                    |
-| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS akışı                                 |
+| `tls`      | `hio_tls/ktls`、`hio_linux/ktls`、`hio_req?/tls` | `hio::tls` TLS akışı                                    |
 | `req`      | `tcp`, `dns`, `tls`, `fs`       | `hio::req` HTTP istemcisi                            |
 | `req-json` | `req`                           | JSON istek gövdesi                                   |
-| `signal`   | `hio_signal`                    | `hio::signal` sinyal akışı                           |
+| `signal`   | `hio_signal`、arka uç `signal`     | `hio::signal` sinyal akışı                                 |
 | `shm`      | `chan`                          | `hio::shm` ortak bellek                              |
 | `watch`    | Arka uç `watch`                 | `hio::watch` dizin ve bağlama dinleme                |
 | `proc`     | Arka uç `proc`                  | `hio::proc` alt süreç                                |

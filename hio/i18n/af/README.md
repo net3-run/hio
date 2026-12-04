@@ -95,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### Moduleherpoort
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` en `hio::tty` stel die tipes van die ooreenstemmende crate volgens kenmerk bloot. `hio::rt` bied `Runtime`, `CoreCtx`, `run_each` en statiese platform-aliase; sy `tuning`-submodule stel skeduleringsgroep-, preëmpsie- en kernstatus-afstemming bloot; `hio::r#trait` bied backend-kontrakte soos `DriverCfg`, `PollMode` en `SetupTier`. `hio::time` bied `sleep`, `timeout` en `interval`; `hio::topo` bied topologie-verkenning, 'n lys van beskikbare kerne en kernbinding.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::idle`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` en `hio::tty` stel die ooreenstemkende crate-tipes bloot volgens funksies. `hio::rt` bied `Runtime`, `CoreCtx`, `run_each` en statiese platformalias's; sy `tuning`-submodule stel afstemming van skeduleringsgroepe, voorregvermoë en kernstatus bloot; `hio::r#trait` bied agterkantkontrakte soos `DriverCfg`, `PollMode` en `SetupTier`. `hio::time` bied `sleep`, `timeout` en `interval`; `hio::topo` bied topologiesondagting, 'n lys van beskikbare kerns en kerkoppeling. `hio::tcp` bied addisioneel `listen`, `listen_reused`, `connect` en `connect_host`; `hio::idle` bied onder die `idle-poll`-funksie `IdleTcpSet`, `IdleEvent`, `IdleKey`, `idle_set`, `idle_set_with` en `idle_set_on`; `hio::dns` her-eksporteer onder die `tcp`-funksie `connect_happy` en `connect_happy_with`; `hio::tls` her-eksporteer `TlsSplit`, `TlsReadHalf`, `TlsWriteHalf` en `ktls_compiled`.
 
 ## Eenskaphekkering
 
@@ -110,14 +110,15 @@ async fn main() -> io::Result<()> {
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
 | `net`      | Agterblad `net`                      | `hio::net` sokkelbasis                                |
 | `tcp`      | `net`                           | `hio::tcp` TCP-strome en luister                              |
+| `idle-poll`| `tcp`, `hio_idle`               | `hio::idle` hoëdigtheid-vrye TCP-batch-luister (nul normale hot-pad-oorhead) |
 | `udp`      | `net`                           | `hio::udp` datagramme en batch-vystuur/ontvang                          |
 | `uds`      | `net`                           | `hio::uds` Unix-domein-sokkels                             |
 | `dns`      | `net`, `udp`, `sync`            | `hio::dns` ontleder                                    |
 | `fs`       | Agterblad `fs`                       | `hio::fs` asinkrone lêers                                   |
-| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS-strome                                    |
+| `tls`      | `hio_tls/ktls`, `hio_linux/ktls`, `hio_req?/tls` | `hio::tls` TLS-stroom                                    |
 | `req`      | `tcp`, `dns`, `tls`, `fs`       | `hio::req` HTTP-kliënt                               |
 | `req-json` | `req`                           | JSON versoe-liggaam                                    |
-| `signal`   | `hio_signal`                    | `hio::signal` signaalstrome                                 |
+| `signal`   | `hio_signal`, agterkant `signal`     | `hio::signal` signaalstroom                                 |
 | `shm`      | `chan`                          | `hio::shm` gedeelde geheue                                  |
 | `watch`    | Agterblad `watch`                    | `hio::watch` gids- en koppel-luister                          |
 | `proc`     | Agterblad `proc`                     | `hio::proc` subprosesse                                   |

@@ -7,7 +7,7 @@ Een ready-loop kan gewone bestanden niet rechtstreeks aansturen, dus alle potent
 ## Kernkenmerken
 
 - Traag gestarte diskpool: `FsPool` creëert de enige werkthread pas bij de eerste bestandsoperatie; een puur netwerkloop gebruikt geen diskthread of ring-geheugen. `start_with_hook` kan bij het starten van de werkthread een execute-class of core-binding aanvragen.
-- Drain-hook: `FsPool` implementeert zowel `hio_posix::aux::AuxDrain` als `hio_trait::AuxDrain`, zodat de ready-loop met een van beide contracten voltooiingen kan drainen vóór het slapgaan.
+- Drainhook: `FsPool` implementeert `hio_trait::AuxDrain` (heruitgevoerd door `hio_posix::aux`); de ready-loop trekt de afgeronde items leeg vóór het inslaapn.
 - Enkele cacheline-ringslots: de core en de werkthread leveren taken over via twee 128 B uitgelijnde single-producer/single-consumer-ringen; `FsOp`, `SubJob` en `DoneJob` zijn allemaal beperkt tot één cacheline.
 - Afbreekveilige handle: `BlockFile` deelt de descriptor via `Rc<OwnedFd>`; lopende operaties fixeren de descriptor nog bij latere afval, en pas de laatste eigenaar sluit werkelijk.
 - Buffer blijft op zijn eigen core: gedemonteerde buffers worden door de [hio_slab](https://docs.rs/hio_slab)-herstelwacht bij voltooiing of afbrekwerk heropgebouwd en vrijgegeven; verwaarloosde belastingen parkeert naast het slot en wordt altijd op de core gedenatureerd die ze heeft gecreëerd.
@@ -19,7 +19,7 @@ Een ready-loop kan gewone bestanden niet rechtstreeks aansturen, dus alle potent
 
 | Featurenaam | Gekoppeld aan | Nieuwe capaciteit                                               |
 | ---------- | -------- | -------------------------------------------------------------- |
-| Standaard leeg feature | Geen | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost` |
+| Standaard leeg trait | Geen       | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost`, `run_fd_blocking`, `detached_worker_cnt` |
 
 Voor niet-Unix-doelen wordt geen enkele module gecompileerd; de crate bouwt nog steeds normaal, wat handig is voor workspace-slicecontrole.
 
@@ -28,7 +28,7 @@ Voor niet-Unix-doelen wordt geen enkele module gecompileerd; de crate bouwt nog 
 - `src/lib.rs`: moduleorganisatie en platformgates.
 - `src/pool.rs`: traag gestarte diskpool, twee SPSC-ringen, submit, cancel, reclaim en werkthread.
 - `src/file.rs`: `BlockFile`-handle met cross-cancel gedeelde descriptor.
-- `src/op.rs`: `FsBlockHost`, generieke `FsDriver`/`FsExtDriver`-operatieimplementaties, en de `fs_driver_impl!` / `fs_ext_driver_impl!`-macros voor back-endforwarding.
+- `src/op/`: de generieke `FsDriver`/`FsExtDriver`-operaties van `FsBlockHost`, `file.rs` / `dir.rs`, en de macros `impl_fsblock_file!`, `fs_driver_impl!` en `fs_ext_driver_impl!` in `macros.rs`.
 
 ## Gebruik en interfaces
 
@@ -65,4 +65,4 @@ fn main() -> IoResult<()> {
 
 ### Driveroperaties
 
-`FsBlockHost` abstraheren de back-endloop en de diskpool; de generieke functies `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` enz. in `hio_fsblock::op` sturen aanvragen naar de pool en leveren volledige `FsDriver`/`FsExtDriver`-implementaties.
+`FsBlockHost` abstraheert de backend-loop en de schijfpool; de generieke functies `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` in `hio_fsblock::op` reiken aanvragen door naar de pool en leveren de volledige `FsDriver`/`FsExtDriver`-implementatie terug. `run_fd_blocking` laat een closure een werkthread binnenkomen terwijl `Rc<OwnedFd>` wordt vastgehouden; `file_target` controleert eerst de eigendomsverhouding van de handle en haalt daarna de descriptor op.

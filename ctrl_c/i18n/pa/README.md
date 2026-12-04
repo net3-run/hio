@@ -13,7 +13,7 @@
 ਚਲਾਉਣ ਦਾ ਕਮਾਂਡ: `cargo run -p hio_ctrl_c --example watch`
 
 ```rust
-////! Ctrl+C ਦਾ ਇੰਤਜ਼ਾਰ ਕਰੋ ਅਤੇ ਨਤੀਜਾ ਰਿਪੋਰਟ ਕਰੋ
+//! Ctrl+C ਦਾ ਇੰਤਜ਼ਾਰ ਕਰੋ ਅਤੇ ਨਤੀਜਾ ਰਿਪੋਰਟ ਕਰੋ
 //!
 //! cargo run -p hio_ctrl_c --example watch
 

@@ -7,7 +7,7 @@ Chan urrainn do lùb-deiseil faidhliche àbhaisteach a stiùradh gu dìreach, ma
 ## Prìomh fheartan
 
 - Puc-diasg tòisichte-mois: chruthaicheas `FsPool` an aon-snaithlean-obrach aig a' chiad obair-fidhle; chan eil lùb-lìon a-mhàin a' gabhail brath air snàithlean is cuimhne-fàinn; faodaidh `start_with_hook` iarraidh seòrsa-ruidhigidh no ceangal-niùclas nuair a thòisicheas an snàithlean-obrach.
-- Crùch falamhaidh: tha `FsPool` a' cusaireachadh `hio_posix::aux::AuxDrain` is `hio_trait::AuxDrain` co-dhiù, 's urrainn do lùb-deiseil seusan nithean-crìochnaichte mus tèid a chadal le gin de na h-iomairt dhà.
+- Druthaiche dràinidh: Tha `FsPool` a' cur an gnìomh `hio_trait::AuxDrain` (air a ath-eadar-ghiùlan le `hio_posix::aux`), agus bidh an cearcall deiseil a' dràineadh nan nì crìochnaichte mus d' fhalbh e don t-suigh.
 - Slot aon-sreath-càchaidh: tha an cridhe is an snàithlean-obrach a' thasg `FsOp`, `SubJob` is `DoneJob` tro dhà fhàinne SPSC 128 B co-thaobhach, uile air an cur fo chuing aon-sreath-càchaidh.
 - Làmh-làmh tèaraint-ghur-dheth: tha `BlockFile` a' roinneadh `Rc<OwnedFd>` air an tuairisgear; ma thèid a chaolachadh san àm ri teachd, bidh obrachaidhean-ann-an-sruth fhathast a' cumail an tuairisgair, 's e an tùsair mu dheireadh a dh'fhosglaidh e gu dearbh.
 - Suidhichidh na buffair ris an niùclas a bha iad a' buntainn ris; aig an t-seusan no aig an cur-dheth, thugaibh [hio_slab](https://docs.rs/hio_slab) an dìonadair-ath-aonaidh a' sgaoileadh; cuiridh an àrdachd air an cur air falbh ri taobh an slot, is sgaoilidh e an-còmhnaidh air an niùclas a chruthaich e.
@@ -19,7 +19,7 @@ Chan urrainn do lùb-deiseil faidhliche àbhaisteach a stiùradh gu dìreach, ma
 
 | Ainm-riatan | Fosgailte le chèile | Comas-ùr |
 | ---------- | -------- | -------------------------------------------------------------- |
-| Riatan aon-fhalach aig àm-sa | Gun fhios | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost` |
+| Feart falamh àbhaisteach | gun eigin | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost`, `run_fd_blocking`, `detached_worker_cnt` |
 
 Chan eil mòd sam bith air a dhearbhadh air spèarraidhean neo-Unix, faodaidh am crate fhathast a bhith air a chleachdadh gu h-àbhaisteach, a' dèanamh sgrùdadh tuiteam air an t-àite-obra gu lèir.
 
@@ -28,7 +28,7 @@ Chan eil mòd sam bith air a dhearbhadh air spèarraidhean neo-Unix, faodaidh am
 - `src/lib.rs`: earrachd mòduilean is geata-platform.
 - `src/pool.rs`: puc-diasg tòisichte-mois, dà fhàinne SPSC, cur-a-steach, cur-dheth, ath-ghabhail is an snàithlean-obrach.
 - `src/file.rs`: làmh-làmh `BlockFile` le tuairisgear co-roinnte thar-chur-dheth.
-- `src/op.rs`: `FsBlockHost`, cusaireachd-obrachaidh ginealach `FsDriver`/`FsExtDriver`, agus na macros `fs_driver_impl!` / `fs_ext_driver_impl!` airson seusan-cùl-earr.
+- `src/op/`: nan gnìomhan seòrsach `FsDriver`/`FsExtDriver` ann an `file.rs` / `dir.rs` còmhla ri `FsBlockHost`, agus `impl_fsblock_file!`, `fs_driver_impl!` is `fs_ext_driver_impl!` ann an `macros.rs`.
 
 ## Cleachdadh is Eadar-aghaidh
 
@@ -65,4 +65,4 @@ Pacaichidh `BlockFile::from_owned_fd` an tuairisgear, thigair gach obair-ann-an-
 
 ### Obrachaidhean tiobaid
 
-Toira `FsBlockHost` an lùb-chùl-earr is a' phuc-diasg a-mach; cuiridh feartan ginealach `hio_fsblock::op` leithid `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` iarraidhean chun a' phuc, is seusa iad air ais an `FsDriver`/`FsExtDriver` cusaireachd slàn.
+Tha `FsBlockHost` a' dèanamh abstrachd den chiùlach cùil agus an tasglach diosgan; tha na gnìomhan seòrsach `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` msaa ann an `hio_fsblock::op` a' cur iarrtasan don tasglach, agus a' tilltainn an cur an gnìomh slàn de `FsDriver`/`FsExtDriver`. Leigidh `run_fd_blocking` do chuisle aon-uaire a dhol a-steach don snàithlean obrach fhad 's a tha `Rc<OwnedFd>` aige, agus bidh `file_target` a' dearbhadh eiginseachd an làimhseair an toiseach mus tèid an luchair a ghabhail.

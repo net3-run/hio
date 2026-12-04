@@ -197,7 +197,7 @@ Els extrems del mateix fil no proporcionen transmissió i recepció bloquejant, 
 
 ### Protocol de despertada
 
-Els extrems entre fils tenen dues vies per tancar els cantons de Dekker; en construir, se n'
+Els endpoints entre fils tenen dues vies de tancament d'arestes Dekker; en construir, s'escull una de les dues segons plataforma i capacitat (`shared::async_sc` / `shared::async_sc_bounded`; els endpoints bloquejants segueixen sempre la via asimètrica):
 
 - Asimètrica: al camí calent, el productor només executa un `light_barrier`; si Linux ha registrat `MEMBARRIER_CMD_PRIVATE_EXPEDITED` (o Windows), és un `compiler_fence`, és a dir, zero barreres de maquinari per missatge; el costat de parada paga un `heavy_barrier` a nivell de procés (`SYS_membarrier` / `FlushProcessWriteBuffers`).
 - Simètrica SC: ambdós extrems executen un `fence(SeqCst)` entre la publicació i la detecció, unes 7,5 ns per missatge, però la parada no requereix una actualització a nivell de procés.

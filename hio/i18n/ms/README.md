@@ -95,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### Eksport Semula Modul
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` dan `hio::tty` mendedahkan jenis crate yang sepadan mengikut ciri. `hio::rt` menyediakan `Runtime`, `CoreCtx`, `run_each` dan alias platform statik, submodul `tuning`-nya mendedahkan kumpulan penjadualan, pengambilalihan dan penalaan keadaan teras; `hio::r#trait` menyediakan kontrak backend seperti `DriverCfg`, `PollMode` dan `SetupTier`. `hio::time` menyediakan `sleep`, `timeout` dan `interval`; `hio::topo` menyediakan pengesanan topologi, senarai teras tersedia dan pengikatan teras.
+`hio::buf`、`hio::slab`、`hio::sync`、`hio::mesh`、`hio::chan`、`hio::signal`、`hio::net`、`hio::tcp`、`hio::idle`、`hio::udp`、`hio::uds`、`hio::fs`、`hio::dns`、`hio::tls`、`hio::req`、`hio::time`、`hio::topo`、`hio::watch`、`hio::shm`、`hio::proc` dan `hio::tty` mengedarkan jenis crate yang sepadan mengikut ciri. `hio::rt` menyediakan `Runtime`, `CoreCtx`, `run_each` dan alias platform statik; submodul `tuning`-nya mengedarkan penalaan kumpulan penjadualan, praempti dan status teras. `hio::r#trait` menyediakan kontrak backend seperti `DriverCfg`, `PollMode` dan `SetupTier`. `hio::time` menyediakan `sleep`, `timeout` dan `interval`; `hio::topo` menyediakan pengesanan topologi, senarai teras tersedia dan pengikatan teras. `hio::tcp` turut menyediakan `listen`, `listen_reused`, `connect` dan `connect_host`; `hio::idle` di bawah ciri `idle-poll` menyediakan `IdleTcpSet`, `IdleEvent`, `IdleKey`, `idle_set`, `idle_set_with` dan `idle_set_on`; `hio::dns` mengekspor semula `connect_happy` dan `connect_happy_with` di bawah ciri `tcp`; `hio::tls` mengekspor semula `TlsSplit`, `TlsReadHalf`, `TlsWriteHalf` dan `ktls_compiled`.
 
 ## Kawalan Pintu Ciri
 
@@ -110,14 +110,15 @@ async fn main() -> io::Result<()> {
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
 | `net`      | backend `net`                   | `hio::net` asas soket                                |
 | `tcp`      | `net`                           | `hio::tcp` aliran TCP dan pendengaran                |
+| `idle-poll`| `tcp`、`hio_idle`               | Pendengaran batch TCP kosong berkepadahan tinggi `hio::idle` (tiada kos laluan panas normal) |
 | `udp`      | `net`                           | `hio::udp` datagram dan hantar terima pukal         |
 | `uds`      | `net`                           | `hio::uds` soket domain Unix                         |
 | `dns`      | `net`, `udp`, `sync`           | `hio::dns` penyelesai                                |
 | `fs`       | backend `fs`                   | `hio::fs` fail asinkron                              |
-| `tls`      | `hio_tls/ktls`                  | `hio::tls` aliran TLS                                |
+| `tls`      | `hio_tls/ktls`、`hio_linux/ktls`、`hio_req?/tls` | Aliran TLS `hio::tls`                                    |
 | `req`      | `tcp`, `dns`, `tls`, `fs`      | `hio::req` klien HTTP                                |
 | `req-json`   | `req`                            | badan permintaan JSON                                 |
-| `signal`   | `hio_signal`                    | `hio::signal` aliran isyarat                         |
+| `signal`   | `hio_signal`、backend `signal`     | Aliran isyarat `hio::signal`                                 |
 | `shm`      | `chan`                          | `hio::shm` memori berkongsi                          |
 | `watch`    | backend `watch`                 | `hio::watch` pemantauan direktori dan titik gantungan|
 | `proc`     | backend `proc`                  | `hio::proc` proses anak                               |

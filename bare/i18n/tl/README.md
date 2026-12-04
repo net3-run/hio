@@ -153,7 +153,7 @@ Pag-enable ang `net`, nabibilangan ang implementasyon ng `NetDriver`.
 Pag-enable ang `watch`, nabibilangan ang implementasyon ng `WatchDriver`.
 
 - Ang `dir_watch_open` ay naka-save ng path at filter bits, at itinatanggihan ang walang filter; pagkatapos ng board na nakuhang directory change sa loop thread, tinatawag ang `inject_dir_event`, at ang driver ay naka-latch ng event at gintatanong ang kaugnay na task.
-- Sa析構 ng watch handle, nililinis ang sariling event at waiter; kahit hindi eksplisit na tinawag ang `dir_watch_close`, walang natitira.
+- Nang mabura ang handle sa pag-monitor, linisin nito ang sariling mga event at waiter, kaya kahit hindi eksplisit na tinawag ang `dir_watch_close`, walang mananatili.
 - Ang `dir_watch_next` ay isang beses na hihila ng lahat ng event ng watch na iyon; sa task cancellation, nililinis lamang ang waiter, walang natirang event.
 - Ang `dir_watch_close` ay idempotent; ang mga event pagkatapos ng close ay tinatanggihan, at ang mga susunod na wait ay bumabalik ng `Closed`.
 - Ang `proc_wait_exit` at `raw_fd_wait` ay dumadaan sa network completion ring, hiwalay na nagde-decode ng exit status at ready flag; ang raw descriptor watch handle ay `BareRawHandle`. Kung sabay na naka-enable ang `proc` at may nakabit na hook, ang `proc_wait_exit` ay tatanungin muna ang `BareProcHook::wait_exit`, kapag nagbalik ang hook ng `Unsupported`, babalik ito sa completion ring.

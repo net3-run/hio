@@ -14,6 +14,8 @@ Ní thionscnaíonn `send_file` aistriú eithne ach amháin nuair a bhaineann an 
 
 Tá saolré neamhspleách ag gach paraiméadar conaire. Is féidir conairí áitiúla gearrshaolré a thabhairt go díreach d’aon oibríocht, gan iasacht an tiománaí a leathnú amach.
 
+Tá `std` ar an gcumhacht go réamhshocraithe, a sholáthraíonn easpoinní éasca do `Path`/`OsString` agus a thiontaíonn idir `std::io::Error`; nuair a chuirtear as feidhme é, tágtar le `no_std + alloc` agus a chuirtear slíanna isteach trí `PathArg`. Cumhdaíonn `ext` meiteashonraí forfhaithe, gualasga raonta, I/O scaipthe-bhailgithe agus oibreacha naisc; cumhdaíonn `watch` `FileWatch`. Teastaíonn `std` ón dá cheann.
+
 ## Measúnú feidhmíochta
 
 ${ ./bench.md }
@@ -33,8 +35,10 @@ ${ ./bench.md }
 - `src/opt.rs`: tógálaí slabhrúil `OpenOpt`, a chlúdaíonn léamh agus scríobh, cruthú, cruthú eisiach, teasnú, iarcheangal, scríobh díreach, modh gan taisceáil agus giotáin ceadanna.
 - `src/file.rs`: oscailt `File`, aistrithe ag suíomh seasta, léamh líonta agus scríobh draenála, sioncronú, teasnú, áirithint, leideanna, meiteashonraí agus dúnadh.
 - `src/op.rs`: feidhmeanna saora chun comhaid iomlána a léamh agus a scríobh agus chun comhadlanna a bhainistiú; glacann siad le tiománaí agus le conair.
+- `src/sched.rs`: `IoSched`, `IoPermit`, `IoPermitFut` agus `DEFAULT_MAX_INFLIGHT_COST`, a shrianann bítí ar thuras de réir aicse I/O.
 - `src/buf_io/`: `DirectBufWriter`, `FlushMode`, `FileBufReader` agus `FileBufWriter`, le cúrsaí athsholáthair gonta agus caitchí roinnte.
-- `src/watch.rs`: `FileWatch`, a shriantaíonn faireacht chomhdir go hainm comhaid amháin.
+- `src/ext.rs`: oibreáin forfhaithe faoi fhithis `ext`, lena ngluaisíonn staipoide am, inode, gualasga raonta, naisc chrua agus naisc shaimhliúla.
+- `src/watch.rs`: `FileWatch` faoi fhithis `watch`, a shrianann seiceáil gairde go dtí ainm comhaid amháin.
 - `src/send_file.rs`: `send_file` agus `send_file_fallback`.
 - `examples/fs_direct.rs`: taispeántas iomlán ina scríobhtar smután de mhéideanna corra gan maolánú, agus ansin léitear ar ais iad le léitheoir linn-bhunaithe chun iad a fhíorú.
 
@@ -152,11 +156,26 @@ Tógann `raw_opt` an `hio_trait::OpenOpt` bunúsach, agus tógann `driver` an ta
 
 ### Aistrithe ag suíomh seasta agus rialú stórála
 
-Tionscnaíonn `File::read_at` agus `write_at` aistriú amháin an ceann, agus filleann siad líon iarbhír na mbeart agus an maolán. Lúbann `read_exact_at` agus `write_all_at` go hinmheánach, agus ní thugann siad gach uair ach an chuid nach bhfuil próiseáilte fós do radharc ar an maolán céanna; ní chóipeáltar bearta ar bith le linn an phróisis ar fad.
+Tosaíonn `File::read_at` agus `write_at` aon aon aistriúchán, a fheachtan líon bítí fíora agus an buaféar. Athfheachtach `read_exact_at` agus `write_all_at` go himneach; gach uair, a chlaontaíonn ach an chuid atá gan phróiseáil chuig amharc ar an buaféar céanna, gan bítí a chopáil ar aon nós. Teastaíonn ón gcuirnéir `FsExtDriver` a chur i bhfeidhm le `readv_at` agus `writev_at`; glacfaidh siad buaféir scaipthe-bhailgithe agus a tháirgtear le `&self`. A léann `read_to_end(off, prealloc_max)` ón díláir sonraithe go deireadh an chomhaid.
 
 Freagraíonn `sync_data`, `sync_barrier` agus `sync_all` do thrí leibhéal seasmhachta; gearrann `set_len` nó leathanann, comhshónaíonn `allocate` spás gan an comhad a fhadhú, leagann `advise` patrún rochtana, léann `stat` an mhéidshonraí, íonn `close` an uaireadár agus fanann le scaoileadh; díghníomhaíonn trí `file_drop` go sioncronach, agus ní sceallaíonn curthach ar cheann amháin den dá bhealach.
 
 Osclaíonn `File::open` comhad go léamh amháin, osclaíonn `File::create` le haghaidh scríofa agus teasnú, agus glacann `File::from_raw` seilbh ar láimhseáil atá oscailte cheana ag an gcúlchríoch.
+
+### Scéaduimh I/O
+
+Srianann `IoSched` bítí ar thuras de réir `IoClass` agus `IoOpKind`; iarratais atá thar buiséid a chuirtear i gcaidéal ar dtús, a scaoilear nuair a thugann I/O críochnaithe aon chuíle ar ais.
+
+- Cruthaíonn `new(max_inflight_cost)` agus `with_default` scéaduimhir; is é `DEFAULT_MAX_INFLIGHT_COST` ná 4 MiB.
+- Tiontaíonn `acquire` `IoPermitFut`; nuair a bhíonn `IoPermit` ar fáil, is féidir an t-oibreán a thosú.
+- Gníomhlaíonn `read_at`, `write_at`, `readv_at`, `writev_at` a n-aistriúcháin phointí sonraithe laistigh den cead; glacfaidh `read_at` agus `readv_at` `&File<D>`, glacfaidh `writev_at` `&File<D>` céanna agus teastaíonn `FsExtDriver` uaidh, glacfaidh `write_at` `&mut File<D>`.
+- Athraíonn `set_share`, `share`, `set_class_cfg` roinnte agus paraiméadacha costais do gach aicse I/O.
+
+### Oibreáin Forfhaithe
+
+Nuair a chuirtear `ext` ar feidhme, soláthraíonn `hio_fs::ext` `birthtime_ns`, `ino`, `try_lock_range`, `unlock_range`, `read_link`, `symlink`, `hard_link`, `set_time` agus `unsafe fn from_raw`. Teastaíonn `FsExtDriver` ó gualasga raonta agus ó oibreacha naisc.
+
+Nuair a chuirtear `watch` ar feidhme, glacfaidh `FileWatch::open` cuirnéir, slí agus `WatchFilter`; a scríobhann `next` imeachtaí gairde isteach i `Vec<DirEvent>` a sholáthraíonn an tairgtheoir, a scaoileann `close` an tseiceáil.
 
 ### Scríobh seachtar
 

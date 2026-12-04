@@ -14,6 +14,8 @@ hio 的非同步檔案系統層。
 
 所有路徑參數各自擁有獨立生命週期。短生命週期的局部路徑可以直接交給任一操作，不必延長驅動的借用。
 
+預設啟用 `std`，提供 `Path`/`OsString` 便捷介面與 `std::io::Error` 互轉；關閉後以 `no_std + alloc` 建置，路徑經 `PathArg` 傳入。`ext` 開啟中繼數據、區間鎖、分散聚集 I/O 與連結操作，`watch` 開啟 `FileWatch`，兩者皆要求 `std`。
+
 ## 效能評測
 
 ${ ./bench.md }
@@ -33,8 +35,10 @@ ${ ./bench.md }
 - `src/opt.rs`：`OpenOpt` 鏈式構建器，覆蓋讀寫、建立、排他建立、截斷、附加、直寫、免快取與權限位。
 - `src/file.rs`：`File` 的開啟、定点傳輸、填充讀與排空寫、同步、截斷、預留、提示、中繼資料與關閉。
 - `src/op.rs`：整檔案讀寫與目錄管理自由函數，接收驅動與路徑。
+- `src/sched.rs`：`IoSched`、`IoPermit`、`IoPermitFut` 與 `DEFAULT_MAX_INFLIGHT_COST`，依 I/O 類別限制在途位元組。
 - `src/buf_io/`：`DirectBufWriter`、`FlushMode`、`FileBufReader` 與 `FileBufWriter`，共享的中斷重試與暫存循環。
-- `src/watch.rs`：`FileWatch`，把目錄監視收窄到單個檔名。
+- `src/ext.rs`：`ext` 特性下的擴展操作，包含時間戳、inode、區間鎖與硬連結、符號連結。
+- `src/watch.rs`：`watch` 特性下的 `FileWatch`，將目錄監視收窄至單一檔名。
 - `src/send_file.rs`：`send_file` 與 `send_file_fallback`。
 - `examples/fs_direct.rs`：非緩衝寫入奇數碎塊、再經池化讀取者讀回校驗的完整示範。
 
@@ -152,11 +156,26 @@ let file = OpenOpt::new(driver)
 
 ### 定点傳輸與儲存治理
 
-`File::read_at` 與 `write_at` 各發起一次傳輸，回傳實際位元組數與緩衝。`read_exact_at` 與 `write_all_at` 在內部循環，每次只把尚未處理的一段交給同一緩衝的檢視，全程不複製位元組。
+`File::read_at` 與 `write_at` 各發起一次傳輸，回傳實際位元組數與緩衝。`read_exact_at` 與 `write_all_at` 在內部迴圈，每次僅將尚未處理的一段交給同一緩衝的檢視，全程不複製位元組。`readv_at` 與 `writev_at` 要求驅動實作 `FsExtDriver`，接受分散聚集緩衝且以 `&self` 呼叫；`read_to_end(off, prealloc_max)` 從指定偏移讀取至檔案末端。
 
 `sync_data`、`sync_barrier`、`sync_all` 對應三檔持久化；`set_len` 截斷或擴展，`allocate` 預留空間而不延長檔案，`advise` 提示存取模式，`stat` 讀取中繼資料，`close` 消費句柄並等待釋放；析構則經 `file_drop` 同步歸還，兩條軌道都不洩漏描述符。
 
 `File::open` 以唯讀方式開啟，`File::create` 寫入並截斷，`File::from_raw` 接管後端已經開啟的句柄。
+
+### I/O 排程
+
+`IoSched` 依 `IoClass` 與 `IoOpKind` 限制在途位元組，超出預算的請求先擱置，待已完成的 I/O 歸還額度後再放行。
+
+- `new(max_inflight_cost)` 與 `with_default` 建立排程器，`DEFAULT_MAX_INFLIGHT_COST` 為 4 MiB。
+- `acquire` 回傳 `IoPermitFut`，等待取得 `IoPermit` 後即可發起操作。
+- `read_at`、`write_at`、`readv_at`、`writev_at` 在許可內執行對應的定點傳輸；`read_at`、`readv_at` 接受 `&File<D>`，`writev_at` 同樣接受 `&File<D>` 且要求 `FsExtDriver`，`write_at` 接受 `&mut File<D>`。
+- `set_share`、`share`、`set_class_cfg` 調整各 I/O 類別的份額與成本參數。
+
+### 擴展操作
+
+啟用 `ext` 後，`hio_fs::ext` 提供 `birthtime_ns`、`ino`、`try_lock_range`、`unlock_range`、`read_link`、`symlink`、`hard_link`、`set_time` 與 `unsafe fn from_raw`。區間鎖與連結操作要求 `FsExtDriver`。
+
+啟用 `watch` 後，`FileWatch::open` 接受驅動、路徑與 `WatchFilter`，`next` 將目錄事件寫入呼叫方提供的 `Vec<DirEvent>`，`close` 釋放監視。
 
 ### 扇區寫入
 

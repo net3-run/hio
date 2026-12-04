@@ -95,7 +95,7 @@ Tha aig `ProfilePreset` `Balanced`, `Latency`, `Throughput` is `LowMemory`. Thil
 
 ### Ath-mhodh modulan
 
-Tha `hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` agus `hio::tty` a' nochdadh seòrsaichean crate iomchaidh a rèir feart. Tha `hio::rt` a' solarachadh `Runtime`, `CoreCtx`, `run_each` agus ainmean-tuise cùl-àrd-ùrlair statach; tha am fo-mhodal `tuning` aige a' nochdadh buidhnean clàraidh, ro-ghabhail agus gleusadh staid nan niùclas. Tha `hio::r#trait` a' solarachadh cùmhnantan cùl-àrd-ùrlair leithid `DriverCfg`, `PollMode` agus `SetupTier`. Tha `hio::time` a' solarachadh `sleep`, `timeout` agus `interval`; tha `hio::topo` a' solarachadh lorg toipeolais, liosta de niùclasan a tha rim faighinn agus ceangal niùclas.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::idle`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` agus `hio::tty` a' nochdadh seòrsaichean a' chrate a fhreagras ri feartan sònraichte. `hio::rt` a' toirt seachad `Runtime`, `CoreCtx`, `run_each` is àlaidean phuais stèidhichte, a' fhò-mhòduil `tuning` aige a' nochdadh buidhnean suidheachaidh, gabhail air adhart is riaghladh staid nan crò; `hio::r#trait` a' toirt seachad `DriverCfg`, `PollMode` is `SetupTier` msaa coontean cùlaibh. `hio::time` a' toirt seachad `sleep`, `timeout` is `interval`; `hio::topo` a' toirt seachad sgrùdadh topaidil, liosta de chrò rim faighinn is ceangal nan crò. `hio::tcp` a' toirt seachad `listen`, `listen_reused`, `connect` is `connect_host` cuideachd; `hio::idle` fo an fheart `idle-poll` a' toirt seachad `IdleTcpSet`, `IdleEvent`, `IdleKey`, `idle_set`, `idle_set_with` is `idle_set_on`; `hio::dns` fo an fheart `tcp` a' nochdadh a-rithist `connect_happy` is `connect_happy_with`; `hio::tls` a' nochdadh a-rithist `TlsSplit`, `TlsReadHalf`, `TlsWriteHalf` is `ktls_compiled`.
 
 ## Geatachadh fheartan
 
@@ -110,14 +110,15 @@ Tha `hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
 | `net`      | cùl `net`                        | bonn sokaid `hio::net`                               |
 | `tcp`      | `net`                           | sruthan TCP is luchd-luaidhe `hio::tcp`              |
+| `idle-poll`| `tcp`, `hio_idle`               | `hio::idle` clùith-loisgidh falamh àrd-dùmha air TCP (gun chosgais sònraichte air an t-slighe teth àbhaisteach) |
 | `udp`      | `net`                           | pacaid dàta is bat-shiubhal `hio::udp`               |
 | `uds`      | `net`                           | sokaid roimh Unix `hio::uds`                         |
 | `dns`      | `net`, `udp`, `sync`            | parser `hio::dns`                                     |
 | `fs`       | cùl `fs`                       | faidhlichean neo-shioncroma `hio::fs`                |
-| `tls`      | `hio_tls/ktls`                  | sruthan TLS `hio::tls`                               |
+| `tls`      | `hio_tls/ktls`, `hio_linux/ktls`, `hio_req?/tls` | `hio::tls` sruthan TLS                                    |
 | `req`      | `tcp`, `dns`, `tls`, `fs`       | càisdean HTTP `hio::req`                             |
 | `req-json`  | `req`                           | Corp iarraidh JSON                                     |
-| `signal`   | `hio_signal`                    | sruthan comharran `hio::signal`                      |
+| `signal`   | `hio_signal`, cùlaibh `signal`     | `hio::signal` sruthan comharran                                 |
 | `shm`      | `chan`                          | cuimhne cho-roinnte `hio::shm`                       |
 | `watch`    | cùl `watch`                     | luchd-luaidhe roinnean is ceanglachadh `hio::watch`  |
 | `proc`     | cùl `proc`                      | pròiseasan in-mhais `hio::proc`                      |

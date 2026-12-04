@@ -95,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### Преизвозване на модули
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` и `hio::tty` експонират типовете на съответния crate според активираните функции. `hio::rt` предоставя `Runtime`, `CoreCtx`, `run_each` и статичните платформени псевдоними; подмодулът му `tuning` експонира настройки на групите за планиране, preemption и състоянието на ядрата; `hio::r#trait` предоставя бекенд контракти като `DriverCfg`, `PollMode` и `SetupTier`. `hio::time` предоставя `sleep`, `timeout` и `interval`; `hio::topo` предоставя откриване на топологията, списък с наличните ядра и закрепване към ядра.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::idle`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` и `hio::tty` експонират типовете на съответните crate-и според характеристиките. `hio::rt` предоставя `Runtime`, `CoreCtx`, `run_each` и статични платформени алиаси; подмодулът `tuning` експонира настройка на групи за планиране, предизвикване и състояние на ядрата; `hio::r#trait` предоставя `DriverCfg`, `PollMode` и `SetupTier` и други задни договорки. `hio::time` предоставя `sleep`, `timeout` и `interval`; `hio::topo` предоставя изследване на топологията, списък със свободни ядра и привързване към ядра. `hio::tcp` освен това предоставя `listen`, `listen_reused`, `connect` и `connect_host`; `hio::idle` при характеристиката `idle-poll` предоставя `IdleTcpSet`, `IdleEvent`, `IdleKey`, `idle_set`, `idle_set_with` и `idle_set_on`; `hio::dns` при характеристиката `tcp` преизвлиза `connect_happy` и `connect_happy_with`; `hio::tls` преизвлиза `TlsSplit`, `TlsReadHalf`, `TlsWriteHalf` и `ktls_compiled`.
 
 ## Контрол чрез функции
 
@@ -110,14 +110,15 @@ async fn main() -> io::Result<()> {
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                               |
 | `net`      | задна част `net`                | `hio::net` основа на сокови                          |
 | `tcp`      | `net`                           | `hio::tcp` TCP потоци и прослушване                  |
+| `idle-poll`| `tcp`, `hio_idle`               | `hio::idle` плътно масово слушане на свободни TCP връзки (нулево натоварване на нормалния горещ път) |
 | `udp`      | `net`                           | `hio::udp` датграми и пакетно изпращане/приемаване   |
 | `uds`      | `net`                           | `hio::uds` Unix доменни сокови                       |
 | `dns`      | `net`, `udp`, `sync`           | `hio::dns` DNS разрешител                            |
 | `fs`       | задна част `fs`                | `hio::fs` асинхронни файлове                         |
-| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS потоци                                |
+| `tls`      | `hio_tls/ktls`, `hio_linux/ktls`, `hio_req?/tls` | `hio::tls` TLS потоци                                    |
 | `req`      | `tcp`, `dns`, `tls`, `fs`     | `hio::req` HTTP клиент                               |
 | `req-json` | `req`                           | JSON тяло на заявка                                          |
-| `signal`   | `hio_signal`                    | `hio::signal` потоци от сигнали                      |
+| `signal`   | `hio_signal`, заден `signal`     | `hio::signal` поток от сигнали                                 |
 | `shm`      | `chan`                          | `hio::shm` споделяна памет                           |
 | `watch`    | задна част `watch`              | `hio::watch` наблюдение на директории и точки на монтиране |
 | `proc`     | задна част `proc`              | `hio::proc` подпроцеси                               |

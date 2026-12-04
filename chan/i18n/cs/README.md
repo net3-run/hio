@@ -134,7 +134,7 @@ fn main() {
 }
 ```
 
-Ukazka tiskne dva řádky: `blocking select received: ["alpha", "beta"]` (pořadí závisí na时序 dvou výrobcích vláken) a `hybrid async value: 42`. Druhá část vyžaduje zapnutí vlastnosti `rt`.
+Demo vypíše dva řádky: `blocking select received: ["alpha", "beta"]` (pořadí závisí na tom, které ze dvou vláknen producenta běží první) a `hybrid async value: 42`. Druhý řádek vyžaduje zapnutí feature `rt`.
 
 ### Konstruktoři
 

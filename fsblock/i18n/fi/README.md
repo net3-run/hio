@@ -7,7 +7,7 @@ Valmiuskierto ei voi ajaa tavallisia tiedostoja suoraan, joten kaikki mahdollise
 ## Keskeiset ominaisuudet
 
 - Laiskasti käynnistyvä levyalusta: `FsPool` luo ainoan suorituslankansa vasta ensimmäisen tiedostotoiminnon yhteydessä, puhdas verkkokierto ei käytä levylinjaa eikä rengasmuistia; `start_with_hook` voi pyytää suoritusluokkaa tai ydinsitoutusta lankan käynnistyessä.
-- Tyhjennyskoukku: `FsPool` toteuttaa sekä `hio_posix::aux::AuxDrain`in että `hio_trait::AuxDrain`in, valmiuskierto voi tyhjentää valmiit kohdat minkä tahansa sopimuksen kautta ennen nukkumaanmenoa.
+- Tyhjennyskoukku: `FsPool` toteuttaa `hio_trait::AuxDrain` (uudelleenviety `hio_posix::aux`:sta), ja valmiuskehys tyhjentää valmiit kohteet ennen valvontaa.
 - Yksivälimuistirivin rengaspaikka: ydin ja suorituslanka siirtävät tehtäviä kahden 128 B tasatutun yksituottajan/yksikuluttajan renkaan kautta, ja `FsOp`, `SubJob` sekä `DoneJob` on rajoitettu yhden välimuistirivin sisälle.
 - Peruutusvarma käsittely: `BlockFile` jakaa kuvaustunnisteen `Rc<OwnedFd>`:n, ja kun se jossain vaiheessa hylätään, vireillä olevat operaatiot pitävät kuvaustunnistetta yllä, vasta viimeinen omistaja sulkee sen todella.
 - Puskurit pysyvät omistavassa ytimeen: hajotetut puskurit [hio_slab](https://docs.rs/hio_slab):n palautusvartija luo uudelleen ja vapauttaa valmiin tai perutun tehtävän yhteydessä; hylätyt kuormat pysyvät paikan vieressä ja tuhotaan aina siinä ytimeen, joka ne loi.
@@ -19,7 +19,7 @@ Valmiuskierto ei voi ajaa tavallisia tiedostoja suoraan, joten kaikki mahdollise
 
 | Ominaisuus    | Mukaan avattu | Uusi toiminnallisuus |
 | ---------- | -------- | -------------------------------------------------------------- |
-| Oletus tyhjä ominaisuus | Ei | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost` |
+| Oletuksena tyhjät piirteet | Ei       | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost`, `run_fd_blocking`, `detached_worker_cnt` |
 
 Ei-Unix-tavoitteilla mitään moduulia ei käännellä, mutta crate voidaan silti rakentaa normaalisti, mikä helpottaa koko työtilavan viipaleen tarkistusta.
 
@@ -28,7 +28,7 @@ Ei-Unix-tavoitteilla mitään moduulia ei käännellä, mutta crate voidaan silt
 - `src/lib.rs`: moduulien järjestys ja alustaportaat.
 - `src/pool.rs`: laiskasti käynnistyvä levyalusta, kaksi SPSC-rengasta, lähettäminen, peruutus, palautus ja suorituslanka.
 - `src/file.rs`: peruutusta jakavaa kuvaustunnistetta käyttävä `BlockFile`-käsittely.
-- `src/op.rs`: `FsBlockHost`, generiset `FsDriver`/`FsExtDriver`-operaation toteutukset sekä taustapalvelimen siirtoon käytettävät `fs_driver_impl!` / `fs_ext_driver_impl!`-makrot.
+- `src/op/`: `FsBlockHost`, `file.rs` / `dir.rs` generiset `FsDriver`/`FsExtDriver`-operaatiot sekä `macros.rs`:n `impl_fsblock_file!`, `fs_driver_impl!` ja `fs_ext_driver_impl!`.
 
 ## Käyttö ja rajapinnat
 
@@ -65,4 +65,4 @@ fn main() -> IoResult<()> {
 
 ### Ajurin operaatiot
 
-`FsBlockHost` abstrahoi taustapalvelimen kierron ja levyalustan; `hio_fsblock::op`:n generiset funktiot, kuten `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat` ja `fs_read_dir`, lähettävät pyynnön alustalle ja palauttavat täydet `FsDriver`/`FsExtDriver`-toteutukset.
+`FsBlockHost` abstrahoi backend-silmukan ja levypoolin; `hio_fsblock::op`:n generiset funktiot, kuten `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat` ja `fs_read_dir`, lähettävät pyynnöt pooliin ja palauttavat täyden `FsDriver`/`FsExtDriver`-toteutuksen. `run_fd_blocking` mahdollistaa sulkujohdon siirtämisen työläiseen, jossa pidetään `Rc<OwnedFd>`-viitettä; `file_target` tarkistaa ensin kädysen omistuksen ja noutaa sen jälkeen deskriptorin.

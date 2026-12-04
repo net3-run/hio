@@ -95,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### モジュールの再エクスポート
 
-`hio::buf`、`hio::slab`、`hio::sync`、`hio::mesh`、`hio::chan`、`hio::signal`、`hio::net`、`hio::tcp`、`hio::udp`、`hio::uds`、`hio::fs`、`hio::dns`、`hio::tls`、`hio::req`、`hio::time`、`hio::topo`、`hio::watch`、`hio::shm`、`hio::proc` と `hio::tty` は、フィーチャに応じて対応する crate の型を公開する。`hio::rt` は `Runtime`、`CoreCtx`、`run_each` と静的プラットフォームエイリアスを提供し、その `tuning` サブモジュールはスケジューリンググループ、プリエンプション、コア状態チューニングを公開する；`hio::r#trait` は `DriverCfg`、`PollMode`、`SetupTier` などのバックエンド契約を提供する。`hio::time` は `sleep`、`timeout`、`interval` を提供する；`hio::topo` はトポロジ検出、利用可能なコア一覧、コアピニングを提供する。
+`hio::buf`、`hio::slab`、`hio::sync`、`hio::mesh`、`hio::chan`、`hio::signal`、`hio::net`、`hio::tcp`、`hio::idle`、`hio::udp`、`hio::uds`、`hio::fs`、`hio::dns`、`hio::tls`、`hio::req`、`hio::time`、`hio::topo`、`hio::watch`、`hio::shm`、`hio::proc` と `hio::tty` は特性ごとに対応する crate の型を公開する。`hio::rt` は `Runtime`、`CoreCtx`、`run_each` と静的プラットフォームエイリアスを提供し、その `tuning` サブモジュールはスケジューリンググループ、プリエンプション、コア状態のチューニングを公開する。`hio::r#trait` は `DriverCfg`、`PollMode`、`SetupTier` などバックエンドの契約を提供する。`hio::time` は `sleep`、`timeout`、`interval` を提供し、`hio::topo` はトポロジー検出、利用可能なコアリスト、コアバインディングを提供する。`hio::tcp` は加えて `listen`、`listen_reused`、`connect`、`connect_host` を提供し、`hio::idle` は `idle-poll` 特性下で `IdleTcpSet`、`IdleEvent`、`IdleKey`、`idle_set`、`idle_set_with`、`idle_set_on` を提供する。`hio::dns` は `tcp` 特性下で `connect_happy` と `connect_happy_with` を再エクスポートし、`hio::tls` は `TlsSplit`、`TlsReadHalf`、`TlsWriteHalf`、`ktls_compiled` を再エクスポートする。
 
 ## フィーチャゲート
 
@@ -110,14 +110,15 @@ async fn main() -> io::Result<()> {
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`、`ByteBufMut`                              |
 | `net`      | バックエンド `net`              | `hio::net` ソケット基盤                               |
 | `tcp`      | `net`                           | `hio::tcp` TCP ストリームとリステニング                 |
+| `idle-poll`| `tcp`、`hio_idle`               | `hio::idle` 高密度アイドル TCP 一括リステニング（通常ホットパスでゼロオーバーヘッド） |
 | `udp`      | `net`                           | `hio::udp` データグラムとバッチ送受信                   |
 | `uds`      | `net`                           | `hio::uds` Unix ドメインソケット                       |
 | `dns`      | `net`、`udp`、`sync`            | `hio::dns` レゾルバ                                    |
 | `fs`       | バックエンド `fs`               | `hio::fs` 非同期ファイル                               |
-| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS ストリーム                              |
+| `tls`      | `hio_tls/ktls`、`hio_linux/ktls`、`hio_req?/tls` | `hio::tls` TLS ストリーム                            |
 | `req`      | `tcp`、`dns`、`tls`、`fs`       | `hio::req` HTTP クライアント                           |
 | `req-json` | `req`                           | JSON リクエストボディ                                  |
-| `signal`   | `hio_signal`                    | `hio::signal` シグナルストリーム                        |
+| `signal`   | `hio_signal`、バックエンド `signal` | `hio::signal` シグナルストリーム                     |
 | `shm`      | `chan`                          | `hio::shm` 共有メモリ                                  |
 | `watch`    | バックエンド `watch`            | `hio::watch` ディレクトリとマウント監視                 |
 | `proc`     | バックエンド `proc`             | `hio::proc` サブプロセス                               |

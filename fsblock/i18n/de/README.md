@@ -7,7 +7,7 @@ Der Readiness-Loop kann reguläre Dateien nicht direkt ansteuern; daher werden a
 ## Kerneigenschaften
 
 - Lazy-Start-Diskpool: `FsPool` erzeugt den einzigen Worker-Thread erst bei der ersten Dateioperation; rein netzwerkbasierte Loops belegen weder Disk-Threads noch Ring-Speicher. `start_with_hook` ermöglicht es, beim Start des Worker-Threads eine Ausführungsclass oder Core-Bindung anzufordern.
-- Drain-Hooks: `FsPool` implementiert sowohl `hio_posix::aux::AuxDrain` als auch `hio_trait::AuxDrain`; der Readiness-Loop kann über jeden der beiden Vertrag abgeschlossene Items vor dem Schlafen leeren.
+- Drain-Hook: `FsPool` implementiert `hio_trait::AuxDrain` (neuexportiert von `hio_posix::aux`), die Ready-Schleife entleert fertige Einträge vor dem Einschlafen.
 - Single-Cache-Line-Ring-Slots: Core und Worker-Thread übergaben Aufgaben über zwei 128-B-angeglichene Single-Producer/Single-Consumer-Ringe; `FsOp`, `SubJob` und `DoneJob` sind jeweils auf eine Cache-Line beschränkt.
 - Abbruch-sichere Descriptoren: `BlockFile` teilt Deskriptoren über `Rc<OwnedFd>`; auch wenn sie später verworfen werden, bleiben In-Flight-Operationen am Deskriptor fixiert – erst der letzte Besitzer schließt ihn tatsächlich.
 - Puffer verbleiben auf dem zugehörigen Core: Zerlegte Puffer werden von einem [hio_slab](https://docs.rs/hio_slab)-Guard beim Abschluss oder Abbruch wieder aufgebaut und freigegeben; verwaiste Lasten verbleiben neben ihrem Slot und werden stets auf dem Core dealloziert, der sie erzeugt hat.
@@ -19,7 +19,7 @@ Der Readiness-Loop kann reguläre Dateien nicht direkt ansteuern; daher werden a
 
 | Feature | Mitaktivierung | Neue Funktionalität |
 | ---------- | -------- | -------------------------------------------------------------- |
-| Standard-Leeres-Feature | Keine | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost` |
+| Standard-Leer-Trait | keine | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost`, `run_fd_blocking`, `detached_worker_cnt` |
 
 Nicht-Unix-Ziele kompilieren kein einziges Modul; das Crate baut dennoch fehlerfrei, was workspace-weite Slice-Checks erleichtert.
 
@@ -28,7 +28,7 @@ Nicht-Unix-Ziele kompilieren kein einziges Modul; das Crate baut dennoch fehlerf
 - `src/lib.rs`: Modulorganisation und Plattform-Gates.
 - `src/pool.rs`: Lazy-Start-Diskpool, zwei SPSC-Ringe, Submit, Abbruch, Recycling und Worker-Thread.
 - `src/file.rs`: `BlockFile`-Handle mit über Abbrüche hinweg geteilten Deskriptoren.
-- `src/op.rs`: `FsBlockHost`, generische `FsDriver`/`FsExtDriver`-Operatoren sowie die für die Backend-Weiterleitung vorgesehenen Makros `fs_driver_impl!` / `fs_ext_driver_impl!`.
+- `src/op/`: `FsBlockHost`, generische `FsDriver`/`FsExtDriver`-Operationen in `file.rs` / `dir.rs` sowie `impl_fsblock_file!`, `fs_driver_impl!` und `fs_ext_driver_impl!` in `macros.rs`.
 
 ## Verwendung und API
 
@@ -65,4 +65,4 @@ fn main() -> IoResult<()> {
 
 ### Driver-Operationen
 
-`FsBlockHost` kapselt den Backend-Loop und den Diskpool; die generischen Funktionen `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` u. a. in `hio_fsblock::op` reichen Anfragen an den Pool weiter und liefern eine vollständige `FsDriver`/`FsExtDriver`-Implementierung zurück.
+`FsBlockHost` abstrahiert den Backend-Loop und den Disk-Pool; die generischen Funktionen `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` usw. in `hio_fsblock::op` reichen Anfragen an den Pool ein und geben vollständige `FsDriver`/`FsExtDriver`-Implementierungen zurück. `run_fd_blocking` lässt einen Closure mit gehaltenem `Rc<OwnedFd>` in einen Work-Thread eintreten, `file_target` validiert zuerst die Handle-Zugehörigkeit und holt anschließend den Deskriptor ab.

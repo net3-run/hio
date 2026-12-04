@@ -7,7 +7,7 @@ Valmisolekulõike ei suuda tavapärast faili otse käsitada, seetõttu suunataks
 ## Põhiomadused
 
 - Hingiline diskipulk käivitamine: `FsPool` loob ainsa töölõigu alles esimesel failitoimingul; puhas võrgusündmuslõike ei kulu diskilõiku ega ringmälumahtu; `start_with_hook` võimaldab töölõigu käivitamisel taotleda teostusklassi või tuumaga sidumist.
-- Tühjendushaak: `FsPool` rakendab nii `hio_posix::aux::AuxDraini` kui ka `hio_trait::AuxDraini`, nii et valmisolekulõike saab igasuguse lepinguga säästerežiimi sisenemisel tühjendada lõpule saanud toimingud.
+- Drennaži krook: `FsPool` implementeerib `hio_trait::AuxDrain` (uuesti eksporditud `hio_posix::aux`-i kaudu); valmisoleku tsükl tühjendab lõpetatud elemendid enne undele minekut.
 - Ühe cache-line ringilukk: südamik ja töölõik edastavad ülesandeid kahe 128 B joondatud ühtooja/ühtarbija (SPSC) ringi kaudu; `FsOp`, `SubJob` ja `DoneJob` on kõik piiratud ühe cache-line'iga.
 - Tühistamiseohutu käsitlus: `BlockFile` jagab kirjeldust `Rc<OwnedFd>` kaudu; käsitluse hilisemal viskamisel fikseerivad käimasolevad toimingud siiski kirjelduse, ja alles viimane omanik sulgeb selle tegelikult.
 - Puhvrid jäävad oma tuumale: demonteeritud puhvrid taastab ja vabastab [hio_slab](https://docs.rs/hio_slab) taastamisvalvur toiminguga lõpetamisel või tühistamisel; loobutud koormus parkitakse lukku kõrval ning hävib alati seda loonud tuumas.
@@ -19,7 +19,7 @@ Valmisolekulõike ei suuda tavapärast faili otse käsitada, seetõttu suunataks
 
 | Omadusnimi | Kaasavõetav | Uus võimekond                                                |
 | ---------- | -------- | -------------------------------------------------------------- |
-| Vaikimisi tühi omadus | Pole | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost` |
+| Vaikimisi tühi trait | Puudub       | `FsPool`、`FsOp`、`FsFuture`、`FsOutcome`、`BlockFile`、`FsBlockHost`、`run_fd_blocking`、`detached_worker_cnt` |
 
 Mitte-Unix sihtudel ei koonata ühtegi moodulit; krati saab siiski korralikult ehitada, mis hõlbustab kogu tööruumi lõikude kontrollimist.
 
@@ -28,7 +28,7 @@ Mitte-Unix sihtudel ei koonata ühtegi moodulit; krati saab siiski korralikult e
 - `src/lib.rs`: moodulite korraldus ja platvormilülitid.
 - `src/pool.rs`: hingiline diskipulk, kaks SPSC ringi, esitamine, tühistamine, taandamine ja töölõik.
 - `src/file.rs`: tühistamisel jagatud kirjeldusega `BlockFile` käsitlus.
-- `src/op.rs`: `FsBlockHost`, üldistatud `FsDriver`/`FsExtDriver` toimingute rakendus ning taustkümme suunamiseks kasutatavad `fs_driver_impl!` / `fs_ext_driver_impl!` makrod.
+- `src/op/`: `FsBlockHost`, `file.rs` / `dir.rs` geneerilised `FsDriver`/`FsExtDriver` toimingud ning `macros.rs`-is olevad `impl_fsblock_file!`, `fs_driver_impl!` ja `fs_ext_driver_impl!`.
 
 ## Kasutamine ja liides
 
@@ -36,7 +36,7 @@ Mitte-Unix sihtudel ei koonata ühtegi moodulit; krati saab siiski korralikult e
 use hio_fsblock::FsPool;
 use hio_trait::{IoResult, RemoteWake};
 
-//// Minimaalne äratamiskäsitlus: diskipulk kasutab seda toiminguga lõpetamisel, et ärata oma sündmuslõike.
+/// Minimaalne äratamiskäsitlus: diskipulk kasutab seda toiminguga lõpetamisel, et ärata oma sündmuslõike.
 #[derive(Clone)]
 struct Wake;
 
@@ -65,4 +65,4 @@ fn main() -> IoResult<()> {
 
 ### Juhtme toimingud
 
-`FsBlockHost` abstraherib taustkümme loopi ja diskipulga; `hio_fsblock::op` üldistatud funktsioonid `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` jne suunavad palveid pulka ja tagastavad täieliku `FsDriver`/`FsExtDriver` rakenduse.
+`FsBlockHost` abstrahdib tagakülje tsükli ja kettapooli; `hio_fsblock::op` geneerilised funktsioonid nagu `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` esitavad päringud pooli ja tagastavad täieliku `FsDriver`/`FsExtDriver` implementatsiooni. `run_fd_blocking` võimaldab sulgel, hoides `Rc<OwnedFd>`, siseneda töölõnga; `file_target` valideerib esmalt käepidemise kuuluvuse ja alles seejärel võtab kirjeldaja.

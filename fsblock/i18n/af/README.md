@@ -7,7 +7,7 @@ Die gereedstapluslus kan nie gewone lêters direk bestuur nie, dus word alle moo
 ## Kernkenmerke
 
 - Traag-gestarte diskpool: `FsPool` skep die enigste werkdraad slegs by die eerste lêteroperasie; suiwer netwerk-lusse gebruik geen diskdraad of ring-geheue nie. `start_with_hook` kan by die begin van die werkdraad 'n uitvoerkelas vra of aan 'n kern koppel.
-- Uitdraai-hakies: `FsPool` implementeer beide `hio_posix::aux::AuxDrain` en `hio_trait::AuxDrain`, en die gereedstapluslus kan met enige kontrak die voltooide items uitdraai voordat dit inslaap.
+- Ontleeg-anker: `FsPool` implementeer `hio_trait::AuxDrain` (her-geëksporteer deur `hio_posix::aux`), die gereedheidslus ontleeg voltooide items vorens dit in slaap gaan.
 - Enkele-kasreël-ring-slotte: die kern en die werkdraad oorgee take via twee 128 B-gelykte enkele-produkent/enkeel-verbruiker-ringe; `FsOp`, `SubJob` en `DoneJob` word almal binne 'n enkele kasreël beperk.
 - Kansellering-veilige handvatsels: `BlockFile` deel die deskriptor via `Rc<OwnedFd>`; in-verblyf-operasies vanga die deskriptor selfs as die handvat later verwerp word, en slegs die laaste eienaar sluit hom werklik toe.
 - Gevuite bly op hul eie kern: afgebreekte geviite word deur die [hio_slab](https://docs.rs/hio_slab) herstelwagter op voltooiing of kansellering herbou en vrygestel; verlate belasting word langs die slot geparkeer en word altyd op die kern waar dit geskep is, verwerf.
@@ -19,7 +19,7 @@ Die gereedstapluslus kan nie gewone lêters direk bestuur nie, dus word alle moo
 
 | Kenmerknaam     | Saam-aan | Nuwe vermoëens                                                       |
 | ---------- | -------- | -------------------------------------------------------------- |
-| Verstek leë kenmerk | Geen       | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost` |
+| Standaard-leë trek | Geen       | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost`, `run_fd_blocking`, `detached_worker_cnt` |
 
 Nie-Unix-doelwitte vertaal geen modul nie; die crate kan steeds korrek opgebou word, wat gemakslik sny-opsnyting van die volle werkruimte moontlik maak.
 
@@ -28,7 +28,7 @@ Nie-Unix-doelwitte vertaal geen modul nie; die crate kan steeds korrek opgebou w
 - `src/lib.rs`: modul-organisasie en platformbeheer.
 - `src/pool.rs`: traag-gestarte diskpool, twee SPSC-ringe, oorsending, kansellering, hergebruik en werkdraad.
 - `src/file.rs`: `BlockFile`-handvat wat die deskriptor oor kansellering deel.
-- `src/op.rs`: `FsBlockHost`, generiese `FsDriver`/`FsExtDriver`-operasie-implementasies, en die `fs_driver_impl!` / `fs_ext_driver_impl!`-makro's vir agterkant-oormelding.
+- `src/op/`: generiese `FsDriver`/`FsExtDriver`-operasies vir `FsBlockHost`, `file.rs` / `dir.rs`, en `impl_fsblock_file!`, `fs_driver_impl!` en `fs_ext_driver_impl!` in `macros.rs`.
 
 ## Gebruik en koppelvlak
 
@@ -61,8 +61,8 @@ fn main() -> IoResult<()> {
 
 ### Leterhandvatsels
 
-`BlockFile::from_owned_fd` verpak die deskriptor; in-verblyf-operasies hou elk een `Rc<OwnedFd>`; `detach_fd` verwyder die deskriptor voordat dit toegemaak word; `belongs_to` bepaal of die handvat by die huidige bestuurder hoort.
+`BlockFile::from_owned_fd` verpak 'n descriptor; `cloned_fd` se operasies wat onderweg is, hou elkeen 'n `Rc<OwnedFd>`; `detach_fd` ontkoppel die descriptor voor sluiting; `belongs_to` bepaal of die handvatsel aan die huidige drywer behoort.
 
 ### Bestuurderoperasies
 
-`FsBlockHost` abstraher die agterkant-lus en diskpool; generiese funksies in `hio_fsblock::op` soos `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` stuur versoekies na die pool en lewer 'n volledige `FsDriver`/`FsExtDriver`-implementasie terug.
+`FsBlockHost` abstraheer die backend-lus en die skyfpoel; generiese funksies in `hio_fsblock::op` soos `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` dien versoeke by die poel in en gee volledige `FsDriver`/`FsExtDriver`-implementerings terug. `run_fd_blocking` laat 'n closure die werkdraad binnegaan terwyl dit `Rc<OwnedFd>` hou, en `file_target` valideer eers die handvatsel se eienaarskap en kry dan die descriptor.

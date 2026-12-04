@@ -7,7 +7,7 @@ Prest-zikloak ezin du zuzenean gidatu ohiko fitxategiak, beraz blokeatu ditzakee
 ## Ezaugarri nagusiak
 
 - Atzerkako abiadurako disko-pila: `FsPool`-k lehen fitxategi-eragiketan lan-hartzaile bakarra sortzen du, sare-soilik zikloek ez dute disko-hartzailea ezta erema-memoria ere erabiltzen; `start_with_hook`-k lan-hartzailea abiaraztean exekutazio-klasea eskatu edo nukleorako lotura egin dezake.
-- Hutsarte-hookak: `FsPool`-k aldi berean `hio_posix::aux::AuxDrain` eta `hio_trait::AuxDrain` inplementatzen ditu, prest-zikloak bi kontratuetako edozein erabiliz amaitutako elementuak lo egiten hasi aurretin hutsar daiteke.
+- Kanpinak-hooka: `FsPool`-k `hio_trait::AuxDrain` inplementatu du (`hio_posix::aux`-k bir-esportatua), prest-zikloak osatutako elementuak kanpina egiten ditu lo egitea lehen.
 - Cache-lerro bakarreko eremoko slotak: nukleoa eta lan-hartzaileak bi 128 B lerrokatutako ekoizle-bakarra/kontsumitzaile-bakarra eremuen bidez aurrerapenak pasatzen dituzte, `FsOp`, `SubJob` eta `DoneJob` cache-lerro bakarrean mugatuta daude.
 - Beheraketa-seguruak diren eranskinak: `BlockFile`-k `Rc<OwnedFd>` bidez deskribatzailea partekatzen du, etorkizunean bazterrita direnean zain dauden eragiketek deskribatzailea finkatzen dute oraindik, azken jabeak itxiten du benetan.
 - Buferrak bere nuklean mantentzen dira: desmuntatutako buferrak [hio_slab](https://docs.rs/hio_slab) babes-leiarra amaitzean edo beheraketan berreraikita eta askatuta egiten dira; baztertutako karga slotaren alboan paratzen da, eta beti sortu zuen nuklean deskonposatzen da.
@@ -19,7 +19,7 @@ Prest-zikloak ezin du zuzenean gidatu ohiko fitxategiak, beraz blokeatu ditzakee
 
 | Ezaugarri-izena | Elkarrekin piztuta | Gaitasun berria |
 | ---------- | -------- | -------------------------------------------------------------- |
-| Ez dago lehenetsitako ezaugarriak | Ez | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost` |
+| Lehenetsitako ezaugarri hutsak | Bat ere ez       | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost`, `run_fd_blocking`, `detached_worker_cnt` |
 
 Ez-Unix helburuek ez dute modulurik konpilatzen, crate-ak normal eraikitzen jarraitzen du, oso lan-tarterako tarte-kontsultarako erraztasunarekin.
 
@@ -28,7 +28,7 @@ Ez-Unix helburuek ez dute modulurik konpilatzen, crate-ak normal eraikitzen jarr
 - `src/lib.rs`: modulu-antolaketa eta plataformatzako portuak.
 - `src/pool.rs`: atzerkako abiadurako disko-pila, bi SPSC eremuak, komitua, beheraketa, errekuperazioa eta lan-hartzailea.
 - `src/file.rs`: lan-hartzaile arteko beheraketan partekatutako deskribatzaileko `BlockFile` eranskina.
-- `src/op.rs`: `FsBlockHost`, generiko `FsDriver`/`FsExtDriver` eragiketa-inplementazioak, eta atzeko-atalen aurrerarako `fs_driver_impl!` / `fs_ext_driver_impl!` makroak.
+- `src/op/`: `FsBlockHost`, `file.rs` / `dir.rs`-ko `FsDriver`/`FsExtDriver` jeneralizatuen eragiketak, eta `macros.rs`-ko `impl_fsblock_file!`, `fs_driver_impl!` eta `fs_ext_driver_impl!`.
 
 ## Erabilera eta interfazea
 
@@ -65,4 +65,4 @@ fn main() -> IoResult<()> {
 
 ### Driver-eragiketak
 
-`FsBlockHost`-k atzeko-atalen zikloa eta disko-pila abstraktu egiten du; `hio_fsblock::op`-eko `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` eta beste funtzio generikoak eskaerak pilari bidaltzen dituzte, eta `FsDriver`/`FsExtDriver` inplementazio osagaiak itzultzen dituzte.
+`FsBlockHost` atze-zerbitzuko zikloa eta disko-pila abstraktu ditu; `hio_fsblock::op`-ko `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` eta abarreko funtzio jeneralizatuak eskerrak pila bidaltzen ditu eta osasuneko `FsDriver`/`FsExtDriver` inplementazioa itzultzen du. `run_fd_blocking` itxurak `Rc<OwnedFd>` duen bitartean lanez-erheina sartzea ahalbidetzen du, eta `file_target` eskuia-jarraien jabetza egiaztatzen du deskribatzailea lortu aurretik.

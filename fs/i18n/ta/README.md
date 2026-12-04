@@ -14,6 +14,8 @@ Open options-ஐ ஒரு particular driver-க்கு bind செய்த�
 
 அனைத்து path parameters-மும் தனி lifecycle-உடையவை. Short-lived local path-ஐ எந்த operation-க்கும் நேரடியாக pass செய்யலாம்; driver borrow-ஐ extend செய்ய வேண்டாம்.
 
+`std` இயல்பாக இயக்கப்பட்டுள்ளது; `Path`/`OsString` வசதியான இடையகக்கூறுகளுடன் `std::io::Error` பரஸ்பர மாற்றத்தை வழங்குகிறது; மூடப்பட்டால் `no_std + alloc` மூலம் கட்டமைக்கப்படுகிறது, பாதைகள் `PathArg` வழியாகக் கொடுக்கப்படுகின்றன. `ext` விரிவாக்க உள்தரவு, எல்லைப் பூட்டுகள், சிதறல்-குவிதல் I/O மற்றும் இணைப்புச் செயல்பாடுகளை இயக்குகிறது, `watch` `FileWatch`-ஐ இயக்குகிறது; இரண்டும் `std`-ஐத் தேவைப்படுகின்றன.
+
 ## செயல்திறன் மதிப்பீடு
 
 ${ ./bench.md }
@@ -33,8 +35,10 @@ ${ ./bench.md }
 - `src/opt.rs`: `OpenOpt` chain builder; read/write, create, exclusive create, truncate, append, direct write, no-cache மற்றும் permission bits-ஐ cover செய்கிறது.
 - `src/file.rs`: `File` இன் open, fixed-point transfers, fill/read மற்றும் drain/write, sync, truncate, reserve, hint, metadata மற்றும் close.
 - `src/op.rs`: முழு file read/write மற்றும் directory management free functions; driver மற்றும் path-ஐ receive செய்கின்றன.
+- `src/sched.rs`：`IoSched`, `IoPermit`, `IoPermitFut` மற்றும் `DEFAULT_MAX_INFLIGHT_COST` — I/O வகைப்படி இயங்கு நிலையிலுள்ள பைட்டுகளைக் கட்டுப்படுத்துகின்றன.
 - `src/buf_io/`: `DirectBufWriter`, `FlushMode`, `FileBufReader` மற்றும் `FileBufWriter`, பொதுவான நிறுத்த மீள்வெளியீடு மற்றும் இடைநிலை சுற்று.
-- `src/watch.rs`: `FileWatch`, கோப்புமுக கண்காப்பிப்பை ஒரு கோப்பு பெயருக்கு சுருக்குகிறது.
+- `src/ext.rs`：`ext` அம்சத்தின் கீழ் உள்ள விரிவாக்கச் செயல்பாடுகள் — நேரஅடையாளங்கள், inode, எல்லைப் பூட்டுகள், கடிந்த இணைப்புகள், சின்ன இணைப்புகள் உள்ளன.
+- `src/watch.rs`：`watch` அம்சத்தின் கீழ் உள்ள `FileWatch` — கோப்புறைக் கண்காணிப்பை ஒரு கோப்புப் பெயருக்கே குறைகிறது.
 - `src/send_file.rs`: `send_file` மற்றும் `send_file_fallback`.
 - `examples/fs_direct.rs`: unbuffered-வாக odd-sized fragments-ஐ write செய்து, pooled reader மூலம் read-back செய்து verify செய்யும் complete demonstration.
 
@@ -152,11 +156,26 @@ let file = OpenOpt::new(driver)
 
 ### fixed-point transfers மற்றும் storage governance
 
-`File::read_at` மற்றும் `write_at` ஒவ்வொன்றும் ஒரு transfer-ஐ initiate செய்து, actual byte count மற்றும் buffer-ஐ return செய்கின்றன. `read_exact_at` மற்றும் `write_all_at` internal loop-இல், ஒவ்வொரு iteration-லும் unprocessed segment-ஐ அதே buffer-இன் view-ஆக pass செய்து, முழுவதும் byte copy செய்யாது.
+`File::read_at` மற்றும் `write_at` ஒவ்வொன்றும் ஒரு பரிமாற்றத்தைத் தொடங்குகின்றன, உண்மையான பைட்டு எண்ணிக்கையையும் பாஃபரும் திருப்பித் தருகின்றன. `read_exact_at` மற்றும் `write_all_at` உள் சுழற்சியில் இயங்குகின்றன; ஒவ்வொரு முறையும் இன்னும் பரிமாணிக்கப்படாத ஒரு பகுதியை அதே பாஃபரின் காட்சியாக மட்டுமே அளிக்கின்றன, முழு நிலைமையும் பைட்டு நகலெடுப்பில்லை. `readv_at` மற்றும் `writev_at` டிரைவர் `FsExtDriver`-ஐ அமல்படுத்துவதைத் தேவைப்படுத்துகின்றன; சிதறல்-குவிதல் பாஃபர்களை ஏற்கின்றன, மேலும் `&self` மூலம் அழைக்கப்படுகின்றன; `read_to_end(off, prealloc_max)` குறிப்பிட்ட ஒப்பீட்டிலிருந்து கோப்பு முடிவுவரை படிக்கிறது.
 
 `sync_data`, `sync_barrier`, `sync_all` ஆகியன தரவு நிலைப்புத்தன்மையின் மூன்று நிலைகளைக் குறிக்கின்றன; `set_len` கோப்பைத் துண்டிக்கிறது அல்லது விரிவுபடுத்துகிறது, `allocate` கோப்பை நீட்டாமல் இடத்தை முன்பதிவு செய்கிறது, `advise` அணுகல் முறை பற்றிய குறிப்பைத் தருகிறது, `stat` மேல்தரவைப் படிக்கிறது, `close` ஹேண்டிலை உட்கொண்டு அது விடுவிக்கப்படும் வரை காத்திருக்கிறது; அழிப்பானோ `file_drop` வழியாக அதை ஒத்திசைவாகத் திருப்பித் தருகிறது, இரு பாதைகளிலும் விவரிப்பான்கள் கசிவதில்லை.
 
 `File::open` read-only-ஆக open, `File::create` write செய்து truncate, `File::from_raw` backend-இல் already opened handle-ஐ take over.
+
+### I/O திட்டமிடல்
+
+`IoSched` `IoClass` மற்றும் `IoOpKind` அடிப்படையில் இயங்கு நிலையிலுள்ள பைட்டுகளைக் கட்டுப்படுத்துகிறது; பட்ஜெட்டை விட அதிகமான கோரிக்கைகள் முதலில் நிலுவையில் வைக்கப்படுகின்றன, முடிவடைந்த I/O தன் பங்கைத் திருப்பியளித்த பிறகே விடுவிக்கப்படுகின்றன.
+
+- `new(max_inflight_cost)` மற்றும் `with_default` டிஸ்பாட்சரை உருவாக்குகின்றன; `DEFAULT_MAX_INFLIGHT_COST` 4 MiB ஆகும்.
+- `acquire` `IoPermitFut`-ஐ திருப்பித் தருகிறது; `IoPermit` கிடைத்ததும் செயல்பாட்டைத் தொடங்க முடியும்.
+- `read_at`, `write_at`, `readv_at`, `writev_at` அனுமதிக்குள் ஒவ்வொன்றும் பொருந்தும் நிலைநிலை பரிமாற்றங்களைச் செயல்படுத்துகின்றன; `read_at`, `readv_at` `&File<D>`-ஐ ஏற்கின்றன, `writev_at` இதுபோன்றே `&File<D>`-ஐ ஏற்று `FsExtDriver`-ஐத் தேவைப்படுத்துகிறது, `write_at` `&mut File<D>`-ஐ ஏற்கிறது.
+- `set_share`, `share`, `set_class_cfg` ஒவ்வொரு I/O வகையின் பங்கையும் செலவு அளவுகோல்களையும் சரிசெய்கின்றன.
+
+### விரிவாக்கச் செயல்பாடுகள்
+
+`ext` இயக்கப்பட்ட பிறகு, `hio_fs::ext` `birthtime_ns`, `ino`, `try_lock_range`, `unlock_range`, `read_link`, `symlink`, `hard_link`, `set_time` மற்றும் `unsafe fn from_raw`-ஐ வழங்குகிறது. எல்லைப் பூட்டுகள் மற்றும் இணைப்புச் செயல்பாடுகள் `FsExtDriver`-ஐத் தேவைப்படுத்துகின்றன.
+
+`watch` இயக்கப்பட்ட பிறகு, `FileWatch::open` டிரைவர், பாதை மற்றும் `WatchFilter`-ஐ ஏற்கிறது; `next` கோப்புறை நிகழ்வுகளை அழைப்பாளர் வழங்கும் `Vec<DirEvent>`-இல் எழுதுகிறது; `close` கண்காணிப்பை விடுவிக்கிறது.
 
 ### sector writing
 
@@ -166,7 +185,7 @@ let file = OpenOpt::new(driver)
 
 `flush_mode` complete-ஐ செய்யும் முறை-ஐ select; `FlushMode::ZeroPad` zero-padding மட்டுமே, `FlushMode::ReadModifyWrite` original sector-ஐ read-back செய்து logical end-க்கு பிறகும் existing bytes-ஐ preserve. `sync_on_flush` ஒவ்வொரு flush-இலும் device write cache-க்கு reach. `exact_len` file length-ஐ logical written length-க்கு சமமாக்குகிறது; zero-padding-இல் மட்டுமே effective—read-modify-write sector end-ஐ preserve செய்யவே.
 
-### pooled streaming I/O
+### தொகுப்பு சேமிப்பு ஓட்ட படி-எழுத
 
 `FileBufReader::new` 64KB block-ஐ use செய்து, `with_class` `SizeClass`-ஐ specify. `fill_buf` current window-ஐ borrow, `consume` prefix-ஐ return, `read` மற்றும் `read_exact` caller-இன் slice-இல் directly copy. Window empty ஆகும்போது buffer-ஐ immediately return; `release_idle` still unread window-ஐ buffer pool-க்கு return செய்து, file offset-ஐ unread bytes-க்கு rollback; அடுத்த read-இல் அவை மீண்டும் fetch.
 
@@ -174,7 +193,7 @@ let file = OpenOpt::new(driver)
 
 Unbuffered file-களுக்கு `DirectBufWriter`-ஐ use செய்யவும்: pooled writer `flush`-இல் ஒரு sector-க்கு குறைவான length-மட்டுமே commit செய்யலாம்.
 
-### zero-copy file transfer
+### பூஜ்ஜிய நகல் கோப்பு பரிமாற்றம்
 
 `send_file` `AsDriverFile` மற்றும் `AsDriverSock`-ஐ accept செய்து, இருவரும் ஒரே driver-லிருந்ததை verify செய்து, requested length-க்கு arrive அல்லது file end-ஐ hit ஆகும்வரை loop-இல் kernel transfers-ஐ initiate; actual transferred bytes-ஐ return.
 

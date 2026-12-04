@@ -43,7 +43,7 @@ Verkið inniheldur 33 vinnusvæðismenn: 30 kjarnacrate í sjö hópum (samsvara
 
 ## Notkun og tengimót
 
-Umritð verkefna og þróun skipulags má sjá í [issue](https://atomgit.com/net3/hio/tree/main/issue). Pakkafn 门面包 er `hio`, bóknafn er `hio`.
+Verkefnaskipting og arkitektúrþróun má sjá í [issue](https://atomgit.com/net3/hio/tree/main/issue). Pakkanafn framhliðarpakkans er `hio`, bókasafnsnafnið er `hio`.
 
 Gáttin virkjar sjálfgefið aðeins `macro`; einhjarndæmið hér að neðan krefst þess að `req` eiginleiki sé virkjaður (tjálfur með `tcp`, `dns`, `tls`, `fs`), fjölhjarndæmi krefst `tcp`.
 

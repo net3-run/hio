@@ -68,7 +68,7 @@ Tamshi za asynkroni hazitegemei `rt`: `send`, `recv` zinaunda future isiyo na bo
 Mfano kamili ifuatayo unalingana na `examples/basic.rs`:
 
 ```rust
-// ! Onyesho la hio_chan mchanganyiko wa kublokeshwa na asynkroni, uchaguzi wa njia wa `Select` na ushikamaji wa `rt`.
+//! ! Onyesho la hio_chan mchanganyiko wa kublokeshwa na asynkroni, uchaguzi wa njia wa `Select` na ushikamaji wa `rt`.
 
 #[cfg(feature = "rt")]
 use core::time::Duration;

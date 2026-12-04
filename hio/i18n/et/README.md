@@ -95,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### Moodulite uuesti eksport
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` ja `hio::tty` paljastavad vastavate crate'ide tüübid vastavalt feature'idele。`hio::rt` pakub `Runtime`, `CoreCtx`, `run_each` ning staatilisi platvormi aliased; selle `tuning` alamoodul paljastab scheduler-grupi, preemptsiooni ja tuuma oleku häälestuse; `hio::r#trait` pakub `DriverCfg`, `PollMode` ja `SetupTier` jms backendi lepinguid。`hio::time` pakub `sleep`, `timeout` ja `interval`; `hio::topo` pakub topoloogia tuvastust, saadaolevate tuumade loendit ja tuumadele sidumist。
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::idle`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` ja `hio::tty` avaldavad funktsioonide põhjal asjakohaste crate'ide tüübid. `hio::rt` pakub `Runtime`, `CoreCtx`, `run_each` ja staatilised platvormialiasid; selle `tuning` alamoodul avaldab ajastusgruppe, preemptiooni ja tuumaseadistuse häälestust. `hio::r#trait` pakub backendi lepinguid nagu `DriverCfg`, `PollMode` ja `SetupTier`. `hio::time` pakub `sleep`, `timeout` ja `interval`; `hio::topo` pakub topoloogia tuvastust, kasutatavate tuumade nimekirja ja tuumade sidumist. `hio::tcp` pakub lisaks `listen`, `listen_reused`, `connect` ja `connect_host`; `hio::idle` funktsiooniga `idle-poll` pakub `IdleTcpSet`, `IdleEvent`, `IdleKey`, `idle_set`, `idle_set_with` ja `idle_set_on`; `hio::dns` funktsiooniga `tcp` ümbereksportib `connect_happy` ja `connect_happy_with`; `hio::tls` ümbereksportib `TlsSplit`, `TlsReadHalf`, `TlsWriteHalf` ja `ktls_compiled`.
 
 ## Omaduste juhtimine
 
@@ -110,14 +110,15 @@ async fn main() -> io::Result<()> {
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
 | `net`      | taust `net`                     | `hio::net` soketite alus                             |
 | `tcp`      | `net`                           | `hio::tcp` TCP vood ja kuulajad                      |
+| `idle-poll`| `tcp`, `hio_idle`               | `hio::idle` kõrgtihedusega vaba TCP massiline kuulamine (nullikulud tavapärasel soojal teel) |
 | `udp`      | `net`                           | `hio::udp` datagrammid ja partii edastus/vastuvõtt   |
 | `uds`      | `net`                           | `hio::uds` Unixi piirkonna soketid                   |
 | `dns`      | `net`, `udp`, `sync`           | `hio::dns` resolüüja                                 |
 | `fs`       | taust `fs`                      | `hio::fs` asünkroonsed failid                        |
-| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS vood                                  |
+| `tls`      | `hio_tls/ktls`, `hio_linux/ktls`, `hio_req?/tls` | `hio::tls` TLS voog                                    |
 | `req`      | `tcp`, `dns`, `tls`, `fs`      | `hio::req` HTTP klient                               |
 | `req-json` | `req` | JSON päringu keha |
-| `signal`   | `hio_signal`                    | `hio::signal` signaalivood                            |
+| `signal`   | `hio_signal`, backendi `signal`     | `hio::signal` signaali voog                                 |
 | `shm`      | `chan`                          | `hio::shm` jagatud mälum                             |
 | `watch`    | taust `watch`                   | `hio::watch` kataloogi ja märgistuse jälgimine      |
 | `proc`     | taust `proc`                    | `hio::proc` alamprotsessid                           |

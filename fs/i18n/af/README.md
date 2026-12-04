@@ -181,7 +181,7 @@ Met `watch` ingeskakel, aanvaar `FileWatch::open` die driver, paadjie en `WatchF
 
 `DirectBufWriter::new` gebruik 4KB sektore, en `with_sector` aanvaar enige mag van 2 wat nie kleiner as 4KB is nie; ongeldige waardes gee `FsError::InvalidSectorSize` terug.
 
-`write` aanvaar snippers van willekeurige lengte en skryf 'n volledige sektor onmiddellik na skyf; `flush` vul die laaste blok op en kan daarna aanhou skryf; `close` vul op, knip indien nodig tot die geskrewe lengte en maak toe. By skryf-faling bly die sektor intern, en die volgende `write` 或 `flush` probeer eers weer — die roeper hoef dit nie weer in te dien nie.
+`write` aanvaar snystukke van enige lengte; 'n volledige sector word geskryf voor dit op die skif geplaas word; `flush` vul die laaste blokkie op, en skryf kan daarna voortgegaan word; `close` vul op, sny af tot die skryflengte indien nodig, en sluit. Wanneer 'n skrywing misluk, bly daardie sector nogtans intern; die volgende `write` of `flush` sal eers weer probeer, en die oproeper hoef nie weer in te dien nie.
 
 `flush_mode` kies die vullingstelsel: `FlushMode::ZeroPad` doen slegs nul-vulling, `FlushMode::ReadModifyWrite` lees die oorspronklike sektor terug en bewaar die byte ná die logiese einde. `sync_on_flush` maak dat elke skryf na skyf tot by die toepastoet skrifkas gaan. `exact_len` maak die lêerlengte gelyk aan die logiese skryflengte, en geld slegs by nul-vulling — lees-modifiseer-skryf bestaan juis om die stert van die sektor te bewaar.
 

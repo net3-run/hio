@@ -215,7 +215,7 @@ El reloj de `Resolver<D, C = SystemClock>` es reemplazable. `Resolver::new` util
 
 ## Interfaz de configuración
 
-`DnsCfg` almacena la lista de servidores de nombres, la tabla de hosts, el tiempo de espera por consulta y el número de rondas de reintento. El tiempo de espera por defecto es de 250 milisegundos, con dos rondas de reintento. `with_host_map` acepta cualquier valor convertible a `AddrList`; el resultado de `HashMap<String, Vec<IpAddr>>` y el de `parse_host_file` pueden pasarse directamente.
+`DnsCfg` almacena la lista de servidores de nombres, la tabla de hosts, el tiempo de espera individual y el número de rondas de reintento. El tiempo de espera predeterminado es de 2 segundos, con dos rondas de reintento. `with_host_map` acepta cualquier valor convertible a `AddrList`; tanto los valores de tipo `HashMap<String, Vec<IpAddr>>` como el resultado de `parse_host_file` pueden pasarse directamente.
 
 `parse_resolv_conf` y `parse_host_file` son funciones de análisis de texto plano que no acceden al sistema de archivos. `load_system_cfg` lee los archivos de la plataforma y los volca en la configuración; si no existen, se conservan el servidor de bucle y la tabla de hosts vacía.
 
@@ -227,7 +227,7 @@ El reloj de `Resolver<D, C = SystemClock>` es reemplazable. `Resolver::new` util
 
 `interleave_addr_li` genera una lista de direcciones objetivo intercalando IPv6 e IPv4.
 
-`race_resolve` resuelve en paralelo ambas familias de direcciones. Si `A` llega primero, `AAAA` recibe 50 milisegundos de gracia; si `AAAA` llega primero, `A` continúa su ejecución, preservando la lista de respaldo IPv4.
+`race_resolve` resuelve en paralelo ambas familias de direcciones. Si `A` llega primero, `AAAA` dispone de 50 milisegundos de margen; si `AAAA` llega primero, `A` continúa su ejecución y se conserva la lista de respaldo de IPv4. Al habilitar la característica `tcp` también se ofrece `race_resolve_auto`, que realiza un retroceso automático a consultas TCP cuando UDP se trunca.
 
 `race_connect` arranca intentos de conexión uno a uno con el intervalo indicado; cuando se devuelve el primer resultado exitoso, se cancelan las demás tareas.
 

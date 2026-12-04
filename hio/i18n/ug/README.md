@@ -95,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### ماژول قايتا چىقىرىش
 
-`hio::buf`، `hio::slab`، `hio::sync`، `hio::mesh`، `hio::chan`، `hio::signal`، `hio::net`، `hio::tcp`، `hio::udp`، `hio::uds`، `hio::fs`، `hio::dns`، `hio::tls`، `hio::req`، `hio::time`، `hio::topo`، `hio::watch`، `hio::shm`، `hio::proc` ۋە `hio::tty` ئالاھىدىلىككە ئاساسەن مۇناسىپ crate نىڭ تىپلىرىنى ئاشكارىلايدۇ. `hio::rt` `Runtime`، `CoreCtx`، `run_each` ۋە ستاتىك سۇپە لەقىملىرىنى تەمىنلەيدۇ، ئۇنىڭ `tuning` تارماق مودۇلى تەرتىپلەش گۇرۇپپىسى، ئالدىن ئېلىش ۋە يادرو ھالىتى تەڭشەشلىرىنى ئاشكارىلايدۇ؛ `hio::r#trait` `DriverCfg`، `PollMode` ۋە `SetupTier` قاتارلىق ئارقا تەرەپ كېلىشىملىرىنى تەمىنلەيدۇ. `hio::time` `sleep`، `timeout` ۋە `interval` نى تەمىنلەيدۇ؛ `hio::topo` توپولوگىيە تەكشۈرۈش، ئىشلەتكىلى بولىدىغان يادرولار تىزىملىكى ۋە يادروغا باغلاشنى تەمىنلەيدۇ.
+`hio::buf`، `hio::slab`، `hio::sync`، `hio::mesh`، `hio::chan`، `hio::signal`، `hio::net`، `hio::tcp`، `hio::idle`، `hio::udp`، `hio::uds`، `hio::fs`، `hio::dns`، `hio::tls`، `hio::req`، `hio::time`، `hio::topo`، `hio::watch`، `hio::shm`، `hio::proc` ۋە `hio::tty` ئالاھىدىلىككە كۆرە مۇۋاپىق crate نىڭ تىپلىرىنى ئېلان قىلىدۇ. `hio::rt` `Runtime`، `CoreCtx`، `run_each` ۋە ستاتىك پلاتفورما قوش ناملىرىنى تەمىنلەيدۇ، ئۇنىڭ `tuning` قىسمەن مودۇلى سىخىلاشتۇرۇش گۇرۇپپىسى، بوشاتىش ۋە چەك ھالىتىنى تەڭشەشنى ئېلان قىلىدۇ؛ `hio::r#trait` `DriverCfg`، `PollMode` ۋە `SetupTier` قاتارلىق كەينى تەرەپ شەرتلىرىنى تەمىنلەيدۇ. `hio::time` `sleep`، `timeout` ۋە `interval` نى تەمىنلەيدۇ؛ `hio::topo` توپولوگىيە بايقاش، ئىشلىتىشچان چەك تىزىملىكى ۋە چەككە باغلىشنى تەمىنلەيدۇ. `hio::tcp` شۇنداقلا `listen`، `listen_reused`، `connect` ۋە `connect_host` نى تەمىنلەيدۇ؛ `hio::idle` `idle-poll` ئالاھىدىلىكى ئاستىدا `IdleTcpSet`، `IdleEvent`، `IdleKey`، `idle_set`، `idle_set_with` ۋە `idle_set_on` نى تەمىنلەيدۇ؛ `hio::dns` `tcp` ئالاھىدىلىكى ئاستىدا `connect_happy` ۋە `connect_happy_with` نى قايتا ئېلان قىلىدۇ؛ `hio::tls` `TlsSplit`، `TlsReadHalf`، `TlsWriteHalf` ۋە `ktls_compiled` نى قايتا ئېلان قىلىدۇ.
 
 ## ھاسىل ئېغىز كونترولى
 
@@ -110,14 +110,15 @@ async fn main() -> io::Result<()> {
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`، `ByteBufMut`                              |
 | `net`      | تەگ قاتلام `net`              | `hio::net` سوكتېت ئاساسى                              |
 | `tcp`      | `net`                           | `hio::tcp` TCP ئاقىم ۋە كۈزۈش                        |
+| `idle-poll`| `tcp`، `hio_idle`               | `hio::idle` يۇقىرى زىچلىقلىق بوش TCP گۇرۇپپىلىق مەڭگۈچ (ئادەتتىكى قىزغىن يولدا نۆل قۇيۇلۇش) |
 | `udp`      | `net`                           | `hio::udp` ساناق قەدەم ۋە توپلۇق يوللاش/ئېلىش       |
 | `uds`      | `net`                           | `hio::uds` Unix دائىرىسى سوكتېتى                    |
 | `dns`      | `net`، `udp`، `sync`           | `hio::dns` تەرجىمان                                  |
 | `fs`       | تەگ قاتلام `fs`                 | `hio::fs` ئەسەلچە ھۆججەت                              |
-| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS ئاقىمى                                 |
+| `tls`      | `hio_tls/ktls`، `hio_linux/ktls`، `hio_req?/tls` | `hio::tls` TLS ئېقىمى                                    |
 | `req`      | `tcp`، `dns`، `tls`، `fs`      | `hio::req` HTTP مۇشتەرىلىكى                           |
 | `req-json` | `req`                           | JSON تەلىپ تەڭى                                          |
-| `signal`   | `hio_signal`                    | `hio::signal` سىگنال ئاقىمى                           |
+| `signal`   | `hio_signal`، كەينى تەرەپ `signal`     | `hio::signal` سىگنال ئېقىمى                                 |
 | `shm`      | `chan`                          | `hio::shm` ئورتاق ھۆججەتلىك ھەۋەس                      |
 | `watch`    | تەگ قاتلام `watch`              | `hio::watch` مۇنبەر ۋە ئورۇنلاشتۇرۇش كۈزىتىشى       |
 | `proc`     | تەگ قاتلام `proc`              | `hio::proc` بالا پروگرامما                           |

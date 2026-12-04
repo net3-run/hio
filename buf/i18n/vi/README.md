@@ -41,9 +41,9 @@ ${ ./bench.md }
 ## Sử dụng và giao diện
 
 ```rust
-// ! Duyệt qua lõi `hio_buf`: bộ lưu trữ căn chỉnh và hiển thị chặt chẽ, sở hữu cục bộ phi nguyên tử,
-// ! pool khối trang căn chỉnh trang, cùng bộ tổ hợp dòng dạng cho mượn,
-// ! tất cả được điều khiển bởi bộ thực thi đơn giản một tệp trên truyền tải mô phỏng phân mảnh.
+//! ! Duyệt qua lõi `hio_buf`: bộ lưu trữ căn chỉnh và hiển thị chặt chẽ, sở hữu cục bộ phi nguyên tử,
+//! ! pool khối trang căn chỉnh trang, cùng bộ tổ hợp dòng dạng cho mượn,
+//! ! tất cả được điều khiển bởi bộ thực thi đơn giản một tệp trên truyền tải mô phỏng phân mảnh.
 
 use std::{
   future::Future,

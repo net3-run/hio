@@ -7,7 +7,7 @@ Hazır dövrü adi faylları birbaşa idarə edə bilmədiyi üçün, bütün bl
 ## Əsas xüsusiyyətlər
 
 - Tənbəl başlanğıc disk hovuzu: `FsPool` ilk fayl əməliyyatında tək işçi işğəni yaradır, təmiz şəbəkə dövrü disk işğəni və halqa yadaxatını işğətmir; `start_with_hook` işçi işğəninin başlanğıcında icra sinfini və ya ÇIP birləşməsini tələk edə bilər.
-- Boşaltma çapaqları: `FsPool` həm `hio_posix::aux::AuxDrain`, həm də `hio_trait::AuxDrain`-i tədbiq edir; hazır dövrü hər hansı razılaşma ilə yuxu öncəsi tamamlanmış əməliyyatları boşalda bilər.
+- Boşaltma hörtəsi: `FsPool` `hio_trait::AuxDrain`-i həyata keçirir (`hio_posix::aux` tərəfindən yenidən ixrac olunur), hazırlıq dövrəsi yatmadan əvvəl tamamlanmış elementləri boşaltır.
 - Tək keş xəttı halqa yeri: Çip və işçi işğən iki 128 B düzlənmiş tək istehsalçı/tək istehlakçı halqası ilə tapşırıq təqdim edir; `FsOp`, `SubJob` və `DoneJob` hamısı tək keş xəttinə məhdudlaşdırılır.
 - Ləğv-güvəni tutmaqlar: `BlockFile` tavsifəni `Rc<OwnedFd>` ilə ortaq şəkildə saxlayır; gələcəkdə atıldıqda getməkdəki əməliyyatlar tavsifəni hələ də sabitləşdirir, yalnız son sahib həqiqi bağlayır.
 - Buferlər öz Çipində qalır: Süqulmuş buferlər [hio_slab](https://docs.rs/hio_slab) qorucusu tərəfindən tamamlandıqda və ya ləğv olunduqda yenidən qurulur və azad edilir; tərk olunmuş yük yerinin yanında dayanır və həmişə onu yaradan Çipdə parçalanır.
@@ -19,7 +19,7 @@ Hazır dövrü adi faylları birbaşa idarə edə bilmədiyi üçün, bütün bl
 
 | Xüsusiyyət adı     | Əlaqəli açılma | Yeni bacarıqlar                                                       |
 | ---------- | -------- | -------------------------------------------------------------- |
-| Təsəvvüf boş xüsusiyyət | Yox       | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost` |
+| Standart boş xüsusiyyət | Yox       | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost`, `run_fd_blocking`, `detached_worker_cnt` |
 
 Qeyri-Unic məqsədlər heç bir modulu yığmır, crate normallıqla yığılmağa davam edir; bütün workspace dilim yoxlaması üçün asanlaşdırır.
 
@@ -28,7 +28,7 @@ Qeyri-Unic məqsədlər heç bir modulu yığmır, crate normallıqla yığılma
 - `src/lib.rs`: modül təşkilatı və platform qapıları.
 - `src/pool.rs`: tənbəl başlanğıc disk hovuzu, iki SPSC halqası, təqdimetmə, ləğv, bərpa və işçi işğən.
 - `src/file.rs`: ləğv-ler arası ortaq tavsifəni tutan `BlockFile` tutmağı.
-- `src/op.rs`: `FsBlockHost`, ümumi `FsDriver`/`FsExtDriver` əməliyyat tədbiqi, eləcə də arxa tərəf yönləndirməsi üçün `fs_driver_impl!` / `fs_ext_driver_impl!` makroları.
+- `src/op/`: `FsBlockHost`, `file.rs` / `dir.rs`-də ümumi `FsDriver`/`FsExtDriver` əməliyyatları, eləcə də `macros.rs`-də `impl_fsblock_file!`, `fs_driver_impl!` və `fs_ext_driver_impl!`.
 
 ## İstifadə və interfeys
 
@@ -65,4 +65,4 @@ fn main() -> IoResult<()> {
 
 ### Sürücü əməliyyatları
 
-`FsBlockHost` arxa tərəf dövrünü və disk hovuzunu abstraktlaşdırır; `hio_fsblock::op`-un `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` kimi ümumi funksiyalar istəkləri hovuza yönləndirir və tam `FsDriver`/`FsExtDriver` tədbiqini qaytarır.
+`FsBlockHost` arxa cərg dövrəsini və disk havuzunu abstraktlaşdırır; `hio_fsblock::op`-dəki `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` kimi ümumi funksiyalar sorğuları havuza təqdim edir və tam `FsDriver`/`FsExtDriver` həyata keçirməsini qaytarır. `run_fd_blocking` bir kətanı `Rc<OwnedFd>` tutmuş vəziyyətdə işçi işğalına daxil edir, `file_target` isə əvvəlcə sap mülkiyyətini yoxlayır, sonra təsvircini götürür.

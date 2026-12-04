@@ -215,7 +215,7 @@ El rellotge de `Resolver<D, C = SystemClock>` és substituïble. `Resolver::new`
 
 ## Interfície de configuració
 
-`DnsCfg` emmagatzema la llista de servidors de noms, la taula de hosts, el temporitzador individual i el nombre de rodes de reinici. El temporitzador per defecte és de 250 mil·lisegons i es fan dues rodes de reinici. `with_host_map` accepta qualsevol valor que es pugui convertir a `AddrList`; els resultats de `HashMap<String, Vec<IpAddr>>` i de `parse_host_file` es poden passar directament.
+`DnsCfg` desa la llista de servidors de noms, la taula d'hosts, el temps d'espera individual i el nombre de rondes de reintent. El temps d'espera per defecte és de 2 segons, amb dues rondes de reintent. `with_host_map` accepta qualsevol valor que es pugui convertir en `AddrList`; tant `HashMap<String, Vec<IpAddr>>` com el resultat de `parse_host_file` es poden passar directament.
 
 `parse_resolv_conf` i `parse_host_file` són funcions de desxifratge de text pur que no accedeixen al sistema de fitxers. `load_system_cfg` llegeix els fitxers de la plataforma i omple la configuració; quan els fitxers no existeixen, es manté el servidor de bucle i una taula de hosts buida.
 
@@ -227,7 +227,7 @@ El rellotge de `Resolver<D, C = SystemClock>` és substituïble. `Resolver::new`
 
 `interleave_addr_li` genera la llista d'adreces de destí alternant IPv6 i IPv4.
 
-`race_resolve` resol en paral·lel les dues famílies d'adreces. Si `A` arriba primer, `AAAA` rep 50 mil·lisegons de marge; si `AAAA` arriba primer, `A` continua executant-se, mantenint la llista de recurs d'IPv4.
+`race_resolve` resol en paral·lel les dues famílies d'adreces. Quan `A` arriba primer, `AAAA` rep 50 mil·lisegons de temps de recobrament; quan `AAAA` arriba primer, `A` continua executant-se i es manté la llista de retorn d'IPv4. En activar la característica `tcp`, també s'ofereix `race_resolve_auto`, que fa retrocessió automàtica a consulta TCP quan es produeix un tall de UDP.
 
 `race_connect` inicia les proves de connexió una a una amb l'interval donat; un cop es retorna el primer resultat exitos, es cancel·len les tasques restants.
 

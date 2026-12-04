@@ -215,7 +215,7 @@ Die klok van `Resolver<D, C = SystemClock>` kan vervang word. `Resolver::new` ge
 
 ## Konfigurasiekoppelvlak
 
-`DnsCfg` stoor naamdienerslys, gaellys, per-opvrag tydsverval en herhulp-rondes. Standaard tydsverval is 250 millisekondes, twee herhulp-rondes. `with_host_map` aanvaar enige waarde wat na `AddrList` omskep kan word; `HashMap<String, Vec<IpAddr>>` en die resultaat van `parse_host_file` kan direk oorgedra word.
+`DnsCfg` stoor die lys naamservers, die gastetabel, die enkele tydsein en die aantal herhaalrondes. Die standaardtydsein is 2 sekondes, met twee herhaalrondes. `with_host_map` aanvaar enige waarde wat na `AddrList` omskakel kan word; `HashMap<String, Vec<IpAddr>>` en die resultaat van `parse_host_file` kan direk oorgedra word.
 
 `parse_resolv_conf` en `parse_host_file` is suiwer tekstonleedingsfunksies wat nie die lêerstelsel aanspreek nie. `load_system_cfg` lees platformlêers en vul die konfigurasie; as lêers nie bestaan nie, bly die lusnamebediener en 'n leë gasheerlys behoue.
 
@@ -227,7 +227,7 @@ Die klok van `Resolver<D, C = SystemClock>` kan vervang word. `Resolver::new` ge
 
 `interleave_addr_li` genereer 'n teikenadreslys in afwisselende IPv6, IPv4 volgorde.
 
-`race_resolve` ontleed twee familiere adresse parallel. As `A` eers aankom, kry `AAAA` 50 millisekondes inhaal-tyd; as `AAAA` eers aankom, gaan `A` voort en behou die IPv4-terugvalllys.
+`race_resolve` los twee adresfamilies parallel op. Wanneer `A` eerste aankom, kry `AAAA` 50 millisekondes om in te haal; wanneer `AAAA` eerste aankom, loop `A` voort en die IPv4-terugvallys word behou. Wanneer die `tcp`-eigenskap geaktiveer is, word ook `race_resolve_auto` verskaf, wat outomaties terugval na 'n TCP-vraag wanneer UDP afgeknip word.
 
 `race_connect` begin verbindingpogings een vir een met 'n gespesifiseerde interval; nadat die eerste suksesvolle resultaat terugkeer, word die res van die taken opgehef.
 

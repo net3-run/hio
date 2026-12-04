@@ -45,10 +45,10 @@ Async endpoints `rt` ላይ አይመሰረቱም፡ `send`፣ `recv` zero-boxin
 - `src/spsc.rs`፡ single-producer single-consumer constructors፣ እንዲሁም `Ring`፣ `One`፣ `Seg` flavor aliases።
 - `src/mpsc.rs`፡ multi-producer single-consumer constructors፣ እንዲሁም `Ring`፣ `One`፣ `Seg`፣ `Null` flavor aliases።
 - `src/mpmc.rs`፡ multi-producer multi-consumer constructors፣ እንዲሁም `Ring`፣ `One`፣ `Seg`፣ `Null` flavor aliases።
-- `src/flavor.rs`፡ `Flavor`፣ `FlavorMp`፣ `FlavorMc`፣ `FlavorSelect`፣ `Single`፣ `Multi` static flavor definitions።
+- `src/flavor.rs`：`Flavor`、`FlavorMp`、`FlavorMc`、`FlavorSelect`、`Single`、`Multi` የስታቲክ አይነት ገልጻዎች።
 - `src/shared.rs`፡ `ChanShared` kernel፣ 128-byte cache line queueን ከcold reference countን ያነጻጸራል።
 - `src/wait/`፡ የመጠባበቅ ምዝገባ `WaitReg`፣ ማጭቀጫ ዳቦ `BlockNode`፣ በፋየር ውስጥ ሊቀመጥ የሚችል አሲንክሮናዝ ዳቦ `WaitNode` እና ውስጣዊ `SingleWait`።
-- `src/wait_multi.rs`፡ multi-waiter registry `MultiWait`።
+- `src/wait_multi.rs`：ብዙ ማሳያ ምዝገባ `MultiWait`።
 - `src/select/`፡ `Select`፣ `SelectMode`፣ `SelectToken` እና `SelectRx`፣ አሲንክሮናዝ ግባቢ እና የሶት ትግባር ማካት።
 - `src/typed.rs`፡ `TypedSelect` እና `TypedToken` የ`Select` አንድ-አይነት መሸፈኛዎች ናቸው፤ የአይነት መለኪያዎችን በመጠቀም የተቀባያዎቹን አይነት በኮምፓይል ጊዜ ይקבዛሉ።
 - `src/sel_state.rs`፡ `Select` ከ`Multiplex` የሚጋሩ lock-free arrival bitmap ከwait state።
@@ -106,7 +106,7 @@ fn main() {
   prod_b.join().expect("join b");
   println!("blocking select received: {msg_li:?}");
 
-  // 2. Blocking producer -> async hio_exec receiver፣ 4KB timer wheel timeout።
+  // 2. የሚያቆም ነጋሪ -> ኤሲንክ hio_exec ተቀባይ，ከ 4KB የጊዜ ወሰን አሰራር።
   #[cfg(feature = "rt")]
   {
     use hio_mock::MockPlatform;
@@ -144,8 +144,8 @@ Demo ሁለት linesን ይጫፍላል፡ `blocking select received: ["alpha", 
 - `bounded_async(cap)`፡ bounded ring፣ async send endpoint ከasync receive endpoint።
 - `bounded_block_async(cap)`፡ bounded ring፣ blocking send endpoint ከasync receive endpoint።
 - `bounded_async_block(cap)`፡ bounded ring፣ async send endpoint ከblocking receive endpoint።
-- `one_block()`፣ `one_async()`፡ capacity 1 handoff queue።
-- `unbounded_block()`፣ `unbounded_async()`፡ unbounded segmented queue።
+- `one_block()`、`one_async()`：የሽግግር ቅርጫ በተገኝነት 1።
+- `unbounded_block()`、`unbounded_async()`：ያለ ገደብ ግለጽታ ቅርጫ።
 - `unbounded_block_fifo()`፣ `unbounded_async_fifo()`፡ unbounded segmented queue global FIFO variant (`SegFifo`)፣ ticket number በመጠቀም ከሁሉም producers እና handle cross-thread move በኋላ የreceive orderን ያረጋግጣል፤ ዋጋው multi-producer አንድ ticket lineን ይጋራሉ። `mpmc` ከ`mpsc` ሁለቱም ይሰጣሉ።
 - `bounded_local_async(cap)`፣ `one_local_async()`፣ `unbounded_local_async()`፡ `spsc` ከ`mpsc` same-thread channels፣ `LocalTx` ከ`LocalRx` ይመልሳሉ።
 - `mpsc` ከ`mpmc` እንዲሁ `null_block()`፣ `null_async()` አሏቸው፡ close broadcast channel፣ `CloseHandle` ከreceive endpoint ይመልሳሉ።
@@ -173,7 +173,7 @@ Global order ሲያስፈልግ `mpsc::unbounded_block_fifo()` ወይም `mpsc::
 
 `AsyncStream`፣ `AsyncSink` ከpolling በላይ future stateን ይጠብቃሉ፣ select loop የተደጋገመ polling send/recv ለማድረግ።
 
-### Same-thread channels
+### ተመሳሳይ ፍሪድ መተላለፊያ
 
 ሁለቱም endpoints በተመሳሳይ thread ሲጠቀሙ፣ wakeup protocol fences ዋጋ ብቻ ናቸው። `spsc::bounded_local_async`፣ `mpsc::bounded_local_async` ያሉ constructors `LocalTx`፣ `LocalRx` ይመልሳሉ፣ `PhantomData<Rc<()>>` endpoints ከ`send`፣ `recv` የሚፈጠሩ futures ሁሉም `!Send` እንዲሆኑ ያደርጋል፣ compiler cross-thread moveን ያግባዳል፣ kernel ስለዚህ `sc_fence`፣ `light_barrier` ከpark-side fencesን ይሳጣል።
 
@@ -243,7 +243,7 @@ assert_eq!(sum, 3);
 
 `Multiplex::new()` homogeneous multi-stream multiplexer ይፈጥራል፣ `bounded_tx`፣ `bounded_tx_with_weight` send endpointsን ያገናወጣል እና `MTx` ይመልሳል። Blocking drain `try_recv`፣ `recv`፣ `recv_timeout` ይጠቀማል፣ async drain `recv_async`፣ `recv_with_timer` ይጠቀማል፣ `recv_timeout_async` በ`rt` ላይ timer wheelን ይጠቀማል። እያንዳንዱ channel በround ውስጥ ከweight ያልቀለ message ብቻ ይቀረጻል፣ `DEFAULT_WEIGHT` 128 ነው።
 
-### Oneshot channels
+### አንድ ጊዜ መተላለፊያ
 
 `oneshot::channel()` `(OneshotTx, OneshotRx)` ይመልሳል። Send endpoint `send(self, val)` ሁን ብቻ ሊጠራ ይችላል፤ receive endpoint `try_recv`፣ `recv`፣ `recv_timeout` በመጠቀም ይክበትዋል።
 

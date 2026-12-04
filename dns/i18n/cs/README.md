@@ -215,7 +215,7 @@ Hodiny v `Resolver<D, C = SystemClock>` lze nahradit. `Resolver::new` používá
 
 ## Konfigurační rozhraní
 
-`DnsCfg` uchovává seznam nameserverů, tabulku hostů, časový limit jednoho pokusu a počet kol prozkusů. Výchozí limit je 250 ms, zkouší se dvě kola. `with_host_map` přijme jakoukoli hodnotu převoditelnou na `AddrList`; výsledek `HashMap<String, Vec<IpAddr>>` i `parse_host_file` lze předat přímo.
+`DnsCfg` ukládá seznam serverů pro rozlišení jmen, tabulku hostů, časový limit pro jednotlivý pokus a počet kol opakování. Výchozí časový limit je 2 sekundy, opakování ve dvou kolech. `with_host_map` přijímá jakoukoli hodnotu převoditelnou na `AddrList`; výsledky `HashMap<String, Vec<IpAddr>>` i `parse_host_file` lze předat přímo.
 
 `parse_resolv_conf` a `parse_host_file` jsou čistě textové parsovací funkce, nepřistupují k souborovému systému. `load_system_cfg` načte platformové soubory a vyplní konfiguraci; neexistující soubory ponechají smyčkový server a prázdnou tabulku hostů.
 
@@ -227,7 +227,7 @@ Hodiny v `Resolver<D, C = SystemClock>` lze nahradit. `Resolver::new` používá
 
 `interleave_addr_li` střídavě IPv6, IPv4 generuje cílový seznam adres.
 
-`race_resolve` paralelně vyhledává obě rodiny adres. Dorazí-li `A` první, `AAAA` získá 50 ms na dohání; dorazí-li `AAAA` první, `A` běží dál a zachovává IPv4 zpáteční seznam.
+`race_resolve` rovnoběžně provádí rozlišení adres obou rodin. Když `A` dorazí dříve, `AAAA` získá 50 milisekund na dohání; když `AAAA` dorazí dříve, `A` pokračuje v běhu a zachovává záložní seznam IPv4. Po zapnutí funkce `tcp` je k dispozici i `race_resolve_auto`, který při zkrácení UDP automaticky přepíná na dotaz TCP.
 
 `race_connect` postupně spouští pokusy o připojení daným intervalem; po návratu prvního úspěšného výsledku se zruší zbývající úkoly.
 

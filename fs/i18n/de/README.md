@@ -14,6 +14,8 @@ Die Öffnungsoptionen werden an einen bestimmten Driver gebunden und liefern dir
 
 Alle Pfadparameter besitzen jeweils ein eigenes, unabhängiges Lifecycle. Kurzlebige lokale Pfade können direkt an jede Operation übergeben werden, ohne dass die Driver-Leihe verlängert werden muss.
 
+`std` ist standardmäßig aktiviert und bietet Komfort-Interfaces für `Path`/`OsString` sowie bidirektionale Konvertierung mit `std::io::Error`; bei Deaktivierung erfolgt der Build mit `no_std + alloc`, wobei Pfade über `PathArg` übergeben werden. `ext` schaltet erweitere Metadaten, Bereichs-Sperren, gestreute/gesammelte I/O und Link-Operationen frei, `watch` aktiviert `FileWatch`; beide erfordern `std`.
+
 ## Leistungsbewertung
 
 ${ ./bench.md }
@@ -33,8 +35,10 @@ ${ ./bench.md }
 - `src/opt.rs`: Der `OpenOpt`-Kettenbuilder, der Lesen/Schreiben, Erstellen, exklusives Erstellen, Truncieren, Anhängen, Direkt-Schreiben, Caching-Verzicht und Berechtigungsbits abdeckt.
 - `src/file.rs`: Öffnen, fixpunktbasierter Transfer, Füll-Lese- und Leer-Schreiboperationen, Synchronisation, Truncieren, Reservierung, Hinweise, Metadaten und Schließen von `File`.
 - `src/op.rs`: Freie Funktionen zum Ganzer-Datei-Lesen/Schreiben und zur Verzeichnisverwaltung; sie empfangen Driver und Pfade.
+- `src/sched.rs`: `IoSched`, `IoPermit`, `IoPermitFut` und `DEFAULT_MAX_INFLIGHT_COST`, begrenzt die In-Flight-Bytes nach I/O-Kategorie.
 - `src/buf_io/`: `DirectBufWriter`, `FlushMode`, `FileBufReader` und `FileBufWriter`, gemeinsame Schleifen für Unterbrechungswiederholung und Pufferung.
-- `src/watch.rs`: `FileWatch`, reduziert das Verzeichnis-Monitoring auf einen einzelnen Dateinamen.
+- `src/ext.rs`: Erweiterte Operationen unter der `ext`-Feature, einschließlich Zeitstempel, Inode, Bereichs-Sperren, harte Links und symbolische Links.
+- `src/watch.rs`: `FileWatch` unter der `watch`-Feature, das die Verzeichnisüberwachung auf einen einzelnen Dateinamen einschränkt.
 - `src/send_file.rs`: `send_file` und `send_file_fallback`.
 - `examples/fs_direct.rs`: Eine vollständige Demonstration, die nicht gepufferte Schreibungen ungerader Fragmente durchführt und sie anschließend über einen gepoolten Leser einliest und verifiziert.
 
@@ -152,11 +156,26 @@ let file = OpenOpt::new(driver)
 
 ### Fixpunktbasierter Transfer und Speicher-Verwaltung
 
-`File::read_at` und `write_at` lösen jeweils einen einzelnen Transfer aus und geben die tatsächliche Byteanzahl sowie den Puffer zurück. `read_exact_at` und `write_all_at` loopen intern und übergeben in jeder Iteration nur das noch verbliebene Segment einer View desselben Puffers – es werden keinerlei Bytes kopiert.
+`File::read_at` und `write_at` initiieren jeweils einen einzigen Transfer und geben die tatsächliche Byte-Anzahl sowie den Puffer zurück. `read_exact_at` und `write_all_at` loopen intern und übergeben in jeder Iteration nur den noch unverarbeiteten Abschnitt an eine Ansicht desselben Puffers, ohne dabei Bytes zu kopieren. `readv_at` und `writev_at` erfordern, dass der Treiber `FsExtDriver` implementiert, akzeptieren gestreute/gesammelte Puffer und werden per `&self` aufgerufen; `read_to_end(off, prealloc_max)` liest ab der angegebenen Verschiebung bis zum Dateiende.
 
 `sync_data`, `sync_barrier` und `sync_all` entsprechen drei Persistenzstufen; `set_len` kürzt oder erweitert die Datei, `allocate` reserviert Speicherplatz, ohne die Datei zu verlängern, `advise` gibt Hinweise auf das Zugriffsmuster, `stat` liest Metadaten, und `close` konsumiert das Handle und wartet auf dessen Freigabe; beim Destruieren wird das Handle über `file_drop` synchron zurückgegeben, und keiner der beiden Pfade verursacht Deskriptor-Leaks.
 
 `File::open` öffnet schreibgeschützt, `File::create` öffnet zum Schreiben und trunciert, `File::from_raw` übernimmt einen vom Backend bereits geöffneten Handle.
+
+### I/O-Planung
+
+`IoSched` begrenzt die In-Flight-Bytes nach `IoClass` und `IoOpKind`; Anfragen, die das Budget überschreiten, werden zunächst suspendiert, bis abgeschlossene I/O-Operationen ihre Quoten zurückgeben, woraufhin sie freigegeben werden.
+
+- `new(max_inflight_cost)` und `with_default` erstellen den Scheduler; `DEFAULT_MAX_INFLIGHT_COST` beträgt 4 MiB.
+- `acquire` liefert `IoPermitFut` zurück; nach Erhalt von `IoPermit` kann die Operation initiiert werden.
+- `read_at`, `write_at`, `readv_at` und `writev_at` führen innerhalb des Permits den jeweiligen festpunkttransfer durch; `read_at` und `readv_at` akzeptieren `&File<D>`, `writev_at` ebenfalls `&File<D>` und erfordert `FsExtDriver`, `write_at` akzeptiert `&mut File<D>`.
+- `set_share`, `share` und `set_class_cfg` passen den Anteil und die Kostenparameter der jeweiligen I/O-Kategorien an.
+
+### Erweiterte Operationen
+
+Nach Aktivierung von `ext` stellt `hio_fs::ext` `birthtime_ns`, `ino`, `try_lock_range`, `unlock_range`, `read_link`, `symlink`, `hard_link`, `set_time` und `unsafe fn from_raw` bereit. Bereichs-Sperren und Link-Operationen erfordern `FsExtDriver`.
+
+Nach Aktivierung von `watch` akzeptiert `FileWatch::open` Treiber, Pfad und `WatchFilter`; `next` schreibt Verzeichnisereignisse in das vom Aufrufer bereitgestellte `Vec<DirEvent>`; `close` gibt die Überwachung frei.
 
 ### Sektorschreibung
 
@@ -168,7 +187,7 @@ let file = OpenOpt::new(driver)
 
 ### Gepooltes Streaming
 
-`FileBufReader::new` verwendet 64-KB-Blöcke; `with_class`指定t den `SizeClass`. `fill_buf` leiht das aktuelle Fenster aus, `consume` gibt den gelesenen Präfix zurück, `read` und `read_exact` kopieren direkt in die Slice des Aufrufenden. Ist das Fenster geleert, wird der Puffer sofort zurückgegeben; `release_idle` gibt auch noch nicht vollständig gelesene Fenster an den Pufferpool zurück und setzt den Dateiversatz auf die Position der ungelesenen Bytes zurück, sodass sie beim nächsten Lesen erneut abgerufen werden.
+`FileBufReader::new` verwendet 64-KB-Blöcke, `with_class` legt die `SizeClass` fest. `fill_buf` stellt das aktuelle Fenster zur Verfügung, `consume` gibt den verbrauchten Präfix zurück, `read` und `read_exact` kopieren direkt in die Slice des Aufrufers. Ein vollständig gelesenes Fenster gibt den Puffer sofort zurück; `release_idle` gibt auch noch nicht vollständig gelesene Fenster an den Pufferpool zurück und stellt die Dateiverschiebung auf die ungelesenen Bytes zurück, sodass der nächste Lesevorgang sie erneut abruft.
 
 `FileBufWriter::new` und `with_class` funktionieren identisch. `write_all` puffert Bytes in Poolblöcken und gibt sie bei Volllstand weiter; `flush` gibt die verbleibenden Bytes aus und rendert den Puffer zurück. Kurze Lesungen werden ab der unterbrochenen Position fortgesetzt; `Interrupted` wird intern wiederversucht – Pufferblöcke werden nicht erneut geliehen.
 

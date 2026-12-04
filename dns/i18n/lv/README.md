@@ -215,7 +215,7 @@ Tas atgriež `ResolveFuture`: vienas adreses saimnieku saraksta trāpiene izlai�
 
 ## Konfigurācijas interfeiss
 
-`DnsCfg` saglabā nosaukumu serveru sarakstu, saimnieku sarakstu, viena vaicājuma noilpumu un atkārtojumu skaitu. Noklusējuma noilpums – 250 ms, atkārtot divas kārtas. `with_host_map` pieņem jebkuru vērtību, ko var pārvērst par `AddrList`; `HashMap<String, Vec<IpAddr>>` un `parse_host_file` rezultātu var pāriet tieši.
+`DnsCfg` saglabā nosaukuma serveru sarakstu, saimniekdatoru tabulu, laika limitu vienam mēģinājumam un atkārtoto mēģinājumu apli. Noklusētais laika limits ir 2 sekundes, atkārtotie mēģinājumi — divas aplis. `with_host_map` pieņem jebkuru vērtību, kuru var pārvērst par `AddrList`, — gan `HashMap<String, Vec<IpAddr>>`, gan `parse_host_file` rezultātu var tieši sniegt.
 
 `parse_resolv_conf` un `parse_host_file` ir tīri teksta analizēšanas funkcijas, kas nenokļūst failu sistēmā. `load_system_cfg` lasa platformas failus un aizpilda konfigurāciju; faili neesot, saglabājas atgriezeniskā serveris un tukša saimnieku tabula.
 
@@ -227,7 +227,7 @@ Tas atgriež `ResolveFuture`: vienas adreses saimnieku saraksta trāpiene izlai�
 
 `interleave_addr_li` pēc IPv6, IPv4 mijīguma ģenerē mērķa adresu sarakstu.
 
-`race_resolve` paralēli atrisina abas protolu ģimeņu adreses. Ja `A` ir pirmais, `AAAA` saņem 50 ms pievilcības laiku; ja `AAAA` ir pirmais, `A` turpina darboties, saglabājot IPv4 atpakaļgaitas sarakstu.
+`race_resolve` paralēli rīcina divu ģimeņu adreses. Ja `A` tiek rīcināts pirmais, `AAAA` iegūst 50 milisekunju aizdzīšanas laiku; ja `AAAA` tiek rīcināts pirmais, `A` turpina darboties, saglabājot IPv4 rezerves sarakstu. Iespējojot `tcp` īpašību, ir pieejams arī `race_resolve_auto`, kas automātiski pāriet uz TCP vaicājumu, ja notiek UDP saīsināšana.
 
 `race_connect` ar dotu intervālu secīgi sāk savienojuma mēģinājumus, pēc pirmā veiksmīgā rezultāta atgriešanas atceļ pārējos uzdevumus.
 

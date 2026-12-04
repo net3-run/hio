@@ -95,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### Reexportarea modulelor
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` și `hio::tty` expun, în funcție de feature-uri, tipurile crate-ului corespunzător. `hio::rt` oferă `Runtime`, `CoreCtx`, `run_each` și aliasuri statice de platformă, iar submodulul său `tuning` expune reglarea grupurilor de schedulare, a preempțiunii și a stării nucleului; `hio::r#trait` oferă contracte de backend precum `DriverCfg`, `PollMode` și `SetupTier`. `hio::time` oferă `sleep`, `timeout` și `interval`; `hio::topo` oferă detectarea topologiei, lista nucleelor disponibile și fixarea pe nuclee.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::idle`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` și `hio::tty` expun tipurile din cratele corespunzătoare în funcție de feature. `hio::rt` furnizează `Runtime`, `CoreCtx`, `run_each` și aliasuri de platformă statice; submodulul `tuning` expune ajustarea grupurilor de planificare, preemției și stării nucleelor; `hio::r#trait` furnizează contracte de backend precum `DriverCfg`, `PollMode` și `SetupTier`. `hio::time` furnizează `sleep`, `timeout` și `interval`; `hio::topo` furnizează detectarea topologiei, lista de nuclee disponibile și fixarea pe nucleu. `hio::tcp` furnizează, de asemenea, `listen`, `listen_reused`, `connect` și `connect_host`; `hio::idle` expune, sub feature-ul `idle-poll`, `IdleTcpSet`, `IdleEvent`, `IdleKey`, `idle_set`, `idle_set_with` și `idle_set_on`; `hio::dns` reexportează, sub feature-ul `tcp`, `connect_happy` și `connect_happy_with`; `hio::tls` reexportează `TlsSplit`, `TlsReadHalf`, `TlsWriteHalf` și `ktls_compiled`.
 
 ## Portare pe trăsături
 
@@ -110,14 +110,15 @@ async fn main() -> io::Result<()> {
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                               |
 | `net`      | back-end `net`                 | bază de socket în `hio::net`                         |
 | `tcp`      | `net`                           | fluxuri TCP și ascultare în `hio::tcp`               |
+| `idle-poll`| `tcp`, `hio_idle`               | `hio::idle` — ascultare batch de conexiuni TCP idle cu densitate mare (zero overhead pe calea fierbinte normală) |
 | `udp`      | `net`                           | datagrame și trimitere/primire în lot în `hio::udp`  |
 | `uds`      | `net`                           | socket-uri de domeniu Unix în `hio::uds`             |
 | `dns`      | `net`, `udp`, `sync`           | resolver în `hio::dns`                               |
 | `fs`       | back-end `fs`                  | fișiere asincrone în `hio::fs`                       |
-| `tls`      | `hio_tls/ktls`                 | flux TLS în `hio::tls`                               |
+| `tls`      | `hio_tls/ktls`, `hio_linux/ktls`, `hio_req?/tls` | flux TLS `hio::tls`                                    |
 | `req`      | `tcp`, `dns`, `tls`, `fs`     | client HTTP în `hio::req`                            |
 | `req-json` | `req`                           | corpuri de cerere JSON                                |
-| `signal`   | `hio_signal`                   | flux de semnale în `hio::signal`                     |
+| `signal`   | `hio_signal`, backend `signal`     | flux de semnale `hio::signal`                                 |
 | `shm`      | `chan`                         | memorie partajată în `hio::shm`                      |
 | `watch`    | back-end `watch`              | supraveghere de directoare și puncte de montare în `hio::watch` |
 | `proc`     | back-end `proc`               | procese fiice în `hio::proc`                         |

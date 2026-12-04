@@ -215,7 +215,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## Yapılandırma Arayüzü
 
-`DnsCfg`, ad sunucusu listesini, ev sahibi tablosunu, tek zaman aşımını ve yeniden deneme turunu saklar. Varsayılan zaman aşımı 250 milisaniye, iki tur yeniden deneme. `with_host_map`, herhangi bir `AddrList`'e dönüştürülebilen değeri kabul eder; `HashMap<String, Vec<IpAddr>>` ve `parse_host_file` sonuçları doğrudan geçirilebilir.
+`DnsCfg`, isim sunucusu listesini, ana bilgisayar tablosunu, tek seferlik zaman aşımını ve yeniden deneme tur sayısını saklar. Varsayılan zaman aşımı 2 saniye, yeniden deneme iki turdur. `with_host_map`, `AddrList`'e dönüştürülebilen herhangi bir değeri kabul eder; `HashMap<String, Vec<IpAddr>>` ve `parse_host_file` sonuçları doğrudan iletilebilir.
 
 `parse_resolv_conf` ve `parse_host_file` saf metin ayrıştırma işlevleridir; dosya sistemine erişmez. `load_system_cfg` platform dosyalarını okuyarak yapılandırmayı doldurur; dosya bulunamazsa döngüsel sunucu ve boş ana bilgisayar tablosu korunur.
 
@@ -227,7 +227,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 `interleave_addr_li` hedef adres listesini IPv6, IPv4 sırasıyla iç içe geçiren şekilde oluşturur.
 
-`race_resolve`, iki ailenin adreslerini paralel olarak çözümler. `A` önce varıldığında `AAAA` 50 milisaniyelik takip süresi alır; `AAAA` önce varıldığında `A` devam eder, IPv4 geri düşme listesi korunur.
+`race_resolve`, iki adres ailesini paralel olarak çözümler. `A` daha önce tamamlanırsa `AAAA`'ya 50 milisaniyelik kovalama süresi tanınır; `AAAA` daha önce tamamlanırsa `A` çalışmaya devam eder ve IPv4 yedekleme listesi korunur. `tcp` özelliği etkinleştirildiğinde `race_resolve_auto` da kullanılabilir; UDP'de kesilme olduğunda otomatik olarak TCP sorgusuna geri düşer.
 
 `race_connect` verilen aralıkla bağlantı denemelerini tek tek başlatır; ilk başarılı sonuç döndükten sonra diğer görevleri iptal eder.
 

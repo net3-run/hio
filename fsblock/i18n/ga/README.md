@@ -7,7 +7,7 @@ Ní féidir leis an gcrích réidhtheachta comhaid ghinearálta a thiomnú go d�
 ## Príomhghnéithe
 
 - Taineamail díisce mall-thosaithe: cruthaíonn `FsPool` an t-ainnlí oibre amháin ar an ngníomh comhaid ar gcéad, ní ghlacann ciorcail fhíoraíochta glana le hainnlí díisce ná cuimhne chróin; is féidir le `start_with_hook` rang rith nó ceangal cnámh a iarraidh nuair a thosaíonn an t-ainnlí oibre.
-- Huca dréimhthe: déanann `FsPool` `hio_posix::aux::AuxDrain` agus `hio_trait::AuxDrain` araon, féadfaidh an ciorcad réidhtheachta rudaí críochnaithe a dhreomhthú roimh codladh le haon chontracht.
+- Gancló dréanaithe: cruthaíonn `FsPool` ar `hio_trait::AuxDrain` (athasoláthaithe ag `hio_posix::aux`), agus dréanaíonn an léim réidhthábhacháilacha eilinní críochnaithe roimh dul i gcodladh.
 - Sleamhnán cróin aon-chatáin: aistríonn an cnámh agus an t-ainnlí oibre tascanna trí dhá chróin aon-ghinteoir/aon-ithir aonair a shonraíonn 128 B, agus tá gach ceann de `FsOp`, `SubJob` agus `DoneJob` teorantach don chatáin aonair.
 - Láimhseáil sábháilte ó chealú: roinneann `BlockFile` an t-earnáireach trí `Rc<OwnedFd>`, fós dháileann gníomhúin a bhfuil i mbun oibre an t-earnáireach nuair a bhaintear an láimhseáil sa todhchaí, ní dhéanann an tiocán deireanach ach é a dhúnadh.
 - Ní fhágann na buafairí cnámh a d'ainíonn siad: athchompachtáiltear agus saotairtear na buafairí roinnte ag gléas atchóirithe [hio_slab](https://docs.rs/hio_slab) ar chríochnú nó ar chealú; parcaáiltear luchtaithe tairgthe cois an sleamhnáin agus braisítear iad go bríoch ar an gcnámh a ndearnadh iad a chruthú ann.
@@ -19,7 +19,7 @@ Ní féidir leis an gcrích réidhtheachta comhaid ghinearálta a thiomnú go d�
 
 | Ainm ghné     | Oscailte le linn | Cumas nua                                                       |
 | ---------- | -------- | -------------------------------------------------------------- |
-| Gné fholamh réamhshuite | Gan aon cheann | `FsPool`、`FsOp`、`FsFuture`、`FsOutcome`、`BlockFile`、`FsBlockHost` |
+| Gné folamh réamhshocraithe | Gan       | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost`, `run_fd_blocking`, `detached_worker_cnt` |
 
 Ní dhéanann spriocanna neamh-Unix aon mhodúl a chompálú, is féidir leis an gcrate fós a bhfoirmiú go gnéitheasach, atá oiriúnach do sheiceáil shlíseanna ar fud an oibreáin.
 
@@ -28,7 +28,7 @@ Ní dhéanann spriocanna neamh-Unix aon mhodúl a chompálú, is féidir leis an
 - `src/lib.rs`: eagraíocht mhodúl agus gaire foinsí.
 - `src/pool.rs`: taineamail díisce mall-thosaithe, dhá chróin SPSC, seoladh, cealú, aisghabháil agus ainnlí oibre.
 - `src/file.rs`: láimhseáil `BlockFile` atá ag roinnt earnáireach tras chealuithe.
-- `src/op.rs`: `FsBlockHost`, gné ghinearálta `FsDriver`/`FsExtDriver` do oibríochtaí, agus micreaigh `fs_driver_impl!` / `fs_ext_driver_impl!` do chur ar aghaidh chuig an tacaíocht.
+- `src/op/`: `FsBlockHost`, oibríochtaí ghinearálta `FsDriver`/`FsExtDriver` i `file.rs` / `dir.rs`, chomh maith le `impl_fsblock_file!`, `fs_driver_impl!` agus `fs_ext_driver_impl!` i `macros.rs`.
 
 ## Úsáid agus comhéadain
 
@@ -65,4 +65,4 @@ Cuimilíonn `BlockFile::from_owned_fd` an t-earnáireach, tugann `cloned_fd` do 
 
 ### Oibríochtaí tiomána
 
-Aibstrtóireann `FsBlockHost` an ciorcad tacaíochta agus an taineamail díisce; cuirtear iarratais isteach sa taineamail le feidhmeanna ginearálta `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` agus eile i `hio_fsblock::op`, agus filleadh gné iomlán `FsDriver`/`FsExtDriver`.
+Abstractaíonn `FsBlockHost` an léim cúlchúigis agus an páil díasca; sa `hio_fsblock::op`, cuirtear ceist chun an páil trí fheidhmeanna ghinearálta amhail `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir`, agus tabhairtear de ais na táthaithe iomlána `FsDriver`/`FsExtDriver`. Ligean `run_fd_blocking` do chasán dul isteach i ngéal obairach agus gan `Rc<OwnedFd>` a bheadh ann, agus ní bhailíonn `file_target` ach an dearscríopt tar éis úinéireacht an chluas a bheith seiceáilte ar dtús.

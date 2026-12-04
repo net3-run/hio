@@ -95,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### 模組重新匯出
 
-`hio::buf`、`hio::slab`、`hio::sync`、`hio::mesh`、`hio::chan`、`hio::signal`、`hio::net`、`hio::tcp`、`hio::udp`、`hio::uds`、`hio::fs`、`hio::dns`、`hio::tls`、`hio::req`、`hio::time`、`hio::topo`、`hio::watch`、`hio::shm`、`hio::proc` 與 `hio::tty` 按特性暴露對應 crate 的型別。`hio::rt` 提供 `Runtime`、`CoreCtx`、`run_each` 與靜態平台別名，其 `tuning` 子模組暴露排程組、搶占與核狀態調優；`hio::r#trait` 提供 `DriverCfg`、`PollMode` 與 `SetupTier` 等後端契約。`hio::time` 提供 `sleep`、`timeout` 與 `interval`；`hio::topo` 提供拓撲探測、可用核列表與綁核。
+`hio::buf`、`hio::slab`、`hio::sync`、`hio::mesh`、`hio::chan`、`hio::signal`、`hio::net`、`hio::tcp`、`hio::idle`、`hio::udp`、`hio::uds`、`hio::fs`、`hio::dns`、`hio::tls`、`hio::req`、`hio::time`、`hio::topo`、`hio::watch`、`hio::shm`、`hio::proc` 與 `hio::tty` 按特性暴露對應 crate 的類型。`hio::rt` 提供 `Runtime`、`CoreCtx`、`run_each` 與靜態平台別名，其 `tuning` 子模組暴露調度組、搶佔與核狀態調優；`hio::r#trait` 提供 `DriverCfg`、`PollMode` 與 `SetupTier` 等後端契約。`hio::time` 提供 `sleep`、`timeout` 與 `interval`；`hio::topo` 提供拓撲探測、可用核列表與綁核。`hio::tcp` 另提供 `listen`、`listen_reused`、`connect` 與 `connect_host`；`hio::idle` 在 `idle-poll` 特性下提供 `IdleTcpSet`、`IdleEvent`、`IdleKey`、`idle_set`、`idle_set_with` 與 `idle_set_on`；`hio::dns` 在 `tcp` 特性下重導出 `connect_happy` 與 `connect_happy_with`；`hio::tls` 重導出 `TlsSplit`、`TlsReadHalf`、`TlsWriteHalf` 與 `ktls_compiled`。
 
 ## 特性門控
 
@@ -110,14 +110,15 @@ async fn main() -> io::Result<()> {
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`、`ByteBufMut`                              |
 | `net`      | 後端 `net`                      | `hio::net` 套接字底座                                |
 | `tcp`      | `net`                           | `hio::tcp` TCP 流與監聽                              |
+| `idle-poll`| `tcp`、`hio_idle`               | `hio::idle` 高密度閒置 TCP 批次監聽（零正常熱路徑開銷） |
 | `udp`      | `net`                           | `hio::udp` 資料報與批次收發                          |
 | `uds`      | `net`                           | `hio::uds` Unix 域套接字                             |
 | `dns`      | `net`、`udp`、`sync`            | `hio::dns` 解析器                                    |
 | `fs`       | 後端 `fs`                       | `hio::fs` 非同步檔案                                   |
-| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS 流                                    |
+| `tls`      | `hio_tls/ktls`、`hio_linux/ktls`、`hio_req?/tls` | `hio::tls` TLS 流                                    |
 | `req`      | `tcp`、`dns`、`tls`、`fs`       | `hio::req` HTTP 用戶端                               |
 | `req-json` | `req`                           | JSON 請求體                                          |
-| `signal`   | `hio_signal`                    | `hio::signal` 訊號流                                 |
+| `signal`   | `hio_signal`、後端 `signal`     | `hio::signal` 信號流                                 |
 | `shm`      | `chan`                          | `hio::shm` 共用記憶體                                  |
 | `watch`    | 後端 `watch`                    | `hio::watch` 目錄與掛載監聽                          |
 | `proc`     | 後端 `proc`                     | `hio::proc` 子程序                                   |

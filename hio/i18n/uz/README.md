@@ -95,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### Modullarni qayta eksport qilish
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` va `hio::tty` xususiyat bo'yicha mos krat turlarini ochib beradi. `hio::rt` `Runtime`, `CoreCtx`, `run_each` va statik platforma taxalluslarini taqdim etadi, uning `tuning` quyi moduli rejalashtirish guruhi, preemptsiya va yadro holati sozlashlarini ochib beradi; `hio::r#trait` `DriverCfg`, `PollMode` va `SetupTier` kabi backend shartnomalarini taqdim etadi. `hio::time` `sleep`, `timeout` va `interval`ni taqdim etadi; `hio::topo` topologiya tekshiruvi, mavjud yadrolar ro'yxati va yadroga bog'lashni taqdim etadi.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::idle`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` va `hio::tty` xususiyatga qarab mos crate turlarini ochib beradi. `hio::rt` `Runtime`, `CoreCtx`, `run_each` va statik platforma aliaslarini taqdim etadi; uning `tuning` qism moduli jadval guruhlari, preemptsiya va yadro holati sozlashini ochib beradi. `hio::r#trait` `DriverCfg`, `PollMode` va `SetupTier` kabi orqa qism shartlarini taqdim etadi. `hio::time` `sleep`, `timeout` va `interval` ni taqdim etadi. `hio::topo` topologiya aniqlash, ishlaydigan yadrolar ro'yxati va yadroga bog'lashni taqdim etadi. `hio::tcp` qo'shimcha ravishda `listen`, `listen_reused`, `connect` va `connect_host` ni taqdim etadi. `hio::idle` `idle-poll` xususiyati ostida `IdleTcpSet`, `IdleEvent`, `IdleKey`, `idle_set`, `idle_set_with` va `idle_set_on` ni taqdim etadi. `hio::dns` `tcp` xususiyati ostida `connect_happy` va `connect_happy_with` ni qayta eksport qiladi. `hio::tls` `TlsSplit`, `TlsReadHalf`, `TlsWriteHalf` va `ktls_compiled` ni qayta eksport qiladi.
 
 ## Xususiyatlar eshiklashi
 
@@ -110,14 +110,15 @@ async fn main() -> io::Result<()> {
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
 | `net`      | backend `net`                   | `hio::net` socket asosi                              |
 | `tcp`      | `net`                           | `hio::tcp` TCP oqimi va tinglash                    |
+| `idle-poll`| `tcp`, `hio_idle`               | `hio::idle` yuqori zichlikdagi bo'sh TCP to'plam dinitsulashi (odatli issik yo'l xarajatsiz) |
 | `udp`      | `net`                           | `hio::udp` datagram va toʻplamli yuborish/olish     |
 | `uds`      | `net`                           | `hio::uds` Unix sohasi socketlari                   |
 | `dns`      | `net`, `udp`, `sync`            | `hio::dns` parser                                    |
 | `fs`       | backend `fs`                    | `hio::fs` asinxron fayllar                          |
-| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS oqimi                                 |
+| `tls`      | `hio_tls/ktls`, `hio_linux/ktls`, `hio_req?/tls` | `hio::tls` TLS oqimi                                    |
 | `req`      | `tcp`, `dns`, `tls`, `fs`       | `hio::req` HTTP mijoz                                |
 | `req-json`   | `req`                           | JSON so'rov tanasi                                     |
-| `signal`   | `hio_signal`                    | `hio::signal` signal oqimi                           |
+| `signal`   | `hio_signal`, orqa qism `signal`     | `hio::signal` signal oqimi                                 |
 | `shm`      | `chan`                          | `hio::shm` umumiy xotira                             |
 | `watch`    | backend `watch`                 | `hio::watch` katalog va mount kuzatuv                |
 | `proc`     | backend `proc`                  | `hio::proc` farzand jarayon                          |

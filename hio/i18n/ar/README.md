@@ -95,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### إعادة تصدير الوحدات
 
-تكشف `hio::buf` و`hio::slab` و`hio::sync` و`hio::mesh` و`hio::chan` و`hio::signal` و`hio::net` و`hio::tcp` و`hio::udp` و`hio::uds` و`hio::fs` و`hio::dns` و`hio::tls` و`hio::req` و`hio::time` و`hio::topo` و`hio::watch` و`hio::shm` و`hio::proc` و`hio::tty` أنواع الـ crate المقابلة وفق الميزات. ويوفر `hio::rt` كلاً من `Runtime` و`CoreCtx` و`run_each` والأسماء المستعارة للمنصات الساكنة، فيما تكشف وحدته الفرعية `tuning` مجموعات الجدولة والاستباق وضبط حالة الأنوية؛ ويوفر `hio::r#trait` عقود الواجهة الخلفية مثل `DriverCfg` و`PollMode` و`SetupTier`. ويوفر `hio::time` كلاً من `sleep` و`timeout` و`interval`؛ ويوفر `hio::topo` استكشاف الطوبولوجيا وقائمة الأنوية المتاحة وربط الأنوية.
+`hio::buf`، `hio::slab`، `hio::sync`، `hio::mesh`، `hio::chan`، `hio::signal`، `hio::net`، `hio::tcp`، `hio::idle`، `hio::udp`، `hio::uds`، `hio::fs`، `hio::dns`، `hio::tls`، `hio::req`، `hio::time`، `hio::topo`، `hio::watch`، `hio::shm`، `hio::proc` و`hio::tty` تُعرِّز الأنواع التابعة للحزمة المقابلة وفقًا للميزة. `hio::rt` تُوفِّر `Runtime` و`CoreCtx` و`run_each` وأسماء مستعارة ثابتة للمنصة، ويُعرِّز فرعه `tuning` مجموعات الجدولة والاقتحام وضبط حالة النواة؛ `hio::r#trait` تُوفِّر عقود الخلفية مثل `DriverCfg` و`PollMode` و`SetupTier`. `hio::time` تُوفِّر `sleep` و`timeout` و`interval`؛ `hio::topo` تُوفِّر اكتشاف البنية وقائمة أنوية المعالج المتاحة وربط النواة. `hio::tcp` تُوفِّر أيضًا `listen` و`listen_reused` و`connect` و`connect_host`؛ `hio::idle` تُوفِّر عند تفعيل ميزة `idle-poll`: `IdleTcpSet` و`IdleEvent` و`IdleKey` و`idle_set` و`idle_set_with` و`idle_set_on`؛ `hio::dns` تُعيد تصدير `connect_happy` و`connect_happy_with` عند تفعيل ميزة `tcp`؛ `hio::tls` تُعيد تصدير `TlsSplit` و`TlsReadHalf` و`TlsWriteHalf` و`ktls_compiled`.
 
 ## بوابة السمات
 
@@ -110,14 +110,15 @@ async fn main() -> io::Result<()> {
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`، `ByteBufMut`                              |
 | `net`      | خلفيّة `net`                   | قاعدة المقابس عبر `hio::net`                          |
 | `tcp`      | `net`                           | تدفّقات TCP والاستماع عبر `hio::tcp`                  |
+| `idle-poll`| `tcp` و`hio_idle`               | استماع جماعي عالي الكثافة لـ TCP الخامل في `hio::idle` (بصفر تكلفة على المسار الحار العادي) |
 | `udp`      | `net`                           | رسائل UDP والإرسال والاستقبال بالجملة عبر `hio::udp`  |
 | `uds`      | `net`                           | مقابس نطاق Unix عبر `hio::uds`                       |
 | `dns`      | `net`، `udp`، `sync`           | محلّل DNS عبر `hio::dns`                              |
 | `fs`       | خلفيّة `fs`                    | ملفات غير متزامنة عبر `hio::fs`                       |
-| `tls`      | `hio_tls/ktls`                  | تدفّقات TLS عبر `hio::tls`                           |
+| `tls`      | `hio_tls/ktls` و`hio_linux/ktls` و`hio_req?/tls` | تدفّق TLS في `hio::tls`                                    |
 | `req`      | `tcp`، `dns`، `tls`، `fs`     | عميل HTTP عبر `hio::req`                             |
 | `req-json` | `req`                           | جسم طلب JSON                                          |
-| `signal`   | `hio_signal`                    | تدفّقات الإشارات عبر `hio::signal`                   |
+| `signal`   | `hio_signal` والخلفية `signal`     | تدفّق الإشارات في `hio::signal`                                 |
 | `shm`      | `chan`                          | ذاكرة مشتركة عبر `hio::shm`                          |
 | `watch`    | خلفيّة `watch`                 | مراقبة الأدلّة وأحداث التثبيت عبر `hio::watch`       |
 | `proc`     | خلفيّة `proc`                  | عمليات فرعيّة عبر `hio::proc`                         |

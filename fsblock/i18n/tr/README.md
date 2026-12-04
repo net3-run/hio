@@ -7,7 +7,7 @@ Readiness döngüsü sıradan dosyaları doğrudan sürüyemez; bu nedenle tüm 
 ## Çekirdek Özellikler
 
 - Tembel başlatılan disk havuzu: `FsPool` yalnızca ilk dosya işleminde tek iş parçacığını oluşturur; saf ağ döngüsü disk iş parçacığı ve halka belleği işgal etmez; `start_with_hook`, iş parçacığı başlatılırken çalışma sınıfı istenmesine veya çekirdeğe bağlanmaya olanak tanır.
-- Tahliye kancaları: `FsPool` hem `hio_posix::aux::AuxDrain` hem de `hio_trait::AuxDrain` sözleşmesini uygular; readiness döngüsü uykuya geçmeden önce tamamlanan öğeleri herhangi bir sözleşmeyle tahliye edebilir.
+- Boşaltma kancası: `FsPool`, `hio_trait::AuxDrain` uygular (`hio_posix::aux` üzerinden yeniden dışa aktarılır), hazır durum döngüsü uyku moduna geçmeden önce tamamlanmış ögeleri boşaltır。
 - Tek önbellek satırı halka yuvası: Çekirdek ve iş parçacığı, iki 128 B hizalı tek üretici/tek tüketici halka üzerinden görevleri devreder; `FsOp`, `SubJob` ve `DoneJob` hepsi tek önbellek satırıyla sınırlıdır.
 - İptal güvenli kollar: `BlockFile`, tanımlayıcıyı `Rc<OwnedFd>` ile paylaşır; ileride atılsa dahi uçuştaki işlemler tanımlayıcıyı sabit tutar, yalnızca son sahip gerçekten kapatır.
 - Yüklemler ait oldukları çekirdekte kalır: Parçalanan tamponlar [hio_slab](https://docs.rs/hio_slab) yeniden inşa koruyucusu tarafından tamamlama veya iptal anında yeniden oluşturulup serbest bırakılır; terk edilen yükler yuvalarının yanında bekletilir ve her zaman onu oluşturan çekirdekte çöpe atılır.
@@ -19,7 +19,7 @@ Readiness döngüsü sıradan dosyaları doğrudan sürüyemez; bu nedenle tüm 
 
 | Özellik adı     | Birlikte açılan | Yeni yetenek                                                       |
 | ---------- | -------- | -------------------------------------------------------------- |
-| Varsayılan boş özellik | Yok       | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost` |
+| Varsayılan boş özellik | Yok       | `FsPool`、`FsOp`、`FsFuture`、`FsOutcome`、`BlockFile`、`FsBlockHost`、`run_fd_blocking`、`detached_worker_cnt` |
 
 Non-Unix hedeflerinde hiçbir modül derlenmez; crate yine de normal biçimde derlenir, böylece tüm çalışma alanı dilim kontrolü kolaylaşır.
 
@@ -28,7 +28,7 @@ Non-Unix hedeflerinde hiçbir modül derlenmez; crate yine de normal biçimde de
 - `src/lib.rs`: Modül organizasyonu ve platform kapıları.
 - `src/pool.rs`: Tembel başlatılan disk havuzu, iki SPSC halka, gönderim, iptal, geri dönüşüm ve iş parçacığı.
 - `src/file.rs`: İptaller arasında paylaşılan tanımlayıcıya sahip `BlockFile` kolu.
-- `src/op.rs`: `FsBlockHost`, jenerik `FsDriver`/`FsExtDriver` işlem uygulamaları ve geri uç yönlendirmesi için `fs_driver_impl!` / `fs_ext_driver_impl!` makroları.
+- `src/op/`: `FsBlockHost`, `file.rs` / `dir.rs` içindeki genel `FsDriver`/`FsExtDriver` işlemleri ile `macros.rs` içindeki `impl_fsblock_file!`, `fs_driver_impl!` ve `fs_ext_driver_impl!`。
 
 ## Kullanım ve Arayüz
 
@@ -65,4 +65,4 @@ fn main() -> IoResult<()> {
 
 ### Sürücü İşlemleri
 
-`FsBlockHost`, geri uç döngüsünü ve disk havuzunu soyutlar; `hio_fsblock::op` içindeki `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` gibi jenerik işlevler istekleri havuza gönderir ve eksiksiz `FsDriver`/`FsExtDriver` uygulamalarını geri verir.
+`FsBlockHost`, arka plan döngüsünü ve disk havuzunu soyutlar; `hio_fsblock::op` içindeki `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` gibi genel işlevler istekleri havuza iletir ve tam `FsDriver`/`FsExtDriver` uygulamalarını geri döndürür. `run_fd_blocking`, bir kapanıma `Rc<OwnedFd>` tutarken çalışma iş parçacığına girmesini sağlar; `file_target`, önce sap aidiyetini doğrulayıp ardından tanımlayıcıyı alır。

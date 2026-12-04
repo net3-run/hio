@@ -14,6 +14,8 @@ Les options d'ouverture sont liées à un pilote donné et renvoient directement
 
 Chaque paramètre de chemin possède sa propre durée de vie. Un chemin local à courte durée de vie peut être transmis directement à n'importe quelle opération, sans avoir à prolonger l'emprunt du pilote.
 
+`std` est activé par défaut et fournit des interfaces pratiques `Path`/`OsString` ainsi qu'une conversion réciproque avec `std::io::Error` ; une fois désactivé, la compilation s'effectue en `no_std + alloc` et les chemins sont transmis via `PathArg`. `ext` active les métadonnées étendues, le verrouillage par intervalle, l'I/O scatter-gather et les opérations de lien ; `watch` active `FileWatch`. Les deux exigent `std`.
+
 ## Évaluation des performances
 
 ${ ./bench.md }
@@ -33,8 +35,10 @@ ${ ./bench.md }
 - `src/opt.rs` : constructeur en chaîne `OpenOpt`, couvrant lecture/écriture, création, création exclusive, troncature, ajout, écriture directe, mode sans cache et bits de permissions.
 - `src/file.rs` : ouverture, transferts positionnés, lectures de remplissage et écritures de vidange, synchronisation, troncature, réservation, conseils, métadonnées et fermeture de `File`.
 - `src/op.rs` : fonctions libres pour la lecture/écriture de fichiers entiers et la gestion de répertoires, recevant un pilote et un chemin.
+- `src/sched.rs` : `IoSched`, `IoPermit`, `IoPermitFut` et `DEFAULT_MAX_INFLIGHT_COST`, limitant les octets en vol par catégorie d'I/O.
 - `src/buf_io/` : `DirectBufWriter`, `FlushMode`, `FileBufReader` et `FileBufWriter`, avec boucle de réessai et de mise en tampon après interruption, partagée.
-- `src/watch.rs` : `FileWatch`, qui restreint la surveillance de répertoire à un unique nom de fichier.
+- `src/ext.rs` : opérations étendues sous la fonctionnalité `ext`, incluant les horodatages, l'inœud, le verrouillage par intervalle, les liens durs et les liens symboliques.
+- `src/watch.rs` : `FileWatch` sous la fonctionnalité `watch`, restreignant la surveillance de répertoire à un nom de fichier unique.
 - `src/send_file.rs` : `send_file` et `send_file_fallback`.
 - `examples/fs_direct.rs` : démonstration complète d'écriture non tamponnée de fragments de taille impaire, suivie d'une relecture et vérification via le lecteur par pool.
 
@@ -152,11 +156,26 @@ let file = OpenOpt::new(driver)
 
 ### Transferts positionnés et gouvernance du stockage
 
-`File::read_at` et `write_at` initient chacun un seul transfert et renvoient le nombre réel d'octets ainsi que le tampon. `read_exact_at` et `write_all_at` bouclent en interne ; à chaque itération, une portion non encore traitée est transmise sous forme de vue sur le même tampon, sans aucune copie d'octets.
+`File::read_at` et `write_at` effectuent chacun un transfert et renvoient le nombre d'octets réellement transférés ainsi que le tampon. `read_exact_at` et `write_all_at` itèrent en interne, ne passant à chaque tour qu'un segment non encore traité à une vue du même tampon, sans aucune copie d'octeurs. `readv_at` et `writev_at` exigent que le pilote implémente `FsExtDriver`, acceptent des tampons scatter-gather et s'invoquent en `&self` ; `read_to_end(off, prealloc_max)` lit de l'offset indiqué jusqu'à la fin du fichier.
 
 `sync_data`, `sync_barrier`, `sync_all` correspondent à trois niveaux de persistance ; `set_len` tronque ou étend, `allocate` réserve de l'espace sans allonger le fichier, `advise` indique le mode d'accès, `stat` lit les métadonnées, `close` consomme la poignée et attend sa libération ; la destruction la restitue de manière synchrone via `file_drop`, aucune des deux voies ne fuit de descripteur.
 
 `File::open` ouvre en lecture seule, `File::create` ouvre en écriture avec troncature, et `File::from_raw` reprend un gestionnaire déjà ouvert par le backend.
+
+### Ordonnancement de l'I/O
+
+`IoSched` limite les octets en vol selon `IoClass` et `IoOpKind` ; les demandes dépassant le budget sont d'abord suspendues, puis relâchées quand les I/O achevés restituent leur quota.
+
+- `new(max_inflight_cost)` et `with_default` créent l'ordonnanceur ; `DEFAULT_MAX_INFLIGHT_COST` vaut 4 Mo.
+- `acquire` renvoie un `IoPermitFut` ; une fois le `IoPermit` attendu, l'opération peut être lancée.
+- `read_at`, `write_at`, `readv_at` et `writev_at` exécutent le transfert positionné correspondant dans le cadre de la permission ; `read_at` et `readv_at` reçoivent `&File<D>`, `writev_at` reçoit également `&File<D>` et exige `FsExtDriver`, tandis que `write_at` reçoit `&mut File<D>`.
+- `set_share`, `share` et `set_class_cfg` ajustent les parts et les paramètres de coût de chaque catégorie d'I/O.
+
+### Opérations étendues
+
+Une fois `ext` activé, `hio_fs::ext` fournit `birthtime_ns`, `ino`, `try_lock_range`, `unlock_range`, `read_link`, `symlink`, `hard_link`, `set_time` et `unsafe fn from_raw`. Le verrouillage par intervalle et les opérations de lien exigent `FsExtDriver`.
+
+Une fois `watch` activé, `FileWatch::open` reçoit le pilote, le chemin et un `WatchFilter` ; `next` écrit les événements de répertoire dans le `Vec<DirEvent>` fourni par l'appelant et `close` libère la surveillance.
 
 ### Écriture par secteur
 

@@ -103,9 +103,9 @@ Latch faodaidh a bhith air a chluanachd agus puing-tòiseachaidh clàraich.
 - `CtrlC::new()`: Cruthaich latch saor, nach stàlaich e làmhalaiche comharra.
 - `watch()`: Stàlaich clàraiche `Ctrl+C` air an runtime hio an-dràsta, tilleadh an d' chaidh e stèidheadh gu soirbheachail.
 - `watch_shutdown()`: Clàraidh `SIGTERM` Unix a bharrachd; air Windows chan eil e a' clàradh ach `Ctrl+C`.
-- `hit()': An do chuir comharra no iarraidh làimhe a' latch air a chur?
-- `set()': Cuir gu làimhe; faodaidh a bhith airson deuchainn, eileamaidean cuspaireil no airson iarrtadh fàgail eile a ghuram.
-- `flag()': Clòin `ShutdownFlag` bunasach, airson poileadh le cearnaig eile.
+- `hit()`: Am bheil an bratach air a shuidheachadh le comharra no iarrtas làimhe.
+- `set()`: Suidheachadh làimhe; faodar a chleachdadh airson deuchainn, earragan goidhichte no stòran falbha eile a chur air adhart.
+- `flag()`: Còpan den `ShutdownFlag` fo-bhunaiteach, airson cridhean eile a pholladh.
 
 Le gach gairm `watch` / `watch_shutdown`, bidh e a' stàladh tasg clàraich neo-eisimeach; tha an tasg a' buntainn ris an runtime an-dràsta, agus bidh e a' cumail fad beatha an runtime.
 

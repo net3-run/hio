@@ -427,7 +427,7 @@ fn main() {
 
 ແຕກຕ່າງກັນຂອງ 2 ເພາະແຕ່ staging source: ຕົ້ນທີ heap block ຕັ້ງເອງ, ຕົ້ນທີ 2 reuse pool block.
 
-### Optional byte handle
+### ເອນເດີວໄບດທີ່ສາມາດເລືອກໄດ້
 
 ວາງ optional `bytes` dependency, `ByteBuf` wrap immutable `Bytes`, `ByteBufMut` wrap `BytesMut`, ທັງ 2 ເປັນ `#[repr(transparent)]`.
 

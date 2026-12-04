@@ -13,7 +13,7 @@
 Йөртү командасы: `cargo run -p hio_ctrl_c --example watch`
 
 ```rust
-// Ctrl+C көтү һәм нәтиҗәне хәбәр итү
+//! Ctrl+C көтү һәм нәтиҗәне хәбәр итү
 //!
 //! cargo run -p hio_ctrl_c --example watch
 

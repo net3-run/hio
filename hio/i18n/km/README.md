@@ -35,7 +35,7 @@ fn main() -> io::Result<()> {
 }
 ```
 
-### Single-core runtime
+### រ៉ាយទីវើតមួយខ្នង
 
 `Runtime::new` ដំឡើងដោយ config លេខមូល, តម្រូវការបញ្ជាក់ backend, profile ឬ pin CPU ប្រើ `RuntimeBuilder`。
 
@@ -93,9 +93,9 @@ async fn main() -> io::Result<()> {
 
 `ProfilePreset` មាន `Balanced`, `Latency`, `Throughput` និង `LowMemory`។ `Runtime::profile` ត្រឡប់ ring depth, `poll_mode`, `napi`, `page_byte` ដែល driver បាន actual accept; request ដែល kernel បដិសេធ បង្ហាញជា fallback value, មិនសរសេរ request value ជាពិតប្រាកដទេ។
 
-### Module re-export
+### ការបង្ហាញម៉ូឌុលឡើងវិញ
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` និង `hio::tty` បង្ហាញប្រភេទរបស់ crate ដែលត្រូវគ្នាតាម feature។ `hio::rt` ផ្តល់ `Runtime`, `CoreCtx`, `run_each` និង static platform alias ដោយ submodule `tuning` របស់វាបង្ហាញការលៃតម្រូវ scheduling group, preemption និង core state; `hio::r#trait` ផ្តល់ backend contract ដូចជា `DriverCfg`, `PollMode` និង `SetupTier`។ `hio::time` ផ្តល់ `sleep`, `timeout` និង `interval`; `hio::topo` ផ្តល់ topology detection, available core list និង core pinning។
+`hio::buf`、`hio::slab`、`hio::sync`、`hio::mesh`、`hio::chan`、`hio::signal`、`hio::net`、`hio::tcp`、`hio::idle`、`hio::udp`、`hio::uds`、`hio::fs`、`hio::dns`、`hio::tls`、`hio::req`、`hio::time`、`hio::topo`、`hio::watch`、`hio::shm`、`hio::proc` និង `hio::tty` បង្ហាញប្រភេទ crate ដែលត្រូវនឹងលក្ខណៈ។ `hio::rt` ផ្តល់ `Runtime`、`CoreCtx`、`run_each` និងឈ្មោះរងផ្លាតហ្វូមស្តាទិក ដែលម៉ូឌុលកូន `tuning` របស់វាបង្ហាញក្រុមស្គេទុល ការកាត់ និងការប្រក្រតីស្ថិតុខ្នង។ `hio::r#trait` ផ្តល់ `DriverCfg`、`PollMode` និង `SetupTier` ជាដើម ជាអំណត់ខាងក្រោយ។ `hio::time` ផ្តល់ `sleep`、`timeout` និង `interval`។ `hio::topo` ផ្តល់ការស្វែងរកតូប៉ូឡូជី បញ្ជីខ្នងដែលអាចប្រើបាន និងការភ្ជាប់ខ្នង។ `hio::tcp` ផ្តល់ជាមួយ `listen`、`listen_reused`、`connect` និង `connect_host` ផងដែរ។ `hio::idle` ក្នុងលក្ខណៈ `idle-poll` ផ្តល់ `IdleTcpSet`、`IdleEvent`、`IdleKey`、`idle_set`、`idle_set_with` និង `idle_set_on`។ `hio::dns` ក្នុងលក្ខណៈ `tcp` បង្ហាញឡើងវិញ `connect_happy` និង `connect_happy_with`។ `hio::tls` បង្ហាញឡើងវិញ `TlsSplit`、`TlsReadHalf`、`TlsWriteHalf` និង `ktls_compiled`។
 
 ## Feature gate
 
@@ -110,20 +110,21 @@ async fn main() -> io::Result<()> {
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf` `ByteBufMut`                               |
 | `net`      | ក្រោមផ្ទាំង `net`              | `hio::net` គ្រឹះសុកេត                               |
 | `tcp`      | `net`                           | `hio::tcp` រលាយ TCP និងការស្តាប់                    |
+| `idle-poll`| `tcp`、`hio_idle`               | `hio::idle` ការស្តាប់ TCP idle ជា batch ដង់ស៊ីតេខ្ពស់ (គ្មានការចំណាយផ្លូវក្តៅធម្មតា) |
 | `udp`      | `net`                           | `hio::udp` កំណត់ទិន្នន័យ និងផ្ញើ/ទទួលជាជួរ       |
 | `uds`      | `net`                           | `hio::uds` សុកេតកម្មវិធី Unix                      |
 | `dns`      | `net` `udp` `sync`             | `hio::dns` កម្មវិធីបកស្រាយ                         |
 | `fs`       | ក្រោមផ្ទាំង `fs`               | `hio::fs` ឯកសារមិនបិទ                              |
-| `tls`      | `hio_tls/ktls`                  | `hio::tls` រលាយ TLS                                 |
+| `tls`      | `hio_tls/ktls`、`hio_linux/ktls`、`hio_req?/tls` | លំហូរ TLS `hio::tls`                                    |
 | `req`      | `tcp` `dns` `tls` `fs`         | `hio::req` ក្រុមម៉ាស៊ីន HTTP                        |
 | `req-json` | `req`                           | JSON request body                                      |
-| `signal`   | `hio_signal`                    | `hio::signal` រលាយសញ្ញា                            |
+| `signal`   | `hio_signal`、ខាងក្រោយ `signal`     | លំហូរសេណា `hio::signal`                                 |
 | `shm`      | `chan`                          | `hio::shm` មេមរីរួម                                 |
 | `watch`    | ក្រោមផ្ទាំង `watch`            | `hio::watch` ការស្តាប់ថត និងការភ្ជាប់                |
 | `proc`     | ក្រោមផ្ទាំង `proc`             | `hio::proc` កម្មវិធីកូន                             |
 | `tty`      | ក្រោមផ្ទាំង `tty`               | `hio::tty` ព័ត៌មានមុខជាន់                        |
 | `ext`      | `fs`, `net` extension          | ឯកសារ និង socket options បន្ថែម                    |
-| `pass`     | `uds`                           | Unix domain descriptor passing                         |
+| `pass`     | `uds`                           | ការបញ្ជូនធារករដ្បាចត Unix                                    |
 | `bare`     | `hio_bare`                      | ក្រោមផ្ទាំង bare metal                               |
 | `full`     | ទាំងអស់                         | ដំឡើងពេញលេញ                                       |
 

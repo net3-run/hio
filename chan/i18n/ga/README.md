@@ -68,7 +68,7 @@ Ní bhraitheann ceithrephointí asinchrónacha ar `rt`: gineann `send`, `recv` t
 Is é an t-eisimpleir iomlán seo thíos a oiriúnú do `examples/basic.rs`:
 
 ```rust
-// ! Taispeántaíonn sé hio_chan meascach blocálach/asinchrónach, roghna Select agus am-líne rt。
+//! ! Taispeántaíonn sé hio_chan meascach blocálach/asinchrónach, roghna Select agus am-líne rt。
 
 #[cfg(feature = "rt")]
 use core::time::Duration;

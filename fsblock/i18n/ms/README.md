@@ -7,7 +7,7 @@ Gelung kesiapan tidak dapat memacu fail biasa secara langsung, jadi semua panggi
 ## Ciri-ciri teras
 
 - Kolom disk dimulakan secara malas: `FsPool` mencipta benang kerja tunggal hanya pada operasi fail pertama; gelung rangkaian tulen tidak menggunakan benang disk dan memori cincin; `start_with_hook` boleh meminta kelas atau ikatan teras semasa benang kerja dimulakan.
-- Hook salir: `FsPool` melaksanakan kedua-dua `hio_posix::aux::AuxDrain` dan `hio_trait::AuxDrain`; gelung kesiapan boleh menyail item selesai sebelum tidur menggunakan mana-mana kontrak.
+- Hook pelupusan: `FsPool` melaksanakan `hio_trait::AuxDrain` (dieksport semula oleh `hio_posix::aux`), gelung kesiapan melupuskan item yang siap sebelum masuk tidur.
 - Slot cincin baris storan kuma tunggal: teras dan benang kerja menyerahkan tugas melalui dua cincin pengeluar tunggal/pengguna tunggal selaras 128 B; `FsOp`, `SubJob`, dan `DoneJob` semua disekat dalam satu baris storan kuma.
 - Pegangan selamat pembatalan: `BlockFile` berkongsi pengantara melalui `Rc<OwnedFd>`; apabila dijatuhkan kemudian, operasi yang sedang berjalan tetap mengukir pengantara, dan hanya pemilik terakhir yang benar-benar menutupnya.
 - Penyangkal kekal di teras yang memilikinya: penyangkal terpisah dibina semula dan dibebaskan oleh pengawal pembinaan semula [hio_slab](https://docs.rs/hio_slab) apabila selesai atau dibatalkan; muatan yang ditinggalkan berlabuh di sisi slot, dan sentiasa dihancurkan di teras yang menciptakannya.
@@ -19,7 +19,7 @@ Gelung kesiapan tidak dapat memacu fail biasa secara langsung, jadi semua panggi
 
 | Nama ciri | Aktif bersama | Keupayaan baharu |
 | ---------- | -------- | -------------------------------------------------------------- |
-| Ciri kosong lalai | Tiada | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost` |
+| Ciri default kosong | Tiada       | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost`, `run_fd_blocking`, `detached_worker_cnt` |
 
 Sasaran bukan Unix tidak mengompilasi mana-mana modul; crate masih boleh dibina dengan normal, memudahkan pemeriksaan sebaran seluruh ruang kerja.
 
@@ -28,7 +28,7 @@ Sasaran bukan Unix tidak mengompilasi mana-mana modul; crate masih boleh dibina 
 - `src/lib.rs`: susunan modul dan kawalan platform.
 - `src/pool.rs`: kolam disk dimulakan secara malas, dua cincin SPSC, hantar, batal, kumpul semula dan benang kerja.
 - `src/file.rs`: pegangan `BlockFile` yang berkongsi pengantara merentas pembatalan.
-- `src/op.rs`: `FsBlockHost`, pelaksanaan operasi generik `FsDriver`/`FsExtDriver`, serta makro `fs_driver_impl!` / `fs_ext_driver_impl!` untuk penerusan backend.
+- `src/op/`: `FsBlockHost`, operasi generik `FsDriver`/`FsExtDriver` dalam `file.rs` / `dir.rs`, serta `impl_fsblock_file!`, `fs_driver_impl!` dan `fs_ext_driver_impl!` dalam `macros.rs`.
 
 ## Penggunaan dan antara muka
 
@@ -65,4 +65,4 @@ fn main() -> IoResult<()> {
 
 ### Operasi pendorong
 
-`FsBlockHost` memeterikan gelung backend dan kolam disk; fungsi generik seperti `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` dalam `hio_fsblock::op` menghantar permintaan kepada kolam dan mengembalikan pelaksanaan penuh `FsDriver`/`FsExtDriver`.
+`FsBlockHost` mengabstrakkan gelung backend dan kolam cakera; fungsi-fungsi generik seperti `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` dalam `hio_fsblock::op` menghantar permintaan ke kolam dan mengembalikan pelaksanaan penuh `FsDriver`/`FsExtDriver`. `run_fd_blocking` membenarkan satu closure memasuki thread pekerja sambil memegang `Rc<OwnedFd>`, manakala `file_target` terlebih dahulu mengesahkan pemilikan pemangkil sebelum mengambil penerangan.

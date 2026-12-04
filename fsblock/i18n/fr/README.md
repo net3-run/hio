@@ -7,7 +7,7 @@ La boucle de prérédisposition ne peut pas conduire directement des fichiers or
 ## Caractéristiques principales
 
 - Pool de disques à démarrage paresseux : `FsPool` ne crée son unique thread de travail qu'à la première opération fichier ; une boucle réseau pure n'occupe ni thread de disque ni mémoire de ring ; `start_with_hook` permet de demander une classe d'exécution ou une liaison de cœur au démarrage du thread de travail.
-- Accroches de vidage : `FsPool` implémente à la fois `hio_posix::aux::AuxDrain` et `hio_trait::AuxDrain` ; la boucle de prérédisposition peut vidanger les éléments terminés avant de se mettre en veille via n'importe lequel des deux contrats.
+- Accroche de drainage : `FsPool` implémente `hio_trait::AuxDrain` (réexporté par `hio_posix::aux`), et la boucle de prêt évacue les éléments terminés avant de s'endormir.
 - Emplacements de ring en cache line unique : le cœur et le thread de travail se transmettent les tâches via deux rings à producteur unique / consommateur unique alignés sur 128 octets ; `FsOp`, `SubJob` et `DoneJob` sont tous confinés dans une seule cache line.
 - Descripteurs résilients à l'annulation : `BlockFile` partage le descripteur via `Rc<OwnedFd>` ; même si le propriétaire est abandonné plus tard, les opérations en cours maintiennent le descripteur, et c'est le dernier détenteur qui le ferme réellement.
 - Les tampons restent sur leur cœur : les tampons décomposés sont restaurés par [hio_slab](https://docs.rs/hio_slab) — le gardien est reconstruit et libéré à l'achèvement ou à l'annulation ; les charges abandonnées restent amarrées à côté de leur emplacement et sont toujours détruites sur le cœur qui les a créées.
@@ -19,7 +19,7 @@ La boucle de prérédisposition ne peut pas conduire directement des fichiers or
 
 | Nom de fonctionnalité | Active conjointement | Capacités ajoutées |
 | ---------- | -------- | -------------------------------------------------------------- |
-| Fonctionnalité vide par défaut | Aucune | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost` |
+| Trait vide par défaut | Aucun | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost`, `run_fd_blocking`, `detached_worker_cnt` |
 
 Les cibles non Unix ne compilent aucun module ; le crate se construit normalement, facilitant la vérification par tranches sur l'ensemble de l'espace de travail.
 
@@ -28,7 +28,7 @@ Les cibles non Unix ne compilent aucun module ; le crate se construit normalemen
 - `src/lib.rs` : organisation des modules et portes de plateforme.
 - `src/pool.rs` : pool de disques à démarrage paresseux, deux rings SPSC, soumission, annulation, réclamation et thread de travail.
 - `src/file.rs` : descripteur `BlockFile` partagé à travers les annulations.
-- `src/op.rs` : `FsBlockHost`, implémentations génériques `FsDriver`/`FsExtDriver` des opérations, et macros `fs_driver_impl!` / `fs_ext_driver_impl!` pour la délégation au backend.
+- `src/op/` : opérations génériques `FsDriver`/`FsExtDriver` dans `FsBlockHost`, `file.rs` / `dir.rs`, ainsi que `impl_fsblock_file!`, `fs_driver_impl!` et `fs_ext_driver_impl!` dans `macros.rs`.
 
 ## Utilisation et interface
 
@@ -65,4 +65,4 @@ fn main() -> IoResult<()> {
 
 ### Opérations du driver
 
-`FsBlockHost` abstrait la boucle du backend et le pool de disques ; les fonctions génériques `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` du module `hio_fsblock::op` soumettent les requêtes au pool et renvoient les implémentations complètes `FsDriver`/`FsExtDriver`.
+`FsBlockHost` abstrait la boucle de l'arrière-plan et le pool de disques ; les fonctions génériques telles que `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` dans `hio_fsblock::op` soumettent les requêtes au pool et renvoient une implémentation complète de `FsDriver`/`FsExtDriver`. `run_fd_blocking` permet à une closure d'entrer dans le thread de travail tout en détenant `Rc<OwnedFd>`, et `file_target` vérifie d'abord la possession du handle avant de récupérer le descripteur.

@@ -14,6 +14,8 @@ Opțiunile de deschidere se leagă de un anumit driver și returnează direct `F
 
 Toate parametrile de cale au vieți independentе. O cale locală cu viață scurtă poate fi trecută direct în orice operație, fără a fi necesară prelungirea împrumutului driverului.
 
+Implicit activat `std`, oferă interfețe convenabile pentru `Path`/`OsString` și conversie reciprocă cu `std::io::Error`; la dezactivare, compilarea se face cu `no_std + alloc`, iar calea se transmite prin `PathArg`. `ext` activează metadate extinse, lock-uri pe intervale, I/O scatter-gather și operații de link-uri, `watch` activează `FileWatch`; ambele necesită `std`.
+
 ## Evaluarea performanței
 
 ${ ./bench.md }
@@ -33,8 +35,10 @@ ${ ./bench.md }
 - `src/opt.rs`: constructor în lanț pentru `OpenOpt`, acoperind citire/scriere, creare, creare exclusivă, trunchiere, adăugare, scriere directă, fără cache și biți de permisiuni.
 - `src/file.rs`: deschiderea, transferurile la poziție fixă, citirea cu completare și scrierea cu golire, sincronizarea, trunchierea, rezervarea, indicațiile, metadatele și închiderea pentru `File`.
 - `src/op.rs`: funcții libere pentru citire/scriere de fișiere întregi și administrarea directorilor, primind driver și cale.
+- `src/sched.rs`: `IoSched`, `IoPermit`, `IoPermitFut` și `DEFAULT_MAX_INFLIGHT_COST`, limitează bytes în tranzit pe categorie de I/O.
 - `src/buf_io/`: `DirectBufWriter`, `FlushMode`, `FileBufReader` și `FileBufWriter`, buclele partajate de reîncercare la întrerupere și de stocare intermediară.
-- `src/watch.rs`: `FileWatch`, restrânge supravegherea directorului la un singur nume de fișier.
+- `src/ext.rs`: operații extinse sub trăsătura `ext`, inclusiv timestamp-uri, inode, lock pe intervale și link-uri hard, link-uri simbolice.
+- `src/watch.rs`: `FileWatch` sub trăsătura `watch`, restrânge supravegherea directorului la un singur nume de fișier.
 - `src/send_file.rs`: `send_file` și `send_file_fallback`.
 - `examples/fs_direct.rs`: demonstrație completă de scriere nepufizată a fragmentelor cu lungime impară, urmată de recitire și verificare prin cititorul din piscină.
 
@@ -152,11 +156,26 @@ let file = OpenOpt::new(driver)
 
 ### Transfer la poziție fixă și administrare a stocării
 
-`File::read_at` și `write_at` inițiază fiecare un singur transfer, returnând numărul de octeți efectivi și bufferul. `read_exact_at` și `write_all_at` rulează intern în buclă, oferind de fiecare dată doar segmentul neîncercat încă sub forma unei priviri asupra aceluiași buffer — fără nicio copiere de octeți pe parcurs.
+`File::read_at` și `write_at` declanșează fiecare o singură transferare, returnând numărul efectiv de bytes și bufferul. `read_exact_at` și `write_all_at` rulează intern în buclă, fiecare iterație oferind aceleiași buffer doar porția încă neprocesată printr-o vizualizare, fără nicio copiere de bytes pe parcurs. `readv_at` și `writev_at` cer ca driverul să implementeze `FsExtDriver`, acceptă bufere scatter-gather și se invocă cu `&self`; `read_to_end(off, prealloc_max)` citește de la offset-ul dat până la finalul fișierului.
 
 `sync_data`, `sync_barrier`, `sync_all` corespund a trei niveluri de persistență; `set_len` trunchiază sau extinde, `allocate` rezervă spațiu fără a prelungi fișierul, `advise` indică modelul de acces, `stat` citește metadatele, `close` consumă mânerul și așteaptă eliberarea; distrugerea îl returnează sincron prin `file_drop`; niciuna dintre cele două căi nu scurge descriptoare.
 
 `File::open` deschide în mod read-only, `File::create` scrie și trunchiază, iar `File::from_raw` preia manegerul deja deschis de backend.
+
+### Planificare I/O
+
+`IoSched` limitează bytes în tranzit pe `IoClass` și `IoOpKind`; cererile care depășesc bugetul sunt suspendate, apoi eliberate după ce I/O-urile finalizate returnează cota.
+
+- `new(max_inflight_cost)` și `with_default` creează planificatorul, `DEFAULT_MAX_INFLIGHT_COST` este 4 MiB.
+- `acquire` returnează `IoPermitFut`; așteptând până la `IoPermit`, se poate iniția operația.
+- `read_at`, `write_at`, `readv_at`, `writev_at` execută transferul punctat corespunzător în cadrul licenței; `read_at`, `readv_at` primesc `&File<D>`, `writev_at` de asemenea primește `&File<D>` și necesită `FsExtDriver`, `write_at` primește `&mut File<D>`.
+- `set_share`, `share`, `set_class_cfg` ajustează cota și parametrii de cost pentru fiecare categorie de I/O.
+
+### Operații extinse
+
+La activarea `ext`, `hio_fs::ext` oferă `birthtime_ns`, `ino`, `try_lock_range`, `unlock_range`, `read_link`, `symlink`, `hard_link`, `set_time` și `unsafe fn from_raw`. Lock-urile pe intervale și operațiile de link cer `FsExtDriver`.
+
+La activarea `watch`, `FileWatch::open` primește driver, cale și `WatchFilter`, `next` scrie evenimente de director într-un `Vec<DirEvent>` furnizat de apelant, `close` eliberează supravegherea.
 
 ### Scriere pe sectoare
 

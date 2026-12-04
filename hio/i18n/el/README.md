@@ -95,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### Επανεξαγωγή μονάδων
 
-Τα `hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` και `hio::tty` εκθέτουν τους τύπους του αντίστοιχου crate ανάλογα με το χαρακτηριστικό. Το `hio::rt` παρέχει τα `Runtime`, `CoreCtx`, `run_each` και τα στατικά ψευδώνυμα πλατφόρμας, ενώ η υποενότητα `tuning` εκθέτει ρυθμίσεις για ομάδες προγραμματισμού, προεκχώρηση και κατάσταση πυρήνα· το `hio::r#trait` παρέχει συμβόλαια backend όπως `DriverCfg`, `PollMode` και `SetupTier`. Το `hio::time` παρέχει `sleep`, `timeout` και `interval`· το `hio::topo` παρέχει ανίχνευση τοπολογίας, λίστα διαθέσιμων πυρήνων και σύνδεση με πυρήνα.
+Το `hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::idle`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` και το `hio::tty` εκθέτουν τους τύπους των αντίστοιχων crates ανά χαρακτηριστικό. Το `hio::rt` παρέχει `Runtime`, `CoreCtx`, `run_each` και στατικά ψευδώνυμα πλατφόρμας· το υπομάκρο `tuning` εκθέτει ρυθμίσεις ομάδων πλάνοποίησης, προτεραιότητας και κατάστασης πυρήνα· το `hio::r#trait` παρέχει συμβόλαια backend όπως `DriverCfg`, `PollMode` και `SetupTier`. Το `hio::time` παρέχει `sleep`, `timeout` και `interval`· το `hio::topo` παρέχει ανίχνευση τοπολογίας, κατάλογο διαθέσιμων πυρήνων και δέσμευση σε πυρήνα. Το `hio::tcp` παρέχει επιπλέον `listen`, `listen_reused`, `connect` και `connect_host`· το `hio::idle`, στο χαρακτηριστικό `idle-poll`, παρέχει `IdleTcpSet`, `IdleEvent`, `IdleKey`, `idle_set`, `idle_set_with` και `idle_set_on`· το `hio::dns`, στο χαρακτηριστικό `tcp`, εξαγάγει ξανά `connect_happy` και `connect_happy_with`· το `hio::tls` εξαγάγει ξανά `TlsSplit`, `TlsReadHalf`, `TlsWriteHalf` και `ktls_compiled`.
 
 ## Πύλωση features
 
@@ -110,14 +110,15 @@ async fn main() -> io::Result<()> {
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
 | `net`      | backend `net`                      | βάση socket του `hio::net`                                |
 | `tcp`      | `net`                           | ροή και ακρόαση TCP του `hio::tcp`                              |
+| `idle-poll`| `tcp`, `hio_idle`               | Μαζική ακρόαση αναρρωτημένων TCP υψηλής πυκνότητας στο `hio::idle` (μηδενικό κόστος στην κανονική θερμή διαδρομή) |
 | `udp`      | `net`                           | datagram και παρτίδα αποστολής/λήψης του `hio::udp`                          |
 | `uds`      | `net`                           | socket τομέα Unix του `hio::uds`                             |
 | `dns`      | `net`, `udp`, `sync`            | αναλυτής του `hio::dns`                                    |
 | `fs`       | backend `fs`                       | ασύγχρονα αρχεία του `hio::fs`                                   |
-| `tls`      | `hio_tls/ktls`                  | ροή TLS του `hio::tls`                                    |
+| `tls`      | `hio_tls/ktls`, `hio_linux/ktls`, `hio_req?/tls` | Ροή TLS στο `hio::tls`                                    |
 | `req`      | `tcp`, `dns`, `tls`, `fs`       | πελάτης HTTP του `hio::req`                               |
 | `req-json` | `req`                           | Σώμα αίτηματος JSON                                   |
-| `signal`   | `hio_signal`                    | ροή σημάτων του `hio::signal`                                 |
+| `signal`   | `hio_signal`, backend `signal`     | Ροή σημάτων στο `hio::signal`                                 |
 | `shm`      | `chan`                          | κοινόχρηστη μνήμη του `hio::shm`                                  |
 | `watch`    | backend `watch`                    | ακρόαση καταλόγου και σημείου τοποθέτησης του `hio::watch`                          |
 | `proc`     | backend `proc`                     | υποδιαδικασίες του `hio::proc`                                   |

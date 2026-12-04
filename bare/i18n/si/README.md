@@ -53,7 +53,7 @@ Driver `core` සහ `alloc` වලට පමණක් dependency ඇති අ�
 | `tests/bare_sim.rs`      | Deterministic simulation: completion injection, inter-core interrupts, timeout සහ cancellation.                         |
 | `tests/bare_ext_sim.rs`  | Domain hook simulation: volume enumeration, mount, shared page, task, console සහ signal.             |
 
-## Usage and interfaces
+## භාවිතය සහ අතුරුමුහුණත
 
 Board-level code initial hook implement කර, driver loop thread වෙත hand-off කරයි:
 
@@ -63,12 +63,12 @@ use core::hint::spin_loop;
 use hio_bare::{BareDoneItem, BareDriver, BarePlatHook, BareSubmitItem};
 use hio_trait::{CoreId, DriverCfg, IoDriver};
 
-// Board-level hook skeleton: each method reads or drives corresponding hardware.
+// පුවරු මට්ටමේ කොක්ක ඇටසැකිල්ල: සෑම ක්‍රමයක්ම අදාළ දෘඪාංගය කියවයි හෝ මෙහෙයවයි.
 struct BoardHook;
 
 impl BarePlatHook for BoardHook {
   fn now_ns(&self) -> u64 {
-    0 // Read board-level timer
+    0 // පුවරු මට්ටමේ ටයිමරය කියවන්න
   }
 
   fn short_wait_sevl_wfe(&self) {
@@ -80,19 +80,19 @@ impl BarePlatHook for BoardHook {
   }
 
   fn long_sleep_wfi(&self, _core: CoreId, _until_ns: Option<u64>) {
-    spin_loop() // Re-verify wakeup generation, then wfi or hlt
+    spin_loop() // අවදි කිරීමේ කේතය නැවත තහවුරු කර, පසුව wfi හෝ hlt
   }
 
   fn ipi_wake(&self, _core: CoreId) {
-    // Trigger inter-core interrupt
+    // අන්තර්-මූලික බාධාව අවුලුවන්න
   }
 
   fn reap_blk_done_li(&self, _out_li: &mut [BareDoneItem]) -> usize {
-    0 // Move pending block completions to out_li
+    0 // බලාපොරොත්තුවෙන් පවතින කොටස් සම්පූර්ණ කිරීම් out_li වෙත ගෙනයන්න
   }
 
   fn reap_net_done_li(&self, _out_li: &mut [BareDoneItem]) -> usize {
-    0 // Move pending network completions to out_li
+    0 // බලාපොරොත්තුවෙන් පවතින ජාල සම්පූර්ණ කිරීම් out_li වෙත ගෙනයන්න
   }
 }
 
@@ -100,11 +100,11 @@ fn start() -> hio_trait::IoResult<()> {
   let (driver, _wake) = BareDriver::new_on(&DriverCfg::new(), BoardHook, CoreId(0))?;
   let mut item_li = [BareSubmitItem::EMPTY; 32];
 
-  // Loop thread initial flushes staged descriptors, uses them to program the device, then waits for completion or cross-core wakeup.
+  // ලූප් තන්තුව පළමුව තාවකාලික විස්තරක බැහැර කරයි, ඒවා භාවිතයෙන් උපාංගය වැඩසටහන්ගත කරයි, පසුව සම්පූර්ණ වීමක් හෝ හරස්-මූලික අවදි කිරීමක් සඳහා රැඳී සිටියි.
   let _ = driver.flush_submit()?;
   let n = driver.drain_blk_submit_li(&mut item_li);
   if n > 0 {
-    // Use item_li[..n] to program the block device.
+    // item_li[..n] භාවිතයෙන් කොටස් උපාංගය වැඩසටහන්ගත කරන්න.
   }
   let _ = driver.submit_wait(Some(core::time::Duration::ZERO))?;
   Ok(())
@@ -125,7 +125,7 @@ fn start() -> hio_trait::IoResult<()> {
 - `local_wake`: current loop වෙත pointer `BareWake` ට්‍රිකර් කරයි.
 - `BareQueue` බ්ලොක් උපාංග හා ජාල පිමි කූණු වෙනම තේරුම් ගනී; `slot_leak_cnt` ධාවක විනාශය වූ විට තවමත් ආපසු නොලැබුණු ස්ලොට් වාරික වාර්තා කරයි, මාට්ටු-පිටත් කරනීමේ පරීක්ෂණවලට හෙලා වරද පරීක්ෂා කිරීමට.
 
-### Platform and topology
+### වේදිකාව සහ ස්ථල විද්‍යාව
 
 - `BarePlatform<H>` `Platform` implement කරයි: `probe_topo` single-core `BareTopo` ට්‍රිකර් කරයි, `new_driver` `H::default()` මඟින් hook construct කරයි; runtime parameters අවශ්‍ය boards සඳහා සෘජුව `BareDriver::new_on` භාවිතා කරයි.
 - `BareTopo::new` (සහ `Default`) එක-න්‍යෂ්ටි සමා-සංරචනා දක්ෂතා භූමිකා රූපයක් නිර්මාණය කරයි, `with_cpu_li` මාට්ටුවට අතර්ගත වී ඇති සැකසුම් වගුව හැප්පයි; `pin_current` වර්තමාන න්‍යෂ්ටිය පෙල ගැන්වේ, `pin_verify` පෙල පරීක්ෂා කරයි.
@@ -171,7 +171,7 @@ fn start() -> hio_trait::IoResult<()> {
 
 ## Descriptor ABI
 
-`BareSubmitItem` `#[repr(C)]` 12-field descriptor (含 `_pad` explicit padding field), `slot_key` zero විට control only, completion reclaim නොකරයි. `op` module stable opcodes provide කරයි:
+`BareSubmitItem` යනු `#[repr(C)]` 12 ක්ෂේත්‍ර විස්තරකයකි（`_pad` පැහැදිලි පිරවුම් ක්ෂේත්‍රය ඇතුළත්ව）, `slot_key` ශුන්‍ය වීමෙන් අදහස් වන්නේ පාලනය පමණක් සිදු කරන බවත් සම්පූර්ණ කිරීම් නැවත ලබා නොගන්නා බවත්ය. `op` මොඩියුලය ස්ථායී මෙහෙයුම් කේත ලබා දෙයි:
 
 - File operations 1 සිට 16, network operations 32 සහ 33, watch operations 48 සහ 49.
 - `flag` open options, sync level, access hint හෝ ready direction hold කරයි; `handle` file, socket, watch හෝ process handle; `off` සහ `arg0`, `arg1` offsets සහ additional scalars hold කරයි; `addr` සහ `len` input describe කරයි, `out_addr` සහ `out_len` fixed-length output describe කරයි.

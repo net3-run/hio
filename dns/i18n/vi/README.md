@@ -215,7 +215,7 @@ Nó trả về `ResolveFuture`: khi bảng máy chủ địa chỉ đơn hit, b�
 
 ## API cấu hình
 
-`DnsCfg` lưu danh sách máy phân giải tên, bảng máy chủ, thời gian chờ mỗi lần và số vòng thử lại. Thời gian chờ mặc định 250 mili giây, thử lại hai vòng. `with_host_map` chấp nhận bất kỳ giá trị nào chuyển được thành `AddrList`, kết quả của `HashMap<String, Vec<IpAddr>>` và `parse_host_file` đều truyền trực tiếp được.
+`DnsCfg` lưu danh sách máy chủ tên, bảng host, thời gian chờ đơn lẻ và số vòng thử lại. Thời gian chờ mặc định 2 giây, thử lại hai vòng. `with_host_map` chấp nhận mọi giá trị có thể chuyển thành `AddrList`, `HashMap<String, Vec<IpAddr>>` và kết quả của `parse_host_file` đều truyền trực tiếp được.
 
 `parse_resolv_conf` và `parse_host_file` là các hàm phân tích văn bản thuần túy, không truy cập hệ thống tệp. `load_system_cfg` đọc các tệp của nền tảng và điền vào cấu hình; khi tệp không tồn tại, máy chủ loopback và bảng host rỗng vẫn được giữ lại.
 
@@ -227,7 +227,7 @@ Nó trả về `ResolveFuture`: khi bảng máy chủ địa chỉ đơn hit, b�
 
 `interleave_addr_li` tạo danh sách địa chỉ đích theo thứ tự xen kẽ IPv6, IPv4.
 
-`race_resolve` phân giải song song hai họ địa chỉ. Khi `A` đến trước, `AAAA` được 50 mili giây đuổi theo; khi `AAAA` đến trước, `A` tiếp tục chạy, giữ danh sách dự phòng IPv4.
+`race_resolve` phân giải song song hai họ địa chỉ. Khi `A` về trước, `AAAA` được cho thêm 50 mili-giây đuổi kịp; khi `AAAA` về trước, `A` vẫn chạy tiếp, giữ lại danh sách dự phòng IPv4. Khi bật đặc tính `tcp`, đồng thời cung cấp `race_resolve_auto`, tự động chuyển sang truy vấn TCP khi UDP bị cắt.
 
 `race_connect` khởi động lần lượt các lần thử kết nối theo khoảng thởi gian đã cho, và hủy các tác vụ còn lại sau khi kết quả thành công đầu tiên được trả về.
 

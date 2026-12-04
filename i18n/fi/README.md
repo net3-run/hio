@@ -43,7 +43,7 @@ Projektin työalueessa on 33 jäsentä: 30 ydinkratea on jaettu seitsemään ryh
 
 ## Käyttö ja rajapinnat
 
-Tehtävien jako ja arkkitehtuurin kehitys: katso [issue](https://atomgit.com/net3/hio/tree/main/issue). 门面包 -moduulin paketinimi on `hio`, kirjastonimi on `hio`.
+Tehtävien jakamisesta ja arkiitehtuurin kehityksestä voit lukea [issue](https://atomgit.com/net3/hio/tree/main/issue). Fasadi-paketin pakettinimi on `hio` ja kirjaston nimi on `hio`.
 
 Etupinnan oletuksena on vain `macro`-ominaisuus; alla olevat yhteen ytimeen perustuvat esimerkit vaativat `req`-ominaisuuden (joka implisiittisesti sisältää `tcp`, `dns`, `tls` ja `fs`), ja usean ytimen esimerkit vaativat `tcp`-ominaisuuden.
 

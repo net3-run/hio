@@ -14,6 +14,8 @@ O `send_file` só inicia transferência no kernel quando ficheiro e soquete pert
 
 Todos os parâmetros de caminho possuem ciclo de vida independente. Caminhos locais de vida curta podem ser entregues diretamente a qualquer operação, sem necessidade de prolongar o empréstimo do driver.
 
+Por padrão, `std` está habilitado, oferecendo interfaces convenientes de `Path`/`OsString` com conversão mútua para `std::io::Error`; ao desativar, a compilação é feita com `no_std + alloc`, e os caminhos são passados via `PathArg`. `ext` habilita metadados estendidos, intervalos de trava, E/S dispersa-agrupada e operações de link; `watch` habilita `FileWatch`; ambos exigem `std`.
+
 ## Avaliação de desempenho
 
 ${ ./bench.md }
@@ -33,8 +35,10 @@ ${ ./bench.md }
 - `src/opt.rs`: construtor encadeado de `OpenOpt`, cobrindo leitura/escrita, criação, criação exclusiva, truncamento, anexação, escrita direta, sem cache e bits de permissão.
 - `src/file.rs`: abertura, transferências posicionadas, leitura com preenchimento e escrita com esvaziamento, sincronização, truncamento, reserva, dicas, metadados e fecho do `File`.
 - `src/op.rs`: funções livres para leitura/escrita de ficheiros inteiros e gestão de diretórios, que recebem driver e caminho.
+- `src/sched.rs`: `IoSched`, `IoPermit`, `IoPermitFut` e `DEFAULT_MAX_INFLIGHT_COST`, limitando bytes em trânsito por categoria de E/S.
 - `src/buf_io/`: `DirectBufWriter`, `FlushMode`, `FileBufReader` e `FileBufWriter`, com laço compartilhado de retentativa por interrupção e buffer.
-- `src/watch.rs`: `FileWatch`, que restringe a observação de diretórios a um único nome de arquivo.
+- `src/ext.rs`: operações estendidas sob o recurso `ext`, incluindo timestamp, inode, intervalos de trava e links hard, links simbólicos.
+- `src/watch.rs`: `FileWatch` sob o recurso `watch`, restringindo a monitorização de diretórios a um único nome de arquivo.
 - `src/send_file.rs`: `send_file` e `send_file_fallback`.
 - `examples/fs_direct.rs`: demonstração completa de escrita sem cache de fragmentos de tamanho ímpar e leitura de verificação via leitor em pool.
 
@@ -43,10 +47,10 @@ ${ ./bench.md }
 O seguinte exemplo completo e executável corresponde a `examples/fs_direct.rs`:
 
 ```rust
-///! Grava fragmentos de tamanho ímpar em um arquivo não bufferizado por meio de um gravador alinhado a setores e os lê de volta por meio de um leitor com pool.
+//! Grava fragmentos de tamanho ímpar em um arquivo não bufferizado por meio de um gravador alinhado a setores e os lê de volta por meio de um leitor com pool.
 //!
-///! O backend simulado mantém o exemplo inteiro em memória, portanto não é necessário tocar descritores reais para executá-lo em qualquer ambiente. Cada future é
-///! impulsionado pelo pequeno laço abaixo, sem necessidade de um crate de executor.
+//! O backend simulado mantém o exemplo inteiro em memória, portanto não é necessário tocar descritores reais para executá-lo em qualquer ambiente. Cada future é
+//! impulsionado pelo pequeno laço abaixo, sem necessidade de um crate de executor.
 
 use std::{
   future::Future,
@@ -152,11 +156,26 @@ let file = OpenOpt::new(driver)
 
 ### Transferência posicional e gestão de armazenamento
 
-`File::read_at` e `write_at` iniciam cada um uma transferência e devolvem o número real de bytes e o buffer. `read_exact_at` e `write_all_at` iteram internamente, entregando a cada passo apenas o segmento ainda não processado numa vista do mesmo buffer, sem copiar bytes em nenhuma fase.
+`File::read_at` e `write_at` disparam cada um uma única transferência, retornando o número real de bytes e o buffer. `read_exact_at` e `write_all_at` itera internamente, a cada iteração entregando apenas o trecho ainda não processado como uma vista do mesmo buffer, sem copiar bytes em nenhum momento. `readv_at` e `writev_at` exigem que o driver implemente `FsExtDriver`, aceitam buffers disperso-agrupados e são chamados via `&self`; `read_to_end(off, prealloc_max)` lê do deslocamento especificado até o fim do arquivo.
 
 `sync_data`, `sync_barrier` e `sync_all` correspondem a três níveis de persistência; `set_len` trunca ou estende, `allocate` reserva espaço sem estender o ficheiro, `advise` indica o padrão de acesso, `stat` lê metadados, `close` consome o handle e aguarda a libertação; o destrutor, via `file_drop`, restitui de forma síncrona, e nenhum dos dois caminhos provoca fuga de descritores.
 
 `File::open` abre em modo somente leitura; `File::create` abre para escrita com truncamento; `File::from_raw` assume o manipulo já aberto pelo backend.
+
+### Agendamento de E/S
+
+`IoSched` limita bytes em trânsito por `IoClass` e `IoOpKind`; solicitações que excedem o orçamento são suspensas primeiro e só são liberadas após as E/S concluídas devolverem a cota.
+
+- `new(max_inflight_cost)` e `with_default` criam o agendador; `DEFAULT_MAX_INFLIGHT_COST` é 4 MiB.
+- `acquire` retorna `IoPermitFut`; ao obter `IoPermit`, a operação pode ser iniciada.
+- `read_at`, `write_at`, `readv_at` e `writev_at` executam as transferências posicionais correspondentes dentro da permissão; `read_at` e `readv_at` recebem `&File<D>`, `writev_at` também recebe `&File<D>` e exige `FsExtDriver`, `write_at` recebe `&mut File<D>`.
+- `set_share`, `share` e `set_class_cfg` ajustam a cota e os parâmetros de custo de cada categoria de E/S.
+
+### Operações estendidas
+
+Ao habilitar `ext`, `hio_fs::ext` fornece `birthtime_ns`, `ino`, `try_lock_range`, `unlock_range`, `read_link`, `symlink`, `hard_link`, `set_time` e `unsafe fn from_raw`. Intervalos de trava e operações de link exigem `FsExtDriver`.
+
+Ao habilitar `watch`, `FileWatch::open` recebe o driver, o caminho e um `WatchFilter`; `next` grava eventos de diretório em um `Vec<DirEvent>` fornecido pelo chamador; `close` libera a monitorização.
 
 ### Escrita por setores
 

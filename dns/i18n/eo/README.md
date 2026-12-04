@@ -215,7 +215,7 @@ La horloĝo de `Resolver<D, C = SystemClock>` estas anstataŭebla. `Resolver::ne
 
 ## Agorda interfaco
 
-`DnsCfg` konservas nomserveran liston, gastaron, unikalan tempolimon kaj riprovan rondojn. Defaŭta tempolimo estas 250 ms, du riprovaj rondoj. `with_host_map` akceptas ajnan valoron, kiu povas konvertiĝi al `AddrList`; rezultoj de `HashMap<String, Vec<IpAddr>>` kaj `parse_host_file` povas rekte enmetiĝi.
+`DnsCfg` konservas la liston de nomserviloj, la gastigotabelon, la unuopan tempolimon kaj la nombron de reprovaj rondoj. Defaŭlte la tempolimo estas 2 sekundoj kaj estas du reprovaj rondoj. `with_host_map` akceptas ĉiun valoron konverteblan al `AddrList`; kaj valoroj de `HashMap<String, Vec<IpAddr>>` kaj la rezulto de `parse_host_file` povas esti rekte transdonitaj.
 
 `parse_resolv_conf` kaj `parse_host_file` estas puraj tekstanalitikaj funkcioj, kiuj ne aliras dosiersistemon. `load_system_cfg` legas plataformajn dosierojn kaj enmetas ilin en la agordon; kiam dosiero ne ekzistas, ĝi konservas la buklean servilon kaj malplenan gastigantan tablon.
 
@@ -227,7 +227,7 @@ La horloĝo de `Resolver<D, C = SystemClock>` estas anstataŭebla. `Resolver::ne
 
 `interleave_addr_li` generas celadresliston laŭ IPv6, IPv4 alternate.。
 
-`race_resolve` paralele rezolvas adresojn de du familioj. Kiam `A` alvenas unue, `AAAA` ricevas 50 ms da katchaso-tempo; kiam `AAAA` alvenas unue, `A` daŭrigas, konservante la IPv4-fallliston.
+`race_resolve` paralele resolvedas ambaŭ adresfamiliojn. Se `A` alvenas unue, `AAAA` ricevas 50 milisekundojn por rekapti; se `AAAA` alvenas unue, `A` daŭre funkcias kaj konservas la rezervan liston de IPv4. Kiam la trajto `tcp` estas ŝaltita, haveblas ankaŭ `race_resolve_auto`, kiu aŭtomate transiras al TCP-petoj okaze de UDP-stumpigo.
 
 `race_connect` lanĉu konekt-provojn unu post unu per la donita intervalo; post reveno de la unua sukcesa rezulto, la ceteraj taskoj nuligiĝas.
 

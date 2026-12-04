@@ -215,7 +215,7 @@ Klockan i `Resolver<D, C = SystemClock>` är ersättbar. `Resolver::new` använd
 
 ## Konfigurationsgränssnitt
 
-`DnsCfg` lagrar namnserverlista, värdtabell, enskild tidtagning och antalet omtagsrundor. Standardtidtagning är 250 millisekunder med två omtagsrundor. `with_host_map` accepterar något som kan konverteras till `AddrList`; både `HashMap<String, Vec<IpAddr>>` och resultatet från `parse_host_file` kan skickas in direkt.
+`DnsCfg` lagrar namnserverlista, värdtabell, enskild tidsgräns och antal upprepningsrundor. Standardtidsgräns är 2 sekunder med två upprepningsrundor. `with_host_map` accepterar varje värde som kan konverteras till `AddrList`; både `HashMap<String, Vec<IpAddr>>` och resultatet från `parse_host_file` kan skickas in direkt.
 
 `parse_resolv_conf` och `parse_host_file` är ren textparserfunktioner som inte åtkommer filsystemet. `load_system_cfg` läser plattformens filer och fyller i konfigurationen; vid saknade filer behålls loopback-server och tom värdtabell.
 
@@ -227,7 +227,7 @@ Klockan i `Resolver<D, C = SystemClock>` är ersättbar. `Resolver::new` använd
 
 `interleave_addr_li` genererar en växelvis IPv6/IPv4-måladresslista.
 
-`race_resolve` löser upp två adressfamiljer parallellt. När `A` kommer först får `AAAA` 50 millisekunders inhämtningstid; när `AAAA` kommer först fortsätter `A` att köra, för att behålla IPv4-fallbacklistan.
+`race_resolve` löser parallellt adresser för två familjer. När `A` anländer först får `AAAA` 50 millisekunders uppföljningstid; när `AAAA` anländer först fortsätter `A` att köras och IPv4-fallbacklistan behålls. När funktionen `tcp` är aktiverad finns även `race_resolve_auto`, som automatiskt faller tillbaka till TCP-förfrågan vid UDP-avskärning.
 
 `race_connect` startar anslutningsförsök ett i taget med angivet mellanrum; när första lyckade resultatet returneras avbryts övriga uppgifter.
 

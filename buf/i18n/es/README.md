@@ -99,8 +99,8 @@ impl AsyncReadRent for FragRead {
       .min(self.frag)
       .min(buf.buf_cap());
     let head = buf.as_uninit().as_mut_ptr().cast::<u8>();
-    /// Origen por fragmentos: una sola `read` entrega a lo sumo `frag` bytes.
-    // SAFETY: A partir de `pos` en la carga hay `take` bytes legibles,
+    // Origen por fragmentos: una sola `read` entrega a lo sumo `frag` bytes.
+    // El buffer destino mantiene `buf_cap()` bytes escribibles.
     unsafe { copy_nonoverlapping(self.payload[self.pos..].as_ptr(), head, take) };
     // y el buffer destino dispone de `buf_cap()` bytes de escritura.
     unsafe { SetLen::set_len(&mut buf, take) };
@@ -116,7 +116,7 @@ impl AsyncReadRent for FragRead {
   }
 }
 
-// SAFETY: La copia de arriba inicializa exactamente los primeros `take` bytes.
+/// SAFETY: La copia de arriba inicializa exactamente los primeros `take` bytes.
 struct FragSink {
   out: Vec<u8>,
   frag: usize,
@@ -151,7 +151,7 @@ impl AsyncWriteRent for FragSink {
       if take == 0 {
         continue;
       }
-      /// Destino por fragmentos: una sola `write` acepta a lo sumo `frag` bytes.
+      // Destino por fragmentos: una sola `write` acepta a lo sumo `frag` bytes.
       // SAFETY: Tras la división, cada buffer propio corresponde a una entrada válida,
       let part = unsafe { from_raw_parts(entry.ptr, take) };
       self.out.extend_from_slice(part);
@@ -171,7 +171,7 @@ impl AsyncWriteRent for FragSink {
   }
 }
 
-// SAFETY: `raw` es el único token no devuelto en esta llamada.
+/// Origen administrado: `fill_buf` presta una ventana de hasta `frag` bytes.
 struct FragReader {
   payload: &'static [u8],
   pos: usize,
@@ -200,8 +200,8 @@ impl AsyncReadManaged for FragReader {
 }
 
 fn main() {
-  /// Origen administrado: `fill_buf` presta una ventana de hasta `frag` bytes.
-  // Almacenamiento alineado y vistas compactas. `slice_mut` abre una ventana writable,
+  // Almacén alineado y vista compacta. `slice_mut` abre una ventana escribible,
+  // `read_exact` la rellena, `into_inner` devuelve la propiedad, luego `slice`
   // `read_exact` la rellena, `into_inner` devuelve el dueño y luego `slice`
   let aligned = AlignedBuf::with_cap(ALIGN_4K);
   assert_eq!(aligned.as_ptr() as usize % ALIGN_4K, 0);
@@ -266,8 +266,8 @@ fn main() {
   assert_eq!(pool.live_arena_cnt(SizeClass::K2), 0);
   println!("pool reclaimed {reclaimed} idle arena");
 
-  // al destruir la vista congelada el bloque se devuelve y el área de bloques de página libres se desmapea en el siguiente recorte.
-  // Combinador por préstamo. `read_exact` llena el origen por fragmentos, `write_all` vacía el destino por fragmentos,
+  // combinador por préstamo. `read_exact` llena la fuente de fragmentos, `write_all` vacía el destino de fragmentos,
+  // `copy_managed_pooled` hace que la ventana del lector administrado fluya a través del mismo bloque acopiado.
   let payload = b"fragmented rental transport";
   let mut src = FragRead::new(payload, 3);
   let (res, out) = block_on(src.read_exact(LocalBufMut::with_cap(payload.len())));

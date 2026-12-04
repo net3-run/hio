@@ -9,7 +9,7 @@
 
 #### Linux x86_64 · 4 core · model 1
 
-Event reactor: io_uring။ Time unit: nanosecond (ns); Speedup = competitor median time / hio median time။
+ဖြစ်ရပ်တုံ့ပြန်စနစ်：io_uring။ ကြာချိန်ယူနစ်：နာနိုစက္ကန့်（ns）；အရှိန်မြှင့်အချိုး = ပြိုင်ဘက်ထုတ်ကုန်၏ အလယ်အလတ်ကြာချိန် / hio ၏ အလယ်အလတ်ကြာချိန်။
 
 | အသွင်ပုံ | hio အမြန်ဆုံးအသုံးချမှု | hio အလယ်ဗဟိုအချိန်ကြာ | အကောင်းဆုံးပြိုင်ဘက် | ပြိုင်ဘက်အလယ်ဗဟိုအချိန်ကြာ | အမြန်နှုန်းပိုချေ |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -138,7 +138,7 @@ Event reactor: io_uring။ Time unit: nanosecond (ns); Speedup = competitor medi
 
 #### Linux x86_64 · 8 core · model 1
 
-Event reactor: io_uring။ Time unit: nanosecond (ns); Speedup = competitor median time / hio median time။
+ဖြစ်ရပ်တုံ့ပြန်စနစ်：io_uring။ ကြာချိန်ယူနစ်：နာနိုစက္ကန့်（ns）；အရှိန်မြှင့်အချိုး = ပြိုင်ဘက်ထုတ်ကုန်၏ အလယ်အလတ်ကြာချိန် / hio ၏ အလယ်အလတ်ကြာချိန်။
 
 | အသွင်ပုံ | hio အမြန်ဆုံးအသုံးချမှု | hio အလယ်ဗဟိုအချိန်ကြာ | အကောင်းဆုံးပြိုင်ဘက် | ပြိုင်ဘက်အလယ်ဗဟိုအချိန်ကြာ | အမြန်နှုန်းပိုချေ |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -258,7 +258,7 @@ Event reactor: io_uring။ Time unit: nanosecond (ns); Speedup = competitor medi
 
 #### Linux x86_64 · 8 core · model 2
 
-Event reactor: io_uring။ Time unit: nanosecond (ns); Speedup = competitor median time / hio median time။
+ဖြစ်ရပ်တုံ့ပြန်စနစ်：io_uring။ ကြာချိန်ယူနစ်：နာနိုစက္ကန့်（ns）；အရှိန်မြှင့်အချိုး = ပြိုင်ဘက်ထုတ်ကုန်၏ အလယ်အလတ်ကြာချိန် / hio ၏ အလယ်အလတ်ကြာချိန်။
 
 | အသွင်ပုံ | hio အမြန်ဆုံးအသုံးချမှု | hio အလယ်ဗဟိုအချိန်ကြာ | အကောင်းဆုံးပြိုင်ဘက် | ပြိုင်ဘက်အလယ်ဗဟိုအချိန်ကြာ | အမြန်နှုန်းပိုချေ |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -387,7 +387,7 @@ Event reactor: io_uring။ Time unit: nanosecond (ns); Speedup = competitor medi
 
 #### Linux x86_64 · 4 core · model 2
 
-Event reactor: io_uring။ Time unit: nanosecond (ns); Speedup = competitor median time / hio median time။
+ဖြစ်ရပ်တုံ့ပြန်စနစ်：io_uring။ ကြာချိန်ယူနစ်：နာနိုစက္ကန့်（ns）；အရှိန်မြှင့်အချိုး = ပြိုင်ဘက်ထုတ်ကုန်၏ အလယ်အလတ်ကြာချိန် / hio ၏ အလယ်အလတ်ကြာချိန်။
 
 | အသွင်ပုံ | hio အမြန်ဆုံးအသုံးချမှု | hio အလယ်ဗဟိုအချိန်ကြာ | အကောင်းဆုံးပြိုင်ဘက် | ပြိုင်ဘက်အလယ်ဗဟိုအချိန်ကြာ | အမြန်နှုန်းပိုချေ |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -507,7 +507,7 @@ Event reactor: io_uring။ Time unit: nanosecond (ns); Speedup = competitor medi
 
 #### Linux x86_64 · 8 core · model 3
 
-Event reactor: io_uring။ Time unit: nanosecond (ns); Speedup = competitor median time / hio median time။
+ဖြစ်ရပ်တုံ့ပြန်စနစ်：io_uring။ ကြာချိန်ယူနစ်：နာနိုစက္ကန့်（ns）；အရှိန်မြှင့်အချိုး = ပြိုင်ဘက်ထုတ်ကုန်၏ အလယ်အလတ်ကြာချိန် / hio ၏ အလယ်အလတ်ကြာချိန်။
 
 | အသွင်ပုံ | hio အမြန်ဆုံးအသုံးချမှု | hio အလယ်ဗဟိုအချိန်ကြာ | အကောင်းဆုံးပြိုင်ဘက် | ပြိုင်ဘက်အလယ်ဗဟိုအချိန်ကြာ | အမြန်နှုန်းပိုချေ |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -638,7 +638,7 @@ Event reactor: io_uring။ Time unit: nanosecond (ns); Speedup = competitor medi
 
 #### Linux aarch64 · 6 core
 
-Event reactor: io_uring။ Time unit: nanosecond (ns); Speedup = competitor median time / hio median time။
+ဖြစ်ရပ်တုံ့ပြန်စနစ်：io_uring။ ကြာချိန်ယူနစ်：နာနိုစက္ကန့်（ns）；အရှိန်မြှင့်အချိုး = ပြိုင်ဘက်ထုတ်ကုန်၏ အလယ်အလတ်ကြာချိန် / hio ၏ အလယ်အလတ်ကြာချိန်။
 
 | အသွင်ပုံ | hio အမြန်ဆုံးအသုံးချမှု | hio အလယ်ဗဟိုအချိန်ကြာ | အကောင်းဆုံးပြိုင်ဘက် | ပြိုင်ဘက်အလယ်ဗဟိုအချိန်ကြာ | အမြန်နှုန်းပိုချေ |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -767,7 +767,7 @@ Event reactor: io_uring။ Time unit: nanosecond (ns); Speedup = competitor medi
 
 #### Linux aarch64 · 1 core
 
-Event reactor: epoll။ Time unit: nanosecond (ns); Speedup = competitor median time / hio median time။
+ဖြစ်ရပ်တုံ့ပြန်စနစ်：epoll။ ကြာချိန်ယူနစ်：နာနိုစက္ကန့်（ns）；အရှိန်မြှင့်အချိုး = ပြိုင်ဘက်ထုတ်ကုန်၏ အလယ်အလတ်ကြာချိန် / hio ၏ အလယ်အလတ်ကြာချိန်။
 
 | အသွင်ပုံ | hio အမြန်ဆုံးအသုံးချမှု | hio အလယ်ဗဟိုအချိန်ကြာ | အကောင်းဆုံးပြိုင်ဘက် | ပြိုင်ဘက်အလယ်ဗဟိုအချိန်ကြာ | အမြန်နှုန်းပိုချေ |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -898,7 +898,7 @@ Event reactor: epoll။ Time unit: nanosecond (ns); Speedup = competitor median 
 
 #### macOS aarch64 · 12 core · model 1
 
-Event reactor: kqueue။ Time unit: nanosecond (ns); Speedup = competitor median time / hio median time။
+ဖြစ်ရပ်တုံ့ပြန်စနစ်：kqueue။ ကြာချိန်ယူနစ်：နာနိုစက္ကန့်（ns）；အရှိန်မြှင့်အချိုး = ပြိုင်ဘက်ထုတ်ကုန်၏ အလယ်အလတ်ကြာချိန် / hio ၏ အလယ်အလတ်ကြာချိန်။
 
 | အသွင်ပုံ | hio အမြန်ဆုံးအသုံးချမှု | hio အလယ်ဗဟိုအချိန်ကြာ | အကောင်းဆုံးပြိုင်ဘက် | ပြိုင်ဘက်အလယ်ဗဟိုအချိန်ကြာ | အမြန်နှုန်းပိုချေ |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1018,7 +1018,7 @@ Event reactor: kqueue။ Time unit: nanosecond (ns); Speedup = competitor median
 
 #### macOS aarch64 · 12 core · model 2
 
-Event reactor: kqueue။ Time unit: nanosecond (ns); Speedup = competitor median time / hio median time။
+ဖြစ်ရပ်တုံ့ပြန်စနစ်：kqueue။ ကြာချိန်ယူနစ်：နာနိုစက္ကန့်（ns）；အရှိန်မြှင့်အချိုး = ပြိုင်ဘက်ထုတ်ကုန်၏ အလယ်အလတ်ကြာချိန် / hio ၏ အလယ်အလတ်ကြာချိန်။
 
 | အသွင်ပုံ | hio အမြန်ဆုံးအသုံးချမှု | hio အလယ်ဗဟိုအချိန်ကြာ | အကောင်းဆုံးပြိုင်ဘက် | ပြိုင်ဘက်အလယ်ဗဟိုအချိန်ကြာ | အမြန်နှုန်းပိုချေ |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1149,7 +1149,7 @@ Event reactor: kqueue။ Time unit: nanosecond (ns); Speedup = competitor median
 
 #### Windows x86_64 · 8 core
 
-Event reactor: iocp။ Time unit: nanosecond (ns); Speedup = competitor median time / hio median time။
+ဖြစ်ရပ်တုံ့ပြန်စနစ်：iocp။ ကြာချိန်ယူနစ်：နာနိုစက္ကန့်（ns）；အရှိန်မြှင့်အချိုး = ပြိုင်ဘက်ထုတ်ကုန်၏ အလယ်အလတ်ကြာချိန် / hio ၏ အလယ်အလတ်ကြာချိန်။
 
 | အသွင်ပုံ | hio အမြန်ဆုံးအသုံးချမှု | hio အလယ်ဗဟိုအချိန်ကြာ | အကောင်းဆုံးပြိုင်ဘက် | ပြိုင်ဘက်အလယ်ဗဟိုအချိန်ကြာ | အမြန်နှုန်းပိုချေ |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1278,7 +1278,7 @@ Event reactor: iocp။ Time unit: nanosecond (ns); Speedup = competitor median t
 
 #### Windows aarch64 · 8 core
 
-Event reactor: iocp။ Time unit: nanosecond (ns); Speedup = competitor median time / hio median time။
+ဖြစ်ရပ်တုံ့ပြန်စနစ်：iocp။ ကြာချိန်ယူနစ်：နာနိုစက္ကန့်（ns）；အရှိန်မြှင့်အချိုး = ပြိုင်ဘက်ထုတ်ကုန်၏ အလယ်အလတ်ကြာချိန် / hio ၏ အလယ်အလတ်ကြာချိန်။
 
 | အသွင်ပုံ | hio အမြန်ဆုံးအသုံးချမှု | hio အလယ်ဗဟိုအချိန်ကြာ | အကောင်းဆုံးပြိုင်ဘက် | ပြိုင်ဘက်အလယ်ဗဟိုအချိန်ကြာ | အမြန်နှုန်းပိုချေ |
 | --- | --- | ---: | --- | ---: | ---: |

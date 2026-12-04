@@ -113,7 +113,7 @@ fn run() -> std::io::Result<()> {
 
 - `EpollDriver` `TcpDriver` implement કરે છે: `tcp_bind`, `tcp_listen`, `tcp_local_addr`, `tcp_peer_addr`, `tcp_set_nodelay`, `tcp_accept_unbound`, `tcp_connect`, `tcp_connect_with`, `tcp_recv`, `tcp_recv_managed`, `tcp_recv_vec`, `tcp_send`, `tcp_send_zc`, `tcp_send_vec` અને `tcp_shutdown`.
 - `tcp_connect_with` first regular connection complete કરી પછી first packet મોકલે છે; async connection writable readiness ને signal તરીકે વાપરે છે, અને `SO_ERROR` દ્વારા success અને rejection વચ્ચે અંતર જોડે છે.
-- `tcp_recv_managed` ફક્ત kernel દ્વારા投递 થયેલું read readiness accept કરે છે, દરેક socket ના 3-bit adaptive size class (K1/K2/K4/K16/K64, initial K4) પ્રમાણે pool blocks rent કરે છે: block capacity માં read full થાય ત્યારે એક tier up, consecutive short reads પછી એક tier down, `EAGAIN` માં current tier preserve થાય છે. Hot path માં `FIONREAD` કૉલ નથી થતું, અને `MSG_PEEK` stale edge re-check ની જરૂર નથી; `FIONREAD` ફક્ત `NetExtDriver::sock_fionread` public capability query interface તરીકે preserve થાય છે.
+- `tcp_recv_managed` માત્ર કેનલ દ્વારા પૂરા પાડવામાં આવેલું રીડ-રેડીનેસ ક્ષેત્ર સ્વીકારે છે; દરેક સોકેટ માટે 3-બિટ અદાપ્ટિવ સાઇઝ ક્લાસ (K1/K2/K4/K16/K64, પ્રારંભિક K4) નો ઉપયોગ કરીને પૂલ બ્લોક ભાડે લે છે: બ્લોક ક્ષમતા સંપૂર્ણપણે વાંચાય ત્યારે એક સ્તર ઉપર, સીધા ટૂંકા વાંચનો પછી એક સ્તર નીચે, `EAGAIN` વર્તમાન સ્તર જાળવે છે. હોટ પાથ હવે `FIONREAD` કોલ કરતું નથી, અને `MSG_PEEK` વડે પૂર્વ-અવસથા કિનારાઓ ફરી ચકાસવાની પણ જરૂર નથી; `FIONREAD` ફક્ત `NetExtDriver::sock_fionread` પ્રકાશિત ક્ષમતા-પૂછપેછ ઇન્ટરફેસ તરીકે જ રાખવામાં આવે છે.
 - Vector receive `readv` વાપરે છે, vector send `MSG_NOSIGNAL` સાથે `sendmsg` વાપરે છે, 16 `iovec` સુધી stack પર, તેથી વધુ heap પર move થાય છે અને `UIO_MAXIOV` થી limit થાય છે. `tcp_send_zc` `epoll` પર zero-copy path નથી, `tcp_send` સમાન છે.
 - `fs` અને `tcp` સાથે enable થાય ત્યારે, `SendFileDriver::send_file_raw` `sendfile` દ્વારા file range move કરે છે; offset `i64` representable range થી વધુ હોય ત્યારે error, length remaining representable range પ્રમાણે truncate થાય છે, zero-length request directly return થાય છે.
 - `ktls` સક્ષમ કર્યા પછી，`EpollSock`નો `AsKtlsFd` અમલ `ktls_supported` દ્વારા `probe_kernel_tls`નું કૅશ થયેલું પરિણામ જણાવે છે，`install_ktls` `install_ktls_stream` દ્વારા બિન-સ્ટ્રીમ હૅન્ડલ્સને નકાર્યા પછી ટ્રાન્સમિટ/રિસીવ કીઝ ઇન્સ્ટોલ કરે છે；આ ફીચર સક્ષમ ન હોય ત્યારે `AsKtlsFd` ખાલી અમલીકરણ હોય છે અને ક્ષમતા બિટ false હોય છે。
@@ -124,7 +124,7 @@ fn run() -> std::io::Result<()> {
 
 - `EpollDriver` `UdpDriver` અમલમાં મૂકે છે：`udp_bind`、`udp_connect`、`udp_local_addr`、`set_gro`、`gso_max_seg`、`set_tos_ecn`、`set_ttl`、`dont_frag_ok` સિંક્રનસ રીતે ગોઠવે છે；`udp_recv_from`、`udp_send_to`、`udp_recv_batch`、`udp_send_batch`、`udp_send_gso` અસિંક્રનસ ટ્રાન્સમિશન/પ્રાપ્તિ；`try_recv_from`、`try_send_to`、`try_recv_batch`、`try_send_batch`、`try_send_gso` નોન-બ્લોકિંગ ફાસ્ટ પાથ。
 - Single batch upper limit 64 datagrams છે. Batch I/O first `recvmmsg`, `sendmmsg` દ્વારા entire batch complete કરવા પ્રયત્ન કરે છે, kernel માં implement ન હોય ત્યારે per-packet `recvmsg`, `sendmsg` પર fallback થાય છે.
-- `set_gro` `UDP_GRO` set કરે છે; `gso_max_seg` એક试探 set દ્વારા `UDP_SEGMENT` support probe કરે છે, address family પ્રમાણે payload upper limit return કરે છે (IPv4 65507, IPv6 65487), probe failure અથવા reset failure માં 1 return થાય છે; `udp_send_gso` 64 segments સુધી એક `UDP_SEGMENT` સાથે `sendmsg` માં merge કરે છે.
+- `set_gro` `UDP_GRO` સેટ કરે છે; `gso_max_seg` એક પ્રયત્ન સેટિંગથી `UDP_SEGMENT` સપોર્ટની પ્રબાહન કરે છે અને ઍડ્રેસ ફેમિલિ મુજબ પેલોડ ઉપરમર્યાદા પાછી લાવે છે (IPv4 65507, IPv6 65487); પ્રબાહન નિષ્ફળતા અથવા રીસેટ નિષ્ફળતા હોય ત્યારે 1 પાછી લાવે છે; `udp_send_gso` વધુમાં વધુ 64 સેગમેન્ટ્સને એક `UDP_SEGMENT` સહિતના `sendmsg` માં જોડે છે.
 - Connected socket નું destination address adoption અને `udp_connect` cache કરેલો peer દ્વારા validate થાય છે, batch sending માં per-batch `getpeername` કૉલ નથી થતું; destination address match ન થાય ત્યારે પણ `EISCONN` દ્વારા reject થાય છે.
 
 ### Unix domain socket
@@ -150,6 +150,6 @@ fn run() -> std::io::Result<()> {
 - `EpollDriver` `SignalDriver` implement કરે છે, `Cap::signal` `POSIX_SUPPORTED` છે, અને `signal_open`, `signal_next` અને `signal_close` પ્રદાન કરે છે; signal handle `hio_linux_sys::signal::LinuxSignal` છે, `io_uring` backend સાથે same process-level signal registration અને handler share કરે છે.
 - Arming state driver પર cache થાય છે, `signal_open` true set કરે છે, `signal_close` અને loop close વખતે actual state પ્રમાણે refresh થાય છે; no listener round માં signal state borrow નથી થતું.
 
-### Cross-platform build
+### ક્રોસ-પ્લેટફોર્મ બિલ્ડ
 
 Non-Linux targets પર crate body ખાલી છે, driver, network, file અને signal types અસ્તિત્વમાં નથી. Upper-layer workspace આથી macOS, Windows વગેરે environments માં cross-platform compilation અને check complete કરી શકે છે.

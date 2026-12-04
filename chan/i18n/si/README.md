@@ -23,9 +23,9 @@ ${ ./bench.md }
 
 ## Feature gates
 
-| Feature     | Status   | Function                                                                                                              |
+| ගුණාංග    | තත්ත්වය  | කාර්යය                                                                                                              |
 | -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
-| Default build | No features | Channels, blocking & async endpoints, select, wait groups, oneshot channels & close broadcast                                                          |
+| මූලික ඉදිකිරීම | හිස් ගුණාංග | චානල්, අගුලුගැටීම් සහ අසමකාලීය අවමානයන්, තෝරා ගැනීම, ඉන්නැව් කාණ්ඩ, එකවර චානල් සහ වසාදමා දැනුම්දීම                                                          |
 | `rt`     | Non-default | [hio_exec](https://docs.rs/hio_exec) introduce කරයි; async endpoints සඳහන් `send_timeout`, `recv_timeout`, සහ `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` සහ UI wake gate එකතු කිරීම |
 | `spin-stats` | පොහොයාත්ත නොවන | `hio_queue/spin-stats` ඉදිරිපත් කරයි, රවුටරය තන්තු අනුව ස්ලොට් පරීක්ෂා ගණන් සටහන් කරයි; පොහොයාත්තෙන් නොවිවූ විට ගණන වියදම ශූන්‍යයි |
 
@@ -36,7 +36,7 @@ Async endpoints `rt` depend නොකරයි: `send`, `recv` zero-boxing futur
 ## File layout
 
 - `src/lib.rs`: module declarations, endpoint & error type re-exports, සහ `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` unified traits.
-- `src/error.rs`: channel operation & timeout error types.
+- `src/error.rs`：චානල් ක්‍රියාකාරකම් සහ වේග මාන්දු දෝෂ වර්ග.
 - `src/block_tx.rs`: blocking sender `Tx`, `MTx` සහ `WeakTx`.
 - `src/block_rx.rs`: blocking receiver `Rx`, `MRx`, `WeakRx` සහ iterator views.
 - `src/async_tx.rs`: async sender `AsyncTx`, `MAsyncTx` සහ zero-boxing send future `SendFut`.
@@ -45,10 +45,10 @@ Async endpoints `rt` depend නොකරයි: `send`, `recv` zero-boxing futur
 - `src/spsc.rs`: single-producer single-consumer constructors, සහ `Ring`, `One`, `Seg` flavor aliases.
 - `src/mpsc.rs`: multi-producer single-consumer constructors, සහ `Ring`, `One`, `Seg`, `Null` flavor aliases.
 - `src/mpmc.rs`: multi-producer multi-consumer constructors, සහ `Ring`, `One`, `Seg`, `Null` flavor aliases.
-- `src/flavor.rs`: `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi` static flavor definitions.
+- `src/flavor.rs`：`Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi` ස්ථිතික වර්ග අර්ථ දැක්වීම්.
 - `src/shared.rs`: `ChanShared` kernel, 128-byte cache line මඟින් queue & cold ref-counts isolate කරයි.
 - `src/wait/`: බලාපොරොත්තු පටිපුරාව `WaitReg`, අවහිරකරණ සන්දිය `BlockNode`, අනාගතයට බැඳිය හැකි අසමමිතික සන්දිය `WaitNode` සහ inline `SingleWait`.
-- `src/wait_multi.rs`: multi-waiter registry `MultiWait`.
+- `src/wait_multi.rs`：බහු ඉන්නැව් ලියාපදිංචි පුවරුව `MultiWait`.
 - `src/select/`: `Select`, `SelectMode`, `SelectToken` සහ `SelectRx`, අසමමිතික ප්‍රවේශය සහ ස්ලොට් ක්‍රියාකාරිත්වය ඇතුළත්.
 - `src/typed.rs`: `Select` හි ඒකවර්ගීය වර්ග ආවරණ වන `TypedSelect` සහ `TypedToken`, වර්ග පරාමිතීන් මගින් සම්පාදන අවධියේදී ලැබීමේ අන්තය ස්ථාවර කරයි.
 - `src/sel_state.rs`: `Select` සහ `Multiplex` shared lock-free arrival bitmap & wait state.
@@ -60,10 +60,10 @@ Async endpoints `rt` depend නොකරයි: `send`, `recv` zero-boxing futur
 - `src/rt.rs`: `rt` විශේෂත්වය යටතේ අභ්‍යන්තර ඒකකය, `TrimSpare` සහ හිස් බ්ලොක් ප්‍රතිෂ්ඨාපන ඉදිමුළු සපයයි, crate මූලය හරහා `TrimSpare` පමණක් අගයනය කරයි.
 - `src/ui_wake.rs`: `rt` feature ඔවුගේ single-edge UI wake gate `ChanUiGate`, [hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs) හි `SleepGate` reuse කරයි.
 - `examples/basic.rs`: blocking select සහ blocking-to-async complete demonstration.
-- `examples/typed_select.rs`: same-type channel `TypedSelect` blocking select demonstration.
+- `examples/typed_select.rs`：එකම ආකෘති චානල් `TypedSelect` සඳහා අගුලුගැටීම් තෝරා ගැනීම පෙන්වීම.
 - `examples/mem_audit.rs`: idle channel resident memory count, construct, single-send & drain-පසු allocation events 3-item report.
 
-## Usage & interface
+## භාවිතය සහ අභ්‍යන්තර
 
 පහත complete example `examples/basic.rs` ට අදාළ:
 
@@ -138,14 +138,14 @@ Demonstration output lines 2: `blocking select received: ["alpha", "beta"]` (ord
 
 ### Constructors
 
-`hio_chan::spsc`, `mpsc`, `mpmc` individual functions:
+`hio_chan::spsc`, `mpsc`, `mpmc` එකින් එක පහත ක්‍රියාකාරීන් නිපදවයි:
 
-- `bounded_block(cap)`: bounded ring, blocking sender & blocking receiver.
-- `bounded_async(cap)`: bounded ring, async sender & async receiver.
-- `bounded_block_async(cap)`: bounded ring, blocking sender & async receiver.
-- `bounded_async_block(cap)`: bounded ring, async sender & blocking receiver.
-- `one_block()`, `one_async()`: capacity-1 handoff queues.
-- `unbounded_block()`, `unbounded_async()`: unbounded segmented queues.
+- `bounded_block(cap)`：සීමා ඇති වළල්ල, අගුලුගැටීම් යවන්නා සහ අගුලුගැටීම් ලබන්නා.
+- `bounded_async(cap)`：සීමා ඇති වළල්ල, අසමකාලීය යවන්නා සහ අසමකාලීය ලබන්නා.
+- `bounded_block_async(cap)`：සීමා ඇති වළල්ල, අගුලුගැටීම් යවන්නා සහ අසමකාලීය ලබන්නා.
+- `bounded_async_block(cap)`：සීමා ඇති වළල්ල, අසමකාලීය යවන්නා සහ අගුලුගැටීම් ලබන්නා.
+- `one_block()`, `one_async()`：ධාරිතාව 1 හුවමාරු කෝ.
+- `unbounded_block()`, `unbounded_async()`：සීමාව අඩි නොතිබෙන ඛණ්ඩිත කෝ.
 - `unbounded_block_fifo()`, `unbounded_async_fifo()`: unbounded segmented queue global FIFO variants (`SegFifo`), ticket-number guarantee cross-all-producers සහ handle cross-thread move after still receive order, cost multi-producers share one ticket line. `mpmc` සහ `mpsc` දෙකම provide කරයි.
 - `bounded_local_async(cap)`, `one_local_async()`, `unbounded_local_async()`: `spsc` සහ `mpsc` same-thread channels, `LocalTx` සහ `LocalRx` return කරයි.
 - `mpsc` සහ `mpmc` අමතරව `null_block()`, `null_async()`: close broadcast channels, `CloseHandle` සහ receiver return කරයි.
@@ -173,7 +173,7 @@ Two default `Seg` lanes 16 on-demand install, lane එකක spare blocks 1/2 ca
 
 `AsyncStream`, `AsyncSink` cross-poll future state save, select loops repeated poll send/recv සඳහන්.
 
-### Same-thread channels
+### එකම තන්තුවේ චානල්
 
 දෙව්ස්ම same thread use කරන විට, wake protocol fences cost පමණයි. `spsc::bounded_local_async`, `mpsc::bounded_local_async` සහ similar constructors `LocalTx`, `LocalRx` return කරයි, ඔවුගේ `PhantomData<Rc<()>>` endpoints සහ `send`, `recv` futures `!Send` වනවා, compiler cross-thread moves reject කරයි, kernel එය මත `sc_fence`, `light_barrier` සහ parked-edge fences skip කරයි.
 
@@ -243,7 +243,7 @@ assert_eq!(sum, 3);
 
 `Multiplex::new()` homogeneous multi-stream multiplexer create කරයි, `bounded_tx`, `bounded_tx_with_weight` senders attach & `MTx` return. Blocking drain `try_recv`, `recv`, `recv_timeout`, async drain `recv_async`, `recv_with_timer`, `recv_timeout_async` `rt` දී timer wheel reuse. Each channel per-round max weight messages drain, `DEFAULT_WEIGHT` 128.
 
-### Oneshot channels
+### එකවර චානල්
 
 `oneshot::channel()` `(OneshotTx, OneshotRx)` return කරයි. Sender `send(self, val)` single call only; receiver `try_recv`, `recv`, `recv_timeout` read කරයි.
 
@@ -259,7 +259,7 @@ assert_eq!(sum, 3);
 
 `WaitGroup::new`, `with_data`, `with_threshold` wait groups create; `guard` `WaitGuard` derive, guard destruct විට count decrement; `set_threshold` wake threshold dynamic adjust; `cnt`, `is_ready`, `data`, `wait`, `wait_timeout` queries & waits.
 
-`InlineWaitGroup` constant-generics threshold given, `add`, `done`, `done_many`, `cnt`, `is_ready`, `wait`, `wait_timeout` provide, struct within embed-able.
+`InlineWaitGroup` නියත ජනරණිකයකින් සීමාවක් ලබා දී, `add`, `done`, `done_many`, `cnt`, `is_ready`, `wait`, `wait_timeout` යන ක්‍රියාකාරීන් සපයයි; එය කවුළුවක ඇතුළත සවි කළ හැක.
 
 ### Memory measurement
 
@@ -271,7 +271,7 @@ cargo run -p hio_chan --example mem_audit
 
 Inline portions separately `size_of` print කරයි. Bounded rings & message blocks heap portions main, handles & lane arrays inline portions main.
 
-### Unified operations & errors
+### එකච්ඡු ක්‍රියාකාරකම් සහ දෝෂ
 
 `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` generic code same-type endpoints unified handle කරයි.
 

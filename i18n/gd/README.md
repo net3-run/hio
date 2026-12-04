@@ -38,7 +38,7 @@ Tha 33 balla obrachaidh aig an phròiseact: 30 crate cridhe air an roinn thairis
 5. Ìre-sgrìobhaidh: `hio_exec` (cuairt-thachartais aon-choireach is bogsa bacadh lùb-dhealaichte), `hio_sync` (prìomh-chanan co-ionannachaidh stac-innleadach gun dhòigheachd stac), `hio_mesh` (lìonra cluich eadar-choireach ro-mheasgte a rèir feum), `hio_chan` (cluich bacadh is neo-shinkilte gun chlaon).
 6. Sreath raon: `hio_signal`, `hio_net`, `hio_tcp`, `hio_idle`, `hio_udp`, `hio_uds`, `hio_fs`, `hio_dns`, `hio_tls` is `hio_req`.
 7. Sreath aghaidh: `hio_macro` (proc-macro stèidhichte gu tur air an leabharlann stannardach gun dhìreach) agus aghaidh cruinneachaidh staitigeach àrd-ìre `hio` (is e `hio` ainm a' phaca agus ainm na leabharlann dachaigh; glèidhidh na comharran riarachaidh is ceanglachaidh a-staigh le `#[doc(hidden)]`; chan eil feart `idle-poll` air a chumail ach anns an t-sreath aghaidh seo a-mhàin).
-8. Ìre atharraidh: laiste sgrùdaidh `Ctrl+C` os cionn an aodainn, an urra ri feart `signal` aig `hio`.
+8. Sleas aogaireachd: `hio_ctrl_c` (lann pollaidh `Ctrl+C` os cionn an aodhain, le eisimeil air an fheart `signal` aig `hio`).
 9. Seata mheacaidh: `hio_bench` (bun-lìon perfoirmans eadar-ruidim) is `hio_bench_mem` (deallachadh cuimhne ceangla fhalamh ann am pròiseas faoinnte).
 
 ## Cleachdadh is Eadar-aghaidh

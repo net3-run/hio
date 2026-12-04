@@ -95,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### Modulların yenidən xaric edilməsi
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` və `hio::tty` xüsusiyyət bayraqlarına uyğun müvafiq crate tiplərini açıqlayır. `hio::rt` `Runtime`, `CoreCtx`, `run_each` və statik platforma mübadillərini təmin edir; onun `tuning` altmodulu planlaşdırma qrupları, öncəlik və nüvə vəziyyəti tənzimləmələrini açıqlayır. `hio::r#trait` `DriverCfg`, `PollMode` və `SetupTier` kimi backend kontraktlarını təmin edir. `hio::time` `sleep`, `timeout` və `interval` təmin edir; `hio::topo` topologiya kəşfi, əlçatan nüvə siyahısı və nüvəyə bağlanma təmin edir.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::idle`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` və `hio::tty` xüsusiyyətə uyğun olaraq müvafiq crate növlərini açıqlayır. `hio::rt` `Runtime`, `CoreCtx`, `run_each` və statik platforma aliaslarını təqdim edir; onun `tuning` alt-modulu planlaşdırma qrupları, prioritetlənmə və nüvə vəziyyəti parametrləşdirməsini açıqlayır. `hio::r#trait` `DriverCfg`, `PollMode` və `SetupTier` kimi backend müqavilələrini təqdim edir. `hio::time` `sleep`, `timeout` və `interval` təqdim edir; `hio::topo` topologiya aşkarlaması, əlçatan nüvə siyahısı və nüvəyə bağlamayı təqdim edir. `hio::tcp` əlavə olaraq `listen`, `listen_reused`, `connect` və `connect_host` təqdim edir; `hio::idle` `idle-poll` xüsusiyyəti altında `IdleTcpSet`, `IdleEvent`, `IdleKey`, `idle_set`, `idle_set_with` və `idle_set_on` təqdim edir; `hio::dns` `tcp` xüsusiyyəti altında `connect_happy` və `connect_happy_with`-i yenidən ixrac edir; `hio::tls` `TlsSplit`, `TlsReadHalf`, `TlsWriteHalf` və `ktls_compiled`-i yenidən ixrac edir.
 
 ## Xüsusiyyət qapıları
 
@@ -110,14 +110,15 @@ async fn main() -> io::Result<()> {
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
 | `net`      | Backend `net`                   | `hio::net` soket infrastrukturu                        |
 | `tcp`      | `net`                           | `hio::tcp` TCP axın və dinləmə                         |
+| `idle-poll`| `tcp`, `hio_idle`               | `hio::idle` yüksək sıxlıqlı boş TCP toplu dinləmə (sıfır normal isti yol xərcləri) |
 | `udp`      | `net`                           | `hio::udp` dataqram və topçu göndərmə/qəbəl           |
 | `uds`      | `net`                           | `hio::uds` Unix domen soketləri                        |
 | `dns`      | `net`, `udp`, `sync`            | `hio::dns` parser                                      |
 | `fs`       | Backend `fs`                    | `hio::fs` asinxron fayllar                             |
-| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS axınları                               |
+| `tls`      | `hio_tls/ktls`, `hio_linux/ktls`, `hio_req?/tls` | `hio::tls` TLS axını                                    |
 | `req`      | `tcp`, `dns`, `tls`, `fs`       | `hio::req` HTTP müştəri                               |
 | `req-json` | `req`                           | JSON istək bədəni                                    |
-| `signal`   | `hio_signal`                    | `hio::signal` siqnal axınları                         |
+| `signal`   | `hio_signal`, backend `signal`     | `hio::signal` sinyal axını                                 |
 | `shm`      | `chan`                          | `hio::shm` ortaq yaddaş                              |
 | `watch`    | Backend `watch`                 | `hio::watch` qovşaq və montaj dinləməsi             |
 | `proc`     | Backend `proc`                  | `hio::proc` alt proseslər                            |

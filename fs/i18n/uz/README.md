@@ -14,6 +14,8 @@ Ochish parametrlari maʼlum bir drayverga bogʻlanadi va toʻgʻridan-toʻgʻri 
 
 Barcha yoʻl parametrlari mustaqil hayot davriga ega. Qisqa umrli mahalliy yoʻlni istalgan amalga toʻgʻridan-toʻgʻri berish mumkin, drayver ijarasini uzaytirish shart emas.
 
+`std` o'zidan ko'p qo'llanadi, `Path`/`OsString` qulay interfeyslarini va `std::io::Error` o'zaro aylandirishni ta'minlaydi; o'chirilganda `no_std + alloc` asosida quriladi, yo'llar `PathArg` orqali uzatiladi. `ext` kengaytirilgan metadani, interval qulfalarni, parchalanish yig'ilishi I/O va havola operatsiyalarini yoqadi, `watch` esa `FileWatch`ni yoqadi; ikkalasi ham `std`ni talab qiladi.
+
 ## Samaradorlikni baholash
 
 ${ ./bench.md }
@@ -33,8 +35,10 @@ ${ ./bench.md }
 - `src/opt.rs`: `OpenOpt` zanjirli quruvchi; oʻqish-yozish, yaratish, eksklyuziv yaratish, kesish, qoʻshish, toʻgʻridan-toʻgʻri yozish, keshsiz va ruxsat bitlarini qamrab oladi.
 - `src/file.rs`: `File` ning ochish, joyga asoslangan uzatish, toʻldirish oʻqish va boʻshatish yozish, sinxronizatsiya, kesish, ajratish, maslahat, metamaʼlumot va yopish.
 - `src/op.rs`: Butun faylni oʻqish-yozish va katalog boshqaruvi uchun erkin funksiyalar; drayver va yoʻl qabul qiladi.
+- `src/sched.rs`: `IoSched`, `IoPermit`, `IoPermitFut` va `DEFAULT_MAX_INFLIGHT_COST`, I/O turi asosida o'tayotgan baytlarni cheklaydi.
 - `src/buf_io/`: `DirectBufWriter`, `FlushMode`, `FileBufReader` va `FileBufWriter`, umumiy uzilish qayta urinish va vaqtincha saqlash sikli.
-- `src/watch.rs`: `FileWatch`, katalog kuzatishini yagona fayl nomiga qisqartiradi.
+- `src/ext.rs`: `ext` xususiyati ostidagi kengaytirilgan operatsiyalar: timestamp, inode, interval qulfalari va qattiq havolalar, simvolik havolalar.
+- `src/watch.rs`: `watch` xususiyati ostidagi `FileWatch`, katalog kuzatuvini yagona fayl nomiga toraytiradi.
 - `src/send_file.rs`: `send_file` va `send_file_fallback`.
 - `examples/fs_direct.rs`: Bufersiz rejimda toq sonli toʻplamlarni yozish, soʻng kolleksiyalangan oʻquvchi orqali qayta oʻqib tekshirishning toʻliq demoʻsi.
 
@@ -152,11 +156,26 @@ let file = OpenOpt::new(driver)
 
 ### Joyga asoslangan uzatish va saqlash boshqaruvi
 
-`File::read_at` va `write_at` har birida bitta uzatishni boshlaydi, haqiqiy baytlar soni va bufferni qaytaradi. `read_exact_at` va `write_all_at` ichki siklda ishlaydi; har safar faqat hali ishlamagan qismani bir xil bufferning koʻrinishiga beradi, butun jarayonda baytlarni koʻchirmaydi.
+`File::read_at` va `write_at` har biri bitta transfer amalga oshiradi, haqiqiy baytlar soni va buferni qaytaradi. `read_exact_at` va `write_all_at` ichki siklda, har safar faqat hali qayta ishlanmagan qismani bir xil bufer ko'rinishiga uzatadi, butun jarayonda baytlarni nusxalamaydi. `readv_at` va `writev_at` drayver `FsExtDriver`ni amalga oshirishini talab qiladi, parchalanish yig'ilishi buferlarini qabul qiladi va `&self` orqali chaqiriladi; `read_to_end(off, prealloc_max)` berilgan offset dan fayl oxirigacha o'qiydi.
 
 `sync_data`, `sync_barrier`, `sync_all` uch bosqichli doimiylikka mos keladi; `set_len` qisqartiradi yoki kengaytiradi, `allocate` fazani ajratadi, lekin faylni uzaytmaydi, `advise` kirish rejimini koʻrsatadi, `stat` meta ma'lumotni o'qiydi, `close` boshqaruvni iste'mol qilib, erkin qilinishni kutadi; destruktor esa `file_drop` orqali sinkron ravishda qaytaradi, ikkala yo'l ham deskriptorni yo'qotmaydi.
 
 `File::open` faqat oʻqish rejimida ochadi, `File::create` yozadi va kesadi, `File::from_raw` drayver tomonidan allaqachon ochilgan dastakni qabul qiladi.
+
+### I/O jadvali
+
+`IoSched` `IoClass` va `IoOpKind` asosida o'tayotgan baytlarni cheklaydi, byudjetdan oshgan so'rovlar avval to'xtatib qoladi, bajarilgan I/O kvotalarni qaytargach yana o'tkaziladi.
+
+- `new(max_inflight_cost)` va `with_default` jadvallovchini yaratadi, `DEFAULT_MAX_INFLIGHT_COST` 4 MiB ga teng.
+- `acquire` `IoPermitFut`ni qaytaradi, `IoPermit` kutilib olingach operatsiyani boshlash mumkin.
+- `read_at`, `write_at`, `readv_at`, `writev_at` ruxsat ichida mos punktli transferlarni bajaradi; `read_at`, `readv_at` `&File<D>` qabul qiladi, `writev_at` ham `&File<D>` qabul qilib `FsExtDriver`ni talab qiladi, `write_at` esa `&mut File<D>` qabul qiladi.
+- `set_share`, `share`, `set_class_cfg` har bir I/O toifasining ulushi va sarfiy parametrlarini moslashtiradi.
+
+### Kengaytirilgan operatsiyalar
+
+`ext` yoqilganda, `hio_fs::ext` `birthtime_ns`, `ino`, `try_lock_range`, `unlock_range`, `read_link`, `symlink`, `hard_link`, `set_time` va `unsafe fn from_raw`ni taqdim etadi. Interval qulfalari va havola operatsiyalari `FsExtDriver`ni talab qiladi.
+
+`watch` yoqilganda, `FileWatch::open` drayver, yo'l va `WatchFilter`ni qabul qiladi, `next` katalog hodisalarini chaqiruvchi tomonda berilgan `Vec<DirEvent>` ga yozadi, `close` kuzatuvni band qiladi.
 
 ### Sektorga yozish
 

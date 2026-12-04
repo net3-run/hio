@@ -28,7 +28,7 @@ ${ ./bench.md }
 - `src/eyeball.rs`: address interleaving၊ dual-stack resolution racing နှင့် connection racing။
 - `examples/dns_resolve.rs`: complete demo – resolution၊ address interleaving နှင့် racing။
 
-## Usage and interface
+## အသုံးပြုမှုနှင့် အင်တာဖေ့စ်
 
 အောက်ပါ complete runnable example သည် `examples/dns_resolve.rs` ကို လိုက်လျောညီထွေစွာ ကိုယ်စားပြုသည်:
 
@@ -60,7 +60,7 @@ use hio_mock::{MockDriver, MockSock};
 use hio_net::{NetCore, SockOpt};
 use hio_trait::{Domain, DriverCfg, IoResult, SockType, TcpDriver, UdpDriver};
 
-/// Example connection port။
+/// နမူနာ ဆက်သွယ်မှုအတွက် ပို့။
 const PORT: u16 = 8080;
 /// Example server response တစ်ခုတိုင်းအတွက် TTL။
 const TTL: u32 = 60;
@@ -209,13 +209,13 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 `Resolver<D, C = SystemClock>` ရဲ့ clock က replace လုပ်လို့ရတယ်။ `Resolver::new` က system clock နဲ့ default cache သုံးတယ်။ `Resolver::with_cache` က custom clock ရှိတဲ့ `Rc<DnsCache<C>>` ကို receive လုပ်ပြီး၊ test လုပ်ရအခါ ဒါမှမဟုတ် ရှိပြီးသား results ကို share လုပ်ရအခါ အသက်သုံးတယ်။ `core`၊ `cfg` နဲ့ `cache` တွေက network core၊ config နဲ့ cache တွေကို အသီးသီး borrow လုပ်တယ်။
 
-## Encoding/Decoding interface
+## Encode/Decode အင်တာဖေ့စ်
 
 `QType` သည် `A`，`AAAA` သို့မဟုတ် `TXT` ကို ကိုယ်စားပြုသည်။`encode_query` သည် caller ၏ 1232 byte array ထဲတွင် EDNS0 OPT ပါသော recursive query တစ်ခုကို ရေးပြီး length ကို return လုပ်သည်။`decode_reply` သည် transaction ID，response flag နှင့် compression pointer များကို verify လုပ်ပြီး，truncated flag，minimum TTL နှင့် address record များကို extract လုပ်သည်။`decode_txt_li` သည် တူညီသော message ကို TXT record များအတွက် parse လုပ်သည်။
 
 ## Configuration interface
 
-`DnsCfg` သည် nameserver list，host table，single timeout နှင့် retry rounds ကို သိမ်းဆည်းသည်။ Default timeout 250 ms，retry အရန် ၂ ကြိမ်။`with_host_map` သည် `AddrList` သို့ convert နိုင်သော မည်သည့် value မဆို ကို လက်ခံပြီး，`HashMap<String, Vec<IpAddr>>` နှင့် `parse_host_file` ရလဒ် များကို တိုက်ရိုက် pass လုပ်နိုင်သည်။
+`DnsCfg` သည် နာမည်ဆာဗာ စာရင်း၊ ဟော့စ်တဇယား၊ တစ်ကြိမ်ချိန်မီပြီးနှင့် ပြန်လည်စမ်းသပ် အကြိမ်ရေကို သိမ်းဆည်းထားသည်။ အချိန်မီပြီး default ၂ စက္ကန့်၊ ပြန်လည်စမ်းသပ် ၂ အကြိမ်ဖြစ်သည်။ `with_host_map` သည် `AddrList` သို့ ပြောင်းလဲနိုင်သော ဘယ်တန်ဖိုးကိုမဆို လက်ခံပြီး၊ `HashMap<String, Vec<IpAddr>>` နှင့် `parse_host_file` ရလဒ်များကို တိုက်ရိုက် ထည့်သွင်းနိုင်သည်။
 
 `parse_resolv_conf` နှင့် `parse_host_file` များသည် pure text parsing function များဖြစ်ပြီး၊ file system ကို access မပြုလုပ်ပါ။ `load_system_cfg` သည် platform file များကို ဖတ်ရှုကာ configuration တွင် ဖည့်သွင်းပေးသည်။ File မရှိပါက loopback server နှင့် empty host table ကို ထိန်းသိမ်းသည်။
 
@@ -227,7 +227,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 `interleave_addr_li` သည် IPv6၊ IPv4 ဖြင့် target address list ကို generate ပြုလုပ်သည်။
 
-`race_resolve` သည် address families နှစ်ခုကို parallel တွင် query လုပ်သည်။`A` ပထမရလျှင် `AAAA` အတွက် 50 ms catch-up time，`AAAA` ပထမရလျှင် `A` ကို ဆက်လက်လုပ်ပြီး IPv4 fallback list ကို ထိန်းသိမ်းသည်။
+`race_resolve` သည် IP မျိုးနွယ်နှစ်မျိုး၏ လိပ်စာများကို တစ်ပြိုင်နက် ဖတ်ရှုသည်။ `A` ပထမဆုံး ရောက်လျှင် `AAAA` ကို ၅၀ မီလီစက္ကန့် catch-up ချိန် ပေးသည်။ `AAAA` ပထမဆုံး ရောက်လျှင် `A` ကို ဆက်လက် လုပ်ဆောင်ပြီး IPv4 fallback စာရင်းကို ထိန်းသိမ်းထားသည်။ `tcp` feature ကို ဖွင့်လိုက်ပါက `race_resolve_auto` ကိုလည်း ပံ့ပေးပြီး၊ UDP truncation ဖြစ်သောအခါ TCP query သို့ အလိုအလျောက် ပြောင်းလဲသည်။
 
 `race_connect` သည် ပေးထားသော interval ဖြင့် connection attempt များကို တစ်ခုချင်းစီ စတင်ပြီး၊ ပထမအောင်မြင်သော result ပြန်လာမှ ကျန် tasks များကို cancel ပြုလုပ်သည်။
 

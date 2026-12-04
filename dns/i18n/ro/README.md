@@ -215,7 +215,7 @@ Ceasul lui `Resolver<D, C = SystemClock>` poate fi înlocuit. `Resolver::new` fo
 
 ## Interfața de configurare
 
-`DnsCfg` stochează lista serverelor de nume, lista de gazde, timeout-ul per interogare și numărul de runde de reîncercare. Timeout-ul implicit este de 250 de milisecunde, cu două runde de reîncercare. `with_host_map` acceptă orice valoare convertibilă în `AddrList`; atât `HashMap<String, Vec<IpAddr>>`, cât și rezultatul `parse_host_file` pot fi transmise direct.
+`DnsCfg` stochează lista serverelor de nume, tabelul gazdalelor, timpul maxim de așteptare unic și numărul de runde de repetare. Timpul implicit de așteptare este de 2 secunde, cu două runde de repetare. `with_host_map` acceptă orice valoare care poate fi convertită în `AddrList`; atât `HashMap<String, Vec<IpAddr>>`, cât și rezultatul lui `parse_host_file` pot fi transmise direct.
 
 `parse_resolv_conf` și `parse_host_file` sunt funcții de analiză pur textuală, care nu accesează sistemul de fișiere. `load_system_cfg` citește fișierele platformei și completează configurația; în absența fișierelor, se păstrează serverul de loopback și tabela de gazde goală.
 
@@ -227,7 +227,7 @@ Ceasul lui `Resolver<D, C = SystemClock>` poate fi înlocuit. `Resolver::new` fo
 
 `interleave_addr_li` generează lista de adrese-țintă în alternanța IPv6, IPv4.
 
-`race_resolve` rezolvă în paralel adresele ambelor familii. Când `A` sosește prima, `AAAA` primește 50 de milisecunde de timp de recuperare; când `AAAA` sosește prima, `A` continuă, păstrând lista de rezervă IPv4.
+`race_resolve` rezolvă în paralel cele două familii de adrese. Când `A` ajunge prima, `AAAA` primește 50 de milisecunde de timp de recuperare; când `AAAA` ajunge prima, `A` continuă să ruleze, păstrând lista de rezervă IPv4. După activarea caracteristicii `tcp`, este disponibil și `race_resolve_auto`, care revine automat la interogări TCP în caz de trunchiere UDP.
 
 `race_connect` lansează încercările de conectare una câte una, la intervalele date; după ce primul rezultat reușit este returnat, se anulează restul task-urilor.
 

@@ -95,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### ייצוא חוזר של מודולים
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` ו-`hio::tty` חושפים לפי features את הטיפוסים של ה-crate המתאים. `hio::rt` מספק את `Runtime`, `CoreCtx`, `run_each` וכינויים סטטיים של הפלטפורמה; תת-המודול `tuning` שלו חושף קבוצות תזמון, preemption וכוונון מצב ליבה; `hio::r#trait` מספק חוזי backend כגון `DriverCfg`, `PollMode` ו-`SetupTier`. `hio::time` מספק `sleep`, `timeout` ו-`interval`; `hio::topo` מספק גילוי טופולוגיה, רשימת ליבות זמינות והצמדה לליבות.
+`hio::buf`、`hio::slab`、`hio::sync`、`hio::mesh`、`hio::chan`、`hio::signal`、`hio::net`、`hio::tcp`、`hio::idle`、`hio::udp`、`hio::uds`、`hio::fs`、`hio::dns`、`hio::tls`、`hio::req`、`hio::time`、`hio::topo`、`hio::watch`、`hio::shm`、`hio::proc` ו־`hio::tty` חושפים את סוגי ה-crate המתאימים בהתאם לתכונה. `hio::rt` מספק `Runtime`, `CoreCtx`, `run_each` וכליאת פלטפורמה סטטיות; תת-מודול ה-`tuning` חושף התאמת קבוצות זימון, preemption ומצב ליבה; `hio::r#trait` מספק חוזי backend כגון `DriverCfg`, `PollMode` ו־`SetupTier`. `hio::time` מספק `sleep`, `timeout` ו־`interval`; `hio::topo` מספק גילוי טופולוגיה, רשימת ליבות זמינות וקישור ליבה. `hio::tcp` מספק כמו כן `listen`, `listen_reused`, `connect` ו־`connect_host`; `hio::idle` בתכונת `idle-poll` מספק `IdleTcpSet`, `IdleEvent`, `IdleKey`, `idle_set`, `idle_set_with` ו־`idle_set_on`; `hio::dns` בתכונת `tcp` מייצא מחדש את `connect_happy` ו־`connect_happy_with`; `hio::tls` מייצא מחדש את `TlsSplit`, `TlsReadHalf`, `TlsWriteHalf` ו־`ktls_compiled`.
 
 ## שערות תכונות
 
@@ -110,14 +110,15 @@ async fn main() -> io::Result<()> {
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
 | `net`      | מפלס אחורי `net`                      | בסיס שקעים של `hio::net`                                |
 | `tcp`      | `net`                           | זרמי TCP והאזנות של `hio::tcp`                              |
+| `idle-poll`| `tcp`、`hio_idle`               | `hio::idle` ניטור שרופי TCP ריק בצפיפות גבוהה (אפס עלות נתיב חם רגיל) |
 | `udp`      | `net`                           | דאטגרמות ושליחה/קבלה בלטים של `hio::udp`                          |
 | `uds`      | `net`                           | שקעי דומיין Unix של `hio::uds`                             |
 | `dns`      | `net`, `udp`, `sync`            | פרסר של `hio::dns`                                    |
 | `fs`       | מפלס אחורי `fs`                       | קבצים אסינכרוניים של `hio::fs`                                   |
-| `tls`      | `hio_tls/ktls`                  | זרם TLS של `hio::tls`                                    |
+| `tls`      | `hio_tls/ktls`、`hio_linux/ktls`、`hio_req?/tls` | `hio::tls` זרם TLS                                    |
 | `req`      | `tcp`, `dns`, `tls`, `fs`       | לקוח HTTP של `hio::req`                               |
 | `req-json` | `req` | גוף בקשת JSON |
-| `signal`   | `hio_signal`                    | זרם אותות של `hio::signal`                                 |
+| `signal`   | `hio_signal`、backend `signal`  | `hio::signal` זרם אותות                                 |
 | `shm`      | `chan`                          | זיכרון שיתופי של `hio::shm`                                  |
 | `watch`    | מפלס אחורי `watch`                    | ניטור תיקיות והצמדות של `hio::watch`                          |
 | `proc`     | מפלס אחורי `proc`                     | תהליכי משנה של `hio::proc`                                   |

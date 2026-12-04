@@ -47,10 +47,10 @@ ${ ./bench.md }
 အောက်ပါ ပြီးပြည့်စုံသော executable နမူနာသည် `examples/fs_direct.rs` နှင့် ကိုက်ညီသည်—
 
 ```rust
-// Sector-aligned writer ကိုသုံး၍ odd-length fragment များကို non-buffered file ထဲသို့ ရေးပြီး pooled reader ဖြင့် ပြန်ဖတ်ရန်။
+//! Sector-aligned writer ကိုသုံး၍ odd-length fragment များကို non-buffered file ထဲသို့ ရေးပြီး pooled reader ဖြင့် ပြန်ဖတ်ရန်။
 //!
-// Mock backend က sample တစ်ခုလုံးကို in-memory တွင် သိမ်းထားသဖြင့် real descriptor မမိဘဲ environment မည်သည့်တွင်မဆို ချိတ်ဆက်နိုင်သည်။ Future တစ်ခုစီကို
-// အောက်ပါ loop ချော့သော သဘောဖြစ်ပြီး executor crate မလိုအပ်။
+//! Mock backend က sample တစ်ခုလုံးကို in-memory တွင် သိမ်းထားသဖြင့် real descriptor မမိဘဲ environment မည်သည့်တွင်မဆို ချိတ်ဆက်နိုင်သည်။ Future တစ်ခုစီကို
+//! အောက်ပါ loop ချော့သော သဘောဖြစ်ပြီး executor crate မလိုအပ်။
 
 use std::{
   future::Future,
@@ -185,7 +185,7 @@ let file = OpenOpt::new(driver)
 
 `flush_mode` သည် padding နည်းစရားကို ရွေးသည်—`FlushMode::ZeroPad` သည် zero-padding သာလုပ်၊ `FlushMode::ReadModifyWrite` သည် မူရင်း sector ကို ပြန်ဖတ်ပြီး၊ logical end နောက်တွင်ရှိသော bytes များကို ထိန်းသိမ်းသည်။`sync_on_flush` သည် တစ်ကြိမ်တိုင်း flush တွင် device write cache အထိ ချီရောက်စေသည်။`exact_len` သည် file length ကို logical write length နှင့် ညီအောင်—zero-padding တွင်သာ အလုပ်လုပ်သည်။read-modify-write သည် sector tail ကို ထိန်းသိမ်းရန် ဖြစ်သည်။
 
-### pooled streaming read/write
+### Pooling ဖြင့် streaming ဖတ်ခြင်း/ရေးခြင်း
 
 `FileBufReader::new` သည် 64KB block သုံးပြီး၊ `with_class` သည် `SizeClass` ကို ဆိုထားသည်။`fill_buf` သည် current window ကို လွှဲပေး၊ `consume` သည် prefix ကို ပြန်လှပ်၊ `read` နှင့် `read_exact` သည် caller ၏ slice ထဲ တိုက်ရိုက် copy ပြီး၊ window ပြည့်လွဲမှ buffer ကို ပြန်လှပ်သည်။`release_idle` သည် မပြည့်လွဲသေးသော window ကိုလည်း buffer pool သို့ ပြန်လှပ်ပြီး၊ file offset ကို မဖတ်သေးသော bytes များဆီသို့ ပြန်ယူကာ၊ မောက်နီး read တွင် ထပ်ယူမည်။
 
@@ -193,7 +193,7 @@ let file = OpenOpt::new(driver)
 
 unbuffered file များအတွက် `DirectBufWriter` သုံးပါ—pooled writer သည် `flush` တွင် sector တစ်ခုလုံး မပြည့်သော length ကိုသာ commit နိုင်သည်။
 
-### zero-copy file transfer
+### Zero-copy ဖြင့် ဖိုင်လွှဲပြောင်းခြင်း
 
 `send_file` သည် `AsDriverFile` နှင့် `AsDriverSock` ကို လက်ခံပြီး၊ နှစ်ခုလုံး တစ်ခုတည်းသော driver တွင်ရှိသည်ကို စစ်ဆေးပြီး kernel transfer ကို loop ဖြင့် ပြုလုပ်သည်—request length ပို့သွားသည့်အထိ သို့မဟုတ် file end သို့ ရောက်မည်၊ actual transfer byte count ကို ပြန်ဆော့သည်။
 

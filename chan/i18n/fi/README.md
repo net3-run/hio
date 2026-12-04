@@ -171,7 +171,7 @@ Molemmat päät tarjoavat `len`, `cap`, `is_empty`, `is_full`, `is_closed`, `tx_
 
 `AsyncTx`, `MAsyncTx`, `AsyncRx` ja `MAsyncRx` tarjoavat `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch` sekä `send_with_timer` ja `recv_with_timer`. Kun `rt` on aktivoitu, saatavilla on myös `send_timeout`, `recv_timeout`, `bind_ui_wake` ja `register_reclaim`. `MAsyncTx`:n ja `MAsyncRx`:n `downgrade` tuottaa `WeakAsyncTx`:n ja `WeakAsyncRx`:n; heikot kohdistimet eivät pidentä kanavan elinikää.
 
-`AsyncStream`, `AsyncSink` säilyttävät pyyntöväliin跨越en future-tilaa, valintasilmukan toistuvaan pyyntöön lähetyksille ja vastaanotoille.
+`AsyncStream` ja `AsyncSink` säilyttävät pollausten väliset future-tilat, jotta select-kierros voi toistaa lähetys- ja vastaanotto-pollaukset.
 
 ### Samatyöskentelykanavat
 
@@ -275,7 +275,7 @@ Uloitukset tulostetaan erikseen `size_of`:lla. Rajatut renkaat ja viestiliitot o
 
 `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` mahdollistavat generiikkakoodin yhtenäisen käsittelyn samatyyppisten päätepisteiden.
 
-Virheet eristetään operaatiokohtaisesti: `TrySendErr` sisältää `Full`, `Closed`, `SendErr` ilmaisee, että
+Virheet jaetaan operaation mukaan: `TrySendErr`:llä on variantit `Full` ja `Closed`, `SendErr` tarkoittaa, että kaikki vastaanottimet on suljettu, `SendTimeoutErr`:llä on variantit `Timeout` ja `Closed`, `TryRecvErr`:llä on variantit `Empty` ja `Closed`, `RecvErr` tarkoittaa, että kaikki lähettimet on suljettu, `RecvTimeoutErr`:llä on variantit `Timeout` ja `Closed`. Kaikista lähetysvirheistä viesti voidaan noutaa metodilla `into_inner`.
 
 ## Suorituskyvyn arviointin yksityiskohdat
 

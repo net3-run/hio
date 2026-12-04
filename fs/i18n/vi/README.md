@@ -14,6 +14,8 @@ Tuỳ chọn mở được ràng buộc với một driver cụ thể và trực
 
 Mọi tham số đường dẫn đều có vòng đời độc lập. Đường dẫn cục bộ vòng đời ngắn có thể truyền thẳng vào bất kỳ thao tác nào, không cần kéo dài thời gian mượn driver.
 
+Mặc định bật `std`, cung cấp giao diện tiện ích `Path`/`OsString` và chuyển đổi hai chiều với `std::io::Error`; khi tắt, biên dịch với `no_std + alloc`, đường dẫn truyền qua `PathArg`. `ext` bật metadata mở rộng, khóa dải, I/O phân tán/tập trung và thao tác liên kết; `watch` bật `FileWatch`, cả hai đều yêu cầu `std`.
+
 ## Đánh giá hiệu năng
 
 ${ ./bench.md }
@@ -33,8 +35,10 @@ ${ ./bench.md }
 - `src/opt.rs`: builder chuỗi `OpenOpt`, bao phủ đọc/ghi, tạo, tạo độc quyền, cắt ngắn, thêm, ghi trực tiếp, không bộ đệm và bit quyền.
 - `src/file.rs`: mở `File`, truyền định điểm, đọc bổ sung và ghi xả, đồng bộ, cắt ngắn, dự phòng, gợi ý, metadata và đóng.
 - `src/op.rs`: các hàm tự do cho đọc/ghi toàn tệp và quản lý thư mục, nhận driver và đường dẫn.
+- `src/sched.rs`：`IoSched`, `IoPermit`, `IoPermitFut` và `DEFAULT_MAX_INFLIGHT_COST`, giới hạn byte đang truyền theo loại I/O.
 - `src/buf_io/`: `DirectBufWriter`, `FlushMode`, `FileBufReader` và `FileBufWriter`, vòng lặp thử lại khi bị gián đoạn và lưu đệm chung.
-- `src/watch.rs`: `FileWatch`, thu hẹp giám sát thư mục xuống một tên tập tin duy nhất.
+- `src/ext.rs`：các thao tác mở rộng dưới tính năng `ext`, bao gồm thời gian tạo, inode, khóa dải và liên kết cứng, liên kết mềm.
+- `src/watch.rs`：`FileWatch` dưới tính năng `watch`, thu hẹp giám sát thư mục xuống một tên tệp duy nhất.
 - `src/send_file.rs`: `send_file` và `send_file_fallback`.
 - `examples/fs_direct.rs`: minh hoạ đầy đủ: ghi các mảnh lẻ bằng cách không bộ đệm, rồi đọc lại qua reader dạng pool để đối chiếu.
 
@@ -152,11 +156,26 @@ let file = OpenOpt::new(driver)
 
 ### Truyền định điểm và quản trị lưu trữ
 
-`File::read_at` và `write_at` mỗi cái khởi phát một lần truyền, trả về số byte thực tế và buffer. `read_exact_at` và `write_all_at` lặp vòng trong nội bộ, mỗi lần chỉ đưa một đoạn chưa xử lý vào view của cùng một buffer, toàn trình không sao chép byte.
+`File::read_at` và `write_at` mỗi cái khởi tạo một lần truyền, trả về số byte thực tế và vùng đệm. `read_exact_at` và `write_all_at` lặp trong nội bộ, mỗi lần chỉ chuyển một đoạn chưa xử lý cho góc nhìn của cùng một vùng đệm, không sao chép byte suốt quá trình. `readv_at` và `writev_at` yêu cầu driver triển khai `FsExtDriver`, nhận vùng đệm phân tán/tập trung và gọi bằng `&self`; `read_to_end(off, prealloc_max)` đọc từ vị trí dịch chuyển chỉ định đến cuối tệp.
 
 `sync_data`, `sync_barrier`, `sync_all` tương ứng với ba mức độ kiên định; `set_len` cắt bớt hoặc mở rộng, `allocate` dự phòng không gian mà không kéo dài tệp, `advise` đề xuất mẫu truy cập, `stat` đọc metadata, `close` tiêu thụ handle và chờ giải phóng; phân hủy thì qua `file_drop` trả về đồng bộ, cả hai tuyến đều không rò rỉ descriptor.
 
 `File::open` mở theo chế độ chỉ đọc, `File::create` ghi và cắt ngắn, `File::from_raw` tiếp quản handle mà backend đã mở sẵn.
+
+### Lập lịch I/O
+
+`IoSched` giới hạn byte đang truyền theo `IoClass` và `IoOpKind`, yêu cầu vượt ngân sách sẽ bị treo tạm thời, chờ I/O hoàn thành trả lại hạn mức rồi mới cho tiếp tục.
+
+- `new(max_inflight_cost)` và `with_default` tạo bộ lập lịch, `DEFAULT_MAX_INFLIGHT_COST` là 4 MiB.
+- `acquire` trả về `IoPermitFut`, khi chờ nhận được `IoPermit` thì có thể khởi động thao tác.
+- `read_at`, `write_at`, `readv_at`, `writev_at` thực hiện truyền vị trí cố định tương ứng trong giới hạn cho phép; `read_at`, `readv_at` nhận `&File<D>`, `writev_at` cũng nhận `&File<D>` và yêu cầu `FsExtDriver`, `write_at` nhận `&mut File<D>`.
+- `set_share`, `share`, `set_class_cfg` điều chỉnh phần chia và tham số chi phí cho từng loại I/O.
+
+### Thao tác mở rộng
+
+Sau khi bật `ext`, `hio_fs::ext` cung cấp `birthtime_ns`, `ino`, `try_lock_range`, `unlock_range`, `read_link`, `symlink`, `hard_link`, `set_time` và `unsafe fn from_raw`. Khóa dải và thao tác liên kết yêu cầu `FsExtDriver`.
+
+Sau khi bật `watch`, `FileWatch::open` nhận driver, đường dẫn và `WatchFilter`, `next` ghi sự kiện thư mục vào `Vec<DirEvent>` do bên gọi cung cấp, `close` giải phóng bộ giám sát.
 
 ### Ghi sector
 

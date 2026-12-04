@@ -103,9 +103,9 @@ Vaatii `net`-ominaisuuden aktivoitumisen.
 
 - `UnboundSock` kapseloi kuvausmerkin joka ei ole vielä kierron omistama, toteuttaa `AsRawFd` ja `AsFd`, `domain` ja `sock_type` näyttää protokollaperheen ja tyypin, ja siirtyy arvoittain kohteytimelle.
 - `EpollSock` on kierron adoptoima soketti, tarjoaa `raw_fd`, `domain`, `sock_type` ja `AsRawFd`. Tätä tyyppiä ei voi siirtää kierron välillä; sulkemisen jälkeen `raw_fd` palauttaa `-1`.
-- `EpollBufPool` ja `EpollManagedBuf` ovat tyypin别名et [hio_buf](https://docs.rs/hio_buf):n `ManagedBufPool`:lle ja `ManagedBuf`:lle, jaetuna muiden takanoiden kanssa samassa toteutuksessa.
+- `EpollBufPool` ja `EpollManagedBuf` ovat [hio_buf](https://docs.rs/hio_buf) -kirjastossa `ManagedBufPool`in ja `ManagedBuf`in tyyppialiaseet, ja ne jakavat saman toteutuksen muiden backendien kanssa.
 - `EpollDriver` toteuttaa `NetDriver`: `sock_open`, `sock_adopt`, `buf_pool_new`, `sock_close` ja oletus `sock_drop`; toteuttaa myös `NetStdDriver`, tarjoaa `sock_from_std_tcp` ja `sock_from_std_udp`.
-- Uusien kuvausmerkien asetetaan yhdenmukaisesti ei-estäväksi ja `FD_COEXEC`:ksi, ja `SockCfg`:n mukaan sovelletan osoitteen uudelleenkäyttö, lähetys/vastauspuskurit ja `IPV6_V6ONLY`-valinnat.
+- Uudet deskriptorit asetetaan yhtenäisesti ei-blockaaviksi ja `FD_CLOEXEC`:llä, ja `SockCfg`:n perusteella sovelletaan valintoja kuten osoitteen uudelleenkäyttö, lähetyksen ja vastaanoton bufferointi sekä `IPV6_V6ONLY`.
 
 ### TCP ja tiedoston lähetykset
 

@@ -90,7 +90,7 @@ fn reply_flag(truncated: bool, rcode: u8) -> u16 {
 
 /// Korrab `query` küsimust ja lisab ühe loopbacki aadressi vastuse.
 fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
-  /// Küsimuse lõpus olev EDNS0 OPT ei korrata vastuses.
+  // Küsimuse lõpus olev EDNS0 OPT ei korrata vastuses.
   let question = &query[..query.len() - EDNS_OPT_LEN];
   let mut out = question.to_vec();
   out[2..4].copy_from_slice(&reply_flag(false, 0).to_be_bytes());
@@ -215,7 +215,7 @@ Tagastab `ResolveFuture`: üksik-aadressi hosti tabeli kohalolek jätab vahele n
 
 ## Konfiguratsiooni liides
 
-`DnsCfg` salvestab nimeserverite loendi, hosti tabelit, üksikpäringu aegumist ja uuesti proovimise voorude. Vaikimisi aegumine 250 millisekundit, kaks uuesti proovimise vooru. `with_host_map` aktsepteerib iga väärtuse, mis on teisandatav `AddrList`-iks; `HashMap<String, Vec<IpAddr>>` ja `parse_host_file` tulemused saab anda otse.
+`DnsCfg` talletab nimeserverite loendi, hostide laua, üksikpäringu aegumisaega ja kordustrippude arvu. Vaikimisi aegumisaeg on 2 sekundit, kaks kordustrippi. `with_host_map` aktsepteerib iga väärtuse, mida saab teisendada `AddrList`iks; `HashMap<String, Vec<IpAddr>>` ja `parse_host_file` tulemus on võimalik edastada otse.
 
 `parse_resolv_conf` ja `parse_host_file` on puhtad teksti tõlgendusfunktsioonid, mis ei ligipääse failisüsteemile. `load_system_cfg` loeb platvormifailid ja täidab konfiguratsiooni; failide puudumisel jäävad silmusserver ja tühj perenime nimekiri alles.
 
@@ -227,7 +227,7 @@ Tagastab `ResolveFuture`: üksik-aadressi hosti tabeli kohalolek jätab vahele n
 
 `interleave_addr_li` genereerib eesmärgi aadressilisti IPv6 ja IPv4 vahelduva järjekorras.
 
-`race_resolve` lahutab kahe aadressipere aadresse paralleelselt. `A` saabub esimesena – `AAAA` saab 50 millisekundit järeltööks; `AAAA` saabub esimesena – `A` jätkab tööd, säilitades IPv4 tagasituleku loendi.
+`race_resolve` lahendab kahte aadressiperekonda paralleelselt. Kui `A` saabub esmalt, saab `AAAA` 50 millisekundi järeldamisaega; kui `AAAA` saabub esmalt, jätkab `A` töötamist, säilitades IPv4 tagasijäämise loendi. `tcp` funktsiooni lubamisel on saadaval ka `race_resolve_auto`, mis UDP lõikamisel lülitub automaatselt üle TCP päringule.
 
 `race_connect` käivitab ühenduseproove määratud vahelite kaupa üksteise järel; esimese edukalt tagasitulemi järel tühistatakse ülejäänud ülesanded.
 

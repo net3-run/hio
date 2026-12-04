@@ -95,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### Moduulien uudelleeneksportointi
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` ja `hio::tty` paljastavat ominaisuuksien perusteella vastaavan craten tyypit. `hio::rt` tarjoaa `Runtime`-, `CoreCtx`- ja `run_each`-rajapinnat sekä staattiset alustan aliakset; sen `tuning`-alimoduuli paljastaa ajastusryhmien, preemption ja ydintilojen virityksen; `hio::r#trait` tarjoaa backend-sopimukset, kuten `DriverCfg`, `PollMode` ja `SetupTier`. `hio::time` tarjoaa `sleep`-, `timeout`- ja `interval`-toiminnot; `hio::topo` tarjoaa topologian tunnistuksen, käytettävissä olevien ytimien luettelon ja ydinsidonnan.
+`hio::buf`、`hio::slab`、`hio::sync`、`hio::mesh`、`hio::chan`、`hio::signal`、`hio::net`、`hio::tcp`、`hio::idle`、`hio::udp`、`hio::uds`、`hio::fs`、`hio::dns`、`hio::tls`、`hio::req`、`hio::time`、`hio::topo`、`hio::watch`、`hio::shm`、`hio::proc` ja `hio::tty` paljastavat vastaavat crate-tyypit ominaisuustunnisteiden perusteella. `hio::rt` tarjoaa `Runtime`、`CoreCtx`、`run_each` ja staattiset alustaliasit; sen `tuning`-alimoduuli paljastaa aikatauluryhmä、esikartta ja ydintilan hienosäätö; `hio::r#trait` tarjoaa `DriverCfg`、`PollMode` ja `SetupTier` -tyyppiset backend-sopimukset. `hio::time` tarjoaa `sleep`、`timeout` ja `interval`; `hio::topo` tarjoaa topologian tunnistuksen, käytettävissä olevien ydinlistan ja ydinsidonnat. `hio::tcp` tarjoaa lisäksi `listen`、`listen_reused`、`connect` ja `connect_host`; `hio::idle` tarjoaa `idle-poll`-ominaisuuden myötä `IdleTcpSet`、`IdleEvent`、`IdleKey`、`idle_set`、`idle_set_with` ja `idle_set_on`; `hio::dns` uudelleeneksportoi `tcp`-ominaisuuden myötä `connect_happy` ja `connect_happy_with`; `hio::tls` uudelleeneksportoi `TlsSplit`、`TlsReadHalf`、`TlsWriteHalf` ja `ktls_compiled`.
 
 ## Ominaisuuksien ovitus
 
@@ -110,14 +110,15 @@ async fn main() -> io::Result<()> {
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                               |
 | `net`      | backend `net`                   | `hio::net` socket-alusta                               |
 | `tcp`      | `net`                           | `hio::tcp` TCP-virrat ja kuuntelut                   |
+| `idle-poll`| `tcp`, `hio_idle`               | `hio::idle` tiheä väljyysaikaisten TCP-yhteyksien eräkuuntelu (ei kuluja normaalin kuumpolun osalta) |
 | `udp`      | `net`                           | `hio::udp` datagrammit ja eräkohtainen lähetys ja vastaanotto |
 | `uds`      | `net`                           | `hio::uds` Unix-domain-socketit                       |
 | `dns`      | `net`, `udp`, `sync`           | `hio::dns` tulkitsija                                 |
 | `fs`       | backend `fs`                   | `hio::fs` asynkronit tiedostot                        |
-| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS-virrat                                  |
+| `tls`      | `hio_tls/ktls`, `hio_linux/ktls`, `hio_req?/tls` | `hio::tls` TLS-veu                                    |
 | `req`      | `tcp`, `dns`, `tls`, `fs`      | `hio::req` HTTP-asiakasohjelma                         |
 | `req-json` | `req`                           | JSON-pyyntöruumi                                        |
-| `signal`   | `hio_signal`                    | `hio::signal` signaalivirrat                           |
+| `signal`   | `hio_signal`, backend `signal`     | `hio::signal` signaalivirta                           |
 | `shm`      | `chan`                          | `hio::shm` jakomuisti                                  |
 | `watch`    | backend `watch`                 | `hio::watch` hakemiston ja liitännän seuranta          |
 | `proc`     | backend `proc`                  | `hio::proc` aliprosessit                               |

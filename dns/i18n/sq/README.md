@@ -215,7 +215,7 @@ Orari i `Resolver<D, C = SystemClock>` është i zëvendësueshëm. `Resolver::n
 
 ## Ndërfaqja e konfigurimit
 
-`DnsCfg` ruaj listën e serverave emrues, tabelën e hosteve, kufimin e kohes për kërkesë të vetme dhe numrin e raundesh të riprovimit. Koha e kufizuar e parazgjedhur është 250 milisekonda, me dy raunde riprovimi. `with_host_map` pranon çdo vlerë që mund të konvertohet në `AddrList`; rezultati i `HashMap<String, Vec<IpAddr>>` dhe `parse_host_file` mund të kalohen drejtpërdrejt.
+`DnsCfg` ruan listën e serverëve emrash, tabelën e pritjeve, kohërrënjen e njësoj dhe numrin e raundesh të ripërpjetjes. Kohërrënia parazgjedhur është 2 sekonda, me dy raunde ripërpjetje. `with_host_map` pranon çdo vlerë e cila mund të konvertohet në `AddrList`; rezultatet e `HashMap<String, Vec<IpAddr>>` dhe të `parse_host_file` mund të përdoren drejtpërdrejt.
 
 `parse_resolv_conf` dhe `parse_host_file` janë funksione interpretimi teksti të pastër, pa aksesuar sistemin e skedarëve. `load_system_cfg` lexon skedarët e platformës dhe i plotëson në konfigurim; kur skedarët nuk ekzistojnë, ruhet shërbuesi me rrugë të mbyllur dhe tabela e bosh e pritësve.
 
@@ -227,7 +227,7 @@ Orari i `Resolver<D, C = SystemClock>` është i zëvendësueshëm. `Resolver::n
 
 `interleave_addr_li` gjeneron listën e adresave destinacione me ndërthurje IPv6, IPv4.
 
-`race_resolve` zgjidh paralelisht dy familjet e adresave. Kur `A` mbërrin para, `AAAA` fiton 50 milisekonda kohë ndjekëse; kur `AAAA` mbërrin para, `A` vazhdon ekzekutimin, duke ruajtur listën e rikthimit IPv4.
+`race_resolve` zgjidh paralelisht dy familje adresash. Kur `A` mbërrin paraprakisht, `AAAA` fiton 50 milisekonda kohë ndjekëse; kur `AAAA` mbërrin paraprakisht, `A` vazhdon ekzekutimin, duke ruajtur listën e rikthimit IPv4. Kur aktivizohet veçoria `tcp`, ofrohet edhe `race_resolve_auto`, i cili kthehet automatikisht në pyetje TCP në rast prerjeje UDP.
 
 `race_connect` nis tentativat e lidhjes një nga një me intervalin e dhënë; pas kthimit të rezultati të parë suksesor, anulohen të gjitha detyrat e mbetura.
 

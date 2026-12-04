@@ -7,7 +7,7 @@ A készenlét-ciklus nem tud közvetlenül egyszerű fájlokat hajtani, ezért a
 ## Fő jellemzők
 
 - Lazán indítható lemezi medence: a `FsPool` csak az első fájlműveletkor hozza létre az egyetlen munkaszált, a tisztán hálózati ciklus nem foglal lemezi szált és gyűrűmemóriát; a `start_with_hook` a munkaszál indításakor végrehajtási osztályt vagy magkötést kérhet.
-- Kiürítő akna: a `FsPool` egyszerre implementálja a `hio_posix::aux::AuxDrain` és a `hio_trait::AuxDrain` interfészeket, így a készenlét-ciklus bármelyik szerződést használva is ki tudja üríteni a kész elemeket a pihentetés előtt.
+- Leürítési hook: `FsPool` megvalósítja a `hio_trait::AuxDrain`-t (amelyt a `hio_posix::aux` újból exportál); a készültségi ciklus alvás előtt leüríti a kész elemeket.
 - Egy cache-soros gyűrűs slot: a főmag és a munkaszál két, 128 B-re igazított, egyszemélyes producer/egyszemélyes fogyasztó gyűrűn keresztül adja át egymásnak a feladatokat; a `FsOp`, a `SubJob` és a `DoneJob` mind egyetlen cache-sorba korlátozott.
 - Törlésbiztos karré: a `BlockFile` `Rc<OwnedFd>`-vel osztja meg a leíróit, így még ha később el is dobják, a futó műveletek rögzítik a leírást, és csak az utolsó tulajdonos zárja le valóban.
 - A pufferek a tulajdonos magon maradnak: a szétszedett puffereket az [hio_slab](https://docs.rs/hio_slab) helyreállító őrje teljesítéskor vagy törléskor újraépíti és felszabadítja; az elhagyott terhek a slot mellett parkolnak, és mindig az őket létrehozó magban destruálódnak.
@@ -19,7 +19,7 @@ A készenlét-ciklus nem tud közvetlenül egyszerű fájlokat hajtani, ezért a
 
 | Feature | Együtt engedélyezett | Új képességek |
 | ---------- | -------- | -------------------------------------------------------------- |
-| Alapértelmezett üres feature | Nincs | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost` |
+| Alapértelmezett üres trait | Nincs | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost`, `run_fd_blocking`, `detached_worker_cnt` |
 
 Non-Unix célplatformokon egyetlen modul sem fordítódik, a crate mégis normálisan építhető, így a teljes munkaterület szeletellenőrzését is lehetővé teszi.
 
@@ -28,7 +28,7 @@ Non-Unix célplatformokon egyetlen modul sem fordítódik, a crate mégis normá
 - `src/lib.rs`: modulok szervezése és platform-alapú kapunyel.
 - `src/pool.rs`: lazán indítható lemezi medence, két SPSC gyűrű, beküldés, törlés, visszavonás és munkaszál.
 - `src/file.rs`: a törlés esetén is megosztott leíróval rendelkező `BlockFile` karré.
-- `src/op.rs`: `FsBlockHost`, a generic `FsDriver`/`FsExtDriver` műveletimplementációk, valamint a háttérrendszer továbbításához használt `fs_driver_impl!` / `fs_ext_driver_impl!` makrók.
+- `src/op/`: `FsBlockHost`, `file.rs` / `dir.rs` generikus `FsDriver`/`FsExtDriver` műveletei, valamint a `macros.rs`-ban szereplő `impl_fsblock_file!`, `fs_driver_impl!` és `fs_ext_driver_impl!`.
 
 ## Használat és interfész
 
@@ -65,4 +65,4 @@ A `BlockFile::from_owned_fd` leírócsomagot hoz létre, a `cloned_fd` futó mű
 
 ### Driver műveletek
 
-A `FsBlockHost` leírja a háttérrendszer ciklusát és a lemezi medencét; a `hio_fsblock::op` generic függvényei – `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` – a kéréseket a medencébe küldik, és visszaadják a teljes `FsDriver`/`FsExtDriver` implementációt.
+`FsBlockHost` absztrahálja a hátsó ciklust és a lemezpoolt; a `hio_fsblock::op` generikus függvényei – `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` stb. – a kéréseket a poolba irányítják, és teljes `FsDriver`/`FsExtDriver` implementációkat adnak vissza. A `run_fd_blocking` lehetővé teszi, hogy egy closure `Rc<OwnedFd>` birtoklásában belépjen a munkaszálba; a `file_target` először a handle-tulajdonlást ellenőrzi, majd letölti a deskriptort.

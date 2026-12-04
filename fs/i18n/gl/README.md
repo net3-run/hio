@@ -187,7 +187,7 @@ Cando se activa `watch`, `FileWatch::open` recibe o conductor, a ruta e `WatchFi
 
 ### Lectura e escritura en fluxo con pozo
 
-`FileBufReader::new` usa bloques de 64 KB; `with_class` especifica o `SizeClass`. `fill_buf` presta a fiestra actual; `consume` devolve o pre
+`FileBufReader::new` emprega bloques de 64 KB, `with_class` especifica un `SizeClass`. `fill_buf` empresta a ventá actual, `consume` devolve o prefijo, e `read` e `read_exact` copian directamente na folla do chamador. Cando a ventá se esgota, o buffer devólvese de inmediato; `release_idle` tamén devolve á piscina de buffers as ventás aínda non esgotadas, reemite o desprazamento do ficheiro aos bytes sen ler, e na seguinte lectura volveranse a atopar.
 
 O uso de `FileBufWriter::new` e `with_class` é o mesmo. `write_all` garde os bytes provisionalmente nun bloque do pozo; cando se enche, permítese. `flush` permite os bytes restantes e devolve o buffer. Unha lectura curta retoma do desprazamento onde se detivo; `Interrupted` reinténtase internamente sen tomar prestado de novo o bloque do buffer.
 

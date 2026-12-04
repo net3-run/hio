@@ -215,7 +215,7 @@ Uret i `Resolver<D, C = SystemClock>` kan udskiftes. `Resolver::new` bruger syst
 
 ## Konfigurationsgrænseflade
 
-`DnsCfg` gemmer navneserverliste, hostmap, enkelttimeout og antallet af retry-runder. Standardtimeout er 250 millisekunder, to retry-runder. `with_host_map` accepterer enhver værdi, der kan konverteres til `AddrList`; både `HashMap<String, Vec<IpAddr>>` og resultatet af `parse_host_file` kan indgives direkte.
+`DnsCfg` gemmer listen over navneservere, hosttabellen, enkelt timeout og antal gentagsrunder. Standardtimeout er 2 sekunder, med to gentagsrunder. `with_host_map` accepterer enhver værdi, der kan konverteres til `AddrList`. Både `HashMap<String, Vec<IpAddr>>` og resultatet fra `parse_host_file` kan indstilles direkte.
 
 `parse_resolv_conf` og `parse_host_file` er rene tekstparsefunktioner, der ikke tilgår filsystemet. `load_system_cfg` læser platformfiler og udfylder konfigurationen; ved manglende filer bevares loopback-server og tom værteliste.
 
@@ -227,7 +227,7 @@ Uret i `Resolver<D, C = SystemClock>` kan udskiftes. `Resolver::new` bruger syst
 
 `interleave_addr_li` genererer en skiftende liste over måladresser, alternerende IPv6 og IPv4.
 
-`race_resolve` resolver de to adressefamilier parallelt. Hvis `A` ankommer først, får `AAAA` 50 millisekunders grace-tid; hvis `AAAA` ankommer først, fortsætter `A`, og IPv4-fallbacklisten bevares.
+`race_resolve` opløser begge adressefamilier parallelt. Hvis `A` kommer først, får `AAAA` 50 millisekunders opstyrke-tid; hvis `AAAA` kommer først, fortsætter `A` med at køre, og den IPv4-baserede fallback-liste bevares. Når `tcp`-featuret er aktiveret, er `race_resolve_auto` også tilgængelig og falder automatisk tilbage til TCP-query ved UDP-trunkering.
 
 `race_connect` starter forbindelsesforsøg én ad gangen med givet interval; når det første vellykkede resultat returneres, afbrydes de øvrige opgaver.
 

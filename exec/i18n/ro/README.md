@@ -61,7 +61,7 @@ use hio_exec::{
 use hio_mock::MockDriver;
 use hio_trait::{DriverCfg, ReclaimHook};
 
-:/// Înregistrează numărul de bătăi de recuperare primite.
+/// :/// Înregistrează numărul de bătăi de recuperare primite.
 struct TickHook {
   /// Numărul de bătăi primite.
   cnt: Rc<Cell<u32>>,

@@ -95,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### മോഡ്യൂൾ റീ-എക്സ്പോർട്ട്
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc`, `hio::tty` എന്നിവ ഫീച്ചറുകൾക്കനുസരിച്ച് അതത് crate-കളുടെ ടൈപ്പുകൾ എക്സ്പോസ് ചെയ്യുന്നു. `hio::rt` `Runtime`, `CoreCtx`, `run_each` എന്നിവയും സ്റ്റാറ്റിക് പ്ലാറ്റ്ഫോം അലിയാസുകളും നൽകുന്നു; അതിന്റെ `tuning` സബ്മൊഡ്യൂൾ ഷെഡ്യൂളിംഗ് ഗ്രൂപ്പ്, പ്രീഎംപ്ഷൻ, കോർ സ്റ്റേറ്റ് ട്യൂണിംഗ് എന്നിവ എക്സ്പോസ് ചെയ്യുന്നു; `hio::r#trait` `DriverCfg`, `PollMode`, `SetupTier` തുടങ്ങിയ ബാക്ക്എൻഡ് കരാറുകൾ നൽകുന്നു. `hio::time` `sleep`, `timeout`, `interval` എന്നിവ നൽകുന്നു; `hio::topo` ടോപ്പോളജി പ്രോബിംഗ്, ലഭ്യമായ കോറുകളുടെ ലിസ്റ്റ്, കോർ പിൻനിംഗ് എന്നിവ നൽകുന്നു.
+`hio::buf`、`hio::slab`、`hio::sync`、`hio::mesh`、`hio::chan`、`hio::signal`、`hio::net`、`hio::tcp`、`hio::idle`、`hio::udp`、`hio::uds`、`hio::fs`、`hio::dns`、`hio::tls`、`hio::req`、`hio::time`、`hio::topo`、`hio::watch`、`hio::shm`、`hio::proc`、`hio::tty` എന്നിവ feature-കൾ പ്രകാരം അനുബന്ധ crate-ന്റെ തൈപ്പുകൾ എടുത്തു കാണിക്കുന്നു. `hio::rt` `Runtime`、`CoreCtx`、`run_each` എന്നിവയും സ്ഥിരം പ്ലാറ്റ്ഫോം അലിയാസുകളും നൽകുന്നു; അതിന്റെ `tuning` ഉപമോഡ്യൂൾ ഷെഡ്യൂലിംഗ് ഗ്രൂപ്പുകൾ, പ്രീ-എംപ്ഷൻ, ന്യൂക്ൽ സ്ഥിതി ട്യൂണിംഗ് എന്നിവ എടുത്തു കാണിക്കുന്നു; `hio::r#trait` `DriverCfg`、`PollMode`、`SetupTier` പോലുള്ള ബാക്ക്എൻഡ് കരാറുകൾ നൽകുന്നു. `hio::time` `sleep`、`timeout`、`interval` നൽകുന്നു; `hio::topo` ടോപ്പോളജി ഡിറ്റക്ഷൻ, ലഭ്യമായ ന്യൂക്ലികളുടെ പട്ടിക, ന്യൂക്ൽ ബൈൻഡിംഗ് എന്നിവ നൽകുന്നു. `hio::tcp` `listen`、`listen_reused`、`connect`、`connect_host` എന്നിവയും നൽകുന്നു; `hio::idle` `idle-poll` feature-യിൽ `IdleTcpSet`、`IdleEvent`、`IdleKey`、`idle_set`、`idle_set_with`、`idle_set_on` എന്നിവ നൽകുന്നു; `hio::dns` `tcp` feature-യിൽ `connect_happy`、`connect_happy_with` എന്നിവ പുനർനിർദ്ദേശം ചെയ്യുന്നു; `hio::tls` `TlsSplit`、`TlsReadHalf`、`TlsWriteHalf`、`ktls_compiled` എന്നിവ പുനർനിർദ്ദേശം ചെയ്യുന്നു.
 
 ## ഫീച്ചർ ഗേറ്റിംഗ്
 
@@ -110,14 +110,15 @@ async fn main() -> io::Result<()> {
 | `bytes` | `hio_buf/bytes` | `ByteBuf`, `ByteBufMut` |
 | `net` | ബാക്ക്എൻഡ് `net` | `hio::net` സോക്കറ്റ് ഫൗണ്ടേഷൻ |
 | `tcp` | `net` | `hio::tcp` TCP ഫ്ലോയും ലിസ്റ്റണറും |
+| `idle-poll`| `tcp`、`hio_idle`               | `hio::idle` ഉന്നത-സാന്ദ്രത idle TCP ബാച്ച് ലിസ്റ്റനിംഗ് (സാധാരണ ഹോട്ട് പാത്ത് ഓവർഹെഡ് പൂജ്യം) |
 | `udp` | `net` | `hio::udp` ഡാറ്റാഗ്രാംഗുകളും ബാച്ച് അയക്കൽ/വായ്ക്കലും |
 | `uds` | `net` | `hio::uds` Unix ഡോമെയ്ൻ സോക്കറ്റുകൾ |
 | `dns` | `net`, `udp`, `sync` | `hio::dns` റിസോൽവർ |
 | `fs` | ബാക്ക്എൻഡ് `fs` | `hio::fs` അസിംക്രണസ് ഫയലുകൾ |
-| `tls` | `hio_tls/ktls` | `hio::tls` TLS ഫ്ലോ |
+| `tls`      | `hio_tls/ktls`、`hio_linux/ktls`、`hio_req?/tls` | `hio::tls` TLS സ്ട്രീം                                    |
 | `req` | `tcp`, `dns`, `tls`, `fs` | `hio::req` HTTP ക്ലയന്റ് |
 | `req-json` | `req`                           | JSON റിക്കസ്റ്റ് ബോഡി                                   |
-| `signal` | `hio_signal` | `hio::signal` സിഗ്നൽ ഫ്ലോ |
+| `signal`   | `hio_signal`、ബാക്ക്എൻഡ് `signal`     | `hio::signal` സിഗ്നൽ സ്ട്രീം                                 |
 | `shm` | `chan` | `hio::shm` പങ്കിട്ട മെമ്മറി |
 | `watch` | ബാക്ക്എൻഡ് `watch` | `hio::watch` ഡയറക്ടറികളും മൗൺറ്റ് നിരീക്ഷണവും |
 | `proc` | ബാക്ക്എൻഡ് `proc` | `hio::proc` സബ്-പ്രോസസ്സുകൾ |

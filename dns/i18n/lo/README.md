@@ -209,13 +209,13 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ເສັງໂລກຂອງ `Resolver<D, C = SystemClock>` ຈະແລກປ່ຽນໄດ້. `Resolver::new` ໃຊ້ເສັງໂລກລະບົບ ແລະ cache ຕາມປະຈຳ; `Resolver::with_cache` ຮັບ `Rc<DnsCache<C>>` ທີ່ໃຊ້ເສັງໂລກແຕ່ງໂຕ, ເພື່ອໃຫ້ເສື່ອມທົດສອບ ຫຼື ສືບໃຊ້ຜົລທີ່ມີຢູ່ແລ້ວ; `core`, `cfg` ແລະ `cache` ແຍກກັນເອົາ network core, ການຕັ້ງຄ່າ ແລະ cache ມາໃຊ້.
 
-## API encode/decode
+## ເຄືອບຕັກຕົວ-ແຕກຕົວ
 
 `QType` ເປັນ `A`, `AAAA` ຫຼື `TXT`. `encode_query` ຂຽນ recursive query ທີ່ມີ EDNS0 OPT ໃສ່ caller ຂອງ 1232-ແບັດ array ແລະ ຕອບ length; `decode_reply` ປ້ອນ transaction number, response ລະຫັດ ແລະ compression pointer, ປັດ truncation ລະຫັດ, ເຫຼັກ TTL ແລະ address record ອອກ. `decode_txt_li` decode TXT record ຂອງ datagram ດຽວກັນ.
 
 ## API ການຕັ້ງຄວາມ
 
-`DnsCfg` ຫ້າມ server list, ລາຍການ host, ເວລາຂ້າງ timeout ແລະ ຈຳນວນ retry round. ຕາມປົກກະຕິ timeout 250 ມິນລິວິດ, retry 2 ເທື່ອ. `with_host_map` ຮັບຄ່າທີ່ປ່ຽນເປັນ `AddrList` ໄດ້, ຜົນຂອງ `HashMap<String, Vec<IpAddr>>` ແລະ `parse_host_file` ສາມາດສົ່ງເຂົ້າກົດໄດ້.
+`DnsCfg` ບັນຈຸລາຍການຊື່ເຊີເວີ, ຕາຕະລາງຫຼັກ, ໄລຍະເວລາຂາດປະຈຸກະພັດ ແລະ ຈຳນວນຄັ້ງແຕ້ມ. ໄລຍະເວລາຂາດມຸ່ນມາດຕະຖານ 2 ວິນາທີ, ແຕ້ມສອງຄັ້ງ. `with_host_map` ຮັບຄ່າໃດກໍໄດ້ທີ່ປ່ຽນເປັນ `AddrList` ໄດ້, `HashMap<String, Vec<IpAddr>>` ແລະ ຜົນຈາກ `parse_host_file` ສາມາດຂຶ້ນໂຫຼດໄດ້ໂດຍກົງ.
 
 `parse_resolv_conf` ແລະ `parse_host_file` ເປັນ text parsing ຟັງຊັນເທົ່ານັ້ນ, ບໍ່ເຂົ້າເຖິງ filesystem. `load_system_cfg` ຕັດສອບໄຟລ໌ platform ແລະ ໃສ່ຄວາມຕັ້ງ; ເມື່ອໄຟລ໌ບໍ່ມີ, ຈະຮັກສາ loopback server ແລະ ຕາຕະລາງ host ໜ້າ.
 
@@ -227,7 +227,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 `interleave_addr_li` ສ້າງ target address list ແບບຂ້າມກັນລະຫວ່າງ IPv6 ກັບ IPv4.
 
-`race_resolve` ແຍກຄວາມ address ສອງຊະນິດພ້ອມກັນ. ເມື່ອ `A` ເຖິງກ່ອນ `AAAA` ຈະໄດ້ເວລາກະໂດນ 50 ມິນລິວິດ; ເມື່ອ `AAAA` ເຖິງກ່ອນ `A` ສືບຕໍ່ໃຊ້ງານ, ຫ້າມ IPv4 fallback list.
+`race_resolve` ວິເຄາະຂໍ້ມູນ 2 ທ້ອງຖິ່ນພ້ອມກັນ. ເມື່ອ `A` ສຸດກ່ອນ, `AAAA` ໄດ້ຮັບເວລາຕິດຕາມ 50 ມິນລິວິນາທີ; ເມື່ອ `AAAA` ສຸດກ່ອນ, `A` ຕໍ່ເນື່ອງ, ຮັກສາລາຍການກັບຄືນ IPv4. ຫຼັງຈາກກະຕຸ້ນຄຸນສົມບັດ `tcp` ແລ້ວ, ຍັງໃຫ້ `race_resolve_auto` ອີກ, ທີ່ກັບຄືນໄປການຖາມ TCP ເປັນອັດຕະໂນມັດເມື່ອ UDP ຖືກຕັດ.
 
 `race_connect` ເລີ່ມ connection attempt ແຕ່ລະຕົວຕາມ interval ທີ່ກຳນົດ, ເມື່ອຜົນສຳເລັດທຳອິດກັບຄືນ, ຈະ cancel ທຸກໆຕົວທີ່ເຫຼືອ.
 

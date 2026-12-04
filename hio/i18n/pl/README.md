@@ -95,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### Ponowny eksport modułów
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` i `hio::tty` w zależności od feature'ów udostępniają typy odpowiednich crate'ów. `hio::rt` udostępnia `Runtime`, `CoreCtx`, `run_each` oraz statyczne aliasy platform; jego podmoduł `tuning` udostępnia dostrajanie grup harmonogramowania, wywłaszczania i stanu rdzenia; `hio::r#trait` udostępnia kontrakty backendu, takie jak `DriverCfg`, `PollMode` i `SetupTier`. `hio::time` udostępnia `sleep`, `timeout` i `interval`; `hio::topo` udostępnia wykrywanie topologii, listę dostępnych rdzeni i przypinanie do rdzeni.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::idle`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` oraz `hio::tty` — w zależności od funkcji eksponują typy odpowiedniego crate'u. `hio::rt` dostarcza `Runtime`, `CoreCtx`, `run_each` oraz statyczne aliasy platformy; jego podmoduł `tuning` eksponuje grupy harmonogramu, preempcję i strojenie stanu rdzenia; `hio::r#trait` dostarcza kontraktów backendu, takich jak `DriverCfg`, `PollMode` i `SetupTier`. `hio::time` dostarcza `sleep`, `timeout` i `interval`; `hio::topo` dostarcza wykrywanie topologii, listę dostępnych rdzeni i przypisywanie do rdzenia. `hio::tcp` dodatkowo dostarcza `listen`, `listen_reused`, `connect` i `connect_host`; `hio::idle` w funkcji `idle-poll` dostarcza `IdleTcpSet`, `IdleEvent`, `IdleKey`, `idle_set`, `idle_set_with` i `idle_set_on`; `hio::dns` w funkcji `tcp` ponownie eksponuje `connect_happy` i `connect_happy_with`; `hio::tls` ponownie eksponuje `TlsSplit`, `TlsReadHalf`, `TlsWriteHalf` i `ktls_compiled`.
 
 ## Bramkowanie funkcji
 
@@ -110,14 +110,15 @@ async fn main() -> io::Result<()> {
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                               |
 | `net`      | backend `net`                   | `hio::net` — bazowa warstwa socketów                  |
 | `tcp`      | `net`                           | `hio::tcp` — strumienie TCP i nasłuchiwanie           |
+| `idle-poll`| `tcp`, `hio_idle`               | `hio::idle` masowe nasłuchiwanie nieczynnych (idle) socketów TCP o wysokiej gęstości (zerowy koszt w typowym gorącym szlaku) |
 | `udp`      | `net`                           | `hio::udp` — datagramy i przesyłanie wsadowe          |
 | `uds`      | `net`                           | `hio::uds` — gniazda domeny Unix                     |
 | `dns`      | `net`, `udp`, `sync`           | `hio::dns` — resolver nazw                            |
 | `fs`       | backend `fs`                   | `hio::fs` — pliki asynchroniczne                      |
-| `tls`      | `hio_tls/ktls`                  | `hio::tls` — strumienie TLS                           |
+| `tls`      | `hio_tls/ktls`, `hio_linux/ktls`, `hio_req?/tls` | `hio::tls` strumienie TLS                                    |
 | `req`      | `tcp`, `dns`, `tls`, `fs`      | `hio::req` — klient HTTP                              |
 | `req-json` | `req`                           | Ciało żądania JSON                                    |
-| `signal`   | `hio_signal`                    | `hio::signal` — strumienie sygnałów                   |
+| `signal`   | `hio_signal`, backend `signal`     | `hio::signal` strumienie sygnałów                                 |
 | `shm`      | `chan`                          | `hio::shm` — pamięć współdzielona                     |
 | `watch`    | backend `watch`                 | `hio::watch` — nasłuchiwanie katalogów i montowań     |
 | `proc`     | backend `proc`                  | `hio::proc` — procesy potomne                         |

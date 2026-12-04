@@ -436,7 +436,7 @@ fn main() {
 
 ### ጥቅሶች እና ግንባታ ገብታ
 
-በራሱ `std` ይገጸፋል፤ ሲጠፋ በ `#![no_std]` + `alloc` ይገመታል፣ ሳወን በኦፕሬቲንግ ሲስተም ተርገቶች ላይ ለጥቅም ይገኛል።
+በቅድመጠቃቅሻ `std` ተቆጣጠሯል፤ ቢጠጣ በ `#![no_std]` + `alloc` ጋር ይቀላጥፋል፣ እንደ `aarch64-unknown-none`፣ `x86_64-unknown-none` ያሉ የኦፔሬቲንግ ሲስተም የሌላቸው ግብቶች ላይ መጠቀም ይቻላል።
 
 - `default = ["std"]`፦ የማዕከል ተግባር አይቀይርም።
 - `std`፦ `std::io::Error` ማስተካከያ ብቻ ይጨምራል፣ `hio_trait/std`፣ `thiserror/std` እና ምርጫዊ `bytes/std` ያሳድጋል።

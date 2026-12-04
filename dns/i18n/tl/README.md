@@ -215,7 +215,7 @@ Ang `QType` ay kumakatawan sa `A`, `AAAA`, o `TXT`. Ang `encode_query` ay sumusu
 
 ## Configuration Interface
 
-Ang `DnsCfg` ay nag-i-store ng name server list, host table, single timeout, at retry rounds. Default timeout ay 250 milliseconds, dalawang retry rounds. Ang `with_host_map` ay tumatanggap ng anumang value na maipapalit sa `AddrList`; ang `HashMap<String, Vec<IpAddr>>` at ang result ng `parse_host_file` ay direktang maaaring ipasok。
+Ang `DnsCfg` ay naglalaman ng listahan ng mga name server, host table, single timeout, at bilang ng mga retry round. Ang default na timeout ay 2 segundo; dalawang round ang retry. Ang `with_host_map` ay tumatanggap ng anumang halim na maaaring i-convert sa `AddrList`; ang resulta ng `HashMap<String, Vec<IpAddr>>` at `parse_host_file` ay maaaring direkta pang pasingin.
 
 Ang `parse_resolv_conf` at `parse_host_file` ay pure text parsing functions—hindi naka-access sa filesystem. Ang `load_system_cfg` ay nababasa ang platform files at nagpupuno sa configuration; kapag walang file, pinapanatili ang loopback server at empty host table.
 
@@ -227,7 +227,7 @@ Ang `DnsCache<C = SystemClock>` ay nag-iimbak ng list ng address gamit ang `Quer
 
 Ang `interleave_addr_li` ay nag-gagawa ng target address list na alternating sa IPv6 at IPv4.
 
-Ang `race_resolve` ay parallel na nagre-resolve ng parehong address family. Kapag mas mabilis ang `A`, may 50-millisecond grace period ang `AAAA`; kapag mas mabilis ang `AAAA`, patuloy ang `A`, pinapanatili ang IPv4 fallback list。
+Ang `race_resolve` ay parallel na nagre-resolve ng dalawang family ng address. Kapag unang natapos ang `A`, 50 millisecond na catch-up time ang `AAAA`; kapag unang natapos ang `AAAA`, patuloy ang `A` na tumatakbo, pinapanatili ang IPv4 fallback list. Kapag na-enable ang `tcp` feature, may `race_resolve_auto` din na awtomatikong lumilipat sa TCP query kapag may UDP truncation.
 
 Ang `race_connect` ay isang-isang naglalakad ng connection attempts sa given interval; pagkatapos ang unang successful result na ibinalik, na-cancel ang remaining tasks.
 

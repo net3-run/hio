@@ -48,7 +48,7 @@ Async endpoint нь `rt`-д хамааралгүй: `send`, `recv` нь zero-box
 - `src/flavor.rs`: `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi` статик төрлийн definition.
 - `src/shared.rs`: `ChanShared` цөм, 128 byte cache line-ээр queue болон cold ref count-ийг тусдаа тусгаарлах.
 - `src/wait/`: хүлээлтийн бүртгэл `WaitReg`, блок болгогч нөөт `BlockNode`, ирээдүйд тогтмол болгох боломжтой async нөөт `WaitNode` болон инлайн `SingleWait`.
-- `src/wait_multi.rs`: Multi-waiter registry `MultiWait`.
+- `src/wait_multi.rs`：Олон хүлээгчийн бүртгэл `MultiWait`。
 - `src/select/`: `Select`, `SelectMode`, `SelectToken`, `SelectRx` — async нүүр ба слотын хийлтийг агуулсан.
 - `src/typed.rs`: `Select`-ийн ижил төрлийн төрлийн хавцал (shell) `TypedSelect` ба `TypedToken`, төрлийн параметрээр компилацийн үед хүлээн авагчийг тогтооно.
 - `src/sel_state.rs`: `Select` болон `Multiplex`-д хуваалагдсан lock-free arrival bitmap болон wait state.
@@ -145,7 +145,7 @@ Demo нь хоёр мөр хандалгана: `blocking select received: ["alp
 - `bounded_block_async(cap)`: Bounded ring, blocking илгээгч болон async авагч.
 - `bounded_async_block(cap)`: Bounded ring, async илгээгч болон blocking авагч.
 - `one_block()`, `one_async()`: Capacity 1-ийн handoff queue.
-- `unbounded_block()`, `unbounded_async()`: Unbounded segmented queue.
+- `unbounded_block()`, `unbounded_async()`：Хязгааргүй хэсэглэгдсэн цуваа。
 - `unbounded_block_fifo()`, `unbounded_async_fifo()`: Unbounded segmented queue-ийн global FIFO variant (`SegFifo`), ticket number-аар бүх producer-үүдийн хооронд болон handle thread шилжүүлсний дараа ч receiver order-ыг хангах, төлбөр нь multi-producer нэг ticket line-ийг хуваалдаг. `mpmc` болон `mpsc` нь хоёул дэмждэг.
 - `bounded_local_async(cap)`, `one_local_async()`, `unbounded_local_async()`: `spsc` болон `mpsc`-ийн same-thread channel, `LocalTx` болон `LocalRx` буцаах.
 - `mpsc` болон `mpmc` нь өөр `null_block()`, `null_async()`: Close broadcast channel, `CloseHandle` болон receiver буцаах.
@@ -173,7 +173,7 @@ Global order шаардлага байвал `mpsc::unbounded_block_fifo()` эс
 
 `AsyncStream`, `AsyncSink` нь cross-poll future state-ийг хадгалах, select loop-д дахин илгээлт-авалт poll хийхэд зориулагдсан.
 
-### Same-thread channel
+### Нэг хэлхээний канал
 
 Хоёр тал нь нэг thread-д ашиглах үед wake protocol-ын fence нь зөвхөн хараалаа болно. `spsc::bounded_local_async`, `mpsc::bounded_local_async` гэх мэт constructor-үүд `LocalTx`, `LocalRx` буцаах, тэдгээрийн `PhantomData<Rc<()>>` нь endpoint болон `send`, `recv` үүсгэх future-үүдийг `!Send` болгох ба compiler нь thread шилжүүлэлтийг хорих, цөм нь үүний дагуу `sc_fence`, `light_barrier` болон park-side fence-ийг давхаргаар хаах.
 
@@ -210,7 +210,7 @@ Cross-thread endpoint-д Dekker edge-ийг хаах хоёр замтай, cons
 
 Blocking wait нь `try_select`, `select`, `select_timeout` хэрэглэх; async wait нь `select_async`, `select_with_timer` хэрэглэх, `select_timeout_async` нь `rt`-д timer wheel-ыг дахин ашиглах. `SelectMode`-ийн `Rr`, `Rand`, `Bias` нь олон канал икэйгээд үүссэн үед scan order-ыг тодорхойлох.
 
-`SelectToken::slot_idx` нь slot number унших, `recv` нь харгалзах receiver-ээс message авах; token-ыг消费гүйгээр destructor хийхэд pre-allocated slot-ыг чөлөөлнө.
+`SelectToken::slot_idx`-ээр зайны дугарыг унших, `recv` нь харгалзах хүлээгч угуас мессеж авах; token-ыг хэрэглээгүйгээр учрах үед заархалгүй зайг чөлөөлнө。
 
 Хэд хувь хүлээн авагчийн төрөл ижил байх үед `TypedSelect`-ийг хэрэглэж болно: энэ нь signature-д хүлээн авагчийн төрлийг тогтоосон байдаг, runtime-д бол `SelectMode::Rr`-ийг ашигласан `Select` юм — слод, битMAP, ижил төрлийн сканеek болон сэрэх (wake) протокол бүр ижилхан; төрлийн параметр нь зөвхөн компилацийн үед өөр төрлийн хүлээн авагчийг үл зөвшөөрдөг. Интерфейс `Select`-тэй ижил: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, `rt`-д нэмүүд `select_timeout_async` байна. `TypedToken::slot_idx` нь слодыг харуулна, `recv(&R)` нь мессежийг гаргаж авна.
 

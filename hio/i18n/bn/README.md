@@ -95,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### মডিউল পুনঃরপরিচয়
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` এবং `hio::tty` ফিচার অনুযায়ী সংশ্লিষ্ট crate-এর টাইপ প্রকাশ করে। `hio::rt` `Runtime`, `CoreCtx`, `run_each` এবং স্ট্যাটিক প্ল্যাটফর্ম এলিয়াস প্রদান করে; এর `tuning` সাবমডিউল স্কিডিউলিং গ্রুপ, প্রিএম্পশন এবং কোর স্টেট টিউনিং প্রকাশ করে; `hio::r#trait` `DriverCfg`, `PollMode` এবং `SetupTier` ইত্যাদি ব্যাকএন্ড কনট্র্যাক্ট প্রদান করে। `hio::time` `sleep`, `timeout` এবং `interval` প্রদান করে; `hio::topo` টপোলজি ডিটেকশন, উপলব্ধ কোর তালিকা এবং কোর বাইন্ডিং প্রদান করে।
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::idle`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` ও `hio::tty` বৈশিষ্ট্য অনুযায়ী সংশ্লিষ্ট ক্রেটের টাইপ উন্মুক্ত করে। `hio::rt` `Runtime`, `CoreCtx`, `run_each` ও স্ট্যাটিক প্ল্যাটফর্ম অ্যালিয়াস প্রদান করে; এর `tuning` উপ-মডিউল স্কিডিউলিং গ্রুপ, প্রিএম্পশন ও কোর-স্টেট টিউনিং উন্মুক্ত করে; `hio::r#trait` `DriverCfg`, `PollMode` ও `SetupTier`সহ অন্যান্য ব্যাকএন্ড চুক্তি প্রদান করে। `hio::time` `sleep`, `timeout` ও `interval` প্রদান করে; `hio::topo` টপোলজি শনাক্তকরণ, উপলব্ধ কোর তালিকা ও কোর বন্ধন প্রদান করে। `hio::tcp` অতিরিক্তভাবে `listen`, `listen_reused`, `connect` ও `connect_host` প্রদান করে; `hio::idle` `idle-poll` বৈশিষ্ট্যের অধিনে `IdleTcpSet`, `IdleEvent`, `IdleKey`, `idle_set`, `idle_set_with` ও `idle_set_on` প্রদান করে; `hio::dns` `tcp` বৈশিষ্ট্যের অধিনে `connect_happy` ও `connect_happy_with` পুনরায় রপ্তানি করে; `hio::tls` `TlsSplit`, `TlsReadHalf`, `TlsWriteHalf` ও `ktls_compiled` পুনরায় রপ্তানি করে।
 
 ## ফিচার গেটিং
 
@@ -110,14 +110,15 @@ async fn main() -> io::Result<()> {
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
 | `net`      | ব্যাকএন্ড `net`                      | `hio::net` সকেট ফাউন্ডেশন                                |
 | `tcp`      | `net`                           | `hio::tcp` TCP স্ট্রিম ও লিসেন                              |
+| `idle-poll`| `tcp`, `hio_idle`               | `hio::idle` উচ্চ-ঘনত্বকৃত নিষ্ক্রিয় TCP ব্যাচ লিসেন (শূন্য স্বাভাবিক হট-পথ ওভারহেড) |
 | `udp`      | `net`                           | `hio::udp` ডেটাগ্রাম ও ব্যাচ সেন্ড/রিসিভ                          |
 | `uds`      | `net`                           | `hio::uds` Unix ডোমেইন সকেট                             |
 | `dns`      | `net`, `udp`, `sync`            | `hio::dns` রেজলভার                                    |
 | `fs`       | ব্যাকএন্ড `fs`                       | `hio::fs` অ্যাসিঙ্ক ফাইল                                   |
-| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS স্ট্রিম                                    |
+| `tls`      | `hio_tls/ktls`, `hio_linux/ktls`, `hio_req?/tls` | `hio::tls` TLS স্ট্রিম                                    |
 | `req`      | `tcp`, `dns`, `tls`, `fs`       | `hio::req` HTTP ক্লায়েন্ট                               |
 | `req-json` | `req`                           | JSON রিকোয়েস্ট বডি                                 |
-| `signal`   | `hio_signal`                    | `hio::signal` সিগন্যাল স্ট্রিম                                 |
+| `signal`   | `hio_signal`, ব্যাকএন্ড `signal`     | `hio::signal` সিগন্যাল স্ট্রিম                                 |
 | `shm`      | `chan`                          | `hio::shm` শেয়ার্ড মেমরি                                  |
 | `watch`    | ব্যাকএন্ড `watch`                    | `hio::watch` ডিরেক্টরি ও মাউন্ট ওয়াচ                          |
 | `proc`     | ব্যাকএন্ড `proc`                     | `hio::proc` সাবপ্রসেস                                   |

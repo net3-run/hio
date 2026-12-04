@@ -215,7 +215,7 @@ A `QType` az `A`, `AAAA` vagy `TXT` típusokat jelöli. Az `encode_query` a hív
 
 ## Konfigurációs interfész
 
-A `DnsCfg` a névszerverlista, hostlista, egyedi időkorlát és újrapróbálási körök számát tárolja. Alapértelmezett időkorlát 250 ms, két újrapróbálási kör. A `with_host_map` bármilyen, `AddrList`-re alakítható értéket elfogad; a `HashMap<String, Vec<IpAddr>>` és a `parse_host_file` eredménye közvetlenül áthajtható.
+A `DnsCfg` a névszerző szerverek listáját, a host-táblát, az egyedi időkorlátot és az újrapróbálási körök számát tárolja. Az alapértelmezett időkorlát 2 másodperc, az újrapróbálási körök száma 2. A `with_host_map` bármilyen értéket elfogad, amely `AddrList`-re alakítható; a `HashMap<String, Vec<IpAddr>>` és a `parse_host_file` eredménye közvetlenül átadható.
 
 A `parse_resolv_conf` és a `parse_host_file` tisztán szöveges elemző függvények, nem férnek hozzá a fájlrendszerhez. A `load_system_cfg` a platform fájloit olvassa be és feltölti a konfigurációt; hiányzó fájlok esetén a loopback-szerver és üres hostlista marad.
 
@@ -227,7 +227,7 @@ A `parse_resolv_conf` és a `parse_host_file` tisztán szöveges elemző függv�
 
 Az `interleave_addr_li` IPv6 és IPv4 váltakozó sorrendben generálja a célcím-listát.
 
-A `race_resolve` párhuzamosan fordítja le a két címcsaládot. Ha az `A` először tér vissza, az `AAAA` 50 ms utózkodási időt kap; ha az `AAAA` először tér vissza, az `A` továbbfut, megőrizve az IPv4-es fallback-listát.
+A `race_resolve` párhuzamosan oldja meg a két címcsaládot. Ha az `A` válasz előbb érkezik, az `AAAA`-nak 50 milliszekundumos utolérési időt ad; ha az `AAAA` válasz előbb érkezik, az `A` tovább fut, és megőrzi az IPv4 tartaléklistát. A `tcp` funkció engedélyezése esetén a `race_resolve_auto` is elérhető, amely UDP-csonka válasz esetén automatikusan TCP-keresésre vált.
 
 A `race_connect` megadott időközönként indít kapcsolatpróbákat; az első sikeres eredmény visszatérésekor megsemmisíti a többi feladatot.
 

@@ -10290,3 +10290,1119 @@ Q75UGTGwa5x3eouh1hZAPw `BareSubmitItem` 是 `#[repr(C)]` 的 12 欄位描述符�
 qWFJ4bTk95fEcUcQWNOSYw 檔案操作 1 到 16，網路操作 32 與 33，監聽操作 48 與 49。
 Q18g-E86HXp5w4Yug99r0g `flag` 承載開啟選項、同步級別、存取建議或就緒方向；`handle` 是檔案、套接字、監聽或程序句柄；`off` 與 `arg0`、`arg1` 承載偏移量與附加標量；`addr` 與 `len` 描述輸入，`out_addr` 與 `out_len` 描述定長輸出。
 aKLvckDqWrCoE9JFq2yHRQ `BareDoneItem` 是 `#[repr(C)]` 的 16 位元組記錄：`slot_key` 回指槽，`res` 為位元組數、句柄或負狀態，`flag` 為就緒或退出旗標。負狀態映射到 `IoError`，原始碼保留。
+@README.md/th/CZgTyNu3Ero6U-fBt0wPfw
+T8uaABJps6tbsAxjBPSSlg # hio_bare
+6p7X5BPw217RK4rAgWrU-Q แบ็กเอนด์ระดับ bare-metal และ unikernel ของ hio โดยใช้ `BarePlatHook` ซึ่งกำหนดจากโค้ดระดับบอร์ดมาแทนที่การเรียกฟังก์ชันของระบบปฏิบัติการ: นาฬิกาโมโนโทนิก `sevl`/`wfe` สำหรับพักสั้น `wfi` สำหรับหลับยาว และ interrupt ระหว่างแกน รวมถึงวงแหวนคอมพลีชันสองวงสำหรับอุปกรณ์บล็อคและการ์ดเครือข่าย ความสามารถด้านโดเมนอย่างการแจงนับโวลุ่ม การเฝ้าระวังการเมาท์ หน่วยความจำร่วม การแยกส่วนงาน คอนโซล และสัญญาณ ถูกเชื่อมต่อผ่านฮุคโดเมนแบบปลั๊กกิ้งได้ โดยไม่ต้องยัดอุปกรณ์ทั้งหมดเข้าอินเทอร์เฟซเดียวกัน
+451dIoGrCjmU9A6OspTF7g ไดรเวอร์พึ่งพาเฉพาะ `core` และ `alloc` เท่านั้น สามารถคอมไพล์ได้ทันทีบน `target_os = "none"` การ submit ยังคงควบคุมโดย event loop thread: runtime ดึง descriptor ออกจาก submit queue แล้วสั่ง hardware เมื่ออุปกรณ์เสร็จ จะเติม `BareDoneItem` กลับลง completion ring ของ hook hook ทำเฉพาะงานฝั่ง interrupt ที่ไม่มีการ allocate และไม่ถือ blocking lock Domain hook ทำงานแบบ synchronous บน owner core อาจถือบอร์ดเลเวล lock เป็นระยะสั้น แต่ห้าม block หรือ sleep
+_80e2-l1a72VuFQgP6SQvA # ลักษณะสำคัญ
+8pILrcsyJ4IeJsX60TTg5Q Submit ring สองวงและ completion ring สองวง: คำขอบล็อกและเครือข่ายเข้าคิวแยกกัน โค้ดระดับบอร์ดดึง descriptor ตาม queue ฝั่ง interrupt เติมการสำเร็จตาม slot key
+xPpU1gga-ZV0MfLhsnomlA Slot table เติบโตตามความต้องการ: เมื่อเริ่มทำงาน ไดรเวอร์ไม่จอง slot ล่วงหน้า ความจุขยายเป็นหน้า (page) ตามการเขียนครั้งแรกจนถึงเพดาน `sq_cap` ที่อยู่ของ slot คงที่ตลอดวงจรชีวิตของ descriptor
+7yZhUYd0eOzw4cLZjl3_kw Generation token กันการ reuse: เมื่อ slot ถูกปล่อย จะเพิ่ม generation เลข เมื่อ task ถูกยกเลิก การสำเร็จที่ล่าช้าเนื่องจาก generation ไม่ตรงกันจะถูกนับเป็น stale completion จะไม่ไปชนกับ slot ที่ถูก reuse
+Ftx_uu69ziN3CAOdfg63QQ การปลุกที่ไม่สูญหาย: หมายเลขการปลุกและจำนวนการเสร็จสิ้นถูกอัดรวมใน `AtomicU64` ใช้ CAS ครั้งเดียวเพื่ออ้างสิทธิ์การแจ้งเตือนและเลื่อนรุ่น; ตรวจสอบใน critical section เดียวกันก่อนนอน การรอสั้นใช้ `sevl`/`wfe` ส่วนการรอยาวใช้ `wfi` พร้อมอินเทอร์รัปต์ระหว่างคอร์。
+x5cJL6sZ9rgH5l1fj8hhoA Feature แยกอิสระ: `fs`, `net`, `watch`, `shm`, `proc`, `tty`, `signal` แยกจากกันทั้งหมด ปิดเป็นค่าเริ่มต้น สามารถคอมไบล์เป็นชุดผสมใดก็ได้ลง `aarch64-unknown-none` และ `x86_64-unknown-none`
+kmvdp1mMg66J1C2aDS1bdw ฮุคโดเมนแบบถอดเปลี่ยนได้: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` ติดตั้งผ่าน `BareDriver::set_*_hook` เมื่อไม่มีการติดตั้งฮุค ความสามารถที่เกี่ยวข้องจะคืนค่า `Unsupported` และ `cap()` จะปิดความสามารถนั้นตามไปด้วย.
+_1OMtd2OGpzA4sTgxz8NLQ ตรวจสอบ ownership ของ handle: Handle ของ mount watch และ signal watch ระบุ owner อยู่ ถ้าส่งไปใช้กับไดรเวอร์อื่นจะคืน `InvalidInput` ป้องกันการไปยุ่งกับ slot ที่ไม่เกี่ยวข้อง
+f_P8VGVKVLkg6V4-BsXPMw ไม่พึ่งพาไลบรารีมาตรฐาน: ข้อผิดพลาดภายในไดรเวอร์ใช้การเขียน `Display` ด้วยมือแล้วแปลงเป็น `hio_trait::IoError` โดยรักษาโค้ดสถานะดั้งเดิมของอุปกรณ์ไว้; ฮุคโดเมนคืนค่า `IoResult` โดยตรง และอินเทอร์เฟซสาธารณะไม่เปิดเผย enum ข้อผิดพลาดภายใน
+CKU7q6XlSFSJfryah5zwWg # การควบคุมฟีเจอร์
+BoIsjPnZZ4HtRgzJJmo-XQ | ชื่อฟีเจอร์   | เปิดตามด้วย     | ความสามารถที่เพิ่ม                                                                 |
+ix4A-aaH7P8ZMDiAJNSVpg | ค่าเริ่มต้นว่าง   | ไม่มี           | `BareDriver`、`BarePlatform`、`BareQueue`、`BareSubmitItem`、`BareDoneItem`、`BarePlatHook`、`BareNullHook`、`BareTopo`、`BareWake`、`slot_leak_cnt` |
+zvdSb-PP-TEhVSO5ZRtJDw | `net`    | `hio_slab`   | `NetDriver`、`BareSock`、`BareUnboundSock`、`BareBufPool`                  |
+4HGYXai6REe0QCulhdGmPQ | `fs`     | `hio_slab`   | `FsDriver`、`BareFile`、`FsBulkDirDriver` และ `BareBlkVolumeHook`          |
+LFTTfH9LqT7s6KC7kthHDg | `watch`  | `hio_slab`   | `WatchDriver`、`MountWatchDriver`、`BareDirWatch`、`BareMountWatch`、`BareRawHandle` |
+ccnJnqM-TsyyIVKeT1R2Ug | `shm`    | ไม่มี           | `ShmDriver`、`BareShmRegion`、`BareShmHook` และค่าคงที่การจัดแนว                    |
+fom0wJ6zt58NXzY3EHQMOw | `proc`   | ไม่มี           | `ProcSpawnDriver`、`BareProcHook`                                         |
+7InHIxUkhjI7sV19b4uoSg | `tty`    | `hio_slab`   | `TtyDriver`、`BareRawGuard`、`BareTtyEvent`                               |
+Cy4lQAdgRw9NwCdKxuTd9Q | `signal` | `hio_slab`   | `SignalDriver`、`BareSignal`、`BareSignalHook`                            |
+RMiqhiHDpKh90J8Ee0QWuw `hio_slab` ถูกนำเข้าเฉพาะในสไลซ์ที่ต้องการตารางสล็อตที่เรียกคืนได้; `shm` และ `proc` อาศัยฮุกเฉพาะโดเมนทั้งหมด และไม่ดึง dependency นี้เข้ามา。
+FUjSdWX5QRplGnSFU0CTbw # โครงสร้างไฟล์
+WK1tJ9DiOJpW031VBSc7hw | ไฟล์                     | เนื้อหา                                                             |
+4JajXAMakWw5_y7OVhTp_A | `src/lib.rs`             | module export และ interface สาธารณะ                               |
+eJYi66tdBPcU-7BhRNaaAg | `src/hook.rs`            | `BarePlatHook`, `BareDoneItem` และ `BareNullHook` ที่ portable        |
+HopQiPyVQgQRSW3DJ_WRrw | `src/driver/`            | `BareDriver`、`BarePlatform`、`BareTopo`、`BareWake`、คิวดีสคริปเตอร์และตารางสล็อตที่ขยายตามความต้องการ。 |
+RlPmTWSyhUsG0RDeY8__BQ | `src/future.rs`          | Task ออปเรชันที่รอการสำเร็จ: state, ผลแบบความยาวคงที่, read buffer และ write buffer |
+-h_KeFSEknDu1RwrZmvPVA | `src/error.rs`           | การจัดหมวด internal error และการ decode completion status          |
+cbD3t5A0GEVWvAbqCqjsnw | `src/event_queue.rs`     | Event queue ที่ mount, directory และ console ใช้ร่วมกัน              |
+-tRKQnRMg4M4vu1qeOW6kA | `src/op.rs`              | Opcode ของ descriptor, option bits และ completion flag bits         |
+TGzIAVOCci7gn5H8Gl7gIw | `src/fs.rs`              | implementation ของ `FsDriver` และ `BareFile`                        |
+OQRom0s2_vlOPiWFZXxZBA | `src/fs_bulk.rs`         | implementation ของ `FsBulkDirDriver`: bulk directory และ volume info |
+c9J5AC9rXs3xDgTd2hjQFg | `src/net.rs`             | implementation ของ `NetDriver`, `BareSock`, `BareUnboundSock` และ `BareBufPool` |
+Bzai4HvC1TWkzmWFi24LjA | `src/watch.rs`           | implementation ของ `WatchDriver`, `BareDirWatch` และ directory event queue |
+bH1FTx-UMtnoOYqQIauV1Q | `src/mount.rs`           | implementation ของ `MountWatchDriver`, `BareMountWatch` และ hot-plug event queue |
+TL7baYTbwUM8bIw61mtXBA | `src/shm.rs`             | implementation ของ `ShmDriver` และ `BareShmRegion`                  |
+ylJb0xxX9fw-rLbIpXbcMg | `src/proc.rs`            | implementation ของ `ProcSpawnDriver` และการ query exit status       |
+DSLHvxA5zc_mmf1XmHLtJw | `src/tty.rs`             | implementation ของ `TtyDriver`, `BareRawGuard` และ console event queue |
+vCmJYh0GB97a1ALCigeJ1g | `src/signal.rs`          | implementation ของ `SignalDriver`, `BareSignal` และ signal bitmap delivery |
+Ltb75d2YHNOMvJhS2ElisA | `tests/bare_sim.rs`      | Simulation แบบ deterministic: completion injection, inter-core interrupt, timeout และ cancellation |
+GilwdAQ4Un3e3qrVsEIEkQ | `tests/bare_ext_sim.rs`  | Simulation ของ domain hook: volume enumeration, mount, shared page, task, console และ signal |
+BXoO_HU2cZBOVow1rNM8zA # การใช้งานและ interface
+7V9ZGA6eGZXSmm3PwZq0pQ โค้ดระดับบอร์ด implement hook ก่อน แล้วจึงส่ง driver ไปให้ event loop thread:
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+LbMPN82I6y3pn51LSxgAIQ use core::hint::spin_loop;
+-pS2wN9dylXiMDYrleRwTw use hio_bare::{BareDoneItem, BareDriver, BarePlatHook, BareSubmitItem};
+boi4m5UksSZEUvMxpMOwoA use hio_trait::{CoreId, DriverCfg, IoDriver};
+huv1n81ExANjLPVh2sBRqQ // โครงของบอร์ด hook: แต่ละ method อ่านหรือสั่ง hardware ที่สอดคล้อง
+mtevZ0iuKUbaBtMpaqBCOQ struct BoardHook;
+P7zFKGTDMPVkALTJq8qwSA impl BarePlatHook for BoardHook {
+p2LhLkSJZFiYCRmcvgqT3w fn now_ns(&self) -> u64 {
+zqMLBrbHheF5dGpVDGLk4g 0 // อ่าน timer ระดับบอร์ด
+2Hc50PGhl-LLD49LJzkK6w fn short_wait_sevl_wfe(&self) {
+xAelz9PHcZRNUqDxeuC81w spin_loop() // sevl; wfe
+uwDEKMpf8CQSBQVe9h8bkA fn short_wake_sev(&self) {
+2NYEvDy4lkDirX8zajso9w // กระตุ้น sev
+4a3RWpMOuD8WyStYmqIQwQ fn long_sleep_wfi(&self, _core: CoreId, _until_ns: Option<u64>) {
+PHW1UAjz09q_mKqZTGdN_A spin_loop() // ตรวจสอบ wake-up token ใหม่ แล้ว wfi หรือ hlt
+udYVLa9SvyXiwp2BOIDl7w fn ipi_wake(&self, _core: CoreId) {
+dBiU0oWmH8RY548feJV7RA // กระตุ้น inter-core interrupt
+68VAbMwXC6dPiI2toQrs4w fn reap_blk_done_li(&self, _out_li: &mut [BareDoneItem]) -> usize {
+obLP1_OAejKyJgJHzQYBAw 0 // ย้าย blk completion ที่ค้างไป out_li
+1w0M7jrSs8WPOEd2t4Dzhg fn reap_net_done_li(&self, _out_li: &mut [BareDoneItem]) -> usize {
+p1zrU8RS_RYa0PSRn2Ld5A 0 // ย้าย network completion ที่ค้างไป out_li
+WrPZtpAPm-QTkO0O-M4mvA fn start() -> hio_trait::IoResult<()> {
+fY3v2LrBFHA1o37GRaIItw let (driver, _wake) = BareDriver::new_on(&DriverCfg::new(), BoardHook, CoreId(0))?;
+-4iS4bdyHNC4bBLRRB3OyA let mut item_li = [BareSubmitItem::EMPTY; 32];
+qOTVM6QxlbeKOhvQ2ucNfA // Event loop thread ระบาย descriptor ที่ staged ก่อน แล้วใช้สั่ง device จากนั้นรอ completion หรือ cross-core wake
+VYX1nT64nH7l0uqCAHjTaA let _ = driver.flush_submit()?;
+vimgFbUt_lhBXU8WoRKznA let n = driver.drain_blk_submit_li(&mut item_li);
+OjAPYeckwNxnoI530NmjfA if n > 0 {
+HXgi_APTXdVXpM-oXZ73oA // ใช้ item_li[..n] สั่ง blk device
+5322YVSz0kjhA0GtPj2Fiw let _ = driver.submit_wait(Some(core::time::Duration::ZERO))?;
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+Dzkg1AIe1WkbyzIv3jW5dQ `BareDriver::with_shared_hook` รับ `Arc<dyn BarePlatHook>` โค้ดระดับบอร์ดสามารถเก็บ handle ของ hook เดียวกันไว้สำหรับ interrupt injection ขณะ event loop thread ยังถือ `Rc<BareDriver>` อยู่
+Z5Ehb9TGd_WoVbJO8uAQfw # ไดรเวอร์
+4WZKZe2AVXbCXutwxUgNDQ `new` / `new_on`: สร้าง driver และ wake handle ตาม `DriverCfg` จำนวน logical processor ค่าเริ่มต้นเป็นศูนย์
+3NTmLYshIYyybty03MoFSg `with_shared_hook`: สร้าง driver ด้วย shared hook เพื่อให้ง่ายต่อการเก็บ entry point ของ interrupt ฝั่งบอร์ด
+BVCmjDC1gX7cUm6-YTGZ5w `now_ns`: อ่านนาฬิกา monotonous ระดับบอร์ด ตอบโจทย์ `Clock` พร้อมกัน
+x3c6xlCgb5ZR_MzhXbbr6A `flush_submit`: ย้าย descriptor ที่ staged ไป submit queue ที่พร้อมรับ; เมื่อ `submit_all` เป็น false จะย้ายไม่เกิน 32 รายการต่อครั้ง
+ypqVzyvF8hJARGp1A_ZPeQ `drain_blk_submit_li` / `drain_net_submit_li`: ดึง descriptor ออกตามประเภทอุปกรณ์ คืนจำนวนรายการที่เขียน
+ARR1oPL7uWTHBKXrZ-TpPQ `submit_wait`: submit ก่อน แล้ว drain completion ring ทั้งสองวง; เมื่อไม่มี completion จะเข้า short wait หรือ `wfi` ตาม timeout หากถูก inter-core interrupt กระตุ้นจะคืนศูนย์
+6yGUT8wO5uGPclsPDcVTCQ `live_slot_cnt` / `stale_cnt` / `orphan_cnt` / `stage_cnt` / `submit_cnt`: จำนวนสล็อตที่อยู่ระหว่างดำเนินการ、การเสร็จสิ้นที่ล้าสมัย、ออร์แฟนที่ถูกปล่อยโดยการเสร็จสิ้นหลังการยกเลิก、ดีสคริปเตอร์ที่พักไว้ และดีสคริปเตอร์ที่รอการดึง。
+RzLzenEdNv9JWVcEZHqUSA `local_wake`: คืน `BareWake` ที่ชี้มาที่ event loop นี้
+jpvTsxXM2PKyaN7RB1IEBA `BareQueue` แยกคิวการส่งสำหรับอุปกรณ์บล็อกและเครือข่าย; `slot_leak_cnt` รายงานสล็อตที่ยังไม่ถูกคืนเมื่อ driver ถูกทำลาย เพื่อให้การทดสอบระดับบอร์ดตรวจสอบการรั่วไหล。
+wNsHLKGKyZ5dCXJkGbBiGw # แพลตฟอร์มและโทโพโลยี
+mTwWJogkLnk3crpTbkbjDQ `BarePlatform<H>` implement `Platform`: `probe_topo` คืน single-core `BareTopo`, `new_driver` สร้าง hook ด้วย `H::default()`; บอร์ดที่ต้องการ runtime parameter ใช้ `BareDriver::new_on` โดยตรง
+0EyQpyBCR0SD_TZe0l30KA `BareTopo::new` (และ `Default`) สร้างโทโพโลยีสมรรถนะแบบเอกพันธ์แกนเดียว, `with_cpu_li` รับตารางโปรเซสเซอร์ที่มากับบอร์ด; `pin_current` บันทึกแกนปัจจุบัน, `pin_verify` ตรวจสอบบันทึก。
+AGZgKD5sMK4fBDEz58wn0A `BareWake` implement `RemoteWake`: `wake` เพิ่ม wake token แล้วกระตุ้น inter-core interrupt, `wake_from_core` ใช้ `sev` แทนเมื่อ core ที่มาจากคือ owner core
+I6kzrIZ-z5Lw2U7qQ0OlXQ # ระบบไฟล์
+74WsNYsxuR91sp3xM8JAPg เมื่อเปิด feature `fs` จะ implement `FsDriver` ประเภท handle คือ `BareFile` และ `Cap::direct_io` เป็นจริง
+m-2dlPVqzlo80ieGKleOXA open, read, write, sync, truncate, preallocate, access hint และ close ทั้งหมดใช้ blk submit queue buffer และ path task ถือไว้จนกว่าจะเสร็จ
+tZsPpE9yjdTwqxTgZ0jhnQ `file_stat` และ `fs_stat` คัดลอก `FileStat` ที่อุปกรณ์เขียนกลับออกจาก slot result buffer; result buffer คงที่ 128 bytes
+jezlaHWsE4uvrdb5O10Hcw `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename` และ `fs_sync_dir` เติมกลับเพียง status
+YLnQ7UQ21lZAad-ldBJggg `fs_read_dir` คืน `Unsupported`: directory record มีชื่อไฟล์ความยาวแปรผัน descriptor ABI ความยาวคงที่แสดงไม่ได้ บอร์ดต้องกำหนด record format ของตนเอง
+MHmdBwYtnhyJszh8rL5Nbw # เครือข่าย
+oHEV7-1liEuRhwh0yPSHJw เมื่อเปิด feature `net` จะ implement `NetDriver`
+cl1UHNHCDCADaiiMSJkExg `sock_open` จัดสรร socket number แล้วส่ง control descriptor เข้า network submit queue option bits ดูที่ module `op`; `sock_adopt` แปลง handle ที่ยังไม่ได้ bind เป็น `BareSock` ที่ event loop ถืออยู่
+J5IVOalocWk4slj37L1aDQ `buf_pool_new` คืน `BareBufPool` บันทึกจำนวน chunk และจำนวน bytes ต่อ chunk; เมื่อจำนวน chunk หรือ bytes ต่อ chunk เป็นศูนย์จะปฏิเสธ `ManagedBuf` คือ `Vec<u8>`
+voLLykVWalaZQd4kEzobrg `sock_close` ใช้ network completion ring เมื่อเสร็จคืน handle กลับ
+EC8_o2rnI3cvD--KSTIh2Q # การติดตาม
+yL1oTWnFulM4gtPPxgaTmg เมื่อเปิด feature `watch` จะ implement `WatchDriver`
+-mY2ffsFrF3PTX8Fgmss0A `dir_watch_open` บันทึก path และ filter bits ปฏิเสธ filter ว่าง; เมื่อ event loop thread ได้รับ directory change บอร์ดเรียก `inject_dir_event` driver latch เหตุการณ์และ wake task ที่เกี่ยวข้อง
+AHlGxkxUr38CaIErn-dcpQ เมื่อ watch handle ถูก drop จะล้างเหตุการณ์และ waiter ของตัวเอง แม้ไม่ได้เรียก `dir_watch_close` แสดงออกก็ไม่งอกค้าง
+zSkIjEck9mbu6bg5rkbSAQ `dir_watch_next` ดึงเหตุการณ์ทั้งหมดของ watch นั้นออกในครั้งเดียว; เมื่อ task ถูกยกเลิก จะล้างเฉพาะ waiter ไม่งอกเหตุการณ์ค้าง
+cVR9JWcM0Ia9DVNmAHYgPQ `dir_watch_close` เป็น idempotent เหตุการณ์หลังปิดถูกทิ้ง การรอต่อจากนั้นคืน `Closed`
+v1-8oYSOZ3TIOj7nTndieA `proc_wait_exit` และ `raw_fd_wait` ใช้ completion ring ของเครือข่าย โดยถอดรหัสสถานะการออกและแฟล็กพร้อมใช้งานตามลำดับ; handle สำหรับเฝ้าดู descriptor ดิบคือ `BareRawHandle` หากเปิดใช้ `proc` พร้อมกับติดตั้ง hook, `proc_wait_exit` จะถาม `BareProcHook::wait_exit` ก่อน และเมื่อ hook คืนค่า `Unsupported` จะถอยกลับไปใช้ completion ring。
+bw9Zxj3DWiNdqDBWfUi0tw # Domain Hook
+I-5IWLosfLvHsYyrVJgKyw hook เฉพาะโดเมนทั้งหมดถูกเก็บไว้ใน driver ในรูป `&'static dyn` และติดตั้งด้วย `set_*_hook` hook ที่ยังไม่ถูกติดตั้งทำให้การเรียกที่เกี่ยวข้องคืนค่า `Unsupported` โดย `IoDriver::cap()` จะล้างบิตที่เกี่ยวข้อง; ค่าคงที่ `CAP` ยังสะท้อนฟีเจอร์ตอนคอมไพล์ `BareNullHook` เป็น implementation ว่างทั้งหมดของ hook แพลตฟอร์ม สำหรับการทดสอบและการบูตระดับบอร์ดที่ยังไม่ต่อฮาร์ดแวร์。
+BqEjxGEGDFIhHgCQYaSgsA `BareBlkVolumeHook` (`fs`/`watch`): `read_dir_bulk` และ `volume_info` รองรับ `FsBulkDirDriver`; `mount_list` ให้ snapshot เริ่มต้นสำหรับการติดตาม mount; directory record ถูกผลิตจาก read-only volume layer ระดับบอร์ดโดยตรง ไม่ผ่าน block descriptor
+tHoJhNWSQr8XTI0AeUlMyw `MountWatchDriver`（`watch`）：`mount_watch_open` เมื่อเปิดครั้งแรกจะใช้ hook เพื่อ seed snapshot; บอร์ดใช้ `inject_mount_event` รายงานการ hot-plug, driver จะอัปเดต snapshot และปลุกงานที่รออยู่ เมื่อ backlog ของ listener รายใดเกิน 8 รายการ จะยุบเป็น `Overflow` รายการเดียว ผู้เรียกใช้ควรอ่าน `mount_list` ใหม่ handle ระบุ owner อยู่ หากส่งต่อให้ driver อื่นจะคืนค่า `InvalidInput`
+QnkihoLcCBSZbJPoeqFvzg `BareShmHook` (`shm`): `shm_alloc` คืนฐานที่แมปโดยตรงและ handle ทางกายภาพจากพูลหน้าทางกายภาพที่สงวนไว้; driver ตรวจสอบการจัดแนวและความยาว, `BareShmRegion` คืนโควตาผ่าน `shm_free` เมื่อถูกทำลาย ค่าเริ่มต้นการจัดแนว 4 KiB (`BARE_SHM_ALIGN`), `shm_create_aligned` รองรับถึง 16 KiB (`BARE_SHM_ALIGN_MAX`); `shm_from_raw` รับช่วงพื้นที่ที่ถูกโอนมาแล้วผ่าน `shm_adopt` โดยค่าเริ่มต้นคืน `Unsupported`。
+An8co-quEbhJ2S6tasQstw `BareProcHook` (`proc`): `spawn` คืน pid พร้อม pipe handle ของ std streams, `signal` ส่ง `ProcSignal`, `wait_exit` รายงาน `ProcExitStatus`; `proc_wait_status` เปิด query exit status
+qFlhZ2vhc4DU4mpB-PNT7Q `BareConsoleHook` (`tty`): `info` คืน `TtyInfo`, `set_raw` คืนสถานะ raw ก่อนการสลับ; `BareRawGuard` จะคืนสถานะนั้นอย่างแม่นยำเมื่อถูกทำลาย และซ้อนกันได้อย่างปลอดภัย บอร์ดใช้ `inject_tty_event` เพื่อรายงานการกดปุ่ม、ปุ่มยกเลิก หรือการเปลี่ยนขนาดหน้าต่าง, `tty_next_event` ปลุกงานที่รออยู่; ขีดจำกัดต่อเหตุการณ์คือ `BARE_TTY_EVENT_MAX`, ชนิดเหตุการณ์คือ `BareTtyEvent` / `BareTtyEventKind`。
+5OadYHqkZ6DeqFous7JIVw `BareSignalHook` (`signal`): ISR ทำเพียง set atomic bitmap, `take_pending` drain บน loop core; driver latch แต่ละสัญญาณลง watch ที่ request ไว้แล้ว wake task สัญญาณซ้ำจะถูก merge; `inject_signal`/`inject_signal_set` ให้ event loop thread ส่งตรง; watch handle ตรวจสอบ owner เช่นกัน handle จากภายนอกคืน `InvalidInput`
+k95NmZTwnFo0Bv6Krn6MCw # Descriptor ABI
+Q75UGTGwa5x3eouh1hZAPw `BareSubmitItem` เป็น descriptor 12 field แบบ `#[repr(C)]` (รวม explicit pad field `_pad`) `slot_key` เป็นศูนย์หมายถึงทำ control-only ไม่ reclaim completion; module `op` ให้ opcode เสถียร:
+qWFJ4bTk95fEcUcQWNOSYw file op 1 ถึง 16, network op 32 และ 33, watch op 48 และ 49
+Q18g-E86HXp5w4Yug99r0g `flag` รองรับ open options, sync level, access hint หรือ readiness direction; `handle` คือ handle ของไฟล์, socket, watch หรือ proc; `off` กับ `arg0`, `arg1` รองรับ offset และ scalar เพิ่ม; `addr` กับ `len` ระบุ input, `out_addr` กับ `out_len` ระบุ output ความยาวคงที่
+aKLvckDqWrCoE9JFq2yHRQ `BareDoneItem` เป็น record 16 bytes แบบ `#[repr(C)]`: `slot_key` ชี้กลับ slot, `res` คือจำนวน bytes, handle หรือ status ติดลบ, `flag` คือ readiness หรือ exit flag; status ติดลบ map ไป `IoError` รักษาค่า code ดิบไว้
+@README.md/ko/CZgTyNu3Ero6U-fBt0wPfw
+T8uaABJps6tbsAxjBPSSlg # hio_bare
+6p7X5BPw217RK4rAgWrU-Q hio의 bare-metal 및 unikernel 백엔드입니다. 보드 레벨 코드에서 제공하는 `BarePlatHook`으로 OS 시스템 콜을 대체합니다: 단일 증가 클록, `sevl`/`wfe` 단기 대기, `wfi` 장기 수면 및 코어 간 인터럽트, 그리고 두 개의 블록 디바이스와 NIC 완료 링입니다. 볼륨 열거, 마운트 감시, 공유 메모리, 태스크 격리, 콘솔 및 신호와 같은 도메인 기능은 플러가블한 도메인 훅을 통해 연결되며, 모든 디바이스를 동일한 인터페이스에 억지로 포함시킬 필요가 없습니다.
+451dIoGrCjmU9A6OspTF7g 드라이버는 `core`와 `alloc`에만 의존하며 `target_os = "none"`에서 직접 컴파일할 수 있다. 제출은 여전히 루프 스레드가 담당한다: 런타임은 제출 큐에서 디스크립터를 가져와 디바이스를 프로그래밍하고, 디바이스 완료 후에는 훅의 완료 링에 `BareDoneItem`을 채워 넣으며, 훅은 할당도, 블로킹 락도 없는 인터럽트 측 작업만 수행한다. 도메인 훅은 소유 코어에서 동기적으로 실행되어 보드 수준 락을 잠시 보유할 수 있지만, 블로킹하거나 슬립해서는 안 된다.
+_80e2-l1a72VuFQgP6SQvA # 핵심 특징
+8pILrcsyJ4IeJsX60TTg5Q 두 개의 제출 링과 두 개의 완료 링: 블록 디바이스와 네트워크 요청이 각각 큐에 들어가고, 보드 수준 코드는 큐별로 디스크립터를 가져오며, 인터럽트 측은 슬롯 키에 따라 완료를 채워 넣는다.
+xPpU1gga-ZV0MfLhsnomlA 필요 기반 슬롯 테이블 확장: 드라이버 시작 시 슬롯을 예약하지 않고, 최초 작성 시 페이지 단위로 `sq_cap` 한도까지 용량을 늘립니다. 슬롯 주소는 디스크립터 전체 생명주기 동안 안정적으로 유지됩니다.
+7yZhUYd0eOzw4cLZjl3_kw 세대 번호 재사용 방지: 슬롯 해제 시 세대 번호를 증분하고, 태스크 취소 후 지연된 완료는 세대 번호 불일치로 스탈 완료로 집계되어 재사용 슬롯에 오인되지 않습니다.
+Ftx_uu69ziN3CAOdfg63QQ 무손실 웨이크업: 웨이크업 토큰과 완료 카운트를 하나의 `AtomicU64`에 압축해 넣고, 단일 CAS로 알림을 차지하며 세대를 진행한다. 잠들기 전 같은 임계 구역에서 검증하고, 짧은 대기는 `sevl`/`wfe`, 긴 대기는 `wfi`에 코어 간 인터럽트를 더해 사용한다.
+x5cJL6sZ9rgH5l1fj8hhoA 직교 기능: `fs`, `net`, `watch`, `shm`, `proc`, `tty`, `signal`이 각각 독립적이며, 기본값은 모두 비활성이고 `aarch64-unknown-none`과 `x86_64-unknown-none`으로 자유 조합 컴파일이 가능합니다.
+kmvdp1mMg66J1C2aDS1bdw 플러거블 도메인 훅: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook`은 `BareDriver::set_*_hook`을 통해 마운트됩니다. 훅이 없으면 해당 기능은 `Unsupported`를 반환하며, `cap()`도 그에 따라 해당 기능을 비활성화합니다.
+_1OMtd2OGpzA4sTgxz8NLQ 핸들 소유자 검증: 마운트 모니터링 및 시그널 모니터링 핸들은 소유자 식별자를 포함하며, 다른 드라이버에 전달하면 `InvalidInput`을 반환하여 관련 없는 슬롯을 오작동하지 않습니다.
+f_P8VGVKVLkg6V4-BsXPMw 표준 라이브러리 의존성 없음: 드라이버 내부 오류는 수작업으로 `Display`를 구현하여 `hio_trait::IoError`로 변환하고, 디바이스의 원시 상태 코드를 보존합니다. 도메인 훅은 `IoResult`를 직접 반환하며, 공개 인터페이스에서는 내부 오류 enum을 노출하지 않습니다.
+CKU7q6XlSFSJfryah5zwWg # 기능 게이트
+BoIsjPnZZ4HtRgzJJmo-XQ | 기능명   | 함께 켜짐     | 추가 기능                                                                 |
+ix4A-aaH7P8ZMDiAJNSVpg | 기본 없음   | 없음           | `BareDriver`, `BarePlatform`, `BareQueue`, `BareSubmitItem`, `BareDoneItem`, `BarePlatHook`, `BareNullHook`, `BareTopo`, `BareWake`, `slot_leak_cnt` |
+zvdSb-PP-TEhVSO5ZRtJDw | `net`    | `hio_slab`   | `NetDriver`, `BareSock`, `BareUnboundSock`, `BareBufPool`                  |
+4HGYXai6REe0QCulhdGmPQ | `fs`     | `hio_slab`   | `FsDriver`, `BareFile`, `FsBulkDirDriver` 및 `BareBlkVolumeHook`          |
+LFTTfH9LqT7s6KC7kthHDg | `watch`  | `hio_slab`   | `WatchDriver`, `MountWatchDriver`, `BareDirWatch`, `BareMountWatch`, `BareRawHandle` |
+ccnJnqM-TsyyIVKeT1R2Ug | `shm`    | 없음           | `ShmDriver`, `BareShmRegion`, `BareShmHook` 및 정렬 상수                    |
+fom0wJ6zt58NXzY3EHQMOw | `proc`   | 없음           | `ProcSpawnDriver`, `BareProcHook`                                         |
+7InHIxUkhjI7sV19b4uoSg | `tty`    | `hio_slab`   | `TtyDriver`, `BareRawGuard`, `BareTtyEvent`                               |
+Cy4lQAdgRw9NwCdKxuTd9Q | `signal` | `hio_slab`   | `SignalDriver`, `BareSignal`, `BareSignalHook`                            |
+RMiqhiHDpKh90J8Ee0QWuw `hio_slab`은 회수 가능한 슬롯 테이블이 필요한 슬라이스에서만 도입한다. `shm`과 `proc`은 전적으로 도메인 훅이 담당하며, 해당 의존성을 끌어오지 않는다.
+FUjSdWX5QRplGnSFU0CTbw # 파일 구성
+WK1tJ9DiOJpW031VBSc7hw | 파일                     | 내용                                                                 |
+4JajXAMakWw5_y7OVhTp_A | `src/lib.rs`             | 모듈 내보내기 및 공개 인터페이스.                                    |
+eJYi66tdBPcU-7BhRNaaAg | `src/hook.rs`            | `BarePlatHook`, `BareDoneItem` 및 포터러블 `BareNullHook`.          |
+HopQiPyVQgQRSW3DJ_WRrw | `src/driver/`            | `BareDriver`, `BarePlatform`, `BareTopo`, `BareWake`, 디스크립터 큐와 필요 시 증가하는 슬롯 테이블. |
+RlPmTWSyhUsG0RDeY8__BQ | `src/future.rs`          | 완료 대기 운영 태스크: 상태, 고정 길이 결과, 읽기 버퍼 및 쓰기 버퍼.  |
+-h_KeFSEknDu1RwrZmvPVA | `src/error.rs`           | 내부 오류 분류 및 완료 상태 디코딩.                                  |
+cbD3t5A0GEVWvAbqCqjsnw | `src/event_queue.rs`     | 마운트, 디렉터리, 콘솔 공유 이벤트 큐.                               |
+-tRKQnRMg4M4vu1qeOW6kA | `src/op.rs`              | 디스크립터 오퍼코드, 옵션 비트 및 완료 플래그 비트.                  |
+TGzIAVOCci7gn5H8Gl7gIw | `src/fs.rs`              | `FsDriver` 구현 및 `BareFile`.                                      |
+OQRom0s2_vlOPiWFZXxZBA | `src/fs_bulk.rs`         | `FsBulkDirDriver` 구현: 배치 디렉터리 및 볼륨 정보.                  |
+c9J5AC9rXs3xDgTd2hjQFg | `src/net.rs`             | `NetDriver` 구현, `BareSock`, `BareUnboundSock` 및 `BareBufPool`.   |
+Bzai4HvC1TWkzmWFi24LjA | `src/watch.rs`           | `WatchDriver` 구현, `BareDirWatch` 및 디렉터리 이벤트 큐.           |
+bH1FTx-UMtnoOYqQIauV1Q | `src/mount.rs`           | `MountWatchDriver` 구현, `BareMountWatch` 및 핫플러그 이벤트 큐.    |
+TL7baYTbwUM8bIw61mtXBA | `src/shm.rs`             | `ShmDriver` 구현 및 `BareShmRegion`.                                 |
+ylJb0xxX9fw-rLbIpXbcMg | `src/proc.rs`            | `ProcSpawnDriver` 구현 및 종료 상태 조회.                            |
+DSLHvxA5zc_mmf1XmHLtJw | `src/tty.rs`             | `TtyDriver` 구현, `BareRawGuard` 및 콘솔 이벤트 큐.                 |
+vCmJYh0GB97a1ALCigeJ1g | `src/signal.rs`          | `SignalDriver` 구현, `BareSignal` 및 인터럽트 비트맵 전달.          |
+Ltb75d2YHNOMvJhS2ElisA | `tests/bare_sim.rs`      | 결정적 시뮬레이션: 완료 인젝션, 코어 간 인터럽트, 타임아웃 및 취소.  |
+GilwdAQ4Un3e3qrVsEIEkQ | `tests/bare_ext_sim.rs`  | 도메인 훅 시뮬레이션: 볼륨 열거, 마운트, 공유 페이지, 태스크, 콘솔 및 시그널. |
+BXoO_HU2cZBOVow1rNM8zA # 사용 및 인터페이스
+7V9ZGA6eGZXSmm3PwZq0pQ 보드 레벨 코드가 먼저 훅을 구현한 후, 드라이버를 루프 스레드에 전달합니다:
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+LbMPN82I6y3pn51LSxgAIQ use core::hint::spin_loop;
+-pS2wN9dylXiMDYrleRwTw use hio_bare::{BareDoneItem, BareDriver, BarePlatHook, BareSubmitItem};
+boi4m5UksSZEUvMxpMOwoA use hio_trait::{CoreId, DriverCfg, IoDriver};
+huv1n81ExANjLPVh2sBRqQ // 보드 레벨 훅 스캐폴드: 각 메서드가 해당 하드웨어를 읽거나 구동합니다.
+mtevZ0iuKUbaBtMpaqBCOQ struct BoardHook;
+P7zFKGTDMPVkALTJq8qwSA impl BarePlatHook for BoardHook {
+p2LhLkSJZFiYCRmcvgqT3w fn now_ns(&self) -> u64 {
+zqMLBrbHheF5dGpVDGLk4g 0 // 보드 레벨 타이머 읽기
+2Hc50PGhl-LLD49LJzkK6w fn short_wait_sevl_wfe(&self) {
+xAelz9PHcZRNUqDxeuC81w spin_loop() // sevl; wfe
+uwDEKMpf8CQSBQVe9h8bkA fn short_wake_sev(&self) {
+2NYEvDy4lkDirX8zajso9w // sev 트리거
+4a3RWpMOuD8WyStYmqIQwQ fn long_sleep_wfi(&self, _core: CoreId, _until_ns: Option<u64>) {
+PHW1UAjz09q_mKqZTGdN_A spin_loop() // 웨이크업 세대 번호 재검증 후 wfi 또는 hlt
+udYVLa9SvyXiwp2BOIDl7w fn ipi_wake(&self, _core: CoreId) {
+dBiU0oWmH8RY548feJV7RA // 코어 간 인터럽트 트리거
+68VAbMwXC6dPiI2toQrs4w fn reap_blk_done_li(&self, _out_li: &mut [BareDoneItem]) -> usize {
+obLP1_OAejKyJgJHzQYBAw 0 // 대기 블록 완료를 out_li로 이동
+1w0M7jrSs8WPOEd2t4Dzhg fn reap_net_done_li(&self, _out_li: &mut [BareDoneItem]) -> usize {
+p1zrU8RS_RYa0PSRn2Ld5A 0 // 대기 네트워크 완료를 out_li로 이동
+WrPZtpAPm-QTkO0O-M4mvA fn start() -> hio_trait::IoResult<()> {
+fY3v2LrBFHA1o37GRaIItw let (driver, _wake) = BareDriver::new_on(&DriverCfg::new(), BoardHook, CoreId(0))?;
+-4iS4bdyHNC4bBLRRB3OyA let mut item_li = [BareSubmitItem::EMPTY; 32];
+qOTVM6QxlbeKOhvQ2ucNfA // 루프 스레드가 먼저 스테이징 디스크립터를 플러시하고, 그것으로 디바이스를 프로그래밍한 후, 완료 또는 크로스 코어 웨이크업을 기다립니다.
+VYX1nT64nH7l0uqCAHjTaA let _ = driver.flush_submit()?;
+vimgFbUt_lhBXU8WoRKznA let n = driver.drain_blk_submit_li(&mut item_li);
+OjAPYeckwNxnoI530NmjfA if n > 0 {
+HXgi_APTXdVXpM-oXZ73oA // item_li[..n]으로 블록 디바이스를 프로그래밍합니다.
+5322YVSz0kjhA0GtPj2Fiw let _ = driver.submit_wait(Some(core::time::Duration::ZERO))?;
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+Dzkg1AIe1WkbyzIv3jW5dQ `BareDriver::with_shared_hook`은 `Arc<dyn BarePlatHook>`을 수락하며, 보드 레벨 코드가 인터럽트 인젝션에 동일한 훅 핸들을 보존할 수 있고, 루프 스레드는 `Rc<BareDriver>`를 계속 보유합니다.
+Z5Ehb9TGd_WoVbJO8uAQfw # 드라이버
+4WZKZe2AVXbCXutwxUgNDQ `new` / `new_on`: `DriverCfg`로 드라이버와 웨이크업 핸들을 생성하며, 로직 프로세서는 기본값이 0입니다.
+3NTmLYshIYyybty03MoFSg `with_shared_hook`: 공유 훅으로 드라이버를 생성하여 보드 측에서 인터럽트 진입점을 보존하기 용이합니다.
+BVCmjDC1gX7cUm6-YTGZ5w `now_ns`: 보드 레벨 단조 시계를 읽으며, 동시에 `Clock`을 충족합니다.
+x3c6xlCgb5ZR_MzhXbbr6A `flush_submit`: 스테이징 디스크립터를 가용한 제출 큐로 이동; `submit_all`이 거짓이면 매 회 최대 32개만 이동합니다.
+ypqVzyvF8hJARGp1A_ZPeQ `drain_blk_submit_li` / `drain_net_submit_li`: 디바이스 카테고리별 디스크립터를 추출하여, 쓰인 개수를 반환합니다.
+ARR1oPL7uWTHBKXrZ-TpPQ `submit_wait`: 먼저 제출한 후 완료 링 두 개를 드레인; 완료 없으면 타임아웃에 따라 짧은 대기 또는 `wfi`로 전환, 코어 간 인터럽트로 웨이크업되면 0을 반환합니다.
+6yGUT8wO5uGPclsPDcVTCQ `live_slot_cnt` / `stale_cnt` / `orphan_cnt` / `stage_cnt` / `submit_cnt`: 진행 중 슬롯, 오래된 완료, 취소 후 완료에 의해 해제되는 고아, 임시 저장 디스크립터 및 가져올 디스크립터의 카운트.
+RzLzenEdNv9JWVcEZHqUSA `local_wake`: 현재 루프를 가리키는 `BareWake`를 반환합니다.
+jpvTsxXM2PKyaN7RB1IEBA `BareQueue`는 블록 장치와 네트워크 제출 큐를 구분한다. `slot_leak_cnt`는 드라이버 소멸 시 아직 반환되지 않은 슬롯을 보고하며, 보드 수준 테스트에서 누수를 확인하는 데 쓰인다.
+wNsHLKGKyZ5dCXJkGbBiGw # 플랫폼 및 토폴로지
+mTwWJogkLnk3crpTbkbjDQ `BarePlatform<H>`은 `Platform`을 구현합니다: `probe_topo`는 단일 코어 `BareTopo`를 반환하고, `new_driver`은 `H::default()`로 훅을 구성합니다; 런타임 매개변수가 필요한 보드는 `BareDriver::new_on`을 직접 사용합니다.
+0EyQpyBCR0SD_TZe0l30KA `BareTopo::new`(및 `Default`)는 단일 코어 동형 성능 토폴로지를 구성하고, `with_cpu_li`는 보드에 내장된 프로세서 테이블을 받는다. `pin_current`는 현재 코어를 기록하고, `pin_verify`는 기록을 검증한다.
+AGZgKD5sMK4fBDEz58wn0A `BareWake`은 `RemoteWake`를 구현합니다: `wake`는 웨이크업 세대 번호를 증분하고 코어 간 인터럽트를 트리거하며, `wake_from_core`은 소스 코어가 소유 코어일 경우 `sev`로 대체합니다.
+I6kzrIZ-z5Lw2U7qQ0OlXQ # 파일 시스템
+74WsNYsxuR91sp3xM8JAPg `fs`를 활성화하면 `FsDriver`를 구현하며, 핸들 타입은 `BareFile`이고 `Cap::direct_io`가 참입니다.
+m-2dlPVqzlo80ieGKleOXA 열기, 읽기, 쓰기, 동기화, 길이 조정, 사전할당, 접근 제안 및 닫기는 모두 블록 제출 큐를 거치며, 버퍼와 경로는 완료 전까지 태스크가 보유합니다.
+tZsPpE9yjdTwqxTgZ0jhnQ `file_stat`과 `fs_stat`은 디바이스가 반환한 `FileStat`를 슬롯 결과 버퍼에서 복사합니다; 결과 버퍼는 고정 128바이트입니다.
+jezlaHWsE4uvrdb5O10Hcw `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`는 상태만 채워 넣는다.
+YLnQ7UQ21lZAad-ldBJggg `fs_read_dir`은 `Unsupported`를 반환합니다: 디렉터리 레코드에는 가변 길이 파일명이 포함되어 고정 길이 디스크립터 ABI로 표현할 수 없으며, 보드는 자체 레코드 포맷이 필요합니다.
+MHmdBwYtnhyJszh8rL5Nbw # 네트워크
+oHEV7-1liEuRhwh0yPSHJw `net`을 활성화하면 `NetDriver`를 구현합니다.
+cl1UHNHCDCADaiiMSJkExg `sock_open`은 소켓 번호를 분배하고 네트워크 제출 큐에 제어 디스크립터를 제출하며, 옵션 비트는 `op` 모듈 참조; `sock_adopt`은 미바인드 핸들을 루프 소유 `BareSock`으로 변환합니다.
+J5IVOalocWk4slj37L1aDQ `buf_pool_new`은 `BareBufPool`을 반환하여 청크 수와 청크당 바이트 수를 기록합니다; 청크 수 또는 청크당 바이트 수가 0이면 거부합니다. `ManagedBuf`은 `Vec<u8>`입니다.
+voLLykVWalaZQd4kEzobrg `sock_close`은 네트워크 완료 링을 거치며, 완료 후 핸들을 반환합니다.
+EC8_o2rnI3cvD--KSTIh2Q # 모니터링
+yL1oTWnFulM4gtPPxgaTmg `watch`를 활성화하면 `WatchDriver`를 구현합니다.
+-mY2ffsFrF3PTX8Fgmss0A `dir_watch_open`은 경로와 필터 비트를 저장하고, 빈 필터를 거부합니다; 보드가 루프 스레드에서 디렉터리 변경을 가져온 후 `inject_dir_event`를 호출하면, 드라이버가 이벤트를 래치하고 해당 태스크를 웨이크업합니다.
+AHlGxkxUr38CaIErn-dcpQ 모니터링 핸들 소멸 시 자체 이벤트와 웨이터를 제거하며, 명시적 `dir_watch_close` 없이도 잔존하지 않습니다.
+zSkIjEck9mbu6bg5rkbSAQ `dir_watch_next`은 해당 모니터링의 모든 이벤트를 한 번에 가져옵니다; 태스크 취소 시 웨이터만 제거하고 이벤트는 잔존하지 않습니다.
+cVR9JWcM0Ia9DVNmAHYgPQ `dir_watch_close`은 멱등하며, 닫힌 후의 이벤트는 폐기되고 후속 대기는 `Closed`를 반환합니다.
+v1-8oYSOZ3TIOj7nTndieA `proc_wait_exit`와 `raw_fd_wait`는 네트워크 완료 링을 사용하며, 각각 종료 상태와 준비 플래그를 디코딩한다. 원시 디스크립터 감시 핸들은 `BareRawHandle`이다. `proc`를 함께 활성화하고 훅을 걸었다면, `proc_wait_exit`는 먼저 `BareProcHook::wait_exit`에 묻고, 훅이 `Unsupported`를 반환하면 완료 링으로 폴백한다.
+bw9Zxj3DWiNdqDBWfUi0tw # 도메인 훅
+I-5IWLosfLvHsYyrVJgKyw 도메인 훅은 모두 `&'static dyn` 형태로 드라이버 내부에 보관되고, `set_*_hook`으로 장착한다. 장착되지 않은 훅이 있으면 해당 호출은 `Unsupported`를 반환하며, `IoDriver::cap()`은 해당 비트를 지운다. `CAP` 상수는 여전히 컴파일 타임 기능을 반영한다. `BareNullHook`은 플랫폼 훅의 완전한 빈 구현으로, 테스트와 아직 하드웨어에 연결되지 않은 보드 수준 부팅에 사용된다.
+BqEjxGEGDFIhHgCQYaSgsA `BareBlkVolumeHook`(`fs`/`watch`): `read_dir_bulk`와 `volume_info`가 `FsBulkDirDriver`를 지원합니다; `mount_list`는 마운트 모니터링에 초기 스냅샷을 제공합니다. 디렉터리 레코드는 보드 레벨 읽기 전용 볼륨 레이어에서 직접 생성되며, 블록 디스크립터를 거치지 않습니다.
+tHoJhNWSQr8XTI0AeUlMyw `MountWatchDriver`(`watch`): `mount_watch_open` 최초 개방 시 훅으로 스냅샷 시딩; 보드가 `inject_mount_event`로 핫플러그를 보고하면, 드라이버가 스냅샷을 갱신하고 대기 태스크를 웨이크업합니다. 단일 모니터링 적체가 8건을 초과하면 하나의 `Overflow`로 폴드되며, 호출자는 `mount_list`를 재읽어야 합니다. 핸들은 소유자 식별자를 포함하며, 다른 드라이버에 전달하면 `InvalidInput`을 반환합니다.
+QnkihoLcCBSZbJPoeqFvzg `BareShmHook`(`shm`): `shm_alloc`은 예약된 물리 페이지 풀에서 직접 매핑 기저 주소와 물리 핸들을 반환한다. 드라이버는 정렬과 길이를 검증하고, `BareShmRegion`은 소멸 시 `shm_free`를 통해 할당량을 반환한다. 기본 정렬은 4 KiB(`BARE_SHM_ALIGN`)이고, `shm_create_aligned`는 16 KiB(`BARE_SHM_ALIGN_MAX`)까지 지원한다. `shm_from_raw`는 `shm_adopt`를 통해 이미 이전된 영역을 인수하며, 기본적으로 `Unsupported`를 반환한다.
+An8co-quEbhJ2S6tasQstw `BareProcHook`(`proc`): `spawn`은 pid와 표준 스트림 파이프 핸들을 반환하고, `signal`은 `ProcSignal`을 전달하며, `wait_exit`은 `ProcExitStatus`를 보고합니다; `proc_wait_status`은 종료 상태 조회를 노출합니다.
+qFlhZ2vhc4DU4mpB-PNT7Q `BareConsoleHook`(`tty`): `info`는 `TtyInfo`를 반환하고, `set_raw`는 전환 전의 원시 상태를 반환한다. `BareRawGuard`는 소멸 시 해당 상태를 정확히 복원하며, 안전하게 중첩할 수 있다. 보드는 `inject_tty_event`로 키 입력, 중단 키 또는 창 크기 변경을 보고하고, `tty_next_event`는 대기 중인 태스크를 깨운다. 단일 이벤트 상한은 `BARE_TTY_EVENT_MAX`이며, 이벤트 타입은 `BareTtyEvent` / `BareTtyEventKind`이다.
+5OadYHqkZ6DeqFous7JIVw `BareSignalHook`(`signal`): 인터럽트 핸들러는 원자 비트맵 플래그만 설정하고, `take_pending`이 루프 코어에서 드레인합니다; 드라이버는 각 시그널을 요청한 모니터링에 래치하고 태스크를 웨이크업하며, 중복 시그널은 병합됩니다. `inject_signal`/`inject_signal_set`은 루프 스레드가 직접 전달하도록 제공합니다. 모니터링 핸들은 마찬가지로 소유자를 검증하며, 외부 핸들은 `InvalidInput`을 반환합니다.
+k95NmZTwnFo0Bv6Krn6MCw # 디스크립터 ABI
+Q75UGTGwa5x3eouh1hZAPw `BareSubmitItem`은 `#[repr(C)]`의 12개 필드 디스크립터(명시적 `_pad` 패딩 필드 포함)이며, `slot_key`가 0이면 제어만 수행하고 완료 회수를 하지 않습니다. `op` 모듈이 안정 오퍼코드를 정의합니다:
+qWFJ4bTk95fEcUcQWNOSYw 파일 오퍼레이션 1~16, 네트워크 오퍼레이션 32 및 33, 모니터링 오퍼레이션 48 및 49.
+Q18g-E86HXp5w4Yug99r0g `flag`는 열기 옵션, 동기화 레벨, 접근 제안 또는 레디 방향을 담고; `handle`은 파일, 소켓, 모니터링 또는 프로세스 핸들이며; `off`와 `arg0`, `arg1`은 오프셋 및 부가 스칼라를, `addr`과 `len`은 입력을, `out_addr`과 `out_len`은 고정 길이 출력을 서술합니다.
+aKLvckDqWrCoE9JFq2yHRQ `BareDoneItem`은 `#[repr(C)]`의 16바이트 레코드입니다: `slot_key`가 슬롯을 가리키고, `res`는 바이트 수, 핸들 또는 음수 상태이며, `flag`는 레디 또는 종료 플래그입니다. 음수 상태는 `IoError`로 매핑되고, 원시 코드는 보존됩니다.
+@README.md/tt/CZgTyNu3Ero6U-fBt0wPfw
+T8uaABJps6tbsAxjBPSSlg # hio_bare
+6p7X5BPw217RK4rAgWrU-Q hio-ның bare metal һәм unikernel арты. Ул плата дәрәҗәсендәге код биргән `BarePlatHook` аша операция системасы чакыруларын алмаштыра: монотон сәгать, `sevl`/`wfe` кыска көтү, `wfi` озын уйку, ядролар арасындагы бөгелүләр, шулай ук блок җайланмалары һәм челтәр карталары өчен ике тәмамлану түгәрәге. Томнарны санарга, асылуга карау, уртак хәтер, вазифалар изоляциясе, консоль һәм сигналлар кебек өлкә функцияләре алыштырылырга мөмкин булган өлкә хукълары аша тоташтырыла — барлык җайланмаларны бер үк интерфейска сыйдыру зарур түгел.
+451dIoGrCjmU9A6OspTF7g Җәбәткәч бары тик `core` һәм `alloc`-ка гына таяна, `target_os = "none"` шартында турыдан-туры компиляцияләнә. Тапшыру әле дә цикл агымы тарафыннан идарә ителә: чыгу вакытында тапшыру тәртибеннән тасвирламачылар алына һәм җайланма программалан, җайланма тәмамлангач крюкнең тәмамлану түбәсенә `BareDoneItem` языла, крюк бары тик бүленмәүчән, бөкләнмәгән кыстыргычсыз интерупт ягындагы операцияләрне гына башкара. Өлкә крюклары ия чылбырында синхрон рәвештә үтәлә, тәбәлә дәрәҗәсендәге кыстыргычны кыска вакыт тотарга мөмкин, ләкин блоклану яки уйкышка керү рөхсәт ителмәгән.
+_80e2-l1a72VuFQgP6SQvA # Төп үзенчәлекләр
+8pILrcsyJ4IeJsX60TTg5Q Ике тапшыру түбәләре һәм ике тәмамлану түбәләре: блок җайланма һәм сеть соравлары аерым тәртипләргә куйла, тәбәлә дәрәҗәсендәге код тәртип буенча тасвирламачыларны ала, интерупт ягы урын ачкычы буенча тәмамланып яза.
+xPpU1gga-ZV0MfLhsnomlA Таләп буенча арту урын өстә: җәбәткәч эшкә күчерелгәндә урыннар алдан бүленми, кыйммәт беренче язу белән битләр буенча `sq_cap` чигенә кадәр арта, урын адресы бөтен тасвирламачы яшәү циклында тотрыклы кала.
+7yZhUYd0eOzw4cLZjl3_kw Код кабатланышыннан саклау: урын бәрелгәндә код арттырыла, эш бөтелгәннән соң соң килгән тәмамлану код туры килмәү сәбәпле искәрмә тәмамлану буларак исәпләнә, кабатланып кулланылган урынга төшмәй.
+Ftx_uu69ziN3CAOdfg63QQ Югалтусыз уяту: уяту кодын һәм тәмамлау санагын бер `AtomicU64` эченә кысып, бер тапкыр CAS белән белдерүне үз өстенә алып, буынны алга җибәрү; йоклар алдыннан шул ук критик өлкәдә тикшерү, кыска көтү өчен `sevl`/`wfe`, озын көтү өчен `wfi` һәм төш-ара өзек.
+x5cJL6sZ9rgH5l1fj8hhoA Перпендикуляр үзенчәлекләр: `fs`, `net`, `watch`, `shm`, `proc`, `tty`, `signal` — һәрберсе бәйсез; иртә белән барысы да ябык, аларны теләгән комбинациядә `aarch64-unknown-none` һәм `x86_64-unknown-none` өчен компиляцияләргә мөмкин.
+kmvdp1mMg66J1C2aDS1bdw Плагинлаштырыла торган домен хуклары: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` `BareDriver::set_*_hook` аша тоташтырыла; хук җитмәгәндә туры килүче мөмкинлек `Unsupported` кайтара, `cap()` да шул мөмкинлекне яба.
+_1OMtd2OGpzA4sTgxz8NLQ Сакулык иялек тикшерү: тоташтыру тыңлаучысы һәм сигнал тыңлаучысы сакулыклары ия билгесен ташыйлар, башка җәбәткәчкә бирелгәндә `InvalidInput` кайтарыла, бәйле булмаган урыннары хаталы рәвештә үзгәртелмәсләр.
+f_P8VGVKVLkg6V4-BsXPMw Стандарт китапханәдән бәйсез: җайтыргычның эчке хаталары кулдан язылган `Display`-ны гамәлләп `hio_trait::IoError`-га әйләндерелә, җайлыаның башлангыч халәт коды саклана; өлкә хукълары турыдан-туры `IoResult` кайтара, ачык интерфейс эчке хата enum-ын ачмый.
+CKU7q6XlSFSJfryah5zwWg # Үзлекләрне капкалау
+BoIsjPnZZ4HtRgzJJmo-XQ | Үзлек исеме   | Бергә ачыла     | Өстәмә мөмкинлек                                                                 |
+ix4A-aaH7P8ZMDiAJNSVpg | Килешү буенча буш   | юк           | `BareDriver`, `BarePlatform`, `BareQueue`, `BareSubmitItem`, `BareDoneItem`, `BarePlatHook`, `BareNullHook`, `BareTopo`, `BareWake`, `slot_leak_cnt` |
+zvdSb-PP-TEhVSO5ZRtJDw | `net`    | `hio_slab`   | `NetDriver`, `BareSock`, `BareUnboundSock`, `BareBufPool`                  |
+4HGYXai6REe0QCulhdGmPQ | `fs`     | `hio_slab`   | `FsDriver`, `BareFile`, `FsBulkDirDriver` һәм `BareBlkVolumeHook`          |
+LFTTfH9LqT7s6KC7kthHDg | `watch`  | `hio_slab`   | `WatchDriver`, `MountWatchDriver`, `BareDirWatch`, `BareMountWatch`, `BareRawHandle` |
+ccnJnqM-TsyyIVKeT1R2Ug | `shm`    | юк           | `ShmDriver`, `BareShmRegion`, `BareShmHook` һәм тигезләү константалары                    |
+fom0wJ6zt58NXzY3EHQMOw | `proc`   | юк           | `ProcSpawnDriver`, `BareProcHook`                                         |
+7InHIxUkhjI7sV19b4uoSg | `tty`    | `hio_slab`   | `TtyDriver`, `BareRawGuard`, `BareTtyEvent`                               |
+Cy4lQAdgRw9NwCdKxuTd9Q | `signal` | `hio_slab`   | `SignalDriver`, `BareSignal`, `BareSignalHook`                            |
+RMiqhiHDpKh90J8Ee0QWuw `hio_slab` кайтарып алына торган слот таблицасы кирәк булган кисемнәрдә генә кертелә; `shm` һәм `proc` тулысынча өлкә элгечләре тарафыннан башкарыла, бу бәйлелекне тартмый.
+FUjSdWX5QRplGnSFU0CTbw # Файллар урнашуы
+WK1tJ9DiOJpW031VBSc7hw | Файл                     | Эчтәлек                                                            |
+4JajXAMakWw5_y7OVhTp_A | `src/lib.rs`             | Модуль экспортлары һәм ачык интерфейс.                              |
+eJYi66tdBPcU-7BhRNaaAg | `src/hook.rs`            | `BarePlatHook`, `BareDoneItem` һәм портатив `BareNullHook`.        |
+HopQiPyVQgQRSW3DJ_WRrw | `src/driver/`            | `BareDriver`, `BarePlatform`, `BareTopo`, `BareWake`, дескриптор чираты һәм ихтыяҗ буенча үсә торган слот таблицасы. |
+RlPmTWSyhUsG0RDeY8__BQ | `src/future.rs`          | Тәмамлануны көтүче эш операциясе: халәт, билгеле озынлыктагы нәтиҗә, уку буферы һәм язу буферы. |
+-h_KeFSEknDu1RwrZmvPVA | `src/error.rs`           | Эчке хата төркемнәре һәм тәмамлану халәтен декодлау.              |
+cbD3t5A0GEVWvAbqCqjsnw | `src/event_queue.rs`     | Тоташтыру, каталог һәм консоль өчен уртак вакыйка тәртибе.         |
+-tRKQnRMg4M4vu1qeOW6kA | `src/op.rs`              | Дескриптор опкоды, вариант битлары һәм тулыландыру флаг битлары.                                   |
+TGzIAVOCci7gn5H8Gl7gIw | `src/fs.rs`              | `FsDriver` гамәлгә ашыруы һәм `BareFile`.                         |
+OQRom0s2_vlOPiWFZXxZBA | `src/fs_bulk.rs`         | `FsBulkDirDriver` гамәлгә ашыруы: тамға каталоглар һәм томара мәгълүматлары. |
+c9J5AC9rXs3xDgTd2hjQFg | `src/net.rs`             | `NetDriver` гамәлгә ашыруы, `BareSock`, `BareUnboundSock` һәм `BareBufPool`. |
+Bzai4HvC1TWkzmWFi24LjA | `src/watch.rs`           | `WatchDriver` гамәлгә ашыруы, `BareDirWatch` һәм каталог вакыйка тәртибе. |
+bH1FTx-UMtnoOYqQIauV1Q | `src/mount.rs`           | `MountWatchDriver` гамәлгә ашыруы, `BareMountWatch` һәм җылы туташтыру/суык аеру вакыйка тәртибе. |
+TL7baYTbwUM8bIw61mtXBA | `src/shm.rs`             | `ShmDriver` гамәлгә ашыруы һәм `BareShmRegion`.                    |
+ylJb0xxX9fw-rLbIpXbcMg | `src/proc.rs`            | `ProcSpawnDriver` гамәлгә ашыруы һәм чыгу халәтен сораву.          |
+DSLHvxA5zc_mmf1XmHLtJw | `src/tty.rs`             | `TtyDriver` гамәлгә ашыруы, `BareRawGuard` һәм консоль вакыйка тәртибе. |
+vCmJYh0GB97a1ALCigeJ1g | `src/signal.rs`          | `SignalDriver` гамәлгә ашыруы, `BareSignal` һәм интерупт бит картасы тапшыруы. |
+Ltb75d2YHNOMvJhS2ElisA | `tests/bare_sim.rs`      | Дөреслекле модельләштерү: тәмамлану кертү, чылбырлар арасындагы интерупт, вакыт чиге һәм бәтү. |
+GilwdAQ4Un3e3qrVsEIEkQ | `tests/bare_ext_sim.rs`  | Өлкә крюклары модельләштерүе: томара исәбе, тоташтыру, уртак битләр, эшләр, консоль һәм сигналлар. |
+BXoO_HU2cZBOVow1rNM8zA # Куллану һәм интерфейс
+7V9ZGA6eGZXSmm3PwZq0pQ Тәбәлә дәрәҗәсендәге код алды белән крюкне гамәлгә ашый, аннан соң җәбәткәчне цикл агымына бирә:
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+LbMPN82I6y3pn51LSxgAIQ use core::hint::spin_loop;
+-pS2wN9dylXiMDYrleRwTw use hio_bare::{BareDoneItem, BareDriver, BarePlatHook, BareSubmitItem};
+boi4m5UksSZEUvMxpMOwoA use hio_trait::{CoreId, DriverCfg, IoDriver};
+huv1n81ExANjLPVh2sBRqQ // Тәбәлә дәрәҗәсендәге крюк корыты: һәр метод тиешле җылым җайланмасын укый яки хәрәкәтләндерә.
+mtevZ0iuKUbaBtMpaqBCOQ struct BoardHook;
+P7zFKGTDMPVkALTJq8qwSA impl BarePlatHook for BoardHook {
+p2LhLkSJZFiYCRmcvgqT3w fn now_ns(&self) -> u64 {
+zqMLBrbHheF5dGpVDGLk4g 0 // Тәбәлә дәрәҗәсендәге таймерны укыру
+2Hc50PGhl-LLD49LJzkK6w fn short_wait_sevl_wfe(&self) {
+xAelz9PHcZRNUqDxeuC81w spin_loop() // sevl; wfe
+uwDEKMpf8CQSBQVe9h8bkA fn short_wake_sev(&self) {
+2NYEvDy4lkDirX8zajso9w // sev чакыру
+4a3RWpMOuD8WyStYmqIQwQ fn long_sleep_wfi(&self, _core: CoreId, _until_ns: Option<u64>) {
+PHW1UAjz09q_mKqZTGdN_A spin_loop() // Уяту коды яңадан тикшерелә, аннан соң wfi яки hlt
+udYVLa9SvyXiwp2BOIDl7w fn ipi_wake(&self, _core: CoreId) {
+dBiU0oWmH8RY548feJV7RA // Чылбырлар арасындагы интерупт чакыру
+68VAbMwXC6dPiI2toQrs4w fn reap_blk_done_li(&self, _out_li: &mut [BareDoneItem]) -> usize {
+obLP1_OAejKyJgJHzQYBAw 0 // Көтелгән блок тәмамлануларын out_li'га күчерү
+1w0M7jrSs8WPOEd2t4Dzhg fn reap_net_done_li(&self, _out_li: &mut [BareDoneItem]) -> usize {
+p1zrU8RS_RYa0PSRn2Ld5A 0 // Көтелгән сеть тәмамлануларын out_li'га күчерү
+WrPZtpAPm-QTkO0O-M4mvA fn start() -> hio_trait::IoResult<()> {
+fY3v2LrBFHA1o37GRaIItw let (driver, _wake) = BareDriver::new_on(&DriverCfg::new(), BoardHook, CoreId(0))?;
+-4iS4bdyHNC4bBLRRB3OyA let mut item_li = [BareSubmitItem::EMPTY; 32];
+qOTVM6QxlbeKOhvQ2ucNfA // Цикл агымы алдан ук уакый тасвирламачыларны чыгара, алар белән җайланманы программала, аннан соң тәмамлану яки чылбыр аша уятуны көтә.
+VYX1nT64nH7l0uqCAHjTaA let _ = driver.flush_submit()?;
+vimgFbUt_lhBXU8WoRKznA let n = driver.drain_blk_submit_li(&mut item_li);
+OjAPYeckwNxnoI530NmjfA if n > 0 {
+HXgi_APTXdVXpM-oXZ73oA // item_li[..n] белән блок җайланмасын программала.
+5322YVSz0kjhA0GtPj2Fiw let _ = driver.submit_wait(Some(core::time::Duration::ZERO))?;
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+Dzkg1AIe1WkbyzIv3jW5dQ `BareDriver::with_shared_hook` `Arc<dyn BarePlatHook>` кабул итә, тәбәлә дәрәҗәсендәге код бер үк крюкнең сакулыгын интерупт кертү өчен сакларга мөмкин, ә цикл агымы дәвам итә `Rc<BareDriver>` тотып.
+Z5Ehb9TGd_WoVbJO8uAQfw # Җәбәткәч
+4WZKZe2AVXbCXutwxUgNDQ `new` / `new_on`: `DriverCfg` буенча җәбәткәч һәм уяту сакулыгы оештырыла, логик процессор иртә белән нуль.
+3NTmLYshIYyybty03MoFSg `with_shared_hook`: уртак крюк аша җәбәткәч оештырыла, тәбәлә ягы интерупт керүен саклавы өчен җайлы.
+BVCmjDC1gX7cUm6-YTGZ5w `now_ns`: тәбәлә дәрәҗәсендәге моноoton сәгатьне укый, шул ук вакытта `Clock` шартын үти.
+x3c6xlCgb5ZR_MzhXbbr6A `flush_submit`: уакый тасвирламачыларны алырга мөмкин тапшыру тәртибенә күчерә; `submit_all` ялган булганда һәр тапшыруда күбрәк 32 элемент күчерелә.
+ypqVzyvF8hJARGp1A_ZPeQ `drain_blk_submit_li` / `drain_net_submit_li`: җайланма төре буенча тасвирламачыларны ала, язылган элементлар санын кайтара.
+ARR1oPL7uWTHBKXrZ-TpPQ `submit_wait`: алдан тапшыра, аннан ике тәмамлану түбәләрен боза; тәмамлану юк булганда вакыт чиге буенча кыска көтүгә яки `wfi`-га керә, чылбырлар арасындагы интерупт белән уятылса нуль кайтара.
+6yGUT8wO5uGPclsPDcVTCQ `live_slot_cnt` / `stale_cnt` / `orphan_cnt` / `stage_cnt` / `submit_cnt`: юлдагы слотлар, искергән тәмамлаулар, баш тартканнан соң тәмамлау белән азат ителгән ятимнәр, вакытлыча сакланган дескрипторлар һәм алынырга тиеш дескрипторлар саны.
+RzLzenEdNv9JWVcEZHqUSA `local_wake`: шундагы циклга күрсәтүче `BareWake` кайтара.
+jpvTsxXM2PKyaN7RB1IEBA `BareQueue` блок җайланмасы һәм челтәр тапшыру чиратларын аера; `slot_leak_cnt` драйвер юк ителгәндә әле кайтарылмаган слотлар турында хәбәр итә, плата дәрәҗәсендәге тестларга агып китүне тикшерү өчен.
+wNsHLKGKyZ5dCXJkGbBiGw # Платформа һәм топология
+mTwWJogkLnk3crpTbkbjDQ `BarePlatform<H>` `Platform` гамәлгә ашый: `probe_topo` бер чылбырлы `BareTopo` кайтара, `new_driver` `H::default()` аша крюк төзи; чыгу вакыты параметрлары кирәк булган тәбәләр турыдан-туры `BareDriver::new_on` куллана.
+0EyQpyBCR0SD_TZe0l30KA `BareTopo::new` (һәм `Default`) бер төшле, гомоген җитештерүчәнлек топологиясен төзи, `with_cpu_li` платаның үз процессор таблицасын кабул итә; `pin_current` агымдагы төшне яза, `pin_verify` язуны тикшерә.
+AGZgKD5sMK4fBDEz58wn0A `BareWake` `RemoteWake` гамәлгә ашый: `wake` уяту коды арттыра һәм чылбырлар арасындагы интерупт чакыра, `wake_from_core` чыгу чылбыры ия чылбыры булганда `sev` кулланырга күчә.
+I6kzrIZ-z5Lw2U7qQ0OlXQ # Файл системасы
+74WsNYsxuR91sp3xM8JAPg `fs` кузгатылганнан соң `FsDriver` гамәлгә ашый, сакулык тибы `BareFile`, `Cap::direct_io` чын.
+m-2dlPVqzlo80ieGKleOXA Ачылу, уку, язу, синхронлашу, озынлык тәэсир итү, алдан бүлү, чалу тәкъдиме һәм ябу — барысы да блок тапшыру тәртибе аша үтә, буферлар һәм юллар тәмамлануга кадәр эш тарафыннан тотыла.
+tZsPpE9yjdTwqxTgZ0jhnQ `file_stat` һәм `fs_stat` җайланма язан `FileStat`-ны урын нәтиҗә буферыннан күчерә; нәтиҗә буферы бәйләнгән 128 байт.
+jezlaHWsE4uvrdb5O10Hcw `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename` һәм `fs_sync_dir` бары тик халәтне генә яза.
+YLnQ7UQ21lZAad-ldBJggg `fs_read_dir` `Unsupported` кайтара: каталог теркәүләре үзгәрүчән озынлыктагы файл исемнәрен алып бара, билгеле озынлыктагы тасвирламачы ABI аңлатырга мөмкин түгел, тәбәлә үз теркәү форматларын кулланырга тиеш.
+MHmdBwYtnhyJszh8rL5Nbw # Сеть
+oHEV7-1liEuRhwh0yPSHJw `net` кузгатылганнан соң `NetDriver` гамәлгә ашый.
+cl1UHNHCDCADaiiMSJkExg `sock_open` җөп сокет номерын бүлә һәм челтәр тапшыру тәртибенә контроль дескрипторын җибәрә, вариант битлары `op` модулендә; `sock_adopt` бәйләнмәгән куелны цикл эчендә тотылучы `BareSock` килешендә әйләндерә.
+J5IVOalocWk4slj37L1aDQ `buf_pool_new` `BareBufPool` кайтара, бүленмә саны һәм һәр бүленмәдәге байтлар санын теркә; бүленмә саны яки һәр бүленмәдәге байтлар саны нуль булганда кире ташлана. `ManagedBuf` — `Vec<u8>`.
+voLLykVWalaZQd4kEzobrg `sock_close` сеть тәмамлану түбәләре аша үтә, тәмамлангач сакулык кайтарыла.
+EC8_o2rnI3cvD--KSTIh2Q # Тыңлаучы
+yL1oTWnFulM4gtPPxgaTmg `watch` кузгатылганнан соң `WatchDriver` гамәлгә ашый.
+-mY2ffsFrF3PTX8Fgmss0A `dir_watch_open` юл һәм сүзүчә битләрен саклый, буш сүзүчә кире ташлана; тәбәлә цикл агымында каталог үзгәрешен алгач `inject_dir_event` чакыра, җәбәткәч вакыйканы тотып тора һәм тиешле эшне уята.
+AHlGxkxUr38CaIErn-dcpQ Тыңлаучы сакулыгы таркатылганда үз вакыйкаларын һәм көтүчеләрен бетерә, ачык рәвештә `dir_watch_close` чакырылмаганда да калдык калмый.
+zSkIjEck9mbu6bg5rkbSAQ `dir_watch_next` бер тапкырда шундагы тыңлаучының барлык вакыйкаларын ала; эш бөтелгәндә бары тик көтүчеләр бетерелә, вакыйкалар калмый.
+cVR9JWcM0Ia9DVNmAHYgPQ `dir_watch_close` иделеңлеккә ия, ябылгандан соңгы вакыйкалар ташлана, аннарыгы көтү `Closed` кайтара.
+v1-8oYSOZ3TIOj7nTndieA `proc_wait_exit` һәм `raw_fd_wait` челтәр тәмамлау боҗрасы аша уза, аерым-аерым чыгу хәлен һәм әзерлек билгесен декодлый; чимал дескриптор тыңлау тоткычы — `BareRawHandle`. Әгәр бер үк вакытта `proc` кушылса һәм элгеч эленсә, `proc_wait_exit` башта `BareProcHook::wait_exit` сора, элгеч `Unsupported` кайтарса, тәмамлау боҗрасына чигенә.
+bw9Zxj3DWiNdqDBWfUi0tw # Өлкә крюклары
+I-5IWLosfLvHsYyrVJgKyw Өлкә элгечләре барысы да `&'static dyn` рәвешендә драйвер эчендә саклана, `set_*_hook` белән эленә. Эленмәгән элгечләр тиешле чакыруларны `Unsupported` кайтарырга мәҗбүр итә, `IoDriver::cap()` тиешле битне чистарта; `CAP` константасы әле дә компиляция вакытындагы үзлекләрне чагылдыра. `BareNullHook` — платформа элгечләренең тулысынча буш реализациясе, тестлар һәм әле аппарат белән тоташтырылмаган плата дәрәҗәсендәге эшләтеп җибәрүләр өчен.
+BqEjxGEGDFIhHgCQYaSgsA `BareBlkVolumeHook` (`fs`/`watch`): `read_dir_bulk` һәм `volume_info` `FsBulkDirDriver`-ны таянып тора; `mount_list` тоташтыру тыңлаучысы өчен башлангыч кичәк бирә. Каталог теркәүләрен тәбәлә дәрәҗәсендәге укырга гына мөмкин томара катламы турыдан-туры чыгара, блок тасвирламачысы аша үтмәсләр.
+tHoJhNWSQr8XTI0AeUlMyw `MountWatchDriver` (`watch`): `mount_watch_open` беренче ачылу вакытында крюк аша кичәк урната; тәбәлә `inject_mount_event` белән җылы туташтыру/суык аеруны хәбәр итә, җәбәткәч кичәкне яңартып көтүче эшне уята. Бер тыңлаучыда 8 нән артык йомшарак калса, бер `Overflow`-ка кысыла, чакыручы `mount_list`-ны яңадан укырга тиеш. Сакулык ия билгесен ташый, башка җәбәткәчкә бирелгәндә `InvalidInput` кайтара.
+QnkihoLcCBSZbJPoeqFvzg `BareShmHook` (`shm`): `shm_alloc` сакланган физик битләр пулыннан турыдан-туры картага төшерелгән нигез адресын һәм физик тоткычны кайтара; драйвер тигезләүне һәм озынлыкны тикшерә, `BareShmRegion` юк ителгәндә `shm_free` аша квотаны кайтара. Килешү буенча тигезләү — 4 KiB (`BARE_SHM_ALIGN`), `shm_create_aligned` 16 KiB күләменә кадәр (`BARE_SHM_ALIGN_MAX`) тәэмин итә; `shm_from_raw` `shm_adopt` аша күчерелгән өлкәне үз өстенә ала, килешү буенча `Unsupported` кайтара.
+An8co-quEbhJ2S6tasQstw `BareProcHook` (`proc`): `spawn` pid һәм стандарт агымланткы сагулыкларын кайтара, `signal` `ProcSignal` җибәрә, `wait_exit` `ProcExitStatus` хәбәр итә; `proc_wait_status` чыгу халәтен соравуны ачыклый.
+qFlhZ2vhc4DU4mpB-PNT7Q `BareConsoleHook` (`tty`): `info` `TtyInfo` кайтара, `set_raw` күчү алдындагы чимал хәлен кайтара; `BareRawGuard` юк ителгәндә бу хәлне төгәл торгыза, куркынычсыз рәвештә кертелергә мөмкин. Плата `inject_tty_event` белән төймә басуны, туктату төймәсен яки тәрәзә үлчәменең үзгәрүен хәбәр итә, `tty_next_event` көтүче бурычларны уята; бер вакыйганың чикләве — `BARE_TTY_EVENT_MAX`, вакыйга төрләре — `BareTtyEvent` / `BareTtyEventKind`.
+5OadYHqkZ6DeqFous7JIVw `BareSignalHook` (`signal`): интерупт эшкәртүчесе бары тик атом бит картасын билгели, `take_pending` цикл чылбырында бөтенен ала; җәбәткәч һәр сигналны аңлардан сораван тыңлаучыга куйдыра һәм эшне уята, кабатланган сигналлар берләштерелә. `inject_signal`/`inject_signal_set` цикл агымы турыдан-туры җибәрү өчен. Тыңлаучы сагулыклары да иялекне тикшерә, тышкы сагулык `InvalidInput` кайтара.
+k95NmZTwnFo0Bv6Krn6MCw # Тасвирламачы ABI
+Q75UGTGwa5x3eouh1hZAPw `BareSubmitItem` — `#[repr(C)]` 12 калдыклы тасвирламачы (`_pad` ачык тулыландыру калдыгы белән), `slot_key` нуль булганда бары тик идарә генә, тәмамлану җыелмый. `op` модуле тотрыклы операция кодларын бирә:
+qWFJ4bTk95fEcUcQWNOSYw Файл операцияләре 1 дән 16 га, сеть операцияләре 32 һәм 33, тыңлаучы операцияләре 48 һәм 49.
+Q18g-E86HXp5w4Yug99r0g `flag` ачылу ọptionнары, синхронлашу дәрәҗәсе, чалу тәкъдиме яки әзерлек юнәлешен ташый; `handle` — файл, сокет, тыңлаучы яки процесс сагулык; `off` һәм `arg0`, `arg1` офсәт һәм өстәмә скалярларны ташый; `addr` һәм `len` кертүне аңлата, `out_addr` һәм `out_len` билгеле озынлыктагы чыгуны аңлата.
+aKLvckDqWrCoE9JFq2yHRQ `BareDoneItem` — `#[repr(C)]` 16 байтлы теркәү: `slot_key` урынга күрсәтә, `res` байтлар саны, сагулык яки тискәре халәт, `flag` әзерлек яки чыгу флага. Тискәре халәт `IoError`-га кәтгәнә, башлангыч код саклана.
+@README.md/tl/CZgTyNu3Ero6U-fBt0wPfw
+T8uaABJps6tbsAxjBPSSlg # hio_bare
+6p7X5BPw217RK4rAgWrU-Q Ang mga backend na bare-metal at unikernel ng hio. Gumagamit ito ng isang `BarePlatHook` na ibinibigay ng board-level code sa halip na mga system call ng operating system: monotonic na orasan, maikling paghihintay gamit ang `sevl`/`wfe`, mahabang pagtulog gamit ang `wfi`, mga interrupt sa pagitan ng mga core, at dalawang completion ring para sa mga block device at network card. Ang mga kakayahang pang-domain gaya ng volume enumeration, mount monitoring, shared memory, task isolation, console, at signal ay isinasama sa pamamagitan ng mga pluggable na domain hook, nang hindi isinisiksik ang lahat ng device sa iisang interface.
+451dIoGrCjmU9A6OspTF7g Ang driver ay nagdedepende lamang sa `core` at `alloc`, at direktang maaaring kumompila sa `target_os = "none"`. Ang submission ay nananatiling hawak ng loop thread: hihilan ng runtime ang mga descriptor mula sa submit queue at pumupugad ng device; pagkatapos ng device completion, ibinabalik ang `BareDoneItem` sa completion ring ng hook, at ang hook ay gumagawa lamang ng mga interrupt-side operation na walang allocation at walang blocking lock. Ang mga domain hook ay pumasasagawa nang sync sa owner core, maaaring pantay na hawakan ang board-level lock, ngunit hindi man lang dapat mag-block o mag-sleep.
+_80e2-l1a72VuFQgP6SQvA # Pangunahing Katangian
+8pILrcsyJ4IeJsX60TTg5Q Dalawang submit ring at dalawang completion ring: ang mga request ng block device at network ay magkakahiwalay na nakakuha, ang board-level code ay hihila ng mga descriptor ayon sa queue, at ang interrupt side ay ibinabalik ang completion ayon sa slot key.
+xPpU1gga-ZV0MfLhsnomlA On-demand na paglago ng slot table: sa pagbukas ng driver, walang na-allocating na slot; ang capacity ay lumalago sa bawat page sa unang pagsulat hanggang sa limit ng `sq_cap`, at ang mga slot address ay nananatiling matatag sa buong lifecycle ng descriptor.
+7yZhUYd0eOzw4cLZjl3_kw Generasyon number laban sa reuse: pag-iiwan ng slot, naiiiba ang generasyon number; ang mga completion na dumating pagkatapos ng task cancellation ay binibigyang stale completion dahil hindi kasabay ang generasyon, at hindi nito mapupuntahan ang nareuse na slot.
+Ftx_uu69ziN3CAOdfg63QQ Wakeup na walang pagkawala: ang wakeup code at completion count ay pinagsama sa isang `AtomicU64`, sa isang CAS na nag-aangkin ng notification at nagpapausad ng generation; bago matulog, mag-verify sa parehong critical section, ang maikling paghihintay ay gumagamit ng `sevl`/`wfe`, ang mahabang paghihintay ay `wfi` na may inter-core interrupt.
+x5cJL6sZ9rgH5l1fj8hhoA Ortogonal na feature: ang `fs`, `net`, `watch`, `shm`, `proc`, `tty`, `signal` ay bawat isa ay independiente; lahat ay pino-off nang default, at maaaring i-compile sa anumang kombinasyon sa `aarch64-unknown-none` at `x86_64-unknown-none`。
+kmvdp1mMg66J1C2aDS1bdw Plugable na domain hook: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` ay ina-mount gamit ang `BareDriver::set_*_hook`; kapag walang hook, ang korespondenteng capability ay bumubalik ng `Unsupported`, at ang `cap()` ay isasara rin ang capability na iyon.
+_1OMtd2OGpzA4sTgxz8NLQ Pagpapatupad ng pagkakahawak ng handle: ang mga mount watch at signal watch handle ay may owner identifier; kapag ibinigay sa ibang driver, bumabalik ng `InvalidInput`, at hindi mawawala ang mga relasyon sa iba pang slot.
+f_P8VGVKVLkg6V4-BsXPMw Walang dependensiya sa standard library: mano-manong ipinapatupad ng mga panloob na error ng driver ang `Display` at naikokonberte ang mga ito sa `hio_trait::IoError`, nang pinananatili ang mga orihinal na status code ng device; direktang nagbabalik ng `IoResult` ang mga domain hook, at hindi inilalantad ng mga pampublikong interface ang panloob na error enum.
+CKU7q6XlSFSJfryah5zwWg # Pag-gate ng feature
+BoIsjPnZZ4HtRgzJJmo-XQ | Pangalan ng feature | Kaakibat na binubuksan | Bagong kakayahan |
+ix4A-aaH7P8ZMDiAJNSVpg | Default na walang laman | Wala | `BareDriver`、`BarePlatform`、`BareQueue`、`BareSubmitItem`、`BareDoneItem`、`BarePlatHook`、`BareNullHook`、`BareTopo`、`BareWake`、`slot_leak_cnt` |
+zvdSb-PP-TEhVSO5ZRtJDw | `net` | `hio_slab` | `NetDriver`、`BareSock`、`BareUnboundSock`、`BareBufPool` |
+4HGYXai6REe0QCulhdGmPQ | `fs` | `hio_slab` | `FsDriver`、`BareFile`、`FsBulkDirDriver` at `BareBlkVolumeHook` |
+LFTTfH9LqT7s6KC7kthHDg | `watch` | `hio_slab` | `WatchDriver`、`MountWatchDriver`、`BareDirWatch`、`BareMountWatch`、`BareRawHandle` |
+ccnJnqM-TsyyIVKeT1R2Ug | `shm` | Wala | `ShmDriver`、`BareShmRegion`、`BareShmHook` at mga alignment constant |
+fom0wJ6zt58NXzY3EHQMOw | `proc` | Wala | `ProcSpawnDriver`、`BareProcHook` |
+7InHIxUkhjI7sV19b4uoSg | `tty` | `hio_slab` | `TtyDriver`、`BareRawGuard`、`BareTtyEvent` |
+Cy4lQAdgRw9NwCdKxuTd9Q | `signal` | `hio_slab` | `SignalDriver`、`BareSignal`、`BareSignalHook` |
+RMiqhiHDpKh90J8Ee0QWuw Ang `hio_slab` ay ipinapasok lamang sa mga slice na nangangailangan ng slot table na maaaring i-reclaim; ang `shm` at `proc` ay ganap na pinapasan ng domain hooks, hindi hinihila ang dependency na ito.
+FUjSdWX5QRplGnSFU0CTbw # Disenyo ng mga File
+WK1tJ9DiOJpW031VBSc7hw | File                     | Nilalaman                                                            |
+4JajXAMakWw5_y7OVhTp_A | `src/lib.rs`             | Module exports at public interface.                                  |
+eJYi66tdBPcU-7BhRNaaAg | `src/hook.rs`            | `BarePlatHook`, `BareDoneItem` at portable na `BareNullHook`.       |
+HopQiPyVQgQRSW3DJ_WRrw | `src/driver/` | `BareDriver`、`BarePlatform`、`BareTopo`、`BareWake`、mga descriptor queue at slot table na lumalaki kapag kailangan. |
+RlPmTWSyhUsG0RDeY8__BQ | `src/future.rs`          | Operation task na humihintay ng completion: status, fixed-length result, read buffer at write buffer. |
+-h_KeFSEknDu1RwrZmvPVA | `src/error.rs`           | Internal error classification at completion status decoding.        |
+cbD3t5A0GEVWvAbqCqjsnw | `src/event_queue.rs`     | Event queue na ginagamit ng mount, directory at console.            |
+-tRKQnRMg4M4vu1qeOW6kA | `src/op.rs`              | Descriptor opcode, option bits at completion flag bits.             |
+TGzIAVOCci7gn5H8Gl7gIw | `src/fs.rs`              | Implementasyon ng `FsDriver` at `BareFile`.                         |
+OQRom0s2_vlOPiWFZXxZBA | `src/fs_bulk.rs`         | Implementasyon ng `FsBulkDirDriver`: bulk directory at volume info. |
+c9J5AC9rXs3xDgTd2hjQFg | `src/net.rs`             | Implementasyon ng `NetDriver`, `BareSock`, `BareUnboundSock` at `BareBufPool`. |
+Bzai4HvC1TWkzmWFi24LjA | `src/watch.rs`           | Implementasyon ng `WatchDriver`, `BareDirWatch` at directory event queue. |
+bH1FTx-UMtnoOYqQIauV1Q | `src/mount.rs`           | Implementasyon ng `MountWatchDriver`, `BareMountWatch` at hot-swap event queue. |
+TL7baYTbwUM8bIw61mtXBA | `src/shm.rs`             | Implementasyon ng `ShmDriver` at `BareShmRegion`.                   |
+ylJb0xxX9fw-rLbIpXbcMg | `src/proc.rs`            | Implementasyon ng `ProcSpawnDriver` at exit status query.           |
+DSLHvxA5zc_mmf1XmHLtJw | `src/tty.rs`             | Implementasyon ng `TtyDriver`, `BareRawGuard` at console event queue. |
+vCmJYh0GB97a1ALCigeJ1g | `src/signal.rs`          | Implementasyon ng `SignalDriver`, `BareSignal` at interrupt bitmap delivery. |
+Ltb75d2YHNOMvJhS2ElisA | `tests/bare_sim.rs`      | Deterministic simulation: completion injection, inter-core interrupt, timeout at cancellation. |
+GilwdAQ4Un3e3qrVsEIEkQ | `tests/bare_ext_sim.rs`  | Domain hook simulation: volume enumeration, mount, shared page, task, console at signal. |
+BXoO_HU2cZBOVow1rNM8zA # Paggamit at Interface
+7V9ZGA6eGZXSmm3PwZq0pQ Ang board-level code ay unahing mag-implement ng hook, bago ibigay ang driver sa loop thread:
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+LbMPN82I6y3pn51LSxgAIQ use core::hint::spin_loop;
+-pS2wN9dylXiMDYrleRwTw use hio_bare::{BareDoneItem, BareDriver, BarePlatHook, BareSubmitItem};
+boi4m5UksSZEUvMxpMOwoA use hio_trait::{CoreId, DriverCfg, IoDriver};
+huv1n81ExANjLPVh2sBRqQ // Board-level hook skeleton: bawat method ay nagbabasa o nagpapatakbo ng kaugnay na hardware.
+mtevZ0iuKUbaBtMpaqBCOQ struct BoardHook;
+P7zFKGTDMPVkALTJq8qwSA impl BarePlatHook for BoardHook {
+p2LhLkSJZFiYCRmcvgqT3w fn now_ns(&self) -> u64 {
+zqMLBrbHheF5dGpVDGLk4g 0 // Babasahin ang board-level timer
+2Hc50PGhl-LLD49LJzkK6w fn short_wait_sevl_wfe(&self) {
+xAelz9PHcZRNUqDxeuC81w spin_loop() // sevl; wfe
+uwDEKMpf8CQSBQVe9h8bkA fn short_wake_sev(&self) {
+2NYEvDy4lkDirX8zajso9w // I-trip ang sev
+4a3RWpMOuD8WyStYmqIQwQ fn long_sleep_wfi(&self, _core: CoreId, _until_ns: Option<u64>) {
+PHW1UAjz09q_mKqZTGdN_A spin_loop() // Muling suriin ang wake generation, tapos wfi o hlt
+udYVLa9SvyXiwp2BOIDl7w fn ipi_wake(&self, _core: CoreId) {
+dBiU0oWmH8RY548feJV7RA // I-trip ang inter-core interrupt
+68VAbMwXC6dPiI2toQrs4w fn reap_blk_done_li(&self, _out_li: &mut [BareDoneItem]) -> usize {
+obLP1_OAejKyJgJHzQYBAw 0 // I-move ang mga pending na block completion papuntang out_li
+1w0M7jrSs8WPOEd2t4Dzhg fn reap_net_done_li(&self, _out_li: &mut [BareDoneItem]) -> usize {
+p1zrU8RS_RYa0PSRn2Ld5A 0 // I-move ang mga pending na network completion papuntang out_li
+WrPZtpAPm-QTkO0O-M4mvA fn start() -> hio_trait::IoResult<()> {
+fY3v2LrBFHA1o37GRaIItw let (driver, _wake) = BareDriver::new_on(&DriverCfg::new(), BoardHook, CoreId(0))?;
+-4iS4bdyHNC4bBLRRB3OyA let mut item_li = [BareSubmitItem::EMPTY; 32];
+qOTVM6QxlbeKOhvQ2ucNfA // Ang loop thread ay unahing i-flush ang mga na-stash na descriptor, gamitin ito para puguan ang device, tapos maghintay ng completion o cross-core wake.
+VYX1nT64nH7l0uqCAHjTaA let _ = driver.flush_submit()?;
+vimgFbUt_lhBXU8WoRKznA let n = driver.drain_blk_submit_li(&mut item_li);
+OjAPYeckwNxnoI530NmjfA if n > 0 {
+HXgi_APTXdVXpM-oXZ73oA // Pumasak ng block device gamit ang item_li[..n].
+5322YVSz0kjhA0GtPj2Fiw let _ = driver.submit_wait(Some(core::time::Duration::ZERO))?;
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+Dzkg1AIe1WkbyzIv3jW5dQ Tumatanggap ang `BareDriver::with_shared_hook` ng `Arc<dyn BarePlatHook>`; ang board-level code ay maaaring manatili ang handle ng iisang hook para sa interrupt injection, habang ang loop thread ay nanatiling hawak ang `Rc<BareDriver>`.
+Z5Ehb9TGd_WoVbJO8uAQfw # Driver
+4WZKZe2AVXbCXutwxUgNDQ `new` / `new_on`: nilikha ang driver at wake handle ayon sa `DriverCfg`; ang default na logical processor ay zero.
+3NTmLYshIYyybty03MoFSg `with_shared_hook`: nilikha ang driver gamit ang shared hook, upang maging madali sa board-level side na manatili ang interrupt entry point.
+BVCmjDC1gX7cUm6-YTGZ5w `now_ns`: nagbabasa ng board-level na monotonic clock, at sa parehong pagkakataonan ay nagtataguyod ng `Clock`.
+x3c6xlCgb5ZR_MzhXbbr6A `flush_submit`: inililipat ang mga na-stash na descriptor papuntang accessible na submit queue; kapag `submit_all` ay false, sa bawat beses ay 32 lang ang maaaring ilipat.
+ypqVzyvF8hJARGp1A_ZPeQ `drain_blk_submit_li` / `drain_net_submit_li`: hihilahan ang mga descriptor ayon sa klase ng device, bumabalik ang bilang ng mga nagsulat.
+ARR1oPL7uWTHBKXrZ-TpPQ `submit_wait`: unahin ang submission, tapos i-drain ang dalawang completion ring; kung walang completion, pumapasok sa maikling wait o `wfi` ayon sa timeout; kapag gintaw ng inter-core interrupt, bumabalik ang zero.
+6yGUT8wO5uGPclsPDcVTCQ `live_slot_cnt` / `stale_cnt` / `orphan_cnt` / `stage_cnt` / `submit_cnt`: bilang ng in-flight na slot, stale na completion, orphan na pinakawalan ng completion pagkatapos ng cancel, staged descriptor at pending descriptor.
+RzLzenEdNv9JWVcEZHqUSA `local_wake`: bumabalik ang `BareWake` na tumutukoy sa kasalukuyang loop.
+jpvTsxXM2PKyaN7RB1IEBA Ang `BareQueue` ay nagtatangi ng block device at network submission queues; ang `slot_leak_cnt` ay nag-uulat ng mga slot na hindi pa naibalik kapag na-destruct ang driver, para sa board-level na test na mag-verify ng leak.
+wNsHLKGKyZ5dCXJkGbBiGw # Platform at Topology
+mTwWJogkLnk3crpTbkbjDQ Ang `BarePlatform<H>` ay nag-implement ng `Platform`: ang `probe_topo` ay bumabalik ng single-core `BareTopo`, ang `new_driver` ay gumagamit ng `H::default()` para gawan ang hook; ang mga board na nangangailangan ng run-time parameters ay gumagamit direktang `BareDriver::new_on`.
+0EyQpyBCR0SD_TZe0l30KA Ang `BareTopo::new` (at `Default`) ay gumagawa ng single-core homogeneous performance topology, ang `with_cpu_li` ay tumatanggap ng processor table na dala ng board; ang `pin_current` ay nagtatala ng kasalukuyang core, ang `pin_verify` ay nagbe-verify ng tala.
+AGZgKD5sMK4fBDEz58wn0A Ang `BareWake` ay nag-implement ng `RemoteWake`: ang `wake` ay nag-increment ng wake generation at nag-trigger ng inter-core interrupt, ang `wake_from_core` ay gumagamit ng `sev` kapag ang source core ay pareho sa owner core.
+I6kzrIZ-z5Lw2U7qQ0OlXQ # File System
+74WsNYsxuR91sp3xM8JAPg Pag-enable ang `fs`, nabibilangan ang implementasyon ng `FsDriver`, ang handle type ay `BareFile`, at ang `Cap::direct_io` ay true.
+m-2dlPVqzlo80ieGKleOXA Ang open, read, write, sync, truncate, preallocate, advisory at close ay lahat ay lumalayo sa block submit queue; ang mga buffer at path ay hawak ng task hangga't hindi pa kompletuhin.
+tZsPpE9yjdTwqxTgZ0jhnQ Ang `file_stat` at `fs_stat` ay kopyahan ang `FileStat` na isinulat ng device mula sa slot result buffer; ang result buffer ay 128 bytes na fixed.
+jezlaHWsE4uvrdb5O10Hcw Ang `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename` at `fs_sync_dir` ay bumabalik lamang ng status.
+YLnQ7UQ21lZAad-ldBJggg Ang `fs_read_dir` ay bumabalik ng `Unsupported`: ang directory entries ay may variable-length na file name, at ang fixed-length descriptor ABI ay hindi maipakita; kailangan ng board ng sariling record format.
+MHmdBwYtnhyJszh8rL5Nbw # Network
+oHEV7-1liEuRhwh0yPSHJw Pag-enable ang `net`, nabibilangan ang implementasyon ng `NetDriver`.
+cl1UHNHCDCADaiiMSJkExg Ang `sock_open` ay nagbibigay ng socket number at nagpapadala ng control descriptor sa network submit queue; ang mga option bits ay makikita sa `op` module; ang `sock_adopt` ay nagbabago ng unbound handle na `BareSock` na hawak ng loop.
+J5IVOalocWk4slj37L1aDQ Ang `buf_pool_new` ay bumabalik ng `BareBufPool`, na naka-record ng bilang ng chunks at bytes bawat chunk; kung zero ang bilang ng chunks o bytes bawat chunk, itinatanggihan. Ang `ManagedBuf` ay `Vec<u8>`.
+voLLykVWalaZQd4kEzobrg Ang `sock_close` ay lumalayo sa network completion ring; pagkatapos, ibinabalik ang handle.
+EC8_o2rnI3cvD--KSTIh2Q # Watch
+yL1oTWnFulM4gtPPxgaTmg Pag-enable ang `watch`, nabibilangan ang implementasyon ng `WatchDriver`.
+-mY2ffsFrF3PTX8Fgmss0A Ang `dir_watch_open` ay naka-save ng path at filter bits, at itinatanggihan ang walang filter; pagkatapos ng board na nakuhang directory change sa loop thread, tinatawag ang `inject_dir_event`, at ang driver ay naka-latch ng event at gintatanong ang kaugnay na task.
+AHlGxkxUr38CaIErn-dcpQ Nang mabura ang handle sa pag-monitor, linisin nito ang sariling mga event at waiter, kaya kahit hindi eksplisit na tinawag ang `dir_watch_close`, walang mananatili.
+zSkIjEck9mbu6bg5rkbSAQ Ang `dir_watch_next` ay isang beses na hihila ng lahat ng event ng watch na iyon; sa task cancellation, nililinis lamang ang waiter, walang natirang event.
+cVR9JWcM0Ia9DVNmAHYgPQ Ang `dir_watch_close` ay idempotent; ang mga event pagkatapos ng close ay tinatanggihan, at ang mga susunod na wait ay bumabalik ng `Closed`.
+v1-8oYSOZ3TIOj7nTndieA Ang `proc_wait_exit` at `raw_fd_wait` ay dumadaan sa network completion ring, hiwalay na nagde-decode ng exit status at ready flag; ang raw descriptor watch handle ay `BareRawHandle`. Kung sabay na naka-enable ang `proc` at may nakabit na hook, ang `proc_wait_exit` ay tatanungin muna ang `BareProcHook::wait_exit`, kapag nagbalik ang hook ng `Unsupported`, babalik ito sa completion ring.
+bw9Zxj3DWiNdqDBWfUi0tw # Domain Hooks
+I-5IWLosfLvHsYyrVJgKyw Ang mga domain hook ay nakaimbak sa driver sa anyong `&'static dyn`, ikinakabit gamit ang `set_*_hook`. Ang hindi nakakabit na hook ay nagpapabalik ng `Unsupported` sa katumbas na call, binubura ng `IoDriver::cap()` ang katumbas na bit; ang `CAP` constant ay sumasalamin pa rin sa compile-time feature. Ang `BareNullHook` ay all-empty na implementasyon ng platform hook, para sa tests at board-level startup na hindi pa nakakabit sa hardware.
+BqEjxGEGDFIhHgCQYaSgsA `BareBlkVolumeHook` (`fs`/`watch`): ang `read_dir_bulk` at `volume_info` ay suporta sa `FsBulkDirDriver`; ang `mount_list` ay nagbibigay ng initial snapshot para sa mount watching. Ang mga directory record ay direktang galing sa read-only na volume layer ng board, hindi lumalabas ng block descriptor.
+tHoJhNWSQr8XTI0AeUlMyw `MountWatchDriver` (`watch`): ang `mount_watch_open` ay sa unang pag-open ay gumagamit ng hook para mag-seed ng snapshot; ang board ay nag-uulat ng hot-swap gamit ang `inject_mount_event`, at ang driver ay nag-uupdate ng snapshot at nagsisimula ng maghihintay na task. Kapag ang backlog ng isang watch ay lumampas sa 8, tinatanggal ng isang `Overflow`; dapat muling basahin ng caller ang `mount_list`. Ang handle ay may owner identifier; kapag ibinigay sa ibang driver, bumabalik ng `InvalidInput`.
+QnkihoLcCBSZbJPoeqFvzg `BareShmHook` (`shm`): ang `shm_alloc` ay nagbabalik ng direct-mapped base address at physical handle mula sa reserved physical page pool; ini-verify ng driver ang alignment at haba, kapag na-destruct ang `BareShmRegion`, ibinabalik ang quota sa pamamagitan ng `shm_free`. Default na alignment 4 KiB (`BARE_SHM_ALIGN`), sinusuportahan ng `shm_create_aligned` hanggang 16 KiB (`BARE_SHM_ALIGN_MAX`); ang `shm_from_raw` ay nag-a-adopt ng nailipat na rehiyon sa pamamagitan ng `shm_adopt`, default na nagbabalik ng `Unsupported`.
+An8co-quEbhJ2S6tasQstw `BareProcHook` (`proc`): ang `spawn` ay bumabalik ng pid at standard stream pipe handle, ang `signal` ay nagpapadala ng `ProcSignal`, ang `wait_exit` ay nag-uulat ng `ProcExitStatus`; ang `proc_wait_status` ay nagpapakita ng exit status query.
+qFlhZ2vhc4DU4mpB-PNT7Q `BareConsoleHook` (`tty`): ang `info` ay nagbabalik ng `TtyInfo`, ang `set_raw` ay nagbabalik ng raw state bago ang switch; kapag na-destruct ang `BareRawGuard`, eksaktong ibinabalik ang state na iyon, ligtas na ma-nest. Ang board ay gumagamit ng `inject_tty_event` para mag-ulat ng key press, abort key, o pagbabago ng window size, ang `tty_next_event` ay gumigising sa naghihintay na task; ang limitasyon ng isang event ay `BARE_TTY_EVENT_MAX`, ang event type ay `BareTtyEvent` / `BareTtyEventKind`.
+5OadYHqkZ6DeqFous7JIVw `BareSignalHook` (`signal`): ang interrupt handler ay nag-set lamang ng atomic bitmap, ang `take_pending` ay i-drain sa loop core; ang driver ay naka-latch ng bawat signal sa mga watch na humihingi nito at nagsisimula ng task, ang mga duplicate na signal ay naka-merge. Ang `inject_signal`/`inject_signal_set` ay para sa direct delivery ng loop thread. Ang mga watch handle ay parehong sinusuri ang owner; ang external handle ay bumabalik ng `InvalidInput`.
+k95NmZTwnFo0Bv6Krn6MCw # Descriptor ABI
+Q75UGTGwa5x3eouh1hZAPw Ang `BareSubmitItem` ay 12-field na `#[repr(C)]` descriptor (kasama ang `_pad` na explicit padding field); kapag zero ang `slot_key`, ibigay nito ay control lamang, walang completion na nareclaim. Ang `op` module ay nagbibigay ng mga stable opcode:
+qWFJ4bTk95fEcUcQWNOSYw File operations 1 hanggang 16, network operations 32 at 33, watch operations 48 at 49.
+Q18g-E86HXp5w4Yug99r0g Ang `flag` ay nangagagamit ng open options, sync level, access advisory o ready direction; ang `handle` ay file, socket, watch o process handle; ang `off` at `arg0`, `arg1` ay nangagagamit ng offset at additional scalars; ang `addr` at `len` ay naglalarawan ng input, ang `out_addr` at `out_len` ay naglalarawan ng fixed-length output.
+aKLvckDqWrCoE9JFq2yHRQ Ang `BareDoneItem` ay 16-byte na `#[repr(C)]` record: ang `slot_key` ay bumabalik sa slot, ang `res` ay bilang ng bytes, handle o negative status, ang `flag` ay ready o exit flag. Ang negative status ay naka-mapping sa `IoError`, at ang original code ay naka-preso.
+@README.md/si/CZgTyNu3Ero6U-fBt0wPfw
+T8uaABJps6tbsAxjBPSSlg # hio_bare
+6p7X5BPw217RK4rAgWrU-Q hio හි bare-metal සහ unikernel backend. එය බෝඩ-මට්ටම් කේතයෙන් සැපයෙන `BarePlatHook` එකක් මගින් OS system calls වෙනුවට භාවිතා කරයි: monotonic clock, `sevl`/`wfe` කෙටි wait, `wfi` දිගු sleep සහ core-to-core interrupts, එසේම block device සහ NIC සඳහා completion rings දෙක. volume එලැඹීම, mount monitoring, shared memory, task isolation, console සහ signals යන domain capabilities plugin-able domain hooks හරහා සම්බන්ධ කරන අතර, සියලු devices එකම interface එකට ආදානය කරන අවශ්‍යතාවයක් නොමැත.
+451dIoGrCjmU9A6OspTF7g Driver `core` සහ `alloc` වලට පමණක් dependency ඇති අතර, `target_os = "none"` මත සෘජුව compile වේ. Submission loop thread විසින් පාලනය වේ: runtime submission queue එකෙන් descriptor ලබා ගනී සහ device programming කරයි; device complete වන විට hook completion ring වෙත `BareDoneItem` පුරවයි; hook allocation-free, blocking-lock-free interrupt-side operations පමණක් කරයි. Domain hooks owning core මත synchronously execute වන අතර, board-level lock කෙටි කාලයක් සතුව තබා ගත හැක, නමුත් block හෝ sleep නොකළ යුතුය.
+_80e2-l1a72VuFQgP6SQvA # මූලික ලක්ෂණ
+8pILrcsyJ4IeJsX60TTg5Q Submission rings දෙක සහ completion rings දෙක: block device සහ network requests වෙනස්ව queue වන අතර, board-level code queue වලින් descriptor ලබා ගනී, interrupt side slot key අනුව completion පුරවයි.
+xPpU1gga-ZV0MfLhsnomlA On-demand slot table expansion: driver start වන විට slots reserve නොකරයි, initial write අනුව capacity page-wise `sq_cap` limit දක්වා වර්ධනය වන අතර, slot address සම්පූර්ණ descriptor lifecycle තුළ stable පවතී.
+7yZhUYd0eOzw4cLZjl3_kw Generation number anti-reuse: slot free වන විට generation increment වන අතර, task cancellation පසු late completion generation mismatch නිසා stale completion ලෙස count වන අතර, reused slot වලට hit නොවේ.
+Ftx_uu69ziN3CAOdfg63QQ ශූන්‍ය අහිමි වීමෙන් ඇවිල්වීම: ඇවිල්වීමේ කේතය සහ සම්පූර්ණතා ගණන `AtomicU64` එකකට ඇසුරුම් කරයි; තනි CAS මගින් දැනුම් දීමේ අයිතිය ලබා ගෙන ජන වයස ඉන්දා කරයි; නින්දට පෙර එම ප්‍රමාණක ප්‍රදේශය තුළ පරීක්ෂා කරයි, කෙටි රැඳීම් සඳහා `sevl`/`wfe` භාවිතා කරයි, දිගු රැඳීම් සඳහා `wfi` සහ න්‍යෂ්ටීන් අතර තාරකා සංඥාව යෙදේ.
+x5cJL6sZ9rgH5l1fj8hhoA Orthogonal features: `fs`, `net`, `watch`, `shm`, `proc`, `tty`, `signal` සෑම එකක්ම independent; default එක සියල්ල off, arbitrary combinations `aarch64-unknown-none` සහ `x86_64-unknown-none` වෙත compile කළ හැක.
+kmvdp1mMg66J1C2aDS1bdw හිස්කරිය හැකි ක්ෂේත්‍ර ඝූක්: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` යන ඝූක් `BareDriver::set_*_hook` හරහා බඳවා ගැනේ; ඝූක් නොමැති විට අදාළ හැකියාව `Unsupported` යන ප්‍රතිඵලය දක්වන අතර, `cap()` ද එම හැකියාව අවිනිශ්චිත කරයි.
+_1OMtd2OGpzA4sTgxz8NLQ Handle ownership verification: mount watch සහ signal watch handles owner identifier දරන අතර, වෙනත් driver වෙත hand-off කළ විට `InvalidInput` ට්‍රිකර් වන අතර, අදාළ නොවන slots වලට misoperation නොවේ.
+f_P8VGVKVLkg6V4-BsXPMw ප්‍රමිති පුස්තකාලය යිෆිහන්ඩන්ට්සය: ධාවක අභ්‍යන්තර දෝෂ සඳහා අතකින් ලියූ `Display` ක්‍රියාකාරීත්වයක් සකසා `hio_trait::IoError` වෙත පරිවර්තනය කරයි, උපාංගයේ මුල් ප්‍රතිඵල කේතයන් රැකගනිමින්; ක්ෂේත්‍ර හුක්ස් සෘජුව `IoResult` වේ; පොදු මුහුණත අභ්‍යන්තර දෝෂ enum වි නිරූපණය නොකරයි.
+CKU7q6XlSFSJfryah5zwWg # ලක්ෂණ පාලනය
+BoIsjPnZZ4HtRgzJJmo-XQ | ලක්ෂණ නාමය   | සහ-ක්‍රියාත්මක වීම     | නව හැකියාවන් |
+ix4A-aaH7P8ZMDiAJNSVpg | අභාවේන්‍යය   | නැත           | `BareDriver`、`BarePlatform`、`BareQueue`、`BareSubmitItem`、`BareDoneItem`、`BarePlatHook`、`BareNullHook`、`BareTopo`、`BareWake`、`slot_leak_cnt` |
+zvdSb-PP-TEhVSO5ZRtJDw | `net`    | `hio_slab`   | `NetDriver`、`BareSock`、`BareUnboundSock`、`BareBufPool` |
+4HGYXai6REe0QCulhdGmPQ | `fs`     | `hio_slab`   | `FsDriver`、`BareFile`、`FsBulkDirDriver` සහ `BareBlkVolumeHook` |
+LFTTfH9LqT7s6KC7kthHDg | `watch`  | `hio_slab`   | `WatchDriver`、`MountWatchDriver`、`BareDirWatch`、`BareMountWatch`、`BareRawHandle` |
+ccnJnqM-TsyyIVKeT1R2Ug | `shm`    | නැත           | `ShmDriver`、`BareShmRegion`、`BareShmHook` සහ සමතලීකරණ නියත |
+fom0wJ6zt58NXzY3EHQMOw | `proc`   | නැත           | `ProcSpawnDriver`、`BareProcHook` |
+7InHIxUkhjI7sV19b4uoSg | `tty`    | `hio_slab`   | `TtyDriver`、`BareRawGuard`、`BareTtyEvent` |
+Cy4lQAdgRw9NwCdKxuTd9Q | `signal` | `hio_slab`   | `SignalDriver`、`BareSignal`、`BareSignalHook` |
+RMiqhiHDpKh90J8Ee0QWuw `hio_slab` යනු නැවත ලබා ගත හැකි ස්ලොට් වගු අවශ්‍ය කැපපත් කූණු සඳහා පමණක් හඳුන්වා දේ; `shm` සහ `proc` පූර්ණයෙන්ම භෞමික හූක් මගින් සැකසේ, එම අවශ්‍යතාව ලබා නොගනී.
+FUjSdWX5QRplGnSFU0CTbw # File layout
+WK1tJ9DiOJpW031VBSc7hw | File                     | Content                                                                 |
+4JajXAMakWw5_y7OVhTp_A | `src/lib.rs`             | Module exports සහ public interfaces.                                                 |
+eJYi66tdBPcU-7BhRNaaAg | `src/hook.rs`            | `BarePlatHook`, `BareDoneItem` සහ portable `BareNullHook`.           |
+HopQiPyVQgQRSW3DJ_WRrw | `src/driver/`            | `BareDriver`、`BarePlatform`、`BareTopo`、`BareWake`, විස්තෘතා ලිඳ සහ අවශ්‍යතාව අනුව වර්ධනය වන ස්ලොට් වගු. |
+RlPmTWSyhUsG0RDeY8__BQ | `src/future.rs`          | Completion wait operations: state, fixed-length results, read buffer සහ write buffer.                 |
+-h_KeFSEknDu1RwrZmvPVA | `src/error.rs`           | Internal error classification සහ completion status decoding.                                         |
+cbD3t5A0GEVWvAbqCqjsnw | `src/event_queue.rs`     | Mount, directory සහ console සඳහා common event queue.                                   |
+-tRKQnRMg4M4vu1qeOW6kA | `src/op.rs`              | Descriptor opcodes, option bits සහ completion flag bits.                                   |
+TGzIAVOCci7gn5H8Gl7gIw | `src/fs.rs`              | `FsDriver` implementation සහ `BareFile`.                                       |
+OQRom0s2_vlOPiWFZXxZBA | `src/fs_bulk.rs`         | `FsBulkDirDriver` implementation: batch directory සහ volume info.                           |
+c9J5AC9rXs3xDgTd2hjQFg | `src/net.rs`             | `NetDriver` implementation, `BareSock`, `BareUnboundSock` සහ `BareBufPool`.    |
+Bzai4HvC1TWkzmWFi24LjA | `src/watch.rs`           | `WatchDriver` implementation, `BareDirWatch` සහ directory event queue.                  |
+bH1FTx-UMtnoOYqQIauV1Q | `src/mount.rs`           | `MountWatchDriver` implementation, `BareMountWatch` සහ hot-plug event queue.         |
+TL7baYTbwUM8bIw61mtXBA | `src/shm.rs`             | `ShmDriver` implementation සහ `BareShmRegion`.                                 |
+ylJb0xxX9fw-rLbIpXbcMg | `src/proc.rs`            | `ProcSpawnDriver` implementation සහ exit status query.                               |
+DSLHvxA5zc_mmf1XmHLtJw | `src/tty.rs`             | `TtyDriver` implementation, `BareRawGuard` සහ console event queue.                  |
+vCmJYh0GB97a1ALCigeJ1g | `src/signal.rs`          | `SignalDriver` implementation, `BareSignal` සහ interrupt bitmap delivery.                   |
+Ltb75d2YHNOMvJhS2ElisA | `tests/bare_sim.rs`      | Deterministic simulation: completion injection, inter-core interrupts, timeout සහ cancellation.                         |
+GilwdAQ4Un3e3qrVsEIEkQ | `tests/bare_ext_sim.rs`  | Domain hook simulation: volume enumeration, mount, shared page, task, console සහ signal.             |
+BXoO_HU2cZBOVow1rNM8zA # භාවිතය සහ අතුරුමුහුණත
+7V9ZGA6eGZXSmm3PwZq0pQ Board-level code initial hook implement කර, driver loop thread වෙත hand-off කරයි:
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+LbMPN82I6y3pn51LSxgAIQ use core::hint::spin_loop;
+-pS2wN9dylXiMDYrleRwTw use hio_bare::{BareDoneItem, BareDriver, BarePlatHook, BareSubmitItem};
+boi4m5UksSZEUvMxpMOwoA use hio_trait::{CoreId, DriverCfg, IoDriver};
+huv1n81ExANjLPVh2sBRqQ // පුවරු මට්ටමේ කොක්ක ඇටසැකිල්ල: සෑම ක්‍රමයක්ම අදාළ දෘඪාංගය කියවයි හෝ මෙහෙයවයි.
+mtevZ0iuKUbaBtMpaqBCOQ struct BoardHook;
+P7zFKGTDMPVkALTJq8qwSA impl BarePlatHook for BoardHook {
+p2LhLkSJZFiYCRmcvgqT3w fn now_ns(&self) -> u64 {
+zqMLBrbHheF5dGpVDGLk4g 0 // පුවරු මට්ටමේ ටයිමරය කියවන්න
+2Hc50PGhl-LLD49LJzkK6w fn short_wait_sevl_wfe(&self) {
+xAelz9PHcZRNUqDxeuC81w spin_loop() // sevl; wfe
+uwDEKMpf8CQSBQVe9h8bkA fn short_wake_sev(&self) {
+2NYEvDy4lkDirX8zajso9w // Trigger sev
+4a3RWpMOuD8WyStYmqIQwQ fn long_sleep_wfi(&self, _core: CoreId, _until_ns: Option<u64>) {
+PHW1UAjz09q_mKqZTGdN_A spin_loop() // අවදි කිරීමේ කේතය නැවත තහවුරු කර, පසුව wfi හෝ hlt
+udYVLa9SvyXiwp2BOIDl7w fn ipi_wake(&self, _core: CoreId) {
+dBiU0oWmH8RY548feJV7RA // අන්තර්-මූලික බාධාව අවුලුවන්න
+68VAbMwXC6dPiI2toQrs4w fn reap_blk_done_li(&self, _out_li: &mut [BareDoneItem]) -> usize {
+obLP1_OAejKyJgJHzQYBAw 0 // බලාපොරොත්තුවෙන් පවතින කොටස් සම්පූර්ණ කිරීම් out_li වෙත ගෙනයන්න
+1w0M7jrSs8WPOEd2t4Dzhg fn reap_net_done_li(&self, _out_li: &mut [BareDoneItem]) -> usize {
+p1zrU8RS_RYa0PSRn2Ld5A 0 // බලාපොරොත්තුවෙන් පවතින ජාල සම්පූර්ණ කිරීම් out_li වෙත ගෙනයන්න
+WrPZtpAPm-QTkO0O-M4mvA fn start() -> hio_trait::IoResult<()> {
+fY3v2LrBFHA1o37GRaIItw let (driver, _wake) = BareDriver::new_on(&DriverCfg::new(), BoardHook, CoreId(0))?;
+-4iS4bdyHNC4bBLRRB3OyA let mut item_li = [BareSubmitItem::EMPTY; 32];
+qOTVM6QxlbeKOhvQ2ucNfA // ලූප් තන්තුව පළමුව තාවකාලික විස්තරක බැහැර කරයි, ඒවා භාවිතයෙන් උපාංගය වැඩසටහන්ගත කරයි, පසුව සම්පූර්ණ වීමක් හෝ හරස්-මූලික අවදි කිරීමක් සඳහා රැඳී සිටියි.
+VYX1nT64nH7l0uqCAHjTaA let _ = driver.flush_submit()?;
+vimgFbUt_lhBXU8WoRKznA let n = driver.drain_blk_submit_li(&mut item_li);
+OjAPYeckwNxnoI530NmjfA if n > 0 {
+HXgi_APTXdVXpM-oXZ73oA // item_li[..n] භාවිතයෙන් කොටස් උපාංගය වැඩසටහන්ගත කරන්න.
+5322YVSz0kjhA0GtPj2Fiw let _ = driver.submit_wait(Some(core::time::Duration::ZERO))?;
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+Dzkg1AIe1WkbyzIv3jW5dQ `BareDriver::with_shared_hook` `Arc<dyn BarePlatHook>` ට්‍රිකර් කරන අතර, board-level code hook එකම handle interrupt injection සඳහා preserve කරන අතර, loop thread `Rc<BareDriver>` දිගටම holds.
+Z5Ehb9TGd_WoVbJO8uAQfw # Driver
+4WZKZe2AVXbCXutwxUgNDQ `new` / `new_on`: `DriverCfg` අනුව driver සහ wakeup handle create කරයි, logical processor default zero.
+3NTmLYshIYyybty03MoFSg `with_shared_hook`: shared hook මඟින් driver create කරයි, board-level side interrupt entry preserve කිරීමට පහසුවයි.
+BVCmjDC1gX7cUm6-YTGZ5w `now_ns`: board-level monotonic clock කියවයි, `Clock` ද සපුරයි.
+x3c6xlCgb5ZR_MzhXbbr6A `flush_submit`: staged descriptors available submission queue වෙත move කරයි; `submit_all` false විට each time maximum 32 items move කරයි.
+ypqVzyvF8hJARGp1A_ZPeQ `drain_blk_submit_li` / `drain_net_submit_li`: device category අනුව descriptor ලබා ගනී, written count ට්‍රිකර් කරයි.
+ARR1oPL7uWTHBKXrZ-TpPQ `submit_wait`: initial submit කර, completion rings දෙක drain කරයි; no completion විට timeout අනුව short wait හෝ `wfi` වෙත enter, inter-core interrupt wakeup විට zero ට්‍රිකර් කරයි.
+6yGUT8wO5uGPclsPDcVTCQ `live_slot_cnt` / `stale_cnt` / `orphan_cnt` / `stage_cnt` / `submit_cnt`: ගමන් හි ඉන ස්ලොට්, පරණ සම්පූර්ණතා, අතුරුදහන් වූ පසු සම්පූර්ණතාව මගින් ව්‍යාජිත වන අනිකුදු, තාවකාලික විස්තෘතා සහ ලබා ගැනීමට නොමැති විස්තෘතා ගණන.
+RzLzenEdNv9JWVcEZHqUSA `local_wake`: current loop වෙත pointer `BareWake` ට්‍රිකර් කරයි.
+jpvTsxXM2PKyaN7RB1IEBA `BareQueue` බ්ලොක් උපාංග හා ජාල පිමි කූණු වෙනම තේරුම් ගනී; `slot_leak_cnt` ධාවක විනාශය වූ විට තවමත් ආපසු නොලැබුණු ස්ලොට් වාරික වාර්තා කරයි, මාට්ටු-පිටත් කරනීමේ පරීක්ෂණවලට හෙලා වරද පරීක්ෂා කිරීමට.
+wNsHLKGKyZ5dCXJkGbBiGw # වේදිකාව සහ ස්ථල විද්‍යාව
+mTwWJogkLnk3crpTbkbjDQ `BarePlatform<H>` `Platform` implement කරයි: `probe_topo` single-core `BareTopo` ට්‍රිකර් කරයි, `new_driver` `H::default()` මඟින් hook construct කරයි; runtime parameters අවශ්‍ය boards සඳහා සෘජුව `BareDriver::new_on` භාවිතා කරයි.
+0EyQpyBCR0SD_TZe0l30KA `BareTopo::new` (සහ `Default`) එක-න්‍යෂ්ටි සමා-සංරචනා දක්ෂතා භූමිකා රූපයක් නිර්මාණය කරයි, `with_cpu_li` මාට්ටුවට අතර්ගත වී ඇති සැකසුම් වගුව හැප්පයි; `pin_current` වර්තමාන න්‍යෂ්ටිය පෙල ගැන්වේ, `pin_verify` පෙල පරීක්ෂා කරයි.
+AGZgKD5sMK4fBDEz58wn0A `BareWake` `RemoteWake` implement කරයි: `wake` wakeup generation increment කර inter-core interrupt trigger කරයි, `wake_from_core` source core owner core විට `sev` භාවිතා කරයි.
+I6kzrIZ-z5Lw2U7qQ0OlXQ # Filesystem
+74WsNYsxuR91sp3xM8JAPg `fs` enable කර විට `FsDriver` implement කරයි, handle type `BareFile`, `Cap::direct_io` true.
+m-2dlPVqzlo80ieGKleOXA Open, read, write, sync, truncate, preallocate, access hint සහ close සියල්ල block submission queue හරහා යයි, buffers සහ paths completion පෙර task විසින් holds.
+tZsPpE9yjdTwqxTgZ0jhnQ `file_stat` සහ `fs_stat` device write-back `FileStat` slot result buffer මෙන් copy කරයි; result buffer fixed 128 bytes.
+jezlaHWsE4uvrdb5O10Hcw `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename` සහ `fs_sync_dir` status පමණක් backfill කරයි.
+YLnQ7UQ21lZAad-ldBJggg `fs_read_dir` `Unsupported` ට්‍රිකර් කරයි: directory records variable-length filename දරන අතර, fixed-length descriptor ABI නිවැරදිව express නොකළ හැක, board own record format අවශ්‍යයි.
+MHmdBwYtnhyJszh8rL5Nbw # Network
+oHEV7-1liEuRhwh0yPSHJw `net` enable කර විට `NetDriver` implement කරයි.
+cl1UHNHCDCADaiiMSJkExg `sock_open` socket number pair allocate කර network submission queue වෙත control descriptor post කරයි, option bits `op` module මඟින් බලන්න; `sock_adopt` unbound handle loop-owned `BareSock` වෙත convert කරයි.
+J5IVOalocWk4slj37L1aDQ `buf_pool_new` `BareBufPool` ට්‍රිකර් කරන අතර, chunk count සහ per-chunk bytes record කරයි; chunk count හෝ per-chunk bytes zero විට reject කරයි. `ManagedBuf` `Vec<u8>`.
+voLLykVWalaZQd4kEzobrg `sock_close` network completion ring හරහා යයි, completion අනුප්‍රාප්ත handle ට්‍රිකර් කරයි.
+EC8_o2rnI3cvD--KSTIh2Q # Watching
+yL1oTWnFulM4gtPPxgaTmg `watch` enable කර විට `WatchDriver` implement කරයි.
+-mY2ffsFrF3PTX8Fgmss0A `dir_watch_open` path සහ filter bits store කරයි, empty filter reject කරයි; board loop thread මඟින් directory changes ලබා ගත් පසු `inject_dir_event` call කරයි, driver events latch කර corresponding task wakeup කරයි.
+AHlGxkxUr38CaIErn-dcpQ Watch handle drop විට own events සහ waiters clear කරයි, explicit `dir_watch_close` නොකළත් residue නොවේ.
+zSkIjEck9mbu6bg5rkbSAQ `dir_watch_next` single-shot දාත්තම watch events සියල්ල ලබා ගනී; task cancellation විට waiters පමණක් clear කර events residue නොකරයි.
+cVR9JWcM0Ia9DVNmAHYgPQ `dir_watch_close` idempotent, close අනුප්‍රාප්ත events discard වේ, subsequent waits `Closed` ට්‍රිකර් කරයි.
+v1-8oYSOZ3TIOj7nTndieA `proc_wait_exit` සහ `raw_fd_wait` ජාල සම්පූර්ණතා වායූ ඔස්සේ ගමන් කර, ආයාපත අවස්ථාව සහ සූදානම්තා ලකුණුව වෙන වෙනම විසඳයි; මූලික විස්තෘතා නිරීක්ෂක හැසිරවුම `BareRawHandle` යි. `proc` එකවරම ක්‍රියාත්මක වී හූක් එකක් ඇලවූයේ නම්, `proc_wait_exit` ප්‍රථමයෙන් `BareProcHook::wait_exit` විමසයි; හූක් `Unsupported` ආපසු යවන්නේ නම් සම්පූර්ණතා වායූවට පසුබැසේ.
+bw9Zxj3DWiNdqDBWfUi0tw # Domain hooks
+I-5IWLosfLvHsYyrVJgKyw භෞමික හූක් ඔක්කොම `&'static dyn` ස්වරූපයෙන් ධාවක තුළ ගබඩා කරයි, `set_*_hook` මගින් ඇලවේ. ඇලවූ නොමැති හූක් අදාළ ඉල්ලීම්වලට `Unsupported` ආපසු යවවයි, `IoDriver::cap()` අදාළ බිට් ඉවත් කරයි; `CAP` නියත තවමත් සංග්‍රහණ-කාලීය ලක්ෂණ පරාවේශනය කරයි. `BareNullHook` යනු ප්‍රතිකාර්මික හූක්වල සම්පූර්ණ නිවැර්තන අදාරණයකි, පරීක්ෂණ සහ තවමත් ඛණ්ඩ සම්බන්ධ නොකළ මාට්ටු-පිටත් කරනීමට.
+BqEjxGEGDFIhHgCQYaSgsA `BareBlkVolumeHook` (`fs`/`watch`): `read_dir_bulk` සහ `volume_info` `FsBulkDirDriver` support කරයි; `mount_list` mount watch initial snapshot supply කරයි. Directory records board-level read-only volume layer මඟින් direct produce වන අතර, block descriptors හරහා නොයයි.
+tHoJhNWSQr8XTI0AeUlMyw `MountWatchDriver` (`watch`): `mount_watch_open` initial open විට hook snapshot seed කරයි; board `inject_mount_event` මඟින් hot-plug report කරයි, driver snapshot update කර waiting tasks wakeup කරයි. Single watch backlog 8 items ඉක්මවන විට single `Overflow` fold කරයි, caller `mount_list` re-read කළ යුතුය. Handle owner identifier දරන අතර, other driver වලට hand-off විට `InvalidInput` ට්‍රිකර් කරයි.
+QnkihoLcCBSZbJPoeqFvzg `BareShmHook` (`shm`): `shm_alloc` වෙන් කළ භෞතික පිටි පෝල හාමින් අර්ධ-සම්බන්ධන මූලික ලක්ෂ්‍යය සහ භෞතික හැසිරවුම ආපසු යවයි; ධාවක සමතලීකරණය සහ දිග පරීක්ෂා කරයි, `BareShmRegion` විනාශ වන විට `shm_free` ඔස්සේ භාගය ආපසු ලබා දේ. අභාවේන්‍ය සමතලීකරණය 4 KiB (`BARE_SHM_ALIGN`), `shm_create_aligned` 16 KiB (`BARE_SHM_ALIGN_MAX`) දක්වා සහාය දෙයි; `shm_from_raw` `shm_adopt` ඔස්සේ පරිවහිත ප්‍රදේශය ගෙන ආයි, අභාවේන්‍යයෙන් `Unsupported` ආපසු යවයි.
+An8co-quEbhJ2S6tasQstw `BareProcHook` (`proc`): `spawn` pid සහ stdio pipe handles ට්‍රිකර් කරයි, `signal` `ProcSignal` post කරයි, `wait_exit` `ProcExitStatus` report කරයි; `proc_wait_status` exit status query expose කරයි.
+qFlhZ2vhc4DU4mpB-PNT7Q `BareConsoleHook` (`tty`): `info` `TtyInfo` ආපසු යවයි, `set_raw` මාරු කිරීමට පෙර මූලික අවස්ථාව ආපසු යවයි; `BareRawGuard` විනාශ වන විට එම අවස්ථාව නිශ්චිතව යළි පිහිටුවයි, ආරක්ෂිතව අතුරු-නිමයට තබා ගත හැක. මාට්ටුව `inject_tty_event` ඔස්සේ යතුරු ඔබීම්, අවලම්බන යතුර හෝ කවච ප්‍රමාණ වෙනස්කම් වාර්තා කරයි, `tty_next_event` රැඳෙන කාර්ය අවදි කරයි; තනි ඉරණයක ඉහළම සීමාව `BARE_TTY_EVENT_MAX` ය, ඉරණ ප්‍රවර්ග `BareTtyEvent` / `BareTtyEventKind` ය.
+5OadYHqkZ6DeqFous7JIVw `BareSignalHook` (`signal`): interrupt handler atomic bitmap bits set කරයි පමණක්, `take_pending` loop core මත drain කරයි; driver each signal type corresponding watches වලට latch කර tasks wakeup කරයි, duplicate signals coalesce වේ. `inject_signal`/`inject_signal_set` loop thread direct posting සඳහා. Watch handles owner verify කරන අතර, external handles `InvalidInput` ට්‍රිකර් කරයි.
+k95NmZTwnFo0Bv6Krn6MCw # Descriptor ABI
+Q75UGTGwa5x3eouh1hZAPw `BareSubmitItem` යනු `#[repr(C)]` 12 ක්ෂේත්‍ර විස්තරකයකි（`_pad` පැහැදිලි පිරවුම් ක්ෂේත්‍රය ඇතුළත්ව）, `slot_key` ශුන්‍ය වීමෙන් අදහස් වන්නේ පාලනය පමණක් සිදු කරන බවත් සම්පූර්ණ කිරීම් නැවත ලබා නොගන්නා බවත්ය. `op` මොඩියුලය ස්ථායී මෙහෙයුම් කේත ලබා දෙයි:
+qWFJ4bTk95fEcUcQWNOSYw File operations 1 සිට 16, network operations 32 සහ 33, watch operations 48 සහ 49.
+Q18g-E86HXp5w4Yug99r0g `flag` open options, sync level, access hint හෝ ready direction hold කරයි; `handle` file, socket, watch හෝ process handle; `off` සහ `arg0`, `arg1` offsets සහ additional scalars hold කරයි; `addr` සහ `len` input describe කරයි, `out_addr` සහ `out_len` fixed-length output describe කරයි.
+aKLvckDqWrCoE9JFq2yHRQ `BareDoneItem` `#[repr(C)]` 16-byte record: `slot_key` slot ට්‍රිකර් කරයි, `res` byte count, handle හෝ negative status, `flag` ready හෝ exit flag. Negative status `IoError` වෙත map වේ, original code preserve වේ.
+@README.md/el/CZgTyNu3Ero6U-fBt0wPfw
+T8uaABJps6tbsAxjBPSSlg # hio_bare
+6p7X5BPw217RK4rAgWrU-Q Το backend γυμνού υλικού και unikernel του hio. Αντικαθιστά τις κλήσεις λειτουργικού συστήματος με `BarePlatHook` που παρέχεται από τον κώδικα πλατφόρμας: μονότονο ρολόι, σύντομη αναμονή μέσω `sevl`/`wfe`, μακρύ ύπνο μέσω `wfi` και διακοπές μεταξύ πυρήνων, καθώς και δύο δακτύλια ολοκλήρωσης για μονάδες μπλοκ και κάρτες δικτύου. Δυνατότητες τομέα όπως ο κατάλογος των τόμων, η παρακολούθηση προσάρτησης, η κοινή μνήμη, η απομόνωση εργασιών, η κονσόλα και τα σήματα ενσωματώνονται μέσω επεκτάσιμων hooks τομέα, χωρίς την ανάγκη εξαναγκασμού όλων των συσκευών σε ενιαία διεπαφή.
+451dIoGrCjmU9A6OspTF7g Οι driver εξαρτώνται μόνο από `core` και `alloc` και μεταγλωττίζονται άμεσα σε `target_os = "none"`. Η υποβολή παραμένει υπό τον κυκλικό thread: κατά την εκτέλεση, ο runtime παραλαμβάνει descritores από την ουρά υποβολής και προγραμματίζει τη συσκευή· μετά την ολοκλήρωση, το hook γράφει `BareDoneItem` στον δακτύλιο ολοκλήρωσης· το hook εκτελεί μόνο λειτουργίες διακοπής χωρίς allocação και χωρίς αποκλειστικούς lock. Οι domain hooks εκτελούνται συγχρονισμένα στον πυρήνα-κατόχο, μπορούν να κρατήσουν προσωρινά plate-level lock, αλλά δεν πρέπει να μπλοκάρουν ή να κοιμίζουν.
+_80e2-l1a72VuFQgP6SQvA # Βασικά χαρακτηριστικά
+8pILrcsyJ4IeJsX60TTg5Q Δύο δακτύλιοι υποβολής και δύο δακτύλιοι ολοκλήρωσης: αιτήσεις μπλοκ και δικτύου ταράζονται ξεχωριστά· ο κώδικας πλατφόρμας παραλαμβάνει descritores ανά ουρά· η πλευρά διακοπής γράφει ολοκληρώματα ανά slot key.
+xPpU1gga-ZV0MfLhsnomlA Ανά-αίτημα αύξηση πίνακα slot: κατά την εκκίνηση ο driver δεν δεσμεύει slot· η χωρητικότητα αυξάνεται ανά σελίδα με την πρώτη γραφή έως το όριο `sq_cap`· η διεύθυνση slot παραμένει σταθερή καθ' όλη τη διάρκεια κύκλου ζωής του descriptor.
+7yZhUYd0eOzw4cLZjl3_kw Αποφυγή επαναχρησιμοποίησης μέσω αριθμού γενιάς: κατά την απελευθέρωση θύρας ο αριθμός γενιάς αυξάνεται· καθυστερημένη ολοκλήρωση μετά την ακύρωση εργασίας λογίζεται ως παλιά λόγω μη σύμπτωσης αριθμού γενιάς και δεν αντιστοιχεί σε επαναχρησιμοποιημένη θύρα.
+Ftx_uu69ziN3CAOdfg63QQ Αφύπνιση χωρίς απώλειες: η γενιά αφύπνισης και το πλήθος ολοκληρώσεων συσκευάζονται σε ένα `AtomicU64`, με ένα μόνο CAS διεκδικείται η ειδοποίηση και προχωρά η γενιά· πριν από τον ύπνο επικυρώνεται στο ίδιο κρίσιμο τμήμα, οι σύντομες αναμονές χρησιμοποιούν `sevl`/`wfe`, οι μακρές `wfi` συν διακοπή μεταξύ πυρήνων.
+x5cJL6sZ9rgH5l1fj8hhoA Ορθογώνια χαρακτηριστικά: `fs`, `net`, `watch`, `shm`, `proc`, `tty`, `signal` είναι αυτόνομα· προεπιλεγμένα όλα απενεργημένα, μπορεί να συνδυαστούν ελεύθερα και να μεταγλωττιστούν σε `aarch64-unknown-none` και `x86_64-unknown-none`.
+kmvdp1mMg66J1C2aDS1bdw Εκκλήσιμα domain hooks: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` προσαρμόζονται μέσω `BareDriver::set_*_hook`· όταν λείπει hook, η αντίστοιχη ικανότητα επιστρέφει `Unsupported` και το `cap()` απενεργοποιεί επίσης αυτή την ικανότητα.
+_1OMtd2OGpzA4sTgxz8NLQ Επαλήθευση κατόχου handle: τα handles παρακολούθησης mounting και παρακολούθησης σήματος φέρουν ταυτότητα κατόχου· όταν δοθούν σε διαφορετικό driver επιστρέφουν `InvalidInput` και δεν επηρεάζουν άσχετα slots.
+f_P8VGVKVLkg6V4-BsXPMw Καμία εξάρτηση από το standard library: τα εσωτερικά σφάλματα του driver υλοποιούν χειροποίητο `Display` και μετατρέπονται σε `hio_trait::IoError`, διατηρώντας τα αρχικά κώδικα κατάστασης της συσκευής· τα hooks τομέα επιστρέφουν άμεσα `IoResult`, ενώ η δημόσια διεπαφή δεν αποκαλύπτει εσωτερικούς enum σφαλμάτων.
+CKU7q6XlSFSJfryah5zwWg # Έλεγχος χαρακτηριστικών
+BoIsjPnZZ4HtRgzJJmo-XQ | Όνομα χαρακτηριστικού | Ενεργοποιεί επίσης | Νέα δυνατότητα |
+ix4A-aaH7P8ZMDiAJNSVpg | Προεπιλεγμένο κενό | Κανένα | `BareDriver`, `BarePlatform`, `BareQueue`, `BareSubmitItem`, `BareDoneItem`, `BarePlatHook`, `BareNullHook`, `BareTopo`, `BareWake`, `slot_leak_cnt` |
+zvdSb-PP-TEhVSO5ZRtJDw | `net` | `hio_slab` | `NetDriver`, `BareSock`, `BareUnboundSock`, `BareBufPool` |
+4HGYXai6REe0QCulhdGmPQ | `fs` | `hio_slab` | `FsDriver`, `BareFile`, `FsBulkDirDriver` και `BareBlkVolumeHook` |
+LFTTfH9LqT7s6KC7kthHDg | `watch` | `hio_slab` | `WatchDriver`, `MountWatchDriver`, `BareDirWatch`, `BareMountWatch`, `BareRawHandle` |
+ccnJnqM-TsyyIVKeT1R2Ug | `shm` | Κανένα | `ShmDriver`, `BareShmRegion`, `BareShmHook` και σταθερές στοίχισης |
+fom0wJ6zt58NXzY3EHQMOw | `proc` | Κανένα | `ProcSpawnDriver`, `BareProcHook` |
+7InHIxUkhjI7sV19b4uoSg | `tty` | `hio_slab` | `TtyDriver`, `BareRawGuard`, `BareTtyEvent` |
+Cy4lQAdgRw9NwCdKxuTd9Q | `signal` | `hio_slab` | `SignalDriver`, `BareSignal`, `BareSignalHook` |
+RMiqhiHDpKh90J8Ee0QWuw Το `hio_slab` εισάγεται μόνο σε slices που χρειάζονται ανακυκλώσιμο πίνακα υποδοχών· τα `shm` και `proc` βασίζονται εξ ολοκλήρου σε hooks τομέα και δεν έλκουν αυτή την εξάρτηση.
+FUjSdWX5QRplGnSFU0CTbw # Δομή αρχείων
+WK1tJ9DiOJpW031VBSc7hw | Αρχείο                   | Περιεχόμενο                                                            |
+4JajXAMakWw5_y7OVhTp_A | `src/lib.rs`             | Εξαγωγές modules και δημόσια διεπαφή.                                   |
+eJYi66tdBPcU-7BhRNaaAg | `src/hook.rs`            | `BarePlatHook`, `BareDoneItem` και η portable `BareNullHook`.          |
+HopQiPyVQgQRSW3DJ_WRrw | `src/driver/` | `BareDriver`, `BarePlatform`, `BareTopo`, `BareWake`, ουρές περιγραφέων και πίνακας υποδοχών που αναπτύσσεται κατά απαίτηση. |
+RlPmTWSyhUsG0RDeY8__BQ | `src/future.rs`          | Εργασία λειτουργίας σε αντεκδίηση ολοκλήρωσης: κατάσταση, σταθερού μεγέθους αποτέλεσμα, buffer ανάγνωσης και buffer εγγραφής. |
+-h_KeFSEknDu1RwrZmvPVA | `src/error.rs`           | Ταξινόμηση εσωτερικών σφαλμάτων και αποκωδικοποίηση κατάστασης ολοκλήρωσης. |
+cbD3t5A0GEVWvAbqCqjsnw | `src/event_queue.rs`     | Κοινή ουρά συμβάντων για mounting, καταλόγους και κονσόλα.           |
+-tRKQnRMg4M4vu1qeOW6kA | `src/op.rs`              | ΟPCODES descriptor, bits επιλογών και flags ολοκλήρωσης.              |
+TGzIAVOCci7gn5H8Gl7gIw | `src/fs.rs`              | Υλοποίηση `FsDriver` και `BareFile`.                                   |
+OQRom0s2_vlOPiWFZXxZBA | `src/fs_bulk.rs`         | Υλοποίηση `FsBulkDirDriver`: batch καταλόγων και πληροφοριών όγκου.  |
+c9J5AC9rXs3xDgTd2hjQFg | `src/net.rs`             | Υλοποίηση `NetDriver`, `BareSock`, `BareUnboundSock` και `BareBufPool`. |
+Bzai4HvC1TWkzmWFi24LjA | `src/watch.rs`           | Υλοποίηση `WatchDriver`, `BareDirWatch` και ουρά συμβάντων καταλόγου. |
+bH1FTx-UMtnoOYqQIauV1Q | `src/mount.rs`           | Υλοποίηση `MountWatchDriver`, `BareMountWatch` και ουρά συμβάντων hot-plug. |
+TL7baYTbwUM8bIw61mtXBA | `src/shm.rs`             | Υλοποίηση `ShmDriver` και `BareShmRegion`.                            |
+ylJb0xxX9fw-rLbIpXbcMg | `src/proc.rs`            | Υλοποίηση `ProcSpawnDriver` και ερώτημα κατάστασης εξόδου.            |
+DSLHvxA5zc_mmf1XmHLtJw | `src/tty.rs`             | Υλοποίηση `TtyDriver`, `BareRawGuard` και ουρά συμβάντων κονσόλας.   |
+vCmJYh0GB97a1ALCigeJ1g | `src/signal.rs`          | Υλοποίηση `SignalDriver`, `BareSignal` και παράδοση bitmap διακοπών. |
+Ltb75d2YHNOMvJhS2ElisA | `tests/bare_sim.rs`      | Deterministic simulation: έγχυση ολοκληρωμάτων, διακοπές μεταξύ πυρήνων, timeout και απόρριψη. |
+GilwdAQ4Un3e3qrVsEIEkQ | `tests/bare_ext_sim.rs`  | Simulation domain hooks: καταγραφή όγκων, mounting, κοινές σελίδες, διαδικασίες, κονσόλα και σήματα. |
+BXoO_HU2cZBOVow1rNM8zA # Χρήση και διεπαφή
+7V9ZGA6eGZXSmm3PwZq0pQ Ο κώδικας πλατφόρμας υλοποιεί πρώτα το hook και στη συνέχεια παρέχει τον driver στον κυκλικό thread:
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+LbMPN82I6y3pn51LSxgAIQ use core::hint::spin_loop;
+-pS2wN9dylXiMDYrleRwTw use hio_bare::{BareDoneItem, BareDriver, BarePlatHook, BareSubmitItem};
+boi4m5UksSZEUvMxpMOwoA use hio_trait::{CoreId, DriverCfg, IoDriver};
+huv1n81ExANjLPVh2sBRqQ // Σκελετός hooks πλατφόρμας: κάθε μέθοδος διαβάζει ή οδηγεί το αντίστοιχο hardware.
+mtevZ0iuKUbaBtMpaqBCOQ struct BoardHook;
+P7zFKGTDMPVkALTJq8qwSA impl BarePlatHook for BoardHook {
+p2LhLkSJZFiYCRmcvgqT3w fn now_ns(&self) -> u64 {
+zqMLBrbHheF5dGpVDGLk4g 0 // Διαβάζει τον ταχυσυχνορλόγο της πλατφόρμας
+2Hc50PGhl-LLD49LJzkK6w fn short_wait_sevl_wfe(&self) {
+xAelz9PHcZRNUqDxeuC81w spin_loop() // sevl; wfe
+uwDEKMpf8CQSBQVe9h8bkA fn short_wake_sev(&self) {
+2NYEvDy4lkDirX8zajso9w // Εκκινεί sev
+4a3RWpMOuD8WyStYmqIQwQ fn long_sleep_wfi(&self, _core: CoreId, _until_ns: Option<u64>) {
+PHW1UAjz09q_mKqZTGdN_A spin_loop() // Επανα-επαληθεύει generation number αφύπνισης, στη συνέχεια wfi ή hlt
+udYVLa9SvyXiwp2BOIDl7w fn ipi_wake(&self, _core: CoreId) {
+dBiU0oWmH8RY548feJV7RA // Εκκινεί διακοπή μεταξύ πυρήνων
+68VAbMwXC6dPiI2toQrs4w fn reap_blk_done_li(&self, _out_li: &mut [BareDoneItem]) -> usize {
+obLP1_OAejKyJgJHzQYBAw 0 // Μετακινεί τα pending ολοκληρώματα μπλοκ στο out_li
+1w0M7jrSs8WPOEd2t4Dzhg fn reap_net_done_li(&self, _out_li: &mut [BareDoneItem]) -> usize {
+p1zrU8RS_RYa0PSRn2Ld5A 0 // Μετακινεί τα pending ολοκληρώματα δικτύου στο out_li
+WrPZtpAPm-QTkO0O-M4mvA fn start() -> hio_trait::IoResult<()> {
+fY3v2LrBFHA1o37GRaIItw let (driver, _wake) = BareDriver::new_on(&DriverCfg::new(), BoardHook, CoreId(0))?;
+-4iS4bdyHNC4bBLRRB3OyA let mut item_li = [BareSubmitItem::EMPTY; 32];
+qOTVM6QxlbeKOhvQ2ucNfA // Ο κυκλικός thread πρώτα εκφορτώνει τους staging descritores, τα προγραμματίζει στη συσκευή και στη συνέχεια περιμένει ολοκλήρωση ή cross-core wake.
+VYX1nT64nH7l0uqCAHjTaA let _ = driver.flush_submit()?;
+vimgFbUt_lhBXU8WoRKznA let n = driver.drain_blk_submit_li(&mut item_li);
+OjAPYeckwNxnoI530NmjfA if n > 0 {
+HXgi_APTXdVXpM-oXZ73oA // Προγραμματίζει τη συσκευή μπλοκ με item_li[..n].
+5322YVSz0kjhA0GtPj2Fiw let _ = driver.submit_wait(Some(core::time::Duration::ZERO))?;
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+Dzkg1AIe1WkbyzIv3jW5dQ Το `BareDriver::with_shared_hook` δέχεται `Arc<dyn BarePlatHook>`· ο κώδικας πλατφόρμας μπορεί να διατηρήσει handle στο ίδιο hook για έγχυση διακοπών, ενώ ο κυκλικός thread συνεχίζει να κατέχει `Rc<BareDriver>`.
+Z5Ehb9TGd_WoVbJO8uAQfw # Driver
+4WZKZe2AVXbCXutwxUgNDQ `new` / `new_on`: δημιουργεί driver και handle αφύπνισης ανά `DriverCfg`· ο λογικός επεξεργαστής προεπιλέγεται μηδέν.
+3NTmLYshIYyybty03MoFSg `with_shared_hook`: δημιουργεί driver με shared hook, επιτρέποντας στην πλευρά πλατφόρμας να διατηρήσει είσοδο διακοπής.
+BVCmjDC1gX7cUm6-YTGZ5w `now_ns`: διαβάζει τον μονότονο ρολόι της πλατφόρμας, ικανοποιώντας ταυτόχρονα το `Clock`.
+x3c6xlCgb5ZR_MzhXbbr6A `flush_submit`: μετακινεί τους staging descritores στην παραλαβή ουρά υποβολής· όταν `submit_all` είναι false, μετακινούνται το πολύ 32 ανά φορά.
+ypqVzyvF8hJARGp1A_ZPeQ `drain_blk_submit_li` / `drain_net_submit_li`: εξάγει descritores ανά κατηγορία συσκευής, επιστρέφει τον αριθμό γράψεων.
+ARR1oPL7uWTHBKXrZ-TpPQ `submit_wait`: πρώτα υποβάλλεται, στη συνέχεια αδειάζονται οι δύο δακτύλιοι ολοκλήρωσης· ελλείψει ολοκλήρωσης, εισέρχεται σε σύντομη αναμονή ή `wfi` σύμφωνα με τον χρονισμό, ενώ αν ξυπνήσει από διακοπή μεταξύ πυρήνων επιστρέφει μηδέν.
+6yGUT8wO5uGPclsPDcVTCQ `live_slot_cnt` / `stale_cnt` / `orphan_cnt` / `stage_cnt` / `submit_cnt`: πλήθη υποδοχών σε εξέλιξη, παρωχημένων ολοκληρώσεων, ορφανών που απελευθερώνονται από ολοκλήρωση μετά από ακύρωση, προσωρινών περιγραφέων και περιγραφέων προς ανάκτηση.
+RzLzenEdNv9JWVcEZHqUSA `local_wake`: επιστρέφει `BareWake` που δείχνει στον τρέχοντα κύκλο.
+jpvTsxXM2PKyaN7RB1IEBA Το `BareQueue` διακρίνει ουρές υποβολής μπλοκ συσκευών και δικτύου· το `slot_leak_cnt` αναφέρει υποδοχές που δεν επιστράφηκαν κατά την καταστροφή του driver, για έλεγχο διαρροών σε δοκιμές επιπέδου πλακέτας.
+wNsHLKGKyZ5dCXJkGbBiGw # Πλατφόρμα και τοπολογία
+mTwWJogkLnk3crpTbkbjDQ `BarePlatform<H>` υλοποιεί το `Platform`: το `probe_topo` επιστρέφει μονοπυρήνα `BareTopo`, το `new_driver` κατασκευάζει hook με `H::default()`· πλατφόρμες που απαιτούν παράμετρους runtime χρησιμοποιούν άμεσα `BareDriver::new_on`.
+0EyQpyBCR0SD_TZe0l30KA Τα `BareTopo::new` (και `Default`) κατασκευάζουν τοπολογία επιδόσεων ενός πυρήνα, ομοιογενή, το `with_cpu_li` δέχεται τον πίνακα επεξεργαστών που παρέχει η πλακέτα· το `pin_current` καταγράφει τον τρέχοντα πυρήνα, το `pin_verify` επαληθεύει την καταγραφή.
+AGZgKD5sMK4fBDEz58wn0A `BareWake` υλοποιεί το `RemoteWake`: το `wake` αυξάνει τον generation number αφύπνισης και εκκινεί διακοπή μεταξύ πυρήνων, το `wake_from_core` όταν ο πυρήνας προέλευσης είναι ο πυρήνας-κατόχος χρησιμοποιεί `sev`.
+I6kzrIZ-z5Lw2U7qQ0OlXQ # Σύστημα αρχείων
+74WsNYsxuR91sp3xM8JAPg Με ενεργό `fs`, υλοποιείται `FsDriver`, τύπος handle `BareFile`, `Cap::direct_io` είναι true.
+m-2dlPVqzlo80ieGKleOXA Ανοιγμα, ανάγνωση, εγγραφή, συγχρονισμός, αλλαγή μεγέθους, προ-αποκοπή, προτάσεις πρόσβασης και κλείσιμο περνούν από την ουρά υποβολής μπλοκ· buffers και μονοπάτια κρατώνται από την εργασία πριν την ολοκλήρωση.
+tZsPpE9yjdTwqxTgZ0jhnQ `file_stat` και `fs_stat` αντιγράφουν το `FileStat` που γράφει η συσκευή από το buffer αποτελέσματος slot· το buffer αποτελέσματος είναι σταθερό 128 bytes.
+jezlaHWsE4uvrdb5O10Hcw `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename` και `fs_sync_dir` γράφουν μόνο κατάσταση.
+YLnQ7UQ21lZAad-ldBJggg `fs_read_dir` επιστρέφει `Unsupported`: οι εγγραφές καταλόγου φέρουν μεταβλητού μήκους ονόματα αρχείων, η ABI σταθερού μεγέθους descritores δεν μπορεί να τα εκφράσει, η πλατφόρμα χρειάζεται δική της μορφή εγγραφής。
+MHmdBwYtnhyJszh8rL5Nbw # Δίκτυο
+oHEV7-1liEuRhwh0yPSHJw Με ενεργό `net`, υλοποιείται `NetDriver`.
+cl1UHNHCDCADaiiMSJkExg `sock_open` 할οποιεί αριθμό socket και υποβάλλει control descriptor στην ουρά υποβολής δικτύου, τα bits επιλογών βλέπουν το `op` module· το `sock_adopt` μετατρέπει unbound handle σε `BareSock` κατόχου του κύκλου.
+J5IVOalocWk4slj37L1aDQ `buf_pool_new` επιστρέφει `BareBufPool`, καταγράφει αριθμό segment και bytes ανά segment· απορρίπτεται όταν ο αριθμός segment ή τα bytes ανά segment είναι μηδέν. Το `ManagedBuf` είναι `Vec<u8>`.
+voLLykVWalaZQd4kEzobrg `sock_close` περνά από τον δακτύλιο ολοκλήρωσης δικτύου, μετά την ολοκλήρωση επιστρέφει το handle.
+EC8_o2rnI3cvD--KSTIh2Q # Παρακολούθηση
+yL1oTWnFulM4gtPPxgaTmg Με ενεργό `watch`, υλοποιείται `WatchDriver`.
+-mY2ffsFrF3PTX8Fgmss0A `dir_watch_open` αποθηκεύει μονοπάτι και bits φίλτρου, απορρίπτει κενό φίλτρο· η πλατφόρμα όταν λάβει αλλαγή καταλόγου στον κυκλικό thread καλεί `inject_dir_event`, ο driver latch-άρει το σύμβάντο και αφυπνίζει την αντίστοιχη εργασία.
+AHlGxkxUr38CaIErn-dcpQ Κατά την αποσύνθεση handle παρακολούθησης, διαγράφονται τα δικά της συμπτώματα και αναμονές· ακόμη και χωρίς ρητό `dir_watch_close` δεν μένουν υπολείμματα.
+zSkIjEck9mbu6bg5rkbSAQ `dir_watch_next` εξάγει όλα τα συμπτώματα αυτής της παρακολούθησης σε μία κλήση· κατά την απόρριψη εργασίας διαγράφονται μόνο οι αναμονές, δεν μένουν συμπτώματα.
+cVR9JWcM0Ia9DVNmAHYgPQ `dir_watch_close` είναι idempotent· συμπτώματα μετά το κλείσιμο απορρίπτονται, επόμενες αναμονές επιστρέφουν `Closed`.
+v1-8oYSOZ3TIOj7nTndieA Τα `proc_wait_exit` και `raw_fd_wait` περνούν από τον δακτύλιο ολοκληρώσεων δικτύου και αποκωδικοποιούν αντίστοιχα την κατάσταση εξόδου και τη σημαία ετοιμότητας· η λαβή παρακολούθησης ακατέργαστου περιγραφέα είναι `BareRawHandle`. Αν το `proc` είναι ενεργό και έχει τοποθετηθεί hook, το `proc_wait_exit` ρωτά πρώτα το `BareProcHook::wait_exit`· όταν το hook επιστρέψει `Unsupported`, γίνεται επιστροφή στον δακτύλιο ολοκληρώσεων.
+bw9Zxj3DWiNdqDBWfUi0tw # Domain Hooks
+I-5IWLosfLvHsYyrVJgKyw Τα hooks τομέα αποθηκεύονται μέσα στον driver ως `&'static dyn` και τοποθετούνται με `set_*_hook`. Τα μη τοποθετημένα hooks κάνουν την αντίστοιχη κλήση να επιστρέφει `Unsupported`, και το `IoDriver::cap()` καθαρίζει το αντίστοιχο bit· η σταθερά `CAP` εξακολουθεί να αντανακλά τα χαρακτηριστικά χρόνου μεταγλώττισης. Το `BareNullHook` είναι η πλήρως κενή υλοποίηση του hook πλατφόρμας, για δοκιμές και για εκκίνηση πλακέτας χωρίς συνδεδεμένο υλικό.
+BqEjxGEGDFIhHgCQYaSgsA `BareBlkVolumeHook` (`fs`/`watch`): `read_dir_bulk` και `volume_info` υποστηρίζουν το `FsBulkDirDriver`· `mount_list` παρέχει αρχικό snapshot για παρακολούθηση mounting. Οι εγγραφές καταλόγου παραγέγονται άμεσα από το read-only volume layer της πλατφόρμας, όχι μέσω block descritores.
+tHoJhNWSQr8XTI0AeUlMyw `MountWatchDriver` (`watch`): το `mount_watch_open` κατά το πρώτο άνοιγμα σπέρνει snapshot μέσω hook· η πλατφόρμα αναφέρει hot-plug με `inject_mount_event`, ο driver ενημερώνει το snapshot και αφυπνίζει αναμονές. Όταν ένα watch σंचεί πάνω από 8, πτυλώνεται σε ένα `Overflow`· ο caller πρέπει να επανα-διαβάσει `mount_list`. Το handle φέρει ταυτότητα κατόχου, παράδοση σε άλλον driver επιστρέφει `InvalidInput`.
+QnkihoLcCBSZbJPoeqFvzg `BareShmHook` (`shm`): το `shm_alloc` επιστρέφει από τη δεξαμενή δεσμευμένων φυσικών σελίδων τη βάση άμεσης αντιστοίχισης και τη φυσική λαβή· ο driver επαληθεύει στοίχιση και μήκος, και το `BareShmRegion` κατά την καταστροφή επιστρέφει το μερίδιο μέσω `shm_free`. Προεπιλεγμένη στοίχιση 4 KiB (`BARE_SHM_ALIGN`), το `shm_create_aligned` υποστηρίζει έως 16 KiB (`BARE_SHM_ALIGN_MAX`)· το `shm_from_raw` αναλαμβάνει μέσω `shm_adopt` την περιοχή που έχει μεταβιβαστεί, με προεπιλογή να επιστρέφει `Unsupported`.
+An8co-quEbhJ2S6tasQstw `BareProcHook` (`proc`): το `spawn` επιστρέφει pid και handles pipelines standard streams, `signal` παραδίδει `ProcSignal`, `wait_exit` αναφέρει `ProcExitStatus`· `proc_wait_status` εκθέτει ερώτημα κατάστασης εξόδου.
+qFlhZ2vhc4DU4mpB-PNT7Q `BareConsoleHook` (`tty`): το `info` επιστρέφει `TtyInfo`, το `set_raw` επιστρέφει την αρχική κατάσταση πριν από την εναλλαγή· το `BareRawGuard` κατά την καταστροφή επαναφέρει ακριβώς αυτή την κατάσταση και μπορεί να εμφωλευτεί με ασφάλεια. Η πλακέτα χρησιμοποιεί το `inject_tty_event` για να αναφέρει πατήματα πλήκτρων, πλήκτρο διακοπής ή αλλαγή μεγέθους παραθύρου, και το `tty_next_event` ξυπνά τις εργασίες που περιμένουν· το ανώτατο όριο ενός συμβάντος είναι `BARE_TTY_EVENT_MAX`, και οι τύποι συμβάντων είναι `BareTtyEvent` / `BareTtyEventKind`.
+5OadYHqkZ6DeqFous7JIVw `BareSignalHook` (`signal`): ο handler διακοπής θέτει μόνο bits σε atomic bitmap, το `take_pending` εκκενάζει στον πυρήνα του κύκλου· ο driver latch-άρει κάθε σήμα στο watch που το ζήτησε και αφυπνίζει την εργασία, επαναλαμβανόμενα σήματα συνενώνονται. `inject_signal`/`inject_signal_set` επιτρέπουν άμεση παράδοση από τον κυκλικό thread. Handles παρακολούθησης επίσης επαληθεύουν κάτοχο, εξωτερικό handle επιστρέφει `InvalidInput`.
+k95NmZTwnFo0Bv6Krn6MCw # ABI Descritores
+Q75UGTGwa5x3eouh1hZAPw `BareSubmitItem` είναι descriptor 12 πεδίων `#[repr(C)]` (συμπεριλαμβανομένου του `_pad` explicit padding field), `slot_key` μηδέν σημαίνει μόνο control χωρίς ανάκτηση ολοκλήρωσης. Το `op` module ορίζει σταθερά opcodes:
+qWFJ4bTk95fEcUcQWNOSYw Επιδράσεις αρχείων 1 έως 16, επιδράσεις δικτύου 32 και 33, επιδράσεις παρακολούθησης 48 και 49.
+Q18g-E86HXp5w4Yug99r0g `flag` φέρει options άνοιγματος, επίπεδο συγχρονισμού, πρόταση πρόσβασης ή κατεύθυνση readiness· `handle` είναι handle αρχείου, socket, παρακολούθησης ή διαδικασίας· `off` με `arg0`, `arg1` φέρουν offset και addition scalars· `addr` και `len` περιγράφουν input, `out_addr` και `out_len` περιγράφουν σταθερού μεγέθους output.
+aKLvckDqWrCoE9JFq2yHRQ `BareDoneItem` είναι record 16 bytes `#[repr(C)]`: `slot_key` δείχνει πίσω στο slot, `res` είναι αριθμός bytes, handle ή αρνητική κατάσταση, `flag` είναι readiness ή exit flag. Αρνητικές καταστάσεις χαρτογραφούνται σε `IoError`, ο αρχικός κώδικας διατηρείται.
+@README.md/my/CZgTyNu3Ero6U-fBt0wPfw
+T8uaABJps6tbsAxjBPSSlg # hio_bare
+6p7X5BPw217RK4rAgWrU-Q hio ၏ bare-metal နှင့် unikernel backend များဖြစ်သည်။ board-level code မှ ပံ့ပိုးပေးထားသော `BarePlatHook` တစ်ခုတည်းဖြင့် operating system call များကို အစားထိုးသည်— monotonic clock၊ `sevl`/`wfe` အတိုချိန်စောင့်ဆိုင်းမှု၊ `wfi` ရှည်ကြာစွာအိပ်စက်ခြင်းနှင့် core အချင်းချင်း interrupt များ၊ ထို့အပြင် block device နှင့် network card အတွက် completion ring နှစ်ခု။ volume enumeration၊ mount ခြင်းကို စောင့်ကြည့်ခြင်း၊ shared memory၊ task isolation၊ console နှင့် signal စသည့် domain စွမ်းရည်များကိုမူ pluggable domain hook များမှတစ်ဆင့် ချိတ်ဆက်ထားသောကြောင့် device အားလုံးကို interface တစ်ခုတည်းထဲသို့ ညှိနှိုင်းထည့်သွင်းရန်မလိုပါ။
+451dIoGrCjmU9A6OspTF7g Driver များသည် `core` နှင့် `alloc` သာသာ depend လုပ်ပြီး `target_os = "none"` ပေါ်တွင် တိုက်ရိုက် compile နိုင်သည်။ Submission ကို loop thread က ချုပ်ုပ်ဆွဲဆဲဖြစ်သည် - runtime သည် submission queue မှ descriptor များကို ဆွဲယူပြီး device ကို program လုပ်သည်၊ device complete ဖြစ်လျှင် hook ၏ completion ring ထဲသို့ `BareDoneItem` ကို write-back လုပ်သည်၊ hook သည် allocation မျှတကောင်း မရှိ၊ blocking lock မျှတကောင်း မရှိဘဲ interrupt-side operation များသာ လုပ်သည်။ Domain hooks များသည် owner core ပေါ်တွင် synchronous ဖြင့် execute ရပြီး board-level lock ကို အတိုငယ် ယူဆွဲနိုင်သော်လည်း block သို့မဟုတ် sleep ဖြစ်စေခွင့် မပြုပါ။
+_80e2-l1a72VuFQgP6SQvA # အဓိက Features
+8pILrcsyJ4IeJsX60TTg5Q Submission ring နှစ်ခုနှင့် completion ring နှစ်ခု - block device နှင့် network request များကို queue တစ်ခုချင်းစီတွင် စီစဉ်ပြီး board-level code သည် queue ဖြင့် descriptor များကို ဆွဲယူကာ၊ interrupt-side သည် slot key ဖြင့် completion ကို write-back လုပ်သည်။
+xPpU1gga-ZV0MfLhsnomlA On-demand slot table growth - driver start တွင် slot များကို reserve မလုပ်ဘဲ capacity သည် first write တွင် page ဖြင့် increment လုပ်ပြီး `sq_cap` limit တွင် ရှိရမည်၊ slot address သည် descriptor lifecycle အတွင်း တည်ငြိမ်ပြီး သက်တမ်းတစ်ခုလုံးတွင် မပြောင်းလဲပါ။
+7yZhUYd0eOzw4cLZjl3_kw Generation number anti-reuse - slot release တွင် generation ကို increment လုပ်ပြီး task cancel ဖြစ်ပြီးမှ late completion သည် generation မ ကိုက်ညီမှုကြောင့် stale completion အဖြစ် count လုပ်ပြီး reused slot ကို hit မလုပ်တော့ပါ။
+Ftx_uu69ziN3CAOdfg63QQ ဆုံးရှုံးမှုမရှိသော နှိုးဆော်ခြင်း- နှိုးဆော်ကုဒ်နှင့် ပြီးစီးရေတွက်ကို `AtomicU64` တစ်ခုထဲ ထည့်သိမ်းထားပြီး၊ CAS တစ်ကြိမ်တည်းဖြင့် အသိပေးချက်ကို ရယူပြီး မျိုးဆက်ကို တိုးစေသည်။ အိပ်မပြုမီ တူညီသော အရေးကြီးပိုင်းတွင် စစ်ဆေးပြီး၊ တိုတောင်းသော စောင့်ဆိုင်းမှုအတွက် `sevl`/`wfe` ကို သုံးကာ၊ ရှည်လျားသော စောင့်ဆိုင်းမှုအတွက် `wfi` နှင့် ပရိုဆက်ဆာကြား ကြားဖြတ်ကို သုံးသည်။
+x5cJL6sZ9rgH5l1fj8hhoA Orthogonal features - `fs`၊ `net`၊ `watch`၊ `shm`၊ `proc`၊ `tty`၊ `signal` များသည် တစ်ခုချင်းစီ independent ဖြစ်ပြီး default တွင် အားလုံး disable ဖြစ်ကာ `aarch64-unknown-none` နှင့် `x86_64-unknown-none` တွင် ကိုယ့်လိုအသွင်ကို compile နိုင်သည်။
+kmvdp1mMg66J1C2aDS1bdw ချိတ်ဆက်နိုင်သော domain hook များ - `BareBlkVolumeHook`၊ `BareShmHook`၊ `BareProcHook`၊ `BareConsoleHook`၊ `BareSignalHook` များကို `BareDriver::set_*_hook` မှတစ်ဆင့် တပ်ဆင်သည်။ hook လွတ်နေလျှင် နှိုင်းယှဉ်သော capability မှ `Unsupported` ပြန်လာပြီး၊ `cap()` သည်လည်း ထို capability ကို ပိတ်မည်။
+_1OMtd2OGpzA4sTgxz8NLQ Handle ownership verification - mount watching နှင့် signal watching handle များတွင် owner identifier ပါဝင်ပြီး အခြား driver တစ်ခုအတွက် hand လက်ခံလျှင် `InvalidInput` နှင့် return လုပ်ကာ unrelated slot များကို misoperate မလုပ်တော့ပါ။
+f_P8VGVKVLkg6V4-BsXPMw standard library မူတည်မှုမရှိပါ— driver အတွင်းပိုင်း error များအတွက် `Display` ကို ကိုယ်တိုင်ရေးသားအကောင်အထည်ဖော်ပြီး `hio_trait::IoError` သို့ ပြောင်းလဲကာ device ၏ မူရင်း status code များကို ထိန်းသိမ်းထားသည်။ domain hook များက `IoResult` ကို တိုက်ရိုက်ပြန်ပေးပြီး public interface များက internal error enum ကို ထုတ်ဖော်မပြပါ။
+CKU7q6XlSFSJfryah5zwWg # အင်္ဂါရပ်ဂိတ်ချုပ်မှု
+BoIsjPnZZ4HtRgzJJmo-XQ | အင်္ဂါရပ်အမည်   | ပူးတွဲဖွင့်သည်     | ထပ်တိုးစွမ်းရည်များ                                                                 |
+ix4A-aaH7P8ZMDiAJNSVpg | မူလအားဖြင့် ဗလာ   | မရှိ           | `BareDriver`、`BarePlatform`、`BareQueue`、`BareSubmitItem`、`BareDoneItem`、`BarePlatHook`、`BareNullHook`、`BareTopo`、`BareWake`、`slot_leak_cnt` |
+zvdSb-PP-TEhVSO5ZRtJDw | `net`    | `hio_slab`   | `NetDriver`、`BareSock`、`BareUnboundSock`、`BareBufPool`                  |
+4HGYXai6REe0QCulhdGmPQ | `fs`     | `hio_slab`   | `FsDriver`、`BareFile`、`FsBulkDirDriver` နှင့် `BareBlkVolumeHook`          |
+LFTTfH9LqT7s6KC7kthHDg | `watch`  | `hio_slab`   | `WatchDriver`、`MountWatchDriver`、`BareDirWatch`、`BareMountWatch`、`BareRawHandle` |
+ccnJnqM-TsyyIVKeT1R2Ug | `shm`    | မရှိ           | `ShmDriver`、`BareShmRegion`、`BareShmHook` နှင့် ချိန်ညှိမှု ကိန်းသေများ                    |
+fom0wJ6zt58NXzY3EHQMOw | `proc`   | မရှိ           | `ProcSpawnDriver`、`BareProcHook`                                         |
+7InHIxUkhjI7sV19b4uoSg | `tty`    | `hio_slab`   | `TtyDriver`、`BareRawGuard`、`BareTtyEvent`                               |
+Cy4lQAdgRw9NwCdKxuTd9Q | `signal` | `hio_slab`   | `SignalDriver`、`BareSignal`、`BareSignalHook`                            |
+RMiqhiHDpKh90J8Ee0QWuw `hio_slab` ကို ပြန်လည်ရယူနိုင်သော ဆလော့ဇယား လိုအပ်သည့် ဖြတ်တောက်မှုများတွင်သာ ထည့်သွင်းသည်။ `shm` နှင့် `proc` ကို ဒိုမိန်း ချိတ်များက လုံးလုံးလျားလျား ထမ်းဆောင်ပြီး ထို မှီခိုမှုကို မဆွဲသွင်းပါ။
+FUjSdWX5QRplGnSFU0CTbw # File Layout
+WK1tJ9DiOJpW031VBSc7hw | ဖိုင် | အကြောင်းအရာ |
+4JajXAMakWw5_y7OVhTp_A | `src/lib.rs` | Module export နှင့် public interface များ။ |
+eJYi66tdBPcU-7BhRNaaAg | `src/hook.rs` | `BarePlatHook`၊ `BareDoneItem` နှင့် portable `BareNullHook`။ |
+HopQiPyVQgQRSW3DJ_WRrw | `src/driver/`            | `BareDriver`、`BarePlatform`、`BareTopo`、`BareWake`、ဒီစခရစ်တာ တန်းစီများ နှင့် လိုအပ်သလို ကြီးထွားသော ဆလော့ဇယား။ |
+RlPmTWSyhUsG0RDeY8__BQ | `src/future.rs` | Completion ကို wait လုပ်ရသော operation task များ - state၊ fixed-length result၊ read buffer နှင့် write buffer။ |
+-h_KeFSEknDu1RwrZmvPVA | `src/error.rs` | Internal error classification နှင့် completion status decoding။ |
+cbD3t5A0GEVWvAbqCqjsnw | `src/event_queue.rs` | Mount၊ directory နှင့် console က ယူဆွဲသော shared event queue။ |
+-tRKQnRMg4M4vu1qeOW6kA | `src/op.rs` | Descriptor opcode၊ option bits နှင့် completion flag bits။ |
+TGzIAVOCci7gn5H8Gl7gIw | `src/fs.rs` | `FsDriver` implementation နှင့် `BareFile`။ |
+OQRom0s2_vlOPiWFZXxZBA | `src/fs_bulk.rs` | `FsBulkDirDriver` implementation - bulk directory နှင့် volume info။ |
+c9J5AC9rXs3xDgTd2hjQFg | `src/net.rs` | `NetDriver` implementation၊ `BareSock`၊ `BareUnboundSock` နှင့် `BareBufPool`။ |
+Bzai4HvC1TWkzmWFi24LjA | `src/watch.rs` | `WatchDriver` implementation၊ `BareDirWatch` နှင့် directory event queue။ |
+bH1FTx-UMtnoOYqQIauV1Q | `src/mount.rs` | `MountWatchDriver` implementation၊ `BareMountWatch` နှင့် hot-plug event queue။ |
+TL7baYTbwUM8bIw61mtXBA | `src/shm.rs` | `ShmDriver` implementation နှင့် `BareShmRegion`။ |
+ylJb0xxX9fw-rLbIpXbcMg | `src/proc.rs` | `ProcSpawnDriver` implementation နှင့် exit status query။ |
+DSLHvxA5zc_mmf1XmHLtJw | `src/tty.rs` | `TtyDriver` implementation၊ `BareRawGuard` နှင့် console event queue။ |
+vCmJYh0GB97a1ALCigeJ1g | `src/signal.rs` | `SignalDriver` implementation၊ `BareSignal` နှင့် interrupt bitmap delivery။ |
+Ltb75d2YHNOMvJhS2ElisA | `tests/bare_sim.rs` | Deterministic simulation - completion injection၊ inter-core interrupt၊ timeout နှင့် cancellation။ |
+GilwdAQ4Un3e3qrVsEIEkQ | `tests/bare_ext_sim.rs` | Domain hooks simulation - volume enumeration၊ mount၊ shared pages၊ task၊ console နှင့် signal။ |
+BXoO_HU2cZBOVow1rNM8zA # အသုံးပြုမှုနှင့် အင်တာဖေ့စ်
+7V9ZGA6eGZXSmm3PwZq0pQ Board-level code သည် hook ကို ပထမ implement လုပ်ပြီး driver ကို loop thread အတွက် hand over လုပ်သည် -
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+LbMPN82I6y3pn51LSxgAIQ use core::hint::spin_loop;
+-pS2wN9dylXiMDYrleRwTw use hio_bare::{BareDoneItem, BareDriver, BarePlatHook, BareSubmitItem};
+boi4m5UksSZEUvMxpMOwoA use hio_trait::{CoreId, DriverCfg, IoDriver};
+huv1n81ExANjLPVh2sBRqQ // ဘုတ်အဆင့် ဟွတ်ခ် အရိုးစု- မက်သဒ်တစ်ခုစီသည် သက်ဆိုင်ရာ ဟာ့ဒ်ဝဲကို ဖတ်ခြင်း သို့မဟုတ် မောင်းနှင်ခြင်း ပြုလုပ်သည်။
+mtevZ0iuKUbaBtMpaqBCOQ struct BoardHook;
+P7zFKGTDMPVkALTJq8qwSA impl BarePlatHook for BoardHook {
+p2LhLkSJZFiYCRmcvgqT3w fn now_ns(&self) -> u64 {
+zqMLBrbHheF5dGpVDGLk4g 0 // ဘုတ်အဆင့် တိုင်မာကို ဖတ်သည်
+2Hc50PGhl-LLD49LJzkK6w fn short_wait_sevl_wfe(&self) {
+xAelz9PHcZRNUqDxeuC81w spin_loop() // sevl; wfe
+uwDEKMpf8CQSBQVe9h8bkA fn short_wake_sev(&self) {
+2NYEvDy4lkDirX8zajso9w // Trigger sev
+4a3RWpMOuD8WyStYmqIQwQ fn long_sleep_wfi(&self, _core: CoreId, _until_ns: Option<u64>) {
+PHW1UAjz09q_mKqZTGdN_A spin_loop() // နိုးထမှု ကုဒ်ကို ပြန်လည်စစ်ဆေးပြီး ထို့နောက် wfi သို့မဟုတ် hlt
+udYVLa9SvyXiwp2BOIDl7w fn ipi_wake(&self, _core: CoreId) {
+dBiU0oWmH8RY548feJV7RA // နျူကလိယပ်စ်များကြား ကြားဖြတ်ကို စတင်လှုံ့ဆော်သည်
+68VAbMwXC6dPiI2toQrs4w fn reap_blk_done_li(&self, _out_li: &mut [BareDoneItem]) -> usize {
+obLP1_OAejKyJgJHzQYBAw 0 // ဆိုင်းငံ့နေသော ဘလော့ခ်ပြီးစီးမှုများကို out_li သို့ ရွှေ့သည်
+1w0M7jrSs8WPOEd2t4Dzhg fn reap_net_done_li(&self, _out_li: &mut [BareDoneItem]) -> usize {
+p1zrU8RS_RYa0PSRn2Ld5A 0 // ဆိုင်းငံ့နေသော ကွန်ရက်ပြီးစီးမှုများကို out_li သို့ ရွှေ့သည်
+WrPZtpAPm-QTkO0O-M4mvA fn start() -> hio_trait::IoResult<()> {
+fY3v2LrBFHA1o37GRaIItw let (driver, _wake) = BareDriver::new_on(&DriverCfg::new(), BoardHook, CoreId(0))?;
+-4iS4bdyHNC4bBLRRB3OyA let mut item_li = [BareSubmitItem::EMPTY; 32];
+qOTVM6QxlbeKOhvQ2ucNfA // လှည့်ပတ်သီဒ်သည် ခေတ္တသိမ်း ဒီစခရစ်ပ်တာများကို ဦးစွာ ထုတ်ယူပြီး ၎င်းတို့ဖြင့် စက်ပစ္စည်းကို ပရိုဂရမ်လုပ်ကာ ထို့နောက် ပြီးစီးမှု သို့မဟုတ် နျူကလိယပ်စ်ဖြတ်ကျော် နိုးထမှုကို စောင့်ဆိုင်းသည်။
+VYX1nT64nH7l0uqCAHjTaA let _ = driver.flush_submit()?;
+vimgFbUt_lhBXU8WoRKznA let n = driver.drain_blk_submit_li(&mut item_li);
+OjAPYeckwNxnoI530NmjfA if n > 0 {
+HXgi_APTXdVXpM-oXZ73oA // item_li[..n] ဖြင့် ဘလော့ခ်စက်ပစ္စည်းကို ပရိုဂရမ်လုပ်သည်။
+5322YVSz0kjhA0GtPj2Fiw let _ = driver.submit_wait(Some(core::time::Duration::ZERO))?;
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+Dzkg1AIe1WkbyzIv3jW5dQ `BareDriver::with_shared_hook` သည် `Arc<dyn BarePlatHook>` ကို accept လုပ်ပြီး board-level code သည် hook ကို interrupt injection အတွက် ယူဆွဲထားနိုင်ကာ loop thread သည် `Rc<BareDriver>` ကို ဆက်လက်ယူဆွဲသည်။
+Z5Ehb9TGd_WoVbJO8uAQfw # Driver
+4WZKZe2AVXbCXutwxUgNDQ `new` / `new_on` - `DriverCfg` ဖြင့် driver နှင့် wakeup handle ကို create လုပ်ပြီး logical processor သည် default တွင် zero ဖြစ်သည်။
+3NTmLYshIYyybty03MoFSg `with_shared_hook` - Shared hook ဖြင့် driver ကို create လုပ်ပြီး board-level side မှ interrupt entry ကို ယူဆွဲထားနိုင်သည်။
+BVCmjDC1gX7cUm6-YTGZ5w `now_ns` - Board-level monotonic clock ကို read လုပ်ပြီး `Clock` ကို တစ်ချိန်တည်း satisfy လုပ်သည်။
+x3c6xlCgb5ZR_MzhXbbr6A `flush_submit` - Staged descriptors များကို available submission queue သို့ move လုပ်ပြီး၊ `submit_all` မှာ false ဖြစ်လျှင် တစ်ချိန်တည်းတွင် အများဆုံး 32 items မျှသာ move လုပ်သည်။
+ypqVzyvF8hJARGp1A_ZPeQ `drain_blk_submit_li` / `drain_net_submit_li` - Device category အလိုက် descriptor များကို ဆွဲယူပြီး written count ကို return လုပ်သည်။
+ARR1oPL7uWTHBKXrZ-TpPQ `submit_wait` - ပထမ submit လုပ်ပြီး completion ring နှစ်ခုကို drain လုပ်၊ completion မရှိလျှင် timeout အရ short wait သို့မဟုတ် `wfi` သို့ ဝင်ပြီး inter-core interrupt ဖြင့် wakeup ဖြစ်လျှင် zero နှင့် return လုပ်သည်။
+6yGUT8wO5uGPclsPDcVTCQ `live_slot_cnt` / `stale_cnt` / `orphan_cnt` / `stage_cnt` / `submit_cnt`- လုပ်ငန်းစဉ်အတွင်း ဆလော့များ၊ ဟောင်းနွမ်းသော ပြီးစီးမှုများ၊ ပယ်ဖျက်ပြီးနောက် ပြီးစီးမှုက ပြန်လွှတ်ပေးသော မိဘမဲ့များ၊ ယာယီသိမ်းထားသော ဒီစခရစ်တာများနှင့် ရယူရန် စောင့်ဆိုင်းနေသော ဒီစခရစ်တာများ၏ အရေအတွက်များ။
+RzLzenEdNv9JWVcEZHqUSA `local_wake` - မိမိ loop သို့ အညှိ `BareWake` ကို return လုပ်သည်။
+jpvTsxXM2PKyaN7RB1IEBA `BareQueue` သည် ဘလောက်ကိရိယာနှင့် ကွန်ရက် တင်သွင်းမှု တန်းစီများကို ခွဲခြားသည်။ `slot_leak_cnt` သည် ဒရိုက်ဗာ ပျက်စီးချိန်တွင် မပြန်အပ်ရသေးသော ဆလော့များကို အစီရင်ခံပြီး ဘုတ်အဆင့် စမ်းသပ်မှုများက ယိုစိမ့်မှုကို စစ်ဆေးနိုင်သည်။
+wNsHLKGKyZ5dCXJkGbBiGw # ပလက်ဖောင်းနှင့် တိုပိုလိုဂျီ
+mTwWJogkLnk3crpTbkbjDQ `BarePlatform<H>` သည် `Platform` ကို implement လုပ်သည် - `probe_topo` သည် single-core `BareTopo` ကို return လုပ်ပြီး၊ `new_driver` သည် `H::default()` ဖြင့် hook ကို construct လုပ်သည်။ Runtime parameters လိုအပ်သော board များသည် `BareDriver::new_on` ကို တိုက်ရိုက်သုံးသည်။
+0EyQpyBCR0SD_TZe0l30KA `BareTopo::new`（နှင့် `Default`）သည် တစ်ကိုးတည်း တူညီသော စွမ်းဆောင်ရည် တိုပိုလိုဂျီကို တည်ဆောက်ပြီး `with_cpu_li` သည် ဘုတ်၏ ကိုယ်ပိုင် ပရိုဆက်ဆာဇယားကို လက်ခံသည်။ `pin_current` က လက်ရှိကိုးကို မှတ်တမ်းတင်ပြီး `pin_verify` က မှတ်တမ်းကို စစ်ဆေးသည်။
+AGZgKD5sMK4fBDEz58wn0A `BareWake` သည် `RemoteWake` ကို implement လုပ်သည် - `wake` သည် wakeup generation ကို increment လုပ်ပြီး inter-core interrupt ကို trigger လုပ်ကာ၊ `wake_from_core` သည် source core က owner core ဖြစ်ပါက `sev` ကို အသုံးပြုသည်။
+I6kzrIZ-z5Lw2U7qQ0OlXQ # File System
+74WsNYsxuR91sp3xM8JAPg `fs` ကို enable လုပ်လျှင် `FsDriver` ကို implement လုပ်ပြီး handle type သည် `BareFile` ဖြစ်ကာ `Cap::direct_io` သည် true ဖြစ်သည်။
+m-2dlPVqzlo80ieGKleOXA Open၊ read၊ write၊ sync၊ truncate၊ preallocate၊ access hints နှင့် close များသည် block submission queue မှတစ်ဆင့် ဖြတ်သန်းပြီး buffer များနှင့် path များသည် completion မမီသော အထိ task က ယူဆွဲထားသည်။
+tZsPpE9yjdTwqxTgZ0jhnQ `file_stat` နှင့် `fs_stat` သည် device မှ write-back လုပ်သော `FileStat` ကို slot result buffer မှ copy လုပ်သည်။ Result buffer သည် fixed 128 bytes ဖြစ်သည်။
+jezlaHWsE4uvrdb5O10Hcw `fs_mkdir`၊ `fs_mkdir_all`၊ `fs_unlink`၊ `fs_rmdir`၊ `fs_rename` နှင့် `fs_sync_dir` များသည် status ကိုသာ write-back လုပ်သည်။
+YLnQ7UQ21lZAad-ldBJggg `fs_read_dir` သည် `Unsupported` နှင့် return လုပ်သည် - directory entries သည် variable-length filenames ပါဝင်ပြီး fixed-length descriptor ABI ဖြင့် express မရဘဲ board သည် ကိုယ်ပိုင် record format လိုအပ်သည်။
+MHmdBwYtnhyJszh8rL5Nbw # Network
+oHEV7-1liEuRhwh0yPSHJw `net` ကို enable လုပ်လျှင် `NetDriver` ကို implement လုပ်သည်။
+cl1UHNHCDCADaiiMSJkExg `sock_open` သည် socket number pair ကို assign လုပ်ပြီး network submission queue တွင် control descriptor ကို submit လုပ်ကာ၊ option bits များကို `op` module တွင် ကြည့်ပါ။ `sock_adopt` သည် unbound handle ကို loop-owned `BareSock` သို့ convert လုပ်သည်။
+J5IVOalocWk4slj37L1aDQ `buf_pool_new` သည် `BareBufPool` ကို return လုပ်ပြီး chunk count နှင့် bytes per chunk ကို record လုပ်သည်။ Chunk count သို့မဟုတ် bytes per chunk zero ဖြစ်ပါက reject လုပ်သည်။ `ManagedBuf` သည် `Vec<u8>` ဖြစ်သည်။
+voLLykVWalaZQd4kEzobrg `sock_close` သည် network completion ring မှတစ်ဆင့် ဖြတ်သန်းပြီး complete ဖြစ်ပါက handle ကို hand back လုပ်သည်။
+EC8_o2rnI3cvD--KSTIh2Q # Watch
+yL1oTWnFulM4gtPPxgaTmg `watch` ကို enable လုပ်လျှင် `WatchDriver` ကို implement လုပ်သည်။
+-mY2ffsFrF3PTX8Fgmss0A `dir_watch_open` သည် path နှင့် filter bits ကို store လုပ်ပြီး empty filter ကို reject လုပ်သည်။ Board သည် loop thread ပေါ်တွင် directory changes ကို ရယူပြီး `inject_dir_event` ကို call လုပ်ကာ၊ driver သည် events ကို latch လုပ်ပြီး corresponding task များကို wake လုပ်သည်။
+AHlGxkxUr38CaIErn-dcpQ Watch handle drop တွင် မိမိ events နှင့် waiters များကို clear လုပ်ပြီး `dir_watch_close` မဟုတ်မှန်ပင် residual မဖြစ်တော့ပါ။
+zSkIjEck9mbu6bg5rkbSAQ `dir_watch_next` သည် watch တစ်ခု၏ events များအားလုံးကို တစ်ချိန်တည်းတွင် ဆွဲယူပြီး၊ task cancel ဖြစ်လျှင် waiters များသာ clear လုပ်ကာ events များကို residual မလုပ်တော့ပါ။
+cVR9JWcM0Ia9DVNmAHYgPQ `dir_watch_close` သည် idempotent ဖြစ်ပြီး၊ close ဖြစ်ပြီးမှ events များကို discard လုပ်ကာ subsequent waits များသည် `Closed` နှင့် return လုပ်သည်။
+v1-8oYSOZ3TIOj7nTndieA `proc_wait_exit` နှင့် `raw_fd_wait` သည် ကွန်ရက် ပြီးစီးမှု ကွင်းမှတစ်ဆင့် သွားပြီး ထွက်ခွာမှု အခြေအနေနှင့် အသင့်ဖြစ်မှု အလံကို အသီးသီး ကုဒ်ဖြည်သည်။ မူရင်း ဒီစခရစ်တာ စောင့်ကြည့်မှု လက်ကိုင်မှာ `BareRawHandle` ဖြစ်သည်။ `proc` ကို တစ်ပြိုင်နက် ဖွင့်ထားပြီး ချိတ်တပ်ထားပါက `proc_wait_exit` က `BareProcHook::wait_exit` ကို ဦးစွာ မေးမြန်းသည်။ ချိတ်က `Unsupported` ပြန်ပါက ပြီးစီးမှု ကွင်းသို့ ပြန်လည်ကျသည်။
+bw9Zxj3DWiNdqDBWfUi0tw # Domain Hooks
+I-5IWLosfLvHsYyrVJgKyw ဒိုမိန်း ချိတ်များကို ဒရိုက်ဗာအတွင်း `&'static dyn` ပုံစံဖြင့် သိမ်းဆည်းပြီး `set_*_hook` ဖြင့် တပ်ဆင်သည်။ မတပ်ဆင်ထားသော ချိတ်များက သက်ဆိုင်ရာ ခေါ်ဆိုမှုကို `Unsupported` ပြန်စေသည်။ `IoDriver::cap()` က သက်ဆိုင်ရာ ဘစ်ကို ရှင်းပစ်မည်။ `CAP` ကိန်းသေက ကွန်ပိုင်းလ်အချိန် အင်္ဂါရပ်များကို ဆက်လက်ထင်ဟပ်နေသည်။ `BareNullHook` သည် ပလက်ဖောင်း ချိတ်များ၏ အလွတ်အကောင်အထည်ဖော်မှုဖြစ်ပြီး စမ်းသပ်မှုများနှင့် ဟာ့ဒ်ဝဲနှင့် မချိတ်ဆက်ရသေးသော ဘုတ်အဆင့် စတင်မှုအတွက် သုံးသည်။
+BqEjxGEGDFIhHgCQYaSgsA `BareBlkVolumeHook` (`fs`/`watch`) - `read_dir_bulk` နှင့် `volume_info` သည် `FsBulkDirDriver` ကို support လုပ်ပြီး၊ `mount_list` သည် mount watching အတွက် initial snapshot ကို ပေးသည်။ Directory entries များသည် board-level read-only volume layer မှ တိုက်ရိုက် produce လုပ်ပြီး block descriptors မှတစ်ဆင့် မဖြတ်သန်းပါ။
+tHoJhNWSQr8XTI0AeUlMyw `MountWatchDriver` (`watch`) - `mount_watch_open` သည် first open တွင် hook ဖြင့် snapshot ကို seed လုပ်ပြီး၊ board သည် `inject_mount_event` ဖြင့် hot-plug ကို report လုပ်ကာ driver သည် snapshot ကို update လုပ်ပြီး waiting tasks များကို wake လုပ်သည်။ Watch တစ်ခု၏ backlog သည် 8 items ထက် ကျော်လျှင် `Overflow` တစ်ခုအဖြစ် fold လုပ်ပြီး caller သည် `mount_list` ကို ပြန်ဖတ်ရမည်။ Handle များတွင် owner identifier ပါဝင်ပြီး အခြား driver များအား hand လက်ခံလျှင် `InvalidInput` နှင့် return လုပ်သည်။
+QnkihoLcCBSZbJPoeqFvzg `BareShmHook`（`shm`）：`shm_alloc` သည် သီးသန့်ထားသော ရုပ်ပိုင်းစာမျက်နှာ ပေါင်းကန်မှ တိုက်ရိုက်မြေပုံခြေနှင့် ရုပ်ပိုင်းလက်ကိုင်ကို ပြန်ပေးသည်။ ဒရိုက်ဗာက ချိန်ညှိမှုနှင့် အရှည်ကို စစ်ဆေးပြီး `BareShmRegion` ပျက်စီးချိန်တွင် `shm_free` မှတစ်ဆင့် ခွဲတမ်းကို ပြန်အပ်သည်။ မူလချိန်ညှိမှုမှာ 4 KiB（`BARE_SHM_ALIGN`）ဖြစ်ပြီး `shm_create_aligned` သည် 16 KiB（`BARE_SHM_ALIGN_MAX`）အထိ ပံ့ပိုးသည်။ `shm_from_raw` သည် `shm_adopt` မှတစ်ဆင့် လွှဲပြောင်းပြီးသော ဧရိယာကို လွှဲယူသည်။ မူလအားဖြင့် `Unsupported` ပြန်သည်။
+An8co-quEbhJ2S6tasQstw `BareProcHook` (`proc`) - `spawn` သည် pid နှင့် std stream pipe handles များကို return လုပ်ပြီး၊ `signal` သည် `ProcSignal` ကို deliver လုပ်ကာ၊ `wait_exit` သည် `ProcExitStatus` ကို report လုပ်သည်။ `proc_wait_status` သည် exit status query ကို expose လုပ်သည်။
+qFlhZ2vhc4DU4mpB-PNT7Q `BareConsoleHook`（`tty`）：`info` သည် `TtyInfo` ပြန်ပေးပြီး `set_raw` သည် မပြောင်းလဲမီ အကြမ်းအခြေအနေကို ပြန်ပေးသည်။ `BareRawGuard` ပျက်စီးချိန်တွင် ထို အခြေအနေကို တိကျစွာ ပြန်လည်တည်ဆောက်ပြီး လုံခြုံစွာ အထပ်ထပ် ထည့်သွင်းနိုင်သည်။ ဘုတ်က `inject_tty_event` ဖြင့် ခလုတ်နှိပ်မှု၊ ရပ်တန့်ခလုတ် သို့မဟုတ် ဝင်းဒိုးအရွယ်အစား ပြောင်းလဲမှုကို အစီရင်ခံပြီး `tty_next_event` က စောင့်ဆိုင်းနေသော တာဝန်များကို နှိုးဆော်သည်။ တစ်ကြိမ် ဖြစ်ရပ် အများဆုံးမှာ `BARE_TTY_EVENT_MAX` ဖြစ်ပြီး ဖြစ်ရပ်အမျိုးအစားများမှာ `BareTtyEvent` / `BareTtyEventKind` ဖြစ်သည်။
+5OadYHqkZ6DeqFous7JIVw `BareSignalHook` (`signal`) - Interrupt handler သည် atomic bitmap bits များကို set လုပ်ပြီးသာဖြစ်ကာ၊ `take_pending` သည် loop core ပေါ်တွင် drain လုပ်သည်။ Driver သည် signal တစ်ခုချင်းစီကို requested watches များတွင် latch လုပ်ပြီး tasks များကို wake လုပ်ကာ duplicate signals များကို coalesce လုပ်သည်။ `inject_signal`/`inject_signal_set` များသည် loop thread မှ direct delivery အတွက် use လုပ်နိုင်သည်။ Watch handle များသည် owner ကို validate လုပ်ပြီး external handle များသည် `InvalidInput` နှင့် return လုပ်သည်။
+k95NmZTwnFo0Bv6Krn6MCw # Descriptor ABI
+Q75UGTGwa5x3eouh1hZAPw `BareSubmitItem` သည် `#[repr(C)]` 12-field descriptor ဖြစ်ပြီး (`_pad` explicit padding field ပါဝင်ကာ)၊ `slot_key` zero ဖြစ်လျှင် control-only ဖြစ်ပြီး completion reclaim မလုပ်ပါ။ `op` module သည် stable opcodes များကို ပေးသည် -
+qWFJ4bTk95fEcUcQWNOSYw File operations 1 မှ 16၊ network operations 32 နှင့် 33၊ watch operations 48 နှင့် 49။
+Q18g-E86HXp5w4Yug99r0g `flag` သည် open options၊ sync level၊ access hints သို့မဟုတ် readiness direction ကို carry လုပ်ပြီး၊ `handle` သည် file၊ socket၊ watch သို့မဟုတ် process handle ဖြစ်ကာ၊ `off` နှင့် `arg0`၊ `arg1` များသည် offsets နှင့် additional scalars ကို carry လုပ်ပြီး၊ `addr` နှင့် `len` များသည် input ကို describe လုပ်ကာ၊ `out_addr` နှင့် `out_len` များသည် fixed-length output ကို describe လုပ်သည်။
+aKLvckDqWrCoE9JFq2yHRQ `BareDoneItem` သည် `#[repr(C)]` 16-byte record ဖြစ်သည် - `slot_key` သည် slot သို့ back-point ပြီး၊ `res` သည် byte count၊ handle သို့မဟုတ် negative status ဖြစ်ကာ၊ `flag` သည် readiness သို့မဟုတ် exit flag ဖြစ်သည်။ Negative status များသည် `IoError` သို့ map လုပ်ပြီး original code ကို preserve လုပ်သည်။
+@README.md/km/CZgTyNu3Ero6U-fBt0wPfw
+T8uaABJps6tbsAxjBPSSlg # hio_bare
+6p7X5BPw217RK4rAgWrU-Q ផ្នែកខាងក្រោយ bare metal និង unikernel របស់ hio។ វាជំនួសការហៅប្រព័ន្ធប្រតិបត្តិការដោយ `BarePlatHook` មួយដែលផ្តល់ដោយកូដកម្រិតបន្ទះ៖ នាឡិកាម៉ូណូតូនិក ការរង់ចាំខ្លី `sevl`/`wfe` ការដេកវែង `wfi` និងការរំខានរវាងស្នូល ព្រមទាំងចិញ្ចៀនបញ្ចប់ចំនួនពីរសម្រាប់ឧបករណ៍ប្លុក និងកាតបណ្តាញ។ សមត្ថភាពដែនដូចជា ការចុះបញ្ជីវ៉ុល ការត្រួតពិនិត្យការម៉ោន អង្គចងចាំចែករំលែក ការញែកដាច់ភារកិច្ច កុងសូល និងសញ្ញា ត្រូវបានភ្ជាប់តាមរយៈហ៊ុកដែនដែលអាចដោតបាន ដោយមិនចាំបាច់ច្រកឧបករណ៍ទាំងអស់ទៅក្នុងចំណុចប្រទាក់តែមួយ។
+451dIoGrCjmU9A6OspTF7g Driver អាស្រ័យតែ `core` ហើយ `alloc` ប៉ុណ្ណោះ អាច compile ផ្ទាល់នៅលើ `target_os = "none"`។ ការ submit នៅតែ loop thread គ្រប់គ្រង: runtime យក descriptor ពី submit queue រួច program ឧបករណ៍, ពេលឧបករណ៍បញ្ចប់វា backfill `BareDoneItem` ទៅ completion ring នៃ hook, hook ធ្វើត្រឹមប្រតិបត្តិការ interrupt-side ដែលគ្មាន allocation ហើយគ្មាន blocking lock។ Domain hook ប្រើសមកាលកម្មនៅលើ owning core, អាចកាន់ board-level lock មួយពេលខ្លីបាន ប៉ុន្តែមិនឱ្យ block ឬ sleep ទេ។
+_80e2-l1a72VuFQgP6SQvA # លក្ខណៈសំខាន់
+8pILrcsyJ4IeJsX60TTg5Q Submit ring ពីរ និង completion ring ពីរ: សំណើ block device និង network រៀបជួររាល់ដាច់ដោយឡែក, កូដ board-level យក descriptor តាម queue, ខាង interrupt side backfill ការបម្រុងតាម slot key។
+xPpU1gga-ZV0MfLhsnomlA Slot table ពង្រីកតាមតម្រូវការ: ពេល driver ចាប់ផ្តើមមិន reserve slot ទេ, capacity ពង្រីកតាមការសរសេរដំបូង តាម page រហូតដល់ upper limit `sq_cap`, slot address រក្សាស្ថេរជារលោក ពេញពេល descriptor lifecycle ទាំងមូល។
+7yZhUYd0eOzw4cLZjl3_kw ការារាមិនឆ្លងប្រើវិញ: ពេល slot ត្រូវបានដោះ ឱ្យបង្កើន generation; ការបញ្ចប់ពេលវេលាដែលយកពេលវេលាបន្ទាប់ពី task ត្រូវបានបោះបង់ ដោយសារ generation មិនត្រូវគ្នា ត្រូវបានគណនាថាជាការបញ្ចប់រហូត មិនអាចប្រើ slot ដែលបានប្រើវិញបានទេ។
+Ftx_uu69ziN3CAOdfg63QQ ការដាស់ដោយមិនបាត់បង់៖ លេខសម្គាល់ការដាស់ និងចំនួនបញ្ចប់ត្រូវបានបង្រួមចូលទៅក្នុង `AtomicU64` មួយ ដើម្បីទាមទារការជូនដំណឹងដោយ CAS តែម្ដង និងរុញជំនាន់បន្ត；មុនពេលដេក ត្រូវផ្ទៀងផ្ទាត់ក្នុងតំបន់សំខាន់តែមួយ ការរង់ចាំខ្លីប្រើ `sevl`/`wfe` ការរង់ចាំយូរប្រើ `wfi` រួមនឹងការរំខានរវាងស្នូល。
+x5cJL6sZ9rgH5l1fj8hhoA លក្ខណៈ orthogonal: `fs`, `net`, `watch`, `shm`, `proc`, `tty`, `signal` រាល់តែមួយឯករាជ្យ; តាមព្រឹត្តិការណ៍ទាំងអស់បិទ, អាច combine compile ទៅ `aarch64-unknown-none` និង `x86_64-unknown-none` តាមចេតនា។
+kmvdp1mMg66J1C2aDS1bdw ហ្គុកដែនដែលអាចដុលចូលបាន៖ `BareBlkVolumeHook` រហូតដល់ `BareSignalHook` ត្រូវបានភ្ជាប់តាម `BareDriver::set_*_hook` ។ ពេលខ្វះហ្គុក សមត្ថភាពដែលត្រូវគ្នានឹងវានឹងត្រឡប់ `Unsupported` ហើយ `cap()` ក៏បិទសមត្ថភាពនោះផងដែរ។
+_1OMtd2OGpzA4sTgxz8NLQ ការ verify handle ownership: mount watch និង signal watch handle កាន់ owning identity, ផ្តល់ឱ្យ driver ផ្សេងប្រើពេល វានឹង return `InvalidInput`, មិន mis-operate slot ដែលមិនពាក់ព័ន្ធ។
+f_P8VGVKVLkg6V4-BsXPMw គ្មានការពឹងផ្អែកលើ std៖ កំហុសខាងក្នុងរបស់កម្មវិធីបញ្ជាអនុវត្ត `Display` ដោយដៃ ហើយបម្លែងទៅជា `hio_trait::IoError` ដោយរក្សាកូដស្ថានភាពដើមរបស់ឧបករណ៍។ ហ៊ុកដែនត្រឡប់ `IoResult` ដោយផ្ទាល់ ហើយចំណុចប្រទាក់សាធារណៈមិនបង្ហាញ enum កំហុសខាងក្នុងឡើយ។
+CKU7q6XlSFSJfryah5zwWg # ការគ្រប់គ្រងលក្ខណៈពិសេស
+BoIsjPnZZ4HtRgzJJmo-XQ | ឈ្មោះលក្ខណៈ   | បើកជាមួយ     | សមត្ថភាពបន្ថែម                                                                 |
+ix4A-aaH7P8ZMDiAJNSVpg | លំនាំដើមទទេ   | គ្មាន           | `BareDriver`、`BarePlatform`、`BareQueue`、`BareSubmitItem`、`BareDoneItem`、`BarePlatHook`、`BareNullHook`、`BareTopo`、`BareWake`、`slot_leak_cnt` |
+zvdSb-PP-TEhVSO5ZRtJDw | `net`    | `hio_slab`   | `NetDriver`、`BareSock`、`BareUnboundSock`、`BareBufPool`                  |
+4HGYXai6REe0QCulhdGmPQ | `fs`     | `hio_slab`   | `FsDriver`、`BareFile`、`FsBulkDirDriver` និង `BareBlkVolumeHook`          |
+LFTTfH9LqT7s6KC7kthHDg | `watch`  | `hio_slab`   | `WatchDriver`、`MountWatchDriver`、`BareDirWatch`、`BareMountWatch`、`BareRawHandle` |
+ccnJnqM-TsyyIVKeT1R2Ug | `shm`    | គ្មាន           | `ShmDriver`、`BareShmRegion`、`BareShmHook` និងថេរតម្រឹម                    |
+fom0wJ6zt58NXzY3EHQMOw | `proc`   | គ្មាន           | `ProcSpawnDriver`、`BareProcHook`                                         |
+7InHIxUkhjI7sV19b4uoSg | `tty`    | `hio_slab`   | `TtyDriver`、`BareRawGuard`、`BareTtyEvent`                               |
+Cy4lQAdgRw9NwCdKxuTd9Q | `signal` | `hio_slab`   | `SignalDriver`、`BareSignal`、`BareSignalHook`                            |
+RMiqhiHDpKh90J8Ee0QWuw `hio_slab` ត្រូវបានណែនាំតែនៅក្នុងផ្នែកដែលត្រូវការតារាងរន្ធដែលអាចយកមកវិញបានប៉ុណ្ណោះ；`shm` និង `proc` ត្រូវបានទទួលខុសត្រូវទាំងស្រុងដោយហុកដែន ហើយមិនទាញយកភាពអាស្រ័យនេះទេ。
+FUjSdWX5QRplGnSFU0CTbw # ការរៀបចំឯកសារ
+WK1tJ9DiOJpW031VBSc7hw | ឯកសារ                     | ខ្លឹមសារ                                                                 |
+4JajXAMakWw5_y7OVhTp_A | `src/lib.rs`             | Module export និង public interface។                                                 |
+eJYi66tdBPcU-7BhRNaaAg | `src/hook.rs`            | `BarePlatHook`, `BareDoneItem` និង `BareNullHook` ដែល portable។           |
+HopQiPyVQgQRSW3DJ_WRrw | `src/driver/`            | `BareDriver`、`BarePlatform`、`BareTopo`、`BareWake`、ជួរវិវរណ៍ និងតារាងរន្ធដែលរីកតាមតម្រូវការ。 |
+RlPmTWSyhUsG0RDeY8__BQ | `src/future.rs`          | Operation task ដែលរង់ចាំការបម្រុង: កាលានុវត្តភាព, fixed-length result, read buffer និង write buffer។                 |
+-h_KeFSEknDu1RwrZmvPVA | `src/error.rs`           | ការកែច្នៃ internal error និង completion status decode។                                         |
+cbD3t5A0GEVWvAbqCqjsnw | `src/event_queue.rs`     | Event queue ដែល mount, directory និង console ប្រើរួមគ្នា។                                   |
+-tRKQnRMg4M4vu1qeOW6kA | `src/op.rs`              | Descriptor operation code, option bit និង completion flag bit។                                   |
+TGzIAVOCci7gn5H8Gl7gIw | `src/fs.rs`              | `FsDriver` implementation និង `BareFile`។                                       |
+OQRom0s2_vlOPiWFZXxZBA | `src/fs_bulk.rs`         | `FsBulkDirDriver` implementation: bulk directory និង volume info។                           |
+c9J5AC9rXs3xDgTd2hjQFg | `src/net.rs`             | `NetDriver` implementation, `BareSock`, `BareUnboundSock` និង `BareBufPool`។    |
+Bzai4HvC1TWkzmWFi24LjA | `src/watch.rs`           | `WatchDriver` implementation, `BareDirWatch` និង directory event queue។                  |
+bH1FTx-UMtnoOYqQIauV1Q | `src/mount.rs`           | `MountWatchDriver` implementation, `BareMountWatch` និង hotplug event queue។         |
+TL7baYTbwUM8bIw61mtXBA | `src/shm.rs`             | `ShmDriver` implementation និង `BareShmRegion`។                                 |
+ylJb0xxX9fw-rLbIpXbcMg | `src/proc.rs`            | `ProcSpawnDriver` implementation និង exit status query។                               |
+DSLHvxA5zc_mmf1XmHLtJw | `src/tty.rs`             | `TtyDriver` implementation, `BareRawGuard` និង console event queue។                  |
+vCmJYh0GB97a1ALCigeJ1g | `src/signal.rs`          | `SignalDriver` implementation, `BareSignal` និង interrupt bitmap delivery។                   |
+Ltb75d2YHNOMvJhS2ElisA | `tests/bare_sim.rs`      | Deterministic simulation: ការបញ្ចូល completion, inter-core interrupt, timeout និង cancel។                         |
+GilwdAQ4Un3e3qrVsEIEkQ | `tests/bare_ext_sim.rs`  | Domain hook simulation: volume enumeration, mount, shared page, process, console និង signal។             |
+BXoO_HU2cZBOVow1rNM8zA # ការប្រើប្រាស់ និង interface
+7V9ZGA6eGZXSmm3PwZq0pQ កូដ board-level ត្រូវ implement hook ជាមុនសិន រួចផ្តល់ driver ទៅ loop thread:
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+LbMPN82I6y3pn51LSxgAIQ use core::hint::spin_loop;
+-pS2wN9dylXiMDYrleRwTw use hio_bare::{BareDoneItem, BareDriver, BarePlatHook, BareSubmitItem};
+boi4m5UksSZEUvMxpMOwoA use hio_trait::{CoreId, DriverCfg, IoDriver};
+huv1n81ExANjLPVh2sBRqQ // board-level hook skeleton: រាល់ method អាន ឬ drive ឧបករណ៍ដែលត្រូវគ្នា។
+mtevZ0iuKUbaBtMpaqBCOQ struct BoardHook;
+P7zFKGTDMPVkALTJq8qwSA impl BarePlatHook for BoardHook {
+p2LhLkSJZFiYCRmcvgqT3w fn now_ns(&self) -> u64 {
+zqMLBrbHheF5dGpVDGLk4g 0 // អាន board-level timer
+2Hc50PGhl-LLD49LJzkK6w fn short_wait_sevl_wfe(&self) {
+xAelz9PHcZRNUqDxeuC81w spin_loop() // sevl; wfe
+uwDEKMpf8CQSBQVe9h8bkA fn short_wake_sev(&self) {
+2NYEvDy4lkDirX8zajso9w // trigger sev
+4a3RWpMOuD8WyStYmqIQwQ fn long_sleep_wfi(&self, _core: CoreId, _until_ns: Option<u64>) {
+PHW1UAjz09q_mKqZTGdN_A spin_loop() // ពិនិត្យមើល generation ការដាច់ឡើងវិញ បន
+udYVLa9SvyXiwp2BOIDl7w fn ipi_wake(&self, _core: CoreId) {
+dBiU0oWmH8RY548feJV7RA // ជំរុញការដកដង្គុលរវាងស៊ីក្យុល
+68VAbMwXC6dPiI2toQrs4w fn reap_blk_done_li(&self, _out_li: &mut [BareDoneItem]) -> usize {
+obLP1_OAejKyJgJHzQYBAw 0 // ដាក់ block completion ដែលរង់ចាំ ទៅ out_li
+1w0M7jrSs8WPOEd2t4Dzhg fn reap_net_done_li(&self, _out_li: &mut [BareDoneItem]) -> usize {
+p1zrU8RS_RYa0PSRn2Ld5A 0 // ដាក់ network completion ដែលរង់ចាំ ទៅ out_li
+WrPZtpAPm-QTkO0O-M4mvA fn start() -> hio_trait::IoResult<()> {
+fY3v2LrBFHA1o37GRaIItw let (driver, _wake) = BareDriver::new_on(&DriverCfg::new(), BoardHook, CoreId(0))?;
+-4iS4bdyHNC4bBLRRB3OyA let mut item_li = [BareSubmitItem::EMPTY; 32];
+qOTVM6QxlbeKOhvQ2ucNfA // loop thread ត្រូវ flush staged descriptor ជាមុនសិន, ប្រើវា program ឧបករណ៍, រួចរង់ចាំការបម្រុង ឬ cross-core wake។
+VYX1nT64nH7l0uqCAHjTaA let _ = driver.flush_submit()?;
+vimgFbUt_lhBXU8WoRKznA let n = driver.drain_blk_submit_li(&mut item_li);
+OjAPYeckwNxnoI530NmjfA if n > 0 {
+HXgi_APTXdVXpM-oXZ73oA // ប្រើ item_li[..n] program block device។
+5322YVSz0kjhA0GtPj2Fiw let _ = driver.submit_wait(Some(core::time::Duration::ZERO))?;
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+Dzkg1AIe1WkbyzIv3jW5dQ `BareDriver::with_shared_hook` ទទួល `Arc<dyn BarePlatHook>`, កូដ board-level អាចរក្សា handle នៃ hook តែមួយសម្រាប់ interrupt injection, ខណៈ loop thread បន្តកាន់ `Rc<BareDriver>`។
+Z5Ehb9TGd_WoVbJO8uAQfw # Driver
+4WZKZe2AVXbCXutwxUgNDQ `new` / `new_on`: បង្កើត driver និង wake handle តាម `DriverCfg`, logical processor default ជា zero។
+3NTmLYshIYyybty03MoFSg `with_shared_hook`: បង្កើត driver ដោយ shared hook, ងាយស្រួលសម្រាប់ board side រក្សា interrupt entry។
+BVCmjDC1gX7cUm6-YTGZ5w `now_ns`: អាន board-level monotonic clock, ពេលពេញ `Clock` ផងដែរ។
+x3c6xlCgb5ZR_MzhXbbr6A `flush_submit`: ដាក់ staged descriptor ទៅ submit queue ដែលអាចយកបាន; ពេល `submit_all` ជា false រាល់ពេលដាក់ច្រើនត្រឹម 32 ទិន្នន័យ។
+ypqVzyvF8hJARGp1A_ZPeQ `drain_blk_submit_li` / `drain_net_submit_li`: យក descriptor តាម device ក្នុងកម្រិត, return ចំនួនដែលបានសរសេរ។
+ARR1oPL7uWTHBKXrZ-TpPQ `submit_wait`: ជាមុនសិន submit, រួច drain completion ring ទាំងពីរ; ពេលគ្មាន completion តាម timeout ចូល short wait ឬ `wfi`, ពេលត្រូវ wake ដោយ inter-core interrupt ក៏ return zero។
+6yGUT8wO5uGPclsPDcVTCQ `live_slot_cnt` / `stale_cnt` / `orphan_cnt` / `stage_cnt` / `submit_cnt`៖ ចំនួនរន្ធដែលកំពុងដំណើរការ ចំនួនការបញ្ចប់ចាស់ ចំនួនកំព្រាដែលការបញ្ចប់ដោះលែងបន្ទាប់ពីលុបចោល ចំនួនវិវរណ៍បណ្ដោះអាសន្ន និងចំនួនវិវរណ៍ដែលរង់ចាំទាញយក。
+RzLzenEdNv9JWVcEZHqUSA `local_wake`: return `BareWake` ដែលចង្អុលទៅ loop នេះ។
+jpvTsxXM2PKyaN7RB1IEBA `BareQueue` បែងចែកជួរដាក់ស្នើរបស់ឧបករណ៍ប្លុក និងឧបករណ៍បណ្ដាញ；`slot_leak_cnt` រាយការណ៍រន្ធដែលមិនទាន់បានត្រឡប់មកវិញនៅពេលកម្មវិធីបញ្ជាត្រូវបានបំផ្លាញ សម្រាប់ការធ្វើតេស្តកម្រិតបន្ទះដើម្បីផ្ទៀងផ្ទាត់ការលេចធ្លាយ。
+wNsHLKGKyZ5dCXJkGbBiGw # ផ្ទាំង និង topology
+mTwWJogkLnk3crpTbkbjDQ `BarePlatform<H>` អនុវត្ត `Platform`: `probe_topo` return single-core `BareTopo`, `new_driver` ប្រើ `H::default()` construct hook; board ដែលត្រូវការ runtime parameter ប្រើ `BareDriver::new_on` ផ្ទាល់។
+0EyQpyBCR0SD_TZe0l30KA `BareTopo::new`（និង `Default`）បង្កើតតូប៉ូឡូហ្សីសមត្ថភាពស្នូលតែមួយបែបដូចគ្នា `with_cpu_li` ទទួលតារាងប្រូសេសឺដែលមកជាមួយបន្ទះ；`pin_current` កត់ត្រាស្នូលបច្ចុប្បន្ន `pin_verify` ផ្ទៀងផ្ទាត់កំណត់ត្រា。
+AGZgKD5sMK4fBDEz58wn0A `BareWake` អនុវត្ត `RemoteWake`៖ `wake` បង្កើនលេខសម្គាល់ការដំណើរ និងជំរុញការដកដង្គុលរវាងស៊ីក្យុល ចំណែកឯ `wake_from_core` នៅពេលស៊ីក្យុលប្រភពគឺជាស៊ីក្យុលម្ចាស់ គឺប្តូរមកប្រើ `sev`។
+I6kzrIZ-z5Lw2U7qQ0OlXQ # ប្រព័ន្ធសំណងផ្ទាំង
+74WsNYsxuR91sp3xM8JAPg ពេលបើក `fs` អនុវត្ត `FsDriver`, handle type ជា `BareFile`, `Cap::direct_io` ជា true។
+m-2dlPVqzlo80ieGKleOXA ការ open, read, write, sync, កែទំហាន, prealloc, access hint និង close ទាំងអស់ go តាម block submit queue, buffer និង path ត្រូវ task កាន់ដល់ពេល completion។
+tZsPpE9yjdTwqxTgZ0jhnQ `file_stat` និង `fs_stat` គឿល `FileStat` ដែល device សរសេរត្រឡប់ ពី slot result buffer; result buffer fixed 128 bytes។
+jezlaHWsE4uvrdb5O10Hcw `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename` និង `fs_sync_dir` គ្រាន់ backfill status។
+YLnQ7UQ21lZAad-ldBJggg `fs_read_dir` return `Unsupported`: directory record មាន variable-length file name, fixed-length descriptor ABI មិនអាច express បាន, board ត្រូវការ record format ផ្ទាល់។
+MHmdBwYtnhyJszh8rL5Nbw # បណ្តាញ
+oHEV7-1liEuRhwh0yPSHJw ពេលបើក `net` អនុវត្ត `NetDriver`។
+cl1UHNHCDCADaiiMSJkExg `sock_open` ចែក socket number រួច submit control descriptor ទៅ network submit queue, option bit ឃើញក្នុង `op` module; `sock_adopt` convert unbound handle ទៅ loop-owned `BareSock`។
+J5IVOalocWk4slj37L1aDQ `buf_pool_new` return `BareBufPool`, ចងក្រាម ចំនួន chunk និង bytes ក្នុងរាល់ chunk; ចំនួន chunk ឬ bytes ក្នុងរាល់ chunk ជា zero ពេល reject។ `ManagedBuf` ជា `Vec<u8>`។
+voLLykVWalaZQd4kEzobrg `sock_close` go តាម network completion ring, បន្ទាប់ពីបញ្ចប់ return handle។
+EC8_o2rnI3cvD--KSTIh2Q # ការ monitor
+yL1oTWnFulM4gtPPxgaTmg ពេលបើក `watch` អនុវត្ត `WatchDriver`។
+-mY2ffsFrF3PTX8Fgmss0A `dir_watch_open` កាន់ path និង filter bit, reject empty filter; board ពេល loop thread បាន directory change ត្រូវ call `inject_dir_event`, driver កាន់ event និង wake task ដែលត្រូវគ្នា។
+AHlGxkxUr38CaIErn-dcpQ Watch handle drop ពេល clear ខ្លួនឯងនិង waiters, មិនមាន `dir_watch_close` ក៏មិន remaining ទេ។
+zSkIjEck9mbu6bg5rkbSAQ `dir_watch_next` single take យក event ទាំងអស់នៃ monitor នេះ; ពេល task cancel គ្រាន់ clear waiters, មិន remaining event។
+cVR9JWcM0Ia9DVNmAHYgPQ `dir_watch_close` idempotent, កាលបិទរួច event ត្រូវ discard, ការរង់ចាំបន្ទាប់ return `Closed`។
+v1-8oYSOZ3TIOj7nTndieA `proc_wait_exit` និង `raw_fd_wait` ដើរតាមរង្វង់បញ្ចប់បណ្ដាញ ដោយឌិកូដស្ថានភាពចេញ និងទង់រួចរាល់រៀងៗខ្លួន；ហេនដលតាមដានវិវរណ៍ដើមគឺ `BareRawHandle`។ ប្រសិនបើបើក `proc` ក្នុងពេលតែមួយ ហើយបានភ្ជាប់ហុក `proc_wait_exit` នឹងសួរ `BareProcHook::wait_exit` ជាមុន ពេលហុកត្រឡប់ `Unsupported` វានឹងត្រឡប់ទៅរង្វង់បញ្ចប់វិញ。
+bw9Zxj3DWiNdqDBWfUi0tw # Domain hook
+I-5IWLosfLvHsYyrVJgKyw ហុកដែនទាំងអស់ត្រូវបានរក្សាទុកក្នុងកម្មវិធីបញ្ជាក្នុងទម្រង់ `&'static dyn` ហើយភ្ជាប់ដោយ `set_*_hook`។ ហុកដែលមិនបានភ្ជាប់ធ្វើឱ្យការហៅដែលពាក់ព័ន្ធត្រឡប់ `Unsupported` `IoDriver::cap()` នឹងសម្អាតប៊ីតដែលពាក់ព័ន្ធ；ថេរ `CAP` នៅតែឆ្លុះបញ្ចាំងលក្ខណៈពិសេសនៅពេលចងក្រង។ `BareNullHook` គឺជាការអនុវត្តទទេទាំងស្រុងនៃហុកវេទិកា សម្រាប់ការធ្វើតេស្ត និងការចាប់ផ្តើមកម្រិតបន្ទះដែលមិនទាន់ភ្ជាប់ផ្នែករឹង。
+BqEjxGEGDFIhHgCQYaSgsA `BareBlkVolumeHook` (`fs`/`watch`): `read_dir_bulk` និង `volume_info` support `FsBulkDirDriver`; `mount_list` ផ្តល់ initial snapshot សម្រាប់ mount watch។ Directory record ត្រូវ board-level read-only volume layer ផ្តល់ផ្ទាល់, មិន go តាម block descriptor។
+tHoJhNWSQr8XTI0AeUlMyw `MountWatchDriver` (`watch`): `mount_watch_open` ពេល open ដំបូង ប្រើ hook seed snapshot; board ប្រើ `inject_mount_event` report hotplug, driver update snapshot និង wake waiting task។ បើ backlog នៃ monitor តែមួយ លើស 8 ពេល ត្រូវ fold ជារាល់តែមួយ `Overflow`, caller គួរ read `mount_list` ម្តងទៀត។ Handle កាន់ owning identity, ផ្តល់ទៅ driver ផ្សេង return `InvalidInput`។
+QnkihoLcCBSZbJPoeqFvzg `BareShmHook`（`shm`）៖ `shm_alloc` ត្រឡប់មូលដ្ឋានផែនទីផ្ទាល់ និងហេនដលរូបវន្តពីអាងទំព័ររូបវន្តបម្រុង；កម្មវិធីបញ្ជាផ្ទៀងផ្ទាត់ការតម្រឹម និងប្រវែង ពេល `BareShmRegion` ត្រូវបំផ្លាញ វាត្រឡប់កូតាតាមរយៈ `shm_free`។ ការតម្រឹមលំនាំដើម 4 KiB（`BARE_SHM_ALIGN`） `shm_create_aligned` គាំទ្ររហូតដល់ 16 KiB（`BARE_SHM_ALIGN_MAX`）；`shm_from_raw` កាន់កាប់តំបន់ដែលបានផ្ទេររួចតាមរយៈ `shm_adopt` លំនាំដើមត្រឡប់ `Unsupported`。
+An8co-quEbhJ2S6tasQstw `BareProcHook` (`proc`): `spawn` return pid និង std stream pipe handle, `signal` ដាក់ `ProcSignal`, `wait_exit` report `ProcExitStatus`; `proc_wait_status` expose exit status query។
+qFlhZ2vhc4DU4mpB-PNT7Q `BareConsoleHook`（`tty`）៖ `info` ត្រឡប់ `TtyInfo` `set_raw` ត្រឡប់ស្ថានភាពដើមមុនពេលប្តូរ；ពេល `BareRawGuard` ត្រូវបំផ្លាញ វាស្តារស្ថានភាពនោះឡើងវិញយ៉ាងជាក់លាក់ ហើយអាចដាក់ជាន់គ្នាដោយសុវត្ថិភាព។ បន្ទះប្រើ `inject_tty_event` ដើម្បីរាយការណ៍ការចុចគ្រាប់ចុច គ្រាប់ចុចផ្អាក ឬការផ្លាស់ប្តូរទំហំបង្អួច `tty_next_event` ដាស់ភារកិច្ចដែលកំពុងរង់ចាំ；ដែនកំណត់ព្រឹត្តិការណ៍ក្នុងមួយដងគឺ `BARE_TTY_EVENT_MAX` ប្រភេទព្រឹត្តិការណ៍គឺ `BareTtyEvent` / `BareTtyEventKind`。
+5OadYHqkZ6DeqFous7JIVw `BareSignalHook` (`signal`): Interrupt handler គ្រាន់ set atomic bitmap, `take_pending` ត្រូវ drain នៅ loop core; driver ត្រូវ latch signal រាល់មួយទៅ monitor ដែល request វា និង wake task, signal ដែល repeated ត្រូវ coalesce។ `inject_signal`/`inject_signal_set` សម្រាប់ loop thread ផ្ទាល់ send។ Watch handle ក៏ verify ម្ចាស់ដូចគ្នា, external handle return `InvalidInput`។
+k95NmZTwnFo0Bv6Krn6MCw # Descriptor ABI
+Q75UGTGwa5x3eouh1hZAPw `BareSubmitItem` ជា `#[repr(C)]` 12 វត្ថុធាតុរូប descriptor (រួមមាន `_pad` explicit padding field), `slot_key` ជា zero មានន័យគ្រាន់ control, មិន recycle completion។ `op` module ផ្តល់ stable operation code:
+qWFJ4bTk95fEcUcQWNOSYw ប្រតិបត្តិការឯកសារ 1 ទៅដល់ 16 ប្រតិបត្តិការបណ្តាញ 32 និង 33 ប្រតិបត្តិការស្តាប់ 48 និង 49។
+Q18g-E86HXp5w4Yug99r0g `flag` កាន់ open option, sync ក្នុងកម្រិត, access hint ឬ readiness direction; `handle` ជា file, socket, watch ឬ process handle; `off` និង `arg0`, `arg1` កាន់ offset និង additional scalar; `addr` និង `len` ពិពណ៌នា input, `out_addr` និង `out_len` ពិពណ៌នា fixed-length output។
+aKLvckDqWrCoE9JFq2yHRQ `BareDoneItem` ជា `#[repr(C)]` 16 បាយតូច record: `slot_key` ចង្អុលត្រឡប់ slot, `res` ជា byte ចំនួន, handle ឬ negative status, `flag` ជា readiness ឬ exit flag។ Negative status ត្រូវ map ទៅ `IoError`, រក្សា original code។
+@README.md/ug/CZgTyNu3Ero6U-fBt0wPfw
+T8uaABJps6tbsAxjBPSSlg # hio_bare
+6p7X5BPw217RK4rAgWrU-Q hio نىڭ bare-metal ۋە unikernel ئارقا سۇپىسى. ئۇ تاختاي دەرىجىلىك كود تەمىنلىگەن بىر `BarePlatHook` ئارقىلىق مەشغۇلات سىستېمىسى چاقىرىقلىرىنىڭ ئورنىنى ئالىدۇ: مونوتون سائەت، `sevl`/`wfe` قىسقا كۈتۈش، `wfi` ئۇزۇن ئۇخلاش ۋە يادرولار ئارا ئۈزۈش، شۇنداقلا بلوك ئۈسكۈنىسى بىلەن تور كارتىسى ئۈچۈن ئىككى تاماملىنىش ئۈزۈكى. توملارنى تىزىملاش، ئېسىشنى كۆزىتىش، ئورتاق ئىچكى ساقلىغۇچ، ۋەزىپە ئايرىۋېتىش، كونسول ۋە سىگنال قاتارلىق بۇ ساھە ئىقتىدارلىرى بولسا قىستۇرغىلى بولىدىغان ساھە قىسقۇچلىرى ئارقىلىق ئۇلىنىدۇ، بارلىق ئۈسكۈنىنى ئوخشاش بىر كۆرۈنمە يۈزگە قىستۇرۇشنىڭ ھاجىتى يوق.
+451dIoGrCjmU9A6OspTF7g يەتكۈزگۈچ پەقەت `core` بىلەن `alloc` غا تايىنىدۇ، `target_os = "none"` ئۈستىدە بىۋاسىتە تىزىلەلەيدۇ. يوللاش ھالقا خاتى تەرىپىدە ھالىدا ساقلىنىدۇ: ئىجرا ۋاقتىدا يوللاش تىزىمىدىن تەسۋىرلىك ئېلىپ قېلىپ قۇرۇلما پروگراممىلىنىدۇ، قۇرۇلما تاماملاشتىن كېيىن پۈكچىنىڭ تاماملاش ھالقىغا `BareDoneItem` قايتۇرۇلىدۇ، پۈكچە پەقەت ئالماشتۇرۇشسىز، توسالغۇ قۇلۇپسىز ئۈزگۈلۈك تەرەپ ئوپېراتسىيەسىنى ئېلىپ بارىدۇ. ساھە پۈكچىسى ئىگە ئۈرۈكچە ئۈستىدە ھەمزامەن ئىجرا قىلىنىدۇ، قىسقا ۋاقىت تاхта سەۋىيەسى قۇلۇپنى تۇتۇۋالالايدۇ، ئەمما توسالغۇ ياكى يۇيقۇشقا بولمايدۇ.
+_80e2-l1a72VuFQgP6SQvA # Yadro ewzellikliri
+8pILrcsyJ4IeJsX60TTg5Q ئىككى يوللاش ھالقى بىلەن ئىككى تاماملاش ھالقى: بۇلۇق قۇرۇلمىسى ۋە تور تەلەپلىرى ئايرىم-ئايرىم تىزىملىنىدۇ، تاхта كودى تىزىم بويىچە تەسۋىرلىك ئالىدۇ، ئۈزگۈلۈك تەرەپ توردۇر ئاچقۇچى بويىچە تاماملاشتىن قايتۇرىدۇ.
+xPpU1gga-ZV0MfLhsnomlA توردۇر جەدۋىلى كېرەكچىلىككە قاراپ ئۆسىدۇ: يەتكۈزگۈچ قوزغىلىشتا توردۇر بۇلۇپ قويماسلىق، سىغىم بىرىنچى يېزىشتا بەت بويىچە `sq_cap` چەكلىكىغىچە ئۆسىدۇ، توردۇر ئادرېسى پۈتۈن تەسۋىرلىك ھاياتلىق مۇددىتىدە مۇقىم قالىدۇ.
+7yZhUYd0eOzw4cLZjl3_kw نەسل رەقىمى بىلەن قايتا ئىشلىتىشنىڭ ئالدىنى ئېلىش: توردۇر قويۇشتا نەسل رەقىمى ئېشىتىلىدۇ، ۋەزىپە بىكار قىلىنغاندىن كېيىن كېچىككەن تاماملاش نەسل رەقىمى ماس بولماسلىقى سەۋەبىدىن كونا تاماملاش سىپىرىدە ھېسابلىنىدۇ، قايتا ئىشلىتىلگەن توردۇرغا تەۋەپ بولمايدۇ.
+Ftx_uu69ziN3CAOdfg63QQ نۆل يوقىتىش ئويغىتىشى: ئويغىتىش كودى بىلەن تاماملاش سانىنى بىر `AtomicU64` ئىچىگە سىقىپ، بىر قېتىملىق CAS بىلەن ئۇقتۇرۇشنى ئىگىلەپ ۋە ئەۋلادنى ئىلگىرى سۈرىدۇ؛ ئۇخلاشتىن بۇرۇن ئوخشاش تەنقىدىي رايوندا دەلىللەيدۇ، قىسقا ساقلاشتا `sevl`/`wfe`، ئۇزۇن ساقلاشتا `wfi` قوشۇپ يادرو ئارا ئۈزۈلۈشنى ئىشلىتىدۇ.
+x5cJL6sZ9rgH5l1fj8hhoA مۇستەقىل ئالاھىدىلىكلەر: `fs`، `net`، `watch`، `shm`، `proc`، `tty`، `signal` ھەر بىرى مۇستەقىل؛ بۇلۇپتاق ھەممىسى ئۆچۈرۈلگەن، ئىختىيارىي بىرىكتۈرۈپ `aarch64-unknown-none` بىلەن `x86_64-unknown-none` غا تىزىلالايدۇ.
+kmvdp1mMg66J1C2aDS1bdw ئوچۇلۇش ساھە تالپانلىرى: `BareBlkVolumeHook`، `BareShmHook`، `BareProcHook`، `BareConsoleHook`، `BareSignalHook` `BareDriver::set_*_hook` ئارقىلىق ئۇلىنىدۇ؛ تالپان يوق بولسا مۇناسىۋەتلىك ئىمىزىنېل `Unsupported` قايتۇرىدۇ، `cap()` بۇ ئىمىزىنېلنىمۇ سىغىپ قويىدۇ.
+_1OMtd2OGpzA4sTgxz8NLQ كىل ئىگەدارلىق تەكشۈرۈش: مۇنتىرىلاش كۈزىتىش ۋە سىگنال كۈزىتىش كىللىرى ئىگەدارلىق بەلگە تاقىلىدۇ، باشقا يەتكۈزگۈچكە ئىشلىتىش ئۈچۈن بەرگەندە `InvalidInput` قايتۇرىدۇ، مۇناسىۋەتسىز توردۇر ئورۇنلىرىغا خاتا ئوپېراتسىيە قىلىنمايدۇ.
+f_P8VGVKVLkg6V4-BsXPMw ئۆلچەملىك كۇتۇپخانىغا بېقىنمايدۇ: قوزغاتقۇچنىڭ ئىچكى خاتالىق تىپلىرى ئۈچۈن `Display` قولدا ئىشقا ئاشۇرۇلىدۇ ھەمدە ئۇلار `hio_trait::IoError` غا ئايلاندۇرۇلىدۇ، ئۈسكۈنىنىڭ ئەسلى ھالەت كودى ساقلىنىدۇ؛ ساھە قىسقۇچلىرى بىۋاسىتە `IoResult` قايتۇرىدۇ، ئاشكارا كۆرۈنمە يۈزلەر ئىچكى خاتالىق ساناش تىپىنى ئاشكارىلىمايدۇ.
+CKU7q6XlSFSJfryah5zwWg # ئالاھىدىلىك دەرۋازىسى
+BoIsjPnZZ4HtRgzJJmo-XQ | ئالاھىدىلىك نامى   | بىرگە ئېچىلىدۇ     | قوشۇلغان ئىقتىدار                                                                 |
+ix4A-aaH7P8ZMDiAJNSVpg | سۈكۈتتە بوش   | يوق           | `BareDriver`、`BarePlatform`、`BareQueue`、`BareSubmitItem`、`BareDoneItem`、`BarePlatHook`、`BareNullHook`、`BareTopo`、`BareWake`、`slot_leak_cnt` |
+zvdSb-PP-TEhVSO5ZRtJDw | `net`    | `hio_slab`   | `NetDriver`、`BareSock`、`BareUnboundSock`、`BareBufPool`                  |
+4HGYXai6REe0QCulhdGmPQ | `fs`     | `hio_slab`   | `FsDriver`、`BareFile`、`FsBulkDirDriver` ۋە `BareBlkVolumeHook`          |
+LFTTfH9LqT7s6KC7kthHDg | `watch`  | `hio_slab`   | `WatchDriver`、`MountWatchDriver`、`BareDirWatch`、`BareMountWatch`、`BareRawHandle` |
+ccnJnqM-TsyyIVKeT1R2Ug | `shm`    | يوق           | `ShmDriver`、`BareShmRegion`、`BareShmHook` ۋە توغرىلىنىش تۇراقلىقلىرى                    |
+fom0wJ6zt58NXzY3EHQMOw | `proc`   | يوق           | `ProcSpawnDriver`、`BareProcHook`                                         |
+7InHIxUkhjI7sV19b4uoSg | `tty`    | `hio_slab`   | `TtyDriver`、`BareRawGuard`、`BareTtyEvent`                               |
+Cy4lQAdgRw9NwCdKxuTd9Q | `signal` | `hio_slab`   | `SignalDriver`、`BareSignal`、`BareSignalHook`                            |
+RMiqhiHDpKh90J8Ee0QWuw `hio_slab` پەقەت قايتۇرۇپ ئىشلىتىلىدىغان سەكچە جەدۋىلى كېرەك بولىدىغان بۆلەكلەردىلا كىرگۈزۈلىدۇ؛ `shm` بىلەن `proc` پۈتۈنلەي دائىرە ئىلمەكلىرى ئۈستىدە ئۈستىگە ئېلىنىدۇ، بۇ تايىنىشنى كىرگۈزمەيدۇ.
+FUjSdWX5QRplGnSFU0CTbw # Hujjet yayilishi
+WK1tJ9DiOJpW031VBSc7hw | Hujjet                     | Mezmun                                                                 |
+4JajXAMakWw5_y7OVhTp_A | `src/lib.rs`             | مودۇل ئېلان قىلىش ۋە ئوچۇق ئارايۈز.                                                 |
+eJYi66tdBPcU-7BhRNaaAg | `src/hook.rs`            | `BarePlatHook`، `BareDoneItem` ۋە يۆتكىلىدۇغان `BareNullHook`.           |
+HopQiPyVQgQRSW3DJ_WRrw | `src/driver/`            | `BareDriver`、`BarePlatform`、`BareTopo`、`BareWake`، تەسۋىرلىگۈچ تىزىقى ۋە ئېھتىياجغا قاراپ ئۆسىدىغان سەكچە جەدۋىلى. |
+RlPmTWSyhUsG0RDeY8__BQ | `src/future.rs`          | تاماملىنىشنى كۈتۈش ئوپېراتسىيە ۋەزىپىسى: ھالەت، مۇقىم ئۇزۇنلۇقلۇق نەتىجە، ئوقۇش بۇيرۇملىقى ۋە يېزىش بۇيرۇملىقى.                 |
+-h_KeFSEknDu1RwrZmvPVA | `src/error.rs`           | ئىچكى خاتالىق تۈرلەش ۋە تاماملىنىش ھالىتىنى دېكىدلەش.                                         |
+cbD3t5A0GEVWvAbqCqjsnw | `src/event_queue.rs`     | مۇنتىرىلاش، قىسىم ۋە كونسول ئۈچۈن ئورتاق پەيدا بولۇش تىزىملىكى.                                   |
+-tRKQnRMg4M4vu1qeOW6kA | `src/op.rs`              | تەسۋىرلىك ئوپېراتسىيە كودى، تاللاش بىتلىرى ۋە تاماملىنىش بەلگە بىتلىرى.                                   |
+TGzIAVOCci7gn5H8Gl7gIw | `src/fs.rs`              | `FsDriver` ijra we `BareFile`.                                       |
+OQRom0s2_vlOPiWFZXxZBA | `src/fs_bulk.rs`         | `FsBulkDirDriver` ئىجرائى: پارتىلىق قىسىم ۋە جىلد مەلۇماتى.                           |
+c9J5AC9rXs3xDgTd2hjQFg | `src/net.rs`             | `NetDriver` ijra، `BareSock`، `BareUnboundSock` we `BareBufPool`.    |
+Bzai4HvC1TWkzmWFi24LjA | `src/watch.rs`           | `WatchDriver` ئىجرائى، `BareDirWatch` ۋە قىسىم پەيدا بولۇش تىزىملىكى.                  |
+bH1FTx-UMtnoOYqQIauV1Q | `src/mount.rs`           | `MountWatchDriver` ئىجرائى، `BareMountWatch` ۋە قوزغىتىپ ئۇلاش پەيدا بولۇش تىزىملىكى.         |
+TL7baYTbwUM8bIw61mtXBA | `src/shm.rs`             | `ShmDriver` ijra we `BareShmRegion`.                                 |
+ylJb0xxX9fw-rLbIpXbcMg | `src/proc.rs`            | `ProcSpawnDriver` ئىجرائى ۋە ئاخىرلىشىش ھالىتى سورىرى.                               |
+DSLHvxA5zc_mmf1XmHLtJw | `src/tty.rs`             | `TtyDriver` ئىجرائى، `BareRawGuard` ۋە كونسول پەيدا بولۇش تىزىملىكى.                  |
+vCmJYh0GB97a1ALCigeJ1g | `src/signal.rs`          | `SignalDriver` ئىجرائى، `BareSignal` ۋە ئۈزگۈلۈك بىت رەسمى يوللاش.                   |
+Ltb75d2YHNOMvJhS2ElisA | `tests/bare_sim.rs`      | ئېنىق سىن: تاماملىنىش كىرىش، ئۈرۈكچە ئارىلىقىدىكى ئۈزگۈلۈك، ۋاقىت ئېشىپ كېتىش ۋە بىكار قىلىش.                         |
+GilwdAQ4Un3e3qrVsEIEkQ | `tests/bare_ext_sim.rs`  | ساھە پۈكچى سىنى: جىلد تىزىملىشى، مۇنتىرىلاش، ئورتاق بەت، ۋەزىپە، كونسول ۋە سىگنال.             |
+BXoO_HU2cZBOVow1rNM8zA # ئىشلىتىش ۋە ئارايۈز
+7V9ZGA6eGZXSmm3PwZq0pQ تاхта كودى ئالدى بىلەن پۈكچىنى ئىجرا قىلىدۇ، ئاندىن يەتكۈزگۈچنى ھالقا خاتىغا سىلەيدۇ:
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+LbMPN82I6y3pn51LSxgAIQ use core::hint::spin_loop;
+-pS2wN9dylXiMDYrleRwTw use hio_bare::{BareDoneItem, BareDriver, BarePlatHook, BareSubmitItem};
+boi4m5UksSZEUvMxpMOwoA use hio_trait::{CoreId, DriverCfg, IoDriver};
+huv1n81ExANjLPVh2sBRqQ // بەلگە ھۇك قۇرۇلما: ھەر بىر ئۇسۇل ماس قاتتىق ئۈسكۈنىنى ئوقۇيدۇ ياكى ھەيدەيدۇ.
+mtevZ0iuKUbaBtMpaqBCOQ struct BoardHook;
+P7zFKGTDMPVkALTJq8qwSA impl BarePlatHook for BoardHook {
+p2LhLkSJZFiYCRmcvgqT3w fn now_ns(&self) -> u64 {
+zqMLBrbHheF5dGpVDGLk4g 0 // بەلگە ۋاقىتقالتقۇچنى ئوقۇش
+2Hc50PGhl-LLD49LJzkK6w fn short_wait_sevl_wfe(&self) {
+xAelz9PHcZRNUqDxeuC81w spin_loop() // sevl; wfe
+uwDEKMpf8CQSBQVe9h8bkA fn short_wake_sev(&self) {
+2NYEvDy4lkDirX8zajso9w // sev نى كۆچۈرۈش
+4a3RWpMOuD8WyStYmqIQwQ fn long_sleep_wfi(&self, _core: CoreId, _until_ns: Option<u64>) {
+PHW1UAjz09q_mKqZTGdN_A spin_loop() // ئويغىلىش كودىنى قايتا تەكشۈرۈش، ئاندىن wfi ياكى hlt
+udYVLa9SvyXiwp2BOIDl7w fn ipi_wake(&self, _core: CoreId) {
+dBiU0oWmH8RY548feJV7RA // يادرودۇرۇم ئارا ئۈزۈكتۈرۈشنى كۆچۈرۈش
+68VAbMwXC6dPiI2toQrs4w fn reap_blk_done_li(&self, _out_li: &mut [BareDoneItem]) -> usize {
+obLP1_OAejKyJgJHzQYBAw 0 // كۈتۈلگەن بلوك تاماملىنىشلىرىنى out_li غا يۆتكەش
+1w0M7jrSs8WPOEd2t4Dzhg fn reap_net_done_li(&self, _out_li: &mut [BareDoneItem]) -> usize {
+p1zrU8RS_RYa0PSRn2Ld5A 0 // كۈتۈلگەن تور تاماملىنىشلىرىنى out_li غا يۆتكەش
+WrPZtpAPm-QTkO0O-M4mvA fn start() -> hio_trait::IoResult<()> {
+fY3v2LrBFHA1o37GRaIItw let (driver, _wake) = BareDriver::new_on(&DriverCfg::new(), BoardHook, CoreId(0))?;
+-4iS4bdyHNC4bBLRRB3OyA let mut item_li = [BareSubmitItem::EMPTY; 32];
+qOTVM6QxlbeKOhvQ2ucNfA // ھالق تېرى ئالدى بىلەن ۋاقىتلىق ساقلىق تەسۋىرلىغۈچلەرنى چىقىرىدۇ، ئۇلار بىلەن قۇرۇلمىنى پروگراممىلايدۇ، ئاندىن تاماملىنىش ياكى يادرودۇرۇم ئارا ئويغىلىشنى كۈتىدۇ.
+VYX1nT64nH7l0uqCAHjTaA let _ = driver.flush_submit()?;
+vimgFbUt_lhBXU8WoRKznA let n = driver.drain_blk_submit_li(&mut item_li);
+OjAPYeckwNxnoI530NmjfA if n > 0 {
+HXgi_APTXdVXpM-oXZ73oA // item_li[..n] بىلەن بلوك قۇرۇلمىنى پروگراممىلاش.
+5322YVSz0kjhA0GtPj2Fiw let _ = driver.submit_wait(Some(core::time::Duration::ZERO))?;
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+Dzkg1AIe1WkbyzIv3jW5dQ `BareDriver::with_shared_hook` `Arc<dyn BarePlatHook>` قوبۇل قىلىدۇ، تاхта كودى ئوخشاش پۈكچىنىڭ كىلنى ئۈزگۈلۈك كىرىش ئۈچۈن ساقلاپ قالالايدۇ، ھالقا خاتى ئىسلىنە `Rc<BareDriver>` نى تۇتۇۋالىدۇ.
+Z5Ehb9TGd_WoVbJO8uAQfw # Dériwche
+4WZKZe2AVXbCXutwxUgNDQ `new` / `new_on`: `DriverCfg` بويىچە يەتكۈزگۈچ ۋە ھەرىكلەندۈرۈش كىلى قۇرۇلىدۇ، لوگىك پروتسېسور كۆرسىتىلمىگەندە نۆل.
+3NTmLYshIYyybty03MoFSg `with_shared_hook`: ئورتاق پۈكچى بىلەن يەتكۈزگۈچ قۇرۇش، تاхта تەرىپى ئۈزگۈلۈك كىرىشىنى ساقلاش ئۈچۈن.
+BVCmjDC1gX7cUm6-YTGZ5w `now_ns`: تاхта ھەمىشە ئۆزگەرمەس ۋاقىتنى ئوقۇش، بىر ۋاقىتتا `Clock` نى قاندۇرىدۇ.
+x3c6xlCgb5ZR_MzhXbbr6A `flush_submit`: ۋاقتىنچە ساقلانغان تەسۋىرلىكلەرنى ئېلىپ بولۇدىغان يوللاش تىزىملىكىگە ئېلىپ ئۆتۈش؛ `submit_all` يالغان بولسا ھەر قېتىم ئەڭ كۆپ 32 دانە ئېلىپ ئۆتىدۇ.
+ypqVzyvF8hJARGp1A_ZPeQ `drain_blk_submit_li` / `drain_net_submit_li`: قۇرۇلما تۈرى بويىچە تەسۋىرلىكلەرنى چىقىرىش، يېزىلغان ساننى قايتۇرىدۇ.
+ARR1oPL7uWTHBKXrZ-TpPQ `submit_wait`: ئالدى بىلەن يوللاش، ئاندىن ئىككى تاماملاش ھالقىنى بوشىتىش؛ تاماملىنىش بولمىسا ۋاقىت ئېشىپ كېتىش بويىچە قىسقا كۈتۈش ياكى `wfi` غىر كىرىدۇ، ئۈرۈكچە ئارىلىقىدىكى ئۈزگۈلۈك بىلەن ھەرىكلەندۈرۈلسە نۆل قايتۇرىدۇ.
+6yGUT8wO5uGPclsPDcVTCQ `live_slot_cnt` / `stale_cnt` / `orphan_cnt` / `stage_cnt` / `submit_cnt`: يولدا بولغان سەكچىلەر، كونا تاماملاشلار، ئەمەلدىن قالدۇرۇلغاندىن كېيىن تاماملاش ئارقىلىق قويۇپ بېرىلگەن يېتىم سەكچىلەر، ۋاقىتلىق ساقلانغان تەسۋىرلىگۈچلەر ۋە ئېلىنىدىغان تەسۋىرلىگۈچلەرنىڭ سانى.
+RzLzenEdNv9JWVcEZHqUSA `local_wake`: بۇ ھالقا خاتىغا كۆرسىتىدىغان `BareWake` قايتۇرىدۇ.
+jpvTsxXM2PKyaN7RB1IEBA `BareQueue` بلوك ئۈسكۈنىسى بىلەن تور تاپشۇرۇش تىزىقىنى پەرقلايدۇ؛ `slot_leak_cnt` ھەيدەرگۈچ يوقىتىلغاندا يەنىلا قايتۇرۇلمىغان سەكچە ئورۇنلىرىنى دوكلەيدۇ، تاختا دەرىجىلىك سىناقلار ئېقىپ كېتىشنى تەكشۈرۈشى ئۈچۈن.
+wNsHLKGKyZ5dCXJkGbBiGw # پلاتفورما ۋە توپولوگىيە
+mTwWJogkLnk3crpTbkbjDQ `BarePlatform<H>` `Platform` نى ئىجرا قىلىدۇ: `probe_topo` بىر ئۈرۈكچە `BareTopo` قايتۇرىدۇ، `new_driver` `H::default()` بىلەن پۈكچى قۇرىدۇ؛ ئىجرا ۋاقتى پارامېتىرلىرى كېرەك تاхтаلار بىۋاسىتە `BareDriver::new_on` ئىشلىتىدۇ.
+0EyQpyBCR0SD_TZe0l30KA `BareTopo::new` (ۋە `Default`) بىر يادرولۇق ئوخشاش قۇرۇلمىلىق ئىقتىدار توپولوگىيەسىنى قۇرىدۇ، `with_cpu_li` تاختىنىڭ ئۆزىدىكى بىر تەرەپ قىلغۇچ جەدۋىلىنى قوبۇل قىلىدۇ؛ `pin_current` نۆۋەتتىكى يادرونى خاتىرىلەيدۇ، `pin_verify` خاتىرىنى دەلىللەيدۇ.
+AGZgKD5sMK4fBDEz58wn0A `BareWake` `RemoteWake` نى ئىجرا قىلىدۇ: `wake` ھەرىكلەندۈرۈش رەقىمىنى ئېشىتىپ ئۈرۈكچە ئارىلىقىدىكى ئۈزگۈلۈكنى تېپىشلايدۇ، `wake_from_core` مەنبە ئۈرۈكچى ئىگە ئۈرۈكچە بولسا `sev` نى ئىشلىتىدۇ.
+I6kzrIZ-z5Lw2U7qQ0OlXQ # Hujjet sistimisi
+74WsNYsxuR91sp3xM8JAPg `fs` ئاچىلسا `FsDriver` نى ئىجرا قىلىدۇ، كىل تۈرى `BareFile`، `Cap::direct_io` ھەق.
+m-2dlPVqzlo80ieGKleOXA ئېچىش، ئوقۇش، يېزىش، ماسلاشتۇرۇش، ئۇزۇنلۇق تەڭشەش، ئالدىن بۆلۈش، زىيارەت تەكلىپ ۋە تاقاش ھەممىسى بۇلۇق يوللاش تىزىملىكى ئارقىلىق بېرىلىدۇ، بۇيرۇملىق ۋە يول تاماملىنىشتىن بۇرۇن ۋەزىپە تەرىپىدە ساقلىنىدۇ.
+tZsPpE9yjdTwqxTgZ0jhnQ `file_stat` ۋە `fs_stat` قۇرۇلما يازغان `FileStat` نى توردۇر نەتىجە بۇيرۇملىقىدىن كۆچۈرىدۇ؛ نەتىجە بۇيرۇملىقى مۇقىم 128 بايت.
+jezlaHWsE4uvrdb5O10Hcw `fs_mkdir`، `fs_mkdir_all`، `fs_unlink`، `fs_rmdir`، `fs_rename` ۋە `fs_sync_dir` پەقەت ھالەتنى قايتۇرىدۇ.
+YLnQ7UQ21lZAad-ldBJggg `fs_read_dir` `Unsupported` قايتۇرىدۇ: قىسىم خاتىچىسى ئۆزگەرمەكچان ئىسملارنى ئۆزىگە ئالىدۇ، مۇقىم ئۇزۇنلۇقلۇق تەسۋىرلىك ABI ئىپادىلەشتۈرەلمەيدۇ، تاхта ئۆزىنىڭ خاتىچە فورماتىنى ئىشلىتىشى كېرەك.
+MHmdBwYtnhyJszh8rL5Nbw # Tor
+oHEV7-1liEuRhwh0yPSHJw `net` ئاچىلسا `NetDriver` نى ئىجرا قىلىدۇ.
+cl1UHNHCDCADaiiMSJkExg `sock_open` جۈپلەشكەندە كىل نومۇرىنى ئېلىپ تور يوللاش تىزىملىكىگە كونترول تەسۋىرلىكى يوللايدۇ، تاللاش بىتلىرى `op` مودۇلىدا؛ `sock_adopt` باغلىنىشسىز كىلنى ھالقا ئىگىلىگەندە `BareSock` قا ئايلاندۇرىدۇ.
+J5IVOalocWk4slj37L1aDQ `buf_pool_new` `BareBufPool` قايتۇرىدۇ، بۆلەك سانى ۋە ھەر بۆلەك بايت سانىنى خاتىرىلەيدۇ؛ بۆلەك سانى ياكى ھەر بۆلەك بايت سانى نۆل بولسا رەت قىلىنىدۇ. `ManagedBuf` `Vec<u8>` بولىدۇ.
+voLLykVWalaZQd4kEzobrg `sock_close` تور تاماملاش ھالقى ئارقىلىق بېرىلىدۇ، تاماملىنىشتىن كېيىن كىل قايتۇرۇلىدۇ.
+EC8_o2rnI3cvD--KSTIh2Q # Kuzitish
+yL1oTWnFulM4gtPPxgaTmg `watch` ئاچىلسا `WatchDriver` نى ئىجرا قىلىدۇ.
+-mY2ffsFrF3PTX8Fgmss0A `dir_watch_open` يول ۋە سۈزۈش بىتلىرىنى ساقلايدۇ، بوش سۈزۈشنى رەت قىلىدۇ؛ تاхта ھالقا خاتىدا قىسىم ئۆزگىرىشىنى ئالغاندىن كېيىن `inject_dir_event` نى چاقىرىدۇ، يەتكۈزگۈچ پەيدا بولغۇچە ھالەت ساقلاپ ماس ۋەزىپىنى ھەرىكلەندۈرىدۇ.
+AHlGxkxUr38CaIErn-dcpQ كۈزىتىش كىلى بۇزۇلغاندا ئۆزىنىڭ پەيدا بولۇشى ۋە كۈتۈۋاتقانلارنى تازىلايدۇ، ئوچۇق-ئېنىق `dir_watch_close` ئىشلىتىلمىگەن بولسىمۇ قالماق قالماسلىق.
+zSkIjEck9mbu6bg5rkbSAQ `dir_watch_next` بىر قېتىمدا شۇ كۈزىتىشنىڭ ھەممە پەيدا بولۇشىنى ئېلىپ كېتىدۇ؛ ۋەزىپە بىكار قىلىنسا پەقەت كۈتۈۋاتقانلار تازىلىنىدۇ، پەيدا بولۇش قالمايدۇ.
+cVR9JWcM0Ia9DVNmAHYgPQ `dir_watch_close` ئىدېمپوتېنت، تاقالغاندىن كېيىنكى پەيدا بولۇشلار تاشلىنىدۇ، كېيىنكى كۈتۈشلەر `Closed` قايتۇرىدۇ.
+v1-8oYSOZ3TIOj7nTndieA `proc_wait_exit` بىلەن `raw_fd_wait` تور تاماملاش ھالقىسىدىن ئۆتىدۇ، ئايرىم-ئايرىم ھالدا چېكىنىش ھالىتى بىلەن تەييارلىق بەلگىسىنى ئېچىپ بېرىدۇ؛ خام تەسۋىرلىگۈچ تىڭشاش تۇتقۇچىسى `BareRawHandle`. ئەگەر `proc` بىرلا ۋاقىتتا ئېچىلغان ۋە ئىلمەك ئورنىتىلغان بولسا، `proc_wait_exit` ئالدى بىلەن `BareProcHook::wait_exit` دىن سورايدۇ، ئىلمەك `Unsupported` نى قايتۇرغاندا تاماملاش ھالقىسىغا قايتىدۇ.
+bw9Zxj3DWiNdqDBWfUi0tw # Saha qoshuqliri
+I-5IWLosfLvHsYyrVJgKyw دائىرە ئىلمەكلىرىنىڭ ھەممىسى `&'static dyn` شەكلىدە ھەيدەرگۈچ ئىچىدە ساقلىنىدۇ، `set_*_hook` ئارقىلىق ئورنىتىلىدۇ. ئورنىتىلمىغان ئىلمەك مۇناسىۋەتلىك چاقىرىشنى `Unsupported` قايتۇرىدۇ، `IoDriver::cap()` مۇناسىۋەتلىك بىتنى تازىلايدۇ؛ `CAP` تۇراقلىقى يەنىلا كومپىيلىرىش مەزگىلىدىكى ئالاھىدىلىكنى ئەكس ئەتتۈرىدۇ. `BareNullHook` پلاتفورما ئىلمىكىنىڭ پۈتۈنلەي بوش ئەمەلگە ئاشۇرۇلۇشى بولۇپ، سىناق ۋە يەنىلا ئۈسكۈنىگە ئۇلانمىغان تاختا دەرىجىلىك قوزغىتىشقا ئىشلىتىلىدۇ.
+BqEjxGEGDFIhHgCQYaSgsA `BareBlkVolumeHook` (`fs`/`watch`): `read_dir_bulk` ۋە `volume_info` `FsBulkDirDriver` نى قوللايدۇ؛ `mount_list` مۇنتىرىلاش كۈزىتىشكە ئالدىنقى سۈرەت بېرىدۇ. قىسىم خاتىچىلىرىنى تاхта ئوقۇشسىز جىلد قاتلىمى بىۋاسىتە ھاسىل قىلىدۇ، بۇلۇق تەسۋىرلىكى ئارقىلىق ئەمەس.
+tHoJhNWSQr8XTI0AeUlMyw `MountWatchDriver` (`watch`): `mount_watch_open` بىرىنچى قېتىم ئېچىلغاندا پۈكچى بىلەن سۈرەت تومۇرىلايدۇ؛ تاхта `inject_mount_event` بىلەن قوزغىتىپ ئۇلاشنى خەۋەر قىلىدۇ، يەتكۈزگۈچ سۈرەتنى يېڭىلاپ كۈتۈۋاتقان ۋەزىپىنى ھەرىكلەندۈرىدۇ. بىر كۈزىتىش ۋاقىتسىز 8 دىن ئېشىپ كەتسە بىر دانە `Overflow` قا يىغىلىدۇ، چاقىرىغۇچى `mount_list` نى قايتا ئوقۇشى كېرەك. كىل ئىگەدارلىق بەلگە تاقىغان، باشقا يەتكۈزگۈچكە بەرگەندە `InvalidInput` قايتۇرىدۇ.
+QnkihoLcCBSZbJPoeqFvzg `BareShmHook` (`shm`): `shm_alloc` ساقلاپ قويۇلغان فىزىكىلىق بەت كۆلچىكىدىن بىۋاسىتە خەرىتىلەش ئاساسىي ئادرېسى بىلەن فىزىكىلىق تۇتقۇچنى قايتۇرىدۇ؛ ھەيدەرگۈچ توغرىلىنىش بىلەن ئۇزۇنلۇقنى تەكشۈرىدۇ، `BareShmRegion` يوقىتىلغاندا `shm_free` ئارقىلىق كۋوتىنى قايتۇرىدۇ. سۈكۈتتىكى توغرىلىنىش 4 KiB (`BARE_SHM_ALIGN`)، `shm_create_aligned` 16 KiB غىچە قوللايدۇ (`BARE_SHM_ALIGN_MAX`)؛ `shm_from_raw` `shm_adopt` ئارقىلىق يۆتكەلگەن رايوننى ئۈستىگە ئالىدۇ، سۈكۈتتە `Unsupported` قايتۇرىدۇ.
+An8co-quEbhJ2S6tasQstw `BareProcHook` (`proc`): `spawn` pid ۋە ئۆلچەملىك ئاقارم كىللەرنى قايتۇرىدۇ، `signal` `ProcSignal` يوللايدۇ، `wait_exit` `ProcExitStatus` خەۋەر قىلىدۇ؛ `proc_wait_status` ئاخىرلىشىش ھالىتى سورىرىنى ئېلان قىلىدۇ.
+qFlhZ2vhc4DU4mpB-PNT7Q `BareConsoleHook` (`tty`): `info` `TtyInfo` نى قايتۇرىدۇ، `set_raw` ئالماشتۇرۇشتىن بۇرۇنقى خام ھالەتنى قايتۇرىدۇ؛ `BareRawGuard` يوقىتىلغاندا بۇ ھالەتنى دەل ئەسلىگە كەلتۈرىدۇ، بىخەتەر تەرتىپلىك قەۋەتلىنەلەيدۇ. تاختا `inject_tty_event` ئارقىلىق كۇنۇپكا بېسىش، توختىتىش كۇنۇپكىسى ياكى كۆزنەك چوڭلۇقى ئۆزگىرىشىنى مەلۇم قىلىدۇ، `tty_next_event` كۈتۈۋاتقان ۋەزىپىنى ئويغىتىدۇ؛ بىر قېتىملىق ۋەقە ئۈستى چېكى `BARE_TTY_EVENT_MAX`، ۋەقە تۈرى `BareTtyEvent` / `BareTtyEventKind`.
+5OadYHqkZ6DeqFous7JIVw `BareSignalHook` (`signal`): ئۈزگۈلۈك بىرىش پروگراممىسى پەقەت ئاتوم رەقەم رەسمىنى بەلگىلەيدۇ، `take_pending` ھالقا ئۈرۈكچىدە بوشىتىدۇ؛ يەتكۈزگۈچ ھەر بىر سىگنالنى ئۇنى تەلەپ قىلغان كۈزىتىشكە ئاۋازلاپ ۋەزىپىنى ھەرىكلەندۈرىدۇ، قايتا سىگناللار بىرىكتۈرۈلىدۇ. `inject_signal`/`inject_signal_set` ھالقا خاتى ئۈچۈن بىۋاسىتە يوللاش ئۈچۈن. كۈزىتىش كىللىرىمۇ ئىگەدارلىق تەكشۈرۈلىدۇ، سىرتقى كىل `InvalidInput` قايتۇرىدۇ.
+k95NmZTwnFo0Bv6Krn6MCw # Tewserlighüch ABI
+Q75UGTGwa5x3eouh1hZAPw `BareSubmitItem` `#[repr(C)]` 12 مەيدانلىق تەسۋىرلىك (ئىچىدە `_pad` ئوچۇق تولدۇرۇش مەيدانى بار)، `slot_key` نۆل بولسا پەقەت كونترول، تاماملىنىش قايتۇرۇش يوق. `op` مودۇلى تۇراقلىق ئوپېراتسىيە كودلىرىنى بېرىدۇ:
+qWFJ4bTk95fEcUcQWNOSYw ھۆججەت ئوپېراتسىيەلىرى 1 دىن 16 غا، تور ئوپېراتسىيەلىرى 32 ۋە 33، كۈزىتىش ئوپېراتسىيەلىرى 48 ۋە 49.
+Q18g-E86HXp5w4Yug99r0g `flag` ئېچىش تاللاشلىرى، ماسلاشتۇرۇش سەۋىيىسى، زىيارەت تەكلىپى ياكى تەييارلىق يۆنىلىشىنى تاقىيدۇ؛ `handle` ھۆججەت، كىل، كۈزىتىش ياكى جەريان كىلى؛ `off` بىلەن `arg0`، `arg1` ئورۇن بوشلۇقى ۋە قوشۇمچە پاي مەنتىقىلىق قىممەتلەرنى تاقىيدۇ؛ `addr` بىلەن `len` كىرىشنى تەسۋىرلەيدۇ، `out_addr` بىلەن `out_len` مۇقىم ئۇزۇنلۇقلۇق چىقىشنى تەسۋىرلەيدۇ.
+aKLvckDqWrCoE9JFq2yHRQ `BareDoneItem` `#[repr(C)]` 16 بايت خاتىچە: `slot_key` توردۇرغا قايتۇرىدۇ، `res` بايت سانى، كىل ياكى مەنfiي ھالەت، `flag` تەييارلىق ياكى ئاخىرلىشىش بەلگىسى. مەنfiي ھالەتلەر `IoError` غا تەڭشىلىدۇ، ئەسلى كود ساقلىنىدۇ.

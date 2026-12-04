@@ -7,7 +7,7 @@ El bucle de ready no puede impulsar directamente archivos regulares, por lo que 
 ## Características principales
 
 - Pool de disco de arranque perezoso: `FsPool` solo crea su único hilo de trabajo en la primera operación de archivo; los bucles de red puros no consumen hilo de disco ni memoria de anillo. `start_with_hook` permite solicitar una clase de ejecución o fijar a un núcleo al iniciar el hilo de trabajo.
-- Ganchos de drenado: `FsPool` implementa tanto `hio_posix::aux::AuxDrain` como `hio_trait::AuxDrain`; el bucle de ready puede drenar ítems completados antes de dormirse con cualquiera de los dos contratos.
+- Gancho de drenado: `FsPool` implementa `hio_trait::AuxDrain` (reexportado por `hio_posix::aux`); el bucle de listos drena los elementos completados antes de dormirse.
 - Ranuras de anillo de una línea de caché: el núcleo y el hilo de trabajo intercambian tareas a través de dos anillos SPSC alineados a 128 B; `FsOp`, `SubJob` y `DoneJob` se mantienen dentro de una sola línea de caché.
 - Handles seguros ante cancelación: `BlockFile` comparte el descriptor mediante `Rc<OwnedFd>`; si el handle se descarta, las operaciones en curso mantienen el descriptor fijo y solo el último propietario lo cierra de verdad.
 - Los buffers permanecen en su núcleo de origen: los buffers desmontados son reconstruidos y liberados por el guardián de [hio_slab](https://docs.rs/hio_slab) al completarse o cancelarse; las cargas abandonadas quedan estacionadas junto a su ranura y siempre se destruyen en el núcleo que las creó.
@@ -19,7 +19,7 @@ El bucle de ready no puede impulsar directamente archivos regulares, por lo que 
 
 | Nombre de característica | Activación transitiva | Nuevas capacidades |
 | ---------- | -------- | -------------------------------------------------------------- |
-| Característica predeterminada (vacía) | Ninguna | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost` |
+| Característica predeterminada vacía | Ninguno       | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost`, `run_fd_blocking`, `detached_worker_cnt` |
 
 En destinos no Unix no se compila ningún módulo; el crate sigue compilando correctamente, lo que facilita la verificación por rebanadas en todo el workspace.
 
@@ -28,7 +28,7 @@ En destinos no Unix no se compila ningún módulo; el crate sigue compilando cor
 - `src/lib.rs`: organización de módulos y control por plataforma.
 - `src/pool.rs`: pool de disco de arranque perezoso, dos anillos SPSC, envío, cancelación, recuperación y hilo de trabajo.
 - `src/file.rs`: handle `BlockFile` con descriptor compartido a prueba de cancelación.
-- `src/op.rs`: `FsBlockHost`, implementación genérica de operaciones de `FsDriver`/`FsExtDriver`, y las macros `fs_driver_impl!` / `fs_ext_driver_impl!` para reenvío del backend.
+- `src/op/`: `FsBlockHost`, operaciones genéricas de `FsDriver`/`FsExtDriver` en `file.rs` / `dir.rs`, así como `impl_fsblock_file!`, `fs_driver_impl!` y `fs_ext_driver_impl!` en `macros.rs`.
 
 ## Uso e interfaz
 
@@ -65,4 +65,4 @@ fn main() -> IoResult<()> {
 
 ### Operaciones del driver
 
-`FsBlockHost` abstrahe el bucle del backend y el pool de disco; las funciones genéricas de `hio_fsblock::op` —`file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir`, entre otras— envían la solicitud al pool y devuelven la implementación completa de `FsDriver`/`FsExtDriver`.
+`FsBlockHost` abstrae el bucle del backend y el pool de disco; las funciones genéricas de `hio_fsblock::op` como `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir`, entre otras, envían la solicitud al pool y devuelven la implementación completa de `FsDriver`/`FsExtDriver`. `run_fd_blocking` hace que un cierre entre en el hilo de trabajo mientras retiene `Rc<OwnedFd>`; `file_target` verifica primero la pertenencia del manejador antes de obtener el descriptor.

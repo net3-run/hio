@@ -13,7 +13,7 @@
 פקודת הרצאה: `cargo run -p hio_ctrl_c --example watch`
 
 ```rust
-// ! המתנה ל-Ctrl+C והדפסת התוצאה
+//! ! המתנה ל-Ctrl+C והדפסת התוצאה
 //!
 //! cargo run -p hio_ctrl_c --example watch
 
@@ -69,7 +69,7 @@ async fn main() {
   let sig = CtrlC::new();
   assert!(sig.watch());
   let flag = sig.flag();
-  # העברת ה-flag לליבות אחרות שצריכות להיות מודעות ליציאה
+  // # העברת ה-flag לליבות אחרות שצריכות להיות מודעות ליציאה
   while !flag.hit() {
     // ...
   }
@@ -86,9 +86,9 @@ use hio_ctrl_c::watch_with;
 #[hio::main]
 async fn main() {
   assert!(watch_with(|| {
-    # שיקום הצ'ריפֿס ושמירת התקדמות
+    // # שיקום הצ'ריפֿס ושמירת התקדמות
   }));
-  # לולאה הראשית
+  // # לולאה הראשית
 }
 ```
 

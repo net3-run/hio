@@ -8,7 +8,7 @@ Driver អាស្រ័យតែ `core` ហើយ `alloc` ប៉ុណ្ណ�
 
 - Submit ring ពីរ និង completion ring ពីរ: សំណើ block device និង network រៀបជួររាល់ដាច់ដោយឡែក, កូដ board-level យក descriptor តាម queue, ខាង interrupt side backfill ការបម្រុងតាម slot key។
 - Slot table ពង្រីកតាមតម្រូវការ: ពេល driver ចាប់ផ្តើមមិន reserve slot ទេ, capacity ពង្រីកតាមការសរសេរដំបូង តាម page រហូតដល់ upper limit `sq_cap`, slot address រក្សាស្ថេរជារលោក ពេញពេល descriptor lifecycle ទាំងមូល។
-- ការការពារ reuse ដោយ代号: ពេល slot ត្រូវ release 代号 ត្រូវ increment; បន្ទាប់ពី task cancel, ការបម្រុងដែលមកដល់យឺត ព្រោះ代号 មិនត្រូវគ្នា ត្រូវ count ថា stale ការបម្រុង, មិន hit slot ដែល reuse ទេ។
+- ការារាមិនឆ្លងប្រើវិញ: ពេល slot ត្រូវបានដោះ ឱ្យបង្កើន generation; ការបញ្ចប់ពេលវេលាដែលយកពេលវេលាបន្ទាប់ពី task ត្រូវបានបោះបង់ ដោយសារ generation មិនត្រូវគ្នា ត្រូវបានគណនាថាជាការបញ្ចប់រហូត មិនអាចប្រើ slot ដែលបានប្រើវិញបានទេ។
 - ការដាស់ដោយមិនបាត់បង់៖ លេខសម្គាល់ការដាស់ និងចំនួនបញ្ចប់ត្រូវបានបង្រួមចូលទៅក្នុង `AtomicU64` មួយ ដើម្បីទាមទារការជូនដំណឹងដោយ CAS តែម្ដង និងរុញជំនាន់បន្ត；មុនពេលដេក ត្រូវផ្ទៀងផ្ទាត់ក្នុងតំបន់សំខាន់តែមួយ ការរង់ចាំខ្លីប្រើ `sevl`/`wfe` ការរង់ចាំយូរប្រើ `wfi` រួមនឹងការរំខានរវាងស្នូល。
 - លក្ខណៈ orthogonal: `fs`, `net`, `watch`, `shm`, `proc`, `tty`, `signal` រាល់តែមួយឯករាជ្យ; តាមព្រឹត្តិការណ៍ទាំងអស់បិទ, អាច combine compile ទៅ `aarch64-unknown-none` និង `x86_64-unknown-none` តាមចេតនា។
 - ហ្គុកដែនដែលអាចដុលចូលបាន៖ `BareBlkVolumeHook` រហូតដល់ `BareSignalHook` ត្រូវបានភ្ជាប់តាម `BareDriver::set_*_hook` ។ ពេលខ្វះហ្គុក សមត្ថភាពដែលត្រូវគ្នានឹងវានឹងត្រឡប់ `Unsupported` ហើយ `cap()` ក៏បិទសមត្ថភាពនោះផងដែរ។
@@ -80,11 +80,11 @@ impl BarePlatHook for BoardHook {
   }
 
   fn long_sleep_wfi(&self, _core: CoreId, _until_ns: Option<u64>) {
-    spin_loop() // verify ការ wake 代号 ម្តងទៀត រួច wfi ឬ hlt
+    spin_loop() // ពិនិត្យមើល generation ការដាច់ឡើងវិញ បន
   }
 
   fn ipi_wake(&self, _core: CoreId) {
-    // trigger inter-core interrupt
+    // ជំរុញការដកដង្គុលរវាងស៊ីក្យុល
   }
 
   fn reap_blk_done_li(&self, _out_li: &mut [BareDoneItem]) -> usize {
@@ -129,7 +129,7 @@ fn start() -> hio_trait::IoResult<()> {
 
 - `BarePlatform<H>` អនុវត្ត `Platform`: `probe_topo` return single-core `BareTopo`, `new_driver` ប្រើ `H::default()` construct hook; board ដែលត្រូវការ runtime parameter ប្រើ `BareDriver::new_on` ផ្ទាល់។
 - `BareTopo::new`（និង `Default`）បង្កើតតូប៉ូឡូហ្សីសមត្ថភាពស្នូលតែមួយបែបដូចគ្នា `with_cpu_li` ទទួលតារាងប្រូសេសឺដែលមកជាមួយបន្ទះ；`pin_current` កត់ត្រាស្នូលបច្ចុប្បន្ន `pin_verify` ផ្ទៀងផ្ទាត់កំណត់ត្រា。
-- `BareWake` អនុវត្ត `RemoteWake`: `wake` increment ការ wake 代号 ហើយ trigger inter-core interrupt, `wake_from_core` ពេល source core គឺជា owning core ត្រូវប្រើ `sev`។
+- `BareWake` អនុវត្ត `RemoteWake`៖ `wake` បង្កើនលេខសម្គាល់ការដំណើរ និងជំរុញការដកដង្គុលរវាងស៊ីក្យុល ចំណែកឯ `wake_from_core` នៅពេលស៊ីក្យុលប្រភពគឺជាស៊ីក្យុលម្ចាស់ គឺប្តូរមកប្រើ `sev`។
 
 ### ប្រព័ន្ធសំណងផ្ទាំង
 
@@ -173,7 +173,7 @@ fn start() -> hio_trait::IoResult<()> {
 
 `BareSubmitItem` ជា `#[repr(C)]` 12 វត្ថុធាតុរូប descriptor (រួមមាន `_pad` explicit padding field), `slot_key` ជា zero មានន័យគ្រាន់ control, មិន recycle completion។ `op` module ផ្តល់ stable operation code:
 
-- ការ操សម្រាប់ file 1 ដល់ 16, ការ操សម្រាប់ network 32 និង 33, ការ操សម្រាប់ watch 48 និង 49។
+- ប្រតិបត្តិការឯកសារ 1 ទៅដល់ 16 ប្រតិបត្តិការបណ្តាញ 32 និង 33 ប្រតិបត្តិការស្តាប់ 48 និង 49។
 - `flag` កាន់ open option, sync ក្នុងកម្រិត, access hint ឬ readiness direction; `handle` ជា file, socket, watch ឬ process handle; `off` និង `arg0`, `arg1` កាន់ offset និង additional scalar; `addr` និង `len` ពិពណ៌នា input, `out_addr` និង `out_len` ពិពណ៌នា fixed-length output។
 
 `BareDoneItem` ជា `#[repr(C)]` 16 បាយតូច record: `slot_key` ចង្អុលត្រឡប់ slot, `res` ជា byte ចំនួន, handle ឬ negative status, `flag` ជា readiness ឬ exit flag។ Negative status ត្រូវ map ទៅ `IoError`, រក្សា original code។

@@ -215,7 +215,7 @@ Tímamælið í `Resolver<D, C = SystemClock>` má skipta út. `Resolver::new` n
 
 ## Stillingshnútur
 
-`DnsCfg` geymir vettunarþjónu lista, netfangatöflu, einkatímamörk og endurtekningarfjölda. Sjálfgefinn tími 250 millisekúndur, endurtekning tvö umferðir. `with_host_map` tekur hvaða gildi sem er sem skipta má í `AddrList`, `HashMap<String, Vec<IpAddr>>` og `parse_host_file` útkoma getur borin beint.
+`DnsCfg` geymir lista yfir nafnaþjóna, gastaupplýsingaflipa, tímaútrunningu fyrir einstakt skilaboð og fjölda endurprófunarræða. Stilltar tímaútrunningu er 2 sekúndur og tvær endurprófunarræðir. `with_host_map` tekur við hvaða gildi sem er sem er hægt að breyta í `AddrList`; `HashMap<String, Vec<IpAddr>>` og niðurstaða `parse_host_file` má gefa beint sem inntak.
 
 `parse_resolv_conf` og `parse_host_file` eru hrein textagreiningarfall án aðganga að skráakerfi. `load_system_cfg` les gognum skrár og fyllir stillingu; ef skrá er ekki til, er skilið aftur að lupserver og tómu verðatöflu.
 
@@ -227,7 +227,7 @@ Tímamælið í `Resolver<D, C = SystemClock>` má skipta út. `Resolver::new` n
 
 `interleave_addr_li` myndar skiptilegan vistburðalista samkvæmt IPv6, IPv4.
 
-`race_resolve` greinir tvær netfangaröðir samhliða. Þegar `A` kemur fyrst fær `AAAA` 50 millisekúndna leiðréttingartíma; þegar `AAAA` kemur fyrst heldur `A` áfram að keyra, og varðveitir IPv4 endurskráningarlista.
+`race_resolve` greinir bæði heimilisfjölskyldurnar samstundis. Ef `A` kemur fyrst, fæst `AAAA` 50 millisekúndur af aðeildartíma; ef `AAAA` kemur fyrst, heldur `A` áfram að ganga og virkjar tilbúningslistann fyrir IPv4. Ef `tcp` eiginleikinn er virkjaður er einnig boðin upp á `race_resolve_auto` sem snýr sjálfvirkjum yfir í TCP-skýrslur þegar UDP-skýrslur eru styttar.
 
 `race_connect` rækir tengingu tilraunir ein eftir annað með gefnu bili, fyrsta sigrandi niðurstaða sigrar öll hin verkin.
 

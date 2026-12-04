@@ -47,10 +47,10 @@ ${ ./bench.md }
 ## Cleachdadh agus eadar-aghaidh
 
 ```rust
-// ! Driog `Executor` air cùl-raon mock deatanna: teircean air an cur air bhog,
-// ! fàg co-oibrich, feithe air sleep, interval is timeout, cuir a-mach
-// ! dòigh-dhùnaidh blocach, ceangail croch-cruinneachaidh 1 Hz, is taisbean
-// ! gu bheil teircean cùl-raon air an sguir nuair a sgaras an uirmeair.
+//! ! Driog `Executor` air cùl-raon mock deatanna: teircean air an cur air bhog,
+//! ! fàg co-oibrich, feithe air sleep, interval is timeout, cuir a-mach
+//! ! dòigh-dhùnaidh blocach, ceangail croch-cruinneachaidh 1 Hz, is taisbean
+//! ! gu bheil teircean cùl-raon air an sguir nuair a sgaras an uirmeair.
 
 use std::{cell::Cell, io, rc::Rc, time::Duration};
 

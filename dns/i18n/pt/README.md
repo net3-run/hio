@@ -39,7 +39,7 @@ O exemplo completo e executável a seguir corresponde a `examples/dns_resolve.rs
 //! de rede envia e recebe datagramas reais, e o executor avança o relógio simulado. Assim, a ordem dos endereços impressos em qualquer
 //! plataforma é a mesma.
 //!
-//! Com a feature `--features tcp` habilitada, o exemplo também resolve via
+//! Após ativar `--features tcp`, o exemplo também resolve via [`hio_dns::connect_happy`]
 //! [`hio_dns::connect_happy`] e estabelece a conexão: primeiro reenvia por TCP respostas UDP truncadas, depois aplica a mesma corrida de conexão.
 
 use std::{
@@ -215,7 +215,7 @@ O relógio em `Resolver<D, C = SystemClock>` é substituível. `Resolver::new` u
 
 ## Interface de configuração
 
-`DnsCfg` armazena a lista de servidores de nomes, a tabela de hosts, o tempo limite por tentativa e o número de rodadas de repetição. O tempo limite padrão é 250 ms, com duas rodadas de repetição. `with_host_map` aceita qualquer valor convertível para `AddrList`; `HashMap<String, Vec<IpAddr>>` e o resultado de `parse_host_file` podem ser passados diretamente.
+`DnsCfg` armazena a lista de servidores de nomes, a tabela de hosts, o timeout por consulta e o número de rodadas de repetição. O timeout padrão é de 2 segundos, com 2 rodadas de repetição. `with_host_map` aceita qualquer valor que possa ser convertido em `AddrList`; os resultados de `HashMap<String, Vec<IpAddr>>` e `parse_host_file` podem ser passados diretamente.
 
 `parse_resolv_conf` e `parse_host_file` são funções de análise de texto puro, sem acesso ao sistema de arquivos. `load_system_cfg` lê os arquivos da plataforma e preenche a configuração; na ausência de arquivos, mantém o servidor de loopback e a tabela de hosts vazia.
 
@@ -227,7 +227,7 @@ O relógio em `Resolver<D, C = SystemClock>` é substituível. `Resolver::new` u
 
 `interleave_addr_li` gera a lista de endereços-alvo alternando IPv6 e IPv4.
 
-`race_resolve` resolve as duas famílias de endereços em paralelo. Se `A` chegar primeiro, `AAAA` recebe 50 ms de tempo de recuperação; se `AAAA` chegar primeiro, `A` continua a execução, preservando a lista de fallback IPv4.
+`race_resolve` resolve ambas as famílias de endereços em paralelo. Se `A` chegar primeiro, `AAAA` recebe 50 milissegundos de tempo de recuperação; se `AAAA` chegar primeiro, `A` continua a execução, preservando a lista de fallback IPv4. Com o recurso `tcp` ativado, também é fornecido `race_resolve_auto`, que faz fallback automático para consultas TCP em caso de truncamento UDP.
 
 `race_connect` inicia tentativas de conexão uma a um com o intervalo dado; após o primeiro resultado bem-sucedido, as demais tarefas são canceladas.
 

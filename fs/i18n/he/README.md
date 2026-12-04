@@ -14,6 +14,8 @@
 
 לכל פרמטר מסלול יש סביב־חיים עצמאי. מסלול מקומי בעל סביב־חיים קצר ניתן להעברה ישירה לכל פעולה, ללא הארכת ההשאלה מה־driver.
 
+ברירת המחדל מפעילה `std`, ומספקת ממשקים נוחים ל־`Path`/`OsString` ולהמרה הדדית עם `std::io::Error`; לאחר כיבוי, הבנייה מתבצעת עם `no_std + alloc` והנתיבים מועברים דרך `PathArg`. `ext` מפעילה מטא־מידע מורחב, נעילת תחומים, I/O מפוזר־מאוסף ופעולות קישור; `watch` מפעילה `FileWatch`. שתיהן דורשות `std`.
+
 ## בדיקת ביצועים
 
 ${ ./bench.md }
@@ -33,8 +35,10 @@ ${ ./bench.md }
 - `src/opt.rs`: כונן שרשרת ל־`OpenOpt`, כולל קריאה/כתיבה, יצירה, יצירה בלעדית, קיצוץ, הצקה, כתיבה ישירה, ללא מטמון וסימני הרשאות.
 - `src/file.rs`: פתיחה, העברות לפי הסטה, קריאה־מילוי וכתיבה־ריקון, סנכרון, קיצוץ, שמירה, רמז, מטא־נתונים וסגירה של `File`.
 - `src/op.rs`: פונקציות חופשיות לקריאה וכתיבה של קובץ כולו ולניהול תיקיות, המקבלות driver ומסלול.
+- `src/sched.rs`: `IoSched`, `IoPermit`, `IoPermitFut` ו־`DEFAULT_MAX_INFLIGHT_COST`, מגבילים את הבתים בתהליך לפי קטגוריית I/O.
 - `src/buf_io/`: `DirectBufWriter`, `FlushMode`, `FileBufReader` ו-`FileBufWriter`, לולאת ריסון הפסקה ותחנה זמנית משותפת.
-- `src/watch.rs`: `FileWatch`, מצמצם ניטור תיקייה לשם קובץ בודד.
+- `src/ext.rs`: פעולות מורחבות תחת התכונה `ext`, כולל חותמות זמן, inode, נעילת תחומים וקישורים קשיחים, קישורים סמליים.
+- `src/watch.rs`: `FileWatch` תחת התכונה `watch`, מצמצמת ניטור דירקטוריות לשם קובץ בודד.
 - `src/send_file.rs`: `send_file` ו־`send_file_fallback`.
 - `examples/fs_direct.rs`: הדגמה מלאה של כתיבה ללא מאגר של פריצות בגודל אי־זוגי, וקריאה חוזרת לאימות דרך קורא מבריכה.
 
@@ -152,11 +156,26 @@ let file = OpenOpt::new(driver)
 
 ### העברות לפי הסטה וניהול אחסון
 
-`File::read_at` ו־`write_at` מַתחילים כל אחד העברה אחת ומחזירים את מספר הבайтים בפועל ואת המאגר. `read_exact_at` ו־`write_all_at` מתגלגלים פנימי, ומסררים בכל סיבוב רק את הקטע שעדיין לא עובד כרְאיה לאותו מאגר, ללא העתקת בایтים לאורכו.
+`File::read_at` ו־`write_at` פותחים כל אחד העברה בודדת, ומחזירים את מספר הבתים בפועל ואת ה־buf. `read_exact_at` ו־`write_all_at` עוברים לולאה פנימית, ובכל איטרציה רק הקטע שעדיין לא נעבד מועבר לתצוגה של אותו buf, ללא העתקת בתים לאורך כל התהליך. `readv_at` ו־`writev_at` דורשים מהדרבר להבצע `FsExtDriver`, מקבלים bufs מפוזרים־מאוספים ונקראים עם `&self`; `read_to_end(off, prealloc_max)` קורא מההזזה הנתונה ועד סוף הקובץ.
 
 `sync_data`, `sync_barrier`, `sync_all` — שלוש רמות הקפצה; `set_len` מקצר או מאריך, `allocate` מוריש מקום ללא הארכת הקובץ, `advise` מצביע על דפוס גישה, `stat` קורא מטא-נתונים, `close` צורך את הידית וממתין לשחרורה; הdestructor מחזיר בצורה סנכרונית דרך `file_drop`, ובשני המסלולים אין דליפת מזהה.
 
 `File::open` פותח במצב קריאה־בלבד, `File::create` כותב ומקצץ, `File::from_raw` יורש ידית שכבר נפתחה על־ידי ה־backend.
+
+### תזמון I/O
+
+`IoSched` מגביל את הבתים בתהליך לפי `IoClass` ו־`IoOpKind`; בקשות החורגות מהתקציב מושהות, ומשוחררות רק לאחר שה־I/O שהושלם מחזיר את נתחו.
+
+- `new(max_inflight_cost)` ו־`with_default` יוצרים מתזמנים; `DEFAULT_MAX_INFLIGHT_COST` שווה ל־4 MiB.
+- `acquire` מחזיר `IoPermitFut`; לאחר קבלת `IoPermit` ניתן לפתוח פעולה.
+- `read_at`, `write_at`, `readv_at`, `writev_at` מבצעים את ההעברת־נקודת־עוגן המתאימה במסגרת ההיתר; `read_at`, `readv_at` מקבלים `&File<D>`, `writev_at` אף הוא מקבל `&File<D>` ודורש `FsExtDriver`, `write_at` מקבל `&mut File<D>`.
+- `set_share`, `share`, `set_class_cfg` מכוונים את פרמטרי השיתוף והעלות בכל קטגוריית I/O.
+
+### פעולות מורחבות
+
+לאחר הפעלת `ext`, `hio_fs::ext` מספקת `birthtime_ns`, `ino`, `try_lock_range`, `unlock_range`, `read_link`, `symlink`, `hard_link`, `set_time` ו־`unsafe fn from_raw`. נעילת תחומים ופעולות קישור דורשות `FsExtDriver`.
+
+לאחר הפעלת `watch`, `FileWatch::open` מקבל דרבר, נתיב ו־`WatchFilter`, `next` כותב אירועי דירקטוריה ל־`Vec<DirEvent>` שמספק הקורא, ו־`close` משחרר את הניטור.
 
 ### כתיבת סקטורים
 

@@ -215,7 +215,7 @@ Vráti `ResolveFuture`: zásah v tabuľke hostov s jednou adresou preskočí nor
 
 ## Rozhranie nastavení
 
-`DnsCfg` ukladá zoznam menovacích serverov, tabuľku hostov, časový limit na jeden dotaz a počet kolies opakovania. Výchozí časový limit je 250 ms, opakovanie dve kolá. `with_host_map` prijme akúkoľvek hodnotu, ktorá sa dá previesť na `AddrList`; výsledky z `HashMap<String, Vec<IpAddr>>` aj z `parse_host_file` sa dajú priamo vložiť.
+`DnsCfg` uchováva zoznam názvových serverov, tabuľku hostiteľov, jednotlivý časový limit a počet opakovaní skúšok. Výchozí časový limit je 2 sekundy, dve kolá opakovaní. `with_host_map` akceptuje akúkoľvek hodnotu prevoditeľnú na `AddrList`; výsledky `HashMap<String, Vec<IpAddr>>` aj `parse_host_file` možno priamo previesť.
 
 `parse_resolv_conf` a `parse_host_file` sú čisto textové parsovacie funkcie, ktoré nepristupujú k súborovému systému. `load_system_cfg` načíta platformové súbory a vyplní nastavenia; pri neexistujúcom súbore zachová loopback server a prázdnu tabuľku hostiteľov.
 
@@ -227,7 +227,7 @@ Vráti `ResolveFuture`: zásah v tabuľke hostov s jednou adresou preskočí nor
 
 `interleave_addr_li` vytvorí cieľový zoznam adries striedaním IPv6 a IPv4.
 
-`race_resolve` súbežne rieši adresy oboch sietí. Keď `A` príde prvé, `AAAA` dostane 50 ms na dobehanie; keď `AAAA` príde prvé, `A` pokračuje, čím sa zachová zoznam zálohy IPv4.
+`race_resolve` paralelne vyhľadáva adresy oboch rodín. Ak `A` prichádza ako prvá, `AAAA` dostane 50 ms na dobehanie; ak `AAAA` prichádza ako prvá, `A` pokračuje v behu a zoznam záloh pre IPv4 sa zachováva. Po zapnutí funkcie `tcp` je k dispozícii aj `race_resolve_auto`, ktorá pri skrátení UDP odpovede automaticky prepne na TCP dotaz.
 
 `race_connect` spúšťa pokusy o spojenie po jednom v danom intervale; po vrátení prvého úspešného výsledku zruší zvyšné úlohy.
 

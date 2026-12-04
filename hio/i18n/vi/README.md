@@ -95,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### Xuất lại module
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` và `hio::tty` bộc lộ các kiểu của crate tương ứng theo tính năng. `hio::rt` cung cấp `Runtime`, `CoreCtx`, `run_each` và bí danh nền tảng tĩnh; mô-đun con `tuning` của nó bộc lộ các tùy chỉnh cho nhóm lập lịch, preemption và trạng thái nhân; `hio::r#trait` cung cấp các hợp đồng backend như `DriverCfg`, `PollMode` và `SetupTier`. `hio::time` cung cấp `sleep`, `timeout` và `interval`; `hio::topo` cung cấp dò topology, danh sách nhân khả dụng và ghim nhân.
+`hio::buf`、`hio::slab`、`hio::sync`、`hio::mesh`、`hio::chan`、`hio::signal`、`hio::net`、`hio::tcp`、`hio::idle`、`hio::udp`、`hio::uds`、`hio::fs`、`hio::dns`、`hio::tls`、`hio::req`、`hio::time`、`hio::topo`、`hio::watch`、`hio::shm`、`hio::proc` và `hio::tty` tiết lộ các kiểu tương ứng của crate theo từng tính năng. `hio::rt` cung cấp `Runtime`、`CoreCtx`、`run_each` và alias nền tảng tĩnh; module con `tuning` của nó tiết lộ điều chỉnh nhóm lập lịch、tiền chiếm và trạng thái nhân; `hio::r#trait` cung cấp các hợp đồng phía backend như `DriverCfg`、`PollMode` và `SetupTier`. `hio::time` cung cấp `sleep`、`timeout` và `interval`; `hio::topo` cung cấp phát hiện topology、danh sách nhân khả dụng và gắn nhân. `hio::tcp` ngoài ra còn cung cấp `listen`、`listen_reused`、`connect` và `connect_host`; `hio::idle` dưới tính năng `idle-poll` cung cấp `IdleTcpSet`、`IdleEvent`、`IdleKey`、`idle_set`、`idle_set_with` và `idle_set_on`; `hio::dns` dưới tính năng `tcp` xuất lại `connect_happy` và `connect_happy_with`; `hio::tls` xuất lại `TlsSplit`、`TlsReadHalf`、`TlsWriteHalf` và `ktls_compiled`.
 
 ## Điều khiển cổng đặc tính
 
@@ -110,14 +110,15 @@ async fn main() -> io::Result<()> {
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                               |
 | `net`      | backend `net`                   | nền tảng socket `hio::net`                            |
 | `tcp`      | `net`                           | dòng TCP và lắng nghe `hio::tcp`                      |
+| `idle-poll`| `tcp`、`hio_idle`               | `hio::idle` lắng nghe hàng loạt TCP rảnh mật độ cao (không chi phí đường nóng thông thường) |
 | `udp`      | `net`                           | datagram và gửi/nhận hàng loạt `hio::udp`             |
 | `uds`      | `net`                           | socket Unix domain `hio::uds`                         |
 | `dns`      | `net`, `udp`, `sync`           | trình phân giải `hio::dns`                            |
 | `fs`       | backend `fs`                   | tệp bất đồng bộ `hio::fs`                             |
-| `tls`      | `hio_tls/ktls`                  | dòng TLS `hio::tls`                                   |
+| `tls`      | `hio_tls/ktls`、`hio_linux/ktls`、`hio_req?/tls` | `hio::tls` luồng TLS                                    |
 | `req`      | `tcp`, `dns`, `tls`, `fs`     | client HTTP `hio::req`                                |
 | `req-json` | `req`                           | Thân yêu cầu JSON                                    |
-| `signal`   | `hio_signal`                    | dòng tín hiệu `hio::signal`                            |
+| `signal`   | `hio_signal`、phía backend `signal`     | `hio::signal` luồng tín hiệu                                 |
 | `shm`      | `chan`                          | bộ nhớ chia sẻ `hio::shm`                             |
 | `watch`    | backend `watch`                 | lắng nghe thư mục và mount `hio::watch`               |
 | `proc`     | backend `proc`                  | quá trình con `hio::proc`                             |

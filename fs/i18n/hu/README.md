@@ -14,6 +14,8 @@ A `send_file` csak akkor indít el kernel-szintű átvitelt, ha a fájl és a so
 
 Minden útvonal-parameter saját, független élettartammal rendelkezik. A rövid élettartamú lokális útvonalak közvetlenül átadhatók bármelyik műveletnek anélkül, hogy a driver kölcsönzését meghosszabbítani kellene.
 
+Alapértelmezetten a `std` engedélyezve van, kényelmes `Path`/`OsString` interfészt és `std::io::Error`-konverziót biztosít; kikapcsolva `no_std + alloc`-ként épül, az utakat `PathArg`-on keresztül adjuk át. Az `ext` a kiterjesztett metaadatok, sávzárak, szóró-gyűjtő I/O és link-műveletek engedélyezése, a `watch` a `FileWatch` engedélyezése; mindkettőhöz `std` szükséges.
+
 ## Teljesítményértékelés
 
 ${ ./bench.md }
@@ -33,8 +35,10 @@ ${ ./bench.md }
 - `src/opt.rs`: az `OpenOpt` láncolt builder, amely lefedi az olvasás-írás, létrehozás, kizáró létrehozás, lecsúsztatás, hozzáfűzés, közvetlen írás, cache-mentesség és jogosultási bitek.
 - `src/file.rs`: a `File` megnyitása, rögzített pozíciós átvitellek, feltöltési olvasás és kiürítési írás, szinkronizálás, lecsúsztatás, területfoglalás, utalás, metaadatok és bezárás.
 - `src/op.rs`: teljes fájl olvasása-írására és könyvtárkezelésre szolgáló szabad függvények, driver és útvonal paraméterekkel.
+- `src/sched.rs`: `IoSched`, `IoPermit`, `IoPermitFut` és `DEFAULT_MAX_INFLIGHT_COST`, I/O kategóriánként korlátozza az in-flight byte-okat.
 - `src/buf_io/`：a `DirectBufWriter`, a `FlushMode`, a `FileBufReader` és a `FileBufWriter`, valamint a közös megszakítási újrapróbálkozási és átmeneti pufferezési ciklus.
-- `src/watch.rs`：a `FileWatch`, amely a könyvtármegfigyelést egyetlen fájlnévre szűkíti.
+- `src/ext.rs`: az `ext` feature alatti kiterjesztett műveletek, köztük időbélyegek, inode, sávzárak és kemény linkek, szimbolikus linkek.
+- `src/watch.rs`: a `watch` feature alatti `FileWatch`, amely a könyvtárfigyelést egyetlen fájlnévre szűkíti.
 - `src/send_file.rs`: `send_file` és `send_file_fallback`.
 - `examples/fs_direct.rs`: teljes bemutató, amely nem buferített módban szektorra nem igazított darabokat ír, majd buferpoolos olvasóval visszakérdezi és ellenőrzi.
 
@@ -152,11 +156,26 @@ A `raw_opt` kiveszi a belső `hio_trait::OpenOpt`-ot, a `driver` pedig a kötöt
 
 ### Rögzített pozíciós átvitel és tárolási irányítás
 
-A `File::read_at` és a `write_at` mindegyike egyetlen átvitelt indít, és a tényleges byteok számát és a buferet adja vissza. A `read_exact_at` és a `write_all_at` belső ciklussal működik: egyszerre csak a feldolgozásra váró szakaszt adja át ugyanannak a bufernek a nézete olarak, az egész folyamaton egyetlen byte sem másolódik.
+`File::read_at` és `write_at` mindegyike egyetlen átvitelt indít, a tényleges byte-számot és a puffert adja vissza. `read_exact_at` és `write_all_at` belső ciklussal működik, minden alkalommal csak a még feldolgozatlan részt adja át ugyanannak a puffernak a nézetén, az egész során egyetlen byteot sem másol. `readv_at` és `writev_at` azt igényli, hogy a meghajtó implementálja a `FsExtDriver`-t, szóró-gyűjtő puffereket fogad el és `&self`-vel hívható; `read_to_end(off, prealloc_max)` a megadott eltolástól a fájl végéig olvas.
 
 `sync_data`, `sync_barrier`, `sync_all` három szintű tartósságnak felelnek meg; a `set_len` levág vagy kiterjeszt, az `allocate` teret fenntart a fájl kiterjesztése nélkül, az `advise` hozzáférési mintát jelez, a `stat` metaadatokat olvas, a `close` felveszi a lecke-t és a felszabadulásra vár; a destruktor a `file_drop` révén szinkron módon adja vissza – egyik pálya sem szivárog leíró.
 
 A `File::open` csak olvasható módban nyit, a `File::create` írási módban nyit és lecsúsztat, a `File::from_raw` pedig átvállalja a háttérrendszer által már megnyitott handlert.
+
+### I/O ütemezés
+
+`IoSched` az `IoClass` és `IoOpKind` szerint korlátozza az in-flight byte-okat, a keretet meghaladó kéréseket előbb felfüggeszti, majd a befejezett I/O kvóta visszatérítése után engedi tovább.
+
+- `new(max_inflight_cost)` és `with_default` létrehozza az ütemezőt, a `DEFAULT_MAX_INFLIGHT_COST` 4 MiB.
+- `acquire` `IoPermitFut`-t ad vissza, amint `IoPermit`-et kapunk, indítható a művelet.
+- `read_at`, `write_at`, `readv_at`, `writev_at` az engedélyen belül hajtja végre a megfelelő eltolás szerinti átvitelt; `read_at`, `readv_at` `&File<D>`-t fogad, `writev_at` szintén `&File<D>`-t, és `FsExtDriver`-t igényel, `write_at` pedig `&mut File<D>`-t.
+- `set_share`, `share`, `set_class_cfg` az egyes I/O kategóriák részesedését és költségparamétereit állítja.
+
+### Kiterjesztett műveletek
+
+`ext` engedélyezése után a `hio_fs::ext` `birthtime_ns`, `ino`, `try_lock_range`, `unlock_range`, `read_link`, `symlink`, `hard_link`, `set_time` és `unsafe fn from_raw` függvényt kínál. Sávzárak és link-műveletek `FsExtDriver`-t igényelnek.
+
+`watch` engedélyezése után a `FileWatch::open` a meghajtót, az útvonalat és a `WatchFilter`-t fogadja, a `next` a könyvtáreseményeket a hívó által biztosított `Vec<DirEvent>`-be írja, a `close` felszabadítja a figyelőt.
 
 ### Szektori írás
 

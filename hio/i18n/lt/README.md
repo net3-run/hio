@@ -95,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### Modulių eksportavimas
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` ir `hio::tty` pagal features atskleidžia atitinkamo crate tipus. `hio::rt` pateikia `Runtime`, `CoreCtx`, `run_each` ir statinius platformos aliasus; jo `tuning` submodulis atskleidžia planavimo grupių, išankstinio perėmimo ir branduolių būsenos derinimą; `hio::r#trait` pateikia `DriverCfg`, `PollMode`, `SetupTier` ir kitas back-end sutartis. `hio::time` pateikia `sleep`, `timeout` ir `interval`; `hio::topo` pateikia topologijos aptikimą, galimų branduolių sąrašą ir prisirišimą prie branduolio.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::idle`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` ir `hio::tty` pagal funkcijas atskleidžia atitinkamų crate tipus. `hio::rt` teikia `Runtime`, `CoreCtx`, `run_each` bei statinius platformos aliasius; jo `tuning` pagalmodulėlis atskleidžia planavimo grupių, išstūmimo ir branduolių būsenos derinimo parastes; `hio::r#trait` teikia `DriverCfg`, `PollMode` ir `SetupTier` bei kitas galinio sluoksnio sutartis. `hio::time` teikia `sleep`, `timeout` ir `interval`; `hio::topo` teikia topologijos aptikimą, prieinamų branduolių sąrašą ir branduolių fiksavimą. `hio::tcp` be to teikia `listen`, `listen_reused`, `connect` ir `connect_host`; `hio::idle` pagal `idle-poll` funkciją teikia `IdleTcpSet`, `IdleEvent`, `IdleKey`, `idle_set`, `idle_set_with` ir `idle_set_on`; `hio::dns` pagal `tcp` funkciją pakartotinai eksportuoja `connect_happy` ir `connect_happy_with`; `hio::tls` pakartotinai eksportuoja `TlsSplit`, `TlsReadHalf`, `TlsWriteHalf` ir `ktls_compiled`.
 
 ## Savybių vartai
 
@@ -110,14 +110,15 @@ async fn main() -> io::Result<()> {
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
 | `net`      | backendas `net`                      | `hio::net` lizdų pagrindas                                |
 | `tcp`      | `net`                           | `hio::tcp` TCP srautas ir klausa                              |
+| `idle-poll`| `tcp`, `hio_idle`               | `hio::idle` didelio tankio neaktyvių TCP jungčių grupinis klausymas (nuliniai normalaus karšto kelio kaštai) |
 | `udp`      | `net`                           | `hio::udp` datagramos ir masinis siuntimas bei gavimas                          |
 | `uds`      | `net`                           | `hio::uds` Unix srities lizdai                             |
 | `dns`      | `net`, `udp`, `sync`            | `hio::dns` sprendiklis                                    |
 | `fs`       | backendas `fs`                       | `hio::fs` asinchroniniai failai                                   |
-| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS srautas                                    |
+| `tls`      | `hio_tls/ktls`, `hio_linux/ktls`, `hio_req?/tls` | `hio::tls` TLS srautas                                    |
 | `req`      | `tcp`, `dns`, `tls`, `fs`       | `hio::req` HTTP klientas                               |
 | `req-json` | `req`                           | JSON prašymo kūnas                                    |
-| `signal`   | `hio_signal`                    | `hio::signal` signalų srautas                                 |
+| `signal`   | `hio_signal`, galinio sluoksnio `signal`     | `hio::signal` signalų srautas                                 |
 | `shm`      | `chan`                          | `hio::shm` bendrinama atmintis                                  |
 | `watch`    | backendas `watch`                    | `hio::watch` katalogų ir montavimų stebėjimas                          |
 | `proc`     | backendas `proc`                     | `hio::proc` dukteriniai procesai                                   |

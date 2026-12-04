@@ -7,7 +7,7 @@ Cikli i ngjarjeve nuk mund të drejtojë direkt skedarët e zakonshëm, prandaj 
 ## Karakteristika kryesore
 
 - Baza e diskut me ngarkim nën vullnet: `FsPool` krijon punësin e vetëm vetëm në operacionin e parë të skedarëve, cikli i pastër rrjetesh nuk zë punësin e diskut as kujtesën e unazave; `start_with_hook` mund të kërkojë klasën ekzekutuese ose lidhjen me bërësin në fillimin e punësit.
-- Hook-e zgjepjeje: `FsPool` implementon njëkohësisht `hio_posix::aux::AuxDrain` dhe `hio_trait::AuxDrain`, cikli i ngjarjeve me çdo kontratë mund të zbrazë elementët e përfunduar para gjumit.
+- Hooku i drenimit: `FsPool` implementon `hio_trait::AuxDrain` (rieksportohet nga `hio_posix::aux`), cikli i gatishmërisë i drenon elementet e përfunduara para gjumit.
 - Vend i unazës me një rresht kësingu: qendra dhe punësit shkrirën detyrat përmes dy unazave të një-prodhues/i-nej konsumues me 128 B të ndjeshur, `FsOp`, `SubJob` dhe `DoneJob` kufizohen brenda një rreshti të vetëm kësingu.
 - Dorëzime të sigurta ndaj anulimit: `BlockFile` ndan përshkruesin me `Rc<OwnedFd>`, kur të ardhme të hedhet, operacionet në rrugë ende e fiksë përshkruesin, vetë zotari i fundit e mbyll në të vërtetë.
 - Buferset mbeten në bërësin e tyre: buferet e shndërruara rindërtohen dhe lihen nga rregulluesi i [hio_slab](https://docs.rs/hio_slab) kur përfundon ose anulolet; ngarkesa e braktisur parkon pranë vendit dhe gjithmonë shkatërron në bërësin që e krijoi.
@@ -19,7 +19,7 @@ Cikli i ngjarjeve nuk mund të drejtojë direkt skedarët e zakonshëm, prandaj 
 
 | Emri i veçorisë | Aktivizon bashkë | Aftësi të reja |
 | ---------- | -------- | -------------------------------------------------------------- |
-| Veçorë e bosh default | Asnjë | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost` |
+| Veçori parazgjedhje zbrazët | Asnjë       | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost`, `run_fd_blocking`, `detached_worker_cnt` |
 
 Synet jo-Unix nuk kompilojnë asnjë modul, crate mund ende të ndërtohet normalisht, e lehtësuar për kontrollimin e fshirave në tërë hapësirën e punës.
 
@@ -28,7 +28,7 @@ Synet jo-Unix nuk kompilojnë asnjë modul, crate mund ende të ndërtohet norma
 - `src/lib.rs`: organizimi i moduleve dhe kontrolli i platformave.
 - `src/pool.rs`: baza e diskut me ngarkim nën vullnet, dy unaza SPSC, dërgimi, anulimi, rikthejta dhe punësit.
 - `src/file.rs`: dorëzimi `BlockFile` me përshkrues të ndarë përmes anulimit.
-- `src/op.rs`: `FsBlockHost`, implementimet xhenere të `FsDriver`/`FsExtDriver`, si dhe makrot `fs_driver_impl!` / `fs_ext_driver_impl!` për transferimin e backendit.
+- `src/op/`: operacione gjenerike `FsDriver`/`FsExtDriver` të `FsBlockHost`, `file.rs` / `dir.rs`, si dhe `impl_fsblock_file!`, `fs_driver_impl!` dhe `fs_ext_driver_impl!` në `macros.rs`.
 
 ## Përdorimi dhe interfaci
 
@@ -36,7 +36,7 @@ Synet jo-Unix nuk kompilojnë asnjë modul, crate mund ende të ndërtohet norma
 use hio_fsblock::FsPool;
 use hio_trait::{IoResult, RemoteWake};
 
-//// Dorëzimi minimal i zgjimave: pas përfundimit të operacionit nga baza e diskut, e zgjon ciklin e ngjarjeve që i përket.
+/// Dorëzimi minimal i zgjimave: pas përfundimit të operacionit nga baza e diskut, e zgjon ciklin e ngjarjeve që i përket.
 #[derive(Clone)]
 struct Wake;
 
@@ -65,4 +65,4 @@ fn main() -> IoResult<()> {
 
 ### Operacionet e driverit
 
-`FsBlockHost` abstragon ciklin e backendit dhe bazën e diskut; funksionet xhenere si `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` në `hio_fsblock::op` dërgojnë kërkesat te baza dhe kthejnë implementime të plota të `FsDriver`/`FsExtDriver`.
+`FsBlockHost` nxerr abstrakcin e cilit i mbrapme dhe puçin e dysku; funksionet gjenerike si `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` në `hio_fsblock::op` i dorëzojnë kërkesat në puçin dhe kthejnë implementime të plota `FsDriver`/`FsExtDriver`. `run_fd_blocking` lejon që një mbyllje të hyjë në thread-in e punës duke mbajtur `Rc<OwnedFd>`, `file_target` verifikon fillimisht përkatësin e dorezës dhe pastaj merr përshkruesin.

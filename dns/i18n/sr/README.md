@@ -215,7 +215,7 @@ Sat kod `Resolver<D, C = SystemClock>` može se zameniti. `Resolver::new` korist
 
 ## Интерфејс за конфигурацију
 
-`DnsCfg` čuva listu nazivnih servera, tablicu domena, istek po upitu i broj ponovnih pokušaja. Podrazumevani istek je 250 ms, broj ponovnih pokušaja – dva. `with_host_map` prihvata bilo šta što se može konvertovati u `AddrList`; i `HashMap<String, Vec<IpAddr>>` i rezultat `parse_host_file` mogu se direktno proslediti.
+`DnsCfg` čuva listu imenskih servera, tabelu domaćina, tajmaut za jednu probu i broj kola ponavljanja. Podrazumevani tajmaut je 2 sekunde, sa dva kola ponavljanja. `with_host_map` prihvata bilo koju vrednost koja se može konvertovati u `AddrList`; `HashMap<String, Vec<IpAddr>>` i rezultat `parse_host_file` mogu se direktno preneti.
 
 `parse_resolv_conf` и `parse_host_file` су чисто текстуалне парсирајуће функције, не приступају фасксистему. `load_system_cfg` чита платформске датотеке и попуњава конфигурацију; када датотеке не постоје, чува лупбек сервер и празну табелу домаћина.
 
@@ -227,7 +227,7 @@ Sat kod `Resolver<D, C = SystemClock>` može se zameniti. `Resolver::new` korist
 
 `interleave_addr_li` генерише листу циљних адреси наизменично IPv6, IPv4.
 
-`race_resolve` paralelno rešava adrese dve porodice. Kada `A` stigne prvi, `AAAA` dobija 50 ms vremena za nadoknadu; kada `AAAA` stigne prvi, `A` nastavlja da radi, čuvajući IPv4 rezervnu listu.
+`race_resolve` paralelno rešava adrese oba tipa. Kada `A` stigne prvi, `AAAA` dobija 50 milisekundi za nadoknjanje; kada `AAAA` stigne prvi, `A` nastavlja sa radom, čuvajući IPv4 rezervni spisak. Kada je uključen `tcp`, dostupan je i `race_resolve_auto`, koji automatski prelazi na TCP upit pri sečenju UDP paketa.
 
 `race_connect` покреће покушаје везе појединачно на датом интервалу, након повpа првог успешног резултата поништава остале задатке.
 

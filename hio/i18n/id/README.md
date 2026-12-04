@@ -95,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### Ekspor Ulang Modul
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc`, dan `hio::tty` mengekspos tipe dari crate terkait sesuai fitur yang diaktifkan. `hio::rt` menyediakan `Runtime`, `CoreCtx`, `run_each`, dan alias platform statis; submodule `tuning`-nya mengekspos penyetelan grup penjadwalan, preemption, dan status inti; `hio::r#trait` menyediakan kontrak backend seperti `DriverCfg`, `PollMode`, dan `SetupTier`. `hio::time` menyediakan `sleep`, `timeout`, dan `interval`; `hio::topo` menyediakan deteksi topologi, daftar inti yang tersedia, dan pengikatan ke inti.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::idle`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc`, dan `hio::tty` mengekspos tipe dari crate yang sesuai berdasarkan fitur. `hio::rt` menyediakan `Runtime`, `CoreCtx`, `run_each`, dan alias platform statis; submodul `tuning`-nya mengekspos penyetel grup penjadwalan, preemption, dan status inti; `hio::r#trait` menyediakan kontrak backend seperti `DriverCfg`, `PollMode`, dan `SetupTier`. `hio::time` menyediakan `sleep`, `timeout`, dan `interval`; `hio::topo` menyediakan deteksi topologi, daftar inti yang tersedia, dan pinning inti. `hio::tcp` juga menyediakan `listen`, `listen_reused`, `connect`, dan `connect_host`; `hio::idle` menyediakan `IdleTcpSet`, `IdleEvent`, `IdleKey`, `idle_set`, `idle_set_with`, dan `idle_set_on` di bawah fitur `idle-poll`; `hio::dns` melakukan re-eksport `connect_happy` dan `connect_happy_with` di bawah fitur `tcp`; `hio::tls` melakukan re-eksport `TlsSplit`, `TlsReadHalf`, `TlsWriteHalf`, dan `ktls_compiled`.
 
 ## Gate Fitur
 
@@ -110,14 +110,15 @@ async fn main() -> io::Result<()> {
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
 | `net`      | Backend `net`                      | Fondasi socket `hio::net`                                |
 | `tcp`      | `net`                           | Aliran dan listener TCP `hio::tcp`                              |
+| `idle-poll`| `tcp`, `hio_idle`               | `hio::idle` batch listening TCP idle berdensitas tinggi (nol overhead jalur panas normal) |
 | `udp`      | `net`                           | Datagram dan kirim/terima massal `hio::udp`                          |
 | `uds`      | `net`                           | Socket domain Unix `hio::uds`                             |
 | `dns`      | `net`, `udp`, `sync`            | Resolver `hio::dns`                                    |
 | `fs`       | Backend `fs`                       | File asinkron `hio::fs`                                   |
-| `tls`      | `hio_tls/ktls`                  | Aliran TLS `hio::tls`                                    |
+| `tls`      | `hio_tls/ktls`, `hio_linux/ktls`, `hio_req?/tls` | `hio::tls` aliran TLS                                    |
 | `req`      | `tcp`, `dns`, `tls`, `fs`       | Klien HTTP `hio::req`                               |
 | `req-json` | `req`                           | Body permintaan JSON                                  |
-| `signal`   | `hio_signal`                    | Aliran sinyal `hio::signal`                                 |
+| `signal`   | `hio_signal`, backend `signal`     | `hio::signal` aliran sinyal                                 |
 | `shm`      | `chan`                          | Memori bersama `hio::shm`                                  |
 | `watch`    | Backend `watch`                    | Pengawasan direktori dan mount `hio::watch`                          |
 | `proc`     | Backend `proc`                     | Proses anak `hio::proc`                                   |

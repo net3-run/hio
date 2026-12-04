@@ -41,9 +41,9 @@ ${ ./bench.md }
 ## ഉപയോഗവും interfaces-ഉം
 
 ```rust
-// `hio_buf`-ന്റെ കോർ ഘടകങ്ങൾ: ആലിൻമെൻ്റ് സ്റ്റോറേജും സംക്രിഷ്ട വ്യൂ, അറ്റോമിക്-അല്ലാത്ത ലോകൽ ഉടമ,
-പേജ്-ആലിൻമെൻ്റ് പേജ്-ബ്ലോക്ക് പൂളും, ലോൺ-ബേസ്ഡ് ഫ്ലൂ കോംബിനേറ്ററും,
-എല്ലാം ഫ്രാഗ്മെന്റഡ് സിമുലേറ്റ് ട്രാൻസ്ഫറിലെ ലളിതം സിംഗിൾ-ഫയൽ എക്സിക്യൂട്ടർ വഴി ഡ്രൈവ് ചെയ്യുന്നു.
+//! `hio_buf`-ന്റെ കോർ ഘടകങ്ങൾ: ആലിൻമെൻ്റ് സ്റ്റോറേജും സംക്രിഷ്ട വ്യൂ, അറ്റോമിക്-അല്ലാത്ത ലോകൽ ഉടമ,
+//! പേജ്-ആലിൻമെൻ്റ് പേജ്-ബ്ലോക്ക് പൂളും, ലോൺ-ബേസ്ഡ് ഫ്ലൂ കോംബിനേറ്ററും,
+//! എല്ലാം ഫ്രാഗ്മെന്റഡ് സിമുലേറ്റ് ട്രാൻസ്ഫറിലെ ലളിതം സിംഗിൾ-ഫയൽ എക്സിക്യൂട്ടർ വഴി ഡ്രൈവ് ചെയ്യുന്നു.
 
 use std::{
   future::Future,
@@ -100,7 +100,7 @@ impl AsyncReadRent for FragRead {
       .min(buf.buf_cap());
     let head = buf.as_uninit().as_mut_ptr().cast::<u8>();
     // SAFETY: പേലോഡിൽ `pos`-ൽ നിന്ന് `take` ബൈറ്റുകൾ റിഡബിൾ,
-    ലക്ഷ്യ ബഫർ `buf_cap()` ബൈറ്റുകൾ വൈറ്റബിൾ.
+    // ലക്ഷ്യ ബഫർ `buf_cap()` ബൈറ്റുകൾ വൈറ്റബിൾ.
     unsafe { copy_nonoverlapping(self.payload[self.pos..].as_ptr(), head, take) };
     // SAFETY: മുകളിലെ കോപ്പി മുൻപ് `take` ബൈറ്റുകൾ ഇനിഷ്യലൈസ് ചെയ്തു.
     unsafe { SetLen::set_len(&mut buf, take) };
@@ -152,7 +152,7 @@ impl AsyncWriteRent for FragSink {
         continue;
       }
       // SAFETY: സ്പ്ലിറ്റ് ശേഷം ഓരോ ഓണർഡ് ബഫറും ഒരു വാലിഡ് എൻട്രിക്കോട് ബന്ധപ്പെടുന്നു,
-      `take` അവിദ്യ റിഡബിൾ റീജ്യണിൽ തന്നെ.
+      // `take` അവിദ്യ റിഡബിൾ റീജ്യണിൽ തന്നെ.
       let part = unsafe { from_raw_parts(entry.ptr, take) };
       self.out.extend_from_slice(part);
       done += take;
@@ -201,8 +201,8 @@ impl AsyncReadManaged for FragReader {
 
 fn main() {
   // ആലിൻമെൻ്റ് സ്റ്റോറേജും സംക്രിഷ്ട വ്യൂ. `slice_mut` വൈറ്റ്ബിൾ വിൻഡോ തുറക്കുന്നു,
-  `read_exact` അത് നിറയ്ക്കുന്നു, `into_inner` ഉടമ മടക്കം നൽകുന്നു, പിന്നീട് `slice`
-  ഇനിഷ്യലൈസ് ചെയ്ത പ്രീഫക്സ് ഓതിക്കുന്നു, രണ്ടാമത്തെ അലോക്കേഷൻ വേണ്ട.
+  // `read_exact` അത് നിറയ്ക്കുന്നു, `into_inner` ഉടമ മടക്കം നൽകുന്നു, പിന്നീട് `slice`
+  // ഇനിഷ്യലൈസ് ചെയ്ത പ്രീഫക്സ് ഓതിക്കുന്നു, രണ്ടാമത്തെ അലോക്കേഷൻ വേണ്ട.
   let aligned = AlignedBuf::with_cap(ALIGN_4K);
   assert_eq!(aligned.as_ptr() as usize % ALIGN_4K, 0);
   let mut stream = FragRead::new(b"aligned slice demo", 4);
@@ -226,7 +226,7 @@ fn main() {
   assert_eq!(tail.as_slice(), b" demo");
 
   // ലോകൽ ഉടമ. ഫ്രീസ് ചെയ്ത പ്രീഫക്സും ഫ്രീസ് ചെയ്ത ടെയ്ലും ഒരേ അലോക്കേഷൻ ഷെയർ ചെയ്യുന്നു,
-  സ്ലൈസ് കോപ്പി സൃഷ്ടിക്കില്ല, ബ്ലോക്ക് യൂണിക് ഉടമയാകുമ്പോൾ റീക്കോൾ ചെയ്യുന്നു.
+  // സ്ലൈസ് കോപ്പി സൃഷ്ടിക്കില്ല, ബ്ലോക്ക് യൂണിക് ഉടമയാകുമ്പോൾ റീക്കോൾ ചെയ്യുന്നു.
   let mut local = LocalBufMut::with_cap(64);
   local.put_slice(b"hello world");
   let head = local.split_to_frozen(5);
@@ -246,7 +246,7 @@ fn main() {
   assert_eq!(again.as_slice(), b"rewritten");
 
   // പേജ്-ബ്ലോക്ക് പൂൾ. ആവശ്യത്തിന് ഏറ്റവും ചെറിയ ഗ്രേഡിലെ ഒരു ബ്ലോക്ക് എടുക്കുന്നു, ഫ്രാഗ്മെന്റ് റീഡ് വഴി നിറച്ച് കോപ്പി-മുക്തമായി ഫ്രീസ് ചെയ്യുന്നു;
-  ഫ്രീസ് ചെയ്ത വ്യൂയുടെ ഡിസ്‌ട്രക്ഷൻ സമയത്ത് ബ്ലോക്ക് മടക്കം, ഇഡില പേജ്-ബ്ലോക്ക് റീജ്യൻ അടുത്ത ട്രിം സമയത്ത് യൺമാപ്പ്.
+  // ഫ്രീസ് ചെയ്ത വ്യൂയുടെ ഡിസ്‌ട്രക്ഷൻ സമയത്ത് ബ്ലോക്ക് മടക്കം, ഇഡില പേജ്-ബ്ലോക്ക് റീജ്യൻ അടുത്ത ട്രിം സമയത്ത് യൺമാപ്പ്.
   let pool = BufPool::with_cfg(PoolCfg::new().with_idle_tick_min(1));
   let block: PooledBuf = pool.alloc_for(2048).expect("a 2 KB block fits");
   assert_eq!(block.class(), SizeClass::K2);
@@ -267,7 +267,7 @@ fn main() {
   println!("pool reclaimed {reclaimed} idle arena");
 
   // ലോൺ-ബേസ്ഡ് കോംബിനേറ്റർ. `read_exact` ഫ്രാഗ്മെന്റ് ഉറവിടം നിറയ്ക്കുന്നു, `write_all` ഫ്രാഗ്മെന്റ് ലക്ഷ്യം ഡ്രെയ്ൻ ചെയ്യുന്നു,
-  `copy_managed_pooled` മാനേജ്ഡ് റീഡറുടെ വിൻഡോ ഒരേ പൂൾഡ് ബ്ലോക്ക് വഴി നീങ്ങുന്നു.
+  // `copy_managed_pooled` മാനേജ്ഡ് റീഡറുടെ വിൻഡോ ഒരേ പൂൾഡ് ബ്ലോക്ക് വഴി നീങ്ങുന്നു.
   let payload = b"fragmented rental transport";
   let mut src = FragRead::new(payload, 3);
   let (res, out) = block_on(src.read_exact(LocalBufMut::with_cap(payload.len())));
@@ -302,7 +302,7 @@ fn main() {
 - `try_with_cap` / `with_cap`: `cap` bytes allocate ചെയ്യുന്നു, visible length പൂജ്യം; layout represent ചെയ്യാൻ കഴിയാത്തപ്പോൾ ആദ്യത്തെത് `BufError::CapOverflow` return ചെയ്യുന്നു, രണ്ടാമത്തെത് panic ചെയ്യുന്നു.
 - `with_zeroed`: `cap` bytes allocate ചെയ്ത് zero-initialize ചെയ്യുന്നു, visible length capacity-ന് തുല്യം.
 - `from_slice`: `src` allocate ചെയ്ത് copy ചെയ്യുന്നു, visible length slice-ന്റെ length-ന് തുല്യം.
-- `cap` / `len` / `is_empty`: capacity, visible length, empty check.
+- `cap` / `len` / `is_empty`：യോജനപ്പരിധി, ദൃശ്യ നീളവും ശൂന്യത പരിശോധനയും.
 - `as_ptr` / `as_mut_ptr` / `as_slice` / `as_mut_slice`: ആദ്യ byte-ന്റെ address ഉം visible prefix-ഉം.
 - `clear` / `truncate` / `set_len`: എല്ലാ bytes-ഉം hide, truncate, visible length adjust; `set_len` `unsafe` ആണ്, capacity-ക്കു മുകളിൽ പോയാൽ capacity-യിൽ truncate ചെയ്യുന്നു.
 
@@ -353,8 +353,8 @@ Empty value `ALIGN_4K` address-ലുള്ള dangling pointer ഉപയോഗ�
 `LocalBufMut`-ന് ഇൻലൈൻ പാത്ത് ഇല്ല, `Clone` നടപ്പാക്കുന്നില്ല: `cap > 0` ആയിരിക്കുമ്പോൾ `with_cap` കൃത്യം `cap` ബൈറ്റുകളുടെ ഹെഡർ-മുക്ത റോ ബ്ലോക്ക് നേരിട്ട് ഏലോക്കേറ്, ഏതെങ്കിലും ഹെഡറും കൂട്ടിച്ചേർക്കാതെ, അതിനാൽ 4 KiB റിക്കോർഡ് അലോക്കേറ്ററുടെ 4 KiB സൈസ് ക്ലാസ്-ൽ കൃത്യമായി പതിയുന്നു; `cap == 0` `new`- പോലെ ഏലോക്കേഷൻ ഇല്ല. പ്രത്യേക ഡിസ്ട്രക്ടർ റോ ബ്ലോക്ക് നേരിട്ട് ഫ്രീ ചെയ്യുന്നു.
 
 - `new` / `with_cap` / `with_shared_cap`: ശൂന്യ മൂല്യം സൃഷ്ടിക്കുക, കൃത്യം `cap` ബൈറ്റുകളുടെ റോ ബ്ലോക്ക് അലോക്കേഷൻ ചെയ്യുക, അല്ലെങ്കിൽ പങ്കിട്ട ഹെഡറും പേയ്‌ലോഡും ഒരേസമയം അലോക്കേഷൻ ചെയ്യുക — പിന്നീടുള്ള `freeze`-ന് നേരിട്ട് ഏൽപ്പിക്കാനുള്ളതായി.
-- `len` / `cap` / `is_empty` / `remaining_mut`: visible length, capacity, empty check, remaining writable.
-- `as_slice` / `as_mut_slice` / `truncate` / `set_len`: visible bytes read/write & length adjust; `set_len` `unsafe`.
+- `len` / `cap` / `is_empty` / `remaining_mut`：ദൃശ്യ നീളം, യോജനപ്പരിധി, ശൂന്യത പരിശോധനയും ബാക്കി എഴുതാവുന്ന ഭാഗവും.
+- `as_slice` / `as_mut_slice` / `truncate` / `set_len`：ദൃശ്യ ബൈറ്റുകളുടെ വായന-എഴുത്തും നീളം ക്രമീകരണവും, `set_len` എന്നത് `unsafe` ആണ്.
 - `clear`: എല്ലാ ബൈറ്റുകളും ഒളിക്കുന്നു, ഒരൊറ്റ ഓണറർ ആയിരിക്കുമ്പോൾ ബ്ലോക്കിന്റെ തുടക്കത്തിലെ സ്വതന്ത്ര പ്രിവ് ഫോർവ് റൈറ്റ്-വേ കപ്പാസിറ്റിയിലേക്ക് തിരികെ കണക്കാക്കുന്നു; ഡിറ്റാച്ച്ഡ് ഹെഡർ ബ്ലോക്ക് ഹെഡർ വിടുന്നു, ഹെഡർ-മുക്ത അവസ്ഥയിലേക്ക് തിരികെ.
 - `reserve`: ബാക്കി കപ്പാസിറ്റി മതിയാണെങ്കിൽ ഏലോക്കേഷൻ ഇല്ല; ഒരൊറ്റ ഓണറർ ആയിരിക്കും എല്ലാ ബ്ലോക്കും മതിയാണെങ്കിൽ പ്രിവ് ഫോർവ് റൈറ്റ്-വേ ബ്ലോക്കിന്റെ തുടക്കത്തിലേക്ക് മാറ്റി റീക്ലേം ചെയ്യുന്നു; അല്ലെങ്കിൽ പുതിയ റോ ബ്ലോക്ക് ഏലോക്കേറ്, കപ്പാസിറ്റി `len + additional`, `GROW_MIN` (64), പഴയ കപ്പാസിറ്റിയിന്റെ രണ്ടിന്റെ മൂന്നും തമ്മിലെ ഏറ്റവും വലുതെടുക്കുന്നു, പിന്നെ പ്രിവ് ഫോർവ് റൈറ്റ്-വേ കോപ്പി ചെയ്യുന്നു.
 - `put_slice` / `put_u8`: ആദ്യം space ensure ചെയ്ത് append.
@@ -373,7 +373,7 @@ Empty value `ALIGN_4K` address-ലുള്ള dangling pointer ഉപയോഗ�
 
 ### Page Block Pool
 
-`SizeClass` पाञ्च block size tiers; `CLASS_CNT` = 5.
+`SizeClass` എന്നത് അഞ്ച് തലങ്ങളുള്ള ബ്ലോക്ക് വലുപ്പമാണ്, `CLASS_CNT` 5 ആണ്.
 
 - `K1` / `K2` / `K4` / `K16` / `K64`: `block_size` respectively 1, 2, 4, 16, 64 KB.
 - `block_per_arena`: ആദ്യ മൂന്ന് tiers-ന് per page block arena 64 blocks; `K16`-ന് 32; `K64`-ന് 16.
@@ -387,7 +387,7 @@ Empty value `ALIGN_4K` address-ലുള്ള dangling pointer ഉപയോഗ�
 
 `BufPool` ഒരു റിട്ടേഴ്-ലിൽ അഞ്ച് ഘട്ടം പേജ്-സ്ലബ് മേഖലകൾ പിടിച്ചുവെക്കുന്നു, ഓരോ പേജ്-സ്ലബ് മേഖലയും നേരിട്ട് ഹോസ്റ്റ്-ലേയർ-ൽ-മപ്പ് ചെയ്യുന്നു, ബ്ലോക്ക് സറ്റസ് `u64` ബിറ്റ്-മാപ്പിൽ പാക്ക് ചെയ്യുന്നു: ആദ്യ 64 പേജ്-സ്ലബ് മേഖലകളുടെ അധിവേൽപ്പിതാവിത ബിറ്റ് ബക്കറ്റിൽ ഇൻലൈൻ ചെയ്തിരിക്കുന്നു, കൂടുതലുള്ളവ സപ്ലിമെന്റി ബിറ്റ്-മാപ്പിൽ. അലോക്കേഷനും റിട്ടേണും ഇൻലൈൻ ഹോട്ട്-പാത്-മാണ്; റിട്ടേണിൽ പേജ്-സ്ലബ് മേഖല പൂർണ്ണമായി നിറഞ്ഞിരുന്നതൽ നിന്ന് അധിവേൽപ്പിതാവിത ബ്ലോക്ക് ഉണ്ടായി മാറുമ്പോൾ മാത്രം അധിവേൽപ്പിതാവിത ബിറ്റ് റൈറ്റ് ചെയ്യുന്നു, മറ്റുള്ള സാഹചരങ്ങളിൽ ബിറ്റ്-മാപ്പിനെ തൊടുന്നില്ല. ബക്കറ്റ് സറ്റസ് `UnsafeCell`-ൽ, ഓരോ ഓപ്പറേഷനും ഒരേ കോൾ-യ്ക്കുള്ളിൽ ഒരിക്കൽ മാത്രം എക്സ്ക്ലൂസീവ് ബോർ എടുത്ത് ഉടൻ അവസാനിപ്പിക്കുന്നു, ബോർ-കോൺഫ്ലിക്ടും ഉണ്ടാകുന്നില്ല, `RefCell`-ന്റെ റൺ-ടൈം ചെക്കും ഇല്ല; `handle_cnt` സ്ട്രക്ചറിന്റെ ആദ്യ ഫീൽഡിൽ വെക്കുന്നു, `Rc` കൗണ്ടും ആദ്യ ബക്കറ്റിന്റെ ഹോട്ട് ഫീൽഡും ആദ്യ കേച്ച്-ലൈൻ പങ്കിടുന്നു, റിട്ടേണ പാത് ആദ്യം അത് റിഡ് ചെയ്തതിനുശേഷം അധിവേൽപ്പിതാവിത സറ്റസ് തൊടണോ എന്ന് തീരുമാനിക്കുന്നു.
 
-- `new` / `with_cfg` / `cfg`: pool create & policy read/set.
+- `new` / `with_cfg` / `cfg`：പൂൾ സൃഷ്ടിക്കാനും നയം വായിക്കാനോ ക്രമീകരിക്കാനോ.
 - `alloc` / `alloc_for`: നിർദ്ദിഷ്ട tier-ന്റെ അല്ലെങ്കിൽ minimum fit ചെയ്യാൻ സാധ്യതയുള്ള സൈസ്-ന്റെ block borrow; രണ്ടാമത്തെത് zero & oversized-ന് `None` return.
 - `trim_idle_rss`: monotonically increasing nanosecond reading receive; integer EWMA-ൽ high watermark estimate; idle page block arenas unmap അല്ലെങ്കിൽ resident pages in-place discard; reclaimed count return.
 - `live_block_cnt` / `total_live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: ഒറ്റ ടിയർ അല്ലെങ്കിൽ എല്ലാ സജീവ ബ്ലോക്കുകളും, മാപ്പ് ചെയ്ത പേജ് ബ്ലോക്ക് ഏരിനകളും, മാപ്പ് ചെയ്ത ബൈറ്റുകളുടെ എണ്ണവും.
@@ -397,8 +397,8 @@ Empty value `ALIGN_4K` address-ലുള്ള dangling pointer ഉപയോഗ�
 
 `PooledBuf` borrowed writable block; drop, freeze, അല്ലെങ്കിൽ token release - എല്ലാം block-നെ page block arena-യിൽ തിരികെ നൽകുന്നു.
 
-- `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: visible length, block size, tier, length adjust.
-- `as_slice` / `as_mut_slice` / `set_len`: visible bytes & `unsafe` length adjust.
+- `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`：ദൃശ്യ നീളം, ബ്ലോക്ക് വലുപ്പം, തലവും നീളം ക്രമീകരണവും.
+- `as_slice` / `as_mut_slice` / `set_len`：ദൃശ്യ ബൈറ്റുകളും `unsafe` നീളം ക്രമീകരണവും.
 - `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: പൂർണ്ണ ബ്ലോക്കിന്റെ ഇനിഷ്യലൈസ്ഡ്-അല്ലാത്ത വ്യൂകളും ഫസ്റ്റ് ബൈറ്റ് അഡ്രസ്സും, `len` ട്രക്കേറ്റിൽ നിന്ന് സ്വാതന്ത്രം; headroom/tailroom സംരക്ഷിക്കുന്ന കോളർ `len` പൂജ്യം ആകെങ്കിലും ഏത് ഓഫ്സെറ്റിലേയും നേരിട്ട് അഡ്രസ്സ് ചെയ്യാം, സ്വയം ബേസ് അഡ്രസ്സ് കാഷ് ചെയ്യാൻ പറ്റില്ല.
 - `open_mut`: ആവശ്യമുള്ളപ്പോൾ ദൃശ്യ നീളം `offset + need` വരെ വർദ്ധിപ്പിച്ച് എഴുത്തു സ്ലൈസ് തിരിച്ചു നൽകുന്നു; പൂർണ്ണമായി ബ്ലോക്ക്-ഘടനേതരമാക്കപ്പെട്ട ബ്ലോക്കുകളുടെ വീണ്ടും പൂജ്യമാക്കൽ ഒഴിവാക്കുന്നു; അപാരംഭിച്ച വ്യുഹത്തിലൂടെ എഴുതിയതിൽ മുഴുവൻ ബ്ലോക്ക് സെമന്തിക്സ് തകരാററ്റാക്കപ്പെട്ടിട്ടുണ്ടെങ്കിൽ മാത്രം, അവസാനത്തിലെ എഴുതാത്ത പ്രദേശം ആവശ്യമുള്ളപ്പോൾ പൂജ്യമാക്കുന്നു.
 - `freeze`: visible bytes `LocalBuf`-യിൽ freeze; header-ൽ custom deallocate callback ഉള്ള block header-ലേക്ക് replace; pool handles എല്ലാം release ചെയ്താലും, last view drop ചെയ്യുമ്പോൾ block correct page block arena-യിൽ തിരികെ നൽകുന്നു; empty value direct return.
@@ -427,7 +427,7 @@ foreach method-ൽ error വരുമ്പോൾ buffer error-മായി ക�
 
 രണ്ടും-യിൽ വ്യത്സരം staging source-ൽ മാത്രം: ആദ്യത്തെത് own heap block; രണ്ടാമത്തെത് pool block reuse.
 
-### Optional Byte Handles
+### ഓപ്ഷണൽ ബൈറ്റ് ഹാൻഡ്‌ൾ
 
 Optional `bytes` dependency enable ചെയ്താൽ, `ByteBuf` immutable `Bytes` wrap; `ByteBufMut` `BytesMut` wrap; രണ്ടും `#[repr(transparent)]`.
 

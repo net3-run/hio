@@ -215,7 +215,7 @@ Zegar w `Resolver<D, C = SystemClock>` można zastąpić. `Resolver::new` używa
 
 ## Interfejs konfiguracji
 
-`DnsCfg` przechowuje listę serwerów nazw, tabelę hostów, pojedynczy timeout i liczbę rund ponowień. Domyślny timeout to 250 ms, dwie rundy ponowień. `with_host_map` przyjmuje dowolną wartość konwertowalną do `AddrList`; `HashMap<String, Vec<IpAddr>>` i wynik `parse_host_file` można przekazać bezpośrednio.
+`DnsCfg` przechowuje listę serwerów nazw, tablicę hostów, limit czasu pojedynczego zapytania oraz liczbę rund ponowień. Domyślny limit czasu to 2 sekundy, ponowienia w dwóch rundach. `with_host_map` akceptuje dowolną wartość, którą można przekonwertować na `AddrList` — zarówno `HashMap<String, Vec<IpAddr>>`, jak i wynik `parse_host_file` można przekazać bezpośrednio.
 
 `parse_resolv_conf` i `parse_host_file` to funkcje parsowania czystego tekstu, nie dostępują do systemu plików. `load_system_cfg` odczytuje pliki platformy i wypełnia konfigurację; gdy pliki nie istnieją, zachowuje serwer pętli i pustą tabelę hostów.
 
@@ -227,7 +227,7 @@ Zegar w `Resolver<D, C = SystemClock>` można zastąpić. `Resolver::new` używa
 
 `interleave_addr_li` generuje listę adresów docelowych naprzemiennie IPv6, IPv4.
 
-`race_resolve` równoległe rozwiązuje adresy obu rodzin. Gdy `A` przyjdzie pierwsze, `AAAA` otrzymuje 50 ms na doścignienie; gdy `AAAA` przyjdzie pierwsze, `A` kontynuuje, zachowując listę fallbacku IPv4.
+`race_resolve` równolegle rozstrzyga dwie rodziny adresów. Gdy `A` dotrze pierwsze, `AAAA` otrzymuje 50 ms czasu na dogonienie; gdy `AAAA` dotrze pierwsze, `A` jest kontynuowane, zachowując listę zapasową IPv4. Po włączeniu funkcji `tcp` dostępny jest również `race_resolve_auto`, który w przypadku obcięcia pakietów UDP automatycznie przełącza się na zapytania TCP.
 
 `race_connect` uruchamia próby połączenia kolejno w zadanej interwacji, po otrzymaniu pierwszego udanego wyniku anuluje pozostałe zadania.
 

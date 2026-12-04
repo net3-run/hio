@@ -147,7 +147,7 @@ fn run() -> std::io::Result<()> {
 
 `signal` үзенчәлек ачарга кирәк.
 
-- `EpollDriver` `SignalDriver` урнаштыра, `Cap::signal` `POSIX_SUPPORTED` була, һәм `signal_open`, `signal_next` һәм `signal_close` бирә; сигнал куллары hio_linux_sys-ның `LinuxSignal`-е, `io_uring` арткы өлкәсе белән бер үк процесс-үзәк сигнал теркәлеше һәм эшкәртүчесен уртак кыйлалар.
+- `EpollDriver` `SignalDriver`не үзәкләштерә, `Cap::signal` `POSIX_SUPPORTED` итеп билгеләнә, һәм `signal_open`, `signal_next` һәм `signal_close` бирә; сигнал тамгасы `hio_linux_sys::signal::LinuxSignal` булып тора, `io_uring` арткы өлеше белән бер үк процесс дәрәҗәсендәге сигнал теркәлеше һәм эшкәртүчесе уртак.
 - Туланыш хәле драйвер өстендә кэшләнә, `signal_open` чын итеп урнаштыра, `signal_close` һәм цикл йомгарылу чорында чын хәл буенча яңартыла; тыңлаулар булмаган әйләнешләр сигнал хәлен уртакланмый.
 
 ### Күп платформалы төзелеш

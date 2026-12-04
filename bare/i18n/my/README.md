@@ -53,7 +53,7 @@ Driver များသည် `core` နှင့် `alloc` သာသာ depend 
 | `tests/bare_sim.rs` | Deterministic simulation - completion injection၊ inter-core interrupt၊ timeout နှင့် cancellation။ |
 | `tests/bare_ext_sim.rs` | Domain hooks simulation - volume enumeration၊ mount၊ shared pages၊ task၊ console နှင့် signal။ |
 
-## Usage and Interface
+## အသုံးပြုမှုနှင့် အင်တာဖေ့စ်
 
 Board-level code သည် hook ကို ပထမ implement လုပ်ပြီး driver ကို loop thread အတွက် hand over လုပ်သည် -
 
@@ -63,12 +63,12 @@ use core::hint::spin_loop;
 use hio_bare::{BareDoneItem, BareDriver, BarePlatHook, BareSubmitItem};
 use hio_trait::{CoreId, DriverCfg, IoDriver};
 
-// Board-level hook skeleton - each method reads or drives the corresponding hardware.
+// ဘုတ်အဆင့် ဟွတ်ခ် အရိုးစု- မက်သဒ်တစ်ခုစီသည် သက်ဆိုင်ရာ ဟာ့ဒ်ဝဲကို ဖတ်ခြင်း သို့မဟုတ် မောင်းနှင်ခြင်း ပြုလုပ်သည်။
 struct BoardHook;
 
 impl BarePlatHook for BoardHook {
   fn now_ns(&self) -> u64 {
-    0 // Read board-level timer
+    0 // ဘုတ်အဆင့် တိုင်မာကို ဖတ်သည်
   }
 
   fn short_wait_sevl_wfe(&self) {
@@ -80,19 +80,19 @@ impl BarePlatHook for BoardHook {
   }
 
   fn long_sleep_wfi(&self, _core: CoreId, _until_ns: Option<u64>) {
-    spin_loop() // Re-validate wakeup generation, then wfi or hlt
+    spin_loop() // နိုးထမှု ကုဒ်ကို ပြန်လည်စစ်ဆေးပြီး ထို့နောက် wfi သို့မဟုတ် hlt
   }
 
   fn ipi_wake(&self, _core: CoreId) {
-    // Trigger inter-core interrupt
+    // နျူကလိယပ်စ်များကြား ကြားဖြတ်ကို စတင်လှုံ့ဆော်သည်
   }
 
   fn reap_blk_done_li(&self, _out_li: &mut [BareDoneItem]) -> usize {
-    0 // Move pending block completions to out_li
+    0 // ဆိုင်းငံ့နေသော ဘလော့ခ်ပြီးစီးမှုများကို out_li သို့ ရွှေ့သည်
   }
 
   fn reap_net_done_li(&self, _out_li: &mut [BareDoneItem]) -> usize {
-    0 // Move pending network completions to out_li
+    0 // ဆိုင်းငံ့နေသော ကွန်ရက်ပြီးစီးမှုများကို out_li သို့ ရွှေ့သည်
   }
 }
 
@@ -100,11 +100,11 @@ fn start() -> hio_trait::IoResult<()> {
   let (driver, _wake) = BareDriver::new_on(&DriverCfg::new(), BoardHook, CoreId(0))?;
   let mut item_li = [BareSubmitItem::EMPTY; 32];
 
-  // Loop thread first flushes staged descriptors, uses them to program the device, then waits for completion or cross-core wakeup.
+  // လှည့်ပတ်သီဒ်သည် ခေတ္တသိမ်း ဒီစခရစ်ပ်တာများကို ဦးစွာ ထုတ်ယူပြီး ၎င်းတို့ဖြင့် စက်ပစ္စည်းကို ပရိုဂရမ်လုပ်ကာ ထို့နောက် ပြီးစီးမှု သို့မဟုတ် နျူကလိယပ်စ်ဖြတ်ကျော် နိုးထမှုကို စောင့်ဆိုင်းသည်။
   let _ = driver.flush_submit()?;
   let n = driver.drain_blk_submit_li(&mut item_li);
   if n > 0 {
-    // Use item_li[..n] to program the block device.
+    // item_li[..n] ဖြင့် ဘလော့ခ်စက်ပစ္စည်းကို ပရိုဂရမ်လုပ်သည်။
   }
   let _ = driver.submit_wait(Some(core::time::Duration::ZERO))?;
   Ok(())
@@ -125,7 +125,7 @@ fn start() -> hio_trait::IoResult<()> {
 - `local_wake` - မိမိ loop သို့ အညှိ `BareWake` ကို return လုပ်သည်။
 - `BareQueue` သည် ဘလောက်ကိရိယာနှင့် ကွန်ရက် တင်သွင်းမှု တန်းစီများကို ခွဲခြားသည်။ `slot_leak_cnt` သည် ဒရိုက်ဗာ ပျက်စီးချိန်တွင် မပြန်အပ်ရသေးသော ဆလော့များကို အစီရင်ခံပြီး ဘုတ်အဆင့် စမ်းသပ်မှုများက ယိုစိမ့်မှုကို စစ်ဆေးနိုင်သည်။
 
-### Platform and Topology
+### ပလက်ဖောင်းနှင့် တိုပိုလိုဂျီ
 
 - `BarePlatform<H>` သည် `Platform` ကို implement လုပ်သည် - `probe_topo` သည် single-core `BareTopo` ကို return လုပ်ပြီး၊ `new_driver` သည် `H::default()` ဖြင့် hook ကို construct လုပ်သည်။ Runtime parameters လိုအပ်သော board များသည် `BareDriver::new_on` ကို တိုက်ရိုက်သုံးသည်။
 - `BareTopo::new`（နှင့် `Default`）သည် တစ်ကိုးတည်း တူညီသော စွမ်းဆောင်ရည် တိုပိုလိုဂျီကို တည်ဆောက်ပြီး `with_cpu_li` သည် ဘုတ်၏ ကိုယ်ပိုင် ပရိုဆက်ဆာဇယားကို လက်ခံသည်။ `pin_current` က လက်ရှိကိုးကို မှတ်တမ်းတင်ပြီး `pin_verify` က မှတ်တမ်းကို စစ်ဆေးသည်။

@@ -33,7 +33,7 @@ ${ ./bench.md }
 তলত দিয়া সম্পূৰ্ণ চলনযোগ্য উদাহৰণ `examples/dns_resolve.rs`-ৰ সৈতে মিলে:
 
 ```rust
-//! Ekuta dual-stack domain name resolve kore prapt address-der race thikona.
+//! দ্বি-স্তৰৰ ডমেইন এটা বিৱৰ্জন কৰি প্ৰাপ্ত ঠিকানাসমূহত ৰেস আৰম্ভ কৰা হয়।
 //!
 //! Program-টো deterministic memory backend-ত চলে: ekuta task name server-ৰ ভূমিকা ন্যায়, resolver-এ simulated
 //! network-ত real datagram-বোৰ পাঠায়, executor-এ simulated clock আগবঢ়ায়। সেয়েহে print কৰা address-ৰ ক্ৰম যিকোনো
@@ -215,7 +215,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## ছ'ফৰেশ্বিং ইণ্টাৰফেস
 
-`DnsCfg`-এ name server list, host table, single timeout আৰু retry round সংখ্যা store কৰে। Default timeout 250 millisecond, retry দুটা round। `with_host_map`-এ যিকোনো value accept কৰে যি `AddrList`-লৈ convert হ'ব পাৰে, `HashMap<String, Vec<IpAddr>>` আৰু `parse_host_file`-ৰ result দুয়োটাই directly pass কৰিব পাৰি।
+`DnsCfg`-ত নাম-চৰ্বাৰ তালিকা, হ'ষ্ট টেবল, এক-বাৰী টাইম-আউট আৰু পুনৰ্প্ৰাছ চক্ৰৰ সংখ্যা সংৰক্ষিত থাকে। ধ্ৰুপদী টাইম-আউট ২ ছেংকেৰ্ডে, পুনৰ্প্ৰাছ দুটা চক্ৰ। `with_host_map`-এ যিকোনো মান গ্ৰহণ কৰে যি `AddrList`-লৈ ৰূপান্তৰ কৰিব পাৰি; `HashMap<String, Vec<IpAddr>>` আৰু `parse_host_file`-ৰ ফলাফল দুটোই প্ৰত্যক্ষভাৱে পাঠিয়াই দিব পাৰি।
 
 `parse_resolv_conf` আৰু `parse_host_file` পুৰো টেক্সট প্ৰতিৰূপণ ফলন, ফাইল ছ'ষ্টেমত প্ৰৱেশ নকৰে। `load_system_cfg`-ই প্ল্যাটফৰ্ম ফাইল পঢ়ি ছ'ফৰেশ্বিং ভৰোৱা কৰে; ফাইল নাথাকিলে লুপব্যাক ছাৰ্ভাৰ আৰু খালী হ'ষ্ট তালিকা ৰখা হয়।
 
@@ -227,7 +227,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 `interleave_addr_li`-ই IPv6, IPv4 পাৰ্থক্যপূৰ্ণ কৰি লক্ষ্য ঠিকানা তালিকা উৎপন্ন কৰে।
 
-`race_resolve`-এ দুটা family-ৰ address-বোৰ parallel-ত resolve কৰে। `A` আগতে পালে `AAAA`-ক 50 millisecond catch-up time পাওঁ; `AAAA` আগতে পালে `A`-এ continue কৰে, IPv4 fallback list ৰখা হয়।
+`race_resolve`-এ দুটা পৰিয়ালৰ ঠিকানা সমান্তৰালভাৱে বিৱৰ্জন কৰে। `A`-য়ে আগতে অহাৰ পিছত `AAAA`-ক ৫০ মিলিছেংকেৰ্ডেৰ পিছত খুজি ধৰিবলৈ সময় দিয়া হয়; `AAAA`-য়ে আগতে অহাৰ পিছত `A`-য়ে চলি থাকে, IPv4 ফলবেক তালিকা ৰক্ষা কৰা থাকে। `tcp` বৈশিষ্ট্য সক্ষম কৰিলে `race_resolve_auto`-ও উপলব্ধ, UDP ট্ৰাংকেটেশ্যনৰ সময়ত স্বয়ংক্ৰিয়ভাৱে TCP প্ৰশ্নলৈ ফলবেক কৰা হয়।
 
 `race_connect`-ই নিৰ্দিষ্ট মাজলৈ এটাই এটা সংযোগ প্ৰত্যাখ্যা আৰম্ভ কৰে, প্ৰথম সফল ফলাফল ঘূৰি আহিলে বাকী কামসমূহ বাতিল কৰা হয়।
 

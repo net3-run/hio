@@ -245,7 +245,7 @@ assert_eq!(sum, 3);
 
 ### ଓନ୍-ସ୍ଟୋଟ୍ ଚ୍ୟାନେଲ୍
 
-`oneshot::channel()` `(OneshotTx, OneshotRx)` ପ୍ରତିସ୍ଥାପନ କରେ। ସେଣ୍ଡ ଏଣ୍ଡ `send(self, val)` କେବଳ ଗୋଟିଏ ଥର କଲ୍ ହୋ
+`oneshot::channel()` `(OneshotTx, OneshotRx)` ପ୍ରêତ୍ୟାସିତ କରେ। ପ୍ରêଷକ ପାଇଁ `send(self, val)` କେବଳ ଥରେ ଡାକି ହୁଏ; ପ୍ରêକାଳକ `try_recv`, `recv`, `recv_timeout` ମାଧ୍ୟମରେ ପଢ଼ି ନେଇପାରେ।
 
 `OneshotPool::new(cap)` ଅଧିକସ୍ଥ `cap` ଟି କର୍ଣେଲ୍ କ୍ୟାଶ୍ କରେ, `channel()` ଗ୍ରହଣ କରେ ଓ ସମ୍ପୂର୍ଣ୍ଣ ହେଲେ ଫେରାଇ ଦିଏ, ପରବର୍ତ୍ତୀ ଅନୁରୋଧ କ୍ୟାଶ୍ଡ୍ କର୍ଣେଲ୍ ପୁନର୍ବ୍ୟବହାରକୁ ପ୍ରାଧାନ୍ୟ ଦିଏ।
 

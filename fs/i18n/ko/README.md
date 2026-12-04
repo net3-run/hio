@@ -14,6 +14,8 @@ hio의 비동기 파일 시스템 레이어입니다.
 
 모든 경로 파라미터는 각자 독립적인 생명주기를 갖습니다. 짧은 생명주기의 로컬 경로는 어떤 운영에도 바로 전달할 수 있으며, 드라이버의 빌로우를 연장할 필요가 없습니다.
 
+기본적으로 `std`가 활성화되며, `Path`/`OsString`의 편의 인터페이스와 `std::io::Error` 간 상호 변환을 제공합니다; 비활성화 시 `no_std + alloc`로 빌드하고, 경로는 `PathArg`를 통해 전달됩니다. `ext`는 확장 메타데이터, 범위 잠금, 분산/집결 I/O 및 링크 작업을 활성화하고, `watch`는 `FileWatch`를 활성화하며, 둘 다 `std`를 요구합니다.
+
 ## 성능 평가
 
 ${ ./bench.md }
@@ -33,8 +35,10 @@ ${ ./bench.md }
 - `src/opt.rs`: `OpenOpt` 체이닝 빌더. 읽기/쓰기, 생성, 독점 생성, 잘라내기, 추가, 직기입, 캐싱 비활성화, 권한 비트를 커버합니다.
 - `src/file.rs`: `File`의 열기, 고정점 전송, 필(read)과 드레인(write), 동기화, 잘라내기, 예약, 힌트, 메타데이터, 닫기.
 - `src/op.rs`: 파일 전체 읽기/쓰기와 디렉터리 관리 자유 함수. 드라이버와 경로를 인수로 받습니다.
+- `src/sched.rs`: `IoSched`, `IoPermit`, `IoPermitFut` 및 `DEFAULT_MAX_INFLIGHT_COST`, I/O 유형별로 인플라이트 바이트를 제한합니다.
 - `src/buf_io/`: `DirectBufWriter`, `FlushMode`, `FileBufReader` 및 `FileBufWriter`, 공유되는 중단 재시도 및 스테이징 루프.
-- `src/watch.rs`: `FileWatch`, 디렉터리 감시를 단일 파일명으로 축소합니다.
+- `src/ext.rs`: `ext` 기능의 확장 작업으로, 타임스탬프, inode, 범위 잠금 및 하드 링크, 심볼릭 링크를 포함합니다.
+- `src/watch.rs`: `watch` 기능의 `FileWatch`, 디렉터리 감시를 단일 파일 이름으로 한정합니다.
 - `src/send_file.rs`: `send_file`과 `send_file_fallback`.
 - `examples/fs_direct.rs`: 비버퍼링으로 홀수 크기의 조각을 기록한 뒤 풀링 리더로 읽어 검증하는 완전한 데모.
 
@@ -152,11 +156,26 @@ let file = OpenOpt::new(driver)
 
 ### 고정점 전송과 스토리지 관리
 
-`File::read_at`과 `write_at`은 각각 한 번의 전송을 시작하며, 실제 바이트 수와 버퍼를 반환합니다. `read_exact_at`과 `write_all_at`은 내부에서 루프를 돌리며, 매번 처리되지 않은 부분을 동일한 버퍼의 뷰로만 전달하고, 전체 과정에서 바이트를 복사하지 않습니다.
+`File::read_at`과 `write_at`은 각각 한 번의 전송을 수행하며, 실제 바이트 수와 버퍼를 반환합니다. `read_exact_at`과 `write_all_at`은 내부 루프에서 동작하며, 매번 처리되지 않은 한 구간만 동일 버퍼의 뷰로 전달하고 전 과정에서 바이트를 복사하지 않습니다. `readv_at`과 `writev_at`은 드라이버가 `FsExtDriver`를 구현하도록 요구하며, 분산/집결 버퍼를 수락하고 `&self`로 호출됩니다. `read_to_end(off, prealloc_max)`는 지정된 오프셋부터 파일 끝까지 읽습니다.
 
 `sync_data`, `sync_barrier`, `sync_all`은 세 가지 수준의 영속성에 대응합니다. `set_len`은 파일을 자르거나 확장하고, `allocate`는 파일을 늘리지 않고 공간을 예약하며, `advise`는 액세스 패턴에 대한 힌트를 제공하고, `stat`는 메타데이터를 읽으며, `close`는 핸들을 소비하고 해제될 때까지 기다립니다. 소멸 시에는 `file_drop`을 통해 핸들을 동기적으로 반환하며, 두 경로 모두 디스크립터 누수가 없습니다.
 
 `File::open`은 읽기 전용으로 열고, `File::create`는 쓰기 및 잘라내기를 하며, `File::from_raw`는 백엔드가 이미 연 핸들을 인수합니다.
+
+### I/O 스케줄링
+
+`IoSched`는 `IoClass`와 `IoOpKind`에 따라 인플라이트 바이트를 제한하며, 예산을 초과한 요청은 먼저 보류되고, 완료된 I/O가 할당량을 반환한 후에야 처리됩니다.
+
+- `new(max_inflight_cost)`과 `with_default`로 스케줄러를 생성하며, `DEFAULT_MAX_INFLIGHT_COST`는 4 MiB입니다.
+- `acquire`는 `IoPermitFut`를 반환하며, `IoPermit`을 얻으면 바로 작업을 시작할 수 있습니다.
+- `read_at`, `write_at`, `readv_at`, `writev_at`는 인가 범위 내에서 해당하는 고정 위치 전송을 수행합니다. `read_at`, `readv_at`은 `&File<D>`를 수신하고, `writev_at`도 `&File<D>`를 수신하며 `FsExtDriver`를 요구합니다. `write_at`은 `&mut File<D>`를 수신합니다.
+- `set_share`, `share`, `set_class_cfg`로 각 I/O 카테고리의 배분 및 비용 매수를 조정합니다.
+
+### 확장 작업
+
+`ext`를 활성화하면 `hio_fs::ext`가 `birthtime_ns`, `ino`, `try_lock_range`, `unlock_range`, `read_link`, `symlink`, `hard_link`, `set_time` 및 `unsafe fn from_raw`를 제공합니다. 범위 잠금 및 링크 작업은 `FsExtDriver`를 요구합니다.
+
+`watch`를 활성화하면 `FileWatch::open`은 드라이버, 경로 및 `WatchFilter`를 수신하고, `next`는 호출 측이 제공한 `Vec<DirEvent>`에 디렉터리 이벤트를 기록하며, `close`는 감시를 해제합니다.
 
 ### 섹터 쓰기
 
@@ -164,7 +183,7 @@ let file = OpenOpt::new(driver)
 
 `write`는 임의 길이의 슬라이스를 받아, 한 섹터가 가득 차면 즉시 디스크에 기록합니다. `flush`는 마지막 블록을 채우며, 이후에도 계속 쓸 수 있습니다. `close`는 채우고, 필요한 경우 쓰인 길이로 잘라낸 뒤 닫습니다. 쓰기 실패 시 해당 섹터는 내부에 임시로 남아 있으며, 다음 `write`나 `flush`가 먼저 재시도하므로 호출측은 다시 제출할 필요가 없습니다.
 
-`flush_mode`로补齐 방식을 선택합니다: `FlushMode::ZeroPad`는 제로 패딩만 수행하고, `FlushMode::ReadModifyWrite`는 원 섹터를 먼저 읽어 와서 로직 끝 이후에 이미 저장된 바이트를 보존합니다. `sync_on_flush`는 매 디스크 기록 시 디바이스 쓰기 캐시까지 도달하게 합니다. `exact_len`은 파일 길이를 로직 쓰기 길이에 맞추며, 제로 패딩 모드에서만 유효합니다 — 읽기-수정-쓰기는 섹터의 뒷부분을 보존하기 위한 것이기 때문입니다.
+`flush_mode`로 보정 방식을 선택합니다. `FlushMode::ZeroPad`는 제로 패딩만 수행하고, `FlushMode::ReadModifyWrite`는 원래 섹터를 먼저 읽어서 논리적 끝 이후에 이미 저장된 바이트를 보존합니다. `sync_on_flush`는 모든 플래시 쓰기가 디바이스 쓰기 캐시를 거치도록 합니다. `exact_len`은 파일 길이를 논리적 쓰기 길도와 동일하게 설정하며, 제로 패딩 모드에서만 유효합니다 — 읽기-수정-쓰기는 원래 섹터 테일의 보존을 위해 존재합니다.
 
 ### 풀링 스트리밍 읽기/쓰기
 

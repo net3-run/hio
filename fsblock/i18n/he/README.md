@@ -7,7 +7,7 @@
 ## תכונות מרכזיות
 
 - בריכת דיסקים עם יזום מדחוי: `FsPool` יוצר את חוט העבודה היחיד רק בפעולת קובץ הראשונה; לולאות רשת טהורות אינן תופסות תהליך דיסק וזיכרון טבעות; `start_with_hook` מאפשר לבקש סוג הרצה או קשירת ליבה בעת תחילת עבודת החוט.
-- הוק לשאיבה: `FsPool` מיישם גם את `hio_posix::aux::AuxDrain` וגם את `hio_trait::AuxDrain`, והלולאת readiness יכולה לשלוף פריטים שהושלמו לפני כניסה לשינה באמצעות כל אחד מהחוזים.
+- גשר ריקון: `FsPool` מיישם את `hio_trait::AuxDrain` (מוצא מחדש על ידי `hio_posix::aux`), מחזור המוכנות מרוקן פריטים שהושלמו לפני כניסה למנוחה.
 - בריך טבעות בשורת cache יחידה: הגרעין וחוט העבודה חוברים משימות דרך שתי טבעות SPSC (ייצר יחיד/צרכן יחיד) מיושרות ל־128 B; `FsOp`, `SubJob` ו־`DoneJob` מוגבלים לשורת cache יחידה.
 - תווית עמידה לביטול: `BlockFile` משתף את המתאר באמצעות `Rc<OwnedFd>`; גם אם תיזרוק בעתיד, פעולות בדרך נותרות קשורות למתאר, והבעלים האחרון בלבד סוגר אותו בפועל.
 - הבאפר נשאר בגרעין המייסד: באפרים שהופרדו ייבנו מחדש ויישחררו על ידי guard של [hio_slab](https://docs.rs/hio_slab) בהשלמה או ביטול; עומסים שהוָטוּ נעצרים ליד הבריך, ומושמדים תמיד בגרעין שחיבר אותם.
@@ -19,7 +19,7 @@
 
 | שם התכונה | נפתח אוטומטית | יכולות חדשות |
 | ---------- | -------- | -------------------------------------------------------------- |
-| תכונות ריקה ברירת מחדל | אין | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost` |
+| תכונת ברירת המחדל ריקה | אין | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost`, `run_fd_blocking`, `detached_worker_cnt` |
 
 מטרות לא־Unix אינן מתרגמות אף מודול; ה־crate עדיין נבנה תקינה, ומאפשר בדיקות slicing בכל השטח העבודה.
 
@@ -28,7 +28,7 @@
 - `src/lib.rs`: ארגון מודולים ושערות פלטפורמה.
 - `src/pool.rs`: בריכת דיסקים עם יזום מדחוי, שתי טבעות SPSC, הגשה, ביטול, השבה וחוט עבודה.
 - `src/file.rs`: תווית `BlockFile` עם מתאר משותף עמיד לביטול.
-- `src/op.rs`: `FsBlockHost`, יישום פעולות גנרי ל־`FsDriver`/`FsExtDriver`, ומקרו־`fs_driver_impl!` / `fs_ext_driver_impl!` להעברה למנגנונים.
+- `src/op/`: `FsBlockHost`, פעולות גנריות של `FsDriver`/`FsExtDriver` ב-`file.rs` / `dir.rs`, וכן `impl_fsblock_file!`, `fs_driver_impl!` ו-`fs_ext_driver_impl!` ב-`macros.rs`.
 
 ## שימוש וממשק
 
@@ -47,7 +47,7 @@ impl RemoteWake for Wake {
 }
 
 fn main() -> IoResult<()> {
-  // היצירה מפעילה את חוט העבודה; פעולות קובץ后续统一提交到两条 SPSC 环。
+  // הבנייה מפעילה את משקל העבודה מיד; פעולות הקובץ המאוחרות נשלחות אחיד לשתי טבעות SPSC.
   let pool = FsPool::start(Wake, "hio-fsblock-demo")?;
   assert_eq!(pool.in_flight_cnt(), 0);
   assert!(!pool.has_dirty_reclaim());
@@ -65,4 +65,4 @@ fn main() -> IoResult<()> {
 
 ### פעולות מנהל
 
-`FsBlockHost` מבססת את לולאת המנגנון ובריכת הדיסקים; פונקציות גנריות כגון `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` שב־`hio_fsblock::op` מגישות בקשות לבריך וחוזרות עם יישום מלא של `FsDriver`/`FsExtDriver`.
+`FsBlockHost` מפרט את מחזור האחורי ואת בריכת הדסק; פונקציות גנריות כמו `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` שב-`hio_fsblock::op` שולחות את הבקשות לבריכה ומחזירות יישום מלא של `FsDriver`/`FsExtDriver`. `run_fd_blocking` מאפשר לקריסת להיכנס למשקל העבודה תוך החזקת `Rc<OwnedFd>`, ו-`file_target` קודם בודק את בעלות הידית ואז לוקח את המגדיר.

@@ -69,7 +69,7 @@ NAPI default បិទ explicit profile ក៏ affect តែ control rows ប៉
 
 ## ភ្ជាប់សាកល្បង
 
-Trait ជា integration surface៖ sync scenarios implement `SyncCase` async scenarios វាយតែម្តងនៅ `Drive` adapter រួច រាល់ runtime instantiation 通道 library implement `ChanLib` (blocking) `MpmcLib` (multi-consumer) ឬ shared `RtLib` (async endpoints, blocking និង `rt` matrix share រាល់ flavor) តាម topology។ Competitors trimmed ដោយ `bench-library-name` feature ដាច់ដោយឡែក `bench` feature មាន ទាំងអស់។ `monoio` compile តែនៅ Linux ក្នុង `bench-monoio` feature មិន enter Darwin/Windows dependency graph ទេ។
+trait ជាផ្ទៃភ្ជាប់៖ ករណីស៊ីនកស្វូអនុវត្ត `SyncCase` ករណីអស៊ីនកស្វូសរសេរម្តងនៅលើអាដាបទរ `Drive` រួចធ្វើជាឧទ្ទិសត្តិពេលដំណើរការទាំងអស់ បណ្ណាល័យឆានែលអនុវត្តតាមតូបូឡូជី `ChanLib` (រាំងស្ទះ) `MpmcLib` (ភ្នាងប្រើប្រាស់ច្រើន) ឬ `RtLib` ដែលប្រើរួម (ចុងផ្លូវអស៊ីនកស្វូ រាំងស្ទះ និងម៉ាទ្រីស `rt` ប្រើរួមគ្នា ទម្រង់តែមួយ)។ ផលិតផលប្រកួតប្រជែងកាត់បន្ថយដាច់ដោយឡែកតាមលក្ខណៈ `bench-ឈ្មោះបណ្ណាល័យ` លក្ខណៈ `bench` រួមបញ្ចូលទាំងអស់ រីឯ `monoio` ប្រមូលវេជ្ជបណ្ឌិតតែក្នុងលក្ខណៈ `bench-monoio` នៅលើ Linux ប៉ុណ្ណោះ មិនចូលក្នុងទីតាំងពឹងផ្អែក Darwin/Windows ទេ។
 
 អកទ្ធម័រលឿនលើម៉ាស៊ីនគឺ:
 
@@ -100,7 +100,7 @@ Benchmark binary ប្រើ `bench` build profile៖ Cargo បាន force `pa
 
 ## ភស្តុតាងកម្រិត process
 
-`./tool/perfAudit.js` ប្រមូលភស្តុតាងដែល steady-state median មិនអាចឆ្លើយបាន រាយការណ៍固定ទៅ `target/perf/<run_id>/<host>/` ពេល exit ឬ receive signal ក៏ clean temp directory៖
+`./tool/perfAudit.js` ប្រមូលភស្តុតាងដែលមធ្យមតម្លៃស្ថានភាពស្ថេរមិនអាចឆ្លើយបាន ផ្គត់ផ្គង់ទៅ `target/perf/<run_id>/<host>/` ហើយសម្អាតថតិបណ្តែតពេលបិទ ឬពេលទទួលបានសញ្ញា៖
 
 ```sh
 ./tool/perfAudit.js hyperfine   # ចាប់ផ្តើមត្រជាក់៖ net/tcp_conn_rate  និង fs/open_close

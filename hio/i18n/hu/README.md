@@ -95,7 +95,7 @@ Elérhető `ProfilePreset`-ek: `Balanced`, `Latency`, `Throughput` és `LowMemor
 
 ### Modul-újraexportálás
 
-A `hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` és `hio::tty` a feature-öknek megfelelően a megfelelő crate-ek típusait teszik elérhetővé. A `hio::rt` a `Runtime`, `CoreCtx`, `run_each` elemeket és a statikus platform aliasokat biztosítja; `tuning` almodulja a scheduler group, a preemption és a core state hangolását teszi elérhetővé; a `hio::r#trait` a `DriverCfg`, `PollMode`, `SetupTier` és hasonló backend szerződéseket biztosítja. A `hio::time` a `sleep`, `timeout` és `interval` elemeket biztosítja; a `hio::topo` a topológiafelderítést, az elérhető magok listáját és a mag-affinitást biztosítja.
+A `hio::buf`、`hio::slab`、`hio::sync`、`hio::mesh`、`hio::chan`、`hio::signal`、`hio::net`、`hio::tcp`、`hio::idle`、`hio::udp`、`hio::uds`、`hio::fs`、`hio::dns`、`hio::tls`、`hio::req`、`hio::time`、`hio::topo`、`hio::watch`、`hio::shm`、`hio::proc` és `hio::tty` modulok feature-alapúan adják ki a megfelelő crate típusait. A `hio::rt` a `Runtime`、`CoreCtx`、`run_each` és a statikus platform-aliasokat biztosítja; a `tuning` almóduluma az ütemezési csoportok, az előtérítés és a mag-állapot finomhangolását teszi elérhetővé; a `hio::r#trait` a `DriverCfg`、`PollMode` és `SetupTier` backend-szerződéseit adja. A `hio::time` a `sleep`、`timeout` és `interval` függvényt biztosítja; a `hio::topo` a topológia-feltérképezést, az elérhető magok listáját és a maghoz csatolást adja. A `hio::tcp` emellett a `listen`、`listen_reused`、`connect` és `connect_host` függvényt is kínál; a `hio::idle` az `idle-poll` feature alatt az `IdleTcpSet`、`IdleEvent`、`IdleKey`、`idle_set`、`idle_set_with` és `idle_set_on` elemeket teszi elérhetővé; a `hio::dns` a `tcp` feature alatt újraexportálja a `connect_happy` és a `connect_happy_with` függvényeket; a `hio::tls` újraexportálja a `TlsSplit`、`TlsReadHalf`、`TlsWriteHalf` és `ktls_compiled` elemeket.
 
 ## Feature-kapu
 
@@ -110,14 +110,15 @@ A `hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`,
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
 | `net`      | backend `net`                      | `hio::net` socket-alapréteg                                |
 | `tcp`      | `net`                           | `hio::tcp` TCP áram és figyelés                              |
+| `idle-poll`| `tcp`, `hio_idle`               | `hio::idle` nagy sűrűségű, üres TCP kötegelt figyelése (nulla normál forróúti overhead) |
 | `udp`      | `net`                           | `hio::udp` datagram és tétel-egységű adás-vevés                          |
 | `uds`      | `net`                           | `hio::uds` Unix domain socket                             |
 | `dns`      | `net`, `udp`, `sync`            | `hio::dns` feloldó                                    |
 | `fs`       | backend `fs`                       | `hio::fs` aszinkron fájlműveletek                                   |
-| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS áram                                    |
+| `tls`      | `hio_tls/ktls`, `hio_linux/ktls`, `hio_req?/tls` | `hio::tls` TLS-folyam                                    |
 | `req`      | `tcp`, `dns`, `tls`, `fs`       | `hio::req` HTTP kliens                               |
 | `req-json` | `req`                           | JSON kérelemtest                                      |
-| `signal`   | `hio_signal`                    | `hio::signal` jel-áram                                 |
+| `signal`   | `hio_signal`, backend `signal`     | `hio::signal` jelzési-folyam                                 |
 | `shm`      | `chan`                          | `hio::shm` közös memória                                  |
 | `watch`    | backend `watch`                    | `hio::watch` könyvtár- és mount-figyelés                          |
 | `proc`     | backend `proc`                     | `hio::proc` alprocesszus                                   |

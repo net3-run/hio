@@ -43,7 +43,7 @@ Projekt obsega 33 članov delovnega prostora: 30 osrednjih paketov crate je razd
 
 ## Uporaba in vmesniki
 
-Razdelitev nalog in razvoj arhitekture glejte v [issue](https://atomgit.com/net3/hio/tree/main/issue). Ime paketa komponente 门面包 je `hio`, ime knjižnice je `hio`.
+Razčlenitev nalog in razvoj arhitekture glejte v [issue](https://atomgit.com/net3/hio/tree/main/issue). Ime paketa fasade je `hio`, ime knjižnice pa `hio`.
 
 Fasada privzeto omogoča samo `macro`; spodnji enojedrni primer zahteva omogočitev značilnosti `req` (ki implicitno prinese `tcp`, `dns`, `tls`, `fs`), večjedrni primer pa zahteva omogočitev `tcp`.
 

@@ -215,7 +215,7 @@ U `ResolveFuture` qaytaradi: yagona manzil tizim ro'yxati mos kelganda nom norma
 
 ## Sozlamalar interfeysi
 
-`DnsCfg` nom xizmatkoralari ro'yxati, tizim ro'yxati, yagona muddati va takror urinishlar sonini saqlaydi. Standart muddat 250 millisekund, ikki turlanish. `with_host_map` `AddrList`ga aylantiradigan istalgan qiymatni qabul qiladi, `HashMap<String, Vec<IpAddr>>` va `parse_host_file` natijalari to'g'ridan-to'g'ri uzatiladi.
+`DnsCfg` nomserverlar roʻyxati, host jadvali, yagona vaqtinchilik va qayta urinish davralari sonini saqlaydi. Standart vaqtinchilik 2 soniya, qayta urinishlar soni ikki davra. `with_host_map` `AddrList` ga aylantiriladigan istalgan qiymatni qabul qiladi; `HashMap<String, Vec<IpAddr>>` va `parse_host_file` natijalari toʻgʻridan-toʻgʻri uzatilishi mumkin.
 
 `parse_resolv_conf` va `parse_host_file` sof matn tahlil funksiyalari bo'lib, fayl tizimiga murojaat qilmaydi. `load_system_cfg` platforma fayllarini o'qib sozlamalarni to'ldiradi; fayllar mavjud bo'lmasa loopback server va bo'sh xost jadvali saqlanadi.
 
@@ -227,7 +227,7 @@ U `ResolveFuture` qaytaradi: yagona manzil tizim ro'yxati mos kelganda nom norma
 
 `interleave_addr_li` IPv6 va IPv4 almashinuv tartibida maqsad manzil ro'yxatini hosil qiladi.
 
-`race_resolve` ikki oila manzillarini parallel yechadi. `A` birincha kelganda `AAAA`ga 50 millisekundlik qo'shish vaqti beriladi; `AAAA` birincha kelganda `A` davom etadi, IPv4 zaxira ro'yxatini saqlab qoladi.
+`race_resolve` ikki manzil oilasini parallel hal qiladi. `A` avval kelganda `AAAA` ga 50 millisekundlik quvib yetishish vaqti beriladi; `AAAA` avval kelganda `A` ishlashda davom etadi, IPv4 zaxira roʻyxati saqlanib qoladi. `tcp` xususiyati yoqilgandan soʻng `race_resolve_auto` ham taqdim etiladi, UDP javobi kesilganda avtomatik TCP soʻroviga oʻtadi.
 
 `race_connect` berilgan oralik bilan ulanish urinmalarini navbat bilan boshlaydi, birinchi muvaffaqiyatli natija qaytgach qolgan vazifalarni bekor qiladi.
 

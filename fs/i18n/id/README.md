@@ -14,6 +14,8 @@ Opsi buka terikat ke driver tertentu dan langsung mengembalikan `File`. `File` m
 
 Semua parameter path memiliki siklus hidup independen. Path lokal berumur pendek dapat langsung diserahkan ke operasi apa pun tanpa perlu memperpanjang peminjaman driver.
 
+Secara default `std` diaktifkan, menyediakan antarmuka praktis `Path`/`OsString` dan konversi dua arah dengan `std::io::Error`; saat dimatikan, dibangun dengan `no_std + alloc`, path diteruskan melalui `PathArg`. `ext` mengaktifkan metadata ekstensi, range lock, I/O scatter-gather, dan operasi link; `watch` mengaktifkan `FileWatch`; keduanya memerlukan `std`.
+
 ## Evaluasi Performa
 
 ${ ./bench.md }
@@ -33,8 +35,10 @@ ${ ./bench.md }
 - `src/opt.rs`: builder berantai `OpenOpt` yang mencakup baca/tulis, buat, buat eksklusif, potong, tambah, tulis langsung, tanpa cache, dan bit izin.
 - `src/file.rs`: buka, transfer posisional, baca isian dan tulis kosongkan, sinkronisasi, potong, reservasi, petunjuk, metadata, dan tutup untuk `File`.
 - `src/op.rs`: fungsi bebas untuk baca/tulis file utuh dan manajemen direktori, menerima driver dan path.
+- `src/sched.rs`: `IoSched`, `IoPermit`, `IoPermitFut`, dan `DEFAULT_MAX_INFLIGHT_COST`, membatasi byte in-flight berdasarkan kategori I/O.
 - `src/buf_io/`: `DirectBufWriter`, `FlushMode`, `FileBufReader` dan `FileBufWriter`, bersama siklus retry interupsi dan staging.
-- `src/watch.rs`: `FileWatch`, mempersempit pemantauan direktori ke satu nama file.
+- `src/ext.rs`: operasi ekstensi di bawah fitur `ext`, mencakup timestamp, inode, range lock dan hard link, serta symbolic link.
+- `src/watch.rs`: `FileWatch` di bawah fitur `watch`, membatasi pemantauan direktori ke satu nama file.
 - `src/send_file.rs`: `send_file` dan `send_file_fallback`.
 - `examples/fs_direct.rs`: demonstrasi lengkap penulisan non-buffered ke fragmen berukuran ganjil, lalu dibaca kembali dan divalidasi melalui pembaca berbasis pool.
 
@@ -152,11 +156,26 @@ let file = OpenOpt::new(driver)
 
 ### Transfer posisional dan tata kelola penyimpanan
 
-`File::read_at` dan `write_at` masing-masing memulai satu transfer, mengembalikan jumlah byte aktual dan buffer. `read_exact_at` dan `write_all_at` berulang di internal; setiap iterasi hanya menyerahkan segmen yang belum diproses ke view buffer yang sama, tanpa menyalin byte sama sekali.
+`File::read_at` dan `write_at` masing-masing memicu satu transfer, mengembalikan jumlah byte aktual dan buffer. `read_exact_at` dan `write_all_at` melakukan perulangan internal; setiap iterasi hanya menyerahkan segmen yang belum diproses ke view buffer yang sama, tanpa menyalin byte di sepanjang proses. `readv_at` dan `writev_at` memerlukan driver yang mengimplementasikan `FsExtDriver`, menerima buffer scatter-gather dan dipanggil dengan `&self`; `read_to_end(off, prealloc_max)` membaca dari offset yang ditentukan hingga akhir file.
 
 `sync_data`, `sync_barrier`, dan `sync_all` sesuai dengan tiga tingkat persistensi; `set_len` memotong atau memperluas, `allocate` mencadangkan ruang tanpa memperpanjang file, `advise` memberikan petunjuk pola akses, `stat` membaca metadata, dan `close` mengonsumsi handle serta menunggu pelepasannya; destruktor mengembalikannya secara sinkron melalui `file_drop`, dan kedua jalur tersebut tidak membocorkan deskriptor.
 
 `File::open` membuka dalam mode baca saja, `File::create` menulis dan memotong, `File::from_raw` mengambil alih handle yang sudah dibuka oleh backend.
+
+### Penjadwalan I/O
+
+`IoSched` membatasi byte in-flight berdasarkan `IoClass` dan `IoOpKind`; permintaan yang melebihi anggaran ditangguhkan terlebih dahulu, lalu dilepaskan setelah I/O yang selesai mengembalikan kuota.
+
+- `new(max_inflight_cost)` dan `with_default` membuat penjadwal; `DEFAULT_MAX_INFLIGHT_COST` bernilai 4 MiB.
+- `acquire` mengembalikan `IoPermitFut`; setelah menunggu hingga `IoPermit` tersedia, operasi dapat dimulai.
+- `read_at`, `write_at`, `readv_at`, `writev_at` mengeksekusi transfer posisional yang sesuai di dalam izin; `read_at` dan `readv_at` menerima `&File<D>`, `writev_at` juga menerima `&File<D>` dan memerlukan `FsExtDriver`, `write_at` menerima `&mut File<D>`.
+- `set_share`, `share`, `set_class_cfg` menyesuaikan proporsi dan parameter biaya untuk masing-masing kategori I/O.
+
+### Operasi Ekstensi
+
+Setelah `ext` diaktifkan, `hio_fs::ext` menyediakan `birthtime_ns`, `ino`, `try_lock_range`, `unlock_range`, `read_link`, `symlink`, `hard_link`, `set_time`, dan `unsafe fn from_raw`. Range lock dan operasi link memerlukan `FsExtDriver`.
+
+Setelah `watch` diaktifkan, `FileWatch::open` menerima driver, path, dan `WatchFilter`; `next` menulis event direktori ke `Vec<DirEvent>` yang disediakan pemanggil; `close` membebaskan pemantauan.
 
 ### Penulisan sektor
 

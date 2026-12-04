@@ -14,6 +14,8 @@ hio の非同期ファイルシステムレイヤー。
 
 全パス引数はそれぞれ独立したライフタイムを持つ。短いライフタイムのローカルパスをどの操作にでも直接渡すことができ、ドライバの借用を延長する必要はない。
 
+デフォルトで `std` が有効化され、`Path`/`OsString` の簡便なインターフェースと `std::io::Error` への相互変換が提供されます。無効化すると `no_std + alloc` でビルドされ、パスは `PathArg` 経由で渡されます。`ext` を有効にすると拡張メタデータ、範囲ロック、分散集約 I/O およびリンク操作が利用可能になり、`watch` を有効にすると `FileWatch` が利用可能になります。どちらも `std` を要求します。
+
 ## 性能評価
 
 ${ ./bench.md }
@@ -33,8 +35,10 @@ ${ ./bench.md }
 - `src/opt.rs`：`OpenOpt` チェーンビルダー。読み書き、作成、排他作成、truncate、追加、直接書き込み、キャッシュバイパス、権限ビットをカバー。
 - `src/file.rs`：`File` のオープン、定点転送、埋め込み読み取りと空け書き込み、同期、truncate、リザーブ、ヒント、メタデータ、クローズ。
 - `src/op.rs`：ファイル全体の読み書きとディレクトリ管理の自由関数。ドライバとパスを受取る。
+- `src/sched.rs`：`IoSched`、`IoPermit`、`IoPermitFut` および `DEFAULT_MAX_INFLIGHT_COST` を定義し、I/O カテゴリごとにインフライトのバイト数を制限します。
 - `src/buf_io/`：`DirectBufWriter`、`FlushMode`、`FileBufReader` および `FileBufWriter`、共有の中断時リトライとステージングループ。
-- `src/watch.rs`：`FileWatch`、ディレクトリ監視を単一ファイル名に絞り込む。
+- `src/ext.rs`：`ext` フィーチャー下の拡張操作。タイムスタンプ、inode、範囲ロックおよびハードリンク、シンボリックリンクを含みます。
+- `src/watch.rs`：`watch` フィーチャー下の `FileWatch`。ディレクトリ監視を単一のファイル名に絞り込みます。
 - `src/send_file.rs`：`send_file` と `send_file_fallback`。
 - `examples/fs_direct.rs`：バッファリングなしで奇数長のフラグメントを書き込み、プーリングリーダーで読み戻して検証する完全デモ。
 
@@ -152,11 +156,26 @@ let file = OpenOpt::new(driver)
 
 ### 定点転送とストレージガバナンス
 
-`File::read_at` と `write_at` は各1回の転送を発行し、実際のバイト数とバッファを返す。`read_exact_at` と `write_all_at` は内部でループし、未処理の区間のみを同一バッファのビューに渡す。全プロセスでバイトの複製は行わない。
+`File::read_at` と `write_at` はそれぞれ 1 回の転送を発行し、実際のバイト数とバッファを返します。`read_exact_at` と `write_all_at` は内部でループし、各イテレーションで未処理のセグメントのみを同一バッファのビューとして渡し、全過程でバイトをコピーしません。`readv_at` と `writev_at` はドライバが `FsExtDriver` を実装することを要求し、分散集約バッファを受け取って `&self` で呼び出します。`read_to_end(off, prealloc_max)` は指定オフセットからファイル末尾まで読み取ります。
 
 `sync_data`、`sync_barrier`、`sync_all` は 3 段階の永続化に対応する；`set_len` は切り詰めまたは拡張、`allocate` はファイルを延伸せずに空間を確保、`advise` はアクセスパターンを通知、`stat` はメタデータを読み取り、`close` はハンドルを消費し解放を待機する；デストラクタは `file_drop` 経由で同期返却し、どちらの経路でもディスクリプタをリークしない。
 
 `File::open` は読み出し専用でオープン、`File::create` は書き込みと truncate、`File::from_raw` はバックエンドが既にオープン済みのハンドルを引き継ぐ。
+
+### I/O スケジューリング
+
+`IoSched` は `IoClass` と `IoOpKind` ごとにインフライトのバイト数を制限し、予算を超えるリクエストはまず保留され、完了した I/O が割り当てを返還してから解放されます。
+
+- `new(max_inflight_cost)` と `with_default` でスケジューラーを作成します。`DEFAULT_MAX_INFLIGHT_COST` は 4 MiB です。
+- `acquire` は `IoPermitFut` を返します。`IoPermit` が得られた時点で操作を開始できます。
+- `read_at`、`write_at`、`readv_at`、`writev_at` はパーミット内で対応する固定位置転送を実行します。`read_at`、`readv_at` は `&File<D>` を受け取り、`writev_at` も `&File<D>` を受け取りますが `FsExtDriver` を要求し、`write_at` は `&mut File<D>` を受け取ります。
+- `set_share`、`share`、`set_class_cfg` で各 I/O カテゴリのシェアとコストパラメータを調整します。
+
+### 拡張操作
+
+`ext` を有効化すると、`hio_fs::ext` が `birthtime_ns`、`ino`、`try_lock_range`、`unlock_range`、`read_link`、`symlink`、`hard_link`、`set_time` および `unsafe fn from_raw` を提供します。範囲ロックとリンク操作は `FsExtDriver` を要求します。
+
+`watch` を有効化すると、`FileWatch::open` がドライバ、パス、`WatchFilter` を受け取り、`next` がディレクトリエventsを呼び出し側が提供した `Vec<DirEvent>` に書き込み、`close` が監視を解放します。
 
 ### セクタ書き込み
 

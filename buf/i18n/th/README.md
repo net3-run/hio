@@ -158,7 +158,7 @@ impl AsyncWriteRent for FragSink {
       done += take;
       left -= take;
     }
-    // SAFETY: `raw` เป็น token ที่ยังไม่คืนเพียงตัวเดียว在这次เรียก
+    // SAFETY: `raw` เป็นโทเค็นเดียวที่ยังไม่ได้คืนค่าในการเรียกครั้งนี้。
     (Ok(done), unsafe { B::from_raw(raw) })
   }
 
@@ -427,7 +427,7 @@ Demo ที่รันได้ครบถ้วนดูที่ [examples/b
 
 ความแตกต่างอยู่แค่ที่ staging มาจากไหน: ตัวแรกสร้าง heap block เอง, ตัวหลัง reuse pool block.
 
-### Optional byte handle
+### แฮนเดิลไบต์แบบไม่บังคับ
 
 เมื่อเปิด optional `bytes` dependency, `ByteBuf` wrapper `Bytes` ที่ immutable, `ByteBufMut` wrapper `BytesMut`, ทั้งสองเป็น `#[repr(transparent)]`.
 

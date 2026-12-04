@@ -7,7 +7,7 @@ Ready-sykkler kan ikke direkte drive vanlige filer, så alle potensielt blokkere
 ## Kjernesegtegn
 
 - Latslått skivepool: `FsPool` oppretter sin eneste arbeidstråd først ved den første filoperasjonen; ren nettverks-sykkel bruker ikke skivetråd eller ring-minne; `start_with_hook` kan be om kørekategori eller kjernetilknytting ved start av arbeidstråden.
-- Drain-hakk: `FsPool` implementerer både `hio_posix::aux::AuxDrain` og `hio_trait::AuxDrain`, slik at ready-sykkelen kan drenere fullførte elementer før søvn med hvilken som helst kontrakt.
+- Tømme-tilkall: `FsPool` implementerer `hio_trait::AuxDrain` (gjennomexportert av `hio_posix::aux`). Kjøre-sykkeløkken tømrer fullførte elementer før den går i søvn.
 - Enkel cache-linjeringsringslot: kjerne og arbeidstråd overleverer oppgaver via to 128 B justerte enkeltprodusent/enkelforbruker-ringer; `FsOp`, `SubJob` og `DoneJob` er alle begrenset til én cache-linje.
 - Avbrytningssikre håndtak: `BlockFile` deler deskriptor via `Rc<OwnedFd>`; når den forlates, fikserer vedvarende operasjoner fortsatt deskriptoren, og bare den siste eieren lukker faktisk.
 - Buffere forblir på eierkjernen: dekonstruerte buffere gjenopprettes og frigjøres av [hio_slab](https://docs.rs/hio_slab) sin guard ved fullføring eller avbrytelse; avlatte last parkeres ved siden av sloten og destrueres alltid på kjernen som opprettet dem.
@@ -19,7 +19,7 @@ Ready-sykkler kan ikke direkte drive vanlige filer, så alle potensielt blokkere
 
 | Egnapsnavn | Sammenkoblet aktivert | Nye evner                                                       |
 | ---------- | -------- | -------------------------------------------------------------- |
-| Standard tom feature | Ingen | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost` |
+| Standard tomt trekk | Ingen       | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost`, `run_fd_blocking`, `detached_worker_cnt` |
 
 Ikke-Unix-mål kompilerer ingen moduler, men crate kan fortsatt bygges normalt, noe som letter ved workspace-wide slicesjekk.
 
@@ -28,7 +28,7 @@ Ikke-Unix-mål kompilerer ingen moduler, men crate kan fortsatt bygges normalt, 
 - `src/lib.rs`: modulorganisering og platformport.
 - `src/pool.rs`: latslått skivepool, to SPSC-ringer, innsending, avbrytelse, gjenopptak og arbeidstråd.
 - `src/file.rs`: `BlockFile`-håndtak med delte deskriptorer tverrgående avbrytelse.
-- `src/op.rs`: `FsBlockHost`, generiske `FsDriver`/`FsExtDriver`-operasjonsimplementasjoner, samt `fs_driver_impl!` / `fs_ext_driver_impl!`-makroer for backend-viderekobling.
+- `src/op/`: `FsBlockHost`, generiske `FsDriver`/`FsExtDriver`-operasjoner i `file.rs` / `dir.rs`, samt `impl_fsblock_file!`, `fs_driver_impl!` og `fs_ext_driver_impl!` i `macros.rs`.
 
 ## Bruk og grensesnitt
 
@@ -65,4 +65,4 @@ fn main() -> IoResult<()> {
 
 ### Driveroperasjoner
 
-`FsBlockHost` abstraherer bort backend-sykkel og skivepool; de generiske funksjonene `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` osv. i `hio_fsblock::op` sender forespørsler til poolen og leverer tilbake fullstendige `FsDriver`/`FsExtDriver`-implementasjoner.
+`FsBlockHost` abstraherer baksyssel-løkken og diskpølen. De generiske funksjonene `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` osv. i `hio_fsblock::op` sender forespørsler til pølen og leverer tilbake fullstendige `FsDriver`/`FsExtDriver`-implementasjoner. `run_fd_blocking` lar en lukket funksjon gå inn i en arbeids-tråd mens den holder en `Rc<OwnedFd>`. `file_target` validerer først at håndteringen er korrekt tilordnet før den henter deskriptoren.

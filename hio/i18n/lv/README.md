@@ -95,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### Moduļu pāreksportēšana
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` un `hio::tty` atkarībā no funkcijas eksponē attiecīgā crate tipus. `hio::rt` nodrošina `Runtime`, `CoreCtx`, `run_each` un statiskos platformas aliasus; tā apakšmodulis `tuning` eksponē plānošanas grupu, preempcijas un kodola stāvokļa regulēšanu; `hio::r#trait` nodrošina backend līgumus, piemēram, `DriverCfg`, `PollMode` un `SetupTier`. `hio::time` nodrošina `sleep`, `timeout` un `interval`; `hio::topo` nodrošina topoloģijas noteikšanu, pieejamo kodolu sarakstu un piesiešanu pie kodoliem.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::idle`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` un `hio::tty` pēc funkcijas atklāj atbilstošā crate tipus. `hio::rt` sniedz `Runtime`, `CoreCtx`, `run_each` un statiskos platformas pēseņus; tā `tuning` apakšmodulis atklāj plānošanas grupas, izspiešanu un kodola stāvokļa pielāgošanu; `hio::r#trait` sniedz apakšslāņa līgumus, piemēram, `DriverCfg`, `PollMode` un `SetupTier`. `hio::time` sniedz `sleep`, `timeout` un `interval`; `hio::topo` sniedz topoloģijas noteikšanu, pieejamo kodolu sarakstu un kodola piesaisti. `hio::tcp` papildus sniedz `listen`, `listen_reused`, `connect` un `connect_host`; `hio::idle` ar `idle-poll` funkciju sniedz `IdleTcpSet`, `IdleEvent`, `IdleKey`, `idle_set`, `idle_set_with` un `idle_set_on`; `hio::dns` ar `tcp` funkciju pārrada `connect_happy` un `connect_happy_with`; `hio::tls` pārrada `TlsSplit`, `TlsReadHalf`, `TlsWriteHalf` un `ktls_compiled`.
 
 ## Īpašību slēdzene
 
@@ -110,14 +110,15 @@ async fn main() -> io::Result<()> {
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
 | `net`      | aimugure `net`                      | `hio::net` soketu pamatne                                |
 | `tcp`      | `net`                           | `hio::tcp` TCP plūsmas un klausīšana                              |
+| `idle-poll`| `tcp`, `hio_idle`               | `hio::idle` liela blīvuma tukšgaitas TCP kopā klausīšanās (bez karā ceļa izmaksu parastajā darbā) |
 | `udp`      | `net`                           | `hio::udp` datagrams un masu sūtīšana/ņemšana                          |
 | `uds`      | `net`                           | `hio::uds` UNIX domēna soketi                             |
 | `dns`      | `net`, `udp`, `sync`            | `hio::dns` rezolutors                                    |
 | `fs`       | aimugure `fs`                       | `hio::fs` asinhronās failu darbības                                   |
-| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS plūsmas                                    |
+| `tls`      | `hio_tls/ktls`, `hio_linux/ktls`, `hio_req?/tls` | `hio::tls` TLS plūsma                                    |
 | `req`      | `tcp`, `dns`, `tls`, `fs`       | `hio::req` HTTP klients                               |
 | `req-json` | `req`                           | JSON pieprasījuma korpuss                            |
-| `signal`   | `hio_signal`                    | `hio::signal` signālu plūsma                                 |
+| `signal`   | `hio_signal`, apakšslāņa `signal`     | `hio::signal` signālu plūsma                                 |
 | `shm`      | `chan`                          | `hio::shm` koplietotā atmiņa                                  |
 | `watch`    | aimugure `watch`                    | `hio::watch` direktoriju un montējumu uzraudzība                          |
 | `proc`     | aimugure `proc`                     | `hio::proc` apakšproceses                                   |

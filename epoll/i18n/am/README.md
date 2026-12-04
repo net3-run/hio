@@ -150,6 +150,6 @@ fn run() -> std::io::Result<()> {
 - `EpollDriver` `SignalDriver`ን ይተገብራል፤ `Cap::signal` `POSIX_SUPPORTED` ነው፤ `signal_open`፣ `signal_next`ና `signal_close`ንም ይሰጣል፤ signal handle `hio_linux_sys::signal::LinuxSignal` ነው፤ ከ`io_uring` backend ጋር ተመሳሳዩን process-level signal registrationና handler ያጋራል።
 - Arming ሁኔታ በdriver ላይ cached ይደረጋል፤ `signal_open` true ያደርገዋል፤ `signal_close`ና loop መዝጋት በእውነተኛው ሁኔታ ያድሳሉ፤ listener በሌለባቸው ዙሮች signal state አይበደርም።
 
-### Cross-platform build
+### ከተለያዩ ፕላትፎርሞች ላይ ማስሳት
 
 Linux ያልሆኑ targets ላይ የcrate ዋና አካል ባዶ ነው፤ driver፣ network፣ fileና signal types አይኖሩም። ስለዚህ ላዕለዎት workspace በmacOS፣ Windowsና በሌሎች አካባቢዎች cross-platform compileና check ማከናወን ይችላል።

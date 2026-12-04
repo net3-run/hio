@@ -14,6 +14,8 @@ Hele grænsefladen er uden OS-betinget kompilering; samme opkald kan drive både
 
 Alle stieparametre har uafhængige levetider. Lokale stier med kort levetid kan direkte overflades til enhver operation uden at forlænge driverens låning.
 
+`std` er aktiveret som standard og giver en bekvem `Path`/`OsString`-grænseflade samt konvertering til og fra `std::io::Error`; når den er deaktiveret, bygges der med `no_std + alloc`, og stier overgives via `PathArg`. `ext` aktiverer udvidet metadata, intervallåse, scatter/gather I/O og linkoperationer, mens `watch` aktiverer `FileWatch`; begge kræver `std`.
+
 ## Ydelsesmåling
 
 ${ ./bench.md }
@@ -33,8 +35,10 @@ ${ ./bench.md }
 - `src/opt.rs`: `OpenOpt` kædebaseret bygger, der dækker læs/skriv, opret, eksklusiv opretning, truncering, tilføjelse, direkte skrivning, cache-undgåelse og tilladelsesbits.
 - `src/file.rs`: `File`s åbning, fastpunkts-overførsler, udfyldningslæsning og udtømningsskrivning, synkronisering, truncering, reservering, hint, metadata og lukning.
 - `src/op.rs`: fristående funktioner til hel-fil-læs/skriv og katalogadministration, der modtager driver og sti.
+- `src/sched.rs`: `IoSched`, `IoPermit`, `IoPermitFut` og `DEFAULT_MAX_INFLIGHT_COST` – begrænsning af byte i transit efter I/O-kategori.
 - `src/buf_io/`: `DirectBufWriter`, `FlushMode`, `FileBufReader` og `FileBufWriter`, delte afbrydselsgenforsøg og bufferingsløkker.
-- `src/watch.rs`: `FileWatch`, indsnævrer katalogovervågning til ét enkelt filnavn.
+- `src/ext.rs`: Udvidede operationer under `ext`-egenskaben, herunder tidsstempler, inode, intervallåse, hårde links og symbolske links.
+- `src/watch.rs`: `FileWatch` under `watch`-egenskaben, der indsnævrer katalogovervågning til et enkelt filnavn.
 - `src/send_file.rs`: `send_file` og `send_file_fallback`.
 - `examples/fs_direct.rs`: en komplet demonstration af ubuffret skrivning af ulige fragmenter, hvorefter læsning og verifikation gennem poolbaseret læser.
 
@@ -152,11 +156,26 @@ let file = OpenOpt::new(driver)
 
 ### Fastpunkts-overførsler og lagerforvaltning
 
-`File::read_at` og `write_at` initierer hver én overførsel og returnerer faktisk byteantal og buffer. `read_exact_at` og `write_all_at` itererer internt; hver gang gives kun den ubehandlede del til et udsnit af den samme buffer; ingen bytes kopieres igennem hele forløbet.
+`File::read_at` og `write_at` initierer hver især én overførsel og returnerer det faktiske byteantal samt bufferen. `read_exact_at` og `write_all_at` itererer internt, hvor hver iterering kun overgiver den endnu ubehandlede del som et udsnit af samme buffer, uden at der kopieres byte i hele forløbet. `readv_at` og `writev_at` kræver, at driveren implementerer `FsExtDriver`, accepterer scatter/gather-bufferer og kaldes med `&self`; `read_to_end(off, prealloc_max)` læser fra den angivne forskydning til filens ende.
 
 `sync_data`, `sync_barrier` og `sync_all` svarer til tre persistensniveauer; `set_len` truncere eller udvider, `allocate` forbeholder plads uden at forlænge filen, `advise` angiver adgangsmønster, `stat` læser metadata, `close` forbruger håndtaget og venter på frigivelsen; destruktøren returnerer synkront via `file_drop` – ingen af de to spor lækker deskriptor.
 
 `File::open` åbner kun-til-læsning; `File::create` skriver og truncerer; `File::from_raw` overtager en hank, bagenden allerede har åbnet.
+
+### I/O-scheduling
+
+`IoSched` begrænser byte i transit efter `IoClass` og `IoOpKind`; anmodninger der overskrider budgettet sættes i ventemodus, indtil gennemførte I/O-operationer returnerer kvoten, hvorefter de gives tilladelse til at fortsætte.
+
+- `new(max_inflight_cost)` og `with_default` opretter scheduleren; `DEFAULT_MAX_INFLIGHT_COST` er 4 MiB.
+- `acquire` returnerer `IoPermitFut`; når ventetiden er overstået, kan `IoPermit` bruges til at initiere en operation.
+- `read_at`, `write_at`, `readv_at` og `writev_at` udfører den tilsvarende fastpunkts-overførsel inden for tilladelsen; `read_at` og `readv_at` modtager `&File<D>`, `writev_at` modtager ligeledes `&File<D>` og kræver `FsExtDriver`, mens `write_at` modtager `&mut File<D>`.
+- `set_share`, `share` og `set_class_cfg` justerer andele og kostparametre for hver I/O-kategori.
+
+### Udvidede operationer
+
+Når `ext` er aktiveret, giver `hio_fs::ext` adgang til `birthtime_ns`, `ino`, `try_lock_range`, `unlock_range`, `read_link`, `symlink`, `hard_link`, `set_time` og `unsafe fn from_raw`. Intervallåse og linkoperationer kræver `FsExtDriver`.
+
+Når `watch` er aktiveret, modtager `FileWatch::open` driver, sti og `WatchFilter`; `next` skriver katalogbegivenheder ud i den `Vec<DirEvent>`, som kalderen leverer, og `close` frigiver overvågningen.
 
 ### Sektorskrivning
 

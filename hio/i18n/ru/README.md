@@ -95,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### Переэкспорт модулей
 
-Модули `hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` и `hio::tty` экспонируют типы соответствующих крейтов в зависимости от фич. `hio::rt` предоставляет `Runtime`, `CoreCtx`, `run_each` и статические псевдонимы платформы; его подмодуль `tuning` экспонирует группы планирования, настройки вытеснения и состояния ядер; `hio::r#trait` предоставляет бэкенд-контракты, такие как `DriverCfg`, `PollMode` и `SetupTier`. `hio::time` предоставляет `sleep`, `timeout` и `interval`; `hio::topo` предоставляет обнаружение топологии, список доступных ядер и привязку к ядрам.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::idle`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` и `hio::tty` экспонируют типы соответствующих crate в зависимости от фич. `hio::rt` предоставляет `Runtime`, `CoreCtx`, `run_each` и статические псевдонимы платформы; его подмодуль `tuning` экспонирует настройку групп планирования, вытеснения и состояния ядер; `hio::r#trait` предоставляет контракты бэкенда, такие как `DriverCfg`, `PollMode` и `SetupTier`. `hio::time` предоставляет `sleep`, `timeout` и `interval`; `hio::topo` предоставляет обнаружение топологии, список доступных ядер и привязку к ядрам. `hio::tcp` также предоставляет `listen`, `listen_reused`, `connect` и `connect_host`; `hio::idle` при фиче `idle-poll` предоставляет `IdleTcpSet`, `IdleEvent`, `IdleKey`, `idle_set`, `idle_set_with` и `idle_set_on`; `hio::dns` при фиче `tcp` переэкспортирует `connect_happy` и `connect_happy_with`; `hio::tls` переэкспортирует `TlsSplit`, `TlsReadHalf`, `TlsWriteHalf` и `ktls_compiled`.
 
 ## Управление фичами
 
@@ -110,14 +110,15 @@ async fn main() -> io::Result<()> {
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
 | `net`      | бэкенд `net`                      | сокетный слой `hio::net`                                |
 | `tcp`      | `net`                           | TCP-потоки и прослушивание `hio::tcp`                              |
+| `idle-poll`| `tcp`, `hio_idle`               | `hio::idle` массовое прослушивание свободных TCP-соединений высокой плотности (нулевые накладные расходы на обычной горячей трассировке) |
 | `udp`      | `net`                           | датаграммы и пакетная отправка/приём `hio::udp`                          |
 | `uds`      | `net`                           | сокеты Unix-домена `hio::uds`                             |
 | `dns`      | `net`, `udp`, `sync`            | резолвер `hio::dns`                                    |
 | `fs`       | бэкенд `fs`                       | асинхронный файловый ввод-вывод `hio::fs`                                   |
-| `tls`      | `hio_tls/ktls`                  | TLS-потоки `hio::tls`                                    |
+| `tls`      | `hio_tls/ktls`, `hio_linux/ktls`, `hio_req?/tls` | `hio::tls` TLS-потоки                                    |
 | `req`      | `tcp`, `dns`, `tls`, `fs`       | HTTP-клиент `hio::req`                               |
 | `req-json` | `req`                           | JSON-тела запросов                                   |
-| `signal`   | `hio_signal`                    | потоки сигналов `hio::signal`                                 |
+| `signal`   | `hio_signal`, бэкенд `signal`     | `hio::signal` потоки сигналов                                 |
 | `shm`      | `chan`                          | общая память `hio::shm`                                  |
 | `watch`    | бэкенд `watch`                    | наблюдение за каталогами и точками монтирования `hio::watch`                          |
 | `proc`     | бэкенд `proc`                     | дочерние процессы `hio::proc`                                   |

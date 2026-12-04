@@ -13,7 +13,7 @@ Kodi shpjegues shihet në [`watch.rs`](https://atomgit.com/net3/hio/blob/main/ct
 Urdha e ekzekutimit: `cargo run -p hio_ctrl_c --example watch`
 
 ```rust
-// ! Pres Ctrl+C dhe raporton rezultatin
+//! ! Pres Ctrl+C dhe raporton rezultatin
 //!
 //! cargo run -p hio_ctrl_c --example watch
 

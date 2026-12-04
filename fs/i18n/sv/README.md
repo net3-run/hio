@@ -47,10 +47,10 @@ ${ ./bench.md }
 Följande komplett körbara exempel motsvarar `examples/fs_direct.rs`:
 
 ```rust
-/// Skriver fragment med ojämn längd till en obuftrad fil via en sektoralignerad skrivare och läser dem sedan tillbaka via en poolad läsare.
+//! Skriver fragment med ojämn längd till en obuftrad fil via en sektoralignerad skrivare och läser dem sedan tillbaka via en poolad läsare.
 //!
-/// Den simulerade backenden lagrar hela exemplet i minnet, så det kan köras i valfri miljö utan att röka några faktiska deskriptorer. Varje future drivs av
-/// den lilla loopen nedan, utan att kräva en exekutor-crate.
+//! Den simulerade backenden lagrar hela exemplet i minnet, så det kan köras i valfri miljö utan att röka några faktiska deskriptorer. Varje future drivs av
+//! den lilla loopen nedan, utan att kräva en exekutor-crate.
 
 use std::{
   future::Future,

@@ -95,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### Модульдер қайта экспорты
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` және `hio::tty` мүмкіндіктеріне қарай сәйкес crate типтерін ашады. `hio::rt` `Runtime`, `CoreCtx`, `run_each` және статикалық платформа алиастарын ұсынады; оның `tuning` ішкі модулі жоспарлау тобын, преемпцияны және ядро күйін реттеуді ашады; `hio::r#trait` `DriverCfg`, `PollMode` және `SetupTier` сияқты backend келісімдерін ұсынады. `hio::time` `sleep`, `timeout` және `interval` ұсынады; `hio::topo` топологияны анықтауды, қолжетімді ядролар тізімін және ядроға байлауды ұсынады.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::idle`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` және `hio::tty` сәйкес crate типтерін фича бойынша ашып көрсетеді. `hio::rt` `Runtime`, `CoreCtx`, `run_each` және статикалық платформа алиастарын қамтамасыз етеді, оның `tuning` ішкі модулі жоспарлау тобын, алғышқы тарту мен ядро жағдайын реттеуді ашып көрсетеді; `hio::r#trait` `DriverCfg`, `PollMode` және `SetupTier` сынды арқа шарттарын қамтамасыз етеді. `hio::time` `sleep`, `timeout` және `interval` қамтамасыз етеді; `hio::topo` топологияны анықтау, қолжетімді ядролар тізімі және ядроларға байлауды қамтамасыз етеді. `hio::tcp` сонымен қатар `listen`, `listen_reused`, `connect` және `connect_host` қамтамасыз етеді; `hio::idle` `idle-poll` фичасында `IdleTcpSet`, `IdleEvent`, `IdleKey`, `idle_set`, `idle_set_with` және `idle_set_on` қамтамасыз етеді; `hio::dns` `tcp` фичасында `connect_happy` және `connect_happy_with` қайта экспорттайды; `hio::tls` `TlsSplit`, `TlsReadHalf`, `TlsWriteHalf` және `ktls_compiled` қайта экспорттайды.
 
 ## Ерекшеліктер қапаты
 
@@ -110,14 +110,15 @@ async fn main() -> io::Result<()> {
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
 | `net`      | backend `net`                   | `hio::net` сокет негізі                              |
 | `tcp`      | `net`                           | `hio::tcp` TCP ағыны мен тыңдау                      |
+| `idle-poll`| `tcp`, `hio_idle`               | `hio::idle` жоғары тығыздықтағы бос TCP пакеттік тыңдау (қалыпты белсенді жолда нөл қосымша шығын) |
 | `udp`      | `net`                           | `hio::udp` датаграммалар мен пакеттік қабылдау/жіберу|
 | `uds`      | `net`                           | `hio::uds` Unix домен сокеттері                      |
 | `dns`      | `net`, `udp`, `sync`            | `hio::dns` резолвер                                  |
 | `fs`       | backend `fs`                   | `hio::fs` асинхронды файлдар                         |
-| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS ағыны                                 |
+| `tls`      | `hio_tls/ktls`, `hio_linux/ktls`, `hio_req?/tls` | `hio::tls` TLS ағыны                                    |
 | `req`      | `tcp`, `dns`, `tls`, `fs`       | `hio::req` HTTP клиенті                              |
 | `req-json` | `req`                           | JSON сұраныс денесі                                          |
-| `signal`   | `hio_signal`                    | `hio::signal` сигнал ағыны                           |
+| `signal`   | `hio_signal`, арқа `signal`     | `hio::signal` сигнальды ағын                                 |
 | `shm`      | `chan`                          | `hio::shm` ортақ жад                                 |
 | `watch`    | backend `watch`                | `hio::watch` директориялар мен орнату мониторингі    |
 | `proc`     | backend `proc`                 | `hio::proc` қосымша процесс                          |

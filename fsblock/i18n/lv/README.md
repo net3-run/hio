@@ -7,7 +7,7 @@ Gatavības cikls nevar tieši vadīt parastos failus, tāpēc visas iespējamās
 ## Galvenās īpašības
 
 - Kavējoša diska pulka palaišana: `FsPool` izveido vienīgo darba pavedieni tikai pie pirmās failu darbības, tīri tīkla cikli neizlieto diska pavedienu un gredzenu atmiņu; `start_with_hook` ļauj darba pavediena palaišanas brīdī pieprasīt izpildes klasi vai piesaistīt kodolu.
-- Iztukšošanas āķis: `FsPool` īsteno gan `hio_posix::aux::AuxDrain`, gan `hio_trait::AuxDrain`, un gatavības cikls ar jebkuru no līgumiem spēj pirms miega stāvokļa iztukšot pabeigtās vienības.
+- Izplūdes āmats: `FsPool` implementē `hio_trait::AuxDrain` (pār-eksportēts no `hio_posix::aux`), gatavības cikls pirms gulēšanas iztukšo pabeigtos vienumus.
 - Viens kešatmiņas rindas gredzena slēdnis: kodols un darba pavediens ar diviem 128 B izlīdzinātiem vienas ražošanas/vienas patēriņa gredzeniem apmainās ar uzdevumiem, `FsOp`, `SubJob` un `DoneJob` visas tiek ierobežotas vienā kešatmiņas rindā.
 - Atcelšanas droši rokturi: `BlockFile` koplieto deskriptoru ar `Rc<OwnedFd>`, notverošās darbības pat tad, ja rokturis tiks atmests, turpina turēt deskriptoru, un tikai pēdējais īpašnieks to patiešām aizver.
 - Buferis paliek savā kodolā: sadalītos buferus [hio_slab](https://docs.rs/hio_slab) atjaunošanas sargs pabeigšanas vai atcelšanas laikā atjauno un atbrīvo; atmesta slodze nostājas pie vietas un vienmēr tiek destručēta tajā kodolā, kas to izveidoja.
@@ -19,7 +19,7 @@ Gatavības cikls nevar tieši vadīt parastos failus, tāpēc visas iespējamās
 
 | Funkcionalitātes nosaukums | Līdzi ieslēgts | Pievienotās iespējas |
 | ---------- | -------- | -------------------------------------------------------------- |
-| Noklusējuma tukša īpašība | Nav | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost` |
+| Noklusējuma tukša iezīme | Nav       | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost`, `run_fd_blocking`, `detached_worker_cnt` |
 
 Ne-Unix mērķos neviens modulis netiek kompilēts, crate joprojām var tikt parasti uzbūvēta, atvieglodama visu darba vietas šķēļu pārbaudi.
 
@@ -28,7 +28,7 @@ Ne-Unix mērķos neviens modulis netiek kompilēts, crate joprojām var tikt par
 - `src/lib.rs`: moduļu organizācija un platformas vārti.
 - `src/pool.rs`: kavējoši uzsākts diska pulks, divi SPSC gredzeni, iesniegšana, atcelšana, atgūšana un darba pavediens.
 - `src/file.rs`: `BlockFile` rokturis, kas starpatcelšanā koplieto deskriptoru.
-- `src/op.rs`: `FsBlockHost`, ģenēriskās `FsDriver`/`FsExtDriver` darbību implementācijas, kā aizmugurējo pārsūtīšanas makros `fs_driver_impl!` / `fs_ext_driver_impl!`.
+- `src/op/`: `FsBlockHost`, ģenēriskas `FsDriver`/`FsExtDriver` darbības `file.rs` / `dir.rs`, kā arī `impl_fsblock_file!`, `fs_driver_impl!` un `fs_ext_driver_impl!` `macros.rs`.
 
 ## Lietošana un saskarne
 
@@ -65,4 +65,4 @@ fn main() -> IoResult<()> {
 
 ### Vadītāja darbības
 
-`FsBlockHost` abstrahē aizmugurējo ciklu un diska pulku; `hio_fsblock::op` ģenēriskās funkcijas `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` u.c. iesniedz pieprasījumus pulkā un atgriež pilnīgas `FsDriver`/`FsExtDriver` implementācijas.
+`FsBlockHost` abstrahē aizmuguresdaļas ciklu un diska poolu; `hio_fsblock::op` ģenēriskās funkcijas, piemēram, `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir`, iesniedz pieprasījumus poolā un atgriež pilnīgas `FsDriver`/`FsExtDriver` implementācijas. `run_fd_blocking` ļauj slēgtajai funkcijai nonākt darbinieku potīšanā, turējot `Rc<OwnedFd>`, bet `file_target` vispirms pārbauda roktura piederību, tad saņem deskriptoru.

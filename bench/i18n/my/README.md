@@ -98,7 +98,7 @@ Benchmark binary သည် `bench` compile profile ကို သုံးသည�
 
 host အသီးသီးတစ်ပြေးချင်းလုပ်ဆောင်သည်: host တစ်ခုခု fail ဖြစ်လျှင် ကျန် host များအပေါ်သက်ရောက်မှုမရှိ၊ fail ဖြစ်သော host သည် old result ဖြင့် current report ကို overwrite မလုပ်ပါ; partial update (`--local` / `--host`) သည် default ဖြင့် ကျန် host များ၏ existing cache ကိုသိမ်းဆည်းပြီး render ပြီးဆုံးသည့်အခါ merge summary လုပ်သည်။ Linux host များသည် default ဖြင့် native `glibc` (`unknown-linux-gnu`) ဖြင့် compile & run လုပ်သည်၊ `musl` allocator က throughput data အပေါ်သက်ရောက်မှုကိုရှောင်သည်။ fail ဖြစ်သော host များရှိပါက script သည် render ပြီးဆုံးသည့်အခါ failure reason များကို list လုပ်ပြီး non-zero code ဖြင့် exit လုပ်သည်။
 
-## Process-level evidence
+## ပရိုဆက်ဆိုက်ဆိုင်အဆင့်သက်သေ
 
 `./tool/perfAudit.js` သည် steady-state median ဖြင့် ဖြေမသော evidence များကို collect လုပ်ပြီး，output ကို `target/perf/<run_id>/<host>/` တွင် fixed ပြီး，exit သို့မဟုတ် signal receive တွင် temp directory ကို cleanup လုပ်သည် -
 
@@ -111,7 +111,7 @@ host အသီးသီးတစ်ပြေးချင်းလုပ်ဆေ
 
 `hyperfine` အတွက် `--prepare` အဖြစ် `sync; echo 3 > /proc/sys/vm/drop_caches` ကို အဓိက အသုံးပြုသည်၊ ကာနယ်က ငြင်းဆိုပါက ပိုရှည်သော warmup သို့ fallback လုပ်သည်။ `asm` သည် `hio --bench audit_atomic` ကို build လုပ်ပြီးနောက် `objdump` ဖြင့် သတ်မှတ် symbol များ၏ machine code ကို ထုတ်ယူသည် (target ကို ပြောင်းရန် `--package`/`--bench`/`--example` အသုံးပြုနိုင်သည်)။ `mca` သည် အတူတူ symbol ကို `llvm-mca` ထဲ ပေး၍ bottleneck table ထုတ်ယူသည်။ `strace` သည် `epoll_wait`/`io_uring_enter`/`read`/`write` စသည့် system call အရေအတွက်ကို count လုပ်သည်။ `--runs` ကို positive integer ဖြစ်ရန်၊ `--warmup` ကို non-negative integer ဖြစ်ရန် validate လုပ်သည်၊ `--symbol` ကို comma ဖြင့် filter ပြီးနောက် အနည်းဆုံး symbol တစ်ခု ကျန်ရမည်။ တကယ် ချင်းဆင်းသော subcommand များသာ သက်ဆိုင်ရာ output subdirectory ကို ဖန်တီးသည်။ Tool ကို local machine ပေါ်တွင် native compile လုပ်ရသည်။ Remote host များအတွက် လက်ရှိတွင် unified routing မရှိသေး၊ မိမိကိုယ်တိုင် SSH မှတစ်ဆင့် target machine ပေါ်တွင် native ဖြင့် script ကို execute လုပ်နိုင်သည်။ (`tool/testRun.js` စသည့် run wrapper များကို `perfAudit.js` တွင် မသွင်းသေးပါ၊ နောက်တွင် ပေါင်းစပ်မည်။)
 
-## Load-independent per-unit work
+## လော့ဒ်မမေးမစိုက်ယူနစ်တစ်ခုလျှင်လုပ်ဆောင်မှု
 
 `./tool/insBench.js` သည် `perf stat` ကိုသုံး၍ scene တစ်ခုသည် work ပိုမဟုတ်ဘဲ time နှင့် မ measure လုပ်ပါ။ Neighboring processes၊ turbo boost နှင့် frequency caps များသည် `ns_med` ကို သာယာပုံစံလှ ဖြင့် push လုပ်နိုင်သော်လည်း，instruction count မပြောင်းလဲပါ။ ထို့ကြောင့် "modification actually more efficient" ကို determine လုပ်သောအခါ ထို tool ကိုသုံးပြီး，"user မည်မျှ wait လုပ်ရသလဲ" ကို determine လုပ်သောအခါ `ns_med` ကိုသုံးသည်။
 

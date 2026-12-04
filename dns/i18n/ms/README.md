@@ -215,7 +215,7 @@ Jam pada `Resolver<D, C = SystemClock>` boleh ditukar. `Resolver::new` menggunak
 
 ## Antara muka konfigurasi
 
-`DnsCfg` menyimpan senarai pelayan nama, jadual host, masa tamat tunggal, dan bilangan pusingan percubaan semula. Masa tamat lalai 250 milisaat, dua pusingan percubaan semula. `with_host_map` menerima sebarang nilai yang boleh ditukar kepada `AddrList`, `HashMap<String, Vec<IpAddr>>` dan hasil `parse_host_file` boleh dilalukan secara langsung.
+`DnsCfg` menyimpan senarai pelayan nama, jadual hos, had masa setiap operasi, dan bilangan pusingan percubaan semula. Had masa lalai ialah 2 saat, dengan dua pusingan percubaan semula. `with_host_map` menerima mana-mana nilai yang boleh ditukar kepada `AddrList`; `HashMap<String, Vec<IpAddr>>` dan hasil `parse_host_file` boleh dihantar secara langsung.
 
 `parse_resolv_conf` dan `parse_host_file` adalah fungsi penguraian teks tulen, tidak mengakses sistem fail. `load_system_cfg` membaca fail platform dan mengisi konfigurasi; apabila fail tidak wujud, pelayan gelung kembali dan jadual host kosong dipertahankan.
 
@@ -227,7 +227,7 @@ Jam pada `Resolver<D, C = SystemClock>` boleh ditukar. `Resolver::new` menggunak
 
 `interleave_addr_li` menghasilkan senarai alamat sasaran secara berselang mengikut IPv6, IPv4.
 
-`race_resolve` menyelesaikan dua keluarga alamat secara selari. Apabila `A` sampai dahulu, `AAAA` mendapat masa kejar 50 milisaat; apabila `AAAA` sampai dahulu, `A` terus berjalan, mengekalkan senarai cadangan IPv4.
+`race_resolve` menyelesaikan dua keluarga alamat secara serentak. Apabila `A` tiba dahulu, `AAAA` diberi masa pengejaran 50 milisaat; apabila `AAAA` tiba dahulu, `A` terus berjalan, mengekalkan senarai lalai IPv4. Apabila ciri `tcp` didayakan, `race_resolve_auto` turut disediakan, yang bertukar secara automatik kepada pertanyaan TCP apabila pengudungan UDP berlaku.
 
 `race_connect` memulakan percubaan sambungan satu demi satu mengikut selang yang diberi, setelah keputusan pertama berjaya dikembalikan, tugas yang lain dibatalkan.
 

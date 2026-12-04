@@ -95,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### ماڈیولز کی ری ایکسپورٹ
 
-`hio::buf`، `hio::slab`، `hio::sync`، `hio::mesh`، `hio::chan`، `hio::signal`، `hio::net`، `hio::tcp`، `hio::udp`، `hio::uds`، `hio::fs`، `hio::dns`، `hio::tls`، `hio::req`، `hio::time`، `hio::topo`، `hio::watch`، `hio::shm`، `hio::proc` اور `hio::tty` فیچرز کے مطابق متعلقہ crate کی اقسام ظاہر کرتے ہیں۔ `hio::rt` `Runtime`، `CoreCtx`، `run_each` اور اسٹیٹک پلیٹ فارم کے عرفی نام فراہم کرتا ہے، اس کا `tuning` ذیلی ماڈیول شیڈولنگ گروپس، پرییمپشن اور کور اسٹیٹ ٹیوننگ کو ظاہر کرتا ہے؛ `hio::r#trait` `DriverCfg`، `PollMode` اور `SetupTier` وغیرہ جیسے بیک اینڈ معاہدے فراہم کرتا ہے۔ `hio::time` `sleep`، `timeout` اور `interval` فراہم کرتا ہے؛ `hio::topo` ٹوپولوجی پروبنگ، دستیاب کورز کی فہرست اور کور بائنڈنگ فراہم کرتا ہے۔
+`hio::buf`、`hio::slab`、`hio::sync`、`hio::mesh`、`hio::chan`、`hio::signal`、`hio::net`、`hio::tcp`、`hio::idle`、`hio::udp`、`hio::uds`、`hio::fs`、`hio::dns`、`hio::tls`、`hio::req`、`hio::time`、`hio::topo`、`hio::watch`、`hio::shm`、`hio::proc` اور `hio::tty` فیچر کے مطابق متعلقہ کرِٹ کے ٹائپس عیاں کرتے ہیں۔ `hio::rt` میں `Runtime`、`CoreCtx`、`run_each` اور اسٹیٹک پلیٹ فارم بیلییس مہیا ہیں؛ اس کا `tuning` ذیلی ماڈیول شیڈیولنگ گروپ، پرییمپشن اور کور اسٹیٹ ٹیوننگ عیاں کرتا ہے؛ `hio::r#trait` میں `DriverCfg`、`PollMode` اور `SetupTier` جیسے بیک اینڈ کنٹریکٹس مہیا ہیں۔ `hio::time` میں `sleep`、`timeout` اور `interval` مہیا کرتے ہیں؛ `hio::topo` میں ٹوپالوجی ڈیٹیکشن، دستیاب کورز کی فہرست اور کور بائنڈنگ مہیا کرتے ہیں۔ `hio::tcp` میں `listen`、`listen_reused`、`connect` اور `connect_host` بھی مہیا کرتے ہیں؛ `hio::idle` `idle-poll` فیچر کے تحت `IdleTcpSet`、`IdleEvent`、`IdleKey`、`idle_set`、`idle_set_with` اور `idle_set_on` مہیا کرتے ہیں؛ `hio::dns` `tcp` فیچر کے تحت `connect_happy` اور `connect_happy_with` دوبارہ برآمد کرتے ہیں؛ `hio::tls` میں `TlsSplit`、`TlsReadHalf`、`TlsWriteHalf` اور `ktls_compiled` دوبارہ برآمد کیے جاتے ہیں۔
 
 ## فیچر گٹنگ
 
@@ -110,14 +110,15 @@ async fn main() -> io::Result<()> {
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`، `ByteBufMut`                              |
 | `net`      | بیک اینڈ `net`                  | `hio::net` سوکٹ بیس لےئر                            |
 | `tcp`      | `net`                           | `hio::tcp` TCP اسٹریمز اور لسننگ                    |
+| `idle-poll`| `tcp`، `hio_idle`               | `hio::idle` اعلیٰ کثافت والا غیر فعال TCP بیچ لیسننگ (اوسط ہیٹ پتھ پر صفر اضافی لاگت) |
 | `udp`      | `net`                           | `hio::udp` ڈیٹا گرامز اور بلک سینڈ/ریسیو         |
 | `uds`      | `net`                           | `hio::uds` یونکس ڈومین سوکٹس                      |
 | `dns`      | `net`، `udp`، `sync`            | `hio::dns` ریsolver                                |
 | `fs`       | بیک اینڈ `fs`                 | `hio::fs` اسنکرونائزڈ فائلیں                       |
-| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS اسٹریمز                              |
+| `tls`      | `hio_tls/ktls`، `hio_linux/ktls`، `hio_req?/tls` | `hio::tls` TLS اسٹریم                                    |
 | `req`      | `tcp`، `dns`، `tls`، `fs`       | `hio::req` ایچ ٹی پی کلاینٹ                        |
 | `req-json` | `req`                           | JSON ریکوسٹ باڈی                                      |
-| `signal`   | `hio_signal`                    | `hio::signal` سگنل اسٹریمز                         |
+| `signal`   | `hio_signal`، بیک اینڈ `signal`     | `hio::signal` سیگنل اسٹریم                                 |
 | `shm`      | `chan`                          | `hio::shm` شیئرڈ میموری                             |
 | `watch`    | بیک اینڈ `watch`              | `hio::watch` ڈائرکٹری اور ماؤنٹ واچنگ              |
 | `proc`     | بیک اینڈ `proc`               | `hio::proc` سب پروسیسز                              |

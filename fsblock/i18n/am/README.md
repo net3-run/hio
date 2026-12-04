@@ -7,7 +7,7 @@ hio የዝግጁነት-ላይ የተመሠረቱ ድረ-ገጽታዎች የጋ�
 ## ዋና ድንቀቶች
 
 - የዘፈቀደ-ጀማር የድርብ ፖል፦ `FsPool` የመጀመሪያው የፋይል ተግባር ጊዜ ብቻ የአንድ ሰራተኛ-ጥቅል ይፈጥራል፣ ጭምቅ የአውታረ መረብ ዑጣቢያዎች የድርብ ሰራተኛ-ጥቅል ከሮቅ-ቦታ አይጠቀሙም፤ `start_with_hook` በሰራተኛ-ጥቅል ሲጀምር የግብ-ጠቕላ ወይም የፕሮሰሰር ገጽታን ማጥበቅ ሊጠይቅ ይችላል።
-- የማፍጠን ጊዝ፦ `FsPool` `hio_posix::aux::AuxDrain` እና `hio_trait::AuxDrain` ሁለቱንም ያቀርባል፣ የዝግጁ ዑጣቢያ ከሁለቱም ንጽሕናት አንዱን በመጠቀም ከተጠመቀ በፊት የተጠናቀቁን ሥራዎች ማፍጠን ይችላል።
+- የማጽራት ማህበር፡ `FsPool` የ `hio_trait::AuxDrain`ን ያሳካል (በ `hio_posix::aux` ተመልሶ የተሰጠ)፣ የዝግጁ ዙር ወደ እብሮ መግባት ከወሰደ በፊት ሙሉ የተጠናቀቁን ውጤቶች ይጣፋል።
 - አንድ ፋይን-ላይን የሮቅ-ቦታ፦ ገጽታ እና ሰራተኛ-ጥቅል በሁለት 128 B ተመሳሳይ-አቀማመጥ አንድ-ፍጠራ/አንድ-ጠቋሽ የሮቅ-ቦታዎች በመካከል ሥራዎችን ይያዛሉ፣ `FsOp`፣ `SubJob` እና `DoneJob` ሁሉም በአንድ ፋይን-ላይን ውስጥ ይገደባሉ።
 - ለማፈረስ-ጣዕሳዊ ሠንክፎች፦ `BlockFile` በ `Rc<OwnedFd>` መግለጫዎችን ይጋራል፣ ትግባሬ-ጊዜ ላይ የታርፈው ተግባር ሌሎ እንደሆነ እና ላይ የመግለጫውን ይጠብቃል፣ የመጨረሻው ባለቤት ብቻ ሲጠብቅ ይጣፋል።
 - ቀለማት በየተገኘቻቸው ገጽታ ላይ ይቆያሉ፦ የታፋ ያገጠሙ ቀለማት [hio_slab](https://docs.rs/hio_slab) የመመለስ መጠበቂያዎች በማጠናቀቅ ወይም በማፈረስ ሲደርስ ይገንባሉ እና ይጸዳሉ፤ ተተዋው በቦታው ዘንድ ይቆያል፣ እና ሁልጊዜ በምጣፀሩን ገጽታ ይፈጸማል።
@@ -19,7 +19,7 @@ hio የዝግጁነት-ላይ የተመሠረቱ ድረ-ገጽታዎች የጋ�
 
 | የባሪያ ስም     | የተገገፈ መግገፍ | አዲስ ችሎታ                                                       |
 | ---------- | -------- | -------------------------------------------------------------- |
-| ነፍገት ክፍት ባሪያ | የለም       | `FsPool`፣ `FsOp`፣ `FsFuture`፣ `FsOutcome`፣ `BlockFile`፣ `FsBlockHost` |
+| የመጀመሪያ ጥግ ባህሪ | የለም       | `FsPool`፣ `FsOp`፣ `FsFuture`፣ `FsOutcome`፣ `BlockFile`፣ `FsBlockHost`፣ `run_fd_blocking`፣ `detached_worker_cnt` |
 
 በ-Unix ያልሆኑ ዕድሎች ምንም ዙፕሬስ አይጠቀሙም፣ ክሬቱ ቆጣ ይገነባል፣ ሁሉንም የሥራ-ስፋት ቅርጫቶች ለመርፋት ተፈጻጭ ነው።
 
@@ -28,7 +28,7 @@ hio የዝግጁነት-ላይ የተመሠረቱ ድረ-ገጽታዎች የጋ�
 - `src/lib.rs`፦ ዙፕሬስ ድርጅት እና የገጽታ ክፍት/ስስገጽታ።
 - `src/pool.rs`፦ የዘፈቀደ-ጀማር የድርብ ፖል፣ ሁለት SPSC ሮቆች፣ ማስገባት፣ ማፈረስ፣ መመለስ እና ሰራተኛ-ጥቅል።
 - `src/file.rs`፦ ክራስ-ማፈረስ መጋራት ምስክራት ካሉት `BlockFile` ሠንክፎች።
-- `src/op.rs`፦ `FsBlockHost`፣ ጀነሪክ `FsDriver`/`FsExtDriver` ተግባር አቀራረብ፣ እና ድረ-ገጽታ ዘንድ የማስገባት `fs_driver_impl!` / `fs_ext_driver_impl!` ማክሮዎች።
+- `src/op/`፡ `FsBlockHost`፣ በ `file.rs` / `dir.rs` ያሉ ጀነሪክ `FsDriver`/`FsExtDriver` ተግባራት፣ እንዲሁም በ `macros.rs` ውስጥ `impl_fsblock_file!`፣ `fs_driver_impl!` ን `fs_ext_driver_impl!`።
 
 ## መጠቀም እና መደረሻ
 
@@ -65,4 +65,4 @@ fn main() -> IoResult<()> {
 
 ### የገጽታ ተግባራት
 
-`FsBlockHost` የድረ-ገጽታ ዑጣቢያን እና የድርብ ፖልን ያጠቃል፤ `hio_fsblock::op` ዙፕሬስ ውስጥ ያሉት `file_open`፣ `file_read_at`፣ `file_write_at`፣ `file_sync`፣ `file_stat`፣ `fs_read_dir` ወዘተ ያሉ ጀነሪክ ፈንክሽኖች ወገኖችን ወደ ፖሉ ይላኩባሉ፣ ሙሉውን `FsDriver`/`FsExtDriver` አቀራረብ ይመልሳሉ።
+`FsBlockHost` የኋላ ገጽ ዙርን እና የዲስክ ጊጣጥን ያጭበላል፤ በ `hio_fsblock::op` ያሉ `file_open`፣ `file_read_at`፣ `file_write_at`፣ `file_sync`፣ `file_stat`፣ `fs_read_dir` ወዘተ ጀነሪክ ፈንክሽኖች ጥያቄዎችን ወደ ጊጣጥ ያስገባሉ፣ ሙሉ የ `FsDriver`/`FsExtDriver` ትተማሪ የሚመልሱት። `run_fd_blocking` አንድ ኮፊክል `Rc<OwnedFd>`ን ጠብቆ ወደ አላማኝ ጥቅስ መግባት ያስችለዋል፤ `file_target` መጀመሪያ የህንፃ ክብ ቅንብት በማረጋገጥ ከዚያ መግለጫዋን ይወስዳል።

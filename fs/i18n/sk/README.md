@@ -14,6 +14,8 @@ Možnosti otvorenia sú viazané na konkrétny driver a vracajú priamo `File`. 
 
 Každý parameter cesty má vlastný životný cyklus. Lokálne cesty s krátkym životným cyklom možno priamo predať ktorejkoľvek operácii bez nutnosti predĺžovať požičanie drivera.
 
+Predvolene je povolená `std`, ktorá poskytuje pohodlné rozhrania `Path`/`OsString` s obousmernou konverziou s `std::io::Error`; po vypnutí sa builduje s `no_std + alloc`, cesty sa preávajú cez `PathArg`. `ext` zapne rozšírené metadátá, zámky rozsahov, rozptýleno-zhromažďovací I/O a operácie s odkazmi, `watch` zapne `FileWatch`; obe vyžadujú `std`.
+
 ## Hodnotenie výkonu
 
 ${ ./bench.md }
@@ -33,8 +35,10 @@ ${ ./bench.md }
 - `src/opt.rs`: reťazový builder `OpenOpt` pokrývajúci čítanie/zápis, vytvorenie, výhradné vytvorenie, zrezanie, pridávanie na koniec, priamy zápis, obíjanie cache a povolenia.
 - `src/file.rs`: otváranie, bodové prenosy, plnené čítanie a vypúšťaný zápis, synchronizácia, zrezanie, rezervovanie, nápoveda, metadáta a zatváranie v `File`.
 - `src/op.rs`: voľné funkcie na čítanie/zápis celých súborov a správu adresárov, prijímajúce driver a cestu.
+- `src/sched.rs`: `IoSched`, `IoPermit`, `IoPermitFut` a `DEFAULT_MAX_INFLIGHT_COST`, obmedzuje bajty v preprave podľa kategórie I/O.
 - `src/buf_io/`: `DirectBufWriter`, `FlushMode`, `FileBufReader` a `FileBufWriter`, spoločná slučka pre opätovné skúšanie po prerušení a dočasné uloženie.
-- `src/watch.rs`: `FileWatch`, zúženie monitorovania adresára na jeden názov súboru.
+- `src/ext.rs`: rozšírené operácie v rámci vlastnosti `ext`, vrátane časových pečiatok, inode, zámkov rozsahov a pevných odkazov, symbolických odkazov.
+- `src/watch.rs`: `FileWatch` v rámci vlastnosti `watch`, zúži sledovanie adresára na jeden názov súboru.
 - `src/send_file.rs`: `send_file` a `send_file_fallback`.
 - `examples/fs_direct.rs`: kompletná ukázka nebufrového zápisu nepárnych krátkych úsekov a ich následného načítania a overenia cez poolovaného čitateľa.
 
@@ -152,11 +156,26 @@ let file = OpenOpt::new(driver)
 
 ### Bodové prenosy a správa úložiska
 
-`File::read_at` a `write_at` spustia po jednom prenose a vrátia skutočný počet bajtov spolu s bufferom. `read_exact_at` a `write_all_at` sa vo vnútri opakujú v cykle; pri kažtom kole podajú len ešte nespracovaný úsek pohľadu na ten istý buffer – počas celého procesu sa žiadne bajty nekopírujú.
+`File::read_at` a `write_at` každý vykonajú jeden prenos a vrátia skutočný počet bajtov a buffer. `read_exact_at` a `write_all_at` bežia vo vnútornej slučke, pri každom kroku sa iba ešte nepredpracovaný úsek podá ako zobrazenie toho istého buffera, celý čas bez kopírovania bajtov. `readv_at` a `writev_at` vyžadujú, aby ovládač implementoval `FsExtDriver`, prijímajú rozptýleno-zhromažďovacie buffery a volajú sa s `&self`; `read_to_end(off, prealloc_max)` číta od zadaného posunu do konca súboru.
 
 `sync_data`, `sync_barrier` a `sync_all` zodpovedajú trom stupňom perzistentnosti; `set_len` skráti alebo rozšíri súbor, `allocate` rezervuje priestor bez rozširovania súboru, `advise` oznamuje režim prístupu, `stat` prečíta metadáta, `close` spotrebuje úchyt a čaká na uvoľnenie; deštruktór prostredníctvom `file_drop` synchronne vráti úchyt, a v žiadnej z oboch dráh nedochádza k úniku deskriptorov.
 
 `File::open` otvorí iba na čítanie, `File::create` zapíše a zreže, `File::from_raw` prevzme už otvorený úchyt backendu.
+
+### Plánovanie I/O
+
+`IoSched` obmedzuje bajty v preprave podľa `IoClass` a `IoOpKind`; žiadosti, ktoré presiahnu rozpočet, sa najprv pozastavia a púšťajú sa až po tom, ako dokončené I/O vráti kvótu.
+
+- `new(max_inflight_cost)` a `with_default` vytvoria plánovač, `DEFAULT_MAX_INFLIGHT_COST` je 4 MiB.
+- `acquire` vráti `IoPermitFut`, po vyčkaní na `IoPermit` sa dá spustiť operácia.
+- `read_at`, `write_at`, `readv_at`, `writev_at` v rámci povolenia vykonajú príslušný prenos na pevnú pozíciu; `read_at` a `readv_at` prijímajú `&File<D>`, `writev_at` rovnako prijíma `&File<D>` a vyžaduje `FsExtDriver`, `write_at` prijíma `&mut File<D>`.
+- `set_share`, `share`, `set_class_cfg` upravujú podiel a parametre nákladov pre jednotlivé kategórie I/O.
+
+### Rozšírené operácie
+
+Po povolení `ext` ponúka `hio_fs::ext` funkcie `birthtime_ns`, `ino`, `try_lock_range`, `unlock_range`, `read_link`, `symlink`, `hard_link`, `set_time` a `unsafe fn from_raw`. Zámky rozsahov a operácie s odkazmi vyžadujú `FsExtDriver`.
+
+Po povolení `watch` prijíma `FileWatch::open` ovládač, cestu a `WatchFilter`, `next` zapíše udalosti adresára do `Vec<DirEvent>` poskytovaného volajúcim, `close` uvoľní sledovanie.
 
 ### Zápis sektorov
 

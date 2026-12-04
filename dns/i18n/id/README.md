@@ -39,7 +39,7 @@ Berikut contoh lengkap yang dapat dieksekusi, sesuai dengan `examples/dns_resolv
 //! jaringan mengirim-menerima datagram nyata, eksekutor mendorong jam simulasi. Oleh karena itu urutan alamat yang dicetak di setiap
 //! platform konsisten.
 //!
-//! Setelah `--features tcp` diaktifkan, contoh juga akan menyelesaikan
+//! Setelah `--features tcp` diaktifkan, contoh juga akan melakukan resolusi melalui [`hio_dns::connect_happy`]
 //! dan membangun koneksi melalui [`hio_dns::connect_happy`]: terlebih dahulu mengulang balasan UDP yang terpotong via TCP, lalu menerapkan balapan koneksi yang sama.
 
 use std::{
@@ -215,7 +215,7 @@ Mengembalikan `ResolveFuture`: hit tabel host satu alamat melewati normalisasi n
 
 ## Antarmuka Konfigurasi
 
-`DnsCfg` menyimpan daftar name server, tabel host, timeout per-kali, dan jumlah putaran retry. Timeout default 250 milidetik, dua putaran retry. `with_host_map` menerima nilai apa pun yang bisa dikonversi ke `AddrList`, hasil `HashMap<String, Vec<IpAddr>>` dan `parse_host_file` bisa langsung disisipkan.
+`DnsCfg` menyimpan daftar nameserver, tabel host, timeout sekali, dan jumlah putaran retry. Timeout default 2 detik, dua putaran retry. `with_host_map` menerima nilai apa pun yang dapat dikonversi ke `AddrList`; hasil `HashMap<String, Vec<IpAddr>>` maupun `parse_host_file` dapat langsung dimasukkan.
 
 `parse_resolv_conf` dan `parse_host_file` adalah fungsi parsing teks murni, tidak mengakses sistem file. `load_system_cfg` membaca file platform dan mengisi konfigurasi; jika file tidak ada, server loopback dan tabel host kosong tetap dipertahankan.
 
@@ -227,7 +227,7 @@ Mengembalikan `ResolveFuture`: hit tabel host satu alamat melewati normalisasi n
 
 `interleave_addr_li` menghasilkan daftar alamat target secara selang-selang IPv6 dan IPv4.
 
-`race_resolve` menyelesaikan dua keluarga alamat secara paralel. Jika `A` tiba lebih dulu, `AAAA` diberi waktu kejaran 50 milidetik; jika `AAAA` tiba lebih dulu, `A` tetap berjalan, mempertahankan daftar fallback IPv4.
+`race_resolve` melakukan resolusi dua keluarga alamat secara paralel. Jika `A` tiba lebih dulu, `AAAA` mendapat waktu kejar 50 milidetik; jika `AAAA` tiba lebih dulu, `A` tetap berjalan dan daftar fallback IPv4 dipertahankan. Setelah fitur `tcp` diaktifkan, `race_resolve_auto` juga tersedia, yang secara otomatis jatuh kembali ke kueri TCP saat UDP terpotong.
 
 `race_connect` memulai percobaan koneksi satu per satu dengan interval yang ditentukan, setelah hasil pertama yang berhasil dikembalikan, tugas-tugas lainnya dibatalkan.
 

@@ -7,7 +7,7 @@ Krog pripravljenosti ne more neposredno poganjati navadnih datotek, zato se vsi 
 ## Ključne lastnosti
 
 - Zamudni diskovski pogon: `FsPool` ustvari edinstveno delavsko nit šele ob prvi datotečni operaciji; čist omrežni krog ne porabi diskovske niti niti spomina krogov; `start_with_hook` omogoča zahtevanje razreda izvajanja ali vezanje jedra ob zagonu delavske niti.
-- Kljukica za izpraznitev: `FsPool` hkrati izvede `hio_posix::aux::AuxDrain` in `hio_trait::AuxDrain`; krog pripravljenosti lahko s katero koli pogodbeno izvedbo izprazni dokončane postavke pred spanjem.
+- Izpraznjevalna sponka: `FsPool` implementira `hio_trait::AuxDrain` (znova izvoženo prek `hio_posix::aux`), zanka pripravljenosti pred spanjem izprazni dokončane postavke.
 - Ena predpomnilniška vrstica v krogovnem slotu: jedro in delavska nit prek dveh 128 B poravnanih krogov en proizvajalec/en potrošilec prenašajo naloge; `FsOp`, `SubJob` in `DoneJob` so omejeni na eno predpomnilniško vrstico.
 - Odporen na odpoved ročaj: `BlockFile` deli deskriptor prek `Rc<OwnedFd>`; kadar je v prihodnje zavrnjen, so tekoče operacije še vedno pritrjene na deskriptor, pravi zapiranje pa opravi šele zadnji lastnik.
 - Vsebniki ostanejo v lastnem jedru: razstavljeni buferi so s [hio_slab](https://docs.rs/hio_slab) ob dokončanju ali odpovedi ponovno zgrajeni in sproščeni prek varovalnega mehanizma; zapuščeni nalogi so umaknjeni ob slotu in vedno uničeni v jedru, kjer so bili ustvarjeni.
@@ -19,7 +19,7 @@ Krog pripravljenosti ne more neposredno poganjati navadnih datotek, zato se vsi 
 
 | Ime lastnosti | Vklop hkrati z | Nova zmogljivost |
 | ---------- | -------- | -------------------------------------------------------------- |
-| Privzeta prazna lastnost | Brez | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost` |
+| Privzeto prazna lastnost | Brez       | `FsPool`、`FsOp`、`FsFuture`、`FsOutcome`、`BlockFile`、`FsBlockHost`、`run_fd_blocking`、`detached_worker_cnt` |
 
 Za ne-Unix cilje se ne preveste nobenega modula; crate se lahko še vedno normalno sestavi, kar omogoča preverjanje odsekov celotnega dela.
 
@@ -28,7 +28,7 @@ Za ne-Unix cilje se ne preveste nobenega modula; crate se lahko še vedno normal
 - `src/lib.rs`: organizacija modulov in platformski vrzniki.
 - `src/pool.rs`: zamudni diskovski pogon, dva SPSC kroga, oddaja, odpoved, povrnitev in delavska nit.
 - `src/file.rs`: ročaj `BlockFile` z deskriptorjem, skupnim prek odpovedi.
-- `src/op.rs`: `FsBlockHost`, generalizirana izvedba operacij `FsDriver`/`FsExtDriver` ter makro `fs_driver_impl!` / `fs_ext_driver_impl!` za posredovanje backendu.
+- `src/op/`: `FsBlockHost`, generične operacije `FsDriver`/`FsExtDriver` v `file.rs` / `dir.rs`, ter makroji `impl_fsblock_file!`, `fs_driver_impl!` in `fs_ext_driver_impl!` v `macros.rs`.
 
 ## Uporaba in vmesnik
 
@@ -65,4 +65,4 @@ fn main() -> IoResult<()> {
 
 ### Operacije pogona
 
-`FsBlockHost` apstrahira backend krog in diskovski pogon; generalizirane funkcije modula `hio_fsblock::op`, kot so `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` itd., oddajo zahteve v pogon in vrnejo popolno izvedbo `FsDriver`/`FsExtDriver`.
+`FsBlockHost` abstrahira ozadno zanko in diskovni bazen; generične funkcije `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` itd. v `hio_fsblock::op` oddajo zahteve v bazen in vrnejo popolne implementacije `FsDriver`/`FsExtDriver`. `run_fd_blocking` omogoči enkratni zaprta funkcija, da vstopi v delavski thread, medtem ko drži `Rc<OwnedFd>`; `file_target` pred pridobitijo deskriptorja preveri lastništvo ročaja.

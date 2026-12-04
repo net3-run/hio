@@ -27,7 +27,7 @@ hio runtime එකේ Linux ready-type backend එක. එය single `epoll` des
 
 | Feature නම     | Transitive enable | New capabilities                                                                                                  |
 | ---------- | -------- | --------------------------------------------------------------------------------------------------------- |
-| Default empty feature | None       | `EpollPlatform`, `EpollDriver`, `EpollWake`                                                   |
+| පෙරනිමි හිස් විශේෂාංග | කිසිවක් නැත       | `EpollPlatform`, `EpollDriver`, `EpollWake`                                                   |
 | `net`      | `hio_posix/net`、`hio_reactor/net`、`hio_buf` | `UnboundSock`、`EpollSock`、`EpollBufPool`、`EpollManagedBuf`、සොකට් සූදානම් තත්ත්වය සහ `NetDriver` / `NetStdDriver` |
 | `tcp`      | `net`、`hio_posix/tcp`、`hio_reactor/tcp` | `TcpDriver` පිළිවෙල, වෙක්ටර් ආහාර/ප්‍රචාරණ I/O, ස්වයං අභිවෘත්තක ප්‍රමාණ ශ්‍රේණි අනුව අරභු කැබලි භාවිතා කරන හොස්ටිං ලැබෙන ධාවන                                  |
 | `udp`      | `net`、`hio_posix/udp`、`hio_reactor/udp` | `UdpDriver` පිළිවෙල, පැකට් 64 ස්පන්දිත ආහාර/ප්‍රචාරණය, ECN ආහාර/ප්‍රචාරණය සහ ඛන්ඩිත ධාවනය                                          |
@@ -150,6 +150,6 @@ fn run() -> std::io::Result<()> {
 - `EpollDriver` `SignalDriver` implement කරනවා, `Cap::signal` `POSIX_SUPPORTED`, `signal_open`, `signal_next` සහ `signal_close` provide කරනවා; signal handles `hio_linux_sys::signal::LinuxSignal`, `io_uring` backend එකේ shared process-level signal registration සහ handlers එකම.
 - Arming state driver එකේ cached, `signal_open` true set කරලා, `signal_close` සහ loop close විට real state refresh කරනවා; no listeners rounds signal state borrow කරන්නේ නෑ.
 
-### Cross-platform Build
+### බහු-ප්ලැට්‍ෆොර්ම ව්‍යුහය
 
 Non-Linux targets වල crate body එක empty, driver, network, file, signal types නෑ. Upper workspaces macOS, Windows ආදී environments වල cross-platform compilation සහ checks complete කරන්න පුළුවන්.

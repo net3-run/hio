@@ -7,7 +7,7 @@ Pripravenosťová slučka nemôže priamo ovládať bežné súbory, preto všet
 ## Kľúčové vlastnosti
 
 - Lenivo spúšťaný diskový pool: `FsPool` vytvorí jediné pracovné vlákno až pri prvej súborevej operácii, čistá sieťová slučka nepoužíva diskové vlákno ani pamäť prstencov; `start_with_hook` umožňuje pri spustení pracovného vlákna požiadať o triedu výkonnosti alebo viazať na jadro.
-- Háčik na vyprázdnenie: `FsPool` súčasne implementuje `hio_posix::aux::AuxDrain` aj `hio_trait::AuxDrain`, pripravenosťová slučka môže pomocou ktoréhokoľvek kontraktu vyprázdniť dokončené položky pred usnutím.
+- Odvodový hák: `FsPool` implementuje `hio_trait::AuxDrain` (preexportované z `hio_posix::aux`), slučka pripravenosti vyprázdni dokončené položky pred usnutím.
 - Slot prstencového radu cache: jadro a pracovné vlákno odovzdávajú úlohy cez dva 128 B zarovnané prstence typu SPSC, `FsOp`, `SubJob` a `DoneJob` sú obmedzené na jeden rad cache.
 - Zrušiteľno bezpečná úchytka: `BlockFile` zdieľa deskriptor cez `Rc<OwnedFd>`, keď sa neskôr uvoľní, bežné operácie stále držia deskriptor, až posledný vlastník ho skutočne zavrie.
 - Buffery zostávajú v príslušnom jadre: rozložené buffery obnoví a uvoľní ochranný mechanizmus [hio_slab](https://docs.rs/hio_slab) pri dokončení alebo zrušení; zanechané záťaže čakajú pri slote a vždy sa zrušia v jadre, kde boli vytvorené.
@@ -19,7 +19,7 @@ Pripravenosťová slučka nemôže priamo ovládať bežné súbory, preto všet
 
 | Názov vlastnosti | Súčinne zapnuté | Nové schopnosti |
 | ---------- | -------- | -------------------------------------------------------------- |
-| Predvolaná prázdna vlastnosť | Žiadne | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost` |
+| Predvolaný prázdny trait | žiadny | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost`, `run_fd_blocking`, `detached_worker_cnt` |
 
 Ne-Unixové ciele nekompilujú žiadne moduly, crate sa rovnako buduje, čo uľahčuje kontrolu rezov celého workspace.
 
@@ -28,7 +28,7 @@ Ne-Unixové ciele nekompilujú žiadne moduly, crate sa rovnako buduje, čo uľa
 - `src/lib.rs`: organizácia modulov a platformné bránenie.
 - `src/pool.rs`: lenivo spúšťaný diskový pool, dva SPSC prstence, odovzdávanie, zrušovanie, reklamacia a pracovné vlákno.
 - `src/file.rs`: úchytka `BlockFile` s medzilákno zrušiteľno zdieľaným deskriptorom.
-- `src/op.rs`: `FsBlockHost`, generické implementácie operácií `FsDriver`/`FsExtDriver`, a makrá `fs_driver_impl!` / `fs_ext_driver_impl!` na prepínanie v backendoch.
+- `src/op/`: `FsBlockHost`, generické operácie `FsDriver`/`FsExtDriver` v `file.rs` / `dir.rs` a `impl_fsblock_file!`, `fs_driver_impl!` a `fs_ext_driver_impl!` v `macros.rs`.
 
 ## Použitie a rozhranie
 
@@ -65,4 +65,4 @@ fn main() -> IoResult<()> {
 
 ### Operácie ovládača
 
-`FsBlockHost` abstrahuje backend slučku a diskový pool; generické funkcie `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` v `hio_fsblock::op` odovzdajú žiadosti do poolu a vrátia úplnú implementáciu `FsDriver`/`FsExtDriver`.
+`FsBlockHost` abstrahuje backend slučku a diskový pool; generické funkcie v `hio_fsblock::op`, napr. `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir`, odovzdávajú požiadavky do poolu a vracajú kompletné implementácie `FsDriver`/`FsExtDriver`. `run_fd_blocking` umožní uzáveru vstúpiť do pracovného vlákna pri držaní `Rc<OwnedFd>`, `file_target` najprv overí prislúchosť handlesu a až potom získa deskriptor.

@@ -95,7 +95,7 @@ Tá `Balanced`, `Latency`, `Throughput` agus `LowMemory` ag `ProfilePreset`. In�
 
 ### Ath-éilí modúlacha
 
-Nochtann `hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` agus `hio::tty` cineálacha an chrate chomhfhreagraigh de réir na ngnéithe. Soláthraíonn `hio::rt` `Runtime`, `CoreCtx`, `run_each` agus ailiasaí staiticiúla ardáin; nochtann a fhomhódúl `tuning` grúpaí sceidealaithe, réamhghabháil agus tiúnú stád an chroí; soláthraíonn `hio::r#trait` conarthaí cúltaca amhail `DriverCfg`, `PollMode` agus `SetupTier`. Soláthraíonn `hio::time` `sleep`, `timeout` agus `interval`; soláthraíonn `hio::topo` probeáil topaileolaíochta, liosta de na croíthe atá ar fáil agus ceangal croí.
+Nochtann `hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::idle`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` agus `hio::tty` cineálacha na gcrate comhfhreagrach de réir na ngnéithe. Soláthraíonn `hio::rt` `Runtime`, `CoreCtx`, `run_each` agus ailiasanna ardáin statacha, agus nochtann a fhomhodúl `tuning` tiúnú ghrúpaí sceidealaithe, réamhghabhála agus staid an eithne; soláthraíonn `hio::r#trait` conarthaí inneall cúil ar nós `DriverCfg`, `PollMode` agus `SetupTier`. Soláthraíonn `hio::time` `sleep`, `timeout` agus `interval`; soláthraíonn `hio::topo` brath topology, liosta eithne atá ar fáil agus ceangal eithne. Soláthraíonn `hio::tcp` freisin `listen`, `listen_reused`, `connect` agus `connect_host`; soláthraíonn `hio::idle` faoin ngné `idle-poll` `IdleTcpSet`, `IdleEvent`, `IdleKey`, `idle_set`, `idle_set_with` agus `idle_set_on`; ath-onnmhairíonn `hio::dns` faoin ngné `tcp` `connect_happy` agus `connect_happy_with`; ath-onnmhairíonn `hio::tls` `TlsSplit`, `TlsReadHalf`, `TlsWriteHalf` agus `ktls_compiled`.
 
 ## Gáitiú gnéití
 
@@ -110,14 +110,15 @@ Nochtann `hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::s
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
 | `net`      | cúl-raon `net`                  | bonnán soicéid `hio::net`                            |
 | `tcp`      | `net`                           | sruthanna TCP agus éisteacht `hio::tcp`              |
+| `idle-poll`| `tcp`, `hio_idle`               | Éisteacht bhaisc TCP neamhghníomhach ard-dlúis `hio::idle` (gan aon chostas ar an gcosán te normálta) |
 | `udp`      | `net`                           | phasáin agus cur/glac maiseach `hio::udp`            |
 | `uds`      | `net`                           | soicéid rannán Unix `hio::uds`                      |
 | `dns`      | `net`, `udp`, `sync`            | réititheoir `hio::dns`                              |
 | `fs`       | cúl-raon `fs`                   | comhaid neamhshioncronacha `hio::fs`                |
-| `tls`      | `hio_tls/ktls`                  | sruthanna TLS `hio::tls`                            |
+| `tls`      | `hio_tls/ktls`, `hio_linux/ktls`, `hio_req?/tls` | Sruth TLS `hio::tls`                                    |
 | `req`      | `tcp`, `dns`, `tls`, `fs`       | cleinte HTTP `hio::req`                             |
 | `req-json` | `req`                           | corp iarratais JSON                                    |
-| `signal`   | `hio_signal`                    | sruth comharthaí `hio::signal`                      |
+| `signal`   | `hio_signal`, `signal` inneall cúil     | Sruth comharthaí `hio::signal`                                 |
 | `shm`      | `chan`                          | cuimhne roinnte `hio::shm`                          |
 | `watch`    | cúl-raon `watch`                | fáilne ar chomhadlann agus ar mhontáistí `hio::watch` |
 | `proc`     | cúl-raon `proc`                 | fo-phróiseas `hio::proc`                            |

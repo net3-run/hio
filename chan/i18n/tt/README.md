@@ -259,7 +259,7 @@ assert_eq!(sum, 3);
 
 `WaitGroup::new`, `with_data`, `with_threshold` көтү төркеме тудыра; `guard` `WaitGuard` чыгара, саклаучы тавыш вакытында санак бергә төшә; `set_threshold` уяту тигезләгечене динамик итеп үзгәртә; `cnt`, `is_ready`, `data`, `wait`, `wait_timeout` сорав һәм көтү.
 
-`InlineWaitGroup` константа дженери
+`InlineWaitGroup` чикне констант дженерик аша бирә, `add`, `done`, `done_many`, `cnt`, `is_ready`, `wait`, `wait_timeout` ысулларын тәкъдим итә, һәм аны структура эченә кертеп була.
 
 ### Хәтер үлчәү
 

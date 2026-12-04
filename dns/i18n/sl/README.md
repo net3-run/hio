@@ -215,7 +215,7 @@ Urnik v `Resolver<D, C = SystemClock>` je zamenljiv. `Resolver::new` uporabi sis
 
 ## Vmesnik za nastavitev
 
-`DnsCfg` shrani seznam imenskih strežnikov, seznam gostov, čas izteka za eno poizvedbo in število ponovnih krogov. Privzeti čas izteka je 250 milisekund, ponovitev pa dva kroga. `with_host_map` spreme poljubno vrednost, ki se da pretvoriti v `AddrList`; `HashMap<String, Vec<IpAddr>>` in rezultat `parse_host_file` se lahko neposredno preneseta.
+`DnsCfg` shranjuje seznam strežnikov imen, gostiteljsko tabelo, enkratni čas čakanja in število krogov ponovitev. Privzeti čas čakanja je 2 sekundi, ponovitev v dveh krogih. `with_host_map` sprejme poljubno vrednost, ki se da pretvoriti v `AddrList`; `HashMap<String, Vec<IpAddr>>` in rezultat funkcije `parse_host_file` lahko neposredno prenesemo.
 
 `parse_resolv_conf` in `parse_host_file` sta čisti tekstualni funkciji za razčlenjevanje, ne dostopata do datotečnega sistema. `load_system_cfg` prebere platformsko datoteko in zapolni nastavitev; če datoteke ne obstajajo, ostaneta strežnik v kroženju in prazen seznam gostiteljev.
 
@@ -227,7 +227,7 @@ Urnik v `Resolver<D, C = SystemClock>` je zamenljiv. `Resolver::new` uporabi sis
 
 `interleave_addr_li` izmenično po IPv6 in IPv4 generira seznam ciljnih naslovov.
 
-`race_resolve` vzporedno razreši obe naslovni družini. Ko `A` pride prvi, dobi `AAAA` 50 milisekund za ujetje; ko `AAAA` pride prvi, `A` nadaljuje in ohrani IPv4 rezervni seznam.
+`race_resolve` vzporejeno rešuje naslove dveh družin. Ko `A` prispe prvo, `AAAA` dobi 50 milisekund za doganjanje; ko `AAAA` prispe prvo, `A` nadaljuje delovanje in ohranja rezervni seznam za IPv4. Ko je omogočena funkcija `tcp`, je na voljo tudi `race_resolve_auto`, ki pri prekinjanju UDP samodejno preklopi na TCP poizvedbe.
 
 `race_connect` s podanim presledkom posamezno zagnava poskuse povezave; po vrnitvi prvega uspešnega rezultata prekliče preostale naloge.
 

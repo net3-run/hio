@@ -27,7 +27,7 @@ hio റണ്ണൈമിന്റെ ലിനക്സ് റെഡിനസ�
 
 | ഫീച്ചർ നാമം     | സഹ-പ്രേരിപ്പിക്കുന്നു | പുതിയ ഘടകങ്ങൾ                                                                                                  |
 | ---------- | -------- | --------------------------------------------------------------------------------------------------------- |
-| default empty feature | none | `EpollPlatform`, `EpollDriver`, `EpollWake`                                                   |
+| ഡെഫോൾട്ട് ശൂന്യ ഫീച്ചർ | ഏതും ഇല്ല | `EpollPlatform`, `EpollDriver`, `EpollWake`                                                   |
 | `net`      | `hio_posix/net`, `hio_reactor/net`, `hio_buf` | `UnboundSock`, `EpollSock`, `EpollBufPool`, `EpollManagedBuf`, സോക്കറ്റ് തയ്യാറായ നിലകളും `NetDriver` / `NetStdDriver`-ഉം |
 | `tcp`      | `net`, `hio_posix/tcp`, `hio_reactor/tcp` | `TcpDriver` നടപ്പാക്കൽ, വെക്ടർ അയയ്ക്കൽ/സ്വീകരണം, ആനുകൂലി അളവ് വർഗ്ഗത്തിലെ ബ്ലോക്ക് വാടകയിലുള്ള മാനേജ് ചെയ്ത സ്വീകരണം |
 | `udp`      | `net`, `hio_posix/udp`, `hio_reactor/udp` | `UdpDriver` നടപ്പാക്കൽ, 64 പാക്കറ്റ് ബാച്ച് അയയ്ക്കൽ/സ്വീകരണം, ECN അയയ്ക്കൽ/സ്വീകരണവും ഛേദിത അയയ്ക്കലും |
@@ -44,7 +44,7 @@ hio റണ്ണൈമിന്റെ ലിനക്സ് റെഡിനസ�
 
 ## ഫയൽ ലേഔട്ട്
 
-- `src/lib.rs`: module organization, feature gating & crate root public exports.
+- `src/lib.rs`: മോഡ്യൂൾ ഘടന, ഫീച്ചർ ഗേറ്റിംഗ്, crate റൂട്ടിലെ പൊതു എക്സ്പോർട്ടുകൾ。
 - `src/epoll/`: `EpollPlatform`, `EpollDriver`, `epoll` ഇവന്റ് ലൂപ്പ്, പങ്കിട്ട തയ്യാറായ നില `ReactorInner`, സഹായ ഡ്രെയിൻ ഉം `hio_slab::DeferQueue` ഡിലേ ക്യൂ (റൈറ്റ് ഇന്റ്രെസ്റ്റ് മാറ്റങ്ങൾ, സോക്കറ്റ്/ലിസ്റ്റണർ റിലീസ്).
 - `src/wake.rs`: `eventfd` & `AwakeFlag`-ൽ നിർമ്മിച്ച `EpollWake`.
 - `src/net.rs`: `UnboundSock`, `EpollSock`, `EpollBufPool`, `EpollManagedBuf`, `ReactorHost` implementation, `NetDriver` / `NetStdDriver` shared engine-ലേക്ക് forwarding, read-side readiness cache gating (`note_stream_read`).
@@ -52,17 +52,17 @@ hio റണ്ണൈമിന്റെ ലിനക്സ് റെഡിനസ�
 - `src/udp.rs`: `UdpDriver` forwarding & `UdpBatchHost`-ന്റെ per-packet fallback.
 - `src/uds.rs`: `UdsDriver` forwarding; path & abstract namespace shared engine-ൽ encode ചെയ്യുന്നു.
 - `src/fs.rs`: opaque `EpollFile` handle, `FsBlockHost` binding & `FsDriver` forwarding; generic operations `hio_fsblock::op` വഴി നൽകുന്നു.
-- `src/fs_ext.rs`: `FsExtDriver`, scatter-gather read/write, range locks, links & timestamps.
+- `src/fs_ext.rs`: `FsExtDriver`, സ്കാട്ടർ-ഗാതർ റീഡ്-വൈറ്റ്, റേഞ്ച് ലോക്കുകൾ, ലിങ്കുകളും ടൈംസ്റ്റാമ്പുകളും。
 - `src/fs_bulk.rs`: hio_linux_sys-ന്റെ batch directory scan & volume info-നെ disk pool-ലേക്ക് commit ചെയ്യുന്നു.
 - `src/signal.rs`: `SignalDriver`, hio_linux_sys-ന്റെ process-level signal registry-ലേക്ക് connect ചെയ്യുന്നു.
-- `src/watch.rs`: `WatchDriver` & `GenSlab`-based token slot table; directory, process exit & raw descriptor waiting.
-- `src/mount.rs`: mount table watching `EpollMountWatch` & `GenSlab`-based waiting slot table.
+- `src/watch.rs`: `WatchDriver` ഉം `GenSlab`-അടിസ്ഥാനമാക്കിയ ടോക്കൺ സ്ലോട്ട് ടേബിളും; ഡയറക്ടറി, പ്രോസസ് ഔട്ട്, റോ ഡിസ്ക്രിപ്റ്റർ വെയ്റ്റുകൾ。
+- `src/mount.rs`: മൗണ്ടിംഗ് ടേബിൾ `EpollMountWatch` നിരീക്ഷണം ഉം `GenSlab`-അടിസ്ഥാനമാക്കിയ വെയ്റ്റ് സ്ലോട്ട് ടേബിളും。
 - `src/proc.rs`: `ProcSpawnDriver`, hio_linux_sys-ന്റെ process spawning implementation-ൽ bind ചെയ്യുന്നു.
 - `src/shm.rs`: `ShmDriver` & `EpollShm`.
 - `src/splice.rs`: `SendFileDriver`, `libc::sendfile` വെച്ച് file range-ൽ transfer ചെയ്യുന്നു.
 - `src/net_ext.rs`: `NetExtDriver`-ന്റെ socket tuning & native handle export.
 - `src/uds_pass.rs`: multi-descriptor passing, `MAX_PASS_FD` & send/receive auxiliary shared engine-ൽ നിന്നാണ്.
-- `src/tty.rs`: terminal raw mode & size read/write.
+- `src/tty.rs`: ടെർമിനൽ റോ മോഡ് ഉം സൈസ് റീഡ്-വൈറ്റ്。
 - `tests/unit/`: `net.rs`, `mount.rs`, `watch.rs` ഉം `epoll.rs` തയ്യാറായ ഗേറ്റിംഗ്, സ്ലോട്ട് പട്ടികകളും ഡിലേ ക്യൂകളും പരിഹരിക്കുന്നു; ഇന്റഗ്രേഷൻ ടെസ്റ്റുകൾ `tests/` റൂട്ട് ഡയറക്ടറിയിലാണ്.
 - Topology & clock hio_linux_sys വഴി നൽകുന്നു, ഈ crate-ൽ duplicate export ചെയ്യില്ല.
 

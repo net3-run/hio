@@ -7,7 +7,7 @@ hio 레디니스 기반 백엔드가 공유하는 블로킹 파일 엔진으로,
 ## 핵심 특징
 
 - 지연 시작 디스크 풀: `FsPool`은 첫 파일 작업 시에만 유일한 워커 스레드를 생성하여 순수 네트워크 루프가 디스크 스레드와 링 메모리를 차지하지 않습니다. `start_with_hook`는 워커 스레드 시작 시 실행 클래스 요청 또는 코어 핀딩을 지정할 수 있습니다.
-- 드레인 훅: `FsPool`은 `hio_posix::aux::AuxDrain`과 `hio_trait::AuxDrain`을 동시에 구현하여, 레디니스 루프가 어느 계약으로든 수면 전에 완료 항목을 드레인할 수 있습니다.
+- 드레인 훅: `FsPool`이 `hio_trait::AuxDrain`(`hio_posix::aux`에서 재수출)을 구현하고, 레디 루프는 수면 전에 완료된 항목을 드레인한다.
 - 단일 캐시 라인 링 슬롯: 코어와 워커 스레드는 128 B 정렬된 단일 생산자/단일 소비자(SPSC) 링 두 개를 통해 작업을 전달하며, `FsOp`, `SubJob`, `DoneJob`는 모두 단일 캐시 라인 안에 제한된다。
 - 취소 안전 핸들: `BlockFile`은 `Rc<OwnedFd>`로 디스크립터를 공유하며, 핸들이 나중에 드롭되더라도 진행 중 작업은 디스크립터를 계속 고정하고, 마지막 소유자가 실제로 닫습니다.
 - 버퍼는 소속 코어에 머문다: 분해된 버퍼는 [hio_slab](https://docs.rs/hio_slab) 복구 가드가 완료 또는 취소 시 재구성 및 해제합니다; 방기된 페이로드가 슬롯 옆에 대기하며, 항상 생성한 코어에서 해체됩니다.
@@ -19,7 +19,7 @@ hio 레디니스 기반 백엔드가 공유하는 블로킹 파일 엔진으로,
 
 | 기능 이름 | 함께 활성화 | 새로운 기능                                                   |
 | ---------- | -------- | -------------------------------------------------------------- |
-| 기본 빈 기능 | 없음     | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost` |
+| 기본 빈 트레이트 | 없음       | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost`, `run_fd_blocking`, `detached_worker_cnt` |
 
 Unix 외 타겟에서는 어떠한 모듈도 컴파일되지 않으며, 크레이트는 정상적으로 빌드되어 전체 워크스페이스 슬라이스 검사를 용이하게 합니다.
 
@@ -28,7 +28,7 @@ Unix 외 타겟에서는 어떠한 모듈도 컴파일되지 않으며, 크레�
 - `src/lib.rs`: 모듈 구성 및 플랫폼 게이트.
 - `src/pool.rs`: 지연 시작 디스크 풀, 두 개의 SPSC 링, 제출, 취소, 회수 및 워커 스레드.
 - `src/file.rs`: 취소 경계를 넘어 디스크립터를 공유하는 `BlockFile` 핸들.
-- `src/op.rs`: `FsBlockHost`, 범용 `FsDriver`/`FsExtDriver` 연산 구현, 그리고 백엔드 전用に `fs_driver_impl!` / `fs_ext_driver_impl!` 매크로.
+- `src/op/`: `FsBlockHost`, `file.rs` / `dir.rs`의 제네릭 `FsDriver`/`FsExtDriver` 작업, 그리고 `macros.rs`의 `impl_fsblock_file!`, `fs_driver_impl!`, `fs_ext_driver_impl!`.
 
 ## 사용 및 인터페이스
 
@@ -36,7 +36,7 @@ Unix 외 타겟에서는 어떠한 모듈도 컴파일되지 않으며, 크레�
 use hio_fsblock::FsPool;
 use hio_trait::{IoResult, RemoteWake};
 
-//// 최소 깨우기 핸들: 디스크 풀이 연산을 완료한 후 소유 이벤트 루프를 깨우는 데 사용.
+/// 최소 깨우기 핸들: 디스크 풀이 연산을 완료한 후 소유 이벤트 루프를 깨우는 데 사용.
 #[derive(Clone)]
 struct Wake;
 
@@ -65,4 +65,4 @@ fn main() -> IoResult<()> {
 
 ### 드라이버 연산
 
-`FsBlockHost`가 백엔드 루프와 디스크 풀을 추상화합니다. `hio_fsblock::op`의 `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` 등 범용 함수가 요청을 풀에 제출하고, 완전한 `FsDriver`/`FsExtDriver` 구현을 반환합니다.
+`FsBlockHost`는 백엔드 루프와 디스크 풀을 추상화한다. `hio_fsblock::op`의 `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` 등의 제네릭 함수가 요청을 풀에 제출하고 완전한 `FsDriver`/`FsExtDriver` 구현을 반환한다. `run_fd_blocking`은 클로저 하나가 `Rc<OwnedFd>`를 보유하면서 워커 스레드에 진입하도록 하고, `file_target`은 먼저 핸들 소유권을 검증한 뒤 디스크립터를 가져온다.

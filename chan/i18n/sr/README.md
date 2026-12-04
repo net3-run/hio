@@ -138,7 +138,7 @@ fn main() {
 
 ### Конструктори
 
-`hio_chan::spsc`, `mpsc`, `mpmc`各自 извозе следеће функције:
+Svaki od `hio_chan::spsc`, `mpsc` i `mpmc` izvozi sledeće funkcije:
 
 - `bounded_block(cap)`: ограничени прстен, блокирајући слајући и блокирајући примајући крај.
 - `bounded_async(cap)`: ограничени прстен, асинхрони слајући и асинхрони примајући крај.
@@ -157,7 +157,7 @@ Konstruktori vraćaju alijase parova krajnjica: `BlockPair<F>`, `AsyncPair<F>`, 
 
 Када је потребан глобални редослед, користите `mpsc::unbounded_block_fifo()` или `mpsc::unbounded_async_fifo()` (`SegFifo`): задржава јединствени ланац тикета, примајући крај види поруке свих продуцената у редоследу слања, померање ручице преко нити не узрокује претварање; цена је да више продуцената за сваку поруку конкурирају за исти кеш ред тикета, а пропусна способност опада са бројем продуцената. Ако је пропусна способност први приоритет и ослањате се само на редослед у једној нити, користите подrazumevani `Seg`.
 
-`Seg` за `mpmc::unbounded_block()` и `mpmc::unbounded_async()` такође је подељен у лане по нити продуцента: 16 независних `MpmcSeg` лана各自 обрађују више продуцената и више консумерa, консумери ротирају и скенирају између лана. Унутар исте нити продуцента FIFO, између продуцената без редоследа; утицај померања ручице преко нити је исти као код `mpsc`. Када је потребан редослед једне ручице преко нити или глобални редослед тикета, користите `mpmc::unbounded_block_fifo()`, `mpmc::unbounded_async_fifo()` (`SegFifo`), који се враћају на јединствени `tail`/`head` ланац, под ценом да све нити конкурирају за исти кеш ред тикета.
+`Seg` za `mpmc::unbounded_block()` i `mpmc::unbounded_async()` takođe se deli po nitu proizvođača: 16 nezavisnih `MpmcSeg` traka, svaka obraduje više proizvođača i više potrošača, a potrošači rotiraju skeniranje između traka. Unutar istog nita proizvođača važi redosled FIFO, a između različitih proizvođača nema redosleda; uticaj pomeranja ručke između nitova je isti kao kod `mpsc`. Kada je potreban redosled jedne ručke između nitova ili globalni redosled karata, koristi se `mpmc::unbounded_block_fifo()` i `mpmc::unbounded_async_fifo()` (`SegFifo`), što se vraća na jedan `tail`/`head` lanac, po cenu da svi nitovi konkurišu za istu liniju karata.
 
 16 лана по подразумеваним `Seg` се инсталирају по потреби, сваки чува 1 / 2 резервна блока; празан канал константно заузима око 1.2 KB (МПСЦ) и 0.9 KB (МПМСЦ), јединствени ланац `SegFifo` око 2.0 KB и 1.4 KB (терет `u64`). Некористене лане не алоцирају блокове порука; сваки ланац продуцента инсталира љуштуру и алоцира први блок тек при првом слању (за `u64` љуштура 512 бајта, блок 2072 / 1024 бајта); консумери скенирају према `used` битмапи, један продуцент у високобројаној лане прогледа само једну. Када има много канала а мало слајућих нити, преферирајте `Ring` или `SegFifo`.
 

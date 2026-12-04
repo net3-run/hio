@@ -7,7 +7,7 @@ Klárfærsluhringur getur ekki beint knúið venjulegar skrár, þess vegna eru 
 ## Kjarnaeiginleikar
 
 - Diskapól sem hleypur í lag: `FsPool` skapar vinnuþráð einungis við fyrstu skráraðgerð, hreint netahringur notar enga diskaþráða né hringuminni; `start_with_hook` getur beðið um framkvæmdarflokk eða kjarnabinding við upphaf vinnuþráðar.
-- Tæmingarkrosslína: `FsPool` framkvæmir bæði `hio_posix::aux::AuxDrain` og `hio_trait::AuxDrain`, klárfærsluhringur getur tæmt lokið hluti áður en hjúpur með hvorum sem er samningi.
+- Tæmiskrammi: `FsPool` framkvæmir `hio_trait::AuxDrain` (endurútfært af `hio_posix::aux`), reiðubundna hringurinn tæmir lokunarefni áður en hann svefnar.
 - Einn geymslulínuslóð: kjarni og vinnuþráður skiptast á verkefnum með tvo 128 B samstillta einn-framleiðanda/einn-neytanda hringi, `FsOp`, `SubJob` og `DoneJob` eru öll takmörkuð í eina geymslulínu.
 - Hættaöryggileg talsmál: `BlockFile` deilar lýsara með `Rc<OwnedFd>`, aðgerðir í gangi festa lýsara jafnvel ef skráin er fjarlægð, og sá síðasti eigandi lokað í raun.
 - Geymsla hjá sínum kjarna: sundurliðin geymsla er endurheimt og frelsuð af [hio_slab](https://docs.rs/hio_slab) gæslu við upplýstu eða höfnun; fyrirgefinn álag stoppar við slóðina og er alltaf eytt á þeim kjarna sem skapaði hana.
@@ -19,7 +19,7 @@ Klárfærsluhringur getur ekki beint knúið venjulegar skrár, þess vegna eru 
 
 | Eiginleikalögn | Virkjar með | Nýjar getur                                                       |
 | ---------- | -------- | -------------------------------------------------------------- |
-| Sjálfgefinn tómur eiginleiki | Engin | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost` |
+| Sjálfvirkur tómur eiginleiki | Engin | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost`, `run_fd_blocking`, `detached_worker_cnt` |
 
 Ó-Unix markmið eigur engin eining, crate byggist samt eðlilega, auðveldar slíkkvarmu skrun yfir allt vinnusvæði.
 
@@ -28,7 +28,7 @@ Klárfærsluhringur getur ekki beint knúið venjulegar skrár, þess vegna eru 
 - `src/lib.rs`: skipulag eininga og platformshliðar.
 - `src/pool.rs`: diskapól sem hleypur í lag, tveir SPSC hringir, innsending, höfnun, endurnotkun og vinnuþráður.
 - `src/file.rs`: `BlockFile` talsmál með lýsara deildum milli höfnaða.
-- `src/op.rs`: `FsBlockHost`, algild `FsDriver`/`FsExtDriver` aðgerðageymsla, ásamt `fs_driver_impl!` / `fs_ext_driver_impl!` mótum fyrir bakenda-framsendingu.
+- `src/op/`: algegn `FsDriver`/`FsExtDriver` aðgerðir í `file.rs` / `dir.rs` fyrir `FsBlockHost`, auk `impl_fsblock_file!`, `fs_driver_impl!` og `fs_ext_driver_impl!` í `macros.rs`.
 
 ## Notkun og mótum
 
@@ -65,4 +65,4 @@ fn main() -> IoResult<()> {
 
 ### Drafraðgerðir
 
-`FsBlockHost` algildir bakenda-hring og diskapól; algild fall `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` o.s.frv. í `hio_fsblock::op` senda beiðnir til pólins og skila fullri `FsDriver`/`FsExtDriver` geymslu.
+`FsBlockHost` útfærir bakvikshring og diskapóls; algegn fall í `hio_fsblock::op` eins og `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` senda beiðnir í pól og skila fullkomnum `FsDriver`/`FsExtDriver` framkvæmdum. `run_fd_blocking` leyfir klúsu að fara í vinnumöndur meðan hún heldur `Rc<OwnedFd>`, `file_target` staðfestir fyrst eiginleika merkjans áður en hún tekur lýsaran.

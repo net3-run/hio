@@ -215,7 +215,7 @@ Saeta `Resolver<D, C = SystemClock>` tênê guhertin. `Resolver::new` saeta sîs
 
 ## APIya veavakirinê
 
-`DnsCfg` lîsteya serverên navdêr, nexşeya xwedo, wexta qedîna yekane û hejmara dorên dubarekirinê diparêze. Wexta qedîn a bingehîn 250 mîlîsaniye, du dor dubarekirin. `with_host_map` her nirxê ku veguherîne `AddrList` qebûl dike, encamê `HashMap<String, Vec<IpAddr>>` û `parse_host_file` rasterast têne barkirin.
+`DnsCfg` lîsteya serverên navgiran, tabloya hostan, timeouta yekserîn û hejmara giringên dubarekirinê diparêze. Timeouta bingehîn 2 çirkeyî ye, dubarekirin du caran tê kirin. `with_host_map` her nirxê ku dikare bibe `AddrList` qebûl dike; encama `HashMap<String, Vec<IpAddr>>` û ya `parse_host_file` her du rasterast tên danîn.
 
 `parse_resolv_conf` û `parse_host_file` fonksiyonên şîrovekirina nivîsa paqij in û ser pergala pelan naçin. `load_system_cfg` pelên platformê dixwîne û veavakirinê dagire; dema ku pel tunebin, servera loopback û tabloya host a vala têne parastin。
 
@@ -227,7 +227,7 @@ Saeta `Resolver<D, C = SystemClock>` tênê guhertin. `Resolver::new` saeta sîs
 
 `interleave_addr_li` bi awayekî IPv6, IPv4 yek bi yek lîsteya navnîşanên hedef çêdike。
 
-`race_resolve` du malbatên adresan bi paralel çareser dike. Dema `A` berê tê, `AAAA` 50 mîlîsaniye wexta dûrandinê distîne; dema `AAAA` berê tê, `A` berdewam dike, lîsteya veguhestina IPv4 parastî ye.
+`race_resolve` du malbata adresan paralel analîz dike. Gava `A` pêş dikeve, `AAAA` 50 milîsaniye wextê bigihîştinê distîne; gava `AAAA` pêş dikeve, `A` ji ber xwe didome û lîsteya vegerandina IPv4 tê parastin. Piştî vekirina taybetmendiya `tcp`, `race_resolve_auto` jî tê pêşkêşkirin, ku dema UDP qut bibû bi xweber vegerîne pirsên TCP.
 
 `race_connect` hewilên girêdanê bi navbera dayî yek bi yek dest pê dike û piştî vegere encama yekem a serketî, peywirên mayî betal dike。
 

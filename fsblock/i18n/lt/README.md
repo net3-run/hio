@@ -7,7 +7,7 @@ Paruoštumo ciklas negali tiesiogiai valdyti paprastų failų, todėl visi poten
 ## Pagrindinės savybės
 
 - Languojančiai paleidžiamas diskų baseinas: `FsPool` vienintelę darbuotojo giją sukuria tik atlikus pirmąjį failo veiksmą, grynas tinklo ciklas neužima diskų gijos ir žiedo atminties; `start_with_hook` gijos paleidimo metu gali nurodyti vykdomąją klasę arba prisijungti prie branduolio.
-- Ištustinimo kabliukai: `FsPool` vienu metu įgyvendina `hio_posix::aux::AuxDrain` ir `hio_trait::AuxDrain`, paruoštumo ciklas bet kuria sutartimi gali ištuštinti baigtus elementus prieš miegą.
+- Ištušinimo kabliukas: `FsPool` implementuoja `hio_trait::AuxDrain` (re-eksportuojamas per `hio_posix::aux`), paregimo ciklas prieš miegą ištuština baigtus elementus.
 - Vieno kešos eilutės žiedo langai: branduolys ir darbuotojo gija perduoda užduotis per du 128 B sukeistuvine išlyga vienagamininko / vienavartotojo žiedus; `FsOp`, `SubJob` ir `DoneJob` apriboti viena kešos eilute.
 - Atšaukimo saugūs rankenėlės: `BlockFile` bendrina deskriptorių per `Rc<OwnedFd>`, rankenėlėi atmetus, eile esantys veiksmai vis tiek laiko deskriptorių, tik paskutinis savininkas jį iš tikrųjų uždaro.
 - Buferiai lieka priskirtame branduolyje: išskaidyti buferiai [hio_slab](https://docs.rs/hio_slab) atkūrimo sargybos atstato ir atleidžia baigus ar atšaukus; palikta apkrova lieka šalia lango ir visada naikinama tame branduolyje, kuriame ji buvo sukurta.
@@ -19,7 +19,7 @@ Paruoštumo ciklas negali tiesiogiai valdyti paprastų failų, todėl visi poten
 
 | Savybės pavadinimas | Atidaromi kartu | Naujos galimybės |
 | ---------- | -------- | -------------------------------------------------------------- |
-| Numatytoji tuščia savybė | Nėra | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost` |
+| Numatytoji tuščia savybė | Nėra       | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost`, `run_fd_blocking`, `detached_worker_cnt` |
 
 Ne-Unix tikslams nei vienas modulis nekompiliuojamas, prekė vis tiek gali būti normaliai sukurta, palengvinant viso darbo ploto skirsnio patikrą.
 
@@ -28,7 +28,7 @@ Ne-Unix tikslams nei vienas modulis nekompiliuojamas, prekė vis tiek gali būti
 - `src/lib.rs`: modulių organizavimas ir platformos vartai.
 - `src/pool.rs`: languojančiai paleidžiamas diskų baseinas, du SPSC žiedai, pateikimas, atšaukimas, atstatymas ir darbuotojo gija.
 - `src/file.rs`: `BlockFile` rankenėlė, per atšaukimą bendrinanti deskriptorių.
-- `src/op.rs`: `FsBlockHost`, bendriniai `FsDriver`/`FsExtDriver` veiksmų įgyvendinimai bei galinių programų perdavimui skirti `fs_driver_impl!` / `fs_ext_driver_impl!` makro.
+- `src/op/`: `FsBlockHost`, `file.rs` / `dir.rs` bendrieji `FsDriver`/`FsExtDriver` veiksmai, ir taip pat `macros.rs` `impl_fsblock_file!`, `fs_driver_impl!` bei `fs_ext_driver_impl!`.
 
 ## Naudojimas ir sąsajos
 
@@ -65,4 +65,4 @@ fn main() -> IoResult<()> {
 
 ### Variklio veiksmai
 
-`FsBlockHost` abstraktizuoja galinės programos ciklą ir diskų baseiną; `hio_fsblock::op` bendrinės funkcijos `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` ir kt. pateikia užklausas į baseiną ir grąžina pilnus `FsDriver`/`FsExtDriver` įgyvendinimus.
+`FsBlockHost` abstrahuoja galinio sluoksnio ciklą ir diskų poolą; `hio_fsblock::op` bendrieji funkcijos `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` ir kt. pateikia prašymus į poolą ir grąžina pilnus `FsDriver`/`FsExtDriver` įgyvendinimus. `run_fd_blocking` leidžia uždėklei, laikant `Rc<OwnedFd>`, pereiti į darbo giją, o `file_target` pirma patikrina rankelės savininką, tada gauna deskryptorių.

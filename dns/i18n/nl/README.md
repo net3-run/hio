@@ -215,7 +215,7 @@ De klok in `Resolver<D, C = SystemClock>` is vervangbaar. `Resolver::new` gebrui
 
 ## Config-interface
 
-`DnsCfg` bewaart de nameserverlijst, de hosttabel, de timeout per poging en het aantal herhaalrondes. Standaardtimeout is 250 milliseconden, twee herhaalrondes. `with_host_map` accepteert elke waarde die naar `AddrList` omgezet kan worden; zowel een `HashMap<String, Vec<IpAddr>>` als het resultaat van `parse_host_file` kunnen direct worden doorgegeven.
+`DnsCfg` slaat de namenweergiverlijst, de hosttabel, de timeout per aanvrage en het aantal herhaalrondes op. Standaardtimeout is 2 seconden, met twee herhaalrondes. `with_host_map` accepteert elke waarde die naar `AddrList` kan worden geconverteerd; zowel `HashMap<String, Vec<IpAddr>>` als het resultaat van `parse_host_file` kunnen rechtstreeks worden doorgegeven.
 
 `parse_resolv_conf` en `parse_host_file` zijn puur tekstparsfuncties zonder bestandssysteem-toegang. `load_system_cfg` leest platformbestanden en vult de configuratie; bij ontbrekende bestanden blijft de loopback-server en de lege hosttabel behouden.
 
@@ -227,7 +227,7 @@ De klok in `Resolver<D, C = SystemClock>` is vervangbaar. `Resolver::new` gebrui
 
 `interleave_addr_li` genereert in wisselende IPv6- en IPv4-volgorde de doeladreslijst.
 
-`race_resolve` lost beide adresgezinnen parallel op. Als `A` eerst aankomt, krijgt `AAAA` 50 milliseconden opvangtijd; als `AAAA` eerst aankomt, blijft `A` lopen en wordt de IPv4-terugvallijst behouden.
+`race_resolve` lost beide adresfamilies parallel op. Als `A` het eerst binnenkomt, krijgt `AAAA` 50 milliseconden vangtijd; als `AAAA` het eerst binnenkomt, blijft `A` doorgaan en wordt de IPv4-fallbacklijst behouden. Nadat het `tcp`-feature is ingeschakeld, wordt ook `race_resolve_auto` aangeboden, die bij UDP-truncatie automatisch terugvalt op TCP-query's.
 
 `race_connect` start connectiepogingen één voor één op het opgegeven interval; na het eerste succesvolle resultaat worden de resterende taken geannuleerd.
 

@@ -93,9 +93,9 @@ async fn main() -> io::Result<()> {
 
 `ProfilePreset` ରେ `Balanced`, `Latency`, `Throughput` ଓ `LowMemory` ଅଛି। `Runtime::profile` driver ଦ୍ୱାରା ବାସ୍ତବିକ ଗ୍ରହଣ କରା ring depth, `poll_mode`, `napi`, `page_byte` ଇତ୍ୟାଦି ଫେରାଏ; kernel ଦ୍ୱାରା ଅସ୍ୱୀକୃତ request fallback ମୂଲ୍ୟ ଭାବେ ଦେଖାଏ, request-କୃତ ମୂଲ୍ୟକୁ ସତ୍ୟ ଭାବେ ଲେଖେ ନାହିଁ।
 
-### module re-export
+### ମଡ୍ୟୁଲ୍ ପୁନଃ-ଏକ୍ସପୋର୍ଟ
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` ଏବଂ `hio::tty` ଫିଚର୍ ଅନୁସାରେ ସମ୍ବନ୍ଧିତ crateର ପ୍ରକାରଗୁଡ଼ିକୁ ପ୍ରକାଶ କରେ। `hio::rt` ଦ୍ୱାରା `Runtime`, `CoreCtx`, `run_each` ଏବଂ ସ୍ଥିର ପ୍ଲାଟଫର୍ମ ଆଲିଆସ୍ଗୁଡ଼ିକ ଯୋଗାଣ ହୁଏ; ଏହାର `tuning` ଉପ-ମଡ୍ୟୁଲ୍ ସ୍କେଡ୍ୟୁଲିଂ ଗ୍ରୁପ୍, ପ୍ରିଏମ୍ପ୍ସନ୍ ଏବଂ କୋର୍ ସ୍ଥିତି ଟ୍ୟୁନିଂ ପ୍ରକାଶ କରେ; `hio::r#trait` `DriverCfg`, `PollMode` ଏବଂ `SetupTier` ଆଦି ବ୍ୟାକଏଣ୍ଡ୍ ଚୁକ୍ତି ପ୍ରଦାନ କରେ। `hio::time` `sleep`, `timeout` ଏବଂ `interval` ପ୍ରଦାନ କରେ; `hio::topo` ଟୋପୋଲୋଜି ପ୍ରୋବିଂ, ଉପଲବ୍ଧ କୋର୍ ତାଲିକା ଏବଂ କୋର୍ ବାଇଣ୍ଡିଂ ପ୍ରଦାନ କରେ।
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::idle`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` ଓ `hio::tty` ବୂଣ୍ତୁ ଅନୁଯାୟୀ ଉପଯୁକ୍ତ crate ର ଟାଇପ୍ ପ୍ରଦାନ କରେ। `hio::rt` `Runtime`, `CoreCtx`, `run_each` ଓ ସ୍ଥିର ପ୍ଲାଟଫର୍ମ ଆଲିଅସ୍ ପ୍ରଦାନ କରେ, ଏହାର `tuning` ଉପ-ମଡ୍ୟୁଲ୍ ସ୍କେଡ୍ୟୁଲିଂ ଗ୍ରୁପ୍, ପ୍ରିଏମ୍ପ୍ସନ ଓ କୋର୍ ସ୍ଥିତି ଟ୍ୟୁନିଂ ପ୍ରଦାନ କରେ; `hio::r#trait` `DriverCfg`, `PollMode` ଓ `SetupTier` ପରି ବ୍ୟାକେଣ୍ଡ କନ୍ଟ୍ରାକ୍ଟ ପ୍ରଦାନ କରେ। `hio::time` `sleep`, `timeout` ଓ `interval` ପ୍ରଦାନ କରେ; `hio::topo` ଟପୋଲୋଜି ଧ୍ୟାନ, ଉପଲବ୍ଧ କୋର୍ ତାଲିକା ଓ କୋର୍ ବାଣ୍ଡିଂ ପ୍ରଦାନ କରେ। `hio::tcp` ଅଧିକରେ `listen`, `listen_reused`, `connect` ଓ `connect_host` ପ୍ରଦାନ କରେ; `hio::idle` `idle-poll` ବୂଣ୍ତୁରେ `IdleTcpSet`, `IdleEvent`, `IdleKey`, `idle_set`, `idle_set_with` ଓ `idle_set_on` ପ୍ରଦାନ କରେ; `hio::dns` `tcp` ବୂଣ୍ତୁରେ `connect_happy` ଓ `connect_happy_with` ପୁନଃ-ଏକ୍ସପୋର୍ଟ କରେ; `hio::tls` `TlsSplit`, `TlsReadHalf`, `TlsWriteHalf` ଓ `ktls_compiled` ପୁନଃ-ଏକ୍ସପୋର୍ଟ କରେ।
 
 ## feature gating
 
@@ -110,20 +110,21 @@ async fn main() -> io::Result<()> {
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
 | `net`      | ବ୍ୟାକେଣ୍ଡ `net`                      | `hio::net` ସକେଟ୍ ମୂଳସ୍ଥାନ                                |
 | `tcp`      | `net`                           | `hio::tcp` TCP ପ୍ରବାହ ଓ ଲିଷ୍ଟନ୍                              |
+| `idle-poll`| `tcp`, `hio_idle`               | `hio::idle` ଉଚ୍ଚ ଘନତ୍ୱ ଇଡିଲ୍ TCP ବ୍ୟାଚ୍ ଲିସେନ୍ (ଶୂନ ନର୍ମାଲ୍ ହୋଟ୍-ପାଥ୍ ଓଭରହେଡ୍) |
 | `udp`      | `net`                           | `hio::udp` ଡାଟାଗ୍ରାମ ଓ ବ୍ୟାଚ୍ ପଠା/ଅଭିଜ୍ଞା                          |
 | `uds`      | `net`                           | `hio::uds` Unix ଡୋମେନ୍ ସକେଟ୍                             |
 | `dns`      | `net`, `udp`, `sync`            | `hio::dns` ରିଜୋଲ୍ଭର                                    |
 | `fs`       | ବ୍ୟାକେଣ୍ଡ `fs`                       | `hio::fs` ଅସିଙ୍କ୍ରୋନସ୍ ଫାଇଲ୍                                   |
-| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS ପ୍ରବାହ                                    |
+| `tls`      | `hio_tls/ktls`, `hio_linux/ktls`, `hio_req?/tls` | `hio::tls` TLS ସ୍ଟ୍ରିମ୍                                    |
 | `req`      | `tcp`, `dns`, `tls`, `fs`       | `hio::req` HTTP କ୍ଲାଏଣ୍ଟ୍                               |
 | `req-json` | `req`                           | JSON request body                                          |
-| `signal`   | `hio_signal`                    | `hio::signal` ସିଗ୍ନାଲ୍ ପ୍ରବାହ                                 |
+| `signal`   | `hio_signal`, ବ୍ୟାକେଣ୍ଡ `signal`     | `hio::signal` ସିଗ୍ନାଲ୍ ସ୍ଟ୍ରିମ୍                                 |
 | `shm`      | `chan`                          | `hio::shm` ସେୟାରଡ୍ ମେମୋରି                                  |
 | `watch`    | ବ୍ୟାକେଣ୍ଡ `watch`                    | `hio::watch` ଡିରେକ୍ଟୋରୀ ଓ ମାଉଣ୍ଟ ନିରୀକ୍ଷଣ                          |
 | `proc`     | ବ୍ୟାକେଣ୍ଡ `proc`                     | `hio::proc` ସବ-ପ୍ରୋସେସ୍                                   |
 | `tty`      | ବ୍ୟାକେଣ୍ଡ `tty`                      | `hio::tty` ଟର୍ମିନାଲ୍ ତଥ୍ୟ                                  |
 | `ext`      | `fs`, `net` extension                | extended file ଓ socket option                                 |
-| `pass`     | `uds`                           | Unix domain descriptor passing                                    |
+| `pass`     | `uds`                           | Unix ଡୋମେନ୍ ଡେସ୍କ୍ରିପ୍ଟର ପରିବହନ                                    |
 | `bare`     | `hio_bare`                      | ବେଅର-ମେଟାଲ୍ ବ୍ୟାକେଣ୍ଡ                                             |
 | `full`     | ସବୁ                            | ସମ୍ପୂର୍ଣ୍ଣ assembly                                             |
 

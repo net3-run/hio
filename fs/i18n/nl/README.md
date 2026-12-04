@@ -14,6 +14,8 @@ De openopties zijn gekoppeld aan een driver en leveren direct `File` op. `File` 
 
 Elke padparameter heeft een eigen onafhankelijke levenscyclus. Een lokaal pad met korte levensduur kan rechtstreeks aan elke operatie worden doorgegeven zonder de huurperiode van de driver te verlengen.
 
+Standaard is `std` ingeschakeld en biedt handige interfaces voor `Path`/`OsString` en onderlinge conversie met `std::io::Error`; nadat `std` is uitgeschakeld, wordt er gebouwd met `no_std + alloc` en worden paden doorgegeven via `PathArg`. `ext` schakelt uitbreidingsmetadata, intervallelocks, scatter-gather I/O en linkoperaties in; `watch` schakelt `FileWatch` in. Beide vereisen `std`.
+
 ## Prestatiemeting
 
 ${ ./bench.md }
@@ -33,8 +35,10 @@ ${ ./bench.md }
 - `src/opt.rs`: de `OpenOpt`-kettingbuilder, omvat lezen/schrijven, aanmaken, exclusief aanmaken, afknippen, toevoegen, direct schrijven, cachevrij en permissiebits.
 - `src/file.rs`: openen van `File`, positionele overdrachten, vullezen en leegschrijven, synchronisatie, afknippen, reserveren, adviseren, metadata en sluiten.
 - `src/op.rs`: vrije functies voor volledig-bestand-lezen/-schrijven en mapbeheer, die een driver en een pad ontvangen.
+- `src/sched.rs`: `IoSched`, `IoPermit`, `IoPermitFut` en `DEFAULT_MAX_INFLIGHT_COST`; beperken het aantal bytes in verkeer per I/O-categorie.
 - `src/buf_io/`: `DirectBufWriter`, `FlushMode`, `FileBufReader` en `FileBufWriter`, met een gedeelde herstel-na-onderbreking- en opslaglus.
-- `src/watch.rs`: `FileWatch`, beperkt de directoryvervolging tot een enkele bestandsnaam.
+- `src/ext.rs`: uitbreidingsoperaties onder het `ext`-feature, waaronder tijdstempels, inodes, intervallelocks en harde links, symbolische links.
+- `src/watch.rs`: `FileWatch` onder het `watch`-feature, beperkt directorybewaking tot een enkel bestandsnaam.
 - `src/send_file.rs`: `send_file` en `send_file_fallback`.
 - `examples/fs_direct.rs`: volledige demonstratie: ongebufferd schrijven van oneven fragmenten, waarna een gepoolde reader de gegevens terugleest en valideert.
 
@@ -152,11 +156,26 @@ let file = OpenOpt::new(driver)
 
 ### Positionele overdrachten en opslagbeheer
 
-`File::read_at` en `write_at` initiëren elk één overdracht en retourneren het daadwerkelijke byteaantal plus de buffer. `read_exact_at` en `write_all_at` lopen intern in een lus: elke iteratie geeft alleen het nog niet verwerkte segment door aan een view van dezelfde buffer, zonder tussentijds bytes te kopiëren.
+`File::read_at` en `write_at` initiëren elk één transfer en retourneren het werkelijke aantal bytes en de buffer. `read_exact_at` en `write_all_at` lussen intern en geven per iteratie alleen een nog niet verwerkte segment door aan een view op dezelfde buffer, zonder tijdens de volledige uitvoering bytes te kopiëren. `readv_at` en `writev_at` vereisen dat de driver `FsExtDriver` implementeert, accepteren scatter-gather buffers en worden aangeroepen via `&self`; `read_to_end(off, prealloc_max)` leest vanaf de opgegeven offset tot aan het einde van het bestand.
 
 `sync_data`, `sync_barrier` en `sync_all` corresponderen met drie niveaus van persistie; `set_len` knipt af of breidt uit, `allocate` reserveert ruimte zonder het bestand te verlengen, `advise` geeft het toegangsprofiel door, `stat` leest metagegevens, `close` verbruikt de handle en wacht op vrijgave; destructie geeft synchroon terug via `file_drop`, en geen van beide paden lekt descriptoren.
 
 `File::open` opent in alleen-lezenmodus, `File::create` opent voor schrijven en knipt af, `File::from_raw` neemt een door de backend al geopende handle over.
+
+### I/O-scheduling
+
+`IoSched` beperkt het aantal bytes in verkeer op basis van `IoClass` en `IoOpKind`; verzoeken die het budget overschrijden worden eerst opgeschort en pas na voltooiing van reeds afgeronde I/O, waarmee het quota wordt teruggeschreven, weer toegelaten.
+
+- `new(max_inflight_cost)` en `with_default` instantiëren de scheduler; `DEFAULT_MAX_INFLIGHT_COST` bedraagt 4 MiB.
+- `acquire` retourneert een `IoPermitFut`; zodra een `IoPermit` is verkregen, kan de operatie worden gestart.
+- `read_at`, `write_at`, `readv_at` en `writev_at` voeren de bijbehorende positietransfers uit binnen de vergunning; `read_at` en `readv_at` accepteren `&File<D>`, `writev_at` accepteert eveneens `&File<D>` en vereist `FsExtDriver`, `write_at` accepteert `&mut File<D>`.
+- `set_share`, `share` en `set_class_cfg` passen de aandelen en kostenparameters per I/O-categorie aan.
+
+### Uitbreidingsoperaties
+
+Nadat `ext` is ingeschakeld, biedt `hio_fs::ext` `birthtime_ns`, `ino`, `try_lock_range`, `unlock_range`, `read_link`, `symlink`, `hard_link`, `set_time` en `unsafe fn from_raw` aan. Intervallelocks en linkoperaties vereisen `FsExtDriver`.
+
+Nadat `watch` is ingeschakeld, accepteert `FileWatch::open` een driver, een pad en een `WatchFilter`; `next` schrijft directorygebeurtenissen in de door de aanroeper verstrekte `Vec<DirEvent>`, en `close` lost de bewaking op.
 
 ### Schrijven per sector
 

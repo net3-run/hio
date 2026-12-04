@@ -14,6 +14,8 @@ Mae `send_file` dim ond yn dechrau trosglwyddiad y kernel pan fo ffeil a socket 
 
 Mae gan bob paramedd llwybr ei gylch oes annibynnol. Gellir pasio llwybrau leol o gylch oes byr uniongyrchol i unrhyw weithred, heb ei angen hirhau boriad y gychwr.
 
+Mae `std` wedi'i anianu yn ddiofyn, gan darparu rhyngwynebau hwylus `Path`/`OsString` a throsi â `std::io::Error`; pan gaiff ei anabletu, adeirir gyda `no_std + alloc` ac mae llwybrau yn cael eu pasio drwy `PathArg`. Mae `ext` yn anian metadeg eang, cloi cyfnodau, I/O gwasgaredig-gasglu a gweithrediadau dolen, ac mae `watch` yn anian `FileWatch`; mae'r ddau yn gofyn am `std`.
+
 ## Gwerthuso Perfformiad
 
 ${ ./bench.md }
@@ -33,8 +35,10 @@ ${ ./bench.md }
 - `src/opt.rs`: adeiladwr cadwyn `OpenOpt`, yn cwmpasu darllen/ysgrifennu, cradio, cradio gwythiol, torri, ychwanegu, ysgrifennu uniongyrchol, di-bwfr a bitiau hawdd.
 - `src/file.rs`: agor, trosglwyddiad ffinol, darllen llyfn a ysgrifennu wag, cydweddu, torri, cadwadau, awgrymiadau, metadata a chau ar gyfer `File`.
 - `src/op.rs`: ffwythiannau rhydd ar gyfer darllen/ysgrifennu holl ffeil a rheoli cyfeiriadau, yn derbyn gychwr a llwybr.
+- `src/sched.rs`: `IoSched`, `IoPermit`, `IoPermitFut` a `DEFAULT_MAX_INFLIGHT_COST`, yn rheoli nifer y bytiau mewn ffrwd yn ôl dosbarth I/O.
 - `src/buf_io/`: `DirectBufWriter`, `FlushMode`, `FileBufReader` a `FileBufWriter`, cylchoad cyfrannol ail-cesio tagad a stêio.
-- `src/watch.rs`: `FileWatch`, yn crynhoi gwylio ffolder i un enw ffeil.
+- `src/ext.rs`: gweithrediadau eang o dan nodwedd `ext`, gan gynnwys tystysgrifau amser, inode, cloi cyfnodau a dolenni caled, a dolenni symbolig.
+- `src/watch.rs`: `FileWatch` o dan nodwedd `watch`, yn cyfyngu gwarchod cyfeiriadur i un enw ffeil yn unig.
 - `src/send_file.rs`: `send_file` a `send_file_fallback`.
 - `examples/fs_direct.rs`: dangos ardderfynol o ysgrifennu bloci rhyfedd di-bwfr ac ail ddarllen a chyfaddawyd trwy ddarllennydd pwlyddus.
 
@@ -152,11 +156,26 @@ Mae `raw_opt` yn tynnu `hio_trait::OpenOpt` gwaelodol, mae `driver` yn tynnu'r g
 
 ### Trosglwyddiad ffinol a gweinyggiaeth storio
 
-Mae `File::read_at` a `write_at` bob un yn dechrau un trosglwyddiad, yn dychwelyd nifer y bythiau real a'r bwfr. Mae `read_exact_at` a `write_all_at` yn cylchdroi mewnol, gan darparu dim ond y segment heb ei brosesu i arddangosiad yr un bwfr, heb gopio bythiau ar hyd y llwybr.
+Mae `File::read_at` a `write_at` pob un yn cychwyn un gludiant pennaethol, ac yn dychwelyd nifer y bytiau go iawn a'r buffer. Mae `read_exact_at` a `write_all_at` yn cylchdroi mewnol; bob tro, maent yn pasio'r segment heb ei phrosesu eto i golygfa o'r un buffer, heb gopïo bytiau drwy'r broses gyfan. Mae `readv_at` a `writev_at` yn gofyn i'r gyrrwr ddfreinu `FsExtDriver`, yn derbyn buffer gwasgaredig-gasglu ac yn cael eu galw gyda `&self`; mae `read_to_end(off, prealloc_max)` yn darllen o'r gollyniant penodedig i ddiwedd y ffeil.
 
 Mae `sync_data`, `sync_barrier`, `sync_all` yn cyfateb i dair lefel parhad; mae `set_len` yn taro neu yn ymestyn, mae `allocate` yn cadw gofod heb ymestyn y ffeil, mae `advise` yn rhoi awgrymiad am batern mynediad, mae `stat` yn darllen metadada, mae `close` yn defalu'r henwl ac yn aros i'w ryddhau; mae'r dinistrydd yn ei drosi'n olof yn gydsynol drwy `file_drop`, dim un llwybr yn gollwng disgrifwyr.
 
 Mae `File::open` yn agor mewn modd darllen dim ond, mae `File::create` yn ysgrifennu ac yn torri, ac mae `File::from_raw` yn dderbyn llawes a agorodd y cysylltyr eisoes.
+
+### Sgilio I/O
+
+Mae `IoSched` yn cyfyngu nifer y bytiau mewn ffrwd yn ôl `IoClass` a `IoOpKind`; mae ceisiadau sy'n mynd y tu hwnt i'r bargen yn cael eu hymatal yn y dechrau, a gellir eu hachrynu pan fydd I/O wedi'ch cwblhau yn dychwelyd y bargen.
+
+- Mae `new(max_inflight_cost)` a `with_default` yn creu'r sgiliwr, a `DEFAULT_MAX_INFLIGHT_COST` yw 4 MiB.
+- Mae `acquire` yn dychwelyd `IoPermitFut`; unwaith y caiff `IoPermit` ei dderbyn, gellir cychwyn gweithred.
+- Mae `read_at`, `write_at`, `readv_at`, `writev_at` yn gweithredu'r gludiant pennaethol cyfatebol o fewn yr ganiatâd; mae `read_at` a `readv_at` yn derbyn `&File<D>`, mae `writev_at` yn derbyn `&File<D>` hefyd ac yn gofyn am `FsExtDriver`, mae `write_at` yn derbyn `&mut File<D>`.
+- Mae `set_share`, `share`, `set_class_cfg` yn addasu cyfrannau a pharamedrau cost pob dosbarth I/O.
+
+### Gweithrediadau Eang
+
+Ar ôl agor `ext`, mae `hio_fs::ext` yn darparu `birthtime_ns`, `ino`, `try_lock_range`, `unlock_range`, `read_link`, `symlink`, `hard_link`, `set_time` a `unsafe fn from_raw`. Mae cloi cyfnodau a gweithrediadau dolen yn gofyn am `FsExtDriver`.
+
+Ar ôl agor `watch`, mae `FileWatch::open` yn derbyn cyrrwr, llwybr a `WatchFilter`; mae `next` yn ysgrifennu digwyddiadau cyfeiriadur i `Vec<DirEvent>` a ddarperir gan y galwyr, a `close` yn rhyddhau'r gwyliwr.
 
 ### Ysgrifennu sectorau
 

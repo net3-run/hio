@@ -16,13 +16,13 @@ ${ ./bench.md }
 - loop เข้าบริบทครั้งเดียว: ตัวดำเนินการเข้า context เพียงครั้งเดียวต่อรอบ; wake ticket การเลื่อนเวลา และการขับเคลื่อนภารกิจ reuse สถานะการเข้าครั้งเดียวกัน; รอบไม่มี timer ล่วง lazy sample นาฬิกาทุก 64 รอบเพื่อ reclaim; loop ว่างหรือ loop ท้องถิ่นล้วนไม่เรียกนาฬิกาทุกroundอีก
 - สปิน adaptive ที่ปลุกจากไกลขับเคลื่อน: เฉพาะเมื่อบิลเล็ตไหลกลับข้ามคอร์จริง หรือ future รากสังเกต remote wake เท่านั้น spin budget จึง reset เป็น `SHORT_SPIN_CNT`; spin แต่ละครั้งที่ไม่พบงานจะลดครึ่งหนึ่ง; loop I/O คอร์เดียวล้วนจึง zero spin ก่อน kernel wait แต่ burst จากผู้ผลิตฝั่งไกลยังจับ wake ครั้งถัดมาได้ทัน
 - ภารกิจไร้ reference: ภารกิจที่ spawn ผ่าน core context บันทึกเฉพาะ context number inbox pointer และ generation เท่านั้น spawn และ release แต่ละครั้งประหยัด reference count หนึ่งครั้ง; บิลเล็ตข้ามคอร์ส่งตรงเข้า inbox นั้น ไม่ต้องสแกน global registry; inbox reuse ตาม generation บิลเล็ตหมดอายุส่งคืน sender ทำให้ late waker ไม่เขียนเข้า context ใหม่
-- คิวพร้อมใช้แบบ zero-allocation: ring ขนาด 2 KB ค้างอยู่บน L1 cache ตลอด พร้อมสล็อตปลุกล่าสุดหนึ่งตัวและ链表 overflow แบบ intrusive ที่รีใช้ฟิลด์จากหัวงาน เมื่อจุดสูงสุดผ่านพ้น คิวจะกลับสู่ขนาดใช้พื้นที่ที่คงที่
+- คิวพร้อมใช้งานแบบ zero-allocation: วงแหวนคงที่ขนาด 2 KB อยู่ในแคชระดับ 1 อย่างถาวร พร้อมช่อง slot ที่เพิ่งตื่นขึ้นหนึ่งช่อง และลิสต์ล้นแบบ intrusive ที่รีใช้ฟิลด์หัวงาน เมื่อภาวะน้ำท่วมลดลง คิวจะกลับไปใช้พื้นที่คงที่ตามเดิม
 - ตัวจับเวลาแบบเวลา constant: time wheel bitmap 4 ระดับ 64 สล็อต ใช้พื้นที่ 4 KB รวม; deadline ถัดไปคำนวณครั้งเดียวด้วย bitmap rotation และ trailing zero count; สล็อตว่างข้ามทั้งหมด; `with_tick_ns` เปลี่ยน tick ได้เป็น 250 µs หรือ 500 µs; โครงสร้าง 4 ระดับ 64 สล็อตและพื้นที่ 4 KB ไม่เปลี่ยน แต่ช่วงที่เต็มล้อแทนได้จะสั้นลงตาม tick; deadline ต่ำกว่าหนึ่ง tick ใช้ fast path นาโนวินาทีแม่นยำ ยังไม่ถึงกำหนดลิสต์โยงไม่ขยับ เมื่อ cascade ข้ามระดับ ลิสต์หมดอายุทั้งเส้นถูก redistribute แบบ bulk FIFO คงไว้ภายในสล็อตเดียวกัน; bulk cancel คำนวณใหม่ครั้งเดียวหลังดึง min ปัจจุบันออก ไม่ re-scan รายตัว
 - จัดตารางแบบ weighted group: กลุ่มจัดตารางเสริมเลือกด้วย virtual run time ที่ scale ต่ำสุด; แปลงส่วนแบ่งใช้ fixed-point reciprocal ที่ pre-compute; คำนวณราคาด้วย multiply-add ครั้งเดียวและ right shift ครั้งเดียว ไม่ต้อง divide แบบ integer; เก็บค่านาฬิกา monotonic ทุก 8 ภารกิจ sample ครั้งเดียว บันทึกรายภารกิจด้วย batch mean; คง share feedback ไว้พร้อมลด clock call; คอร์ที่ไม่เคยใช้กลุ่มเสริมข้าม idle reset ทั้งหมด
 - reclaim หน่วยความจำว่าง: hook reclaim 1 Hz เดินตาม loop; slot table buffer pool หรือ driver ใช้คืน physical memory ว่างได้โดยไร้ dedicated timer task; hook เก็บใน dense slot table แบบมี generation; deregister และ check alive เป็น O(1); beat snapshot reuse buffer เดียวกัน stable runtime ไม่ allocate; idle size class ของ task slot table ก็ต่อ hook 1 Hz นี้ด้วย และนับเวลา reclaim ถัดไปเข้า spin ceiling เฉพาะเมื่อมี cached block จริง
 - blocking pool แบบ lazy start: สร้าง worker thread ตัวแรกเมื่อมี blocking task ตัวแรก; thread ว่างเกิน timeout แล้ว self exit; คอร์ที่ไม่ใช้ blocking capability ไม่เหลือ thread; ผลส่งกลับผ่าน lock-free single-value channel; ผู้รอ poll ไม่ lock; cancel และ pool close แปลงเป็น error ชัดเจน
 - การปิดแบบมีลำดับ: executor ปิดการปลุกรากก่อน จากนั้นยกเลิกงานที่ active ล้างวงล้อเวลา join เทรดคนงาน และสุดท้ายจึงปล่อย driver การปลุกที่มาสายจะพบเพียงสัญญาณที่ปิดแล้วเท่านั้น
-- `no_std` + `alloc` สอง軌: `std` feature เป็น default ให้ system clock blocking thread pool และ std error conversion; ปิด default feature แล้ว scheduler kernel time wheel และ ticket inbox compile เต็ม; local state เปลี่ยนไปใช้ unified slot interface; bare-metal ใช้ `register_bare_tls_hook` ลงทะเบียน callback "core number + per-core slot pointer"; ไม่ลงทะเบียน fallback ที่ core 0 built-in static slot
+- `no_std` + `alloc` สองแนวทาง: ฟีเจอร์ `std` เริ่มต้นจะ provide นาฬิกาแบบระบบ, thread pool แบบ blocking และการแปลง error จาก standard library; เมื่อปิดฟีเจอร์เริ่มต้นแล้ว เคอร์เนลตัวปรับตาราง, time wheel และ inbox ตั๋วจะคอมไพล์ครบถ้วน โดยสถานะท้องถิ่นเปลี่ยนให้ใช้ interface slot แบบรวมเพียงหนึ่งเดียว แพลตฟอร์ม bare-metal สามารถใช้ `register_bare_tls_hook` ลงทะเบียน callback "หมายเลขคอร์ปัจจุบัน + พอยเนอเรอร์ slot ต่อคอร์" เมื่อไม่ได้ลงทะเบียนจะ fallback ไปยัง static slot ในตัวที่คอร์ 0
 
 ## โครงสร้างไฟล์
 
@@ -107,7 +107,7 @@ fn main() -> io::Result<()> {
   let cleaned = Rc::new(Cell::new(false));
 
   let summary = exec.block_on(async {
-    // ภารกิจที่ spawn yield 3 ครั้งก่อน产出ค่า
+    // งานแบบ derived จะ yield สามครั้งก่อนส่งค่าออก
     let joined = exec.spawn(async {
       for _ in 0..3 {
         yield_now().await;

@@ -43,7 +43,7 @@
 
 ## ការប្រើប្រាស់ និងឯកសារ
 
-ការបំបែកភារកិច្ច និងការវិវត្តន៍រចនាសម្ព័ន្ធ សូមមើល [issue](https://atomgit.com/net3/hio/tree/main/issue)។ ឈ្មោះប្រអប់នៃប្រអប់门面 គឺជា `hio` ហើយឈ្មោះ library គឺជា `hio`។
+ការបែងចែកការងារ និងការវិវត្តន៍សាជីវកម្ម សូមមើល [issue](https://atomgit.com/net3/hio/tree/main/issue)។ ឈ្មោះខ្នាតរបស់ខ្នាតមុខស្នាមគឺ `hio` ហើយឈ្មោះបណ្ណាគារគឺ `hio`។
 
 Facade ដោយព្រឹត្តបើកតែ `macro` ។ ឧទាហរណ៍ single-core ខាងក្រោមត្រូវបើក `req` feature (ដោយស្របទៅ `tcp`  `dns`  `tls`  `fs`) ឧទាហរណ៍ multi-core ត្រូវបើក `tcp` ។
 

@@ -7,7 +7,7 @@ hio 就緒型後端共享的阻塞檔案引擎，由 Linux `epoll` 與 macOS `kq
 ## 核心特點
 
 - 延遲啟動磁碟池：`FsPool` 在首次檔案操作時才建立唯一工作線程，純網路循環不佔用磁碟線程與環記憶體；`start_with_hook` 可在工作線程啟動時請求執行類或綁定核心。
-- 排空掛鉤：`FsPool` 同時實作 `hio_posix::aux::AuxDrain` 與 `hio_trait::AuxDrain`，就緒循環用任一契約都能在入睡前排空完成項目。
+- 排空鉤子：`FsPool` 實作 `hio_trait::AuxDrain`（由 `hio_posix::aux` 重導出），就緒迴圈在入睡前排空完成項。
 - 單快取列環槽：核心與工作線程透過兩條 128 B 對齊的單生產者/單消費者環交接任務，`FsOp`、`SubJob` 與 `DoneJob` 都限制在單一快取列內。
 - 取消安全句柄：`BlockFile` 以 `Rc<OwnedFd>` 共用描述子，未來被丟棄時在途操作仍固定描述子，最後一個擁有者才真正關閉。
 - 緩衝留在所屬核心：拆解的緩衝由 [hio_slab](https://docs.rs/hio_slab) 還原守衛在完成或取消時重建並釋放；被放棄的負載停靠在槽位旁，並始終在建立它時的核心析構。
@@ -19,7 +19,7 @@ hio 就緒型後端共享的阻塞檔案引擎，由 Linux `epoll` 與 macOS `kq
 
 | 特性名     | 連帶啟用 | 新增能力                                                       |
 | ---------- | -------- | -------------------------------------------------------------- |
-| 預設空特性 | 無       | `FsPool`、`FsOp`、`FsFuture`、`FsOutcome`、`BlockFile`、`FsBlockHost` |
+| 預設空特性 | 無       | `FsPool`、`FsOp`、`FsFuture`、`FsOutcome`、`BlockFile`、`FsBlockHost`、`run_fd_blocking`、`detached_worker_cnt` |
 
 非 Unix 目標不編譯任何模組，crate 仍可正常建置，便於全工作區切片檢查。
 
@@ -28,7 +28,7 @@ hio 就緒型後端共享的阻塞檔案引擎，由 Linux `epoll` 與 macOS `kq
 - `src/lib.rs`：模組組織與平台門控。
 - `src/pool.rs`：延遲啟動磁碟池、兩條 SPSC 環、提交、取消、回收與工作線程。
 - `src/file.rs`：跨取消共用描述子的 `BlockFile` 句柄。
-- `src/op.rs`：`FsBlockHost`、泛型 `FsDriver`/`FsExtDriver` 操作實作，以及後端轉發用的 `fs_driver_impl!` / `fs_ext_driver_impl!` 巨集。
+- `src/op/`：`FsBlockHost`、`file.rs` / `dir.rs` 的泛型 `FsDriver`/`FsExtDriver` 操作，以及 `macros.rs` 中的 `impl_fsblock_file!`、`fs_driver_impl!` 與 `fs_ext_driver_impl!`。
 
 ## 使用與介面
 
@@ -65,4 +65,4 @@ fn main() -> IoResult<()> {
 
 ### 驅動操作
 
-`FsBlockHost` 抽象出後端循環與磁碟池；`hio_fsblock::op` 的 `file_open`、`file_read_at`、`file_write_at`、`file_sync`、`file_stat`、`fs_read_dir` 等泛型函數把請求提交到池，並交回完整的 `FsDriver`/`FsExtDriver` 實作。
+`FsBlockHost` 抽象出後端迴圈與磁碟池；`hio_fsblock::op` 的 `file_open`、`file_read_at`、`file_write_at`、`file_sync`、`file_stat`、`fs_read_dir` 等泛型函數把請求提交到池，並交回完整的 `FsDriver`/`FsExtDriver` 實作。`run_fd_blocking` 讓一次閉包在持有 `Rc<OwnedFd>` 的情況下進入工作執行緒，`file_target` 先校驗句柄歸屬再取描述子。

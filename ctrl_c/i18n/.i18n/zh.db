@@ -6638,3 +6638,723 @@ pFvODBfwZuay7Og9g5Y1rw Лөкше `hio::signal::ShutdownFlag`-ті тікеле�
 HoZ2ja9Y9f-7Zp_xB9WhiQ `CtrlC` – `ShutdownFlag`-тің жұқа қаптамасы, `watch` кезінде қазіргі орын орындаушы драйверін табуға жауапты.
 HcUMLD7QEP97c3rLdnrPOQ Сигнальды арынғы, дедупликация және ядралар арасында ояту `hio::signal` арқылы қамтамасыз етіледі; бұл crate ешқандай глобалды күй тіркемейді.
 rTkcb04ALJ2TYeymG88v_A Unix және Windows қолдау; басқа мақсаттарда құрастыру кезінде қате береді.
+@README.md/bn/fiafTax3a1_9kc5VAvrxBw
+mWMTYAKDEBCF4DucI1-gIw # hio_ctrl_c
+CvVUWWjvkD8pIYpmqD8xwA টার্মিনাল ইন্টারফেস, গেম লুপ বা রেন্ডারিং প্রোগ্রাম সাধারণত ফ্রেমের মাঝে `.await` করতে পারে না; প্রসেস `Ctrl+C` পেলে আউটপুটের মাঝপথে সরাসরি মরন হয়, টার্মিনাল স্টেট পুনরুদ্ধারের সময়ই পায় না।
+_OUw59-fBbq64be6v5XUnw `hio_ctrl_c` [hio](https://crates.io/crates/hio) রানটাইমে এককালীন সিগন্যাল লিসনার ইনস্টল করে, `Ctrl+C`(এবং Unix-এর `SIGTERM`) একাধিক কোরে সাবশেয়ারযোগ্য লক-মুক্ত ল্যাটসে রেকর্ড করে; বিজনেস কোড প্রতিটি ফ্রেম শেষে সক্রিয়ভাবে পোলিং করলেই চলবে।
+4TLHzr5UVHez32azvJdWdA সিগন্যাল ইন্টারসেপ্ট শুধু টার্মিনেশনের সময় পিছিয়ে দেয়, এক্সিট রিকোয়েস্ট গিলে ফেলে না: সিগন্যাল শনাক্ত হওয়ার পর কলার পক্ষ সিদ্ধান্ত নেয়—টার্মিনাল পুনরুদ্ধার, অগ্রগতি সেভ, নাকি সরাসরি এক্সিট।
+BToVobQvOJ2eIicmbQg8UA # ব্যবহার
+G7Dvjwwmg-NuuSsFRiMFdg ডেমো কোড দেখুন [`watch.rs`](https://atomgit.com/net3/hio/blob/main/ctrl_c/examples/watch.rs)-এ।
+LrOZjrYEUo3zT2prkmi6qw রান করার কমান্ড: `cargo run -p hio_ctrl_c --example watch`
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+ulrGr2MMcZj77A7u4URpKg //! ! Ctrl+C অপেক্ষা করে ফলাফল রিপোর্ট করা
+LEd1n6mi-2VMW3n9tp1JFA //! cargo run -p hio_ctrl_c --example watch
+PZcM73mQLfRG4DSGjzl2hg use std::time::Duration;
+_cdG7YrwJENNeN30B2NGnQ use hio::time::sleep;
+Wh2l2sPkQAXs-acnYrw5QA use hio_ctrl_c::CtrlC;
+W4WbrbP74Zls32eBcKpA9Q #[hio::main]
+xliLs_CFrpympM1tmU9-Ew async fn main() {
+_KFZogatqqw09Qvl8L-IXQ let sig = CtrlC::new();
+m47EXYqE0PUVO1Y3XIPlCg assert!(sig.watch(), "requires a running hio runtime");
+Rqo3ISGNVI0u6ewLSpNZxA println!("Press Ctrl+C to exit");
+ObYQiOsfA5fNyJ88YPZsxw while !sig.hit() {
+W36eRTitd3w4x0AddtTcJg sleep(Duration::from_millis(100)).await;
+CgMfnJzliFhetCkAxKq7Vw println!("Interrupted");
+j9puHgaNvpb1sY_XsgqlVw ```
+dBoYpzMZZcsscQR6saJ_aw `watch()` hio রানটাইমের মধ্যে চালিত হতে হবে; `false` রিটার্ন মানে বর্তমানে কোনো রানটাইম নেই, তখন অপারেটিং সিস্টেমের ডিফল্ট আচরণ অপরিবর্তিত থাকে।
+Cmi3CMZ-uUY9XqvMrqUGVQ # ফ্রেম লুপে পোলিং
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+Wh2l2sPkQAXs-acnYrw5QA use hio_ctrl_c::CtrlC;
+W4WbrbP74Zls32eBcKpA9Q #[hio::main]
+xliLs_CFrpympM1tmU9-Ew async fn main() {
+_KFZogatqqw09Qvl8L-IXQ let sig = CtrlC::new();
+PVlrq5mTEUWIKVWQPHXMOw assert!(sig.watch());
+BJx_PDIHhT35WYV1u_-KnQ loop {
+GDd86Yo_U7ussJDLA5rjFA // একটি ফ্রেম আঁকা, তারপর ব্রেকিং পৌঁছানো হয়েছে কিনা পরীক্ষা করা
+RmKqvC1k8SLNznOQx9UVjQ if sig.hit() {
+RD4wEnhGzN0pEaRLziPG7w break;
+j9puHgaNvpb1sY_XsgqlVw ```
+elQqUmoHFJpPXM4fb2R2NA `hit()` শুধু একবার অকিউয়ার রিড করে, কোনো অ্যালাকেশন নেই, লক নেই; হট পাসে প্রতি ফ্রেম কল করা যায়।
+v2w2VwLY-QmEQrDHxi2JIg # মাল্টি-কোর নোটিফিকেশন
+6aMhFAlBoRgm8WR_IHTA4A `flag()` লোয়ার-লেভেল `hio::signal::ShutdownFlag` রিটার্ন করে; ক্লোনিংয়ের খরচ একটি রেফারেন্স কাউন্ট, যা অন্য এক্সিকিউশন কোর বা ব্লকিং থ্রেডের পোলিং-এর জন্য হস্তান্তর করা যায়।
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+Wh2l2sPkQAXs-acnYrw5QA use hio_ctrl_c::CtrlC;
+W4WbrbP74Zls32eBcKpA9Q #[hio::main]
+xliLs_CFrpympM1tmU9-Ew async fn main() {
+_KFZogatqqw09Qvl8L-IXQ let sig = CtrlC::new();
+PVlrq5mTEUWIKVWQPHXMOw assert!(sig.watch());
+o0K6uPD_G6tWVr1wKeS0Xg let flag = sig.flag();
+PUSO6BLamsiX8QzQNKZ6lQ // এক্সিট শনাক্ত করতে চাওয়া অন্যান্য কোরকে flag হস্তান্তর করা
+dsmXVrWSTGTBU2nwt5njjw while !flag.hit() {
+j9puHgaNvpb1sY_XsgqlVw ```
+kUkDa8QHewV7d2ANQlBaGw # এক্সিটের আগে একবার ক্লিনআপ চালাতে
+HvEzifb0PxMptpmlZzXvVw `watch_with` প্রথমবার সিগন্যাল পেলে ক্লোজার কল করে; টার্মিনাল পুনরুদ্ধার, ডিস্ক ফ্ল্যাশ বা স্ট্যাটিস্টিক্স প্রিন্টের জন্য উপযুক্ত; পুনরাবৃত্ত সিগন্যাল আবার ট্রিগার করবে না।
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+axC7vF6QZKDUd8PlTmarkg use hio_ctrl_c::watch_with;
+W4WbrbP74Zls32eBcKpA9Q #[hio::main]
+xliLs_CFrpympM1tmU9-Ew async fn main() {
+ujVSF2LjiMXW9ixpdt_yLA assert!(watch_with(|| {
+L2tpDIN8H6lOuKwpuQehFg // টার্মিনাল পুনরুদ্ধার, অগ্রগতি সেভ
+IrjnqwlceXbE8UhgqYbf1g // মূল লুপ
+j9puHgaNvpb1sY_XsgqlVw ```
+E4BVpoqYB5SESNadOzSsYw Unix `SIGTERM` একসাথে মনিটর করতে `watch_shutdown` বা `watch_shutdown_with` ব্যবহার করুন।
+chuYXfB1PfdE_QTkVw4REw # ইন্টারফেস
+ZsmJmfJfhW1xCTF4D8i_Uw # CtrlC
+8yZ2z8saSRXGh46iGeuCiA ক্লোনযোগ্য ল্যাটস ও লিসনার এন্ট্রি পয়েন্ট।
+HYp2mgn_DnS8bcWEtKQqmA `CtrlC::new()`: একটা ইডিএল ল্যাটস তৈরি করে, কোনো সিগন্যাল হ্যান্ডলার ইনস্টল করে না।
+Cg6t2nLF3UcMD5z6A1PYEQ `watch()`: বর্তমান hio রানটাইমে `Ctrl+C` লিসনার ইনস্টল করে, সফলভাবে ইনস্টল হয়েছে কিনা রিটার্ন করে।
+gfakvhBW6IlauvV2undILQ `watch_shutdown()`: উপরোক্তের সাথে Unix `SIGTERM`-ও মনিটর করে; Windows-এ শুধু `Ctrl+C` মনিটর করে।
+mQO7ORgq8erAdGu2FlaEDw `hit()`: ল্যাটস কোনো সিগন্যাল বা ম্যানুয়াল রিকোয়েস্ট দিয়ে সেট হয়েছে কিনা।
+lxSa5K98BhSsubueDm0NFw `set()`: ম্যানুয়ালি সেট করা; টেস্টিং, কাস্টম কীবাইন্ডিং বা অন্য এক্সিট সোর্স ফরওয়ার্ড করার জন্য ব্যবহৃত হয়।
+q10Ev7LLuMZTd8E0S0U-oQ `flag()`: লোয়ার-লেভেল `ShutdownFlag` ক্লোন করে, অন্যান্য কোরের পোলিং-এর জন্য।
+EYSilR0W-ZH7XIn6yVVoPg প্রতিবার `watch` / `watch_shutdown` কলে একটি স্বাধীন লিসেনিং টাস্ক ইনস্টল হয়; টাস্কটি বর্তমান রানটাইমের অধীন এবং রানটাইমের লাইফস্প্যান জুড়ে টিকে থাকে।
+Bh4XFntt4_nO1j-Uu67cCA # watch_with এবং watch_shutdown_with
+zpcfGuX02XR9kyp-L8vEDQ `pub fn watch_with<F>(on_signal: F) -> bool where F: FnOnce() + 'static`
+W5SW8fFQleF9sQrkO6j_Mg `pub fn watch_shutdown_with<F>(on_signal: F) -> bool where F: FnOnce() + 'static`
+6Hb-BjT26LZwsUmHrohu_w বর্তমান রানটাইমে লিসেনিং ইনস্টল করে এবং প্রথমবার সিগন্যাল পেলে `on_signal` একবার চালায়। ক্লোজারটি সিগন্যাল টাস্কে চলে, ব্লক করতে পারে না; অসিঙ্ক্রোনাস ক্লিনআপ দরকার হলে চ্যানেল দিয়ে বিজনেস টাস্ক উইক করা উচিত।
+L5jPvAqkAglXuvLmXVqvoQ `false` রিটার্ন মানে বর্তমানে hio রানটাইম নেই, লিসেনিং ইনস্টল হয়নি।
+BVL927lXUd0Wg-7stnteDQ # hio::signal-এর সাথে সম্পর্ক
+pFvODBfwZuay7Og9g5Y1rw ল্যাটস সরাসরি `hio::signal::ShutdownFlag` রিইউজ করে; দ্বিতীয় কোনো চ্যানেল বা লক নেই:
+HoZ2ja9Y9f-7Zp_xB9WhiQ `CtrlC` মূলত `ShutdownFlag`-এর একটি thin wrapper, যা `watch`-এ বর্তমান রানটাইম ড্রাইভার খুঁজে বের করে।
+HcUMLD7QEP97c3rLdnrPOQ সিগন্যাল ব্যাকএন্ড, ডিডাপ্লিকেশন ও মাল্টি-কোর উইকিং `hio::signal`-এর দায়িত্ব; এই crate-এ কোনো গ্লোবাল স্টেট রেজিস্টার হয় না।
+rTkcb04ALJ2TYeymG88v_A Unix ও Windows সাপোর্টেড; বাকি টার্গেটে কম্পাইল-টাইম এরর।
+@README.md/he/fiafTax3a1_9kc5VAvrxBw
+mWMTYAKDEBCF4DucI1-gIw # hio_ctrl_c
+CvVUWWjvkD8pIYpmqD8xwA ממשקי צ'ריפֿס, לולאות משחק או תוכניות רינדור בדרך כלל אינן יכולות לבצע `.await` באמצע מסגרת; כאשר התהליך מקבל `Ctrl+C`, הוא נקטל באמצע הפלט ולמצב הצ'ריפֿס אין זמן להשתקם.
+_OUw59-fBbq64be6v5XUnw `hio_ctrl_c` מותקן מאזין סיגנל חד-פעמי לרנטיימית של [hio](https://crates.io/crates/hio) ורשם `Ctrl+C` (וגם `SIGTERM` ב-Unix) ללולס ללא נעיל המשותף בין ליבות; קוד העסקה פשוט סוקר אותו יזמונית לאחר סיום כל מסגרת.
+4TLHzr5UVHez32azvJdWdA החלפת הסיגנל רק מותירה את תזמון היציאה; היא אינה בלעת את בקשת היציאה: לאחר זיהוי הסיגנל, הצורן מחליט בין שיקום הצ'ריפֿס, שמירת התקדמות או יציאה מיידית.
+BToVobQvOJ2eIicmbQg8UA # שימוש
+G7Dvjwwmg-NuuSsFRiMFdg לדוגמה ראו [`watch.rs`](https://atomgit.com/net3/hio/blob/main/ctrl_c/examples/watch.rs).
+LrOZjrYEUo3zT2prkmi6qw פקודת הרצאה: `cargo run -p hio_ctrl_c --example watch`
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+ulrGr2MMcZj77A7u4URpKg //! ! המתנה ל-Ctrl+C והדפסת התוצאה
+LEd1n6mi-2VMW3n9tp1JFA //! cargo run -p hio_ctrl_c --example watch
+PZcM73mQLfRG4DSGjzl2hg use std::time::Duration;
+_cdG7YrwJENNeN30B2NGnQ use hio::time::sleep;
+Wh2l2sPkQAXs-acnYrw5QA use hio_ctrl_c::CtrlC;
+W4WbrbP74Zls32eBcKpA9Q #[hio::main]
+xliLs_CFrpympM1tmU9-Ew async fn main() {
+_KFZogatqqw09Qvl8L-IXQ let sig = CtrlC::new();
+m47EXYqE0PUVO1Y3XIPlCg assert!(sig.watch(), "requires a running hio runtime");
+Rqo3ISGNVI0u6ewLSpNZxA println!("Press Ctrl+C to exit");
+ObYQiOsfA5fNyJ88YPZsxw while !sig.hit() {
+W36eRTitd3w4x0AddtTcJg sleep(Duration::from_millis(100)).await;
+CgMfnJzliFhetCkAxKq7Vw println!("Interrupted");
+j9puHgaNvpb1sY_XsgqlVw ```
+dBoYpzMZZcsscQR6saJ_aw `watch()` חייב לרוץ בתוך רנטיימית hio; אם מוחזר `false` משמעו שאין רנטיימית נוכחית וההתנהגות המבררת של מערכת ההפעלה נשמרת ללא שינוי.
+Cmi3CMZ-uUY9XqvMrqUGVQ # סקר בתוך לולאת מסגרות
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+Wh2l2sPkQAXs-acnYrw5QA use hio_ctrl_c::CtrlC;
+W4WbrbP74Zls32eBcKpA9Q #[hio::main]
+xliLs_CFrpympM1tmU9-Ew async fn main() {
+_KFZogatqqw09Qvl8L-IXQ let sig = CtrlC::new();
+PVlrq5mTEUWIKVWQPHXMOw assert!(sig.watch());
+BJx_PDIHhT35WYV1u_-KnQ loop {
+GDd86Yo_U7ussJDLA5rjFA // ציור מסגרת ואז בדיקה האם נקלט הפרעה
+RmKqvC1k8SLNznOQx9UVjQ if sig.hit() {
+RD4wEnhGzN0pEaRLziPG7w break;
+j9puHgaNvpb1sY_XsgqlVw ```
+elQqUmoHFJpPXM4fb2R2NA `hit()` מבצע קריאת acquire חד-פעמית בלבד — ללא ייזום מחדש וללא נעילה — והוא בטוח להזמנה בכל מסגרת במסלול החם.
+v2w2VwLY-QmEQrDHxi2JIg # הודעה בין-ליבתית
+6aMhFAlBoRgm8WR_IHTA4A `flag()` מחזיר את `hio::signal::ShutdownFlag` הבסיסי; עלות קלאון היא הגברת ספירת הפניות אחת, והוא ניתן למסור ליבות הרצות אחרות או תהליים חוסמים לסקר.
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+Wh2l2sPkQAXs-acnYrw5QA use hio_ctrl_c::CtrlC;
+W4WbrbP74Zls32eBcKpA9Q #[hio::main]
+xliLs_CFrpympM1tmU9-Ew async fn main() {
+_KFZogatqqw09Qvl8L-IXQ let sig = CtrlC::new();
+PVlrq5mTEUWIKVWQPHXMOw assert!(sig.watch());
+o0K6uPD_G6tWVr1wKeS0Xg let flag = sig.flag();
+PUSO6BLamsiX8QzQNKZ6lQ // # העברת ה-flag לליבות אחרות שצריכות להיות מודעות ליציאה
+dsmXVrWSTGTBU2nwt5njjw while !flag.hit() {
+j9puHgaNvpb1sY_XsgqlVw ```
+kUkDa8QHewV7d2ANQlBaGw # ניקוי חד-פעמי לפני יציאה
+HvEzifb0PxMptpmlZzXvVw `watch_with` קורא את הקלזור בעת קליטת הסיגנל הראשונה; מתאים לשקמת הצ'ריפֿס, שפיכת דיסק או הדפסת סטטיסטיקה; סיגנלים חוזרים אינם מפעילים שוב。
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+axC7vF6QZKDUd8PlTmarkg use hio_ctrl_c::watch_with;
+W4WbrbP74Zls32eBcKpA9Q #[hio::main]
+xliLs_CFrpympM1tmU9-Ew async fn main() {
+ujVSF2LjiMXW9ixpdt_yLA assert!(watch_with(|| {
+L2tpDIN8H6lOuKwpuQehFg // # שיקום הצ'ריפֿס ושמירת התקדמות
+IrjnqwlceXbE8UhgqYbf1g // # לולאה הראשית
+j9puHgaNvpb1sY_XsgqlVw ```
+E4BVpoqYB5SESNadOzSsYw כאשר יש צורך לזכך גם `SIGTERM` של Unix, יש להשתמש ב-`watch_shutdown` או `watch_shutdown_with`.
+chuYXfB1PfdE_QTkVw4REw # ממשק
+ZsmJmfJfhW1xCTF4D8i_Uw # CtrlC
+8yZ2z8saSRXGh46iGeuCiA לולס מותאם-לקלאון ונקודת כניסה למאיין.
+HYp2mgn_DnS8bcWEtKQqmA `CtrlC::new()`: יוצר לולס שוֶׁלש (idle) ללא התקנת מטפל סיגנלים.
+Cg6t2nLF3UcMD5z6A1PYEQ `watch()`: מתקין מאיין `Ctrl+C` ברנטיימית hio הנוכחית; מחזיר האם ההתקנה הצליחה.
+gfakvhBW6IlauvV2undILQ `watch_shutdown()`: מוסיף מעקב אחרי `SIGTERM` של Unix; ב-Windows מותקן מעקב אחרי `Ctrl+C` בלבד.
+mQO7ORgq8erAdGu2FlaEDw `hit()`: האם הלולס הוֹגה כבר על-ידי סיגנל או בקשה ידנית.
+lxSa5K98BhSsubueDm0NFw `set()`: הגהה ידנית, שימושית לבדיקות, מקשים מותאמים אישית או העברה ממקורות יציאה אחרים.
+q10Ev7LLuMZTd8E0S0U-oQ `flag()`: קלאון של `ShutdownFlag` הבסיסי, מיועד לסקירה על-ידי ליבות אחרות.
+EYSilR0W-ZH7XIn6yVVoPg כל קריאה ל-`watch` / `watch_shutdown` מתקינה משימת מאין עצמאית, השייכת לרנטיימית הנוכחית, ששורדת לאורך חיי הרנטיימית.
+Bh4XFntt4_nO1j-Uu67cCA # watch_with ו-watch_shutdown_with
+zpcfGuX02XR9kyp-L8vEDQ `pub fn watch_with<F>(on_signal: F) -> bool where F: FnOnce() + 'static`
+W5SW8fFQleF9sQrkO6j_Mg `pub fn watch_shutdown_with<F>(on_signal: F) -> bool where F: FnOnce() + 'static`
+6Hb-BjT26LZwsUmHrohu_w מתקין מאזין ברנטיימית הנוכחית ומבצע את `on_signal` פעם אחת בעת קליטת הסיגנל הראשון. הקלזור רץ במשימת הסיגנל ואסור לו לחסום; לניקוי אסינכרוני יש לעורר את משימות העסקה דרך ערוץ。
+L5jPvAqkAglXuvLmXVqvoQ מחזר `false` כאשר אין רנטיימית hio נוכחית; המאין לא הותקן.
+BVL927lXUd0Wg-7stnteDQ # היחס ל-hio::signal
+pFvODBfwZuay7Og9g5Y1rw הלולס שוחזר ישירות את `hio::signal::ShutdownFlag`; אין ערוץ או נעיל שני:
+HoZ2ja9Y9f-7Zp_xB9WhiQ `CtrlC` אינו אלא מעטפת דקה סביב `ShutdownFlag`, המטפלת באיתור דרייבר הרנטיימית הנוכחית בזמן `watch`.
+HcUMLD7QEP97c3rLdnrPOQ באר-הסיגנלים, הסרה של כפילויות והעוררות בין-ליבתית מסופקים עי `hio::signal`; קרט זה לא רשם שום מצב גלובלי.
+rTkcb04ALJ2TYeymG88v_A נתמכים Unix ו-Windows; מטרות אחרות מביאות לשגיאת הקומפּילציה.
+@README.md/pa/fiafTax3a1_9kc5VAvrxBw
+mWMTYAKDEBCF4DucI1-gIw # hio_ctrl_c
+CvVUWWjvkD8pIYpmqD8xwA ਟਰਮੀਨਲ ਇੰਟਰਫੇਸ, ਗੇਮ ਲੂਪ ਜਾਂ ਰੈਂਡਰਿੰਗ ਪ੍ਰੋਗਰਮ ਆਮ ਤੌਰ 'ਤੇ ਫ੍ਰੇਮ ਦੇ ਵਿਚਕਾਰ `.await` ਨਹੀਂ ਕਰ ਸਕਦੇ; ਜਦੋਂ ਪ੍ਰੋਸੈਸ ਨੂੰ `Ctrl+C` ਪਹੁੰਚਦਾ ਹੈ ਤਾਂ ਇਹ ਆਉਟਪੁੱਟ ਦੇ ਮੱਧ ਵਿੱਚ ਸਿੱਧਾ ਮਾਰ ਦਿੱਤਾ ਜਾਂਦਾ ਹੈ, ਟਰਮੀਨਲ ਸਟੇਟ ਬਹਾਲ ਹੋਣ ਤੋਂ ਪਹਿਲਾਂ।
+_OUw59-fBbq64be6v5XUnw `hio_ctrl_c` [hio](https://crates.io/crates/hio) ਰੰਨਟਾਈਮ ਲਈ ਇੱਕ ਇੱਕ-ਦਮ ਸਿਗਨਲ ਮਾਨੀਟਰ ਲਗਾਉਂਦਾ ਹੈ, `Ctrl+C` (ਅਤੇ Unix ਦਾ `SIGTERM`) ਨੂੰ ਕਰੋਸ-ਕੋਰ ਸ਼ੇਅਰ ਕੀਤਾ ਜਾ ਸਕਦਾ ਲਾਕ-ਮੁਕਤ ਲੈਂਚ ਵਿੱਚ ਰਿਕਾਰਡ ਕਰਦਾ ਹੈ; ਬਿਜ਼ਨਸ ਕੋਡ ਹਰ ਫ੍ਰੇਮ ਦੇ ਬਾਅਦ ਸੁਤੰਤਰ ਪੌਲਿੰਗ ਕਰ ਸਕਦਾ ਹੈ।
+4TLHzr5UVHez32azvJdWdA ਸਿਗਨਲ ਭੰਗ ਕਰਨਾ ਸਿਰਫ਼ ਅੰਤ ਦੇ ਸਮੇਂ ਨੂੰ ਢਾਲਦਾ ਹੈ, ਐਗਜ਼ਿਟ ਅਨੁਰੋਧ ਨੂੰ ਨਹੀਂ ਉਡਾਉਂਦਾ: ਸਿਗਨਲ ਮਿਲਣ ਤੋਂ ਬਾਅਦ ਕਾਲਰ ਟਰਮੀਨਲ ਬਹਾਲ ਕਰਨਾ, ਪ੍ਰਗਤੀ ਸੇਵ ਕਰਨਾ ਜਾਂ ਸਿੱਧਾ ਐਗਜ਼ਿਟ ਕਰਨਾ ਫ਼ੈਸਲਾ ਕਰਦਾ ਹੈ।
+BToVobQvOJ2eIicmbQg8UA # ਵਰਤੋਂ
+G7Dvjwwmg-NuuSsFRiMFdg ਡੈਮੋ ਕੋਡ [`watch.rs`](https://atomgit.com/net3/hio/blob/main/ctrl_c/examples/watch.rs) ਵਿੱਚ ਦੱਖੋ।
+LrOZjrYEUo3zT2prkmi6qw ਚਲਾਉਣ ਦਾ ਕਮਾਂਡ: `cargo run -p hio_ctrl_c --example watch`
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+ulrGr2MMcZj77A7u4URpKg //! Ctrl+C ਦਾ ਇੰਤਜ਼ਾਰ ਕਰੋ ਅਤੇ ਨਤੀਜਾ ਰਿਪੋਰਟ ਕਰੋ
+LEd1n6mi-2VMW3n9tp1JFA //! cargo run -p hio_ctrl_c --example watch
+PZcM73mQLfRG4DSGjzl2hg use std::time::Duration;
+_cdG7YrwJENNeN30B2NGnQ use hio::time::sleep;
+Wh2l2sPkQAXs-acnYrw5QA use hio_ctrl_c::CtrlC;
+W4WbrbP74Zls32eBcKpA9Q #[hio::main]
+xliLs_CFrpympM1tmU9-Ew async fn main() {
+_KFZogatqqw09Qvl8L-IXQ let sig = CtrlC::new();
+m47EXYqE0PUVO1Y3XIPlCg assert!(sig.watch(), "requires a running hio runtime");
+Rqo3ISGNVI0u6ewLSpNZxA println!("Press Ctrl+C to exit");
+ObYQiOsfA5fNyJ88YPZsxw while !sig.hit() {
+W36eRTitd3w4x0AddtTcJg sleep(Duration::from_millis(100)).await;
+CgMfnJzliFhetCkAxKq7Vw println!("Interrupted");
+j9puHgaNvpb1sY_XsgqlVw ```
+dBoYpzMZZcsscQR6saJ_aw `watch()` ਨੂੰ hio ਰੰਨਟਾਈਮ ਦੇ ਅੰਦਰ ਚਲਾਉਣਾ ਲਾਜ਼ਮੀ ਹੈ; ਜੋ `false` ਮੁੜਦਾ ਹੈ ਉਸਦਾ ਮਤਲਬ ਹੈ ਕਿ ਹੁਣ ਕੋਈ ਰੰਨਟਾਈਮ ਨਹੀਂ ਹੈ, ਅਤੇ ਇਸ ਸਮੇਂ ਓਪਰੇਟਿੰਗ ਸਿਸਟਮ ਦੀ ਡਿਫਾਲਟ ਵਿਵਹਾਰ ਨਾ-ਵਿਆਰਥਿਤ ਰਹਿੰਦੀ ਹੈ।
+Cmi3CMZ-uUY9XqvMrqUGVQ # ਫ੍ਰੇਮ ਲੂਪ ਵਿੱਚ ਪੌਲਿੰਗ
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+Wh2l2sPkQAXs-acnYrw5QA use hio_ctrl_c::CtrlC;
+W4WbrbP74Zls32eBcKpA9Q #[hio::main]
+xliLs_CFrpympM1tmU9-Ew async fn main() {
+_KFZogatqqw09Qvl8L-IXQ let sig = CtrlC::new();
+PVlrq5mTEUWIKVWQPHXMOw assert!(sig.watch());
+BJx_PDIHhT35WYV1u_-KnQ loop {
+GDd86Yo_U7ussJDLA5rjFA // ਇੱਕ ਫ੍ਰੇਮ ਚਿੱਤਰ ਕਰੋ, ਫਿਰ ਜਾਂਚ ਕਰੋ ਕਿ ਈਂਟਰ੍ਰਿਪਟ ਮਿਲਿਆ ਜਾਂ ਨਹੀਂ
+RmKqvC1k8SLNznOQx9UVjQ if sig.hit() {
+RD4wEnhGzN0pEaRLziPG7w break;
+j9puHgaNvpb1sY_XsgqlVw ```
+elQqUmoHFJpPXM4fb2R2NA `hit()` ਸਿਰਫ਼ ਇੱਕ ਵਾਰ acquire ਪਾਠ ਕਰਦਾ ਹੈ, ਕੋਈ ਅਲਾਕੇਸ਼ਨ ਜਾਂ ਲਾਕ ਨਹੀਂ ਕਰਦਾ, ਹੋਟ ਪਾਥ ਵਿੱਚ ਹਰ ਫ੍ਰੇਮ ਲਈ ਕਾਲ ਕੀਤਾ ਜਾ ਸਕਦਾ ਹੈ।
+v2w2VwLY-QmEQrDHxi2JIg # ਕਰੋਸ-ਕੋਰ ਨੋਟੀਫਿਕੇਸ਼ਨ
+6aMhFAlBoRgm8WR_IHTA4A `flag()` ਅੰਡਰਲੇਅਰ `hio::signal::ShutdownFlag` ਮੁੜਦਾ ਹੈ, ਕਲੋਨ ਖਰਚਾ ਇੱਕ ਰਿਫ਼ਰੈਂਸ ਕਾਊਂਟ ਹੀ ਹੈ; ਇਹ ਹੋਰ ਐਗਜ਼ੀਕਿਊਸ਼ਨ ਕੋਰ ਜਾਂ ਬਲਾਕਿੰਗ ਥ੍ਰੇਡ ਨੂੰ ਪੌਲਿੰਗ ਲਈ ਦਿੱਤਾ ਜਾ ਸਕਦਾ ਹੈ।
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+Wh2l2sPkQAXs-acnYrw5QA use hio_ctrl_c::CtrlC;
+W4WbrbP74Zls32eBcKpA9Q #[hio::main]
+xliLs_CFrpympM1tmU9-Ew async fn main() {
+_KFZogatqqw09Qvl8L-IXQ let sig = CtrlC::new();
+PVlrq5mTEUWIKVWQPHXMOw assert!(sig.watch());
+o0K6uPD_G6tWVr1wKeS0Xg let flag = sig.flag();
+PUSO6BLamsiX8QzQNKZ6lQ // flag ਨੂੰ ਉਹਨਾਂ ਹੋਰ ਕੋਰਾਂ ਨੂੰ ਦਿਓ ਜਿਹਨਾਂ ਨੂੰ ਐਗਜ਼ਿਟ ਦੇਖਣਾ ਚਾਹੀਦਾ ਹੈ
+dsmXVrWSTGTBU2nwt5njjw while !flag.hit() {
+j9puHgaNvpb1sY_XsgqlVw ```
+kUkDa8QHewV7d2ANQlBaGw # ਐਗਜ਼ਿਟ ਤੋਂ ਪਹਿਲਾਂ ਇੱਕ ਵਾਰ ਕਲੀਨਅੱਪ ਚਲਾਓ
+HvEzifb0PxMptpmlZzXvVw `watch_with` ਪਹਿਲੀ ਵਾਰ ਸਿਗਨਲ ਮਿਲਣ 'ਤੇ ਕਲੋਜ਼ਰ ਕਾਲ ਕਰਦਾ ਹੈ, ਟਰਮੀਨਲ ਬਹਾਲ ਕਰਨ, ਡਿਸਕ ਫਲੈਸ਼ ਕਰਨ ਜਾਂ ਸਟੈਟਿਸਟਿਕਸ ਪ੍ਰਿੰਟ ਕਰਨ ਲਈ ਢੁਕਵਾਂ ਹੈ; ਦੁਹਰਾਏ ਸਿਗਨਲ ਦੁਬਾਰਾ ਟ੍ਰਿਗਰ ਨਹੀਂ ਕਰਦੇ।
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+axC7vF6QZKDUd8PlTmarkg use hio_ctrl_c::watch_with;
+W4WbrbP74Zls32eBcKpA9Q #[hio::main]
+xliLs_CFrpympM1tmU9-Ew async fn main() {
+ujVSF2LjiMXW9ixpdt_yLA assert!(watch_with(|| {
+L2tpDIN8H6lOuKwpuQehFg // ਟਰਮੀਨਲ ਬਹਾਲ ਕਰੋ, ਪ੍ਰਗਤੀ ਸੇਵ ਕਰੋ
+IrjnqwlceXbE8UhgqYbf1g // ਮੁੱਖ ਲੂਪ
+j9puHgaNvpb1sY_XsgqlVw ```
+E4BVpoqYB5SESNadOzSsYw Unix `SIGTERM` ਨੂੰ ਵੀ ਇਕੱਠੇ ਮਾਨੀਟਰ ਕਰਨਾ ਹੋਵੇ ਤਾਂ `watch_shutdown` ਜਾਂ `watch_shutdown_with` ਵਰਤੋ।
+chuYXfB1PfdE_QTkVw4REw # ਇੰਟਰਫੇਸ
+ZsmJmfJfhW1xCTF4D8i_Uw # CtrlC
+8yZ2z8saSRXGh46iGeuCiA ਕਲੋਨ-ਯੋਗ ਲੈਂਚ ਅਤੇ ਮਾਨੀਟਰਿੰਗ ਦਾ ਪ੍ਰਵੇਸ਼ ਬਿੰਦੂ।
+HYp2mgn_DnS8bcWEtKQqmA `CtrlC::new()`: ਇੱਕ ਖਾਲੀ ਲੈਂਚ ਬਣਾਉਂਦਾ ਹੈ, ਕੋਈ ਸਿਗਨਲ ਹੈਂਡਲਰ ਨਹੀਂ ਲਗਾਉਂਦਾ।
+Cg6t2nLF3UcMD5z6A1PYEQ `watch()`: ਮੌਜੂਦਾ hio ਰੰਨਟਾਈਮ ਵਿੱਚ `Ctrl+C` ਮਾਨੀਟਰ ਲਗਾਉਂਦਾ ਹੈ, ਮੁੜਦਾ ਹੈ ਕਿ ਲੱਗਾ ਜਾਂ ਨਹੀਂ।
+gfakvhBW6IlauvV2undILQ `watch_shutdown()`: ਵਾਧੂ Unix `SIGTERM` ਵੀ ਮਾਨੀਟਰ ਕਰਦਾ ਹੈ, Windows ਉੱਤੇ ਸਿਰਫ਼ `Ctrl+C` ਮਾਨੀਟਰ ਕਰਦਾ ਹੈ।
+mQO7ORgq8erAdGu2FlaEDw `hit()`: ਲੈਂਚ ਹੁਣੇ ਕੀ ਸਿਗਨਲ ਜਾਂ ਮੈਨ्युਅਲ ਅਨੁਰੋਧ ਨਾਲ ਸੈੱਟ ਹੋਇਆ ਹੈ ਜਾਂ ਨਹੀਂ।
+lxSa5K98BhSsubueDm0NFw `set()`: ਮੈਨ्यੁਅਲ ਤੌਰ 'ਤੇ ਸੈੱਟ ਕਰਦਾ ਹੈ, ਟੈਸਟਿੰਗ, ਕਸ਼ਮੀ ਕੀ ਟੱਚ ਜਾਂ ਹੋਰ ਐਗਜ਼ਿਟ ਸੋਰਸ ਤੋਂ ਫਾਰਵਰਡ ਕਰਨ ਲਈ ਵਰਤਿਆ ਜਾ ਸਕਦਾ ਹੈ।
+q10Ev7LLuMZTd8E0S0U-oQ `flag()`: ਅੰਡਰਲੇਅਰ `ShutdownFlag` ਕਲੋਨ ਕਰਦਾ ਹੈ, ਹੋਰ ਕੋਰਾਂ ਨੂੰ ਪੌਲਿੰਗ ਲਈ।
+EYSilR0W-ZH7XIn6yVVoPg ਹਰ ਕਾਲ `watch` / `watch_shutdown` ਦਾ ਇੱਕ ਅਲੱਗ ਮਾਨੀਟਰਿੰਗ ਟਾਸਕ ਲਗਾਉਂਦਾ ਹੈ, ਟਾਸਕ ਮੌਜੂਦਾ ਰੰਨਟਾਈਮ ਨਾਲ ਜੁੜਿਆ ਰਹਿੰਦਾ ਹੈ ਅਤੇ ਰੰਨਟਾਈਮ ਦੇ ਲਾਈਫ਼ਸਾਈਕਲ ਤੱਕ ਸਰਗਰਮ ਰਹਿੰਦਾ ਹੈ।
+Bh4XFntt4_nO1j-Uu67cCA # watch_with ਅਤੇ watch_shutdown_with
+zpcfGuX02XR9kyp-L8vEDQ `pub fn watch_with<F>(on_signal: F) -> bool where F: FnOnce() + 'static`
+W5SW8fFQleF9sQrkO6j_Mg `pub fn watch_shutdown_with<F>(on_signal: F) -> bool where F: FnOnce() + 'static`
+6Hb-BjT26LZwsUmHrohu_w ਮੌਜੂਦਾ ਰੰਨਟਾਈਮ ਵਿੱਚ ਮਾਨੀਟਰ ਲਗਾਉਂਦਾ ਹੈ, ਪਹਿਲੀ ਵਾਰ ਸਿਗਨਲ ਮਿਲਣ 'ਤੇ ਇੱਕ ਵਾਰ `on_signal` ਚਲਾਉਂਦਾ ਹੈ। ਕਲੋਜ਼ਰ ਸਿਗਨਲ ਟਾਸਕ ਵਿੱਚ ਚਲਦਾ ਹੈ, ਬਲਾਕ ਨਹੀਂ ਕਰ ਸਕਦਾ; ਐਸਿੰਕਰਨ ਕਲੀਨਅੱਪ ਚਾਹੀਦੀ ਹੋਵੇ ਤਾਂ ਚੈਨਲ ਰਾਹੀਂ ਬਿਜ਼ਨਸ ਟਾਸਕ ਨੂੰ ਜਗਾਓ।
+L5jPvAqkAglXuvLmXVqvoQ `false` ਮੁੜਨਾ ਮਤਲਬ ਹੈ ਕਿ ਮੌਜੂਦਾ hio ਰੰਨਟਾਈਮ ਨਹੀਂ ਹੈ, ਮਾਨੀਟਰ ਨਹੀਂ ਲੱਗਿਆ।
+BVL927lXUd0Wg-7stnteDQ # hio::signal ਨਾਲ ਸੰਬੰਧ
+pFvODBfwZuay7Og9g5Y1rw ਲੈਂਚ ਸਿੱਧਾ `hio::signal::ShutdownFlag` ਦੁਬਾਰਾ ਵਰਤਦਾ ਹੈ, ਦੂਜੀ ਚੈਨਲ ਜਾਂ ਲਾਕ ਦਾ ਸੈੱਟ ਨਹੀਂ:
+HoZ2ja9Y9f-7Zp_xB9WhiQ `CtrlC` ਸਿਰਫ਼ `ShutdownFlag` ਦਾ ਇੱਕ ਪਤਲਾ ਵਰੈਪਰ ਹੈ, ਜੋ `watch` ਵੇਲੇ ਮੌਜੂਦਾ ਰੰਨਟਾਈਮ ਡਰਾਈਵਰ ਲੱਭਦਾ ਹੈ।
+HcUMLD7QEP97c3rLdnrPOQ ਸਿਗਨਲ ਬੈਕਊਂਡ, ਡਿ-ਡੁਪਲੀਕੇਸ਼ਨ ਅਤੇ ਕਰੋਸ-ਕੋਰ ਵੇਕਅੱਪ `hio::signal` ਪ੍ਰਦਾਨ ਕਰਦਾ ਹੈ; ਇਹ crate ਕੋਈ ਗਲੋਬਲ ਸਟੇਟ ਰਜਿਸਟਰ ਨਹੀਂ ਕਰਦਾ।
+rTkcb04ALJ2TYeymG88v_A Unix ਅਤੇ Windows ਦਾ ਸਮਰਥਨ ਹੈ; ਹੋਰ ਟਾਰਗੇਟਾਂ ਉੱਤੇ ਕੰਪਾਈਲ-ਟਾਈਮ ਟ੍ਰੋਰ ਆਉਂਦਾ ਹੈ।
+@README.md/tt/fiafTax3a1_9kc5VAvrxBw
+mWMTYAKDEBCF4DucI1-gIw # hio_ctrl_c
+CvVUWWjvkD8pIYpmqD8xwA Терминал интерфейсләре, уен цикллары яки рендерлау программалары гадәттә кадр уртасында `.await` кулланырга мөмкин түгел; процесс `Ctrl+C` алганда чыктыру уртасында турыдан-туры өтерелә, терминал халәтен торгызуга вакыт җитешми.
+_OUw59-fBbq64be6v5XUnw `hio_ctrl_c` [hio](https://crates.io/crates/hio) рантаймы өчен бер тапкырлык сигнал тыңлаучы урнаштыра, `Ctrl+C` (һәм Unix'та `SIGTERM`) ядролар арасында уртак кулланыла алырлык замоксыз латкага языла, бизнес-код һәр кадр ахырында актив тикшерү итсә җитә.
+4TLHzr5UVHez32azvJdWdA Сигналны тоткарлау тәмамлану вакытын гына соңга сөйрә, чыгу сорауын йотмый: сигнал табылганнан соң чакыручы терминалны торгызу, прогрессны саклау яки турыдан-туры чыгуны билгели.
+BToVobQvOJ2eIicmbQg8UA # Куллану
+G7Dvjwwmg-NuuSsFRiMFdg Демонстрация кодын карагыз: [`watch.rs`](https://atomgit.com/net3/hio/blob/main/ctrl_c/examples/watch.rs).
+LrOZjrYEUo3zT2prkmi6qw Йөртү командасы: `cargo run -p hio_ctrl_c --example watch`
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+ulrGr2MMcZj77A7u4URpKg //! Ctrl+C көтү һәм нәтиҗәне хәбәр итү
+LEd1n6mi-2VMW3n9tp1JFA //! cargo run -p hio_ctrl_c --example watch
+PZcM73mQLfRG4DSGjzl2hg use std::time::Duration;
+_cdG7YrwJENNeN30B2NGnQ use hio::time::sleep;
+Wh2l2sPkQAXs-acnYrw5QA use hio_ctrl_c::CtrlC;
+W4WbrbP74Zls32eBcKpA9Q #[hio::main]
+xliLs_CFrpympM1tmU9-Ew async fn main() {
+_KFZogatqqw09Qvl8L-IXQ let sig = CtrlC::new();
+m47EXYqE0PUVO1Y3XIPlCg assert!(sig.watch(), "requires a running hio runtime");
+Rqo3ISGNVI0u6ewLSpNZxA println!("Press Ctrl+C to exit");
+ObYQiOsfA5fNyJ88YPZsxw while !sig.hit() {
+W36eRTitd3w4x0AddtTcJg sleep(Duration::from_millis(100)).await;
+CgMfnJzliFhetCkAxKq7Vw println!("Interrupted");
+j9puHgaNvpb1sY_XsgqlVw ```
+dBoYpzMZZcsscQR6saJ_aw `watch()` hio рантаймы эчендә эшләргә тиеш; `false` кире кайтарылуы хәзерге ranтаймның юк дигәнне аңлата, бу очракта операция системасының төп буенча хисәбе үзгәрешсез кала.
+Cmi3CMZ-uUY9XqvMrqUGVQ # Кадр циклында тикшерү
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+Wh2l2sPkQAXs-acnYrw5QA use hio_ctrl_c::CtrlC;
+W4WbrbP74Zls32eBcKpA9Q #[hio::main]
+xliLs_CFrpympM1tmU9-Ew async fn main() {
+_KFZogatqqw09Qvl8L-IXQ let sig = CtrlC::new();
+PVlrq5mTEUWIKVWQPHXMOw assert!(sig.watch());
+BJx_PDIHhT35WYV1u_-KnQ loop {
+GDd86Yo_U7ussJDLA5rjFA // Бер кадр сызу, аннары өзелү тапканмы икәнен тикшерү
+RmKqvC1k8SLNznOQx9UVjQ if sig.hit() {
+RD4wEnhGzN0pEaRLziPG7w break;
+j9puHgaNvpb1sY_XsgqlVw ```
+elQqUmoHFJpPXM4fb2R2NA `hit()` бары тик бер тапкыр acquire укучы гына, бүлмәй, замок куймый, җылы юлда һәр кадр чакырыла ала.
+v2w2VwLY-QmEQrDHxi2JIg # Ядролар арасында хәбәр итү
+6aMhFAlBoRgm8WR_IHTA4A `flag()` түбән катламы `hio::signal::ShutdownFlag` кире кайтара; клонлау бәясе – бер сынык сануы, башка башкару ядросына яки блокланучы агымга тикшерү өчен тапшырырга мөмкин.
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+Wh2l2sPkQAXs-acnYrw5QA use hio_ctrl_c::CtrlC;
+W4WbrbP74Zls32eBcKpA9Q #[hio::main]
+xliLs_CFrpympM1tmU9-Ew async fn main() {
+_KFZogatqqw09Qvl8L-IXQ let sig = CtrlC::new();
+PVlrq5mTEUWIKVWQPHXMOw assert!(sig.watch());
+o0K6uPD_G6tWVr1wKeS0Xg let flag = sig.flag();
+PUSO6BLamsiX8QzQNKZ6lQ // flag-ны чыгуды сизергә мөхтаж башка ядроларга тапшыру
+dsmXVrWSTGTBU2nwt5njjw while !flag.hit() {
+j9puHgaNvpb1sY_XsgqlVw ```
+kUkDa8QHewV7d2ANQlBaGw # Чыгудан алдыннан бер тапкәр чистарту
+HvEzifb0PxMptpmlZzXvVw `watch_with` сигнал беренче тапкыр алынганда closureны чакыра; терминалны торгызу, дискка язу яки статистиканы чыгару өчен ярашлы; кабатланган сигнал тагын чакырмый.
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+axC7vF6QZKDUd8PlTmarkg use hio_ctrl_c::watch_with;
+W4WbrbP74Zls32eBcKpA9Q #[hio::main]
+xliLs_CFrpympM1tmU9-Ew async fn main() {
+ujVSF2LjiMXW9ixpdt_yLA assert!(watch_with(|| {
+L2tpDIN8H6lOuKwpuQehFg // Терминалны торгызу, прогрессны саклау
+IrjnqwlceXbE8UhgqYbf1g // Төп цикл
+j9puHgaNvpb1sY_XsgqlVw ```
+E4BVpoqYB5SESNadOzSsYw Бер үк вакытта Unix `SIGTERM` тыңларга кирәк булса, `watch_shutdown` яки `watch_shutdown_with` куллануга күчегез.
+chuYXfB1PfdE_QTkVw4REw # Интерфейс
+ZsmJmfJfhW1xCTF4D8i_Uw # CtrlC
+8yZ2z8saSRXGh46iGeuCiA Клонлый алыр латка һәм тыңлау керүе.
+HYp2mgn_DnS8bcWEtKQqmA `CtrlC::new()`: буш латка ясый, сигнал процессорын урнаштырмай.
+Cg6t2nLF3UcMD5z6A1PYEQ `watch()`: хәзерге hio рантаймында `Ctrl+C` тыңлаучы урнаштыра, урнаштырылдымы икәнен кире кайтара。
+gfakvhBW6IlauvV2undILQ `watch_shutdown()`: өстәмә рәвештә Unix `SIGTERM` тыңлый; Windows'та бары тик `Ctrl+C` гына тыңлый.
+mQO7ORgq8erAdGu2FlaEDw `hit()`: латка сигнал яки ручное кайтыш белән куйылганмы.
+lxSa5K98BhSsubueDm0NFw `set()`: ручное куйу; тестлау, махсус төймәләр яки башка чыгу чыганакларын юнәлтү өчен кулланыла ала.
+q10Ev7LLuMZTd8E0S0U-oQ `flag()`: түбән катлам `ShutdownFlag` клонлау, башка ядролар тикшерү өчен。
+EYSilR0W-ZH7XIn6yVVoPg Һәр `watch` / `watch_shutdown` чакыруы аерма тыңлау эшчәнлеген урнаштыра; эшчәнлек хәзерге рантаймга карый һәм рантайм тормыш циклы дәвамында саклана.
+Bh4XFntt4_nO1j-Uu67cCA # watch_with һәм watch_shutdown_with
+zpcfGuX02XR9kyp-L8vEDQ `pub fn watch_with<F>(on_signal: F) -> bool where F: FnOnce() + 'static`
+W5SW8fFQleF9sQrkO6j_Mg `pub fn watch_shutdown_with<F>(on_signal: F) -> bool where F: FnOnce() + 'static`
+6Hb-BjT26LZwsUmHrohu_w Хәзерге рантаймнда тыңлаучы урнаштыра һәм сигнал беренче тапкыр алынганда `on_signal` бер тапкәр үтә. Closure сигнал эшендә эшли, блокланмый; асинхрон чистарту кирәк булса, бизнес эшен канал аша ояту.
+L5jPvAqkAglXuvLmXVqvoQ `false` кире кайтарылуы хәзерге hio рантаймы юк дигәнне аңлата; тыңлаучы урнаштырылмаган.
+BVL927lXUd0Wg-7stnteDQ # hio::signal белән бәйләнеш
+pFvODBfwZuay7Og9g5Y1rw Латка турыдан-туры `hio::signal::ShutdownFlag` кабат куллана; икенче канал яки замок җыелмасы юк:
+HoZ2ja9Y9f-7Zp_xB9WhiQ `CtrlC` бары тик `ShutdownFlag` нең яфрак капсуласы; `watch` вакытында хәзерге рантайм җитәкчесен табу өчен җаваплы.
+HcUMLD7QEP97c3rLdnrPOQ Сигнал бөтен, дубликацияне бетерү һәм ядролар арасында ояту `hio::signal` тәэмин итә; бу crate бер генә глобаль халәт тә теркәми.
+rTkcb04ALJ2TYeymG88v_A Unix һәм Windows тоталы; башка максатлар компиляция вакытында хата бирә.
+@README.md/sq/fiafTax3a1_9kc5VAvrxBw
+mWMTYAKDEBCF4DucI1-gIw # hio_ctrl_c
+CvVUWWjvkD8pIYpmqD8xwA Interfaqet terminale, cikle lojërash ose programe renderimi zakonisht nuk mund të bëjnë `.await` mes një kadri; kur procesi merr `Ctrl+C`, ai ndalohej menjëherë në mes të daljes dhe gjendja e terminalit nuk ka kohë të rikthehet.
+_OUw59-fBbq64be6v5XUnw `hio_ctrl_c` vendos një dëgjues të përkohshëm pasigjesh për kohëzgjatjen [hio](https://crates.io/crates/hio), duke regjistruar `Ctrl+C` (si dhe `SIGTERM` në Unix) në një lëshim pa bllokim të ndarur midis bërësve; kodi i aplikacionit thjesht e kontrollon aktivisht pas çdo kadri.
+4TLHzr5UVHez32azvJdWdA Ndryshimi i pasigjes vetëm e vonon kohën e ndalimit, nuk e thith kërkesën për dalje: pas zbulimit të pasigjes, e thirrësi vendos të rikthejë terminalin, të ruajë progresin ose të dalë drejtpërdrejt.
+BToVobQvOJ2eIicmbQg8UA # Përdorimi
+G7Dvjwwmg-NuuSsFRiMFdg Kodi shpjegues shihet në [`watch.rs`](https://atomgit.com/net3/hio/blob/main/ctrl_c/examples/watch.rs).
+LrOZjrYEUo3zT2prkmi6qw Urdha e ekzekutimit: `cargo run -p hio_ctrl_c --example watch`
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+ulrGr2MMcZj77A7u4URpKg //! ! Pres Ctrl+C dhe raporton rezultatin
+LEd1n6mi-2VMW3n9tp1JFA //! cargo run -p hio_ctrl_c --example watch
+PZcM73mQLfRG4DSGjzl2hg use std::time::Duration;
+_cdG7YrwJENNeN30B2NGnQ use hio::time::sleep;
+Wh2l2sPkQAXs-acnYrw5QA use hio_ctrl_c::CtrlC;
+W4WbrbP74Zls32eBcKpA9Q #[hio::main]
+xliLs_CFrpympM1tmU9-Ew async fn main() {
+_KFZogatqqw09Qvl8L-IXQ let sig = CtrlC::new();
+m47EXYqE0PUVO1Y3XIPlCg assert!(sig.watch(), "requires a running hio runtime");
+Rqo3ISGNVI0u6ewLSpNZxA println!("Press Ctrl+C to exit");
+ObYQiOsfA5fNyJ88YPZsxw while !sig.hit() {
+W36eRTitd3w4x0AddtTcJg sleep(Duration::from_millis(100)).await;
+CgMfnJzliFhetCkAxKq7Vw println!("Interrupted");
+j9puHgaNvpb1sY_XsgqlVw ```
+dBoYpzMZZcsscQR6saJ_aw `watch()` duhet të ekzekutohet brenda kohëzgjatjes hio; kthimi `false` tregon se nuk ka kohëzgjatje aktuale, dhe në atë rast sjellja e parazgjedhur e sistemit operativ mbetet e pandryshuar.
+Cmi3CMZ-uUY9XqvMrqUGVQ # Kontrollimi në ciklin e kadrave
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+Wh2l2sPkQAXs-acnYrw5QA use hio_ctrl_c::CtrlC;
+W4WbrbP74Zls32eBcKpA9Q #[hio::main]
+xliLs_CFrpympM1tmU9-Ew async fn main() {
+_KFZogatqqw09Qvl8L-IXQ let sig = CtrlC::new();
+PVlrq5mTEUWIKVWQPHXMOw assert!(sig.watch());
+BJx_PDIHhT35WYV1u_-KnQ loop {
+GDd86Yo_U7ussJDLA5rjFA // Vizhon një kadr, pastaj konton nëse është marrë ndërprerje
+RmKqvC1k8SLNznOQx9UVjQ if sig.hit() {
+RD4wEnhGzN0pEaRLziPG7w break;
+j9puHgaNvpb1sY_XsgqlVw ```
+elQqUmoHFJpPXM4fb2R2NA `hit()` bën vetëm një lexim acquire, nuk bën caktim kujtese dhe nuk bllokon, mund të thërrhet çdo kadr në rrugën e nxehtë.
+v2w2VwLY-QmEQrDHxi2JIg # Njoftimi midis bërësve
+6aMhFAlBoRgm8WR_IHTA4A `flag()` kthen `hio::signal::ShutdownFlag` bazën; kostoja e klonimit është një numërues referimesh, mund t'i jetë dorëzuar bërësve tjerë ekzekutues ose threads bllokues për kontroll.
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+Wh2l2sPkQAXs-acnYrw5QA use hio_ctrl_c::CtrlC;
+W4WbrbP74Zls32eBcKpA9Q #[hio::main]
+xliLs_CFrpympM1tmU9-Ew async fn main() {
+_KFZogatqqw09Qvl8L-IXQ let sig = CtrlC::new();
+PVlrq5mTEUWIKVWQPHXMOw assert!(sig.watch());
+o0K6uPD_G6tWVr1wKeS0Xg let flag = sig.flag();
+PUSO6BLamsiX8QzQNKZ6lQ // Jini flag të bërësve tjerë që kanë nevojë të vërejnë daljen
+dsmXVrWSTGTBU2nwt5njjw while !flag.hit() {
+j9puHgaNvpb1sY_XsgqlVw ```
+kUkDa8QHewV7d2ANQlBaGw # Ekzekutimi i pastrimit një herë para daljes
+HvEzifb0PxMptpmlZzXvVw `watch_with` thërrret mbylljen kur merr pasigjen për herë të parë, i përshtatshëm për rikthimin e terminalit, shkrimin në disk ose shtypjen e statistikat; pasigjet e përsëritura nuk e rikthejnë atë.
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+axC7vF6QZKDUd8PlTmarkg use hio_ctrl_c::watch_with;
+W4WbrbP74Zls32eBcKpA9Q #[hio::main]
+xliLs_CFrpympM1tmU9-Ew async fn main() {
+ujVSF2LjiMXW9ixpdt_yLA assert!(watch_with(|| {
+L2tpDIN8H6lOuKwpuQehFg // Rikthe terminalin, ruaj progresin
+IrjnqwlceXbE8UhgqYbf1g // Cikli kryesor
+j9puHgaNvpb1sY_XsgqlVw ```
+E4BVpoqYB5SESNadOzSsYw Kur kërkohet të merrhet njëkohësisht `SIGTERM` i Unix, përdorni `watch_shutdown` ose `watch_shutdown_with`.
+chuYXfB1PfdE_QTkVw4REw # Interfasi
+ZsmJmfJfhW1xCTF4D8i_Uw # CtrlC
+8yZ2z8saSRXGh46iGeuCiA Lëshim i klonueshëm dhe hyrja e dëgjimit.
+HYp2mgn_DnS8bcWEtKQqmA `CtrlC::new()`: krijon një lëshim bosh, nuk vendos përpunues pasigjesh.
+Cg6t2nLF3UcMD5z6A1PYEQ `watch()`: vendos dëgjimin e `Ctrl+C` në kohëzgjatjen aktuale hio, kthen nëse vendosja ka qenë e suksesshme.
+gfakvhBW6IlauvV2undILQ `watch_shutdown()`: dëgjon shtesë `SIGTERM` të Unix, në Windows dëgjon vetëm `Ctrl+C`.
+mQO7ORgq8erAdGu2FlaEDw `hit()`: nëse lëshimi është vendosur nga një pasigje ose një kërkesë manuale.
+lxSa5K98BhSsubueDm0NFw `set()`: vendosje manuale, mund të përdoret për testim, shtypje të personalizuara ose parëzimin e burimeve të tjera të daljes.
+q10Ev7LLuMZTd8E0S0U-oQ `flag()`: klonon `ShutdownFlag` bazën, për t'u kontrolluar nga bërësit e tjerë.
+EYSilR0W-ZH7XIn6yVVoPg Çdo thirrje e `watch` / `watch_shutdown` vendos një detyrë dëgjimi të pavarur; detyra i përket kohëzgjatjes aktuale dhe mbahet gjatë jetëvepërjetimit të kohëzgjatjes.
+Bh4XFntt4_nO1j-Uu67cCA # watch_with dhe watch_shutdown_with
+zpcfGuX02XR9kyp-L8vEDQ `pub fn watch_with<F>(on_signal: F) -> bool where F: FnOnce() + 'static`
+W5SW8fFQleF9sQrkO6j_Mg `pub fn watch_shutdown_with<F>(on_signal: F) -> bool where F: FnOnce() + 'static`
+6Hb-BjT26LZwsUmHrohu_w Vendos dëgjimin në kohëzgjatjen aktuale dhe ekzekuton `on_signal` një herë kur merr pasigjen për herë të parë. Mbyllja ekzekutohet në detyrën e pasigjes, nuk mund të bllokojë; kur kërkohet pastrim i vetëdijshëm, duhet të zgjoj detyrën e aplikacionit përmes një kanali.
+L5jPvAqkAglXuvLmXVqvoQ Kthimi `false` tregon se nuk ka kohëzgjatje hio aktuale, dëgjimi nuk u vendos.
+BVL927lXUd0Wg-7stnteDQ # Marrëdhënia me hio::signal
+pFvODBfwZuay7Og9g5Y1rw Lëshimi ripërdor direkt `hio::signal::ShutdownFlag`, nuk ka një sistem të dytë kanalesh ose kllavash:
+HoZ2ja9Y9f-7Zp_xB9WhiQ `CtrlC` është thjesht një mbështjellje e hollë mbi `ShutdownFlag`, e përgjegjshme për gjetjen e drivereve të kohëzgjatjes aktuale gjatë `watch`.
+HcUMLD7QEP97c3rLdnrPOQ Fondi i pasigjeve, heqja e dublikatave dhe zgjimi midis bërësve ofrohen nga `hio::signal`; ky crate nuk regjistron asnjë gjendje globale.
+rTkcb04ALJ2TYeymG88v_A Mbështet Unix dhe Windows; objektivat e tjera japin gabim në kohën e kompilimit.
+@README.md/as/fiafTax3a1_9kc5VAvrxBw
+mWMTYAKDEBCF4DucI1-gIw # hio_ctrl_c
+CvVUWWjvkD8pIYpmqD8xwA টাৰ্মিনেল ইণ্টাৰফেচ, গেম লুপ বা ৰেণ্ডাৰিং প্ৰগ্ৰেম সাধাৰণতে ফ্ৰেমৰ মাজত `.await` কৰিব নোৱাৰে; প্ৰক্ৰিয়াই `Ctrl+C` লাভ কৰাৰ লগে আউটপুটৰ মাজতে পোনপটীয়াকৈ বন্ধ হৈ যায়, টাৰ্মিনেলৰ অৱস্থা পুনৰুদ্ধাৰ কৰিব পৰা নাপৰা।
+_OUw59-fBbq64be6v5XUnw `hio_ctrl_c` ৰে [hio](https://crates.io/crates/hio) ৰাণ্টাইমৰ বাবে এটা এক-বাৰৰ চিগ্নেল লিস্টেনাৰ ইনষ্টল কৰে, `Ctrl+C` (আৰু Unix ৰ `SIGTERM`) ক ক্ৰছ-কোৰ সংগ্ৰহযোগ্য লাক-ফ্ৰী লেচত ৰেকৰ্ড কৰে; বিজনেছ কোডে প্ৰতিটো ফ্ৰেমৰ অন্তত সক্ৰীয়াভাৱে পলিং কৰিলেই হ'ব।
+4TLHzr5UVHez32azvJdWdA চিগ্নেল ইণ্টাৰছেপ্ট কৰাৰ ফলত মাত্ৰ শেষকাল পিছলগাই যায়, আওট ৰিকেষ্ট সোমা নাপৰা: চিগ্নেল চিনাক্ত কৰাৰ পিছত কলকাৰে টাৰ্মিনেল পুনৰুদ্ধাৰ কৰিব, প্ৰগতি সেৱ কৰিব নে পোনপটীয়াকৈ ওলাই যাওক—সেয়েই সূচন কৰে।
+BToVobQvOJ2eIicmbQg8UA # ব্যৱহাৰ
+G7Dvjwwmg-NuuSsFRiMFdg চেমো কোডৰ বাবে [`watch.rs`](https://atomgit.com/net3/hio/blob/main/ctrl_c/examples/watch.rs) চাওক।
+LrOZjrYEUo3zT2prkmi6qw চালন কমাণ্ড: `cargo run -p hio_ctrl_c --example watch`
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+ulrGr2MMcZj77A7u4URpKg //! Ctrl+C ৰ বাৰ্তা কৰি ফলাফল জ্ঞাপন কৰা
+LEd1n6mi-2VMW3n9tp1JFA //! cargo run -p hio_ctrl_c --example watch
+PZcM73mQLfRG4DSGjzl2hg use std::time::Duration;
+_cdG7YrwJENNeN30B2NGnQ use hio::time::sleep;
+Wh2l2sPkQAXs-acnYrw5QA use hio_ctrl_c::CtrlC;
+W4WbrbP74Zls32eBcKpA9Q #[hio::main]
+xliLs_CFrpympM1tmU9-Ew async fn main() {
+_KFZogatqqw09Qvl8L-IXQ let sig = CtrlC::new();
+m47EXYqE0PUVO1Y3XIPlCg assert!(sig.watch(), "requires a running hio runtime");
+Rqo3ISGNVI0u6ewLSpNZxA println!("Press Ctrl+C to exit");
+ObYQiOsfA5fNyJ88YPZsxw while !sig.hit() {
+W36eRTitd3w4x0AddtTcJg sleep(Duration::from_millis(100)).await;
+CgMfnJzliFhetCkAxKq7Vw println!("Interrupted");
+j9puHgaNvpb1sY_XsgqlVw ```
+dBoYpzMZZcsscQR6saJ_aw `watch()` ক hio ৰাণ্টাইমৰ ভিতৰত চলাব লাগিব; `false` পিছাই দিয়াৰ অৰ্থ হ'ল বৰ্তমান ৰাণ্টাইম নাই, তেতিয়া OS ৰ ডিফল্ট আচৰণ অপৰিৱৰ্তিত থাকে।
+Cmi3CMZ-uUY9XqvMrqUGVQ # ফ্ৰেম লুপত পলিং
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+Wh2l2sPkQAXs-acnYrw5QA use hio_ctrl_c::CtrlC;
+W4WbrbP74Zls32eBcKpA9Q #[hio::main]
+xliLs_CFrpympM1tmU9-Ew async fn main() {
+_KFZogatqqw09Qvl8L-IXQ let sig = CtrlC::new();
+PVlrq5mTEUWIKVWQPHXMOw assert!(sig.watch());
+BJx_PDIHhT35WYV1u_-KnQ loop {
+GDd86Yo_U7ussJDLA5rjFA // এটা ফ্ৰেম ড্ৰ' কৰা, তাৰ পিছত ইণ্টাৰৰাপ্ট লাভ কৰাই কিয় নাই চোৱা
+RmKqvC1k8SLNznOQx9UVjQ if sig.hit() {
+RD4wEnhGzN0pEaRLziPG7w break;
+j9puHgaNvpb1sY_XsgqlVw ```
+elQqUmoHFJpPXM4fb2R2NA `hit()` ৰে মাত্ৰ এটা acquire পঢ়া কৰে; এল'কেশ্যন নহয়, লক নহয়; হট পথত প্ৰতি ফ্ৰেমত কল কৰিব পাৰি।
+v2w2VwLY-QmEQrDHxi2JIg # ক্ৰছ-কোৰ নটিফিকেচন
+6aMhFAlBoRgm8WR_IHTA4A `flag()` ৰে তলতকৈৰ `hio::signal::ShutdownFlag` পিছাই দিয়ে; ক্ল'নৰ খৰচ হ'ল এটা ৰিফাৰেন্স কাউণ্ট; বেৰা অ্জেক্সিকুচন কোৰ বা ব্ল'কিং থ্ৰেডলৈ পলিংৰ বাবে দিয়া যাওঁতে পাৰি।
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+Wh2l2sPkQAXs-acnYrw5QA use hio_ctrl_c::CtrlC;
+W4WbrbP74Zls32eBcKpA9Q #[hio::main]
+xliLs_CFrpympM1tmU9-Ew async fn main() {
+_KFZogatqqw09Qvl8L-IXQ let sig = CtrlC::new();
+PVlrq5mTEUWIKVWQPHXMOw assert!(sig.watch());
+o0K6uPD_G6tWVr1wKeS0Xg let flag = sig.flag();
+PUSO6BLamsiX8QzQNKZ6lQ // flag লৈ শাটডাউন চিনাক্ত কৰিব পৰা অৱশ্যক হোৱা বেৰা কোৰলৈ দিয়া
+dsmXVrWSTGTBU2nwt5njjw while !flag.hit() {
+j9puHgaNvpb1sY_XsgqlVw ```
+kUkDa8QHewV7d2ANQlBaGw # প্ৰতিসংহৰ আগতে এবাৰ পৰিষ্কাৰ
+HvEzifb0PxMptpmlZzXvVw `watch_with` ৰে প্ৰথম চিগ্নেল লাভ কৰাৰ সময়ত ক্ল'জাৰ কল কৰে; টাৰ্মিনেল পুনৰুদ্ধাৰ, ডিছক ফ্লাছ বা চত্ৰাংক প্ৰিণ্ট কৰাৰ বাবে উপযুক্ত; পুনৰাবৃত্ত চিগ্নেলৰে পুনৰ ট্ৰিগাৰ নহয়।
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+axC7vF6QZKDUd8PlTmarkg use hio_ctrl_c::watch_with;
+W4WbrbP74Zls32eBcKpA9Q #[hio::main]
+xliLs_CFrpympM1tmU9-Ew async fn main() {
+ujVSF2LjiMXW9ixpdt_yLA assert!(watch_with(|| {
+L2tpDIN8H6lOuKwpuQehFg // টাৰ্মিনেল পুনৰুদ্ধাৰ, প্ৰগতি সেৱ
+IrjnqwlceXbE8UhgqYbf1g // মুখ্য লুপ
+j9puHgaNvpb1sY_XsgqlVw ```
+E4BVpoqYB5SESNadOzSsYw Unix `SIGTERM` লৈ একেলগে লিছন কৰিব লাগলে `watch_shutdown` বা `watch_shutdown_with` ব্যৱহাৰ কৰক।
+chuYXfB1PfdE_QTkVw4REw # ইণ্টাৰফেচ
+ZsmJmfJfhW1xCTF4D8i_Uw # CtrlC
+8yZ2z8saSRXGh46iGeuCiA ক্ল'নযোগ্য লেচ আৰু লিস্টেনাৰ প্ৰৱেশ মুখ।
+HYp2mgn_DnS8bcWEtKQqmA `CtrlC::new()`：এটা নিষ্ক্ৰিয় ল্যাচ সৃষ্টি কৰে, সংকেত হ্যান্ডলৰ প্ৰতিষ্ঠা নকৰে।
+Cg6t2nLF3UcMD5z6A1PYEQ `watch()`: বৰ্তমান hio ৰাণ্টাইমত `Ctrl+C` লিস্টেনাৰ ইনষ্টল কৰে; ইনষ্টল সফল কিয় নাই সেয়া পিছাই দিয়ে।
+gfakvhBW6IlauvV2undILQ `watch_shutdown()`: Unix `SIGTERM` লৈ আনতকৈ লিছন কৰে; Windows ত মাত্ৰ `Ctrl+C` লিছন কৰে।
+mQO7ORgq8erAdGu2FlaEDw `hit()`: লেচ চিগ্নেল বা মেনুৱেল চাৰ্টৰে ছেট হৈছে কিয় নাই।
+lxSa5K98BhSsubueDm0NFw `set()`: মেনুৱেলভাৱে ছেট কৰে; টেষ্ট, কস্টম কী বা বেৰা আওত চাৰ্সৰ বাবে ব্যৱহাৰ কৰিব পাৰি।
+q10Ev7LLuMZTd8E0S0U-oQ `flag()`: তলতকৈৰ `ShutdownFlag` ক্ল'ন কৰি বেৰা কোৰৰ পলিংৰ বাবে দিয়ে।
+EYSilR0W-ZH7XIn6yVVoPg `watch` / `watch_shutdown` ৰ প্ৰতিটো কলত স্বতন্ত্ৰ লিস্টেনাৰ টাস্ক ইনষ্টল হয়; টাস্কটো বৰ্তমান ৰাণ্টাইমৰ অধীন আৰু ৰাণ্টাইমৰ লাইফছিকেলৰ বেৰত অৱস্থিত থাকে।
+Bh4XFntt4_nO1j-Uu67cCA # watch_with আৰু watch_shutdown_with
+zpcfGuX02XR9kyp-L8vEDQ `pub fn watch_with<F>(on_signal: F) -> bool where F: FnOnce() + 'static`
+W5SW8fFQleF9sQrkO6j_Mg `pub fn watch_shutdown_with<F>(on_signal: F) -> bool where F: FnOnce() + 'static`
+6Hb-BjT26LZwsUmHrohu_w বৰ্তমান ৰাণ্টাইমত লিস্টেনাৰ ইনষ্টল কৰি প্ৰথম চিগ্নেল লাভ কৰিলে `on_signal` এবাৰ চলায়; ক্ল'জাৰটো চিগ্নেল টাস্কত চলে, ব্ল'ক কৰিব নোৱাৰে; এচিন্কৰ্নেছ পৰিষ্কাৰৰ বাবে চেনেলৰে বিজনেছ টাস্ক ওলাই আনক।
+L5jPvAqkAglXuvLmXVqvoQ `false` পিছাই দিয়াৰ অৰ্থ হ'ল বৰ্তমান hio ৰাণ্টাইম নাই; লিস্টেনাৰ ইনষ্টল নহয়।
+BVL927lXUd0Wg-7stnteDQ # hio::signal ৰ সৈতে সম্পৰ্ক
+pFvODBfwZuay7Og9g5Y1rw লেচে পোনপটীয়াকৈ `hio::signal::ShutdownFlag` পুনৰ ব্যৱহাৰ কৰে; দ্বিতীয় চেনেল বা লক নাই:
+HoZ2ja9Y9f-7Zp_xB9WhiQ `CtrlC` ৰে `ShutdownFlag` ৰ পাতলা ৱ্ৰেপাৰ মাত্ৰ; `watch` ৰ সময়ত বৰ্তমান ৰাণ্টাইম ড্ৰাইৱাৰ বিচাৰিবৰ দায়িত্ব আছে।
+HcUMLD7QEP97c3rLdnrPOQ চিগ্নেল ব্যাকএণ্ড, ডিডিউপ্লিকেচ্যন আৰু ক্ৰছ-কোৰ ৱেপকেণ্ড `hio::signal` ৰ পৰা আহে; এই ক্ৰেটে কোনো গ্ল'বেল অৱস্থা ৰেজিছ্টাৰ নকৰে।
+rTkcb04ALJ2TYeymG88v_A Unix আৰু Windows ৰ সমৰ্থন; বেৰা টাৰ্গেটত কম্পাইল-টাইম ট্ৰিৰ হ'ব।
+@README.md/ne/fiafTax3a1_9kc5VAvrxBw
+mWMTYAKDEBCF4DucI1-gIw # hio_ctrl_c
+CvVUWWjvkD8pIYpmqD8xwA टर्मिनल इन्टरफेस, गेम लुप वा रेन्डरिङ प्रोग्रामले सामान्यतया फ्रेमको बीचमा `.await` गर्न सक्दैनन्। प्रक्रियाले `Ctrl+C` प्राप्त गर्दा यसले आउटपुट आधा रहँदै नै सिधै हत्या हुन्छ, र टर्मिनल अवस्था बहाल गर्न समय पुग्दैन।
+_OUw59-fBbq64be6v5XUnw `hio_ctrl_c` ले [hio](https://crates.io/crates/hio) रनटाइमको लागि एकपटक स्थापना हुने सिग्नल सुन्ने व्यवस्था खडा गर्छ, जसले `Ctrl+C` (र Unix को `SIGTERM`) लाई कर्न-भ्याँ साझा हुने लक-मुक्त लचमा रेकर्म गर्छ; बिजनेस कोडले प्रत्येक फ्रेम समाप्त भएपछि सक्रिय रूपमा पोल गर्न सक्छ।
+4TLHzr5UVHez32azvJdWdA सिग्नल इन्टरसेप्ट गर्नले समापनको समय मात्र ढिला गर्छ, बाहिर निस्कने अनुरोध निराकार गर्दैन: सिग्नल पत्ता लागेपछि टर्मिनल बहाल गर्ने, प्रगति बचत गर्ने वा सिधै बाहिर निस्कने कुरा कलरले निर्णीय गर्छ।
+BToVobQvOJ2eIicmbQg8UA # प्रयोग
+G7Dvjwwmg-NuuSsFRiMFdg डेमो कोड [`watch.rs`](https://atomgit.com/net3/hio/blob/main/ctrl_c/examples/watch.rs) मा हेर्नुहोस्।
+LrOZjrYEUo3zT2prkmi6qw चलाउने कमाण्ड: `cargo run -p hio_ctrl_c --example watch`
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+ulrGr2MMcZj77A7u4URpKg //! Ctrl+C को पर्खि र नतिजा प्रतिवेदन गर्नुहोस्
+LEd1n6mi-2VMW3n9tp1JFA //! cargo run -p hio_ctrl_c --example watch
+PZcM73mQLfRG4DSGjzl2hg use std::time::Duration;
+_cdG7YrwJENNeN30B2NGnQ use hio::time::sleep;
+Wh2l2sPkQAXs-acnYrw5QA use hio_ctrl_c::CtrlC;
+W4WbrbP74Zls32eBcKpA9Q #[hio::main]
+xliLs_CFrpympM1tmU9-Ew async fn main() {
+_KFZogatqqw09Qvl8L-IXQ let sig = CtrlC::new();
+m47EXYqE0PUVO1Y3XIPlCg assert!(sig.watch(), "requires a running hio runtime");
+Rqo3ISGNVI0u6ewLSpNZxA println!("Press Ctrl+C to exit");
+ObYQiOsfA5fNyJ88YPZsxw while !sig.hit() {
+W36eRTitd3w4x0AddtTcJg sleep(Duration::from_millis(100)).await;
+CgMfnJzliFhetCkAxKq7Vw println!("Interrupted");
+j9puHgaNvpb1sY_XsgqlVw ```
+dBoYpzMZZcsscQR6saJ_aw `watch()` लाई hio रनटाइमभित्रै चलाउनुपर्छ; `false` फर्काउनुको अर्थ हालको रनटाइम छैन, यस अवस्थामा अपरेटिङ सिस्टमको डिफल्ट व्यवहार अपरिवर्तित रहन्छ।
+Cmi3CMZ-uUY9XqvMrqUGVQ # फ्रेम लुपमा पोलिङ
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+Wh2l2sPkQAXs-acnYrw5QA use hio_ctrl_c::CtrlC;
+W4WbrbP74Zls32eBcKpA9Q #[hio::main]
+xliLs_CFrpympM1tmU9-Ew async fn main() {
+_KFZogatqqw09Qvl8L-IXQ let sig = CtrlC::new();
+PVlrq5mTEUWIKVWQPHXMOw assert!(sig.watch());
+BJx_PDIHhT35WYV1u_-KnQ loop {
+GDd86Yo_U7ussJDLA5rjFA // एउटा फ्रेम ड्रै गर, त्यसपछि इन्टररुप्ट पाइयो कि न भनी जाँच गर
+RmKqvC1k8SLNznOQx9UVjQ if sig.hit() {
+RD4wEnhGzN0pEaRLziPG7w break;
+j9puHgaNvpb1sY_XsgqlVw ```
+elQqUmoHFJpPXM4fb2R2NA `hit()` ले एकपटक मात्र acquire पढाइ गर्छ — कुनै एलकुएसन, कुनै लक छैन — र हट प्याथमा हरेक फ्रेममा बोलाउन सकिन्छ।
+v2w2VwLY-QmEQrDHxi2JIg # क्रोज-कोर सूचना
+6aMhFAlBoRgm8WR_IHTA4A `flag()` ले तलको तहको `hio::signal::ShutdownFlag` फर्काउँछ; क्लोनको लागत एकपटक रेफरन्स काउन्ट हो, जसलाई अरू एक्जिक्युसन कोर वा ब्लकिङ थ्रेडमा पोलिङका लागि हस्तान्तरण गर्न सकिन्छ।
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+Wh2l2sPkQAXs-acnYrw5QA use hio_ctrl_c::CtrlC;
+W4WbrbP74Zls32eBcKpA9Q #[hio::main]
+xliLs_CFrpympM1tmU9-Ew async fn main() {
+_KFZogatqqw09Qvl8L-IXQ let sig = CtrlC::new();
+PVlrq5mTEUWIKVWQPHXMOw assert!(sig.watch());
+o0K6uPD_G6tWVr1wKeS0Xg let flag = sig.flag();
+PUSO6BLamsiX8QzQNKZ6lQ // flag लाई बाहिर निस्कनको सचेत हुनुपर्ने अरू कोरमा दिनुहोस्
+dsmXVrWSTGTBU2nwt5njjw while !flag.hit() {
+j9puHgaNvpb1sY_XsgqlVw ```
+kUkDa8QHewV7d2ANQlBaGw # बाहिर निस्कन अघि एकपटक सफाई
+HvEzifb0PxMptpmlZzXvVw `watch_with` ले पहिलोपटक सिग्नल प्राप्त भएमा क्लोज्युर बुलाउँछ; यो टर्मिनल बहाल, डिस्क फ्लश वा तथ्याङक प्रिन्ट गर्न उपयुक्त छ; दोहरो सिग्नलले पुनः ट्रिगर गर्दैन।
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+axC7vF6QZKDUd8PlTmarkg use hio_ctrl_c::watch_with;
+W4WbrbP74Zls32eBcKpA9Q #[hio::main]
+xliLs_CFrpympM1tmU9-Ew async fn main() {
+ujVSF2LjiMXW9ixpdt_yLA assert!(watch_with(|| {
+L2tpDIN8H6lOuKwpuQehFg // टर्मिनल बहाल गर, प्रगति बचत गर
+IrjnqwlceXbE8UhgqYbf1g // मुख्य लुप
+j9puHgaNvpb1sY_XsgqlVw ```
+E4BVpoqYB5SESNadOzSsYw Unix `SIGTERM` समेत सुन्नुपर्दा `watch_shutdown` वा `watch_shutdown_with` प्रयोग गर्नुहोस्।
+chuYXfB1PfdE_QTkVw4REw # इन्टरफेस
+ZsmJmfJfhW1xCTF4D8i_Uw # CtrlC
+8yZ2z8saSRXGh46iGeuCiA क्लोन गर्न सकिने लाच र सुन्ने प्रवेश बिन्दु।
+HYp2mgn_DnS8bcWEtKQqmA `CtrlC::new()`: निष्क्रिय लाच सिर्जना गर्छ, कुनै सिग्नल ह्यान्डलर स्थापना गर्दैन।
+Cg6t2nLF3UcMD5z6A1PYEQ `watch()`: हालको hio रनटाइममा `Ctrl+C` सुन्ने लासनर स्थापना गर्छ; स्थापना सफल भयो कि भनी फर्काउँछ।
+gfakvhBW6IlauvV2undILQ `watch_shutdown()`: यसबाहेक Unix `SIGTERM` पनि सुन्छ; Windows मा मात्र `Ctrl+C` सुन्छ।
+mQO7ORgq8erAdGu2FlaEDw `hit()`: लाच पहिले नै सिग्नल वा हस्तक्षेप अनुरोधले सेट गरिएको छ कि भनी देखाउँछ।
+lxSa5K98BhSsubueDm0NFw `set()`: हस्तक्षेपले सेट गर्छ; परीक्षण, कस्टम किबाइन्डिङ वा अरू बाहिर निस्कने स्रोत फरवार्ड गर्न प्रयोग गर्न सकिन्छ।
+q10Ev7LLuMZTd8E0S0U-oQ `flag()`: तलको तहको `ShutdownFlag` क्लोन गर्छ, जसलाई अरू कोरले पोलिङ गर्न सक्छ।
+EYSilR0W-ZH7XIn6yVVoPg `watch` / `watch_shutdown` को हरेक कलले स्वतन्त्र सुन्ने कार्य स्थापना गर्छ; यो कार्य हालको रनटाइममा आउछ र रनटाइमको आयुधरि सम्म रहन्छ।
+Bh4XFntt4_nO1j-Uu67cCA # watch_with र watch_shutdown_with
+zpcfGuX02XR9kyp-L8vEDQ `pub fn watch_with<F>(on_signal: F) -> bool where F: FnOnce() + 'static`
+W5SW8fFQleF9sQrkO6j_Mg `pub fn watch_shutdown_with<F>(on_signal: F) -> bool where F: FnOnce() + 'static`
+6Hb-BjT26LZwsUmHrohu_w हालको रनटाइममा सुन्ने लासनर स्थापना गरी पहिलोपटक सिग्नल प्राप्त भएमा `on_signal` एकपटक चलाउँछ। क्लोज्युर सिग्नल कार्यमा चल्छ र ब्लक गर्न सक्दैन; एसिंक्रोनस सफाई चाहिने अवस्थामा च्यानलमार्फत व्यापारीय कार्यलाई जगाउनुपर्छ।
+L5jPvAqkAglXuvLmXVqvoQ `false` फर्काउनुको अर्थ हाल hio रनटाइम छैन, र सुन्ने लासनर स्थापना भएको छैन।
+BVL927lXUd0Wg-7stnteDQ # hio::signal सँग सम्बन्ध
+pFvODBfwZuay7Og9g5Y1rw लाचले सिधै `hio::signal::ShutdownFlag` पुन:प्रयोग गर्छ — दोस्रो सेट च्यानल वा लक छैन:
+HoZ2ja9Y9f-7Zp_xB9WhiQ `CtrlC` होइन `ShutdownFlag` को पातलो ढाक—यसले `watch` को बेला हालको रनटाइम ड्राइबर पत्ता लगाउने काम गर्छ।
+HcUMLD7QEP97c3rLdnrPOQ सिग्नल ब्याकएन्ड, डुप्लिकेट हटाउने र क्रोज-कोर वेक-अप `hio::signal` ले प्रदान गर्छ; यो crate ले कुनै पनि ग्लोबल अवस्था रेजिस्टर गर्दैन।
+rTkcb04ALJ2TYeymG88v_A Unix र Windows समर्थित छ; अन्य टार्गेटमा कम्पाइल-टाइम त्रुटि हुन्छ।
+@README.md/gd/fiafTax3a1_9kc5VAvrxBw
+mWMTYAKDEBCF4DucI1-gIw # hio_ctrl_c
+CvVUWWjvkD8pIYpmqD8xwA Mar as trice, chan urrainn eadar-aghaidhean teirm, cearcallan cluiche, no prògramaichean render `.await` a dhèanamh ann an meadhan frèam; nuair a gheibh an pròiseas `Ctrl+C`, thèid e air a chur às gu dìreach ann an meadhan a' chur a-mach, agus chan eil ùine aig stàit an teirm a bhith air a aiseachadh.
+_OUw59-fBbq64be6v5XUnw Bidh `hio_ctrl_c` a' stàladh clàraiche comharra aon-ùine airson a' runtime [hio](https://crates.io/crates/hio), a' cur `Ctrl+C` (agus `SIGTERM` air Unix) ann an latch gun mhaca faodaidh a bhith air a cho-roinn eadar chearnaig; bithidh an còd gnothaich a' poileadh gu deidheadach aig deireadh gach frèam.
+4TLHzr5UVHez32azvJdWdA Chan eil gèabhail an t-comhair ach a' mollyadh nuair a thig e; chan eil e a' gabhail an iarrtadh fàgail: às dèidh an t-comharra a lorg, bheir an t-ghairmiche an co-dhùnadh aiseag an teirm, sàbhaladh adhartais, no fàgail dhìreach.
+BToVobQvOJ2eIicmbQg8UA # A' cleachdadh
+G7Dvjwwmg-NuuSsFRiMFdg Faodaidh tu faicinn còd seallaidh ann an [`watch.rs`](https://atomgit.com/net3/hio/blob/main/ctrl_c/examples/watch.rs).
+LrOZjrYEUo3zT2prkmi6qw Ordugh-runn: `cargo run -p hio_ctrl_c --example watch`
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+ulrGr2MMcZj77A7u4URpKg //! Feur air Ctrl+C is aithris toraidh
+LEd1n6mi-2VMW3n9tp1JFA //! cargo run -p hio_ctrl_c --example watch
+PZcM73mQLfRG4DSGjzl2hg use std::time::Duration;
+_cdG7YrwJENNeN30B2NGnQ use hio::time::sleep;
+Wh2l2sPkQAXs-acnYrw5QA use hio_ctrl_c::CtrlC;
+W4WbrbP74Zls32eBcKpA9Q #[hio::main]
+xliLs_CFrpympM1tmU9-Ew async fn main() {
+_KFZogatqqw09Qvl8L-IXQ let sig = CtrlC::new();
+m47EXYqE0PUVO1Y3XIPlCg assert!(sig.watch(), "requires a running hio runtime");
+Rqo3ISGNVI0u6ewLSpNZxA println!("Press Ctrl+C to exit");
+ObYQiOsfA5fNyJ88YPZsxw while !sig.hit() {
+W36eRTitd3w4x0AddtTcJg sleep(Duration::from_millis(100)).await;
+CgMfnJzliFhetCkAxKq7Vw println!("Interrupted");
+j9puHgaNvpb1sY_XsgqlVw ```
+dBoYpzMZZcsscQR6saJ_aw Feumaidh `watch()` a bhith a' ruith taobh a-staigh runtime hio; ma thilleas `false` e, 's e sin nach eil runtime an-dràsta, agus cha tèid giùlan àbhaisteach an t-siostaim obrachaidh atharrachadh.
+Cmi3CMZ-uUY9XqvMrqUGVQ # A' poileadh ann an cearcall frèam
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+Wh2l2sPkQAXs-acnYrw5QA use hio_ctrl_c::CtrlC;
+W4WbrbP74Zls32eBcKpA9Q #[hio::main]
+xliLs_CFrpympM1tmU9-Ew async fn main() {
+_KFZogatqqw09Qvl8L-IXQ let sig = CtrlC::new();
+PVlrq5mTEUWIKVWQPHXMOw assert!(sig.watch());
+BJx_PDIHhT35WYV1u_-KnQ loop {
+GDd86Yo_U7ussJDLA5rjFA // Dèan frèam a phlòdadh, an uair sin dhearbhainn an d' fhuair tu geàrr-bhrist
+RmKqvC1k8SLNznOQx9UVjQ if sig.hit() {
+RD4wEnhGzN0pEaRLziPG7w break;
+j9puHgaNvpb1sY_XsgqlVw ```
+elQqUmoHFJpPXM4fb2R2NA Chan eil `hit()` ach a' leughadh aon-uair acquire; chan eil e a' sgeulachd, chan eil e a' cleachdadh maca; faodaidh tu gach frèam a gairm sa shlighe-teas.
+v2w2VwLY-QmEQrDHxi2JIg # Fiosrachadh eadar-chearnaig
+6aMhFAlBoRgm8WR_IHTA4A Thilleas `flag()` `hio::signal::ShutdownFlag` bunasach; tha cosgais clòin aon àireamh-chunntais, faodaidh tu a thoirt do chearnaig eile no snàithlean-bloc airson poileadh.
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+Wh2l2sPkQAXs-acnYrw5QA use hio_ctrl_c::CtrlC;
+W4WbrbP74Zls32eBcKpA9Q #[hio::main]
+xliLs_CFrpympM1tmU9-Ew async fn main() {
+_KFZogatqqw09Qvl8L-IXQ let sig = CtrlC::new();
+PVlrq5mTEUWIKVWQPHXMOw assert!(sig.watch());
+o0K6uPD_G6tWVr1wKeS0Xg let flag = sig.flag();
+PUSO6BLamsiX8QzQNKZ6lQ // Toir am flag do chearnaig eile a dh'fheumas fios fàgail
+dsmXVrWSTGTBU2nwt5njjw while !flag.hit() {
+j9puHgaNvpb1sY_XsgqlVw ```
+kUkDa8QHewV7d2ANQlBaGw # Glanadh aon-ùinn mus fàg
+HvEzifb0PxMptpmlZzXvVw Bidh `watch_with` a' gairm a' chrìochnais nuair a gheibh thu an toiseach comharra; freagarrach airson aiseag an teirm, slàthadh no clò-bhualadh staitistig; chan eil comharran ath-aithris a' toirt air a-rithist.
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+axC7vF6QZKDUd8PlTmarkg use hio_ctrl_c::watch_with;
+W4WbrbP74Zls32eBcKpA9Q #[hio::main]
+xliLs_CFrpympM1tmU9-Ew async fn main() {
+ujVSF2LjiMXW9ixpdt_yLA assert!(watch_with(|| {
+L2tpDIN8H6lOuKwpuQehFg // Aiseag an teirm, sàbhaladh adhartais
+IrjnqwlceXbE8UhgqYbf1g // Prìomh chearcall
+j9puHgaNvpb1sY_XsgqlVw ```
+E4BVpoqYB5SESNadOzSsYw Ma tha feum air `SIGTERM` Unix a chlàradh aig an aon àm, cleachd `watch_shutdown` no `watch_shutdown_with`.
+chuYXfB1PfdE_QTkVw4REw # Eadar-aghaidh
+ZsmJmfJfhW1xCTF4D8i_Uw # CtrlC
+8yZ2z8saSRXGh46iGeuCiA Latch faodaidh a bhith air a chluanachd agus puing-tòiseachaidh clàraich.
+HYp2mgn_DnS8bcWEtKQqmA `CtrlC::new()`: Cruthaich latch saor, nach stàlaich e làmhalaiche comharra.
+Cg6t2nLF3UcMD5z6A1PYEQ `watch()`: Stàlaich clàraiche `Ctrl+C` air an runtime hio an-dràsta, tilleadh an d' chaidh e stèidheadh gu soirbheachail.
+gfakvhBW6IlauvV2undILQ `watch_shutdown()`: Clàraidh `SIGTERM` Unix a bharrachd; air Windows chan eil e a' clàradh ach `Ctrl+C`.
+mQO7ORgq8erAdGu2FlaEDw `hit()`: Am bheil an bratach air a shuidheachadh le comharra no iarrtas làimhe.
+lxSa5K98BhSsubueDm0NFw `set()`: Suidheachadh làimhe; faodar a chleachdadh airson deuchainn, earragan goidhichte no stòran falbha eile a chur air adhart.
+q10Ev7LLuMZTd8E0S0U-oQ `flag()`: Còpan den `ShutdownFlag` fo-bhunaiteach, airson cridhean eile a pholladh.
+EYSilR0W-ZH7XIn6yVVoPg Le gach gairm `watch` / `watch_shutdown`, bidh e a' stàladh tasg clàraich neo-eisimeach; tha an tasg a' buntainn ris an runtime an-dràsta, agus bidh e a' cumail fad beatha an runtime.
+Bh4XFntt4_nO1j-Uu67cCA # watch_with is watch_shutdown_with
+zpcfGuX02XR9kyp-L8vEDQ `pub fn watch_with<F>(on_signal: F) -> bool where F: FnOnce() + 'static`
+W5SW8fFQleF9sQrkO6j_Mg `pub fn watch_shutdown_with<F>(on_signal: F) -> bool where F: FnOnce() + 'static`
+6Hb-BjT26LZwsUmHrohu_w Stàlaich clàraiche air an runtime an-dràsta, agus dèan `on_signal` aon-ùinn nuair a gheibh thu an toiseach comharra. Bidh a' chrìoch a' ruith sa tasg comhair; chan urrainn a bhith a' stad; ma tha glanadh asynach riatanach, bho sianal a dhèanamh an tasg gnothaich.
+L5jPvAqkAglXuvLmXVqvoQ Ma thilleas `false` e, 's e sin nach eil runtime hio an-dràsta, chan eil an clàraiche stèidhichte.
+BVL927lXUd0Wg-7stnteDQ # Buidheann ri hio::signal
+pFvODBfwZuay7Og9g5Y1rw Tha a' latch a' cleachdadh `hio::signal::ShutdownFlag` dìreach; chan eil dàrna seata sianalan no maccan:
+HoZ2ja9Y9f-7Zp_xB9WhiQ Tha `CtrlC` còmhla tana thairis air `ShutdownFlag`, a' lorg tiogaire an runtime an-dràsta nuair a bhios e a' coimhead.
+HcUMLD7QEP97c3rLdnrPOQ Tha a' cùl-taobh comhair, toirt air falbh dà-chuairteadh, agus dhèanamh eadar-chearnaig air a thoith le `hio::signal`; chan eil an crate seo a' clàradh stàit chruinneach sam bith.
+rTkcb04ALJ2TYeymG88v_A A' toirt taic do Unix is Windows; bidh targaid eile a' cruthachadh mearachd-aig-ùine-a' cur an sgrìobh.
+@README.md/km/fiafTax3a1_9kc5VAvrxBw
+mWMTYAKDEBCF4DucI1-gIw # hio_ctrl_c
+CvVUWWjvkD8pIYpmqD8xwA មាតិកា terminal, វដ្តហូរល្បែង ឬកម្មវិធីរ៉ែនដ័រ ជាធម្មតាមិនអាច `.await` នៅកណ្តាលហ្វ្រេមបានទេ។ ពេលដំណើរការទទួល `Ctrl+C` វានឹងត្រូវបានសម្លាប់ចោលក្នុងពេលបញ្ចេញព័ត៌មានកំពុងដំណើរការ ហើយស្ថានភាព terminal មិនទាន់ស្តារឡើងវិញទេ។
+_OUw59-fBbq64be6v5XUnw `hio_ctrl_c` សម្រាប់ runtime នៃ [hio](https://crates.io/crates/hio) ដាក់ឈុត listener សញ្ញាម្តងមួយ កត់ត្រា `Ctrl+C` (ជាមួយ `SIGTERM` នៅ Unix) ចូលទៅក្នុង latch ឥត lock ដែលអាចចែករំលែករវាង core បាន កូដអាជីវកម្មគ្រាន់តែត្រូវស្តុយដោយសកម្មបន្ទាប់ពីរាល់ frame បញ្ចប់។
+4TLHzr5UVHez32azvJdWdA ការចាប់សញ្ញាគ្រាន់តែបង្អាក់ពេលបញ្ចប់ការរំពឹង មិនបានបំបាត់សំណើបញ្ចប់ទេ៖ បន្ទាប់ពីរកឃើញសញ្ញា អ្នកហៅ (caller) ជាអ្នកសម្រេចថាត្រូវស្តារ terminal, រក្សាទុកវឌ្ឍនភាព ឬបញ្ចប់ផ្ទាល់។
+BToVobQvOJ2eIicmbQg8UA # ការប្រើប្រាស់
+G7Dvjwwmg-NuuSsFRiMFdg កូដឧទាហរណ៍ សូមមើល [`watch.rs`](https://atomgit.com/net3/hio/blob/main/ctrl_c/examples/watch.rs)។
+LrOZjrYEUo3zT2prkmi6qw ពាក្យបញ្ជាដំណើរការ៖ `cargo run -p hio_ctrl_c --example watch`
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+ulrGr2MMcZj77A7u4URpKg //! រង់ចាំ Ctrl+C ហើយរបាយលទ្ធផល
+LEd1n6mi-2VMW3n9tp1JFA //! cargo run -p hio_ctrl_c --example watch
+PZcM73mQLfRG4DSGjzl2hg use std::time::Duration;
+_cdG7YrwJENNeN30B2NGnQ use hio::time::sleep;
+Wh2l2sPkQAXs-acnYrw5QA use hio_ctrl_c::CtrlC;
+W4WbrbP74Zls32eBcKpA9Q #[hio::main]
+xliLs_CFrpympM1tmU9-Ew async fn main() {
+_KFZogatqqw09Qvl8L-IXQ let sig = CtrlC::new();
+m47EXYqE0PUVO1Y3XIPlCg assert!(sig.watch(), "requires a running hio runtime");
+Rqo3ISGNVI0u6ewLSpNZxA println!("Press Ctrl+C to exit");
+ObYQiOsfA5fNyJ88YPZsxw while !sig.hit() {
+W36eRTitd3w4x0AddtTcJg sleep(Duration::from_millis(100)).await;
+CgMfnJzliFhetCkAxKq7Vw println!("Interrupted");
+j9puHgaNvpb1sY_XsgqlVw ```
+dBoYpzMZZcsscQR6saJ_aw `watch()` ត្រូវការដំណើរការក្នុង hio runtime។ បើមតិមក `false` មានន័យថាគ្មាន runtime បច្ចុប្បន្ន ហើយប្រព័ន្ធផ្សិតរក្សាដំណើរការលក្ខណៈដើមមិនប្តូរ។
+Cmi3CMZ-uUY9XqvMrqUGVQ # poll ក្នុងវដ្តហូរហ្វ្រេម
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+Wh2l2sPkQAXs-acnYrw5QA use hio_ctrl_c::CtrlC;
+W4WbrbP74Zls32eBcKpA9Q #[hio::main]
+xliLs_CFrpympM1tmU9-Ew async fn main() {
+_KFZogatqqw09Qvl8L-IXQ let sig = CtrlC::new();
+PVlrq5mTEUWIKVWQPHXMOw assert!(sig.watch());
+BJx_PDIHhT35WYV1u_-KnQ loop {
+GDd86Yo_U7ussJDLA5rjFA // គូរហ្វ្រេមមួយ រួចពិនិត្យមើលថាត្រូវបានទទួលការដកខណ្ឌឬទេ
+RmKqvC1k8SLNznOQx9UVjQ if sig.hit() {
+RD4wEnhGzN0pEaRLziPG7w break;
+j9puHgaNvpb1sY_XsgqlVw ```
+elQqUmoHFJpPXM4fb2R2NA `hit()` គ្រាន់តែអាន acquire ម្តង មិនបែងចែក មិនដាក់ lock អាហាអាចហៅបានរាល់ហ្វ្រេមនៅ hot path។
+v2w2VwLY-QmEQrDHxi2JIg # ការជូនដំណឹងរវាង core
+6aMhFAlBoRgm8WR_IHTA4A `flag()` មតិ `hio::signal::ShutdownFlag` ជានិទ្ទិមតិមក ការ copy មានតម្លៃគឺការរាប់ reference count ម្តង អាចប្តូរទៅ core ដំណើរការផ្សេង ឬ thread រង់ចាំ ដើម្បី poll។
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+Wh2l2sPkQAXs-acnYrw5QA use hio_ctrl_c::CtrlC;
+W4WbrbP74Zls32eBcKpA9Q #[hio::main]
+xliLs_CFrpympM1tmU9-Ew async fn main() {
+_KFZogatqqw09Qvl8L-IXQ let sig = CtrlC::new();
+PVlrq5mTEUWIKVWQPHXMOw assert!(sig.watch());
+o0K6uPD_G6tWVr1wKeS0Xg let flag = sig.flag();
+PUSO6BLamsiX8QzQNKZ6lQ // ប្តូរ flag ទៅ core ផ្សេងដែលត្រូវការដឹងអំពីការបញ្ចប់
+dsmXVrWSTGTBU2nwt5njjw while !flag.hit() {
+j9puHgaNvpb1sY_XsgqlVw ```
+kUkDa8QHewV7d2ANQlBaGw # ដំណើរការការសម្អាតម្តងមុនបញ្ចប់
+HvEzifb0PxMptpmlZzXvVw `watch_with` ហៅ closure ពេលទទួលសញ្ញាជាលើកដំបូង សមស្របសម្រាប់ស្តារ terminal, រំលា ឬបញ្ចេញស្ថិតិ; សញ្ញារក្សមិនជំរុញឡើងវិញទេ។
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+axC7vF6QZKDUd8PlTmarkg use hio_ctrl_c::watch_with;
+W4WbrbP74Zls32eBcKpA9Q #[hio::main]
+xliLs_CFrpympM1tmU9-Ew async fn main() {
+ujVSF2LjiMXW9ixpdt_yLA assert!(watch_with(|| {
+L2tpDIN8H6lOuKwpuQehFg // ស្តារ terminal, រក្សាទុកវឌ្ឍនភាព
+IrjnqwlceXbE8UhgqYbf1g // វដ្តហូរចម្បង
+j9puHgaNvpb1sY_XsgqlVw ```
+E4BVpoqYB5SESNadOzSsYw បើត្រូវការស្តាប់ Unix `SIGTERM` ព្រមទាំង ត្រូវប្តូរទៅ `watch_shutdown` ឬ `watch_shutdown_with`។
+chuYXfB1PfdE_QTkVw4REw # ច្រក (Interface)
+ZsmJmfJfhW1xCTF4D8i_Uw # CtrlC
+8yZ2z8saSRXGh46iGeuCiA Latch ដែលអាច copy បាន និងច្រកស្តាប់។
+HYp2mgn_DnS8bcWEtKQqmA `CtrlC::new()`៖ បង្កើត latch ស្ងាត់ មិនដំឡើង signal handler។
+Cg6t2nLF3UcMD5z6A1PYEQ `watch()`៖ ដំឡើងការស្តាប់ `Ctrl+C` នៅ hio runtime បច្ចុប្បន្ន មតិថាត្រឹមត្រូវដំឡើងបាន។
+gfakvhBW6IlauvV2undILQ `watch_shutdown()`៖ ស្តាប់ Unix `SIGTERM` បន្ថែម នៅ Windows ស្តាប់ `Ctrl+C` ប៉ុណ្ណោះ។
+mQO7ORgq8erAdGu2FlaEDw `hit()`៖ តើ latch ត្រូវបានកំណត់ដោយសញ្ញា ឬសំណើដៃ រួចឬនៅ។
+lxSa5K98BhSsubueDm0NFw `set()`៖ កំណត់ដោយដៃ អាចប្រើសម្រាប់តេស្ត, ក្តារចុចផ្ទាល់ ឬបញ្ជូនពីប្រភពបញ្ចប់ផ្សេង។
+q10Ev7LLuMZTd8E0S0U-oQ `flag()`៖ Copy `ShutdownFlag` ជានិទ្ទិមតិមក ដើម្បីឱ្យ core ផ្សេង poll។
+EYSilR0W-ZH7XIn6yVVoPg រាល់ពេលហៅ `watch` / `watch_shutdown` នឹងដំឡើងការងារស្តាប់ដាច់ដោយខ្លួន ការងារស្ថិតនៅ runtime បច្ចុប្បន្ន និងរក្សាទុកក្នុងជីវវិធី runtime។
+Bh4XFntt4_nO1j-Uu67cCA # watch_with និង watch_shutdown_with
+zpcfGuX02XR9kyp-L8vEDQ `pub fn watch_with<F>(on_signal: F) -> bool where F: FnOnce() + 'static`
+W5SW8fFQleF9sQrkO6j_Mg `pub fn watch_shutdown_with<F>(on_signal: F) -> bool where F: FnOnce() + 'static`
+6Hb-BjT26LZwsUmHrohu_w ដំឡើងការស្តាប់នៅ runtime បច្ចុប្បន្ន និងដំណើរការ `on_signal` ម្តង នៅពេលទទួលសញ្ញាជាលើកដំបូង។ Closure ដំណើរការក្នុងការងារសញ្ញា មិនអាច block បានទេ៖ បើត្រូវការសម្អាតដោយ async គួរប្រើ channel ដើម្បីព្រេងការងារជំនួស។
+L5jPvAqkAglXuvLmXVqvoQ មតិ `false` មានន័យថាគ្មាន hio runtime បច្ចុប្បន្ន ការស្តាប់មិនត្រូវបានដំឡើងទេ។
+BVL927lXUd0Wg-7stnteDQ # ទំនាក់ទំនងជាមួយ hio::signal
+pFvODBfwZuay7Og9g5Y1rw Latch គ្រាន់តែយក `hio::signal::ShutdownFlag` មកប្រើឡើងវិញផ្ទាល់ គ្មានប្រព័ន្ធ channel ឬ lock ជានិទ្ទិម្ម៖
+HoZ2ja9Y9f-7Zp_xB9WhiQ `CtrlC` គ្រាន់តែជាស្ត្រាបសម្រាប់ `ShutdownFlag` ទាញរក runtime driver បច្ចុប្បន្នពេល `watch`។
+HcUMLD7QEP97c3rLdnrPOQ មូលដ្ឋានសញ្ញា deduplication និង cross-core wake-up ត្រូវបានផ្តល់ដោយ `hio::signal`; crate នេះមិនរក្សាទុក global state ទេ។
+rTkcb04ALJ2TYeymG88v_A គាំទ្រ Unix និង Windows៖ គោលដៅផ្សេង បង្ហាញកំហុសនៅពេល compile។

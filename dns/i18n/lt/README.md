@@ -215,7 +215,7 @@ Ji grąžina `ResolveFuture`: vieno adreso hostų lentelės hitas praleidžia va
 
 ## Konfigūracijos sąsaja
 
-`DnsCfg` saugo vardų serverių sąrašą, hostų lentelę, vienkartinį laukimo limitą ir bandymų ratų skaičių. Numatytoji laukimo riba – 250 ms, du bandymų ratai. `with_host_map` priima bet kokią reikšmę, konvertuojamą į `AddrList`; `HashMap<String, Vec<IpAddr>>` ir `parse_host_file` rezultatus galima tiesiogiai perduoti.
+`DnsCfg` saugo vardų serverių sąrašą, šeimininkų lentelę, vienkartinį laukimo limitą ir pakartojimo ratų skaičių. Numatytasis laukimo limitas – 2 s., pakartojimo ratai – 2. `with_host_map` priima bet kokią reikšmę, kurią galima konvertuoti į `AddrList`; tiek `HashMap<String, Vec<IpAddr>>`, tiek `parse_host_file` rezultatus galima perduoti tiesiogiai.
 
 `parse_resolv_conf` ir `parse_host_file` yra gryni teksto skaičiavimo funkcijos, nenaudoja failų sistemos. `load_system_cfg` skaityja platformos failus ir užpildo konfigūraciją; failo nebuvimo atveju išlaikomas ciklinis serveris ir tuščia namų lentelė.
 
@@ -227,7 +227,7 @@ Ji grąžina `ResolveFuture`: vieno adreso hostų lentelės hitas praleidžia va
 
 `interleave_addr_li` pagal IPv6, IPv4 persipynusiu būdu generuoja tikslų adresų sąrašą.
 
-`race_resolve` lygiagrečiai skaido abiejų adro šeimų adresus. Kai `A` atvyksta pirmas, `AAAA` gauna 50 ms pavidulėjimo laiką; kai `AAAA` atvyksta pirmas, `A` toliau vykdomas, išlaikomas IPv4 atsitraukimo sąrašas.
+`race_resolve` lygiagrečiai išverčia abiejų šeimų adresus. Kai `A` atsakymas gaunamas pirmas, `AAAA` suteikiama 50 ms papildomo laiko; kai `AAAA` gaunamas pirmas, `A` tęsia veikimą, išlaikant IPv4 atsarginį sąrašą. Įjungus `tcp` funkcionalumą, pateikiama ir `race_resolve_auto`, kuri, susidarius UDP trankavimui, automatiškai pereina prie TCP užklausų.
 
 `race_connect` pagal duotą intervalą vienas po kito paleidžia ryšio bandymus, pirmam sėkmingam rezultatui grąžintam atšaukiami kiti uždaviniai.
 

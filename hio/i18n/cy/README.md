@@ -95,7 +95,7 @@ Mae gan `ProfilePreset` `Balanced`, `Latency`, `Throughput` a `LowMemory`. Mae `
 
 ### Ail-allforiad modylebau
 
-Mae `hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` a `hio::tty` yn datgelu mathau'r crae cyfatebol yn ôl nodwedd. Mae `hio::rt` yn darparu `Runtime`, `CoreCtx`, `run_each` a aliasau statig y platfform; mae'i danfodmodiwl `tuning` yn datgelu grwpiau rhedfydd, ymmyg a chywiro cyflwr craidd; mae `hio::r#trait` yn darparu cydnodiadau pen cefn fel `DriverCfg`, `PollMode` a `SetupTier`. Mae `hio::time` yn darparu `sleep`, `timeout` ac `interval`; mae `hio::topo` yn darparu canfod topoleg, rhestr craidd ar gael a phinnio craidd.
+Mae `hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::idle`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` a `hio::tty` yn agor teipiau'r crate cyfatebol yn ôl nodweddion. Mae `hio::rt` yn darparu `Runtime`, `CoreCtx`, `run_each` a aliasau statig y platfform; mae ei is-modiwl `tuning` yn agor grwpiau cyflwraddol, rhwystru a chyfiwio cyflwr crae; mae `hio::r#trait` yn darparu contractau cefndirol fel `DriverCfg`, `PollMode` a `SetupTier`. Mae `hio::time` yn darparu `sleep`, `timeout` a `interval`; mae `hio::topo` yn darparu archwilio topoleg, rhestr crau ar gael a chysylltu crae. Mae `hio::tcp` hefyd yn darparu `listen`, `listen_reused`, `connect` a `connect_host`; mae `hio::idle` yn darparu `IdleTcpSet`, `IdleEvent`, `IdleKey`, `idle_set`, `idle_set_with` a `idle_set_on` o dan y nodwedd `idle-poll`; mae `hio::dns` yn ail-alboda `connect_happy` a `connect_happy_with` o dan y nodwedd `tcp`; mae `hio::tls` yn ail-alboda `TlsSplit`, `TlsReadHalf`, `TlsWriteHalf` a `ktls_compiled`.
 
 ## Gatoi nodweddion
 
@@ -110,14 +110,15 @@ Mae `hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
 | `net`      | cefnn `net`                      | sylfaen sOcet `hio::net`                                |
 | `tcp`      | `net`                           | llifau TCP a gwynllyg `hio::tcp`                              |
+| `idle-poll`| `tcp`, `hio_idle`               | Wrando bwlch TCP gweithredol uchel trwy `hio::idle` (dim cost llwybr poeth arferol) |
 | `udp`      | `net`                           | datgymhwyddion a derbyn/gyrru bach `hio::udp`                          |
 | `uds`      | `net`                           | socedi parth Unix `hio::uds`                             |
 | `dns`      | `net`, `udp`, `sync`            | datrys `hio::dns`                                    |
 | `fs`       | cefnn `fs`                       | ffeiliau heb-yn-olwedd `hio::fs`                               |
-| `tls`      | `hio_tls/ktls`                  | llifau TLS `hio::tls`                                    |
+| `tls`      | `hio_tls/ktls`, `hio_linux/ktls`, `hio_req?/tls` | Llif TLS trwy `hio::tls`                                    |
 | `req`      | `tcp`, `dns`, `tls`, `fs`       | clefyd HTTP `hio::req`                               |
 | `req-json` | `req`                           | Corff cais JSON                                       |
-| `signal`   | `hio_signal`                    | llifiau signal `hio::signal`                                 |
+| `signal`   | `hio_signal`, cefndirol `signal`     | Llif signalau trwy `hio::signal`                                 |
 | `shm`      | `chan`                          | cof gysylltedig `hio::shm`                                  |
 | `watch`    | cefnn `watch`                    | gwyliad cyfeiriadau a gosodiad `hio::watch`                          |
 | `proc`     | cefnn `proc`                     | genhedlygon `hio::proc`                                   |

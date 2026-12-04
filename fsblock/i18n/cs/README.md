@@ -7,7 +7,7 @@ Ready smyčka nemůže přímo ovládat běžné soubory, proto se všechny pote
 ## Základní vlastnosti
 
 - Lenivě spouštěný diskový pool: `FsPool` vytvoří jediné pracovní vlákno až při první souborové operaci; čistě síťové smyčky neobsazují diskové vlákno ani paměť kroužků; `start_with_hook` umožňuje při spuštění pracovního vlákna požádat o třídu výkonnosti nebo vazbu na jádro.
-- Vyčerpávací háky: `FsPool` implementuje jak `hio_posix::aux::AuxDrain`, tak `hio_trait::AuxDrain`; ready smyčka může před usnutím vyčerpat dokončené položky pomocí kterékoli smlouvy.
+- Drainovací hák: `FsPool` implementuje `hio_trait::AuxDrain` (přesydlovaný z `hio_posix::aux`), připravenostní smyčka vyprázdní dokončené položky před usnutím.
 - Jednotlivý cache‑line kroužkový slot: jádro a pracovní vlákno vyměňují úkoly přes dva 128 B zarovnané jedno­producent/jedno­spotřebitel kroužky; `FsOp`, `SubJob` a `DoneJob` jsou omezeny na jediný cache line.
 - Zrušení­bezpečné handle: `BlockFile` sdílí deskriptor přes `Rc<OwnedFd>`; při budoucím zahození zůstanou in‑flight operace s deskriptorem pevně svázané a teprve poslední vlastnitel jej skutečně zavře.
 - Bufery zůstávají na svém jádře: rozložené bufery jsou střežovými objekty [hio_slab](https://docs.rs/hio_slab) při dokončení nebo zrušení znovu sestaveny a uvolněny; opuštěné nákladiny se parkují vedle slotu a vždy se destrukují na jádře, které je vytvořilo.
@@ -19,7 +19,7 @@ Ready smyčka nemůže přímo ovládat běžné soubory, proto se všechny pote
 
 | Název vlastnosti | Souvisle aktivuje | Nové schopnosti                                                       |
 | ---------- | -------- | -------------------------------------------------------------- |
-| Výchozí (prázdné) | Žádná | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost` |
+| Výchozí prázdný feature | Žádný       | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost`, `run_fd_blocking`, `detached_worker_cnt` |
 
 Ne‑Unixové cíle nekompilují žádný modul; crate se stále staví bez problémů, což usnadňuje kontrolu celého workspace pro jednotlivé úseky vlastností.
 
@@ -28,7 +28,7 @@ Ne‑Unixové cíle nekompilují žádný modul; crate se stále staví bez prob
 - `src/lib.rs`: Struktura modulů a platformní přepínače.
 - `src/pool.rs`: Lenivě spouštěný diskový pool, dva SPSC kroužky, odesílání, rušení, sběr a pracovní vlákno.
 - `src/file.rs`: Handle `BlockFile` sdílející deskriptor napříč rušením.
-- `src/op.rs`: `FsBlockHost`, generické implementace operací `FsDriver`/`FsExtDriver`, včetně makr `fs_driver_impl!` / `fs_ext_driver_impl!` pro předávání do backendu.
+- `src/op/`: `FsBlockHost`, generické operace `FsDriver`/`FsExtDriver` v `file.rs` / `dir.rs`, a také makra `impl_fsblock_file!`, `fs_driver_impl!` a `fs_ext_driver_impl!` v `macros.rs`.
 
 ## Použití a rozhraní
 
@@ -65,4 +65,4 @@ fn main() -> IoResult<()> {
 
 ### Operace řidiče
 
-`FsBlockHost` abstrahuje backendovou smyčku a diskový pool; generické funkce v `hio_fsblock::op` – `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` – odesílají požadavky do poolu a vracejí plné implementace `FsDriver`/`FsExtDriver`.
+`FsBlockHost` abstrahuje backendovou smyčku a diskový pool; generické funkce `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` atd. v `hio_fsblock::op` odesílají požadavky do poolu a vracejí plné implementace `FsDriver`/`FsExtDriver`. `run_fd_blocking` umožní zavírácovému výrazu vstoupit do pracovního vlákna při držení `Rc<OwnedFd>`; `file_target` nejdřív ověří vlastnictví handle a teprve poté získá deskriptor.

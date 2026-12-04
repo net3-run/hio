@@ -7,7 +7,7 @@ Pętla gotowości nie może bezpośrednio napędzać zwykłych plików, dlatego 
 ## Kluczowe cechy
 
 - Opóźniony start poola dyskowego: `FsPool` tworzy jedyny wątek pracowniczy dopiero przy pierwszej operacji plikowej; czyste pętle sieciowe nie zajmują wątku dyskowego ani pamięci pierścieni; `start_with_hook` pozwala przy starcie wątku pracowniczego żądać klasy wykonania lub przypisania do rdzenia.
-- Haki drenowania: `FsPool` implementuje jednocześnie `hio_posix::aux::AuxDrain` i `hio_trait::AuxDrain`; pętla gotowości może drenaować ukończone elementy przed uśpieniem, stosując dowolny z tych kontraktów.
+- Hak drenowania: `FsPool` implementuje `hio_trait::AuxDrain` (przeeksportowany przez `hio_posix::aux`); pętla gotowości drenuje ukończone elementy przed zaśnięciem.
 - Pojedyncze sloty pierścieni w granicach wiersza cache: rdzeń i wątek pracowniczy przekazują zadania przez dwa wyśrodkowane do 128 B pierścienie single-producer/single-consumer; `FsOp`, `SubJob` i `DoneJob` są ograniczone do jednego wiersza cache.
 - Uchwyty bezpieczne wobec anulowania: `BlockFile` współdzieli deskryptory przez `Rc<OwnedFd>`; operacje w toku nadal kotwiczą deskryptor nawet po późniejszym porzuceniu uchwytu; dopiero ostatni właściciel faktycznie go zamyka.
 - Bufory pozostają na przypisanym rdzeniu: zdemontowane bufor są przywracane przez gwaranta [hio_slab](https://docs.rs/hio_slab) i uwalniane po zakończeniu lub anulowaniu; porzucone obciążenia oczekują przy slocie i zawsze są destruowane na rdzeniu, który je utworzył.
@@ -19,7 +19,7 @@ Pętla gotowości nie może bezpośrednio napędzać zwykłych plików, dlatego 
 
 | Nazwa funkcji     | Włączane łącznie | Nowe możliwości                                                       |
 | ---------- | -------- | -------------------------------------------------------------- |
-| Pusta funkcja domyślna | Brak       | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost` |
+| Domyślny pusty trait | Brak       | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost`, `run_fd_blocking`, `detached_worker_cnt` |
 
 Na celach innych niż Unix nie kompiluje się żadnego modułu; crate nadal buduje się poprawnie, co ułatwia sprawdzanie przekrojów całego workspace.
 
@@ -28,7 +28,7 @@ Na celach innych niż Unix nie kompiluje się żadnego modułu; crate nadal budu
 - `src/lib.rs`: organizacja modułów i bramki platformowe.
 - `src/pool.rs`: opóźniony start poola dyskowego, dwa pierścienie SPSC, przesyłanie, anulowanie, odzyskiwanie i wątek pracowniczy.
 - `src/file.rs`: uchwyt `BlockFile` ze współdzielonymi między anulowaniami deskryptorami.
-- `src/op.rs`: `FsBlockHost`, generyczne implementacje operacji `FsDriver`/`FsExtDriver` oraz makra `fs_driver_impl!` / `fs_ext_driver_impl!` do przekazywania w backendach.
+- `src/op/`: generyczne operacje `FsDriver`/`FsExtDriver` dla `FsBlockHost`, `file.rs` / `dir.rs`, a także `impl_fsblock_file!`, `fs_driver_impl!` i `fs_ext_driver_impl!` w `macros.rs`.
 
 ## Użycie i interfejs
 
@@ -65,4 +65,4 @@ fn main() -> IoResult<()> {
 
 ### Operacje drajwera
 
-`FsBlockHost` abstrahuje pętlę backendu i pool dyskowy; generyczne funkcje w `hio_fsblock::op`, takie jak `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` itd., przesyłają żądania do poola i zwracają pełne implementacje `FsDriver`/`FsExtDriver`.
+`FsBlockHost` abstrahuje pętlę backendową i pulę dyskową; generyczne funkcje `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` itp. z `hio_fsblock::op` składają żądania do puli i zwracają pełne implementacje `FsDriver`/`FsExtDriver`. `run_fd_blocking` pozwala zamknięciu wejść do wątku roboczego przy trzymaniu `Rc<OwnedFd>`, a `file_target` najpierw weryfikuje przynależność uchwytu, a następnie pobiera deskryptor.

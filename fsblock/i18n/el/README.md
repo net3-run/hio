@@ -7,7 +7,7 @@
 ## Κύρια χαρακτηριστικά
 
 - Αργά εκκινούμενος δίσκος: το `FsPool` δημιουργεί τον μοναδικό worker thread μόνο κατά την πρώτη file operation, καθαροί network loops δεν καταλαμβάνουν δίσκο thread και ring memory; το `start_with_hook` επιτρέπει την κλήση execution class ή core binding κατά την εκκίνηση του worker thread.
-- Drain hook: το `FsPool` υλοποιεί ταυτόχρονα το `hio_posix::aux::AuxDrain` και το `hio_trait::AuxDrain`, ώστε ο ready loop να μπορεί να εκκενώσει τα completed items πριν κοιμηθεί με οποιονδήποτε contract.
+- Hook αποστράγγισης: το `FsPool` υλοποιεί το `hio_trait::AuxDrain` (αναεξαγόμενου από το `hio_posix::aux`), και ο βρόχος ετοιμότητας αποστραγγίζει τα ολοκληρωμένα στοιχεία πριν από την αναμονή.
 - Μονό cache line ring slot: ο kernel και ο worker thread ανταλλάσσουν tasks μέσω δύο 128 B aligned SPSC rings, με `FsOp`, `SubJob` και `DoneJob` περιορισμένα εντός ενός cache line.
 - Cancel-safe handle: το `BlockFile` μοιράζεται τον descriptor μέσω `Rc<OwnedFd>`, σε περίπτωση απόρριψης οι in-flight operations still pin the descriptor, και μόνο ο τελευταίος owner κλείνει πραγματικά.
 - Τα buffers παραμένουν στον πυρήνα τους: τα decomposed buffers επιστρέφονται από το [hio_slab](https://docs.rs/hio_slab) guard που επανασύνθεσε και απελευθερώθηκε κατά την ολοκλήρωση ή ακύρωση; τα abandoned payloads σταματούν δίπλα στο slot και αποκινούνται πάντα στον πυρήνα που τα δημιούργησε.
@@ -19,7 +19,7 @@
 
 | Όνομα feature | Συν-ενεργοποιεί | Νέα ικανότητα |
 | ---------- | -------- | -------------------------------------------------------------- |
-| Κενό default feature | Καμία | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost` |
+| Προεπιλεγμένο κενό σύνολο χαρακτηριστικών | Καμία | `FsPool`、`FsOp`、`FsFuture`、`FsOutcome`、`BlockFile`、`FsBlockHost`、`run_fd_blocking`、`detached_worker_cnt` |
 
 Μη-Unix targets δεν compile κανένα module, το crate εξακολουθεί να build κανονικά, χρήσιμο για workspace slice checks.
 
@@ -28,7 +28,7 @@
 - `src/lib.rs`: Οργάνωση modules και platform gates.
 - `src/pool.rs`: Αργά εκκινούμενος δίσκος, δύο SPSC rings, submit, cancel, reclaim και worker thread.
 - `src/file.rs`: `BlockFile` handle για shared descriptors δια-ακύρωση.
-- `src/op.rs`: `FsBlockHost`, generic `FsDriver`/`FsExtDriver` operation implementations, και τα `fs_driver_impl!` / `fs_ext_driver_impl!` macros για backend forwarding.
+- `src/op/`: γενιχερές λειτουργίες `FsDriver`/`FsExtDriver` για το `FsBlockHost` (στα `file.rs` / `dir.rs`), καθώς και τα `impl_fsblock_file!`, `fs_driver_impl!` και `fs_ext_driver_impl!` στο `macros.rs`.
 
 ## Χρήση και interface
 
@@ -65,4 +65,4 @@ fn main() -> IoResult<()> {
 
 ### Driver operations
 
-Το `FsBlockHost` αφαιρεί το backend loop και τον δίσκο; οι generic functions `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` κ.λπ. του `hio_fsblock::op` υποβάλλουν requests στον δίσκο και επιστρέφουν πλήρη `FsDriver`/`FsExtDriver` implementations.
+Το `FsBlockHost` αφαιρεί τον βρόχο backend και τη δεξαμενή δίσκου· οι γενιχερές συναρτήσεις `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` κ.λπ. στο `hio_fsblock::op` υποβάλλουν αιτήματα στη δεξαμενή και επιστρέφουν πλήρη υλοποίηση `FsDriver`/`FsExtDriver`. Το `run_fd_blocking` επιτρέπει σε ένα closure να εισέλθει σε εργατικό νήμα κατέχοντας `Rc<OwnedFd>`, ενώ το `file_target` επιβεβαιώνει πρώτα την ιδιοκτησία της χειριστικής πριν ανακτήσει τον περιγραφέα.

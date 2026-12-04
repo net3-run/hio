@@ -95,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### தொகுப்பு மறுவெளியீடு
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` மற்றும் `hio::tty` ஆகியவை ஃபீச்சர்களின் அடிப்படையில் தொடர்புடைய க்ரேட்டின் வகைகளை வெளிப்படுத்துகின்றன. `hio::rt` ஆனது `Runtime`, `CoreCtx`, `run_each` மற்றும் நிலையான பிளாட்ஃபார்ம் அலியாஸ்களை வழங்குகிறது, அதன் `tuning` துணை மாட்யூல் ஷெட்யூலிங் குரூப், ப்ரீஎம்ப்ஷன் மற்றும் கோர் நிலை ட்யூனிங்கை வெளிப்படுத்துகிறது; `hio::r#trait` ஆனது `DriverCfg`, `PollMode` மற்றும் `SetupTier` போன்ற பேக்கெண்ட் ஒப்பந்தங்களை வழங்குகிறது. `hio::time` ஆனது `sleep`, `timeout` மற்றும் `interval`-ஐ வழங்குகிறது; `hio::topo` ஆனது டோபாலஜி ஆய்வு, கிடைக்கும் கோர் பட்டியல் மற்றும் கோர் பிணைப்பை வழங்குகிறது.
+`hio::buf`、`hio::slab`、`hio::sync`、`hio::mesh`、`hio::chan`、`hio::signal`、`hio::net`、`hio::tcp`、`hio::idle`、`hio::udp`、`hio::uds`、`hio::fs`、`hio::dns`、`hio::tls`、`hio::req`、`hio::time`、`hio::topo`、`hio::watch`、`hio::shm`、`hio::proc` மற்றும் `hio::tty` அம்சத்தின்படி உரிய crate வகைகளை வெளியிடுகின்றன. `hio::rt` `Runtime`、`CoreCtx`、`run_each` மற்றும் நிலையான பிளாட்ஃபார்ம் மாற்றுப்பெயர்களை வழங்குகிறது; அதன் `tuning` துணையமைப்பு அலவுக்குழுக்களை, முன்னூக்கத்தையும், கோர் நிலை சீரமைப்பையும் வெளியிடுகிறது; `hio::r#trait` `DriverCfg`、`PollMode` மற்றும் `SetupTier` போன்ற பின்னூட்ட ஒப்பந்தங்களை வழங்குகிறது. `hio::time` `sleep`、`timeout` மற்றும் `interval` ஐ வழங்குகிறது; `hio::topo` தொகைவரைபட ஆழப்பேட்டி, உபயோகிக்கக்கூடிய கோர் பட்டியல் மற்றும் கோர் இணைப்பு ஆகியவற்றை வழங்குகிறது. `hio::tcp` கூடுதலாக `listen`、`listen_reused`、`connect` மற்றும் `connect_host` ஐ வழங்குகிறது; `hio::idle` `idle-poll` அம்சத்தின் கீழ் `IdleTcpSet`、`IdleEvent`、`IdleKey`、`idle_set`、`idle_set_with` மற்றும் `idle_set_on` ஐ வழங்குகிறது; `hio::dns` `tcp` அம்சத்தின் கீழ் `connect_happy` மற்றும் `connect_happy_with` ஐ மீள்வெளியிடுகிறது; `hio::tls` `TlsSplit`、`TlsReadHalf`、`TlsWriteHalf` மற்றும் `ktls_compiled` ஐ மீள்வெளியிடுகிறது.
 
 ## ஃபீச்சர் கைமுறையாக்கம்
 
@@ -110,14 +110,15 @@ async fn main() -> io::Result<()> {
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
 | `net`      | பின்னணி `net`                  | `hio::net` ஊசி அடித்தளம்                           |
 | `tcp`      | `net`                           | `hio::tcp` TCP ஓட்டம் மற்றும் கேட்பு                  |
+| `idle-poll`| `tcp`, `hio_idle`               | `hio::idle` உயர் அடர்த்தி காலி TCP தடையமைப்பு (சாதாரண முப்பாதைக் கொடை பூஜ்ஜியம்) |
 | `udp`      | `net`                           | `hio::udp` டேட்டாகிராம் மற்றும் தொகுதி அனுப்பு/பெறு   |
 | `uds`      | `net`                           | `hio::uds` யூனிக்ஸ் டொமென் ஊசி                    |
 | `dns`      | `net`, `udp`, `sync`           | `hio::dns` பகுப்பாய்வியர்                          |
 | `fs`       | பின்னணி `fs`                   | `hio::fs` இசங்கவரான கோப்புகள்                     |
-| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS ஓட்டம்                              |
+| `tls`      | `hio_tls/ktls`, `hio_linux/ktls`, `hio_req?/tls` | `hio::tls` TLS ஓட்டம்                                    |
 | `req`      | `tcp`, `dns`, `tls`, `fs`      | `hio::req` HTTP குளாєண்ட்                          |
 | `req-json` | `req`                           | JSON கோரல் உடல்திரள்                                |
-| `signal`   | `hio_signal`                    | `hio::signal` சிக்னல் ஓட்டம்                      |
+| `signal`   | `hio_signal`, பின்னூட்டம் `signal`     | `hio::signal` சிக்னல் ஓட்டம்                                 |
 | `shm`      | `chan`                          | `hio::shm` பகிர்வு நினைவூட்டம்                     |
 | `watch`    | பின்னணி `watch`                | `hio::watch` கோப்புறை மற்றும் மவுண்ட் கண்காணிப்பு   |
 | `proc`     | பின்னணி `proc`                 | `hio::proc` குழந்தை செயல்முறை                    |

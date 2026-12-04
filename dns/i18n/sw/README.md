@@ -215,7 +215,7 @@ Inarudi `ResolveFuture`: hit ya jedwali la anwani moja inakosea ukanusho wa jina
 
 ## Kifaa cha mwongozo
 
-`DnsCfg` inahifadhi orodha ya servers ya majina, jedwali la hosts, muda wa timeout ya mwingine na idadi ya kuzungusha tena. Timeout ya chaguo-msingi ni milisekondi 250, kuzungusha mara mbili. `with_host_map` inakubali thamani yoyote inayoweza kubadilishwa kuwa `AddrList`, matokeo ya `HashMap<String, Vec<IpAddr>>` na `parse_host_file` yanaweza kuingizwa moja kwa moja.
+`DnsCfg` inunua orodha ya server za majina, jedwali la makumbi, muda wa kupoteza kwa utafutaji mmoja na idadi ya mara za kujaribu tena. Muda wa kupoteza chaguo-msingi ni sekunde 2, na kujaribu tena mara mbili. `with_host_map` inakubali thamani yoyote inayoweza kubadilishwa kuwa `AddrList`, na `HashMap<String, Vec<IpAddr>>` pamoja na matokeo ya `parse_host_file` yanaweza kutumwa moja kwa moja.
 
 `parse_resolv_conf` na `parse_host_file` ni vifungo vya uchambuzi wa maandishi ya kawaida, havishiki faili. `load_system_cfg` husoma faili za mfumo na hujaza mwongozo; ikiwa faili hazipo, seva ya kung'anishwa na orodha tupu ya vifaa huondolewa.
 
@@ -227,7 +227,7 @@ Inarudi `ResolveFuture`: hit ya jedwali la anwani moja inakosea ukanusho wa jina
 
 `interleave_addr_li` huleta orodha ya maelezo lengo kwa mpangilio wa IPv6, IPv4.
 
-`race_resolve` inachunguza vikundi viwili vya anwani kwa parallel. `A` ikiwadia kwanza, `AAAA` inapata milisekondi 50 ya kufuata; `AAAA` ikiwadia kwanza, `A` inaendelea kufanya kazi, ikiahidi orodha ya IPv4 ya kurejelea.
+`race_resolve` inatafsiri kila wakati aina mbili za maeneo. Inapo `A` ifika kwanza, `AAAA` inapata milisekondi 50 za kufuatilia; inapo `AAAA` ifika kwanza, `A` inaendelea kutumia, na kuhifadhi orodha ya kibaki cha IPv4. Baada ya kuwasha utendakazi wa `tcp`, kuna pia `race_resolve_auto` ambayo inarudi kiotomatiki kwa utafutaji wa TCP inapo matokeo ya UDP yavunjika.
 
 `race_connect` huanzisha jaribio la muunganiko kimoja kimoja kwa nafasi yaliyotolewa, na kwanza matokeo yanayofanikiwa, ajira zingine zote zinaisha.
 

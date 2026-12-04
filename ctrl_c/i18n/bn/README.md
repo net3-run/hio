@@ -13,7 +13,7 @@
 রান করার কমান্ড: `cargo run -p hio_ctrl_c --example watch`
 
 ```rust
-// ! Ctrl+C অপেক্ষা করে ফলাফল রিপোর্ট করা
+//! ! Ctrl+C অপেক্ষা করে ফলাফল রিপোর্ট করা
 //!
 //! cargo run -p hio_ctrl_c --example watch
 

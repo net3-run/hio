@@ -7,7 +7,7 @@ O loop de prontidão não consegue acionar diretamente arquivos comuns, portanto
 ## Características principais
 
 - Pool de disco com inicialização preguiçosa: `FsPool` cria a thread de trabalho única apenas na primeira operação de arquivo; loops puramente de rede não ocupam thread de disco nem memória de anel; `start_with_hook` permite solicitar classe de execução ou bind de núcleo ao iniciar a thread de trabalho.
-- Hook de drenagem: `FsPool` implementa simultaneamente `hio_posix::aux::AuxDrain` e `hio_trait::AuxDrain`; o loop de prontidão pode drenar itens concluídos antes de dormir usando qualquer um dos contratos.
+- Gancho de drenagem: `FsPool` implementa `hio_trait::AuxDrain` (reexportado por `hio_posix::aux`); o loop de prontidão drena os itens concluídos antes de adormecer.
 - Slots de anel em linha de cache única: o núcleo e a thread de trabalho trocam tarefas por meio de dois anéis SPSC alinhados em 128 B; `FsOp`, `SubJob` e `DoneJob` são todos limitados a uma única linha de cache.
 - Handles com segurança de cancelamento: `BlockFile` compartilha o descritor via `Rc<OwnedFd>`; quando descartado no futuro, operações em andamento ainda ancoram o descritor, e apenas o último detentor o fecha de fato.
 - Buffers permanecem no núcleo proprietário: buffers desmontados são reconstruídos e liberados pelo guard de restauração do [hio_slab](https://docs.rs/hio_slab) ao concluir ou cancelar; cargas abandonadas estacionam ao lado do slot e são sempre destruídas no núcleo que as criou.
@@ -19,7 +19,7 @@ O loop de prontidão não consegue acionar diretamente arquivos comuns, portanto
 
 | Nome do recurso | Ativado junto | Capacidade adicionada |
 | ---------- | -------- | -------------------------------------------------------------- |
-| Recurso vazio padrão | Nenhum | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost` |
+| Features padrão vazias | Nenhuma       | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost`, `run_fd_blocking`, `detached_worker_cnt` |
 
 Alvos não-Unix não compilam nenhum módulo; o crate ainda constrói normalmente, facilitando a verificação por fatia em todo o workspace.
 
@@ -28,7 +28,7 @@ Alvos não-Unix não compilam nenhum módulo; o crate ainda constrói normalment
 - `src/lib.rs`: organização de módulos e portas de plataforma.
 - `src/pool.rs`: pool de disco com inicialização preguiçosa, dois anéis SPSC, submissão, cancelamento, reciclagem e thread de trabalho.
 - `src/file.rs`: handle `BlockFile` com descritor compartilhado entre cancelamentos.
-- `src/op.rs`: `FsBlockHost`, implementações genéricas de operações `FsDriver`/`FsExtDriver`, e macros `fs_driver_impl!` / `fs_ext_driver_impl!` para encaminhamento do backend.
+- `src/op/`: `FsBlockHost`, operações genéricas de `FsDriver`/`FsExtDriver` em `file.rs` / `dir.rs`, e `impl_fsblock_file!`, `fs_driver_impl!` e `fs_ext_driver_impl!` em `macros.rs`.
 
 ## Uso e interface
 
@@ -65,4 +65,4 @@ fn main() -> IoResult<()> {
 
 ### Operações do driver
 
-`FsBlockHost` abstrai o loop do backend e o pool de disco; as funções genéricas `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` etc. de `hio_fsblock::op` submetem requisições ao pool e devolvem a implementação completa de `FsDriver`/`FsExtDriver`.
+`FsBlockHost` abstrai o loop de backend e a pool de disco; as funções genéricas `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` em `hio_fsblock::op` submetem requisições à pool e retornam as implementações completas de `FsDriver`/`FsExtDriver`. `run_fd_blocking` permite que um closure entre em uma thread de trabalho enquanto mantém `Rc<OwnedFd>`, e `file_target` primeiro valida a propriedade do handle antes de obter o descritor.

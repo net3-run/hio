@@ -215,7 +215,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## Konfigurazio interfazea
 
-`DnsCfg` izen-server zerrenda, ostalgailu-taula, konpromete bakarraren muga-derba eta berriztaren borondateak gordetzen ditu. Muga-derba lehenetsia 250 milisegun, berrizta bi borondate. `with_host_map` `AddrList`-ra bihur dezakeen edozein balio onartzen du, `HashMap<String, Vec<IpAddr>>` eta `parse_host_file` emaitzak zuzenean pasatzen dira.
+`DnsCfg` izen-zerbitzarien zerrenda, ostalerren taula, saio bakoitzeko mailegoa eta errepikapen-inguru kopurua gordetzen ditu. Mailego lehenetsia 2 segundukoa da, bi errepikapen-inguru. `with_host_map` `AddrList`-era bihur dezakeen edozein balio onartzen du; `HashMap<String, Vec<IpAddr>>` eta `parse_host_file`-ren emaitzak zuzenean igarotu daitezke.
 
 `parse_resolv_conf` eta `parse_host_file` testu zurrun azterketa funtzioak dira, ez dute fitxategi-sistema kutsatzen. `load_system_cfg`-k plataforma-fitxategiak irakurtzen ditu eta konfigurazioan betetzen; fitxategiak ez badiraude, buikle zerbitzaria eta ostalari-taula hutsa gordetzen dira.
 
@@ -227,7 +227,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 `interleave_addr_li`-k IPv6, IPv4 txertailuz helbide-zerrenda sortzen du.
 
-`race_resolve` bi familia helbideak paraleloan ebazten ditu. `A` lehen iristekean `AAAA`-ri 50 milisegundeko jarraipen-denbora ematen zaio; `AAAA` lehen iristekean `A`-k jarraitzen du, IPv4 behera-eramaun zerrenda mantenduz.
+`race_resolve` bi helbide-milen ebazketa paraleloan egiten du. `A` lehenengo iristen denean, `AAAA`-k 50 milisegundoko atzetik-joen denbora lortzen du; `AAAA` lehenengo iristen denean, `A` jarraian dago, IPv4 ordezko zerrenda gordetuta. `tcp` ezaugarria gaituta, `race_resolve_auto` ere eskaintzen da, UDP trinkatzean TCP kontsultaetara automatikoki itzultzeko.
 
 `race_connect`-k emandako tartean, bat-bat konektu saioak abiarazten ditu; lehen emaitza arrakastatsua itzultzean, gainerako lanak bertan behera uzten ditu.
 

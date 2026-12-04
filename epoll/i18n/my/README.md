@@ -14,7 +14,7 @@ hio runtime ၏ Linux readiness-type backend ဖြစ်သည်။ `epoll` de
 - Readiness cache နှင့် generation validation: handle wrapper သည် shared engine ၏ [hio_reactor](https://atomgit.com/net3/hio/blob/main/reactor/src/lib.rs) `Sock` ကို wrap လုပ်ပြီး `Rc<SockReady>` ကို directly hold လုပ်ကာ，hot path တွင် cache bits ကို read လုပ်ပြီး driver borrow သို့မဟုတ် table lookup မလုပ်ပါ။ `SockReadyTable` သည် per-slot `ReadyKey` generation ကို validate လုပ်ပြီး၊ delayed kernel events သည် freed သို့မဟုတ် reused slots များကို hit မလုပ်နိုင်။
 - Half-close နှင့် stale error isolation: `EPOLLRDHUP` ကို `RD_EOF` အဖြစ် record လုပ်ပြီး၊ peer write-side close ကိုသာ indicate လုပ်ကာ write waiter များကို wake မလုပ်ပါ။ `WouldBlock` တွေ့လျှင် cache bits နှင့် stale `RD_ERR` ကို clear လုပ်ပြီး၊ still present ဖြစ်သော errors သည် next `EPOLLERR` တွင် report လုပ်သည်။
 - Signal-free sending: `send` path များသည် uniformly `MSG_NOSIGNAL` ကို carry လုပ်ပြီး၊ peer reset ကို error အဖြစ် return လုပ်ကာ `SIGPIPE` မဖြစ်စေပါ။
-- Socket busy-polling: `DriverCfg.net_busy_poll_us` nonzero ဖြစ်လျှင်၊ adopted sockets (含 `sock_from_std_tcp` / `sock_from_std_udp`) သည် `SO_BUSY_POLL` ကို one-time set လုပ်ပြီး၊ calling thread သည် current ဖြစ်နေသော core ကို ပံ့စပ်ကာ `SO_INCOMING_CPU` ကို set လုပ်သည်။ ဤဖြင့် network stack ကို socket ၏ receive soft-interrupt ကို same core တွင် retain လုပ်စေသည်။ Kernel support မလုပ်ပါ သို့မဟုတ် options တစ်ခုခုကို reject လုပ်လျှင် default interrupt path တည်းကို retain လုပ်ပြီး adoption သည် still succeed လုပ်သည်။
+- ဆောကတ် busy polling: `DriverCfg.net_busy_poll_us` သုညမဟုတ်သောအခါ ဆောကတ် လက်ခံရယူခြင်း (ထဲတွင် `sock_from_std_tcp` / `sock_from_std_udp` ပါဝင်သည်) ၏ `SO_BUSY_POLL` ကို တစ်ခါတည်း သတ်မှတ်ပြီး၊ ခေါ်ဆိုသော thread ၏ လက်ရှိ core အလိုက် `SO_INCOMING_CPU` ကို သတ်မှတ်ကာ၊ network stack က ထိုဆောကတ်၏ incoming soft interrupt ကို တူညီသော core တွင် ဆက်ထားရန် လုပ်ဆောင်သည်။ kernel မှ option မည်သည့်တစ်ခုကိုမျှ မပံ့ပိုး သို့မဟုတ် reject လုပ်ပါက default interrupt path ကိုသာ ဆက်ယူပြီး လက်ခံရယူခြင်းသည် အောင်မြင်နေဆဲ ဖြစ်သည်။
 - Cross-thread wakeup: `EpollWake` သည် `eventfd` နှင့် shared `AwakeFlag` ဖြင့် compose လုပ်ထားသည်။ Target loop running ချိန်တွင် flag တည်းကို set လုပ်ပြီး၊ target loop sleep-about-to ချိန်တွင်သာ counter သို့ write လုပ်သည်။ Loop closed ဖြစ်ပြီးနောက် wakeup သည် no-op ဖြစ်သည်။
 - Clean round zero-borrow: Signal arming state ကို `EpollDriver` တွင် cache လုပ်ထားပြီး၊ listeners မရှိလျှင် full round တွင် signal state borrow ကို skip လုပ်သည်။ Thread-local deferred-release queues ငါးလမ်းသည် first empty-check လုပ်ပြီး၊ empty round တွင် weak-reference degradation သို့မဟုတ် queue borrow မလုပ်ပါ။
 - Generation slot table reuse: Directory / process / raw descriptor listeners နှင့် mount listeners ၏ slots များကို [hio_slab](https://docs.rs/hio_slab) ၏ `GenSlab` ဖြင့် maintain လုပ်ထားပြီး，index နှင့် generation ဖြင့် O(1) locate လုပ်ကာ，delayed kernel events သည် freed သို့မဟုတ် reused slots များကို hit မလုပ်နိုင်။
@@ -25,9 +25,9 @@ hio runtime ၏ Linux readiness-type backend ဖြစ်သည်။ `epoll` de
 
 ## Feature gating
 
-| Feature name     | Implies      | New capabilities                                                                                         |
+| ဖိရှ်စာ အမည် | သွယ်ဝင်သတ်မှတ်ခြင်း | ထပ်မံပေးသော စွမ်းရည်                                                                                                  |
 | ---------- | -------- | --------------------------------------------------------------------------------------------------------- |
-| Default empty feature | None       | `EpollPlatform`、`EpollDriver`、`EpollWake`                                                   |
+| default empty feature | မရှိ | `EpollPlatform`၊ `EpollDriver`၊ `EpollWake`                                                   |
 | `net`      | `hio_posix/net`၊ `hio_reactor/net`၊ `hio_buf` | `UnboundSock`၊ `EpollSock`၊ `EpollBufPool`၊ `EpollManagedBuf`၊ socket readiness နှင့် `NetDriver` / `NetStdDriver` |
 | `tcp`      | `net`၊ `hio_posix/tcp`၊ `hio_reactor/tcp` | `TcpDriver` implementation၊ vector I/O၊ adaptive size class အလိုက် မှတ်တိုင်အလိုက် ထိန်းချုပ်ရသော managed receive block များ                                  |
 | `udp`      | `net`၊ `hio_posix/udp`၊ `hio_reactor/udp` | `UdpDriver` implementation၊ 64 packet batch I/O၊ ECN send/receive နှင့် segmented send                                          |
@@ -76,7 +76,7 @@ use hio_trait::{DriverCfg, IoDriver, Platform, RemoteWake};
 
 fn run() -> std::io::Result<()> {
   let (driver, wake) = EpollPlatform::new_driver(&DriverCfg::new())?;
-  // Other threads can clone EpollWake and then call wake.
+  // အခြား thread များက EpollWake ကို clone လုပ်ပြီး wake ကို ခေါ်ဆိုနိုင်သည်။
   wake.wake()?;
   driver.submit_wait(Some(Duration::from_millis(1)))?;
   Ok(())
@@ -150,6 +150,6 @@ fn run() -> std::io::Result<()> {
 - `EpollDriver` သည် `SignalDriver` ကို implement၊`Cap::signal` သည် `POSIX_SUPPORTED`，and `signal_open`、`signal_next` နှင့် `signal_close` ကို offer လုပ်သည်；signal handles သည် `hio_linux_sys::signal::LinuxSignal` ဖြစ်ပြီး，`io_uring` backend နှင့် identical process-level signal registration နှင့် handler ကို share လုပ်သည်။
 - Arming state ကို driver တွင် cache လုပ်ထားပြီး，`signal_open` သည် true၊`signal_close` နှင့် loop closing ချိန်တွင် actual state အရ refresh၊listeners မရှိသော rounds တွင် signal state မborrow လုပ်ပါ။
 
-### Cross-platform build
+### ကြားရပ်ပေါ် build လုပ်ခြင်း
 
 Non-Linux targets တွင် crate body သည် empty，driver၊network၊file နှင့် signal types များ မရှိပါ။ Upper layer workspace သည် macOS，Windows စသည့် environments တွင် cross-platform compilation နှင့် checks ကို complete လုပ်နိုင်သည်။

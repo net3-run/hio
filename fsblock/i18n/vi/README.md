@@ -7,10 +7,10 @@ Vòng lặp sẵn sàng không thể trực tiếp điều khiển tệp thườ
 ## Đặc điểm cốt lõi
 
 - Hồ đĩa khởi động lười: `FsPool` chỉ tạo luồng worker duy nhất khi có thao tác tệp đầu tiên, vòng lặp mạng thuần không chiếm luồng đĩa hay bộ nhớ vòng; `start_with_hook` cho phép yêu cầu lớp thực thi hoặc gắn vào nhân khi khởi động luồng worker.
-- Hook xả cạn: `FsPool` đồng thời thực hiện `hio_posix::aux::AuxDrain` và `hio_trait::AuxDrain`, vòng lặp sẵn sàng dùng hợp đồng nào cũng có thể xả cạn các mục đã hoàn thành trước khi đi ngủ.
+- Hook rút cạn: `FsPool` triển khai `hio_trait::AuxDrain` (được xuất lại từ `hio_posix::aux`), vòng lặp sẵn sàng sẽ rút cạn các mục hoàn thành trước khi đi ngủ.
 - Slot vòng dòng cache đơn: nhân chính và luồng worker trao đổi tác vụ qua hai vòng SPSC (đơn sản xuất/đơn tiêu thụ) căn chỉnh 128 B, `FsOp`, `SubJob` và `DoneJob` đều bị giới hạn trong một dòng cache.
 - Handle an toàn hủy ngang: `BlockFile` chia sẻ bộ mô tả qua `Rc<OwnedFd>`, khi handle bị hủy sau này các thao tác đang chạy vẫn giữ chặt bộ mô tả, chỉ người sở hữu cuối cùng mới thực sự đóng.
-- Bộ đệm lưu ở nhân sở hữu: bộ đệm đã tháo rời được [hio_slab](https://docs.rs/hio_slab) khôi phục, vệ兵 tái tạo và giải phóng khi hoàn thành hoặc hủy; tải bị bỏ neo bên cạnh slot và luôn bị hủy ở nhân đã tạo ra nó.
+- Bộ đệm giữ ở lõi sở hữu: bộ đệm đã tháo dỡ được guard khôi phục của [hio_slab](https://docs.rs/hio_slab) xây dựng lại và giải phóng khi hoàn thành hoặc hủy; tải bị từ bỏ neo bên cạnh slot, và luôn bị hủy cấu trúc ở lõi đã tạo ra nó.
 - Hợp đồng tệp thống nhất: `FsBlockHost` trừu tượng hóa vòng lặp backend và hồ đĩa, module `op` cài đặt bằng generic các thao tác open/read/write/sync/alloc/advise/stat, thao tác thư mục, đọc/ghi vectơ, khóa phạm vi byte và thao tác liên kết.
 - Ngữ nghĩa ghi thêm: thao tác ghi vectơ của handle ghi thêm dùng `writev`, cờ `O_APPEND` không bị bỏ qua do `pwritev` trên XNU, tham số offset cũng không ghi đè nội dung hiện có.
 - Sự khác biệt nền tảng được gắn kết: các khác biệt giữa Linux và Darwin như `sync`, `alloc`, `advise`, `O_DIRECT`/`F_NOCACHE` được giữ trong nhánh `cfg` của `hio_posix`, gói này chỉ chịu trách nhiệm điều lịch và vòng đời handle.
@@ -19,7 +19,7 @@ Vòng lặp sẵn sàng không thể trực tiếp điều khiển tệp thườ
 
 | Tên đặc tính | Kích hoạt theo | Năng lực mới                                                   |
 | ---------- | -------- | -------------------------------------------------------------- |
-| Đặc tính rỗng mặc định | Không | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost` |
+| Đặc tính trống mặc định | Không       | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost`, `run_fd_blocking`, `detached_worker_cnt` |
 
 Mục tiêu không Unix không biên dịch bất kỳ module nào, crate vẫn build bình thường, thuận tiện cho kiểm tra lát cắt toàn workspace.
 
@@ -28,7 +28,7 @@ Mục tiêu không Unix không biên dịch bất kỳ module nào, crate vẫn 
 - `src/lib.rs`: tổ chức module và cổng nền tảng.
 - `src/pool.rs`: hồ đĩa khởi động lười, hai vòng SPSC, gửi, hủy, thu hồi và luồng worker.
 - `src/file.rs`: handle `BlockFile` chia sẻ bộ mô tả an toàn hủy ngang.
-- `src/op.rs`: `FsBlockHost`, cài đặt thao tác generic `FsDriver`/`FsExtDriver`, cùng macro `fs_driver_impl!` / `fs_ext_driver_impl!` dùng để chuyển tiếp cho backend.
+- `src/op/`: thao tác generic `FsDriver`/`FsExtDriver` của `FsBlockHost`, `file.rs` / `dir.rs`, cùng `impl_fsblock_file!`, `fs_driver_impl!` và `fs_ext_driver_impl!` trong `macros.rs`。
 
 ## Sử dụng và giao diện
 
@@ -65,4 +65,4 @@ fn main() -> IoResult<()> {
 
 ### Thao tác driver
 
-`FsBlockHost` trừu tượng hóa vòng lặp backend và hồ đĩa; các hàm generic trong `hio_fsblock::op` như `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` gửi yêu cầu vào hồ và trả về cài đặt `FsDriver`/`FsExtDriver` đầy đủ.
+`FsBlockHost` trừu tượng hóa vòng lặp phía sau và pool đĩa; các hàm generic như `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` trong `hio_fsblock::op` gửi yêu cầu vào pool và trả về thực hiện hoàn chỉnh của `FsDriver`/`FsExtDriver`. `run_fd_blocking` cho phép một closure giữ `Rc<OwnedFd>` đi vào thread worker, `file_target` kiểm tra quyền sở hữu handle trước khi lấy descriptor。

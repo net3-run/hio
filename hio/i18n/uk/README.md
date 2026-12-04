@@ -4,7 +4,7 @@
 
 Ім'я пакета й ім'я бібліотеки — `hio`. Символи зв'язування, як-от групи планування, теги типів каналів і перетворення kTLS, позначено `#[doc(hidden)]`; контракти бекенда, як-от `DriverCfg` і `PollMode`, тепер надаються через `hio::r#trait`, а публічний інтерфейс визначається наведеними нижче модулями.
 
-Шари вмикаються за потребою: мережа (TCP/UDP/UDS), файли, DNS, TLS, HTTP-клієнт, сигнали, таймери, міждерове роз调度ування та канали. Немає глобального викрадення роботи і немає міждерового спільного стану; кожне ядро має власний драйвер, буферний пул та чергу завдань, міждерова взаємодія відбувається лише через повідомлення та пробудження.
+Кожен шар вмикається за потреби: мережа (TCP/UDP/UDS), файли, DNS, TLS, HTTP-клієнти, сигнали, таймери, між'ядерне планування та канали. Немає глобального викрадення роботи, і немає спільного стану між ядрами; кожне ядро має власні драйвери, пули буферів та черги завдань, між'ядрова взаємодія — лише через повідомлення та пробудження.
 
 ## Основні особливості
 
@@ -51,7 +51,7 @@ fn main() -> io::Result<()> {
 - `block_on`: розганяє future у поточному потоці, під час входу встановлює активний контекст драйвера.
 - `spawn` / `spawn_in`: додає завдання `!Send` до групи планування поточного ядра й повертає `JoinHandle`, який можна очікувати; групи планування та засоби налаштування часток беруться з `hio::rt::tuning`.
 - `spawn_blocking`: передає блокуючий закритий опис робочому пулу потоків, що запускається ліниво на цьому ядрі.
-- `set_group_share` / `group_share`: регулювання чесної частки групи роз调度ування.
+- `set_group_share` / `group_share`: коригування рівної частки групи планування.
 - `driver`, `cap`, `profile`, `backend`, `pinned_cpu`, `local_wake`, `core_state`: читання драйвера, можливостей, профілю та дескриптора пробудження поточного ядра.
 - `current_driver` / `try_current_driver`: отримання драйвера поточного ядра всередині часу виконання.
 
@@ -95,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### Ре-експорт модулів
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` і `hio::tty` надають типи відповідних crate залежно від feature-прапорців. `hio::rt` надає `Runtime`, `CoreCtx`, `run_each` і статичні псевдоніми платформи; його підмодуль `tuning` надає засоби налаштування груп планування, витіснення та станів ядер; `hio::r#trait` надає контракти бекенда, як-от `DriverCfg`, `PollMode` і `SetupTier`. `hio::time` надає `sleep`, `timeout` та `interval`; `hio::topo` надає виявлення топології, список доступних ядер і прив'язування до ядер.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::idle`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` і `hio::tty` за відповідним feature експортують типи свого crate. `hio::rt` надає `Runtime`, `CoreCtx`, `run_each` та статичні псевдоними платформи, його підмодуль `tuning` експортує налаштування груп планування, передпращування та стану ядра; `hio::r#trait` надає `DriverCfg`, `PollMode` та `SetupTier` і інші контракти бекенда. `hio::time` надає `sleep`, `timeout` та `interval`; `hio::topo` надає виявлення топології, список доступних ядер та прив'язку до ядра. `hio::tcp` додатково надає `listen`, `listen_reused`, `connect` та `connect_host`; `hio::idle` під feature `idle-poll` надає `IdleTcpSet`, `IdleEvent`, `IdleKey`, `idle_set`, `idle_set_with` та `idle_set_on`; `hio::dns` під feature `tcp` переекспортує `connect_happy` та `connect_happy_with`; `hio::tls` переекспортує `TlsSplit`, `TlsReadHalf`, `TlsWriteHalf` та `ktls_compiled`.
 
 ## Гатовання за features
 
@@ -110,14 +110,15 @@ async fn main() -> io::Result<()> {
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                               |
 | `net`      | Бекенд `net`                   | База сокетів `hio::net`                               |
 | `tcp`      | `net`                           | TCP-потоки та слухання `hio::tcp`                     |
+| `idle-poll`| `tcp`, `hio_idle`               | `hio::idle` високоплотне масове слухання вільних TCP-з'єднань (нульова вартість на типовому гарячому шляху) |
 | `udp`      | `net`                           | Датаграми та пакетна відправка/отримання `hio::udp`   |
 | `uds`      | `net`                           | Unix-доменні сокети `hio::uds`                        |
 | `dns`      | `net`, `udp`, `sync`           | Резолвер `hio::dns`                                   |
 | `fs`       | Бекенд `fs`                    | Асинхронні файли `hio::fs`                            |
-| `tls`      | `hio_tls/ktls`                  | TLS-потоки `hio::tls`                                 |
+| `tls`      | `hio_tls/ktls`, `hio_linux/ktls`, `hio_req?/tls` | `hio::tls` TLS-потік                                    |
 | `req`      | `tcp`, `dns`, `tls`, `fs`     | HTTP-клієнт `hio::req`                                |
 | `req-json` | `req`                           | Тіло запиту JSON                                     |
-| `signal`   | `hio_signal`                    | Потоки сигналів `hio::signal`                          |
+| `signal`   | `hio_signal`, бекенд `signal`     | `hio::signal` потік сигналів                                 |
 | `shm`      | `chan`                          | Спільна пам'ять `hio::shm`                             |
 | `watch`    | Бекенд `watch`                 | Спостереження за каталогами та точками монтування `hio::watch` |
 | `proc`     | Бекенд `proc`                  | Підпроцеси `hio::proc`                                 |

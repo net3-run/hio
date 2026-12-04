@@ -95,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### Reexportació de mòduls
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` i `hio::tty` exposen, segons la feature, els tipus del crate corresponent. `hio::rt` proporciona `Runtime`, `CoreCtx`, `run_each` i els àlies de plataforma estàtics; el seu submòdul `tuning` exposa l'ajust dels grups de planificació, la preempció i l'estat dels nuclis; `hio::r#trait` proporciona contractes de backend com `DriverCfg`, `PollMode` i `SetupTier`. `hio::time` proporciona `sleep`, `timeout` i `interval`; `hio::topo` proporciona sondeig de topologia, llista de nuclis disponibles i fixació de nucli.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::idle`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` i `hio::tty` exposen els tipus del crate corresponent segons el feature. `hio::rt` proporciona `Runtime`, `CoreCtx`, `run_each` i àlies estàtics de plataforma; el seu mòdul subordinat `tuning` exposa la configuració de grups de programació, preemptió i estat dels nuclis; `hio::r#trait` proporciona contractes de backend com `DriverCfg`, `PollMode` i `SetupTier`. `hio::time` proporciona `sleep`, `timeout` i `interval`; `hio::topo` proporciona detecció de topologia, llista de nuclis disponibles i fixació a nucli. `hio::tcp` a més proporciona `listen`, `listen_reused`, `connect` i `connect_host`; `hio::idle`, sota el feature `idle-poll`, proporciona `IdleTcpSet`, `IdleEvent`, `IdleKey`, `idle_set`, `idle_set_with` i `idle_set_on`; `hio::dns`, sota el feature `tcp`, reexporta `connect_happy` i `connect_happy_with`; `hio::tls` reexporta `TlsSplit`, `TlsReadHalf`, `TlsWriteHalf` i `ktls_compiled`.
 
 ## Control de portada de característiques
 
@@ -110,14 +110,15 @@ async fn main() -> io::Result<()> {
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
 | `net`      | backend `net`                   | `hio::net` base de sockets                            |
 | `tcp`      | `net`                           | `hio::tcp` fluxos i escolta TCP                      |
+| `idle-poll`| `tcp`, `hio_idle`               | Escolta per lot de TCP en repòs d'alta densitat de `hio::idle` (zero sobrecàrrega al camí calent normal) |
 | `udp`      | `net`                           | `hio::udp` datagrames i transferència en lot          |
 | `uds`      | `net`                           | `hio::uds` sockets de domini Unix                     |
 | `dns`      | `net`, `udp`, `sync`           | `hio::dns` analitzador                                |
 | `fs`       | backend `fs`                   | `hio::fs` fitxers asíncrons                          |
-| `tls`      | `hio_tls/ktls`                  | `hio::tls` fluxos TLS                                 |
+| `tls`      | `hio_tls/ktls`, `hio_linux/ktls`, `hio_req?/tls` | Flux TLS de `hio::tls`                                    |
 | `req`      | `tcp`, `dns`, `tls`, `fs`      | `hio::req` client HTTP                                |
 | `req-json`  | `req`                           | Cos de sol·licitud JSON                              |
-| `signal`   | `hio_signal`                    | `hio::signal` flux de senyals                         |
+| `signal`   | `hio_signal`, `signal` del backend     | Flux de senyals de `hio::signal`                                 |
 | `shm`      | `chan`                          | `hio::shm` memòria compartida                         |
 | `watch`    | backend `watch`                 | `hio::watch` observació de directoris i muntatges     |
 | `proc`     | backend `proc`                  | `hio::proc` subprocessos                               |

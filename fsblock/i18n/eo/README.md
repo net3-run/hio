@@ -7,7 +7,7 @@ La pret-ciklo ne povas rekte antaŭenigi ordinarajn dosierojn, do ĉiuj eble blo
 ## Esencaj trajtoj
 
 - Lence komencita diskpoo: `FsPool` kreas la unikan laborfadenon nur je la unua dosiera operacio; nuraj retaj cikloj ne okupas diskfadenon nek ringmemoron; `start_with_hook` ebligas peti ekzekut-klasson aŭ nukle-ligadon je la starto de la laborfadenaro.
-- Elmalplenaĝa kroĉo: `FsPool` samtempe implementas `hio_posix::aux::AuxDrain` kaj `hio_trait::AuxDrain`; la pret-ciklo povas per ajna kontrakto elmalplenigi finitajn erojn antaŭ dormo.
+- Drain-hoko: `FsPool` implementas `hio_trait::AuxDrain` (re-eksportita de `hio_posix::aux`); la preta-ciklo drenas finitajn elementojn antaŭ eniri dormon.
 - Unu-kaŝmemorlinia ringŝelo: la kerno kaj la laborfadenaro interŝanĝas taskojn per du 128-B-aliniecaj unu-produkto/unu-konsumanto-ringo; `FsOp`, `SubJob` kaj `DoneJob` ĉiuj estas limigitaj ene de unu kaŝmemorlinio.
 - Forigo-sekuraj pozoj: `BlockFile` dividis la deskriptoron per `Rc<OwnedFd>`; ankoraŭ en-voja operacoj fiksas la deskriptoron eĉ post forigo, kaj nur la lasta posedanto vere fermas ĝin.
 - Buferoj restas en la apartenanta kerno: malkomponitaj buferoj estas restarigitaj kaj liberigitaj de la ripara gardanto de [hio_slab](https://docs.rs/hio_slab) je fino aŭ forigo; forlasita ŝarĝo ŝirmantas apud la ŝelo kaj ĉiam malkonstruiĝas en la kerno, kiu ĝin kreis.
@@ -19,7 +19,7 @@ La pret-ciklo ne povas rekte antaŭenigi ordinarajn dosierojn, do ĉiuj eble blo
 
 | Trajno      | Konsekva malfermo | Nova kapablo                                                       |
 | ---------- | -------- | -------------------------------------------------------------- |
-| Defaŭta nula trajto | Ne       | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost` |
+| Defaŭta malplena trajo | Nula       | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost`, `run_fd_blocking`, `detached_worker_cnt` |
 
 Ne-Unix-celoj ne kompilas iun ajn modulon; la crate tamen restas normal-e konstruebla, faciligante tutan laborzon-ĉerposon.
 
@@ -28,7 +28,7 @@ Ne-Unix-celoj ne kompilas iun ajn modulon; la crate tamen restas normal-e konstr
 - `src/lib.rs`: modulaj agordo kaj platforma pordo.
 - `src/pool.rs`: lence komencita diskpoo, du SPSC-ringo, sendado, forigo, rekuperado kaj laborfadenaro.
 - `src/file.rs`: la `BlockFile`-pozo kun trans-foriga komuna deskriptoro.
-- `src/op.rs`: `FsBlockHost`, ĝeneralaj `FsDriver`/`FsExtDriver` operaciaj implementoj, kaj la `fs_driver_impl!` / `fs_ext_driver_impl!` makroj por dorsvoja transdono.
+- `src/op/`: la ĝenerikaj `FsDriver`/`FsExtDriver`-operacioj de `FsBlockHost`, `file.rs` / `dir.rs`, kaj en `macros.rs` la `impl_fsblock_file!`, `fs_driver_impl!` kaj `fs_ext_driver_impl!`.
 
 ## Uzado kaj interfaĉo
 
@@ -65,4 +65,4 @@ fn main() -> IoResult<()> {
 
 ### Movilaj operacioj
 
-`FsBlockHost` abstrahas la dorsvojan ciklon kaj la diskpoo; la ĝeneraj funkcioj `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` de `hio_fsblock::op` sendas petojn al la poo kaj revenas la plenan `FsDriver`/`FsExtDriver`-implementon.
+`FsBlockHost` abstraktas la fono-ciklon kaj la disk-pulejon; la ĝenerikaj funkcioj kiel `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` en `hio_fsblock::op` sendas petojn al la pulejo kaj redonas plenajn `FsDriver`/`FsExtDriver`-implementojn. `run_fd_blocking` enigas fermiton en laboran tereton dum teni `Rc<OwnedFd>`; `file_target` unue kontrolas la apartenon de la manipulo kaj poste prenas la priskribilon.

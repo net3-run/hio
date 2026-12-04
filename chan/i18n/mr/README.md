@@ -48,7 +48,7 @@ Async endpoints `rt` वर अवलंबून नाहीत: `send`, `recv
 - `src/flavor.rs`: `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi` static प्रकार definitions.
 - `src/shared.rs`: `ChanShared` कर्नाल, 128-बाइट cache line ने queue व cold refcount वेगळे ठेवते.
 - `src/wait/`: प्रतीक्षा नोंदवृत्त `WaitReg`, ब्लाकिंग नोड `BlockNode`, भविष्यात निश्चित करता येणारे सिंकरोनस नोड `WaitNode` आणि इनलाइन `SingleWait`.
-- `src/wait_multi.rs`: multi-waiter registry `MultiWait`.
+- `src/wait_multi.rs` : बहु-प्रतीक्षावासीं पंजीपत्र `MultiWait`.
 - `src/select/`: `Select`, `SelectMode`, `SelectToken` आणि `SelectRx`, सिंकरोनस प्रवेश आणि स्लॉट अंमलबजावणीसह.
 - `src/typed.rs`: `Select` चे एकाच प्रकाराचे रूपांतर `TypedSelect` व `TypedToken`, टायप पॅरामीटरद्वारे कंपाइल टाइमवर स्वीकारक निश्चित करते.
 - `src/sel_state.rs`: `Select` व `Multiplex` दोन्ही वापरणारी lock-free arrival bitmap व wait state.
@@ -144,8 +144,8 @@ Demo दोन lines print करते: `blocking select received: ["alpha", "b
 - `bounded_async(cap)`: bounded ring, async sender व async receiver.
 - `bounded_block_async(cap)`: bounded ring, blocking sender व async receiver.
 - `bounded_async_block(cap)`: bounded ring, async sender व blocking receiver.
-- `one_block()`, `one_async()`: capacity 1 hand-off queue.
-- `unbounded_block()`, `unbounded_async()`: unbounded segmented queue.
+- `one_block()`, `one_async()` : क्षमता 1 असलेली हस्तांतरण-सारणी.
+- `unbounded_block()`, `unbounded_async()` : असीमित विभागित-सारणी.
 - `unbounded_block_fifo()`, `unbounded_async_fifo()`: unbounded segmented queue ची global FIFO variant (`SegFifo`), ticket number वापरून सर्व producers मध्ये व handle cross-thread move नंतरही receive order guarantee करते, खर्च म्हणजे multiple producers एका ticket line share करतात. `mpmc` व `mpsc` दोन्ही हे provide करतात.
 - `bounded_local_async(cap)`, `one_local_async()`, `unbounded_local_async()`: `spsc` व `mpsc` ची same-thread चॅनल, `LocalTx` व `LocalRx` परत देते.
 - `mpsc` व `mpmc` मध्ये `null_block()`, `null_async()`: close broadcast चॅनल, `CloseHandle` व receiver परत देते.
@@ -159,7 +159,7 @@ Global order हवा असेल तर `mpsc::unbounded_block_fifo()` कि
 
 `mpmc::unbounded_block()`, `mpmc::unbounded_async()` मधील `Seg`ही producer thread-wise lanes वर आधारित आहे: 16 स्वतंत्र `MpmcSeg` lanes प्रत्येक multiple producers व multiple consumers handle करतात, consumers lanes मध्ये rotation scan करतात. एकाच producer thread मध्ये FIFO, विभिन्न producers मध्ये order नाही; handle cross-thread move चे परिणाम `mpsc` सारखेच. Single-handle cross-thread order किंवा global ticket order हवा असेल तर `mpmc::unbounded_block_fifo()`, `mpmc::unbounded_async_fifo()` (`SegFifo`) वापरा, हे single `tail`/`head` chain वर परत जाते, खर्च म्हणजे सर्व threads एकाच ticket-number line वर contend करतात.
 
-दोन्ही default `Seg` मधील 16 lanes按需 install होतात, प्रत्येकी फक्त 1 / 2 spare blocks cache करतात, रिकाम्या चॅनल resident memory सुमारे 1.2 KB (MPSC) व 0.9 KB (MPMC), single-lane `SegFifo` सुमारे 2.0 KB व 1.4 KB (`u64` payload). वापरलेले नसलेल्या lanes मध्ये message blocks allocate होत नाहीत, प्रत्येक producer lane ची पहिली send असतानाच shell install व पहिला block allocate होतो (`u64` मध्ये shell 512 bytes, block 2072 / 1024 bytes); consumer `used` bitmap ने scan करते, एक producer high-number lane वर असल्यासही फक्त एक probe होते. चॅनल्स जास्त, send threads कमी असल्यास `Ring` किंवा `SegFifo` prioritize करा.
+दोन मुद्दामुळे `Seg` च्या 16 लैन्स आवश्यकतेनुसार स्थापन केल्या जातात; प्रत्येकी फक्त 1 / 2 पर्यायी ब्लॉक कॅश होतात. रिकाम्या चॅनेलची स्थायी रचना सुमारे 1.2 KB (MPSC) व 0.9 KB (MPMC) असते; एकल-लैन `SegFifo` सुमारे 2.0 KB व 1.4 KB (`u64` प्रलोडन). वापरले जाणाऱ्या नसलेल्या लैन्सना संप्रेषण-ब्लॉक नियुक्त केले जात नाही; प्रत्येक निर्माता-लैन पहिल्या पाठवण्याच्या वेळीच बाह्य-आवरण स्थापन करून पहिला ब्लॉक नियुक्त करतो (`u64` मध्ये आवरण 512 बाइट, ब्लॉक 2072 / 1024 बाइट); उपभोक्ता `used` बिटमॅपनुसार स्कॅन करतो, एकल निर्माता उच्च क्रमांकित लैनवर असला तरी फक्त एकच लैन तपासतो. चॅनेल बरेच असून पाठवणारे थ्रेड्स कमी असताना `Ring` किंवा `SegFifo` यांचे प्राधान्य द्या.
 
 ### Blocking endpoints
 

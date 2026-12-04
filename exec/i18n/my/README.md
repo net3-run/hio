@@ -44,7 +44,7 @@ ${ ./bench.md }
 | `src/error.rs`          | Task failure reason များ။                                                 |
 | `examples/exec_loop.rs` | Full demo — task spawn၊ yield၊ timer၊ blocking နှင့် shutdown cleanup။    |
 
-## Usage & Interface
+## အသုံးပြုမှုနှင့် အင်တာဖေ့စ်
 
 ```rust
 //! Deterministic mock backend ပေါ်တွင် `Executor` တစ်ခုကို drive: task spawn၊
@@ -184,7 +184,7 @@ Full demo မှာ `examples/exec_loop.rs` တွင်ရှိပြီး de
 
 ### Executor
 
-`Executor<D, C = SystemClock>` သည် `std` အောက်တွင် `ExecutorWithClock<D, C>` ၏ alias၊core context တစ်ခုကို driver တစ်ခုနှင့် bind，bare-metal သည် system clock မရှိ၊ထို့ကြောင့် `Executor<D, C>` ကို ချက်ချင်း clock type ကို ပေးရ，泛型 structure တစ်ခုတည်းက build နှစ်မျိုးလုံးကို သိမ်း，loop နှင့် shutdown sequence ကို တစ်ကြိမ်သာရေး။
+`Executor<D, C = SystemClock>` သည် `ExecutorWithClock<D, C>` ၏ `std` အောက်ရှိ အမည်တူအစားထိုး (alias) ဖြစ်ပြီး၊ ကာနယ် ကွန်တက်စ်တစ်ခုနှင့် ဒရိုက်ဗာတစ်ခုကို ပေါင်းစည်းထားသည်။ ဘာမဲ့စက်တွင် စနစ်နာရီမရှိသောကြောင့် `Executor<D, C>` တွင် နာရီအမျိုးအစားကို အတိအလင်း ပေးရမည်။ ဂျင်နရစ်စထရပ်ခ်ျချာ တစ်ခုတည်းက တည်ဆောက်မှုနှစ်မျိုးစလုံးကို တစ်ပြိုင်နက် ထမ်းဆောင်ပြီး၊ လှည့်ပတ်မှုနှင့် ပိတ်သိမ်းသည့်အစီအစဉ်ကို တစ်ကြိမ်သာ ရေးသားသည်။
 
 - `new`၊`with_driver_clock`၊`with_clock`: သက်သက် system clock၊driver ၏ clock သို့မဟုတ် အခြား clock ဖြင့် construct；`new` သည် `std` အောက်တွင်သာ သုံး။
 - `driver`၊ `ctx`၊ `local_wake`၊ `enter` — driver၊ core context၊ loop wake handle ကို retrieve လုပ်ခြင်း သို့မဟုတ် context သို့ enter လုပ်ခြင်း။
@@ -196,7 +196,7 @@ Full demo မှာ `examples/exec_loop.rs` တွင်ရှိပြီး de
 
 `SystemClock` သည် `Instant` ကို origin၊reading သည် monotonic nanosecond，system suspend time ကို ဖယ်၊`std` အောက်တွင်သာပေး။Bare-metal တွင် caller သည် `with_clock` ဖြင့် ကိုယ်ပိုင် `Clock` ကို pass။
 
-### Core Context & Tasks
+### ကာနယ် ကွန်တက်စ်နှင့် တာစ့်ခ်များ
 
 `CoreContext` သည် ready queue၊ active task table၊ timer wheel၊ cross-core ticket inbox နှင့် blocking pool များကို hold လုပ်သည်။
 
@@ -234,7 +234,7 @@ Blocking pool သည် အားလုံး `std` feature အောက်တ�
 - `BlockingHandle` သည် `Future<Output = io::Result<R>>` ကို implement လုပ်ပြီး `is_finished`၊ `cancel` နှင့် `abort` များကို provide လုပ်သည်။ Handle ကို drop လျှင် task cancel ဖြစ်မည်။
 - `spawn_blocking` နှင့် `try_spawn_blocking` — current entered context သို့ closure submit လုပ်သည်။
 
-### Cross-core Waking & Errors
+### ကာနယ်ဖြတ်ကျော် နှိုးဆော်မှုနှင့် အမှားများ
 
 `WakeDrainQueue` သည် owner thread ဘက်ရှိ ticket inbox ဖြစ်သည်။ `set_remote_wake` သည် loop wake source ကို install လုပ်သည်။ `WakeReturn` သည် remote thread ထံသို့ ပေးအပ်သော producer handle ဖြစ်သည်။
 

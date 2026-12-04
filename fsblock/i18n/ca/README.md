@@ -7,7 +7,7 @@ El bucle ready no pot conduir fitxers normals directament, per la qual cosa tote
 ## Característiques principals
 
 - Piscina de discs amb inici diferit: `FsPool` només crea l'únic fil de treball en la primera operació de fitxers; els bucles de xarxa purs no ocupen fils de disc ni memòria d'anells; `start_with_hook` permet sol·licitar una classe d'execució o lligar un nucli en arrencar el fil de treball.
-- Ganxes de buidat: `FsPool` implementa tant `hio_posix::aux::AuxDrain` com `hio_trait::AuxDrain`, i el bucle ready pot buidar elements completats abans de dormir utilitzant qualsevol dels dos contractes.
+- Ganxet de drenatge: `FsPool` implementa `hio_trait::AuxDrain` (reexportat per `hio_posix::aux`), i el bucle de llestesa dreneja els elements completats abans de dormir.
 - Llocs d'anell d'una línia de cau: el nucli i el fil de treball es transmeten tasques a través de dos anells single-producer/single-consumer alineats a 128 B; `FsOp`, `SubJob` i `DoneJob` es limiten a una línia de cau.
 - Mànecs segurs per a cancel·lació: `BlockFile` comparteix el descriptor mitjançant `Rc<OwnedFd>`; si es descarta en el futur, les operacions en curs encara fixen el descriptor, i només l'últim propietari el tanca realment.
 - Els bufers romanen al nucli propietari: els bufers desmuntats es reconstrueixen i alliberen mitjançant la guarda de restauració de [hio_slab](https://docs.rs/hio_slab) en completar o cancel·lar; les càrregues abandonades s'aturen al costat del lloc i sempre es desmunten al nucli que les va crear.
@@ -19,7 +19,7 @@ El bucle ready no pot conduir fitxers normals directament, per la qual cosa tote
 
 | Nom de la característica | Activa també | Capacitats afegeides                                                       |
 | ---------- | -------- | -------------------------------------------------------------- |
-| Característica buida per defecte | Cap | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost` |
+| Característiques predeterminades buides | Cap | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost`, `run_fd_blocking`, `detached_worker_cnt` |
 
 En objectius no Unix no es compila cap mòdul; el crate encara es pot construir correctament, cosa que facilita la revisió per fragments de tot el workspace.
 
@@ -28,7 +28,7 @@ En objectius no Unix no es compila cap mòdul; el crate encara es pot construir 
 - `src/lib.rs`: organització de mòduls i control de plataforma.
 - `src/pool.rs`: piscina de discs amb inici diferit, dos anells SPSC, enviament, cancel·lació, recuperació i fil de treball.
 - `src/file.rs`: mànec `BlockFile` amb descriptor compartit entre cancel·lacions.
-- `src/op.rs`: `FsBlockHost`, implementacions genèriques d'operacions de `FsDriver`/`FsExtDriver`, i els macros `fs_driver_impl!` / `fs_ext_driver_impl!` per a la transferència al backend.
+- `src/op/`: operacions genèriques de `FsDriver`/`FsExtDriver` a `FsBlockHost` i a `file.rs` / `dir.rs`, així com `impl_fsblock_file!`, `fs_driver_impl!` i `fs_ext_driver_impl!` a `macros.rs`.
 
 ## Ús i interfície
 
@@ -65,4 +65,4 @@ fn main() -> IoResult<()> {
 
 ### Operacions del driver
 
-`FsBlockHost` abstraïa el bucle del backend i la piscina de discs; les funcions genèriques de `hio_fsblock::op` com `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir`, etc., envien les peticions a la piscina i retornen les implementacions completes de `FsDriver`/`FsExtDriver`.
+`FsBlockHost` abstracta el bucle de retrocés i el pool de discs; les funcions genèriques de `hio_fsblock::op` com `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir`, etc., envien la sol·licitud al pool i devolupen una implementació completa de `FsDriver`/`FsExtDriver`. `run_fd_blocking` permet que un closure entri al fil de treball en mantenir un `Rc<OwnedFd>`, i `file_target` valida primer la pertinença del mànec abans d'obtenir el descriptor.

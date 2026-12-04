@@ -14,6 +14,8 @@
 
 ทุก path parameter มี lifecycle เป็นของตัวเอง path ในท้องถิ่นที่อายุสั้นสามารถส่งให้งานใดก็ได้โดยตรง โดยไม่ต้องยืดการ borrow ของ driver
 
+เปิดใช้งาน `std` โดยค่าเริ่มต้น โดยมีอินเทอร์เฟซที่สะดวกสำหรับ `Path`/`OsString` และรองรับการแปลงไปมากับ `std::io::Error`; เมื่อปิดไว้ จะบิลด์ด้วย `no_std + alloc` และส่งพาธเข้ามาผ่าน `PathArg`。`ext` เปิดใช้งานเมทาดาทาส่วนขยาย การล็อกช่วง I/O แบบ scatter-gather และการดำเนินการกับลิงก์ ส่วน `watch` เปิดใช้งาน `FileWatch` โดยทั้งสองต้องใช้ `std`。
+
 ## การประเมินประสิทธิภาพ
 
 ${ ./bench.md }
@@ -33,8 +35,10 @@ ${ ./bench.md }
 - `src/opt.rs`: chain builder ของ `OpenOpt` ครอบคลุม read/write, create, exclusive create, truncate, append, direct write, no cache และ permission bits
 - `src/file.rs`: การ open, transfer แบบ fixed-point, fill read และ drain write, sync, truncate, reserve, advise, metadata และ close ของ `File`
 - `src/op.rs`: free functions สำหรับอ่าน-เขียนทั้งไฟล์และการจัดการ directory รับ driver และ path
+- `src/sched.rs`: `IoSched`, `IoPermit`, `IoPermitFut` และ `DEFAULT_MAX_INFLIGHT_COST` สำหรับจำกัดจำนวนไบต์ที่อยู่ระหว่างดำเนินการตามประเภท I/O。
 - `src/buf_io/`: `DirectBufWriter`, `FlushMode`, `FileBufReader` และ `FileBufWriter`, ลูปลองใหม่เมื่อถูกขัดจังหวะและบัฟเฟอร์ชั่วคราวร่วมกัน
-- `src/watch.rs`: `FileWatch` จำกัดการติดตามดิเรกทอรีให้เหลือเฉพาะชื่อไฟล์เดียว
+- `src/ext.rs`: การดำเนินการส่วนขยายภายใต้ฟีเจอร์ `ext` รวมถึงไทม์สแตมป์ inode การล็อกช่วง ฮาร์ดลิงก์ และซิมบอลิกลิงก์。
+- `src/watch.rs`: `FileWatch` ภายใต้ฟีเจอร์ `watch` ซึ่งจำกัดการเฝ้าดูไดเรกทอรีให้เหลือเพียงชื่อไฟล์เดียว。
 - `src/send_file.rs`: `send_file` และ `send_file_fallback`
 - `examples/fs_direct.rs`: demo ฉบับสมบูรณ์ ที่เขียนแบบ non-buffered เป็น fragment ความยาวคี่ แล้วอ่านกลับผ่าน pooled reader เพื่อตรวจสอบ
 
@@ -152,11 +156,26 @@ let file = OpenOpt::new(driver)
 
 ### Fixed-point transfer และการจัดการ storage
 
-`File::read_at` และ `write_at` แต่ละอัน trigger transfer ครั้งเดียว คืนจำนวน bytes จริงพร้อม buffer `read_exact_at` และ `write_all_at` จะ loop ภายใน แต่ละรอบส่งแค่ segment ที่ยังไม่ได้ประมวลผลไปยัง view ของ buffer เดียวกัน ตลอดกระบวนการไม่ copy bytes
+`File::read_at` และ `write_at` เริ่มการถ่ายโอนหนึ่งครั้งต่อการเรียก และคืนค่าจำนวนไบต์จริงพร้อมบัฟเฟอร์。`read_exact_at` และ `write_all_at` วนลูปภายใน โดยแต่ละรอบส่งเฉพาะส่วนที่ยังไม่ได้ประมวลผลผ่านวิวของบัฟเฟอร์ตัวเดิม และไม่คัดลอกไบต์ตลอดกระบวนการ。`readv_at` และ `writev_at` กำหนดให้ไดรเวอร์ต้อง implement `FsExtDriver` รองรับบัฟเฟอร์แบบ scatter-gather และเรียกด้วย `&self`; ส่วน `read_to_end(off, prealloc_max)` อ่านจากออฟเซ็ตที่ระบุจนถึงท้ายไฟล์。
 
 `sync_data`, `sync_barrier`, `sync_all` สอดคล้องกับการ persist ข้อมูลสามระดับ; `set_len` ตัดทอนหรือขยาย, `allocate` สำรองพื้นที่โดยไม่เพิ่มความยาวไฟล์, `advise` แจ้งรูปแบบการเข้าถึง, `stat` อ่าน metadata, `close` บริโภคแฮนเดิลและรอให้ปล่อย; ส่วน destructor จะส่งคืนแบบซิงโครนัสผ่าน `file_drop` ทั้งสองเส้นทางไม่รั่ว descriptor
 
 `File::open` เปิดแบบ read-only, `File::create` เปิดเพื่อเขียนและ truncate, `File::from_raw` ครอบครอง handle ที่ backend เปิดไว้แล้ว
+
+### การจัดกำหนดการ I/O
+
+`IoSched` จำกัดจำนวนไบต์ที่อยู่ระหว่างดำเนินการตาม `IoClass` และ `IoOpKind` โดยคำขอที่เกินงบประมาณจะถูกระงับไว้ก่อน แล้วจึงอนุญาตให้ดำเนินการต่อเมื่อ I/O ที่เสร็จสิ้นคืนโควตาแล้ว。
+
+- `new(max_inflight_cost)` และ `with_default` ใช้สร้างตัวจัดกำหนดการ โดย `DEFAULT_MAX_INFLIGHT_COST` มีค่า 4 MiB。
+- `acquire` คืนค่า `IoPermitFut` เมื่อรอจนได้รับ `IoPermit` แล้วจึงเริ่มดำเนินการได้。
+- `read_at`, `write_at`, `readv_at`, `writev_at` ดำเนินการถ่ายโอนแบบระบุตำแหน่งที่เกี่ยวข้องภายใต้ใบอนุญาต; `read_at` และ `readv_at` รับ `&File<D>` ส่วน `writev_at` รับ `&File<D>` เช่นกันและกำหนดให้ต้องใช้ `FsExtDriver` ขณะที่ `write_at` รับ `&mut File<D>`。
+- `set_share`, `share`, `set_class_cfg` ปรับส่วนแบ่งและพารามิเตอร์ต้นทุนของ I/O แต่ละประเภท。
+
+### การดำเนินการส่วนขยาย
+
+เมื่อเปิดใช้งาน `ext` แล้ว `hio_fs::ext` จะจัดเตรียม `birthtime_ns`, `ino`, `try_lock_range`, `unlock_range`, `read_link`, `symlink`, `hard_link`, `set_time` และ `unsafe fn from_raw` ไว้ให้ใช้งาน。การล็อกช่วงและการดำเนินการกับลิงก์ต้องใช้ `FsExtDriver`。
+
+เมื่อเปิดใช้งาน `watch` แล้ว `FileWatch::open` จะรับไดรเวอร์ พาธ และ `WatchFilter` ส่วน `next` จะเขียนเหตุการณ์ของไดเรกทอรีลงใน `Vec<DirEvent>` ที่ผู้เรียกจัดเตรียมไว้ และ `close` จะปล่อยการเฝ้าดู。
 
 ### การเขียน sector
 

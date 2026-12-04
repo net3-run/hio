@@ -1,11 +1,11 @@
-hio_fs מכסה 5 תרחישים ניתנים להשוואה, יחס האצה הממוצע הגיאומטרי ×1.1.
+hio_fs מכסה 5 תרחישים ניתנים להשוואה, יחס האצilage הגאומטרי ×1.2.
 
-![הממוצע הגיאומטרי של האציל של hio_fs ביחס לכל המתחרות](https://x-0.kdns.fr/xGZ8EMORjWuXoCE8OeNVCritT38souMTjL5efFQp6cY)
+![יחס האצilage הגאומטרי של hio_fs בהשוואה לכל מתחרה](https://x-0.kdns.fr/-FpAnNNz5Oqh1kRI4Zd-wpgP5-a2YKVsCziXaE-01lc)
 
 | מתחרה | מספר תרחישים | יחס האצה גיאומטרי |
 | --- | ---: | ---: |
-| compio | 5 | 1.1 |
-| tokio | 4 | 1 |
-| smol | 2 | 1 |
+| compio | 5 | 1.2 |
+| smol | 2 | 1.1 |
+| tokio | 3 | 1 |
 
 > יותר מ־1 מצביע שה- hio מהיר יותר.

@@ -7,7 +7,7 @@ Mzunguko wa matukio hauwezi kufanya kazi moja kwa moja na faili za kawaida, kwa 
 ## Sifa Kuu
 
 - Sanduku ya disk inayoshauriwa kwa lazima: `FsPool` inatengeneza uzi mmoja wa kazi wa kazi wakati wa vitendo vya faili vya awali tu, mzunguko wa mtandao safi hauchukui uzi wa disk na kumbukumbu ya mduara; `start_with_hook` inaweza kufanya maombi ya darasa la uendeshaji au kuunganisha kiini wakati uzi wa kazi unapoanza.
-- Kifungo cha kuondoa: `FsPool` inateunza `hio_posix::aux::AuxDrain` na `hio_trait::AuxDrain` kwa wakati mmoja; mzunguko wa matukio unaweza kutumia mkataba yeyote ili kuondoa vitu vyote vilivyokamilika kabla ya kulala.
+- Kikapu cha kuondosha: `FsPool` inafanyia `hio_trait::AuxDrain` (iliyosambuliwa upya na `hio_posix::aux`), mzunguko wa utayari hufungaisha vitu vilivyokamilika kabla ya kulala.
 - Sehemu ya mduara ya mstari mmoja wa kumbukumbu: kiini na uzi wa kazi hujituma kazi kupitia mduara mawili 128 B yanayolinganishwa ya mtengenezaji mmoja/mtumiaji mmoja; `FsOp`, `SubJob` na `DoneJob` zote zimepanga ndani ya mstari mmoja wa kumbukumbu.
 - Mishono salama dhidi ya ukaguzi: `BlockFile` husafirisha descriptor kupitia `Rc<OwnedFd>`; wakati future inapopotezwa, vitendo vilivyoenda bado vinamwongoza descriptor, na mwenyeji wa mwisho ndiye anayefunga kwa hakika.
 - Kumbukumbu zinasalia kwenye kiini chao: kumbukumbu zilizotenga zinaelezwa upya na [hio_slab](https://docs.rs/hio_slab) kupitia ngao wakati wa kukamilika au kughairi, na kuziweka huru; mizigo iliyoachwa inashikiliwa karibu na sehemu yake, na daima hufutwa kwenye kiini chasiliza.
@@ -19,7 +19,7 @@ Mzunguko wa matukio hauwezi kufanya kazi moja kwa moja na faili za kawaida, kwa 
 
 | Jina la Sifa     | Inavyoanishwa | Uwezo Mpya                                                       |
 | ---------- | -------- | -------------------------------------------------------------- |
-| Sifa tupu ya chaguo-msingi | Hakuna       | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost` |
+| Sifa ya chaguo-msingi isiyo na kitu | Hakuna | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost`, `run_fd_blocking`, `detached_worker_cnt` |
 
 Matokeo ya si-Unix hayajengii sehemu yoyote; crate bado inaweza kujengwa kwa kawaida, kwa ajili ya ukaguzi wa eneo lote.
 
@@ -28,7 +28,7 @@ Matokeo ya si-Unix hayajengii sehemu yoyote; crate bado inaweza kujengwa kwa kaw
 - `src/lib.rs`: mpangilio wa sehemu na kinenacho cha jukwaa.
 - `src/pool.rs`: sanduku ya disk inayoshauriwa kwa lazima, mduara mawili ya SPSC, kutuma, kughairi, kukusanya na uzi wa kazi.
 - `src/file.rs`: mshono wa `BlockFile` unaosafirisha descriptor inayoshirikiwa kati ya ughairi.
-- `src/op.rs`: `FsBlockHost`, uteunzaji wa vitendo vya `FsDriver`/`FsExtDriver` wa jumla, na makro ya `fs_driver_impl!` / `fs_ext_driver_impl!` vya mzunguko wa makanda.
+- `src/op/`: `FsBlockHost`, vitendo vya jumla vya `FsDriver`/`FsExtDriver` katika `file.rs` / `dir.rs`, pamoja na `impl_fsblock_file!`, `fs_driver_impl!` na `fs_ext_driver_impl!` katika `macros.rs`.
 
 ## Matumizi na Kifungo
 
@@ -65,4 +65,4 @@ fn main() -> IoResult<()> {
 
 ### Vitendo vya Driva
 
-`FsBlockHost` huchambua mzunguko wa makanda na sanduku ya disk; fankshani za jumla kama `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` katika `hio_fsblock::op` zinaleta maombi kwenye sanduku na kurudisha uteunzaji kamili wa `FsDriver`/`FsExtDriver`.
+`FsBlockHost` inafuataa mzunguko wa nyuma na pwani ya disk; kazi za jumla kama `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` katika `hio_fsblock::op` hutiwa maombi kwenye pwani, na kurudisha utendaji kamili wa `FsDriver`/`FsExtDriver`. `run_fd_blocking` inaruhusu kufunga kazi ya mzunguko ingine kuingia kwenye upeleka wa mtu mkuu kukiwa na `Rc<OwnedFd>`, `file_target` kwanza huhakiki mwenyeke wa mfumo kabla ya kuchukua maelezo.

@@ -7,7 +7,7 @@ Hindi makapag-control ang readiness loop ng ordinaryong file, kaya ang lahat ng 
 ## Pangunahing Katangian
 
 - Lazy-start na disk pool: Ang `FsPool` ay lumilikha ng isang worker thread lamang sa unang file operation, ang pure network loop ay hindi gumagamit ng disk thread at ring memory; ang `start_with_hook` ay maaaring humingi ng execution class o core binding noong nagsimula ang worker thread.
-- Drain hook: Ang `FsPool` ay nangagagawa ng parehong `hio_posix::aux::AuxDrain` at `hio_trait::AuxDrain`, ang readiness loop ay maaaring mag-drain ng mga completed item bago maging sleep gamit ang alinmang contract.
+- Drain hook: nag-implement ang `FsPool` ng `hio_trait::AuxDrain` (na re-export ng `hio_posix::aux`), at ang readiness loop ay nagdrain ng mga kumpletong item bago mag-sleep.
 - Single cache line ring slot: Ang core at worker thread ay nagpa-pass ng mga task sa pamamagitan ng dalawang 128 B aligned na single-producer/single-consumer ring, ang `FsOp`, `SubJob`, at `DoneJob` ay limitado sa isang cache line.
 - Cancellation-safe handle: Ang `BlockFile` ay gumagamit ng `Rc<OwnedFd>` upang i-share ang descriptor, kapag pinatay ang in-flight operation ay nananatiling fixed ang descriptor, at ang huling owner lamang ang tunay na magsasara.
 - Nananatili ang buffer sa sarili niyang core: Ang na-fragment na buffer ay inuuna at inilalabas ng [hio_slab](https://docs.rs/hio_slab) na restoration guard kapag na-complete o na-cancel; ang abandoned na load ay naghaharap sa tabi ng slot, at laging nag-desconstruct sa core na lumikha nito.
@@ -19,7 +19,7 @@ Hindi makapag-control ang readiness loop ng ordinaryong file, kaya ang lahat ng 
 
 | Pangalan ng feature     | Kasama sa pag-enable | Bagong kakayahan                                                       |
 | ---------- | -------- | -------------------------------------------------------------- |
-| Default na empty feature | Walan        | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost` |
+| Default na empty trait | Wala       | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost`, `run_fd_blocking`, `detached_worker_cnt` |
 
 Hindi nagko-compile ng anumang module ang non-Unix target, ang crate ay maa pang mag-build nang maayos, madaling gawing full-workspace slice check.
 
@@ -28,7 +28,7 @@ Hindi nagko-compile ng anumang module ang non-Unix target, ang crate ay maa pang
 - `src/lib.rs`: Pag-organize ng module at platform gating.
 - `src/pool.rs`: Lazy-start na disk pool, dalawang SPSC ring, submit, cancel, reclaim, at worker thread.
 - `src/file.rs`: `BlockFile` handle na nagbabahagi ng descriptor sa cross-cancellation.
-- `src/op.rs`: `FsBlockHost`, generic na `FsDriver`/`FsExtDriver` operation implementations, at ang `fs_driver_impl!` / `fs_ext_driver_impl!` macros para sa backend forwarding.
+- `src/op/`: mga pang-generic na operasyon ng `FsBlockHost`, `FsDriver`/`FsExtDriver` sa `file.rs` / `dir.rs`, pati na rin ang `impl_fsblock_file!`, `fs_driver_impl!` at `fs_ext_driver_impl!` sa `macros.rs`.
 
 ## Paggamit at Interface
 
@@ -65,4 +65,4 @@ Ang `BlockFile::from_owned_fd` ay nagpapak-wrap ng descriptor, ang `cloned_fd` a
 
 ### Driver Operations
 
-Ang `FsBlockHost` ay nag-a-abstraction ng backend loop at disk pool; ang `hio_fsblock::op` na mga generic function tulad ng `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` ay nagpo-submit ng mga request sa pool, at nagbabalik ng kumpletong `FsDriver`/`FsExtDriver` implementations.
+Ang `FsBlockHost` ay nag-a-abstract ng backend loop at disk pool; ang mga pang-generic na function sa `hio_fsblock::op` tulad ng `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` ay isinusumite ang mga request sa pool at ibinabalik ang buong implementasyon ng `FsDriver`/`FsExtDriver`. Gamit ang `run_fd_blocking`, papasok ang isang closure sa worker thread habang hawak pa rin ang `Rc<OwnedFd>`; sa `file_target` naman, una nang pumapatunay ng pag-ari ng handle bago kunin ang descriptor.

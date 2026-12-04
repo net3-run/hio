@@ -95,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### মডিউল পুনঃ-ৰেখপ্ৰেৰণ
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` আৰু `hio::tty`-এ ফিচাৰ অনুসৰি সংশ্লিষ্ট crate-ৰ টাইপসমূহ এক্সপ'জ কৰে। `hio::rt`-এ `Runtime`, `CoreCtx`, `run_each` আৰু ষ্টেটিক প্লেটফৰ্ম এলিয়াছ প্ৰদান কৰে; ইয়াৰ `tuning` উপমডিউলে শ্বিডিউলিং গ্ৰুপ, প্ৰিৱেম্পশ্বন আৰু ক'ৰ অৱস্থাৰ টিউনিং এক্সপ'জ কৰে; `hio::r#trait`-এ `DriverCfg`, `PollMode` আৰু `SetupTier` আদি বেকএণ্ড চুক্তি প্ৰদান কৰে। `hio::time`-এ `sleep`, `timeout` আৰু `interval` প্ৰদান কৰে; `hio::topo`-এ ট'প'লজি প্ৰ'বিং, উপলব্ধ ক'ৰৰ তালিকা আৰু ক'ৰ বাইণ্ডিং প্ৰদান কৰে।
+`hio::buf`、`hio::slab`、`hio::sync`、`hio::mesh`、`hio::chan`、`hio::signal`、`hio::net`、`hio::tcp`、`hio::idle`、`hio::udp`、`hio::uds`、`hio::fs`、`hio::dns`、`hio::tls`、`hio::req`、`hio::time`、`hio::topo`、`hio::watch`、`hio::shm`、`hio::proc` আৰু `hio::tty` বৈশিষ্ট্য অনুসৰি সংশ্লিষ্ট crate-ৰ প্ৰকাৰসমূহ প্ৰকাশ কৰা হয়।`hio::rt`-এ `Runtime`, `CoreCtx`, `run_each` আৰু স্টেটিক প্ল্যাটফৰ্ম বাক্যালাপ প্ৰদান কৰে, ইয়াৰ `tuning` উপ-মডিউলে শিডিউলিং গ্ৰুপ, প্ৰিএম্পটশন আৰু কোৰ অৱস্থাৰ টিউনিং প্ৰকাশ কৰে; `hio::r#trait`-এ `DriverCfg`, `PollMode`, `SetupTier` আৰু অন্যান্য backend ক'নট্ৰাক্ট প্ৰদান কৰে।`hio::time`-এ `sleep`, `timeout` আৰু `interval` প্ৰদান কৰে; `hio::topo`-এ ট'প'ল'জি গ'চন, উপলব্ধ কোৰ তালিকা আৰু কোৰ বাইন্ডিং প্ৰদান কৰে।`hio::tcp`-এ ব্যতিক্ৰমকৈ `listen`, `listen_reused`, `connect` আৰু `connect_host` প্ৰদান কৰে; `hio::idle`-এ `idle-poll` বৈশিষ্ট্যৰ তলত `IdleTcpSet`, `IdleEvent`, `IdleKey`, `idle_set`, `idle_set_with` আৰু `idle_set_on` প্ৰদান কৰে; `hio::dns`-এ `tcp` বৈশিষ্ট্যৰ তলত `connect_happy` আৰু `connect_happy_with` পুনৰ প্ৰকাশ কৰে; `hio::tls`-এ `TlsSplit`, `TlsReadHalf`, `TlsWriteHalf` আৰু `ktls_compiled` পুনৰ প্ৰকাশ কৰে।
 
 ## ফীচৰ গেটিং
 
@@ -110,14 +110,15 @@ async fn main() -> io::Result<()> {
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
 | `net`      | পিছ-এণ্ড `net`                      | `hio::net` ছ'কেট ভিত্তি                                |
 | `tcp`      | `net`                           | `hio::tcp` TCP স্ট্ৰিম আৰু লিচেনা                              |
+| `idle-poll`| `tcp`、`hio_idle`               | `hio::idle` উচ্চ ঘনত্বৰ আইডল TCP ব্যাচ লিষ্টেনিং (স্বাভাৱিক হ'ট পাথত শূন্য খৰচ) |
 | `udp`      | `net`                           | `hio::udp` ডেটাগ্ৰাম আৰু বেল্ক সৰ-লাভ                          |
 | `uds`      | `net`                           | `hio::uds` ইউনিক্স ডমেইন ছ'কেট                             |
 | `dns`      | `net`, `udp`, `sync`            | `hio::dns` ৰিজেলাৰ                                    |
 | `fs`       | পিছ-এণ্ড `fs`                       | `hio::fs` এচিঙ্কৰনস ফাইল                                   |
-| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS স্ট্ৰিম                                    |
+| `tls`      | `hio_tls/ktls`、`hio_linux/ktls`、`hio_req?/tls` | `hio::tls` TLS স্ট্ৰিম                                    |
 | `req`      | `tcp`, `dns`, `tls`, `fs`       | `hio::req` HTTP ক্লায়েণ্ট                               |
 | `req-json` | `req`                           | JSON ৰিকোৱেষ্ট-ব'ডি                                  |
-| `signal`   | `hio_signal`                    | `hio::signal` চিগনেল স্ট্ৰিম                                 |
+| `signal`   | `hio_signal`、backend `signal`     | `hio::signal` ছিগনাৰ স্ট্ৰিম                                 |
 | `shm`      | `chan`                          | `hio::shm` শেয়াৰ্ড মেমৰী                                  |
 | `watch`    | পিছ-এণ্ড `watch`                    | `hio::watch` ডাইৰেক্টৰী আৰু মাউণ্ট ৱাচিং                          |
 | `proc`     | পিছ-এণ্ড `proc`                     | `hio::proc` চাইড-প্ৰ'চাচ                                   |

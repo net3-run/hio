@@ -129,7 +129,7 @@ fn main() -> io::Result<()> {
     let nested_out = nested.await.expect("a local task yields its output");
     let offloaded_out = offloaded.await.expect("a blocking job yields its output");
 
-    //'n Tik per siklus, verskaf deur dieselfde 4 KB-tydrol.
+    // 'n Tik per siklus, verskaf deur dieselfde 4 KB-tydrol.
     let mut ticker = interval(Duration::from_millis(1));
     let first = ticker.tick().await;
     let second = ticker.tick().await;

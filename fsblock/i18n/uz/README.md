@@ -7,7 +7,7 @@ Tayyorlik sikli oddiy fayllarni to'g'ridan-to'g'ri boshqara olmaydi, shuning uch
 ## Asosiy xususiyatlar
 
 - Kechiktirilgan disk xavfsi: `FsPool` yagona ishchi trada faqat birinchi fayl amaliyotida yaratiladi, sof tarmoq sikli disk trada va halqa xotirasini band qilmaydi; `start_with_hook` ishchi trada ishga tushganda sinf bajarish yoki yadro bog'lashni so'rash imkonini beradi.
-- Bo'shatish iligi: `FsPool` bir vaqtda `hio_posix::aux::AuxDrain` va `hio_trait::AuxDrain` ni amalga oshiradi, tayyorlik sikli istalgan shart bo'yida uxlashdan oldin bajarilgan elementlarni bo'shatadi.
+- Drain kanalak: `FsPool` `hio_trait::AuxDrain` ni implement qiladi (`hio_posix::aux` orqali qayta eksport qilingan), tayyorlik sikli uxlashdan oldin tugallangan elementlarni bo'shatadi.
 - Yagona kesh qatori halqa o'rni: Asosiy va ishchi trada ikkita 128 B tenglashtirilgan yagona ishlab chiqaruvchi/yagona iste'molchi halqa orqali vazifalar almashadi; `FsOp`, `SubJob` va `DoneJob` barchasi yagona kesh qatorida cheklangan.
 - Bekor qilish xavfsiz sarlavha: `BlockFile` `Rc<OwnedFd>` orqali deskriptorni umumlashtiradi; kelajakda tashlab ketilganda ham yo'lga tushgan amaliyotlar deskriptorni mahkamlab qoladi, faqat so'nggi egaligi haqiqatan yopadi.
 - Bufer tegishli yadroda qoladi: Yechilgan buferlarni [hio_slab](https://docs.rs/hio_slab) himoyasi bajarilganda yoki bekor qilinganda qayta tiklaydi va chiqaradi; tashlab qo'yilgan yuk slot yonida to'xtatib qo'yiladi va doimo uni yaratgan yadroda yo'q qilinadi.
@@ -19,7 +19,7 @@ Tayyorlik sikli oddiy fayllarni to'g'ridan-to'g'ri boshqara olmaydi, shuning uch
 
 | Xususiyat nomi | Birga yoqiladi | Yangi imkoniyatlar |
 | ---------- | -------- | -------------------------------------------------------------- |
-| Standart bo'sh xususiyat | Yo'q | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost` |
+| Standart bo'sh xususiyat | Yo'q       | `FsPool`、`FsOp`、`FsFuture`、`FsOutcome`、`BlockFile`、`FsBlockHost`、`run_fd_blocking`、`detached_worker_cnt` |
 
 Non-Unik maqsadlar hech qanday modulni kompilyatsiya qilmaydi; crate hali ham normal quriladi, bu butun ish joyi bo'yicha kesim tekshiruvini osonlashtiradi.
 
@@ -28,7 +28,7 @@ Non-Unik maqsadlar hech qanday modulni kompilyatsiya qilmaydi; crate hali ham no
 - `src/lib.rs`: modullar tashkili va platforma eshigi.
 - `src/pool.rs`: kechiktirilgan disk xavfsi, ikkita SPSC halqa, topshirish, bekor qilish, qayta tiklash va ishchi trada.
 - `src/file.rs`: bekor qilish orali umumiy deskriptorni `BlockFile` sarlavhasi.
-- `src/op.rs`: `FsBlockHost`, generic `FsDriver`/`FsExtDriver` amaliyot amaliyotlari, shuningdek orqa tomon yo'naltirish uchun `fs_driver_impl!` / `fs_ext_driver_impl!` makrolari.
+- `src/op/`: `FsBlockHost`, `file.rs` / `dir.rs` dagi generic `FsDriver`/`FsExtDriver` amallari, shuningdek `macros.rs` dagi `impl_fsblock_file!`, `fs_driver_impl!` va `fs_ext_driver_impl!`.
 
 ## Ishlatish va interfeys
 
@@ -65,4 +65,4 @@ fn main() -> IoResult<()> {
 
 ### Driver amaliyotlari
 
-`FsBlockHost` orqa tomon sikli va disk xavfsini abstraktlaydi; `hio_fsblock::op` dagi `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` kabi generic funksiya talablarni xavfga topshiradi va to'liq `FsDriver`/`FsExtDriver` amaliyotlarini qaytaradi.
+`FsBlockHost` orqa sikl va disk puolini soyalashtiradi; `hio_fsblock::op` dagi `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` kabi generic funksiyalar so'rovlarni pog'onaga yuboradi va to'liq `FsDriver`/`FsExtDriver` implementatsiyalarini qaytaradi. `run_fd_blocking` closure'ga `Rc<OwnedFd>` ni ushlab turib ishchi parvoziga kirish imkonini beradi; `file_target` avval tutqich egalligini tekshiradi, so'ngra deskriptorni oladi.

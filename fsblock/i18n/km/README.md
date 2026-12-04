@@ -7,7 +7,7 @@ readiness loop មិនអាចបញ្ជាឯកសារធម្មត�
 ## លក្ខណៈសំខាន់
 
 - អាងថ្មី lazy start៖ `FsPool` បង្កើត worker thread តែមួយនៅពេលដែលមានប្រតិបត្តិកម្មឯកសារដំបូង network loop ដាច់ខាតមិនប្រើ disk thread និង ring memory; `start_with_hook` អាចសុំ execution class ឬ bind core នៅពេល worker thread ចាប់ផ្តើម។
-- Drain hook៖ `FsPool` អនុវត្តទាំង `hio_posix::aux::AuxDrain` និង `hio_trait::AuxDrain` readiness loop ប្រើ contract មួយណាក៏អាច drain ធាតុដែលបាន complete មុនពេល sleep។
+- ចាន់ស្ពោង៖ `FsPool` អនុវត្ត `hio_trait::AuxDrain`（ដោយ `hio_posix::aux` រុករកឡើងវិញ）វដល់ក្រុមហ្វឺរន៍ត្រៀមរួច ស្ពោងចេញរឿងដែលបានបញ្ចប់ មុនពេលសូម្បី។
 - អាង ring cache line តែមួយ៖ core និង worker thread ប្តូរកិច្ចការតាម ring SPSC align 128 B ពីរ `FsOp` `SubJob` និង `DoneJob` ទាំងអស់កំណត់នៅក្នុង cache line តែមួយ។
 - ប្រអប់ cancellation-safe៖ `BlockFile` ចែករំលែក descriptor ដោយ `Rc<OwnedFd>` ពេលត្រូវបាន drop ប្រតិបត្តិកម្ម in-flight នៅតែ pin descriptor ម្ចាស់ចុងក្រោយទើប close ពិត។
 - Buffer នៅក្នុង core ម្ចាស់៖ buffer ដែលបាន deconstruct ដោយ [hio_slab](https://docs.rs/hio_slab) ត្រូវបាន reconstruct ដោយ guard នៅពេល complete ឬ cancel ហើយ release; ធាតុដែលបាន abandon stop នៅជិត slot ហើយជានិច្ច destruct នៅក្នុង core ដែលបាន construct វា។
@@ -19,7 +19,7 @@ readiness loop មិនអាចបញ្ជាឯកសារធម្មត�
 
 | ឈ្មោះ feature | បើកជាមួយ | សមត្ថភាពថ្មី                                                    |
 | ---------- | -------- | -------------------------------------------------------------- |
-| លំនាំដើម feature ទទេ | គ្មាន | `FsPool` `FsOp` `FsFuture` `FsOutcome` `BlockFile` `FsBlockHost` |
+| លក្ខណៈទទេដោយលំនាំដើម | គ្មាន       | `FsPool`、`FsOp`、`FsFuture`、`FsOutcome`、`BlockFile`、`FsBlockHost`、`run_fd_blocking`、`detached_worker_cnt` |
 
 គោលដៅមិនមែន Unix មិន compile ម៉ូឌុលណាមួយទេ crate នៅតែ build បានត្រឹមត្រូវ ងាយស្រួលសាកល្បង workspace ទាំងមូល។
 
@@ -28,7 +28,7 @@ readiness loop មិនអាចបញ្ជាឯកសារធម្មត�
 - `src/lib.rs` រចនាសម្ព័ន្ធម៉ូឌុល និង platform gate។
 - `src/pool.rs` disk pool lazy start ring SPSC ពីរ submit cancel reclaim និង worker thread។
 - `src/file.rs` ប្រអប់ `BlockFile` ដែលចែករំលែក descriptor ពេល cancel។
-- `src/op.rs` `FsBlockHost` ការអនុវត្ត generics `FsDriver`/`FsExtDriver` និង macro `fs_driver_impl!` / `fs_ext_driver_impl!` សម្រាប់ backend forwarding។
+- `src/op/`៖ `FsBlockHost`、ការប្រើប្រាស់ទូទៅ `FsDriver`/`FsExtDriver` នៅក្នុង `file.rs` / `dir.rs` រួមទាំង `impl_fsblock_file!`、`fs_driver_impl!` និង `fs_ext_driver_impl!` នៅក្នុង `macros.rs`។
 
 ## ការប្រើប្រាស់ និង interface
 
@@ -65,4 +65,4 @@ fn main() -> IoResult<()> {
 
 ### ប្រតិបត្តិកម្ម អប្បបរមា
 
-`FsBlockHost` រក្សា backend loop និង disk pool; ពិធីសាស្ត្រ generics ដូចជា `file_open` `file_read_at` `file_write_at` `file_sync` `file_stat` `fs_read_dir` របស់ `hio_fsblock::op` submit ពាក្យសុំទៅ pool ហើយត្រឡប់មកវិញជាការអនុវត្ត `FsDriver`/`FsExtDriver` ពេញលេញ។
+`FsBlockHost` រៀបចំជាសិទ្ធិសាស្ត្រវដល់ក្រុមហ្វឺរន៍ backend និងអាវាល disk；អនុគមន៍ទូទៅដូចជា `file_open`、`file_read_at`、`file_write_at`、`file_sync`、`file_stat`、`fs_read_dir` នៅក្នុង `hio_fsblock::op` ដាក់សំណើទៅអាវាល រួចប្រគុនត្រឡូវិធីអនុវត្ត `FsDriver`/`FsExtDriver` ពេញលេញ។ `run_fd_blocking` ឱ្យ closure មួយចូលទៅក្នុង worker thread ខណៈដែលកាន់ `Rc<OwnedFd>` រួច `file_target` ផ្ទៀងផ្ទាត់សិទ្ធិម្ចាស់ handle រួចយក descriptor។

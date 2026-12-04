@@ -125,7 +125,7 @@ Každý hostitel běží nezávisle: selhání jednoho neovlivní ostatní, selh
 
 `--check` spustí vestavěnou sebevalidaci. Směr: `TypedSelect` je typová obalovka `Select`; počet instrukcí na jednotku u obou řádků by se měl v rámci tolerance shodovat; po optimalizaci cesty probuzení selektoru by se počet instrukcí i cyklů měl snižovat srovnatelně a ve stejném směru jako změna `ns_med`.
 
-Filtrování benchmarku je výchozí podřetězcový match, counting je procesní, takže jednorázově jde změřit jen jeden řádek: při multi-row hit nárad automaticky přepne na `--exact` a retry, teprve když ani tak nesejde, dá chybu místo摊薄eného špatného čísla. Příliš vysoké `perf_event_paranoid` rovněž dává chybu a exit, ne tichou 0.
+Filtrace benchmarků výchozí používá shodu podřetězce a počítání se vztahuje na celý proces, takže najednou lze změřit jen jednu řádku: pokud se shodou trefí více řádků, nástroj automaticky přepne na `--exact` a chybu hlásí až tehdy, když se stále nepodaří vybrat jednu, nikoli tím, že vrátí chybný zředěný počet. Při příliš vysoké hodnotě `perf_event_paranoid` se rovněž ukončí s chybou a nevrátí mlčky 0.
 
 ## Metriky
 

@@ -91,7 +91,7 @@ struct Summary {
   joined: u32,
   /// Spawned task output ຜ່ານ free entry.
   nested: u32,
-  /// Offloaded blocking closure output.
+  /// ຄ່າປ່າຍອອກຂອງ closure ທີ່ block ທີ່ຖືກແກ້ໄພ
   offloaded: u32,
   /// ຂໍ້ reclaim tick ທີ່ຮັບໃນ root future sleep.
   tick: u32,

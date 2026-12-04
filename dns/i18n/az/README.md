@@ -215,7 +215,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## Konfiqurasiya interfeysi
 
-`DnsCfg` ad serveri siyahısını, ev sahibi cədvəlini, tək timeout-u və təkrar dəfələrini saxlayır. Standart timeout 250 millisekund, iki təkrar dəfə. `with_host_map` `AddrList`-ə çevrilə bilən istənilən dəyəri qəbul edir, `HashMap<String, Vec<IpAddr>>` və `parse_host_file` nəticələri birbaşa verilə bilər.
+`DnsCfg` ad serverləri siyahısını, host cədvəlini, tək sorğu timeoutunu və yenidən cəhd turu sayını saxlayır. Standart timeout 2 saniyədir, iki yenidən cəhd turu həyata keçirilir. `with_host_map` istənilən `AddrList`-ə çevrilə bilən dəyəri qəbul edir; `HashMap<String, Vec<IpAddr>>` və `parse_host_file` nəticələri birbaşa ötürülə bilər.
 
 `parse_resolv_conf` və `parse_host_file` təmiz mətn təhlili funksiyalarıdır, fayl sisteminə müraciət etmir. `load_system_cfg` platforma fayllarını oxuyub konfiqurasiyaya doldurur; fayl mövcud olmadıqda loopback server və boş host cədvəli saxlanılır.
 
@@ -227,7 +227,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 `interleave_addr_li` IPv6, IPv4 növbəli şəkildə hədəf ünvan siyahısı yaradır.
 
-`race_resolve` iki ailə ünvanını paralel həll edir. `A` əvvəl gəldikdə `AAAA`-ya 50 millisekundluq yetişmə müddəti verilir; `AAAA` əvvəl gəldikdə `A` davam edir, IPv4 ehtiyat siyahısını qoruyur.
+`race_resolve` iki ünsiyyət ailəsini paralel həll edir. `A` birinci gəldikdə `AAAA`-ya 50 millisekunderliq təqib müddəti verilir; `AAAA` birinci gəldikdə `A` işə davam edir və IPv4 ehtiyat siyahısını saxlayır. `tcp` xüsusiyyəti aktiv olduqda əlavə olaraq `race_resolve_auto` təklif olunur; UDP kəsiləndə avtomatik olaraq TCP sorğusuna geri dönür.
 
 `race_connect` verilmiş aralıqla bağlantı cəhdlərini ardıcıl başlatır, ilk uğurlu nəticə qaytarıldıqdan sonra qalan tapşırıqlar ləğv olunur.
 

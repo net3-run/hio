@@ -7,7 +7,7 @@ Petlja spremnosti ne može direktno da pokreće obične fajlove, zato se svi poz
 ## Osnovne karakteristike
 
 - Lenji diska-pool: `FsPool` stvara jedinu radnu nit tek pri prvoj operaciji sa fajlom, čiste mrežne petlje ne zauzimaju disk-niti ni prsten memorije; `start_with_hook` omogućava traženje izvršavanja klase ili vezivanja jezgra pri pokretanju radne niti.
-- Ispušni hakovi: `FsPool` implementira i `hio_posix::aux::AuxDrain` i `hio_trait::AuxDrain`, petlja spremnosti koristi bilo koji ugovor da ispusti završene stavke pre spavanja.
+- Hook za pražnjenje: `FsPool` implementira `hio_trait::AuxDrain` (ponovo izvezeno iz `hio_posix::aux`), petlja spremnosti pražnjava završene stavke pre spavanja.
 - Jedan prsten u jednoj keš-liniji: jezgro i radna nit prekidaju zadatke kroz dva 128 B poravnana SPSC prstena, `FsOp`, `SubJob` i `DoneJob` su ograničeni na jednu keš-liniju.
 - Otkazno-sigurne ručice: `BlockFile` deli deskriptor kroz `Rc<OwnedFd>`, budući da su operacije u toku i dalje fiksiraju deskriptor kada se otkazu, poslednji vlasnik ga zapravo zatvara.
 - Buferi ostaju na svom jezgru: dekonstruisani buferi se [hio_slab](https://docs.rs/hio_slab) obezbedjenjem ponovo grade i oslobađaju pri završetku ili otkazivanju; napuštene opterećenja čekaju pored slota, a uvek se dekonstruišu na jezgru koje ih je stvorilo.
@@ -19,7 +19,7 @@ Petlja spremnosti ne može direktno da pokreće obične fajlove, zato se svi poz
 
 | Naziv karakteristike | Pokreće uz | Novi kapaciteti                                                       |
 | ---------- | -------- | -------------------------------------------------------------- |
-| Podrazumevana prazna karakteristika | Nema | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost` |
+| Podrazumevana prazna osobina | nema       | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost`, `run_fd_blocking`, `detached_worker_cnt` |
 
 Ne-Unix ciljevi ne kompilišu nijedan modul, crate se i dalje pravi normalno, olakšavajući prosek celeta ceog radnog prostora.
 
@@ -28,7 +28,7 @@ Ne-Unix ciljevi ne kompilišu nijedan modul, crate se i dalje pravi normalno, ol
 - `src/lib.rs`: organizacija modula i platformna vrata.
 - `src/pool.rs`: lenji diska-pool, dva SPSC prstena, slanje, otkazivanje, oporavak i radna nit.
 - `src/file.rs`: `BlockFile` ručice sa deljenim deskriptorima kroz otkazivanje.
-- `src/op.rs`: `FsBlockHost`, generičke implementacije `FsDriver`/`FsExtDriver` operacija, te makroi `fs_driver_impl!` / `fs_ext_driver_impl!` za pozadinsko forwardiranje.
+- `src/op/`: `FsBlockHost`, generičke operacije `FsDriver`/`FsExtDriver` u `file.rs` / `dir.rs`, kao i `impl_fsblock_file!`, `fs_driver_impl!` i `fs_ext_driver_impl!` iz `macros.rs`.
 
 ## Upotreba i interfejs
 
@@ -65,4 +65,4 @@ fn main() -> IoResult<()> {
 
 ### Drajver operacije
 
-`FsBlockHost` apstrahuje pozadinsku petlju i diska-pool; generičke funkcije u `hio_fsblock::op` poput `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` šalju zahteve na pool i vraćaju kompletne `FsDriver`/`FsExtDriver` implementacije.
+`FsBlockHost` apstrahuje zadnju petlju i diskovni bazen; generičke funkcije `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` iz `hio_fsblock::op` pošalju zahteve u bazen i vrate kompletne implementacije `FsDriver`/`FsExtDriver`. `run_fd_blocking` dozvoli jednom zatvoru da uđe u radnu nit uz držanje `Rc<OwnedFd>`, a `file_target` prvo proveri pripadnost ručke, pa preuzme deskriptor.

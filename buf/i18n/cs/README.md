@@ -366,7 +366,7 @@ Po rozboru prvního bufferu strážce nejdřív přijme token; pokud druhý rozb
 
 `ALIGN_4K` (4096) je pouze minimální zarovnání pro přímý I/O, nelze ho zaměnit se základní stronkou jádra: základní stránka na Apple Silicon je 16 KiB, na některých arm64 Linux 64 KiB. Délka mapování v `PageArena`, rozsah recyklace v `discard_range` i offsety `F_NOCACHE` / přímého zápisu v backendech musí být počítány podle základní stránky.
 
-- `page_byte`: základní stránka aktuálního procesu; na Unixu se řeší přes `sysconf(_SC_PAGESIZE)`; při `feature = "std"` se uloží do cache jen jednou přes `OnceLock`, build `no_std + alloc` dotazuje za每次 bez použití `OnceLock`; Windows, Miri i bare-metal se zpětně ovládají jako `ALIGN_4K`.
+- `page_byte`: základní stránka aktuálního procesu, na Unixu se zjišťuje pomocí `sysconf(_SC_PAGESIZE)`; při `feature = "std"` se pomocí `OnceLock` cachuje pouze jednou, buildy s `no_std + alloc` ji zjišťují při každém dotazu a `OnceLock` nepoužívají; Windows, Miri a holý kov se vracejí k `ALIGN_4K`.
 - `io_align`: `ALIGN_4K.max(page_byte())`; přímý I/O i deskriptorový úroveň non-cache přenos jednotně používají tuto granularitu.
 - `page_round_up` / `page_round_down`: zaokrouhlí délku nahoru/dolů na celočíselný násobek základní stránky; při přetečení zaokrouhlení nahoru se saturuje na `usize::MAX`, při nutnosti alokace layout kontrolu stále zamítne.
 - `PageArena`: `try_new` zaokrouhlí kapacitu nahoru na celočíselný násobek základní stránky, `len` je vždy celočíselný násobek základní stránky; `discard_range` smrští jen dovnitř na celočíselnou stránku, rozsah přes stránku nepoškodí stále živé podstránkové data。

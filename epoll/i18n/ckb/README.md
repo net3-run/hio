@@ -105,7 +105,7 @@ fn run() -> std::io::Result<()> {
 - `EpollSock` سۆکێتێکە کە خول سەرهەڵستووی گرێی بووە، `raw_fd`، `domain`، `sock_type` و `AsRawFd` دەخاتە بەردەست. ئەم جۆرە ناتوانێت نێوان-هەرەکان بەردەست بێت؛ دوای داخستن `raw_fd` `-1` دەگەڕێنێتەوە.
 - `EpollBufPool` و `EpollManagedBuf` بەڕێکەوت ناوی تایبەتی `ManagedBufPool` و `ManagedBuf` لە [hio_buf](https://docs.rs/hio_buf) ن، و لەگەڵ بەشی دواوەی تر هەمان جیاوازی بەشدا دەکەن.
 - `EpollDriver` جیاوازی `NetDriver` دەکات: `sock_open`، `sock_adopt`، `buf_pool_new`، `sock_close` و بڕیارێکی بنەڕەتی `sock_drop`؛ هەروەها جیاوازی `NetStdDriver` دەکات، `sock_from_std_tcp` و `sock_from_std_udp` دەخاتە بەردەست.
-- دێسکرێپتۆری نوێ هەمیشە وەک بێ-ڕاستەوخۆ و `FD_CLOEXEC` دادەمەزرێنرێت، و بەپێی `SockCfg` هەڵبژاردەکانی دووبارەکارپێکردنی ناونیشان، بۆشک
+- دیسکرێتۆرە نوێەکان بە یەکدەست وەک بێ-بلۆک و `FD_CLOEXEC` دێنەڕێخستن، و بەپێی `SockCfg` دووبارەکاریدانی ناونیشان، بۆفەرەکانی ناردن و وەرگرتن، و `IPV6_V6ONLY` و هەڵبژاردەکانی تر جێبەجێ دەکرێن.
 
 ### TCP و ناردنی فایڵ
 

@@ -4,7 +4,7 @@
 
 패키지명과 라이브러리명은 모두 `hio`입니다. 스케줄링 그룹, 채널 종류 태그, kTLS 변환 등 배선 심볼은 `#[doc(hidden)]`으로 표시됩니다; `DriverCfg`, `PollMode` 등 백엔드 계약은 `hio::r#trait`를 통해 노출되도록 변경되었으며, 공개 표면은 아래 모듈을 기준으로 합니다.
 
-각 레이어는按需 활성화된다: 네트워킹(TCP/UDP/UDS), 파일, DNS, TLS, HTTP 클라이언트, 시그널, 타이머, 크로스코어 스케줄링 및 채널. 전역 워크스테얼링도, 크로스코어 공유 상태도 없다. 각 코어는 자체 드라이버, 버퍼 풀, 태스크 큐를 소유하며, 크로스코어 협력은 메시지 및 웨이크업으로만 이루어진다.
+각 계층은 필요에 따라 활성화합니다: 네트워크(TCP/UDP/UDS), 파일, DNS, TLS, HTTP 클라이언트, 시그널, 타이머, 코어 간 스케줄링 및 채널. 글로벌 워크 스틸링도, 코어 간 공유 상태도 없으며, 각 코어는 자체 드라이버, 버퍼 풀, 태스크 큐를 소유하고 코어 간 협업은 메시지 및 웨이크업으로만 이루어집니다.
 
 ## 핵심 특징
 
@@ -91,11 +91,11 @@ async fn main() -> io::Result<()> {
 
 ### 하드웨어 등급
 
-`ProfilePreset`에는 `Balanced`, `Latency`, `Throughput`, `LowMemory`가 있다. `Runtime::profile`은 드라이버가 실제로接受的한 링 깊이, `poll_mode`, `napi`, `page_byte` 등을 반환하며; 커널에 거부된 요청은 폴백 값으로 나타나고, 요청 값을 사실로 기록하지 않는다.
+`ProfilePreset`에는 `Balanced`, `Latency`, `Throughput`, `LowMemory`가 있습니다. `Runtime::profile`은 드라이버가 실제로 받아들인 링 깊이, `poll_mode`, `napi`, `page_byte` 등을 반환합니다. 커널에 거부된 요청은 폴백 값으로 표시되며, 요청 값을 사실처럼 기술하지 않습니다.
 
 ### 모듈 재수출
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc`, `hio::tty`는 기능(feature)에 따라 해당 crate의 타입을 노출합니다. `hio::rt`는 `Runtime`, `CoreCtx`, `run_each` 및 정적 플랫폼 별칭을 제공하며, 그 `tuning` 하위 모듈은 스케줄링 그룹, 선점, 코어 상태 튜닝을 노출합니다; `hio::r#trait`는 `DriverCfg`, `PollMode`, `SetupTier` 등 백엔드 계약을 제공합니다. `hio::time`은 `sleep`, `timeout`, `interval`을 제공합니다; `hio::topo`는 토폴로지 탐지, 사용 가능한 코어 목록, 코어 고정을 제공합니다.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::idle`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` 및 `hio::tty`는 기능별로 해당 크레이트의 유형을 노출합니다. `hio::rt`는 `Runtime`, `CoreCtx`, `run_each` 및 정적 플랫폼 별명을 제공하며, 그 `tuning` 서브모듈은 스케줄링 그룹, 선점 및 코어 상태 튜닝을 노출합니다. `hio::r#trait`는 `DriverCfg`, `PollMode`, `SetupTier` 등 백엔드 계약을 제공합니다. `hio::time`은 `sleep`, `timeout`, `interval`을 제공합니다. `hio::topo`는 토폴로지 탐색, 사용 가능한 코어 목록 및 코어 바인딩을 제공합니다. `hio::tcp`는 추가로 `listen`, `listen_reused`, `connect`, `connect_host`를 제공합니다. `hio::idle`는 `idle-poll` 기능에서 `IdleTcpSet`, `IdleEvent`, `IdleKey`, `idle_set`, `idle_set_with`, `idle_set_on`을 제공합니다. `hio::dns`는 `tcp` 기능에서 `connect_happy` 및 `connect_happy_with`를 재내보냅니다. `hio::tls`는 `TlsSplit`, `TlsReadHalf`, `TlsWriteHalf`, `ktls_compiled`를 재내보냅니다.
 
 ## 기능 게이트
 
@@ -110,14 +110,15 @@ async fn main() -> io::Result<()> {
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                                |
 | `net`      | 백엔드 `net`                    | `hio::net` 소켓 기반                                   |
 | `tcp`      | `net`                           | `hio::tcp` TCP 스트림 및 리스닝                        |
+| `idle-poll`| `tcp`, `hio_idle`               | `hio::idle` 고밀도 유휴 TCP 배치 리스닝(정상 핫패스 오버헤드 제로) |
 | `udp`      | `net`                           | `hio::udp` 데이터그램 및 배치 송수신                   |
 | `uds`      | `net`                           | `hio::uds` Unix 도메인 소켓                           |
 | `dns`      | `net`, `udp`, `sync`            | `hio::dns` 리졸버                                     |
 | `fs`       | 백엔드 `fs`                    | `hio::fs` 비동기 파일                                 |
-| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS 스트림                                 |
+| `tls`      | `hio_tls/ktls`, `hio_linux/ktls`, `hio_req?/tls` | `hio::tls` TLS 스트림                                |
 | `req`      | `tcp`, `dns`, `tls`, `fs`       | `hio::req` HTTP 클라이언트                             |
 | `req-json` | `req`                           | JSON 요청 본문                                        |
-| `signal`   | `hio_signal`                    | `hio::signal` 시그널 스트림                           |
+| `signal`   | `hio_signal`, 백엔드 `signal`     | `hio::signal` 시그널 스트림                           |
 | `shm`      | `chan`                          | `hio::shm` 공유 메모리                                |
 | `watch`    | 백엔드 `watch`                 | `hio::watch` 디렉터리 및 마운트 모니터링             |
 | `proc`     | 백엔드 `proc`                  | `hio::proc` 서브프로세스                              |

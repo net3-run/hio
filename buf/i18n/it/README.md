@@ -2,7 +2,7 @@
 
 Layer di buffer di base del runtime hio, che fornisce storage allineato, viste compatte, proprietà locale non atomica, pool di blocchi allineati a pagina e combinatore di lettura/scrittura senza boxing per un event loop monocore.
 
-Nei call di lettura/scrittura completion-style, mentre il kernel trattiene il buffer, l'utente non può trattenere un puntatore esclusivo; al ritorno il buffer deve essere restituito integro. `hio_buf` fissa questi vincoli nei tipi: gli indirizzi restano stabili per l'intera durata, la proprietà viene trasferita in blocco e poi ricostruita, né un fallimento né un annullamento泄漏 l'allocazione.
+Le chiamate di lettura/scrittura a completamento impongono che, mentre il kernel detiene il buffer, lo spazio utente non trattiene un puntatore esclusivo; al ritorno il buffer va riconsegnato invariato. `hio_buf` cristallizza questi vincoli nel tipo: l'indirizzo resta stabile per l'intera lifetime, la proprietà viene ceduta per intero e poi ricostruita, e né un fallimento né un annullamento producono perdite di allocazione.
 
 ## Valutazione delle prestazioni
 

@@ -95,7 +95,7 @@ Ang `ProfilePreset` ay may `Balanced`, `Latency`, `Throughput`, at `LowMemory`. 
 
 ### Re-export ng Modyul
 
-Ang `hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` at `hio::tty` ay naglalantad ng kaukulang crate types batay sa feature. Ang `hio::rt` ay nagbibigay ng `Runtime`, `CoreCtx`, `run_each` at static platform aliases, ang `tuning` submodule nito ay naglalantad ng scheduling group, preemption at core state tuning; ang `hio::r#trait` ay nagbibigay ng `DriverCfg`, `PollMode` at `SetupTier` at iba pang backend contracts. Ang `hio::time` ay nagbibigay ng `sleep`, `timeout` at `interval`; ang `hio::topo` ay nagbibigay ng topology detection, available core list at core binding.
+Ang `hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::idle`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc`, at `hio::tty` ay nagpapakita ng mga uri ng korresponding crate ayon sa bawat feature. Nag-aalok ang `hio::rt` ng `Runtime`, `CoreCtx`, `run_each`, at mga static na platform na alias; ang kanyang `tuning` submodulo ay nagpapakita ng mga grupo ng scheduling, preemption, at tuning ng estado ng core; nag-aalok naman ang `hio::r#trait` ng mga backend contract tulad ng `DriverCfg`, `PollMode`, at `SetupTier`. Nag-aalok ang `hio::time` ng `sleep`, `timeout`, at `interval`; nag-aalok ang `hio::topo` ng pagsusuri ng topolohiya, listahan ng available na core, at pag-bind ng core. Nag-aalok rin ang `hio::tcp` ng `listen`, `listen_reused`, `connect`, at `connect_host`; sa ilalim ng `idle-poll` feature, nag-aalok ang `hio::idle` ng `IdleTcpSet`, `IdleEvent`, `IdleKey`, `idle_set`, `idle_set_with`, at `idle_set_on`; sa ilalim ng `tcp` feature, re-export ang `hio::dns` ng `connect_happy` at `connect_happy_with`; re-export naman ng `hio::tls` ang `TlsSplit`, `TlsReadHalf`, `TlsWriteHalf`, at `ktls_compiled`.
 
 ## Feature Gating
 
@@ -110,14 +110,15 @@ Ang `hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                                |
 | `net`      | Backend `net`                   | `hio::net` socket na pundasyon                         |
 | `tcp`      | `net`                           | `hio::tcp` TCP streams at listeners                     |
+| `idle-poll`| `tcp`, `hio_idle`               | `hio::idle` mataas na densidad na idle TCP batch na listen (walang ordinaryong hot path na gastos) |
 | `udp`      | `net`                           | `hio::udp` datagrams at batch na pagpapadala/pag-accept |
 | `uds`      | `net`                           | `hio::uds` Unix domain sockets                          |
 | `dns`      | `net`, `udp`, `sync`           | `hio::dns` resolver                                     |
 | `fs`       | Backend `fs`                    | `hio::fs` async na mga file                             |
-| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS streams                                   |
+| `tls`      | `hio_tls/ktls`, `hio_linux/ktls`, `hio_req?/tls` | `hio::tls` TLS stream                                    |
 | `req`      | `tcp`, `dns`, `tls`, `fs`      | `hio::req` HTTP client                                   |
 | `req-json` | `req`                           | JSON na request body                                         |
-| `signal`   | `hio_signal`                    | `hio::signal` signal streams                             |
+| `signal`   | `hio_signal`, backend `signal`     | `hio::signal` signal stream                                 |
 | `shm`      | `chan`                          | `hio::shm` shared memory                                 |
 | `watch`    | Backend `watch`                 | `hio::watch` directory at mount na pagmamasid           |
 | `proc`     | Backend `proc`                  | `hio::proc` child processes                              |

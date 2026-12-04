@@ -215,7 +215,7 @@ L'horloge de `Resolver<D, C = SystemClock>` est remplaçable. `Resolver::new` ut
 
 ## Interface de configuration
 
-`DnsCfg` conserve la liste des serveurs de noms, le tableau de hôtes, le délai d'attente unitaire et le nombre de tours de réessai. Le délai par défaut est de 250 millisecondes, avec deux tours de réessai. `with_host_map` accepte toute valeur convertible en `AddrList` ; les résultats de `HashMap<String, Vec<IpAddr>>` et de `parse_host_file` peuvent y être passés directement.
+`DnsCfg` conserve la liste des serveurs de noms, la table d'hôtes, le délai d'attente unitaire et le nombre de cycles de reprise. Le délai par défaut est de 2 secondes, avec deux cycles de reprise. `with_host_map` accepte toute valeur convertissable en `AddrList` ; `HashMap<String, Vec<IpAddr>>` et le résultat de `parse_host_file` peuvent être transmis directement.
 
 `parse_resolv_conf` et `parse_host_file` sont des fonctions de parsing de texte pur, sans accès au système de fichiers. `load_system_cfg` lit les fichiers de la plateforme et remplit la configuration ; en l'absence de fichiers, le serveur de boucle et la table d'hôtes vide sont conservés.
 
@@ -227,7 +227,7 @@ L'horloge de `Resolver<D, C = SystemClock>` est remplaçable. `Resolver::new` ut
 
 `interleave_addr_li` génère une liste d'adresses cibles en alternance IPv6/IPv4.
 
-`race_resolve` résout en parallèle les adresses des deux familles. Si `A` arrive en premier, `AAAA` dispose de 50 millisecondes pour rattraper ; si `AAAA` arrive en premier, `A` continue, conservant la liste de repli IPv4.
+`race_resolve` résout en parallèle les deux familles d'adresses. Si `A` arrive en premier, `AAAA` bénéficie d'un délai de rattrapage de 50 millisecondes ; si `AAAA` arrive en premier, `A` continue de s'exécuter et conserve la liste de secours IPv4. Lorsque la fonctionnalité `tcp` est activée, `race_resolve_auto` est également proposée, avec bascule automatique vers une requête TCP en cas de troncature UDP.
 
 `race_connect` lance les tentatives de connexion une à une à l'intervalle indiqué ; dès que le premier résultat réussi est renvoyé, les autres tâches sont annulées.
 

@@ -7,7 +7,7 @@ Ready-циклусот не може директно да поведе обич
 ## Клучни карактеристики
 
 - Лени пул за диск: `FsPool` ја создава единствената работна нишка само при прва фајл-операција; чистиот мрежен циклус не зазема ни диск-нишка ни ring меморија; `start_with_hook` овозможува при старт на работната нишка да се побара priority class или bind на ядро.
-- Drain хук: `FsPool` имплементира и `hio_posix::aux::AuxDrain` и `hio_trait::AuxDrain`; ready-циклусот со кој и да е договор може да ги исцрпи завршените ставки пред да заспие.
+- Хук за празнеење: `FsPool` имплементира `hio_trait::AuxDrain` (повторно извезен од `hio_posix::aux`), циклот за готовост ги празнева завршените ставки пред да заспие.
 - Ring-slot од еден cache line: јадрото и работната нишка разменуват задачи преку две 128 B поравнати SPSC ring-ови; `FsOp`, `SubJob` и `DoneJob` се држат во еден cache line.
 - Handle безбеден при откажување: `BlockFile` го споделува descriptor-от преку `Rc<OwnedFd>`; дури и откако ќе се отфрли, втек операциите го фиксираат descriptor-от и само последниот сопственик го затвора навистина.
 - Буферите остануваат на нивното ядро: распаканите буфери преку [hio_slab](https://docs.rs/hio_slab) guard-ови се реконструираат и ослободуваат при завршување или откажување; напуштениот товар се паркира до слотот и секогаш се деструктуира на јадрото што го создало.
@@ -19,7 +19,7 @@ Ready-циклусот не може директно да поведе обич
 
 | Карактеристика | Активира и | Нова функционалност |
 | ---------- | -------- | -------------------------------------------------------------- |
-| Празен default карактеристика | Нема | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost` |
+| Подразбирана празна функција | Нема       | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost`, `run_fd_blocking`, `detached_worker_cnt` |
 
 На не-Unix цели не се компајлира ниту еден модул; crate-от сепак се гради нормално, за полесен целост workspace slice-чек.
 
@@ -28,7 +28,7 @@ Ready-циклусот не може директно да поведе обич
 - `src/lib.rs`: организација на модули и platform-контрола.
 - `src/pool.rs`: лени пул за диск, две SPSC ring-ови, submit, cancel, reclaim и работна нишка.
 - `src/file.rs`: `BlockFile` handle со descriptor споделен безбедно при откажување.
-- `src/op.rs`: `FsBlockHost`, генерички `FsDriver`/`FsExtDriver` имплементација на операции, и макро `fs_driver_impl!` / `fs_ext_driver_impl!` за backend forward.
+- `src/op/`: `FsBlockHost`, генерички операции на `FsDriver`/`FsExtDriver` во `file.rs` / `dir.rs`, како и `impl_fsblock_file!`, `fs_driver_impl!` и `fs_ext_driver_impl!` во `macros.rs`.
 
 ## Употреба и интерфејс
 
@@ -65,4 +65,4 @@ fn main() -> IoResult<()> {
 
 ### Driver-операции
 
-`FsBlockHost` го апстрахува backend-циклусот и диск-пулот; генеричките функции `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` итн. во `hio_fsblock::op` ги submit-аат барањата на пулот и враќаат целосни `FsDriver`/`FsExtDriver` имплементации.
+`FsBlockHost` абстрактира циклусот на задниот крај и дисковот базен; генеричките функции како `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` во `hio_fsblock::op` ги поднесуваат барањата во базенот и враќаат целосна имплементација на `FsDriver`/`FsExtDriver`. `run_fd_blocking` овозможува затворање да влезе во работен текст додека држи `Rc<OwnedFd>`, а `file_target` прво го проверува сопството на рачката, а потоа го земи дескрипотот.

@@ -95,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### Modula reeksporto
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` kaj `hio::tty` eksponas la tipojn de la respondaj crate'oj laŭ funkcioj. `hio::rt` provizas `Runtime`, `CoreCtx`, `run_each` kaj la statikajn platformajn aliasojn; ĝia submodulo `tuning` eksponas planadgrupojn, antaŭaĉeton kaj kernstatan agordon; `hio::r#trait` provizas malantaŭajn kontraktojn kiel `DriverCfg`, `PollMode` kaj `SetupTier`. `hio::time` provizas `sleep`, `timeout` kaj `interval`; `hio::topo` provizas topologian sondadon, liston de haveblaj kernoj kaj kernligadon.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::idle`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` kaj `hio::tty` laŭ trajto eksponas la tipeojn de la korespondaj crate-oj. `hio::rt` provizas `Runtime`, `CoreCtx`, `run_each` kaj statikajn platformajn aliasojn; ĝia `tuning`-submodulo eksponas agordadon de planadaj grupoj, preokupo kaj nuklea ŝtato; `hio::r#trait` provizas `DriverCfg`, `PollMode` kaj `SetupTier` ktp. kiel fonajn kontratojn. `hio::time` provizas `sleep`, `timeout` kaj `interval`; `hio::topo` provizas topologian detektadon, liston de haveblaj nukleoj kaj nukle-ligon. `hio::tcp` aldonan provizas `listen`, `listen_reused`, `connect` kaj `connect_host`; `hio::idle` sub la trajto `idle-poll` provizas `IdleTcpSet`, `IdleEvent`, `IdleKey`, `idle_set`, `idle_set_with` kaj `idle_set_on`; `hio::dns` sub la trajto `tcp` reeksportas `connect_happy` kaj `connect_happy_with`; `hio::tls` reeksportas `TlsSplit`, `TlsReadHalf`, `TlsWriteHalf` kaj `ktls_compiled`.
 
 ## Trajta pordigo
 
@@ -110,14 +110,15 @@ async fn main() -> io::Result<()> {
 | `bytes`    | `hio_buf/bytes`              | `ByteBuf`, `ByteBufMut`                              |
 | `net`      | Malantaono `net`             | Soketa bazo de `hio::net`                             |
 | `tcp`      | `net`                        | TCP-fluoj kaj aŭskultado de `hio::tcp`                |
+| `idle-poll`| `tcp`, `hio_idle`               | `hio::idle` alta-densa malaktiva TCP-baŭsa aŭskultado (nula normala varm-voja kosto) |
 | `udp`      | `net`                        | Datagramoj kaj masa sendado/recevo de `hio::udp`      |
 | `uds`      | `net`                        | Unix-domenaj soketoj de `hio::uds`                    |
 | `dns`      | `net`, `udp`, `sync`        | DNS-analizilo de `hio::dns`                           |
 | `fs`       | Malantaono `fs`              | Asinkronaj dosieroj de `hio::fs`                      |
-| `tls`      | `hio_tls/ktls`              | TLS-fluoj de `hio::tls`                               |
+| `tls`      | `hio_tls/ktls`, `hio_linux/ktls`, `hio_req?/tls` | `hio::tls` TLS-fluo                                    |
 | `req`      | `tcp`, `dns`, `tls`, `fs`   | HTTP-kliento de `hio::req`                            |
 | `req-json` | `req`                           | JSON petkorpo                                          |
-| `signal`   | `hio_signal`                 | Signala fluo de `hio::signal`                         |
+| `signal`   | `hio_signal`, fona `signal`     | `hio::signal` signala fluo                                 |
 | `shm`      | `chan`                       | Komunmemoro de `hio::shm`                             |
 | `watch`    | Malantaono `watch`           | Direktorioj kaj montado-observado de `hio::watch`     |
 | `proc`     | Malantaono `proc`            | Filprocezoj de `hio::proc`                            |

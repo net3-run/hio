@@ -95,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### Re-eksportiranje modula
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` i `hio::ttyedi` izlažu tipove odgovarajućih crateova ovisno o značajkama. `hio::rt` pruža `Runtime`, `CoreCtx`, `run_each` i aliase statičke platforme, a njegov podmodul `tuning` izlaže podešavanje grupa raspoređivanja, preempcije i stanja jezgri; `hio::r#trait` pruža backend ugovore poput `DriverCfg`, `PollMode` i `SetupTier`. `hio::time` pruža `sleep`, `timeout` i `interval`; `hio::topo` pruža topološku detekciju, popis dostupnih jezgri i pripinjanje jezgri.
+`hio::buf`、`hio::slab`、`hio::sync`、`hio::mesh`、`hio::chan`、`hio::signal`、`hio::net`、`hio::tcp`、`hio::idle`、`hio::udp`、`hio::uds`、`hio::fs`、`hio::dns`、`hio::tls`、`hio::req`、`hio::time`、`hio::topo`、`hio::watch`、`hio::shm`、`hio::proc` i `hio::tty` prema značajki izlažu odgovarajuće tipove iz cratea. `hio::rt` pruža `Runtime`、`CoreCtx`、`run_each` i statičke platformne aliase, a njegov `tuning` podmodul izlaže podešavanje skupina raspoređivanja、preemocije i stanja jezgri; `hio::r#trait` pruža ugovore za pozadinske komponente poput `DriverCfg`、`PollMode` i `SetupTier`. `hio::time` pruža `sleep`、`timeout` i `interval`; `hio::topo` pruža otkrivanje topologije、popis dostupnih jezgri i vezanje na jezgru. `hio::tcp` pored toga pruža `listen`、`listen_reused`、`connect` i `connect_host`; `hio::idle` prema značajki `idle-poll` pruža `IdleTcpSet`、`IdleEvent`、`IdleKey`、`idle_set`、`idle_set_with` i `idle_set_on`; `hio::dns` prema značajki `tcp` ponovno izvozi `connect_happy` i `connect_happy_with`; `hio::tls` ponovno izvozi `TlsSplit`、`TlsReadHalf`、`TlsWriteHalf` i `ktls_compiled`.
 
 ## Značajke vrata
 
@@ -110,14 +110,15 @@ async fn main() -> io::Result<()> {
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
 | `net`      | pozadinski `net`               | `hio::net` temelj za soketove                        |
 | `tcp`      | `net`                           | `hio::tcp` TCP tokovi i slušanje                     |
+| `idle-poll`| `tcp`, `hio_idle`               | `hio::idle` masovno praćenje slobodnih TCP priključaka visoke gustoće (nulta potrošnja na uobičajenoj toploj stazi) |
 | `udp`      | `net`                           | `hio::udp` datagrami i grupno slanje/primanje        |
 | `uds`      | `net`                           | `hio::uds` Unix domenski soketovi                    |
 | `dns`      | `net`, `udp`, `sync`           | `hio::dns` DNS rešer                                |
 | `fs`       | pozadinski `fs`               | `hio::fs` asinkroni datotečni sustav                |
-| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS tok                                   |
+| `tls`      | `hio_tls/ktls`, `hio_linux/ktls`, `hio_req?/tls` | `hio::tls` TLS tokovi                                    |
 | `req`      | `tcp`, `dns`, `tls`, `fs`      | `hio::req` HTTP klijent                             |
 | `req-json` | `req`                           | JSON tijelo zahtjeva                                  |
-| `signal`   | `hio_signal`                    | `hio::signal` tok signala                           |
+| `signal`   | `hio_signal`, pozadinski `signal`     | `hio::signal` tok signala                                 |
 | `shm`      | `chan`                          | `hio::shm` zajednička memorija                      |
 | `watch`    | pozadinski `watch`             | `hio::watch` praćenje direktorija i točaka montaže  |
 | `proc`     | pozadinski `proc`              | `hio::proc` podprocesi                               |

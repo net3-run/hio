@@ -2,12 +2,12 @@
 
 hio readiness backend များအတွက် shared ဖြစ်သော blocking file engine၊ Linux `epoll` နှင့် macOS `kqueue` မှ reuse လုပ်သည်: lazy-start single worker thread disk pool, cross-thread cancellation-safe file handles, နှင့် `FsDriver`၊ `FsExtDriver` ၏ common implementation။
 
-Readiness loop မှ ordinary file များကို direct drive လုပ်၍မရသောကြောင့်၊ blocking ဖြစ်နိုင်သော call များအားလုံးကို disk pool worker thread သို့ forward လုပ်သည်။ Engine ကို one location တွင် centralize လုပ်ပြီးနောက်၊ backend နှစ်ခုသည် event loop နှင့် readiness table များကိုသာ retain လုပ်ပြီး၊ filesystem code ကို duplicate မ再做မလုပ်တော့ပါ။
+readiness loop သည် ပုံမှန်ဖိုင်များကို တိုက်ရိုက်တွန်းကန်၍ မရသဖြင့် block ဖြစ်နိုင်သော call များအားလုံးကို disk pool ၏ worker thread တွေထဲ ချထားသည်။ engine ကို တစ်နေရာတည်းတွင် စုစည်းလိုက်နောက် backend နှစ်ခုသည် event loop နှင့် readiness table ကိုသာ ထားရှိပြီး file system ကုဒ်ကို နှစ်ဖက်စီ သိမ်းဆည်းရတော့မည်မဟုတ်တော့ပါ။
 
 ## Core Features
 
-- Lazy-start disk pool: `FsPool` သည် first file operation အခါမှတဆင့် single worker thread ကို create လုပ်သည်၊ pure network loop မှာ disk thread နှင့် ring memory မကို占用မလုပ်ရပါ; `start_with_hook` သည် worker thread start အခါ class ကို execute လုပ်ခြင်း သို့မဟုတ် core binding ကို request လုပ်နိုင်သည်။
-- Drain hook: `FsPool` သည် `hio_posix::aux::AuxDrain` နှင့် `hio_trait::AuxDrain` နှစ်မျိုးလုံးကို implement လုပ်ပြီး၊ readiness loop သည် ဘယ် contract ဖြစ်ဖြစ် sleep မတိုင်မီ completed items များကို drain လုပ်နိုင်သည်။
+- disk pool ကို lazy startup: `FsPool` သည် file operation ပထမဆုံး မပြုလုပ်မိသည့်အခါတွင်သာ worker thread တစ်ခုတည်းကို create လုပ်ပြီး၊ network loop သီးသန့်ဖြစ်လျှင် disk thread နှင့် ring memory ကို မသုံးဘူး; `start_with_hook` သည် worker thread စတင်လိုက်အခါ execution class ကို တောင်းခံ သို့မဟုတ် core ကို bind လုပ်နိုင်သည်။
+- drain hook: `FsPool` သည် `hio_trait::AuxDrain` ကို implement လုပ်ထားပြီး (`hio_posix::aux` မှ re-export လုပ်ထားသည်)၊ readiness loop သည် sleep သွားမီ completed items များကို drain လုပ်သည်။
 - Single cache-line ring slot: Core နှင့် worker thread များသည် 128 B aligned SPSC ring နှစ်ခုဖြင့် task များကို handoff လုပ်ပြီး၊ `FsOp`၊ `SubJob` နှင့် `DoneJob` တို့သည် single cache line အတွင်းတွင် limit ပြုလုပ်ထားသည်။
 - Cancellation-safe handles: `BlockFile` သည် `Rc<OwnedFd>` ဖြင့် descriptor ကို share လုပ်ပြီး၊ future တွင် dropped ဖြစ်သွားသည့်အခါ in-flight operations များသည်လည်း descriptor ကို pin ထားနိုင်ပြီး၊ last owner သာမှ actually close လုပ်မည်။
 - Buffers remain on their owning core: Decomposed buffers များသည် [hio_slab](https://docs.rs/hio_slab) ဖြင့် guard ကို completion သို့မဟုတ် cancellation အခါတွင် reconstruct လုပ်ပြီး release လုပ်သည်; abandoned payloads များသည် slot အနီးတွင် park လုပ်ထားပြီး၊ always create လုပ်သော core တွင် deallocate လုပ်မည်။
@@ -17,9 +17,9 @@ Readiness loop မှ ordinary file များကို direct drive လုပ
 
 ## Feature Gating
 
-| Feature name | Co-enabled | New capability |
+| feature အမည်     | တွဲဖက် အဖွင့် | ဝန်ဆောင်မှု အသစ် |
 | ---------- | -------- | -------------------------------------------------------------- |
-| Default empty feature | None | `FsPool`၊ `FsOp`၊ `FsFuture`၊ `FsOutcome`၊ `BlockFile`၊ `FsBlockHost` |
+| default ကွာ့ feature | မရှိ       | `FsPool`၊ `FsOp`၊ `FsFuture`၊ `FsOutcome`၊ `BlockFile`၊ `FsBlockHost`၊ `run_fd_blocking`၊ `detached_worker_cnt` |
 
 Non-Unix targets မှာ ဘယ် module မဆို compile မလုပ်ရပါ၊ crate သည်လည်း normally build လုပ်နိုင်ပြီး၊ entire workspace slicing check များအတွက် convenient ဖြစ်သည်။
 
@@ -27,10 +27,10 @@ Non-Unix targets မှာ ဘယ် module မဆို compile မလုပ်
 
 - `src/lib.rs`: Module organization နှင့် platform gating။
 - `src/pool.rs`: Lazy-start disk pool, SPSC ring နှစ်ခု, commit, cancellation, reclaim နှင့် worker thread။
-- `src/file.rs`: Cross-cancellation shared descriptor `BlockFile` handles။
-- `src/op.rs`: `FsBlockHost`၊ generic `FsDriver`/`FsExtDriver` operation implementations, နှင့် backend forwarding အတွက် `fs_driver_impl!` / `fs_ext_driver_impl!` macros။
+- `src/file.rs`： cancellation ကို ကျော်ဖြတ်ပြီး share လုပ်ထားသော descriptor ကို `BlockFile` handle အဖြစ် ပေးသည်။
+- `src/op/`： `FsBlockHost`၊ `file.rs` / `dir.rs` တွင် generic `FsDriver`/`FsExtDriver` operations များ၊ ထို့အပြင် `macros.rs` မှာ `impl_fsblock_file!`၊ `fs_driver_impl!` နှင့် `fs_ext_driver_impl!` များ။
 
-## Usage and Interface
+## အသုံးပြုမှုနှင့် interface
 
 ```rust
 use hio_fsblock::FsPool;
@@ -65,4 +65,4 @@ fn main() -> IoResult<()> {
 
 ### Driver Operations
 
-`FsBlockHost` သည် backend loop နှင့် disk pool ကို abstract လုပ်ပြီး; `hio_fsblock::op` ၏ `file_open`၊ `file_read_at`၊ `file_write_at`၊ `file_sync`၊ `file_stat`၊ `fs_read_dir` စသည့် generic functions များသည် requests များကို pool သို့ submit လုပ်ပြီး၊ complete `FsDriver`/`FsExtDriver` implementations များကို return လုပ်သည်။
+`FsBlockHost` သည် backend loop နှင့် disk pool ကို abstract လုပ်ပေးသည်; `hio_fsblock::op` ရဲ့ `file_open`၊ `file_read_at`၊ `file_write_at`၊ `file_sync`၊ `file_stat`၊ `fs_read_dir` စသည် generic function များက request များကို pool ထဲသို့ submit လုပ်ပြီး ချစ်စေသော `FsDriver`/`FsExtDriver` implementation များကို ပြန်လည်ပေးသည်။ `run_fd_blocking` သည် closure တစ်ခုကို `Rc<OwnedFd>` ကို ဆောင်ထားရင်း worker thread ထဲသို့ တင်ပေးပြီး၊ `file_target` က handle ownership ကို ပထမဆုံး validate လုပ်မှ descriptor ကိုယူသည်။

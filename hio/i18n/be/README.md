@@ -95,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### Пера-экспарт модуляў
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` і `hio::tty` у залежнасці ад фіч экспануюць тыпы адпаведнага crate. `hio::rt` прадастаўляе `Runtime`, `CoreCtx`, `run_each` і статычныя сінонімы платформы, а яго падмодуль `tuning` — групы планавання, прэмпцыю і наладку стану ядра; `hio::r#trait` прадастаўляе такія бэкендавыя кантракты, як `DriverCfg`, `PollMode` і `SetupTier`. `hio::time` прадастаўляе `sleep`, `timeout` і `interval`; `hio::topo` — зандванне тапалогіі, спіс даступных ядраў і прывязку да ядраў.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::idle`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` і `hio::tty` па асаблівасцях даюць даступ да тыпаў адпаведнага crate. `hio::rt` прадастаўляе `Runtime`, `CoreCtx`, `run_each` і статычныя псеўданінавы платформы, яе падмодуль `tuning` выдае рэгуліроўку груп раздзялення, перазахопу і стану ядра; `hio::r#trait` прадастаўляе канtrakты backend, у тым ліку `DriverCfg`, `PollMode` і `SetupTier`. `hio::time` прадастаўляе `sleep`, `timeout` і `interval`; `hio::topo` прадастаўляе выяўленне топалогіі, спіс даступных ядраў і прывязку да ядра. `hio::tcp` дадаткова прадастаўляе `listen`, `listen_reused`, `connect` і `connect_host`; `hio::idle` пры асаблівасці `idle-poll` прадастаўляе `IdleTcpSet`, `IdleEvent`, `IdleKey`, `idle_set`, `idle_set_with` і `idle_set_on`; `hio::dns` пры асаблівасці `tcp` перадае `connect_happy` і `connect_happy_with`; `hio::tls` перадае `TlsSplit`, `TlsReadHalf`, `TlsWriteHalf` і `ktls_compiled`.
 
 ## Рысы-вароты
 
@@ -110,14 +110,15 @@ async fn main() -> io::Result<()> {
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
 | `net`      | бэкэнд `net`                      | `hio::net` база сокетов                                |
 | `tcp`      | `net`                           | `hio::tcp` TCP-патыкі і паслуханне                     |
+| `idle-poll`| `tcp`, `hio_idle`               | `hio::idle` шчыльнае масавое слуханне свабодных TCP-падключэнняў (нулявыя страты на звычайным гарачым шляху) |
 | `udp`      | `net`                           | `hio::udp` даграмныя паведамленні і групавыя перадачы/атрыманне |
 | `uds`      | `net`                           | `hio::uds` Unix-дамэнныя сокеты                        |
 | `dns`      | `net`, `udp`, `sync`            | `hio::dns` рэзалўер                                    |
 | `fs`       | бэкэнд `fs`                       | `hio::fs` асінхронныя файлы                            |
-| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS-патыкі                                  |
+| `tls`      | `hio_tls/ktls`, `hio_linux/ktls`, `hio_req?/tls` | `hio::tls` TLS-паток                                    |
 | `req`      | `tcp`, `dns`, `tls`, `fs`       | `hio::req` HTTP-кліент                                 |
 | `req-json` | `req`                           | JSON-цела запытаў                                          |
-| `signal`   | `hio_signal`                    | `hio::signal` паток сігналаў                           |
+| `signal`   | `hio_signal`, backend `signal`     | `hio::signal` паток сігналаў                                 |
 | `shm`      | `chan`                          | `hio::shm` агульная памяць                              |
 | `watch`    | бэкэнд `watch`                    | `hio::watch` назіранне за каталогамі і мантавымі       |
 | `proc`     | бэкэнд `proc`                     | `hio::proc` падпрацэсы                                 |

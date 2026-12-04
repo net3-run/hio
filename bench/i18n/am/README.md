@@ -47,7 +47,7 @@ NAPI በድህረጋ ዝግ ነው፣ ከፍተኛ ደረጃም የመገናኛ 
 - `chan`፡ ብሎኪንግ ሙሉ-ማትሪክስ እና ሁሉ-ገጽፈ ኤሲንክ ማትሪክስ።
   - ብሎኪንግ ማትሪክስ፡ አቅም 1፣ ውሱጥ 100፣ ውህደት፣ `spsc`፣ `mpsc` (1/2/4/8/16 ፕሮዳየር) እና `mpmc` (2/4/8/16 ተመጣጣኝ ፋን-ዳውት) ይጠቃል፣ ሌላ `select` (ፖሊንግ/ዘፈግፈግ/ቅድሚያ)፣ ክብደት-ባለው ብዙ-ማትሪክስ (`multiplex`)፣ ጠብቃ-ግድ እና ኤሲንክ `oneshot`።
   - ተቋቋሚዎች፡ `std`፣ `crossbeam-channel`፣ `flume`፣ `crossfire`፣ `kanal`፣ `async-channel`፤ `hio_chan` ሙሉ በሙሉ ተገብቷል። ብሎኪንግ ቤች ፕሮዳየር/ኮንሰምር በፕሮሰስ-ደረጃ የሥራ ገጽፈ ወርዲ ይኖራሉ፣ በቤች ውስጥ ተልእክቶች ብቻ ይተላለፋሉ።
-  - ኤሲንክ ማትሪክስ `chan/rt_*`፡ `rt_spsc_b100`፣ `rt_mpsc4_b100`፣ `rt_mpmc4_b100`፣ `rt_select4_rr`፣ `rt_select4_typed_rr`፣ `rt_multiplex4`፣ `rt_oneshot`፣ `rt_spsc_local_b100`፣ `rt_mpsc4_local_b100`፣ እና አቅም 1 የቆሰል ጊዜዎች `rt_spsc_park`፣ `rt_mpsc4_park` እና ግድ-ተለይኛ ተገናኛ ጊዜዎች `rt_spsc_park_asym`፣ `rt_mpsc4_park_asym` (ስሪት ስም `hio-chan-asym`)፣ ትሉቅ ጊዜዎች ግድ SC ተገ
+  - አሲንክሮነስ ማትፊክስ `chan/rt_*`፡ `rt_spsc_b100`፣ `rt_mpsc4_b100`፣ `rt_mpmc4_b100`፣ `rt_select4_rr`፣ `rt_select4_typed_rr`፣ `rt_multiplex4`፣ `rt_oneshot`፣ `rt_spsc_local_b100`፣ `rt_mpsc4_local_b100`፣ እንዲሁም አቅም 1 ያላቸው መቀመጫ ሥርወተውልዶች `rt_spsc_park`፣ `rt_mpsc4_park` እና ግድግዳ ያልተመጣጠነ መጣጣጫ ሥርወተውልዶች `rt_spsc_park_asym`፣ `rt_mpsc4_park_asym` (ቤጎታ ስም `hio-chan-asym`)፣ ማዕድብ ሥርወተውልዶች ውስጥ ግድግዳ የሆነ SC መጣጣጫ `rt_spsc_b100_sc`፣ `rt_mpsc4_b100_sc` (ቤጎታ ስም `hio-chan-sc`)።
   - ማጣቀሻ ደረጃ፡ አቅም `<= 256` ሲሆን `bounded_async` በባህላዊነት ተመጣጣኝ SC ይገኛል፣ የማቆያ መስመሩ `_asym` ንጽጽር ግን ሌላኛውን ወገን ያገዛል፤ `./tool/benchGuard.js` በሁለት ቡድኖች መካከለኛ ሬሾ በመጠቀም የመመለሻ ወረፋ ይቆጣጠራል። `rt_select4_typed_rr` እና `rt_select4_rr` ተመሳሳይ ፕሮቶኮል እና መለኪያ አላቸው፣ አማራጭ-አሳኪያውን ወደ `TypedSelect` (`Select` ተመሳሳይ-ዓይነት የጂንስ ሽፋን) ብቻ ይቀይራል፣ ይህም የጂንስ ሽፋኑ ተጨማሪ ጫናን ሳይመጣ ለማረጋገጥ ነው፤ `rt_*_local_b100` `!Send` ባለቤት-ጫፍን ሲጠቀም በአንድ-ስርጭት `HioCore` ላይ ብቻ ይመዝገባል።
   - የተቋቋሚ መለኪያ፡ `hio_chan` ኤሲንክ ወገኖች በ `hio_exec` ላይ ይሠራሉ፣ `select` `SelectMode::Rr` ይጠቀማል፣ `multiplex` አራት የተናገለ ሬን ያላቸው `Multiplex` ይጠቀማል፣ `oneshot` ተፈጥሯዊ ስሪት ይጠቀማል፤ `tokio` spsc/mpsc `tokio::sync::mpsc` ይጠቀማል፣ `rt_select4_rr` እና `rt_multiplex4` ሁለቱም አራት የተናገለ ሻነል ላይ የሚተላለፍ መነሻ ያላቸው `tokio::select!` ናቸው (ማቋቋሚያ-ጠባቂ፣ መልእክት አይቀረውም)፣ `rt_oneshot` `tokio::sync::oneshot` ይጠቀማል፣ `rt_mpmc4_b100` mpsc ተቀባይ ክፍት-ቅዳ ማድረግ አይቻልም ስለዚህ ይፈላል፤ `async-channel`፣ `kanal` እና `crossfire` ተፈጥሯዊ አራት-ቀን ኤሲንክ select/multiplex የላቸውም፣ ተመጣጣኛቸው ጊዜዎች በእውነተኛ የተጣበቀ ትክክል `select` ይጠቀማሉ፣ `rt_oneshot` በየጋጀ የላኪያ ተልእክት ተቀባዩን ያቆይጋል፣ `async-channel`/`kanal` oneshot `bounded(1)` ተጠቅሞ አንድ-ክፍል ማስተላለፊያ ያስቀላል።
 - `net`፡ ሎፕባክ TCP፣ UDP እና Unix ዶሚይን ስኬኖዎች።
@@ -98,7 +98,7 @@ cargo run --profile bench -p hio_bench --example bench -- --list
 
 እያንዳንዱ ሂሳብ ገና-ገና ይሰራል፡ አንዱ ከጠበቀ በቀሩ ሂሳቦች ላይ ሳይጎዳ፣ ያልተሳካው ሂሳብ ያለ ውጤት ግዛትን በአሁኑ ገጸ-ጽሑፍ ላይ አይጸልፍም፤ አካላዊ ማሻሻያ (`--local` / `--host`) በባህላዊነት የቀሩ ሂሳቦችን መኖሪያ ካሽ ይጠብቃል እና ከአቀራረብ በኋላ ያቀራረባቸውን ያጣምራል። የLinux ሂሳቦች በባህላዊነት የመጀመሪያ-ጊዜ `glibc` (`unknown-linux-gnu`) ለመገንባት እና ለመሥራት ይጠቀማሉ፣ የ`musl` አክረዛ ለፍሰት ውሂብ ይገባ እንዳይሆን ለማስቀጠን። ያልተሳኩ ሂሳቦች ካሉ፣ ስክፕቱ ከአቀራረብ በኋላ የግድያ ምክንያቶችን ይጠቀሳል እና በልዕዝዥ ኮድ ይወጣል።
 
-## Process-level evidence
+## ፕሮሰስ ደረጃ ማረጋገጫ
 
 `./tool/perfAudit.js` steady-state median ውጤቶች የሚመልሱትን evidence ይሰበስበል፣ output ወደ `target/perf/<run_id>/<host>/` fixed፣ exit ወይም signal ሲከተል temporary directory cleanup፡
 
@@ -111,7 +111,7 @@ cargo run --profile bench -p hio_bench --example bench -- --list
 
 `hyperfine` በመጀመሪያ `sync; echo 3 > /proc/sys/vm/drop_caches` ን እንደ `--prepare` ይጠቀማል፤ ኒውክለስ ሲከላከል ወደ ረጅም ቅድመ-ሙቀት ይቀንሳል፤ `asm` የ `hio --bench audit_atomic` ውጤትን ከገነባ በኋላ `objdump` በመጠቀም የተተዉ ምልክት የማሽን ኮድ ያውጣል (ግቡን ለመቀየር `--package`/`--bench`/`--example` መጠቀም ይቻላል)፤ `mca` ተመሳሳይ ምልክትን `llvm-mca` ለማስገባት ያስገባል እና የቆማ ሰንጠረዥ ያስገነባል፤ `strace` የ `epoll_wait`/`io_uring_enter`/`read`/`write` ወዘተ ሲስተም ጥሪያዎችን ጊዜ ያቆጥራል። `--runs` አዎንታዊ ፍጹም ቁጥር እንደሆነ ይረጋገጣል፣ `--warmup` አሉታዊ ያልሆነ ፍጹም ቁጥር እንደሆነ ይረጋገጣል፣ `--symbol` በኮማ መጣራት ከፍጸመ በኋላ ቢያንስ አንድ ምልክት መተርከት ያስፈልጋል፤ በእውነት የሚሰሩ ርዕስ ትእዛዞች ብቻ ተመጣጣኝ ውጤት ንድፍ-ዶስያ ይፈጥራሉ። መሣሪያው በቦታ ላይ የገና ማጭበርበር ያስፈልገታል፤ ርቀት ማሽኖች አሁን አንድ ዋና መንገድ የለ፣ በ SSH በኩል በግብዶች ላይ በገና ማከናወን ይቻላል (`tool/testRun.js` ወዘተ የመሥራት መቀመጫዎች ግና ወደ `perfAudit.js` አልተገናኙም፣ በኋላ እንደገና ይገናኛሉ)።
 
-## Load-independent per-unit-work
+## ክብደት ነጻ የአንድ መጠን ሥራ
 
 `./tool/insBench.js` `perf stat` በ scene ክንዝ work ያገባል፣ ክንዝ time ይሳሳል፡ neighbor processes, turbo frequency እና frequency cap `ns_med` በ 20-30 percentage points push ይችላሉ፣ instruction count ግን አይቀይርም። ስለዚህ "change truly more efficient" ሲገመግም ይህን ይጠቀማል፣ "user how long wait" ሲገመግም `ns_med` ይጠቀማል።
 

@@ -7,7 +7,7 @@ Il loop ready non può guidare direttamente file normali, quindi tutte le chiama
 ## Caratteristiche principali
 
 - Pool a disco a avvio pigro: `FsPool` crea l'unico thread worker solo alla prima operazione di file; i loop puramente di rete non occupano thread a disco né memoria anello. `start_with_hook` consente di richiedere la classe di esecuzione o il binding a core all'avvio del thread worker.
-- Hook di svuotamento: `FsPool` implementa sia `hio_posix::aux::AuxDrain` che `hio_trait::AuxDrain`; il loop ready, con uno qualsiasi dei due contratti, può scaricare gli elementi completati prima di andare in dormenza.
+- Hook di drenaggio: `FsPool` implementa `hio_trait::AuxDrain` (ri-esportato da `hio_posix::aux`); il loop di readiness drena gli elementi completati prima di sospendersi.
 - Slot anello di singola cache line: core e thread worker si passano i task tramite due anelli SPSC allineati a 128 B; `FsOp`, `SubJob` e `DoneJob` sono tutti confinati in una singola cache line.
 - Handle sicuri al cancel: `BlockFile` condivide il descrittore tramite `Rc<OwnedFd>`; anche se l'handle viene scartato in futuro, le operazioni in corso mantengono il descrittore bloccato e solo l'ultimo proprietario effettua la chiusura.
 - I buffer restano sul core proprietario: i buffer disassemblati vengono ricostruiti e liberati dalla guardia di restore di [hio_slab](https://docs.rs/hio_slab) al completamento o al cancel; i payload abbandonati si fermano accanto allo slot e vengono sempre distrutti sul core che li ha creati.
@@ -19,7 +19,7 @@ Il loop ready non può guidare direttamente file normali, quindi tutte le chiama
 
 | Nome feature | Attivazione correlata | Capacità aggiuntive                                                       |
 | ---------- | -------- | -------------------------------------------------------------- |
-| Feature predefinita vuota | Nessuna | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost` |
+| Caratteristica vuota predefinita | Nessuna       | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost`, `run_fd_blocking`, `detached_worker_cnt` |
 
 Sui target non Unix nessun modulo viene compilato; la crate resta comunque costruibile, facilitando i controlli per slicing dell'intero workspace.
 
@@ -28,7 +28,7 @@ Sui target non Unix nessun modulo viene compilato; la crate resta comunque costr
 - `src/lib.rs`: organizzazione dei moduli e gate delle piattaforme.
 - `src/pool.rs`: pool a disco a avvio pigro, due anelli SPSC, submit, cancel, reclaim e thread worker.
 - `src/file.rs`: handle `BlockFile` con descrittore condiviso al cancel.
-- `src/op.rs`: `FsBlockHost`, implementazioni di operazioni per `FsDriver`/`FsExtDriver` generici, e le macro `fs_driver_impl!` / `fs_ext_driver_impl!` per il forward dei backend.
+- `src/op/`: operazioni generiche `FsDriver`/`FsExtDriver` di `FsBlockHost` e di `file.rs` / `dir.rs`, nonché `impl_fsblock_file!`, `fs_driver_impl!` e `fs_ext_driver_impl!` in `macros.rs`.
 
 ## Utilizzo e interfacce
 
@@ -65,4 +65,4 @@ fn main() -> IoResult<()> {
 
 ### Operazioni del driver
 
-`FsBlockHost` astrae il loop di backend e il pool a disco; le funzioni generiche `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` di `hio_fsblock::op` sottopongono le richieste al pool e restituiscono le implementazioni complete di `FsDriver`/`FsExtDriver`.
+`FsBlockHost` astrae il loop del backend e la pool a blocchi; le funzioni generiche in `hio_fsblock::op` quali `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` inviano le richieste alla pool e restituiscono l'implementazione completa di `FsDriver`/`FsExtDriver`. `run_fd_blocking` consente a una closure di entrare in un worker thread mantenendo un `Rc<OwnedFd>`; `file_target` verifica prima l'appartenenza del handle e poi recupera il descriptor.

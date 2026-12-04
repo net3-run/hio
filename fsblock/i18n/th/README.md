@@ -7,7 +7,7 @@
 ## จุดเด่นหลัก
 
 - พูลดิสก์แบบ lazy-start: `FsPool` สร้างเธรดทำงานเพียงเธรดเดียวก็ต่อเมื่อทำโอเปอเรชันไฟล์ครั้งแรกเท่านั้น ลูปเครือข่ายล้วนไม่ใช้เธรดดิสก์และหน่วยความจำริง; `start_with_hook` สามารถขอ execution class หรือ bind core ได้เมื่อเธรดทำงานเริ่มทำงาน
-- ฮุค drain: `FsPool` implement ทั้ง `hio_posix::aux::AuxDrain` และ `hio_trait::AuxDrain` ลูป readiness ใช้ contract ใด contract หนึ่งก็สามารถ drain รายการที่เสร็จแล้วก่อนเข้า sleep ได้
+- Hook ล้างข้อมูล: `FsPool` ดำเนินการ `hio_trait::AuxDrain` (นำออกใหม่โดย `hio_posix::aux`) ลูปพร้อมใช้งานจะล้างรายการที่เสร็จแล้วก่อนเข้าโหมดรอ
 - ริงสล็อตแบบ cache line เดียว: core และเธรดทำงานส่งมอบงานผ่านริง SPSC 128 B align สองเส้น `FsOp`, `SubJob` และ `DoneJob` ถูกจำกัดให้อยู่ใน cache line เดียว
 - แฮนเดิลที่ปลอดภัยต่อการยกเลิก: `BlockFile` แชร์ดีสคริปเตอร์ผ่าน `Rc<OwnedFd>` เมื่อถูก drop ในอนาคต โอเปอเรชันที่ค้างอยู่ยังคง pin ดีสคริปเตอร์ไว้ เจ้าของคนสุดท้ายเท่านั้นจึงจะ close จริง
 - บัฟเฟอร์อยู่บน core เดิม: บัฟเฟอร์ที่ถูกแยกชิ้นจะถูกรีสโตรกและปล่อยโดย guard ของ [hio_slab](https://docs.rs/hio_slab) เมื่อเสร็จสิ้นหรือถูกยกเลิก; payload ที่ถูกทิ้งจะถูกจอดไว้ข้างสล็อต และถูก destruct บน core ที่สร้างมันเสมอ
@@ -19,7 +19,7 @@
 
 | ชื่อ feature | เปิดพร้อมกัน | ความสามารถใหม่ |
 | ---------- | -------- | -------------------------------------------------------------- |
-| Feature ว่างโดยค่าเริ่มต้น | ไม่มี | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost` |
+| feature หลักว่าง | ไม่มี       | `FsPool`、`FsOp`、`FsFuture`、`FsOutcome`、`BlockFile`、`FsBlockHost`、`run_fd_blocking`、`detached_worker_cnt` |
 
 ทาร์เกตที่ไม่ใช่ Unix ไม่ compile โมดูลใด ๆ ทั้งสิ้น crate ยังคง build ได้ปกติ ช่วยให้ตรวจสอบ slice ทั่วทั้ง workspace ได้สะดวก
 
@@ -28,7 +28,7 @@
 - `src/lib.rs`: การจัดโมดูลและ feature gate ตามแพลตฟอร์ม
 - `src/pool.rs`: พูลดิสก์แบบ lazy-start ริง SPSC สองเส้น submit cancel reclaim และเธรดทำงาน
 - `src/file.rs`: แฮนเดิล `BlockFile` ที่แชร์ดีสคริปเตอร์ข้ามการยกเลิก
-- `src/op.rs`: `FsBlockHost` การ implement โอเปอเรชัน generic ของ `FsDriver`/`FsExtDriver` และแมโคร `fs_driver_impl!` / `fs_ext_driver_impl!` สำหรับ forward ไปยังแบ็กเอนด์
+- `src/op/`: `FsBlockHost`, operation แบบ generic ของ `FsDriver`/`FsExtDriver` ใน `file.rs` / `dir.rs` และ `impl_fsblock_file!`, `fs_driver_impl!` กับ `fs_ext_driver_impl!` ใน `macros.rs`。
 
 ## การใช้งานและอินเทอร์เฟซ
 
@@ -65,4 +65,4 @@ fn main() -> IoResult<()> {
 
 ### โอเปอเรชันไดรเวอร์
 
-`FsBlockHost` เป็น abstraction ของลูปแบ็กเอนด์และพูลดิสก์; ฟังก์ชัน generic อย่าง `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` ใน `hio_fsblock::op` ส่งคำขอเข้าพูลและคืนการ implement `FsDriver`/`FsExtDriver` สมบูรณ์กลับ
+`FsBlockHost` แยก abstraction ของ backend loop และ disk pool; ฟังก์ชัน generic อย่าง `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` ใน `hio_fsblock::op` จะส่งคำขอเข้า pool และส่งกลับ implementation ของ `FsDriver`/`FsExtDriver` ที่ครบถ้วน `run_fd_blocking` ปล่อยให้ closure เข้า worker thread ขณะถือ `Rc<OwnedFd>` อยู่ `file_target` จะตรวจสอบความเป็นเจ้าของ handle ก่อนจึงดึง descriptor

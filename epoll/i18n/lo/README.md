@@ -64,7 +64,7 @@
 - `src/uds_pass.rs`: ການສົ່ງເຄື່ອງໝາຍຫຼາຍຕົວ, `MAX_PASS_FD` ແລະ ການຊ່ວຍສົ່ງຮັບມາຈາກ shared engine.
 - `src/tty.rs`: ໂໝດ raw ຂອງ terminal ແລະ ການອ່ານຂຽນຂະໜາດ.
 - `tests/unit/`: `net.rs`, `mount.rs`, `watch.rs` ແລະ `epoll.rs` ກວມ readiness gating, slot table ແລະ defer queue; ແທດຕະການລວມຢູ່ `tests/` root directory.
-- Top
+- ໂທໂປໂລຊີ ແລະ ໂມງ ຖືກ hio_linux_sys ຈັດສ່ວນໃຫ້, crate ນີ້ບໍ່ນຳອອກຊ້ຳ.
 
 ## ການນຳໃຊ້ ແລະ ເກນຕີ
 

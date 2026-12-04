@@ -36,7 +36,7 @@ ${ ./bench.md }
 - `src/pool/`：`BufPool`、`PoolCfg`、`PooledBuf`、`PooledRaw`、`SizeClass` နှင့် `CLASS_CNT`။
 - `src/managed.rs` - `ManagedBufPool` နှင့် `ManagedBuf`, network backend ၏ managed receive buffer reuse အတွက်။ `new` တွင် `buf_len` ကို size class အဖြစ် parse လုပ်ပြီး cache ထားသည်၊ `acquire` တွင် ထို tier ထဲမှ block ကို တိုက်ရိုက် borrow လုပ်သည်၊ max tier ကို ဖြတ်လွန်လျှင် unsupported ဟု report လုပ်သည်။
 - `src/comb.rs` - combiner traits ၄ခု၊ `copy_managed` နှင့် `copy_managed_pooled`။
-- `examples/buf_basic.rs` - complete runnable demo။
+- `examples/buf_basic.rs`：ပြည့်စုံပြီး လည်ပတ်နိုင်သော မှေးယော။
 
 ## Usage နှင့် Interface
 
@@ -326,7 +326,7 @@ empty value သည် `ALIGN_4K` address ၌သော dangling pointer ကို
 `IoPair<A, B>` သည် buffer ၂ခု၏ tuple ဖြစ်ပြီး၊ fields များ public ဖြစ်သည်။ call တစ်ကြိမ်ဖြင့် segments ၂ခုကို submit လုပ်နိုင်သည်။
 
 - `new` / `into_inner` - owners ၂ခုကို wrap လုပ်ပြီး take back လုပ်သည်။
-- `IoVecBuf` - `vec_len` သည် ၂ ဖြစ်သောအခါတိုင်း ဖ
+- `IoVecBuf`：`vec_len` သည် မြဲမြံစွာ ၂ ဖြစ်ပြီး၊ `total_len` သည် မိတ္တပ်နှစ်ခု၏ ရှေ့ဆက်အရှည် စုပေါင်းတန်ဖိုးဖြစ်ပြီး၊ `into_raw_vec` သည် entry နှစ်ခုအထိသာရေးသားနိုင်သည်။
 - `IoVecBufMut` - `total_cap` သည် capacity ၂ခုပေါင်းလဒ်ဖြစ်ပြီး၊ `into_raw_mut_vec` သည် writable entries ၂ခုထိသာ write လုပ်ကာ၊ `set_vec_len` သည် ပထမ segment ကို ဖည်းပြီးမှ ဒုတိယ segment ကို allocate လုပ်သည်။
 
 ပထမ buffer ကို decompose ပြီးနောက် guard က token ကို မှာယူပြီး၊ ဒုတိယ decompose တွင် panic ဖြစ်ပါက guard က ပထမ buffer ကို restore လုပ်သည် - leak မဖြစ်ဘဲ double-free လည်းမဖြစ်။
@@ -427,7 +427,7 @@ method များအားလုံးတွင် error ဖြစ်လျှ
 
 နှစ်ခု၏ ကွာခြားချက်သည် staging source တစ်ခုတည်းသာရှိသည် - ပထမ function သည် self-allocated heap block ကို သုံးပြီး၊ နောက် function သည် pool block ကို reuse လုပ်သည်။
 
-### Optional Byte Handles
+### ရွေးချယ်နိုင်သော byte handle
 
 optional `bytes` dependency ကို enable လျှင်၊ `ByteBuf` သည် immutable `Bytes` ကို wrap လုပ်ပြီး၊ `ByteBufMut` သည် `BytesMut` ကို wrap လုပ်သည်။ နှစ်ခုလုံးသည် `#[repr(transparent)]` ဖြစ်သည်။
 

@@ -7,7 +7,7 @@ hio ເຄື່ອງໂຍງໄຟລ໌ແບບບລັອກຄົງທ�
 ## ຄຸນສົມບັດຫຼັກ
 
 - ຮຸ້ນ disk pool ແບບດາວ: `FsPool` ສ້າງແປກ worker ດຽວໃນຄັ້ງທຳອິດທີ່ມີການປະຕິບັດກັບໄຟລ໌, ເລບຣູນັດແບບ network ພຽງເທົ່ານັ້ນບໍ່ໃຊ້ແປກ disk pool ແລະ ເນື້ອທີ່ ring; `start_with_hook` ສາມາດຂໍ execution class ຫຼື ຢຶດ CPU core ໃນເວລາສ້າງແປກ worker.
-- ແຮງໄຟຢ່າງ (drain hook): `FsPool` ປັບແບບ `hio_posix::aux::AuxDrain` ແລະ `hio_trait::AuxDrain` ຂ້າງໆກັນ, ເລບຣູກ້ອນໃຊ້ງານໃຊ້ເກນທົ່ວໃດກໍ່ໄດ້ ແລະ ອາດໄຟຢ່າງໜ້ອຍທີ່ແຈຳລັງຈັດການໄດ້ກ່ອນນອນ.
+- ໂຮກທະລຸດ: `FsPool` ລະບຶ `hio_trait::AuxDrain` (ແຈ້ງຂຶ້ນໃໝ່ໂດຍ `hio_posix::aux`), ລູບກະແສການພ້ອມຈະທະລຸດລາຍການທີ່ສຳເລັດແລ້ວກ່ອນຈະນອນ.
 - ຮຸ້ງ slot ແບບ cache line ດຽວ: ເນື້ອຫາ ແລະ ແປກ worker ແລກລ່ຽງໜ້າທີ່ຜ່ານ ring SPSC ທີ່ 128 B ເປັນແຟັກໄດ໌ ສອງແນວ, `FsOp`, `SubJob` ແລະ `DoneJob` ທັງໝົດຈຳກັດຢູ່ໃນ cache line ດຽວ.
 - ແຮງດຶງດູງປ້ອງກັນການຍົກເລີກ: `BlockFile` ອາໄສ `Rc<OwnedFd>` ຮ່ວມຄ້ອນ (descriptor), ເມື່ອຖືກຕິດອອກໃນອະນາຄົດ ເຮັດວຽກທີ່ອາດບໍ່ສົມບູນຍັງຢຶດຄ້ອນໄວ້, ແມ່ນສ້າງສິດສະເປສຸດ (last owner) ທີ່ຈັດການປິດ.
 - ຫອດຕົ້ນຢູ່ໃນແປກທີ່ເປັນຂອງມັນ: ການແຍກຫອດຕົ້ນ ໂດຍ [hio_slab](https://docs.rs/hio_slab) ຈຳລັງສ້າງ ແລະ ແຈ່ງຢູ່ໃນເວລາສົມບູນ ຫຼື ຍົກເລີກ; ເຮັດວຽກທີ່ຖືກປ່ອຍ ຢູ່ຢູ່ໃນ slot ແມ່ນຢູ່ໃນແປກທີ່ສ້າງມັນ.
@@ -19,7 +19,7 @@ hio ເຄື່ອງໂຍງໄຟລ໌ແບບບລັອກຄົງທ�
 
 | ຊື່ຄຸນສົມບັດ | ສ້າງຂຶ້ນຮ່ວມ | ຄຸນສົມບັດໃໝ່ |
 | ---------- | -------- | -------------------------------------------------------------- |
-| ຄຸນສົມບັດຫວ່າງດ້ວຍຂະເໝນ | ບໍ່ມີ | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost` |
+| ລັກສະນະຫວ່າງເດີ່ມ | ບໍ່ມີ       | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost`, `run_fd_blocking`, `detached_worker_cnt` |
 
 ຕົ້ນທາງ non-Unix ບໍ່ compile ໂມດູວໃດໆ, crate ຍັງ build ໄດ້ປົກກະຕິ, ເຊື່ອມຕໍ່ກັບການກວດສອບ slice ທັງໝົດໃນ workspace.
 
@@ -28,7 +28,7 @@ hio ເຄື່ອງໂຍງໄຟລ໌ແບບບລັອກຄົງທ�
 - `src/lib.rs`: ການຈັດໂມດູວ ແລະ ເກນ platform.
 - `src/pool.rs`: ຮຸ້ນ disk pool ແບບດາວ, ring SPSC ສອງແນວ, ການສ່ອງ, ການຍົກເລີກ, ການແຈ່ງ ແລະ ແປກ worker.
 - `src/file.rs`: ແຮງດຶງດູງ `BlockFile` ທີ່ແບ່ງປັນຄ້ອນທີ່ປ້ອງກັນການຍົກເລີກ.
-- `src/op.rs`: `FsBlockHost`, ການປັບແບບ generic ຂອງ `FsDriver`/`FsExtDriver`, ແລະ ມາຄໂອ `fs_driver_impl!` / `fs_ext_driver_impl!` ສຳລັບການສ່ອງຂອງບັອກແອນ.
+- `src/op/`: `FsBlockHost`, ການປະຕິບັດຂອງ `FsDriver`/`FsExtDriver` ເຊິ່ງສາມາດປ່ຽນແປງໄດ້ໃນ `file.rs` / `dir.rs`, ແລະ `impl_fsblock_file!`, `fs_driver_impl!` ແລະ `fs_ext_driver_impl!` ໃນ `macros.rs`.
 
 ## ການໃຊ້ ແລະ ເກນ
 
@@ -65,4 +65,4 @@ fn main() -> IoResult<()> {
 
 ### ການປະຕິບັດຂອງ driver
 
-`FsBlockHost` ແຍກລະຫວ່າງເລບຣູບັອກແອນ ແລະ ຮຸ້ນ disk pool; ຟັງຊັນ generic ເຊັ່ນ `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` ໃນ `hio_fsblock::op` ສ່ອງການຄືນ ring ແລະ ກັບຄືນການປັບແບບ `FsDriver`/`FsExtDriver` ທັງໝົດ.
+`FsBlockHost` ກຳຈັດລັກສະນະຂອງລູບກະແສຫຼັງຫຼັງແລະກຳປັ່ນເລື່ອນ; ຟັງຊັນທີ່ສາມາດປ່ຽນແປງໄດ້ ເຊັ່ນ `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` ໃນ `hio_fsblock::op` ຈະສົ່ງຄຳຮ້ອງຂໍໄປຍັງກຳປັ່ນ, ແລະສົ່ງກັບການລະບຶ `FsDriver`/`FsExtDriver` ທັງໝົດ. `run_fd_blocking` ເຮັດໃຫ້ closure ຜ່ານເຂົ້າໃສ່ worker thread ໃນຂະນະທີ່ກຳລັງເກັບຢູ່ `Rc<OwnedFd>`, `file_target` ຈະກວດສອບຄວາມເປັນເຈົ້າຂອງຂອງ handle ກ່ອນຈະເອົາ descriptor.

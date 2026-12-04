@@ -1,11 +1,11 @@
-hio_fs cubre 5 escenarios comparables, con un factor de aceleración media geométrica de ×1.1.
+hio_fs cubre 5 escenarios comparables, con una aceleración media geométrica de ×1,2.
 
-![Factor de aceleración medio geométrico de hio_fs respecto a cada competidor](https://x-0.kdns.fr/xGZ8EMORjWuXoCE8OeNVCritT38souMTjL5efFQp6cY)
+![Aceleración media geométrica de hio_fs frente a cada competidor](https://x-0.kdns.fr/-FpAnNNz5Oqh1kRI4Zd-wpgP5-a2YKVsCziXaE-01lc)
 
 | Competidor | Número de escenarios | Aceleración media geométrica |
 | --- | ---: | ---: |
-| compio | 5 | 1.1 |
-| tokio | 4 | 1 |
-| smol | 2 | 1 |
+| compio | 5 | 1.2 |
+| smol | 2 | 1.1 |
+| tokio | 3 | 1 |
 
 > Un valor superior a 1 indica que hio es más rápido.

@@ -1,11 +1,11 @@
-hio_fs 5 müqayisəli ssenariyə əhatə edir, həndisi orta sürətlənmə nisbəti ×1.1.
+hio_fs 5 müqayisəli ssenarini əhatə edir, həndəsi orta sürət artımı ×1.2.
 
-![hio_fs-ın hər bir rəqibə nisbətlə geometrik orta sürətlənməsi](https://x-0.kdns.fr/xGZ8EMORjWuXoCE8OeNVCritT38souMTjL5efFQp6cY)
+![hio_fs müxtəlif rəqiblərə nisbətən həndəsi orta sürət artımı](https://x-0.kdns.fr/-FpAnNNz5Oqh1kRI4Zd-wpgP5-a2YKVsCziXaE-01lc)
 
 | Rəqib | Ssenari sayı | Həndəsi orta sürətlənmə əmsalı |
 | --- | ---: | ---: |
-| compio | 5 | 1.1 |
-| tokio | 4 | 1 |
-| smol | 2 | 1 |
+| compio | 5 | 1.2 |
+| smol | 2 | 1.1 |
+| tokio | 3 | 1 |
 
 > 1-dən böyük hio-nun daha sürətli olduğunu göstərir.

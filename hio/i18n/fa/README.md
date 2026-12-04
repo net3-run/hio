@@ -95,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### بازخروجیِ واحدها
 
-`hio::buf`، `hio::slab`، `hio::sync`، `hio::mesh`، `hio::chan`، `hio::signal`، `hio::net`، `hio::tcp`، `hio::udp`، `hio::uds`، `hio::fs`، `hio::dns`، `hio::tls`، `hio::req`، `hio::time`، `hio::topo`، `hio::watch`، `hio::shm`، `hio::proc` و `hio::tty` بسته به ویژگی‌ها نوع‌های crate متناظر را افشا می‌کنند. `hio::rt` شامل `Runtime`، `CoreCtx`، `run_each` و نام‌های مستعار ایستای پلتفرم است، و زیرماژول `tuning` آن تنظیم گروه زمان‌بندی، پیش‌دستی و وضعیت هسته را افشا می‌کند؛ `hio::r#trait` قراردادهای بک‌اند مانند `DriverCfg`، `PollMode` و `SetupTier` را ارائه می‌دهد. `hio::time` شامل `sleep`، `timeout` و `interval` است؛ `hio::topo` کشف توپولوژی، فهرست هسته‌های در دسترس و پین‌کردن به هسته را ارائه می‌دهد.
+`hio::buf`، `hio::slab`، `hio::sync`، `hio::mesh`، `hio::chan`، `hio::signal`، `hio::net`، `hio::tcp`، `hio::idle`، `hio::udp`، `hio::uds`، `hio::fs`، `hio::dns`، `hio::tls`، `hio::req`، `hio::time`، `hio::topo`، `hio::watch`، `hio::shm`، `hio::proc` و `hio::tty` بر اساس فیچر، انواع crate‌های متناظر را ارائه می‌دهند. `hio::rt` شامل `Runtime`، `CoreCtx`، `run_each` و آلیاس‌های ایستای پلتفرم است؛ زومodule `tuning` آن تنظیم‌های گروه زمان‌بندی، پیش‌دستی و وضعیت هسته را فراهم می‌کند؛ `hio::r#trait` قرارداد بک‌اندی مانند `DriverCfg`، `PollMode` و `SetupTier` را ارائه می‌دهد. `hio::time` شامل `sleep`، `timeout` و `interval` است؛ `hio::topo` شامل تشخیص توپولوژی، فهرست هسته‌های در دسترس و پیوند هسته است. `hio::tcp` علاوه بر آن `listen`، `listen_reused`، `connect` و `connect_host` را هم ارائه می‌دهد؛ `hio::idle` زیر فیچر `idle-poll` شامل `IdleTcpSet`، `IdleEvent`، `IdleKey`، `idle_set`، `idle_set_with` و `idle_set_on` است؛ `hio::dns` زیر فیچر `tcp` `connect_happy` و `connect_happy_with` را باز-صادیر می‌کند؛ `hio::tls` `TlsSplit`، `TlsReadHalf`، `TlsWriteHalf` و `ktls_compiled` را باز-صادیر می‌کند.
 
 ## دروازه‌بندیِ ویژگی‌ها
 
@@ -110,14 +110,15 @@ async fn main() -> io::Result<()> {
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`، `ByteBufMut`                              |
 | `net`      | بک‌اند `net`                      | `hio::net` لایهٔ پایهٔ سوکت                            |
 | `tcp`      | `net`                           | `hio::tcp` جریان و گوش‌کردن TCP                     |
+| `idle-poll`| `tcp`، `hio_idle`               | پایش دسته‌ای TCP خالی با تراکم بالا در `hio::idle` (بدون هیچ هزینه‌ای در مسیر داغ عادی) |
 | `udp`      | `net`                           | `hio::udp` پکت‌های داده و ارسال/دریافت دسته‌ای       |
 | `uds`      | `net`                           | `hio::uds` سوکت حوزهٔ Unix                            |
 | `dns`      | `net`، `udp`، `sync`            | `hio::dns` تحلیل‌گر                                   |
 | `fs`       | بک‌اند `fs`                       | `hio::fs` فایل‌های ناهمگام                            |
-| `tls`      | `hio_tls/ktls`                  | `hio::tls` جریان TLS                                 |
+| `tls`      | `hio_tls/ktls`، `hio_linux/ktls`، `hio_req?/tls` | جریان TLS در `hio::tls`                                    |
 | `req`      | `tcp`، `dns`، `tls`، `fs`       | `hio::req` مشتری HTTP                                |
 | `req-json`  | `req`                               | بدنهٔ درخواست JSON                                           |
-| `signal`   | `hio_signal`                    | `hio::signal` جریان سیگنال                            |
+| `signal`   | `hio_signal`، `signal` بک‌اند     | جریان سیگنال در `hio::signal`                                 |
 | `shm`      | `chan`                          | `hio::shm` حافظهٔ مشترک                                |
 | `watch`    | بک‌اند `watch`                    | `hio::watch` گوش‌کردن به پوشه و مونت                  |
 | `proc`     | بک‌اند `proc`                     | `hio::proc` فرایند فرزند                               |

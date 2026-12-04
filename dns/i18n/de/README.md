@@ -90,7 +90,7 @@ fn reply_flag(truncated: bool, rcode: u8) -> u16 {
 
 /// Spielt die Frage aus `query` zurück und fügt eine Loopback-Adressen-Antwort bei.
 fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
-  /// Das EDNS0-OPT am Ende der Abfrage wird in der Antwort nicht zurückgespiegelt.
+  // Das EDNS0-OPT am Ende der Abfrage wird in der Antwort nicht zurückgespiegelt.
   let question = &query[..query.len() - EDNS_OPT_LEN];
   let mut out = question.to_vec();
   out[2..4].copy_from_slice(&reply_flag(false, 0).to_be_bytes());
@@ -215,7 +215,7 @@ Das Uhrwerk von `Resolver<D, C = SystemClock>` ist austauschbar. `Resolver::new`
 
 ## Konfigurations-API
 
-`DnsCfg` speichert die Namensserverliste, die Hosttabelle, das Einzel-Timeout und die Anzahl der Wiederholungsrunden. Standard-Timeout: 250 ms, zwei Wiederholungsrunden. `with_host_map` akzeptiert jeden Wert, der in eine `AddrList` umgewandelt werden kann; sowohl `HashMap<String, Vec<IpAddr>>` als auch das Ergebnis von `parse_host_file` können direkt übergeben werden.
+`DnsCfg` speichert die Liste der Nameserver, die Host-Maps, die Einzel-Timeouts und die Anzahl der Wiederholungsrounds. Standardmäßig beträgt das Timeout 2 Sekunden, mit zwei Wiederholungsrounds. `with_host_map` akzeptiert jeden Wert, der in `AddrList` umgewandelt werden kann; sowohl `HashMap<String, Vec<IpAddr>>` als auch das Ergebnis von `parse_host_file` können direkt übergeben werden.
 
 `parse_resolv_conf` und `parse_host_file` sind reine Text-Parse-Funktionen ohne Dateisystemzugriff. `load_system_cfg` liest die Plattformdateien und füllt die Konfiguration; bei nicht vorhandenen Dateien bleibt der Loopback-Server mit leerer Hostliste erhalten.
 
@@ -227,7 +227,7 @@ Das Uhrwerk von `Resolver<D, C = SystemClock>` ist austauschbar. `Resolver::new`
 
 `interleave_addr_li` erzeugt eine Zieladressliste, in der IPv6- und IPv4-Adressen alternierend angeordnet sind.
 
-`race_resolve` löst beide Adressfamilien parallel auf. Trifft `A` zuerst ein, erhält `AAAA` eine 50-ms-Gnadenfrist; trifft `AAAA` zuerst ein, läuft `A` weiter und die IPv4-Fallback-Liste bleibt erhalten.
+`race_resolve` löst Adressen beider Familien parallel auf. Trifft `A` zuerst ein, erhält `AAAA` 50 Millisekunden Aufholzeit; trifft `AAAA` zuerst ein, läuft `A` weiter und behält die IPv4-Fallback-Liste bei. Nach Aktivierung des `tcp`-Features steht zusätzlich `race_resolve_auto` zur Verfügung, das bei UDP-Truncierung automatisch auf TCP-Abfragen zurückfällt.
 
 `race_connect` startet Verbindungsversuche in dem gegebenen Intervall nacheinander; nach Rückkehr des ersten erfolgreichen Ergebnisses werden die übrigen Tasks abgebrochen.
 

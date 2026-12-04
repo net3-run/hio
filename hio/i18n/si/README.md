@@ -35,7 +35,7 @@ fn main() -> io::Result<()> {
 }
 ```
 
-### Single-core runtime
+### එක-කෝර runtime
 
 `Runtime::new` default config මගින් build කරයි; backend, tier හෝ core pin අවශ්‍ය විට `RuntimeBuilder` භාවිතා කරන්න.
 
@@ -93,9 +93,9 @@ async fn main() -> io::Result<()> {
 
 `ProfilePreset` හි `Balanced`, `Latency`, `Throughput` සහ `LowMemory` ඇත. `Runtime::profile` driver මගින් actual ලෙස accept කරන ring depth, `poll_mode`, `napi`, `page_byte` වැනි ආපසු ලබා දේ; kernel එකේ reject කරන requests fallback values ලෙස පෙනේ, requested values facts ලෙස ලියන්නේ නැත.
 
-### Module re-exports
+### මොඩියුල් නැවත-ප්‍රථි-ආදානය
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` සහ `hio::tty` විශේෂාංග අනුව අදාළ crate වර්ග නිරාවරණය කරයි. `hio::rt` මගින් `Runtime`, `CoreCtx`, `run_each` සහ ස්ථිතික වේදිකා අන්වර්ථ ලබා දෙන අතර, එහි `tuning` උප මොඩියුලය කාලසටහන් කණ්ඩායම්, පූර්වාලංගනය සහ කෝර තත්ත්ව යාමනය නිරාවරණය කරයි; `hio::r#trait` මගින් `DriverCfg`, `PollMode` සහ `SetupTier` වැනි පසුපස කොන්ත්රාත්තු ලබා දෙයි. `hio::time` මගින් `sleep`, `timeout` සහ `interval` ලබා දෙයි; `hio::topo` මගින් ටොපොලොජි සොයාගැනීම, ලබා ගත හැකි කෝර ලැයිස්තුව සහ කෝර බැඳීම ලබා දෙයි.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::idle`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` සහ `hio::tty` feature-වලට අනුව අදාළ crate වල ඉඩකණ්ඩ හෙලයි. `hio::rt` `Runtime`, `CoreCtx`, `run_each` සහ static platform aliases සපයයි; එහි `tuning` උප-මොඩියුල් scheduling groups, preemption සහ core state tuning හෙලයි; `hio::r#trait` `DriverCfg`, `PollMode` සහ `SetupTier` වැනි backend contracts සපයයි. `hio::time` `sleep`, `timeout` සහ `interval` සපයයි; `hio::topo` topology detection, available core list සහ core binding සපයයි. `hio::tcp` අමතරව `listen`, `listen_reused`, `connect` සහ `connect_host` සපයයි; `hio::idle` `idle-poll` feature යටතේ `IdleTcpSet`, `IdleEvent`, `IdleKey`, `idle_set`, `idle_set_with` සහ `idle_set_on` සපයයි; `hio::dns` `tcp` feature යටතේ `connect_happy` සහ `connect_happy_with` නැවත-ප්‍රථි-ආදානය කරයි; `hio::tls` `TlsSplit`, `TlsReadHalf`, `TlsWriteHalf` සහ `ktls_compiled` නැවත-ප්‍රථි-ආදානය කරයි.
 
 ## Feature gating
 
@@ -110,20 +110,21 @@ async fn main() -> io::Result<()> {
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`、`ByteBufMut`                              |
 | `net`      | පසුබද්ධ `net`                      | `hio::net` සෝකට් මූලිකය                                |
 | `tcp`      | `net`                           | `hio::tcp` TCP ගල සහ අනුවීක්ෂක                              |
+| `idle-poll`| `tcp`, `hio_idle`               | `hio::idle` ඉහළ-ඝනත්ව idle TCP batch listening (සාමාන්‍ය hot-path overhead ශුන්‍ය) |
 | `udp`      | `net`                           | `hio::udp` දත්තපත්‍ර සහ සමූහයෙන් යැවීම/ලැබීම                          |
 | `uds`      | `net`                           | `hio::uds` Unix වෘත්ත සෝකට්                             |
 | `dns`      | `net`、`udp`、`sync`            | `hio::dns` විසඳුම්කරු                                    |
 | `fs`       | පසුබද්ධ `fs`                       | `hio::fs` අසමකාලීන ගොනු                                   |
-| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS ගල                                    |
+| `tls`      | `hio_tls/ktls`, `hio_linux/ktls`, `hio_req?/tls` | `hio::tls` TLS streams                                    |
 | `req`      | `tcp`、`dns`、`tls`、`fs`       | `hio::req` HTTP ක්ලයන්ට්                               |
 | `req-json` | `req`                           | JSON request body                                          |
-| `signal`   | `hio_signal`                    | `hio::signal` සංඥා ගල                                 |
+| `signal`   | `hio_signal`, පසුපස `signal`     | `hio::signal` සංඥා ප්‍රවාහ                                 |
 | `shm`      | `chan`                          | `hio::shm` බෙදාගත් මතකය                                  |
 | `watch`    | පසුබද්ධ `watch`                    | `hio::watch` වේලාව සහ බැඳීම් නිරීක්ෂණය                          |
 | `proc`     | පසුබද්ධ `proc`                     | `hio::proc` උප-ප්‍රත්‍යාය                                   |
 | `tty`      | පසුබද්ධ `tty`                      | `hio::tty` අන්ත තොරතුරු                                  |
 | `ext`      | `fs`, `net` extensions                | extended file සහ socket options                                 |
-| `pass`     | `uds`                           | Unix domain descriptor passing                                    |
+| `pass`     | `uds`                           | Unix වේශ්ම නිරූපක හුවරා                                    |
 | `bare`     | `hio_bare`                      | බේර් මෙටල් පසුබද්ධය                                             |
 | `full`     | සියල්ල                            | full assembly                                             |
 

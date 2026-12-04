@@ -95,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### Reexporty modulů
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` a `hio::tty` vystavují podle feature typy odpovídajícího crate. `hio::rt` poskytuje `Runtime`, `CoreCtx`, `run_each` a statické platformní aliasy, jeho podmodul `tuning` vystavuje ladění skupin plánování, preempce a stavu jádra; `hio::r#trait` poskytuje backendové kontrakty jako `DriverCfg`, `PollMode` a `SetupTier`. `hio::time` poskytuje `sleep`, `timeout` a `interval`; `hio::topo` poskytuje průzkum topologie, seznam dostupných jader a pinování jader.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::idle`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` a `hio::tty` v závislosti na feature exponují typy z příslušného crate. `hio::rt` poskytuje `Runtime`, `CoreCtx`, `run_each` a statické platformní aliasy, jeho podmodul `tuning` exponuje ladění skupin plánování, preempci a stavu jáder; `hio::r#trait` poskytuje smlouvy backendu jako `DriverCfg`, `PollMode` a `SetupTier`. `hio::time` poskytuje `sleep`, `timeout` a `interval`; `hio::topo` poskytuje detekci topologie, seznam dostupných jader a vazbu na jádro. `hio::tcp` navíc poskytuje `listen`, `listen_reused`, `connect` a `connect_host`; `hio::idle` pod feature `idle-poll` poskytuje `IdleTcpSet`, `IdleEvent`, `IdleKey`, `idle_set`, `idle_set_with` a `idle_set_on`; `hio::dns` pod feature `tcp` přeexportuje `connect_happy` a `connect_happy_with`; `hio::tls` přeexportuje `TlsSplit`, `TlsReadHalf`, `TlsWriteHalf` a `ktls_compiled`.
 
 ## Gateování features
 
@@ -110,14 +110,15 @@ async fn main() -> io::Result<()> {
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                                |
 | `net`      | backend `net`                   | `hio::net` základ vrstvy soketů                        |
 | `tcp`      | `net`                           | `hio::tcp` TCP toky a naslouchání                      |
+| `idle-poll`| `tcp`, `hio_idle`               | `hio::idle` – vysokohustotní hromadné naslouchání volných TCP spojení (nulová zátěž běžné horké cesty) |
 | `udp`      | `net`                           | `hio::udp` datagrame a hromadné odesílání/příjímání   |
 | `uds`      | `net`                           | `hio::uds` sokety Unix domény                          |
 | `dns`      | `net`, `udp`, `sync`            | `hio::dns` DNS resolver                                |
 | `fs`       | backend `fs`                    | `hio::fs` asynchronní soubory                          |
-| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS toky                                    |
+| `tls`      | `hio_tls/ktls`, `hio_linux/ktls`, `hio_req?/tls` | `hio::tls` – TLS stream                                    |
 | `req`      | `tcp`, `dns`, `tls`, `fs`       | `hio::req` HTTP klient                                 |
 | `req-json` | `req`                           | JSON tělo požadavku                                  |
-| `signal`   | `hio_signal`                    | `hio::signal` tok signálů                              |
+| `signal`   | `hio_signal`, backend `signal`     | `hio::signal` – signálový stream                                 |
 | `shm`      | `chan`                          | `hio::shm` sdílená paměť                               |
 | `watch`    | backend `watch`                 | `hio::watch` sledování adresářů a přípojných bodů     |
 | `proc`     | backend `proc`                  | `hio::proc` podprocesy                                 |

@@ -95,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### మోడ్యూల్ రీ-ఎక్స్‌పోర్ట్లు
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc`, `hio::tty` ఫీచర్‌ల ప్రకారం తగు crate రకాలను ప్రదర్శిస్తాయి. `hio::rt` `Runtime`, `CoreCtx`, `run_each` మరియు స్థిర ప్లాట్‌ఫార్మ్ అలీస్‌లను అందిస్తుంది; దాని `tuning` సబ్-మోడ్యూల్ షెడ్యూలింగ్ గ్రూప్, ప్రీయెంప్షన్, కోర్ స్టేటస్ ట్యూనింగ్‌ను ప్రదర్శిస్తుంది; `hio::r#trait` `DriverCfg`, `PollMode`, `SetupTier` వంటి బ్యాక్‌ఎండ్ కంట్రాక్ట్‌లను అందిస్తుంది. `hio::time` `sleep`, `timeout`, `interval` లను అందిస్తుంది; `hio::topo` టోపాలజీ డిటెక్షన్, అందుబాటులో ఉన్న కోర్‌ల జాబితా మరియు కోర్ బైండింగ్‌ను అందిస్తుంది.
+`hio::buf`、`hio::slab`、`hio::sync`、`hio::mesh`、`hio::chan`、`hio::signal`、`hio::net`、`hio::tcp`、`hio::idle`、`hio::udp`、`hio::uds`、`hio::fs`、`hio::dns`、`hio::tls`、`hio::req`、`hio::time`、`hio::topo`、`hio::watch`、`hio::shm`、`hio::proc` మరియు `hio::tty` ఫీచర్‌ల ప్రకారం సంబంధిత crate రకాలను అందిస్తాయి. `hio::rt` `Runtime`、`CoreCtx`、`run_each` మరియు స్థిర ప్లాట్‌ఫామ్ అలీసులను అందిస్తుంది; దాని `tuning` ఉప-మోడ్యుల్ షెడ్యూలింగ్ గ్రూప్‌లు、ప్రీఎంప్షన్ మరియు కోర్ స్థితి ట్యూనింగ్‌ను అందిస్తుంది; `hio::r#trait` బ్యాక్‌ఎండ్ నియమాలుగా `DriverCfg`、`PollMode`、`SetupTier` వంటివాటిని అందిస్తుంది. `hio::time` `sleep`、`timeout`、`interval`లను అందిస్తుంది; `hio::topo` టోపాలజీ డీటెక్షన్、అందుబాటులో ఉన్న కోర్ల జాబితా మరియు కోర్ బైండింగ్‌ను అందిస్తుంది. `hio::tcp` అదేవిధంగా `listen`、`listen_reused`、`connect`、`connect_host`లను అందిస్తుంది; `hio::idle` `idle-poll` ఫీచర్ క్రింది `IdleTcpSet`、`IdleEvent`、`IdleKey`、`idle_set`、`idle_set_with`、`idle_set_on`లను అందిస్తుంది; `hio::dns` `tcp` ఫీచర్ క్రింది `connect_happy` మరియు `connect_happy_with`లను రీ-ఎక్స్‌పోర్ట్ చేస్తుంది; `hio::tls` `TlsSplit`、`TlsReadHalf`、`TlsWriteHalf`、`ktls_compiled`లను రీ-ఎక్స్‌పోర్ట్ చేస్తుంది.
 
 ## ఫీచర్ గేటింగ్
 
@@ -110,14 +110,15 @@ async fn main() -> io::Result<()> {
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
 | `net`      | బ్యాక్‌ఎండ్ `net`                      | `hio::net` సాకెట్ ఫౌండేషన్                                |
 | `tcp`      | `net`                           | `hio::tcp` TCP స్ట్రీమ్‌లు మరియు లిస్టెనింగ్                              |
+| `idle-poll`| `tcp`、`hio_idle`               | `hio::idle` అధిక సాంద్రత ఖాళీ TCP బ్యాచ్ లిస్టెనింగ్ (నార్మల్ హట్ పాత్‌లో శూన్య ఖర్చు) |
 | `udp`      | `net`                           | `hio::udp` డేటాగ్రామ్‌లు మరియు బ్యాచ్ రీడ్/రాइट                          |
 | `uds`      | `net`                           | `hio::uds` Unix డొమైన్ సాకెట్లు                             |
 | `dns`      | `net`, `udp`, `sync`            | `hio::dns` రిసోల్వర్                                    |
 | `fs`       | బ్యాక్‌ఎండ్ `fs`                       | `hio::fs` అసింక్ ఫైల్లు                                   |
-| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS స్ట్రీమ్‌లు                                    |
+| `tls`      | `hio_tls/ktls`、`hio_linux/ktls`、`hio_req?/tls` | `hio::tls` TLS స్ట్రీమ్                                    |
 | `req`      | `tcp`, `dns`, `tls`, `fs`       | `hio::req` HTTP క్లయింట్                               |
 | `req-json` | `req`                           | JSON రిక్వెస్ట్ బాడీ                                 |
-| `signal`   | `hio_signal`                    | `hio::signal` సిగ్నల్ స్ట్రీమ్                                 |
+| `signal`   | `hio_signal`、బ్యాక్‌ఎండ్ `signal`     | `hio::signal` సిగ్నల్ స్ట్రీమ్                                 |
 | `shm`      | `chan`                          | `hio::shm` షేర్డ్ మెమరీ                                  |
 | `watch`    | బ్యాక్‌ఎండ్ `watch`                    | `hio::watch` డైరెక్టరీ మరియు మౌంట్ వాచ్                          |
 | `proc`     | బ్యాక్‌ఎండ్ `proc`                     | `hio::proc` సబ్‌ప్రాసెస్                                   |

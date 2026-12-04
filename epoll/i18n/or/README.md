@@ -147,7 +147,7 @@ fn run() -> std::io::Result<()> {
 
 `signal` ବିଶେଷତା ସକ୍ରିୟ କରିବା ଆବଶ୍ୟକ।
 
-- `EpollDriver` `SignalDriver` ସମ୍ବଲ୍, `Cap::signal` `POSIX_SUPPORTED` ଅବସ୍ଥାରେ, ଓ `signal_open`, `signal_next` ଓ `signal_close` ପ୍ରଦାନ; ସିଗ୍ନାଲ୍ ହ୍ୟାଣ୍ଡଲ୍ hio_linux_sys ର `LinuxSignal`, `io_uring` ବ୍ୟାକେଣ୍ଡ୍‌ସମାନ ସମାନ ପ୍ରକ୍ରିୟା-ମାତ୍ରକା ସିଗ୍ନାଲ୍ ପଞ୍ଜୀକରଣ ଓ ପ୍ରୋସେସର ସହାୟକ।
+- `EpollDriver` `SignalDriver` implement କରେ, `Cap::signal` `POSIX_SUPPORTED` ଅଟେ, ଏବଂ `signal_open`, `signal_next` ଓ `signal_close` ପ୍ରଦାନ କରେ; ସିଗ୍ନାଲ୍ ହ୍ୟାଣ୍ଡଲ୍ ହେଉଛି `hio_linux_sys::signal::LinuxSignal`, ଯାହା `io_uring` ବ୍ୟାକ୍-ଏଣ୍ଡ ସହିତ ଏକତର ପ୍ରକ୍ରିୟା-ସ୍ତର ସିଗ୍ନାଲ୍ ନଦାସ୍ତକରଣ ଓ ହ୍ୟାଣ୍ଡଲର୍ ବ୍ୟବହାର କରେ।
 - ରକ୍ଷା ଅବସ୍ଥା ଡ୍ରାଇଭର ଉପରେ କ୍ୟାସ୍ଟ୍, `signal_open` ସତ୍ୟ ସେଟ୍, `signal_close` ଓ ଲୁପ୍ ବନ୍ଦ ସମୟରେ ପ୍ରକୃତ ଅବସ୍ଥା ଅନୁସାରେ ହର୍ତ୍ତାଲ; ନିଗ୍ରଣ-ରାହିତ ଚକ୍ରରେ ସିଗ୍ନାଲ୍ ଅବସ୍ଥା ବ୍ୟବହାର ହୁଏ ନାହିଁ।
 
 ### ଅନ୍ତଃ-ପ୍ଲାଟଫରମ୍ ନିର୍ମାଣ

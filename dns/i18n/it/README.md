@@ -215,7 +215,7 @@ Il clock di `Resolver<D, C = SystemClock>` è sostituibile. `Resolver::new` usa 
 
 ## Interfaccia di configurazione
 
-`DnsCfg` conserva la lista di server di nome, la tabella host, il timeout per singola interrogazione e il numero di round di retry. Il timeout predefinito è 250 millisecondi, con due round di retry. `with_host_map` accetta qualsiasi valore convertibile in `AddrList`; sia `HashMap<String, Vec<IpAddr>>` sia il risultato di `parse_host_file` possono essere passati direttamente.
+`DnsCfg` conserva l'elenco dei server di nomi, la tabella degli host, il timeout per singola richiesta e il numero di cicli di retry. Il timeout predefinito è di 2 secondi, con due cicli di retry. `with_host_map` accetta qualsiasi valore convertibile in `AddrList`; sia `HashMap<String, Vec<IpAddr>>` sia il risultato di `parse_host_file` possono essere passati direttamente.
 
 `parse_resolv_conf` e `parse_host_file` sono funzioni di parsing puramente testuale, non accedono al filesystem. `load_system_cfg` legge i file di piattaforma e popola la configurazione; in assenza dei file mantiene il server di loopback e una tabella host vuota.
 
@@ -227,7 +227,7 @@ Il clock di `Resolver<D, C = SystemClock>` è sostituibile. `Resolver::new` usa 
 
 `interleave_addr_li` genera l'elenco degli indirizzi di destinazione in modo alternato IPv6/IPv4.
 
-`race_resolve` risolve in parallelo le due famiglie di indirizzi. Se `A` arriva per primo, `AAAA` riceve 50 millisecondi di tempo di recupero; se `AAAA` arriva per primo, `A` continua a eseguirsi, preservando la lista di fallback IPv4.
+`race_resolve` risolve in parallelo le due famiglie di indirizzi. Quando `A` arriva per primo, `AAAA` riceve 50 millisecondi di tempo di rincorsa; quando `AAAA` arriva per primo, `A` continua a essere eseguito, mantenendo l'elenco di fallback IPv4. Con la feature `tcp` abilitata è messo a disposizione anche `race_resolve_auto`, che passa automaticamente alle query TCP in caso di troncamento UDP.
 
 `race_connect` avvia i tentativi di connessione uno per uno con l'intervallo dato; al ritorno del primo risultato di successo, tutte le attività rimanenti vengono annullate.
 

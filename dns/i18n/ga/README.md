@@ -215,7 +215,7 @@ Léiríonn `QType` `A`, `AAAA` nó `TXT`. Scríobhann `encode_query` ceist dhúc
 
 ## Comhéadain chumraíochta
 
-Sáraíonn `DnsCfg` liosta seirbhíseoirí ainmneora, liosta uimhriú, am-seich amháin agus líon na gcíclí athruithe. Am-seich réamhshuite 250 ms, dhá chéim athruithe. Glacann `with_host_map` aon luach a sháraíonn `AddrList`, agus is féidir `HashMap<String, Vec<IpAddr>>` agus toradh `parse_host_file` a chur isteach go díreach.
+Stóráiltear liosta seirbhéithe náiseán, tábla óstún, ama-limistéar aonair agus líon cas eais i `DnsCfg`. Is é 2 shoicind an t-ama-limistéar réamhshocraithe, agus déantar dhá chas eais. Glacann `with_host_map` le gach luach is féidir a thioncharthú go `AddrList`, agus is féidir toradh `HashMap<String, Vec<IpAddr>>` agus toradh `parse_host_file` a chur isteach go díreach.
 
 Is feidhmeanna parsála téacs ghlan iad `parse_resolv_conf` agus `parse_host_file`, gan teagmháil leis an gclist chomhaid. Léann `load_system_cfg` comhaid na platfóir agus líonn sé an chumraíocht; nuair a bhíonn comhaid in easnamh, coinnítear an seirbhéas lúibchúrsa agus an clár taca folamh.
 
@@ -227,7 +227,7 @@ Stóráillean `DnsCache<C = SystemClock>` liosta seoltaí le `QueryKey` mar eoch
 
 Gineann `interleave_addr_li` liosta seoltaí sprioc ar bhonn eataraghlactha IPv6, IPv4.
 
-Déanann `race_resolve` anailíseoir comhthreomhar dhá ghineach seolta. Nuair a sháraíonn `A` an chéad cheann, faigheann `AAAA` 50 ms ar dháiríreacht; nuair a sháraíonn `AAAA` an chéad cheann, leanann `A` ag rith, ag coimeád liosta aisbhaint IPv4.
+Réitítear dhá shaol seoltaí go comhthreomhar le `race_resolve`. Nuair a shroicheann `A` ar dtús, faigheann `AAAA` 50 millisoicind d'ama ganóla; nuair a shroicheann `AAAA` ar dtús, leanann `A` ar a shiúl, agus coimeádtear an liosta cúlaithe IPv4. Nuair a bhíonn an gné `tcp` ar oscailt, soláthraítear `race_resolve_auto` freisin, a dhéanann tarrtháil uathoibríoch ar iarratas TCP nuair a ghearrtar UDP.
 
 Tosaíonn `race_connect` iarrachtaí nasc amháin in am ag an eatramh a thugtar; tar éis don toradh rathúil ar dtús teacht ar ais, cuirtear na tascanna eile ar ceal.
 

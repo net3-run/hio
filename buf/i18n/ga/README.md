@@ -436,7 +436,7 @@ Má chumasaítear an riarachán roghnach `bytes`, cuíonn `ByteBuf` `Bytes` ath-
 
 ### Gnéithe agus geataíocht chomhcheangailte
 
-Cuirtear `std` i bhfeidhm ar réamhshoc; nuair a dhúnfaí, comhcheanglaítear le `#![no_std]` + `alloc`, agus is féidir é a úsáid ar thairgthe gan chóras oibriúcháin mar `aarch64-unknown-none`, `x86_64-unknown-none` 等等.
+Tá `std` ginearálta ar bhun; nuair a chuirtear as é, comhchódáiltear an codáil le `#![no_std]` + `alloc`, rud a cheadaíonn é a úsáid ar spriocpointí gan córas oibriúcháin mar `aarch64-unknown-none`, `x86_64-unknown-none`.
 
 - `default = ["std"]`: fanann iompar an óstí gan athrú.
 - `std`: ní chuireann sé ach tionchar earráide `std::io::Error` leis, agus aistríonn `hio_trait/std`, `thiserror/std` agus `bytes/std` roghnach.

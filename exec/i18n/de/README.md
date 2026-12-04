@@ -2,7 +2,7 @@
 
 Das uniprocere Scheduling-Kernel von hio. Ein Betriebssystem-Thread besitzt exklusiv einen Ausführungskern; Tasks, Ready-Queues, Timer-Räder und Blockierungs-Pools gehören diesem Thread. Der Scheduling-Hot-Path verwendet weder Locks noch atomare Anweisungen.
 
-Er stellt der上层 drei Operationen bereit: Task erzeugen und wecken, Task per Deadline wecken und Blocking-Aufrufe an Off-Core-Threads delegieren. Kompletionsereignisse liefert der Driver des Aufrufenden; derselbe Kern läuft daher sowohl auf einem echten Plattformdriver als auch auf einem rein speicherbasierten deterministischen Test-Backend.
+Es bietet der oberen Ebene drei Funktionen an: das Erstellen und Wecken von Tasks, das Wecken von Tasks nach Ablauf einer Frist sowie die Überleitung blockierender Aufrufe an Threads außerhalb des Kernels. Fertigstellungsereignisse werden durch den Treiber des Aufrufenden eingespeist; dadurch lässt sich derselbe Kernel sowohl mit echten Plattformtreibern als auch mit einem rein speicherbasierten, deterministischen Testhintergrund betreiben.
 
 ## Leistungsbewertung
 

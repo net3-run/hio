@@ -193,7 +193,7 @@ drop(send_fut);
 
 `LocalTx` ให้ `try_send`, `send`, `try_send_batch` และการ query สถานะ `LocalRx` ให้ `try_recv`, `recv`, `try_recv_batch` และการ query สถานะ `LocalTx` ของ `mpsc` clone ได้ภายใน thread เดียว `spsc` clone ไม่ได้
 
-จุดต่อ thread เดียว不提供การส่ง/รับแบบบล็อก, `into_blocking`, weak handle, การลงทะเบียน `Select` และ `register_reclaim`: อินเทอร์เฟซเหล่านี้ส่งแกนให้ thread อื่นหรือสร้างขอบข้าม thread ซึ่งขัดกับเงื่อนไขไร้ fence
+เอนด์พอยต์ในเธรดเดียวกันไม่รองรับการส่ง/รับแบบบล็อคกิ้ง、`into_blocking`、แฮนเดิลแบบอ่อน、การลงทะเบียน `Select` และ `register_reclaim`: อินเทอร์เฟซเหล่านี้จะส่งต่อเคอร์เนลให้เธรดอื่นหรือสร้างขอบเขตข้ามเธรด ซึ่งขัดกับเงื่อนไขแบบไม่มีเฟนซ์。
 
 ### โปรโตคอลปลุก
 
@@ -257,9 +257,9 @@ assert_eq!(sum, 3);
 
 ### กลุ่มรอ
 
-`WaitGroup::new`, `with_data`, `with_threshold` สร้างกลุ่มรอ; `guard` สร้าง `WaitGuard` ทำลาย guard นับลดหนึ่ง; `set_threshold` ปรับ阈值ปลุกแบบไดนามิก; `cnt`, `is_ready`, `data`, `wait`, `wait_timeout` สำหรับ query และการรอ
+`WaitGroup::new`、`with_data`、`with_threshold` ใช้สร้าง wait group; `guard` สร้าง `WaitGuard` และเมื่อ guard ถูก destruct ตัวนับจะลดลงหนึ่ง; `set_threshold` ปรับ threshold การปลุกแบบไดนามิก; `cnt`、`is_ready`、`data`、`wait`、`wait_timeout` ใช้สำหรับ query และ wait。
 
-`InlineWaitGroup` กำหนด阈值ด้วย const generic ให้ `add`, `done`, `done_many`, `cnt`, `is_ready`, `wait`, `wait_timeout` ฝังใน struct ได้โดยตรง
+`InlineWaitGroup` กำหนด threshold ด้วย constant generic ให้ `add`、`done`、`done_many`、`cnt`、`is_ready`、`wait`、`wait_timeout` และสามารถ embed อยู่ใน struct ได้。
 
 ### การวัดหน่วยความจำ
 

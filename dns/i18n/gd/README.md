@@ -39,7 +39,7 @@ Tha an eiseimpleabh slàn ruithleach gu h-ìosal a' freagairt ri `examples/dns_r
 //! a' cur is a' ghabhail dàtaip fìor, agus tha an t-eacaire a' gluasad uaireadan imitat. Mar sin tha an t-òrdugh àireachdan a' nochdadh
 //! co-ionann air gach platform.
 //!
-//! Nuair a thathar a' cur a' bhuaid `--features tcp` an sàs, bidh an eisimplear cuideachd a' pàrs
+//! Nuair a chuirear `--features tcp` an gnìomh, nì an eisimpleir sgrùdadh cuideachd tro [`hio_dns::connect_happy`]
 //! is a' togail ceangail tro [`hio_dns::connect_happy`]: bidh e a' feuchadh a-rithist air freagairt UDP gearraichte le TCP an toiseach, an uair sin a' cur an aon fhara ceangail ris.
 
 use std::{
@@ -215,7 +215,7 @@ Ciallachaidh `QType` `A`, `AAAA` no `TXT`. Sgrìobhas `encode_query` iarrtas ath
 
 ## Eadar-aghaidh stèidh
 
-Sàbhaileachd `DnsCfg` liosta fhàinne-servers, clàr chùis, sgrios aon-tursan is àireamh cuairtean ath-fheuchainn. Is e 250 mhiliseg an sgrios àbhaisteach, dà chuairt ath-fheuchainn. Gabhaidh `with_host_map` luach sam bith a ghabh a thionndadh gu `AddrList`, agus faodar toradh `HashMap<String, Vec<IpAddr>>` is `parse_host_file` a chur a-steach gu dìreach.
+Ghleidheadh `DnsCfg` liosta nam far-àireachan DNS, clàr nam maothainn, cùis aon ghoirteachaidh, is àireamh nan slighean atharrachaidh. Is e 2 diogan an cuibhreann ghoirteachaidh, is dhà sheudan atharrachaidh. Gabhaidh `with_host_map` luach sam bith as urrainn a thionndadh gu `AddrList`, is faodar toradh `HashMap<String, Vec<IpAddr>>` is `parse_host_file` a chur a-steach gu dìreach.
 
 Tha `parse_resolv_conf` is `parse_host_file` nan gnìomhan rèidh teacsa glan, gan coisrigeadh gun urras faidhle-siostam. Leughaidh `load_system_cfg` faidhlichean a' phlataig is lìonaidh an stèidh; nuair nach eil faidhle ann, cùm an seirbheiseach lùib is clàr-eisling falamh.
 
@@ -227,7 +227,7 @@ Bheir `DnsCache<C = SystemClock>` liostaichean seòlaidhean stòradh le `QueryKe
 
 Gineadh `interleave_addr_li` liosta seòlaidhean naidhidh ann an ìre IPv6, IPv4.
 
-Nì `race_resolve` pàrs parallel air dà theaghlach àireachdan. Ma ghuaich `A` an toiseach, gheibh `AAAA` 50 mhiliseg de ùine luaid; ma ghuaich `AAAA` an toiseach, leanar `A` a' ruith, gan liosta tilleadh IPv4 a chumail.
+Nì `race_resolve` sgrùdadh air dà sheannadh cheàrnan gu coimeasach. Nuair a ruigeas `A` an toiseach, gheibh `AAAA` 50 mille-diogan gus an t-seata a dhèanamh; nuair a ruigeas `AAAA` an toiseach, leanaidh `A` air adhart, a' cumail liosta tuilgeoil IPv4. Nuair a chuirear `tcp` an gnìomh, thèid `race_resolve_auto` a thoirt seachad cuideachd, a' tuilgeadh gu ceist TCP gu fèin-obrach nuair a thèid UDP a ghearradh.
 
 Tòisichidh `race_connect` feum mus ceangail aon air aon aig an eadar-ama sònaichte; às deidh a' chiad toradh soirbheachail tilleadh, cuiridh e dheth na gnìomhan eile.
 

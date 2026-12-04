@@ -206,7 +206,7 @@ Xalên nav-xêzî du rêyên girtina aliyên Dekker hene; dema avakirinê li gor
 
 ### Hilbijartina rêyê
 
-`Select::new(mode` hilbijêrê çêdike; `add` jimara slotê vedigerîne; `remove` qeydkirinê paşve dixe; `active_cnt` kanalên qeydkirî hejmara dike.
+`Select::new(mode)` amahê selecterê çê dike, `add` hejmara slotê vedigerîne, `remove` qeydkirinê bê bandir dike, `active_cnt` kanalên qeydkirî hejmartîne.
 
 Çavdêriya astengkirinê `try_select`, `select`, `select_timeout` bikar tîne; çavdêriya asînkronê `select_async`, `select_with_timer` bikar tîne; `select_timeout_async` li binê `rt` dem-sêwirînê dîsa bikar tîne. `Rr`, `Rand`, `Bias` yên `SelectMode` rêza skana dema pir kanal di heman demê de amade bin diyar dike.
 

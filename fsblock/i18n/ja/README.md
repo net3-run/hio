@@ -7,7 +7,7 @@ hio のレディ状態バックエンドで共用するブロッキングファ�
 ## 主な特徴
 
 - レイジー起動ディスクプール：`FsPool` は初回のファイル操作時に初めて単一のワーカースレッドを作成し、純ネットワークループはディスクスレッドやリングメモリを消費しない。`start_with_hook` はワーカースレッド起動時に実行クラスを指定したりコアにバインドしたりできる。
-- ドレインフック：`FsPool` は `hio_posix::aux::AuxDrain` と `hio_trait::AuxDrain` の両方を実装し、レディループはどちらのコントラクトでもスリープ前に完了アイテムをドレインできる。
+- 排空フック：`FsPool` は `hio_trait::AuxDrain`（`hio_posix::aux` によって再エクスポート）を実装し、レディーループはスリープ前に完了アイテムを排空する。
 - シングルキャッシュラインリングスロット：コアとワーカースレッドは 128 B 整列の単一プロデューサー/単一コンシューマーリング 2 本でタスクをやり取りし、`FsOp`、`SubJob`、`DoneJob` はすべて 1 つのキャッシュライン内に収まる。
 - キャンセルセーフハンドル：`BlockFile` は `Rc<OwnedFd>` でディスクリプタを共有し、将来破棄されても進行中操作がディスクリプタを固定したまま保持され、最後の所有者が初めて実際にクローズする。
 - バッファは所属コアに留まる：解体されたバッファは [hio_slab](https://docs.rs/hio_slab) のリカバレッジードにより、完了またはキャンセル時に再構築・解放される。放棄されたペイロードはスロットの隣に停泊し、常に作成したコア上でデストラクトされる。
@@ -19,7 +19,7 @@ hio のレディ状態バックエンドで共用するブロッキングファ�
 
 | フィーチャ名 | 連動して有効化 | 追加される機能 |
 | ---------- | -------- | -------------------------------------------------------------- |
-| デフォルト空フィーチャ | なし | `FsPool`、`FsOp`、`FsFuture`、`FsOutcome`、`BlockFile`、`FsBlockHost` |
+| デフォルトの空トレイト | なし       | `FsPool`、`FsOp`、`FsFuture`、`FsOutcome`、`BlockFile`、`FsBlockHost`、`run_fd_blocking`、`detached_worker_cnt` |
 
 非 Unix ターゲットではモジュールを一切コンパイルせず、crate は通常どおりビルド可能で、ワークスペース全体のスライスチェックが容易になる。
 
@@ -28,7 +28,7 @@ hio のレディ状態バックエンドで共用するブロッキングファ�
 - `src/lib.rs`：モジュール構成とプラットフォームゲート。
 - `src/pool.rs`：レイジー起動ディスクプール、SPSC リング 2 本、コミット、キャンセル、リサイクル、ワーカースレッド。
 - `src/file.rs`：キャンセルをまたいでディスクリプタを共有する `BlockFile` ハンドル。
-- `src/op.rs`：`FsBlockHost`、ジェネリック `FsDriver`/`FsExtDriver` 操作実装、およびバックエンドフォワード用の `fs_driver_impl!` / `fs_ext_driver_impl!` マクロ。
+- `src/op/`：`FsBlockHost`、`file.rs` / `dir.rs` のジェネリックな `FsDriver`/`FsExtDriver` 操作、および `macros.rs` 内の `impl_fsblock_file!`、`fs_driver_impl!`、`fs_ext_driver_impl!`。
 
 ## 使用法とインターフェース
 
@@ -65,4 +65,4 @@ fn main() -> IoResult<()> {
 
 ### ドライバー操作
 
-`FsBlockHost` がバックエンドループとディスクプートを抽象化し、`hio_fsblock::op` の `file_open`、`file_read_at`、`file_write_at`、`file_sync`、`file_stat`、`fs_read_dir` などのジェネリック関数がリクエストをプールにコミットし、完全な `FsDriver`/`FsExtDriver` 実装を返す。
+`FsBlockHost` はバックエンドループとディスクプールの抽象化を提供する。`hio_fsblock::op` の `file_open`、`file_read_at`、`file_write_at`、`file_sync`、`file_stat`、`fs_read_dir` 等のジェネリック関数はリクエストをプールに提出し、完全な `FsDriver`/`FsExtDriver` 実装を返す。`run_fd_blocking` は `Rc<OwnedFd>` を保持した状態でクロージャをワーカースレッドに渡す。`file_target` はハンドルの帰属を検証してからディスクリプタを取得する。
