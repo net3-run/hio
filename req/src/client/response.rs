@@ -2,11 +2,13 @@
 
 use std::{
   fmt::{Debug, Formatter, Result as FmtResult},
+  future::Future,
   rc::Rc,
+  time::Duration,
 };
 
 use hio_buf::{LocalBuf, LocalBufMut};
-use hio_exec::SystemClock;
+use hio_exec::{SystemClock, timeout as exec_timeout};
 use hio_trait::Clock;
 
 use super::{
@@ -15,7 +17,7 @@ use super::{
   request::{HeaderPair, StatusCode},
 };
 use crate::{
-  error::Result,
+  error::{ReqError, Result},
   h1::{Head, HeaderRef},
   h2::{H2Conn, H2Head, H2Stream},
 };
@@ -42,12 +44,63 @@ pub(super) enum RespBody<D: ReqDriver, C: Clock + 'static = SystemClock> {
   /// HTTP/2 stream of a multiplexed connection.
   H2 {
     /// Connection that keeps the stream alive.
-    _conn: Rc<H2Conn<H2Sock<D>>>,
+    conn: Rc<H2Conn<H2Sock<D>>>,
     /// Stream handle.
     stream: H2Stream,
     /// Whether the body was drained.
     done: bool,
   },
+}
+
+/// Awaits one HTTP/2 read operation under an optional idle timeout.
+///
+/// When the timeout expires on a connection that has no other active stream or
+/// received zero wire frames during the wait window, the connection itself is
+/// closed so dead or post-sleep sockets are immediately evicted from the pool.
+pub(super) async fn h2_read_timed<D: ReqDriver, T, F>(
+  conn: &H2Conn<H2Sock<D>>,
+  read_timeout: Option<Duration>,
+  fut: F,
+) -> Result<T>
+where
+  F: Future<Output = Result<T>>,
+{
+  let Some(dur) = read_timeout else {
+    return fut.await;
+  };
+  let seq = conn.rx_seq();
+  match exec_timeout(dur, fut).await {
+    Ok(res) => res,
+    Err(_) => {
+      if !dur.is_zero() && (conn.active_cnt() <= 1 || conn.rx_seq() == seq) {
+        conn.close();
+      }
+      Err(ReqError::Timeout)
+    }
+  }
+}
+
+/// Reads the next HTTP/2 body chunk under `read_timeout`, marking `done` at end or error.
+async fn h2_next_chunk<D: ReqDriver>(
+  conn: &H2Conn<H2Sock<D>>,
+  stream: &mut H2Stream,
+  done: &mut bool,
+  read_timeout: Option<Duration>,
+) -> Result<Option<LocalBuf>> {
+  if *done {
+    return Ok(None);
+  }
+  match h2_read_timed(conn, read_timeout, stream.next_chunk()).await {
+    Ok(Some(chunk)) => Ok(Some(chunk)),
+    Ok(None) => {
+      *done = true;
+      Ok(None)
+    }
+    Err(err) => {
+      *done = true;
+      Err(err)
+    }
+  }
 }
 
 impl<D: ReqDriver, C: Clock + 'static> RespBody<D, C> {
@@ -57,7 +110,11 @@ impl<D: ReqDriver, C: Clock + 'static> RespBody<D, C> {
   /// because the window is reused by the next read. An HTTP/2 chunk is the
   /// pooled frame block itself; collecting a body copies it here, while
   /// [`Response::chunk_managed`] returns it without a copy.
-  async fn append_next(&mut self, out: &mut LocalBufMut) -> Result<bool> {
+  async fn append_next(
+    &mut self,
+    out: &mut LocalBufMut,
+    read_timeout: Option<Duration>,
+  ) -> Result<bool> {
     match self {
       Self::H1 {
         lease,
@@ -95,19 +152,13 @@ impl<D: ReqDriver, C: Clock + 'static> RespBody<D, C> {
         }
         Ok(!ended)
       }
-      Self::H2 { stream, done, .. } => {
-        if *done {
-          return Ok(false);
-        }
-        match stream.next_chunk().await? {
+      Self::H2 { conn, stream, done } => {
+        match h2_next_chunk(conn, stream, done, read_timeout).await? {
           Some(chunk) => {
             out.put_slice(&chunk);
             Ok(true)
           }
-          None => {
-            *done = true;
-            Ok(false)
-          }
+          None => Ok(false),
         }
       }
     }
@@ -122,6 +173,8 @@ pub struct Response<D: ReqDriver, C: Clock + 'static = SystemClock> {
   pub(super) head: HeadView,
   /// Body state.
   pub(super) body: RespBody<D, C>,
+  /// Per-read idle timeout for subsequent body reads.
+  pub(super) read_timeout: Option<Duration>,
 }
 
 impl<D: ReqDriver, C: Clock + 'static> Response<D, C> {
@@ -129,6 +182,22 @@ impl<D: ReqDriver, C: Clock + 'static> Response<D, C> {
   #[inline]
   pub const fn status(&self) -> StatusCode {
     self.status
+  }
+
+  /// Returns the per-read idle timeout applied to body reads.
+  #[inline]
+  pub const fn read_timeout(&self) -> Option<Duration> {
+    self.read_timeout
+  }
+
+  /// Updates the per-read idle timeout for subsequent body reads.
+  pub fn set_read_timeout(&mut self, timeout: Option<Duration>) {
+    self.read_timeout = timeout;
+    if let RespBody::H1 { lease, .. } = &mut self.body
+      && let Some(conn) = lease.conn_mut()
+    {
+      conn.set_read_timeout(timeout);
+    }
   }
 
   /// First value of the field named `name`, compared case-insensitively.
@@ -173,20 +242,17 @@ impl<D: ReqDriver, C: Clock + 'static> Response<D, C> {
   ///
   /// Returns a framing, transport or stream failure.
   pub async fn chunk_managed(&mut self) -> Result<Option<LocalBuf>> {
-    if let RespBody::H2 { stream, done, .. } = &mut self.body {
-      if *done {
-        return Ok(None);
-      }
-      return match stream.next_chunk().await? {
-        Some(chunk) => Ok(Some(chunk)),
-        None => {
-          *done = true;
-          Ok(None)
-        }
-      };
+    if let RespBody::H2 { conn, stream, done } = &mut self.body {
+      return h2_next_chunk(conn, stream, done, self.read_timeout).await;
     }
     let mut out = LocalBufMut::new();
-    Ok(self.body.append_next(&mut out).await?.then(|| out.freeze()))
+    Ok(
+      self
+        .body
+        .append_next(&mut out, self.read_timeout)
+        .await?
+        .then(|| out.freeze()),
+    )
   }
 
   /// Collects the whole body into one buffer.
@@ -220,30 +286,24 @@ impl<D: ReqDriver, C: Clock + 'static> Response<D, C> {
           }
         }
       }
-      RespBody::H2 { stream, done, .. } => {
-        if *done {
-          return Ok(LocalBuf::new());
-        }
-        let Some(first) = stream.next_chunk().await? else {
-          *done = true;
+      RespBody::H2 { conn, stream, done } => {
+        let Some(first) = h2_next_chunk(conn, stream, done, self.read_timeout).await? else {
           return Ok(LocalBuf::new());
         };
-        let Some(second) = stream.next_chunk().await? else {
-          *done = true;
+        let Some(second) = h2_next_chunk(conn, stream, done, self.read_timeout).await? else {
           return Ok(first);
         };
         let mut out = LocalBufMut::with_shared_cap(first.len() + second.len());
         out.put_slice(&first);
         out.put_slice(&second);
-        while let Some(chunk) = stream.next_chunk().await? {
+        while let Some(chunk) = h2_next_chunk(conn, stream, done, self.read_timeout).await? {
           out.put_slice(&chunk);
         }
-        *done = true;
         return Ok(out.freeze());
       }
     }
     let mut out = LocalBufMut::new();
-    while self.body.append_next(&mut out).await? {}
+    while self.body.append_next(&mut out, self.read_timeout).await? {}
     Ok(out.freeze())
   }
 

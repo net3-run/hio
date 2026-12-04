@@ -44,6 +44,8 @@ use crate::{
 pub(super) struct ClientCfg {
   /// Default request deadline.
   pub(super) timeout: Option<Duration>,
+  /// Default per-read idle timeout during response reception.
+  pub(super) read_timeout: Option<Duration>,
   /// Maximum redirects followed by one request.
   pub(super) max_redirect: u32,
   /// ALPN preference.
@@ -78,6 +80,7 @@ impl<D: ReqDriver> ClientBuilder<D, SystemClock> {
       core,
       cfg: ClientCfg {
         timeout: None,
+        read_timeout: None,
         max_redirect: 5,
         alpn: AlpnPolicy::Auto,
       },
@@ -96,6 +99,16 @@ impl<D: ReqDriver, C: Clock + 'static> ClientBuilder<D, C> {
   /// Sets the default request deadline.
   pub fn with_timeout(mut self, timeout: Duration) -> Self {
     self.cfg.timeout = Some(timeout);
+    self
+  }
+
+  /// Sets the default per-read idle timeout for TLS handshakes, response headers
+  /// and body chunks.
+  ///
+  /// Defaults to `None` (wait without an idle limit). During response streaming,
+  /// each arriving chunk or frame resets the timer.
+  pub fn with_read_timeout(mut self, timeout: Duration) -> Self {
+    self.cfg.read_timeout = Some(timeout);
     self
   }
 

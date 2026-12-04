@@ -124,7 +124,7 @@ features = ["hio_exec"]
 [dependencies.hio_mesh]
 path = "../mesh"
 optional = true
-version = "0.1.4"
+version = "0.1.5"
 
 [dependencies.hio_chan]
 path = "../chan"
@@ -149,7 +149,7 @@ version = "0.1.4"
 [dependencies.hio_dns]
 path = "../dns"
 optional = true
-version = "0.1.7"
+version = "0.1.8"
 
 [dependencies.hio_tls]
 path = "../tls"
@@ -159,7 +159,7 @@ version = "0.1.6"
 [dependencies.hio_req]
 path = "../req"
 optional = true
-version = "0.1.7"
+version = "0.1.8"
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_linux]
 path = "../linux"
@@ -220,7 +220,7 @@ optional = true
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_fs]
 path = "../fs"
-version = "0.1.6"
+version = "0.1.7"
 optional = true
 features = ["std"]
 
@@ -264,7 +264,7 @@ default-features = false
 
 [target."cfg(target_os = \"none\")".dependencies.hio_fs]
 path = "../fs"
-version = "0.1.6"
+version = "0.1.7"
 optional = true
 default-features = false
 

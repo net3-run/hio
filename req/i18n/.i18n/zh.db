@@ -4158,7 +4158,7 @@ gjpcolEfdSr7ccVyAU9i3A cargo nextest run -p hio_req --all-features
 OOI7bggSIFHtAqm79LPGFQ ./tool/miriTest.js -p hio_req
 j9puHgaNvpb1sY_XsgqlVw ```
 aGxR0INUpUQhtGo2ezFlnw Το simulated section του `tests/miri_mem.rs` τρέχει κάτω από Miri Tree Borrows και strict provenance checks; το real loopback section σε Linux και macOS δημιουργεί 1000 keep-alive connections, εκτυπώνει `ktls_cnt`, `user_tls_size`, `rss_delta_kb` και `kb_per_conn`, και επαληθεύει ότι το descriptor count επιστρέφει στην αρχή. Σε Linux με `ktls` ενεργό και kernel με `tls` module φορτωμένο, `ktls_cnt` πρέπει να είναι 1000 και `user_tls_size` να είναι 0; αλλιώς επιστρέφει σε user-space TLS, ανά σύνδεση < 2 KB.
-$G6JjYpWSXlSZ5NknRPss5Q
+$h9dwJR-GPIebakZxyIBDbA
 qCF4JFP7sb6ieS-XUIYX6g # hio_req
 3aMOUs5ecXQElTrInSVJWw hio 的线程局部 HTTP 客户端。
 _5UidkUP_NFGXxi15K5zqA 它把 URL 与连接池、HTTP/1.1 报文、HTTP/2 多路复用、HPACK、DNS、TLS 与 JSON 放在同一层，但每个部件彼此独立：每条连接只属于一个核，状态由 `Rc`、`RefCell`、`Cell` 管理，热路径没有锁和原子操作。
@@ -4300,7 +4300,7 @@ j9puHgaNvpb1sY_XsgqlVw ```
 CKU7q6XlSFSJfryah5zwWg # 特性门控
 DmGKQEoLIJRrPjs2WwBXJw 默认不启用任何可选依赖。
 t1beK2NFox2yHNBHEBaP8A `json`：启用 `sonic-rs` 编解码，增加 `.json_body()`、`Response::json()` 与 `DefaultResponse::json()`。
-jFmwQ8aEL_k0AI8AicxPkA `tls`：启用 `hio_tls` 与 `rustls`，增加 HTTPS、ALPN 协商、`ClientBuilder::with_tls_cfg` 与 `with_root_cert`。
+KCgoUK1SQChdEWBh-B9oNg `tls`：启用 `hio_tls`、`rustls` 与 `webpki-roots`，增加 HTTPS、内置 Mozilla 根证书、ALPN 协商、`ClientBuilder::with_tls_cfg` 与 `with_root_cert`。
 E6Jra8Pyjiflu2ixv0b7Gw kTLS 没有独立的 `hio_req` 特性：它由依赖图里的 `hio_tls/ktls` 决定。`Client::ktls_conn_cnt()` 与 `user_tls_size()` 报告空闲连接的卸载情况。
 KEqUlh4qANPkJXPz2IDzHA 在 `Cargo.toml` 的依赖项里按需打开，例如同时启用 JSON 与 TLS：`features = ["json", "tls"]`。
 8gRamIIg3sLKdsvqdjW6qQ # 客户端
@@ -4308,26 +4308,19 @@ we04m4kpUTBqotHEl7JP7g `ClientBuilder::new(driver)` 接收一个驱动，构建�
 CJmnjtECVGv7JMBI1yLJ9A `Client<D, C = SystemClock>` 与 `ClientBuilder<D, C = SystemClock>` 的时钟是泛型参数，默认使用系统时钟。
 wzWTSue0HQKfGxHaFUGI-w 常用配置：
 MA5Z0T1l_yP34798iyOXBQ `with_timeout(Duration)`：整次请求的默认期限，`.timeout()` 可按请求覆盖。
+9KvHAYdIfnL0NdFDUMS2Sg `with_read_timeout(Duration)`：单次读取空闲超时，默认 `None`；覆盖 TLS 握手、响应头与响应体分块接收，每次收到数据自动重置，HTTP/2 静默死链自动关闭驱逐，`.read_timeout()` 可按请求覆盖。
 AOaSDukkUG8oXT-sBN074Q `with_pool_cfg(PoolCfg)`：每个站点与全局的空闲连接上限、空闲存活时间。
 oH7MXyapDhKg07FGSRQd8A `with_alpn(AlpnPolicy)`：`Http1Only`、`Auto` 或 `H2PriorKnowledge`。
 sCvfgBR45xcfQDcVxlslwA `with_max_redirect(u32)`：默认 5；设为 0 时不跟随重定向。
-sN-JLTBBtkh1ln8Q7YOwmQ `with_resolver(Resolver)`：替换默认 DNS 解析器。
+iL6ARTOIUVjhkvRkS_T76w `with_resolver(Resolver)`：替换默认 DNS 解析器（默认通过 `load_system_cfg` 加载系统 DNS 配置）。
 bwlUjixSG-0JQOsgR3sbEg `with_clock<C2: Clock + 'static>(Rc<C2>)`：替换空闲时间戳使用的时钟，并把构建器的时钟参数改为 `C2`；确定测试里传入模拟驱动。
-rUHknIk2y2UutYKGnCGpVw `with_tls_cfg(ClientConfig)`：使用调用方构建的 rustls 配置；构建时仍会覆盖 `alpn_protocols` 并开启流量密钥提取。
-yeM6eWq04SJH2yfZK_C4mw `with_root_cert(der)`：向默认配置追加一个 DER 信任锚。
-vOPFFDG3PSn2WJRL5hv8Uw 默认 TLS 配置的根证书集为空，HTTPS 必须显式提供信任锚或完整配置，否则握手会因无法验证服务端证书而失败。
+Lsv7t2CKugQVlRrdMIDoQA `with_tls_cfg(ClientConfig)`：使用调用方构建的完整 rustls 配置（替换内置根证书）；构建时仍会覆盖 `alpn_protocols` 并开启流量密钥提取。
+OWehU0040V65VMS-21RRhQ `with_root_cert(der)`：在内置 Mozilla 根证书（`webpki-roots`）之上追加一个 DER 信任锚。
+pamMdUPMAzhGT3Vb3vwrcQ 默认启用内置 Mozilla 根证书（`webpki-roots`），直接请求常见 HTTPS 站点无需额外配置；如需自签或私有 CA，可调用 `.with_root_cert(der)` 追加信任锚，或通过 `.with_tls_cfg(cfg)` 完全自定义配置。
 tcViWnnpe7GAcwOmm6dJ8g ```rust
-sLuDxyOAugIccDgYxuusDw // system_root_li() 读平台证书库，返回 CertificateDer 列表。
-Zi37kTIf7JblhSOhVX9xXQ let mut root_li = rustls::RootCertStore::empty();
-M-TI9a0PqVZ2_JYBGR9PHw for der in system_root_li() {
-hSA3R6dS30vEhTWZIlIqiQ root_li.add(der)?;
-TdaipnGkhYR8croGMj5Ang let tls_cfg = rustls::ClientConfig::builder()
-MmN4obt2-flcEfYJdq6Zgw .with_root_certificates(root_li)
-zkpGuPrSJ5qhZ9RxRagJ9A .with_no_client_auth();
-C_Z-F5PdPAr2K4pb9nKXAw // 也可以只调用 .with_root_cert(der) 追加单个信任锚。
+gS4U6VDNkAWxDJhqvzISEg // 直接使用内置根证书访问公网 HTTPS；私有 CA 可再调用 .with_root_cert(der) 追加信任锚
 X7d0n_1BUeh2qndWYPL_vg let client = hio_req::ClientBuilder::new(driver.clone())
 UnWtLS_u32wFe0Mb7cDMbA .with_timeout(std::time::Duration::from_secs(30))
-2cPeY2XwfT3ccYSfGvMHww .with_tls_cfg(tls_cfg)
 co7mJ-tUHs0GC8yu7UzePQ .build()?;
 fbTOnt4-5RQdjyuCgRvVmw let resp = client
 Q-NSBjvhHKYLIoBSELe1lA .post("https://example.com/api")
@@ -4342,6 +4335,7 @@ vA1-GryDUkCV9DkBxZVHTg `body_buf(impl IoBuf)`：复制可见前缀为内存体�
 NSrXWuZgqHFc77e73SZu1Q `body_local(LocalBuf)`：直接移交内存体，不再复制。
 wou5nLdDrIm-upkfgQYwFg `body_file(file, offset, len)`：以文件区间作为请求体。
 xqw-nBHvWs5DAniTmQV8Mg `timeout(Duration)`：覆盖本次请求期限。
+zj5X_XFftNFh4nGZWPBtdA `read_timeout(Duration)`：覆盖本次请求的读取空闲超时。
 ByicxQpXfzOSj-Y4eHRiIw `json_body(&T)`：序列化为 JSON 体并设置内容类型。
 JvRf1SDp10TJ7FsPkvb9Jw `send()`：走默认管道发送。
 Ji8sWzZUBcPWDjq7RodtWQ `send_with(mid)`：在 `Client::execute` 外面再包一层中间件。
@@ -4353,6 +4347,7 @@ sVQ_azEoeconDaBepq0hsA `header_li()`：按线序返回全部字段视图。
 NxSMIPG2Ws0mm9vaVS0eeg `chunk_managed()`：返回下一个 `LocalBuf` 分片，结束时返回 `None`。
 gkucM_AbzhW0ecKQLHuH_A `into_buf()`：把剩余响应体聚合到一个 `LocalBuf`。
 WhqB_QmDsqsPAm8zCF0R2A `json::<T>()`：把剩余响应体解码为 JSON。
+Qk5ZaWxObZl_PscPF9utIw `read_timeout()` / `set_read_timeout(Option<Duration>)`：读取或动态调整后续响应体接收的空闲超时。
 0_CWHTpv8vouT-MipKi_sg 请求体与状态码类型分别是 `Body`、`Method`、`StatusCode` 与 `HeaderPair`；`Method::custom` 会按 RFC 9110 的 token 语法校验自定义方法。
 Tj5meAbzO7764ebHCUpghg # 中间件
 ROHiXqHOL9NmfODaxq0X1g 中间件基于 `AsyncFn`：服务是任意 `AsyncFn(Request) -> Result<Response>`，中间件是 `AsyncFn(Request, Next<&S>) -> Result<Response>`。`pipe` 组合两者，`Middleware` 把组合结果继续包装，整条链没有动态分发。
@@ -4408,6 +4403,7 @@ QCgcGZ6PG91sWUKTgalcug `src/hpack/`：RFC 7541 静态表、规范 Huffman 编解
 OC3ypLF1ySrlNlIXkXUXfg `src/h2/`：RFC 9113 帧编解码、双向流量控制、流状态机与连接入口，分为 `frame.rs`、`head.rs`、`state.rs`、`proto.rs`、`pump.rs`、`conn.rs`、`stream.rs`。
 qIpy42UjsMHx_cOEH2ZINg `src/error.rs`：统一的 `ReqError`，依赖错误透明转发。
 YoBLm32RMjcDvXvoKG2Z3g `tests/client.rs`：HTTP/1.1、HTTP/2、文件上传、重定向、JSON、中间件、默认客户端与 TLS 端到端用例。
+Ehut2wtmAfnNPQOBjUxQPw `tests/read_timeout.rs`：读取空闲超时、慢流重置、大包体截断、重定向继承与 HTTP/2 多路复用僵尸连接驱逐用例。
 _YABpjmXEFlK2nFMUzVzAg `tests/h1.rs`：HTTP/1.1 报文扫描与头部解析用例。
 qnMNgItrvnZbulFiW5em9g `tests/h2.rs`：HPACK 编解码、帧状态机、流量控制、取消与唤醒回归用例。
 HYLvf4AHVPbq3O27JuiiJA `tests/pool.rs`：连接池租约、站点上限与回收用例。
@@ -4421,7 +4417,7 @@ j9puHgaNvpb1sY_XsgqlVw ```
 aGxR0INUpUQhtGo2ezFlnw `tests/miri_mem.rs` 的模拟部分在 Miri 的 Tree Borrows 与严格来源检查下运行；真实回环部分在 Linux 与 macOS 上建立一千条保活连接，打印 `ktls_cnt`、`user_tls_size`、`rss_delta_kb` 与 `kb_per_conn`，并校验描述符数量回到起点。Linux 启用 `ktls` 且内核已加载 `tls` 模块时，`ktls_cnt` 应为 1000、`user_tls_size` 应为 0；否则退回用户态 TLS，每连接占用低于 2 KB。
 GNakZMKWONZNsIWmoFjxLQ # 性能评测明细
 CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }
-@README.md/en/G6JjYpWSXlSZ5NknRPss5Q
+@README.md/en/h9dwJR-GPIebakZxyIBDbA
 qCF4JFP7sb6ieS-XUIYX6g # hio_req
 3aMOUs5ecXQElTrInSVJWw Thread-local HTTP client for hio.
 _5UidkUP_NFGXxi15K5zqA It places URL and connection pool, HTTP/1.1 messages, HTTP/2 multiplexing, HPACK, DNS, TLS, and JSON in the same layer, yet each component remains independent: every connection belongs to a single core, state is managed by `Rc`, `RefCell`, and `Cell`, and the hot path is free of locks and atomic operations.
@@ -4563,7 +4559,7 @@ j9puHgaNvpb1sY_XsgqlVw ```
 CKU7q6XlSFSJfryah5zwWg # Feature Gates
 DmGKQEoLIJRrPjs2WwBXJw No optional dependencies are enabled by default.
 t1beK2NFox2yHNBHEBaP8A `json`: enables `sonic-rs` codec, adds `.json_body()`, `Response::json()`, and `DefaultResponse::json()`.
-jFmwQ8aEL_k0AI8AicxPkA `tls`: enables `hio_tls` and `rustls`, adding HTTPS, ALPN negotiation, `ClientBuilder::with_tls_cfg`, and `with_root_cert`.
+KCgoUK1SQChdEWBh-B9oNg `tls`: Enables `hio_tls`, `rustls`, and `webpki-roots`, adding HTTPS, built-in Mozilla root certificates, ALPN negotiation, `ClientBuilder::with_tls_cfg`, and `with_root_cert`.
 E6Jra8Pyjiflu2ixv0b7Gw kTLS has no standalone `hio_req` feature; it is governed by `hio_tls/ktls` in the dependency graph. `Client::ktls_conn_cnt()` and `user_tls_size()` report the offload status of idle connections.
 KEqUlh4qANPkJXPz2IDzHA Enable as needed in the dependency section of `Cargo.toml`, e.g. enabling both JSON and TLS: `features = ["json", "tls"]`.
 8gRamIIg3sLKdsvqdjW6qQ # Client
@@ -4571,26 +4567,19 @@ we04m4kpUTBqotHEl7JP7g `ClientBuilder::new(driver)` takes a driver; building yie
 CJmnjtECVGv7JMBI1yLJ9A The clock in `Client<D, C = SystemClock>` and `ClientBuilder<D, C = SystemClock>` is a generic parameter that defaults to the system clock.
 wzWTSue0HQKfGxHaFUGI-w Common configuration:
 MA5Z0T1l_yP34798iyOXBQ `with_timeout(Duration)`: default deadline for the entire request; `.timeout()` can override per request.
+9KvHAYdIfnL0NdFDUMS2Sg `with_read_timeout(Duration)`: Per-read idle timeout, default `None`; covers TLS handshake, response headers, and chunked response body reception, automatically resets each time data is received, automatically closes and evicts silently dead HTTP/2 connections, and `.read_timeout()` can override it per request.
 AOaSDukkUG8oXT-sBN074Q `with_pool_cfg(PoolCfg)`: per-site and global idle connection limits and idle lifetime.
 oH7MXyapDhKg07FGSRQd8A `with_alpn(AlpnPolicy)`: `Http1Only`, `Auto`, or `H2PriorKnowledge`.
 sCvfgBR45xcfQDcVxlslwA `with_max_redirect(u32)`: default is 5; set to 0 to not follow redirects.
-sN-JLTBBtkh1ln8Q7YOwmQ `with_resolver(Resolver)`: replaces the default DNS resolver.
+iL6ARTOIUVjhkvRkS_T76w `with_resolver(Resolver)`: Replaces the default DNS resolver (by default, system DNS configuration is loaded via `load_system_cfg`).
 bwlUjixSG-0JQOsgR3sbEg `with_clock<C2: Clock + 'static>(Rc<C2>)`: replaces the clock used for idle timestamps and changes the builder's clock parameter to `C2`; in deterministic tests, pass a mock driver.
-rUHknIk2y2UutYKGnCGpVw `with_tls_cfg(ClientConfig)`: uses a rustls config built by the caller; the builder still overrides `alpn_protocols` and enables traffic-key extraction.
-yeM6eWq04SJH2yfZK_C4mw `with_root_cert(der)`: appends a DER trust anchor to the default configuration.
-vOPFFDG3PSn2WJRL5hv8Uw The default TLS configuration has an empty root certificate set; HTTPS requires explicitly providing trust anchors or a full configuration, otherwise the handshake will fail due to inability to verify the server certificate.
+Lsv7t2CKugQVlRrdMIDoQA `with_tls_cfg(ClientConfig)`: Uses the complete rustls configuration built by the caller (replacing the built-in root certificates); during construction, it still overrides `alpn_protocols` and enables traffic key extraction.
+OWehU0040V65VMS-21RRhQ `with_root_cert(der)`: Appends a DER trust anchor on top of the built-in Mozilla root certificates (`webpki-roots`).
+pamMdUPMAzhGT3Vb3vwrcQ Built-in Mozilla root certificates (`webpki-roots`) are enabled by default, so requesting common HTTPS sites directly requires no additional configuration; for self-signed or private CAs, call `.with_root_cert(der)` to append a trust anchor, or use `.with_tls_cfg(cfg)` for fully custom configuration.
 tcViWnnpe7GAcwOmm6dJ8g ```rust
-sLuDxyOAugIccDgYxuusDw // system_root_li() reads the platform certificate store and returns a list of CertificateDer.
-Zi37kTIf7JblhSOhVX9xXQ let mut root_li = rustls::RootCertStore::empty();
-M-TI9a0PqVZ2_JYBGR9PHw for der in system_root_li() {
-hSA3R6dS30vEhTWZIlIqiQ root_li.add(der)?;
-TdaipnGkhYR8croGMj5Ang let tls_cfg = rustls::ClientConfig::builder()
-MmN4obt2-flcEfYJdq6Zgw .with_root_certificates(root_li)
-zkpGuPrSJ5qhZ9RxRagJ9A .with_no_client_auth();
-C_Z-F5PdPAr2K4pb9nKXAw // You can also just call .with_root_cert(der) to append a single trust anchor.
+gS4U6VDNkAWxDJhqvzISEg // Use the built-in root certificates to access public HTTPS directly; for private CAs, call .with_root_cert(der) to append a trust anchor
 X7d0n_1BUeh2qndWYPL_vg let client = hio_req::ClientBuilder::new(driver.clone())
 UnWtLS_u32wFe0Mb7cDMbA .with_timeout(std::time::Duration::from_secs(30))
-2cPeY2XwfT3ccYSfGvMHww .with_tls_cfg(tls_cfg)
 co7mJ-tUHs0GC8yu7UzePQ .build()?;
 fbTOnt4-5RQdjyuCgRvVmw let resp = client
 Q-NSBjvhHKYLIoBSELe1lA .post("https://example.com/api")
@@ -4605,6 +4594,7 @@ vA1-GryDUkCV9DkBxZVHTg `body_buf(impl IoBuf)`: copies the visible prefix into an
 NSrXWuZgqHFc77e73SZu1Q `body_local(LocalBuf)`: transfers the in-memory body directly without copying.
 wou5nLdDrIm-upkfgQYwFg `body_file(file, offset, len)`: uses a file range as the request body.
 xqw-nBHvWs5DAniTmQV8Mg `timeout(Duration)`: overrides the deadline for this request.
+zj5X_XFftNFh4nGZWPBtdA `read_timeout(Duration)`: Overrides the read idle timeout for this request.
 ByicxQpXfzOSj-Y4eHRiIw `json_body(&T)`: serializes to a JSON body and sets the content type.
 JvRf1SDp10TJ7FsPkvb9Jw `send()`: sends through the default pipeline.
 Ji8sWzZUBcPWDjq7RodtWQ `send_with(mid)`: wraps an additional layer of middleware outside `Client::execute`.
@@ -4616,6 +4606,7 @@ sVQ_azEoeconDaBepq0hsA `header_li()`: returns all field views in wire order.
 NxSMIPG2Ws0mm9vaVS0eeg `chunk_managed()`: returns the next `LocalBuf` chunk; returns `None` when done.
 gkucM_AbzhW0ecKQLHuH_A `into_buf()`: aggregates the remaining response body into a single `LocalBuf`.
 WhqB_QmDsqsPAm8zCF0R2A `json::<T>()`: decodes the remaining response body as JSON.
+Qk5ZaWxObZl_PscPF9utIw `read_timeout()` / `set_read_timeout(Option<Duration>)`: Reads or dynamically adjusts the idle timeout for receiving subsequent response bodies.
 0_CWHTpv8vouT-MipKi_sg The request body and status code types are `Body`, `Method`, `StatusCode`, and `HeaderPair` respectively; `Method::custom` validates custom methods against RFC 9110 token syntax.
 Tj5meAbzO7764ebHCUpghg # Middleware
 ROHiXqHOL9NmfODaxq0X1g Middleware is built on `AsyncFn`: a service is any `AsyncFn(Request) -> Result<Response>`, and middleware is `AsyncFn(Request, Next<&S>) -> Result<Response>`. `pipe` composes the two, and `Middleware` further wraps the composition; the entire chain has no dynamic dispatch.
@@ -4671,6 +4662,7 @@ QCgcGZ6PG91sWUKTgalcug `src/hpack/`: RFC 7541 static table, canonical Huffman en
 OC3ypLF1ySrlNlIXkXUXfg `src/h2/`: RFC 9113 frame encoding/decoding, bidirectional flow control, stream state machine, and connection entry point; split into `frame.rs`, `head.rs`, `state.rs`, `proto.rs`, `pump.rs`, `conn.rs`, and `stream.rs`.
 qIpy42UjsMHx_cOEH2ZINg `src/error.rs`: unified `ReqError` with transparent forwarding of dependency errors.
 YoBLm32RMjcDvXvoKG2Z3g `tests/client.rs`: end-to-end cases for HTTP/1.1, HTTP/2, file upload, redirects, JSON, middleware, default client, and TLS.
+Ehut2wtmAfnNPQOBjUxQPw `tests/read_timeout.rs`: Test cases for read idle timeout, slow stream reset, large body truncation, redirect inheritance, and HTTP/2 multiplexed zombie connection eviction.
 _YABpjmXEFlK2nFMUzVzAg `tests/h1.rs`: HTTP/1.1 message-scanning and header-parsing test cases.
 qnMNgItrvnZbulFiW5em9g `tests/h2.rs`: HPACK codec, frame state machine, flow control, cancellation, and wakeup regression cases.
 HYLvf4AHVPbq3O27JuiiJA `tests/pool.rs`: connection-pool lease, site-limit, and reclamation test cases.

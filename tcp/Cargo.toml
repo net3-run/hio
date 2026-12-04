@@ -42,7 +42,7 @@ version = "0.1.6"
 [dependencies.hio_mesh]
 path = "../mesh"
 optional = true
-version = "0.1.4"
+version = "0.1.5"
 
 [dev-dependencies.hio_buf]
 path = "../buf"

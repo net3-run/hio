@@ -22,6 +22,7 @@ pub(super) async fn read_pump<R: AsyncReadRent + 'static>(mut rx: R, shared: Rc<
     }
     match read_frame(&mut rx, &mut fr).await {
       Ok(Some(frame)) => {
+        shared.rx_seq.set(shared.rx_seq.get().wrapping_add(1));
         if !shared.handle_frame(frame) {
           return;
         }

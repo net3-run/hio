@@ -73,7 +73,7 @@ hio_fs covers 5 comparable scenarios, with a geometric mean speedup of ×1.2.
 - Automatic sector assembly: `DirectBufWriter` holds a sector-aligned buffer internally; a full sector is flushed immediately. On `flush`, the final partial block is padded according to `FlushMode`—either zero-filled, or the original sector is read back to preserve its tail bytes. No heap allocation on the hot path.
 - Pooled streaming I/O: `FileBufReader` and `FileBufWriter` borrow blocks from [BufPool](https://docs.rs/hio_buf) on demand, return them once drained, and idle handles consume no memory.
 - Zero-copy with no cross-dependencies: `send_file` constrains only `SendFileDriver`, `AsDriverFile`, and `AsDriverSock`; it first verifies that the file and socket come from the same driver, then delegates to the backend to trigger `sendfile`, `SPLICE`, or `TransmitFile`. This crate therefore depends on no network-protocol crate.
-- Linear ownership
+- Handle linear ownership: `close` consumes the handle and waits for the driver's async close; the destructor releases the handle synchronously on the calling thread via `file_drop`, with zero allocation and no dependency on an executor.
 
 ## File Layout
 

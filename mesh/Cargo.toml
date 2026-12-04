@@ -1,5 +1,5 @@
 [package]
-version = "0.1.4"
+version = "0.1.5"
 readme = "README.md"
 name = "hio_mesh"
 description = "Cross-core mesh for hio: lazily allocated SPSC matrix, segmented MPSC inbox, three-state sleep-edge wake, !Send spawn_on and power-of-two socket dispatch"

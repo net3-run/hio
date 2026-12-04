@@ -1,6 +1,9 @@
 //! HTTP/2 connection handle, stream creation and shutdown.
 
-use core::{cell::RefCell, marker::PhantomData};
+use core::{
+  cell::{Cell, RefCell},
+  marker::PhantomData,
+};
 use std::rc::Rc;
 
 use hio_buf::{LocalBuf, LocalBufMut};
@@ -48,6 +51,7 @@ impl<S: H2Io> H2Conn<S> {
     let (rx, tx) = io.into_half();
     let shared = Rc::new(Shared {
       state: RefCell::new(State::new()),
+      rx_seq: Cell::new(0),
       send_gate: Gate::new(),
       write_gate: Gate::new(),
     });
@@ -102,6 +106,12 @@ impl<S: H2Io> H2Conn<S> {
   /// Whether the peer acknowledged the client `SETTINGS`.
   pub fn setting_acked(&self) -> bool {
     self.shared.state.borrow().setting_acked
+  }
+
+  /// Monotonic count of decoded wire frames received on this connection.
+  #[inline]
+  pub(crate) fn rx_seq(&self) -> u64 {
+    self.shared.rx_seq.get()
   }
 
   /// Opens one request stream and queues its `HEADERS` block.

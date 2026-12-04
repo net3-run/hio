@@ -149,13 +149,17 @@ impl<D: ReqDriver, C: Clock + 'static> H1Lease<D, C> {
     match &mut self.inner {
       H1LeaseInner::Pooled(lease) => {
         if reusable {
+          if let Some(conn) = lease.conn_mut() {
+            conn.set_read_timeout(None);
+          }
           lease.mark_reusable(now);
         } else {
           lease.mark_dirty();
         }
       }
       H1LeaseInner::Fresh { conn, pool, auth } => {
-        if reusable && let Some(conn) = conn.take() {
+        if reusable && let Some(mut conn) = conn.take() {
+          conn.set_read_timeout(None);
           pool.put_idle(auth.clone(), conn, now);
         }
       }

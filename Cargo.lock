@@ -985,7 +985,7 @@ dependencies = [
 
 [[package]]
 name = "hio_dns"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "fastrand",
  "hio_buf",
@@ -1027,7 +1027,7 @@ dependencies = [
 
 [[package]]
 name = "hio_fs"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "hio_buf",
  "hio_exec",
@@ -1117,7 +1117,7 @@ version = "0.1.2"
 
 [[package]]
 name = "hio_mesh"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "fastrand",
  "hio_exec",
@@ -1181,7 +1181,7 @@ dependencies = [
 
 [[package]]
 name = "hio_req"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "hio_buf",
  "hio_dns",

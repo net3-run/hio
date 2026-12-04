@@ -23,8 +23,11 @@ use std::{
   cell::{Cell, RefCell},
   collections::VecDeque,
   fmt::{Debug, Formatter, Result as FmtResult},
+  future::Future,
   net::SocketAddr,
   rc::Rc,
+  result::Result as StdResult,
+  time::Duration,
 };
 
 use hio_buf::BufPool;
@@ -56,7 +59,7 @@ use self::{
   request::{
     Builder, authority_text, h1_close_requested, h1_head_spec, h2_head_field_li, send_file_h2,
   },
-  response::{HeadView, RespBody},
+  response::{HeadView, RespBody, h2_read_timed},
 };
 use crate::{
   auth::{Scheme, SmolAuth},
@@ -125,6 +128,21 @@ struct ClientCore<D: ReqDriver, C: Clock + 'static = SystemClock> {
   sweep_id: Cell<Option<ReclaimId>>,
   /// Whether this core already registered its idle/pool reclaim hooks on the runtime.
   hook_ready: Cell<bool>,
+}
+
+/// Awaits `fut` with an optional timeout, mapping expiry to [`ReqError::Timeout`].
+async fn timeout_opt<T, E, F>(dur: Option<Duration>, fut: F) -> Result<T>
+where
+  F: Future<Output = StdResult<T, E>>,
+  ReqError: From<E>,
+{
+  match dur {
+    None => Ok(fut.await?),
+    Some(dur) => exec_timeout(dur, fut)
+      .await
+      .map_err(|_| ReqError::Timeout)?
+      .map_err(ReqError::from),
+  }
 }
 
 /// A thread-local HTTP client.
@@ -235,14 +253,11 @@ impl<D: ReqDriver, C: Clock + 'static> Client<D, C> {
 
   /// Sends one request under its deadline.
   async fn send_timed(&self, req: &Request<D>) -> Result<Response<D, C>> {
-    let timeout = req.timeout.or(self.core.cfg.timeout);
-    match timeout {
-      None => self.send_once(req).await,
-      Some(dur) => match exec_timeout(dur, self.send_once(req)).await {
-        Ok(out) => out,
-        Err(_) => Err(ReqError::Timeout),
-      },
-    }
+    timeout_opt(
+      req.timeout.total.or(self.core.cfg.timeout),
+      self.send_once(req),
+    )
+    .await
   }
 
   /// Sends one request without redirect handling.
@@ -255,6 +270,7 @@ impl<D: ReqDriver, C: Clock + 'static> Client<D, C> {
       self.core.register_sweep();
       self.core.hook_ready.set(true);
     }
+    let read_timeout = req.timeout.read.or(self.core.cfg.read_timeout);
     let now = self.core.clock.now_ns();
     if let Some(lease) = self.core.h1_pool.try_acquire(&req.auth, now) {
       let lease = H1Lease::pooled(lease, Rc::clone(&self.core.clock));
@@ -262,7 +278,7 @@ impl<D: ReqDriver, C: Clock + 'static> Client<D, C> {
       // An idempotent request whose stale lease failed before any response byte is
       // replayed once on a freshly opened connection, instead of surfacing the
       // close of a connection the caller never chose.
-      match self.exchange_h1(req, lease).await {
+      match self.exchange_h1(req, lease, read_timeout).await {
         Ok(resp) => return Ok(resp),
         Err(err) if req.method.is_idempotent() && stale_conn_err(&err) => {}
         Err(err) => return Err(err),
@@ -271,9 +287,9 @@ impl<D: ReqDriver, C: Clock + 'static> Client<D, C> {
     if self.h2_allowed(&req.auth)
       && let Some(conn) = self.h2_lookup(&req.auth)
     {
-      return self.exchange_h2(req, conn).await;
+      return self.exchange_h2(req, conn, read_timeout).await;
     }
-    match self.establish(&req.auth).await? {
+    match self.establish(&req.auth, read_timeout).await? {
       Opened::H1(conn) => {
         let lease = H1Lease::fresh(
           conn,
@@ -281,14 +297,14 @@ impl<D: ReqDriver, C: Clock + 'static> Client<D, C> {
           req.auth.clone(),
           Rc::clone(&self.core.clock),
         );
-        self.exchange_h1(req, lease).await
+        self.exchange_h1(req, lease, read_timeout).await
       }
-      Opened::H2(conn) => self.exchange_h2(req, conn).await,
+      Opened::H2(conn) => self.exchange_h2(req, conn, read_timeout).await,
     }
   }
 
   /// Opens a transport and dispatches on the negotiated protocol.
-  async fn establish(&self, auth: &SmolAuth) -> Result<Opened<D>> {
+  async fn establish(&self, auth: &SmolAuth, read_timeout: Option<Duration>) -> Result<Opened<D>> {
     match auth.scheme() {
       Scheme::Http => {
         if self.core.cfg.alpn == AlpnPolicy::H2PriorKnowledge {
@@ -299,16 +315,20 @@ impl<D: ReqDriver, C: Clock + 'static> Client<D, C> {
           Ok(Opened::H1(Box::new(H1Conn::new(Trans::Plain(tcp)))))
         }
       }
-      Scheme::Https => self.establish_tls(auth).await,
+      Scheme::Https => self.establish_tls(auth, read_timeout).await,
     }
   }
 
   /// Opens a TLS connection and dispatches on ALPN.
   #[cfg(feature = "tls")]
-  async fn establish_tls(&self, auth: &SmolAuth) -> Result<Opened<D>> {
+  async fn establish_tls(
+    &self,
+    auth: &SmolAuth,
+    read_timeout: Option<Duration>,
+  ) -> Result<Opened<D>> {
     let tcp = self.connect_tcp(auth).await?;
     let name = server_name(auth.host());
-    let tls = self.core.tls.connect(name, D::tls_wrap(tcp)).await?;
+    let tls = timeout_opt(read_timeout, self.core.tls.connect(name, D::tls_wrap(tcp))).await?;
     if tls.alpn_protocol() == Some(b"h2".as_slice()) {
       let (rx, tx) = tls.into_split_with(D::tls_split);
       let conn = Rc::new(H2Conn::new((H2Rx::Tls(rx), H2Tx::Tls(tx)))?);
@@ -321,7 +341,11 @@ impl<D: ReqDriver, C: Clock + 'static> Client<D, C> {
 
   /// Reports that HTTPS is unavailable in this build.
   #[cfg(not(feature = "tls"))]
-  async fn establish_tls(&self, _auth: &SmolAuth) -> Result<Opened<D>> {
+  async fn establish_tls(
+    &self,
+    _auth: &SmolAuth,
+    _read_timeout: Option<Duration>,
+  ) -> Result<Opened<D>> {
     Err(ReqError::TlsDisabled)
   }
 
@@ -365,6 +389,7 @@ impl<D: ReqDriver, C: Clock + 'static> Client<D, C> {
     &self,
     req: &Request<D>,
     mut lease: H1Lease<D, C>,
+    read_timeout: Option<Duration>,
   ) -> Result<Response<D, C>> {
     let is_head = req.method == Method::Head;
     let spec = h1_head_spec(req);
@@ -393,6 +418,7 @@ impl<D: ReqDriver, C: Clock + 'static> Client<D, C> {
       }
     }
     let conn = lease.conn_mut().ok_or(ReqError::PoolClosed)?;
+    conn.set_read_timeout(read_timeout);
     let head = conn.read_final_head(is_head).await?;
     // A protocol switch leaves HTTP/1.1 framing, and a request that asked for
     // `Connection: close` leaves the peer no reason to keep the socket, so
@@ -407,6 +433,7 @@ impl<D: ReqDriver, C: Clock + 'static> Client<D, C> {
         keep_alive,
         done: false,
       },
+      read_timeout,
     })
   }
 
@@ -415,6 +442,7 @@ impl<D: ReqDriver, C: Clock + 'static> Client<D, C> {
     &self,
     req: &Request<D>,
     conn: Rc<H2Conn<H2Sock<D>>>,
+    read_timeout: Option<Duration>,
   ) -> Result<Response<D, C>> {
     let authority = authority_text(&req.auth);
     let header_li = h2_head_field_li(req, &authority);
@@ -427,15 +455,16 @@ impl<D: ReqDriver, C: Clock + 'static> Client<D, C> {
         send_file_h2(file, &mut stream, *offset, *len).await?;
       }
     }
-    let head = stream.recv_head().await?;
+    let head = h2_read_timed(&conn, read_timeout, stream.recv_head()).await?;
     Ok(Response {
       status: StatusCode(head.status()),
       head: HeadView::H2(head),
       body: RespBody::H2 {
-        _conn: conn,
+        conn,
         stream,
         done: false,
       },
+      read_timeout,
     })
   }
 

@@ -215,7 +215,7 @@ The clock in `Resolver<D, C = SystemClock>` is replaceable. `Resolver::new` uses
 
 ## Configuration API
 
-`DnsCfg` stores the name server list, host table, per-attempt timeout, and number of retry rounds. The default timeout is 250 milliseconds, with two retry rounds. `with_host_map` accepts anything that can convert into `AddrList`; both `HashMap<String, Vec<IpAddr>>` and the result of `parse_host_file` can be passed directly.
+`DnsCfg` holds the name-server list, host map, per-query timeout, and retry rounds. The default timeout is 2 seconds, with two retry rounds. `with_host_map` accepts any value convertible to `AddrList`; both `HashMap<String, Vec<IpAddr>>` and the result of `parse_host_file` can be passed directly.
 
 `parse_resolv_conf` and `parse_host_file` are pure text-parsing functions that do not touch the file system. `load_system_cfg` reads platform files and populates the configuration; missing files fall back to the loopback server and an empty host table.
 
@@ -227,7 +227,7 @@ The clock in `Resolver<D, C = SystemClock>` is replaceable. `Resolver::new` uses
 
 `interleave_addr_li` generates a target address list by alternating IPv6 and IPv4.
 
-`race_resolve` resolves addresses of both families in parallel. When `A` arrives first, `AAAA` gets a 50 ms catch-up window; when `AAAA` arrives first, `A` continues running, preserving the IPv4 fallback list.
+`race_resolve` resolves both address families in parallel. If `A` arrives first, `AAAA` gets a 50 ms grace period; if `AAAA` arrives first, `A` continues running to preserve the IPv4 fallback list. When the `tcp` feature is enabled, `race_resolve_auto` is also available, automatically falling back to TCP queries on UDP truncation.
 
 `race_connect` initiates connection attempts one at a time at the given interval; the first successful result cancels the remaining tasks.
 

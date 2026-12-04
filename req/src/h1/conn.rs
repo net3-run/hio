@@ -1,8 +1,10 @@
 //! HTTP/1.1 connection, pre-read window and chunked decoder.
 
 use core::mem;
+use std::time::Duration;
 
 use hio_buf::{IoBufMutExt, IoPair, LocalBuf, LocalBufMut, WriteRentExt};
+use hio_exec::timeout as exec_timeout;
 use hio_trait::{AsyncReadRent, AsyncWriteRent, ErrorKind, IoBuf, IoBufMut, IoError};
 
 use super::{
@@ -48,6 +50,40 @@ const BODY_ALLOC_MAX: usize = 16 * 1024 * 1024;
 /// A body above [`BODY_WINDOW_MAX`] grows its owned buffer in steps of at least
 /// this many bytes, so a small `read_chunk` does not turn it into many syscalls.
 const BODY_READ_MIN: usize = 64 * 1024;
+
+/// Reads once from `io` into `buf[start..end]`, bounding the wait by `read_timeout` when set.
+async fn read_into<S: AsyncReadRent>(
+  io: &mut S,
+  buf: &mut LocalBufMut,
+  start: usize,
+  end: usize,
+  read_timeout: Option<Duration>,
+) -> Result<usize> {
+  loop {
+    let owned = mem::take(buf);
+    let slice = match owned.try_slice_mut(start..end) {
+      Ok(slice) => slice,
+      Err(err) => return Err(IoError::from(err).into()),
+    };
+    let (res, view) = match read_timeout {
+      None => io.read(slice).await,
+      Some(dur) => exec_timeout(dur, io.read(slice))
+        .await
+        .map_err(|_| ReqError::Timeout)?,
+    };
+    *buf = view.into_inner();
+    match res {
+      Ok(cnt) => {
+        if buf.len() < start + cnt {
+          return Err(ReqError::H1(TXT_LEN_CHANGED));
+        }
+        return Ok(cnt);
+      }
+      Err(err) if err.kind() == ErrorKind::Interrupted => {}
+      Err(err) => return Err(err.into()),
+    }
+  }
+}
 
 /// Read window that keeps consumed bytes out of the way without copying them.
 ///
@@ -110,7 +146,12 @@ impl Recv {
   /// The prefix, including the consumed bytes, and therefore every offset
   /// relative to [`Recv::data`], stays in place across a growth. `Ok(0)` means
   /// the stream reached its end.
-  async fn fill<S: AsyncReadRent>(&mut self, io: &mut S, min_free: usize) -> Result<usize> {
+  async fn fill<S: AsyncReadRent>(
+    &mut self,
+    io: &mut S,
+    min_free: usize,
+    read_timeout: Option<Duration>,
+  ) -> Result<usize> {
     // Reclaim consumed prefix capacity left after `split_to_frozen` once no
     // response head slice still shares this backing block, even if `cap() == 0`.
     if self.buf.is_empty() {
@@ -125,25 +166,11 @@ impl Recv {
     if cap > u32::MAX as usize {
       return Err(ReqError::H1(TXT_READ_WINDOW));
     }
-    loop {
-      let buf = mem::take(&mut self.buf);
-      // `start <= cap` holds by construction and `cap` was bounded by the
-      // `u32` check above, so the range is always addressable.
-      let slice = match buf.try_slice_mut(start..cap) {
-        Ok(slice) => slice,
-        Err(err) => return Err(IoError::from(err).into()),
-      };
-      let (res, view) = io.read(slice).await;
-      self.buf = view.into_inner();
-      match res {
-        Ok(cnt) => {
-          if self.buf.len() < start + cnt {
-            return Err(ReqError::H1(TXT_LEN_CHANGED));
-          }
-          return Ok(cnt);
-        }
-        Err(err) if err.kind() == ErrorKind::Interrupted => {}
-        Err(err) => return Err(err.into()),
+    match read_into(io, &mut self.buf, start, cap, read_timeout).await {
+      Ok(cnt) => Ok(cnt),
+      Err(err) => {
+        self.pos = 0;
+        Err(err)
       }
     }
   }
@@ -204,6 +231,8 @@ pub struct H1Conn<S> {
   eof: bool,
   /// Persistence of the last parsed head.
   keep_alive: bool,
+  /// Per-read idle timeout for transport reads, `None` waits indefinitely.
+  read_timeout: Option<Duration>,
 }
 
 impl<S: AsyncReadRent + AsyncWriteRent> H1Conn<S> {
@@ -226,7 +255,20 @@ impl<S: AsyncReadRent + AsyncWriteRent> H1Conn<S> {
       trailer_cnt: 0,
       eof: false,
       keep_alive: false,
+      read_timeout: None,
     }
+  }
+
+  /// Sets the per-read idle timeout applied to subsequent transport reads.
+  #[inline]
+  pub const fn set_read_timeout(&mut self, timeout: Option<Duration>) {
+    self.read_timeout = timeout;
+  }
+
+  /// Returns the current per-read idle timeout.
+  #[inline]
+  pub const fn read_timeout(&self) -> Option<Duration> {
+    self.read_timeout
   }
 
   /// Borrows the transport for an out-of-band operation.
@@ -426,27 +468,12 @@ impl<S: AsyncReadRent + AsyncWriteRent> H1Conn<S> {
           if end <= start {
             return Err(ReqError::H1(TXT_READ_WINDOW));
           }
-          let buf_owned = mem::take(&mut out);
-          let slice = match buf_owned.try_slice_mut(start..end) {
-            Ok(slice) => slice,
-            Err(err) => return Err(IoError::from(err).into()),
-          };
-          let (res, view) = self.io.read(slice).await;
-          out = view.into_inner();
-          match res {
-            Ok(0) => {
-              self.eof = true;
-              return Err(ReqError::UnexpectedEof);
-            }
-            Ok(cnt) => {
-              if out.len() < start + cnt {
-                return Err(ReqError::H1(TXT_LEN_CHANGED));
-              }
-              self.rem = self.rem.saturating_sub(cnt as u64);
-            }
-            Err(err) if err.kind() == ErrorKind::Interrupted => {}
-            Err(err) => return Err(err.into()),
+          let cnt = read_into(&mut self.io, &mut out, start, end, self.read_timeout).await?;
+          if cnt == 0 {
+            self.eof = true;
+            return Err(ReqError::UnexpectedEof);
           }
+          self.rem = self.rem.saturating_sub(cnt as u64);
         }
         self.mode = BodyMode::Empty;
         Ok(Some(out.freeze()))
@@ -463,7 +490,12 @@ impl<S: AsyncReadRent + AsyncWriteRent> H1Conn<S> {
   async fn fill_body_window(&mut self, rem: usize) -> Result<()> {
     while self.recv.avail() < rem {
       let need = rem - self.recv.avail();
-      if self.recv.fill(&mut self.io, need).await? == 0 {
+      if self
+        .recv
+        .fill(&mut self.io, need, self.read_timeout)
+        .await?
+        == 0
+      {
         self.eof = true;
         return Err(ReqError::UnexpectedEof);
       }
@@ -540,7 +572,10 @@ impl<S: AsyncReadRent + AsyncWriteRent> H1Conn<S> {
     if compact {
       self.recv.compact();
     }
-    let cnt = self.recv.fill(&mut self.io, self.cfg.read_chunk()).await?;
+    let cnt = self
+      .recv
+      .fill(&mut self.io, self.cfg.read_chunk(), self.read_timeout)
+      .await?;
     if cnt == 0 {
       self.eof = true;
     }

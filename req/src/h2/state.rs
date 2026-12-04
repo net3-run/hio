@@ -284,6 +284,8 @@ impl State {
 pub(super) struct Shared {
   /// Multiplexer state.
   pub(super) state: RefCell<State>,
+  /// Monotonic count of decoded wire frames received on this connection.
+  pub(super) rx_seq: Cell<u64>,
   /// Wakes senders when connection or stream windows grow.
   pub(super) send_gate: Gate,
   /// Wakes the writer when a frame is queued or the connection closes.

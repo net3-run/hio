@@ -229,6 +229,15 @@ pub enum AlpnPolicy {
   H2PriorKnowledge,
 }
 
+/// Per-request timeout overrides.
+#[derive(Debug, Clone, Copy, Default)]
+pub(super) struct ReqTimeout {
+  /// Overall request deadline up to response headers.
+  pub(super) total: Option<Duration>,
+  /// Per-read idle timeout across TLS handshake, response headers and body chunks.
+  pub(super) read: Option<Duration>,
+}
+
 /// One HTTP request ready to be sent.
 pub struct Request<D: ReqDriver> {
   /// Request method.
@@ -241,8 +250,8 @@ pub struct Request<D: ReqDriver> {
   pub(super) header_li: Vec<HeaderPair>,
   /// Request body.
   pub(super) body: Body<D>,
-  /// Per-request deadline overriding the client one.
-  pub(super) timeout: Option<Duration>,
+  /// Per-request timeout overrides.
+  pub(super) timeout: ReqTimeout,
 }
 
 impl<D: ReqDriver> Request<D> {
@@ -359,8 +368,8 @@ pub(super) struct BuilderState<B> {
   pub(super) header_li: Vec<HeaderPair>,
   /// Request body.
   pub(super) body: B,
-  /// Per-request deadline.
-  pub(super) timeout: Option<Duration>,
+  /// Per-request timeout overrides.
+  pub(super) timeout: ReqTimeout,
 }
 
 /// Builder returned by the client and default-client request constructors.
@@ -386,7 +395,7 @@ impl<H, B: BuilderBody> Builder<H, B> {
         url: url.into(),
         header_li: Vec::new(),
         body: B::empty(),
-        timeout: None,
+        timeout: ReqTimeout::default(),
       },
     }
   }
@@ -411,7 +420,14 @@ impl<H, B: BuilderBody> Builder<H, B> {
 
   /// Sets the per-request deadline.
   pub fn timeout(mut self, timeout: Duration) -> Self {
-    self.state.timeout = Some(timeout);
+    self.state.timeout.total = Some(timeout);
+    self
+  }
+
+  /// Sets the per-request idle timeout for TLS handshakes, response headers and
+  /// body chunks.
+  pub fn read_timeout(mut self, timeout: Duration) -> Self {
+    self.state.timeout.read = Some(timeout);
     self
   }
 
@@ -501,7 +517,7 @@ pub(super) fn build_request<D: ReqDriver>(
   url: &str,
   header_li: Vec<HeaderPair>,
   body: Body<D>,
-  timeout: Option<Duration>,
+  timeout: ReqTimeout,
 ) -> Result<Request<D>> {
   let (auth, target) = parse_url(url)?;
   Ok(Request {

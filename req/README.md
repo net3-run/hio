@@ -231,7 +231,7 @@ async fn serve<S: AsyncReadRent + AsyncWriteRent>(mut stream: S, first: Rc<Cell<
 No optional dependencies are enabled by default.
 
 - `json`: enables `sonic-rs` codec, adds `.json_body()`, `Response::json()`, and `DefaultResponse::json()`.
-- `tls`: enables `hio_tls` and `rustls`, adding HTTPS, ALPN negotiation, `ClientBuilder::with_tls_cfg`, and `with_root_cert`.
+- `tls`: Enables `hio_tls`, `rustls`, and `webpki-roots`, adding HTTPS, built-in Mozilla root certificates, ALPN negotiation, `ClientBuilder::with_tls_cfg`, and `with_root_cert`.
 
 kTLS has no standalone `hio_req` feature; it is governed by `hio_tls/ktls` in the dependency graph. `Client::ktls_conn_cnt()` and `user_tls_size()` report the offload status of idle connections.
 
@@ -246,30 +246,21 @@ The clock in `Client<D, C = SystemClock>` and `ClientBuilder<D, C = SystemClock>
 Common configuration:
 
 - `with_timeout(Duration)`: default deadline for the entire request; `.timeout()` can override per request.
+- `with_read_timeout(Duration)`: Per-read idle timeout, default `None`; covers TLS handshake, response headers, and chunked response body reception, automatically resets each time data is received, automatically closes and evicts silently dead HTTP/2 connections, and `.read_timeout()` can override it per request.
 - `with_pool_cfg(PoolCfg)`: per-site and global idle connection limits and idle lifetime.
 - `with_alpn(AlpnPolicy)`: `Http1Only`, `Auto`, or `H2PriorKnowledge`.
 - `with_max_redirect(u32)`: default is 5; set to 0 to not follow redirects.
-- `with_resolver(Resolver)`: replaces the default DNS resolver.
+- `with_resolver(Resolver)`: Replaces the default DNS resolver (by default, system DNS configuration is loaded via `load_system_cfg`).
 - `with_clock<C2: Clock + 'static>(Rc<C2>)`: replaces the clock used for idle timestamps and changes the builder's clock parameter to `C2`; in deterministic tests, pass a mock driver.
-- `with_tls_cfg(ClientConfig)`: uses a rustls config built by the caller; the builder still overrides `alpn_protocols` and enables traffic-key extraction.
-- `with_root_cert(der)`: appends a DER trust anchor to the default configuration.
+- `with_tls_cfg(ClientConfig)`: Uses the complete rustls configuration built by the caller (replacing the built-in root certificates); during construction, it still overrides `alpn_protocols` and enables traffic key extraction.
+- `with_root_cert(der)`: Appends a DER trust anchor on top of the built-in Mozilla root certificates (`webpki-roots`).
 
-The default TLS configuration has an empty root certificate set; HTTPS requires explicitly providing trust anchors or a full configuration, otherwise the handshake will fail due to inability to verify the server certificate.
+Built-in Mozilla root certificates (`webpki-roots`) are enabled by default, so requesting common HTTPS sites directly requires no additional configuration; for self-signed or private CAs, call `.with_root_cert(der)` to append a trust anchor, or use `.with_tls_cfg(cfg)` for fully custom configuration.
 
 ```rust
-// system_root_li() reads the platform certificate store and returns a list of CertificateDer.
-let mut root_li = rustls::RootCertStore::empty();
-for der in system_root_li() {
-  root_li.add(der)?;
-}
-let tls_cfg = rustls::ClientConfig::builder()
-  .with_root_certificates(root_li)
-  .with_no_client_auth();
-
-// You can also just call .with_root_cert(der) to append a single trust anchor.
+// Use the built-in root certificates to access public HTTPS directly; for private CAs, call .with_root_cert(der) to append a trust anchor
 let client = hio_req::ClientBuilder::new(driver.clone())
   .with_timeout(std::time::Duration::from_secs(30))
-  .with_tls_cfg(tls_cfg)
   .build()?;
 
 let resp = client
@@ -287,6 +278,7 @@ let resp = client
 - `body_local(LocalBuf)`: transfers the in-memory body directly without copying.
 - `body_file(file, offset, len)`: uses a file range as the request body.
 - `timeout(Duration)`: overrides the deadline for this request.
+- `read_timeout(Duration)`: Overrides the read idle timeout for this request.
 - `json_body(&T)`: serializes to a JSON body and sets the content type.
 - `send()`: sends through the default pipeline.
 - `send_with(mid)`: wraps an additional layer of middleware outside `Client::execute`.
@@ -300,6 +292,7 @@ let resp = client
 - `chunk_managed()`: returns the next `LocalBuf` chunk; returns `None` when done.
 - `into_buf()`: aggregates the remaining response body into a single `LocalBuf`.
 - `json::<T>()`: decodes the remaining response body as JSON.
+- `read_timeout()` / `set_read_timeout(Option<Duration>)`: Reads or dynamically adjusts the idle timeout for receiving subsequent response bodies.
 
 The request body and status code types are `Body`, `Method`, `StatusCode`, and `HeaderPair` respectively; `Method::custom` validates custom methods against RFC 9110 token syntax.
 
@@ -380,6 +373,7 @@ Redirects follow at most 5 hops by default, supporting 301, 302, 303, 307, and 3
 - `src/h2/`: RFC 9113 frame encoding/decoding, bidirectional flow control, stream state machine, and connection entry point; split into `frame.rs`, `head.rs`, `state.rs`, `proto.rs`, `pump.rs`, `conn.rs`, and `stream.rs`.
 - `src/error.rs`: unified `ReqError` with transparent forwarding of dependency errors.
 - `tests/client.rs`: end-to-end cases for HTTP/1.1, HTTP/2, file upload, redirects, JSON, middleware, default client, and TLS.
+- `tests/read_timeout.rs`: Test cases for read idle timeout, slow stream reset, large body truncation, redirect inheritance, and HTTP/2 multiplexed zombie connection eviction.
 - `tests/h1.rs`: HTTP/1.1 message-scanning and header-parsing test cases.
 - `tests/h2.rs`: HPACK codec, frame state machine, flow control, cancellation, and wakeup regression cases.
 - `tests/pool.rs`: connection-pool lease, site-limit, and reclamation test cases.

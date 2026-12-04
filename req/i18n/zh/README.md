@@ -204,6 +204,7 @@ kTLS 没有独立的 `hio_req` 特性：它由依赖图里的 `hio_tls/ktls` 决
 常用配置：
 
 - `with_timeout(Duration)`：整次请求的默认期限，`.timeout()` 可按请求覆盖。
+- `with_read_timeout(Duration)`：单次读取空闲超时，默认 `None`；覆盖 TLS 握手、响应头与响应体分块接收，每次收到数据自动重置，HTTP/2 静默死链自动关闭驱逐，`.read_timeout()` 可按请求覆盖。
 - `with_pool_cfg(PoolCfg)`：每个站点与全局的空闲连接上限、空闲存活时间。
 - `with_alpn(AlpnPolicy)`：`Http1Only`、`Auto` 或 `H2PriorKnowledge`。
 - `with_max_redirect(u32)`：默认 5；设为 0 时不跟随重定向。
@@ -235,6 +236,7 @@ let resp = client
 - `body_local(LocalBuf)`：直接移交内存体，不再复制。
 - `body_file(file, offset, len)`：以文件区间作为请求体。
 - `timeout(Duration)`：覆盖本次请求期限。
+- `read_timeout(Duration)`：覆盖本次请求的读取空闲超时。
 - `json_body(&T)`：序列化为 JSON 体并设置内容类型。
 - `send()`：走默认管道发送。
 - `send_with(mid)`：在 `Client::execute` 外面再包一层中间件。
@@ -248,6 +250,7 @@ let resp = client
 - `chunk_managed()`：返回下一个 `LocalBuf` 分片，结束时返回 `None`。
 - `into_buf()`：把剩余响应体聚合到一个 `LocalBuf`。
 - `json::<T>()`：把剩余响应体解码为 JSON。
+- `read_timeout()` / `set_read_timeout(Option<Duration>)`：读取或动态调整后续响应体接收的空闲超时。
 
 请求体与状态码类型分别是 `Body`、`Method`、`StatusCode` 与 `HeaderPair`；`Method::custom` 会按 RFC 9110 的 token 语法校验自定义方法。
 
@@ -328,6 +331,7 @@ URL 主机是 IPv4 或 IPv6 字面量时直接连接，不发起 DNS 查询；�
 - `src/h2/`：RFC 9113 帧编解码、双向流量控制、流状态机与连接入口，分为 `frame.rs`、`head.rs`、`state.rs`、`proto.rs`、`pump.rs`、`conn.rs`、`stream.rs`。
 - `src/error.rs`：统一的 `ReqError`，依赖错误透明转发。
 - `tests/client.rs`：HTTP/1.1、HTTP/2、文件上传、重定向、JSON、中间件、默认客户端与 TLS 端到端用例。
+- `tests/read_timeout.rs`：读取空闲超时、慢流重置、大包体截断、重定向继承与 HTTP/2 多路复用僵尸连接驱逐用例。
 - `tests/h1.rs`：HTTP/1.1 报文扫描与头部解析用例。
 - `tests/h2.rs`：HPACK 编解码、帧状态机、流量控制、取消与唤醒回归用例。
 - `tests/pool.rs`：连接池租约、站点上限与回收用例。
