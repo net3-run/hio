@@ -1,0 +1,186 @@
+$U20XMO1D_XDKSBFN23ufhg
+1m-ZfcsooJZbKProiXBOgg # hio_idle
+RQXxUt6vuZh3ySLIDpxQ2A hio 的高密度空闲 TCP 连接批量监听层，将海量长连接的空闲等待从“每连接一个异步任务”收敛为单套分页表与 OS 批量多路复用。
+RrRvdbWYYdrOfqe8r9UajQ 正常繁忙连接的 `TcpStream` 热路径完全不引入任何特性门控或额外字节；只有把静默连接移入 `IdleTcpSet<D, T>` 后，才按页打包存储原生套接字与可选内联元数据 `T`，并支持不解泊、零任务分配的 `try_recv` / `try_send` / `rearm` 短帧快路径。
+dn3DqiefUhS88cA7A7ndgw # 内存实测对比
+m-c1D6piYpXLtGNXmGQ_hQ 使用独立隔离进程套件 [hio_bench_mem](https://atomgit.com/net3/hio/tree/main/bench_mem)（含 `CountingAlloc` 全局堆统计与 OS RSS 采样，全部运行时校验相同双向回显异或摘要）：
+XT0l7a731yOKKQR8gogqYQ Linux x86_64（`sea` Ubuntu，20,000 条空闲连接，8 监听端口）：
+usFW4t-1-QFHxWaz4MEdDA | 运行时模型 | 空闲堆增量 (KiB) | 峰值堆增量 (KiB) | 每连接堆占用 (B) | 空闲 RSS 增量 (KiB) | 全部关闭堆回收 |
+HY08EcvYciurzpygUmq0sQ | `tokio-buf`（每连接任务 + 4 KiB 缓冲） | 94998.9 | 94999.9 | 4863 | 100032.0 | 99% |
+zyealXdIIXWduO2Qn6pWNQ | `tokio-readable`（每连接无缓冲 `readable`） | 14998.9 | 14999.9 | 767 | 20064.0 | 99% |
+ZuSJAvGO-x92rmgo6Xlhbg | `hio-readable`（每连接无缓冲任务） | 22858.1 | 22860.1 | 1170 | 34712.0 | 93% |
+qt9ZMOsUx8wVrFAGJjOGSw | **`hio-idle`（`IdleTcpSet`，无每连接任务）** | **311.2** | **21904.9** | **15** | **32464.0** | **78%** |
+Pq_PLViXAHM2zkloSsK05A macOS aarch64（本机，2,000 条空闲连接，8 监听端口）：
+usFW4t-1-QFHxWaz4MEdDA | 运行时模型 | 空闲堆增量 (KiB) | 峰值堆增量 (KiB) | 每连接堆占用 (B) | 空闲 RSS 增量 (KiB) | 全部关闭堆回收 |
+laMa8W0vMxTmz3H4EXIAHw | `tokio-buf` | 9623.9 | 9624.3 | 4927 | 9744.0 | 100% |
+CYCbARhH82WyF6e-JD9qpw | `tokio-readable` | 1623.9 | 1624.6 | 831 | 1728.0 | 100% |
+mbxbv5iP8hVBEHTpFwcYMQ | `hio-readable` | 1450.9 | 1451.1 | 742 | 1696.0 | 91% |
+9SDiBkfwjGPKG6uuCXh9Bw | **`hio-idle`** | **61.8** | **1115.2** | **31** | **1200.0** | **40%** |
+xxT8haggOTuiK4sZST-d4g 在 20,000 连接规模下，`hio-idle` 的用户态空闲堆仅为 `tokio-buf` 的 1/305、为 `tokio-readable` 的 1/48，峰值洪峰回落到静态空闲后释放了超过 98% 的瞬时堆内存。
+jfLapYDj6wh4btDGHuKDrg # 核心设计
+VJoY2QXgJur5ZryucdDNOg 紧凑槽存储：`ParkedUnix<()>` 固定 8 字节，`ParkedWin<()>` 不超 40 字节；依托 `PagedGenSlab<T>` 的无判别式 `[MaybeUninit<T>; 64]` 与 `hole_li` $O(1)$ 空洞复用，连接批量停泊后不保留任务帧或接收缓冲。
+1kwsDK-BBfmC1LGB3hWNIg Linux（`epoll_ctl_mod`）：使用内嵌 `epoll` 描述符配合 `EPOLLONESHOT`，`clear_read_ready` 仅在确实清除了缓存就绪位时触发二次排空；正常连接 `io_uring` 与 `epoll` 主路径零改动、零判断。
+omuA11lI5AcbFLX38FVB9A macOS（`EV_ONESHOT` 捎带重装）：内嵌 `kqueue` 注册为一次触发，事件触发即在内核自动摘除，`rearm` 变更排入批次在下一轮 `kevent64` 拉取时一次性捎带提交，`close` 时直接关 fd 省去 `EV_DELETE` 系统调用。
+rs4yB5b41G6xOAz0fUCVIQ Windows（512 字节对齐 `WakePage` + 零字节探活）：利用 IOCP 无缓冲零字节 `WSARecv`（`ZeroRecvArm` / `ZeroRecvOwner`），不锁定非分页内存池；每 64 个槽共享一块 512 字节对齐 `WakePage`，`RawWaker` 按严格指针溯源屏蔽低 9 位直达页基址并检验代际，杜绝 `Waker` 悬垂与 ABA。
+UVRctPpy4xxBdAj76dZc_Q 内联快路径：`try_recv`、`try_send`、`rearm` 直接在停泊槽上执行非阻塞收发与原地重装，短请求回包不触发解泊、重采与重新注册。
+8hgbSEOWiTz_izcGj2GggA 页级归还：`close` 或 `unpark` 腾空整页后，调用 `reclaim_idle()` 同步释放全空 `Slab` 页与 Windows `WakePageHandle` 到分配器。
+CKU7q6XlSFSJfryah5zwWg # 特性门控
+FjTWsSY9T0S8qRSQk8a7GA 默认构建：仅编译当前宿主机平台与 `PagedGenSlab` 支撑。
+SY_kjBirHLwVX8uCoBTjxA `mock`：启用确定性内存后端 `MockIdleSet`，供跨平台无内核测试与示例使用。
+FUjSdWX5QRplGnSFU0CTbw # 文件布局
+Q-1uTOLWEigkMenathfSRw `src/lib.rs`：`IdleKey`、`IdleEvent`、`IdlePollDriver` 契约与统一入口 `IdleTcpSet<D, T>`。
+4aba2WNFPRgU950H4ongRw `src/unix.rs`：Linux 与 macOS 共用的 8 字节 `ParkedUnix<T>`、状态位与 `UnixPoller` 主循环。
+0kkHoY3gKRTZ9S2IEq-fMg `src/linux.rs`：基于嵌套 `epoll` 的 `LinuxIdleSet<T>`。
+jNWo-VmeuFp7qCKBYI2j-w `src/macos.rs`：基于 `EV_ONESHOT` 与批量捎带队列的 `MacIdleSet<T>`。
+QVJ3H_yh5pFTgByxw0Empw `src/windows.rs`：512B 对齐 `WakePage`、`ZeroRecvOwner` 取消守卫与 `WinIdleSet<T>`。
+S4vKihIggtms3jUc2ZFEFQ `src/mock.rs`：`mock` 特性下的 `MockIdleSet<T>`。
+FgnHboEz44_Qx-N3qBXm0w `examples/basic.rs`：停泊、等待就绪、解泊读取与页回收的完整可运行示例。
+BXoO_HU2cZBOVow1rNM8zA # 使用与接口
+FTonkwVCHanr_KyIEBH3aw 以下完整可运行示例对应 `examples/basic.rs`：
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+Clh2FUUaFverXkBpD27Ypw //! 将空闲 TCP 连接停泊到 `IdleTcpSet` 的最小示例。
+DSo55_SObvwajtYsg3x33g use std::{net::SocketAddr, rc::Rc};
+TAOykTkDES2yDXnHwXAdug use hio_exec::{Executor, spawn_local, yield_now};
+aKmNB58F5pBeVCEWFIQRjA use hio_idle::{IdleEvent, IdleKey, idle_set};
+nk3uJE6pthciaNUV4EfdXQ use hio_mock::MockDriver;
+zJpKjFhb8rFoyvXCwhFmUQ use hio_net::{NetCore, Unbound};
+JRNIif84xK8h5cF2EAYGPg use hio_tcp::TcpStream;
+oHXjAa8RI7fSsWXsZCUSEA use hio_trait::{
+qi-bTwpDJDXP3c_LsiEM8Q AsyncReadRent, AsyncWriteRent, Domain, DriverCfg, NetDriver, SockCfg, SockType, TcpDriver,
+53yoarXKcgMFjPUtlkeeYw fn main() {
+9rv5CYSB_OxyhOy9kuye6w let (driver, _wake) = MockDriver::new(&DriverCfg::new()).expect("mock driver");
+_xmyv2sKB1f6qT4W9CtCdw let exec = Executor::with_driver_clock(Rc::clone(&driver));
+mbuXnSzkFqk8FDvuyPvRJQ let core = NetCore::new(driver);
+gY4eJf85b8OwAa2kMxxM_w exec.block_on(async move {
+CAEMWV_KjiyECq7u8H7DkQ let listener = {
+VNV0mIu633Gr5torCIKqrg let unbound = core
+pbqYoxtrHYgZPUHdTY47nw .driver()
+4Rvn4PDBw35hCF2mB_VvWw .sock_open(Domain::V4, SockType::Stream, &SockCfg::new())
+Fw1BnncouYUYVZgsH1rTUA .expect("open listener");
+1m5fOddKdSMkpLtZY93t8g let sock = core.driver().sock_adopt(unbound).expect("adopt listener");
+wvzScVI9nDxilJBoewRbPg let addr: SocketAddr = "127.0.0.1:0".parse().expect("loopback");
+8uS7wtmYytaLruai8aICqQ core.driver().tcp_bind(&sock, addr).expect("bind");
+xNdOsA9z5RlphyC3lGBBkQ core.driver().tcp_listen(&sock, 16).expect("listen");
+aJv-f-Wc-9zI8iKYYSJnkw sock
+yTv4seJtqqCxnqYEYWB8ng let addr = core.driver().tcp_local_addr(&listener).expect("local addr");
+EURcSvGeeBIBMj5OAtSClw let mut client = TcpStream::connect(core.clone(), addr)
+H0k-4hG7ND0b8E19Bdb10Q .await
+TP9HpNBnf-DmyU318j1aHA .expect("connect");
+NpcTgD26OzihpD-eoG05Rw let (raw, _) = core
+pbqYoxtrHYgZPUHdTY47nw .driver()
+aocvRHmtMyaRg-ZkhE-D8A .tcp_accept_unbound(&listener)
+H0k-4hG7ND0b8E19Bdb10Q .await
+IMQk5gIypyVMhd2Zv3_rEA .expect("accept");
+Es52dZYojePmVrT1TdqfUw let server = TcpStream::from_unbound(core.clone(), Unbound::from_raw(raw)).expect("adopt");
+TN8a5sCG5Tqr2nRCIXl0aw let mut set = idle_set(core).expect("idle set");
+m47zcAflM8jDH5_5s1BvcA let key = set.park(server).map_err(|(_, err)| err).expect("park");
+pxKMgfeFsfjga5ezxoicBQ let waiter = spawn_local(async move {
+FI3d6rqdHu1LvKgpiKw6AA let mut out = [IdleEvent {
+OJdVLb-bruD7Q8BDMf9y6A key: IdleKey::from_u64(0),
+QbFXSwb_chlu6k5WZUNJAw hup: false,
+Nlldj6K_LS1W-SXIgTOg9Q let cnt = set.wait_ready(&mut out).await.expect("wait_ready");
+FA8kgxdN-Ql4owEMBZLAMg assert_eq!(cnt, 1);
+873bn5-bWD-Q7lWUZRD0iA assert_eq!(out[0].key, key);
+kC1aXkWfPbKPZIGUpx1H4Q let mut sock = set.unpark(out[0].key).expect("unpark");
+aGcyL6GOmkEWgGt-naAGVg let (res, buf) = sock.read(vec![0u8; 4]).await;
+sFfFzskoMilZE0k9SBE9OQ let n = res.expect("read");
+ts6KAVea82ld1DJPo18zzw assert_eq!(&buf[..n], b"hi");
+SuZiy3gJ1RLadGaVc7iU2Q set.reclaim_idle();
+qOg660nUVrVh6TlcAgq5yQ yield_now().await;
+cq2dVslorkwUqNJbz7Fkhw let (res, _) = client.write(b"hi".to_vec()).await;
+4u--8qqtTKxxEnnq_XoslQ res.expect("write");
+jCAWNDeDtj2GMBCovV3Z4w waiter.await.expect("join");
+j9puHgaNvpb1sY_XsgqlVw ```
+@README.md/en/U20XMO1D_XDKSBFN23ufhg
+1m-ZfcsooJZbKProiXBOgg # hio_idle
+RQXxUt6vuZh3ySLIDpxQ2A hio's high-density idle TCP connection batch listening layer that converges the idle wait of massive long-lived connections from "one async task per connection" into a single set of paged tables and OS batch multiplexing.
+RrRvdbWYYdrOfqe8r9UajQ The `TcpStream` hot path for normal busy connections introduces zero feature gating or extra bytes; only after a silent connection is moved into `IdleTcpSet<D, T>` are native sockets and optional inline metadata `T` stored in paged packs, supporting depark-free, zero-task-allocation `try_recv` / `try_send` / `rearm` short-frame fast paths.
+dn3DqiefUhS88cA7A7ndgw # Memory Benchmark Comparison
+m-c1D6piYpXLtGNXmGQ_hQ Uses the isolated process suite [hio_bench_mem](https://atomgit.com/net3/hio/tree/main/bench_mem) (with `CountingAlloc` global heap statistics and OS RSS sampling; all runs verified against identical bidirectional echo XOR digests):
+XT0l7a731yOKKQR8gogqYQ Linux x86_64 (`sea` Ubuntu, 20,000 idle connections, 8 listen ports):
+usFW4t-1-QFHxWaz4MEdDA | Runtime model | Idle heap delta (KiB) | Peak heap delta (KiB) | Per-connection heap (B) | Idle RSS delta (KiB) | Heap reclaimed on full close |
+HY08EcvYciurzpygUmq0sQ | `tokio-buf` (per-connection task + 4 KiB buffer) | 94998.9 | 94999.9 | 4863 | 100032.0 | 99% |
+zyealXdIIXWduO2Qn6pWNQ | `tokio-readable` (per-connection bufferless `readable`) | 14998.9 | 14999.9 | 767 | 20064.0 | 99% |
+ZuSJAvGO-x92rmgo6Xlhbg | `hio-readable` (per-connection bufferless task) | 22858.1 | 22860.1 | 1170 | 34712.0 | 93% |
+qt9ZMOsUx8wVrFAGJjOGSw | **`hio-idle` (`IdleTcpSet`, no per-connection task)** | **311.2** | **21904.9** | **15** | **32464.0** | **78%** |
+Pq_PLViXAHM2zkloSsK05A macOS aarch64 (local machine, 2,000 idle connections, 8 listen ports):
+usFW4t-1-QFHxWaz4MEdDA | Runtime model | Idle heap delta (KiB) | Peak heap delta (KiB) | Per-connection heap (B) | Idle RSS delta (KiB) | Heap reclaimed on full close |
+laMa8W0vMxTmz3H4EXIAHw | `tokio-buf` | 9623.9 | 9624.3 | 4927 | 9744.0 | 100% |
+CYCbARhH82WyF6e-JD9qpw | `tokio-readable` | 1623.9 | 1624.6 | 831 | 1728.0 | 100% |
+mbxbv5iP8hVBEHTpFwcYMQ | `hio-readable` | 1450.9 | 1451.1 | 742 | 1696.0 | 91% |
+9SDiBkfwjGPKG6uuCXh9Bw | **`hio-idle`** | **61.8** | **1115.2** | **31** | **1200.0** | **40%** |
+xxT8haggOTuiK4sZST-d4g At the 20,000-connection scale, `hio-idle`'s user-space idle heap is only 1/305 of `tokio-buf` and 1/48 of `tokio-readable`; after the peak surge settles back to the static idle state, more than 98 % of the transient heap memory is released.
+jfLapYDj6wh4btDGHuKDrg # Core Design
+VJoY2QXgJur5ZryucdDNOg Compact slot storage: `ParkedUnix<()>` is a fixed 8 bytes; `ParkedWin<()>` stays under 40 bytes. Leveraging `PagedGenSlab<T>`'s tag-free `[MaybeUninit<T>; 64]` and $O(1)$ `hole_li` hole reuse, batch-parked connections retain no task frames or receive buffers.
+1kwsDK-BBfmC1LGB3hWNIg Linux (`epoll_ctl_mod`): uses an embedded `epoll` fd paired with `EPOLLONESHOT`; `clear_read_ready` triggers a second drain only when it actually clears a cached ready bit. The normal-connection `io_uring` and `epoll` main paths see zero changes and zero branch overhead.
+omuA11lI5AcbFLX38FVB9A macOS (`EV_ONESHOT` piggyback re-arm): the embedded `kqueue` is registered as one-shot; on event fire the kernel auto-removes it. `rearm` mutations are queued into a batch and submitted in a single piggyback pass at the next `kevent64` pull; on `close`, the fd is simply closed, skipping the `EV_DELETE` syscall.
+rs4yB5b41G6xOAz0fUCVIQ Windows (512-byte-aligned `WakePage` + zero-byte liveness probe): leverages IOCP bufferless zero-byte `WSARecv` (`ZeroRecvArm` / `ZeroRecvOwner`) without pinning non-paged pool memory. Every 64 slots share one 512-byte-aligned `WakePage`; `RawWaker` masks the low 9 bits via strict pointer provenance to reach the page base directly and verifies the generation, eliminating dangling `Waker` references and ABA hazards.
+UVRctPpy4xxBdAj76dZc_Q Inline fast path: `try_recv`, `try_send`, and `rearm` execute non-blocking I/O and in-place re-arming directly on the parked slot; short request/response round-trips do not trigger unparking, re-sampling, or re-registration.
+8hgbSEOWiTz_izcGj2GggA Page-level reclaim: once `close` or `unpark` empties a full page, `reclaim_idle()` is called to synchronously release fully empty `Slab` pages and Windows `WakePageHandle` slots back to the allocator.
+CKU7q6XlSFSJfryah5zwWg # Feature Gating
+FjTWsSY9T0S8qRSQk8a7GA Default build: compiles only the current host platform and `PagedGenSlab` support.
+SY_kjBirHLwVX8uCoBTjxA `mock`: enables the deterministic in-memory backend `MockIdleSet` for cross-platform, kernel-free tests and examples.
+FUjSdWX5QRplGnSFU0CTbw # File Layout
+Q-1uTOLWEigkMenathfSRw `src/lib.rs`: `IdleKey`, `IdleEvent`, `IdlePollDriver` contracts and the unified entry point `IdleTcpSet<D, T>`.
+4aba2WNFPRgU950H4ongRw `src/unix.rs`: the 8-byte `ParkedUnix<T>` shared by Linux and macOS, state bits, and the `UnixPoller` main loop.
+0kkHoY3gKRTZ9S2IEq-fMg `src/linux.rs`: `LinuxIdleSet<T>` based on nested `epoll`.
+jNWo-VmeuFp7qCKBYI2j-w `src/macos.rs`: `MacIdleSet<T>` based on `EV_ONESHOT` and the batch piggyback queue.
+QVJ3H_yh5pFTgByxw0Empw `src/windows.rs`: 512 B-aligned `WakePage`, `ZeroRecvOwner` cancel guard, and `WinIdleSet<T>`.
+S4vKihIggtms3jUc2ZFEFQ `src/mock.rs`: `MockIdleSet<T>` under the `mock` feature.
+FgnHboEz44_Qx-N3qBXm0w `examples/basic.rs`: a fully runnable example covering parking, waiting for readiness, unpark-and-read, and page reclamation.
+BXoO_HU2cZBOVow1rNM8zA # Usage & API
+FTonkwVCHanr_KyIEBH3aw The following complete runnable example corresponds to `examples/basic.rs`:
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+Clh2FUUaFverXkBpD27Ypw //! Minimal example of parking idle TCP connections into `IdleTcpSet`.
+DSo55_SObvwajtYsg3x33g use std::{net::SocketAddr, rc::Rc};
+TAOykTkDES2yDXnHwXAdug use hio_exec::{Executor, spawn_local, yield_now};
+aKmNB58F5pBeVCEWFIQRjA use hio_idle::{IdleEvent, IdleKey, idle_set};
+nk3uJE6pthciaNUV4EfdXQ use hio_mock::MockDriver;
+zJpKjFhb8rFoyvXCwhFmUQ use hio_net::{NetCore, Unbound};
+JRNIif84xK8h5cF2EAYGPg use hio_tcp::TcpStream;
+oHXjAa8RI7fSsWXsZCUSEA use hio_trait::{
+qi-bTwpDJDXP3c_LsiEM8Q AsyncReadRent, AsyncWriteRent, Domain, DriverCfg, NetDriver, SockCfg, SockType, TcpDriver,
+53yoarXKcgMFjPUtlkeeYw fn main() {
+9rv5CYSB_OxyhOy9kuye6w let (driver, _wake) = MockDriver::new(&DriverCfg::new()).expect("mock driver");
+_xmyv2sKB1f6qT4W9CtCdw let exec = Executor::with_driver_clock(Rc::clone(&driver));
+mbuXnSzkFqk8FDvuyPvRJQ let core = NetCore::new(driver);
+gY4eJf85b8OwAa2kMxxM_w exec.block_on(async move {
+CAEMWV_KjiyECq7u8H7DkQ let listener = {
+VNV0mIu633Gr5torCIKqrg let unbound = core
+pbqYoxtrHYgZPUHdTY47nw .driver()
+4Rvn4PDBw35hCF2mB_VvWw .sock_open(Domain::V4, SockType::Stream, &SockCfg::new())
+Fw1BnncouYUYVZgsH1rTUA .expect("open listener");
+1m5fOddKdSMkpLtZY93t8g let sock = core.driver().sock_adopt(unbound).expect("adopt listener");
+wvzScVI9nDxilJBoewRbPg let addr: SocketAddr = "127.0.0.1:0".parse().expect("loopback");
+8uS7wtmYytaLruai8aICqQ core.driver().tcp_bind(&sock, addr).expect("bind");
+xNdOsA9z5RlphyC3lGBBkQ core.driver().tcp_listen(&sock, 16).expect("listen");
+aJv-f-Wc-9zI8iKYYSJnkw sock
+yTv4seJtqqCxnqYEYWB8ng let addr = core.driver().tcp_local_addr(&listener).expect("local addr");
+EURcSvGeeBIBMj5OAtSClw let mut client = TcpStream::connect(core.clone(), addr)
+H0k-4hG7ND0b8E19Bdb10Q .await
+TP9HpNBnf-DmyU318j1aHA .expect("connect");
+NpcTgD26OzihpD-eoG05Rw let (raw, _) = core
+pbqYoxtrHYgZPUHdTY47nw .driver()
+aocvRHmtMyaRg-ZkhE-D8A .tcp_accept_unbound(&listener)
+H0k-4hG7ND0b8E19Bdb10Q .await
+IMQk5gIypyVMhd2Zv3_rEA .expect("accept");
+Es52dZYojePmVrT1TdqfUw let server = TcpStream::from_unbound(core.clone(), Unbound::from_raw(raw)).expect("adopt");
+TN8a5sCG5Tqr2nRCIXl0aw let mut set = idle_set(core).expect("idle set");
+m47zcAflM8jDH5_5s1BvcA let key = set.park(server).map_err(|(_, err)| err).expect("park");
+pxKMgfeFsfjga5ezxoicBQ let waiter = spawn_local(async move {
+FI3d6rqdHu1LvKgpiKw6AA let mut out = [IdleEvent {
+OJdVLb-bruD7Q8BDMf9y6A key: IdleKey::from_u64(0),
+QbFXSwb_chlu6k5WZUNJAw hup: false,
+Nlldj6K_LS1W-SXIgTOg9Q let cnt = set.wait_ready(&mut out).await.expect("wait_ready");
+FA8kgxdN-Ql4owEMBZLAMg assert_eq!(cnt, 1);
+873bn5-bWD-Q7lWUZRD0iA assert_eq!(out[0].key, key);
+kC1aXkWfPbKPZIGUpx1H4Q let mut sock = set.unpark(out[0].key).expect("unpark");
+aGcyL6GOmkEWgGt-naAGVg let (res, buf) = sock.read(vec![0u8; 4]).await;
+sFfFzskoMilZE0k9SBE9OQ let n = res.expect("read");
+ts6KAVea82ld1DJPo18zzw assert_eq!(&buf[..n], b"hi");
+SuZiy3gJ1RLadGaVc7iU2Q set.reclaim_idle();
+qOg660nUVrVh6TlcAgq5yQ yield_now().await;
+cq2dVslorkwUqNJbz7Fkhw let (res, _) = client.write(b"hi".to_vec()).await;
+4u--8qqtTKxxEnnq_XoslQ res.expect("write");
+jCAWNDeDtj2GMBCovV3Z4w waiter.await.expect("join");
+j9puHgaNvpb1sY_XsgqlVw ```

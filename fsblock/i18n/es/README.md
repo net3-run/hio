@@ -1,0 +1,68 @@
+# hio_fsblock
+
+Motor de archivos bloqueantes compartido por los backends de tipo ready de hio, reutilizado a través de `epoll` en Linux y `kqueue` en macOS: pool de disco de un solo hilo de trabajo con arranque perezoso, handles de archivo seguros ante cancelación entre hilos, e implementación genérica de `FsDriver` y `FsExtDriver`.
+
+El bucle de ready no puede impulsar directamente archivos regulares, por lo que todas las llamadas potencialmente bloqueantes se delegan al hilo de trabajo del pool de disco. Una vez centralizado el motor, ambos backends solo conservan el bucle de eventos y la tabla de ready, sin duplicar el código de sistema de archivos.
+
+## Características principales
+
+- Pool de disco de arranque perezoso: `FsPool` solo crea su único hilo de trabajo en la primera operación de archivo; los bucles de red puros no consumen hilo de disco ni memoria de anillo. `start_with_hook` permite solicitar una clase de ejecución o fijar a un núcleo al iniciar el hilo de trabajo.
+- Ganchos de drenado: `FsPool` implementa tanto `hio_posix::aux::AuxDrain` como `hio_trait::AuxDrain`; el bucle de ready puede drenar ítems completados antes de dormirse con cualquiera de los dos contratos.
+- Ranuras de anillo de una línea de caché: el núcleo y el hilo de trabajo intercambian tareas a través de dos anillos SPSC alineados a 128 B; `FsOp`, `SubJob` y `DoneJob` se mantienen dentro de una sola línea de caché.
+- Handles seguros ante cancelación: `BlockFile` comparte el descriptor mediante `Rc<OwnedFd>`; si el handle se descarta, las operaciones en curso mantienen el descriptor fijo y solo el último propietario lo cierra de verdad.
+- Los buffers permanecen en su núcleo de origen: los buffers desmontados son reconstruidos y liberados por el guardián de [hio_slab](https://docs.rs/hio_slab) al completarse o cancelarse; las cargas abandonadas quedan estacionadas junto a su ranura y siempre se destruyen en el núcleo que las creó.
+- Contrato de archivo unificado: `FsBlockHost` abstrahe el bucle del backend y el pool de disco; el módulo `op` implementa de forma genérica open/read/write/sync/alloc/advise/stat, operaciones de directorio, lecturas/escrituras dispersas, locks de rango de bytes y operaciones de enlaces.
+- Semántica de escritura por append: la escritura dispersa de los handles de append usa `writev`; `O_APPEND` no se descarta en XNU a través de `pwritev`, ni el parámetro de desplazamiento sobreescribe contenido existente.
+- Diferencias de plataforma cohesionadas: las diferencias entre Linux y Darwin en `sync`, `alloc`, `advise`, `O_DIRECT`/`F_NOCACHE`, entre otras, se mantienen en las ramas `cfg` de `hio_posix`; este paquete solo se encarga de la planificación y del ciclo de vida de los handles.
+
+## Control por características
+
+| Nombre de característica | Activación transitiva | Nuevas capacidades |
+| ---------- | -------- | -------------------------------------------------------------- |
+| Característica predeterminada (vacía) | Ninguna | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost` |
+
+En destinos no Unix no se compila ningún módulo; el crate sigue compilando correctamente, lo que facilita la verificación por rebanadas en todo el workspace.
+
+## Estructura de archivos
+
+- `src/lib.rs`: organización de módulos y control por plataforma.
+- `src/pool.rs`: pool de disco de arranque perezoso, dos anillos SPSC, envío, cancelación, recuperación y hilo de trabajo.
+- `src/file.rs`: handle `BlockFile` con descriptor compartido a prueba de cancelación.
+- `src/op.rs`: `FsBlockHost`, implementación genérica de operaciones de `FsDriver`/`FsExtDriver`, y las macros `fs_driver_impl!` / `fs_ext_driver_impl!` para reenvío del backend.
+
+## Uso e interfaz
+
+```rust
+use hio_fsblock::FsPool;
+use hio_trait::{IoResult, RemoteWake};
+
+/// Handle de despertado mínimo: el pool de disco lo usa para despertar su bucle de eventos al completar una operación.
+#[derive(Clone)]
+struct Wake;
+
+impl RemoteWake for Wake {
+  fn wake(&self) -> IoResult<()> {
+    Ok(())
+  }
+}
+
+fn main() -> IoResult<()> {
+  // La construcción inicia el hilo de trabajo; las operaciones de archivo posteriores se envían uniformemente a los dos anillos SPSC.
+  let pool = FsPool::start(Wake, "hio-fsblock-demo")?;
+  assert_eq!(pool.in_flight_cnt(), 0);
+  assert!(!pool.has_dirty_reclaim());
+  Ok(())
+}
+```
+
+### Pool de disco
+
+`FsPool::start` inicia el único hilo de trabajo; `start_with_hook` permite fijar una clase de ejecución o un núcleo al iniciar el hilo. `submit` y `submit_batch` devuelven un `FsFuture`; descartar el future lo cancela. `in_flight_cnt`, `live_slot_cnt`, `skipped_cancel_cnt` y `worker_qos` exponen el estado de ejecución; `reclaim_idle` recupera ranuras inactivas.
+
+### Handles de archivo
+
+`BlockFile::from_owned_fd` envuelve el descriptor; `cloned_fd` permite que cada operación en curso mantenga una copia de `Rc<OwnedFd>`; `detach_fd` desancla el descriptor antes de cerrarlo; `belongs_to` determina si el handle pertenece al driver actual.
+
+### Operaciones del driver
+
+`FsBlockHost` abstrahe el bucle del backend y el pool de disco; las funciones genéricas de `hio_fsblock::op` —`file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir`, entre otras— envían la solicitud al pool y devuelven la implementación completa de `FsDriver`/`FsExtDriver`.

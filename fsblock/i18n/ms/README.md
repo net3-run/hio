@@ -1,0 +1,68 @@
+# hio_fsblock
+
+Enjin fail penyekat yang dikongsi oleh backend berasaskan kesiapan hio, memanfaatkan semula Linux `epoll` dan macOS `kqueue`: kolam disk benang kerja tunggal yang dimulakan secara malas, pegangan fail yang selamat terhadap pembatalan merentas benang, serta pelaksanaan generik `FsDriver` dan `FsExtDriver`.
+
+Gelung kesiapan tidak dapat memacu fail biasa secara langsung, jadi semua panggilan yang berpotensi penyekat diserahkan kepada benang kerja kolam disk. Apabila enjin dipusatkan di satu tempat, kedua-dua backend hanya mengekalkan gelung peristiwa dan jadual kesiapan, tidak lagi menyimpan satu salinan kod sistem fail masing-masing.
+
+## Ciri-ciri teras
+
+- Kolom disk dimulakan secara malas: `FsPool` mencipta benang kerja tunggal hanya pada operasi fail pertama; gelung rangkaian tulen tidak menggunakan benang disk dan memori cincin; `start_with_hook` boleh meminta kelas atau ikatan teras semasa benang kerja dimulakan.
+- Hook salir: `FsPool` melaksanakan kedua-dua `hio_posix::aux::AuxDrain` dan `hio_trait::AuxDrain`; gelung kesiapan boleh menyail item selesai sebelum tidur menggunakan mana-mana kontrak.
+- Slot cincin baris storan kuma tunggal: teras dan benang kerja menyerahkan tugas melalui dua cincin pengeluar tunggal/pengguna tunggal selaras 128 B; `FsOp`, `SubJob`, dan `DoneJob` semua disekat dalam satu baris storan kuma.
+- Pegangan selamat pembatalan: `BlockFile` berkongsi pengantara melalui `Rc<OwnedFd>`; apabila dijatuhkan kemudian, operasi yang sedang berjalan tetap mengukir pengantara, dan hanya pemilik terakhir yang benar-benar menutupnya.
+- Penyangkal kekal di teras yang memilikinya: penyangkal terpisah dibina semula dan dibebaskan oleh pengawal pembinaan semula [hio_slab](https://docs.rs/hio_slab) apabila selesai atau dibatalkan; muatan yang ditinggalkan berlabuh di sisi slot, dan sentiasa dihancurkan di teras yang menciptakannya.
+- Kontrak fail bersatu: `FsBlockHost` memeterikan gelung backend dan kolam disk; modul `op` melaksanakan open/read/write/sync/alloc/advise/stat, operasi direktori, I/O serakan-himpunan, kunci julat bait, dan operasi pautan melalui generik.
+- Semantik tulis tambah: tulis serakan pegangan tambah melalui `writev`; `O_APPEND` tidak akan dibuang oleh `pwritev` pada XNU, dan parameter offset tidak akan menimpa kandungan sedia ada.
+- Perbezaan platform dikumpulkan: perbezaan Linux dengan Darwin seperti `sync`, `alloc`, `advise`, `O_DIRECT`/`F_NOCACHE` disimpan dalam cabang `cfg` `hio_posix`; pakej ini hanya bertanggungjawab atas penjadualan dan kitaran hayat pegangan.
+
+## Kawalan ciri
+
+| Nama ciri | Aktif bersama | Keupayaan baharu |
+| ---------- | -------- | -------------------------------------------------------------- |
+| Ciri kosong lalai | Tiada | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost` |
+
+Sasaran bukan Unix tidak mengompilasi mana-mana modul; crate masih boleh dibina dengan normal, memudahkan pemeriksaan sebaran seluruh ruang kerja.
+
+## Susun atur fail
+
+- `src/lib.rs`: susunan modul dan kawalan platform.
+- `src/pool.rs`: kolam disk dimulakan secara malas, dua cincin SPSC, hantar, batal, kumpul semula dan benang kerja.
+- `src/file.rs`: pegangan `BlockFile` yang berkongsi pengantara merentas pembatalan.
+- `src/op.rs`: `FsBlockHost`, pelaksanaan operasi generik `FsDriver`/`FsExtDriver`, serta makro `fs_driver_impl!` / `fs_ext_driver_impl!` untuk penerusan backend.
+
+## Penggunaan dan antara muka
+
+```rust
+use hio_fsblock::FsPool;
+use hio_trait::{IoResult, RemoteWake};
+
+/// Pegangan bangun minimum: selepas kolam disk selesai operasi, ia digunakan untuk membangunkan gelung peristiwa yang berkaitan.
+#[derive(Clone)]
+struct Wake;
+
+impl RemoteWake for Wake {
+  fn wake(&self) -> IoResult<()> {
+    Ok(())
+  }
+}
+
+fn main() -> IoResult<()> {
+  // Konstruksi bermakna benang kerja dimulakan; operasi fail seterusnya dihantar secara seragam kepada dua cincin SPSC.
+  let pool = FsPool::start(Wake, "hio-fsblock-demo")?;
+  assert_eq!(pool.in_flight_cnt(), 0);
+  assert!(!pool.has_dirty_reclaim());
+  Ok(())
+}
+```
+
+### Kolom disk
+
+`FsPool::start` memulakan benang kerja tunggal; `start_with_hook` boleh melaksanakan kelas atau mengikat teras semasa benang kerja dimulakan; `submit` dan `submit_batch` mengembalikan `FsFuture`, menjatuhkan future bermakna pembatalan. `in_flight_cnt`, `live_slot_cnt`, `skipped_cancel_cnt` dan `worker_qos` mendedahkan keadaan pelarian; `reclaim_idle` mengumpul semula slot menganggur.
+
+### Pegangan fail
+
+`BlockFile::from_owned_fd` membungkus pengantara; `cloned_fd` setiap operasi yang sedang berjalan memegang satu `Rc<OwnedFd>`; `detach_fd` melepaskan pengantara sebelum penutupan; `belongs_to` menentukan sama ada pegangan tersebut tergolong dalam pendorong semasa.
+
+### Operasi pendorong
+
+`FsBlockHost` memeterikan gelung backend dan kolam disk; fungsi generik seperti `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` dalam `hio_fsblock::op` menghantar permintaan kepada kolam dan mengembalikan pelaksanaan penuh `FsDriver`/`FsExtDriver`.

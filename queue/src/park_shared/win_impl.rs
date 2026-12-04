@@ -1,0 +1,386 @@
+use core::{
+  ffi::c_void,
+  hint::spin_loop,
+  ptr,
+  sync::atomic::{AtomicU32, Ordering, fence},
+  time::Duration,
+};
+use std::{
+  io,
+  sync::{Mutex, OnceLock},
+  thread,
+  time::Instant,
+};
+
+use hio_trait::{ErrorKind, IoError, IoResult, WaitOutcome};
+use ihash::{HashMap, HashMapExt};
+
+use super::{ShmParkCtx, WAITER_CNT_MASK, WAITER_SLOT_CNT, unpack_waiter, waiter_word};
+
+const ERROR_TIMEOUT: u32 = 1460;
+const INFINITE_MS: u32 = u32::MAX;
+const WAIT_OBJECT_0: u32 = 0;
+const WAIT_TIMEOUT: u32 = 258;
+const SYNCHRONIZE: u32 = 0x0010_0000;
+const SEMAPHORE_MODIFY_STATE: u32 = 0x0002;
+/// Finite span honored per deadline; absurd durations saturate here instead
+/// of collapsing into an infinite wait.
+const MAX_WAIT: Duration = Duration::from_secs(u32::MAX as u64);
+/// Room for `Local\hio_park_`, 16 hex digits, `_bucket_slot`, and the NUL.
+const NAME_BUF_LEN: usize = 64;
+
+#[link(name = "kernel32")]
+unsafe extern "system" {
+  fn GetLastError() -> u32;
+  fn CreateSemaphoreW(attr: *const c_void, initial: i32, max: i32, name: *const u16)
+  -> *mut c_void;
+  fn OpenSemaphoreW(access: u32, inherit: i32, name: *const u16) -> *mut c_void;
+  fn ReleaseSemaphore(handle: *mut c_void, release: i32, prev: *mut i32) -> i32;
+  fn WaitForSingleObject(handle: *mut c_void, ms: u32) -> u32;
+}
+
+#[link(name = "synchronization")]
+unsafe extern "system" {
+  fn WaitOnAddress(
+    address: *const c_void,
+    compare_address: *const c_void,
+    address_size: usize,
+    dw_milliseconds: u32,
+  ) -> i32;
+  fn WakeByAddressSingle(address: *const c_void);
+  fn WakeByAddressAll(address: *const c_void);
+}
+
+/// Key of one rotating semaphore: `(region hash, bucket, slot)`.
+type SemKey = (u64, usize, u8);
+
+/// Per-process cache of `Local\hio_park_<hash>_<bucket>_<slot>` handles.
+static SEM_CACHE: OnceLock<Mutex<HashMap<SemKey, usize>>> = OnceLock::new();
+
+/// Writes an ASCII decimal `value` into `out`, returning the digit count.
+fn write_dec(out: &mut [u16], mut value: u32) -> usize {
+  let mut digit_buf = [0u8; 10];
+  let mut digit_cnt = 0;
+  loop {
+    digit_buf[digit_cnt] = b'0' + (value % 10) as u8;
+    digit_cnt += 1;
+    value /= 10;
+    if value == 0 {
+      break;
+    }
+  }
+  for (i, slot) in out.iter_mut().take(digit_cnt).enumerate() {
+    *slot = u16::from(digit_buf[digit_cnt - 1 - i]);
+  }
+  digit_cnt
+}
+
+/// Writes the NUL-terminated session-local semaphore name for one slot.
+fn build_name(hash: u64, bucket: usize, slot: u8, out: &mut [u16; NAME_BUF_LEN]) {
+  const PREFIX: &[u8] = b"Local\\hio_park_";
+  const HEX: &[u8; 16] = b"0123456789abcdef";
+  let mut n = 0;
+  for &b in PREFIX {
+    out[n] = u16::from(b);
+    n += 1;
+  }
+  for shift in (0..16).rev() {
+    out[n] = u16::from(HEX[((hash >> (shift * 4)) & 0xf) as usize]);
+    n += 1;
+  }
+  out[n] = u16::from(b'_');
+  n += 1;
+  n += write_dec(&mut out[n..], u32::try_from(bucket).unwrap_or(u32::MAX));
+  out[n] = u16::from(b'_');
+  n += 1;
+  n += write_dec(&mut out[n..], u32::from(slot));
+  out[n] = 0;
+}
+
+/// Opens or creates the named semaphore for `(hash, bucket, slot)` and caches it.
+fn sem_handle(hash: u64, bucket: usize, slot: u8) -> Option<usize> {
+  let cache = SEM_CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+  let mut guard = cache.lock().unwrap_or_else(|poison| poison.into_inner());
+  let key: SemKey = (hash, bucket, slot);
+  if let Some(&handle) = guard.get(&key) {
+    return Some(handle);
+  }
+  let mut name = [0u16; NAME_BUF_LEN];
+  build_name(hash, bucket, slot, &mut name);
+  // SAFETY: `name` is NUL-terminated and alive for the call; null attributes
+  // request the default security descriptor.
+  let mut handle = unsafe { CreateSemaphoreW(ptr::null(), 0, i32::MAX, name.as_ptr()) };
+  if handle.is_null() {
+    // SAFETY: same live NUL-terminated name; the semaphore already exists.
+    handle = unsafe { OpenSemaphoreW(SYNCHRONIZE | SEMAPHORE_MODIFY_STATE, 0, name.as_ptr()) };
+  }
+  if handle.is_null() {
+    return None;
+  }
+  let cached = handle as usize;
+  guard.insert(key, cached);
+  Some(cached)
+}
+
+/// Converts a caller timeout into a deadline, saturating huge spans.
+///
+/// A finite `Duration` that the platform `Instant` cannot hold is clamped to
+/// the largest representable span instead of degrading to `None`, which the
+/// wait loops would read as "wait forever".
+fn deadline_of(timeout: Option<Duration>) -> Option<Instant> {
+  timeout.map(|dur| {
+    let now = Instant::now();
+    let mut cap = dur.min(MAX_WAIT);
+    loop {
+      if let Some(deadline) = now.checked_add(cap) {
+        return deadline;
+      }
+      cap /= 2;
+    }
+  })
+}
+
+/// Milliseconds left until `deadline` (zero when past), or `None` when unbounded.
+fn remaining_ms(deadline: Option<Instant>) -> Option<u32> {
+  deadline.map(|dl| {
+    let now = Instant::now();
+    if now >= dl {
+      return 0;
+    }
+    u32::try_from(dl.duration_since(now).as_millis().max(1)).unwrap_or(INFINITE_MS - 1)
+  })
+}
+
+/// Process-local wait on the mapped address (`WaitOnAddress`).
+pub(crate) fn wait_local_u32(
+  atom: &AtomicU32,
+  expected: u32,
+  timeout: Option<Duration>,
+) -> IoResult<WaitOutcome> {
+  let addr = ptr::from_ref(atom).cast::<c_void>();
+  let deadline = deadline_of(timeout);
+  loop {
+    if atom.load(Ordering::Acquire) != expected {
+      return Ok(WaitOutcome::ValueMismatch);
+    }
+    if deadline.is_some_and(|dl| Instant::now() >= dl) {
+      return Ok(WaitOutcome::TimedOut);
+    }
+    let ms = remaining_ms(deadline).unwrap_or(INFINITE_MS);
+    let cmp = expected;
+    // SAFETY: `addr` and `cmp` reference 4-byte live storage for the call.
+    let ok = unsafe { WaitOnAddress(addr, ptr::from_ref(&cmp).cast::<c_void>(), 4, ms) };
+    if ok != 0 {
+      return Ok(WaitOutcome::Woken);
+    }
+    // SAFETY: reads the thread-local last error right after a failed wait.
+    if unsafe { GetLastError() } != ERROR_TIMEOUT {
+      // A failed wait cannot make progress; report it instead of spinning.
+      return Err(IoError::from(io::Error::last_os_error()));
+    }
+    if deadline.is_some_and(|dl| Instant::now() >= dl) {
+      return Ok(WaitOutcome::TimedOut);
+    }
+  }
+}
+
+/// Process-local wake of one or every waiter on the mapped address.
+pub(crate) fn wake_local(atom: &AtomicU32, all: bool) {
+  let addr = ptr::from_ref(atom).cast::<c_void>();
+  if all {
+    // SAFETY: `addr` stays valid for the call.
+    unsafe { WakeByAddressAll(addr) };
+  } else {
+    // SAFETY: `addr` stays valid for the call.
+    unsafe { WakeByAddressSingle(addr) };
+  }
+}
+
+/// Bucket of `atom` inside the bound shared region.
+fn bucket_of<const BUCKET: usize>(
+  ctx: &ShmParkCtx<'_, BUCKET>,
+  atom: &AtomicU32,
+) -> IoResult<usize> {
+  if !ctx.table.is_initialized() {
+    return Err(IoError::new(ErrorKind::InvalidInput));
+  }
+  let rel = ctx
+    .rel_offset(atom)
+    .ok_or_else(|| IoError::new(ErrorKind::InvalidInput))?;
+  Ok(ctx.table.bucket_of(rel))
+}
+
+/// Registers this waiter in the current epoch and returns that epoch.
+///
+/// The count and epoch live in one word, so the CAS either observes the
+/// registration in epoch `E` or retries after a waker advanced to `E + 1`.
+fn register_waiter(cnt_atom: &AtomicU32) -> u32 {
+  let mut spin_cnt = 0u32;
+  loop {
+    let cur = cnt_atom.load(Ordering::SeqCst);
+    let (epoch, cnt) = unpack_waiter(cur);
+    if cnt == WAITER_CNT_MASK {
+      // A full bucket cannot take another waiter; yield until the waker drains it.
+      if spin_cnt < 64 {
+        spin_cnt += 1;
+        spin_loop();
+      } else {
+        thread::yield_now();
+      }
+      continue;
+    }
+    let next = waiter_word(epoch, cnt + 1);
+    if cnt_atom
+      .compare_exchange_weak(cur, next, Ordering::SeqCst, Ordering::SeqCst)
+      .is_ok()
+    {
+      return epoch;
+    }
+  }
+}
+
+/// Drops this waiter's registration while its epoch is still current.
+///
+/// Returns `true` when this call decremented the count. A waker that already
+/// advanced the epoch cleared the whole batch, so it must not be decremented
+/// again and this returns `false`.
+fn release_waiter(cnt_atom: &AtomicU32, my_epoch: u32) -> bool {
+  let mut cur = cnt_atom.load(Ordering::SeqCst);
+  loop {
+    let (epoch, cnt) = unpack_waiter(cur);
+    if epoch != my_epoch || cnt == 0 {
+      return false;
+    }
+    let next = waiter_word(epoch, cnt - 1);
+    match cnt_atom.compare_exchange_weak(cur, next, Ordering::SeqCst, Ordering::SeqCst) {
+      Ok(_) => return true,
+      Err(observed) => cur = observed,
+    }
+  }
+}
+
+/// Leaves a wait without consuming a permit: de-registers in the current
+/// epoch, or reclaims the permit a waker released for a superseded one.
+fn leave_wait(cnt_atom: &AtomicU32, my_epoch: u32, handle: usize) {
+  let current = unpack_waiter(cnt_atom.load(Ordering::SeqCst)).0 == my_epoch;
+  if current && release_waiter(cnt_atom, my_epoch) {
+    return;
+  }
+  // Either the epoch had already advanced, or it advanced between the check
+  // and the CAS. Both mean the waker counted this registration and owes it a
+  // permit on `handle`, so take back at most that one.
+  // SAFETY: `handle` is a live cached semaphore handle.
+  unsafe { WaitForSingleObject(handle as *mut c_void, 0) };
+}
+
+/// Cross-process shared wait through the region counter plus named semaphore.
+///
+/// Each `(hash, bucket)` rotates [`ShmParkTable::SLOT_CNT`] semaphores keyed
+/// by `epoch & 15`. A waker first advances the epoch and clears the batch
+/// count, then releases one permit per old-batch waiter on the old slot. Once
+/// a waiter wakes from a superseded slot it always re-registers on the newest
+/// slot, so it can never consume a second permit owed to a same-batch peer.
+pub(crate) fn wait_shared_u32<const BUCKET: usize>(
+  ctx: &ShmParkCtx<'_, BUCKET>,
+  atom: &AtomicU32,
+  expected: u32,
+  timeout: Option<Duration>,
+) -> IoResult<WaitOutcome> {
+  let bucket = bucket_of(ctx, atom)?;
+  let hash = ctx.table.region_hash;
+  let cnt_atom = &ctx.table.wait_cnt_li[bucket];
+  let deadline = deadline_of(timeout);
+  loop {
+    let my_epoch = register_waiter(cnt_atom);
+    let slot = (my_epoch & (WAITER_SLOT_CNT - 1)) as u8;
+    let Some(handle) = sem_handle(hash, bucket, slot) else {
+      let _ = release_waiter(cnt_atom, my_epoch);
+      return Err(IoError::new(ErrorKind::Unsupported));
+    };
+    // Recheck after registration: a waker that published before the count
+    // increment sees a positive count and releases a permit, so no wake is lost.
+    if atom.load(Ordering::SeqCst) != expected {
+      leave_wait(cnt_atom, my_epoch, handle);
+      return Ok(WaitOutcome::ValueMismatch);
+    }
+    if deadline.is_some_and(|dl| Instant::now() >= dl) {
+      leave_wait(cnt_atom, my_epoch, handle);
+      return Ok(WaitOutcome::TimedOut);
+    }
+    let ms = remaining_ms(deadline).unwrap_or(INFINITE_MS);
+    // Wait once on this epoch's slot: re-entering the same semaphore after a
+    // spurious wake could steal a permit from a still-parking same-batch peer.
+    // SAFETY: `handle` is a live cached semaphore handle.
+    let rc = unsafe { WaitForSingleObject(handle as *mut c_void, ms) };
+    match rc {
+      WAIT_OBJECT_0 => {
+        // Still in `my_epoch` means a surplus permit from an earlier round.
+        // If the epoch moved on, the waker already cleared this batch.
+        let _ = release_waiter(cnt_atom, my_epoch);
+        if atom.load(Ordering::Acquire) != expected {
+          return Ok(WaitOutcome::Woken);
+        }
+        // Bucket collision: another address consumed the wake. Re-register on
+        // the newest epoch slot instead of draining the old semaphore.
+      }
+      WAIT_TIMEOUT => {
+        let expired = deadline.is_some_and(|dl| Instant::now() >= dl);
+        leave_wait(cnt_atom, my_epoch, handle);
+        if expired {
+          return Ok(WaitOutcome::TimedOut);
+        }
+      }
+      _ => {
+        // A failed wait cannot make progress; report it instead of spinning.
+        leave_wait(cnt_atom, my_epoch, handle);
+        return Err(IoError::from(io::Error::last_os_error()));
+      }
+    }
+  }
+}
+
+/// Cross-process shared wake of the waiters registered on `atom`'s bucket.
+///
+/// `wake_one` and `wake_all` advance the bucket epoch and release one permit
+/// per registered waiter rather than a single permit, because two unrelated
+/// addresses can hash into the same bucket: a lone permit could wake the
+/// wrong waiter and strand the target. Waiters that only received a peer's
+/// permit recheck their own value and re-park on the new epoch slot.
+pub(crate) fn wake_shared<const BUCKET: usize>(
+  ctx: &ShmParkCtx<'_, BUCKET>,
+  atom: &AtomicU32,
+  _all: bool,
+) -> IoResult<()> {
+  let bucket = bucket_of(ctx, atom)?;
+  let hash = ctx.table.region_hash;
+  let cnt_atom = &ctx.table.wait_cnt_li[bucket];
+  // Order the caller's value store before the waiter-count transition.
+  fence(Ordering::SeqCst);
+  loop {
+    let cur = cnt_atom.load(Ordering::SeqCst);
+    let (epoch, cnt) = unpack_waiter(cur);
+    if cnt == 0 {
+      return Ok(());
+    }
+    // Resolve the old slot before the CAS so a failed create cannot lose the wake.
+    let Some(handle) = sem_handle(hash, bucket, (epoch & (WAITER_SLOT_CNT - 1)) as u8) else {
+      return Err(IoError::new(ErrorKind::Unsupported));
+    };
+    // Clear the batch and advance the epoch in one step, then release the
+    // permits on the superseded slot.
+    let next = waiter_word(epoch.wrapping_add(1), 0);
+    if cnt_atom
+      .compare_exchange_weak(cur, next, Ordering::SeqCst, Ordering::SeqCst)
+      .is_err()
+    {
+      continue;
+    }
+    let release = i32::try_from(cnt).unwrap_or(i32::MAX);
+    // SAFETY: `handle` is a live cached semaphore handle with modify access.
+    let rc = unsafe { ReleaseSemaphore(handle as *mut c_void, release, ptr::null_mut()) };
+    if rc == 0 {
+      return Err(IoError::from(io::Error::last_os_error()));
+    }
+    return Ok(());
+  }
+}

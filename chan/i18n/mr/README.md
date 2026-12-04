@@ -1,0 +1,282 @@
+# hio_chan
+
+hio ची चॅनल लायब्ररी: एकच lock-free रांग कर्नाल block endpoints आणि async endpoints दोन्ही प्रदान करते.
+
+चॅनल तयार केल्यावर static प्रकार ठरवला जातो; endpoints zero-copyने दिशा बदलू शकतात. suspend व wake साठीच्या wait node चे future ला किंवा caller stack frame वर स्थिरपणे ठेवले जाते, सामान्य send/receive मध्ये heap memory allocation होत नाही.
+
+## कार्यक्षमता मूल्यमापन
+
+${ ./bench.md }
+
+## मुख्य वैशिष्ट्ये
+
+- Stack-fixed wait node: `SingleWait` चॅनल कर्नालमध्ये inline केलेले असते, `WaitNode` थेट `RecvFut`, `SendFut` च्या field म्हणून असते, async suspend व blocking suspend एकाच state machine वापरतात, wait path मध्ये boxing होत नाही.
+- Static प्रकार: `spsc`, `mpsc`, `mpmc` compile-time वर रांग implementation, production व consumption कार्डीनालिटी व wait registry निवडतात; `Single` व `Multi` handles clone होऊ शकतात का व cross-thread share करतात का ते ठरवतात.
+- Blocking व async endpoints परस्वरूपी: चार construction combinations blocking send/receive, async send/receive व hybrid send/receive कव करतात; `into_async`, `into_blocking` कर्नालचा ownership थेट हस्तांतरित करतात, data copy करत नाहीत.
+- एकदाच atomic read-modify-write असलेली one-shot चॅनल: `oneshot` sender व receiver चे स्वतःचे exit flags वापरून कर्नालचा ownership ठरवतो, पूर्ण झालेल्या round ला receiver वर atomic operation नाही; `OneshotPool` कर्नाल reuse करून repeated allocation टाळतो.
+- Close broadcast: `NullQueue` message carry करत नाही, फक्त सर्व senders close झाले याची broadcast करते; `CloseHandle` clone होऊ शकते, शेवटची handle free होऊन किंवा explicit `close` झाल्यावर receiver wake होतो.
+- Compact wait group: `WaitGroup` wait bit, guard count व owner count एका 64-बिट atomic word मध्ये pack करते, `guard` व guard destructor प्रत्येकी एक atomic update करतात; `InlineWaitGroup` थेट embed करता येते.
+- निवड-मार्गाची प्रिमिटिव्ह्ज: `Select` बिटमॅपद्वारे जास्तीत जास्त 64 चॅनल्सच्या आगमन घटना नोंदवते; मर्यादा ओलांडल्यानंतर गरजेनुसार ओव्हरफ्लो शब्द जोडले जातात. ते ब्लॉकिंग आणि असिंक्रोनस प्रतीक्षा दोन्हींना आधार देते. सक्रिय स्लॉट्स एकाच प्रकाराचे असताना संपूर्ण फेरीचे स्कॅन एकाच मोनोमॉर्फिक फंक्शनमध्ये पूर्ण होते. `TypedSelect` सिग्नेचरमध्ये रिसीव्हरचा प्रकार निश्चित करते, रनटाइमवर `Select` प्रमाणेच राऊंड-रॉबिन निवड-मार्ग वापरते आणि फक्त टाइप पॅरामीटरद्वारे कंपाइल-टाइमला वेगळ्या प्रकारचे रिसीव्हर नाकारते; `Multiplex` प्रत्येक चॅनलच्या वजनानुसार समरूप चॅनल्स ड्रेन करते.
+- Same-thread चॅनल: `*_local_async` `!Send` endpoints परत देते, compiler दोन्ही ends एकाच thread वर राहिल्याची हमी देते, कर्नाल त्यामुळे सर्व cross-core wake fences बंद करते.
+- Platform व capacity नुसार wake protocol निवडा: async endpoint construct करताना `barrier::light_barrier_free()` व capacity नुसार protocol ठरवले जाते, Linux वर accelerated `membarrier` register केलेल्यावर, Windows वर high-capacity व unbounded endpoints «hot path मध्ये zero hardware fence + park side एका process-level flush» असलेला asymmetric protocol वापरतात, low capacity (`cap <= 8`) व इतर platforms symmetric SC राखतात, `shared::async_sc_bounded` पाहा.
+- पर्यायी runtime integration: `rt` enable केल्यावर, same-core wake 0-atomic LIFO enqueue करते, timeout 4KB timer wheel reuse करते, व 1Hz hook ने segmented queue च्या free blocks reclaim करतो.
+
+## Feature gating
+
+| Feature    | स्थिती | कार्य                                                                                                              |
+| -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
+| Default build | Empty features | चॅनल, blocking व async endpoints, select, wait groups, one-shot चॅनल व close broadcast                                                          |
+| `rt`     | Non-default | [hio_exec](https://docs.rs/hio_exec) include करते; async endpoints च्या `send_timeout`, `recv_timeout`, तसेच `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` व UI wake gate जोडते |
+| `spin-stats` | ग्राह्य नसलेली | `hio_queue/spin-stats` पुढे पाठवते; रूटर्स थ्रेडनुसार स्लॉट प्रोब संख्या नोंदवतात; मुबंलक बंद असताना गणना खर्च शून्य असतो |
+
+`rt` मोड्यूल स्वतः `pub(crate)` असून बाहेर उघडले जात नाही; सक्षम केल्यान फक्त crate मुळावरून `TrimSpare` निर्यात होते, UI जागारावाटा `ui_wake` मोड्यूल आणि `ChanUiGate` मध्ये निर्यात होते.
+
+Async endpoints `rt` वर अवलंबून नाहीत: `send`, `recv` zero-boxing futures तयार करतात, `send_with_timer`, `recv_with_timer` कोणतीही timer future स्वीकारतात.
+
+## फाईल लेआउट
+
+- `src/lib.rs`: module declarations, endpoint व error type re-exports, तसेच `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` unified traits.
+- `src/error.rs`: चॅनल operations व timeout error types.
+- `src/block_tx.rs`: blocking sender `Tx`, `MTx` व `WeakTx`.
+- `src/block_rx.rs`: blocking receiver `Rx`, `MRx`, `WeakRx` व iterator views.
+- `src/async_tx.rs`: async sender `AsyncTx`, `MAsyncTx` व zero-boxing send future `SendFut`.
+- `src/async_rx.rs`: async receiver `AsyncRx`, `MAsyncRx` व zero-boxing receive future `RecvFut`.
+- `src/local.rs`: same-thread endpoints `LocalTx`, `LocalRx` व `!Send` futures `LocalSendFut`, `LocalRecvFut`.
+- `src/spsc.rs`: single-producer single-consumer constructor, तसेच `Ring`, `One`, `Seg` kind aliases.
+- `src/mpsc.rs`: multi-producer single-consumer constructor, तसेच `Ring`, `One`, `Seg`, `Null` kind aliases.
+- `src/mpmc.rs`: multi-producer multi-consumer constructor, तसेच `Ring`, `One`, `Seg`, `Null` kind aliases.
+- `src/flavor.rs`: `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi` static प्रकार definitions.
+- `src/shared.rs`: `ChanShared` कर्नाल, 128-बाइट cache line ने queue व cold refcount वेगळे ठेवते.
+- `src/wait/`: प्रतीक्षा नोंदवृत्त `WaitReg`, ब्लाकिंग नोड `BlockNode`, भविष्यात निश्चित करता येणारे सिंकरोनस नोड `WaitNode` आणि इनलाइन `SingleWait`.
+- `src/wait_multi.rs`: multi-waiter registry `MultiWait`.
+- `src/select/`: `Select`, `SelectMode`, `SelectToken` आणि `SelectRx`, सिंकरोनस प्रवेश आणि स्लॉट अंमलबजावणीसह.
+- `src/typed.rs`: `Select` चे एकाच प्रकाराचे रूपांतर `TypedSelect` व `TypedToken`, टायप पॅरामीटरद्वारे कंपाइल टाइमवर स्वीकारक निश्चित करते.
+- `src/sel_state.rs`: `Select` व `Multiplex` दोन्ही वापरणारी lock-free arrival bitmap व wait state.
+- `src/mux.rs`: weighted batch drain `Multiplex`, `Mux` व `DEFAULT_WEIGHT`.
+- `src/oneshot.rs`: one-shot चॅनल `OneshotTx`, `OneshotRx` व कर्नाल पूल `OneshotPool`.
+- `src/null.rs`: zero-buffer close broadcast queue `NullQueue` व `CloseHandle`.
+- `src/wg.rs`: `WaitGroup`, `InlineWaitGroup` व `WaitGuard`.
+- `src/stream.rs`: timer race helpers व reusable `AsyncStream`, `AsyncSink` poll state.
+- `src/rt.rs`: `rt` विशेषताखालील खाजगी मोड्यूल, जो `TrimSpare` आणि सुचल ब्लॉक वसुली हुक प्रदान करतो; फक्त crate मुळावरून `TrimSpare` निर्यात होते.
+- `src/ui_wake.rs`: `rt` feature खालील single-edge UI wake gate `ChanUiGate`, [hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs) चे `SleepGate` reuse करते.
+- `examples/basic.rs`: blocking select व blocking-to-async चा पूर्ण demo.
+- `examples/typed_select.rs`: सम प्रकाराच्या चॅनल्स साठी `TypedSelect` blocking select demo.
+- `examples/mem_audit.rs`: idle चॅनल resident memory मोजते, construct, single send व drain नंतर अशा तीन भागांत allocation events report करते.
+
+## वापर व interface
+
+खालील संपूर्ण उदाहरण `examples/basic.rs` शी संबंधित आहे:
+
+```rust
+//! blocking व async mixed hio_chan, Select routing व rt timeout चा demo.
+
+#[cfg(feature = "rt")]
+use core::time::Duration;
+use std::thread;
+
+#[cfg(feature = "rt")]
+use hio_chan::RecvTimeoutErr;
+use hio_chan::{Select, SelectMode, mpsc, spsc};
+#[cfg(feature = "rt")]
+use hio_exec::Executor;
+#[cfg(feature = "rt")]
+use hio_trait::DriverCfg;
+
+fn main() {
+  // 1. Blocking MPSC व cross-OS-thread multi-channel Select.
+  let (tx_a, rx_a) = mpsc::bounded_block::<&'static str>(4);
+  let (tx_b, rx_b) = spsc::bounded_block::<&'static str>(4);
+
+  let prod_a = thread::spawn(move || tx_a.send("alpha").expect("send alpha"));
+  let prod_b = thread::spawn(move || tx_b.send("beta").expect("send beta"));
+
+  let mut sel = Select::new(SelectMode::Rr);
+  let ia = sel.add(&rx_a);
+  let ib = sel.add(&rx_b);
+  let mut msg_li = Vec::new();
+  while msg_li.len() < 2 {
+    let tok = sel.select().expect("select ready");
+    if tok.slot_idx() == ia {
+      msg_li.push(tok.recv(&rx_a));
+    } else if tok.slot_idx() == ib {
+      msg_li.push(tok.recv(&rx_b));
+    }
+  }
+  prod_a.join().expect("join a");
+  prod_b.join().expect("join b");
+  println!("blocking select received: {msg_li:?}");
+
+  // 2. Blocking producer -> async hio_exec receiver, 4KB timer wheel timeout ने.
+  #[cfg(feature = "rt")]
+  {
+    use hio_mock::MockPlatform;
+    use hio_trait::Platform;
+
+    let (btx, arx) = mpsc::bounded_block_async::<u64>(4);
+    let h = thread::spawn(move || btx.send(42).expect("hybrid send"));
+
+    let (drv, _w) = MockPlatform::new_driver(&DriverCfg::new()).expect("mock driver");
+    let exec = Executor::new(drv);
+    let got = exec.block_on(async move {
+      let val = arx
+        .recv_timeout(Duration::from_millis(50))
+        .await
+        .expect("async recv");
+      assert!(matches!(
+        arx.recv_timeout(Duration::from_millis(1)).await,
+        Err(RecvTimeoutErr::Timeout) | Err(RecvTimeoutErr::Closed)
+      ));
+      val
+    });
+    h.join().expect("join hybrid producer");
+    println!("hybrid async value: {got}");
+  }
+}
+```
+
+Demo दोन lines print करते: `blocking select received: ["alpha", "beta"]` (क्रम दोन producer threads च्या sequence वर अवलंबून) व `hybrid async value: 42`. दुसऱ्या भागाला `rt` feature enable करावे लागते.
+
+### Constructors
+
+`hio_chan::spsc`, `mpsc`, `mpmc` प्रत्येक खालील functions export करतात:
+
+- `bounded_block(cap)`: bounded ring, blocking sender व blocking receiver.
+- `bounded_async(cap)`: bounded ring, async sender व async receiver.
+- `bounded_block_async(cap)`: bounded ring, blocking sender व async receiver.
+- `bounded_async_block(cap)`: bounded ring, async sender व blocking receiver.
+- `one_block()`, `one_async()`: capacity 1 hand-off queue.
+- `unbounded_block()`, `unbounded_async()`: unbounded segmented queue.
+- `unbounded_block_fifo()`, `unbounded_async_fifo()`: unbounded segmented queue ची global FIFO variant (`SegFifo`), ticket number वापरून सर्व producers मध्ये व handle cross-thread move नंतरही receive order guarantee करते, खर्च म्हणजे multiple producers एका ticket line share करतात. `mpmc` व `mpsc` दोन्ही हे provide करतात.
+- `bounded_local_async(cap)`, `one_local_async()`, `unbounded_local_async()`: `spsc` व `mpsc` ची same-thread चॅनल, `LocalTx` व `LocalRx` परत देते.
+- `mpsc` व `mpmc` मध्ये `null_block()`, `null_async()`: close broadcast चॅनल, `CloseHandle` व receiver परत देते.
+- `build(flavor)`, `build_sc(flavor, rx_sc, tx_sc)` आणि `new::<F, S, R>()`: कस्टम `Flavor` वरून एंडपॉइंट तयार करणे; `build_sc` दोन्ही टोकाला जागारा प्रोटोकॉल बलादेशाकरीत करतो.
+
+कंडक्टर एंडपॉइंट जोडींचे पर्यायी नाव परत करतो: `BlockPair<F>`, `AsyncPair<F>`, `BlockAsyncPair<F>` आणि `AsyncBlockPair<F>`; `spsc` आणि `mpsc` मध्ये समथ्रेडचा वेगळा `LocalPair<F>` आहे.
+
+`mpsc::unbounded_block()`, `mpsc::unbounded_async()` व `mpsc::unbounded_local_async()` मधील `Seg` हे producer thread-wise lane केलेले unbounded queue आहे: एकाच producer thread मधील sends strict FIFO असतात, विभिन्न producers मध्ये order guarantee नाही. Lanes threads वर आधारित आहेत sender handles वर नाही, त्यामुळे एका `MTx`, `MAsyncTx` handle ला दुसऱ्या thread वर move केल्यावर, त्या handle ने पूर्वी पाठवलेले messages नव्या thread ने पाठवलेल्या messages पेक्षा उशिरा receive होऊ शकतात. Cross-thread move नंतरही single-handle order राखायचा असेल तर त्या handle ला एका thread वर fixed करून send करा, किंवा स्वतः sync करून send करा.
+
+Global order हवा असेल तर `mpsc::unbounded_block_fifo()` किंवा `mpsc::unbounded_async_fifo()` (`SegFifo`) वापरा: हे single ticket chain राखते, receiver सर्व producers चे messages send order मध्ये पाहते, handle cross-thread move होऊनही order बिघडत नाही; खर्च म्हणजे multiple producers प्रत्येक message send करताना एकाच ticket cache line वर contend करतात, throughput producers ची संख्या वाढल्यास कमी होतो. Priority throughput व single-thread order मर्यादित असल्यास default `Seg` वापरा.
+
+`mpmc::unbounded_block()`, `mpmc::unbounded_async()` मधील `Seg`ही producer thread-wise lanes वर आधारित आहे: 16 स्वतंत्र `MpmcSeg` lanes प्रत्येक multiple producers व multiple consumers handle करतात, consumers lanes मध्ये rotation scan करतात. एकाच producer thread मध्ये FIFO, विभिन्न producers मध्ये order नाही; handle cross-thread move चे परिणाम `mpsc` सारखेच. Single-handle cross-thread order किंवा global ticket order हवा असेल तर `mpmc::unbounded_block_fifo()`, `mpmc::unbounded_async_fifo()` (`SegFifo`) वापरा, हे single `tail`/`head` chain वर परत जाते, खर्च म्हणजे सर्व threads एकाच ticket-number line वर contend करतात.
+
+दोन्ही default `Seg` मधील 16 lanes按需 install होतात, प्रत्येकी फक्त 1 / 2 spare blocks cache करतात, रिकाम्या चॅनल resident memory सुमारे 1.2 KB (MPSC) व 0.9 KB (MPMC), single-lane `SegFifo` सुमारे 2.0 KB व 1.4 KB (`u64` payload). वापरलेले नसलेल्या lanes मध्ये message blocks allocate होत नाहीत, प्रत्येक producer lane ची पहिली send असतानाच shell install व पहिला block allocate होतो (`u64` मध्ये shell 512 bytes, block 2072 / 1024 bytes); consumer `used` bitmap ने scan करते, एक producer high-number lane वर असल्यासही फक्त एक probe होते. चॅनल्स जास्त, send threads कमी असल्यास `Ring` किंवा `SegFifo` prioritize करा.
+
+### Blocking endpoints
+
+`Tx`, `MTx` हे `try_send`, `send`, `send_timeout`, `send_batch` आणि `send_batch_vec` प्रदान करतात; `Rx`, `MRx` हे `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter` प्रदान करतात.
+
+दोन्ही ends मध्ये `len`, `cap`, `is_empty`, `is_full`, `is_closed`, `tx_cnt`, `rx_cnt` query states उपलब्ध, `into_async` ने async endpoint मध्ये convert होते. `MTx`, `MRx` चे `downgrade` केल्यावर `WeakTx`, `WeakRx` मिळते, weak handles चॅनल lifetime वाढवत नाहीत.
+
+### Async endpoints
+
+`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` हे `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch` तसेच `send_with_timer`, `recv_with_timer` प्रदान करतात. `rt` सक्षम केल्यानंतर `send_timeout`, `recv_timeout`, `bind_ui_wake` आणि `register_reclaim` देखील उपलब्ध होतात. `MAsyncTx`, `MAsyncRx` च्या `downgrade` मधून `WeakAsyncTx`, `WeakAsyncRx` मिळतात; कमजोर हँडल चॅनेलचा आयुर्मान वाढवत नाही.
+
+`AsyncStream`, `AsyncSink` cross-poll future state साठवतात, select loop ने repeatedly poll करून send/receive करण्यासाठी.
+
+### Same-thread चॅनल
+
+दोन्ही ends एकाच thread वर वापरले असताना, wake protocol च्या fences फक्त overhead. `spsc::bounded_local_async`, `mpsc::bounded_local_async` इत्यादी constructors `LocalTx`, `LocalRx` परत देतात, त्यांचे `PhantomData<Rc<()>>` endpoints व `send`, `recv` ने तयार झालेल्या futures दोन्ही `!Send` असल्याची हमी देते, compiler cross-thread move reject करते, कर्नाल त्यामुळे `sc_fence`, `light_barrier` व park-edge fences skip करते.
+
+```rust
+use hio_chan::spsc;
+
+let (tx, rx) = spsc::bounded_local_async::<u32>(4);
+
+// एकाच thread मध्ये direct non-blocking send/receive शक्य, alternating करताना कधीही suspend होत नाही.
+tx.try_send(1).expect("space available");
+assert_eq!(rx.try_recv().expect("enqueued"), 1);
+
+// ring full असताना send future wake नोंदवतो, same-thread peer dequeue होण्याची वाट पहातो.
+let send_fut = tx.send(2);
+drop(send_fut);
+```
+
+`LocalTx` मध्ये `try_send`, `send`, `try_send_batch` व state queries उपलब्ध, `LocalRx` मध्ये `try_recv`, `recv`, `try_recv_batch` व state queries उपलब्ध. `mpsc` चे `LocalTx` एकाच thread मध्ये `clone` होऊ शकते, `spsc` चे नक्कल करता येत नाही.
+
+Same-thread endpoints मध्ये blocking send/receive, `into_blocking`, weak handles, `Select` registration व `register_reclaim` नाहीत: या interfaces कर्नाल दुसऱ्या thread ला देऊ शकतात किंवा cross-thread boundary introduce करतात, ज्या fence-free premise शी विरोधाभास निर्माण करते.
+
+### Wake protocol
+
+Cross-thread endpoints साठी Dekker edge close करण्याच्या दोन मार्ग आहेत, construct करताना platform व capacity नुसार निवड (`shared::async_sc` / `shared::async_sc_bounded`, blocking endpoints नेहमी asymmetric protocol वापरतात):
+
+- Asymmetric: hot path वर producer फक्त `light_barrier` करतो, Linux वर `MEMBARRIER_CMD_PRIVATE_EXPEDITED` (किंवा Windows) register असल्यास ते `compiler_fence` असते, म्हणजे प्रत्येक message ला zero hardware fence; park side एका process-level `heavy_barrier` (`SYS_membarrier` / `FlushProcessWriteBuffers`) पेलतो.
+- Symmetric SC: दोन्ही ends publish व probe मध्ये प्रत्येकी एकदा `fence(SeqCst)` चालवतात, प्रत्येक message साठी सुमारे 7.5 ns, पण park ला process-level flush हवा नसतो.
+
+असममित योजनेत प्रत्येक संदेशावरून दोन फेन्स बचत होतात, आणि किंमत फक्त खरोखर पार्क झाल्यावरच लागते. पार्क दर कमी असताना ती अधिक वेगाने काम करते (थ्रूपुट परिदृष्यात −25% −44%), पण पार्किंग सघन असताना 1.5–1.6 पटीने हरते (कॅपासिटी 1 ची पिंग-पोंग रचना). त्यामुळे मर्यादित टोकामधील डिफॉल्ट मूल्य असे आहे: `cap <= ASYNC_SC_MAX_BOUND` (256) असल्यास SC वापरले जाते, `cap > 256` आणि अनमर्यादित टोकांसाठी प्लॅटफॉर्म डिफॉल्ट असममित प्रोटोकॉल वापरले जाते; `Multiplex` प्रत्येक फ्लोने आपल्या स्वतःच्या कॅपासिटीनुसार बाजू निवडतो. `chan/rt_*_park` परिदृष्यांमध्ये `_asym` तुलना ओळ असते, `chan/rt_*_b100` परिदृष्यांमध्ये `_sc` तुलना ओळ असते, आणि `./tool/benchGuard.js` त्यांच्या मध्यमान गुणोत्तराद्वारे या नियमाच्या दोन्ही टोकांचे रक्षण करतो.
+
+### Select / Routing
+
+`Select::new(mode)` selector तयार करते, `add` slot index परत देते, `remove` registration revoke करते, `active_cnt` registered चॅनल्स मोजतो.
+
+Blocking wait साठी `try_select`, `select`, `select_timeout`; async wait साठी `select_async`, `select_with_timer`, `select_timeout_async` `rt` खाली timer wheel reuse करते. `SelectMode` चे `Rr`, `Rand`, `Bias` multiple channels simultaneously ready असताना scan order ठरवतात.
+
+`SelectToken::slot_idx` slot index वाचतो, `recv` संबंधित receiver मधून message काढतो; token consume न होता drop झाल्यास reserved slot release होते.
+
+एकापेक्षा जास्त स्वीकारकांचे प्रकार समान असल्यास `TypedSelect` वापरता येते: हे ह्याच्या सिग्नेचरमध्ये स्वीकारकचा प्रकार निश्चित करते, रनटाइमवर `SelectMode::Rr` च्या `Select` वापरते, स्लॉट, बिटमॅप, एकाच प्रकाराचा स्कॅन व वेकअप प्रोटोकॉल एकदम समान; टायप पॅरामीटर फक्त कंपाइल टाइमवर विषम प्रकारांचे स्वीकारक नाकारण्याची जबाबदारी बजावतो. इन्टरफेस `Select` सारखेच आहे: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, `rt` खाली `select_timeout_async` आहे. `TypedToken::slot_idx` स्लॉट देते, `recv(&R)` संदेश काढते.
+
+खालील demo `examples/typed_select.rs` शी संबंधित आहे:
+
+```rust
+use hio_chan::{TypedSelect, mpsc};
+
+let (tx0, rx0) = mpsc::bounded_block_async::<u32>(4);
+let (tx1, rx1) = mpsc::bounded_block_async::<u32>(4);
+// Same-type receivers एकत्र, lifetime selector पेक्षा जास्त आहे
+let rx_li = [rx0, rx1];
+
+let mut sel = TypedSelect::new();
+for rx in &rx_li {
+  sel.add(rx);
+}
+
+tx0.send(1).expect("first ring कडे पाठवले");
+tx1.send(2).expect("second ring कडे पाठवले");
+
+let mut sum = 0;
+for _ in 0..2 {
+  let tok = sel.select().expect("प्रत्येक ring मध्ये एक message");
+  let idx = tok.slot_idx();
+  sum += tok.recv(&rx_li[idx]);
+}
+assert_eq!(sum, 3);
+```
+
+`Multiplex::new()` homogeneous multi-stream multiplexer तयार करते, `bounded_tx`, `bounded_tx_with_weight` sender attach करून `MTx` परत देते. Blocking drain साठी `try_recv`, `recv`, `recv_timeout`; async drain साठी `recv_async`, `recv_with_timer`, `recv_timeout_async` `rt` खाली timer wheel reuse करते. प्रत्येक चॅनल प्रति round जास्तीत जास्त weight भरलेल्या messages drain होतात, `DEFAULT_WEIGHT` 128 आहे.
+
+### One-shot चॅनल
+
+`oneshot::channel()` `(OneshotTx, OneshotRx)` परत देते. Sender चे `send(self, val)` फक्त एकदा call करता येते; receiver `try_recv`, `recv`, `recv_timeout` वापरून read करते.
+
+`OneshotPool::new(cap)` जास्तीत जास्त `cap` kernels cache ठेवते, `channel()` cache मधून घेते व पूर्ण झाल्यावर परत करते, त्यानंतरचे requests cached kernels prefer करते.
+
+### Close broadcast
+
+`mpsc::null_block()`, `mpsc::null_async()`, `mpmc::null_block()`, `mpmc::null_async()` `CloseHandle` व receiver परत देतात.
+
+`CloseHandle` clone होऊ शकते, `tx_cnt` उरलेले handles मोजतो, `is_rx_dropped` सर्व receivers dropped झाल्याची तपासणी करते, `close` current handle explicitly consume करते. शेवटचे handle free झाल्यावर, receiver चे `recv` close error ने परत करते.
+
+### Wait groups
+
+`WaitGroup::new`, `with_data`, `with_threshold` wait group तयार करते; `guard` `WaitGuard` derive करते, guard drop झाल्यावर count एकाने कमी होते; `set_threshold` dynamic wake threshold adjust करते; `cnt`, `is_ready`, `data`, `wait`, `wait_timeout` query व wait.
+
+`InlineWaitGroup` const generic ने threshold देते, `add`, `done`, `done_many`, `cnt`, `is_ready`, `wait`, `wait_timeout` उपलब्ध, स्वतः struct मध्ये embed करता येते.
+
+### Memory audit
+
+`examples/mem_audit.rs` counting allocator install करते, प्रत्येक चॅनल प्रकारासाठी तीन exact heap allocation events print करते: construct नंतर, single message send नंतर, व drain नंतरही वाटलेले spare blocks.
+
+```sh
+cargo run -p hio_chan --example mem_audit
+```
+
+Inline portion वेगळा `size_of` ने print होते. Bounded rings व message blocks मध्ये heap portion प्रमुख, handles व lane arrays मध्ये inline portion प्रमुख.
+
+### Unified operations व errors
+
+`BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` generic code ला same-type endpoints एकत्रितपणे handle करण्यास मदत करतात.
+
+Errors operation नुसार वेगळे: `TrySendErr` मध्ये `Full`, `Closed` variants; `SendErr` सर्व receivers closed असल्याचे दर्शवतो; `SendTimeoutErr` मध्ये `Timeout`, `Closed`; `TryRecvErr` मध्ये `Empty`, `Closed`; `RecvErr` सर्व senders closed असल्याचे दर्शवतो; `RecvTimeoutErr` मध्ये `Timeout`, `Closed`. Send failure errors `into_inner` वापरून message परत मिळवता येते.
+
+## कामगिरी मूल्यमापन तपशील
+
+${ ./bench/detail.md }
