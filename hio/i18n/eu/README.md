@@ -95,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### Moduluen berriz esportazioa
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` eta `hio::tty` moduluek ezaugarrien arabera erakusten dituzte dagozkien crate-en motak. `hio::rt`-k `Runtime`, `CoreCtx`, `run_each` eta plataforma-alias estatikoak eskaintzen ditu; bere `tuning` azpimoduluak planifikatzaile-taldea, aurrehartzea eta nukleo-egoeraren doikuntza erakusten ditu; `hio::r#trait`-ek `DriverCfg`, `PollMode` eta `SetupTier` bezalako backend-kontratuak eskaintzen ditu. `hio::time`-k `sleep`, `timeout` eta `interval` eskaintzen ditu; `hio::topo`-k topologia-detekzioa, erabilgarri dauden nukleoen zerrenda eta nukleora lotzea eskaintzen ditu.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::idle`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` eta `hio::tty` ezaugarri bakoitzeko crate dagokidaren motak eskaintzen ditu. `hio::rt` `Runtime`, `CoreCtx`, `run_each` eta plataforma estatikoko aliaseak ematen ditu, bere `tuning` azpi-modulua doiketa-taldeen, aipuaren eta nukleo-egoeraren doitzeko aukerak eskaintzen dituena; `hio::r#trait` `DriverCfg`, `PollMode` eta `SetupTier` bezalako atezko konbentzioak ematen ditu. `hio::time` `sleep`, `timeout` eta `interval` ematen ditu; `hio::topo` topologia detekzioa, nukilo erabilgarren zerrenda eta nukiorako lotura ematen ditu. `hio::tcp` gainera `listen`, `listen_reused`, `connect` eta `connect_host` ematen ditu; `hio::idle` `idle-poll` ezaugarripean `IdleTcpSet`, `IdleEvent`, `IdleKey`, `idle_set`, `idle_set_with` eta `idle_set_on` ematen ditu; `hio::dns` `tcp` ezaugarripean `connect_happy` eta `connect_happy_with` berriro eskaintzen ditu; `hio::tls` `TlsSplit`, `TlsReadHalf`, `TlsWriteHalf` eta `ktls_compiled` berriro eskaintzen ditu.
 
 ## Ezaugarrien gaitzea
 
@@ -110,14 +110,15 @@ async fn main() -> io::Result<()> {
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
 | `net`      | atzealdea `net`                 | `hio::net` socketen oinarria                         |
 | `tcp`      | `net`                           | `hio::tcp` TCP fluidoak eta entzuneak               |
+| `idle-poll`| `tcp`, `hio_idle`               | `hio::idle` TCP solasaren lotura taltetan dentsitate handiko entzunbidea (bero-bide normaletako gastu zer) |
 | `udp`      | `net`                           | `hio::udp` datapaketeak eta masa bidatzea/jasotzea  |
 | `uds`      | `net`                           | `hio::uds` Unix domeinuaren socketak                 |
 | `dns`      | `net`, `udp`, `sync`            | `hio::dns` analisatzailea                            |
 | `fs`       | atzealdea `fs`                  | `hio::fs` fitxategi asinkronoak                     |
-| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS fluidoak                              |
+| `tls`      | `hio_tls/ktls`, `hio_linux/ktls`, `hio_req?/tls` | `hio::tls` TLS fluxua                                    |
 | `req`      | `tcp`, `dns`, `tls`, `fs`       | `hio::req` HTTP bezeroa                               |
 | `req-json` | `req` | JSON eskaera-gorputza |
-| `signal`   | `hio_signal`                    | `hio::signal` senhal-fluxuak                         |
+| `signal`   | `hio_signal`, atzealdeko `signal`     | `hio::signal` seinalamendu-fluxua                                 |
 | `shm`      | `chan`                          | `hio::shm` memoria partekatua                         |
 | `watch`    | atzealdea `watch`               | `hio::watch` direktorioen eta muntatzeen monitorizazioa |
 | `proc`     | atzealdea `proc`                | `hio::proc` prozesu umeak                             |

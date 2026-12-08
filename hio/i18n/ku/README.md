@@ -95,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### Derxistina nû ya modulên
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` û `hio::tty` li gor featureyan cureyên crateyên têkildar eşkere dikin. `hio::rt` `Runtime`, `CoreCtx`, `run_each` û aliasên platformê yên statîk peyda dike; binmodula wê ya `tuning` tuninga komên schedulekirinê, preemption û rewşa coreyê eşkere dike; `hio::r#trait` peymanên backendê yên wek `DriverCfg`, `PollMode` û `SetupTier` peyda dike. `hio::time` `sleep`, `timeout` û `interval` peyda dike; `hio::topo` keşfa topolojiyê, lîsteya coreyên berdest û core-pinning peyda dike.
+Her yek ji `hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::idle`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` û `hio::tty` li gorî taybetmendiyan tiyên crate-ên bijêrkirî derdixe holê. `hio::rt` `Runtime`, `CoreCtx`, `run_each` û navgoyên statîk ên platformê peyda dike; modulê wê yê binî `tuning` koma rêzkirinê, peşînhatin û rastkirina rewşa çekê derdixe holê; `hio::r#trait` peymanên paşverok ên wekî `DriverCfg`, `PollMode` û `SetupTier` peyda dike. `hio::time` `sleep`, `timeout` û `interval` peyda dike; `hio::topo` şopandina topolojîyê, lîsteya çekên berdest û girêdana çekê peyda dike. `hio::tcp` ji bilî vê `listen`, `listen_reused`, `connect` û `connect_host` peyda dike; `hio::idle` di bin taybetmendî `idle-poll` de `IdleTcpSet`, `IdleEvent`, `IdleKey`, `idle_set`, `idle_set_with` û `idle_set_on` peyda dike; `hio::dns` di bin taybetmendî `tcp` de `connect_happy` û `connect_happy_with` dîsa derdixe holê; `hio::tls` `TlsSplit`, `TlsReadHalf`, `TlsWriteHalf` û `ktls_compiled` dîsa derdixe holê.
 
 ## Derveçandina bi feature
 
@@ -110,14 +110,15 @@ async fn main() -> io::Result<()> {
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
 | `net`      | aliyê paşê `net`              | Bingeha sokereta `hio::net`                           |
 | `tcp`      | `net`                           | Ber û guhdarîkirina TCP ya `hio::tcp`                |
+| `idle-poll`| `tcp`、`hio_idle`               | `hio::idle` guhêdana batch a TCP ya vala bi tîrbûna bilind (qewareya sifir li ser rêya germ a normal) |
 | `udp`      | `net`                           | Databag û raberûgirtina komî ya `hio::udp`           |
 | `uds`      | `net`                           | Sokereta navbera Unix ya `hio::uds`                  |
 | `dns`      | `net`, `udp`, `sync`            | Şîrovekerê `hio::dns`                                |
 | `fs`       | aliyê paşê `fs`                 | Pelên ne-raket ê `hio::fs`                            |
-| `tls`      | `hio_tls/ktls`                  | Berê TLS ya `hio::tls`                               |
+| `tls`      | `hio_tls/ktls`、`hio_linux/ktls`、`hio_req?/tls` | rêya TLS ya `hio::tls`                                    |
 | `req`      | `tcp`, `dns`, `tls`, `fs`       | Karta HTTP ya `hio::req`                             |
 | `req-json` | `req`                           | Laşê daxwazê JSON                               |
-| `signal`   | `hio_signal`                    | Berê nîşan ya `hio::signal`                           |
+| `signal`   | `hio_signal`、paşverok `signal`     | rêya sînyalan ya `hio::signal`                                 |
 | `shm`      | `chan`                          | Bîrxaneya parve ya `hio::shm`                         |
 | `watch`    | aliyê paşê `watch`              | Guhdarîkirina peldar û montê ya `hio::watch`          |
 | `proc`     | aliyê paşê `proc`               | Prosesê zarok yê `hio::proc`                          |

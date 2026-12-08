@@ -7333,3 +7333,93 @@ YQlpsVE2g9Eu3l1ML69VEA # Leterhandvatsels
 RjGFRnDgdU33x08P8enAmA `BlockFile::from_owned_fd` verpak 'n descriptor; `cloned_fd` se operasies wat onderweg is, hou elkeen 'n `Rc<OwnedFd>`; `detach_fd` ontkoppel die descriptor voor sluiting; `belongs_to` bepaal of die handvatsel aan die huidige drywer behoort.
 Qy3abZg5ZZJNq85l_9wQaA # Bestuurderoperasies
 Wx6VPSM1mmYI3B5QggneMg `FsBlockHost` abstraheer die backend-lus en die skyfpoel; generiese funksies in `hio_fsblock::op` soos `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` dien versoeke by die poel in en gee volledige `FsDriver`/`FsExtDriver`-implementerings terug. `run_fd_blocking` laat 'n closure die werkdraad binnegaan terwyl dit `Rc<OwnedFd>` hou, en `file_target` valideer eers die handvatsel se eienaarskap en kry dan die descriptor.
+@README.md/hy/i88273-j6YGQX10kiRA5GQ
+FNIFNtX2m8tJgLxchEMvsg # hio_fsblock
+bvAQgU6PAGg49YLdp9m8EA hio-ի թարմացման հիման վրա աշխատող backend-ների համընդհանուր արգելված ֆայլային շարժիչը, որը օգտագործվում է Linux-ի `epoll`-ով և macOS-ի `kqueue`-ով՝ լուծված մեկ աշխատող թրեդ ունեցող զանգվածային բազմության լուծված մեկնարկ, թրեդերի միջև չեղարկման անվտանգ ֆայլային ձեռաբաշխություններ, ինչպես նաև `FsDriver`-ի և `FsExtDriver`-ի ընդհանուր իրականացումը։
+IvEKzpwoi2ZbhxgDN6h1XQ Թարմացման ցիկլը չի կարողանում ուղիղ կերպով խթանել սովորական ֆայլերը, ուստի բոլոր հնարավոր արգելված կանչները հանձնվում են զանգվածային բազմության աշխատող թրեդին։ Շարժիչը կենտրոնացնելուց հետո երկու backend-ները պահպանում են միայն դեպքերի ցիկլը և թարմացման աղյուսակը, չեն պահում ֆայլային համակարգի կոդի առանձին պատճեն։
+_80e2-l1a72VuFQgP6SQvA # Կենտրոնական բնութագրեր
+zpJrxFoO6-s8CWoZyAlCzQ Լուծված զանգվածային բազում. `FsPool`-ը միակ աշխատող թրեդը ստեղծում է միայն առաջին ֆայլային գործողության ժամանակ, մաքուր ցանցային ցիկլները չեն օգտագործում զանգվածային թրեդ և օղակի հիշողություն. `start_with_hook`-ը աշխատող թրեդի մեկնարկի ժամանակ կարող է պահանջել իմպլեմենտացիայի դաս կամ կորի բաժանում։
+rGOKA_fr1LOW6R8nuAMhpg Խողովման հուկ՝ `FsPool`-ը իրականացնում է `hio_trait::AuxDrain` (վերարտահանված `hio_posix::aux`-ից)։ Պատրաստության ցիկլը քնազատվելուց առաջ խողովում է ավարտված տարրերը։
+azvuerRedBiyH8osEZCrpQ Մեկ քեշի տողի օղակային բջիջ. Կորերն և աշխատող թրեդը խնդիրները փոխանցում են երկու 128 B հավասարեցված միակ արտադրող/միակ արտաքաղող օղակների միջոցով. `FsOp`-ը, `SubJob`-ը և `DoneJob`-ը բոլորը սահմանափակված են մեկ քեշի տողում։
+98plxpFE7nbZZc9SsSlmKQ Չեղարկման անվտանգ ձեռաբաշխություն. `BlockFile`-ը ծառայարան է `Rc<OwnedFd>`-ով, զգաստվելիս ընթացիկ գործողությունները հաստատում են գրառումը, և միայն վերջին սեփականատերը իսկապես փակում է։
+N12bw6YedFboMWYzWadnhg Բուֆերները մնում են պատկանող կորում. Խոնդրոցված բուֆերները վերականգնվում և արտազատվում են [hio_slab](https://docs.rs/hio_slab)-ի պաշտպանի կողմից ավարտի կամ չեղարկման դեպքում. լքված ցանցը կանգնած է բջիջի կողքին և միշտ արդյունավորվում է ստեղծող կորում։
+De_ckxn7T_akLggCCoMhDg Միավորված ֆայլային պայմանագիր. `FsBlockHost`-ը արտահանում է backend-ի ցիկլը և զանգվածային բազումը, `op` մոդուլը ընդհանուր ֆունկցիաներով իրականացնում է open/read/write/sync/alloc/advise/stat, ֆոլդերի գործողություններ, հեշիշված կարդում/գրում, բայթային ընդհանուր փական և կապի գործողություններ։
+9FZJb-6EHJQps7F8EOxguA Հավելման գրման իմաստ. Հավելման ձեռաբաշխության հեշիշված գրումը օգտագործում է `writev`՝ `O_APPEND`-ը չի զգաստվում `pwritev`-ի միջոցով XNU-ում, և փոխանցման պարամետրը չի գրանցում առկա բովանդակությունը։
+McoLDMVnP0hEkhnP53XDcg Պլատֆորմային տարբերությունների կենտրոնացում. Linux-ի և Darwin-ի `sync`, `alloc`, `advise`, `O_DIRECT`/`F_NOCACHE` տարբերությունները պահվում են `hio_posix`-ի `cfg` ճյուղերում, այս փաթեթը պատասխանատու է միայն ժամանակավորման և ձեռաբաշխության կյանքի ցիկլին։
+CKU7q6XlSFSJfryah5zwWg # Գործավորացման կանգուն
+LImL_f4cKfzqC-GxSCTwtw | Գործավորացման անուն     | Համատեղ լինելիություն | Նոր ֆունկցիոնալություն                                                       |
+3tCPk_78Czyq5j7qcOqiig | Վերանցուցված դատարկ հատկանիշ | Ոչ | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost`, `run_fd_blocking`, `detached_worker_cnt` |
+jeR5Tp0qPcVfAHNKvvdAgw Երևիժ Unix նպատակները չեն կոմպիլացնում ցանկացած մոդուլ, crate-ը կարող է նորմալ կառուցվել, հարմար է ամբողջական աշխատանքային տարածքի սեկցիոն մշտականությունների համար։
+FUjSdWX5QRplGnSFU0CTbw # Ֆայլային դասավորություն
+gkv0lSwm6EFvOihf4s-woA `src/lib.rs`. Մոդուլների կազմավորում և պլատֆորմային կանգուն։
+hIOsDmOv3LYYuc7U6uUOZQ `src/pool.rs`. Լուծված զանգվածային բազում, երկու SPSC օղակ, խնդրի հանձնում, չեղարկում, արտազատում և աշխատող թրեդ։
+f4LsrkLr49h0-f3Z3o1jtQ `src/file.rs`. Չեղարկման ժամանակ ծառայարված գրառման `BlockFile` ձեռաբաշխություն։
+BTsoK4mK-8ZBa9E68xW1xA `src/op/`՝ `FsBlockHost`, `file.rs` / `dir.rs`-ի ընդհանուր `FsDriver`/`FsExtDriver` օպերացիաներ, ինչպես նաև `macros.rs`-ում `impl_fsblock_file!`, `fs_driver_impl!` ու `fs_ext_driver_impl!`։
+BXoO_HU2cZBOVow1rNM8zA # Օգտագործում և արձագանք
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+wu6Tucqp9Xg8O1KjQAG9WA use hio_fsblock::FsPool;
+Z5d_uXtlbTMaBoBeIEhntA use hio_trait::{IoResult, RemoteWake};
+nE-dKZ2r28Q1hyzFV7pu2Q /// Օպտիմալ նշանակման ձեռաբաշխություն. զանգվածային բազումը գործողությունն ավարտելուց հետո դրանով արթնացնում է պատկանող դեպքերի ցիկլը։
+ZdYes6FF404lEjFzf4LAJw #[derive(Clone)]
+9qyCM6a-RK-4QWDOKX2wqA struct Wake;
+ruN3kMjZSK8zx19iLmMttg impl RemoteWake for Wake {
+LtBYUPX50P70HMdX9GAhUQ fn wake(&self) -> IoResult<()> {
+IiaUsE3iirBwE11e74ZaEA Ok(())
+UHWWtpzMGbYPY-O0FeY4mA fn main() -> IoResult<()> {
+VppDlzNM4YsL3tht7lT1uA // Կառուցման հետ մեկտեղ մեկնարկվում է աշխատող թրեդը. հետագա ֆայլային գործողությունները խնդրվում են երկու SPSC օղակների միջոցով։
+i2CIOR7veI11eXGVWchE8Q let pool = FsPool::start(Wake, "hio-fsblock-demo")?;
+UcIhS7QGvWwbpgnsVUN7bg assert_eq!(pool.in_flight_cnt(), 0);
+99AL278acmYsYUI1kfSs3Q assert!(!pool.has_dirty_reclaim());
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+yDIoU4_UdzwOrdurYtLieA # Զանգվածային բազում
+xsndQCxU_3w-V4nVLxI42g `FsPool::start`-ը մեկնարկում է միակ աշխատող թրեդը, `start_with_hook`-ը աշխատող թրեդի մեկնարկի ժամանակ կարող է պահանջել իմպլեմենտացիայի դաս կամ կորի բաժանում. `submit`-ը և `submit_batch`-ը հաճախում են `FsFuture`՝ future-ը զգաստելու դեպքում չեղարկվում է։ `in_flight_cnt`-ը, `live_slot_cnt`-ը, `skipped_cancel_cnt`-ը և `worker_qos`-ը բացահայտում են աշխատանքային վիճակը, `reclaim_idle`-ը արտազատում է դատարկ բջիջները։
+YQlpsVE2g9Eu3l1ML69VEA # Ֆայլային ձեռաբաշխություն
+RjGFRnDgdU33x08P8enAmA `BlockFile::from_owned_fd`-ը փաթեթավորում է գրառումը, `cloned_fd`-ը ընթացիկ գործողություններից յուրաքանչյուրը պահում է մեկ `Rc<OwnedFd>`, `detach_fd`-ը փակելուց առաջ կտրում է գրառումը. `belongs_to`-ը որոշում է, թե արդյոք ձեռաբաշխությունը պատկանում է ընթացիկ շարժիչին։
+Qy3abZg5ZZJNq85l_9wQaA # Շարժիչի գործողություններ
+Wx6VPSM1mmYI3B5QggneMg `FsBlockHost`-ը ընդհանուրացնում է հետին ցիկլն ու դիսկերի բուժարանը, իսկ `hio_fsblock::op`-ի `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` և այլ ընդհանուր ֆունկցիաները հայտարարությունները ստանում են բուժարան և վերադարձնում ամբողջական `FsDriver`/`FsExtDriver` իրականացում։ `run_fd_blocking`-ը թույլ է տալիս մեկ փակույթին, որը պահում է `Rc<OwnedFd>`-ը, ճարտուրել աշխատանքային իսլար, իսկ `file_target`-ը նախ ստուգում է հենարանի պատկանելությունը, ապա ստանում է նկարագրիչը։
+@README.md/ka/i88273-j6YGQX10kiRA5GQ
+FNIFNtX2m8tJgLxchEMvsg # hio_fsblock
+bvAQgU6PAGg49YLdp9m8EA hio-ის ready-type backend-ის საერთო ბლოკირებელი ფაილის ძრავი, Linux-ის `epoll`-ისა და macOS-ის `kqueue`-ის მიერ გაზოგული: ლაზი დასაწყისი ერთი worker-ნაკადის disk pool, thread-შუა cancel-ზე უსაფრთხო ფაილის ხელწერა, და `FsDriver`-ისა და `FsExtDriver`-ის გენერალური იმპლემენტაცია.
+IvEKzpwoi2ZbhxgDN6h1XQ ready-ციკლი პირდაპირ ვერ აქრობს ჩვეულებრივ ფაილებს, ამიტომ ყველა პოტენციურად ბლოკირებელი გამოძახება disk pool-ის worker-ნაკადს მიეცევა. ძრავის ერთ ადგილას შეკრების შემდეგ, ორივე backend მხოლოდ event loop-სა და ready-ტაბულას ინახავს და აღარ ინახავს ფაილთა სისტემის კოდის ცალ-ცალკე ასლს.
+_80e2-l1a72VuFQgP6SQvA # ბირთვის მახასიათებლები
+zpJrxFoO6-s8CWoZyAlCzQ ლაზი disk pool: `FsPool` მხოლოდ პირველი ფაილის ოპერაციისას ქმნის ერთადერთი worker-ნაკადს, სუფთა network-ციკლი disk-ნაკადსა და ring memory-ს არ იყენებს; `start_with_hook` worker-ნაკადის სტარტისას class-ის ან core-ის binding-ს საშუალებას იძლევა.
+rGOKA_fr1LOW6R8nuAMhpg დაწოხვის ჰუკი: `FsPool` ახორციელებს `hio_trait::AuxDrain`-ს (რომელიც ხელახლა ექსპორტდება `hio_posix::aux`-დან), მომზადების ციკლი ძილში შესვლამდე ამოწოფავს დასრულებულ ელემენტებს.
+azvuerRedBiyH8osEZCrpQ ერთი cache-line ring slot: ბირთვი და worker-ნაკადი ორი 128 B-ში ამოწონილი single-producer/single-consumer ring-ით აკვიაფებენ zadgებს, `FsOp`, `SubJob` და `DoneJob` ყველა ერთ cache-line-შია შეზღუდული.
+98plxpFE7nbZZc9SsSlmKQ cancel-ზე უსაფრთხო ხელწერა: `BlockFile` `Rc<OwnedFd>`-ით აზიარებს descriptor-ს, მომავალში დაბნევის შემთხვევაში in-flight ოპერაციები მაინც ამახსოვრებენ descriptor-ს, ბოლო owner-ი ახორციელებს რეალურ close-ს.
+N12bw6YedFboMWYzWadnhg buffer-ები მიმკვიდრე core-ზე რჩება: დაშლილი buffer-ები [hio_slab](https://docs.rs/hio_slab)-ის guard-ის მიერ completed ან cancel-ისას გადმოიქმნება და ითავისუფლება; დაკარგული payload slot-ის გვერდით აპარკირებულია და ყოველთვის მისი შემომქმედი core-ის destructor-ში განადგურდება.
+De_ckxn7T_akLggCCoMhDg გაერთიანებული ფაილის contract: `FsBlockHost` backend-ციკლსა და disk pool-ს აბსტრაქტურობს, `op` მოდული generic-ად ახორციელებს open/read/write/sync/alloc/advise/stat, directory ოპერაციებს, hash read/write, byte-range locks და link ოპერაციებს.
+9FZJb-6EHJQps7F8EOxguA append-write სემантиკა: append handler-ის hash write `writev`-ით მიდის, `O_APPEND` XNU-ზე `pwritev`-ით დაკარგულს არ ხდის, offset პარამეტრი არ გადაიწერს არსებულ მონაცემებს.
+McoLDMVnP0hEkhnP53XDcg platform-ობითობა ერთ ადგილში: `sync`, `alloc`, `advise`, `O_DIRECT`/`F_NOCACHE` და სხვა Linux-Darwin განსხვავებები `hio_posix`-ის `cfg` ფართებებში ინახება, ეს package მხოლოდ scheduling-ისა და ხელწერის lifecycle-ის პასუხისმგებლობას несს.
+CKU7q6XlSFSJfryah5zwWg # feature-ბორბები
+LImL_f4cKfzqC-GxSCTwtw | feature-სახელი | ერთად ჩართული | ახალი features |
+3tCPk_78Czyq5j7qcOqiig | ნაგულისხმევ ცარიელი ფიჩერა | არა       | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost`, `run_fd_blocking`, `detached_worker_cnt` |
+jeR5Tp0qPcVfAHNKvvdAgw ნონ-Unix target-ებზე არანაირი მოდული არ კომპილირდება, crate მაინც სტანდარტულად მშენებლობაზეა, workspace-ის სრული slice-შემოწმებისთვის.
+FUjSdWX5QRplGnSFU0CTbw # ფაილის სტრუქტურა
+gkv0lSwm6EFvOihf4s-woA `src/lib.rs`: მოდულების ორგანიზაცია და platform-ბორბები.
+hIOsDmOv3LYYuc7U6uUOZQ `src/pool.rs`: ლაზი disk pool, ორი SPSC ring, submit, cancel, reclaim და worker-ნაკადი.
+f4LsrkLr49h0-f3Z3o1jtQ `src/file.rs`: cancel-ზე საერთო descriptor-ის `BlockFile` ხელწერა.
+BTsoK4mK-8ZBa9E68xW1xA `src/op/`: `FsBlockHost`, ჟენერული `FsDriver`/`FsExtDriver` ოპერაციები `file.rs` / `dir.rs`-ში, ასევე `macros.rs`-ში `impl_fsblock_file!`, `fs_driver_impl!` და `fs_ext_driver_impl!`.
+BXoO_HU2cZBOVow1rNM8zA # გამოყენება და interface
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+wu6Tucqp9Xg8O1KjQAG9WA use hio_fsblock::FsPool;
+Z5d_uXtlbTMaBoBeIEhntA use hio_trait::{IoResult, RemoteWake};
+nE-dKZ2r28Q1hyzFV7pu2Q /// მინიმალური wakeup ხელწერა: disk pool-ის ოპერაციის დასრულების შემდეგ ამით იღვიძებს მიმკვიდრე event loop.
+ZdYes6FF404lEjFzf4LAJw #[derive(Clone)]
+9qyCM6a-RK-4QWDOKX2wqA struct Wake;
+ruN3kMjZSK8zx19iLmMttg impl RemoteWake for Wake {
+LtBYUPX50P70HMdX9GAhUQ fn wake(&self) -> IoResult<()> {
+IiaUsE3iirBwE11e74ZaEA Ok(())
+UHWWtpzMGbYPY-O0FeY4mA fn main() -> IoResult<()> {
+VppDlzNM4YsL3tht7lT1uA // construction-ით worker-ნაკადი სტარტავს; შემდგომი ფაილის ოპერაციები ორ SPSC ring-ზე იგზავნება.
+i2CIOR7veI11eXGVWchE8Q let pool = FsPool::start(Wake, "hio-fsblock-demo")?;
+UcIhS7QGvWwbpgnsVUN7bg assert_eq!(pool.in_flight_cnt(), 0);
+99AL278acmYsYUI1kfSs3Q assert!(!pool.has_dirty_reclaim());
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+yDIoU4_UdzwOrdurYtLieA # disk pool
+xsndQCxU_3w-V4nVLxI42g `FsPool::start` ერთადერთი worker-ნაკადს სტარტავს, `start_with_hook` worker-ნაკადის სტარტისას class-ის ან core-ის binding-ს საშუალებას იძლევა; `submit` და `submit_batch` `FsFuture`-ს აბრუნებენ, future-ის დაბნევა cancel-ს წარმოადგენს. `in_flight_cnt`, `live_slot_cnt`, `skipped_cancel_cnt` და `worker_qos` runtime-სტატუსს ავლენენ, `reclaim_idle` idle slot-ებს ამოსწავლის.
+YQlpsVE2g9Eu3l1ML69VEA # ფაილის ხელწერა
+RjGFRnDgdU33x08P8enAmA `BlockFile::from_owned_fd` descriptor-ს აფუძნებს, `cloned_fd` in-flight ოპერაციები თითო `Rc<OwnedFd>`-ს ინახავენ, `detach_fd` close-ამდე descriptor-ს აპარკირებს; `belongs_to` განსაზღვრავს ხელწერის მიმკვიდრე driver-ზე მინალობას.
+Qy3abZg5ZZJNq85l_9wQaA # driver ოპერაციები
+Wx6VPSM1mmYI3B5QggneMg `FsBlockHost` აბსტრაქტირებს უკანა წრეს და დისკის პულს; `hio_fsblock::op`-ის ჟენერული ფუნქციები `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` და სხვები მოთხოვნებს აგზავნიან პულში და დაბრუნებენ სრულ `FsDriver`/`FsExtDriver` ახორციელებას. `run_fd_blocking` იძლევა საშუალებას, რომ კლოზურა `Rc<OwnedFd>`-ის შენარჩუნებით შეუდგეს მუშა სოკს, `file_target` ჯერ ავადებს ხელკოლის მფლობელობას, შემდეგ იღებს დესკრიპტორს.

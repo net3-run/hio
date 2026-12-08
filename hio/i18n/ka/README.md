@@ -95,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### მოდულების რე-ექსპორტი
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` და `hio::tty` feature-ების მიხედვით ავლენენ შესაბამისი crate-ის ტიპებს. `hio::rt` გვთავაზობს `Runtime`-ს, `CoreCtx`-ს, `run_each`-ს და სტატიკური პლატფორმის ალიასებს; მისი `tuning` ქვემოდული ავლენს დაგეგმვის ჯგუფების, პრეემპციისა და ბირთვის მდგომარეობის რეგულირებას. `hio::r#trait` გვთავაზობს backend-ის კონტრაქტებს, როგორიცაა `DriverCfg`, `PollMode` და `SetupTier`. `hio::time` გვთავაზობს `sleep`-ს, `timeout`-სა და `interval`-ს; `hio::topo` გვთავაზობს ტოპოლოგიის აღმოჩენას, ხელმისაწვდომი ბირთვების სიასა და ბირთვებზე მიბმას.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::idle`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` და `hio::tty` ფუნქციების მიხედვით ავლენენ შესაბამისი crate-ის ტიპებს. `hio::rt` გვაწვდის `Runtime`, `CoreCtx`, `run_each` და სტატიკური პლატფორმის ფსევდონიმებს; მისი `tuning` ქვემოდული ავლენს დაგეგმვის ჯგუფს, პრემპციასა და ბირთვების მდგომარეობის ტუნინგს; `hio::r#trait` გვაწვდის `DriverCfg`, `PollMode`, `SetupTier` და სხვა ბექენდის კონტრაქტებს. `hio::time` გვაწვდის `sleep`, `timeout` და `interval`; `hio::topo` გვაწვდის ტოპოლოგიის აღმოჩენას, ხელმისაწვდომი ბირთვების სიასა და ბირთვზე მიბმას. `hio::tcp` ასევე გვაწვდის `listen`, `listen_reused`, `connect` და `connect_host`; `hio::idle` `idle-poll` ფუნქციის ქვეშ გვაწვდის `IdleTcpSet`, `IdleEvent`, `IdleKey`, `idle_set`, `idle_set_with` და `idle_set_on`; `hio::dns` `tcp` ფუნქციის ქვეშ ხელახლა ექსპორტს ახდენს `connect_happy` და `connect_happy_with`; `hio::tls` ხელახლა ექსპორტს ახდენს `TlsSplit`, `TlsReadHalf`, `TlsWriteHalf` და `ktls_compiled`.
 
 ## feature-ებით გაკონტროლება
 
@@ -110,20 +110,21 @@ async fn main() -> io::Result<()> {
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
 | `net`      | ბექენდი `net`                   | `hio::net` სოკეტების საბაზისო ფენა                   |
 | `tcp`      | `net`                           | `hio::tcp` TCP ნაკადები და გასმენა                  |
+| `idle-poll`| `tcp`, `hio_idle`               | `hio::idle` მაღალი სიმკვრივის უმოქმედო TCP-ის ჯგუფური მოსმენა (ნულოვანი ხარჯი ნორმალურ ცხელ გზაზე) |
 | `udp`      | `net`                           | `hio::udp` დაგრამები და მასიური გაგზავნა/მიღება     |
 | `uds`      | `net`                           | `hio::uds` Unix დომენის სოკეტები                    |
 | `dns`      | `net`, `udp`, `sync`           | `hio::dns` რეზოლვერი                               |
 | `fs`       | ბექენდი `fs`                   | `hio::fs` ასინქრონული ფაილები                       |
-| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS ნაკადები                              |
+| `tls`      | `hio_tls/ktls`, `hio_linux/ktls`, `hio_req?/tls` | `hio::tls` TLS ნაკადი                                    |
 | `req`      | `tcp`, `dns`, `tls`, `fs`      | `hio::req` HTTP კლიენტი                              |
 | `req-json` | `req` | JSON request bodies |
-| `signal`   | `hio_signal`                    | `hio::signal` სიგნალების ნაკადი                      |
+| `signal`   | `hio_signal`, ბექენდი `signal`     | `hio::signal` სიგნალის ნაკადი                                 |
 | `shm`      | `chan`                          | `hio::shm` საერთო მეხსიერება                        |
 | `watch`    | ბექენდი `watch`                 | `hio::watch` კატალოგისა და მონტაჟის დაკვირვება     |
 | `proc`     | ბექენდი `proc`                  | `hio::proc` ქალი პროცესები                           |
 | `tty`      | ბექენდი `tty`                   | `hio::tty` ტერმინალის ინფორმაცია                     |
 | `ext` | `fs`, `net` extensions | გაფართოებული file და socket options |
-| `pass` | `uds` | Unix domain descriptor passing |
+| `pass`     | `uds`                           | Unix დომენის დესკრიპტორის გადაცემა                                    |
 | `bare`     | `hio_bare`                      | bare-metal ბექენდი                                   |
 | `full` | ყველა | სრული მონტაჟი |
 

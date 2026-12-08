@@ -35,7 +35,7 @@ fn main() -> io::Result<()> {
 }
 ```
 
-### runtime single-core
+### runtime ຄິກຣ໌ດຽວ
 
 `Runtime::new` ສ້າງດ້ວຍຕັ້ງຄ່າເດີມ; ຖ້າຕ້ອງການລະບຽບຕົ້ນ, ລະດັບ ຫຼື ຈັງ core ໃຫ້ໃຊ້ `RuntimeBuilder`.
 
@@ -95,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### re-export ໂມດຽວນ
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` ແລະ `hio::tty` ເປີດເຜີຍ type ຂອງ crate ທີ່ກົງກັນ ຕາມ feature. `hio::rt` ສະໜອງ `Runtime`, `CoreCtx`, `run_each` ແລະ alias ແພລດຟອມແບບ static, ໂມດູນຍ່ອຍ `tuning` ຂອງມັນ ເປີດເຜີຍ ກຸ່ມການຈັດຕາຕະລາງ, ການ preempt ແລະ ການປັບແຕ່ງສະຖານະແກນ; `hio::r#trait` ສະໜອງ backend contract ເຊັ່ນ `DriverCfg`, `PollMode` ແລະ `SetupTier`. `hio::time` ສະໜອງ `sleep`, `timeout` ແລະ `interval`; `hio::topo` ສະໜອງ ການກວດຫາ topology, ລາຍການແກນທີ່ໃຊ້ໄດ້ ແລະ ການຜູກແກນ.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::idle`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` ແລະ `hio::tty` ປະກອບສະເໜີປະເພດຂອງ crate ທີ່ກ່ຽວຂ້ອງຕາມ feature. `hio::rt` ໃຫ້ `Runtime`, `CoreCtx`, `run_each` ແລະ alias ປາລາມິສຕາຖິດຕາມຕົວ, ໂດຍ `tuning` ສຳຫຼວດຍ່ອຍຂອງມັນປະກອບສະເໜີການປັບປຸງກຸ່ມ schedule, ການ preempt ແລະ ສະຖານະຄິກຣ໌; `hio::r#trait` ໃຫ້ contract backend ເຊັ່ນ `DriverCfg`, `PollMode` ແລະ `SetupTier`. `hio::time` ໃຫ້ `sleep`, `timeout` ແລະ `interval`; `hio::topo` ໃຫ້ການກວດ topology, ລາຍຊື່ຄິກຣ໌ທີ່ໃຊ້ໄດ້ ແລະ ການ bind ຄິກຣ໌. `hio::tcp` ຍັງໃຫ້ `listen`, `listen_reused`, `connect` ແລະ `connect_host`; `hio::idle` ຕາມ feature `idle-poll` ໃຫ້ `IdleTcpSet`, `IdleEvent`, `IdleKey`, `idle_set`, `idle_set_with` ແລະ `idle_set_on`; `hio::dns` ຕາມ feature `tcp` re-export `connect_happy` ແລະ `connect_happy_with`; `hio::tls` re-export `TlsSplit`, `TlsReadHalf`, `TlsWriteHalf` ແລະ `ktls_compiled`.
 
 ## Feature gate
 
@@ -110,14 +110,15 @@ async fn main() -> io::Result<()> {
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`、`ByteBufMut`                              |
 | `net`      | ແບັກເອັນດ `net`                | `hio::net` ພື້ນຖານໂສເຄັດ                                   |
 | `tcp`      | `net`                           | `hio::tcp` ໂຫຼມ TCP ແລະ ຕັ້ງຢູ່ລຸກ                              |
+| `idle-poll`| `tcp`, `hio_idle`               | `hio::idle` ການ listen ກຸ່ມ TCP ທີ່ວ່ອງໃຈແຫຼວ (ເສຍຄ່າ zero ໃນ hot path ດ້ວຍປົກກະຕິ) |
 | `udp`      | `net`                           | `hio::udp` ດາຕາກຣາມ ແລະ ສົ່ງຮັບແບບປະກອບ                          |
 | `uds`      | `net`                           | `hio::uds` ໂສເຄັດໂດເມນ Unix                              |
 | `dns`      | `net`、`udp`、`sync`            | `hio::dns` ປະຕູຕົກລົງ                                     |
 | `fs`       | ແບັກເອັນດ `fs`                | `hio::fs` ໄຟລ໌ເອັສຊິງກໍ                                  |
-| `tls`      | `hio_tls/ktls`                  | `hio::tls` ໂຫຼມ TLS                                     |
+| `tls`      | `hio_tls/ktls`, `hio_linux/ktls`, `hio_req?/tls` | stream TLS ຂອງ `hio::tls`                                    |
 | `req`      | `tcp`、`dns`、`tls`、`fs`       | `hio::req` ຕົວເດີບ HTTP                               |
 | `req-json` | `req`                           | JSON request body                                          |
-| `signal`   | `hio_signal`                    | `hio::signal` ໂຫຼມສັນຍານ                             |
+| `signal`   | `hio_signal`, backend `signal`     | ຮຸ້ມ signal ຂອງ `hio::signal`                                 |
 | `shm`      | `chan`                          | `hio::shm` ເຄມຣີພັນ                                   |
 | `watch`    | ແບັກເອັນດ `watch`            | `hio::watch` ກວດທາງດ້ວຍ ແລະ ຕິດແຍງ                     |
 | `proc`     | ແບັກເອັນດ `proc`             | `hio::proc` ຈອຍສະບາຍ                                  |

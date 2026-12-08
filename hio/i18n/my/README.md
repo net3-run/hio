@@ -35,7 +35,7 @@ fn main() -> io::Result<()> {
 }
 ```
 
-### Single-Core Runtime
+### တစ်ကားနုန်း လည်ပတ်ချိန်
 
 `Runtime::new` က default config ဖြင့် ဖွဲ့စည်းသည်၊ backend၊ tier သို့မဟုတ် CPU pinning သတ်မှတ်လိုရင် `RuntimeBuilder` ကို သုံးပါ။
 
@@ -95,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### Module Re-export များ
 
-`hio::buf`၊ `hio::slab`၊ `hio::sync`၊ `hio::mesh`၊ `hio::chan`၊ `hio::signal`၊ `hio::net`၊ `hio::tcp`၊ `hio::udp`၊ `hio::uds`၊ `hio::fs`၊ `hio::dns`၊ `hio::tls`၊ `hio::req`၊ `hio::time`၊ `hio::topo`၊ `hio::watch`၊ `hio::shm`၊ `hio::proc` နှင့် `hio::tty` တို့သည် feature အလိုက် သက်ဆိုင်ရာ crate ၏ type များကို ဖော်ထုတ်ပေးသည်။ `hio::rt` သည် `Runtime`၊ `CoreCtx`၊ `run_each` နှင့် static platform alias များကို ပံ့ပိုးပေးပြီး၊ ၎င်း၏ `tuning` ခွဲ module သည် scheduling group၊ preemption နှင့် core state tuning တို့ကို ဖော်ထုတ်ပေးသည်။ `hio::r#trait` သည် `DriverCfg`၊ `PollMode` နှင့် `SetupTier` စသည့် backend စာချုပ်များကို ပံ့ပိုးပေးသည်။ `hio::time` သည် `sleep`၊ `timeout` နှင့် `interval` တို့ကို ပံ့ပိုးပေးသည်။ `hio::topo` သည် topology probing၊ အသုံးပြုနိုင်သော core စာရင်းနှင့် core pinning တို့ကို ပံ့ပိုးပေးသည်။
+`hio::buf`၊ `hio::slab`၊ `hio::sync`၊ `hio::mesh`၊ `hio::chan`၊ `hio::signal`၊ `hio::net`၊ `hio::tcp`၊ `hio::idle`၊ `hio::udp`၊ `hio::uds`၊ `hio::fs`၊ `hio::dns`၊ `hio::tls`၊ `hio::req`၊ `hio::time`၊ `hio::topo`၊ `hio::watch`၊ `hio::shm`၊ `hio::proc` နှင့် `hio::tty` တို့သည် feature အလိုက် ပက်သက်သော crate ၏ type များကို ဖော်ပြသည်။`hio::rt` သည် `Runtime`၊ `CoreCtx`၊ `run_each` နှင့် static platform alias များကို ပေးစွမ်းပြီး၊ အချင်း `tuning` submodule သည် scheduling group၊ preemption နှင့် core state tuning ကို ဖော်ပြသည်။`hio::r#trait` သည် `DriverCfg`၊ `PollMode` နှင့် `SetupTier` စသည်တို့ကဲ့သို့သော backend contract များကို ပေးစွမ်းသည်။`hio::time` သည် `sleep`၊ `timeout` နှင့် `interval` ကို ပေးစွမ်းသည်။`hio::topo` သည် topology detection၊ available core list နှင့် core binding ကို ပေးစွမ်းသည်။`hio::tcp` သည် ထပ်မံအနေဖြင့် `listen`၊ `listen_reused`၊ `connect` နှင့် `connect_host` ကို ဖော်ပြသည်။`hio::idle` သည် `idle-poll` feature အောက်တွင် `IdleTcpSet`၊ `IdleEvent`၊ `IdleKey`၊ `idle_set`၊ `idle_set_with` နှင့် `idle_set_on` ကို ပေးစွမ်းသည်။`hio::dns` သည် `tcp` feature အောက်တွင် `connect_happy` နှင့် `connect_happy_with` ကို re-export လုပ်သည်။`hio::tls` သည် `TlsSplit`၊ `TlsReadHalf`၊ `TlsWriteHalf` နှင့် `ktls_compiled` ကို re-export လုပ်သည်။
 
 ## Feature Gate များ
 
@@ -110,20 +110,21 @@ async fn main() -> io::Result<()> {
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`၊ `ByteBufMut`                              |
 | `net`      | backend `net`                   | `hio::net` socket အခြေခံ                             |
 | `tcp`      | `net`                           | `hio::tcp` TCP stream နှင့် listener                 |
+| `idle-poll`| `tcp`၊ `hio_idle`               | `hio::idle` high-density idle TCP batch listen (normal hot path overhead သုည) |
 | `udp`      | `net`                           | `hio::udp` datagram နှင့် batch send/receive        |
 | `uds`      | `net`                           | `hio::uds` Unix domain socket                        |
 | `dns`      | `net`၊ `udp`၊ `sync`           | `hio::dns` resolver                                  |
-| `fs`       | backend `fs`                    | `hio::fs` async file                                 |
-| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS stream                                |
+| `fs`       | နောက်ဆုံးပိုင်း `fs`                       | `hio::fs` အချိန်မရွေး ဖိုင်                                   |
+| `tls`      | `hio_tls/ktls`၊ `hio_linux/ktls`၊ `hio_req?/tls` | `hio::tls` TLS stream                                    |
 | `req`      | `tcp`၊ `dns`၊ `tls`၊ `fs`     | `hio::req` HTTP client                               |
 | `req-json` | `req`                           | JSON request body                                      |
-| `signal`   | `hio_signal`                    | `hio::signal` signal stream                          |
+| `signal`   | `hio_signal`၊ နောက်ဆုံးပိုင်း `signal`     | `hio::signal` signal လမ်းကြောင်း                                 |
 | `shm`      | `chan`                          | `hio::shm` shared memory                             |
 | `watch`    | backend `watch`                 | `hio::watch` directory နှင့် mount watching          |
-| `proc`     | backend `proc`                  | `hio::proc` subprocess                               |
-| `tty`      | backend `tty`                   | `hio::tty` terminal info                             |
+| `proc`     | နောက်ဆုံးပိုင်း `proc`                     | `hio::proc` သား process                                   |
+| `tty`      | နောက်ဆုံးပိုင်း `tty`                      | `hio::tty` terminal အချက်အလက်                                  |
 | `ext`      | `fs`၊ `net` extension           | extended file နှင့် socket option များ               |
-| `pass`     | `uds`                           | Unix domain descriptor passing                         |
+| `pass`     | `uds`                           | Unix domain descriptor ဖလှယ်ခြင်း                                    |
 | `bare`     | `hio_bare`                      | bare-metal backend                                   |
 | `full`     | အားလုံး                         | full assembly                                           |
 

@@ -95,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### ಮ್ಯಾಡ್ಯೂಲ್ ಪುನಃ-ವ್ಯವಹರಣೆ
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` ಮತ್ತು `hio::tty` ವೈಶಿಷ್ಟ್ಯಗಳ ಪ್ರಕಾರ ಅನುಗುಣವಾದ crate ಪ್ರಕಾರಗಳನ್ನು ಒಡ್ಡುತ್ತವೆ. `hio::rt` `Runtime`, `CoreCtx`, `run_each` ಮತ್ತು ಸ್ಥಿರ ಪ್ಲಾಟ್‌ಫಾರ್ಮ್ ಅಲಿಯಾಸ್‌ಗಳನ್ನು ಒದಗಿಸುತ್ತದೆ, ಅದರ `tuning` ಉಪಮಾಡ್ಯೂಲ್ ಶೆಡ್ಯೂಲಿಂಗ್ ಗುಂಪು, ಪ್ರೀಎಂಪ್ಷನ್ ಮತ್ತು ಕೋರ್ ಸ್ಥಿತಿ ಟ್ಯೂನಿಂಗ್ ಅನ್ನು ಒಡ್ಡುತ್ತದೆ; `hio::r#trait` `DriverCfg`, `PollMode` ಮತ್ತು `SetupTier` ಮುಂತಾದ ಬ್ಯಾಕೆಂಡ್ ಕಾಂಟ್ರಾಕ್ಟ್‌ಗಳನ್ನು ಒದಗಿಸುತ್ತದೆ. `hio::time` `sleep`, `timeout` ಮತ್ತು `interval` ಒದಗಿಸುತ್ತದೆ; `hio::topo` ಟೋಪಾಲಜಿ ಪತ್ತೆ, ಲಭ್ಯವಿರುವ ಕೋರ್ ಪಟ್ಟಿ ಮತ್ತು ಕೋರ್ ಬೈಂಡಿಂಗ್ ಒದಗಿಸುತ್ತದೆ.
+`hio::buf`、`hio::slab`、`hio::sync`、`hio::mesh`、`hio::chan`、`hio::signal`、`hio::net`、`hio::tcp`、`hio::idle`、`hio::udp`、`hio::uds`、`hio::fs`、`hio::dns`、`hio::tls`、`hio::req`、`hio::time`、`hio::topo`、`hio::watch`、`hio::shm`、`hio::proc` ಮತ್ತು `hio::tty` ಫೀಚರ್‌ಗಳ ಪ್ರಕಾರ ಅನುರೂಪ ಕ್ರೇಟ್‌ಗಳ ಟೈಪ್‌ಗಳನ್ನು ಬಹಿರಂಗಪಡಿಸುತ್ತವೆ. `hio::rt` `Runtime`, `CoreCtx`, `run_each` ಮತ್ತು ಸ್ಥಿರ ಪ್ಲಾಟ್‌ಫಾರ್ಮ್ ಅಲ್ಯಾಸ್‌ಗಳನ್ನು ಒದಗಿಸುತ್ತದೆ; ಅದರ `tuning` ಉಪಮಾಡ್ಯುಲ್ ಸ್ಕೀಡ್ಯೂಲಿಂಗ್ ಗುಂಪುಗಳು, ಪ್ರೀಫ್‌ಹ್ಯಾಂಪ್ಶನ್ ಮತ್ತು ಕೋರ್ ಸ್ಥಿತಿ ಟ್ಯೂನಿಂಗ್‌ಗಳನ್ನು ಬಹಿರಂಗಪಡಿಸುತ್ತದೆ; `hio::r#trait` `DriverCfg`, `PollMode` ಮತ್ತು `SetupTier` ಇತ್ಯಾದಿ ಬ್ಯಾಕೆಂಡ್ ಒಪ್ಪಂದಗಳನ್ನು ಒದಗಿಸುತ್ತದೆ. `hio::time` `sleep`, `timeout` ಮತ್ತು `interval` ಒದಗಿಸುತ್ತದೆ; `hio::topo` ಟೋಪಾಲಜಿ ಪತ್ತೆ, ಲಭ್ಯ ಕೋರ್ ಪಟ್ಟಿ ಮತ್ತು ಕೋರ್ ಬೈಂಡಿಂಗ್ ಒದಗಿಸುತ್ತದೆ. `hio::tcp` ಹೆಚ್ಚುವರಿಗ `listen`, `listen_reused`, `connect` ಮತ್ತು `connect_host` ಒದಗಿಸುತ್ತದೆ; `hio::idle` `idle-poll` ಫೀಚರ್ ಅಡಿಯಲ್ಲಿ `IdleTcpSet`, `IdleEvent`, `IdleKey`, `idle_set`, `idle_set_with` ಮತ್ತು `idle_set_on` ಒದಗಿಸುತ್ತದೆ; `hio::dns` `tcp` ಫೀಚರ್ ಅಡಿಯಲ್ಲಿ `connect_happy` ಮತ್ತು `connect_happy_with` ಮರು-ಬಹಿರಂಗಪಡಿಸುತ್ತದೆ; `hio::tls` `TlsSplit`, `TlsReadHalf`, `TlsWriteHalf` ಮತ್ತು `ktls_compiled` ಮರು-ಬಹಿರಂಗಪಡಿಸುತ್ತದೆ.
 
 ## ಫೀಚರ್ ಗೇಟಿಂಗ್
 
@@ -110,14 +110,15 @@ async fn main() -> io::Result<()> {
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`、`ByteBufMut`                              |
 | `net`      | ಬ್ಯಾಕೆಂಡ್ `net`                      | `hio::net` ಸಾಕೆಟ್ ಪ್ರಾಥಮಿಕ ಪದರ                                |
 | `tcp`      | `net`                           | `hio::tcp` TCP ಹರಿವು ಮತ್ತು ಲಿಸ್ಟೆನರ್                              |
+| `idle-poll`| `tcp`、`hio_idle`               | `hio::idle` ಸಾಂದ್ರತಾತ್ಮಕ ಖಾಲಿ TCP ಬ್ಯಾಚ್ ಲಿಸ್ಟೆನಿಂಗ್ (ಸಾಮಾನ್ಯ ಹಾಟ್‌ಪಾಥ ಖರ್ಚು ಶೂನ್ಯ) |
 | `udp`      | `net`                           | `hio::udp` ಡೇಟಾಗ್ರಾಂ ಮತ್ತು ಬ್ಯಾಚ್ ರವಾನೆ/ಸ್ವೀಕಾರ                          |
 | `uds`      | `net`                           | `hio::uds` Unix ಡೊಮೇನ್ ಸಾಕೆಟ್                             |
 | `dns`      | `net`、`udp`、`sync`            | `hio::dns` ರಿಸೋಲ್ವರ್                                    |
 | `fs`       | ಬ್ಯಾಕೆಂಡ್ `fs`                       | `hio::fs` ಐಸಿಂಕ್ ಫೈಲ್‌ಗಳು                                   |
-| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS ಹರಿವು                                    |
+| `tls`      | `hio_tls/ktls`、`hio_linux/ktls`、`hio_req?/tls` | `hio::tls` TLS ಸ್ಟ್ರೀಮ್                                    |
 | `req`      | `tcp`、`dns`、`tls`、`fs`       | `hio::req` HTTP ಕ್ಲೈಂಟ್                               |
 | `req-json` | `req`                           | JSON ರಿಕ್ವೆಸ್ಟ್ ಬಾಡಿ                                 |
-| `signal`   | `hio_signal`                    | `hio::signal` ಸಿಗ್ನಲ್ ಹರಿವು                                 |
+| `signal`   | `hio_signal`、ಬ್ಯಾಕೆಂಡ್ `signal`     | `hio::signal` ಸಿಗ್ನಲ್ ಸ್ಟ್ರೀಮ್                                 |
 | `shm`      | `chan`                          | `hio::shm` ಸಹಂಭಾಗ ಮೆಮೋರಿ                                  |
 | `watch`    | ಬ್ಯಾಕೆಂಡ್ `watch`                    | `hio::watch` ಡೈರೆಕ್ಟೋರಿಯ ಮತ್ತು ಮೌಂಟ್ ನಿಗಾ                          |
 | `proc`     | ಬ್ಯಾಕೆಂಡ್ `proc`                     | `hio::proc` ಸಬ್‌ಪ್ರಾಸೆಸ್                                   |

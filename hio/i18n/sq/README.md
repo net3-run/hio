@@ -95,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### Riejeksporti i moduleve
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` dhe `hio::tty` ekspozojnë llojet e crate-it përkatës sipas veçorive. `hio::rt` ofron `Runtime`, `CoreCtx`, `run_each` dhe aliaset statike të platformës, ndërsa nënmoduli i tij `tuning` ekspozon rregullimin e grupeve të planifikimit, preemption-in dhe rregullimin e gjendjes së bërthamave; `hio::r#trait` ofron kontratat e backend-it si `DriverCfg`, `PollMode` dhe `SetupTier`. `hio::time` ofron `sleep`, `timeout` dhe `interval`; `hio::topo` ofron zbulimin e topologjisë, listën e bërthamave të disponueshme dhe pinimin e bërthamave.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::idle`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` dhe `hio::tty` eksponojnë tipet e crate-s përkatës sipas veçorisë. `hio::rt` ofron `Runtime`, `CoreCtx`, `run_each` dhe aliate statike të platformës; nënmoduli `tuning` i tij eksponon grupet e shpërndarjes, paraprimit dhe rregullimin e gjendjes së bërësve; `hio::r#trait` ofron kontrata pasme si `DriverCfg`, `PollMode` dhe `SetupTier`. `hio::time` ofron `sleep`, `timeout` dhe `interval`; `hio::topo` ofron zbulimin e topologjisë, listën e bërësve të procesit të disponueshëm dhe lidhjen me bërësin e procesit. `hio::tcp` ofron gjithashtu `listen`, `listen_reused`, `connect` dhe `connect_host`; `hio::idle` nën veçorinë `idle-poll` ofron `IdleTcpSet`, `IdleEvent`, `IdleKey`, `idle_set`, `idle_set_with` dhe `idle_set_on`; `hio::dns` nën veçorinë `tcp` re-eksporton `connect_happy` dhe `connect_happy_with`; `hio::tls` re-eksporton `TlsSplit`, `TlsReadHalf`, `TlsWriteHalf` dhe `ktls_compiled`.
 
 ## Portëzimi i veçorive
 
@@ -110,14 +110,15 @@ async fn main() -> io::Result<()> {
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
 | `net`      | Backend `net`                      | Baza e soketave `hio::net`                                |
 | `tcp`      | `net`                           | Rryma TCP dhe dëgjimi `hio::tcp`                              |
+| `idle-poll`| `tcp`, `hio_idle`               | Dëgjim masiv i TCP-s inaktive me dendësi të lartë në `hio::idle` (pa kosto në shtegun normal të nxehtë) |
 | `udp`      | `net`                           | Paketat UDP dhe dërgim-pranimi në lote `hio::udp`                          |
 | `uds`      | `net`                           | Soketat në domenin Unix `hio::uds`                             |
 | `dns`      | `net`, `udp`, `sync`            | Analizuesi `hio::dns`                                    |
 | `fs`       | Backend `fs`                       | Skedarët asinkronë `hio::fs`                                   |
-| `tls`      | `hio_tls/ktls`                  | Rryma TLS `hio::tls`                                    |
+| `tls`      | `hio_tls/ktls`, `hio_linux/ktls`, `hio_req?/tls` | `hio::tls` rrjedë TLS                                    |
 | `req`      | `tcp`, `dns`, `tls`, `fs`       | Klienti HTTP `hio::req`                               |
 | `req-json` | `req`                           | Trupi i kërkesës JSON                                |
-| `signal`   | `hio_signal`                    | Rryma e sinjaleve `hio::signal`                                 |
+| `signal`   | `hio_signal`, backend `signal`     | `hio::signal` rrjedë sinjal                                 |
 | `shm`      | `chan`                          | Mema e përbashkët `hio::shm`                                  |
 | `watch`    | Backend `watch`                    | Vëzhgimi i direktorive dhe montimeve `hio::watch`                          |
 | `proc`     | Backend `proc`                     | Nën-procesi `hio::proc`                                   |

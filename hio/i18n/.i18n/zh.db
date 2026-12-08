@@ -13932,3 +13932,1251 @@ T5RbZBJtfAquZG2FTFMreA | `pass`     | `uds`                           | Unix డ
 -otti7r0UwZ8QeXMs2n-AA | `bare`     | `hio_bare`                      | బేర్-మెటాల్ బ్యాక్‌ఎండ్                                             |
 TX-12Zcd3Vp5qSFZoOWkRg | `full`     | అన్నీ                           | పూర్తి అసెంబ్లీ                                     |
 XJHPGQxP-y-wpd6sTlY4fQ `target_os = "none"` కేవలం `bare`, `net`, `fs` మరియు `watch` స్లీష్‌లను అనుమతిస్తుంది: హోస్ట్-మైండ్‌సర్వ్ `Runtime`, `chan`, `dns`, `mesh`, `signal`, `tls` మరియు `mock` బేర్-మెటల్‌పై అందుబాటులో లేవు; యక్టీవేట్ చేయగా `compile_error!` ద్వారా స్పష్టమైన డయాగ్నోసిస్ ఇస్తాయి.
+@README.md/ne/y8JVpU7H-FyjHKKZomH3bg
+IB66YYe3im6U-xeXJH5Pjg # hio
+zCdVqWAt6vV89M4PL9bQ3g प्रत्येक कोरका लागि सिंगल-थ्रेडेड असिंक्रोनस रनटाइम फेकाड। एप्लिकेसनले मात्र यही एउटा crate मा निर्भर गर्छ; प्लेटफर्म ब्याकएन्ड कम्पाइल-टाइममा स्थिर रूपमा छनोट हुन्छ: Linux मा io_uring वा epoll, macOS मा kqueue, Windows मा IOCP, र बेयर-मेटलमा बोर्डले उपलब्ध गराएको कम्प्लिशन रिङ प्रयोग हुन्छ।
+_R33JZ4FfIVwqGfXeJZBVw ब्याकेज नाम र लाइब्रेरी नाम दुवै `hio` हुन्। स्केडुलिङ समूह, च्यानल किसिमका ट्याग र kTLS रूपान्तरणजस्ता वायरिङ सङ्केतहरू `#[doc(hidden)]` का रूपमा चिन्हित गरिन्छन्; `DriverCfg`, `PollMode` जस्ता ब्याकएन्ड करारहरू अब `hio::r#trait` बाट एक्सपोज गरिन्छन्, र सार्वजनिक सतह तल उल्लेखित मोड्युलहरूमा आधारित हुन्छ।
+3Tl-JClLJEhbU93Hv0iqbQ प्रत्येक तह आवश्यकताअनुसार सक्रिय गरिन्छ: नेटवर्क (TCP/UDP/UDS), फाइल, DNS, TLS, HTTP क्लाइन्ट, सिग्नल, टाइमर, क्रस-न्यु शेडुलिङ र च्यानल। ग्लोबल वर्क-स्टेालिङ छैन, क्रस-न्यु साझा अवस्था पनि छैन; प्रत्येक न्युको आफ्नै ड्राइभर, बफर पूल र टास्क क्यु हुन्छ, र क्रस-न्यु सहकार्य केवल सन्देश र वेकअपमार्फत हुन्छ।
+_80e2-l1a72VuFQgP6SQvA # मुख्य विशेषताहरू
+4FwBoOqeGMoZFY-qq3_hgw एकल निर्भरता: एप्लिकेशनले `use hio::...` मात्र लेख्छ, ब्याकएन्ड र डोमेन प्याकेजहरू फिचरमार्फत स्थिर रूपमा जडान गरिन्छन्, र प्लेटफर्म छनोट प्रत्येक कलमा गरिनु पर्दैन।
+CbK3qrbGMl9-h0gl-XMulQ प्रत्येक न्यु विशिष्ट: एउटा `Runtime` ले एउटा न्यु चलाउँछ, टास्कहरूमा `Send` आवश्यक हुँदैन, ड्राइभर, बफर पूल र क्यु कुनै पनि थ्रेडमा सारिएनन्।
+GaKDttwuIv0xrg5zCkiiJA स्थिर प्लेटफर्म एलियासहरू: `PlatPlatform`, `PlatDriver` र `PlatTopo` कम्पाइल-टाइममा लक्ष्य प्रणालीमा बाँधिन्छन्; व्यवसायिक कोडले यिनका आधारमा मोनोमोर्फाइज गर्छ; `PlatWake` `local_wake` ले फर्काउने वेकअप ह्यान्डल हो।
+whVHsN1jN4wiAQVu13c0lg हार्डवेयर प्रोफाइल: `RuntimeBuilder` ले प्रिसेट र हार्डवेयर डटेक्सन अनुसार रिङ डेप्थ, पर्ल मोड र ब्लकिङ पूल सीमा निकाल्छ; `Runtime::profile` ले वास्तविक लागू मानहरू प्रतिवेदन गर्छ।
+vOzSz77dY4k1e6arzKdEXg दोहोरो-मोड प्रवेशद्वार: `Runtime::block_on` मार्फत म्यानुअल रूपमा सञ्चालन गरिन्छ, जबकि `#[hio::main]` र `#[hio::test]` ले कम्पाइल समयमा एकल-कोर वा सिमेट्रिक मल्टिकोर प्रवेशद्वार जडान गर्छन्।
+hEw1p7PeANBkJ9OJ0d8Y4w प्रसथ-लम्ब फिचर: नेटवर्क, फाइल, DNS, TLS, HTTP, सिग्नल, च्यानल, क्रस-न्यु ग्रिड — प्रत्येक आफ्नै गेटेड हुन्छ; सक्रिय नभएको तह निर्भरता-चित्रमा पर्दैन।
+dDHKd-9zkgZ1iNKvLmB_Uw बेयरमेटर फेसड: `target_os = "none"` मा `#![no_std]` + `alloc` ले कम्पाइल हुन्छ; डोमेन टाइपहरू राखिन्छ, होस्ट-विशिष्ट `Runtime` हटाइन्छ।
+BXoO_HU2cZBOVow1rNM8zA # प्रयोग र इन्टरफेस
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+5WbfNdY7Q6eQd1VeaaVV5g use std::io;
+YfQ8F8EVWXSgyvRRhIilqA use hio::Runtime;
+Fc3nXG0KXlhoeiAKT_J4xA fn main() -> io::Result<()> {
+FgcvAIFJwPhfEDhCv6NclQ // सिङ्गल-न्यु रनटाइम बनाउने, इभेन्ट लुप वर्तमान थ्रेडमा बन्धित हुन्छ।
+d0CidW7Iuo29I-Pn6HqTww let rt = Runtime::new()?;
+UnIuE_0UnFHpr8sLJKnY4Q let out = rt.block_on(async {
+hT_1f509BswkSiQWN20MlQ // टास्कहरूलाई Send चाहिँदैन, Rc र RefCell जस्ता सिङ्गल-थ्रेड अवस्थाहरू लिने सकिन्छ।
+WdVadCIpzHlNEVwQ0r1X-g hio::spawn_local(async { 21 * 2 }).await.expect("join")
+AReMweeulvayeUpd7ABYBw assert_eq!(out, 42);
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+sDxrtaFPyMkyZYrK5Uo1sA # सिङ्गल-न्यु रनटाइम
+fVjRurVliyVIrI_KxD0c3g `Runtime::new` ले डिफол्ट कन्फिगरेसनमा बनाउँछ; ब्याकएन्ड, प्रोफाइल वा CPU बन्धन चाहिन्छ भने `RuntimeBuilder` प्रयोग गर्नुहोस्।
+FD6cOVRRLHObjgSo5Rrq6Q `RuntimeBuilder::new`: डिफोल्ट `Backend::Auto`, `ProfilePreset::Balanced`, CPU बन्धन छैन।
+nWAtYI7T2KGVNbImrcNqZw `backend`: `Auto`, `IoUring`, `Epoll`, `Kqueue` र `Iocp`; वर्तमान प्लेटफर्मले समर्थन नगर्ने लुप छुट्यो भने `build` ले `Unsupported` फर्काउँछ।
+bC8mRQCCXPaN-bivxz5qeQ `preset` / `profile`: प्रोफाइल छान्नुहोस्, वा सिधै निकालिएको `HardwareProfile` स्थापना गर्नुहोस्।
+lBv8GfoQRCKBBdO4OECMgA `pin_cpu` / `pin_li` / `numa_local`: एउटा लोजिकल न्यु, न्युहरूको समूह वा नजिकैको NUMA नोडमा बन्धन गर्छ।
+WCvLoJaT9pcFZsCI2sbeKA `tick_ns`, `sq_cap`, `cq_mult`, `fixed_fd_cap`, `submit_all`: टाइम-विल् टिक र रिङ ज्यामिती।
+xtJDb5nfeF8sKUSKMsLXLQ `build`: `Runtime` बनाउँछ; कर्नलले अस्वीकार गरेको पोल वा रेजिस्ट्रेसन फोल्ब्याक हुन्छ, र `profile` ले वास्तविक मान प्रतिवेदन गर्छ।
+ueKewCU9Xext-2n281Sj5A `Runtime` ले प्रदान गर्छ:
+MkytNZDFdplmzxl-3MfvsA `block_on`: वर्तमान थ्रेडमा एउटा future चलाउँछ, प्रवेश गर्दा सक्रिय ड्राइभर सन्दर्भ स्थापना गर्छ।
+VZS0robkgEaPGBLvy3F7rg `spawn` / `spawn_in`: `!Send` कार्यहरूलाई यही कोरको स्केडुलिङ समूहमा इन्क्यु गर्छ, र प्रतीक्षा गर्न मिल्ने `JoinHandle` फर्काउँछ; स्केडुलिङ समूह र शेयर ट्युनिङका सामग्रीहरू `hio::rt::tuning` बाट लिनुहोस्।
+oug_ih9SkY8dCJfImwIbcQ `spawn_blocking`: ब्लकिङ क्लोजरलाई यस न्युको लेजी-स्टार्ट वर्क-थ्रेड पूलमा दिन्छ।
+GLy6Oyphs9jh33zC05S8vg `set_group_share` / `group_share`: शेड्युलिङ समूहको न्यायपूर्ण हिस्सा समायोजन गर्छ।
+kfbtNQkxBvNbU90xSwzYAA `driver`, `cap`, `profile`, `backend`, `pinned_cpu`, `local_wake`, `core_state`: यस न्युको ड्राइभर, क्षमता, प्रोफाइल र वेकअप ह्यान्डल पढ्छ।
+gzkU-RSxQkLpS4nyWT-_XQ `current_driver` / `try_current_driver`: रनटाइम भित्रबाट वर्तमान न्यु ड्राइभर प्राप्त गर्छ।
+igC6w9WBvoX_oLv6yG0rXA # स्थिर बफर
+cO0HmtNDpsD5aFLSZglc-w `hio::fs` ले ब्याकएन्डमा पहिले नै कार्यान्वयन भइसकेको दर्ता गरिएको बफर पढ्ने/लेख्ने सुविधा एक्सपोज गर्छ; कल गर्नेले `io_uring` प्रकारहरूको नामकरण गर्नु आवश्यक पर्दैन:
+djUD3qL9t_nJIKhqoLOmLw `fixed_buf`: हालको ड्राइभरमा स्थिर दर्ता गरिएका बफरहरू छन् कि छैनन्; `epoll`, `kqueue` र IOCP ले `false` फर्काउँछन्, बेयर-मेटलले यो फेकाड समूह उपलब्ध गराउँदैन।
+R2bHW4btUsS17gHfSaKllA `register_buf_li` / `unregister_buf_li`: एउटा निरन्तर मेमोरी खण्डलाई स्थिर बफरका रूपमा दर्ता गर्छ; दर्ताको अवधिभर यो मेमोरी खण्ड मुक्त वा पुनः आवंटन गर्न पाइँदैन।
+feuXB3nuuUU3udJOSrUg-w दर्ता गरेपछि, सामान्य `read_at` / `write_at` ले बफर पूरै कुनै दर्ता गरिएको स्लटभित्र पर्दा स्वचालित रूपमा `READ_FIXED` / `WRITE_FIXED` प्रयोग गर्न थाल्छ; स्लटबाहिर पर्ने बफरहरू सामान्य मार्गबाटै जान्छन्। स्थिर ट्रान्सफरहरूले अझै पनि बफरको स्वामित्व बोक्छन्; future रद्द हुँदा ड्राइभरले बफरलाई पूरा नभएसम्म राख्छ, त्यसैले अतिरिक्त raw pointer इन्टरफेस आवश्यक पर्दैन। दर्ता असफल हुनुको सामान्य कारण कर्नेलको locked-memory सीमा हो; त्यस्तो अवस्थामा `fixed_buf` अझै `true` रहन्छ, र कल गर्नेले `register_buf_li` को फर्काउने मानअनुसार थप दर्ता जारी राख्ने वा नराख्ने निर्णय गर्नुपर्छ। `unregister_buf_li` `unsafe` हो: सबै स्थिर ट्रान्सफरहरू पूरा भएपछि मात्र दर्ता हटाउन सकिन्छ।
+UExejSOmABVowjxMD3SpAA # मल्टी-न्यु र म्याक्रो एन्ट्रीपాయిन्ट
+e0oqm4p1nNLWYLp19fhkQw `run_each` ले प्रत्येक न्युको लागि बन्धित `Runtime` बनाउँछ, एउटै क्लोजरमा सिमेट्रिक रूपमा चलाउँछ, र अन्तमा न्यु क्रमअनुसार नतिजा संकलन गर्छ।
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+hxo5VY1XMNsv7qwGVpXWew use hio_trait::Placement;
+6qIf45XDx6PhhUwJDit4Qw // ४ न्युहरूले आफ्नै इन्डेक्स फर्काउँछन्।
+NvmUa48sbYZg_EZoIw9Ftw let idx_li = hio::run_each(4, Placement::Auto, |ctx| async move { ctx.core_idx })?;
+KfHCN_zgS6tr-XgM9-TIWw assert_eq!(idx_li, [0, 1, 2, 3]);
+j9puHgaNvpb1sY_XsgqlVw ```
+4X3dRL7JXzwVdvNnCKVCBg `#[hio::main]` र `#[hio::test]` लाई `macro` फिचर अन्तर्गत [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) ले पुनः निर्यात गर्छ। पूर्वनिर्धारित `mode = "master"` हुन्छ; `mode = "each"` हुँदा हरेक कोरमा छुट्टै प्रति चल्छ र 0 नम्बर कोरको मान फर्काइन्छ।
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+5WbfNdY7Q6eQd1VeaaVV5g use std::io;
+7xIVDzD-7QEnPcQoAbWXzg // कम्पाइल-टाइममा सिङ्गल-न्यु एन्ट्रीपాయిन्ट एकत्र गरिन्छ।
+W4WbrbP74Zls32eBcKpA9Q #[hio::main]
+a7O8JNjB-h8Vn8ZxxvAkiQ async fn main() -> io::Result<()> {
+Aozg_bUuq1GaCA7SSf2D4g hio::spawn_local(async {}).await.expect("join");
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+DpQrco0Po8izAzogpRz_aw # हार्डवेयर प्रोफाइल
+mbf5zPF9c2u-doO51bE3AA `ProfilePreset` मा `Balanced`, `Latency`, `Throughput` र `LowMemory` छन्। `Runtime::profile` ले ड्राइभरले वास्तवमा स्वीकार गरेको रिङ डेप्थ, `poll_mode`, `napi`, `page_byte` आदि फर्काउँछ; कर्नलले अस्वीकार गरेको अनुरोध फोल्ब्याक मानमा देखिन्छ, अनुरोधको मानलाई तथ्य भन्ने गरिदैन।
+YOH4sxCtQItnNJlGoZ0HjA # मोड्युल पुनर्निर्देश
+0w9SRrgTLOG8fvOSVfzpKQ `hio::buf`、`hio::slab`、`hio::sync`、`hio::mesh`、`hio::chan`、`hio::signal`、`hio::net`、`hio::tcp`、`hio::idle`、`hio::udp`、`hio::uds`、`hio::fs`、`hio::dns`、`hio::tls`、`hio::req`、`hio::time`、`hio::topo`、`hio::watch`、`hio::shm`、`hio::proc` र `hio::tty` ले feature अनुसार सम्बन्धित crate का types प्रकट गर्छन्।`hio::rt` ले `Runtime`、`CoreCtx`、`run_each` र static platform alias प्रदान गर्छ, जसको `tuning` उप-मोड्युल ले scheduling group, preemption र core state tuning प्रकट गर्छ; `hio::r#trait` ले `DriverCfg`、`PollMode` र `SetupTier` आदि backend contract प्रदान गर्छ।`hio::time` ले `sleep`、`timeout` र `interval` प्रदान गर्छ; `hio::topo` ले topology detection, available core list र core binding प्रदान गर्छ।`hio::tcp` ले अतिरिक्त `listen`、`listen_reused`、`connect` र `connect_host` प्रदान गर्छ; `hio::idle` ले `idle-poll` feature अन्तर्गत `IdleTcpSet`、`IdleEvent`、`IdleKey`、`idle_set`、`idle_set_with` र `idle_set_on` प्रदान गर्छ; `hio::dns` ले `tcp` feature अन्तर्गत `connect_happy` र `connect_happy_with` पुनः-निर्यात गर्छ; `hio::tls` ले `TlsSplit`、`TlsReadHalf`、`TlsWriteHalf` र `ktls_compiled` पुनः-निर्यात गर्छ।
+CKU7q6XlSFSJfryah5zwWg # फिचर गेटिङ
+9WCtP4aPIrAIsxtIPzMOzA | फिचर       | सह-सक्रिय                        | नयाँ क्षमता                                             |
+a37Su2iX69RhSPvBLn3-iA | डिफोल्ट       | `macro`                         | `Runtime`, प्लेटफर्म एलियास र म्याक्रो एन्ट्रीपాయిन्ट                          |
+B78uEaC2VXnPYztDyMlWkw | `macro`    | छैन                              | `#[hio::main]`、`#[hio::test]`                       |
+xvEZfJ7lyVRsc4ANd3Calg | `mock`     | `hio_mock`                      | `MockRuntime`、`MockRuntimeBuilder`、`run_each_mock` |
+7fnVxZyx3--VMCvRJQUGZQ | `sync`     | छैन                              | `hio::sync` एकल-कोर सिंक्रोनाइजेसन प्रिमिटिभहरू                             |
+wqlLx_y7QGzXon43f6RB0w | `mesh`     | छैन                              | `hio::mesh` क्रस-कोर शेड्युलिङ                                 |
+skxcOw2D9iNdHn-JLlupyQ | `chan`     | `hio_chan/rt`                   | `hio::chan` ब्लकिङ र एसिन्क्रोनस च्यानलहरू                           |
+ZydXSv8mHb2qaCLm7TbS9g | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`、`ByteBufMut`                              |
+_sXxGzMq7ke2SzWauHoPmw | `net`      | ब्याकएन्ड `net`                      | `hio::net` सकेटको आधार                                |
+HXDvLyW0CY1RVWZ7iSYhQw | `tcp`      | `net`                           | `hio::tcp` TCP स्ट्रिम र लिसनिङ                              |
+y3qzrQ86Ag1Lu_sTZ13TIg | `idle-poll`| `tcp`、`hio_idle`               | `hio::idle` उच्च घनत्व idle TCP batch listen (सामान्य hot-path मा शून्य overhead) |
+V0wF7TNFEeT-jNkScbw-kA | `udp`      | `net`                           | `hio::udp` डेटाग्राम र ब्याच प्रेषण-प्राप्ति                          |
+g7-QW-VMakMyhiRYWip4LA | `uds`      | `net`                           | `hio::uds` Unix डोमेन सकेट                             |
+G-gCDgUEiHOa1LYLShA-jQ | `dns`      | `net`、`udp`、`sync`            | `hio::dns` रिजल्भर                                    |
+qGGHKbx3dwF74aU-A6TcTQ | `fs`       | ब्याकएन्ड `fs`                       | `hio::fs` एसिन्क्रोनस फाइल                                   |
+6RCKJJnX8lVZeJOKF3JsSg | `tls`      | `hio_tls/ktls`、`hio_linux/ktls`、`hio_req?/tls` | `hio::tls` TLS stream                                    |
+1KJa5A2y-MqUaZ9WsihDsQ | `req`      | `tcp`、`dns`、`tls`、`fs`       | `hio::req` HTTP क्लायन्ट                               |
+ffo6eNeVm4jkgusQy8P3cw | `req-json` | `req`                           | JSON अनुरोध बडी                                          |
+OXC2T25sgmeK_yBOJecAXA | `signal`   | `hio_signal`、ब्याकएण्ड `signal`     | `hio::signal` सिग्नल प्रवाह                                 |
+UsOxTZKZRzU6FMXfZo6upA | `shm`      | `chan`                          | `hio::shm` साझा मेमोरी                                  |
+WX1DOVoO56JlVv2xBDtkFQ | `watch`    | ब्याकएन्ड `watch`                    | `hio::watch` डाइरेक्टरी र माउन्ट निगरानी                          |
+xn2duG4UgZRrD4Vyg70FAQ | `proc`     | ब्याकएन्ड `proc`                     | `hio::proc` चाइल्ड प्रोसेस                                   |
+0CaubUHrVc81DEtgoqRHNA | `tty`      | ब्याकएन्ड `tty`                      | `hio::tty` टर्मिनल जानकारी                                  |
+oKoTCfYakY6QjD4mIJH84Q | `ext`      | `fs`, `net` एक्सटेंशन                | एक्सटेंडेड फाइल र सोकेट विकल्प                                 |
+T5RbZBJtfAquZG2FTFMreA | `pass`     | `uds`                           | युनिक्स डोमेन डिस्क्रिप्टर हस्तान्तरण                                    |
+-otti7r0UwZ8QeXMs2n-AA | `bare`     | `hio_bare`                      | बेयर-मेटल ब्याकएन्ड                                             |
+TX-12Zcd3Vp5qSFZoOWkRg | `full`     | सबै                            | पूर्ण एकत्रीकरण                                             |
+XJHPGQxP-y-wpd6sTlY4fQ `target_os = "none"` मा `bare`, `net`, `fs` र `watch` स्लाइस मात्र अनुमित छ: होस्ट-विशिष्ट `Runtime`, `chan`, `dns`, `mesh`, `signal`, `tls` र `mock` बेयरमेटरमा उपलब्ध हुँदैनन्, सक्रिय गर्दा `compile_error!` ले स्पष्ट निदान दिन्छ।
+@README.md/kn/y8JVpU7H-FyjHKKZomH3bg
+IB66YYe3im6U-xeXJH5Pjg # hio
+zCdVqWAt6vV89M4PL9bQ3g ಪ್ರತಿ ಕೋರ್‌ಗೆ ಒಂದೇ ಥ್ರೆಡ್ ಇರುವ ಅಸಿಂಕ್ರೋನಸ್ ರನ್‌ಟೈಮ್ ಫಸಾಡ್. ಅಪ್ಲಿಕೇಶನ್ ಈ ಒಂದೇ crate ಅನ್ನು ಅವಲಂಬಿಸಿದೆ, ಪ್ಲಾಟ್‌ಫಾರ್ಮ್ ಬ್ಯಾಕೆಂಡ್‌ಗಳನ್ನು ಕಂಪೈಲ್ ಸಮಯದಲ್ಲಿ ಸ್ಥಿರವಾಗಿ ಆಯ್ಕೆ ಮಾಡಲಾಗುತ್ತದೆ: Linux ಗೆ io_uring ಅಥವಾ epoll, macOS ಗೆ kqueue, Windows ಗೆ IOCP, ಬೇರ್-ಮೆಟಲ್‌ಗೆ ಬೋರ್ಡ್ ಒದಗಿಸುವ ಕಂಪ್ಲೀಷನ್ ರಿಂಗ್.
+_R33JZ4FfIVwqGfXeJZBVw ಪ್ಯಾಕೇಜ್ ಹೆಸರು ಮತ್ತು ಲೈಬ್ರರಿ ಹೆಸರು ಎರಡೂ `hio`. ಶೆಡ್ಯೂಲಿಂಗ್ ಗುಂಪುಗಳು, ಚಾನೆಲ್ ವಿಧ ಲೇಬಲ್‌ಗಳು ಮತ್ತು kTLS ರೂಪಾಂತರಗಳಂತಹ ವೈರಿಂಗ್ ಚಿಹ್ನೆಗಳನ್ನು `#[doc(hidden)]` ಎಂದು ಗುರುತಿಸಲಾಗಿದೆ; `DriverCfg`, `PollMode` ಮುಂತಾದ ಬ್ಯಾಕೆಂಡ್ ಕಾಂಟ್ರಾಕ್ಟ್‌ಗಳನ್ನು ಈಗ `hio::r#trait` ಮೂಲಕ ಒಡ್ಡಲಾಗುತ್ತದೆ, ಸಾರ್ವಜನಿಕ ಮೇಲ್ಮೈ ಕೆಳಗಿನ ಮಾಡ್ಯೂಲ್‌ಗಳಿಂದ ನಿರ್ಧರಿಸಲ್ಪಡುತ್ತದೆ.
+3Tl-JClLJEhbU93Hv0iqbQ ಪ್ರತಿಯೊಂದು ಪದ್ಧತಿಯನ್ನು ಆವಶ್ಯಕತೆಗೆ ಅನ್ವಯಿಸಲಾಗುತ್ತದೆ: ನೆಟ್‌ವರ್ಕ್ (TCP/UDP/UDS), ಫೈಲ್, DNS, TLS, HTTP ಕ್ಲೈಂಟ್, ಸಿಗ್ನಲ್, ಟೈಮರ್, ಕ್ರಾಸ್-ಕೋರ್ ಸ್ಕೆಜ್ಯೂಲಿಂಗ್ ಹಾಗೂ ಚಾನಲ್. ದೈನಂದಿನ ವರ್ಕ್-ಸ್ಟೀಲಿಂಗ್ ಇಲ್ಲ, ಕ್ರಾಸ್-ಕೋರ್ ಶೇರ್ಡ್ ಸ್ಟೇಟ್‌ಲೂ ಇಲ್ಲ; ಪ್ರತಿ ಕೋರ್ ತನ್ನದೇ ಆದ ಡ್ರೈವರ್, ಬುಫರ್ ಪೂಲ್ ಮತ್ತು ಟಾಸ್ಕ್ ಕ್ಯೂ ಒಳಗೊಂಡಿರುತ್ತದೆ; ಕ್ರಾಸ್-ಕೋರ್ ಸಹಕಾರ ಕೇವಲ ಸಂದೇಶಗಳು ಮತ್ತು ವೇಕ್ಅಪ್‌ಗಳ ಮೂಲಕ ಮಾತ್ರ.
+_80e2-l1a72VuFQgP6SQvA # ಮುಖ್ಯ ಲಕ್ಷಣಗಳು
+4FwBoOqeGMoZFY-qq3_hgw ಏಕ ನಿರ್ಭರಣೆ: ಅಪ್ಲಿಕೇಶನ್ ಕೇವಲ `use hio::...` ಬರೆಯುತ್ತದೆ; ಬ್ಯಾಕೆಂಡ್ ಮತ್ತು ಡೊಮೇನ್ ಪ್ಯಾಕೇಜ್‌ಗಳನ್ನು ಫೀಚರ್‌ಗಳಿಂದ ಸ್ಥಿರವಾಗಿ ಜೋಡಿಸಲಾಗುತ್ತದೆ, ಪ್ಲಾಟ್‌ಫಾರ್ಮ್ ಆಯ್ಕೆ ಪ್ರತಿ ಕಾಲ್‌ಗೆ ಪರಿಣಮಿಸುವುದಿಲ್ಲ.
+CbK3qrbGMl9-h0gl-XMulQ ಪ್ರತಿ-ಕೋರ್ ಏಕಾಧಿಪತ್ಯ: ಒಂದು `Runtime` ಒಂದು ಕೋರ್ ಓಡಿಸುತ್ತದೆ; ಟಾಸ್ಕ್‌ಗಳಿಗೆ `Send` ಅಗತ್ಯವಿಲ್ಲ; ಡ್ರೈವರ್, ಬುಫರ್ ಪೂಲ್ ಮತ್ತು ಕ್ಯೂ ಥ್ರೀಡ್‌ಗಳ ನಡುವೆ ಹಂಚಿಕೆಯಾಗುವುದಿಲ್ಲ.
+GaKDttwuIv0xrg5zCkiiJA ಸ್ಥಿರ ಪ್ಲಾಟ್‌ಫಾರ್ಮ್ ಅಲಿಯಾಸ್‌ಗಳು: `PlatPlatform`, `PlatDriver` ಮತ್ತು `PlatTopo` ಕಂಪೈಲ್ ಸಮಯದಲ್ಲಿ ಗುರಿ ಸಿಸ್ಟಮ್‌ಗೆ ಬಂಧಿಸಲಾಗುತ್ತವೆ, ವ್ಯಾಪಾರ ಕೋಡ್ ಇವುಗಳ ಆಧಾರದ ಮೇಲೆ ಮೊನೊಮಾರ್ಫೈಸ್ ಆಗುತ್ತದೆ; `PlatWake` ಎಂಬುದು `local_wake` ಹಿಂತಿರುಗಿಸುವ ವೇಕ್ ಹ್ಯಾಂಡಲ್.
+whVHsN1jN4wiAQVu13c0lg ಹಾರ್ಡ್‌ವೇರ್ ಪ್ರೊಫೈಲ್: `RuntimeBuilder` ಪೂರ್ವನಿಯೋಜಿತೆಗಳು ಮತ್ತು ಹಾರ್ಡ್‌ವೇರ್ ಪ್ರೋಬಿಂಗ್ ಆಧರಿಸಿ ರಿಂಗ್ ಆಳ, ವೇಟ್ ಮೋಡ್ ಮತ್ತು ಬ್ಲಾಕಿಂಗ್ ಪೂಲ್ ಮಿತಿ ನಿರ್ಧರಿಸುತ್ತದೆ; `Runtime::profile` ನೈಜ ಪರಿಣಾಮದ ಮೌಲ್ಯಗಳನ್ನು ವರದಿ ಮಾಡುತ್ತದೆ。
+vOzSz77dY4k1e6arzKdEXg ದ್ವಿ-ಮೋಡ್ ಎಂಟ್ರಿ ಪಾಯಿಂಟ್: `Runtime::block_on` ಕೈಯಿಂದ ಚಾಲಿತ, `#[hio::main]` ಮತ್ತು `#[hio::test]` ಕಂಪೈಲ್‌ಟೈಮ್‌ನಲ್ಲಿ ಸಿಂಗಲ್-ಕೋರ್ ಅಥವಾ ಸಮ್ಮಿತೀಯ ಮಲ್ಟಿ-ಕೋರ್ ಎಂಟ್ರಿ ಪಾಯಿಂಟ್‌ಗಳನ್ನು ಜೋಡಿಸುತ್ತವೆ.
+hEw1p7PeANBkJ9OJ0d8Y4w ಓರ್ಥೋಗೋನಲ್ ಫೀಚರ್‌ಗಳು: ನೆಟ್‌ವರ್ಕ್, ಫೈಲ್, DNS, TLS, HTTP, ಸಿಗ್ನಲ್, ಚಾನಲ್, ಕ್ರಾಸ್-ಕೋರ್ ಮೆಶ್ — ಪ್ರತಿಯೊಂದೂ ಪ್ರತ್ಯೇಕ ಗೇಟ್ ಮಾಡಲಾಗಿದೆ; ಅನ್-ಎನ್‌ಬಲ್ ಆದ ಪದ್ಧತಿಗಳು ಅವಲಂಬನೆ ಡಿಆಗ್ರಾಫ್‌ಗೆ ಸೇರುತ್ತವಲ್ಲ.
+dDHKd-9zkgZ1iNKvLmB_Uw ಬೇರ್-ಮೆಟಲ್ ಫೇಸ್‌ಆಡ್: `target_os = "none"` ಒಳಗೆ `#![no_std]` + `alloc` ನಿಂದ ಕಂಪೈಲ್; ಡೊಮೇನ್ ಟೈಪ್‌ಗಳನ್ನು ನಿರ್ವಹಿಸಿ, ಹೋಸ್ಟ್-ವಿಶೇಷ `Runtime` ತೆಗೆದುಹಾಕಲಾಗುತ್ತದೆ.
+BXoO_HU2cZBOVow1rNM8zA # ಬಳಕೆ ಮತ್ತು ಇಂಟರ್‌ಫೇಸ್
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+5WbfNdY7Q6eQd1VeaaVV5g use std::io;
+YfQ8F8EVWXSgyvRRhIilqA use hio::Runtime;
+Fc3nXG0KXlhoeiAKT_J4xA fn main() -> io::Result<()> {
+FgcvAIFJwPhfEDhCv6NclQ // ಸಿಂಗಲ್-ಕೋರ್ ರನ್‌ಟೈಮ್ ನಿರ್ಮಾಣ; ಇವೆಂಟ್ ಲೂಪ್ ಪ್ರಸ್ತುತ ಥ್ರೀಡ್‌ಗೆ ಬಂಧಿತ.
+d0CidW7Iuo29I-Pn6HqTww let rt = Runtime::new()?;
+UnIuE_0UnFHpr8sLJKnY4Q let out = rt.block_on(async {
+hT_1f509BswkSiQWN20MlQ // ಟಾಸ್ಕ್‌ಗಳಿಗೆ Send ಅಗತ್ಯವಿಲ್ಲ; Rc, RefCell ಇತ್ಯಾದಿ ಸಿಂಗಲ್-ಥ್ರೀಡ್ ಸ್ಟೇಟ್‌ಗಳನ್ನು ಕ್ಯಾಪ್ಚರ್ ಮಾಡಬಹುದು.
+WdVadCIpzHlNEVwQ0r1X-g hio::spawn_local(async { 21 * 2 }).await.expect("join")
+AReMweeulvayeUpd7ABYBw assert_eq!(out, 42);
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+sDxrtaFPyMkyZYrK5Uo1sA # ಸಿಂಗಲ್-ಕೋರ್ ರನ್‌ಟೈಮ್
+fVjRurVliyVIrI_KxD0c3g `Runtime::new` ಡೀಫಾಲ್ಟ್ ಕಾನ್ಫಿಗ್‌ರಿಂದ ನಿರ್ಮಿಸುತ್ತದೆ; ಬ್ಯಾಕೆಂಡ್, ಪ್ರೊಫೈಲ್ ಅಥವಾ ಕೋರ್ ಪಿನ್ನಿಂಗ್ ನಿರ್ದಿಷ್ಟಪಡಿಸಬೇಕಾದಾಗ `RuntimeBuilder` ಬಳಸಿ.
+FD6cOVRRLHObjgSo5Rrq6Q `RuntimeBuilder::new`: ಡೀಫಾಲ್ಟ್ `Backend::Auto`, `ProfilePreset::Balanced`, ಕೋರ್ ಪಿನ್ನಿಂಗ್ ಇಲ್ಲ.
+nWAtYI7T2KGVNbImrcNqZw `backend`: `Auto`, `IoUring`, `Epoll`, `Kqueue`, `Iocp`; ಪ್ರಸ್ತುತ ಪ್ಲಾಟ್‌ಫಾರ್ಮ್ ಬೆಂಬಲಿಸದ ಲೂಪ್ ನಿರ್ದಿಷ್ಟಪಡಿಸಿದಾಗ `build` `Unsupported` ವಾಪಸ್ ಮಾಡುತ್ತದೆ.
+bC8mRQCCXPaN-bivxz5qeQ `preset` / `profile`: ಪ್ರೊಫೈಲ್ ಆಯ್ಕೆ ಮಾಡಿ, ಅಥವಾ ಡೀರ್ವ್ ಮಾಡಿದ `HardwareProfile` ನೇರವಾಗಿ ಇನ್‌ಸ್ಟಾಲ್ ಮಾಡಿ.
+lBv8GfoQRCKBBdO4OECMgA `pin_cpu` / `pin_li` / `numa_local`: ಒಂದು ಲಾಜಿಕಲ್ ಕೋರ್, ಕೋರ್‌ಗಳ ಗುಂಪು ಅಥವಾ ಸಮೀಪದ NUMA ನೋಡ್‌ಗೆ ಬಂಧಿಸಿ.
+WCvLoJaT9pcFZsCI2sbeKA `tick_ns`, `sq_cap`, `cq_mult`, `fixed_fd_cap`, `submit_all`: ಟೈಮರ್ ವೀಲ್ ಟಿಕ್‌ಗಳು ಮತ್ತು ರಿಂಗ್ ಜ್ಯಾಮಿತಿಯ ಕಾರ್ಯಗಳು.
+xtJDb5nfeF8sKUSKMsLXLQ `build`: `Runtime` ಸೃಷ್ಟಿಸುತ್ತದೆ; ಕರ್ನಲ್‌ನಿಂದ ತಿರಸ್ಕರಿಸಿದ ಪೊಲಿಂಗ್ ಅಥವಾ ರೆಜಿಸ್ಟ್ರೇಶನ್ ಹಿಂಭಾಗಕ್ಕೆ ಸುರಘಿಸಲ್ಪಡುತ್ತದೆ, ಮತ್ತು `profile` ನೈಜ ಮೌಲ್ಯಗಳನ್ನು ನಿಷ್ಪಕ್ಷಪಾತವಾಗಿ ವರದಿ ಮಾಡುತ್ತದೆ.
+ueKewCU9Xext-2n281Sj5A `Runtime` ಕೆಳಗಿನವನ್ನು ಒದಗಿಸುತ್ತದೆ:
+MkytNZDFdplmzxl-3MfvsA `block_on`: ಪ್ರಸ್ತುತ ಥ್ರೀಡ್‌ನಲ್ಲಿ ಒಂದು ಫ್ಯೂಚರ್ ಚಲಾಯಿಸುತ್ತದೆ; ಪ್ರವೇಶದ ಸಂದರ್ಭದಲ್ಲಿ ಆಕ್ಟಿವ್ ಡ್ರೈವರ್ ಕಾಂಟೆಕ್ಸ್ಟ್ ಇನ್‌ಸ್ಟಾಲ್ ಮಾಡುತ್ತದೆ.
+VZS0robkgEaPGBLvy3F7rg `spawn` / `spawn_in`: `!Send` ಕಾರ್ಯಗಳನ್ನು ಈ ಕೋರ್‌ನ ಶೆಡ್ಯೂಲಿಂಗ್ ಗುಂಪಿಗೆ ಸೇರಿಸುತ್ತದೆ, ಕಾಯಬಹುದಾದ `JoinHandle` ಅನ್ನು ಹಿಂತಿರುಗಿಸುತ್ತದೆ; ಶೆಡ್ಯೂಲಿಂಗ್ ಗುಂಪುಗಳು ಮತ್ತು ಕೋಟಾ ಟ್ಯೂನಿಂಗ್ ಘಟಕಗಳನ್ನು `hio::rt::tuning` ನಿಂದ ಪಡೆಯಲಾಗುತ್ತದೆ.
+oug_ih9SkY8dCJfImwIbcQ `spawn_blocking`: ಬ್ಲಾಕಿಂಗ್ ಕ್ಲೋಜರ್‌ನ್ನು ಈ ಕೋರ್‌ನ ಲೇಜಿ-ಸ್ಟಾರ್ಟ್ ವರ್ಕರ್ ಥ್ರೀಡ್ ಪೂಲ್‌ಗೆ ಸौದಿಸುತ್ತದೆ.
+GLy6Oyphs9jh33zC05S8vg `set_group_share` / `group_share`: ಸ್ಕೆಜ್ಯೂಲಿಂಗ್ ಗುಂಪಿನ ಸಮಾನ ಹಂಚಿಕೆ ತಿದ್ದುತ್ತದೆ.
+kfbtNQkxBvNbU90xSwzYAA `driver`, `cap`, `profile`, `backend`, `pinned_cpu`, `local_wake`, `core_state`: ಈ ಕೋರ್‌ನ ಡ್ರೈವರ್, ಸಾಮರ್ಥ್ಯ, ಪ್ರೊಫೈಲ್ ಮತ್ತು ವೇಕ್ ಹ್ಯಾಂಡಲ್ ಓದುತ್ತದೆ.
+gzkU-RSxQkLpS4nyWT-_XQ `current_driver` / `try_current_driver`: ರನ್‌ಟೈಮ್ ಒಳಗೆ ಪ್ರಸ್ತುತ ಕೋರ್‌ನ ಡ್ರೈವರ್ ಪಡೆಯುತ್ತದೆ.
+igC6w9WBvoX_oLv6yG0rXA # ಸ್ಥಿರ ಬಫರ್
+cO0HmtNDpsD5aFLSZglc-w `hio::fs` ಬ್ಯಾಕೆಂಡ್ ಈಗಾಗಲೇ ಅಳವಡಿಸಿರುವ ನೋಂದಾಯಿತ ಬಫರ್ ಓದು/ಬರವಣಿಗೆಯನ್ನು ಒಡ್ಡುತ್ತದೆ, ಕರೆಗಾರರು `io_uring` ಪ್ರಕಾರಗಳನ್ನು ಹೆಸರಿಸುವ ಅಗತ್ಯವಿಲ್ಲ:
+djUD3qL9t_nJIKhqoLOmLw `fixed_buf`: ಪ್ರಸ್ತುತ ಡ್ರೈವರ್ ಸ್ಥಿರ ನೋಂದಾಯಿತ ಬಫರ್‌ಗಳನ್ನು ಬಳಸುತ್ತದೆಯೇ; `epoll`, `kqueue` ಮತ್ತು IOCP `false` ಹಿಂತಿರುಗಿಸುತ್ತವೆ, ಬೇರ್-ಮೆಟಲ್ ಈ ಫಸಾಡ್ ಗುಂಪನ್ನು ಒದಗಿಸುವುದಿಲ್ಲ.
+R2bHW4btUsS17gHfSaKllA `register_buf_li` / `unregister_buf_li`: ನಿರಂತರ ಮೆಮೊರಿಯ ಒಂದು ಭಾಗವನ್ನು ಸ್ಥಿರ ಬಫರ್ ಆಗಿ ನೋಂದಾಯಿಸುತ್ತದೆ, ನೋಂದಣಿ ಅವಧಿಯಲ್ಲಿ ಈ ಮೆಮೊರಿಯನ್ನು ಬಿಡುಗಡೆ ಮಾಡಬಾರದು ಅಥವಾ ಮರುಹಂಚಿಕೆ ಮಾಡಬಾರದು.
+feuXB3nuuUU3udJOSrUg-w ನೋಂದಣಿಯ ನಂತರ, ಸಾಮಾನ್ಯ `read_at` / `write_at` ಬಫರ್ ಸಂಪೂರ್ಣವಾಗಿ ನೋಂದಾಯಿತ ಸ್ಲಾಟ್‌ನೊಳಗೆ ಬಿದ್ದಾಗ ಸ್ವಯಂಚಾಲಿತವಾಗಿ `READ_FIXED` / `WRITE_FIXED` ಗೆ ಬದಲಾಗುತ್ತದೆ, ಹೊರಗೆ ಬಿದ್ದ ಬಫರ್‌ಗಳು ಸಾಮಾನ್ಯ ಮಾರ್ಗವನ್ನು ಮುಂದುವರಿಸುತ್ತವೆ. ಸ್ಥಿರ ವರ್ಗಾವಣೆಗಳು ಇನ್ನೂ ಬಫರ್ ಮಾಲೀಕತ್ವವನ್ನು ಹೊತ್ತಿರುತ್ತವೆ, future ರದ್ದಾದಾಗ ಡ್ರೈವರ್ ಬಫರ್ ಅನ್ನು ಪೂರ್ಣಗೊಳ್ಳುವವರೆಗೆ ಉಳಿಸಿಕೊಳ್ಳುತ್ತದೆ, ಆದ್ದರಿಂದ ಹೆಚ್ಚುವರಿ ರಾ ಪಾಯಿಂಟರ್ ಇಂಟರ್‌ಫೇಸ್ ಅಗತ್ಯವಿಲ್ಲ. ನೋಂದಣಿ ವೈಫಲ್ಯದ ಸಾಮಾನ್ಯ ಕಾರಣ ಕರ್ನಲ್‌ನ locked-memory ಮಿತಿ, ಈ ಸಮಯದಲ್ಲಿ `fixed_buf` ಇನ್ನೂ `true` ಆಗಿರುತ್ತದೆ, ಕರೆಗಾರರು `register_buf_li` ನ ಮರಳಿಸುವ ಮೌಲ್ಯದ ಆಧಾರದ ಮೇಲೆ ನೋಂದಣಿಯನ್ನು ಮುಂದುವರಿಸಬೇಕೇ ಎಂದು ನಿರ್ಧರಿಸಬೇಕು. `unregister_buf_li` `unsafe` ಆಗಿದೆ: ಎಲ್ಲಾ ಸ್ಥಿರ ವರ್ಗಾವಣೆಗಳು ಪೂರ್ಣಗೊಂಡ ನಂತರವೇ ನೋಂದಣಿ ರದ್ದು ಮಾಡಬೇಕು.
+UExejSOmABVowjxMD3SpAA # ಮಲ್ಟಿ-ಕೋರ್ ಮತ್ತು ಮ್ಯಾಕ್ರೊ ಎಂಟ್ರಿ
+e0oqm4p1nNLWYLp19fhkQw `run_each` ಪ್ರತಿ ಕೋರ್‌ಗೆ ಪಿನ್ ಆದ `Runtime` ಸೃಷ್ಟಿಸಿ, ಒಂದೇ ಕ್ಲೋಜರ್ ಮೇಲೆ ಸಿಮೆಟ್ರಿಕ್‌ವಾಗಿ ರನ್ ಮಾಡಿ, ಅಂತಿಮವಾಗಿ ಕೋರ್ ಕ್ರಮದಲ್ಲಿ ಫಲಿತಾಂಶ ಸಂಗ್ರಹಿಸುತ್ತದೆ.
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+hxo5VY1XMNsv7qwGVpXWew use hio_trait::Placement;
+6qIf45XDx6PhhUwJDit4Qw // 4 ಕೋರ್‌ಗಳು ಪ್ರತಿಯೂ ತಮ್ಮದೇ ಇಂಡೆಕ್ಸ್ ವಾಪಸ್ ಮಾಡುತ್ತವೆ.
+NvmUa48sbYZg_EZoIw9Ftw let idx_li = hio::run_each(4, Placement::Auto, |ctx| async move { ctx.core_idx })?;
+KfHCN_zgS6tr-XgM9-TIWw assert_eq!(idx_li, [0, 1, 2, 3]);
+j9puHgaNvpb1sY_XsgqlVw ```
+4X3dRL7JXzwVdvNnCKVCBg `#[hio::main]` ಮತ್ತು `#[hio::test]` ಗಳನ್ನು [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) `macro` ಫೀಚರ್‌ನಡಿ ಪುನಃ-ಉತ್ಸರ್ಜಿಸಲಾಗುತ್ತದೆ. ಎಪ್ಪ್ತಾಂಶವಾಗಿ `mode = "master"`; `mode = "each"` ಆಗಿದ್ದರೆ ಪ್ರತಿ ಕೋರ್‌ಗೆ ಒಂದು ನಕಲು ಚಲಿಸುತ್ತದೆ, 0-ನಿ ಕೋರ್‌ನ ಮೌಲ್ಯವನ್ನು ಪ್ರತ್ಯಾವರಿಸುತ್ತದೆ.
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+5WbfNdY7Q6eQd1VeaaVV5g use std::io;
+7xIVDzD-7QEnPcQoAbWXzg // ಕಂಪೈಲ್-ಟೈಮ್‌ನಲ್ಲಿ ಸಿಂಗಲ್-ಕೋರ್ ಎಂಟ್ರಿ ಆಸ್ಯಾಂಬಲ್.
+W4WbrbP74Zls32eBcKpA9Q #[hio::main]
+a7O8JNjB-h8Vn8ZxxvAkiQ async fn main() -> io::Result<()> {
+Aozg_bUuq1GaCA7SSf2D4g hio::spawn_local(async {}).await.expect("join");
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+DpQrco0Po8izAzogpRz_aw # ಹಾರ್ಡ್‌ವೇರ್ ಪ್ರೊಫೈಲ್
+mbf5zPF9c2u-doO51bE3AA `ProfilePreset` ನಲ್ಲಿ `Balanced`, `Latency`, `Throughput`, `LowMemory` ಇವಿವೆ. `Runtime::profile` ಡ್ರೈವರ್ ನೈಜವಾಗಿ ಒಪ್ಪಿಕೊಂಡ ರಿಂಗ್ ಆಳ, `poll_mode`, `napi`, `page_byte` ಇತ್ಯಾದಿಗಳನ್ನು ವಾಪಸ್ ಮಾಡುತ್ತದೆ; ಕರ್ನಲ್ ತಿರಸ್ಕರಿಸಿದ ವಿನಂತಿಗಳನ್ನು ಹಿಂಭಾಗ ಮೌಲ್ಯಗಳಾಗಿ ಪ್ರದರ್ಶಿಸಲಾಗುತ್ತದೆ, ವಿನಂತಿಸಿದ ಮೌಲ್ಯವನ್ನು ಸತ್ಯವೆಂದು ನಮೂದಿಸುವುದಿಲ್ಲ.
+YOH4sxCtQItnNJlGoZ0HjA # ಮ್ಯಾಡ್ಯೂಲ್ ಪುನಃ-ವ್ಯವಹರಣೆ
+0w9SRrgTLOG8fvOSVfzpKQ `hio::buf`、`hio::slab`、`hio::sync`、`hio::mesh`、`hio::chan`、`hio::signal`、`hio::net`、`hio::tcp`、`hio::idle`、`hio::udp`、`hio::uds`、`hio::fs`、`hio::dns`、`hio::tls`、`hio::req`、`hio::time`、`hio::topo`、`hio::watch`、`hio::shm`、`hio::proc` ಮತ್ತು `hio::tty` ಫೀಚರ್‌ಗಳ ಪ್ರಕಾರ ಅನುರೂಪ ಕ್ರೇಟ್‌ಗಳ ಟೈಪ್‌ಗಳನ್ನು ಬಹಿರಂಗಪಡಿಸುತ್ತವೆ. `hio::rt` `Runtime`, `CoreCtx`, `run_each` ಮತ್ತು ಸ್ಥಿರ ಪ್ಲಾಟ್‌ಫಾರ್ಮ್ ಅಲ್ಯಾಸ್‌ಗಳನ್ನು ಒದಗಿಸುತ್ತದೆ; ಅದರ `tuning` ಉಪಮಾಡ್ಯುಲ್ ಸ್ಕೀಡ್ಯೂಲಿಂಗ್ ಗುಂಪುಗಳು, ಪ್ರೀಫ್‌ಹ್ಯಾಂಪ್ಶನ್ ಮತ್ತು ಕೋರ್ ಸ್ಥಿತಿ ಟ್ಯೂನಿಂಗ್‌ಗಳನ್ನು ಬಹಿರಂಗಪಡಿಸುತ್ತದೆ; `hio::r#trait` `DriverCfg`, `PollMode` ಮತ್ತು `SetupTier` ಇತ್ಯಾದಿ ಬ್ಯಾಕೆಂಡ್ ಒಪ್ಪಂದಗಳನ್ನು ಒದಗಿಸುತ್ತದೆ. `hio::time` `sleep`, `timeout` ಮತ್ತು `interval` ಒದಗಿಸುತ್ತದೆ; `hio::topo` ಟೋಪಾಲಜಿ ಪತ್ತೆ, ಲಭ್ಯ ಕೋರ್ ಪಟ್ಟಿ ಮತ್ತು ಕೋರ್ ಬೈಂಡಿಂಗ್ ಒದಗಿಸುತ್ತದೆ. `hio::tcp` ಹೆಚ್ಚುವರಿಗ `listen`, `listen_reused`, `connect` ಮತ್ತು `connect_host` ಒದಗಿಸುತ್ತದೆ; `hio::idle` `idle-poll` ಫೀಚರ್ ಅಡಿಯಲ್ಲಿ `IdleTcpSet`, `IdleEvent`, `IdleKey`, `idle_set`, `idle_set_with` ಮತ್ತು `idle_set_on` ಒದಗಿಸುತ್ತದೆ; `hio::dns` `tcp` ಫೀಚರ್ ಅಡಿಯಲ್ಲಿ `connect_happy` ಮತ್ತು `connect_happy_with` ಮರು-ಬಹಿರಂಗಪಡಿಸುತ್ತದೆ; `hio::tls` `TlsSplit`, `TlsReadHalf`, `TlsWriteHalf` ಮತ್ತು `ktls_compiled` ಮರು-ಬಹಿರಂಗಪಡಿಸುತ್ತದೆ.
+CKU7q6XlSFSJfryah5zwWg # ಫೀಚರ್ ಗೇಟಿಂಗ್
+9WCtP4aPIrAIsxtIPzMOzA | ಫೀಚರ್    | ಸಹ-ಎನ್‌ಬಲ್                    | ಹೆಚ್ಚಳದ ಸಾಮರ್ಥ್ಯ                                    |
+a37Su2iX69RhSPvBLn3-iA | ಡೀಫಾಲ್ಟ್    | `macro`                         | `Runtime`, ಪ್ಲಾಟ್‌ಫಾರ್ಮ್ ಆಲಿಯಾಸ್ ಮತ್ತು ಮ್ಯಾಕ್ರೊ ಎಂಟ್ರಿ  |
+B78uEaC2VXnPYztDyMlWkw | `macro`    | ಯಾವುದೂ                              | `#[hio::main]`、`#[hio::test]`                       |
+xvEZfJ7lyVRsc4ANd3Calg | `mock`     | `hio_mock`                      | `MockRuntime`、`MockRuntimeBuilder`、`run_each_mock` |
+7fnVxZyx3--VMCvRJQUGZQ | `sync`     | ಯಾವುದೂ                              | `hio::sync` ಸಿಂಗಲ್-ಕೋರ್ ಸಿಂಕ್ರೋನಸ್ ಮೂಲಾಂಶಗಳು                             |
+wqlLx_y7QGzXon43f6RB0w | `mesh`     | ಯಾವುದೂ                              | `hio::mesh` ಕ್ರಾಸ್-ಕೋರ್ ಶೆಡ್ಯೂಲಿಂಗ್                                 |
+skxcOw2D9iNdHn-JLlupyQ | `chan`     | `hio_chan/rt`                   | `hio::chan` ಬ್ಲಾಕಿಂಗ್ ಮತ್ತು ಐಸಿಂಕ್ ಕ್ಯಾನಲ್‌ಗಳು                           |
+ZydXSv8mHb2qaCLm7TbS9g | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`、`ByteBufMut`                              |
+_sXxGzMq7ke2SzWauHoPmw | `net`      | ಬ್ಯಾಕೆಂಡ್ `net`                      | `hio::net` ಸಾಕೆಟ್ ಪ್ರಾಥಮಿಕ ಪದರ                                |
+HXDvLyW0CY1RVWZ7iSYhQw | `tcp`      | `net`                           | `hio::tcp` TCP ಹರಿವು ಮತ್ತು ಲಿಸ್ಟೆನರ್                              |
+y3qzrQ86Ag1Lu_sTZ13TIg | `idle-poll`| `tcp`、`hio_idle`               | `hio::idle` ಸಾಂದ್ರತಾತ್ಮಕ ಖಾಲಿ TCP ಬ್ಯಾಚ್ ಲಿಸ್ಟೆನಿಂಗ್ (ಸಾಮಾನ್ಯ ಹಾಟ್‌ಪಾಥ ಖರ್ಚು ಶೂನ್ಯ) |
+V0wF7TNFEeT-jNkScbw-kA | `udp`      | `net`                           | `hio::udp` ಡೇಟಾಗ್ರಾಂ ಮತ್ತು ಬ್ಯಾಚ್ ರವಾನೆ/ಸ್ವೀಕಾರ                          |
+g7-QW-VMakMyhiRYWip4LA | `uds`      | `net`                           | `hio::uds` Unix ಡೊಮೇನ್ ಸಾಕೆಟ್                             |
+G-gCDgUEiHOa1LYLShA-jQ | `dns`      | `net`、`udp`、`sync`            | `hio::dns` ರಿಸೋಲ್ವರ್                                    |
+qGGHKbx3dwF74aU-A6TcTQ | `fs`       | ಬ್ಯಾಕೆಂಡ್ `fs`                       | `hio::fs` ಐಸಿಂಕ್ ಫೈಲ್‌ಗಳು                                   |
+6RCKJJnX8lVZeJOKF3JsSg | `tls`      | `hio_tls/ktls`、`hio_linux/ktls`、`hio_req?/tls` | `hio::tls` TLS ಸ್ಟ್ರೀಮ್                                    |
+1KJa5A2y-MqUaZ9WsihDsQ | `req`      | `tcp`、`dns`、`tls`、`fs`       | `hio::req` HTTP ಕ್ಲೈಂಟ್                               |
+ffo6eNeVm4jkgusQy8P3cw | `req-json` | `req`                           | JSON ರಿಕ್ವೆಸ್ಟ್ ಬಾಡಿ                                 |
+OXC2T25sgmeK_yBOJecAXA | `signal`   | `hio_signal`、ಬ್ಯಾಕೆಂಡ್ `signal`     | `hio::signal` ಸಿಗ್ನಲ್ ಸ್ಟ್ರೀಮ್                                 |
+UsOxTZKZRzU6FMXfZo6upA | `shm`      | `chan`                          | `hio::shm` ಸಹಂಭಾಗ ಮೆಮೋರಿ                                  |
+WX1DOVoO56JlVv2xBDtkFQ | `watch`    | ಬ್ಯಾಕೆಂಡ್ `watch`                    | `hio::watch` ಡೈರೆಕ್ಟೋರಿಯ ಮತ್ತು ಮೌಂಟ್ ನಿಗಾ                          |
+xn2duG4UgZRrD4Vyg70FAQ | `proc`     | ಬ್ಯಾಕೆಂಡ್ `proc`                     | `hio::proc` ಸಬ್‌ಪ್ರಾಸೆಸ್                                   |
+0CaubUHrVc81DEtgoqRHNA | `tty`      | ಬ್ಯಾಕೆಂಡ್ `tty`                      | `hio::tty` ಟರ್ಮಿನಲ್ ಮಾಹಿತಿ                                  |
+oKoTCfYakY6QjD4mIJH84Q | `ext`      | `fs`, `net` ವಿಸ್ತರಣೆ           | ವಿಸ್ತೃತ ಫೈಲ್ ಮತ್ತು ಸಾಕೆಟ್ ಆಯ್ಕೆಗಳು                |
+T5RbZBJtfAquZG2FTFMreA | `pass`     | `uds`                           | Unix ಡೋಮೇನ್ ಡಿಸ್ಕ್ರಿಪ್ಟರ್ ಪ್ಯಾಸ್‌ತ್ರಿಬ್ಯೂಷನ್          |
+-otti7r0UwZ8QeXMs2n-AA | `bare`     | `hio_bare`                      | ಬೇರ್-ಮೆಷಿನ್ ಬ್ಯಾಕೆಂಡ್                                             |
+TX-12Zcd3Vp5qSFZoOWkRg | `full`     | ಎಲ್ಲಾ                            | ಸಂಪೂರ್ಣ ಆಸ್ಯಾಂಬಲ್                                    |
+XJHPGQxP-y-wpd6sTlY4fQ `target_os = "none"` ಸಂದರ್ಭದಲ್ಲಿ `bare`, `net`, `fs`, `watch` ಸ್ಲೈಸ್‌ಗಳಷ್ಟೇ ಅನುಮತಿಸಲಾಗುತ್ತದೆ: ಹೋಸ್ಟ್-ವಿಶೇಷ `Runtime`, `chan`, `dns`, `mesh`, `signal`, `tls`, `mock` ಬೇರ್-ಮೆಟಲ್‌ನಲ್ಲಿ ಲಭ್ಯವಿಲ್ಲ; ಅನ್ವಯಿಸಿದಾಗ `compile_error!` ಮೂಲಕ ಸ್ಪಷ್ಟ ಡಯಾಗ್ನೋಸಿಸ್ ನೀಡಲಾಗುತ್ತದೆ.
+@README.md/ka/y8JVpU7H-FyjHKKZomH3bg
+IB66YYe3im6U-xeXJH5Pjg # hio
+zCdVqWAt6vV89M4PL9bQ3g ბირთვზე ერთნაკადიანი ასინქრონული runtime-ის ფასადი. აპლიკაცია დამოკიდებულია მხოლოდ ამ ერთ crate-ზე; პლატფორმის backend კომპილაციის დროს სტატიკურად შეირჩევა: Linux-ზე — io_uring ან epoll, macOS-ზე — kqueue, Windows-ზე — IOCP, bare-metal-ზე — დაფის მიერ მოწოდებული completion ring.
+_R33JZ4FfIVwqGfXeJZBVw პაკეტისა და ბიბლიოთეკის სახელები ორივე `hio`-ია. დაგეგმვის ჯგუფები, არხის ტიპის ტეგები და kTLS კონვერტაციის მსგავსი გაყვანილობის სიმბოლოები მონიშნულია როგორც `#[doc(hidden)]`; backend-ის კონტრაქტები, როგორიცაა `DriverCfg` და `PollMode`, ახლა `hio::r#trait`-ის მეშვეობით ვლინდება, ხოლო საჯარო ზედაპირი განისაზღვრება ქვემოთ მოცემული მოდულებით.
+3Tl-JClLJEhbU93Hv0iqbQ თითო ფენა საჭიროების მიხედვით აქტივირდება: ქსელი (TCP/UDP/UDS), ფაილები, DNS, TLS, HTTP კლიენტი, სიგნალები, ტაიმერები, ბირთვთაშორისი დაგეგმვა და არხები. გლობალური work stealing არ არის, ბირთვთაშორისი გაზიარებული მდგომარეობაც არ არის; თითოეულ ბირთვს საკუთარი driver, ბუფერების პული და ამოცანების რიგი აქვს, ბირთვთაშორისი კოოპერაცია მხოლოდ შეტყობინებებითა და wake-ით ხდება.
+_80e2-l1a72VuFQgP6SQvA # მთავარი თვისებები
+4FwBoOqeGMoZFY-qq3_hgw ერთიანი დამოკიდებულება: აპლიკაცია მხოლოდ `use hio::...` წერს; ბექენდები და დომენის პაკეტები ფიჩერებით სტატიკურად იწყობიან; პლატფორმის არჩევა ყოველ გამოწვევაზე არ ხდება.
+CbK3qrbGMl9-h0gl-XMulQ ბირთვზე ექსკლუზიურად: ერთი `Runtime` ერთ ბირთვს აწარმოებს; ამოცანები `Send`-ს არ საჭიროებენ, driver, ბუფერების პული და რიგი thread-ებს შორის არ გადავიწროვება.
+GaKDttwuIv0xrg5zCkiiJA სტატიკური პლატფორმის ალიასები: `PlatPlatform`, `PlatDriver` და `PlatTopo` კომპილაციის დროს ებმიან სამიზნე სისტემას; ბიზნეს კოდი ამის მიხედვით მონომორფიზდება. `PlatWake` არის `local_wake`-ის მიერ დაბრუნებული გამოღვიძების handle.
+whVHsN1jN4wiAQVu13c0lg ჰარდუერის პროფილი: `RuntimeBuilder` პრესეტებისა და ჰარდუერის დეტექციის საფუძველზე გამოითვლის რგოლის სიღრმეს, expect რეჟიმს და blocking pool-ის ზედადაბას; `Runtime::profile` ავლენს რეალურად მოქმედი მნიშვნელობებს.
+vOzSz77dY4k1e6arzKdEXg ორმაგი რეჟიმის შესასვლელი: `Runtime::block_on` – ხელოვნური მართვის რეჟიმი; `#[hio::main]` და `#[hio::test]` კომპილაციის დროს ერთი ბირთვის ან სიმეტრული მრავალბირთვის შესასვლელს აწყობენ.
+hEw1p7PeANBkJ9OJ0d8Y4w ორთოგონალური features: ქსელი, ფაილები, DNS, TLS, HTTP, სიგნალები, არხები, ბირთვთაშორისი mesh — თითოეული დამოუკიდებლად feature-ით გაკონტროლებულია; გამორთული ფენები dependency graph-ში არ შედიან.
+dDHKd-9zkgZ1iNKvLmB_Uw bare-metal facade: `target_os = "none"`-ის შემთხვევაში `#![no_std]` + `alloc`-ით კომპილაცია; დომენის ტიპები ინარჩუნდება, ჰოსტს მხოლოდ `Runtime` ამოიღება.
+BXoO_HU2cZBOVow1rNM8zA # გამოყენება და interface
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+5WbfNdY7Q6eQd1VeaaVV5g use std::io;
+YfQ8F8EVWXSgyvRRhIilqA use hio::Runtime;
+Fc3nXG0KXlhoeiAKT_J4xA fn main() -> io::Result<()> {
+FgcvAIFJwPhfEDhCv6NclQ // ერთბირთვიანი runtime-ის შექმნა; event loop მიბმულია მიმდინარე წრფაზე.
+d0CidW7Iuo29I-Pn6HqTww let rt = Runtime::new()?;
+UnIuE_0UnFHpr8sLJKnY4Q let out = rt.block_on(async {
+hT_1f509BswkSiQWN20MlQ // ამოცანებს Send არ სჭირდება; შესაძლებელია Rc, RefCell და სხვა ერთ-წრფიანი მდგომარეობის გაჭერა.
+WdVadCIpzHlNEVwQ0r1X-g hio::spawn_local(async { 21 * 2 }).await.expect("join")
+AReMweeulvayeUpd7ABYBw assert_eq!(out, 42);
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+sDxrtaFPyMkyZYrK5Uo1sA # ერთბირთვიანი runtime
+fVjRurVliyVIrI_KxD0c3g `Runtime::new` საწყისი კონფიგურაციაზე აგება; backend-ის, პროფილის ან ბირთვზე მიბმის დასაფიქსირებლად გამოიყენება `RuntimeBuilder`.
+FD6cOVRRLHObjgSo5Rrq6Q `RuntimeBuilder::new`: საწყისი `Backend::Auto`, `ProfilePreset::Balanced`, ბირთვზე მიბმა არ ხდება.
+nWAtYI7T2KGVNbImrcNqZw `backend`: `Auto`, `IoUring`, `Epoll`, `Kqueue` და `Iocp`; მიმდინარე პლატფორმის მიერ არადაშვებული loop-ის შემთხვევაში `build` `Unsupported`-ს აბრუნებს.
+bC8mRQCCXPaN-bivxz5qeQ `preset` / `profile`: პროფილის არჩევა ან უშუალოდ გამოთვლილი `HardwareProfile`-ის დაყენება.
+lBv8GfoQRCKBBdO4OECMgA `pin_cpu` / `pin_li` / `numa_local`: ერთი ლოგიკური ბირთვზე, ბირთვთა ჯგუფზე ან ახლო NUMA node-ზე მიბმა.
+WCvLoJaT9pcFZsCI2sbeKA `tick_ns`, `sq_cap`, `cq_mult`, `fixed_fd_cap`, `submit_all`: ტაიმერის რგოლის მონიშვნა და რგოლის გეომეტრია.
+xtJDb5nfeF8sKUSKMsLXLQ `build`: `Runtime`-ის შექმნა; kernel-ის მიერ უარად მიღებული polling ან რეგისტრაცია fallback-ზე გადადის, `profile` კი ამას ღიად ავლენს.
+ueKewCU9Xext-2n281Sj5A `Runtime` გთავაზობთ:
+MkytNZDFdplmzxl-3MfvsA `block_on`: მიმდინარე წრფაზე future-ის მართვა; entry-ში აქტიური driver context-ის დაყენება.
+VZS0robkgEaPGBLvy3F7rg `spawn` / `spawn_in`: `!Send` დავალებებს ათავსებს მიმდინარე ბირთვის დაგეგმვის ჯგუფში და აბრუნებს დასალოდ `JoinHandle`-ს; დაგეგმვის ჯგუფები და წილების რეგულირების კომპონენტები მიიღება `hio::rt::tuning`-იდან.
+oug_ih9SkY8dCJfImwIbcQ `spawn_blocking`: blocking closure-ის ამ ბირთვში lazy-start worker pool-ში გადაცემა.
+GLy6Oyphs9jh33zC05S8vg `set_group_share` / `group_share`: სკედულირებული ჯგუფის fair share-ის კორექცია.
+kfbtNQkxBvNbU90xSwzYAA `driver`, `cap`, `profile`, `backend`, `pinned_cpu`, `local_wake`, `core_state`: ამ ბირთვის driver, capabilities, პროფილი და wake handle-ების წაკითხვა.
+gzkU-RSxQkLpS4nyWT-_XQ `current_driver` / `try_current_driver`: runtime-ში მიმდინარე ბირთვის driver-ის მისაღებად.
+igC6w9WBvoX_oLv6yG0rXA # ფიქსირებული ბუფერები
+cO0HmtNDpsD5aFLSZglc-w `hio::fs` ავლენს backend-ის მიერ უკვე დანერგილ რეგისტრირებული ბუფერით კითხვა-წერას; გამომძახებელს `io_uring` ტიპების დასახელება არ სჭირდება:
+djUD3qL9t_nJIKhqoLOmLw `fixed_buf`: აფიქსირებს თუ არა მიმდინარე driver რეგისტრირებულ ბუფერებს; `epoll`, `kqueue` და IOCP აბრუნებენ `false`-ს, bare-metal-ზე კი ფასადების ეს ნაკრები არ არის ხელმისაწვდომი.
+R2bHW4btUsS17gHfSaKllA `register_buf_li` / `unregister_buf_li`: უწყვეტი მეხსიერების მონაკვეთს ფიქსირებულ ბუფერად არეგისტრირებს; რეგისტრაციის პერიოდში ეს მეხსიერება არ უნდა გათავისუფლდეს ან ხელახლა გამოიყოს.
+feuXB3nuuUU3udJOSrUg-w რეგისტრაციის შემდეგ, ჩვეულებრივი `read_at` / `write_at` ავტომატურად გადაირთვება `READ_FIXED` / `WRITE_FIXED`-ზე, როცა ბუფერი მთლიანად ხვდება რომელიმე რეგისტრირებულ სლოტში; სლოტის გარეთ მყოფი ბუფერები კვლავ ჩვეულებრივი ბილიკით მუშავდებიან. ფიქსირებული გადაცემები მაინც თან ატარებენ ბუფერის მესაკუთრეობას; future-ის გაუქმებისას driver ბუფერს დასრულებამდე ინახავს, ამიტომ დამატებითი naked-pointer ინტერფეისი არ არის საჭირო. რეგისტრაციის წარუმატებლობის ხშირი მიზეზი ბირთვის locked-memory ლიმიტია; ამ შემთხვევაში `fixed_buf` კვლავ `true`-ია და გამომძახებელმა `register_buf_li`-ის დაბრუნებული მნიშვნელობის მიხედვით უნდა გადაწყვიტოს, გააგრძელოს თუ არა რეგისტრაცია. `unregister_buf_li` არის `unsafe`: რეგისტრაციის მოხსნა დასაშვებია მხოლოდ ყველა ფიქსირებული გადაცემის დასრულების შემდეგ.
+UExejSOmABVowjxMD3SpAA # მრავალბირთვიანი და macro entry
+e0oqm4p1nNLWYLp19fhkQw `run_each` თითო ბირთვზე მიბმულ `Runtime`-ს ქმნის, ერთი და იგივე closure-ზე სიმეტრიულად რეგისტრირება, ბოლოს ბირთვთა ნომრის მიხედვით შედეგების შეგროვება.
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+hxo5VY1XMNsv7qwGVpXWew use hio_trait::Placement;
+6qIf45XDx6PhhUwJDit4Qw // 4 ბირთვი თითოეული საკუთარ index-ს აბრუნებს.
+NvmUa48sbYZg_EZoIw9Ftw let idx_li = hio::run_each(4, Placement::Auto, |ctx| async move { ctx.core_idx })?;
+KfHCN_zgS6tr-XgM9-TIWw assert_eq!(idx_li, [0, 1, 2, 3]);
+j9puHgaNvpb1sY_XsgqlVw ```
+4X3dRL7JXzwVdvNnCKVCBg `#[hio::main]` და `#[hio::test]` [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md)-ით `macro` ფიჩერის ქვეშ ხელახლა ექსპორტდება. ნაგულისხმობი `mode = "master"`; `mode = "each"`-ის შემთხვევაში ყოველი ბირთვი საკუთარ ასლს ასრულებს და 0-ე ბირთვის მნიშვნელობას ბრუნავს.
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+5WbfNdY7Q6eQd1VeaaVV5g use std::io;
+7xIVDzD-7QEnPcQoAbWXzg // კომპილაციის დროს ერთბირთვიანი entry-ის მონტაჟი.
+W4WbrbP74Zls32eBcKpA9Q #[hio::main]
+a7O8JNjB-h8Vn8ZxxvAkiQ async fn main() -> io::Result<()> {
+Aozg_bUuq1GaCA7SSf2D4g hio::spawn_local(async {}).await.expect("join");
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+DpQrco0Po8izAzogpRz_aw # ჰარდუერის პროფილი
+mbf5zPF9c2u-doO51bE3AA `ProfilePreset` მოიცავს `Balanced`, `Latency`, `Throughput` და `LowMemory`. `Runtime::profile` აბრუნებს driver-ის მიერ რეალურად მიღებულ რგოლის სიღრმეს, `poll_mode`, `napi`, `page_byte` და ა.შ.; kernel-ის მიერ უარად მიღებული მოთხოვნა fallback მნიშვნელობად გამოჩნდება — მოთხოვნილი მნიშვნელობა არ სჩანს, როგორც ფაქტი.
+YOH4sxCtQItnNJlGoZ0HjA # მოდულების რე-ექსპორტი
+0w9SRrgTLOG8fvOSVfzpKQ `hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::idle`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` და `hio::tty` ფუნქციების მიხედვით ავლენენ შესაბამისი crate-ის ტიპებს. `hio::rt` გვაწვდის `Runtime`, `CoreCtx`, `run_each` და სტატიკური პლატფორმის ფსევდონიმებს; მისი `tuning` ქვემოდული ავლენს დაგეგმვის ჯგუფს, პრემპციასა და ბირთვების მდგომარეობის ტუნინგს; `hio::r#trait` გვაწვდის `DriverCfg`, `PollMode`, `SetupTier` და სხვა ბექენდის კონტრაქტებს. `hio::time` გვაწვდის `sleep`, `timeout` და `interval`; `hio::topo` გვაწვდის ტოპოლოგიის აღმოჩენას, ხელმისაწვდომი ბირთვების სიასა და ბირთვზე მიბმას. `hio::tcp` ასევე გვაწვდის `listen`, `listen_reused`, `connect` და `connect_host`; `hio::idle` `idle-poll` ფუნქციის ქვეშ გვაწვდის `IdleTcpSet`, `IdleEvent`, `IdleKey`, `idle_set`, `idle_set_with` და `idle_set_on`; `hio::dns` `tcp` ფუნქციის ქვეშ ხელახლა ექსპორტს ახდენს `connect_happy` და `connect_happy_with`; `hio::tls` ხელახლა ექსპორტს ახდენს `TlsSplit`, `TlsReadHalf`, `TlsWriteHalf` და `ktls_compiled`.
+CKU7q6XlSFSJfryah5zwWg # feature-ებით გაკონტროლება
+9WCtP4aPIrAIsxtIPzMOzA | Feature | თანაქცევა | ახალი functionality |
+a37Su2iX69RhSPvBLn3-iA | საწყისი | `macro` | `Runtime`, პლატფორმის alias-ები და macro entry |
+B78uEaC2VXnPYztDyMlWkw | `macro`    | არა                             | `#[hio::main]`, `#[hio::test]`                       |
+xvEZfJ7lyVRsc4ANd3Calg | `mock`     | `hio_mock`                      | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock` |
+7fnVxZyx3--VMCvRJQUGZQ | `sync`     | არა                             | `hio::sync` ერთი ბირთვის სინქრონული პრიმიტივები     |
+wqlLx_y7QGzXon43f6RB0w | `mesh`     | არა                             | `hio::mesh` ბირთვთაშორისი განაწილება                 |
+skxcOw2D9iNdHn-JLlupyQ | `chan`     | `hio_chan/rt`                   | `hio::chan` ბლოკირებადი და ასინქრონული არხები       |
+ZydXSv8mHb2qaCLm7TbS9g | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
+_sXxGzMq7ke2SzWauHoPmw | `net`      | ბექენდი `net`                   | `hio::net` სოკეტების საბაზისო ფენა                   |
+HXDvLyW0CY1RVWZ7iSYhQw | `tcp`      | `net`                           | `hio::tcp` TCP ნაკადები და გასმენა                  |
+y3qzrQ86Ag1Lu_sTZ13TIg | `idle-poll`| `tcp`, `hio_idle`               | `hio::idle` მაღალი სიმკვრივის უმოქმედო TCP-ის ჯგუფური მოსმენა (ნულოვანი ხარჯი ნორმალურ ცხელ გზაზე) |
+V0wF7TNFEeT-jNkScbw-kA | `udp`      | `net`                           | `hio::udp` დაგრამები და მასიური გაგზავნა/მიღება     |
+g7-QW-VMakMyhiRYWip4LA | `uds`      | `net`                           | `hio::uds` Unix დომენის სოკეტები                    |
+G-gCDgUEiHOa1LYLShA-jQ | `dns`      | `net`, `udp`, `sync`           | `hio::dns` რეზოლვერი                               |
+qGGHKbx3dwF74aU-A6TcTQ | `fs`       | ბექენდი `fs`                   | `hio::fs` ასინქრონული ფაილები                       |
+6RCKJJnX8lVZeJOKF3JsSg | `tls`      | `hio_tls/ktls`, `hio_linux/ktls`, `hio_req?/tls` | `hio::tls` TLS ნაკადი                                    |
+1KJa5A2y-MqUaZ9WsihDsQ | `req`      | `tcp`, `dns`, `tls`, `fs`      | `hio::req` HTTP კლიენტი                              |
+ffo6eNeVm4jkgusQy8P3cw | `req-json` | `req` | JSON request bodies |
+OXC2T25sgmeK_yBOJecAXA | `signal`   | `hio_signal`, ბექენდი `signal`     | `hio::signal` სიგნალის ნაკადი                                 |
+UsOxTZKZRzU6FMXfZo6upA | `shm`      | `chan`                          | `hio::shm` საერთო მეხსიერება                        |
+WX1DOVoO56JlVv2xBDtkFQ | `watch`    | ბექენდი `watch`                 | `hio::watch` კატალოგისა და მონტაჟის დაკვირვება     |
+xn2duG4UgZRrD4Vyg70FAQ | `proc`     | ბექენდი `proc`                  | `hio::proc` ქალი პროცესები                           |
+0CaubUHrVc81DEtgoqRHNA | `tty`      | ბექენდი `tty`                   | `hio::tty` ტერმინალის ინფორმაცია                     |
+oKoTCfYakY6QjD4mIJH84Q | `ext` | `fs`, `net` extensions | გაფართოებული file და socket options |
+T5RbZBJtfAquZG2FTFMreA | `pass`     | `uds`                           | Unix დომენის დესკრიპტორის გადაცემა                                    |
+-otti7r0UwZ8QeXMs2n-AA | `bare`     | `hio_bare`                      | bare-metal ბექენდი                                   |
+TX-12Zcd3Vp5qSFZoOWkRg | `full` | ყველა | სრული მონტაჟი |
+XJHPGQxP-y-wpd6sTlY4fQ `target_os = "none"` მხოლოდ `bare`, `net`, `fs` და `watch` slice-ებს აშვებს: ჰოსტს მხოლოდ `Runtime`, `chan`, `dns`, `mesh`, `signal`, `tls` და `mock` bare-metal-ზე ხელმისაწვდომი არ არის; ჩართვისას `compile_error!` მკაფიო diagnostics-ით გამოიწვევება.
+@README.md/lo/y8JVpU7H-FyjHKKZomH3bg
+IB66YYe3im6U-xeXJH5Pjg # hio
+zCdVqWAt6vV89M4PL9bQ3g facade ຂອງ async runtime ແບບ single-thread ຕໍ່ໜຶ່ງແກນ. ແອັບພລິເຄຊັນອາໄສພຽງແຕ່ crate ດຽວນີ້ເທົ່ານັ້ນ, backend ຂອງແພລດຟອມຖືກເລືອກແບບ static ໃນເວລາ compile: Linux ໃຊ້ io_uring ຫຼື epoll, macOS ໃຊ້ kqueue, Windows ໃຊ້ IOCP, bare metal ໃຊ້ completion ring ທີ່ສະໜອງໂດຍ board.
+_R33JZ4FfIVwqGfXeJZBVw ຊື່ package ແລະ ຊື່ library ລ້ວນແຕ່ແມ່ນ `hio`. ສັນຍາລັກ wiring ເຊັ່ນ ກຸ່ມການຈັດຕາຕະລາງ, ປ້າຍປະເພດ channel ແລະ ການແປງ kTLS ຖືກໝາຍເປັນ `#[doc(hidden)]`; backend contract ເຊັ່ນ `DriverCfg`, `PollMode` ຖືກເປີດເຜີຍໂດຍ `hio::r#trait` ແທນ, ໃຫ້ອີງຕາມໂມດູນລຸ່ມນີ້ສຳລັບ public surface.
+3Tl-JClLJEhbU93Hv0iqbQ ແຕ່ລະຊັ້ງເປີດໃຊ້ຕາມຄວາມຈຳເປັນ: ເຄືອຂ່າຍ (TCP/UDP/UDS), ແຟລ, DNS, TLS, HTTP ຄລາຍແຄ້ນ, ສັນຍາລັກ, timer, ການແຈກງານຂ້າມ core ແລະ channel. ບໍ່ມີການກະຈັກງານລະດັບທັງໝົດ, ບໍ່ມີສະຖານະຮ່ວມຂ້າມ core; ແຕ່ລະ core ມີ driver, pool ແບຟເບີ ແລະ ໂຊກວາງານຂອງຕົນເອງ, ການສຳປະທານຂ້າມ core ແມ່ນຜ່ານຂໍ້ຄວາມ ແລະ wake ເທົ່ານັ້ນ.
+_80e2-l1a72VuFQgP6SQvA # ຈຸດແຂງແຮງ
+4FwBoOqeGMoZFY-qq3_hgw ຄຸມມາດດຽວ: ອັບພລິເຄຊັນຂຽນສະເພາະ `use hio::...`, ແບັກເອັນດ ແລະ ແປກດ້ານຖືກຕັ້ງແຕ່ງແບບສະຖາບິດໂດຍຄຸນສົມບັດ, ການເລືອກພລະຕະຟອມບໍ່ຕົກລົງກັບແຕ່ລະຄາ.
+CbK3qrbGMl9-h0gl-XMulQ ແຕ່ລະ core ຊ່ວງແຍກ: `Runtime` 1 ດັນ 1 core, ວາງານບໍ່ຕ້ອງການ `Send`, driver, pool ແບຟເບີ ແລະ ໂຊກບໍ່ຂ້າມ thread.
+GaKDttwuIv0xrg5zCkiiJA alias ຂອງແພລດຟອມແບບ static: `PlatPlatform`, `PlatDriver` ແລະ `PlatTopo` ຖືກຜູກກັບລະບົບເປົ້າໝາຍໃນເວລາ compile, ໂຄ້ດທຸລະກິດຈະ monomorphize ຕາມສິ່ງນີ້; `PlatWake` ແມ່ນ wake handle ທີ່ `local_wake` ສົ່ງຄືນ.
+whVHsN1jN4wiAQVu13c0lg ລະດັບ hardware: `RuntimeBuilder` ແກ້ ring depth, ໂໝດລໍຖ້າ ແລະ ຕົ້ນໄປສູງສຸດຂອງ blocking pool ຕາມ preset ແລະ ການກວດ hardware, `Runtime::profile` ລາຍງານຄ່າທີ່ມີຜົນຈິງ.
+vOzSz77dY4k1e6arzKdEXg ເຂົ້າສູ່ສອງແບບ: `Runtime::block_on` ດຶງດອກດ້ວຍມື, `#[hio::main]` ແລະ `#[hio::test]` ຕັ້ງແຕ່ງເຂົ້າສູ່ດຽວຫຼືຫຼາຍເດີລະສຳມາດໃນໄລຍະຄອມໄພລ.
+hEw1p7PeANBkJ9OJ0d8Y4w Feature ຕັ້ງສາກ: ເຄືອຂ່າຍ, ແຟລ, DNS, TLS, HTTP, ສັນຍາລັກ, channel, ເຄືອຂ່າຍຂ້າມ core ແຕ່ລະຢ່າງມີ gate ຂອງຕົນເອງ, ຊັ້ງທີ່ບໍ່ໄດ້ເປີດບໍ່ເຂົ້າ dependency graph.
+dDHKd-9zkgZ1iNKvLmB_Uw ໜ້າສຳຜັດ bare-metal: ຕໍ່ `target_os = "none"` compile ດ້ວຍ `#![no_std]` + `alloc`, ສຳຮັບ domain types, ຕັດ `Runtime` ທີ່ສະເພາະ host.
+BXoO_HU2cZBOVow1rNM8zA # ການໃຊ້ ແລະ ເກນ
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+5WbfNdY7Q6eQd1VeaaVV5g use std::io;
+YfQ8F8EVWXSgyvRRhIilqA use hio::Runtime;
+Fc3nXG0KXlhoeiAKT_J4xA fn main() -> io::Result<()> {
+FgcvAIFJwPhfEDhCv6NclQ // ສ້າງ runtime single-core, event loop ຈັງກັບ thread ນີ້.
+d0CidW7Iuo29I-Pn6HqTww let rt = Runtime::new()?;
+UnIuE_0UnFHpr8sLJKnY4Q let out = rt.block_on(async {
+hT_1f509BswkSiQWN20MlQ // ວາງານບໍ່ຕ້ອງການ Send, ສາມາດ capture Rc ແລະ RefCell ແລະ ສະຖານະ single-thread ເອກະລັກ.
+WdVadCIpzHlNEVwQ0r1X-g hio::spawn_local(async { 21 * 2 }).await.expect("join")
+AReMweeulvayeUpd7ABYBw assert_eq!(out, 42);
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+sDxrtaFPyMkyZYrK5Uo1sA # runtime ຄິກຣ໌ດຽວ
+fVjRurVliyVIrI_KxD0c3g `Runtime::new` ສ້າງດ້ວຍຕັ້ງຄ່າເດີມ; ຖ້າຕ້ອງການລະບຽບຕົ້ນ, ລະດັບ ຫຼື ຈັງ core ໃຫ້ໃຊ້ `RuntimeBuilder`.
+FD6cOVRRLHObjgSo5Rrq6Q `RuntimeBuilder::new`: ເດີມ `Backend::Auto`, `ProfilePreset::Balanced`, ບໍ່ຈັງ core.
+nWAtYI7T2KGVNbImrcNqZw `backend`: `Auto`, `IoUring`, `Epoll`, `Kqueue` ແລະ `Iocp`; ຖ້າລະບຽບ loop ທີ່ແພລັດຟອມປັດຈຸບັນບໍ່ support, `build` ຄືນຄ່າ `Unsupported`.
+bC8mRQCCXPaN-bivxz5qeQ `preset` / `profile`: ເລືອກລະດັບ, ຫຼື ໃສ່ `HardwareProfile` ທີ່ແກ້ໄວ້ແລ້ວໂດຍກົງ.
+lBv8GfoQRCKBBdO4OECMgA `pin_cpu` / `pin_li` / `numa_local`: ຈັງ logic core ໃດໜຶ່ງ, ໂຊກ core ຫຼື NUMA node ເຂົ້າກັນ.
+WCvLoJaT9pcFZsCI2sbeKA `tick_ns`, `sq_cap`, `cq_mult`, `fixed_fd_cap`, `submit_all`: ລັກສະນະ timer wheel ແລະ ໂຄງສ້າງ ring.
+xtJDb5nfeF8sKUSKMsLXLQ `build`: ສ້າງ `Runtime`; poll ຫື register ທີ່ kernel ບຳເລືຈະຟັ່ງຄ່າຄືນ, ແລະ ຖືກລາຍງານຜ່ານ `profile` ຕາມຈິງ.
+ueKewCU9Xext-2n281Sj5A `Runtime` ໃຫ້:
+MkytNZDFdplmzxl-3MfvsA `block_on`: ດັນ future ໃນ thread ນີ້, ວາດທີ່ເຂົ້າໄປຈະຕັ້ງ active driver context.
+VZS0robkgEaPGBLvy3F7rg `spawn` / `spawn_in`: ຈັດໃສ່ task `!Send` ເຂົ້າກຸ່ມການຈັດຕາຕະລາງຂອງແກນນີ້, ສົ່ງຄືນ `JoinHandle` ທີ່ສາມາດ await ໄດ້; ກຸ່ມການຈັດຕາຕະລາງ ແລະ ຕົວປັບແຕ່ງສ່ວນແບ່ງ ເອົາມາໃຊ້ຈາກ `hio::rt::tuning`.
+oug_ih9SkY8dCJfImwIbcQ `spawn_blocking`: ສົ່ງ blocking closure ໃຫ້ lazy worker thread pool ຂອງ core ນີ້.
+GLy6Oyphs9jh33zC05S8vg `set_group_share` / `group_share`: ປັບ fairness share ຂອງ scheduling group.
+kfbtNQkxBvNbU90xSwzYAA `driver`, `cap`, `profile`, `backend`, `pinned_cpu`, `local_wake`, `core_state`: ອ່ານ driver, capability, ລະດັບ ແລະ wake handle ຂອງ core ນີ້.
+gzkU-RSxQkLpS4nyWT-_XQ `current_driver` / `try_current_driver`: ດຶງ driver ຂອງ core ນີ້ພາຍໃນ runtime.
+igC6w9WBvoX_oLv6yG0rXA # buffer ແບບຄົງທີ່
+cO0HmtNDpsD5aFLSZglc-w `hio::fs` ເປີດເຜີຍການອ່ານ/ຂຽນ buffer ທີ່ລົງທະບຽນແລ້ວ ຊຶ່ງ backend ຈັດຕັ້ງປະຕິບັດແລ້ວ, ຜູ້ເອີ້ນບໍ່ຕ້ອງຕັ້ງຊື່ type `io_uring`:
+djUD3qL9t_nJIKhqoLOmLw `fixed_buf`: driver ປັດຈຸບັນມີການລົງທະບຽນ buffer ແບບຄົງທີ່ ຫຼື ບໍ່; `epoll`, `kqueue` ແລະ IOCP ສົ່ງຄືນ `false`, bare metal ບໍ່ສະໜອງ facade ຊຸດນີ້.
+R2bHW4btUsS17gHfSaKllA `register_buf_li` / `unregister_buf_li`: ລົງທະບຽນ memory ຕໍ່ເນື່ອງໜຶ່ງຕອນເປັນ buffer ແບບຄົງທີ່, ໃນໄລຍະການລົງທະບຽນ ຫ້າມປ່ອຍ ຫຼື reallocate memory ຕອນນີ້.
+feuXB3nuuUU3udJOSrUg-w ຫຼັງຈາກລົງທະບຽນແລ້ວ, `read_at` / `write_at` ປົກກະຕິ ຈະປ່ຽນໄປໃຊ້ `READ_FIXED` / `WRITE_FIXED` ໂດຍອັດຕະໂນມັດ ເມື່ອ buffer ທັງໜ່ວຍຢູ່ພາຍໃນ slot ທີ່ລົງທະບຽນໃດໜຶ່ງ, ສ່ວນ buffer ທີ່ຢູ່ນອກ ຈະສືບຕໍ່ໄປຕາມເສັ້ນທາງປົກກະຕິ. ການຖ່າຍໂອນແບບຄົງທີ່ ຍັງຄົງຖືຄວາມເປັນເຈົ້າຂອງ buffer ໄປນຳ, ເມື່ອ future ຖືກຍົກເລີກ driver ຈະເກັບຮັກສາ buffer ໄວ້ຈົນສຳເລັດ, ດັ່ງນັ້ນຈຶ່ງບໍ່ຈຳເປັນຕ້ອງມີ interface raw pointer ເພີ່ມເຕີມ. ສາເຫດທົ່ວໄປຂອງການລົງທະບຽນລົ້ມເຫຼວ ແມ່ນຂີດຈຳກັດ locked-memory ຂອງ kernel, ໃນເວລານີ້ `fixed_buf` ຍັງເປັນ `true`, ຜູ້ເອີ້ນຄວນຕັດສິນໃຈວ່າຈະສືບຕໍ່ລົງທະບຽນ ຫຼື ບໍ່ ໂດຍອີງໃສ່ຄ່າທີ່ `register_buf_li` ສົ່ງຄືນ. `unregister_buf_li` ແມ່ນ `unsafe`: ຕ້ອງລໍຖ້າໃຫ້ການຖ່າຍໂອນແບບຄົງທີ່ທັງໝົດສຳເລັດກ່ອນ ຈຶ່ງສາມາດຍົກເລີກການລົງທະບຽນໄດ້.
+UExejSOmABVowjxMD3SpAA # ຫຼາຍ core ແລະ ແຫຼ່ງເຂົ້າ macro
+e0oqm4p1nNLWYLp19fhkQw `run_each` ສ້າງ `Runtime` ທີ່ຈັງກັບແຕ່ລະ core, ດັນ closure ແດບດຽວແບບ symmetric ຕໍ່ແຕ່ລະ core, ສຸດທ້າຍຈັບກໍາລັບ result ຕາມລໍາດັບ core.
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+hxo5VY1XMNsv7qwGVpXWew use hio_trait::Placement;
+6qIf45XDx6PhhUwJDit4Qw // 4 core ແຕ່ລະ core ຄືນ index ຂອງຕົນ.
+NvmUa48sbYZg_EZoIw9Ftw let idx_li = hio::run_each(4, Placement::Auto, |ctx| async move { ctx.core_idx })?;
+KfHCN_zgS6tr-XgM9-TIWw assert_eq!(idx_li, [0, 1, 2, 3]);
+j9puHgaNvpb1sY_XsgqlVw ```
+4X3dRL7JXzwVdvNnCKVCBg `#[hio::main]` ແລະ `#[hio::test]` ເກັບຜົນໃໝ່ຈາກ [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) ໃຕ້ຄຸນສົມບັດ `macro`. ດິເດີນ `mode = "master"`; ເມື່ອ `mode = "each"` ແຕ່ລະເດີລະໃນລະບົບ, ບັນລຸຄ່າຈາກເດີລະໜຶ່ງ.
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+5WbfNdY7Q6eQd1VeaaVV5g use std::io;
+7xIVDzD-7QEnPcQoAbWXzg // ສະໜາມແຫຼ່ງເຂົ້າ single-core ໃນໄລຍະ compile.
+W4WbrbP74Zls32eBcKpA9Q #[hio::main]
+a7O8JNjB-h8Vn8ZxxvAkiQ async fn main() -> io::Result<()> {
+Aozg_bUuq1GaCA7SSf2D4g hio::spawn_local(async {}).await.expect("join");
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+DpQrco0Po8izAzogpRz_aw # ລະດັບ hardware
+mbf5zPF9c2u-doO51bE3AA `ProfilePreset` ມີ `Balanced`, `Latency`, `Throughput` ແລະ `LowMemory`. `Runtime::profile` ຄືນ ring depth, `poll_mode`, `napi`, `page_byte` ແລະ ອື່ນໆ ທີ່ driver ຕັ້ງໃຈ; ຂໍ້ຂໍທີ່ kernel ບຳເລືຈາກຟັ່ງຄ່າຄືນ, ບໍ່ນຳຄ່າທີ່ຂໍໄປລົງເປັນຄວາມຈິງ.
+YOH4sxCtQItnNJlGoZ0HjA # re-export ໂມດຽວນ
+0w9SRrgTLOG8fvOSVfzpKQ `hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::idle`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` ແລະ `hio::tty` ປະກອບສະເໜີປະເພດຂອງ crate ທີ່ກ່ຽວຂ້ອງຕາມ feature. `hio::rt` ໃຫ້ `Runtime`, `CoreCtx`, `run_each` ແລະ alias ປາລາມິສຕາຖິດຕາມຕົວ, ໂດຍ `tuning` ສຳຫຼວດຍ່ອຍຂອງມັນປະກອບສະເໜີການປັບປຸງກຸ່ມ schedule, ການ preempt ແລະ ສະຖານະຄິກຣ໌; `hio::r#trait` ໃຫ້ contract backend ເຊັ່ນ `DriverCfg`, `PollMode` ແລະ `SetupTier`. `hio::time` ໃຫ້ `sleep`, `timeout` ແລະ `interval`; `hio::topo` ໃຫ້ການກວດ topology, ລາຍຊື່ຄິກຣ໌ທີ່ໃຊ້ໄດ້ ແລະ ການ bind ຄິກຣ໌. `hio::tcp` ຍັງໃຫ້ `listen`, `listen_reused`, `connect` ແລະ `connect_host`; `hio::idle` ຕາມ feature `idle-poll` ໃຫ້ `IdleTcpSet`, `IdleEvent`, `IdleKey`, `idle_set`, `idle_set_with` ແລະ `idle_set_on`; `hio::dns` ຕາມ feature `tcp` re-export `connect_happy` ແລະ `connect_happy_with`; `hio::tls` re-export `TlsSplit`, `TlsReadHalf`, `TlsWriteHalf` ແລະ `ktls_compiled`.
+CKU7q6XlSFSJfryah5zwWg # Feature gate
+9WCtP4aPIrAIsxtIPzMOzA | Feature     | ເປີດເພີ່ມ                        | ຄວາມສາມາດເພີ່ມ                                             |
+a37Su2iX69RhSPvBLn3-iA | ເດີມ       | `macro`                         | `Runtime`, ອາລິຍະແພລັດຟອມ ແລະ ແຫຼ່ງເຂົ້າ macro                          |
+B78uEaC2VXnPYztDyMlWkw | `macro`    | ບໍ່ມີ                          | `#[hio::main]`、`#[hio::test]`                       |
+xvEZfJ7lyVRsc4ANd3Calg | `mock`     | `hio_mock`                      | `MockRuntime`、`MockRuntimeBuilder`、`run_each_mock` |
+7fnVxZyx3--VMCvRJQUGZQ | `sync`     | ບໍ່ມີ                          | `hio::sync` ເຄື່ອງມືພື້ນຖານການປະກອບດຽວ                   |
+wqlLx_y7QGzXon43f6RB0w | `mesh`     | ບໍ່ມີ                          | `hio::mesh` ການຈັດການຫຼາຍເດີລະ                          |
+skxcOw2D9iNdHn-JLlupyQ | `chan`     | `hio_chan/rt`                   | `hio::chan` ຊ່ອງສູນກາງຕົກລົງ ແລະ ຊ່ອງສູນກາງບໍ່ຕົກລົງ |
+ZydXSv8mHb2qaCLm7TbS9g | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`、`ByteBufMut`                              |
+_sXxGzMq7ke2SzWauHoPmw | `net`      | ແບັກເອັນດ `net`                | `hio::net` ພື້ນຖານໂສເຄັດ                                   |
+HXDvLyW0CY1RVWZ7iSYhQw | `tcp`      | `net`                           | `hio::tcp` ໂຫຼມ TCP ແລະ ຕັ້ງຢູ່ລຸກ                              |
+y3qzrQ86Ag1Lu_sTZ13TIg | `idle-poll`| `tcp`, `hio_idle`               | `hio::idle` ການ listen ກຸ່ມ TCP ທີ່ວ່ອງໃຈແຫຼວ (ເສຍຄ່າ zero ໃນ hot path ດ້ວຍປົກກະຕິ) |
+V0wF7TNFEeT-jNkScbw-kA | `udp`      | `net`                           | `hio::udp` ດາຕາກຣາມ ແລະ ສົ່ງຮັບແບບປະກອບ                          |
+g7-QW-VMakMyhiRYWip4LA | `uds`      | `net`                           | `hio::uds` ໂສເຄັດໂດເມນ Unix                              |
+G-gCDgUEiHOa1LYLShA-jQ | `dns`      | `net`、`udp`、`sync`            | `hio::dns` ປະຕູຕົກລົງ                                     |
+qGGHKbx3dwF74aU-A6TcTQ | `fs`       | ແບັກເອັນດ `fs`                | `hio::fs` ໄຟລ໌ເອັສຊິງກໍ                                  |
+6RCKJJnX8lVZeJOKF3JsSg | `tls`      | `hio_tls/ktls`, `hio_linux/ktls`, `hio_req?/tls` | stream TLS ຂອງ `hio::tls`                                    |
+1KJa5A2y-MqUaZ9WsihDsQ | `req`      | `tcp`、`dns`、`tls`、`fs`       | `hio::req` ຕົວເດີບ HTTP                               |
+ffo6eNeVm4jkgusQy8P3cw | `req-json` | `req`                           | JSON request body                                          |
+OXC2T25sgmeK_yBOJecAXA | `signal`   | `hio_signal`, backend `signal`     | ຮຸ້ມ signal ຂອງ `hio::signal`                                 |
+UsOxTZKZRzU6FMXfZo6upA | `shm`      | `chan`                          | `hio::shm` ເຄມຣີພັນ                                   |
+WX1DOVoO56JlVv2xBDtkFQ | `watch`    | ແບັກເອັນດ `watch`            | `hio::watch` ກວດທາງດ້ວຍ ແລະ ຕິດແຍງ                     |
+xn2duG4UgZRrD4Vyg70FAQ | `proc`     | ແບັກເອັນດ `proc`             | `hio::proc` ຈອຍສະບາຍ                                  |
+0CaubUHrVc81DEtgoqRHNA | `tty`      | ແບັກເອັນດ `tty`              | `hio::tty` ຂໍ້ມູນຕູນເລີ                               |
+oKoTCfYakY6QjD4mIJH84Q | `ext`      | `fs`, `net` ຂະຫຍາຍ                | ຂະຫຍາຍ file ແລະ socket options                                 |
+T5RbZBJtfAquZG2FTFMreA | `pass`     | `uds`                           | ດຳເນີນ Unix domain descriptor                                    |
+-otti7r0UwZ8QeXMs2n-AA | `bare`     | `hio_bare`                      | ແບັກເອັນດເປັນຮູບ                              |
+TX-12Zcd3Vp5qSFZoOWkRg | `full`     | ທັງໝົດ                            | ສະໜາມສົມບູນ                                             |
+XJHPGQxP-y-wpd6sTlY4fQ `target_os = "none"` ໃຊ້ແຕ່ slice `bare`, `net`, `fs` ແລະ `watch` ເທົ່ານັ້ນ: `Runtime`, `chan`, `dns`, `mesh`, `signal`, `tls` ແລະ `mock` ທີ່ສະເພາະ host ບໍ່ໃຊ້ໄດ້ໃນ bare-metal, ເມື່ອເປີດໃຊ້ຈະໃຫ້ `compile_error!` ເພື່ອກວດກາຢ່າງຊັດເຈນ.
+@README.md/ky/y8JVpU7H-FyjHKKZomH3bg
+IB66YYe3im6U-xeXJH5Pjg # hio
+zCdVqWAt6vV89M4PL9bQ3g Ар бир ядро үчүн бир потоктуу асинхрондук runtime'дын фасадасы. Колдонмо ушул гана crate'ке көз каранды; платформалык backend компиляция учурунда статикалык түрдө тандалат: Linux io_uring же epoll'ду, macOS kqueue'ну, Windows IOCP'ни колдонот; түз жабдуу болсо такта сунуш кылган completion ring'ди колдонот.
+_R33JZ4FfIVwqGfXeJZBVw Пакеттин аты да, китепкананын аты да `hio`. Пландоо тобу, канал түрлөрүнүн тегдери жана kTLS айландыруусу сыяктуу туташтыруу символдору `#[doc(hidden)]` деп белгиленет; `DriverCfg`, `PollMode` сыяктуу backend келишимдери `hio::r#trait` аркылуу ачылат; ачык бети төмөнкү модулдар менен аныкталат.
+3Tl-JClLJEhbU93Hv0iqbQ Катмарлар керегine жараша ишке кошулат: тармак (TCP/UDP/UDS), файлдар, DNS, TLS, HTTP клиенти, сигналдар, таймерлер, ядролор аралык пландаштыруу жана каналдар. Глобалдык иш уурдоо да, ядролор аралык бөлүшүлгөн абал да жок; ар бир ядронун өз драйвери, буферлер пулу жана тапшырмалар кезеги бар, ал эми ядролор арасындагы өз ара аракеттенүү билдирүүлөр жана ойготуулар аркылуу гана жүргүзүлөт.
+_80e2-l1a72VuFQgP6SQvA # Негизги өзгөчөлүктөр
+4FwBoOqeGMoZFY-qq3_hgw Бир көз карандылык：колдонмо жазууда `use hio::...` гана жетиштүү，арка жана аймактык пакеттер feature аркылуу статикалык түрдө чогултулат，платформа тандоосу ар бир чакырууга түшпөйт。
+CbK3qrbGMl9-h0gl-XMulQ Ядрого жеке ээлик: бир `Runtime` бир ядрону башкарат, тапшырмалардан `Send` талап кылынбайт, драйвер, буферлер пулу жана кезектер агымдар арасында өтпөйт.
+GaKDttwuIv0xrg5zCkiiJA Статикалык платформа alias'тары: `PlatPlatform`, `PlatDriver` жана `PlatTopo` компиляция учурунда максаттуу системага байланышат; бизнес-код ошого жараша мономорфтук түргө келет; `PlatWake` — `local_wake` кайтарган ойготуу туткасы.
+whVHsN1jN4wiAQVu13c0lg Аппараттык профилдер: `RuntimeBuilder` алдын ала орнотулган профилдер жана аппаратты аныктоо негизинде шакектин тереңдигин, күтүү ыкмасын жана блоктоочу пулдун жогорку чегин эсептейт, `Runtime::profile` иш жүзүндө күчүнө кирген маанилерди кабарлайт.
+vOzSz77dY4k1e6arzKdEXg Эки режимдүү кирүү чекити：`Runtime::block_on` кол менен жетектелет，`#[hio::main]` менен `#[hio::test]` компиляция учурунда бир ядролуу же симметриялуу көп ядролуу кирүү чекитин чогултулат。
+hEw1p7PeANBkJ9OJ0d8Y4w Ортогоналдык мүнөздөр: тармак, файл, DNS, TLS, HTTP, сигнал, канал, көп ядролуу тор — ар бири өзүнчө башкарылат; активдештирилбеген катмардар көз кардартуу графына кирбейт.
+dDHKd-9zkgZ1iNKvLmB_Uw Бос металл фасады: `target_os = "none"` астында `#![no_std]` + `alloc` менен компиляцияланат, предметтик типтер сакталат, ал эми хостко гана тиешелүү `Runtime` алынып салынат.
+BXoO_HU2cZBOVow1rNM8zA # Колдонуу жана интерфейстер
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+5WbfNdY7Q6eQd1VeaaVV5g use std::io;
+YfQ8F8EVWXSgyvRRhIilqA use hio::Runtime;
+Fc3nXG0KXlhoeiAKT_J4xA fn main() -> io::Result<()> {
+FgcvAIFJwPhfEDhCv6NclQ // Бир ядролуу рантаймды куруп, окуялар циклин учурдагы агымга байлайт.
+d0CidW7Iuo29I-Pn6HqTww let rt = Runtime::new()?;
+UnIuE_0UnFHpr8sLJKnY4Q let out = rt.block_on(async {
+hT_1f509BswkSiQWN20MlQ // Тапшырмалар үчүн Send талап кылынбайт, алар Rc жана RefCell сыяктуу бир агымдык абалдарды кармай алат.
+WdVadCIpzHlNEVwQ0r1X-g hio::spawn_local(async { 21 * 2 }).await.expect("join")
+AReMweeulvayeUpd7ABYBw assert_eq!(out, 42);
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+sDxrtaFPyMkyZYrK5Uo1sA # Бир ядролуу рантайм
+fVjRurVliyVIrI_KxD0c3g `Runtime::new` демейки конфигурация менен курат; бэкендди, профилди же ядрого байлоону көрсөтүү керек болсо `RuntimeBuilder` колдонулат.
+FD6cOVRRLHObjgSo5Rrq6Q `RuntimeBuilder::new`: демейки `Backend::Auto`, `ProfilePreset::Balanced`, ядрого байланбайт.
+nWAtYI7T2KGVNbImrcNqZw `backend`: `Auto`, `IoUring`, `Epoll`, `Kqueue` жана `Iocp`; учурдагы платформа колдобогон циклди көрсөтсө, `build` `Unsupported` кайтарат.
+bC8mRQCCXPaN-bivxz5qeQ `preset` / `profile`: профилди тандайт же даяр эсептелген `HardwareProfile` түз орнотот.
+lBv8GfoQRCKBBdO4OECMgA `pin_cpu` / `pin_li` / `numa_local`: бир логикалык ядрого, ядролор тобуна же жакын NUMA түйүнүнө байлайт.
+WCvLoJaT9pcFZsCI2sbeKA `tick_ns`, `sq_cap`, `cq_mult`, `fixed_fd_cap`, `submit_all`: убакыт дөңгөлөгүнүн кадамы жана шакектин геометриясы.
+xtJDb5nfeF8sKUSKMsLXLQ `build`: `Runtime` түзөт; ядро четке каккан суралоо же каттоо конфигурациялары резервдик вариантка өтөт, ал `profile` аркылуу чындыкка жаткырылып кабарланат.
+ueKewCU9Xext-2n281Sj5A `Runtime` төмөнкүлөрдү камсыз кылат:
+MkytNZDFdplmzxl-3MfvsA `block_on`: учурдагы агымда бир future иштетет, иштөө учурунда активдүү драйвердин контекстин орнотот.
+VZS0robkgEaPGBLvy3F7rg `spawn` / `spawn_in`: `!Send` тапшырмаларын ушул ядронун пландоо тобуна кезекке коёт жана күтүүгө боло турган `JoinHandle`'ды кайтарат; пландоо тобу жана үлүш жөндөө каражаттары `hio::rt::tuning`'ден алынат.
+oug_ih9SkY8dCJfImwIbcQ `spawn_blocking`: блоктоочу жабыкты ушул ядронун керек учурда гана ишке кошулган жумушчу агымдар пулуна тапшырат.
+GLy6Oyphs9jh33zC05S8vg `set_group_share` / `group_share`: пландаштыруу тобунун адилеттүүлүк үлүшүн жөндөйт.
+kfbtNQkxBvNbU90xSwzYAA `driver`, `cap`, `profile`, `backend`, `pinned_cpu`, `local_wake`, `core_state`: ушул ядронун драйверин, мүмкүнчүлүктөрүн, профилин жана ойготуу туткасын окуйт.
+gzkU-RSxQkLpS4nyWT-_XQ `current_driver` / `try_current_driver`: рантаймдын ичинде учурдагы ядронун драйверин кайтарып алат.
+igC6w9WBvoX_oLv6yG0rXA # Фиксацияланган буферлер
+cO0HmtNDpsD5aFLSZglc-w `hio::fs` backend мурунтан эле ишке ашырган катталган буферлер менен окуу/жазууну ачат; чакыруучу тарап `io_uring` типтерин атоого муктаж эмес:
+djUD3qL9t_nJIKhqoLOmLw `fixed_buf`: учурдагы драйвер фиксацияланган каттоо буферлерин колдойбу; `epoll`, `kqueue` жана IOCP `false` кайтарат, түз жабдуу бул фасадалар топтомун сунуштабайт.
+R2bHW4btUsS17gHfSaKllA `register_buf_li` / `unregister_buf_li`: үзгүлтүксүз эс тутум аймагын фиксацияланган буфер катары каттайт; каттоо учурунда бул эс тутумду бошотууга же кайра бөлүштүрүүгө жол берилбейт.
+feuXB3nuuUU3udJOSrUg-w Каттоодон кийин кадимки `read_at` / `write_at` буфер толугу менен кандайдыр бир катталган слоттун ичине түшсө, автоматтык түрдө `READ_FIXED` / `WRITE_FIXED`'ке өтөт; слоттун сыртында калган буферлер кадимки жол менен уланат. Фиксацияланган трансферлер дагы эле буфердин ээлик укугун алып жүрөт; future жокко чыгарылганда, драйвер буферди аяктаганга чейин кармап турат, ошондуктан кошумча raw pointer интерфейсинин кереги жок. Каттоонун ийгиликсиз болушунун көп кездешүүчү себеби — ядронун locked-memory лимити; мындай учурда `fixed_buf` дагы эле `true` болот, чакыруучу `register_buf_li`'нин кайтарган маанисине жараша каттоону улантабы же жокпу чечиши керек. `unregister_buf_li` — `unsafe`: бардык фиксацияланган трансферлер аяктагандан кийин гана каттоодон чыгарууга болот.
+UExejSOmABVowjxMD3SpAA # Көп ядролор жана макро кирүүлөр
+e0oqm4p1nNLWYLp19fhkQw `run_each` ар бир ядро үчүн байланган `Runtime` түзүп, аларды бир эле жабыктын үстүндө симметриялуу иштетет жана акырында натыйжаларды ядролордун ирети менен чогултат.
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+hxo5VY1XMNsv7qwGVpXWew use hio_trait::Placement;
+6qIf45XDx6PhhUwJDit4Qw // 4 ядронун ар бири өз индексин кайтарат.
+NvmUa48sbYZg_EZoIw9Ftw let idx_li = hio::run_each(4, Placement::Auto, |ctx| async move { ctx.core_idx })?;
+KfHCN_zgS6tr-XgM9-TIWw assert_eq!(idx_li, [0, 1, 2, 3]);
+j9puHgaNvpb1sY_XsgqlVw ```
+4X3dRL7JXzwVdvNnCKVCBg `#[hio::main]` менен `#[hio::test]` [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) аркылуу `macro` featureи астында кайра экспорттолот。Бошкыча `mode = "master"`；`mode = "each"` болсо，ар бир ядро өзүнчө иштетилип，0-номердүү ядронун мааниси кайтарат。
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+5WbfNdY7Q6eQd1VeaaVV5g use std::io;
+7xIVDzD-7QEnPcQoAbWXzg // Бир ядролуу кирүү компиляция учурунда чогултулат.
+W4WbrbP74Zls32eBcKpA9Q #[hio::main]
+a7O8JNjB-h8Vn8ZxxvAkiQ async fn main() -> io::Result<()> {
+Aozg_bUuq1GaCA7SSf2D4g hio::spawn_local(async {}).await.expect("join");
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+DpQrco0Po8izAzogpRz_aw # Аппараттык профилдер
+mbf5zPF9c2u-doO51bE3AA `ProfilePreset` ичинде `Balanced`, `Latency`, `Throughput` жана `LowMemory` бар. `Runtime::profile` драйвер иш жүзүндө кабыл алган шакек тереңдигин, `poll_mode`, `napi`, `page_byte` ж.б. кайтарат; ядро четке каккан сурамдар резервдик маанилер менен көрсөтүлөт, суралган маани иш жүзүндөгү маани катары жазылбайт.
+YOH4sxCtQItnNJlGoZ0HjA # Модулдарды кайра экспорттоо
+0w9SRrgTLOG8fvOSVfzpKQ `hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::idle`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` жана `hio::tty` — ыкма боюнча тиешелүү crate түрлөрүн ачат. `hio::rt` — `Runtime`, `CoreCtx`, `run_each` жана статикалык платформа алистерин ачат; анын `tuning` аскатмары пландаштыруу тобу, преэмтөө жана ядро абалын жөндөөнү ачат; `hio::r#trait` — `DriverCfg`, `PollMode` жана `SetupTier` сыяктуу артка катмар шарттарын ачат. `hio::time` — `sleep`, `timeout` жана `interval`ти ачат; `hio::topo` — топологияны аныктоо, жеткиликтүү ядролор тизмеси жана ядрога байлоону ачат. `hio::tcp` кошумча `listen`, `listen_reused`, `connect` жана `connect_host` ачат; `hio::idle` `idle-poll` ыкмасында `IdleTcpSet`, `IdleEvent`, `IdleKey`, `idle_set`, `idle_set_with` жана `idle_set_on` ачат; `hio::dns` `tcp` ыкмасында `connect_happy` жана `connect_happy_with`ти кайра чыгарат; `hio::tls` — `TlsSplit`, `TlsReadHalf`, `TlsWriteHalf` жана `ktls_compiled`ти кайра чыгарат.
+CKU7q6XlSFSJfryah5zwWg # Фичаларды башкаруу
+9WCtP4aPIrAIsxtIPzMOzA | Фича       | Кошо иштетилет                  | Жаңы мүмкүнчүлүктөр                                  |
+a37Su2iX69RhSPvBLn3-iA | Демейки    | `macro`                         | `Runtime`, платформа псевдонимдери жана макро кирүүлөр |
+B78uEaC2VXnPYztDyMlWkw | `macro`    | жок                            | `#[hio::main]`、`#[hio::test]`                       |
+xvEZfJ7lyVRsc4ANd3Calg | `mock`     | `hio_mock`                      | `MockRuntime`、`MockRuntimeBuilder`、`run_each_mock` |
+7fnVxZyx3--VMCvRJQUGZQ | `sync`     | жок                            | `hio::sync` бир ядролуу синхрондук примитивдер                             |
+wqlLx_y7QGzXon43f6RB0w | `mesh`     | жок                            | `hio::mesh` ядролор аралык иштетүү                                     |
+skxcOw2D9iNdHn-JLlupyQ | `chan`     | `hio_chan/rt`                   | `hio::chan` блоктоочу жана асинхрондук каналдар                         |
+ZydXSv8mHb2qaCLm7TbS9g | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`、`ByteBufMut`                              |
+_sXxGzMq7ke2SzWauHoPmw | `net`      | арка `net`                      | `hio::net` сокет негизи                                    |
+HXDvLyW0CY1RVWZ7iSYhQw | `tcp`      | `net`                           | `hio::tcp` TCP агымы жана угуу                                |
+y3qzrQ86Ag1Lu_sTZ13TIg | `idle-poll`| `tcp`, `hio_idle`               | `hio::idle` жогорку тыгыздыктагы бош TCP партиялык мониторинги (нормалдуу ысык жолдо нул чыгым) |
+V0wF7TNFEeT-jNkScbw-kA | `udp`      | `net`                           | `hio::udp` датаграмма жана топтук жөнөтүү/кабыл алуу                   |
+g7-QW-VMakMyhiRYWip4LA | `uds`      | `net`                           | `hio::uds` Unix домен сокеттери                                 |
+G-gCDgUEiHOa1LYLShA-jQ | `dns`      | `net`、`udp`、`sync`            | `hio::dns` чечкичи                                       |
+qGGHKbx3dwF74aU-A6TcTQ | `fs`       | арка `fs`                       | `hio::fs` асинхрондук файлдар                                    |
+6RCKJJnX8lVZeJOKF3JsSg | `tls`      | `hio_tls/ktls`, `hio_linux/ktls`, `hio_req?/tls` | `hio::tls` TLS агым                                   |
+1KJa5A2y-MqUaZ9WsihDsQ | `req`      | `tcp`、`dns`、`tls`、`fs`       | `hio::req` HTTP клиент                                  |
+ffo6eNeVm4jkgusQy8P3cw | `req-json` | `req`                           | JSON сурамынын денеси                                |
+OXC2T25sgmeK_yBOJecAXA | `signal`   | `hio_signal`, артка катмар `signal`     | `hio::signal` сигнал агым                              |
+UsOxTZKZRzU6FMXfZo6upA | `shm`      | `chan`                          | `hio::shm` орток эс                                        |
+WX1DOVoO56JlVv2xBDtkFQ | `watch`    | арка `watch`                    | `hio::watch` каталогдорду жана орнотулууну көзөмөлдөө                   |
+xn2duG4UgZRrD4Vyg70FAQ | `proc`     | арка `proc`                     | `hio::proc` кызматкер процесстер                                    |
+0CaubUHrVc81DEtgoqRHNA | `tty`      | арка `tty`                      | `hio::tty` терминал маалыматы                                   |
+oKoTCfYakY6QjD4mIJH84Q | `ext`      | `fs`, `net` кеңейтүүлөрү        | Кеңейтилген файл жана сокет параметрлери             |
+T5RbZBJtfAquZG2FTFMreA | `pass`     | `uds`                           | Unix домендик дескрипторлорду өткөрүү                |
+-otti7r0UwZ8QeXMs2n-AA | `bare`     | `hio_bare`                      | жалаң апарат арка                                              |
+TX-12Zcd3Vp5qSFZoOWkRg | `full`     | Баары                           | Толук жабдылуу                                       |
+XJHPGQxP-y-wpd6sTlY4fQ `target_os = "none"` астында `bare`, `net`, `fs` жана `watch` бөлүктөрү гана уруксат: хостко гана тиешелүү `Runtime`, `chan`, `dns`, `mesh`, `signal`, `tls` жана `mock` бос металлда жеткиликсиз, алар иштетилгенде `compile_error!` так диагностика берет.
+@README.md/nn/y8JVpU7H-FyjHKKZomH3bg
+IB66YYe3im6U-xeXJH5Pjg # hio
+zCdVqWAt6vV89M4PL9bQ3g Ein asynkron runtime-fasade med éin tråd per kjerne. Applikasjonen er avhengig av berre denne craten, og plattformbackendane blir statisk valde ved kompilering: Linux brukar io_uring eller epoll, macOS brukar kqueue, Windows brukar IOCP, og bare metal brukar fullføringsringen som kortet tilbyr.
+_R33JZ4FfIVwqGfXeJZBVw Pakkenamn og biblioteknamn er begge `hio`. Koplingssymbol som scheduleringgrupper, kanaltypesetikettar og kTLS-transformasjonar er merkte som `#[doc(hidden)]`; backendkontraktar som `DriverCfg`, `PollMode` blir no eksponerte gjennom `hio::r#trait`, og det offentlege grensesnittet følgjer modulane nedanfor.
+3Tl-JClLJEhbU93Hv0iqbQ Kvart lag aktiverast etter behov: nettverk (TCP/UDP/UDS), filar, DNS, TLS, HTTP-klient, signal, tidtakarar, mellomkjernarskedulering og kanalar. Ingen global arbeidsstjeling, og ingen delte tilstand mellom kjernar; kvar kjerne eigne sin eigen drivar, buffarpool og oppgåvekø, og samarbeid mellom kjernar skjenst berre gjennom meldingar og vekjar.
+_80e2-l1a72VuFQgP6SQvA # Kjernetrekk
+4FwBoOqeGMoZFY-qq3_hgw Éin avhengigheit: applikasjonen skriv berre `use hio::...`, backend og domenepakkar blir statisk samansette via features, plattformvalet er ikkje knytt til kvar aufråing.
+CbK3qrbGMl9-h0gl-XMulQ Eksklusiv per kjerne: éin `Runtime` driv éin kjerne, oppgåver krev ikkje `Send`, drivar, buffarpool og kø kryssar aldri trådar.
+GaKDttwuIv0xrg5zCkiiJA Statiske plattformalias: `PlatPlatform`, `PlatDriver` og `PlatTopo` blir bundne til målssystemet ved kompilering, og applikasjonskoden blir monomorfisert ut frå dette; `PlatWake` er vekkingshandtaket som `local_wake` returnerer.
+whVHsN1jN4wiAQVu13c0lg Hardwareprofil: `RuntimeBuilder` utleid ringdjup, ventemodus og blokkeringspoolgrense frå forhandssettar og hardwareundersøkjing; `Runtime::profile` rapporterer dei faktiske gjeldande verdiene.
+vOzSz77dY4k1e6arzKdEXg Tve-modus-inngong: `Runtime::block_on` driven manuelt, `#[hio::main]` og `#[hio::test]` samansett enkeltjerne- eller symmetrisk flerkjerne-inngong ved kompiling.
+hEw1p7PeANBkJ9OJ0d8Y4w Ortogonale eigenskapar: nettverk, filar, DNS, TLS, HTTP, signal, kanalar og mellomkjernamellomverk er kvar for seg gata; ikkje-aktive lag ikkje kome med i avhengigheitsgraphen.
+dDHKd-9zkgZ1iNKvLmB_Uw Bare-metal fasade: ved `target_os = "none"` vert det kompillert med `#![no_std]` + `alloc`, fagtypar vert bevarte, og vertspesifikke `Runtime` vert fjerna.
+BXoO_HU2cZBOVow1rNM8zA # Bruk og grensesnitt
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+5WbfNdY7Q6eQd1VeaaVV5g use std::io;
+YfQ8F8EVWXSgyvRRhIilqA use hio::Runtime;
+Fc3nXG0KXlhoeiAKT_J4xA fn main() -> io::Result<()> {
+FgcvAIFJwPhfEDhCv6NclQ // Bygg ein enkelkjernaruntime; hendingssyklusløypan er bunden til gjeldande tråd.
+d0CidW7Iuo29I-Pn6HqTww let rt = Runtime::new()?;
+UnIuE_0UnFHpr8sLJKnY4Q let out = rt.block_on(async {
+hT_1f509BswkSiQWN20MlQ // Oppgåver krev ikkje Send; ein kan fange eintrådstilstandar som Rc og RefCell.
+WdVadCIpzHlNEVwQ0r1X-g hio::spawn_local(async { 21 * 2 }).await.expect("join")
+AReMweeulvayeUpd7ABYBw assert_eq!(out, 42);
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+sDxrtaFPyMkyZYrK5Uo1sA # Enkelkjernaruntime
+fVjRurVliyVIrI_KxD0c3g `Runtime::new` byggast med standardoppsetjing; bruk `RuntimeBuilder` når ein skal spesifisere backend, profil eller kjernebinding.
+FD6cOVRRLHObjgSo5Rrq6Q `RuntimeBuilder::new`: standard `Backend::Auto`, `ProfilePreset::Balanced`, ingen kjernebinding.
+nWAtYI7T2KGVNbImrcNqZw `backend`: `Auto`, `IoUring`, `Epoll`, `Kqueue` og `Iocp`; når ein spesifiserer ein hendingssyklusløypan som den gjeldande platformen ikkje støttar, returnerer `build` `Unsupported`.
+bC8mRQCCXPaN-bivxz5qeQ `preset` / `profile`: vel eit profilnivå, eller installer direkte ein utleidd `HardwareProfile`.
+lBv8GfoQRCKBBdO4OECMgA `pin_cpu` / `pin_li` / `numa_local`: bind til éin logisk kjerne, ein gruppe kjernar eller det nærmaste NUMA-nødet.
+WCvLoJaT9pcFZsCI2sbeKA `tick_ns`, `sq_cap`, `cq_mult`, `fixed_fd_cap`, `submit_all`: tidsrullsteg og ringgeometri.
+xtJDb5nfeF8sKUSKMsLXLQ `build`: skaper `Runtime`; polling eller registrering som kjernen avvise fell attende til standardverdiar, og `profile` rapporterer dei faktiske verdiene.
+ueKewCU9Xext-2n281Sj5A `Runtime` tilberer:
+MkytNZDFdplmzxl-3MfvsA `block_on`: driv ein framtid i gjeldande tråd, monter aktiv drivarkontekst medan ein er inne.
+VZS0robkgEaPGBLvy3F7rg `spawn` / `spawn_in`: Set `!Send`-oppgåver inn i scheduleringgruppa for denne kjernen og returnerer eit `JoinHandle` som kan ventast på; scheduleringgrupper og kvotejusteringskomponentar blir henta frå `hio::rt::tuning`.
+oug_ih9SkY8dCJfImwIbcQ `spawn_blocking`: overlatar blokkerande lukka funksjonar til det latstarta arbeidstrådspoolen for denne kjernen.
+GLy6Oyphs9jh33zC05S8vg `set_group_share` / `group_share`: juster den rettlege delen av skeduleringsgruppa.
+kfbtNQkxBvNbU90xSwzYAA `driver`, `cap`, `profile`, `backend`, `pinned_cpu`, `local_wake`, `core_state`: les drivar, kapasitetar, profil og vekesekvens for denne kjernen.
+gzkU-RSxQkLpS4nyWT-_XQ `current_driver` / `try_current_driver`: henta drivaren for den gjeldande kjernen internt i runtime.
+igC6w9WBvoX_oLv6yG0rXA # Faste bufferar
+cO0HmtNDpsD5aFLSZglc-w `hio::fs` eksponerer lesing og skriving på registrerte bufferar som backendane allereie har implementert, og kallaren treng ikkje namngje `io_uring`-typar:
+djUD3qL9t_nJIKhqoLOmLw `fixed_buf`: Om den gjeldande drivaren har faste registrerte bufferar; `epoll`, `kqueue` og IOCP returnerer `false`, og bare metal tilbyr ikkje denne gruppa fasader.
+R2bHW4btUsS17gHfSaKllA `register_buf_li` / `unregister_buf_li`: Registrerer eit samanhengande minneområde som ein fast buffer; dette minnet må ikkje frigjerast eller reallokerast i registreringsperioden.
+feuXB3nuuUU3udJOSrUg-w Etter registrering vil vanlege `read_at` / `write_at` automatisk byta til `READ_FIXED` / `WRITE_FIXED` når bufferen i sin heilskap ligg innanfor eit registreringsspor, medan bufferar som ligg utanfor held fram på den vanlege vegen. Faste overføringar ber framleis med seg eigarskapen til bufferen; når futuren blir kansellert, held drivaren bufferen til overføringa er fullført, slik at det ikkje trengst noko ekstra grensesnitt med rå peikarar. Den vanlege årsaka til at registrering feilar er locked-memory-grensa i kjernen; i så fall er `fixed_buf` framleis `true`, og kallaren bør avgjere ut frå returverdien til `register_buf_li` om registreringa skal haldast fram. `unregister_buf_li` er `unsafe`: alle faste overføringar må vere fullførte før ein kan avregistrere.
+UExejSOmABVowjxMD3SpAA # Fleire kjernar og makroinngangar
+e0oqm4p1nNLWYLp19fhkQw `run_each` etablerer ein bunden `Runtime` for kvar kjerne, køyrer symmetrisk på same lukka funksjon, og samlar resultat i kjerneorden til slutt.
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+hxo5VY1XMNsv7qwGVpXWew use hio_trait::Placement;
+6qIf45XDx6PhhUwJDit4Qw // Fire kjernar gje kvar sin eigen indeks.
+NvmUa48sbYZg_EZoIw9Ftw let idx_li = hio::run_each(4, Placement::Auto, |ctx| async move { ctx.core_idx })?;
+KfHCN_zgS6tr-XgM9-TIWw assert_eq!(idx_li, [0, 1, 2, 3]);
+j9puHgaNvpb1sY_XsgqlVw ```
+4X3dRL7JXzwVdvNnCKVCBg `#[hio::main]` og `#[hio::test]` blir omeksportert av [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) under `macro`-feature. Standard: `mode = "master"`; ved `mode = "each"` køyrer kvar kjernar eige kopi, og verdien frå kjernenummer 0 blir returnert.
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+5WbfNdY7Q6eQd1VeaaVV5g use std::io;
+7xIVDzD-7QEnPcQoAbWXzg // Samansett enkelkjernainngang ved kompileringsstadiet.
+W4WbrbP74Zls32eBcKpA9Q #[hio::main]
+a7O8JNjB-h8Vn8ZxxvAkiQ async fn main() -> io::Result<()> {
+Aozg_bUuq1GaCA7SSf2D4g hio::spawn_local(async {}).await.expect("join");
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+DpQrco0Po8izAzogpRz_aw # Hardwareprofil
+mbf5zPF9c2u-doO51bE3AA `ProfilePreset` har `Balanced`, `Latency`, `Throughput` og `LowMemory`. `Runtime::profile` gjev attende ringdjupna som drivaren faktisk godtok, `poll_mode`, `napi`, `page_byte` m.m.; ynske som kjernen avvise visast som tilbakefallsverdiar, ikkje som om ynskte verdier var faktiske.
+YOH4sxCtQItnNJlGoZ0HjA # Omeksportering av modular
+0w9SRrgTLOG8fvOSVfzpKQ `hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::idle`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` og `hio::tty` eksponerer typar frå tilhøyrande crate etter trekk. `hio::rt` tilhelder `Runtime`, `CoreCtx`, `run_each` og statiske plattformalias, der `tuning`-undarmodulen eksponerer justering av skeduleringsgrupper, fortrøyning og kjernestatus; `hio::r#trait` tilhelder bakkontraktar som `DriverCfg`, `PollMode` og `SetupTier`. `hio::time` tilhelder `sleep`, `timeout` og `interval`; `hio::topo` tilhelder topologisk detektering, liste over tilgjengelege kjernar og kjernebinding. `hio::tcp` tilhelder òg `listen`, `listen_reused`, `connect` og `connect_host`; `hio::idle` tilhelder `IdleTcpSet`, `IdleEvent`, `IdleKey`, `idle_set`, `idle_set_with` og `idle_set_on` med `idle-poll`-trekket; `hio::dns` eksporterer om `connect_happy` og `connect_happy_with` med `tcp`-trekket; `hio::tls` eksporterer om `TlsSplit`, `TlsReadHalf`, `TlsWriteHalf` og `ktls_compiled`.
+CKU7q6XlSFSJfryah5zwWg # Eigenskapsgate
+9WCtP4aPIrAIsxtIPzMOzA | Eigenskap  | Aktiverer i samband            | Ny evne                                              |
+a37Su2iX69RhSPvBLn3-iA | Standard   | `macro`                         | `Runtime`, plattformaliasar og makroinngangar        |
+B78uEaC2VXnPYztDyMlWkw | `macro`    | Ingen                           | `#[hio::main]`, `#[hio::test]`                       |
+xvEZfJ7lyVRsc4ANd3Calg | `mock`     | `hio_mock`                      | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock` |
+7fnVxZyx3--VMCvRJQUGZQ | `sync`     | Ingen                           | `hio::sync` enkeltjerne-synkronisasjonsprimitivar   |
+wqlLx_y7QGzXon43f6RB0w | `mesh`     | Ingen                           | `hio::mesh` scheduling mellom kjernar               |
+skxcOw2D9iNdHn-JLlupyQ | `chan`     | `hio_chan/rt`                   | `hio::chan` blokerande og asynkrone kanalar         |
+ZydXSv8mHb2qaCLm7TbS9g | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
+_sXxGzMq7ke2SzWauHoPmw | `net`      | backend `net`                   | `hio::net` socket-grunnlag                           |
+HXDvLyW0CY1RVWZ7iSYhQw | `tcp`      | `net`                           | `hio::tcp` TCP-strøm og lytting                      |
+y3qzrQ86Ag1Lu_sTZ13TIg | `idle-poll`| `tcp`, `hio_idle`               | `hio::idle` høg-tessett batch-lytting av inaktive TCP-tilslutningar (ingen kostnad på vanleg varmpass) |
+V0wF7TNFEeT-jNkScbw-kA | `udp`      | `net`                           | `hio::udp` datagram og bulk sending/mottaking        |
+g7-QW-VMakMyhiRYWip4LA | `uds`      | `net`                           | `hio::uds` Unix-domene-sokkellar                     |
+G-gCDgUEiHOa1LYLShA-jQ | `dns`      | `net`, `udp`, `sync`           | `hio::dns` DNS-løysar                                |
+qGGHKbx3dwF74aU-A6TcTQ | `fs`       | backend `fs`                    | `hio::fs` asynkrone filar                            |
+6RCKJJnX8lVZeJOKF3JsSg | `tls`      | `hio_tls/ktls`, `hio_linux/ktls`, `hio_req?/tls` | `hio::tls` TLS-strømar                                    |
+1KJa5A2y-MqUaZ9WsihDsQ | `req`      | `tcp`, `dns`, `tls`, `fs`      | `hio::req` HTTP-klient                               |
+ffo6eNeVm4jkgusQy8P3cw | `req-json` | `req`                           | JSON-begjæringsbrønn                                 |
+OXC2T25sgmeK_yBOJecAXA | `signal`   | `hio_signal`, bakende `signal`     | `hio::signal` signalstrøm                                 |
+UsOxTZKZRzU6FMXfZo6upA | `shm`      | `chan`                          | `hio::shm` delt minne                                |
+WX1DOVoO56JlVv2xBDtkFQ | `watch`    | backend `watch`                 | `hio::watch` katalog- og monteringslytting           |
+xn2duG4UgZRrD4Vyg70FAQ | `proc`     | backend `proc`                  | `hio::proc` underprosessar                           |
+0CaubUHrVc81DEtgoqRHNA | `tty`      | backend `tty`                   | `hio::tty` terminalinformasjon                       |
+oKoTCfYakY6QjD4mIJH84Q | `ext`      | `fs`-, `net`-utvidingar         | Utvidde fil- og sokkelval                            |
+T5RbZBJtfAquZG2FTFMreA | `pass`     | `uds`                           | Unix-domene-deskriptoroverføring                     |
+-otti7r0UwZ8QeXMs2n-AA | `bare`     | `hio_bare`                      | Bare-metal-backend                                   |
+TX-12Zcd3Vp5qSFZoOWkRg | `full`     | Alle                            | Full utstyrsamling                                   |
+XJHPGQxP-y-wpd6sTlY4fQ `target_os = "none"` tillèt berre `bare`, `net`, `fs` og `watch`-slisar: vertspesifikke `Runtime`, `chan`, `dns`, `mesh`, `signal`, `tls` og `mock` er utilgjengelege på bare-metal; aktivering gjev ei tydeleg diagnose via `compile_error!`.
+@README.md/sq/y8JVpU7H-FyjHKKZomH3bg
+IB66YYe3im6U-xeXJH5Pjg # hio
+zCdVqWAt6vV89M4PL9bQ3g Fasadë e runtime-it asinkron një-thread për çdo bërthamë. Aplikacioni varet vetëm nga ky crate; backend-i i platformës zgjidhet statikisht në kohën e përpilimit: Linux përdor io_uring ose epoll, macOS përdor kqueue, Windows përdor IOCP, ndërsa bare metal përdor unazën e përfundimit të ofruar nga pllaka.
+_R33JZ4FfIVwqGfXeJZBVw Emri i paketës dhe emri i bibliotekës janë të dy `hio`. Grupet e planifikimit, etiketat e llojit të kanalit dhe simbolet e lidhjes si transformimet kTLS shënohen si `#[doc(hidden)]`; kontratat e backend-it si `DriverCfg` dhe `PollMode` ekspozohen tani nga `hio::r#trait`, dhe sipërfaqja publike përcaktohet nga modulet e mëposhtme.
+3Tl-JClLJEhbU93Hv0iqbQ Çdo shtesë aktivizohet sipas nevojës: rrjeti (TCP/UDP/UDS), skedarët, DNS, TLS, klienti HTTP, sinjalet, timerët, planifikimi ndër-bërës dhe kanale. Nuk ka vjedhje globale pune, as gjendje të përbashkët ndër-bërës; çdo bërës ka drejtuesit, rezervat e buferëve dhe kuartet e detyrave të vetë, ndërkohë që bashkëpunimi ndër-bërës ndodh vetëm përmes mesazheve dhe zgjeghjeve.
+_80e2-l1a72VuFQgP6SQvA # Vetitë kryesore
+4FwBoOqeGMoZFY-qq3_hgw Varësi e vetme: aplikimet shkruajnë vetëm `use hio::...`, backend-et dhe paketat e fushës montohen statikisht përmes veçorive, zgjedhja e platformës nuk bie në çdo thirrje.
+CbK3qrbGMl9-h0gl-XMulQ Ekzclusive çdo bërës: Një `Runtime` drejton një bërës, detyrat nuk kërkojnë `Send`, drejtuesit, rezervat e buferëve dhe kuartet nuk kërcejnë thel.
+GaKDttwuIv0xrg5zCkiiJA Aliaset statike të platformës: `PlatPlatform`, `PlatDriver` dhe `PlatTopo` lidhen me sistemin e synuar në kohën e përpilimit dhe kodi i biznesit monomorfizohet sipas tyre; `PlatWake` është doreza e zgjimit e kthyer nga `local_wake`.
+whVHsN1jN4wiAQVu13c0lg Shkallë hardware: `RuntimeBuilder` përllogarit thellësinë e unazës, mënyrën e pritjes dhe kufirin e rezervës së bllokimit sipas paraprakeve dhe zbulimit të harduerit; `Runtime::profile` raporton vlerat efektive reale.
+vOzSz77dY4k1e6arzKdEXg Hyrje me dy modalitete: `Runtime::block_on` drejtuar manualisht, `#[hio::main]` dhe `#[hio::test]` montohen në kohën e kompilimit për hyrje me bërthamë të vetme ose bërthama simetrike të shumëfishta.
+hEw1p7PeANBkJ9OJ0d8Y4w Veçori ortogonale: rrjeti, skedarët, DNS, TLS, HTTP, sinjalet, kanale dhe rrjetë ndër-bërës janë çdo i portëzuar veç e veç; shtresat e papërdorura nuk hyjnë në grafikun e varësive.
+dDHKd-9zkgZ1iNKvLmB_Uw Façadë baremetal: me `target_os = "none"` kompilohet me `#![no_std]` + `alloc`, ruhen tipet e fushës, hiqet `Runtime`-i i veçantë i agруnt.
+BXoO_HU2cZBOVow1rNM8zA # Përdorimi dhe interfaçi
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+5WbfNdY7Q6eQd1VeaaVV5g use std::io;
+YfQ8F8EVWXSgyvRRhIilqA use hio::Runtime;
+Fc3nXG0KXlhoeiAKT_J4xA fn main() -> io::Result<()> {
+FgcvAIFJwPhfEDhCv6NclQ // Ndërtim i runtime-it me një bërës; cicli i ngjarjeve lidhet me thelin aktual.
+d0CidW7Iuo29I-Pn6HqTww let rt = Runtime::new()?;
+UnIuE_0UnFHpr8sLJKnY4Q let out = rt.block_on(async {
+hT_1f509BswkSiQWN20MlQ // Detyrat nuk kërkojnë Send; mund të kapin gjendje me thel të vetëm si Rc dhe RefCell.
+WdVadCIpzHlNEVwQ0r1X-g hio::spawn_local(async { 21 * 2 }).await.expect("join")
+AReMweeulvayeUpd7ABYBw assert_eq!(out, 42);
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+sDxrtaFPyMkyZYrK5Uo1sA # Runtime me një bërës
+fVjRurVliyVIrI_KxD0c3g `Runtime::new` ndërtet me konfigurimin paraprak; kur kërkohet përcaktimi i sfondit, shkallës ose lidhjes me bërësin përdoret `RuntimeBuilder`.
+FD6cOVRRLHObjgSo5Rrq6Q `RuntimeBuilder::new`: paraprak `Backend::Auto`, `ProfilePreset::Balanced`, pa lidhje me bërës.
+nWAtYI7T2KGVNbImrcNqZw `backend`: `Auto`, `IoUring`, `Epoll`, `Kqueue` dhe `Iocp`; kur caktohet një cikël që platforma aktuale nuk e mbështet, `build` kthen `Unsupported`.
+bC8mRQCCXPaN-bivxz5qeQ `preset` / `profile`: zgjedhje e shkallës, ose vendosje e drejtpërdrejtë e `HardwareProfile` të përllogaritur.
+lBv8GfoQRCKBBdO4OECMgA `pin_cpu` / `pin_li` / `numa_local`: lidhje e një bërësi logjik veç, një grup bërësish ose një nodi NUMA më afër.
+WCvLoJaT9pcFZsCI2sbeKA `tick_ns`, `sq_cap`, `cq_mult`, `fixed_fd_cap`, `submit_all`: shkallat e rrotës së kohës dhe gjeometria e unazës.
+xtJDb5nfeF8sKUSKMsLXLQ `build`: krijon `Runtime`; ankimet ose regjistrimet e refuzuara nga bërthama tërhiqen dhe `profile` i raporton me saktësi.
+ueKewCU9Xext-2n281Sj5A `Runtime` ofron:
+MkytNZDFdplmzxl-3MfvsA `block_on`: drejton një future në thelin aktual; gjatë hyrjes vendos kontekstin aktiv të drejtuesit.
+VZS0robkgEaPGBLvy3F7rg `spawn` / `spawn_in`: vendosin detyra `!Send` në radhë në grupin e planifikimit të bërthamës aktuale dhe kthejnë një `JoinHandle` që mund të pritet; grupet e planifikimit dhe mjetet e rregullimit të kuotave merren nga `hio::rt::tuning`.
+oug_ih9SkY8dCJfImwIbcQ `spawn_blocking`: dorëzon klopën bllokuese te rezervja e thelleve të punës me nisje vonë të këtij bërësi.
+GLy6Oyphs9jh33zC05S8vg `set_group_share` / `group_share`: rregullon pjesën e drejtë të grupit të planifikimit.
+kfbtNQkxBvNbU90xSwzYAA `driver`, `cap`, `profile`, `backend`, `pinned_cpu`, `local_wake`, `core_state`: lexon drejtuesin, aftësitë, shkallën dhe dorën e zgjeghjes të këtij bërësi.
+gzkU-RSxQkLpS4nyWT-_XQ `current_driver` / `try_current_driver`: brenda runtime-it merr drejtuesin e bërësit aktual.
+igC6w9WBvoX_oLv6yG0rXA # Buferë të fiksuar
+cO0HmtNDpsD5aFLSZglc-w `hio::fs` ekspozon lexim/shkrim me bufer të regjistruar që backend-i ka zbatuar tashmë; thirrësi nuk ka nevojë të emërojë llojin `io_uring`:
+djUD3qL9t_nJIKhqoLOmLw `fixed_buf`: nëse drejtuesi aktual përdor buferë të regjistruar të fiksuar; `epoll`, `kqueue` dhe IOCP kthejnë `false`, ndërsa bare metal nuk ofron këtë grup fasadash.
+R2bHW4btUsS17gHfSaKllA `register_buf_li` / `unregister_buf_li`: regjistrojnë një segment memorieje të vazhdueshme si bufer të fiksuar; gjatë regjistrimit ky segment memorieje nuk duhet të lirohet ose të rishpërndahet.
+feuXB3nuuUU3udJOSrUg-w Pas regjistrimit, `read_at` / `write_at` normalisht kalojnë automatikisht në `READ_FIXED` / `WRITE_FIXED` kur buferi bie plotësisht brenda një sloti regjistrimi të caktuar; buferët që bien jashtë vazhdojnë të përdorin rrugën normale. Transferimet e fiksuara ende mbajnë pronësinë e buferit; kur future anulohet, drejtuesi e mban buferin deri në përfundim, prandaj nuk nevojitet një ndërfaqe shtesë me tregues të papërpunuar. Shkaku i zakonshëm i dështimit të regjistrimit është kufiri i memories së bllokuar (locked-memory) i kernelit; në këtë rast `fixed_buf` mbetet `true`, dhe thirrësi duhet të vendosë në bazë të vlerës së kthyer nga `register_buf_li` nëse do të vazhdojë regjistrimin. `unregister_buf_li` është `unsafe`: çregjistrimi duhet të bëhet vetëm pasi të përfundojnë të gjitha transferimet e fiksuara.
+UExejSOmABVowjxMD3SpAA # Shumë bërës dhe hyrjet makro
+e0oqm4p1nNLWYLp19fhkQw `run_each` ndërtet një `Runtime` të lidhur për çdo bërës, ekzekuton simetrikisht të njëjtin klop dhe në fund mbledh rezultatet sipas rendit të bërësve.
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+hxo5VY1XMNsv7qwGVpXWew use hio_trait::Placement;
+6qIf45XDx6PhhUwJDit4Qw // 4 bërës çdo kthen indeksin e vet.
+NvmUa48sbYZg_EZoIw9Ftw let idx_li = hio::run_each(4, Placement::Auto, |ctx| async move { ctx.core_idx })?;
+KfHCN_zgS6tr-XgM9-TIWw assert_eq!(idx_li, [0, 1, 2, 3]);
+j9puHgaNvpb1sY_XsgqlVw ```
+4X3dRL7JXzwVdvNnCKVCBg `#[hio::main]` dhe `#[hio::test]` rieksportohen nga [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) nën veçorin `macro`. Parazgjedhurja `mode = "master"`; kur `mode = "each"`, çdo bërthamë ekzekuton një kopje, duke kthyer vlerën e bërthamës 0.
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+5WbfNdY7Q6eQd1VeaaVV5g use std::io;
+7xIVDzD-7QEnPcQoAbWXzg // Ndarja në kohën e kompilimit e hyrjes me një bërës.
+W4WbrbP74Zls32eBcKpA9Q #[hio::main]
+a7O8JNjB-h8Vn8ZxxvAkiQ async fn main() -> io::Result<()> {
+Aozg_bUuq1GaCA7SSf2D4g hio::spawn_local(async {}).await.expect("join");
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+DpQrco0Po8izAzogpRz_aw # Shkallë hardware
+mbf5zPF9c2u-doO51bE3AA `ProfilePreset` ka `Balanced`, `Latency`, `Throughput` dhe `LowMemory`. `Runtime::profile` kthen thellësinë e unazës që drejtuesi pranoi realisht, `poll_mode`, `napi`, `page_byte` etj.; kërkesat e refuzuara nga bërthama shfaqen si vlera të tërhequra, vlera e kërkuar nuk trajtohet si e fakti.
+YOH4sxCtQItnNJlGoZ0HjA # Riejeksporti i moduleve
+0w9SRrgTLOG8fvOSVfzpKQ `hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::idle`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` dhe `hio::tty` eksponojnë tipet e crate-s përkatës sipas veçorisë. `hio::rt` ofron `Runtime`, `CoreCtx`, `run_each` dhe aliate statike të platformës; nënmoduli `tuning` i tij eksponon grupet e shpërndarjes, paraprimit dhe rregullimin e gjendjes së bërësve; `hio::r#trait` ofron kontrata pasme si `DriverCfg`, `PollMode` dhe `SetupTier`. `hio::time` ofron `sleep`, `timeout` dhe `interval`; `hio::topo` ofron zbulimin e topologjisë, listën e bërësve të procesit të disponueshëm dhe lidhjen me bërësin e procesit. `hio::tcp` ofron gjithashtu `listen`, `listen_reused`, `connect` dhe `connect_host`; `hio::idle` nën veçorinë `idle-poll` ofron `IdleTcpSet`, `IdleEvent`, `IdleKey`, `idle_set`, `idle_set_with` dhe `idle_set_on`; `hio::dns` nën veçorinë `tcp` re-eksporton `connect_happy` dhe `connect_happy_with`; `hio::tls` re-eksporton `TlsSplit`, `TlsReadHalf`, `TlsWriteHalf` dhe `ktls_compiled`.
+CKU7q6XlSFSJfryah5zwWg # Portëzimi i veçorive
+9WCtP4aPIrAIsxtIPzMOzA | Veçoria    | Aktivizon                       | Aftësi e re                                          |
+a37Su2iX69RhSPvBLn3-iA | Paraprake  | `macro`                         | `Runtime`, alikat e platformës dhe hyrjet makro     |
+B78uEaC2VXnPYztDyMlWkw | `macro`    | Asnjë                              | `#[hio::main]`, `#[hio::test]`                       |
+xvEZfJ7lyVRsc4ANd3Calg | `mock`     | `hio_mock`                      | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock` |
+7fnVxZyx3--VMCvRJQUGZQ | `sync`     | Asnjë                              | Primitivat sinkrone me bërthamë të vetme `hio::sync`                             |
+wqlLx_y7QGzXon43f6RB0w | `mesh`     | Asnjë                              | Planifikimi mes bërthamave `hio::mesh`                                 |
+skxcOw2D9iNdHn-JLlupyQ | `chan`     | `hio_chan/rt`                   | Kanale bllokuese dhe asinkrone `hio::chan`                           |
+ZydXSv8mHb2qaCLm7TbS9g | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
+_sXxGzMq7ke2SzWauHoPmw | `net`      | Backend `net`                      | Baza e soketave `hio::net`                                |
+HXDvLyW0CY1RVWZ7iSYhQw | `tcp`      | `net`                           | Rryma TCP dhe dëgjimi `hio::tcp`                              |
+y3qzrQ86Ag1Lu_sTZ13TIg | `idle-poll`| `tcp`, `hio_idle`               | Dëgjim masiv i TCP-s inaktive me dendësi të lartë në `hio::idle` (pa kosto në shtegun normal të nxehtë) |
+V0wF7TNFEeT-jNkScbw-kA | `udp`      | `net`                           | Paketat UDP dhe dërgim-pranimi në lote `hio::udp`                          |
+g7-QW-VMakMyhiRYWip4LA | `uds`      | `net`                           | Soketat në domenin Unix `hio::uds`                             |
+G-gCDgUEiHOa1LYLShA-jQ | `dns`      | `net`, `udp`, `sync`            | Analizuesi `hio::dns`                                    |
+qGGHKbx3dwF74aU-A6TcTQ | `fs`       | Backend `fs`                       | Skedarët asinkronë `hio::fs`                                   |
+6RCKJJnX8lVZeJOKF3JsSg | `tls`      | `hio_tls/ktls`, `hio_linux/ktls`, `hio_req?/tls` | `hio::tls` rrjedë TLS                                    |
+1KJa5A2y-MqUaZ9WsihDsQ | `req`      | `tcp`, `dns`, `tls`, `fs`       | Klienti HTTP `hio::req`                               |
+ffo6eNeVm4jkgusQy8P3cw | `req-json` | `req`                           | Trupi i kërkesës JSON                                |
+OXC2T25sgmeK_yBOJecAXA | `signal`   | `hio_signal`, backend `signal`     | `hio::signal` rrjedë sinjal                                 |
+UsOxTZKZRzU6FMXfZo6upA | `shm`      | `chan`                          | Mema e përbashkët `hio::shm`                                  |
+WX1DOVoO56JlVv2xBDtkFQ | `watch`    | Backend `watch`                    | Vëzhgimi i direktorive dhe montimeve `hio::watch`                          |
+xn2duG4UgZRrD4Vyg70FAQ | `proc`     | Backend `proc`                     | Nën-procesi `hio::proc`                                   |
+0CaubUHrVc81DEtgoqRHNA | `tty`      | Backend `tty`                      | Të dhënat e terminalit `hio::tty`                                  |
+oKoTCfYakY6QjD4mIJH84Q | `ext`      | Zgjatjet `fs`, `net`           | Zgjedhje të zgjatura skedarësh dhe soketesh          |
+T5RbZBJtfAquZG2FTFMreA | `pass`     | `uds`                           | Përparim i deskritorëve të domenit Unix              |
+-otti7r0UwZ8QeXMs2n-AA | `bare`     | `hio_bare`                      | Backend bare-metal                                             |
+TX-12Zcd3Vp5qSFZoOWkRg | `full`     | Të gjitha                      | Ndarje e plotë                                       |
+XJHPGQxP-y-wpd6sTlY4fQ `target_os = "none"` lejon vetëm fashat `bare`, `net`, `fs` dhe `watch`: `Runtime`, `chan`, `dns`, `mesh`, `signal`, `tls` dhe `mock` të veçanët për agруnt nuk janë të përdorshëm në baremetal; kur aktivizohen, jepet diagnozë e qartë me `compile_error!`.
+@README.md/am/y8JVpU7H-FyjHKKZomH3bg
+IB66YYe3im6U-xeXJH5Pjg # hio
+zCdVqWAt6vV89M4PL9bQ3g በየኮሩ ነጠላ-ክር የሆነ የአሲንክሮነስ ራንታይም ፋሳድ። መተግበሪያው የሚመረኮዘው በዚህ አንድ crate ላይ ብቻ ነው፤ የመድረክ ባክኤንዶች በማጠራቀሚያ ጊዜ በስታቲክ ይመረጣሉ፦ Linux io_uring ወይም epoll ይጠቀማል፣ macOS kqueue ይጠቀማል፣ Windows IOCP ይጠቀማል፣ ባሬ ሜታል ደግሞ በቦርዱ የሚቀርበውን የማጠናቀቂያ ቀለበት ይጠቀማል።
+_R33JZ4FfIVwqGfXeJZBVw የፓኬጅ ስም እና የቤተ-መጻሕፍት ስም ሁለቱም `hio` ናቸው። የመርሐግብር ቡድን፣ የቻናል ዓይነት መለያዎች እና እንደ kTLS መቀየር ያሉ የሽቦ ማገናኛ ምልክቶች `#[doc(hidden)]` ተብለው ምልክት ይደረግባቸዋል፤ እንደ `DriverCfg`፣ `PollMode` ያሉ የባክኤንድ ውልዎች በ`hio::r#trait` ይጋለጣሉ፣ ይፋዊው ገጽታ በሚከተሉት ሞጁሎች ይወሰናል።
+3Tl-JClLJEhbU93Hv0iqbQ እያንዳንዱ ንብርብር በፍላጎት ይገልጃል፦ ኔትወርክ (TCP/UDP/UDS)፣ ፋይል፣ DNS፣ TLS፣ HTTP ክሊንተንት፣ ሲግናሎች፣ ታይመሮች፣ በኮሮች መካከል ስቹዲሊንግ እና ቻናሎች። የግሉባላ ድርህት መወሰድ የለም፣ በኮሮች መካከል የተጋራ ሁኔታም የለም፤ እያንዳንዱ ኮር ገዢውን ዶላይቨር፣ ባፈር ፖል እና ትያስ ኳ ያገዛል፤ በኮሮች መካከል በመልዂት እና በግንዛኤ ብቻ ይሳሰራል።
+_80e2-l1a72VuFQgP6SQvA # ልዩ ባህሪያት
+4FwBoOqeGMoZFY-qq3_hgw አንድ አመጣጥ፦ መገንባታዎች `use hio::...` ብቻ ይጻፋሉ፤ ኋላ እና የስፍራ ጥቅሶች በልዴት ሁኔታ በልዴታዊ ልምድ ይዋቀራሉ፤ የመፈጸሚያ ምረጣ እያንዳንዱን ጥገና ወደፊት አይወድቅም።
+CbK3qrbGMl9-h0gl-XMulQ ሌኮር ውልብ፦ አንድ `Runtime` አንድ ኮር ይነቃለው፣ ትያሶች `Send` አያስጠቢዋል፣ ዶላይቨር፣ ባፈር ፖል እና ኳ በጥረቶች መካከል አይተሻላቸውም።
+GaKDttwuIv0xrg5zCkiiJA ስታቲክ የመድረክ ተለዋጭ ስሞች፦ `PlatPlatform`፣ `PlatDriver` እና `PlatTopo` በማጠራቀሚያ ጊዜ ከዒላማ ስርዓቱ ጋር ይያያዛሉ፤ የቢዝነስ ኮድ በዚህ መሰረት ሞኖሞርፋይዝ ይደረጋል፤ `PlatWake` በ`local_wake` የሚመለስ የማንቃት መያዣ ነው።
+whVHsN1jN4wiAQVu13c0lg ሃዌርድ ደረጃ፦ `RuntimeBuilder` በፕሪ-ሰቶ እና ሃዌርድ ፕሮብ መሠረት ሪንግ ዴፕዝ፣ የመጠባበቅ መንገድ እና ብሎኪንግ ፖል ላፍ ይሰላል፣ `Runtime::profile` የእውነተኛ ዋጋ ይጥብቃል።
+vOzSz77dY4k1e6arzKdEXg ሁለት-ሞድ መግቢያ፦ `Runtime::block_on` በእጅ ይንቀሳቀሳል፤ `#[hio::main]` እና `#[hio::test]` በጥገና ጊዜ የአንድ-ማዕጫ ወይም ሲሜትሪክ ባለ-ብዙ-ማዕጫ መግቢያ ያዋቅራሉ።
+hEw1p7PeANBkJ9OJ0d8Y4w ኦርጎናል ባህሪያት፦ ኔትወርክ፣ ፋይል፣ DNS፣ TLS፣ HTTP፣ ሲግናል፣ ቻናል፣ በኮሮች መካከል ግሪድ እያንዳንዱ በራሱ ይገደባል፣ ያልተገለጹ ንብርብሮች ወደ ዲፔንዲንሲ ግራፍ አይገቡም።
+dDHKd-9zkgZ1iNKvLmB_Uw ብዘር-ማሽን ፍሬፊድ፦ በ `target_os = "none"` ስር በ `#![no_std]` + `alloc` ይቀነባከባል፣ ዳሜይን ጣይፕስ ይጠበቃሉ፣ ሆስት-ኦኒ `Runtime` ይወገዳል።
+BXoO_HU2cZBOVow1rNM8zA # መጠቀም እና ኢንተርፌስ
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+5WbfNdY7Q6eQd1VeaaVV5g use std::io;
+YfQ8F8EVWXSgyvRRhIilqA use hio::Runtime;
+Fc3nXG0KXlhoeiAKT_J4xA fn main() -> io::Result<()> {
+FgcvAIFJwPhfEDhCv6NclQ // ሳል-ኮር ራንታይም ይገንባሉ፣ ኢቨንት ሎፕ በአሁን ያለው ጥረት ይሳሰራል።
+d0CidW7Iuo29I-Pn6HqTww let rt = Runtime::new()?;
+UnIuE_0UnFHpr8sLJKnY4Q let out = rt.block_on(async {
+hT_1f509BswkSiQWN20MlQ // ትያሶች Send አያስጠቢዋል፣ Rc እና RefCell ወዘተ ጥረት-አንድ ሁኔታ ማግኘት ይቻላል።
+WdVadCIpzHlNEVwQ0r1X-g hio::spawn_local(async { 21 * 2 }).await.expect("join")
+AReMweeulvayeUpd7ABYBw assert_eq!(out, 42);
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+sDxrtaFPyMkyZYrK5Uo1sA # ሳል-ኮር ራንታይም
+fVjRurVliyVIrI_KxD0c3g `Runtime::new` በዶፍት ኮንፊግ ይገንባላል፤ ባክ-ኤንድ፣ ደረጃ ወይም ኮር ምሳሰሪያ መግለጽ ሲፈልግ `RuntimeBuilder` ይጠቀማሉ።
+FD6cOVRRLHObjgSo5Rrq6Q `RuntimeBuilder::new`፦ ዶፍት `Backend::Auto`፣ `ProfilePreset::Balanced`፣ ኮር አይሳሰርም።
+nWAtYI7T2KGVNbImrcNqZw `backend`፦ `Auto`፣ `IoUring`፣ `Epoll`፣ `Kqueue` እና `Iocp`፤ አሁን ያለው ፕላትፎርም ያላቀበለው ሎፕ ሲመረጥ `build` ይመልሳል `Unsupported`።
+bC8mRQCCXPaN-bivxz5qeQ `preset` / `profile`፦ ደረጃ መምረጥ፣ ወይም የተሰላ `HardwareProfile`ን በቀጥታ ማቀመጥ።
+lBv8GfoQRCKBBdO4OECMgA `pin_cpu` / `pin_li` / `numa_local`፦ አንድ ሎጂካል ኮር፣ ኮሮችን ቡድን ወይም በቅርብ NUMA ኖድ መሳሰር።
+WCvLoJaT9pcFZsCI2sbeKA `tick_ns`፣ `sq_cap`፣ `cq_mult`፣ `fixed_fd_cap`፣ `submit_all`፦ ጊዜ-ሪንግ ስኬል እና ሪንግ ጂኦሜትሪ።
+xtJDb5nfeF8sKUSKMsLXLQ `build`፦ `Runtime` ይፈጥራል፤ ኬርነል የሚደብቀው ፖሊንግ ወይም ሪጂስትሬሽን ይመለሳል እና በ `profile` ግራፅ ይገልጸዋል።
+ueKewCU9Xext-2n281Sj5A `Runtime` ይሰጣል፦
+MkytNZDFdplmzxl-3MfvsA `block_on`፦ በአሁን ያለው ጥረት አንድ future ይነቃል፣ ሲገባ አግባቢ ዶላይቨር ኮንቴክስት ይቀመጣል።
+VZS0robkgEaPGBLvy3F7rg `spawn` / `spawn_in`፦ `!Send` ተግባሮችን ወደ አሁኑ ኮር የመርሐግብር ቡድን ያስገባል፣ ሊጠበቅ የሚችል `JoinHandle` ይመልሳል፤ የመርሐግብር ቡድኑ እና የኮታ ማስተካከያ እቃዎች ከ`hio::rt::tuning` ይወሰዳሉ።
+oug_ih9SkY8dCJfImwIbcQ `spawn_blocking`፦ ብሎኪንግ ክሎዝርን ወደ ገዢ ኮር ላዝፒ-ስታርት ወርክ-ጥረት ፖል ይስጥ።
+GLy6Oyphs9jh33zC05S8vg `set_group_share` / `group_share`፦ ስቹዲሊንግ ጉጅ ደግነት ማጣቀሻ ይጣጥማል።
+kfbtNQkxBvNbU90xSwzYAA `driver`፣ `cap`፣ `profile`፣ `backend`፣ `pinned_cpu`፣ `local_wake`፣ `core_state`፦ ገዢ ኮር ዶላይቨር፣ አቅም፣ ደረጃ እና ግንዛኤ ሄንድል መነበብ።
+gzkU-RSxQkLpS4nyWT-_XQ `current_driver` / `try_current_driver`፦ በራንታይም ውስጥ ገዢ ኮር ዶላይቨር መቀበል።
+igC6w9WBvoX_oLv6yG0rXA # ቋሚ ቋት
+cO0HmtNDpsD5aFLSZglc-w `hio::fs` በባክኤንድ አስቀድሞ የተተገበሩትን የተመዘገበ ቋት ንባብ/ጽሑፍ ያጋልጣል፤ ተጠሪዎች የ`io_uring` ዓይነቶችን ስም መጥራት አያስፈልጋቸውም፦
+djUD3qL9t_nJIKhqoLOmLw `fixed_buf`፦ የአሁኑ አሽከርካሪ ቋሚ የተመዘገቡ ቋቶች እንዳሉት ያሳያል፤ `epoll`፣ `kqueue` እና IOCP `false` ይመልሳሉ፣ ባሬ ሜታል ይህን የፋሳድ ቡድን አያቀርብም።
+R2bHW4btUsS17gHfSaKllA `register_buf_li` / `unregister_buf_li`፦ አንድ ተከታታይ የማህደረ ትውስታ ክፍል እንደ ቋሚ ቋት ይመዘገባል፤ በምዝገባ ወቅት ይህ ማህደረ ትውስታ መለቀቅ ወይም እንደገና መመደብ የለበትም።
+feuXB3nuuUU3udJOSrUg-w ከምዝገባ በኋላ፣ መደበኛው `read_at` / `write_at` ቋቱ ሙሉው በሆነ የተመዘገበ ማስገቢያ ውስጥ ሲወድቅ በራስ-ሰር ወደ `READ_FIXED` / `WRITE_FIXED` ይቀየራል፣ ውጭ የሚወድቁ ቋቶች ግን መደበኛውን መንገድ ይቀጥላሉ። ቋሚ ማስተላለፍ አሁንም የቋቱን ባለቤትነት ይይዛል፤ future ሲሰረዝ አሽከርካሪው ቋቱን እስከሚጠናቀቅ ድረስ ያቆየዋል፣ ስለዚህ ተጨማሪ የጥሬ ጠቋሚ በይነገጽ አያስፈልግም። የምዝገባ ውድቀት የተለመደው ምክንያት የከርነሉ locked-memory ገደብ ነው፤ በዚህ ጊዜ `fixed_buf` አሁንም `true` ነው፣ ተጠሪዎች ምዝገባውን መቀጠል ወይም አለመቀጠል በ`register_buf_li` መመለሻ እሴት መሰረት በማድረግ መወሰን አለባቸው። `unregister_buf_li` `unsafe` ነው፦ ሁሉም ቋሚ ማስተላለፎች ከተጠናቀቁ በኋላ ብቻ ምዝገባ መሰረዝ ይቻላል።
+UExejSOmABVowjxMD3SpAA # ማልቲ-ኮር እና ማሮ አስገባት
+e0oqm4p1nNLWYLp19fhkQw `run_each` ሌእያንዳንዱ ኮር ማሰሪያ `Runtime` ይገንባላል፣ በአንድ ክሎዝር ላይ ሲሜትሪክ ይሰራል፣ በመጨረሻም በኮር ቅደም-ተከተል ውጤቶችን ይሰብስባል።
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+hxo5VY1XMNsv7qwGVpXWew use hio_trait::Placement;
+6qIf45XDx6PhhUwJDit4Qw // 4 ኮሮች እያንዳንዱ የራሱን ኢንዴክስ ይመልሳሉ።
+NvmUa48sbYZg_EZoIw9Ftw let idx_li = hio::run_each(4, Placement::Auto, |ctx| async move { ctx.core_idx })?;
+KfHCN_zgS6tr-XgM9-TIWw assert_eq!(idx_li, [0, 1, 2, 3]);
+j9puHgaNvpb1sY_XsgqlVw ```
+4X3dRL7JXzwVdvNnCKVCBg `#[hio::main]` እና `#[hio::test]` በ [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) ከ `macro` ልዴት በኩል እንደገና ይሰጣሉ። በደገፍ `mode = "master"`፤ `mode = "each"` ሲሆን እያንዳንዱ ማዕጫ አንድ ጥቅስ ያሰራል፤ የ0 ቁጥር ማዕጫ ዋጋ ይመልሳል።
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+5WbfNdY7Q6eQd1VeaaVV5g use std::io;
+7xIVDzD-7QEnPcQoAbWXzg // በኮምፒል ጊዜ ሳል-ኮር አስገባት ይገናኛል።
+W4WbrbP74Zls32eBcKpA9Q #[hio::main]
+a7O8JNjB-h8Vn8ZxxvAkiQ async fn main() -> io::Result<()> {
+Aozg_bUuq1GaCA7SSf2D4g hio::spawn_local(async {}).await.expect("join");
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+DpQrco0Po8izAzogpRz_aw # ሃዌርድ ደረጃ
+mbf5zPF9c2u-doO51bE3AA `ProfilePreset` `Balanced`፣ `Latency`፣ `Throughput` እና `LowMemory` አሉት። `Runtime::profile` ዶላይቨር በእውነት ያቀበለው ሪንግ ዴፕዝ፣ `poll_mode`፣ `napi`፣ `page_byte` ወዘተ ይመልሳል፤ በኬርነል የተደቀቀ ጥያቄ በፋልቦክ ዋጋ ይታያል፣ የጥያቄውን ዋጋ እውነት አይደለም።
+YOH4sxCtQItnNJlGoZ0HjA # ሞዱል ተጨማሪ ግላጭ
+0w9SRrgTLOG8fvOSVfzpKQ `hio::buf`、`hio::slab`、`hio::sync`、`hio::mesh`、`hio::chan`、`hio::signal`、`hio::net`、`hio::tcp`、`hio::idle`、`hio::udp`、`hio::uds`、`hio::fs`、`hio::dns`、`hio::tls`、`hio::req`、`hio::time`、`hio::topo`、`hio::watch`、`hio::shm`、`hio::proc` እና `hio::tty` እንደ ባህሪያቱ የሚዛመዱትን የ crate ዓይነቶች ያጋልጣሉ。`hio::rt` `Runtime`、`CoreCtx`、`run_each` እና የስታቲክ መድረክ አሊያሶችን ያቀርባል፤ የእሱ `tuning` ንዑስ ሞጁል የመርሐግብር ቡድኖችን፣ ቅድመ መያዝን እና የኮር ሁኔታ ማስተካከያን ያጋልጣል፤ `hio::r#trait` `DriverCfg`、`PollMode` እና `SetupTier` የመሳሰሉ የባክኤንድ ውልዎችን ያቀርባል。`hio::time` `sleep`、`timeout` እና `interval` ያቀርባል፤ `hio::topo` የቶፖሎጂ ፍተሻ፣ የሚገኙ ኮሮች ዝርዝር እና ኮር ማሰር ያቀርባል。`hio::tcp` በተጨማሪም `listen`、`listen_reused`、`connect` እና `connect_host` ያቀርባል፤ `hio::idle` በ `idle-poll` ባህሪ ስር `IdleTcpSet`、`IdleEvent`、`IdleKey`、`idle_set`、`idle_set_with` እና `idle_set_on` ያቀርባል፤ `hio::dns` በ `tcp` ባህሪ ስር `connect_happy` እና `connect_happy_with` እንደገና ወደ ውጭ ያጋልጣል፤ `hio::tls` `TlsSplit`、`TlsReadHalf`、`TlsWriteHalf` እና `ktls_compiled` እንደገና ወደ ውጭ ያጋልጣል。
+CKU7q6XlSFSJfryah5zwWg # ባህሪ ገጽታ
+9WCtP4aPIrAIsxtIPzMOzA | ባህሪ       | በአንድ ላይ ይታታል                | ግራት አቅም                                           |
+a37Su2iX69RhSPvBLn3-iA | ዶፍት       | `macro`                         | `Runtime`፣ ፕላትፎርም አልያስ እና ማሮ አስገባት       |
+B78uEaC2VXnPYztDyMlWkw | `macro`    | ልክ                              | `#[hio::main]`፣ `#[hio::test]`                       |
+xvEZfJ7lyVRsc4ANd3Calg | `mock`     | `hio_mock`                      | `MockRuntime`፣ `MockRuntimeBuilder`፣ `run_each_mock` |
+7fnVxZyx3--VMCvRJQUGZQ | `sync`     | ልክ                              | `hio::sync` የአንድ-ማዕጫ ሚና-ብቃት መሠረታዊ            |
+wqlLx_y7QGzXon43f6RB0w | `mesh`     | ልክ                              | `hio::mesh` በማዕጫ-ሚያ ሚና-ብቃት                    |
+skxcOw2D9iNdHn-JLlupyQ | `chan`     | `hio_chan/rt`                   | `hio::chan` የሚጠበቅ እና አስንክ መስመር                     |
+ZydXSv8mHb2qaCLm7TbS9g | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`፣ `ByteBufMut`                              |
+_sXxGzMq7ke2SzWauHoPmw | `net`      | የኋላ `net`                      | `hio::net` የቦታ መሠረት                                |
+HXDvLyW0CY1RVWZ7iSYhQw | `tcp`      | `net`                           | `hio::tcp` TCP ማዕዳት እና ማዳሮ                     |
+y3qzrQ86Ag1Lu_sTZ13TIg | `idle-poll`| `tcp`、`hio_idle`               | `hio::idle` ከፍተኛ ጥግግት ያለው ስራ ፈት TCP በቡድን ማዳመጥ (በመደበኛው ሙቅ መንገድ ላይ ዜሮ ወጪ) |
+V0wF7TNFEeT-jNkScbw-kA | `udp`      | `net`                           | `hio::udp` ዳታግራም እና የብዛት ማስገኛ/ማቅበሻ          |
+g7-QW-VMakMyhiRYWip4LA | `uds`      | `net`                           | `hio::uds` የ Unix ሙከራ ቦታ                           |
+G-gCDgUEiHOa1LYLShA-jQ | `dns`      | `net`፣ `udp`፣ `sync`           | `hio::dns` ማብራሪ                                    |
+qGGHKbx3dwF74aU-A6TcTQ | `fs`       | የኋላ `fs`                      | `hio::fs` አስንክ ፋይሎች                               |
+6RCKJJnX8lVZeJOKF3JsSg | `tls`      | `hio_tls/ktls`、`hio_linux/ktls`、`hio_req?/tls` | `hio::tls` የ TLS ፍሰት                                    |
+1KJa5A2y-MqUaZ9WsihDsQ | `req`      | `tcp`፣ `dns`፣ `tls`፣ `fs`     | `hio::req` HTTP ክሊየንት                              |
+ffo6eNeVm4jkgusQy8P3cw | `req-json` | `req`                           | JSON ሪኩዘስት ቢዲ                                   |
+OXC2T25sgmeK_yBOJecAXA | `signal`   | `hio_signal`、የባክኤንድ `signal`     | `hio::signal` የሲግናል ፍሰት                                 |
+UsOxTZKZRzU6FMXfZo6upA | `shm`      | `chan`                          | `hio::shm` የተጋራ መዝገብ                               |
+WX1DOVoO56JlVv2xBDtkFQ | `watch`    | የኋላ `watch`                   | `hio::watch` የዶቃ እና የመጫኛ ምክብክብ                 |
+xn2duG4UgZRrD4Vyg70FAQ | `proc`     | የኋላ `proc`                    | `hio::proc` ማንጭ-ሂደት                                |
+0CaubUHrVc81DEtgoqRHNA | `tty`      | የኋላ `tty`                     | `hio::tty` የማገናኛ መረጃ                               |
+oKoTCfYakY6QjD4mIJH84Q | `ext`      | `fs`፣ `net` ፋሽን              | የተስፋ ፋይል እና ሶኬት አገዳጎቶች               |
+T5RbZBJtfAquZG2FTFMreA | `pass`     | `uds`                           | Unix ዶመይን ዴስክሪፐተር ማስተላለፍ                 |
+-otti7r0UwZ8QeXMs2n-AA | `bare`     | `hio_bare`                      | ግቤ-ብረት ኋላ                                          |
+TX-12Zcd3Vp5qSFZoOWkRg | `full`     | ሁሉም                          | ሙሉ ግንባታ                                        |
+XJHPGQxP-y-wpd6sTlY4fQ `target_os = "none"` `bare`፣ `net`፣ `fs` እና `watch` ስሊስ ብቻ ይፈቀዳል፦ ሆስት-ኦኒ `Runtime`፣ `chan`፣ `dns`፣ `mesh`፣ `signal`፣ `tls` እና `mock` በብዘር-ማሽን ላይ አይሰሩም፣ ሲገለጡ በ `compile_error!` ንጹሕ ዲያግኖስ ይሰጣል።
+@README.md/eu/y8JVpU7H-FyjHKKZomH3bg
+IB66YYe3im6U-xeXJH5Pjg # hio
+zCdVqWAt6vV89M4PL9bQ3g Nukleo bakoitzeko harizpi bakarreko runtime asinkronoaren fatxada. Aplikazioaren mendekotasun bakarra crate hau da; plataformako backend-a konpilazio-denboran hautatzen da statikoki: Linuxen io_uring edo epoll; macOSen kqueue; Windowsen IOCP; metal biluzian, txartelak emandako completion ring-a.
+_R33JZ4FfIVwqGfXeJZBVw Paketearen izena eta liburutegiaren izena `hio` dira. Planifikatzaile-taldeak, kanal moten etiketak eta kTLS bihurketak bezalako kableatze-sinboloak `#[doc(hidden)]` gisa markatzen dira; `DriverCfg`, `PollMode` eta antzeko backend-kontratuak `hio::r#trait`-ek erakusten ditu orain, eta azalera publikoa honako moduluek zehazten dute.
+3Tl-JClLJEhbU93Hv0iqbQ Geruzak behar denean gaitzen dira: sareak (TCP/UDP/UDS), fitxategiak, DNS, TLS, HTTP bezeroa, seinaleak, tenporizadoreak, nukleo arteko planifikazioa eta kanalak. Ez dago lan-lapurketa globalik, ezta nukleo arteko egoera partekaturik ere; nukleo bakoitzak bere gidaria, buffer-poola eta zeregin-ilara ditu, eta nukleoek mezu eta esnatzeen bidez soilik lankidetzatzen dute.
+_80e2-l1a72VuFQgP6SQvA # Ezaugarri nagusiak
+4FwBoOqeGMoZFY-qq3_hgw Menpekatasun bakarra: aplikazioak `use hio::...` bakarrik idazten du; atzealdea eta arlo-paketeak ezaugarrien bidez modu estatikoan antolatzen dira, eta plataforma-aukera ez da deitu bakoitzean egiten.
+CbK3qrbGMl9-h0gl-XMulQ Nukleo bakoitzeko esklusibitatea: `Runtime` batek nukleo bat gidatzen du; zereginek ez dute `Send` behar; gidaria, buffer-poola eta ilarak ez dira harien artean lekuz aldatzen.
+GaKDttwuIv0xrg5zCkiiJA Plataforma-alias estatikoak: `PlatPlatform`, `PlatDriver` eta `PlatTopo` konpilazio-denboran lotzen zaizkio helburuko sistemari, eta negozio-kodeak horien arabera monomorfizatzen dira; `PlatWake` `local_wake`-k itzultzen duen esnatzeko heldulekua da.
+whVHsN1jN4wiAQVu13c0lg Hardware-profila: `RuntimeBuilder`-ek aurrezarpen eta hardware-probaketaren arabera deduzitzen ditu eraztunaren sakonera, itxarote-modua eta blokeo-poolaren muga; `Runtime::profile`-k benetan indarrean dauden balioak ematen ditu.
+vOzSz77dY4k1e6arzKdEXg Bikoitz-moduko sarrera-puntua: `Runtime::block_on` eskuz abiarazten da; `#[hio::main]` eta `#[hio::test]` konpilazio unean nukleu bakarreko edo multinukleo simetrikoen sarrera-puntua antolatzen dute.
+hEw1p7PeANBkJ9OJ0d8Y4w Ezaugarri ortogonalak: sareak, fitxategiak, DNS, TLS, HTTP, seinaleak, kanalak eta nukleo arteko mesh-a; horietako bakoitza modu independentean gaitzen da, eta gaituta ez dauden geruzak ez dira mendekotasun-grafikora sartzen.
+dDHKd-9zkgZ1iNKvLmB_Uw Bare-metal fatxada: `target_os = "none"` kasuan, `#![no_std]` + `alloc`-ekin konpilatzen da; domeinu-motak mantentzen dira, eta ostalariaren berariazko `Runtime` kentzen da.
+BXoO_HU2cZBOVow1rNM8zA # Erabilera eta interfazea
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+5WbfNdY7Q6eQd1VeaaVV5g use std::io;
+YfQ8F8EVWXSgyvRRhIilqA use hio::Runtime;
+Fc3nXG0KXlhoeiAKT_J4xA fn main() -> io::Result<()> {
+FgcvAIFJwPhfEDhCv6NclQ // Nukleo bakarreko exekuzio-ingurunea eraiki; gertaeren begizta uneko hariari lotuta.
+d0CidW7Iuo29I-Pn6HqTww let rt = Runtime::new()?;
+UnIuE_0UnFHpr8sLJKnY4Q let out = rt.block_on(async {
+hT_1f509BswkSiQWN20MlQ // Zereginek ez dute `Send` behar; Rc eta RefCell bezalako hari bakarreko egoerak har ditzakete.
+WdVadCIpzHlNEVwQ0r1X-g hio::spawn_local(async { 21 * 2 }).await.expect("join")
+AReMweeulvayeUpd7ABYBw assert_eq!(out, 42);
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+sDxrtaFPyMkyZYrK5Uo1sA # Nukleo bakarreko exekuzio-ingurunea
+fVjRurVliyVIrI_KxD0c3g `Runtime::new`-ek konfigurazio lehenetsiarekin eraikitzen du; backend-a, profila edo nukleoari lotzea zehaztu behar denean, `RuntimeBuilder` erabiltzen da.
+FD6cOVRRLHObjgSo5Rrq6Q `RuntimeBuilder::new`: lehenespenez `Backend::Auto`, `ProfilePreset::Balanced`; ez du nukleorik lotzen.
+nWAtYI7T2KGVNbImrcNqZw `backend`: `Auto`, `IoUring`, `Epoll`, `Kqueue` eta `Iocp`; uneko plataformak onartzen ez duen begizta zehazten bada, `build`-ek `Unsupported` itzultzen du.
+bC8mRQCCXPaN-bivxz5qeQ `preset` / `profile`: profila hautatzen du, edo zuzenean deduzitutako `HardwareProfile` instalatzen du.
+lBv8GfoQRCKBBdO4OECMgA `pin_cpu` / `pin_li` / `numa_local`: nukleo logiko bakarra, nukleo multzo bat edo hurbileneko NUMA nodoa lotzeko.
+WCvLoJaT9pcFZsCI2sbeKA `tick_ns`, `sq_cap`, `cq_mult`, `fixed_fd_cap`, `submit_all`: denbora-gurpilaren tick-a eta eraztunaren geometria.
+xtJDb5nfeF8sKUSKMsLXLQ `build`: `Runtime` sortzen du; kernelak ukatutako polling edo erregistroek atzera egiten dute, eta `profile`-k hori egiaz jakinarazten du.
+ueKewCU9Xext-2n281Sj5A `Runtime`-ek hauek eskaintzen ditu:
+MkytNZDFdplmzxl-3MfvsA `block_on`: future bat uneko harian gidatzen du, eta sartzean gidari aktiboaren testuingurua instalatzen du.
+VZS0robkgEaPGBLvy3F7rg `spawn` / `spawn_in`: `!Send` zereginak nukleo honetako planifikatzaile-taldean sartzen ditu eta itxaron daitekeen `JoinHandle` bat itzultzen du; planifikatzaile-taldea eta kuota-doikuntzako piezak `hio::rt::tuning`-etik hartzen dira.
+oug_ih9SkY8dCJfImwIbcQ `spawn_blocking`: blokeatzen duten itxiturak nukleo honetako modu alferrean abiarazten den langile-harietako poolari pasatzen dizkio.
+GLy6Oyphs9jh33zC05S8vg `set_group_share` / `group_share`: planifikazio-taldearen kuota justua doitzen du.
+kfbtNQkxBvNbU90xSwzYAA `driver`, `cap`, `profile`, `backend`, `pinned_cpu`, `local_wake`, `core_state`: nukleo honetako gidaria, gaitasunak, profila eta esnatze-heldulekua irakurtzen dituzte.
+gzkU-RSxQkLpS4nyWT-_XQ `current_driver` / `try_current_driver`: exekuzio-ingurunearen barnean uneko nukleoaren gidaria berreskuratzen dute.
+igC6w9WBvoX_oLv6yG0rXA # Buffer finkoak
+cO0HmtNDpsD5aFLSZglc-w `hio::fs`-ek backend-ak dagoeneko inplementatutako buffer erregistratuen irakurketa/idazketa eskaintzen ditu; dei egileak ez du `io_uring` mota izendatu behar:
+djUD3qL9t_nJIKhqoLOmLw `fixed_buf`: uneko driver-ak buffer erregistratuak finkatzen ote dituen; `epoll`, `kqueue` eta IOCP-ek `false` itzultzen dute, metal biluziak ez du fatxada-multzo hau eskaintzen.
+R2bHW4btUsS17gHfSaKllA `register_buf_li` / `unregister_buf_li`: memoria jarraitu zati bat buffer finko gisa erregistratzen du / deserregistratzen du; erregistratuta dagoen bitartean, memoria-zati hori ezin da askatu edo berriz esleitu.
+feuXB3nuuUU3udJOSrUg-w Erregistratu ondoren, ohiko `read_at` / `write_at`-ek automatikoki `READ_FIXED` / `WRITE_FIXED` erabiliko dituzte bufferra osorik erregistratutako zirrikituren batean kokatzen denean; kanpoan geratzen den bufferrak ohiko bidea jarraituko du. Transferentzia finkoek oraindik bufferraren jabetza daramate; future-a bertan behera uzten bada, driver-ak bufferra amaitu arte gordetzen du, eta beraz ez da erakusle biluzien interfaze gehigarririk behar. Erregistroak huts egiteko arrazoi ohikoa kernelaren locked-memory muga da; orduan `fixed_buf` oraindik `true` da, eta dei egileak `register_buf_li`-ren itzulera-balioaren arabera erabaki behar du erregistratzen jarraitu behar duen ala ez. `unregister_buf_li` `unsafe` da: deserregistratzeko, transferentzia finko guztiak amaitu arte itxaron behar da.
+UExejSOmABVowjxMD3SpAA # Nukleo anitzak eta makro-sarrerak
+e0oqm4p1nNLWYLp19fhkQw `run_each`-ek nukleo bakoitzeko `Runtime` lotu bat sortzen du, itxitura bera modu simetrikoan exekutatzen du nukleo guztietan, eta azkenean emaitzak nukleo-ordenean biltzen ditu.
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+hxo5VY1XMNsv7qwGVpXWew use hio_trait::Placement;
+6qIf45XDx6PhhUwJDit4Qw // 4 nukleoek bakoitzak bere indizea itzultzen dute.
+NvmUa48sbYZg_EZoIw9Ftw let idx_li = hio::run_each(4, Placement::Auto, |ctx| async move { ctx.core_idx })?;
+KfHCN_zgS6tr-XgM9-TIWw assert_eq!(idx_li, [0, 1, 2, 3]);
+j9puHgaNvpb1sY_XsgqlVw ```
+4X3dRL7JXzwVdvNnCKVCBg `#[hio::main]` eta `#[hio::test]` [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md)-k `macro` ezaugarriaren pean berretasaten dira. Lehenetsitako balioa `mode = "master"` da; `mode = "each"` denean nukleu bakoitzak bere kopia bat exekutatzen du, eta 0. nukleuaren balioa itzultzen da.
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+5WbfNdY7Q6eQd1VeaaVV5g use std::io;
+7xIVDzD-7QEnPcQoAbWXzg // Konpilazio-unean nukleo bakarreko sarrera muntatzea.
+W4WbrbP74Zls32eBcKpA9Q #[hio::main]
+a7O8JNjB-h8Vn8ZxxvAkiQ async fn main() -> io::Result<()> {
+Aozg_bUuq1GaCA7SSf2D4g hio::spawn_local(async {}).await.expect("join");
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+DpQrco0Po8izAzogpRz_aw # Hardware-profila
+mbf5zPF9c2u-doO51bE3AA `ProfilePreset`-ek `Balanced`, `Latency`, `Throughput` eta `LowMemory` ditu. `Runtime::profile`-k gidariak benetan onartutako eraztun-sakonera, `poll_mode`, `napi`, `page_byte` eta antzekoak itzultzen ditu; kernelak ukatutako eskaerak fallback-balio gisa agertzen dira, eta eskatutako balioa ez da egiatzat aurkezten.
+YOH4sxCtQItnNJlGoZ0HjA # Moduluen berriz esportazioa
+0w9SRrgTLOG8fvOSVfzpKQ `hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::idle`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` eta `hio::tty` ezaugarri bakoitzeko crate dagokidaren motak eskaintzen ditu. `hio::rt` `Runtime`, `CoreCtx`, `run_each` eta plataforma estatikoko aliaseak ematen ditu, bere `tuning` azpi-modulua doiketa-taldeen, aipuaren eta nukleo-egoeraren doitzeko aukerak eskaintzen dituena; `hio::r#trait` `DriverCfg`, `PollMode` eta `SetupTier` bezalako atezko konbentzioak ematen ditu. `hio::time` `sleep`, `timeout` eta `interval` ematen ditu; `hio::topo` topologia detekzioa, nukilo erabilgarren zerrenda eta nukiorako lotura ematen ditu. `hio::tcp` gainera `listen`, `listen_reused`, `connect` eta `connect_host` ematen ditu; `hio::idle` `idle-poll` ezaugarripean `IdleTcpSet`, `IdleEvent`, `IdleKey`, `idle_set`, `idle_set_with` eta `idle_set_on` ematen ditu; `hio::dns` `tcp` ezaugarripean `connect_happy` eta `connect_happy_with` berriro eskaintzen ditu; `hio::tls` `TlsSplit`, `TlsReadHalf`, `TlsWriteHalf` eta `ktls_compiled` berriro eskaintzen ditu.
+CKU7q6XlSFSJfryah5zwWg # Ezaugarrien gaitzea
+9WCtP4aPIrAIsxtIPzMOzA | Ezaugarria | Elkarrekin gaitzen duena | Gehitutako gaitasuna |
+a37Su2iX69RhSPvBLn3-iA | Lehenetsia | `macro` | `Runtime`, plataforma-aliasak eta makro-sarrerak |
+B78uEaC2VXnPYztDyMlWkw | `macro`    | ez                              | `#[hio::main]`, `#[hio::test]`                       |
+xvEZfJ7lyVRsc4ANd3Calg | `mock`     | `hio_mock`                      | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock` |
+7fnVxZyx3--VMCvRJQUGZQ | `sync`     | ez                              | `hio::sync` nukleu bakarreko sinkronizazio-primariak  |
+wqlLx_y7QGzXon43f6RB0w | `mesh`     | ez                              | `hio::mesh` nukleuen arteko eskedulatzea             |
+skxcOw2D9iNdHn-JLlupyQ | `chan`     | `hio_chan/rt`                   | `hio::chan` blokeatzaile eta asinkrono kanalak       |
+ZydXSv8mHb2qaCLm7TbS9g | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
+_sXxGzMq7ke2SzWauHoPmw | `net`      | atzealdea `net`                 | `hio::net` socketen oinarria                         |
+HXDvLyW0CY1RVWZ7iSYhQw | `tcp`      | `net`                           | `hio::tcp` TCP fluidoak eta entzuneak               |
+y3qzrQ86Ag1Lu_sTZ13TIg | `idle-poll`| `tcp`, `hio_idle`               | `hio::idle` TCP solasaren lotura taltetan dentsitate handiko entzunbidea (bero-bide normaletako gastu zer) |
+V0wF7TNFEeT-jNkScbw-kA | `udp`      | `net`                           | `hio::udp` datapaketeak eta masa bidatzea/jasotzea  |
+g7-QW-VMakMyhiRYWip4LA | `uds`      | `net`                           | `hio::uds` Unix domeinuaren socketak                 |
+G-gCDgUEiHOa1LYLShA-jQ | `dns`      | `net`, `udp`, `sync`            | `hio::dns` analisatzailea                            |
+qGGHKbx3dwF74aU-A6TcTQ | `fs`       | atzealdea `fs`                  | `hio::fs` fitxategi asinkronoak                     |
+6RCKJJnX8lVZeJOKF3JsSg | `tls`      | `hio_tls/ktls`, `hio_linux/ktls`, `hio_req?/tls` | `hio::tls` TLS fluxua                                    |
+1KJa5A2y-MqUaZ9WsihDsQ | `req`      | `tcp`, `dns`, `tls`, `fs`       | `hio::req` HTTP bezeroa                               |
+ffo6eNeVm4jkgusQy8P3cw | `req-json` | `req` | JSON eskaera-gorputza |
+OXC2T25sgmeK_yBOJecAXA | `signal`   | `hio_signal`, atzealdeko `signal`     | `hio::signal` seinalamendu-fluxua                                 |
+UsOxTZKZRzU6FMXfZo6upA | `shm`      | `chan`                          | `hio::shm` memoria partekatua                         |
+WX1DOVoO56JlVv2xBDtkFQ | `watch`    | atzealdea `watch`               | `hio::watch` direktorioen eta muntatzeen monitorizazioa |
+xn2duG4UgZRrD4Vyg70FAQ | `proc`     | atzealdea `proc`                | `hio::proc` prozesu umeak                             |
+0CaubUHrVc81DEtgoqRHNA | `tty`      | atzealdea `tty`                 | `hio::tty` terminalaren informazioa                    |
+oKoTCfYakY6QjD4mIJH84Q | `ext` | `fs`, `net` hedapenak | fitxategi eta socket aukeren hedapenak |
+T5RbZBJtfAquZG2FTFMreA | `pass` | `uds` | Unix domeinuko deskriptoreen pasatzea |
+-otti7r0UwZ8QeXMs2n-AA | `bare`     | `hio_bare`                      | naked-metal atzealdea                                  |
+TX-12Zcd3Vp5qSFZoOWkRg | `full` | Guztiak | Muntaketa osoa |
+XJHPGQxP-y-wpd6sTlY4fQ `target_os = "none"`-ek `bare`, `net`, `fs` eta `watch` zatiak baino ez ditu onartzen: ostalariaren berariazko `Runtime`, `chan`, `dns`, `mesh`, `signal`, `tls` eta `mock` ez daude erabilgarri bare-metal-en; gaitzean, `compile_error!`-k diagnostiko argia ematen du.
+@README.md/sw/y8JVpU7H-FyjHKKZomH3bg
+IB66YYe3im6U-xeXJH5Pjg # hio
+zCdVqWAt6vV89M4PL9bQ3g Uso wa async runtime ya nyuzi moja kwa kila kiini. Programu hutegemea crate hii moja tu; backend ya jukwaa huchaguliwa tuli wakati wa uandishi: Linux hutumia io_uring au epoll, macOS hutumia kqueue, Windows hutumia IOCP, na chuma tupu hutumia pete ya kukamilisha inayotolewa na bodi.
+_R33JZ4FfIVwqGfXeJZBVw Jina la pakiti na jina la maktaba zote ni `hio`. Vikundi vya uratibu, lebo za aina za njia na alama za kuunganisha kama ubadilishaji wa kTLS zimewekewa alama `#[doc(hidden)]`; mikataba ya backend kama `DriverCfg`, `PollMode` sasa inafichuliwa na `hio::r#trait`, na uso wa umma unafuata moduli zilizotajwa hapa chini.
+3Tl-JClLJEhbU93Hv0iqbQ Tahadhiti zote zinawezeshwa kwa mahitaji: mtandao (TCP/UDP/UDS), faili, DNS, TLS, mteja wa HTTP, ishara, matai, muamukuzi wa kiini nyingi na mabafu. Hakuna kumshambulia kazi ya global, wala hali ya pamoja kati ya viini; kila kiini kina driver yake, mazinga ya buffer na mstari wa majukumu, muamukuzi wa kiini nyingi ni kupitia ujumbe na kuwaka tu.
+_80e2-l1a72VuFQgP6SQvA # Sifa za msingi
+4FwBoOqeGMoZFY-qq3_hgw Kitegemezi kimoja: programu huandika tu `use hio::...`, mifumo ya nyuma na vekiti za uwanja huundwa kwa utendakazi kwa utaratibu, uchaguzi wa jukwaa haithibitishwi kila wa kutumia.
+CbK3qrbGMl9-h0gl-XMulQ Utumishi wa kiini kimoja: `Runtime` moja inasukuma kiini kimoja, majukumu hautaki `Send`, driver, mazinga ya buffer na mistari hayipiti miguza.
+GaKDttwuIv0xrg5zCkiiJA Majina mbadala ya jukwaa tuli: `PlatPlatform`, `PlatDriver` na `PlatTopo` hufungwa na mfumo lengwa wakati wa uandishi, msimbo wa biashara hufanywa monomofisishaji kwa kuzingatia hilo; `PlatWake` ni kishikio cha kuamsha kinachorejeshwa na `local_wake`.
+whVHsN1jN4wiAQVu13c0lg Daraja la hardware: `RuntimeBuilder` inasudia kina la mzunguko, njia ya kusubiri na mpaka wa mazinga ya kuzungusha kutokana na mipangilio na utambuzi wa hardware, `Runtime::profile` inaripoti thamani zilizofanikiwa.
+vOzSz77dY4k1e6arzKdEXg Mwelekeo mbili wa kuingia: `Runtime::block_on` inazalishwa kwa mkono, `#[hio::main]` na `#[hio::test]` huunda kuingia cha kiini moja au kiini nyingi za usawa wakati wa usakinishaji.
+hEw1p7PeANBkJ9OJ0d8Y4w Vipimo vya orthogonal: mtandao, faili, DNS, TLS, HTTP, ishara, mabafu, gridi ya kiini nyingi kila moja inadhibiwa peke yake, tahadhiti zisizowezeshwa hazingii kwenye chati ya matatuzo.
+dDHKd-9zkgZ1iNKvLmB_Uw Umboni la bare metal: chini ya `target_os = "none"` huandikwa kwa `#![no_std]` + `alloc`, hufunganya aina za uwanja, hutoa `Runtime` ya mwenyeji pekee.
+BXoO_HU2cZBOVow1rNM8zA # Matumizi na Kifungo
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+5WbfNdY7Q6eQd1VeaaVV5g use std::io;
+YfQ8F8EVWXSgyvRRhIilqA use hio::Runtime;
+Fc3nXG0KXlhoeiAKT_J4xA fn main() -> io::Result<()> {
+FgcvAIFJwPhfEDhCv6NclQ // Jenga runtime ya kiini kimoja, mzunguko wa matukio unashikiliwa kwenye mguza wa sasa.
+d0CidW7Iuo29I-Pn6HqTww let rt = Runtime::new()?;
+UnIuE_0UnFHpr8sLJKnY4Q let out = rt.block_on(async {
+hT_1f509BswkSiQWN20MlQ // Majukumu hautahitaji Send, yanaweza kuchukua hali ya mguza mmoja kama Rc na RefCell.
+WdVadCIpzHlNEVwQ0r1X-g hio::spawn_local(async { 21 * 2 }).await.expect("join")
+AReMweeulvayeUpd7ABYBw assert_eq!(out, 42);
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+sDxrtaFPyMkyZYrK5Uo1sA # Runtime ya Kiini Kimoja
+fVjRurVliyVIrI_KxD0c3g `Runtime::new` hujengwa kwa mpangilio wa wastani; unapotaka kuamua mfumo wa chini, daraja au kushikilia kiini tumia `RuntimeBuilder`.
+FD6cOVRRLHObjgSo5Rrq6Q `RuntimeBuilder::new`: kwa wastani `Backend::Auto`, `ProfilePreset::Balanced`, hakuna kushikilia kiini.
+nWAtYI7T2KGVNbImrcNqZw `backend`: `Auto`, `IoUring`, `Epoll`, `Kqueue` na `Iocp`; unapoweka mzunguko ambao mfumo wa sasa haukubali, `build` inarudisha `Unsupported`.
+bC8mRQCCXPaN-bivxz5qeQ `preset` / `profile`: chagua daraja, au weka moja kwa moja `HardwareProfile` iliyotazamwa tayari.
+lBv8GfoQRCKBBdO4OECMgA `pin_cpu` / `pin_li` / `numa_local`: shikilia kiini kimoja cha logic, kundi la viini au nodi ya NUMA ya karibu.
+WCvLoJaT9pcFZsCI2sbeKA `tick_ns`, `sq_cap`, `cq_mult`, `fixed_fd_cap`, `submit_all`: vipimo vya muda na jiometri ya mzunguko.
+xtJDb5nfeF8sKUSKMsLXLQ `build`: unda `Runtime`; kila polling au registration iliyorudishwa na kernel itarudi mwanzo, na `profile` itaripoti kwa ukweli.
+ueKewCU9Xext-2n281Sj5A `Runtime` hutoa:
+MkytNZDFdplmzxl-3MfvsA `block_on`: susuma future kwenye mguza wa sasa, wakati wa kuingia huingiza context ya driver ya shughuli.
+VZS0robkgEaPGBLvy3F7rg `spawn` / `spawn_in`: huweka kazi za `!Send` kwenye foleni ya kikundi cha uratibu cha kiini hiki na kurejesha `JoinHandle` inayoweza kusubiriwa; kikundi cha uratibu na vifaa vya urekebishaji wa mgao hupatikana kutoka `hio::rt::tuning`.
+oug_ih9SkY8dCJfImwIbcQ `spawn_blocking`: pata closure ya kuzungusha kwenye mazinga ya miguza ya kazi ya kiini hiki inayozindishwa polepole.
+GLy6Oyphs9jh33zC05S8vg `set_group_share` / `group_share`: rekebisha hisa ya usawa ya kundi la muamukuzi.
+kfbtNQkxBvNbU90xSwzYAA `driver`, `cap`, `profile`, `backend`, `pinned_cpu`, `local_wake`, `core_state`: soma driver, uwezo, daraja na handle ya kuumiza ya kiini hiki.
+gzkU-RSxQkLpS4nyWT-_XQ `current_driver` / `try_current_driver`: chini ya runtime, chukua driver ya kiini cha sasa.
+igC6w9WBvoX_oLv6yG0rXA # Bafa isiyobadilika
+cO0HmtNDpsD5aFLSZglc-w `hio::fs` hufichua usomaji na uandishi wa bafa zilizosajiliwa ambao backend tayari imeutekeleza; mwitaji hahitaji kutaja aina za `io_uring`:
+djUD3qL9t_nJIKhqoLOmLw `fixed_buf`: kama kiendeshi cha sasa kinasajili bafa isiyobadilika; `epoll`, `kqueue` na IOCP hurudisha `false`, chuma tupu hakitoi kikundi hiki cha uso.
+R2bHW4btUsS17gHfSaKllA `register_buf_li` / `unregister_buf_li`: kusajili kipande cha kumbukumbu mfululizo kama bafa isiyobadilika; wakati wa usajili kumbukumbu hii haipaswi kuachiliwa au kugawiwa upya.
+feuXB3nuuUU3udJOSrUg-w Baada ya usajili, `read_at` / `write_at` za kawaida zitabadilika kiotomatiki kutumia `READ_FIXED` / `WRITE_FIXED` wakati bafa yote ipo ndani ya nafasi fulani ya usajili; bafa zilizo nje huendelea kwa njia ya kawaida. Uhamishaji uliowekwa bado unabeba umiliki wa bafa; future inapoghairiwa, kiendeshi huhifadhi bafa hadi kukamilika, kwa hivyo hakuna haja ya kiolesura cha ziada cha kielekezi tupu. Sababu ya kawaida ya kushindwa kwa usajili ni kikomo cha locked-memory cha kiini; wakati huo `fixed_buf` bado ni `true`, na mwitaji anapaswa kuamua kama ataendelea kusajili kulingana na thamani inayorejeshwa na `register_buf_li`. `unregister_buf_li` ni `unsafe`: ni lazima kusubiri uhamishaji wote uliowekwa ukamilike kabla ya kuondoa usajili.
+UExejSOmABVowjxMD3SpAA # Kiini Nyingi na Milango ya Macro
+e0oqm4p1nNLWYLp19fhkQw `run_each` hujenga `Runtime` iliyoshikiliwa kwa kila kiini, inasonga kwa symmetric kwenye closure ile ile, hatimaye kukusanya matokeo kwa mpangilio wa viini.
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+hxo5VY1XMNsv7qwGVpXWew use hio_trait::Placement;
+6qIf45XDx6PhhUwJDit4Qw // Viini 4 kila inarudisha namba yake ya ndeguro.
+NvmUa48sbYZg_EZoIw9Ftw let idx_li = hio::run_each(4, Placement::Auto, |ctx| async move { ctx.core_idx })?;
+KfHCN_zgS6tr-XgM9-TIWw assert_eq!(idx_li, [0, 1, 2, 3]);
+j9puHgaNvpb1sY_XsgqlVw ```
+4X3dRL7JXzwVdvNnCKVCBg `#[hio::main]` na `#[hio::test]` hutolewa upya na [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) chini ya utendakazi wa `macro`. Chaguo-msingi `mode = "master"`; `mode = "each"` inasonga kila kiini kuendesha nakala yake na kurudisha thamani ya kiini cha namba 0.
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+5WbfNdY7Q6eQd1VeaaVV5g use std::io;
+7xIVDzD-7QEnPcQoAbWXzg // Andika kwa thabiti mlango wa kiini kimoja wakati wa kuandika.
+W4WbrbP74Zls32eBcKpA9Q #[hio::main]
+a7O8JNjB-h8Vn8ZxxvAkiQ async fn main() -> io::Result<()> {
+Aozg_bUuq1GaCA7SSf2D4g hio::spawn_local(async {}).await.expect("join");
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+DpQrco0Po8izAzogpRz_aw # Daraja la Hardware
+mbf5zPF9c2u-doO51bE3AA `ProfilePreset` ina `Balanced`, `Latency`, `Throughput` na `LowMemory`. `Runtime::profile` inarudisha kina la mzunguko lililokubaliwa na driver, `poll_mode`, `napi`, `page_byte` n.k.; maombi yaliyorudishwa na kernel yanajitokea kwa thamani ya kurejea, thamani ya ombi haitajwa kama ukweli.
+YOH4sxCtQItnNJlGoZ0HjA # Kutolewa tena ya Moduli
+0w9SRrgTLOG8fvOSVfzpKQ `hio::buf`、`hio::slab`、`hio::sync`、`hio::mesh`、`hio::chan`、`hio::signal`、`hio::net`、`hio::tcp`、`hio::idle`、`hio::udp`、`hio::uds`、`hio::fs`、`hio::dns`、`hio::tls`、`hio::req`、`hio::time`、`hio::topo`、`hio::watch`、`hio::shm`、`hio::proc` na `hio::tty` huchomoza aina za crate zinazolingana kulingana na sifa. `hio::rt` inatoa `Runtime`、`CoreCtx`、`run_each` na aliasi thabiti za jukwaa; moduli ndogo ya `tuning` inachomoza makundi ya utawala, ukwamburi na usawazishwaji wa hali ya kiini; `hio::r#trait` inatoa makataba ya nyuma kama `DriverCfg`、`PollMode` na `SetupTier`. `hio::time` inatoa `sleep`、`timeout` na `interval`; `hio::topo` inatoa utambuzi wa muundo, orodha ya viini vinavyopatikana na uunganishaji wa kiini. `hio::tcp` pia inatoa `listen`、`listen_reused`、`connect` na `connect_host`; `hio::idle` chini ya sifa ya `idle-poll` inatoa `IdleTcpSet`、`IdleEvent`、`IdleKey`、`idle_set`、`idle_set_with` na `idle_set_on`; `hio::dns` chini ya sifa ya `tcp` inapeleka upya `connect_happy` na `connect_happy_with`; `hio::tls` inapeleka upya `TlsSplit`、`TlsReadHalf`、`TlsWriteHalf` na `ktls_compiled`.
+CKU7q6XlSFSJfryah5zwWg # Kudhibiti kwa Vipimo
+9WCtP4aPIrAIsxtIPzMOzA | Kipimo       | Linawezesha pia                        | Uwezo mpya                                             |
+a37Su2iX69RhSPvBLn3-iA | Wastani       | `macro`                         | `Runtime`, aliasi za mfumo na milango ya macro          |
+B78uEaC2VXnPYztDyMlWkw | `macro`    | Hakuna                          | `#[hio::main]`, `#[hio::test]`                       |
+xvEZfJ7lyVRsc4ANd3Calg | `mock`     | `hio_mock`                      | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock` |
+7fnVxZyx3--VMCvRJQUGZQ | `sync`     | Hakuna                          | `hio::sync` kanuni za usawa wa kiini moja            |
+wqlLx_y7QGzXon43f6RB0w | `mesh`     | Hakuna                          | `hio::mesh` uzingatiaji wa kati ya viini             |
+skxcOw2D9iNdHn-JLlupyQ | `chan`     | `hio_chan/rt`                   | `hio::chan` njia za kuzuia na za usasa               |
+ZydXSv8mHb2qaCLm7TbS9g | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
+_sXxGzMq7ke2SzWauHoPmw | `net`      | Mfumo wa nyuma `net`            | `hio::net` msingi wa socket                           |
+HXDvLyW0CY1RVWZ7iSYhQw | `tcp`      | `net`                           | `hio::tcp` mtiririko wa TCP na usikiamivu            |
+y3qzrQ86Ag1Lu_sTZ13TIg | `idle-poll`| `tcp`、`hio_idle`               | `hio::idle` kusikiliza TCP iliyo-tulia kwa kundi la msongamano wa juu (bila gharama ya njia ya joto ya kawaida) |
+V0wF7TNFEeT-jNkScbw-kA | `udp`      | `net`                           | `hio::udp` ripoti za data na kutuma na kupokea kwa kundi |
+g7-QW-VMakMyhiRYWip4LA | `uds`      | `net`                           | `hio::uds` socket za eneo la Unix                     |
+G-gCDgUEiHOa1LYLShA-jQ | `dns`      | `net`, `udp`, `sync`           | `hio::dns` kichunguzi                                 |
+qGGHKbx3dwF74aU-A6TcTQ | `fs`       | Mfumo wa nyuma `fs`             | `hio::fs` faili za usasa                               |
+6RCKJJnX8lVZeJOKF3JsSg | `tls`      | `hio_tls/ktls`、`hio_linux/ktls`、`hio_req?/tls` | `hio::tls` mtaala wa TLS                             |
+1KJa5A2y-MqUaZ9WsihDsQ | `req`      | `tcp`, `dns`, `tls`, `fs`      | `hio::req` mteja wa HTTP                                |
+ffo6eNeVm4jkgusQy8P3cw | `req-json` | `req`                           | Mwili wa ombi wa JSON                                 |
+OXC2T25sgmeK_yBOJecAXA | `signal`   | `hio_signal`、kiungo cha nyuma `signal`     | `hio::signal` mtaala wa ishara                       |
+UsOxTZKZRzU6FMXfZo6upA | `shm`      | `chan`                          | `hio::shm` kumbukumbu ya pamoja                        |
+WX1DOVoO56JlVv2xBDtkFQ | `watch`    | Mfumo wa nyuma `watch`          | `hio::watch` usikiamivu wa kurasa na maingizo          |
+xn2duG4UgZRrD4Vyg70FAQ | `proc`     | Mfumo wa nyuma `proc`           | `hio::proc` mchakato mdogo                             |
+0CaubUHrVc81DEtgoqRHNA | `tty`      | Mfumo wa nyuma `tty`            | `hio::tty` taarifa za mtamshi                           |
+oKoTCfYakY6QjD4mIJH84Q | `ext`      | `fs`, `net` ya kuongeza         | Chaguzi za faili na socket zinazoongezeka             |
+T5RbZBJtfAquZG2FTFMreA | `pass`     | `uds`                           | Upitishaji wa descriptor ya eneo la Unix               |
+-otti7r0UwZ8QeXMs2n-AA | `bare`     | `hio_bare`                      | Mfumo wa nyuma wa kisanduku                             |
+TX-12Zcd3Vp5qSFZoOWkRg | `full`     | Zote                            | Ufungaji kamili                                       |
+XJHPGQxP-y-wpd6sTlY4fQ `target_os = "none"` inaruhusu sehemu za `bare`, `net`, `fs` na `watch` pekee: `Runtime`, `chan`, `dns`, `mesh`, `signal`, `tls` na `mock` za mwenyeji hazitumiki kwenye bare metal, zikivunuliwa zitatuma `compile_error!` kwa upangaji wa wazi.
+@README.md/my/y8JVpU7H-FyjHKKZomH3bg
+IB66YYe3im6U-xeXJH5Pjg # hio
+zCdVqWAt6vV89M4PL9bQ3g core တစ်ခုစီအတွက် thread တစ်ခုတည်းဖြင့် လည်ပတ်သော async runtime မျက်နှာစာ။ application သည် ဤ crate တစ်ခုတည်းကိုသာ မှီခိုသည်။ platform backend ကို compile time တွင် static အဖြစ် ရွေးချယ်သတ်မှတ်ထားသည် − Linux တွင် io_uring သို့မဟုတ် epoll၊ macOS တွင် kqueue၊ Windows တွင် IOCP၊ bare metal တွင် board မှ ပံ့ပိုးပေးသော completion ring။
+_R33JZ4FfIVwqGfXeJZBVw package အမည်နှင့် library အမည် နှစ်ခုစလုံးမှာ `hio` ဖြစ်သည်။ scheduling group၊ channel အမျိုးအစား tag များနှင့် kTLS အသွင်ပြောင်းခြင်း စသည့် ချိတ်ဆက်ရေး symbol များကို `#[doc(hidden)]` အဖြစ် သတ်မှတ်ထားသည်။ `DriverCfg`၊ `PollMode` စသည့် backend စာချုပ်များကို `hio::r#trait` မှတစ်ဆင့် ဖော်ထုတ်ပေးမည်ဖြစ်ပြီး၊ အများသိမြင်နိုင်သော မျက်နှာပြင်ကို အောက်ပါ module များအတိုင်း သတ်မှတ်ထားသည်။
+3Tl-JClLJEhbU93Hv0iqbQ Layer တစ်ခုချင်းစီကို လိုအပ်သလို ဖွင့်သည် - network (TCP/UDP/UDS)၊ file၊ DNS၊ TLS၊ HTTP client၊ signal၊ timer၊ cross-core scheduling နှင့် channel။ Global work stealing မရှိ၊ cross-core shared state မရှိပင်မဟုတ် - core တစ်ခုချင်းစီက ကိုယ့် driver၊ buffer pool နှင့် task queue ကိုယ်ပိုင်ရှိပြီး၊ cross-core ဆက်သွယ်မှုက message နှင့် wake မှတစ်ဆင့်သာ ပူးပေါင်းသည်။
+_80e2-l1a72VuFQgP6SQvA # အဓိက လက္ခဏာများ
+4FwBoOqeGMoZFY-qq3_hgw တစ်ပါးမဝင်အသုံးပြုခြင်း: အပလီကေးရှင်းက `use hio::...` သာရေးသည်၊ backend နှင့် domain package များကို feature မှတစ်ဆင့် static တွဲဆက်ပြီး၊ platform ရွေးချယ်မှုကို ခေါ်ဆိုမှုတိုင်းတွင် မပြုလုပ်ပါ။
+CbK3qrbGMl9-h0gl-XMulQ Core တစ်ခုတစ်ခုအတွက် အသိအမှတ်ပြု - `Runtime` တစ်ခုက core တစ်ခုကို driver လုပ်သည်၊ task များက `Send` မလိုတောင်းပါဘူး၊ driver၊ buffer pool နှင့် queue များက thread ကြား မဖြတ်သန်းပါ။
+GaKDttwuIv0xrg5zCkiiJA static platform alias များ − `PlatPlatform`၊ `PlatDriver` နှင့် `PlatTopo` တို့သည် compile time တွင် target system နှင့် ချိတ်ဆက်ထားပြီး၊ လုပ်ငန်း code များသည် ယင်းတို့အပေါ် အခြေခံ၍ monomorphize ပြုလုပ်သည်။ `PlatWake` သည် `local_wake` မှ ပြန်ပေးသော wake handle ဖြစ်သည်။
+whVHsN1jN4wiAQVu13c0lg Hardware tier များ - `RuntimeBuilder` က preset နှင့် hardware probe မှ ring depth၊ wait mode၊ blocking pool cap ကို တွက်ထုတ်ပြီး၊ `Runtime::profile` က အမှန်တကယ် အလုပ်လုပ်နေသော ဂဏန်းများကို အသိပေးသည်။
+vOzSz77dY4k1e6arzKdEXg ဂဏန်းနှစ်မျိုးဝင်ပေါက်: `Runtime::block_on` ကို လက်ဖြင့် လှုံ့ဆော်သည်၊ `#[hio::main]` နှင့် `#[hio::test]` မှာ compile-time တွင် single-core သို့မဟုတ် symmetric multi-core entry ကို တွဲဆက်သည်။
+hEw1p7PeANBkJ9OJ0d8Y4w Orthogonal feature များ - network၊ file၊ DNS၊ TLS၊ HTTP၊ signal၊ channel၊ cross-core mesh တစ်ခုချင်းစီကို gate ထားပြီး၊ ဖွင့်မထားသော layer များက dependency graph မှာ မဝင်ပါ။
+dDHKd-9zkgZ1iNKvLmB_Uw Bare-metal facade - `target_os = "none"` မှာ `#![no_std]` + `alloc` ဖြင့် compile လုပ်ပြီး၊ domain type များကို ထိန်းသိမ်းကာ host-specific `Runtime` ကို ဖယ်ရှားသည်။
+BXoO_HU2cZBOVow1rNM8zA # အသုံးပြုပုံနှင့် Interface
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+5WbfNdY7Q6eQd1VeaaVV5g use std::io;
+YfQ8F8EVWXSgyvRRhIilqA use hio::Runtime;
+Fc3nXG0KXlhoeiAKT_J4xA fn main() -> io::Result<()> {
+FgcvAIFJwPhfEDhCv6NclQ // Single-core runtime ကို ဖွဲ့စည်းပြီး၊ event loop ကို လက်ရှိ thread နဲ့ bind လုပ်သည်။
+d0CidW7Iuo29I-Pn6HqTww let rt = Runtime::new()?;
+UnIuE_0UnFHpr8sLJKnY4Q let out = rt.block_on(async {
+hT_1f509BswkSiQWN20MlQ // Task များက `Send` မလို၊ `Rc`၊ `RefCell` စသည်တို့ကဲ့သို့ single-thread state များကို capture လုပ်နိုင်သည်။
+WdVadCIpzHlNEVwQ0r1X-g hio::spawn_local(async { 21 * 2 }).await.expect("join")
+AReMweeulvayeUpd7ABYBw assert_eq!(out, 42);
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+sDxrtaFPyMkyZYrK5Uo1sA # တစ်ကားနုန်း လည်ပတ်ချိန်
+fVjRurVliyVIrI_KxD0c3g `Runtime::new` က default config ဖြင့် ဖွဲ့စည်းသည်၊ backend၊ tier သို့မဟုတ် CPU pinning သတ်မှတ်လိုရင် `RuntimeBuilder` ကို သုံးပါ။
+FD6cOVRRLHObjgSo5Rrq6Q `RuntimeBuilder::new` - default က `Backend::Auto`၊ `ProfilePreset::Balanced`၊ CPU pinning မလုပ်။
+nWAtYI7T2KGVNbImrcNqZw `backend` - `Auto`၊ `IoUring`၊ `Epoll`၊ `Kqueue`၊ `Iocp` ပါဝင်သည်၊ လက်ရှိ platform မှာ မလိုက်လျောညီထွေသော loop ကို သတ်မှတ်ရင် `build` က `Unsupported` ကို ပြန်လွှတ်သည်။
+bC8mRQCCXPaN-bivxz5qeQ `preset` / `profile` - tier ရွေးချယ်သည်၊ သို့မဟုတ် တွက်ထုတ်ပြီးသော `HardwareProfile` ကို တိုက်ရိုက် သုံးစွဲသည်။
+lBv8GfoQRCKBBdO4OECMgA `pin_cpu` / `pin_li` / `numa_local` - logical core တစ်ခု၊ core အုပ်စုတစ်ခု၊ သို့မဟုတ် အနီးကပ် NUMA node ကို bind လုပ်သည်။
+WCvLoJaT9pcFZsCI2sbeKA `tick_ns`၊ `sq_cap`၊ `cq_mult`၊ `fixed_fd_cap`၊ `submit_all` - timer wheel tick နှင့် ring geometry များ။
+xtJDb5nfeF8sKUSKMsLXLQ `build` - `Runtime` ကို ဖန်တီးသည်၊ kernel က reject လုပ်သော polling သို့မဟုတ် registration များက fallback ဖြစ်ပြီး၊ `profile` က အမှန်တကယ် ဖြစ်ပျက်မှုကို အသိပေးသည်။
+ueKewCU9Xext-2n281Sj5A `Runtime` က ပေးထားသော -
+MkytNZDFdplmzxl-3MfvsA `block_on` - လက်ရှိ thread မှာ future တစ်ခုကို driver လုပ်သည်၊ ဝင်သောအခါ active driver context ကို install လုပ်သည်။
+VZS0robkgEaPGBLvy3F7rg `spawn` / `spawn_in` − `!Send` task များကို ဤ core ၏ scheduling group ထဲသို့ ထည့်သွင်းပြီး၊ စောင့်ဆိုင်းနိုင်သော `JoinHandle` ကို ပြန်ပေးသည်။ scheduling group နှင့် share tuning အစိတ်အပိုင်းများကို `hio::rt::tuning` မှ ယူသည်။
+oug_ih9SkY8dCJfImwIbcQ `spawn_blocking` - blocking closure ကို ဤ core ၏ lazy-start worker thread pool မှာ ဆောင်တာက်သည်။
+GLy6Oyphs9jh33zC05S8vg `set_group_share` / `group_share` - scheduling group ၏ fair share ကို ညှိနှိုင်းသည်။
+kfbtNQkxBvNbU90xSwzYAA `driver`၊ `cap`၊ `profile`၊ `backend`၊ `pinned_cpu`၊ `local_wake`၊ `core_state` - ဤ core ၏ driver၊ capability၊ tier နှင့် wake handle များကို ဖတ်ယူသည်။
+gzkU-RSxQkLpS4nyWT-_XQ `current_driver` / `try_current_driver` - runtime အတွင်းမှာ လက်ရှိ core driver ကို ပြန်ယူသည်။
+igC6w9WBvoX_oLv6yG0rXA # ပုံသေ buffer
+cO0HmtNDpsD5aFLSZglc-w `hio::fs` သည် backend တွင် အကောင်အထည်ဖော်ပြီးဖြစ်သော registered buffer ဖတ်ခြင်း/ရေးခြင်းကို ဖော်ထုတ်ပေးသည်; ခေါ်သုံးသူသည် `io_uring` type ကို အမည်ပေးရန် မလိုအပ်ပါ −
+djUD3qL9t_nJIKhqoLOmLw `fixed_buf` − လက်ရှိ driver သည် registered buffer များကို ပုံသေထားခြင်း ရှိ၊ မရှိ; `epoll`၊ `kqueue` နှင့် IOCP တို့သည် `false` ကို ပြန်ပေးသည်; bare metal တွင် ဤ facade အုပ်စုကို မပံ့ပိုးပါ။
+R2bHW4btUsS17gHfSaKllA `register_buf_li` / `unregister_buf_li` − ဆက်တိုက် memory တစ်ပိုင်းကို fixed buffer အဖြစ် မှတ်ပုံတင်သည်; မှတ်ပုံတင်ထားစဉ်အတွင်း ဤ memory ကို လွှတ်ပေးခြင်း သို့မဟုတ် ပြန်လည်ခွဲဝေခြင်း မပြုရပါ။
+feuXB3nuuUU3udJOSrUg-w မှတ်ပုံတင်ပြီးနောက်၊ သာမန် `read_at` / `write_at` သည် buffer တစ်ခုလုံးကို registered slot တစ်ခုအတွင်း ကျရောက်နေပါက အလိုအလျောက် `READ_FIXED` / `WRITE_FIXED` သို့ ပြောင်းလဲအသုံးပြုမည်ဖြစ်ပြီး၊ slot အပြင်ဘက်တွင် ကျန်ရှိနေသော buffer များမှာမူ သာမန်လမ်းကြောင်းအတိုင်း ဆက်လက်သွားမည်ဖြစ်သည်။ fixed transfer များသည် buffer ပိုင်ဆိုင်မှုကို ဆက်လက်ထမ်းဆောင်ထားဆဲဖြစ်ပြီး၊ future ကို cancel လုပ်သောအခါ driver သည် buffer ကို completion အထိ ထိန်းသိမ်းထားမည်ဖြစ်သောကြောင့်၊ သီးခြား raw pointer interface များ မလိုအပ်ပါ။ မှတ်ပုံတင်ခြင်း မအောင်မြင်ရသည့် အဖြစ်များသော အကြောင်းရင်းမှာ kernel ၏ locked-memory ကန့်သတ်ချက်ဖြစ်ပြီး၊ ထိုအချိန်တွင် `fixed_buf` သည် `true` ဖြစ်နေဆဲဖြစ်သောကြောင့်၊ ခေါ်သုံးသူသည် `register_buf_li` ၏ ပြန်ပေးတန်ဖိုးအရ မှတ်ပုံတင်ခြင်းကို ဆက်လက်ပြုလုပ်မည်/မပြုလုပ်မည်ကို ဆုံးဖြတ်သင့်သည်။ `unregister_buf_li` သည် `unsafe` ဖြစ်သည် − fixed transfer အားလုံး ပြီးဆုံးပြီးမှသာလျှင် မှတ်ပုံတင်ခြင်းကို ဖျက်သိမ်းရမည်။
+UExejSOmABVowjxMD3SpAA # Multi-Core နှင့် Macro Entry
+e0oqm4p1nNLWYLp19fhkQw `run_each` က core တစ်ခုချင်းစီအတွက် bind လုပ်ထားသော `Runtime` ကို ဖွဲ့စည်းပြီး၊ closure တစ်ခုတည်းပေါ်မှာ symmetric အဖြစ် run လုပ်ကာ၊ နောက်ဆုံးမှာ core စဉ်အလိုက် ရလဒ်များကို စုစည်းသည်။
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+hxo5VY1XMNsv7qwGVpXWew use hio_trait::Placement;
+6qIf45XDx6PhhUwJDit4Qw // Core 4 လုံးတစ်ခုချင်းစီက ကိုယ့် index ကို ပြန်လွှတ်သည်။
+NvmUa48sbYZg_EZoIw9Ftw let idx_li = hio::run_each(4, Placement::Auto, |ctx| async move { ctx.core_idx })?;
+KfHCN_zgS6tr-XgM9-TIWw assert_eq!(idx_li, [0, 1, 2, 3]);
+j9puHgaNvpb1sY_XsgqlVw ```
+4X3dRL7JXzwVdvNnCKVCBg `#[hio::main]` နှင့် `#[hio::test]` ကို [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) မှ `macro` feature အောက် re-export လုပ်သည်။ Default `mode = "master"` ဖြစ်သည်; `mode = "each"` မှာ core တစ်ခုစီတွင် copy တစ်ခုစီ လည်ပတ်ပြီး 0-th core ၏ တန်ဖိုးကို ပြန်ပေးသည်။
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+5WbfNdY7Q6eQd1VeaaVV5g use std::io;
+7xIVDzD-7QEnPcQoAbWXzg // Compile-time မှာ single-core entry ကို assemble လုပ်သည်။
+W4WbrbP74Zls32eBcKpA9Q #[hio::main]
+a7O8JNjB-h8Vn8ZxxvAkiQ async fn main() -> io::Result<()> {
+Aozg_bUuq1GaCA7SSf2D4g hio::spawn_local(async {}).await.expect("join");
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+DpQrco0Po8izAzogpRz_aw # Hardware Tier များ
+mbf5zPF9c2u-doO51bE3AA `ProfilePreset` မှာ `Balanced`၊ `Latency`၊ `Throughput`၊ `LowMemory` ပါဝင်သည်။ `Runtime::profile` က driver က အမှန်တကယ် လက်ခံသော ring depth၊ `poll_mode`၊ `napi`၊ `page_byte` စသည်တို့ကို ပြန်ပေးသည်၊ kernel က reject လုပ်သော request များက fallback value အဖြစ် ပေါ်လာပြီး၊ request လုပ်ထားသော value ကို အမှန်တကယ် အခြေအနေအဖြစ် မရေးသွား။
+YOH4sxCtQItnNJlGoZ0HjA # Module Re-export များ
+0w9SRrgTLOG8fvOSVfzpKQ `hio::buf`၊ `hio::slab`၊ `hio::sync`၊ `hio::mesh`၊ `hio::chan`၊ `hio::signal`၊ `hio::net`၊ `hio::tcp`၊ `hio::idle`၊ `hio::udp`၊ `hio::uds`၊ `hio::fs`၊ `hio::dns`၊ `hio::tls`၊ `hio::req`၊ `hio::time`၊ `hio::topo`၊ `hio::watch`၊ `hio::shm`၊ `hio::proc` နှင့် `hio::tty` တို့သည် feature အလိုက် ပက်သက်သော crate ၏ type များကို ဖော်ပြသည်။`hio::rt` သည် `Runtime`၊ `CoreCtx`၊ `run_each` နှင့် static platform alias များကို ပေးစွမ်းပြီး၊ အချင်း `tuning` submodule သည် scheduling group၊ preemption နှင့် core state tuning ကို ဖော်ပြသည်။`hio::r#trait` သည် `DriverCfg`၊ `PollMode` နှင့် `SetupTier` စသည်တို့ကဲ့သို့သော backend contract များကို ပေးစွမ်းသည်။`hio::time` သည် `sleep`၊ `timeout` နှင့် `interval` ကို ပေးစွမ်းသည်။`hio::topo` သည် topology detection၊ available core list နှင့် core binding ကို ပေးစွမ်းသည်။`hio::tcp` သည် ထပ်မံအနေဖြင့် `listen`၊ `listen_reused`၊ `connect` နှင့် `connect_host` ကို ဖော်ပြသည်။`hio::idle` သည် `idle-poll` feature အောက်တွင် `IdleTcpSet`၊ `IdleEvent`၊ `IdleKey`၊ `idle_set`၊ `idle_set_with` နှင့် `idle_set_on` ကို ပေးစွမ်းသည်။`hio::dns` သည် `tcp` feature အောက်တွင် `connect_happy` နှင့် `connect_happy_with` ကို re-export လုပ်သည်။`hio::tls` သည် `TlsSplit`၊ `TlsReadHalf`၊ `TlsWriteHalf` နှင့် `ktls_compiled` ကို re-export လုပ်သည်။
+CKU7q6XlSFSJfryah5zwWg # Feature Gate များ
+9WCtP4aPIrAIsxtIPzMOzA | Feature    | ဖွင့်လိုက်ရသော                  | အသစ်ထည့်သွင်းသော အလားအလာ                     |
+a37Su2iX69RhSPvBLn3-iA | Default    | `macro`                         | `Runtime`၊ platform alias များနှင့် macro entry      |
+B78uEaC2VXnPYztDyMlWkw | `macro`    | မရှိ                           | `#[hio::main]`၊ `#[hio::test]`                       |
+xvEZfJ7lyVRsc4ANd3Calg | `mock`     | `hio_mock`                      | `MockRuntime`၊ `MockRuntimeBuilder`၊ `run_each_mock` |
+7fnVxZyx3--VMCvRJQUGZQ | `sync`     | မရှိ                           | `hio::sync` single-core တူညီမှု အခြေခံများ          |
+wqlLx_y7QGzXon43f6RB0w | `mesh`     | မရှိ                           | `hio::mesh` core ကြား scheduling                    |
+skxcOw2D9iNdHn-JLlupyQ | `chan`     | `hio_chan/rt`                   | `hio::chan` blocking နှင့် async channels            |
+ZydXSv8mHb2qaCLm7TbS9g | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`၊ `ByteBufMut`                              |
+_sXxGzMq7ke2SzWauHoPmw | `net`      | backend `net`                   | `hio::net` socket အခြေခံ                             |
+HXDvLyW0CY1RVWZ7iSYhQw | `tcp`      | `net`                           | `hio::tcp` TCP stream နှင့် listener                 |
+y3qzrQ86Ag1Lu_sTZ13TIg | `idle-poll`| `tcp`၊ `hio_idle`               | `hio::idle` high-density idle TCP batch listen (normal hot path overhead သုည) |
+V0wF7TNFEeT-jNkScbw-kA | `udp`      | `net`                           | `hio::udp` datagram နှင့် batch send/receive        |
+g7-QW-VMakMyhiRYWip4LA | `uds`      | `net`                           | `hio::uds` Unix domain socket                        |
+G-gCDgUEiHOa1LYLShA-jQ | `dns`      | `net`၊ `udp`၊ `sync`           | `hio::dns` resolver                                  |
+qGGHKbx3dwF74aU-A6TcTQ | `fs`       | နောက်ဆုံးပိုင်း `fs`                       | `hio::fs` အချိန်မရွေး ဖိုင်                                   |
+6RCKJJnX8lVZeJOKF3JsSg | `tls`      | `hio_tls/ktls`၊ `hio_linux/ktls`၊ `hio_req?/tls` | `hio::tls` TLS stream                                    |
+1KJa5A2y-MqUaZ9WsihDsQ | `req`      | `tcp`၊ `dns`၊ `tls`၊ `fs`     | `hio::req` HTTP client                               |
+ffo6eNeVm4jkgusQy8P3cw | `req-json` | `req`                           | JSON request body                                      |
+OXC2T25sgmeK_yBOJecAXA | `signal`   | `hio_signal`၊ နောက်ဆုံးပိုင်း `signal`     | `hio::signal` signal လမ်းကြောင်း                                 |
+UsOxTZKZRzU6FMXfZo6upA | `shm`      | `chan`                          | `hio::shm` shared memory                             |
+WX1DOVoO56JlVv2xBDtkFQ | `watch`    | backend `watch`                 | `hio::watch` directory နှင့် mount watching          |
+xn2duG4UgZRrD4Vyg70FAQ | `proc`     | နောက်ဆုံးပိုင်း `proc`                     | `hio::proc` သား process                                   |
+0CaubUHrVc81DEtgoqRHNA | `tty`      | နောက်ဆုံးပိုင်း `tty`                      | `hio::tty` terminal အချက်အလက်                                  |
+oKoTCfYakY6QjD4mIJH84Q | `ext`      | `fs`၊ `net` extension           | extended file နှင့် socket option များ               |
+T5RbZBJtfAquZG2FTFMreA | `pass`     | `uds`                           | Unix domain descriptor ဖလှယ်ခြင်း                                    |
+-otti7r0UwZ8QeXMs2n-AA | `bare`     | `hio_bare`                      | bare-metal backend                                   |
+TX-12Zcd3Vp5qSFZoOWkRg | `full`     | အားလုံး                         | full assembly                                           |
+XJHPGQxP-y-wpd6sTlY4fQ `target_os = "none"` မှာ `bare`၊ `net`၊ `fs`၊ `watch` slice များသာ ခွင့်ပြုသည် - host-specific `Runtime`၊ `chan`၊ `dns`၊ `mesh`၊ `signal`၊ `tls`၊ `mock` များက bare-metal မှာ မသုံးနိုင်ဘူး၊ ဖွင့်လိုက်ရင် `compile_error!` ဖြင့် မှတ်ချက်တိတိလင်းလင်း ပေးမည်။
+@README.md/ku/y8JVpU7H-FyjHKKZomH3bg
+IB66YYe3im6U-xeXJH5Pjg # hio
+zCdVqWAt6vV89M4PL9bQ3g Rûyê runtimeyê async ê yek-thread ji bo her coreyê. Sepan tenê bi vî crateyê yekê ve girêdayî ye; backendê platformê di dema compileyê de bi awayekî statîk tê hilbijartin: Linux io_uring an epoll bikar tîne, macOS kqueue, Windows IOCP, û bare-metal jî completion ringa ku board peyda dike bikar tîne.
+_R33JZ4FfIVwqGfXeJZBVw Navê pakêtê û pirtûkxaneyê her du `hio` ne. Sembolên wiring ên wek komên schedulekirinê, tagên cureyên kanalan û veguherînên kTLS bi `#[doc(hidden)]` têne nîşankirin; peymanên backendê yên wek `DriverCfg` û `PollMode` niha ji hêla `hio::r#trait` ve têne eşkerekirin, û rûyê giştî li gor modulên jêrîn e.
+3Tl-JClLJEhbU93Hv0iqbQ Her qat li gorî hewazê tê vekirin: tor (TCP/UDP/UDS), dosya, DNS, TLS, HTTP client, sînyal, timer, rêvejandina navber-çekirkekî û kanal. Ne xwezdîtiya kar a global heye, ne jî rewşa parvekirî ya navber-çekirkekî; her çekirkek drîver, torba buffer û rêzika karê xwe dimale, navber-çekirkekî tenê bi peyv û vekirinê li hev dike.
+_80e2-l1a72VuFQgP6SQvA # Taybetmendiyên sereke
+4FwBoOqeGMoZFY-qq3_hgw Girêdayî yekane: Sepik tenê `use hio::...` dinivîsin; aliyê paşê û paketa qadê bi taybetmendiyan statîk tê cemandin, hilbijartina platformê nakeve ser her bixebûnê.
+CbK3qrbGMl9-h0gl-XMulQ Per-çekirkekî tenê: yek `Runtime` yek çekirkek dikişîne, kar `Send` nexwaze, drîver, torba buffer û rêzik navber-xêl nadin.
+GaKDttwuIv0xrg5zCkiiJA Aliasên platformê yên statîk: `PlatPlatform`, `PlatDriver` û `PlatTopo` di dema compileyê de bi pergalê hedef ve têne girêdan; koda karsaziyê li gor wan tê monomorfîzekirin; `PlatWake` handleya hişyarkirinê ye ku `local_wake` vedigerîne.
+whVHsN1jN4wiAQVu13c0lg Asta hardware: `RuntimeBuilder` li gorî destpêk û şopandina hardwareê kûrahiya xêl, awayê çavêkirinê û sînorê havzeya astengkirinê derdixîne, `Runtime::profile` nirxên rastîn ên çalak nîşan dide.
+vOzSz77dY4k1e6arzKdEXg Navçûyên du-şêwe: `Runtime::block_on` bi dest ve tê birrîn, `#[hio::main]` û `#[hio::test]` di dema kompîlasyonê de navçûyên ser-tekane an pir-ser-hevseng cem din.
+hEw1p7PeANBkJ9OJ0d8Y4w Feature-yên orthogonal: tor, dosya, DNS, TLS, HTTP, sînyal, kanal, tora navber-çekirkekî her yek bi xwe derveçîne, qatên ne-vekirî nakevin şûbe texmînê.
+dDHKd-9zkgZ1iNKvLmB_Uw Rûpêla bare-metal: bi `target_os = "none"` bi `#![no_std]` + `alloc` tê kombînasyonkirin, cureyên qadî tên parastin, `Runtime`-ên xasê host tên derxistin.
+BXoO_HU2cZBOVow1rNM8zA # Bikaranîn û navber
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+5WbfNdY7Q6eQd1VeaaVV5g use std::io;
+YfQ8F8EVWXSgyvRRhIilqA use hio::Runtime;
+Fc3nXG0KXlhoeiAKT_J4xA fn main() -> io::Result<()> {
+FgcvAIFJwPhfEDhCv6NclQ // Runtime-a yek-çekirkekî ava dike, xêla bûyeran li ser xêla niha digirêje.
+d0CidW7Iuo29I-Pn6HqTww let rt = Runtime::new()?;
+UnIuE_0UnFHpr8sLJKnY4Q let out = rt.block_on(async {
+hT_1f509BswkSiQWN20MlQ // Kar hewceya `Send` nake, dikare rewşên per-xêl wekî `Rc` û `RefCell` bigire.
+WdVadCIpzHlNEVwQ0r1X-g hio::spawn_local(async { 21 * 2 }).await.expect("join")
+AReMweeulvayeUpd7ABYBw assert_eq!(out, 42);
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+sDxrtaFPyMkyZYrK5Uo1sA # Runtime-a yek-çekirkekî
+fVjRurVliyVIrI_KxD0c3g `Runtime::new` bi rêkûpêka domendî ava dike; dema hewce ye paşnav, ast an girêdana çekirkekê diyar bikê `RuntimeBuilder` bikar bîne.
+FD6cOVRRLHObjgSo5Rrq6Q `RuntimeBuilder::new`: domend `Backend::Auto`, `ProfilePreset::Balanced`, çekirkek nayê girêdan.
+nWAtYI7T2KGVNbImrcNqZw `backend`: `Auto`, `IoUring`, `Epoll`, `Kqueue` û `Iocp`; dema xêla ku platforma niha destek nake bê diyarkirin, `build` `Unsupported` vedigerîne.
+bC8mRQCCXPaN-bivxz5qeQ `preset` / `profile`: astê dibijêre, an rasterast `HardwareProfile`-ya derxistî saz dike.
+lBv8GfoQRCKBBdO4OECMgA `pin_cpu` / `pin_li` / `numa_local`: yek çekirkeka lojîkî, komê çekirkek an nîv-çîpa NUMA ya nêzîk digirêje.
+WCvLoJaT9pcFZsCI2sbeKA `tick_ns`, `sq_cap`, `cq_mult`, `fixed_fd_cap`, `submit_all`: pîvana timerê û geometrîya xêlê.
+xtJDb5nfeF8sKUSKMsLXLQ `build`: `Runtime`-ek diafirîne; poll an kayîta ku navxweyî red dike vedigere, û ji hêla `profile`-ê bi rastî tê raporkirin.
+ueKewCU9Xext-2n281Sj5A `Runtime` vê dide:
+MkytNZDFdplmzxl-3MfvsA `block_on`: li ser xêla niha yek future dikişîne, di nav de konteksta drîverê çalak saz dike.
+VZS0robkgEaPGBLvy3F7rg `spawn` / `spawn_in`: karên `!Send` di nav koma schedulekirinê ya vê coreyê de têne rêzkirin, û `JoinHandle`ekî ku dikare bê await kirin vedigerînin; komên schedulekirinê û amûrên tuning ên parçeyan ji `hio::rt::tuning` têne standin.
+oug_ih9SkY8dCJfImwIbcQ `spawn_blocking`: girtina astengkirinê dide havzeya xêlên kar ên vê çekirkekî ku hêlî dest pê kirin.
+GLy6Oyphs9jh33zC05S8vg `set_group_share` / `group_share`: sîsa weqên koma rêvejandinê rasterast dike.
+kfbtNQkxBvNbU90xSwzYAA `driver`, `cap`, `profile`, `backend`, `pinned_cpu`, `local_wake`, `core_state`: drîver, hêz, ast û desteka vekirinê ya vê çekirkekî dixwîne.
+gzkU-RSxQkLpS4nyWT-_XQ `current_driver` / `try_current_driver`: navxweyî runtime drîverê çekirkeka niha vedigere.
+igC6w9WBvoX_oLv6yG0rXA # Bufferên fixed
+cO0HmtNDpsD5aFLSZglc-w `hio::fs` xwendin û nivîsandina bufferên tomar kirî yên ku backend ji berê ve pêk anîne eşkere dike, û bangker ne pêwîst e cureyên `io_uring` bi nav bike:
+djUD3qL9t_nJIKhqoLOmLw `fixed_buf`: gelo driverê heyî bufferên tomar kirî yên fixed piştgirî dike; `epoll`, `kqueue` û IOCP `false` vedigerînin, û bare-metal vî kome rûyê peyda nake.
+R2bHW4btUsS17gHfSaKllA `register_buf_li` / `unregister_buf_li`: perçeyek bîra berdewam wek bufferê fixed tomar dikin; di dema tomarê de ev perçeya bîrê ne divê bê serbestkirin an dîsa veqetandin.
+feuXB3nuuUU3udJOSrUg-w Piştî tomarê, `read_at` / `write_at` yên asayî, dema ku buffer bi tevahî di nav slota tomar kirîyekê de bikeve, bi awayekî otomatîkî diguherin bo `READ_FIXED` / `WRITE_FIXED`; bufferên ku li derve dimînin rêya asayî didomînin. Veguhestina fixed hîn jî xwedîtiya bufferê bi xwe re digire, û dema ku future bê betalkirin driver bufferê heta temambûnê digire, ji ber vê yekê interfaceya raw pointer a zêde ne pêwîst e. Sedema gelemperî ya têkbûna tomarê sînora locked-memory ya kernelê ye; di vê rewşê de `fixed_buf` hîn jî `true` ye, û bangker divê li gor nirxa vegerê ya `register_buf_li` biryar bide ka tomarê bidomîne an na. `unregister_buf_li` `unsafe` ye: beriya unregisterkirinê divê hemî veguhestinên fixed biqedin.
+UExejSOmABVowjxMD3SpAA # Çekirkeka pir û deroşandina macro
+e0oqm4p1nNLWYLp19fhkQw `run_each` ji bo her çekirkekî `Runtime`-ya girêdayî ava dike, li ser heman girtinê bi awayekî simetrîk dikişîne, di dawî de encaman li gorî rêza çekirkekî kom dike.
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+hxo5VY1XMNsv7qwGVpXWew use hio_trait::Placement;
+6qIf45XDx6PhhUwJDit4Qw // 4 çekirkek her yek jindara xwe vedigerîne.
+NvmUa48sbYZg_EZoIw9Ftw let idx_li = hio::run_each(4, Placement::Auto, |ctx| async move { ctx.core_idx })?;
+KfHCN_zgS6tr-XgM9-TIWw assert_eq!(idx_li, [0, 1, 2, 3]);
+j9puHgaNvpb1sY_XsgqlVw ```
+4X3dRL7JXzwVdvNnCKVCBg `#[hio::main]` û `#[hio::test]` ji [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) li binê taybetmendiya `macro` têne vederxistin. Bi awayê default `mode = "master"`; dema `mode = "each"` ye her ser nûserokekê dixe, nirxa serê 0-ê vedigerîne.
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+5WbfNdY7Q6eQd1VeaaVV5g use std::io;
+7xIVDzD-7QEnPcQoAbWXzg // Deroşandina yek-çekirkekî di dema kombînasyonê de tê komkirin.
+W4WbrbP74Zls32eBcKpA9Q #[hio::main]
+a7O8JNjB-h8Vn8ZxxvAkiQ async fn main() -> io::Result<()> {
+Aozg_bUuq1GaCA7SSf2D4g hio::spawn_local(async {}).await.expect("join");
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+DpQrco0Po8izAzogpRz_aw # Asta hardware
+mbf5zPF9c2u-doO51bE3AA `ProfilePreset` `Balanced`, `Latency`, `Throughput` û `LowMemory` hene. `Runtime::profile` kûrahiya xêlê ku drîver rast qebûl kir, `poll_mode`, `napi`, `page_byte` û hwd vedigerîne; daxwazên ku navxweyî red kirin bi nirxên vegerê xuya dibin, nirxa daxwazê wekî rastîn nayê nivîsîn.
+YOH4sxCtQItnNJlGoZ0HjA # Derxistina nû ya modulên
+0w9SRrgTLOG8fvOSVfzpKQ Her yek ji `hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::idle`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` û `hio::tty` li gorî taybetmendiyan tiyên crate-ên bijêrkirî derdixe holê. `hio::rt` `Runtime`, `CoreCtx`, `run_each` û navgoyên statîk ên platformê peyda dike; modulê wê yê binî `tuning` koma rêzkirinê, peşînhatin û rastkirina rewşa çekê derdixe holê; `hio::r#trait` peymanên paşverok ên wekî `DriverCfg`, `PollMode` û `SetupTier` peyda dike. `hio::time` `sleep`, `timeout` û `interval` peyda dike; `hio::topo` şopandina topolojîyê, lîsteya çekên berdest û girêdana çekê peyda dike. `hio::tcp` ji bilî vê `listen`, `listen_reused`, `connect` û `connect_host` peyda dike; `hio::idle` di bin taybetmendî `idle-poll` de `IdleTcpSet`, `IdleEvent`, `IdleKey`, `idle_set`, `idle_set_with` û `idle_set_on` peyda dike; `hio::dns` di bin taybetmendî `tcp` de `connect_happy` û `connect_happy_with` dîsa derdixe holê; `hio::tls` `TlsSplit`, `TlsReadHalf`, `TlsWriteHalf` û `ktls_compiled` dîsa derdixe holê.
+CKU7q6XlSFSJfryah5zwWg # Derveçandina bi feature
+9WCtP4aPIrAIsxtIPzMOzA | Feature       | Bi hev ve dike                          | Hêza nû                                        |
+a37Su2iX69RhSPvBLn3-iA | Domend       | `macro`                         | `Runtime`, navên platformê û deroşandina macro  |
+B78uEaC2VXnPYztDyMlWkw | `macro`    | Tune                           | `#[hio::main]`, `#[hio::test]`                       |
+xvEZfJ7lyVRsc4ANd3Calg | `mock`     | `hio_mock`                      | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock` |
+7fnVxZyx3--VMCvRJQUGZQ | `sync`     | Tune                           | Rêzimanên heman-dema yê ser-tekane yê `hio::sync`    |
+wqlLx_y7QGzXon43f6RB0w | `mesh`     | Tune                           | Planbûna navber-ser ya `hio::mesh`                   |
+skxcOw2D9iNdHn-JLlupyQ | `chan`     | `hio_chan/rt`                   | Kanala raket û ne-raket a `hio::chan`                 |
+ZydXSv8mHb2qaCLm7TbS9g | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
+_sXxGzMq7ke2SzWauHoPmw | `net`      | aliyê paşê `net`              | Bingeha sokereta `hio::net`                           |
+HXDvLyW0CY1RVWZ7iSYhQw | `tcp`      | `net`                           | Ber û guhdarîkirina TCP ya `hio::tcp`                |
+y3qzrQ86Ag1Lu_sTZ13TIg | `idle-poll`| `tcp`、`hio_idle`               | `hio::idle` guhêdana batch a TCP ya vala bi tîrbûna bilind (qewareya sifir li ser rêya germ a normal) |
+V0wF7TNFEeT-jNkScbw-kA | `udp`      | `net`                           | Databag û raberûgirtina komî ya `hio::udp`           |
+g7-QW-VMakMyhiRYWip4LA | `uds`      | `net`                           | Sokereta navbera Unix ya `hio::uds`                  |
+G-gCDgUEiHOa1LYLShA-jQ | `dns`      | `net`, `udp`, `sync`            | Şîrovekerê `hio::dns`                                |
+qGGHKbx3dwF74aU-A6TcTQ | `fs`       | aliyê paşê `fs`                 | Pelên ne-raket ê `hio::fs`                            |
+6RCKJJnX8lVZeJOKF3JsSg | `tls`      | `hio_tls/ktls`、`hio_linux/ktls`、`hio_req?/tls` | rêya TLS ya `hio::tls`                                    |
+1KJa5A2y-MqUaZ9WsihDsQ | `req`      | `tcp`, `dns`, `tls`, `fs`       | Karta HTTP ya `hio::req`                             |
+ffo6eNeVm4jkgusQy8P3cw | `req-json` | `req`                           | Laşê daxwazê JSON                               |
+OXC2T25sgmeK_yBOJecAXA | `signal`   | `hio_signal`、paşverok `signal`     | rêya sînyalan ya `hio::signal`                                 |
+UsOxTZKZRzU6FMXfZo6upA | `shm`      | `chan`                          | Bîrxaneya parve ya `hio::shm`                         |
+WX1DOVoO56JlVv2xBDtkFQ | `watch`    | aliyê paşê `watch`              | Guhdarîkirina peldar û montê ya `hio::watch`          |
+xn2duG4UgZRrD4Vyg70FAQ | `proc`     | aliyê paşê `proc`               | Prosesê zarok yê `hio::proc`                          |
+0CaubUHrVc81DEtgoqRHNA | `tty`      | aliyê paşê `tty`                | Agahiyên terminalê ya `hio::tty`                      |
+oKoTCfYakY6QjD4mIJH84Q | `ext`      | Firehkirina `fs`, `net`         | Vîyeyên firehkirinê yên dosya û socket          |
+T5RbZBJtfAquZG2FTFMreA | `pass`     | `uds`                           | Derbasbûna nîşankera qada Unix                  |
+-otti7r0UwZ8QeXMs2n-AA | `bare`     | `hio_bare`                      | Aliyê paşê zindî                                     |
+TX-12Zcd3Vp5qSFZoOWkRg | `full`     | Hemû                            | Komkirina temam                                 |
+XJHPGQxP-y-wpd6sTlY4fQ `target_os = "none"` tenê perçeyên `bare`, `net`, `fs` û `watch` dizane: `Runtime`-ên xasê host, `chan`, `dns`, `mesh`, `signal`, `tls` û `mock` li ser bare-metal guncawar nîn in, dema tên vekirin bi `compile_error!` texmînek rasterast tê dayîn.
+@README.md/gl/y8JVpU7H-FyjHKKZomH3bg
+IB66YYe3im6U-xeXJH5Pjg # hio
+zCdVqWAt6vV89M4PL9bQ3g Fachada dun tempo de execución asíncrono dunha soa liña por núcleo. A aplicación só depende deste único crate; o backend da plataforma selecciónase estáticamente en compilación: Linux usa io_uring ou epoll, macOS usa kqueue, Windows usa IOCP e a plataforma bare-metal usa o anel de completación proporcionado pola placa.
+_R33JZ4FfIVwqGfXeJZBVw O nome do paquete e o nome da biblioteca son ambos `hio`. Os símbolos de cableado como grupos de axustamento, etiquetas de tipo de canal e conversións kTLS márcanse como `#[doc(hidden)]`; os contratos de backend como `DriverCfg`, `PollMode`, etc., expóñense agora a través de `hio::r#trait`, e a superficie pública cumpre os módulos descritos a continuación.
+3Tl-JClLJEhbU93Hv0iqbQ Cada capa actívase segundo a necesidade: rede (TCP/UDP/UDS), ficheiros, DNS, TLS, cliente HTTP, sinais, temporizadores, planificación entre cores e canles. Non hai roubamento de traballo global nin estado compartido entre cores; cada núcleo ten o seu propio conductor, pouso de búferes e cola de tarefas, e a colaboración entre cores é exclusivamente mediante mensaxes e despertar.
+_80e2-l1a72VuFQgP6SQvA # Características principais
+4FwBoOqeGMoZFY-qq3_hgw Dependencia única: a aplicación só escribe `use hio::...`; o backend e os paquetes de dominio móntanse estaticamente mediante características, e a elección de plataforma non recae en cada chamada.
+CbK3qrbGMl9-h0gl-XMulQ Exclusivo por núcleo: un `Runtime` conduce un núcleo, as tarefas non requiren `Send`, e o conductor, o pouso de búferes e as colas non cruzan fíos.
+GaKDttwuIv0xrg5zCkiiJA Alías estáticas da plataforma: `PlatPlatform`, `PlatDriver` e `PlatTopo` ligan o sistema obxectivo en compilación e o código de negocios monomorfízase en función delas; `PlatWake` é o manipio de despertar que devolve `local_wake`.
+whVHsN1jN4wiAQVu13c0lg Niveis de hardware: `RuntimeBuilder` deduce a profundidade do anel, o modo de espera e o límite do pouso de bloqueo a partir dos predefinidos e a detección de hardware; `Runtime::profile` informa dos valores realmente efectivos.
+vOzSz77dY4k1e6arzKdEXg Entrada bimodal: `Runtime::block_on` impítese manualmente; `#[hio::main]` e `#[hio::test]` montan en tempo de compilación unha entrada monocore ou de multicore simétrico.
+hEw1p7PeANBkJ9OJ0d8Y4w Características ortogonais: rede, ficheiros, DNS, TLS, HTTP, sinais, canles e malla entre cores están controladas individualmente; as capas non activadas non entran no grao de dependencias.
+dDHKd-9zkgZ1iNKvLmB_Uw Fachada para hardware a baixo nivel: con `target_os = "none"` compílase con `#![no_std]` + `alloc`, consérvanse os tipos de dominio e elimínase o `Runtime` específico do anfitrión.
+BXoO_HU2cZBOVow1rNM8zA # Uso e interface
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+5WbfNdY7Q6eQd1VeaaVV5g use std::io;
+YfQ8F8EVWXSgyvRRhIilqA use hio::Runtime;
+Fc3nXG0KXlhoeiAKT_J4xA fn main() -> io::Result<()> {
+FgcvAIFJwPhfEDhCv6NclQ // Constrúe un tempo de execución dun só núcleo; o bucle de eventos lígase ao fío actual.
+d0CidW7Iuo29I-Pn6HqTww let rt = Runtime::new()?;
+UnIuE_0UnFHpr8sLJKnY4Q let out = rt.block_on(async {
+hT_1f509BswkSiQWN20MlQ // As tarefas non requiren Send; poden capturar estado monocoro como Rc ou RefCell.
+WdVadCIpzHlNEVwQ0r1X-g hio::spawn_local(async { 21 * 2 }).await.expect("join")
+AReMweeulvayeUpd7ABYBw assert_eq!(out, 42);
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+sDxrtaFPyMkyZYrK5Uo1sA # Tempo de execución dun só núcleo
+fVjRurVliyVIrI_KxD0c3g `Runtime::new` constrúese coa configuración predeterminada; para especificar backend, nivel ou fixación de núcleo, úsase `RuntimeBuilder`.
+FD6cOVRRLHObjgSo5Rrq6Q `RuntimeBuilder::new`: por defecto `Backend::Auto`, `ProfilePreset::Balanced`, sen fixación de núcleo.
+nWAtYI7T2KGVNbImrcNqZw `backend`: `Auto`, `IoUring`, `Epoll`, `Kqueue` e `Iocp`; se se especifica un bucle non soportado pola plataforma actual, `build` devolve `Unsupported`.
+bC8mRQCCXPaN-bivxz5qeQ `preset` / `profile`: escoller un nivel, ou instalar directamente un `HardwareProfile` deducido.
+lBv8GfoQRCKBBdO4OECMgA `pin_cpu` / `pin_li` / `numa_local`: ligar a un único núcleo lóxico, a un conxunto de cores ou ao nodo NUMA máis próximo.
+WCvLoJaT9pcFZsCI2sbeKA `tick_ns`, `sq_cap`, `cq_mult`, `fixed_fd_cap`, `submit_all`: marca do reloio de temporización e xeometría do anel.
+xtJDb5nfeF8sKUSKMsLXLQ `build`: crea o `Runtime`; as consultas ou rexistros rexeitados polo núcleo réxanse, e `profile` informe iso con fidelidade.
+ueKewCU9Xext-2n281Sj5A `Runtime` ofrece:
+MkytNZDFdplmzxl-3MfvsA `block_on`: conduce un futuro no fío actual, instalando o contexto de conducción activo durante a entrada.
+VZS0robkgEaPGBLvy3F7rg `spawn` / `spawn_in`: encolan tarefas `!Send` no grupo de axustamento deste núcleo e devolven un `JoinHandle` agardable; os grupos de axustamento e os axustes de cota obtéñense de `hio::rt::tuning`.
+oug_ih9SkY8dCJfImwIbcQ `spawn_blocking`: pasa o peche bloqueante ao pouso de fíos de traballo de arranque perezoso do presente núcleo.
+GLy6Oyphs9jh33zC05S8vg `set_group_share` / `group_share`: axustar a cota xusta do grupo de planificación.
+kfbtNQkxBvNbU90xSwzYAA `driver`, `cap`, `profile`, `backend`, `pinned_cpu`, `local_wake`, `core_state`: ler o conductor, as capacidadeis, o nivel e o mango de despertar do presente núcleo.
+gzkU-RSxQkLpS4nyWT-_XQ `current_driver` / `try_current_driver`: recuperar internamente o conductor do núcleo actual.
+igC6w9WBvoX_oLv6yG0rXA # Memorias fixas
+cO0HmtNDpsD5aFLSZglc-w `hio::fs` expón a lectura e escritura de memoria rexistrada xa implementada polo backend; a parte que invoca non necesita nomear os tipos de `io_uring`:
+djUD3qL9t_nJIKhqoLOmLw `fixed_buf`: se o controlador actual suporta memoria rexistrada fixa; `epoll`, `kqueue` e IOCP devolven `false`, e a plataforma bare-metal non ofrece este conxunto de fachadas.
+R2bHW4btUsS17gHfSaKllA `register_buf_li` / `unregister_buf_li`: rexistran un tramo de memoria contigua como memoria fixa; durante o rexistro, esta memoria non debe liberarse nin reasignarse.
+feuXB3nuuUU3udJOSrUg-w Despois do rexistro, as operacións ordinarias `read_at` / `write_at` empregan automaticamente `READ_FIXED` / `WRITE_FIXED` cando a memoria cae por completo nun chan rexistrado; as memorias que quedan fóra continúan polo camiño ordinario. A transferencia fixa segue a levar a propiedade da memoria; cando se cancela o future, o controlador retén a memoria ata a súa completación, polo que non se precisan interfaces adicionais con apunts crus. Causa habitual do fallo do rexistro é o límite de memoria bloqueada do núcleo; nese caso `fixed_buf` segue sendo `true` e a parte que invoca debe decidir en función do valor devolto por `register_buf_li` se continúa rexistrando. `unregister_buf_li` é `unsafe`: hai que agardar a que todas as transferencias fixas se completan antes de desrexistrar.
+UExejSOmABVowjxMD3SpAA # Multinúcleo e entradas de macro
+e0oqm4p1nNLWYLp19fhkQw `run_each` crea para cada núcleo un `Runtime` ligado, executa de forma simétrica o mesmo peche e recollé os resultados por orde de núcleo.
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+hxo5VY1XMNsv7qwGVpXWew use hio_trait::Placement;
+6qIf45XDx6PhhUwJDit4Qw // 4 cores devolven cada un o seu índice.
+NvmUa48sbYZg_EZoIw9Ftw let idx_li = hio::run_each(4, Placement::Auto, |ctx| async move { ctx.core_idx })?;
+KfHCN_zgS6tr-XgM9-TIWw assert_eq!(idx_li, [0, 1, 2, 3]);
+j9puHgaNvpb1sY_XsgqlVw ```
+4X3dRL7JXzwVdvNnCKVCBg `#[hio::main]` e `#[hio::test]` reexportanse por [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) baixo a característica `macro`. Por defecto, `mode = "master"`; cando `mode = "each"`, cada core executa unha copia e devólvese o valor do core 0.
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+5WbfNdY7Q6eQd1VeaaVV5g use std::io;
+7xIVDzD-7QEnPcQoAbWXzg // Ensamblaxe en tempo de compilación dunha entrada de un só núcleo.
+W4WbrbP74Zls32eBcKpA9Q #[hio::main]
+a7O8JNjB-h8Vn8ZxxvAkiQ async fn main() -> io::Result<()> {
+Aozg_bUuq1GaCA7SSf2D4g hio::spawn_local(async {}).await.expect("join");
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+DpQrco0Po8izAzogpRz_aw # Niveis de hardware
+mbf5zPF9c2u-doO51bE3AA `ProfilePreset` ten `Balanced`, `Latency`, `Throughput` e `LowMemory`. `Runtime::profile` devolve a profundidade do anel aceptada polo conductor, `poll_mode`, `napi`, `page_byte`, entre outros; as solicitudes rexeitadas polo núcleo aparecen co valor de retroceso, sen presentar o valor solicitado como feito.
+YOH4sxCtQItnNJlGoZ0HjA # Reexportación de módulos
+0w9SRrgTLOG8fvOSVfzpKQ `hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::idle`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` e `hio::tty` expón os tipos do crate correspondente segundo a función. `hio::rt` proporciona `Runtime`, `CoreCtx`, `run_each` e alias de plataforma estáticos; o seu submódulo `tuning` expón os grupos de axendemento, o preacoplamento e o axuste do estado dos núcleos. `hio::r#trait` proporciona `DriverCfg`, `PollMode` e `SetupTier`, entre outros contratos do backend. `hio::time` proporciona `sleep`, `timeout` e `interval`; `hio::topo` proporciona detección da topoloxía, lista de núcleos dispoñibles e ligazón a núcleos. `hio::tcp` tamén proporciona `listen`, `listen_reused`, `connect` e `connect_host`; `hio::idle` baixo a función `idle-poll` proporciona `IdleTcpSet`, `IdleEvent`, `IdleKey`, `idle_set`, `idle_set_with` e `idle_set_on`; `hio::dns` baixo a función `tcp` reexporta `connect_happy` e `connect_happy_with`; `hio::tls` reexporta `TlsSplit`, `TlsReadHalf`, `TlsWriteHalf` e `ktls_compiled`.
+CKU7q6XlSFSJfryah5zwWg # Control por características
+9WCtP4aPIrAIsxtIPzMOzA | Característica | Activada en conxunto          | Capacidade engadida                                  |
+a37Su2iX69RhSPvBLn3-iA | Predeterminada | `macro`                       | `Runtime`, aliaos de plataforma e entradas de macro |
+B78uEaC2VXnPYztDyMlWkw | `macro`    | Ningún                           | `#[hio::main]`, `#[hio::test]`                       |
+xvEZfJ7lyVRsc4ANd3Calg | `mock`     | `hio_mock`                      | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock` |
+7fnVxZyx3--VMCvRJQUGZQ | `sync`     | Ningún                           | `hio::sync` primitivas de sincronización monocore    |
+wqlLx_y7QGzXon43f6RB0w | `mesh`     | Ningún                           | `hio::mesh` planificación entre cores                |
+skxcOw2D9iNdHn-JLlupyQ | `chan`     | `hio_chan/rt`                   | `hio::chan` canles de bloqueo e asíncronas          |
+ZydXSv8mHb2qaCLm7TbS9g | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
+_sXxGzMq7ke2SzWauHoPmw | `net`      | backend `net`                   | `hio::net` base de sockets                            |
+HXDvLyW0CY1RVWZ7iSYhQw | `tcp`      | `net`                           | `hio::tcp` fluxos TCP e escoita                       |
+y3qzrQ86Ag1Lu_sTZ13TIg | `idle-poll`| `tcp`, `hio_idle`               | Escucha por lotes de TCP ocioso de alta densidade en `hio::idle` (sen custo na ruta crítica habitual) |
+V0wF7TNFEeT-jNkScbw-kA | `udp`      | `net`                           | `hio::udp` datagramas e envío/recepción por lotes    |
+g7-QW-VMakMyhiRYWip4LA | `uds`      | `net`                           | `hio::uds` sockets de dominio Unix                    |
+G-gCDgUEiHOa1LYLShA-jQ | `dns`      | `net`, `udp`, `sync`            | `hio::dns` analizador                                 |
+qGGHKbx3dwF74aU-A6TcTQ | `fs`       | backend `fs`                    | `hio::fs` ficheiros asíncronos                        |
+6RCKJJnX8lVZeJOKF3JsSg | `tls`      | `hio_tls/ktls`, `hio_linux/ktls`, `hio_req?/tls` | Fluxo TLS en `hio::tls`                                    |
+1KJa5A2y-MqUaZ9WsihDsQ | `req`      | `tcp`, `dns`, `tls`, `fs`       | `hio::req` cliente HTTP                                |
+ffo6eNeVm4jkgusQy8P3cw | `req-json` | `req`                           | Corpo de solicitude JSON                              |
+OXC2T25sgmeK_yBOJecAXA | `signal`   | `hio_signal`, `signal` do backend | Fluxo de sinais en `hio::signal`                                 |
+UsOxTZKZRzU6FMXfZo6upA | `shm`      | `chan`                          | `hio::shm` memoria compartida                         |
+WX1DOVoO56JlVv2xBDtkFQ | `watch`    | backend `watch`                 | `hio::watch` monitorización de directorios e montaxes  |
+xn2duG4UgZRrD4Vyg70FAQ | `proc`     | backend `proc`                  | `hio::proc` subprocesos                               |
+0CaubUHrVc81DEtgoqRHNA | `tty`      | backend `tty`                   | `hio::tty` información do terminal                    |
+oKoTCfYakY6QjD4mIJH84Q | `ext`      | Extensións de `fs`, `net`      | Opcións de ficheiros e sockets estendidas            |
+T5RbZBJtfAquZG2FTFMreA | `pass`     | `uds`                           | Pasaxe de descritores de dominio Unix                |
+-otti7r0UwZ8QeXMs2n-AA | `bare`     | `hio_bare`                      | backend de metal nu                                   |
+TX-12Zcd3Vp5qSFZoOWkRg | `full`     | Todos                           | Ensamblaxe completa                                  |
+XJHPGQxP-y-wpd6sTlY4fQ Con `target_os = "none"` só se permiten as fatías `bare`, `net`, `fs` e `watch`: o `Runtime` específico do anfitrión, `chan`, `dns`, `mesh`, `signal`, `tls` e `mock` non están dispoñíbeis en hardware a baixo nivel; ao activalos emítese un diagnóstico claro mediante `compile_error!`.

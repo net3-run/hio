@@ -95,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### Kutolewa tena ya Moduli
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` na `hio::tty` hufichua aina za crate husika kulingana na vipengele. `hio::rt` hutoa `Runtime`, `CoreCtx`, `run_each` na majina mbadala ya jukwaa tuli, na moduli ndogo yake ya `tuning` hufichua urekebishaji wa vikundi vya uratibu, kuchukua mapema na hali ya kiini; `hio::r#trait` hutoa mikataba ya backend kama `DriverCfg`, `PollMode` na `SetupTier`. `hio::time` hutoa `sleep`, `timeout` na `interval`; `hio::topo` hutoa uchunguzi wa topolojia, orodha ya viini vinavyopatikana na kufunga kiini.
+`hio::buf`、`hio::slab`、`hio::sync`、`hio::mesh`、`hio::chan`、`hio::signal`、`hio::net`、`hio::tcp`、`hio::idle`、`hio::udp`、`hio::uds`、`hio::fs`、`hio::dns`、`hio::tls`、`hio::req`、`hio::time`、`hio::topo`、`hio::watch`、`hio::shm`、`hio::proc` na `hio::tty` huchomoza aina za crate zinazolingana kulingana na sifa. `hio::rt` inatoa `Runtime`、`CoreCtx`、`run_each` na aliasi thabiti za jukwaa; moduli ndogo ya `tuning` inachomoza makundi ya utawala, ukwamburi na usawazishwaji wa hali ya kiini; `hio::r#trait` inatoa makataba ya nyuma kama `DriverCfg`、`PollMode` na `SetupTier`. `hio::time` inatoa `sleep`、`timeout` na `interval`; `hio::topo` inatoa utambuzi wa muundo, orodha ya viini vinavyopatikana na uunganishaji wa kiini. `hio::tcp` pia inatoa `listen`、`listen_reused`、`connect` na `connect_host`; `hio::idle` chini ya sifa ya `idle-poll` inatoa `IdleTcpSet`、`IdleEvent`、`IdleKey`、`idle_set`、`idle_set_with` na `idle_set_on`; `hio::dns` chini ya sifa ya `tcp` inapeleka upya `connect_happy` na `connect_happy_with`; `hio::tls` inapeleka upya `TlsSplit`、`TlsReadHalf`、`TlsWriteHalf` na `ktls_compiled`.
 
 ## Kudhibiti kwa Vipimo
 
@@ -110,14 +110,15 @@ async fn main() -> io::Result<()> {
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
 | `net`      | Mfumo wa nyuma `net`            | `hio::net` msingi wa socket                           |
 | `tcp`      | `net`                           | `hio::tcp` mtiririko wa TCP na usikiamivu            |
+| `idle-poll`| `tcp`、`hio_idle`               | `hio::idle` kusikiliza TCP iliyo-tulia kwa kundi la msongamano wa juu (bila gharama ya njia ya joto ya kawaida) |
 | `udp`      | `net`                           | `hio::udp` ripoti za data na kutuma na kupokea kwa kundi |
 | `uds`      | `net`                           | `hio::uds` socket za eneo la Unix                     |
 | `dns`      | `net`, `udp`, `sync`           | `hio::dns` kichunguzi                                 |
 | `fs`       | Mfumo wa nyuma `fs`             | `hio::fs` faili za usasa                               |
-| `tls`      | `hio_tls/ktls`                  | `hio::tls` mtiririko wa TLS                            |
+| `tls`      | `hio_tls/ktls`、`hio_linux/ktls`、`hio_req?/tls` | `hio::tls` mtaala wa TLS                             |
 | `req`      | `tcp`, `dns`, `tls`, `fs`      | `hio::req` mteja wa HTTP                                |
 | `req-json` | `req`                           | Mwili wa ombi wa JSON                                 |
-| `signal`   | `hio_signal`                    | `hio::signal` mtiririko wa ishara                      |
+| `signal`   | `hio_signal`、kiungo cha nyuma `signal`     | `hio::signal` mtaala wa ishara                       |
 | `shm`      | `chan`                          | `hio::shm` kumbukumbu ya pamoja                        |
 | `watch`    | Mfumo wa nyuma `watch`          | `hio::watch` usikiamivu wa kurasa na maingizo          |
 | `proc`     | Mfumo wa nyuma `proc`           | `hio::proc` mchakato mdogo                             |

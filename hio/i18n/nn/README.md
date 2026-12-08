@@ -95,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### Omeksportering av modular
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` og `hio::tty` eksponerer typane til den tilsvarande craten avhengig av feature. `hio::rt` tilbyr `Runtime`, `CoreCtx`, `run_each` og statiske plattformalias, og undermodulen `tuning` eksponerer scheduleringgrupper, preemption og kjerne-statusjustering; `hio::r#trait` tilbyr backendkontraktar som `DriverCfg`, `PollMode` og `SetupTier`. `hio::time` tilbyr `sleep`, `timeout` og `interval`; `hio::topo` tilbyr topologideteksjon, liste over tilgjengelege kjernar og kjernepinning.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::idle`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` og `hio::tty` eksponerer typar frå tilhøyrande crate etter trekk. `hio::rt` tilhelder `Runtime`, `CoreCtx`, `run_each` og statiske plattformalias, der `tuning`-undarmodulen eksponerer justering av skeduleringsgrupper, fortrøyning og kjernestatus; `hio::r#trait` tilhelder bakkontraktar som `DriverCfg`, `PollMode` og `SetupTier`. `hio::time` tilhelder `sleep`, `timeout` og `interval`; `hio::topo` tilhelder topologisk detektering, liste over tilgjengelege kjernar og kjernebinding. `hio::tcp` tilhelder òg `listen`, `listen_reused`, `connect` og `connect_host`; `hio::idle` tilhelder `IdleTcpSet`, `IdleEvent`, `IdleKey`, `idle_set`, `idle_set_with` og `idle_set_on` med `idle-poll`-trekket; `hio::dns` eksporterer om `connect_happy` og `connect_happy_with` med `tcp`-trekket; `hio::tls` eksporterer om `TlsSplit`, `TlsReadHalf`, `TlsWriteHalf` og `ktls_compiled`.
 
 ## Eigenskapsgate
 
@@ -110,14 +110,15 @@ async fn main() -> io::Result<()> {
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
 | `net`      | backend `net`                   | `hio::net` socket-grunnlag                           |
 | `tcp`      | `net`                           | `hio::tcp` TCP-strøm og lytting                      |
+| `idle-poll`| `tcp`, `hio_idle`               | `hio::idle` høg-tessett batch-lytting av inaktive TCP-tilslutningar (ingen kostnad på vanleg varmpass) |
 | `udp`      | `net`                           | `hio::udp` datagram og bulk sending/mottaking        |
 | `uds`      | `net`                           | `hio::uds` Unix-domene-sokkellar                     |
 | `dns`      | `net`, `udp`, `sync`           | `hio::dns` DNS-løysar                                |
 | `fs`       | backend `fs`                    | `hio::fs` asynkrone filar                            |
-| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS-strømar                               |
+| `tls`      | `hio_tls/ktls`, `hio_linux/ktls`, `hio_req?/tls` | `hio::tls` TLS-strømar                                    |
 | `req`      | `tcp`, `dns`, `tls`, `fs`      | `hio::req` HTTP-klient                               |
 | `req-json` | `req`                           | JSON-begjæringsbrønn                                 |
-| `signal`   | `hio_signal`                    | `hio::signal` signalstrømar                          |
+| `signal`   | `hio_signal`, bakende `signal`     | `hio::signal` signalstrøm                                 |
 | `shm`      | `chan`                          | `hio::shm` delt minne                                |
 | `watch`    | backend `watch`                 | `hio::watch` katalog- og monteringslytting           |
 | `proc`     | backend `proc`                  | `hio::proc` underprosessar                           |

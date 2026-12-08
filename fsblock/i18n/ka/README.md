@@ -7,7 +7,7 @@ ready-ციკლი პირდაპირ ვერ აქრობს ჩ�
 ## ბირთვის მახასიათებლები
 
 - ლაზი disk pool: `FsPool` მხოლოდ პირველი ფაილის ოპერაციისას ქმნის ერთადერთი worker-ნაკადს, სუფთა network-ციკლი disk-ნაკადსა და ring memory-ს არ იყენებს; `start_with_hook` worker-ნაკადის სტარტისას class-ის ან core-ის binding-ს საშუალებას იძლევა.
-- drain-ის hook: `FsPool` ერთდროულად რეალიზავს `hio_posix::aux::AuxDrain`-სა და `hio_trait::AuxDrain`-ს, ready-ციკლი ნებისმიერი contract-ით ძინებამდე დასრულებულ იქმებს.
+- დაწოხვის ჰუკი: `FsPool` ახორციელებს `hio_trait::AuxDrain`-ს (რომელიც ხელახლა ექსპორტდება `hio_posix::aux`-დან), მომზადების ციკლი ძილში შესვლამდე ამოწოფავს დასრულებულ ელემენტებს.
 - ერთი cache-line ring slot: ბირთვი და worker-ნაკადი ორი 128 B-ში ამოწონილი single-producer/single-consumer ring-ით აკვიაფებენ zadgებს, `FsOp`, `SubJob` და `DoneJob` ყველა ერთ cache-line-შია შეზღუდული.
 - cancel-ზე უსაფრთხო ხელწერა: `BlockFile` `Rc<OwnedFd>`-ით აზიარებს descriptor-ს, მომავალში დაბნევის შემთხვევაში in-flight ოპერაციები მაინც ამახსოვრებენ descriptor-ს, ბოლო owner-ი ახორციელებს რეალურ close-ს.
 - buffer-ები მიმკვიდრე core-ზე რჩება: დაშლილი buffer-ები [hio_slab](https://docs.rs/hio_slab)-ის guard-ის მიერ completed ან cancel-ისას გადმოიქმნება და ითავისუფლება; დაკარგული payload slot-ის გვერდით აპარკირებულია და ყოველთვის მისი შემომქმედი core-ის destructor-ში განადგურდება.
@@ -19,7 +19,7 @@ ready-ციკლი პირდაპირ ვერ აქრობს ჩ�
 
 | feature-სახელი | ერთად ჩართული | ახალი features |
 | ---------- | -------- | -------------------------------------------------------------- |
-| default ცარიელი feature | არა | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost` |
+| ნაგულისხმევ ცარიელი ფიჩერა | არა       | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost`, `run_fd_blocking`, `detached_worker_cnt` |
 
 ნონ-Unix target-ებზე არანაირი მოდული არ კომპილირდება, crate მაინც სტანდარტულად მშენებლობაზეა, workspace-ის სრული slice-შემოწმებისთვის.
 
@@ -28,7 +28,7 @@ ready-ციკლი პირდაპირ ვერ აქრობს ჩ�
 - `src/lib.rs`: მოდულების ორგანიზაცია და platform-ბორბები.
 - `src/pool.rs`: ლაზი disk pool, ორი SPSC ring, submit, cancel, reclaim და worker-ნაკადი.
 - `src/file.rs`: cancel-ზე საერთო descriptor-ის `BlockFile` ხელწერა.
-- `src/op.rs`: `FsBlockHost`, generic `FsDriver`/`FsExtDriver` ოპერაციების იმპლემენტაცია, და backend-ის forwarding-ისთვის `fs_driver_impl!` / `fs_ext_driver_impl!` macro-ები.
+- `src/op/`: `FsBlockHost`, ჟენერული `FsDriver`/`FsExtDriver` ოპერაციები `file.rs` / `dir.rs`-ში, ასევე `macros.rs`-ში `impl_fsblock_file!`, `fs_driver_impl!` და `fs_ext_driver_impl!`.
 
 ## გამოყენება და interface
 
@@ -65,4 +65,4 @@ fn main() -> IoResult<()> {
 
 ### driver ოპერაციები
 
-`FsBlockHost` backend-ციკლსა და disk pool-ს აბსტრაქტურობს; `hio_fsblock::op`-ის `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` და სხვა generic-ფუნქციები zadgებს pool-ზე გზავნიან და სრულ `FsDriver`/`FsExtDriver` იმპლემენტაციას აბრუნებენ.
+`FsBlockHost` აბსტრაქტირებს უკანა წრეს და დისკის პულს; `hio_fsblock::op`-ის ჟენერული ფუნქციები `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` და სხვები მოთხოვნებს აგზავნიან პულში და დაბრუნებენ სრულ `FsDriver`/`FsExtDriver` ახორციელებას. `run_fd_blocking` იძლევა საშუალებას, რომ კლოზურა `Rc<OwnedFd>`-ის შენარჩუნებით შეუდგეს მუშა სოკს, `file_target` ჯერ ავადებს ხელკოლის მფლობელობას, შემდეგ იღებს დესკრიპტორს.

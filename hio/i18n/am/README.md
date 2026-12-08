@@ -95,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### ሞዱል ተጨማሪ ግላጭ
 
-`hio::buf`፣ `hio::slab`፣ `hio::sync`፣ `hio::mesh`፣ `hio::chan`፣ `hio::signal`፣ `hio::net`፣ `hio::tcp`፣ `hio::udp`፣ `hio::uds`፣ `hio::fs`፣ `hio::dns`፣ `hio::tls`፣ `hio::req`፣ `hio::time`፣ `hio::topo`፣ `hio::watch`፣ `hio::shm`፣ `hio::proc` እና `hio::tty` በባህሪ መሰረት የሚዛመዱ የcrate ዓይነቶችን ያጋልጣሉ። `hio::rt` `Runtime`፣ `CoreCtx`፣ `run_each` እና ስታቲክ የመድረክ ተለዋጭ ስሞችን ያቀርባል፤ የ`tuning` ንዑስ ሞጁሉ የመርሐግብር ቡድን፣ ቅድመ-ይይዝ እና የኮር ሁኔታ ማስተካከያን ያጋልጣል፤ `hio::r#trait` እንደ `DriverCfg`፣ `PollMode` እና `SetupTier` ያሉ የባክኤንድ ውልዎችን ያቀርባል። `hio::time` `sleep`፣ `timeout` እና `interval` ያቀርባል፤ `hio::topo` ቶፖሎጂ መለየት፣ የሚገኙ ኮሮች ዝርዝር እና የኮር ማሰሪያ ያቀርባል።
+`hio::buf`、`hio::slab`、`hio::sync`、`hio::mesh`、`hio::chan`、`hio::signal`、`hio::net`、`hio::tcp`、`hio::idle`、`hio::udp`、`hio::uds`、`hio::fs`、`hio::dns`、`hio::tls`、`hio::req`、`hio::time`、`hio::topo`、`hio::watch`、`hio::shm`、`hio::proc` እና `hio::tty` እንደ ባህሪያቱ የሚዛመዱትን የ crate ዓይነቶች ያጋልጣሉ。`hio::rt` `Runtime`、`CoreCtx`、`run_each` እና የስታቲክ መድረክ አሊያሶችን ያቀርባል፤ የእሱ `tuning` ንዑስ ሞጁል የመርሐግብር ቡድኖችን፣ ቅድመ መያዝን እና የኮር ሁኔታ ማስተካከያን ያጋልጣል፤ `hio::r#trait` `DriverCfg`、`PollMode` እና `SetupTier` የመሳሰሉ የባክኤንድ ውልዎችን ያቀርባል。`hio::time` `sleep`、`timeout` እና `interval` ያቀርባል፤ `hio::topo` የቶፖሎጂ ፍተሻ፣ የሚገኙ ኮሮች ዝርዝር እና ኮር ማሰር ያቀርባል。`hio::tcp` በተጨማሪም `listen`、`listen_reused`、`connect` እና `connect_host` ያቀርባል፤ `hio::idle` በ `idle-poll` ባህሪ ስር `IdleTcpSet`、`IdleEvent`、`IdleKey`、`idle_set`、`idle_set_with` እና `idle_set_on` ያቀርባል፤ `hio::dns` በ `tcp` ባህሪ ስር `connect_happy` እና `connect_happy_with` እንደገና ወደ ውጭ ያጋልጣል፤ `hio::tls` `TlsSplit`、`TlsReadHalf`、`TlsWriteHalf` እና `ktls_compiled` እንደገና ወደ ውጭ ያጋልጣል。
 
 ## ባህሪ ገጽታ
 
@@ -110,14 +110,15 @@ async fn main() -> io::Result<()> {
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`፣ `ByteBufMut`                              |
 | `net`      | የኋላ `net`                      | `hio::net` የቦታ መሠረት                                |
 | `tcp`      | `net`                           | `hio::tcp` TCP ማዕዳት እና ማዳሮ                     |
+| `idle-poll`| `tcp`、`hio_idle`               | `hio::idle` ከፍተኛ ጥግግት ያለው ስራ ፈት TCP በቡድን ማዳመጥ (በመደበኛው ሙቅ መንገድ ላይ ዜሮ ወጪ) |
 | `udp`      | `net`                           | `hio::udp` ዳታግራም እና የብዛት ማስገኛ/ማቅበሻ          |
 | `uds`      | `net`                           | `hio::uds` የ Unix ሙከራ ቦታ                           |
 | `dns`      | `net`፣ `udp`፣ `sync`           | `hio::dns` ማብራሪ                                    |
 | `fs`       | የኋላ `fs`                      | `hio::fs` አስንክ ፋይሎች                               |
-| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS ማዕዳት                                |
+| `tls`      | `hio_tls/ktls`、`hio_linux/ktls`、`hio_req?/tls` | `hio::tls` የ TLS ፍሰት                                    |
 | `req`      | `tcp`፣ `dns`፣ `tls`፣ `fs`     | `hio::req` HTTP ክሊየንት                              |
 | `req-json` | `req`                           | JSON ሪኩዘስት ቢዲ                                   |
-| `signal`   | `hio_signal`                    | `hio::signal` ሲግናል ማዕዳት                          |
+| `signal`   | `hio_signal`、የባክኤንድ `signal`     | `hio::signal` የሲግናል ፍሰት                                 |
 | `shm`      | `chan`                          | `hio::shm` የተጋራ መዝገብ                               |
 | `watch`    | የኋላ `watch`                   | `hio::watch` የዶቃ እና የመጫኛ ምክብክብ                 |
 | `proc`     | የኋላ `proc`                    | `hio::proc` ማንጭ-ሂደት                                |

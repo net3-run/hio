@@ -13,7 +13,7 @@
 - Статикалык платформа alias'тары: `PlatPlatform`, `PlatDriver` жана `PlatTopo` компиляция учурунда максаттуу системага байланышат; бизнес-код ошого жараша мономорфтук түргө келет; `PlatWake` — `local_wake` кайтарган ойготуу туткасы.
 - Аппараттык профилдер: `RuntimeBuilder` алдын ала орнотулган профилдер жана аппаратты аныктоо негизинде шакектин тереңдигин, күтүү ыкмасын жана блоктоочу пулдун жогорку чегин эсептейт, `Runtime::profile` иш жүзүндө күчүнө кирген маанилерди кабарлайт.
 - Эки режимдүү кирүү чекити：`Runtime::block_on` кол менен жетектелет，`#[hio::main]` менен `#[hio::test]` компиляция учурунда бир ядролуу же симметриялуу көп ядролуу кирүү чекитин чогултулат。
-- Ортогоналдуу фичалар: тармак, файлдар, DNS, TLS, HTTP, сигналдар, каналдар жана ядролор аралык网格 ар бири өзүнчө башкарылат, иштетилбеген катмарлар көз карандылыктар графына кирбейт.
+- Ортогоналдык мүнөздөр: тармак, файл, DNS, TLS, HTTP, сигнал, канал, көп ядролуу тор — ар бири өзүнчө башкарылат; активдештирилбеген катмардар көз кардартуу графына кирбейт.
 - Бос металл фасады: `target_os = "none"` астында `#![no_std]` + `alloc` менен компиляцияланат, предметтик типтер сакталат, ал эми хостко гана тиешелүү `Runtime` алынып салынат.
 
 ## Колдонуу жана интерфейстер
@@ -95,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### Модулдарды кайра экспорттоо
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` жана `hio::tty` feature'лер боюнча тиешелүү crate'тердин типтерин ачып берет. `hio::rt` `Runtime`, `CoreCtx`, `run_each` жана статикалык платформа alias'тарын сунуштайт; анын `tuning` субмодулу пландоо тобун, преемпцияны жана ядро абалын жөндөөнү ачат; `hio::r#trait` `DriverCfg`, `PollMode` жана `SetupTier` сыяктуу backend келишимдерин сунуштайт. `hio::time` `sleep`, `timeout` жана `interval`'ды сунуштайт; `hio::topo` топологияны аныктоону, жеткиликтүү ядролордун тизмесин жана ядролорго бекитүүнү сунуштайт.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::idle`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` жана `hio::tty` — ыкма боюнча тиешелүү crate түрлөрүн ачат. `hio::rt` — `Runtime`, `CoreCtx`, `run_each` жана статикалык платформа алистерин ачат; анын `tuning` аскатмары пландаштыруу тобу, преэмтөө жана ядро абалын жөндөөнү ачат; `hio::r#trait` — `DriverCfg`, `PollMode` жана `SetupTier` сыяктуу артка катмар шарттарын ачат. `hio::time` — `sleep`, `timeout` жана `interval`ти ачат; `hio::topo` — топологияны аныктоо, жеткиликтүү ядролор тизмеси жана ядрога байлоону ачат. `hio::tcp` кошумча `listen`, `listen_reused`, `connect` жана `connect_host` ачат; `hio::idle` `idle-poll` ыкмасында `IdleTcpSet`, `IdleEvent`, `IdleKey`, `idle_set`, `idle_set_with` жана `idle_set_on` ачат; `hio::dns` `tcp` ыкмасында `connect_happy` жана `connect_happy_with`ти кайра чыгарат; `hio::tls` — `TlsSplit`, `TlsReadHalf`, `TlsWriteHalf` жана `ktls_compiled`ти кайра чыгарат.
 
 ## Фичаларды башкаруу
 
@@ -110,14 +110,15 @@ async fn main() -> io::Result<()> {
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`、`ByteBufMut`                              |
 | `net`      | арка `net`                      | `hio::net` сокет негизи                                    |
 | `tcp`      | `net`                           | `hio::tcp` TCP агымы жана угуу                                |
+| `idle-poll`| `tcp`, `hio_idle`               | `hio::idle` жогорку тыгыздыктагы бош TCP партиялык мониторинги (нормалдуу ысык жолдо нул чыгым) |
 | `udp`      | `net`                           | `hio::udp` датаграмма жана топтук жөнөтүү/кабыл алуу                   |
 | `uds`      | `net`                           | `hio::uds` Unix домен сокеттери                                 |
 | `dns`      | `net`、`udp`、`sync`            | `hio::dns` чечкичи                                       |
 | `fs`       | арка `fs`                       | `hio::fs` асинхрондук файлдар                                    |
-| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS агымы                                       |
+| `tls`      | `hio_tls/ktls`, `hio_linux/ktls`, `hio_req?/tls` | `hio::tls` TLS агым                                   |
 | `req`      | `tcp`、`dns`、`tls`、`fs`       | `hio::req` HTTP клиент                                  |
 | `req-json` | `req`                           | JSON сурамынын денеси                                |
-| `signal`   | `hio_signal`                    | `hio::signal` сигнал агымы                                  |
+| `signal`   | `hio_signal`, артка катмар `signal`     | `hio::signal` сигнал агым                              |
 | `shm`      | `chan`                          | `hio::shm` орток эс                                        |
 | `watch`    | арка `watch`                    | `hio::watch` каталогдорду жана орнотулууну көзөмөлдөө                   |
 | `proc`     | арка `proc`                     | `hio::proc` кызматкер процесстер                                    |
