@@ -13,6 +13,7 @@ Request heads are parsed in place, routes form a generic tree fixed at compile t
 - Zero-copy request head parsing with spans into one read window.
 - Strict smuggling defenses: `Content-Length` and `Transfer-Encoding` conflicts, duplicate lengths, obsolete line folding, control bytes, and configurable head and field limits.
 - Buffered bodies and `Transfer-Encoding: chunked` request bodies, decoded into a `LocalBuf`.
+- `H1Conn` reads a body into one `LocalBuf` or yields it chunk by chunk; the `Router` path collects it before dispatch so a handler always sees the complete body.
 - Buffered responses and chunked streaming responses through `ChunkTx`.
 - Deferred response heads through `StreamBody::deferred` and `ChunkTx::write_head`, for a write-head barrier above the server.
 - A chunk sender that fails as soon as the connection writer stops, so a producer task can cancel at once.

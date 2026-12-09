@@ -69,7 +69,7 @@ path = "../linux"
 features = ["tcp"]
 
 [target."cfg(target_os = \"macos\")".dependencies.hio_mac]
-version = "0.1.5"
+version = "0.1.6"
 path = "../mac"
 default-features = false
 features = ["tcp"]

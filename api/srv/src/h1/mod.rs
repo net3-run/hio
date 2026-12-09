@@ -93,9 +93,13 @@ impl RequestHead {
   }
 
   /// Request path without the query string.
+  ///
+  /// An absolute-form target keeps only the path after its authority, and the
+  /// asterisk-form target of `OPTIONS *` stays `*`.
   #[inline]
   pub fn path(&self) -> &str {
     let target = self.target();
+    let target = strip_absolute(target);
     match target.find('?') {
       Some(idx) => &target[..idx],
       None => target,
@@ -181,6 +185,21 @@ impl Debug for RequestHead {
       .field("body", &self.body)
       .field("field_cnt", &self.field_li.len())
       .finish()
+  }
+}
+
+/// Removes a `scheme://authority` prefix from an absolute-form target.
+fn strip_absolute(target: &str) -> &str {
+  let rest = match target
+    .strip_prefix("http://")
+    .or_else(|| target.strip_prefix("https://"))
+  {
+    Some(rest) => rest,
+    None => return target,
+  };
+  match rest.find('/') {
+    Some(idx) => &rest[idx..],
+    None => "/",
   }
 }
 

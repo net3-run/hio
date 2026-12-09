@@ -4,7 +4,7 @@ use core::{net::SocketAddr, time::Duration};
 use std::rc::Rc;
 
 use hio::rt::{PlatDriver, current_net_core};
-use hio_buf::{LocalBufMut, WriteRentExt};
+use hio_buf::{LocalBuf, LocalBufMut, WriteRentExt};
 use hio_ctrl_c::CtrlC;
 use hio_exec::{Either, select, spawn_local, timeout};
 use hio_net::{NetCore, ToSockAddr};
@@ -15,20 +15,17 @@ use hio_tcp::{TcpListener, TcpStream};
 use hio_tls::TlsAcceptor;
 use hio_trait::{AsyncReadRent, AsyncWriteRent, IoResult, SignalDriver, TcpDriver};
 
+pub use crate::h1::{DEFAULT_MAX_HEAD_LEN, DEFAULT_MAX_HEADER_CNT};
 use crate::{
   ctx::{Ctx, PeerAddr},
   error::{Result, SrvError},
-  h1::{H1Cfg, H1Conn},
-  http::StatusCode,
+  h1::{BodyMode, H1Cfg, H1Conn},
+  http::{StatusCode, Version},
   layer::Service,
   router::Router,
   write::{RespMeta, write_response},
 };
 
-/// Default ceiling of one request head.
-pub const DEFAULT_MAX_HEAD_LEN: usize = 64 * 1024;
-/// Default ceiling of the field count of one request head.
-pub const DEFAULT_MAX_HEADER_CNT: usize = 128;
 /// Default ceiling of one request body.
 pub const DEFAULT_MAX_BODY_LEN: usize = 16 * 1024 * 1024;
 /// Default drain window of a graceful stop.
@@ -318,7 +315,15 @@ where
 {
   match tls {
     Some(acceptor) => match acceptor.accept(stream).await {
-      Ok(tls_stream) => handle_conn(tls_stream, peer, env).await,
+      Ok(tls_stream) => {
+        if tls_stream
+          .alpn_protocol()
+          .is_some_and(|proto| proto != b"http/1.1")
+        {
+          return Ok(());
+        }
+        handle_conn(tls_stream, peer, env).await
+      }
       Err(_) => Ok(()),
     },
     None => handle_conn(stream, peer, env).await,
@@ -358,20 +363,37 @@ where
       Either::Left(Ok(head)) => head,
       Either::Left(Err(err)) => {
         if SrvError::is_client_error(&err) {
-          respond_error(conn.io_mut(), err.status()).await;
+          respond_error(conn.io_mut(), err.status(), Version::Http11).await;
         }
         return Ok(());
       }
       Either::Right(()) => break,
     };
     let version = head.version();
+    if let Some(expect) = head.header("expect")
+      && version == Version::Http11
+    {
+      if !expect.eq_ignore_ascii_case("100-continue") {
+        respond_error(conn.io_mut(), StatusCode::EXPECTATION_FAILED, version).await;
+        return Ok(());
+      }
+      if head.body_mode() != BodyMode::Empty {
+        let (res, _) = conn
+          .io_mut()
+          .write_all(LocalBuf::from_static(b"HTTP/1.1 100 Continue\r\n\r\n"))
+          .await;
+        if res.is_err() {
+          return Ok(());
+        }
+      }
+    }
     let is_head = head.method().is_head();
     let req_keep = head.keep_alive();
     let body = match conn.read_body(env.cfg.max_body_len).await {
       Ok(body) => body,
       Err(err) => {
         if SrvError::is_client_error(&err) {
-          respond_error(conn.io_mut(), err.status()).await;
+          respond_error(conn.io_mut(), err.status(), version).await;
         }
         return Ok(());
       }
@@ -402,9 +424,12 @@ where
 }
 
 /// Writes a minimal error response and closes the connection.
-async fn respond_error<I: AsyncWriteRent>(io: &mut I, status: StatusCode) {
+async fn respond_error<I: AsyncWriteRent>(io: &mut I, status: StatusCode, version: Version) {
   let mut out = LocalBufMut::with_cap(96);
-  out.put_slice(b"HTTP/1.1 ");
+  out.put_slice(match version {
+    Version::Http10 => b"HTTP/1.0 ",
+    Version::Http11 => b"HTTP/1.1 ",
+  });
   let mut num = itoa::Buffer::new();
   out.put_slice(num.format(status.as_u16()).as_bytes());
   out.put_u8(b' ');

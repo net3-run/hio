@@ -421,6 +421,9 @@ impl HeadScan {
     if target.is_empty() || target.contains(&b' ') {
       return Err(SrvError::BadRequest("invalid request target"));
     }
+    if from_utf8(target).is_err() {
+      return Err(SrvError::BadRequest("request target is not UTF-8"));
+    }
     let version = match &rest[sp2 + 1..] {
       b"HTTP/1.1" => Version::Http11,
       b"HTTP/1.0" => Version::Http10,
@@ -455,6 +458,12 @@ impl HeadScan {
       }
       10 if name.eq_ignore_ascii_case(b"connection") => self.take_connection(field.val),
       4 if name.eq_ignore_ascii_case(b"host") => {
+        if self.host {
+          return Err(SrvError::BadRequest("duplicate Host field"));
+        }
+        if field.val.is_empty() {
+          return Err(SrvError::BadRequest("empty Host field"));
+        }
         self.host = true;
         Ok(())
       }
@@ -533,6 +542,9 @@ impl HeadScan {
     }
     if self.version == Version::Http11 && !self.host {
       return Err(SrvError::BadRequest("missing Host field"));
+    }
+    if self.version == Version::Http10 && self.te_present {
+      return Err(SrvError::BadRequest("Transfer-Encoding requires HTTP/1.1"));
     }
     let body = if self.te_chunked {
       BodyMode::Chunked

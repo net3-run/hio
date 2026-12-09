@@ -173,7 +173,7 @@ libc = "0.2.191"
 [target."cfg(target_os = \"macos\")".dependencies.hio_mac]
 path = "../mac"
 default-features = false
-version = "0.1.5"
+version = "0.1.6"
 
 [target."cfg(target_os = \"windows\")".dependencies.hio_win]
 path = "../win"

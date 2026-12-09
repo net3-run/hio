@@ -9,6 +9,7 @@ hio 的 HTTP/1.1 服务端。
 - 零拷贝请求头解析：字段名与值都是读取窗口内的字节跨度，不复制成 `String`。
 - 严格防请求走私：拒绝 `Content-Length` 与 `Transfer-Encoding` 并存、重复长度、obs-fold、控制字符，并限制请求头大小与字段数量。
 - 支持空请求体、`Content-Length` 与 `Transfer-Encoding: chunked` 请求体，统一解码为 `LocalBuf`。
+- `H1Conn` 可把请求体读入一个 `LocalBuf`，也可逐块产出；`Router` 路径会在分发前收集完整请求体，handler 拿到的总是完整内容。
 - 响应支持一次性缓冲与分块流式推送，流式发送句柄为 `ChunkTx`。
 - `StreamBody::deferred` 与 `ChunkTx::write_head` 支持延迟刷出响应头，可在上层实现写头屏障。
 - 连接写入失败时立即关闭通道，`ChunkTx` 的发送随即报错，业务协程可以马上取消。

@@ -1,15 +1,19 @@
 //! Response head encoding and body writing.
 
 use hio_buf::{LocalBuf, LocalBufMut, WriteRentExt};
+use hio_exec::{Either, select};
 use hio_trait::AsyncWriteRent;
 
 use crate::{
-  body::{StreamBody, StreamFrame},
+  body::StreamBody,
   error::{Result, SrvError},
   h1::scan::{has_bad_field_ctl, is_token},
   http::{StatusCode, Version},
   response::{Body, HeaderLi, Response},
 };
+
+/// Largest byte count buffered while a deferred head waits for its release.
+const DEFERRED_PENDING_MAX: usize = 1024 * 1024;
 
 /// Framing decision of one response.
 #[derive(Debug, Clone, Copy)]
@@ -97,50 +101,52 @@ pub(crate) async fn write_response<S: AsyncWriteRent>(
 async fn write_stream<S: AsyncWriteRent>(
   io: &mut S,
   head: LocalBuf,
-  mut body: StreamBody,
+  body: StreamBody,
   chunked: bool,
 ) -> Result<()> {
-  if !body.is_deferred() {
+  let StreamBody {
+    rx,
+    head: head_gate,
+    deferred,
+  } = body;
+  if !deferred {
     let (res, _) = io.write_all(head).await;
     res.map_err(SrvError::Io)?;
-    while let Some(frame) = body.recv().await {
-      if let StreamFrame::Data(data) = frame {
-        write_data(io, data, chunked).await?;
-      }
+    while let Ok(data) = rx.recv().await {
+      write_data(io, data, chunked).await?;
     }
     return finish_stream(io, chunked).await;
   }
 
+  // Before the head is released, chunks are buffered so they can follow it in
+  // order. The write-head signal has its own broadcast, so the producer can
+  // release the head even while the bounded data channel is full. Buffering
+  // stops at a fixed ceiling; a handler that never releases the head then
+  // stalls until the drain timeout instead of growing without bound.
   let mut pending_li: Vec<Vec<u8>> = Vec::new();
+  let mut pending_len = 0usize;
   let mut head_sent = false;
-  loop {
-    match body.recv().await {
-      Some(StreamFrame::Head) => {
-        if !head_sent {
-          let (res, _) = io.write_all(head.clone()).await;
-          res.map_err(SrvError::Io)?;
+  while !head_sent {
+    match select(head_gate.notified(), rx.recv()).await {
+      Either::Left(()) => head_sent = true,
+      Either::Right(Ok(data)) => {
+        pending_len = pending_len.saturating_add(data.len());
+        pending_li.push(data);
+        if pending_len >= DEFERRED_PENDING_MAX {
+          head_gate.notified().await;
           head_sent = true;
-          for data in pending_li.drain(..) {
-            write_data(io, data, chunked).await?;
-          }
         }
       }
-      Some(StreamFrame::Data(data)) => {
-        if head_sent {
-          write_data(io, data, chunked).await?;
-        } else {
-          pending_li.push(data);
-        }
-      }
-      None => break,
+      Either::Right(Err(_)) => break,
     }
   }
-  if !head_sent {
-    let (res, _) = io.write_all(head).await;
-    res.map_err(SrvError::Io)?;
-    for data in pending_li {
-      write_data(io, data, chunked).await?;
-    }
+  let (res, _) = io.write_all(head).await;
+  res.map_err(SrvError::Io)?;
+  for data in pending_li.drain(..) {
+    write_data(io, data, chunked).await?;
+  }
+  while let Ok(data) = rx.recv().await {
+    write_data(io, data, chunked).await?;
   }
   finish_stream(io, chunked).await
 }

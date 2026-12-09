@@ -120,6 +120,8 @@ impl StatusCode {
   pub const PAYLOAD_TOO_LARGE: Self = Self(413);
   /// `415 Unsupported Media Type`.
   pub const UNSUPPORTED_MEDIA_TYPE: Self = Self(415);
+  /// `417 Expectation Failed`.
+  pub const EXPECTATION_FAILED: Self = Self(417);
   /// `422 Unprocessable Entity`.
   pub const UNPROCESSABLE_ENTITY: Self = Self(422);
   /// `429 Too Many Requests`.
@@ -158,7 +160,7 @@ impl StatusCode {
   /// Whether the code forbids a response body.
   #[inline]
   pub const fn is_bodyless(self) -> bool {
-    self.0 < 200 || self.0 == 204 || self.0 == 304
+    self.0 < 200 || matches!(self.0, 204 | 205 | 304)
   }
 
   /// Canonical reason phrase.

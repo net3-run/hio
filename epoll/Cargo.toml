@@ -50,7 +50,7 @@ path = "../buf"
 optional = true
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_reactor]
-version = "0.1.5"
+version = "0.1.6"
 path = "../reactor"
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_slab]
@@ -72,7 +72,7 @@ version = "0.1.5"
 path = "../linux_sys"
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_posix]
-version = "0.1.5"
+version = "0.1.6"
 path = "../posix"
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_queue]

@@ -27,6 +27,8 @@ const TXT_LEN_CHANGED: &str = "stream did not publish the bytes it read";
 const TXT_READ_WINDOW: &str = "read window exceeds the addressable slice range";
 /// Text of a head requested before the previous body was drained.
 const TXT_BODY_NOT_DRAINED: &str = "previous body was not drained";
+/// Smallest owned block the fixed-length body fallback allocates up front.
+const BODY_ALLOC_MIN: usize = 64 * 1024;
 
 /// Reads once from `io` into `buf[start..end]`.
 async fn read_into<S: AsyncReadRent>(
@@ -84,19 +86,19 @@ impl Recv {
   /// Unconsumed bytes.
   #[inline]
   fn data(&self) -> &[u8] {
-    &self.buf.as_slice()[self.pos..]
+    self.buf.as_slice().get(self.pos..).unwrap_or_default()
   }
 
   /// Unconsumed byte count.
   #[inline]
   fn avail(&self) -> usize {
-    self.buf.len() - self.pos
+    self.buf.len().saturating_sub(self.pos)
   }
 
   /// Retires `cnt` bytes from the front.
   fn consume(&mut self, cnt: usize) {
-    self.pos += cnt.min(self.avail());
-    if self.pos == self.buf.len() {
+    self.pos = self.pos.saturating_add(cnt.min(self.avail()));
+    if self.pos >= self.buf.len() {
       self.buf.clear();
       self.pos = 0;
     }
@@ -105,7 +107,11 @@ impl Recv {
   /// Moves the unconsumed prefix to the front of the window.
   fn compact(&mut self) {
     let len = self.buf.len();
-    if self.pos == 0 || self.pos >= len {
+    if self.pos == 0 {
+      return;
+    }
+    if self.pos >= len {
+      self.pos = 0;
       return;
     }
     self.buf.as_mut_slice().copy_within(self.pos..len, 0);
@@ -257,6 +263,10 @@ impl<S: AsyncReadRent + AsyncWriteRent> H1Conn<S> {
 
   /// Reads the next request head.
   ///
+  /// The future is not cancellation-safe: dropping it while a transport read is
+  /// in flight may discard the read window, so a cancelled caller must close
+  /// the connection instead of reusing it.
+  ///
   /// # Errors
   ///
   /// Returns [`SrvError::UnexpectedEof`] when the peer closes before the blank
@@ -349,15 +359,20 @@ impl<S: AsyncReadRent + AsyncWriteRent> H1Conn<S> {
       self.mode = BodyMode::Empty;
       return Ok(body);
     }
-    let mut out = LocalBufMut::with_cap(rem);
+    let mut out = LocalBufMut::with_cap(rem.min(BODY_ALLOC_MIN));
     let avail = self.recv.avail();
     if avail > 0 {
       out.put_slice(self.recv.data());
       self.recv.consume(avail);
     }
     while out.len() < rem {
+      if out.remaining_mut() == 0 {
+        let grow = (rem - out.len()).clamp(1, BODY_ALLOC_MIN);
+        out.reserve(grow);
+      }
       let start = out.len();
-      let end = rem.min(out.buf_cap());
+      let want = rem - start;
+      let end = start.saturating_add(want.min(out.remaining_mut()));
       if end <= start {
         return Err(SrvError::BadRequest(TXT_READ_WINDOW));
       }

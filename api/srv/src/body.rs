@@ -1,17 +1,12 @@
 //! Streaming response body and its sender handle.
 
+use std::rc::Rc;
+
 use hio_chan::{
   LocalRx, LocalTx, SendErr, TrySendErr,
   mpsc::{self, Ring},
 };
-
-/// One frame carried from a handler task to the connection writer.
-pub(crate) enum StreamFrame {
-  /// The response head may now be flushed.
-  Head,
-  /// One response-body chunk.
-  Data(Vec<u8>),
-}
+use hio_sync::Notify;
 
 /// Error reported when the response stream no longer has a receiver.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -32,9 +27,15 @@ pub enum ChunkSendErr {
 /// connection writer fails (a client that reset the connection, for example) it
 /// drops the receiver, so the next [`ChunkTx::send`] or [`ChunkTx::try_send`]
 /// fails and the producer can cancel its work immediately.
+///
+/// The write-head signal travels beside the data channel: a handler can release
+/// a deferred head even while the data channel is full, so the producer never
+/// blocks on a head it was supposed to send itself.
 pub struct ChunkTx {
-  /// Frames to the writer.
-  tx: LocalTx<Ring<StreamFrame>>,
+  /// Chunks to the writer.
+  tx: LocalTx<Ring<Vec<u8>>>,
+  /// Broadcast that releases a deferred head.
+  head: Rc<Notify>,
 }
 
 impl ChunkTx {
@@ -46,9 +47,9 @@ impl ChunkTx {
   pub async fn send(&self, chunk: impl Into<Vec<u8>>) -> Result<(), StreamClosed> {
     self
       .tx
-      .send(StreamFrame::Data(chunk.into()))
+      .send(chunk.into())
       .await
-      .map_err(|_: SendErr<StreamFrame>| StreamClosed)
+      .map_err(|_: SendErr<Vec<u8>>| StreamClosed)
   }
 
   /// Attempts to enqueue one chunk without waiting.
@@ -58,30 +59,26 @@ impl ChunkTx {
   /// Returns [`ChunkSendErr::Full`] when the buffer has no room and
   /// [`ChunkSendErr::Closed`] once the writer dropped the body.
   pub fn try_send(&self, chunk: impl Into<Vec<u8>>) -> Result<(), ChunkSendErr> {
-    self
-      .tx
-      .try_send(StreamFrame::Data(chunk.into()))
-      .map_err(|err| match err {
-        TrySendErr::Full(_) => ChunkSendErr::Full,
-        TrySendErr::Closed(_) => ChunkSendErr::Closed,
-      })
+    self.tx.try_send(chunk.into()).map_err(|err| match err {
+      TrySendErr::Full(_) => ChunkSendErr::Full,
+      TrySendErr::Closed(_) => ChunkSendErr::Closed,
+    })
   }
 
-  /// Releases the response head.
+  /// Releases the response head of a deferred body.
   ///
-  /// A body built with [`StreamBody::deferred`] waits for this frame before it
-  /// writes the head; chunks sent earlier are buffered and follow the head in
-  /// order. A normal stream ignores it.
+  /// Chunks sent before this call are buffered by the writer and follow the
+  /// head in order. A normal stream ignores it.
   ///
   /// # Errors
   ///
   /// Returns [`StreamClosed`] once the connection writer dropped the body.
   pub async fn write_head(&self) -> Result<(), StreamClosed> {
-    self
-      .tx
-      .send(StreamFrame::Head)
-      .await
-      .map_err(|_: SendErr<StreamFrame>| StreamClosed)
+    if self.tx.is_closed() {
+      return Err(StreamClosed);
+    }
+    self.head.notify_waiter_li();
+    Ok(())
   }
 
   /// Whether the connection writer already dropped the body.
@@ -96,6 +93,7 @@ impl Clone for ChunkTx {
   fn clone(&self) -> Self {
     Self {
       tx: self.tx.clone(),
+      head: Rc::clone(&self.head),
     }
   }
 }
@@ -105,22 +103,29 @@ impl Clone for ChunkTx {
 /// [`StreamBody::channel`] returns the sender and the body together, so a
 /// handler can move the sender into a producer task and return the body.
 pub struct StreamBody {
-  /// Frames from the producer.
-  rx: LocalRx<Ring<StreamFrame>>,
+  /// Chunks from the producer.
+  pub(crate) rx: LocalRx<Ring<Vec<u8>>>,
+  /// Broadcast that releases a deferred head.
+  pub(crate) head: Rc<Notify>,
   /// Whether the head waits for an explicit [`ChunkTx::write_head`].
-  deferred: bool,
+  pub(crate) deferred: bool,
 }
 
 impl StreamBody {
-  /// Creates a bounded stream with room for `cap` frames.
+  /// Creates a bounded stream with room for `cap` chunks.
   ///
   /// A zero capacity is promoted to one so the stream can always make progress.
   pub fn channel(cap: usize) -> (ChunkTx, Self) {
-    let (tx, rx) = mpsc::bounded_local_async::<StreamFrame>(cap.max(1));
+    let (tx, rx) = mpsc::bounded_local_async::<Vec<u8>>(cap.max(1));
+    let head = Rc::new(Notify::new());
     (
-      ChunkTx { tx },
+      ChunkTx {
+        tx,
+        head: Rc::clone(&head),
+      },
       Self {
         rx,
+        head,
         deferred: false,
       },
     )
@@ -137,10 +142,5 @@ impl StreamBody {
   #[inline]
   pub const fn is_deferred(&self) -> bool {
     self.deferred
-  }
-
-  /// Receives the next frame, or `None` once every sender dropped.
-  pub(crate) async fn recv(&mut self) -> Option<StreamFrame> {
-    self.rx.recv().await.ok()
   }
 }

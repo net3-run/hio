@@ -266,7 +266,9 @@ where
   async fn call(&self, mut ctx: Ctx<S>) -> Response {
     let probe = ctx.clone();
     let resp = self.first.call(probe).await;
-    if ctx.is_matched() {
+    // A first-pass layer may answer without reaching a route (auth rejection,
+    // for example). Any response other than a plain 404 is authoritative.
+    if ctx.is_matched() || resp.status() != StatusCode::NOT_FOUND {
       return resp;
     }
     ctx.replace_state(Rc::clone(&self.second_state));
@@ -326,7 +328,10 @@ impl<S, C> Router<S, C> {
   where
     H: Handler<S, T>,
   {
-    let path = path.into();
+    let mut path = path.into();
+    if path != "*" && !path.starts_with('/') {
+      path.insert(0, '/');
+    }
     let method = method.into();
     Router {
       state: self.state,

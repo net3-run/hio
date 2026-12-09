@@ -1,0 +1,538 @@
+$E8yLSeVAKb9_J9HPoiOyVw
+FJ2jX3mcJeIJYqqnHghuig # hio_api
+eI0V7h6ksVgbCQUv1-v_Tw 基于 hio 线程局部异步运行时与 [icode](https://atomgit.com/i18n-site/rs/tree/main/icode) 列式二进制编解码的统一 HTTP 与流式批处理 API 框架。
+X2oNz6i58jimr260pWXGsg 请求统一采用 PUT，输入、输出与业务错误均使用 icode 编码，单个请求支持多路并发调用与服务端流式推送，并通过纯约定零宏扫描自动生成增量枚举与浏览器端调用模块。
+5oH1VJCQpiWe7k5Kdeua-g # 设计目标
+eZI5egNE6mqEfCa8wc_BmQ 统一多协议服务端：默认提供 HTTP/1.1，通过特性按需启用 HTTP/2 与全自研 QUIC、HTTP/3，对外暴露一致的路由与流式响应抽象。
+cukJV_sUA7JmC_pfnPnn6w 线程局部零锁架构：沿用 hio 每核独占事件循环模型，热路径不引入跨核锁、原子操作与动态分发装箱，中间件链在编译期单态化。
+OrEPQQXMMNZG_-278oByFQ 分组批处理与多路流式：支持在路由上挂载独立中间件，同一路由的并发调用打包为单次 PUT 发送，服务端并发执行并按完成顺序通过显式分帧流式写回，同时支持单调用服务端持续推送。
+ifwQR0BRhqiUvvwCtI3u9Q 编译期写头屏障：通过特性标记会修改响应头的接口，服务端并发执行同批调用的同时暂缓发送响应头，待所有写头调用就绪后再统一发头并流式输出。
+JO_h-2Wpibsu94iWe9hevA 纯约定零宏代码生成：使用 Rust 语法解析扫描约定目录与公开异步函数，增量维护编号永不复用的函数枚举与分发器，并对标 [icode.js](https://atomgit.com/i18n-site/rs/tree/main/icode.js) 生成按需摇树的 JS 模块与完整类型声明。
+6_Lr4VuikwKjZIaStr04bg 无感自动合批与验证码重试：浏览器运行时按路由执行微任务自动合批，服务端流式调用独立发送且支持取消；触发验证码状态码时不合并弹窗，逐个调用独立重发并由请求头回传凭证。
+zziwZsnhprd_a3MSYBfVPQ 零中断重启与优雅停机：集成 Ctrl+C 与信号停机排空，面向 Linux 提供配合 systemctl 的零丢包热重启流程，覆盖 TCP 迁移与 Cloudflare 风格 QUIC 连接标识符内核路由。
+vYQI1mPEEgw3UOgbw6IsCQ # 模块划分
+_yjASDxBc45hBWWRSt1KRQ 整体工作区收敛于 api 目录，按职责拆分为独立包：
+WOl_KKRJ6eveC7q5DGhBcQ api/srv：统一 HTTP 服务端引擎，内置 HTTP/1.1 零拷贝解析、分块流式发送、泛型路由与中间件栈、优雅停机及 Linux 热重启引擎，并通过特性启用 h2 与 h3。
+KnHrkVzeDFktSOuBLRpVOA api/quic：纯 hio 全自研 QUIC 协议栈，结合每核 UDP GSO/GRO、TLS 1.3 握手、拥塞控制与代次核号连接标识符编码。
+Uvlr4tI6e4fTffsbqaDMAg api/h3：纯 hio 全自研 HTTP/3 与 QPACK 编解码实现，提供流式帧收发与 GOAWAY 排空能力。
+9kq2TB_ZHbwysbIfdUCCgw api/core：基于 icode 的流式批处理内核，定义显式响应分帧、状态码、请求上下文、提取器缓存、写头屏障与内置中间件。
+R-KRou_hi12726R2FCN8PQ api/gen：Rust 语法扫描与代码生成命令行工具，基于 clap_args 解析参数，产出增量函数枚举、服务端分发胶水、前端编解码模块与类型定义。
+j-32xu32jRz-b-WxL9rklg api/js：浏览器端运行时模板 ./_.js，提供自动合批队列、流式分帧解析、验证码回调注册与状态码钩子。
+2v5XKG6KENRMXFJawCPCKg # 后端人体工学
+1m_EE_N-F6FQbX4Y7d3snA # 纯约定零宏接口定义
+GMZuQ093QfeAyNCCP0VGxw 参考 [hpc](https://github.com/i18n-site/hpc) 的目录约定，扫描根目录下的公开子模块即对应路由分组，子模块内的公开异步函数直接暴露为接口，无需在业务函数上标注过程宏。
+fUX9qxC_TBvwikSt7hIToQ 例如目录映射如下：
+5gp6k3zRuOn0kwVf80eHUw api/mod.rs 中的 pub mod user 挂载到默认或指定路由分组
+uystFj2jtqvdJ4ObYFMpOQ api/auth.rs 中的 pub async fn signin 暴露为该分组下的接口
+9VBDZNN0vd0WdrFxiipArg 参数按类型在语法解析阶段自动区分：
+qKV3wpDsOCWUhz-_lwvJPQ 框架内置提取器与句柄，包括 &Ctx、Ip、DeviceId、SetCookie、SetHeader 与 StreamTx，不进入前端参数列表。
+pMdoeeVLERCiEBdUONCk5Q 用户自定义提取器统一通过 Ext 包装声明，例如 Ext(user): Ext<AuthUser>，同样由服务端上下文自动提取。
+-Sd6Zeoz_fwJYB-lspJL_A 其余全部参数按声明顺序映射为前端调用入参，整体以 icode 编码传输。
+q-A_c4xWFoQFrdoyq_T26w 业务函数写法示例：
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+pVlbu37RAdB8cvmJg2XH8w use hio_api_core::{DeviceId, Ext, Ip, Result, SetCookie, State, StreamTx};
+V217G_wzAp858_Gmlci3tw use icode::{Decode, Encode};
+PgoIsI45eUeeEKaTlHPNVg #[derive(Encode, Decode)]
+y6g4a9GTvxKRkQLvLjjBUw pub struct User {
+sDl8ZOkZgilmdL85MEPb8g pub id: u64,
+Rh0BNk1pSe6qdf6f8_RV1w pub name: String,
+PgoIsI45eUeeEKaTlHPNVg #[derive(Encode, Decode)]
+dFsHV6Q6G6nu81_SXCqFWA pub enum SigninErr {
+Tjm8Pi6yAJAFWELNE1qGzQ BadPassword,
+jdqxH85eGnNvnG9bWnAPAA Locked,
+PRm22UAw8O-N9bY-2IyGqw // 一元调用：无需自定义错误类型时省略第二个泛型参数
+M2kQA3_qC_P8OUt7ecqayQ pub async fn info(id: u64) -> Result<User> {
+j7bqbiyiWtndbsv752C2Vw Ok(User {
+eC_Nm_xNXLCt6D7N6LAxYw id,
+S4KVj9oMYDplB6z5y82DcA name: "demo".into(),
+DCWrUH1qrp79DRCB56ipWg // 自定义提取器与强类型业务错误
+F2sEx95vdYpAyAXN3gEo2Q pub async fn profile(
+hFpCUdb3dW7oCB3u8gB-zw Ext(user): Ext<AuthUser>,
+ELCZZ_LBPvhLGsHAiRaXYg ip: Ip,
+5na0wmj-6j7TwyPGH4e2EA ) -> Result<User, SigninErr> {
+Rsto9GXunxJbsY88l08qrQ let _ = ip;
+j7bqbiyiWtndbsv752C2Vw Ok(User {
+zD6dMLsMO2ulNMEAKu67ug id: user.id,
+MycynseN6PspmA0c1htONw name: user.name,
+ujc01MtK7VNGb34W1hsjLg // 写响应头接口：签名包含 SetCookie 或 SetHeader 时在编译期标记 WritesHead
+nQh30YPxGHHcWntvRfIp6g pub async fn signin(
+bko8o5gzuNygVpev1m9vAQ device: DeviceId,
+uMyMFg5jLueCnSDuX6Sxtw cookie: SetCookie,
+gJHrSVgcWbH8NTHMmwCa_w mail: String,
+itgKdticapjKfjIVqdJDPA pwd: String,
+5na0wmj-6j7TwyPGH4e2EA ) -> Result<User, SigninErr> {
+mYnRIuEqw_eGqJ5ElIvq2A if !device.captcha_ok() {
+-u3xmaTczp8G8AyMYHGwBA // 返回验证码状态码并附带可选 challenge 载荷
+HHJQ7nvHdt_yiHKNP1g6fQ return Err(State::Captcha.with(&gen_challenge().await?));
+4bEooQ23VT8GSg9Bh0_vSQ if pwd.len() < 6 {
+ULLdCtiiTC56HjwsGiS5lQ // 业务错误通过 ? 自动转换为强类型错误帧
+4KCzzSZTqnngsqZkPfLo9g Err(SigninErr::BadPassword)?;
+xkUBFyNC3dR5Q9kBICUOaw cookie.set_max("sid", "token_val");
+5VU97UXw1q3uj60GQlFoug Ok(User { id: 1, name: mail })
+KeAMXX9sY2Nt1TLENGNClA // 服务端流式推送：通过 StreamTx 持续发送条目
+IgexwnDxvqqJ-Wecp1Corw pub async fn complete(
+NM_IQY-mJamjPIwfGiDHWw tx: StreamTx<String>,
+YO5WCPdvtrUiU24-obHnxQ prompt: String,
+i_lIadhg54_VoWb9GXd-gw ) -> Result<()> {
+zjP_Y_LwBHWFQLZBnDY-WA for token in run_infer(&prompt) {
+yPc7FvYl-v1zGVPriZzsuw // 客户端断开时 send 返回错误，立即退出并释放上游任务
+Q4AmAQLALe__S_uH1mwBFQ if tx.send(&token).await.is_err() {
+RD4wEnhGzN0pEaRLziPG7w break;
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+1hNscX2PRdM7pHcKppVNyA # 提取器与同批次缓存
+Zx-gvHncQt3N2P3poIXxfg 同一批并发调用共享请求上下文 Ctx，自定义提取器实现 Extract 后，在同一批次内按 TypeId 缓存于线程局部上下文中，避免多个并发子调用重复查询登录态或数据库。
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+8M6gJHB0lU8n-yUoCp_rAQ use hio_api_core::{Ctx, DeviceId, Extract, Result, State};
+Efh6YHoKMsKP9WRBx5rRcA pub struct AuthUser {
+sDl8ZOkZgilmdL85MEPb8g pub id: u64,
+Rh0BNk1pSe6qdf6f8_RV1w pub name: String,
+wPzpVjKN-iGWi0qvVMPnJg impl Extract for AuthUser {
+T_OqCYoRBMQOAcx6NfY2nQ async fn from_ctx(ctx: &Ctx) -> Result<Self> {
+X1ME4HwTbmj4u4tV87RVmQ let device = ctx.extract::<DeviceId>().await?;
+JDx6i8jArm7f04SzxWqqNw let Some(user) = load_session(device.id()).await? else {
+WsVLlBTNx9uUFQAA_GwY2A // 直接以框架状态码中止当前子调用
+Y9p4Le9isWb1_enk0LmjJQ return Err(State::NeedSignin.into());
+b3qd5LZsLopH9i501qHZ_w Ok(user)
+j9puHgaNvpb1sY_XsgqlVw ```
+326D2TkfS9pjTfTes7vUSw # 写头屏障与并发执行
+d4bosxJa6ElxFlkrolj89Q HTTP 响应头必须在首个响应体分块之前发出，否则服务端无法再下发 Set-Cookie。
+LS4OYFiMtwQy-xI67g6xzw 框架通过 WritesHead 特性在编译期为每个生成的服务记录是否写头：
+84HneaAapJb_TXYzlqF58A 普通批次不含写头接口时，外层中间件写完头后立即刷出 HTTP 响应头，子调用并发执行并按完成顺序零延迟写回帧。
+2asxU0u2QwSNIUXN4i2Aog 批次包含写头接口时，所有子调用仍同时并发启动，但在所有写头接口全部结束前暂缓刷出 HTTP 响应头；先完成的普通调用帧暂存内存缓冲，最后一个写头接口完成时合并响应头并立即发头，随后排空缓冲并恢复直通流式输出。
+gpNeHpwemQi439p07I1vDQ # 路由、中间件与启动
+i6hLXbHiH28Lqr8x66pj4w 路由采用 axum 风格链式装配，支持普通 HTTP 路由与分组批处理路由共存；所有路由与中间件均以泛型组合，无动态分发开销。
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+T_3aBinqRg4mRVVSorj9lQ use hio_api_core::{Cors, CookieI, RealIp};
+PyShpso-4s8yG48tPCVShw use hio_api_srv::{Response, Router, Server};
+GOArTnsXUUQ6QfJLKJKsaA mod gen;
+NSD7wGUKle8Pi0OYGwdgEQ pub async fn run() -> hio::IoResult<()> {
+mPRmD5crUCL1ZHQWoyap7w let app = Router::new()
+nRBQ6xj6kW-e3IlABdYewQ // 普通 HTTP 路由
+1rdPul6ZI_-zZ77SnFB8lg .get("/health", || async { Response::ok("ok") })
+5Uy0uZexbxYvT0cESh_IBw // 公开分组：自动签发与续期设备标识 Cookie i
+xTeom9fgtiIXI2COhfAH_w .route(
+rR7rIK6OzjRvXRvjkw3FCA "/pub",
+HHteho57mP8URrjSoV57Yw gen::pub_api::service().layer(CookieI::auto_tld()),
+xy8uUU46h8_8QYKxIMBdvA // 鉴权分组：挂接独立的限流与登录校验中间件
+xTeom9fgtiIXI2COhfAH_w .route(
+NNQRIkEQiFPhLrEPMUMqcg "/auth",
+ht3JDm79i7BbSCf4tOqaug gen::auth_api::service()
+OVomPaedBzBMNepT_HD7Fg .layer(RateLimit::per_ip(60))
+olMT48KrS2VLjg5qjQJZEA .layer(CookieI::auto_tld()),
+guiPg0QAHZnilYVH5gPwrA // 公共外层中间件
+-58Fj74UKonAuhV_QPzffw .layer(RealIp::trusted())
+HXuTpDAxABfIs4aXTa6Spg .layer(Cors::allow_origins(["https://example.com"]));
+LKvxMFczNWrOOIUpRG_nzA Server::bind("0.0.0.0:443")
+MaUngHpUbq9I_0ErvnFX2Q .with_tls(tls_cfg)
+zzk9KalTm4LcXVSO_varXA .with_graceful_restart(restart_cfg)
+TK867RoRSijjRuLTBB6A6Q .serve(app)
+H0k-4hG7ND0b8E19Bdb10Q .await
+j9puHgaNvpb1sY_XsgqlVw ```
+LEqm5SHsM384odD7ALB1zg # 内置中间件与请求工具
+IhAvehGkZrh36d2K3mA4EA 参考 [set_cookie](https://atomgit.com/i18n-site/rs/tree/main/set_cookie) 与 [x_real_ip](https://atomgit.com/i18n-site/rs/tree/main/x_real_ip) 提炼为线程局部中间件与提取器：
+ZPsyLD9iRZudfAa2-WiJRA CookieI：解析请求头 Cookie 中的 i 作为设备标识；缺失或非法时生成随机字节并编码为 base64url 下发，属性为 HttpOnly、Secure、Path=/、Partitioned，有效期设为四百天上限。
+QbTHJgZSRhMBkBtj59ZEMw 自动续期：配合短期辅助 Cookie r；当请求携带有效 i 且 r 已过期或缺失时，自动重新下发 i 与 r，确保活跃设备标识长期有效，同时避免每次请求重复写响应头。
+WqX2H2pEHWbkNxmbIltfzw 域名策略：支持配置为固定域名、根据请求 Host 自动提取主域或留空仅作用于当前 Host。
+QSoSKwfjzWmrL8jWmCnoXQ RealIp：按 CF-Connecting-IP、X-Real-IP、X-Forwarded-For 的优先顺序解析客户端真实地址，未命中或未启用代理信任时回退到连接对端地址。
+2NRpChjGFV2Dy9TYTi2JBg CaptchaToken：读取重试请求头 c 中的 base64url 验证码凭证并注入上下文，供接口或网关中间件核验。
+0v_LPU0vmU0cGWwhtv4p0g # 线协议与状态码
+cY8Agk6GnmXJShl5lcu6xA # 请求与响应分帧
+rYoCZq3jyv47OHse7swcRQ 请求方法固定为 PUT，请求体为单个 icode 编码的 CallLi：
+4aAy_ceGy7EL0hQ7zdKJeA id_li：调用序号列表，按当前批次单调递增
+yswa0D8X5qSfbPYer2uCYg func_li：函数枚举编号列表
+CYq-MKc_C9sZ-r91ZeL3og arg_li：对应入参的 icode 编码字节列表
+eYuBAaJnlZq_bIMqmdXiGw 响应返回 HTTP 200，在 HTTP/1.1 Transfer-Encoding: chunked 或 HTTP/2、HTTP/3 的 DATA 流内部使用显式长度分帧，解析完全独立于传输层切包边界：
+GnmLvQW5ugSKK6rcLVfdxw ```text
+R2F221QAgC1NLT77beEOfw [uvarint call_id][u8 state][uvarint payload_len][payload_bytes]
+j9puHgaNvpb1sY_XsgqlVw ```
+8rwqd32mykQbxJ9eRIeK-w 同一批次内不同 call_id 按实际完成顺序乱序写回；服务端流式接口会对同一 call_id 连续发出多帧 StreamItem，最后发送 StreamEnd 或错误帧。
+VM6VmjF2GuOS6Ab18LK5JQ # 状态码定义
+y17WfiLXghr0u3JCJezeLg 底层采用 u8 表示单条调用状态，框架保留以下语义：
+0x9Sfqea8yDNI5YPHpKlgA Ok：一元调用成功，载荷为返回值的 icode 字节
+ldVMsw0Jveb65fGxFY7zIA StreamItem：流式推送单条数据，载荷为条目类型的 icode 字节
+vjwJ0X1dSiYXLo0yR4zREQ StreamEnd：流式推送正常结束，载荷为空
+ZCtqyIuRk80ftUvl5-hN4w Err：业务层返回错误，载荷为接口错误类型的 icode 字节
+8fkFvbwm5H3vrcvWz26yzQ Captcha：需要人机验证，载荷为可选验证码挑战数据
+yx8rayRPqvOtCqeEc4I0NQ NeedSignin：未登录或登录态失效
+0OpUWuB_tGHRnxGXMPRvbw NoPermission：权限不足
+iMPkYc7eTZCR4bDsiGWTog RateLimit：触发限流
+6bt3tlr7T0irpAZjbXpaOA MissFunc：函数编号不存在或已下线
+VaFlx6lnv2tfM-Vt0cRieA ArgsInvalid：请求体或入参 icode 解码失败
+TGWF-Y0d09zAbVaW7rcVIg BatchLimit：单批调用数量或载荷体积超出上限
+rlwmpElHlvUoCnjQZQMwog Internal：服务端未预期内部错误
+d647CpCZSrk59-tu47cJGA MiddlewareErr：中间件拒绝或执行失败
+RzNv0wNauxyK4AqN85gnaA # 验证码重试机制
+LYBkDCDKVgZGznqqh-eXbg 多个并发子调用同时触发 Captcha 时，前端不合并验证码弹窗，而是按每个 call_id 独立触发用户注册的异步验证码函数，获取凭证后单独重发一次 PUT 请求，并通过 HTTP 请求头 c 携带 base64url 凭证直达服务端。
+sUEOOzJsWx5USfCmvjJouw # 代码生成与增量演进
+4lgvXqp-42ykFZvcROfQyQ # 扫描与命令参数
+GuV3nP2iaSDIhgDQlvsCvg 命令行工具基于 clap_args 解析参数，扫描指定源码目录下的公开模块与函数：
+IvYB-8GN3Em4pXgppeN0-w ```sh
+luYXBLWtHatKF9JFr5x7MQ hio-api-gen src/api --rs src/gen --js web/src/api
+j9puHgaNvpb1sY_XsgqlVw ```
+WjVfc5pRV2InfZKGxjeBYw 位置参数：Rust API 源码目录路径
+KsAp_m24TChMellwnLPvcg --rs：生成的 Rust 枚举、路由绑定与分发器输出目录
+B0zmFTVvBFQ1zoIP0mfQSQ --js：生成的前端编解码、接口函数与类型声明输出目录
+GhfizQrncZo0qKRrWjlJGQ --runtime：生成代码中导入前端运行时的路径，默认为 ./_.js
+ybpTKXBMX-dThPIGUzJIMQ --icode-pkg：生成代码中导入 icode 基础运行时包名
+pQo9wPDiLr0qfReiRunWPA # 增量稳定枚举与入参结构生成
+xawonah2UH_KngEceS2Rbg 每次扫描都会先读取已有的生成文件，按函数全名对齐原有编号；新增函数顺延分配编号，已删除的函数以注释保留编号占位永不复用，确保灰度发布与热重启期间前后版本协议兼容：
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+34jzqhkKf2YSqmxvumWRiw // DON'T EDIT , GEN BY hio_api_gen
+oKwyslt2xYu7h9SI2tbdFQ #[repr(u32)]
+-OEPq0nJCZqQ73vSEqv_cQ #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+CiMEN-ka4nJrva8LiA2i1A pub enum Func {
+2ibY7C8i4tGXuenHPAbBBw PubInfo = 1,
+a0j9Qgjf1MHvFZtGvpd_bw // PubLegacy = 2,
+01RFFZroBoJa1E8o7uTgjA AuthSignin = 3,
+89sZnUJfGv6l6yAovqBfeA AuthComplete = 4,
+j9puHgaNvpb1sY_XsgqlVw ```
+veXBM0dpUdlI9SbIpEuFIg 对于业务函数除框架参数之外的入参，按以下规则自动处理：
+t-KonTVLeBPQGbAW4V8z0w 零个业务参数时直接发送空载荷，不额外生成结构体。
+3N_Bk76Jo48lvrnvLCcO_w 唯一业务参数本身已是自定义结构体时直接复用该结构体。
+nsjyR05hYpJ-OPJyWAt7FA 单个标量、容器或枚举入参，以及多参数函数，均自动在生成文件中合成隐藏的入参结构体，从而天然携带 icode 元数据尾注，方便日后在尾部追加可选参数而不破坏旧客户端兼容。
+5vJn83zOdcAwbYLOORGjnQ 业务函数若以 &str 或 &[u8] 接收参数，生成的入参结构体自动携带生命周期参数并从请求缓冲零拷贝借用解码；尾部连续的 Option 参数自动附加 icode 默认值标记。
+wPcnId2owdtbyW1TSnc5MA # 类型可达性追踪与校验
+uc_ZB_Okcwcmn7VwG8HFAg 扫描器从各路由暴露的接口根类型出发，沿入参、返回值、StreamTx 条目与业务错误向下追踪跨模块与工作区引用的自定义结构体、枚举与类型别名：
+aH7sqVmSGWt9tAhU3Emilg 仅生成接口实际可达的类型，内部私有数据结构不会暴露给前端。
+RVdgX7TI5jSmZgmclvlZBw 泛型结构体按接口实参单态化展开；type 别名自动穿透映射。
+37TuyCa59nACB3DlBXnhBw 同步字段上的 skip 与常量 default 属性；若默认值包含无法在静态端求值的复杂表达式则在扫描期报错。
+PZpHtA7cr_vNjkb3MbxhKw 针对超过五十三位精度的六十四位整数，支持通过约定别名映射为 BigInt 编解码，避免浏览器精度丢失。
+gpXC21OkiYmi7ULuf0xNGA 若可达的自定义类型缺少 icode 的 Encode 或 Decode 派生，扫描阶段直接定位文件路径并报错。
+McbVximl-M5ZsWvtZxQ2lw # JS 产物结构与注释透传
+ccj3n8FhULR6Juo0xKN3hg 参考 [icode.js](https://atomgit.com/i18n-site/rs/tree/main/icode.js) 的静态编译风格，由纯 Rust 实现前端代码生成，无需宿主 Node 或 Bun 运行时依赖：
+bfaTo40kTQxHaHoqxnXSmw 结构体与元组沿用紧凑位置数组表达，在编译期将重复使用的原生组合子抽取至共享的 _e.js 与 _d.js，同线签名类型自动重导出复用，配合打包器按需摇树。
+-efkogkndzhQrUiMdf3B2A 为结构体同步生成字段索引常量对象，既支持数组解构，也支持通过索引常量按名称访问字段而保持零对象包装开销。
+210vdNB4p98OY-Eb4GcdJg 无载荷枚举生成具名整数常量对象，带载荷枚举生成可辨识元组联合，业务错误枚举与结构体自动绑定到对应调用的错误解码器。
+NKfs1F2LG3Lkhh_WnZ5lYA 每个接口文件从 ./_.js 导入基础调用原语，自动绑定函数编号、入参编码器、出参解码器与错误解码器。
+81YMUJuM031cELyiFnnMTA 同步产出完整 .d.ts 声明文件，利用 TypeScript 具名元组保留所有字段名、字段索引常量类型与枚举变体定义。
+f_VikjeixJivitLy6sT4zQ 完整提取 Rust 源码中的文档注释，自动透传到生成的 .js 与 .d.ts 中的函数、参数、结构体、字段与枚举变体上。
+dWb-cL98aifuPfakEKMigw # 前端人体工学
+6wPtl0I4R2a7jpLKkCWLhQ # 运行时配置
+1cBfeI9j_kate9vhtWhdUg 前端运行时 ./_.js 导出环境配置与钩子：
+ZRHfgaJFERb4JTH5vTB1Zg ```js
+xmgH6EKSpLmYegVd7zkGaw import { onStatus, setBase, setCaptcha, State } from './_.js'
+nyIt7PJbCsxTiXdn9GJ2yw // 设置接口基地址或路由前缀
+zrsDlpzPWJz88IwPegrcIQ setBase('/api')
+XeqILxglzsYgFYRbWM3bcA // 注册异步验证码弹窗逻辑，每次触发单独调用，互不合并
+EGYwifDfAff_AyxcqXNjAg setCaptcha(async (challenge) => {
+z09MDChgePywh5inOa9Nkg const token = await openCaptchaModal(challenge)
+B9sKxoc6euPzhVsEnEoGjQ return token
+NldjajARUc1PtG4giAFcAQ // 注册全局状态码钩子，如跳转登录页或弹出限流提示
+sk9E7IcZ_XPZOJan78W2aQ onStatus(State.NeedSignin, () => {
+YQD2h6RUdcZ5ihHVmTk55w location.href = '/login'
+j9puHgaNvpb1sY_XsgqlVw ```
+_clvUdnaixg9AbvHaHGFXA # 业务调用与自动合批
+FROtS9czSn130WnX6UQk6A 生成的前端函数与普通异步函数完全一致，运行时参考 Redis auto-pipeline 思路按路由维护待发队列：
+ZRHfgaJFERb4JTH5vTB1Zg ```js
+oBt_7nrJHbi2pLK9f1IFlQ import { info, profile, User } from './pub.js'
+QhAn_XLOBHU39nfoLCv4Mg import { complete, signin, SigninErr } from './auth.js'
+A5DnwvOVsmPQf4-Be1b6CQ // 同一事件循环内发往同路由的调用通过微任务自动合并为单次 PUT
+GpD7rZjBdxiWs06gjrG3rw const [user, userProfile] = await Promise.all([
+t5hKP8sl664RnN86BScmww info(1),
+3dYlyn3ZAXRcS_VzgMQNHA profile(),
+VCHUZreTGWgJztMQy0stJg // 可通过解构或结构体索引常量访问字段，无额外包装对象
+jNE1sqhMZebXFkSMKpraTA const [uid, name] = user
+MHU5KwemJQyJVZazTAT4VQ console.log(uid, name, user[User.name])
+_i3gcqDrADv921PjHF2ybA // 强类型业务错误自动解码后抛出
+4o0QiHoloUtC_B_SAO0f5g try {
+LpLCXSKaMAuZODsckCV55Q await signin('a@example.com', '123')
+WfGg1N8PHEWogjgWFFGQVQ } catch (err) {
+RXBMLKJcCGjBE5jbGT6GNA if (err === SigninErr.BadPassword) {
+XaO_ly1IiEYGlckqroregw console.log('密码错误')
+mz6ohtwbAWI-O9oK6PnHZQ // 服务端流式推送返回 AsyncIterable，支持 AbortSignal 主动中断
+IvAhUndXvPgpOjyMExssMg const ac = new AbortController()
+6eGHRi3QyIq7Ua33S1ZwlQ for await (const chunk of complete('你好', { signal: ac.signal })) {
+vY4Q8DRvhnv3TKlvSgpOyQ processChunk(chunk)
+j9puHgaNvpb1sY_XsgqlVw ```
+Cb5Sj2Nt36eqC7Os3Y9fJA 合批与直发规则：
+2FebiK62Lato6n-cjs8Dgw 同一路由的一元调用入队并在首个条目加入时调度微任务统一冲刷，零额外等待延迟；当队列条目数或编码字节数达到上限时立即提前发送。
+IukPawXhEc3Bgd3BdMM8fg 携带验证码请求头 c 的重试调用、超出单批大小阈值的超大载荷以及服务端流式调用自动绕过合批队列，独立发起 PUT 请求，避免前端取消流式请求时误断同批短调用。
+3hxrf_D3xceUBR75tF0TDw # 优雅关闭与零中断重启
+mdP3ZCQQzudFLX6C1hnGCg # 停机信号与连接排空
+gTZE5824_SMZykwEtCOLnw 服务端通过 hio_ctrl_c 与 hio_signal 监听中断与终止信号：
+YFF7BhBQt2-U-01qSRhe7Q 收到信号后立即停止接入新连接，向活跃 HTTP/2 与 HTTP/3 连接发送 GOAWAY 帧通知客户端迁移。
+5V5bOyxNEjIzlP9hZBcwQA 等待在途请求与活跃流在超时窗口内自然完成，超时后有序回收剩余连接并退出进程。
+NQNMciNpF6YO4XXiPKKexg # Linux 热重启与 systemctl 配合
+9Mh6hOuCVcUZwP9wLRP9pQ 面向 Linux 多核每核独立事件循环架构，通过共享内核路由状态实现零丢包、零用户态转发的平滑升级：
+67_xUUjSB6DFhKnZ-RTs5w 每核复用端口监听：各工作线程使用 SO_REUSEPORT 独立绑定监听套接字，配合内核 tcp_migrate_req 参数，在旧监听套接字关闭时自动将内核队列中尚未取出的三次握手连接迁移至新进程套接字。
+0dvfffaEE24jTZgrpkF3JA 统一 eBPF 分流：在套接字组挂载同一组 BPF_PROG_TYPE_SK_REUSEPORT 程序，由原子更新的代次开关切换新旧进程归属；新接入连接全部进入新进程，避免升级窗口内新旧争抢。
+EJ4ig9KCS8KwoZqMMvvI_g Cloudflare 风格 QUIC 连接路由：QUIC 服务端将当前代次编号与工作核编号编码进目标连接标识符 DCID 中；升级期间，eBPF 程序将新建握手包全部投递给新进程，将携带旧代次编号的短头存量数据包精准投递回旧进程对应核，同时旧进程下发 HTTP/3 GOAWAY 引导客户端平顺迁移。
+eBLHngPSD_Jk0CekeezJQA systemd 协同流程：服务单元采用 Type=notify 模式，由进程通过通知套接字向 systemd 汇报 READY=1、RELOADING=1 与 STOPPING=1；ExecReload 拉起新实例并通过 Unix 域套接字交接共享映射表文件描述符，新实例就绪并切换代次后向旧实例发送排空信号。
+RANhnfq8yl9e4hkBP9GLbw 开发机与受限环境回退：在 macOS 或缺少 BPF 权限的容器内，自动降级为经由 Unix 域套接字 SCM_RIGHTS 交接监听文件描述符，并结合 GOAWAY 完成连接排空。
+Ym8j-b9L-C14-ByeOOGetA # 分阶段路线
+DX4Ct_fdnYdjqe_6DWhOQw 对标调研：拉取业界成熟 HTTP、路由、QUIC 与 HTTP/3 实现作为参照，确定解析边界、互通测试集与基准基线。
+qOIgCInqBYg3QmPNKMc2dw HTTP/1.1 服务端与热重启：完成泛型路由、中间件栈、分块流式发送、Ctrl+C 停机以及 Linux 零中断热重启引擎。
+U6Tnd15gPk6jqkxoy0b5_A 流式批处理与内置中间件：实现 icode 显式分帧、WritesHead 写头屏障、StreamTx、CookieI、RealIp 与验证码提取器。
+kcTcJr1HWMB4mn8mAYqkJA 代码生成与前端运行时：完成纯约定零宏扫描、增量枚举、icode.js 风格产物生成与自动合批浏览器运行时，跑通全链路测试。
+KUkR7T2o7rF1AP0yVAH4xQ HTTP/2 服务端：复用并扩展底层 H2 编解码能力，补齐服务端多路复用流式响应与 GOAWAY 排空。
+7z0KRZ_lWdGQmlTSLjuEpQ 全自研 QUIC 与 HTTP/3：基于每核 UDP 批量收发与 TLS 1.3 完成全自研 QUIC 与 HTTP/3，打通 DCID 内核热重启并完成互通与压测。
+@README.md/en/E8yLSeVAKb9_J9HPoiOyVw
+FJ2jX3mcJeIJYqqnHghuig # hio_api
+eI0V7h6ksVgbCQUv1-v_Tw A unified HTTP and streaming batch-processing API framework built on the hio thread-local asynchronous runtime and the [icode](https://atomgit.com/i18n-site/rs/tree/main/icode) columnar binary codec.
+X2oNz6i58jimr260pWXGsg All requests uniformly use PUT; inputs, outputs, and business errors are all icode-encoded. A single request supports multiplexed concurrent calls and server-side streaming pushes, and automatically generates incremental enumerations and browser-side call modules through pure-convention, zero-macro scanning.
+5oH1VJCQpiWe7k5Kdeua-g # Design Goals
+eZI5egNE6mqEfCa8wc_BmQ Unified multi-protocol server: HTTP/1.1 is provided by default; HTTP/2 and fully in-house QUIC / HTTP/3 are enabled on demand via features, exposing a consistent routing and streaming-response abstraction.
+cukJV_sUA7JmC_pfnPnn6w Thread-local lock-free architecture: Inherits hio's per-core exclusive event-loop model; hot paths introduce no cross-core locks, atomic operations, or dynamic-dispatch boxing, and the middleware chain is monomorphized at compile time.
+OrEPQQXMMNZG_-278oByFQ Grouped batch processing and multiplexed streaming: Supports mounting independent middleware on routes. Concurrent calls to the same route are packed into a single PUT; the server executes them concurrently and writes back in completion order via explicit frame-delimited streaming, while also supporting continuous server-side pushes for a single call.
+ifwQR0BRhqiUvvwCtI3u9Q Compile-time write-header barrier: Interfaces that modify response headers are marked via a feature; the server executes same-batch calls concurrently while deferring header emission, then flushes headers uniformly once all write-header calls are ready and resumes streaming output.
+JO_h-2Wpibsu94iWe9hevA Pure-convention, zero-macro code generation: Uses Rust syntax parsing to scan the convention directory and public async functions, incrementally maintaining a function enumeration with never-reused IDs and a dispatcher, and generates on-demand tree-shakable JS modules and full type declarations aligned with [icode.js](https://atomgit.com/i18n-site/rs/tree/main/icode.js).
+6_Lr4VuikwKjZIaStr04bg Seamless automatic batching and CAPTCHA retry: The browser runtime auto-batches microtasks per route; server-side streaming calls are sent independently and support cancellation. When a CAPTCHA status code is triggered, popups are not merged—each call is retried individually with credentials returned via request headers.
+zziwZsnhprd_a3MSYBfVPQ Zero-interruption restart and graceful shutdown: Integrates Ctrl+C and signal-based drain; on Linux, provides a zero-packet-loss hot-restart workflow in coordination with systemctl, covering TCP migration and Cloudflare-style QUIC connection-ID kernel routing.
+vYQI1mPEEgw3UOgbw6IsCQ # Module Layout
+_yjASDxBc45hBWWRSt1KRQ The entire workspace is consolidated under the api directory, split into independent packages by responsibility:
+WOl_KKRJ6eveC7q5DGhBcQ api/srv: The unified HTTP server engine, with built-in HTTP/1.1 zero-copy parsing, chunked streaming, generic routing and middleware stacks, graceful shutdown, and a Linux hot-restart engine; h2 and h3 are enabled via features.
+KnHrkVzeDFktSOuBLRpVOA api/quic: A fully in-house QUIC protocol stack built purely on hio, combining per-core UDP GSO/GRO, TLS 1.3 handshake, congestion control, and generation-plus-core-number connection-ID encoding.
+Uvlr4tI6e4fTffsbqaDMAg api/h3: A fully in-house HTTP/3 and QPACK codec implementation built on hio, providing streaming frame I/O and GOAWAY drain capability.
+9kq2TB_ZHbwysbIfdUCCgw api/core: The icode-based streaming batch-processing kernel, defining explicit response framing, status codes, request context, extractor caches, write-header barrier, and built-in middleware.
+R-KRou_hi12726R2FCN8PQ api/gen: A Rust syntax-scanning and code-generation CLI tool that parses arguments via clap_args, producing incremental function enumerations, server-side dispatch glue, front-end codec modules, and type definitions.
+j-32xu32jRz-b-WxL9rklg api/js: The browser-side runtime template ./_.js, providing an automatic batching queue, streaming frame parser, CAPTCHA callback registration, and status-code hooks.
+2v5XKG6KENRMXFJawCPCKg # Backend Ergonomics
+1m_EE_N-F6FQbX4Y7d3snA # Pure-Convention, Zero-Macro Interface Definition
+GMZuQ093QfeAyNCCP0VGxw Following the directory conventions of [hpc](https://github.com/i18n-site/hpc), public submodules under the root are scanned and correspond to route groups; public async functions within a submodule are exposed directly as interfaces without requiring procedural-macro annotations on business functions.
+fUX9qxC_TBvwikSt7hIToQ For example, the directory mapping is as follows:
+5gp6k3zRuOn0kwVf80eHUw pub mod user in api/mod.rs is mounted to the default or a specified route group.
+uystFj2jtqvdJ4ObYFMpOQ pub async fn signin in api/auth.rs is exposed as an interface under that group.
+9VBDZNN0vd0WdrFxiipArg Parameters are automatically classified by type during syntax parsing:
+qKV3wpDsOCWUhz-_lwvJPQ Framework-built-in extractors and handles—including &Ctx, Ip, DeviceId, SetCookie, SetHeader, and StreamTx—are excluded from the front-end parameter list.
+pMdoeeVLERCiEBdUONCk5Q User-defined extractors are uniformly declared via an Ext wrapper, e.g. Ext(user): Ext<AuthUser>, and are likewise extracted automatically from the server context.
+-Sd6Zeoz_fwJYB-lspJL_A All remaining parameters are mapped to front-end call arguments in declaration order, with the entire payload transmitted as icode.
+q-A_c4xWFoQFrdoyq_T26w Example business function:
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+pVlbu37RAdB8cvmJg2XH8w use hio_api_core::{DeviceId, Ext, Ip, Result, SetCookie, State, StreamTx};
+V217G_wzAp858_Gmlci3tw use icode::{Decode, Encode};
+PgoIsI45eUeeEKaTlHPNVg #[derive(Encode, Decode)]
+y6g4a9GTvxKRkQLvLjjBUw pub struct User {
+sDl8ZOkZgilmdL85MEPb8g pub id: u64,
+Rh0BNk1pSe6qdf6f8_RV1w pub name: String,
+PgoIsI45eUeeEKaTlHPNVg #[derive(Encode, Decode)]
+dFsHV6Q6G6nu81_SXCqFWA pub enum SigninErr {
+Tjm8Pi6yAJAFWELNE1qGzQ BadPassword,
+jdqxH85eGnNvnG9bWnAPAA Locked,
+PRm22UAw8O-N9bY-2IyGqw // Unary call: omit the second generic parameter when no custom error type is needed.
+M2kQA3_qC_P8OUt7ecqayQ pub async fn info(id: u64) -> Result<User> {
+j7bqbiyiWtndbsv752C2Vw Ok(User {
+eC_Nm_xNXLCt6D7N6LAxYw id,
+S4KVj9oMYDplB6z5y82DcA name: "demo".into(),
+DCWrUH1qrp79DRCB56ipWg // Custom extractors and strongly-typed business errors.
+F2sEx95vdYpAyAXN3gEo2Q pub async fn profile(
+hFpCUdb3dW7oCB3u8gB-zw Ext(user): Ext<AuthUser>,
+ELCZZ_LBPvhLGsHAiRaXYg ip: Ip,
+5na0wmj-6j7TwyPGH4e2EA ) -> Result<User, SigninErr> {
+Rsto9GXunxJbsY88l08qrQ let _ = ip;
+j7bqbiyiWtndbsv752C2Vw Ok(User {
+zD6dMLsMO2ulNMEAKu67ug id: user.id,
+MycynseN6PspmA0c1htONw name: user.name,
+ujc01MtK7VNGb34W1hsjLg // Write-header interface: interfaces whose signature includes SetCookie or SetHeader are marked WritesHead at compile time.
+nQh30YPxGHHcWntvRfIp6g pub async fn signin(
+bko8o5gzuNygVpev1m9vAQ device: DeviceId,
+uMyMFg5jLueCnSDuX6Sxtw cookie: SetCookie,
+gJHrSVgcWbH8NTHMmwCa_w mail: String,
+itgKdticapjKfjIVqdJDPA pwd: String,
+5na0wmj-6j7TwyPGH4e2EA ) -> Result<User, SigninErr> {
+mYnRIuEqw_eGqJ5ElIvq2A if !device.captcha_ok() {
+-u3xmaTczp8G8AyMYHGwBA // Returns a CAPTCHA status code with an optional challenge payload.
+HHJQ7nvHdt_yiHKNP1g6fQ return Err(State::Captcha.with(&gen_challenge().await?));
+4bEooQ23VT8GSg9Bh0_vSQ if pwd.len() < 6 {
+ULLdCtiiTC56HjwsGiS5lQ // Business errors are automatically converted to strongly-typed error frames via ?.
+4KCzzSZTqnngsqZkPfLo9g Err(SigninErr::BadPassword)?;
+xkUBFyNC3dR5Q9kBICUOaw cookie.set_max("sid", "token_val");
+5VU97UXw1q3uj60GQlFoug Ok(User { id: 1, name: mail })
+KeAMXX9sY2Nt1TLENGNClA // Server-side streaming push: continuously emit entries via StreamTx.
+IgexwnDxvqqJ-Wecp1Corw pub async fn complete(
+NM_IQY-mJamjPIwfGiDHWw tx: StreamTx<String>,
+YO5WCPdvtrUiU24-obHnxQ prompt: String,
+i_lIadhg54_VoWb9GXd-gw ) -> Result<()> {
+zjP_Y_LwBHWFQLZBnDY-WA for token in run_infer(&prompt) {
+yPc7FvYl-v1zGVPriZzsuw // When the client disconnects, send returns an error; exit immediately and release the upstream task.
+Q4AmAQLALe__S_uH1mwBFQ if tx.send(&token).await.is_err() {
+RD4wEnhGzN0pEaRLziPG7w break;
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+1hNscX2PRdM7pHcKppVNyA # Extractors and Intra-Batch Caching
+Zx-gvHncQt3N2P3poIXxfg Concurrent calls in the same batch share the request context Ctx. Once a custom extractor implements Extract, it is cached by TypeId in the thread-local context within that batch, preventing multiple concurrent sub-calls from redundantly querying login state or the database.
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+8M6gJHB0lU8n-yUoCp_rAQ use hio_api_core::{Ctx, DeviceId, Extract, Result, State};
+Efh6YHoKMsKP9WRBx5rRcA pub struct AuthUser {
+sDl8ZOkZgilmdL85MEPb8g pub id: u64,
+Rh0BNk1pSe6qdf6f8_RV1w pub name: String,
+wPzpVjKN-iGWi0qvVMPnJg impl Extract for AuthUser {
+T_OqCYoRBMQOAcx6NfY2nQ async fn from_ctx(ctx: &Ctx) -> Result<Self> {
+X1ME4HwTbmj4u4tV87RVmQ let device = ctx.extract::<DeviceId>().await?;
+JDx6i8jArm7f04SzxWqqNw let Some(user) = load_session(device.id()).await? else {
+WsVLlBTNx9uUFQAA_GwY2A // Abort the current sub-call directly with a framework status code.
+Y9p4Le9isWb1_enk0LmjJQ return Err(State::NeedSignin.into());
+b3qd5LZsLopH9i501qHZ_w Ok(user)
+j9puHgaNvpb1sY_XsgqlVw ```
+326D2TkfS9pjTfTes7vUSw # Write-Header Barrier and Concurrent Execution
+d4bosxJa6ElxFlkrolj89Q HTTP response headers must be sent before the first body chunk; otherwise the server can no longer emit Set-Cookie.
+LS4OYFiMtwQy-xI67g6xzw The framework records at compile time, via the WritesHead feature, whether each generated service writes headers:
+84HneaAapJb_TXYzlqF58A For a batch with no write-header interfaces, the outer middleware flushes HTTP response headers immediately after writing them; sub-calls execute concurrently and frames are written back with zero latency in completion order.
+2asxU0u2QwSNIUXN4i2Aog For a batch containing write-header interfaces, all sub-calls still start concurrently, but HTTP response headers are deferred until every write-header interface has finished. Frames from regular calls that complete early are buffered in memory; when the last write-header interface completes, response headers are merged and flushed immediately, then the buffer is drained and pass-through streaming resumes.
+gpNeHpwemQi439p07I1vDQ # Routing, Middleware, and Startup
+i6hLXbHiH28Lqr8x66pj4w Routes use an axum-style chained assembly, supporting coexistence of regular HTTP routes and grouped batch-processing routes; all routes and middleware are composed generically with no dynamic-dispatch overhead.
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+T_3aBinqRg4mRVVSorj9lQ use hio_api_core::{Cors, CookieI, RealIp};
+PyShpso-4s8yG48tPCVShw use hio_api_srv::{Response, Router, Server};
+GOArTnsXUUQ6QfJLKJKsaA mod gen;
+NSD7wGUKle8Pi0OYGwdgEQ pub async fn run() -> hio::IoResult<()> {
+mPRmD5crUCL1ZHQWoyap7w let app = Router::new()
+nRBQ6xj6kW-e3IlABdYewQ // Regular HTTP route.
+1rdPul6ZI_-zZ77SnFB8lg .get("/health", || async { Response::ok("ok") })
+5Uy0uZexbxYvT0cESh_IBw // Public group: automatically issues and renews the device-identifier cookie i.
+xTeom9fgtiIXI2COhfAH_w .route(
+rR7rIK6OzjRvXRvjkw3FCA "/pub",
+HHteho57mP8URrjSoV57Yw gen::pub_api::service().layer(CookieI::auto_tld()),
+xy8uUU46h8_8QYKxIMBdvA // Auth group: mounts independent rate-limiting and login-verification middleware.
+xTeom9fgtiIXI2COhfAH_w .route(
+NNQRIkEQiFPhLrEPMUMqcg "/auth",
+ht3JDm79i7BbSCf4tOqaug gen::auth_api::service()
+OVomPaedBzBMNepT_HD7Fg .layer(RateLimit::per_ip(60))
+olMT48KrS2VLjg5qjQJZEA .layer(CookieI::auto_tld()),
+guiPg0QAHZnilYVH5gPwrA // Shared outer middleware.
+-58Fj74UKonAuhV_QPzffw .layer(RealIp::trusted())
+HXuTpDAxABfIs4aXTa6Spg .layer(Cors::allow_origins(["https://example.com"]));
+LKvxMFczNWrOOIUpRG_nzA Server::bind("0.0.0.0:443")
+MaUngHpUbq9I_0ErvnFX2Q .with_tls(tls_cfg)
+zzk9KalTm4LcXVSO_varXA .with_graceful_restart(restart_cfg)
+TK867RoRSijjRuLTBB6A6Q .serve(app)
+H0k-4hG7ND0b8E19Bdb10Q .await
+j9puHgaNvpb1sY_XsgqlVw ```
+LEqm5SHsM384odD7ALB1zg # Built-in Middleware and Request Utilities
+IhAvehGkZrh36d2K3mA4EA Referring to [set_cookie](https://atomgit.com/i18n-site/rs/tree/main/set_cookie) and [x_real_ip](https://atomgit.com/i18n-site/rs/tree/main/x_real_ip), these are distilled into thread-local middleware and extractors:
+ZPsyLD9iRZudfAa2-WiJRA CookieI: Parses `i` from the request Cookie header as a device identifier; when missing or invalid, generates random bytes, encodes them as base64url, and sets the cookie with attributes HttpOnly, Secure, Path=/, Partitioned, and a maximum validity of 400 days.
+QbTHJgZSRhMBkBtj59ZEMw Auto-renewal: Works in conjunction with a short-lived auxiliary cookie `r`; when a request carries a valid `i` but `r` has expired or is missing, both `i` and `r` are automatically re-issued, ensuring long-term validity of active device identifiers while avoiding redundant response-header writes on every request.
+WqX2H2pEHWbkNxmbIltfzw Domain policy: Configurable as a fixed domain, auto-extracted from the request Host to the registrable domain, or left empty to scope to the current Host only.
+QSoSKwfjzWmrL8jWmCnoXQ RealIp: Resolves the client's real address in priority order of CF-Connecting-IP, X-Real-IP, and X-Forwarded-For; falls back to the connection peer address when no header matches or proxy trust is not enabled.
+2NRpChjGFV2Dy9TYTi2JBg CaptchaToken: Reads the base64url captcha credential from the retry request header `c` and injects it into the context for verification by the endpoint or gateway middleware.
+0v_LPU0vmU0cGWwhtv4p0g # Wire Protocol and Status Codes
+cY8Agk6GnmXJShl5lcu6xA # Request and Response Framing
+rYoCZq3jyv47OHse7swcRQ The request method is fixed to PUT; the body is a single icode-encoded CallLi:
+4aAy_ceGy7EL0hQ7zdKJeA id_li: List of call sequence numbers, monotonically increasing within the current batch
+yswa0D8X5qSfbPYer2uCYg func_li: List of function enum ordinals
+CYq-MKc_C9sZ-r91ZeL3og arg_li: List of icode-encoded byte payloads for the corresponding arguments
+eYuBAaJnlZq_bIMqmdXiGw The response returns HTTP 200. Within HTTP/1.1 Transfer-Encoding: chunked or HTTP/2 / HTTP/3 DATA streams, explicit length framing is used; parsing is entirely independent of transport-layer segment boundaries:
+GnmLvQW5ugSKK6rcLVfdxw ```text
+R2F221QAgC1NLT77beEOfw [uvarint call_id][u8 state][uvarint payload_len][payload_bytes]
+j9puHgaNvpb1sY_XsgqlVw ```
+8rwqd32mykQbxJ9eRIeK-w Within the same batch, different call_ids are written back in actual completion order (out of sequence); a server-side streaming endpoint emits multiple consecutive StreamItem frames for the same call_id, followed by a StreamEnd or error frame.
+VM6VmjF2GuOS6Ab18LK5JQ # Status Code Definitions
+y17WfiLXghr0u3JCJezeLg The underlying representation uses u8 for individual call status; the framework reserves the following semantics:
+0x9Sfqea8yDNI5YPHpKlgA Ok: Unary call succeeded; payload is the icode bytes of the return value
+ldVMsw0Jveb65fGxFY7zIA StreamItem: Single streaming data item; payload is the icode bytes of the item type
+vjwJ0X1dSiYXLo0yR4zREQ StreamEnd: Streaming completed normally; payload is empty
+ZCtqyIuRk80ftUvl5-hN4w Err: Business-layer error returned; payload is the icode bytes of the endpoint error type
+8fkFvbwm5H3vrcvWz26yzQ Captcha: Human verification required; payload is optional captcha challenge data
+yx8rayRPqvOtCqeEc4I0NQ NeedSignin: Not signed in or session expired
+0OpUWuB_tGHRnxGXMPRvbw NoPermission: Insufficient permissions
+iMPkYc7eTZCR4bDsiGWTog RateLimit: Rate limit triggered
+6bt3tlr7T0irpAZjbXpaOA MissFunc: Function ordinal not found or has been decommissioned
+VaFlx6lnv2tfM-Vt0cRieA ArgsInvalid: icode decoding of the request body or arguments failed
+TGWF-Y0d09zAbVaW7rcVIg BatchLimit: Call count or payload size per batch exceeded the limit
+rlwmpElHlvUoCnjQZQMwog Internal: Unexpected internal server error
+d647CpCZSrk59-tu47cJGA MiddlewareErr: Middleware rejected or failed to execute
+RzNv0wNauxyK4AqN85gnaA # Captcha Retry Mechanism
+LYBkDCDKVgZGznqqh-eXbg When multiple concurrent sub-calls trigger Captcha simultaneously, the frontend does not merge the captcha prompts; instead, it independently invokes the user-registered async captcha function for each call_id, then re-sends a single PUT request carrying the base64url credential in HTTP request header `c` directly to the server.
+sUEOOzJsWx5USfCmvjJouw # Code Generation and Incremental Evolution
+4lgvXqp-42ykFZvcROfQyQ # Scanning and CLI Arguments
+GuV3nP2iaSDIhgDQlvsCvg The CLI tool parses arguments via clap_args and scans public modules and functions under a specified source directory:
+IvYB-8GN3Em4pXgppeN0-w ```sh
+luYXBLWtHatKF9JFr5x7MQ hio-api-gen src/api --rs src/gen --js web/src/api
+j9puHgaNvpb1sY_XsgqlVw ```
+WjVfc5pRV2InfZKGxjeBYw Positional argument: Path to the Rust API source directory
+KsAp_m24TChMellwnLPvcg --rs: Output directory for generated Rust enums, route bindings, and the dispatcher
+B0zmFTVvBFQ1zoIP0mfQSQ --js: Output directory for generated frontend codecs, endpoint functions, and type declarations
+GhfizQrncZo0qKRrWjlJGQ --runtime: Import path for the frontend runtime in generated code; defaults to ./_.js
+ybpTKXBMX-dThPIGUzJIMQ --icode-pkg: Package name for the icode base runtime imported in generated code
+pQo9wPDiLr0qfReiRunWPA # Incrementally Stable Enums and Argument Struct Generation
+xawonah2UH_KngEceS2Rbg Each scan first reads the existing generated files and aligns numbering by fully-qualified function name; new functions receive the next available ordinal, while removed functions retain their ordinal as a commented-out placeholder that is never reused, ensuring protocol compatibility across versions during canary releases and hot restarts:
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+34jzqhkKf2YSqmxvumWRiw // DON'T EDIT , GEN BY hio_api_gen
+oKwyslt2xYu7h9SI2tbdFQ #[repr(u32)]
+-OEPq0nJCZqQ73vSEqv_cQ #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+CiMEN-ka4nJrva8LiA2i1A pub enum Func {
+2ibY7C8i4tGXuenHPAbBBw PubInfo = 1,
+a0j9Qgjf1MHvFZtGvpd_bw // PubLegacy = 2,
+01RFFZroBoJa1E8o7uTgjA AuthSignin = 3,
+89sZnUJfGv6l6yAovqBfeA AuthComplete = 4,
+j9puHgaNvpb1sY_XsgqlVw ```
+veXBM0dpUdlI9SbIpEuFIg For business function arguments (excluding framework parameters), the following rules apply automatically:
+t-KonTVLeBPQGbAW4V8z0w Zero business arguments: send an empty payload directly; no struct is generated.
+3N_Bk76Jo48lvrnvLCcO_w A single business argument that is already a custom struct: reuse that struct directly.
+nsjyR05hYpJ-OPJyWAt7FA A single scalar, container, or enum argument, or a multi-argument function: a hidden argument struct is synthesized in the generated file, inherently carrying icode metadata trailers, so that optional parameters can later be appended at the tail without breaking backward compatibility with older clients.
+5vJn83zOdcAwbYLOORGjnQ If a business function accepts arguments as &str or &[u8], the generated argument struct automatically carries lifetime parameters and borrows from the request buffer with zero-copy decoding; trailing consecutive Option parameters are automatically annotated with icode default-value markers.
+wPcnId2owdtbyW1TSnc5MA # Type Reachability Tracking and Validation
+uc_ZB_Okcwcmn7VwG8HFAg The scanner starts from the root interface types exposed by each route and traces downward through arguments, return values, StreamTx items, and business errors to track custom structs, enums, and type aliases referenced across modules and the workspace:
+aH7sqVmSGWt9tAhU3Emilg Only types actually reachable from the interface are generated; internal private data structures are not exposed to the frontend.
+RVdgX7TI5jSmZgmclvlZBw Generic structs are monomorphized per interface type arguments; type aliases are transparently resolved.
+37TuyCa59nACB3DlBXnhBw Field-level skip and const default attributes are synchronized; if a default value contains a complex expression that cannot be evaluated on the static side, a scan-time error is reported.
+PZpHtA7cr_vNjkb3MbxhKw For 64-bit integers exceeding 53-bit precision, a conventional alias mapping to BigInt codecs is supported to avoid browser precision loss.
+gpXC21OkiYmi7ULuf0xNGA If a reachable custom type lacks the icode Encode or Decode derive, the scan phase reports an error with the exact file path.
+McbVximl-M5ZsWvtZxQ2lw # JS Artifact Structure and Comment Pass-through
+ccj3n8FhULR6Juo0xKN3hg Following the static compilation style of [icode.js](https://atomgit.com/i18n-site/rs/tree/main/icode.js), frontend code generation is implemented in pure Rust with no dependency on a host Node or Bun runtime:
+bfaTo40kTQxHaHoqxnXSmw Structs and tuples retain their compact positional-array representation; at compile time, repeatedly used native combinators are extracted into shared _e.js and _d.js; same-wire-signature types are automatically re-exported for reuse, enabling tree-shaking by the bundler on demand.
+-efkogkndzhQrUiMdf3B2A A field-index constant object is generated in sync with each struct, supporting both array destructuring and name-based field access via index constants, with zero object-wrapping overhead.
+210vdNB4p98OY-Eb4GcdJg Payload-less enums generate named integer constant objects; payload-carrying enums generate discriminated tuple unions; business error enums and structs are automatically bound to the error decoder of the corresponding call.
+NKfs1F2LG3Lkhh_WnZ5lYA Each interface file imports the basic invocation primitives from ./_.js, automatically binding the function ID, input encoder, output decoder, and error decoder.
+81YMUJuM031cELyiFnnMTA It also synchronously generates complete .d.ts declaration files, using TypeScript named tuples to preserve all field names, field-index constant types, and enum variant definitions.
+f_VikjeixJivitLy6sT4zQ It fully extracts documentation comments from the Rust source code and automatically propagates them to the corresponding functions, parameters, structs, fields, and enum variants in the generated .js and .d.ts files.
+dWb-cL98aifuPfakEKMigw # Frontend ergonomics
+6wPtl0I4R2a7jpLKkCWLhQ # Runtime configuration
+1cBfeI9j_kate9vhtWhdUg The frontend runtime ./_.js exports environment configuration and hooks:
+ZRHfgaJFERb4JTH5vTB1Zg ```js
+xmgH6EKSpLmYegVd7zkGaw import { onStatus, setBase, setCaptcha, State } from './_.js'
+nyIt7PJbCsxTiXdn9GJ2yw // Set the API base address or route prefix
+zrsDlpzPWJz88IwPegrcIQ setBase('/api')
+XeqILxglzsYgFYRbWM3bcA // Register asynchronous CAPTCHA popup logic; each trigger invokes it separately without merging
+EGYwifDfAff_AyxcqXNjAg setCaptcha(async (challenge) => {
+z09MDChgePywh5inOa9Nkg const token = await openCaptchaModal(challenge)
+B9sKxoc6euPzhVsEnEoGjQ return token
+NldjajARUc1PtG4giAFcAQ // Register a global status-code hook, such as redirecting to the login page or showing a rate-limit prompt
+sk9E7IcZ_XPZOJan78W2aQ onStatus(State.NeedSignin, () => {
+YQD2h6RUdcZ5ihHVmTk55w location.href = '/login'
+j9puHgaNvpb1sY_XsgqlVw ```
+_clvUdnaixg9AbvHaHGFXA # Business calls and automatic batching
+FROtS9czSn130WnX6UQk6A The generated frontend functions are fully consistent with ordinary asynchronous functions. At runtime, they maintain a pending queue per route, inspired by Redis auto-pipeline:
+ZRHfgaJFERb4JTH5vTB1Zg ```js
+oBt_7nrJHbi2pLK9f1IFlQ import { info, profile, User } from './pub.js'
+QhAn_XLOBHU39nfoLCv4Mg import { complete, signin, SigninErr } from './auth.js'
+A5DnwvOVsmPQf4-Be1b6CQ // Calls to the same route within the same event loop are automatically merged into a single PUT via microtasks
+GpD7rZjBdxiWs06gjrG3rw const [user, userProfile] = await Promise.all([
+t5hKP8sl664RnN86BScmww info(1),
+3dYlyn3ZAXRcS_VzgMQNHA profile(),
+VCHUZreTGWgJztMQy0stJg // Fields can be accessed via destructuring or struct-index constants, with no additional wrapper objects
+jNE1sqhMZebXFkSMKpraTA const [uid, name] = user
+MHU5KwemJQyJVZazTAT4VQ console.log(uid, name, user[User.name])
+_i3gcqDrADv921PjHF2ybA // Strongly typed business errors are automatically decoded and then thrown
+4o0QiHoloUtC_B_SAO0f5g try {
+LpLCXSKaMAuZODsckCV55Q await signin('a@example.com', '123')
+WfGg1N8PHEWogjgWFFGQVQ } catch (err) {
+RXBMLKJcCGjBE5jbGT6GNA if (err === SigninErr.BadPassword) {
+XaO_ly1IiEYGlckqroregw console.log('Incorrect password')
+mz6ohtwbAWI-O9oK6PnHZQ // Server-side streaming pushes return an AsyncIterable and support active cancellation via AbortSignal
+IvAhUndXvPgpOjyMExssMg const ac = new AbortController()
+6eGHRi3QyIq7Ua33S1ZwlQ for await (const chunk of complete('Hello', { signal: ac.signal })) {
+vY4Q8DRvhnv3TKlvSgpOyQ processChunk(chunk)
+j9puHgaNvpb1sY_XsgqlVw ```
+Cb5Sj2Nt36eqC7Os3Y9fJA Batching and direct-send rules:
+2FebiK62Lato6n-cjs8Dgw Unary calls to the same route are queued, and a microtask is scheduled to flush them all when the first entry is added, with zero additional waiting latency; when the number of queue entries or the encoded byte count reaches its upper limit, they are sent immediately ahead of schedule.
+IukPawXhEc3Bgd3BdMM8fg Retry calls carrying the CAPTCHA request header c, oversized payloads exceeding the single-batch size threshold, and server-side streaming calls automatically bypass the batching queue and initiate separate PUT requests, preventing short calls in the same batch from being inadvertently terminated when the frontend cancels a streaming request.
+3hxrf_D3xceUBR75tF0TDw # Graceful shutdown and zero-interruption restarts
+mdP3ZCQQzudFLX6C1hnGCg # Shutdown signals and connection draining
+gTZE5824_SMZykwEtCOLnw The server listens for interrupt and termination signals via hio_ctrl_c and hio_signal:
+YFF7BhBQt2-U-01qSRhe7Q Upon receiving a signal, it immediately stops accepting new connections and sends GOAWAY frames to active HTTP/2 and HTTP/3 connections to notify clients to migrate.
+5V5bOyxNEjIzlP9hZBcwQA It waits for in-flight requests and active streams to complete naturally within the timeout window, then orderly reclaims any remaining connections and exits the process.
+NQNMciNpF6YO4XXiPKKexg # Linux hot restarts with systemctl
+9Mh6hOuCVcUZwP9wLRP9pQ For a multi-core Linux architecture with an independent event loop per core, smooth upgrades are achieved with zero packet loss and zero user-space forwarding by sharing kernel-level routing state:
+67_xUUjSB6DFhKnZ-RTs5w Per-core port reuse for listening: each worker thread independently binds a listening socket using SO_REUSEPORT; combined with the kernel's tcp_migrate_req parameter, when the old listening socket is closed, three-way handshake connections not yet dequeued from the kernel queue are automatically migrated to the new process's socket.
+0dvfffaEE24jTZgrpkF3JA Unified eBPF traffic steering: the same BPF_PROG_TYPE_SK_REUSEPORT program is attached to the socket group, and an atomically updated generation switch toggles ownership between the old and new processes; all newly established connections go to the new process, avoiding contention between the old and new processes during the upgrade window.
+EJ4ig9KCS8KwoZqMMvvI_g Cloudflare-style QUIC connection routing: the QUIC server encodes the current generation number and worker-core number into the destination connection identifier (DCID); during an upgrade, the eBPF program delivers all new handshake packets to the new process, precisely routes remaining short-header packets carrying the old generation number back to the corresponding core in the old process, and the old process issues an HTTP/3 GOAWAY to guide clients through a smooth migration.
+eBLHngPSD_Jk0CekeezJQA systemd collaboration flow: the service unit uses Type=notify, and the process reports READY=1, RELOADING=1, and STOPPING=1 to systemd via a notification socket; ExecReload starts a new instance and hands over the shared mmap table file descriptors through a Unix-domain socket, and after the new instance is ready and switches generations, it sends a draining signal to the old instance.
+RANhnfq8yl9e4hkBP9GLbw Fallback for development machines and restricted environments: on macOS or in containers lacking BPF permissions, the system automatically falls back to handing over the listening file descriptor via Unix-domain socket SCM_RIGHTS, and completes connection draining in combination with GOAWAY.
+Ym8j-b9L-C14-ByeOOGetA # Phased roadmap
+DX4Ct_fdnYdjqe_6DWhOQw Benchmarking and research: pull mature industry implementations of HTTP, routing, QUIC, and HTTP/3 as references to determine parsing boundaries, interoperability test suites, and benchmark baselines.
+qOIgCInqBYg3QmPNKMc2dw HTTP/1.1 server and hot restarts: complete generic routing, the middleware stack, chunked streaming sends, Ctrl+C shutdown, and the Linux zero-interruption hot-restart engine.
+U6Tnd15gPk6jqkxoy0b5_A Streaming batch processing and built-in middleware: implement explicit icode framing, the WritesHead write barrier, StreamTx, CookieI, RealIp, and the CAPTCHA extractor.
+kcTcJr1HWMB4mn8mAYqkJA Code generation and frontend runtime: complete pure-convention, macro-free scanning, incremental enums, icode.js-style output generation, and the automatic-batching browser runtime, and get the full-chain tests passing.
+KUkR7T2o7rF1AP0yVAH4xQ HTTP/2 server: reuse and extend the underlying H2 encoding/decoding capabilities, and complete server-side multiplexed streaming responses and GOAWAY draining.
+7z0KRZ_lWdGQmlTSLjuEpQ Fully in-house QUIC and HTTP/3: based on per-core UDP batch sending/receiving and TLS 1.3, complete fully in-house QUIC and HTTP/3, enable DCID-based kernel hot restarts, and complete interoperability testing and stress testing.

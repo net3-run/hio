@@ -71,7 +71,7 @@ version = "0.1.5"
 path = "../linux_sys"
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_posix]
-version = "0.1.5"
+version = "0.1.6"
 path = "../posix"
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_slab]
@@ -79,7 +79,7 @@ version = "0.1.8"
 path = "../slab"
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_uring]
-version = "0.1.5"
+version = "0.1.6"
 path = "../uring"
 default-features = false
 optional = true

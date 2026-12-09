@@ -1,6 +1,7 @@
 [package]
 name = "hio_api_srv"
 version = "0.1.0"
+readme = "README.md"
 description = "Thread-per-core HTTP/1.1 server for hio: zero-copy request parsing, generic routing, middleware layers, streaming responses and graceful shutdown"
 keywords = ["http", "server", "router", "middleware", "async"]
 categories = ["network-programming", "web-programming::http-server"]

@@ -1120,7 +1120,7 @@ dependencies = [
 
 [[package]]
 name = "hio_mac"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "hio_buf",
  "hio_exec",
@@ -1174,7 +1174,7 @@ dependencies = [
 
 [[package]]
 name = "hio_posix"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "hio_buf",
  "hio_slab",
@@ -1194,7 +1194,7 @@ dependencies = [
 
 [[package]]
 name = "hio_reactor"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "hio_buf",
  "hio_posix",
@@ -1327,7 +1327,7 @@ dependencies = [
 
 [[package]]
 name = "hio_uring"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "hio_buf",
  "hio_fsblock",
