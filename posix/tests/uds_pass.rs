@@ -7,15 +7,17 @@ use std::{
   io,
   mem::{size_of, size_of_val, zeroed},
   os::fd::RawFd,
+  ptr::copy_nonoverlapping,
 };
 
 use hio_posix::uds_pass::{
   CmsgPassBuf, MAX_PASS_FD, close_pass_fd_li, extract_pass_fd_li, fill_pass_cmsg,
   rights_cmsg_space, validate_recv_pass, validate_send_pass, write_rights_cmsg,
 };
+use hio_trait::IoError;
 use libc::{
-  CMSG_SPACE, EINTR, F_GETFD, MSG_CTRUNC, POLLERR, POLLHUP, POLLOUT, c_uint, close, fcntl, msghdr,
-  pipe, poll, pollfd,
+  CMSG_DATA, CMSG_FIRSTHDR, CMSG_LEN, CMSG_SPACE, EINTR, F_GETFD, MSG_CTRUNC, POLLERR, POLLHUP,
+  POLLOUT, SCM_RIGHTS, SOL_SOCKET, c_uint, close, cmsghdr, fcntl, msghdr, pipe, poll, pollfd,
 };
 
 /// Creates one pipe and returns its two descriptors.
@@ -212,4 +214,64 @@ fn validate_recv_pass_rejects_zero_cap() {
   let err = validate_recv_pass(0).expect_err("zero cap must fail");
   assert_eq!(err.kind(), io::ErrorKind::InvalidInput);
   validate_recv_pass(1).expect("positive cap must succeed");
+}
+
+#[test]
+fn validate_send_pass_checks_bounds_and_handles() {
+  assert_eq!(validate_send_pass(1, &[]).expect("empty handle list"), 0);
+  assert_eq!(
+    validate_send_pass(0, &[])
+      .expect_err("zero payload must fail")
+      .kind(),
+    io::ErrorKind::InvalidInput
+  );
+  let over_li = vec![0; MAX_PASS_FD + 1];
+  assert_eq!(
+    validate_send_pass(1, &over_li)
+      .expect_err("over MAX_PASS_FD must fail")
+      .kind(),
+    io::ErrorKind::InvalidInput
+  );
+  assert_eq!(
+    validate_send_pass(1, &[-1]).expect_err("negative fd must fail"),
+    IoError::closed()
+  );
+}
+
+#[test]
+fn extract_skips_non_rights_and_ignores_partial_tail() {
+  let p = pipe_fd();
+  // Build two ancillary messages: a dummy SOL_SOCKET/0 header followed by SCM_RIGHTS
+  // whose `cmsg_len` has 1 extra trailing byte (`size_of::<RawFd>() + 1`).
+  // SAFETY: `CMSG_SPACE` and `CMSG_LEN` compute control-message sizes without memory access.
+  let first_space = unsafe { CMSG_SPACE(0) } as usize;
+  // SAFETY: `size_of::<RawFd>() + 1` fits in `c_uint`.
+  let second_len = unsafe { CMSG_LEN(size_of::<RawFd>() as c_uint + 1) } as usize;
+  let total = first_space + second_len;
+  let mut ctrl = vec![0u64; total.div_ceil(size_of::<u64>())];
+  // SAFETY: `msghdr` is valid when zeroed and fields describe `ctrl`.
+  let mut msg: msghdr = unsafe { zeroed() };
+  msg.msg_control = ctrl.as_mut_ptr().cast();
+  msg.msg_controllen = total as _;
+  // SAFETY: `ctrl` has `total` writable bytes for the two headers and 1-fd payload.
+  unsafe {
+    let first_hdr = CMSG_FIRSTHDR(&raw const msg);
+    assert!(!first_hdr.is_null());
+    (*first_hdr).cmsg_level = SOL_SOCKET;
+    (*first_hdr).cmsg_type = 0;
+    (*first_hdr).cmsg_len = CMSG_LEN(0) as _;
+
+    let second_hdr = ctrl.as_mut_ptr().byte_add(first_space).cast::<cmsghdr>();
+    (*second_hdr).cmsg_level = SOL_SOCKET;
+    (*second_hdr).cmsg_type = SCM_RIGHTS;
+    (*second_hdr).cmsg_len = second_len as _;
+    let data = CMSG_DATA(second_hdr);
+    copy_nonoverlapping(p.as_ptr().cast::<u8>(), data, size_of::<RawFd>());
+  }
+
+  // SAFETY: `msg` points at live `ctrl` with `total` readable bytes.
+  let got = unsafe { extract_pass_fd_li(&msg, total) }.expect("extract second cmsg");
+  assert_eq!(got, vec![p[0]]);
+  close_fd(p[0]);
+  close_fd(p[1]);
 }

@@ -7,7 +7,7 @@ hio 运行时的 POSIX 公共底座，收纳 Linux 与 macOS 后端共享的普�
 ## 核心特点
 
 - 一次编码套接字地址：`SockAddrBuf` 同时支持 Linux 的定长地址与 Darwin 的 `sin_len` 前缀，bind、connect、accept 与名称查询共用。
-- 消除三份 Unix 域套接字副本：`SockAddrUn`、`bind_fd`、`reclaim_stale` 统一处理文件路径、Linux 抽象命名空间与残留套接字探测。
+- 消除重复 Unix 域套接字副本：`SockAddrUn`、`bind_fd`、`reclaim_stale` 统一处理文件路径、Linux 抽象命名空间与残留套接字探测。
 - 统一信号映射：POSIX 信号编号与 `SignalKind` 的转换只维护一份。Linux 的 `sigaction` 处理器、唤醒描述符槽位与进程级注册表由 hio_linux_sys 承载；macOS `kqueue` 保留自己的安装与传递机制。
 - 可移植共享内存：`PosixShm` 统一 `MAP_SHARED` 映射、后备对象长度校验、描述符收编与释放，创建方式仍由各后端提供。
 - 子进程底座：`encode_env_pair` / `build_envp` 在 fork 或 `posix_spawn` 前完成环境编码，`proc_kill` 统一投递标准信号。
@@ -15,18 +15,16 @@ hio 运行时的 POSIX 公共底座，收纳 Linux 与 macOS 后端共享的普�
 
 ## 特性门控
 
-| 特性名       | 连带开启 | 新增能力                                                                   |
-| ------------ | -------- | -------------------------------------------------------------------------- |
-| 默认空特性   | 无       | `retry_eintr`、`retry_eintr_size`、`AuxDrain`、`AuxList`、`check_raw_fd`、`set_cloexec`、`MAX_IOV_CNT` |
-| `net`        | 无       | `SockAddrBuf`、`sock_name`、整数套接字选项、`configure_fd`、`apply_sock_cfg`、`iov_dst`；`net_ext` 的保活、linger、广播、TTL、组播、`sock_fionread`、批量上限与辅助数据辅助 |
-| `tcp`        | `net`、`hio_buf` | `class_for_hint`；`connect_in_progress` / `take_sock_error`（与 `uds` 共用） |
-| `udp`        | `net`    | `enable_dgram_ecn`、`is_dont_frag`、`set_sock_tos` / `set_sock_ttl`；Linux 另有 `UdpAux`、`set_gro` 与 `GSO_OFF` / `GSO_STUCK` 状态 |
-| `uds`        | `net`    | `SockAddrUn`、`open_unix`、`bind_fd`、`reclaim_stale`、`connect_in_progress` / `take_sock_error`、`uds_pass` 的 `MAX_PASS_FD` / `RecvFdGuard` 与 `SCM_RIGHTS` 辅助 |
-| `fs`         | 无       | POSIX 打开/同步/预分配/建议/范围锁/链接辅助                                |
-| `signal`     | 无       | `POSIX_SUPPORTED`、`kind_to_sig`、`sig_to_kind`                            |
-| `shm`        | 无       | `PosixShm`、`check_shm_len`、`map_shared_fd`、`shm_from_raw_fd`             |
-| `proc`       | 无       | `encode_env_pair`、`build_envp`、`proc_kill`                               |
-| `tty`        | 无       | `PosixRawGuard`、`tty_info`、`tty_set_raw`                                 |
+- 默认空特性：`retry_eintr`、`retry_eintr_size`、`AuxDrain`、`AuxList`、`check_raw_fd`、`set_cloexec`、`MAX_IOV_CNT`
+- `net`：`SockAddrBuf`、`sock_name`、整数套接字选项、`configure_fd`、`apply_sock_cfg`、`iov_dst`；`net_ext` 的保活、linger、广播、TTL、组播、`sock_fionread`、批量上限与辅助数据辅助
+- `tcp`（连带开启 `net`、`hio_buf`）：`class_for_hint`；`connect_in_progress` / `take_sock_error`（与 `uds` 共用）
+- `udp`（连带开启 `net`）：`enable_dgram_ecn`、`is_dont_frag`、`set_sock_tos` / `set_sock_ttl`；Linux 另有 `UdpAux`、`set_gro` 与 `GSO_OFF` / `GSO_STUCK` 状态
+- `uds`（连带开启 `net`）：`SockAddrUn`、`open_unix`、`bind_fd`、`reclaim_stale`、`connect_in_progress` / `take_sock_error`、`uds_pass` 的 `MAX_PASS_FD` / `CmsgPassBuf` 与 `SCM_RIGHTS` 控制报文编解码及校验辅助
+- `fs`：POSIX 打开/同步/预分配/建议/范围锁/链接辅助
+- `signal`：`POSIX_SUPPORTED`、`kind_to_sig`、`sig_to_kind`
+- `shm`：`PosixShm`、`check_shm_len`、`map_shared_fd`、`shm_from_raw_fd`
+- `proc`：`encode_env_pair`、`build_envp`、`proc_kill`
+- `tty`：`PosixRawGuard`、`tty_info`、`tty_set_raw`
 
 非 Unix 目标不编译任何模块，crate 仍可正常构建，便于全工作区切片检查。
 
@@ -40,7 +38,7 @@ hio 运行时的 POSIX 公共底座，收纳 Linux 与 macOS 后端共享的普�
 - `src/net_ext.rs`：保活、linger、广播、TTL、组播、`sock_fionread`、批量上限与辅助数据解码。
 - `src/udp.rs`：Linux 数据报的 GSO/GRO 探测状态 `UdpAux` 与 `set_gro`。
 - `src/uds.rs`：Unix 域套接字地址、打开、绑定与残留文件回收。
-- `src/uds_pass.rs`：`SCM_RIGHTS` 描述符传递、`RecvFdGuard` 与控制报文辅助。
+- `src/uds_pass.rs`：`SCM_RIGHTS` 描述符传递、`CmsgPassBuf` 控制缓冲、校验与控制报文编解码辅助。
 - `src/fs.rs`：POSIX 文件与目录系统调用辅助。
 - `src/signal.rs`：POSIX 信号编号与信号种类映射，供各后端与 hio_linux_sys 共用。
 - `src/shm.rs`：`MAP_SHARED` 映射与共享内存描述符收编。
@@ -92,6 +90,10 @@ fn main() -> hio_trait::IoResult<()> {
 ### 描述符辅助
 
 `check_raw_fd` 在交给内核前拒绝已关闭的描述符，`set_cloexec` 把描述符标记为关闭即释放。
+
+### 描述符传递
+
+`uds_pass` 模块封装 `SCM_RIGHTS` 描述符传递：`CmsgPassBuf` 提供词对齐控制缓冲，单条消息最多携带 `MAX_PASS_FD` 个描述符。`validate_send_pass` 与 `validate_recv_pass` 在进入系统调用前校验载荷长度、句柄列表与接收容量；`rights_cmsg_space` 计算控制区字节数，`write_rights_cmsg` 与 `fill_pass_cmsg` 负责写入 `SCM_RIGHTS` 消息，`extract_pass_fd_li` 提取描述符并在非 Linux 平台标记 `FD_CLOEXEC`，遇到 `MSG_CTRUNC` 截断或异步取消（`close_pass_fd_li`）时按 O(1) 空间、零堆分配关闭已安装的描述符。
 
 ### 弱钩子注册表
 

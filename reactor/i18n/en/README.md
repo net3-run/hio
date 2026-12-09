@@ -19,13 +19,11 @@ Readiness waiting, `EAGAIN` retry, batch metadata decoding, and buffer leasing l
 
 ## Feature Gating
 
-| Feature name | Also enables | New capabilities |
-| ------ | --------------- | ---------------------------------------------------------------- |
-| Default empty | None | `ReactorInner` (empty state when the network part is not included) |
-| `net`  | `hio_posix/net`, `hio_buf`, `hio_slab`, `libc` | `ReactorHost`, `Sock`, `UnboundSock`, readiness table, stream I/O and extended options |
-| `tcp`  | `net`, `hio_posix/tcp` | TCP bind/listen/connect, managed receive, scatter-gather I/O, `StreamVecHost`          |
-| `udp`  | `net`, `hio_posix/udp` | Datagram I/O, batch window, ECN, GSO (Linux; no-op equivalent on macOS), `UdpBatchHost` |
-| `uds`  | `net`, `hio_posix/uds` | Unix domain bind/connect/listen and `SCM_RIGHTS` descriptor passing                  |
+- Default: empty — `ReactorInner` (trivially empty when no network features are included)
+- `net` (enables `hio_posix/net`, `hio_buf`, `hio_slab`, `libc`): `ReactorHost`, `Sock`, `UnboundSock`, readiness table, stream I/O and extended options
+- `tcp` (enables `net`, `hio_posix/tcp`): TCP bind/listen/connect, managed receive, vectored I/O, `StreamVecHost`
+- `udp` (enables `net`, `hio_posix/udp`): datagram I/O, batch window, ECN, GSO (Linux; no-op on macOS), `UdpBatchHost`
+- `uds` (enables `net`, `hio_posix/uds`): Unix domain bind/connect/listen and `SCM_RIGHTS` descriptor passing
 
 No modules are compiled for non-Unix targets, and the crate still builds normally, facilitating workspace-wide slicing checks.
 

@@ -114,6 +114,7 @@ pub fn uds_recv_with_handle<'a, H: ReactorHost, B: IoBufMut>(
     .await;
     match res {
       Ok(n) => {
+        H::note_stream_read(sock.ready(), n, cap);
         // SAFETY: `msg` names the live `cbuf` control buffer, which stays in
         // scope for the whole call.
         let fd_li = match unsafe { extract_pass_fd_li(&msg, CmsgPassBuf::capacity()) } {
@@ -123,7 +124,6 @@ pub fn uds_recv_with_handle<'a, H: ReactorHost, B: IoBufMut>(
         out_handle_li.extend(fd_li);
         // SAFETY: the kernel initialized `n` payload bytes within capacity.
         unsafe { buf.set_len(n) };
-        H::note_stream_read(sock.ready(), n, cap);
         (Ok(n), buf)
       }
       Err(err) => (Err(err), buf),

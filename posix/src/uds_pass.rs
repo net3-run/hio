@@ -15,8 +15,6 @@ use std::{
 };
 
 use hio_trait::{IoError, IoResult};
-#[cfg(not(all(target_os = "linux", target_env = "gnu")))]
-use libc::socklen_t;
 use libc::{
   CMSG_DATA, CMSG_FIRSTHDR, CMSG_LEN, CMSG_SPACE, MSG_CTRUNC, SCM_RIGHTS, SOL_SOCKET, c_uint,
   c_void, close, cmsghdr, msghdr,
@@ -43,6 +41,9 @@ const TXT_ZERO_CAP: &str = "receive buffer must have positive capacity";
 
 /// Message returned when caller control storage cannot fit the descriptor array.
 const TXT_CTRL_TOO_SMALL: &str = "SCM_RIGHTS control buffer too small";
+
+/// Message returned when the descriptor array byte length overflows `c_uint`.
+const TXT_CTRL_OVERFLOW: &str = "SCM_RIGHTS control message size overflow";
 
 /// Message returned when `CMSG_FIRSTHDR` rejects an initialized control buffer.
 const TXT_FIRST_HDR: &str = "CMSG_FIRSTHDR returned null";
@@ -120,25 +121,31 @@ impl Drop for RecvFdGuard {
   }
 }
 
-/// Converts one kernel control-buffer length field to `usize`.
-#[cfg(all(target_os = "linux", target_env = "gnu"))]
-#[inline]
-const fn ctrl_len(len: usize) -> usize {
-  len
+/// Converts kernel control-buffer length fields (`usize` or `socklen_t`) to `usize`.
+trait CtrlLen {
+  /// Widens the platform length value to `usize`.
+  fn to_usize(self) -> usize;
 }
 
-/// Converts one kernel control-buffer length field to `usize`.
-#[cfg(not(all(target_os = "linux", target_env = "gnu")))]
-#[inline]
-const fn ctrl_len(len: socklen_t) -> usize {
-  len as usize
+impl CtrlLen for u32 {
+  #[inline]
+  fn to_usize(self) -> usize {
+    self as usize
+  }
+}
+
+impl CtrlLen for usize {
+  #[inline]
+  fn to_usize(self) -> usize {
+    self
+  }
 }
 
 /// Alignment the kernel keeps between consecutive ancillary messages.
-#[cfg(target_os = "macos")]
+#[cfg(target_vendor = "apple")]
 const CMSG_ALIGN_BYTE: usize = 4;
 /// Alignment the kernel keeps between consecutive ancillary messages.
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(target_vendor = "apple"))]
 const CMSG_ALIGN_BYTE: usize = size_of::<usize>();
 
 /// Rounds `len` up to the alignment of the next ancillary message.
@@ -194,17 +201,19 @@ fn pass_ctrl_space(handle_cnt: usize) -> IoResult<usize> {
 /// Returns the control-buffer bytes the message needs, or zero when the send
 /// carries no handle.
 pub fn validate_send_pass(payload_len: usize, handle_li: &[RawFd]) -> IoResult<usize> {
-  let space = pass_ctrl_space(handle_li.len())?;
+  if handle_li.len() > MAX_PASS_FD {
+    return Err(IoError::invalid_input(TXT_TOO_MANY));
+  }
   if payload_len == 0 {
     return Err(IoError::invalid_input(TXT_ZERO_PAYLOAD));
-  }
-  for &handle in handle_li {
-    check_raw_fd(handle)?;
   }
   if handle_li.is_empty() {
     return Ok(0);
   }
-  Ok(space)
+  for &handle in handle_li {
+    check_raw_fd(handle)?;
+  }
+  pass_ctrl_space(handle_li.len())
 }
 
 /// Validates receive buffer capacity before entering a handle-passing receive.
@@ -232,7 +241,7 @@ pub fn write_rights_cmsg(
     return Ok(0);
   }
   let space =
-    rights_cmsg_space(handle_li.len()).ok_or_else(|| IoError::invalid_input(TXT_TOO_MANY))?;
+    rights_cmsg_space(handle_li.len()).ok_or_else(|| IoError::invalid_input(TXT_CTRL_OVERFLOW))?;
   if size_of_val(ctrl) < space {
     return Err(IoError::invalid_input(TXT_CTRL_TOO_SMALL));
   }
@@ -280,13 +289,15 @@ unsafe fn visit_pass_chunk(
   mut on_chunk: impl FnMut(&[[u8; size_of::<RawFd>()]]),
 ) {
   let base = msg.msg_control;
-  let total = ctrl_len(msg.msg_controllen).min(max_ctrl);
+  let total = msg.msg_controllen.to_usize().min(max_ctrl);
   if base.is_null() || total < size_of::<cmsghdr>() {
     return;
   }
   let ctrl_start = base.addr();
   let ctrl_end = ctrl_start.saturating_add(total);
   let clamped_total = ctrl_end - ctrl_start;
+  // SAFETY: `CMSG_LEN(0)` computes the header-to-data byte offset without reading memory.
+  let data_off = unsafe { CMSG_LEN(0) } as usize;
   // SAFETY: `msg` describes one control buffer the kernel filled.
   let mut cmsg = unsafe { CMSG_FIRSTHDR(&raw const *msg) };
   while !cmsg.is_null() {
@@ -298,22 +309,21 @@ unsafe fn visit_pass_chunk(
     // SAFETY: `[cmsg_start, cmsg_start + size_of::<cmsghdr>())` lies inside the
     // control buffer, which may be unaligned on some platforms, so copy by value.
     let hdr = unsafe { read_unaligned(cmsg) };
-    let cmsg_len = ctrl_len(hdr.cmsg_len);
+    let cmsg_len = hdr.cmsg_len.to_usize();
     let max_cmsg_len = ctrl_end - cmsg_start;
-    if hdr.cmsg_level == SOL_SOCKET && hdr.cmsg_type == SCM_RIGHTS {
+    if hdr.cmsg_level == SOL_SOCKET && hdr.cmsg_type == SCM_RIGHTS && max_cmsg_len >= data_off {
       // A truncated kernel header may still carry its untruncated length, so
       // the payload is clamped strictly to the bytes the receive reported.
       let clamped_len = cmsg_len.min(max_cmsg_len);
-      // SAFETY: `cmsg` points within the control buffer.
-      let data_ptr = unsafe { CMSG_DATA(cmsg) }.cast::<u8>();
-      let data_start = data_ptr.addr();
-      let hdr_off = data_start.saturating_sub(cmsg_start);
-      if data_start >= cmsg_start && data_start <= ctrl_end && clamped_len >= hdr_off {
-        let avail_byte = (clamped_len - hdr_off).min(ctrl_end - data_start);
-        let aligned_len = (avail_byte / size_of::<RawFd>()) * size_of::<RawFd>();
-        if aligned_len > 0 {
-          // SAFETY: `[data_start, data_start + aligned_len)` lies inside the live control buffer.
-          let byte_li = unsafe { slice::from_raw_parts(data_ptr.cast_const(), aligned_len) };
+      if clamped_len > data_off {
+        let avail_byte = clamped_len - data_off;
+        if avail_byte >= size_of::<RawFd>() {
+          // SAFETY: `[cmsg_start + data_off, cmsg_start + data_off + avail_byte)`
+          // lies strictly inside the live control buffer; bounds are checked
+          // before computing the payload pointer to avoid OOB pointer arithmetic.
+          let data_ptr = unsafe { cmsg.cast::<u8>().add(data_off) };
+          // SAFETY: `data_ptr` is readable for `avail_byte` bytes within `msg_control`.
+          let byte_li = unsafe { slice::from_raw_parts(data_ptr.cast_const(), avail_byte) };
           let (chunk_li, _) = byte_li.as_chunks::<{ size_of::<RawFd>() }>();
           on_chunk(chunk_li);
         }

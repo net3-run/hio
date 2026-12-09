@@ -16976,3 +16976,415 @@ piopvooNl2cqXeRLWCdNyQ `file_alloc` 先把 `[off, off + len)` 按 `io_align` 向
 lvhbYj6VBV6_hykX2c_FPQ 經 `F_NOCACHE` 開啟的描述子不經過統一快取，讀寫緩衝與檔案區間應落在 `io_align` 邊界；緩衝一側由 `hio_buf::AlignedBuf` 保證，`file_advise` 則用 `F_RDAHEAD` 開關順序預讀，`Advise::DontNeed` 直接回傳。
 M9lzKAbcfaXKIQ5eJ_rJuA # 非 macOS 交叉建置
 5TQDtvtjZVXZQFErz76HSA 非 macOS 目標下不編譯驅動、網路與檔案模組，`platform` 模組也不存在，crate 只保留空的根模組。上層工作區因此可以在 Linux、Windows 等環境完成跨平台編譯與檢查。
+$YWZGIaFVMMn2Bm1SfGtpYg
+IrTG7DfgaNKZ3IbKdu56Mg # hio_mac
+ZX0TaYrZWfBBuVlY_r-G8Q hio 运行时的 macOS 后端，直接基于 `kqueue` 的 `kevent64` 接口实现，向单核执行循环提供拓扑与服务质量管理、跨线程唤醒、套接字就绪缓存、TCP、UDP、Unix 域套接字及按需启动的文件池。
+0u859A3podrOmNkOFWF2gA macOS 没有 `eventfd`，也不能对套接字发起异步提交。`hio_mac` 以一个 `kqueue` 描述符承载循环，提交、收割与唤醒都收敛到同一条路径；常规文件无法由 `kqueue` 驱动，交给按需启动的文件池线程。
+_80e2-l1a72VuFQgP6SQvA # 核心特点
+x0BVnThcJTtAGQWUAvNjfg 单描述符事件循环：提交、收割与唤醒共用一个 `kqueue`；变更按 128 条分批交给内核并读取 `EV_ERROR` 回执，事件批次上限同为 128。
+MICq14C9SZOySx4vZxrHhw 边沿触发就绪：首次收养时暂存 `EVFILT_READ` 与 `EVFILT_WRITE`（`EV_CLEAR`），随下一轮 `submit_wait` 批量提交注册，稳态收发不再提交变更；句柄包装共享引擎的 `hio_reactor::Sock`，直连 `Rc<SockReady>` 单核缓存，热路径无锁。提交成功后按已消费前缀直接写 `set_registered(true)`，不再解码 `udata` 或查表，配对过滤器的标记开销与变更长度无关；已消费前缀由 `change_head` 游标推进，不再搬移尾部。前缀在配对中间截断时该配对保持待定并只减去已消费数；释放套接字只给它的变更打墓碑并移除对应待定项，尾部在下次提交时一次压缩，不再为每个套接字重排其余索引。
+6AKOFKlG3Ilza5-Q0jL7tg 分区延迟释放：描述符被借用中的循环关闭时，释放项按所属循环分组排队；每轮只取走本循环的分组，其他循环的待释放项不参与扫描，已消失循环的分组在内核完成前由本线程统一释放。
+p7rv-DLyw4kegnsFw4732w 基页与对齐自适应：`getattrlistbulk` 的批量缓冲按 `hio_buf::page_byte()` 向上取整，卷信息在 `statfs` 未报告块大小时回退到基页；`F_PREALLOCATE` 区间按 `hio_buf::io_align()`（不小于 4 KiB 的基页）向外取整，不再把 4 KiB 当成 Apple Silicon 的页大小。
+kByUT2W45wgzh1U4gNlfig 跨线程唤醒：`MacWake` 持有共享清醒标志和已注册的 `EVFILT_USER`；目标循环运行时只改标志，目标休眠或即将休眠时才以 `NOTE_TRIGGER` 进入内核。
+Tku3rXwG6Kbq_Q7ASvpzOA 服务质量放置：`MacTopo` 从 `hw.perflevel*` 解析性能核与效率核，放置时设置 `pthread` 服务质量类，并附加 Mach 缓存亲和提示；事件循环取 `QOS_CLASS_USER_INTERACTIVE`，阻塞工作线程可经 `background_worker_init` 取 `QOS_CLASS_UTILITY`，内核拒绝时只保留继承的类别；磁盘池的 worker 类别由 `hio_fsblock` 自行探测。
+Ycr5kqFd9kCIOE0hxm0vgQ 可选磁盘池：`hio_fsblock::FsPool` 在首次文件操作时启动，工作线程以 `QOS_CLASS_USER_INITIATED` 驻留性能核，避免同步突发支付跨簇唤醒延迟；核心与工作线程通过两条 128 字节对齐的单生产者单消费者环通信，环槽限制在单缓存行（`FsOp` ≤ 48 字节、`SubJob` 与 `DoneJob` ≤ 64 字节），空闲的 `OpenPath` 与 `IovSet` 盒回池复用。
+eJca566pxcnuzo1KoVj1Vg 同步析构：`MacFile` 与 `MacSock` 的 `Drop` 直接经默认 `file_drop` / `sock_drop` 在调用线程释放描述符与就绪登记，不分配任务，也不依赖循环运行。
+a1fFt6CXEVbSEkQ9uaovuw 正交特性切片：`net`、`tcp`、`udp`、`uds`、`fs`、`watch`、`shm`、`proc`、`tty`、`signal` 各自门控，按需引入对应原语。
+CKU7q6XlSFSJfryah5zwWg # 特性门控
+-z-t8hYWYH2OujRnGmXWqQ 默认空特性：`MacPlatform`、`MacDriver`、`MacWake`、`MacTopo`、`MacClock`、`mono_now_ns`、`AuxDrain`
+t8WFhDZZxjpgimbJt8gxIQ `net`（连带开启 `hio_posix/net`、`hio_reactor/net`、`ihash`）：`UnboundSock`、`MacSock`、`MacBufPool`、`MacManagedBuf`、`hio_reactor` 共享就绪表
+NBbXw8U5-m1dIKXzRo3W5g `tcp`（连带开启 `net`、`hio_posix/tcp`、`hio_reactor/tcp`）：`TcpDriver` 实现、`connectx` 建连、向量收发、按 `kevent64_s::data` 提示的托管收包
+_kdobf54gBpWvpl4TQ9xew `udp`（连带开启 `net`、`hio_posix/udp`、`hio_reactor/udp`）：`UdpDriver` 实现、64 包批收发、ECN 收发、连接套接字目的地校验
+Dc07a16eP5W2F1-hk31LYg `uds`（连带开启 `net`、`hio_posix/uds`、`hio_reactor/uds`）：`UdsDriver`、`UdsHandlePassDriver`（`SCM_RIGHTS` 多句柄原子传递）
+abpxGgtcyeLiPAHIEjpkJA `fs`（连带开启 `hio_fsblock`、`hio_posix/fs`）：`MacFile`、`hio_fsblock` 的 `FsOp`/`FsPool`、全套异步文件与 `FsExtDriver`、`FsBulkDirDriver`（`getattrlistbulk`）
+pbEyzHp8JjVBjQa5k5t_4Q `watch`（连带开启 `hio_posix/fs`）：`WatchDriver`（`EVFILT_VNODE`/`EVFILT_PROC`/管道）与 `MountWatchDriver`（`EVFILT_FS` + `getfsstat`）
+oKtgADP2E391dYnJ1s7jcw `shm`（连带开启 `hio_posix/shm`）：`ShmDriver` 与 `MacShm`（`shm_open` + `mmap`）
+ph_WJ8x8U4WoiyuXvcyWfg `proc`（连带开启 `hio_posix/proc`）：`ProcSpawnDriver`（`posix_spawnp` 白名单继承、`Suspend`/`Resume`/`Kill`）
+3jKPCSaXoOUqpmvVZa2laQ `tty`（连带开启 `hio_posix/tty`）：`TtyDriver` 与 `MacRawGuard`
+SfluiU12pH5870-m-Xxv-g `signal`（连带开启 `hio_posix/signal`、`parking_lot`）：`SignalDriver` 与 `MacSignal`（`EVFILT_SIGNAL`）
+HIzHS4CvUDP3wEtFMlwYmQ 同时开启 `fs` 与 `tcp` 时，`MacDriver` 额外实现 `SendFileDriver`，通过 Darwin `sendfile` 把文件区间送入套接字。
+FUjSdWX5QRplGnSFU0CTbw # 文件布局
+CU3YItFQ0hORtrKxdJ58vw `src/lib.rs`：模块组织、特性门控与 crate 根公开导出。
+IsderJ6RKqaBvGmPi30zrQ `src/tune.rs`：平台无关的纯推导：服务质量类映射、等待超时按刻度取整、`io_align` 区间取整与探测回退，可在非 Darwin 宿主机单测。
+0Tm79w6k4dMzrgqpPkLAwg `src/topo.rs`：`MacTopo` 拓扑解析与服务质量放置、基页与低电量探测、`MacClock`、`mono_now_ns`。
+qoez_NFQY0ay6QqnbweCQQ `src/wake.rs`：共享清醒标志与 `EVFILT_USER` 唤醒实现 `MacWake`。
+F3tMENwJZFG9wGx6cwNhIg `src/kqueue.rs`：`MacPlatform`、`MacDriver` 与 `kevent64` 事件循环、共享就绪状态 `ReactorInner`；暂存列表用 `change_head` 游标与墓碑标记消除逐个套接字的搬移，`compact_dead_change` 在下一次提交时一次压缩，释放与写兴趣变更进入 `hio_slab::DeferQueue`，辅助排空注册复用 `hio_posix::aux`。
+b1PFXgFBprMA3maEq-4t8Q `src/watch.rs`：目录、进程退出与裸描述符监听的 `WatchDriver` 实现；槽位表复用 `hio_slab::GenSlab`，监听令牌保留高位的 watch 标记，关闭句柄进入 `DeferQueue` 延迟队列。
+rdvcn8B-FJhSxXamjvl1kA `src/net.rs`：`UnboundSock`、`MacSock`、`MacBufPool`、`MacManagedBuf`、`ReactorHost` 实现，以及 `NetDriver` / `NetStdDriver` 到共享引擎的转发。
+kyJdyU6S1T3ekbCwj_fnjQ `src/tcp.rs`：`TcpDriver` 转发、`connectx` 建连、`sendfile` 与 `StreamVecHost` 的 `writev` 散列发送。
+OARV_ydvY2G3s3r6C0mOfQ `src/udp.rs`：`UdpDriver` 转发与 `UdpBatchHost` 的 `recvmsg_x`/`sendmsg_x` 批处理及逐包回退。
+WOXGJjlva5Uei-KmtxB5bA `src/uds.rs`：`UdsDriver` 转发；Unix 域地址、绑定与陈旧路径回收由共享引擎与 `hio_posix::uds` 提供。
+s1fLcgg5fCLZLizFk3PvBw `src/fs.rs`：不透明 `MacFile` 句柄、`FsBlockHost` 绑定、`FsDriver` 与 `SendFileDriver` 转发；`file_alloc` 在交给磁盘池前把区间按 `io_align` 取整，磁盘池与通用文件操作来自 `hio_fsblock`，POSIX 文件辅助来自 `hio_posix`。
+_54bdop5B_ZOG4T9oiWakQ `src/fs_bulk.rs`：`FsBulkDirDriver` 的 `getattrlistbulk` 批量扫描与卷信息读取；批量缓冲按基页向上取整。
+5reWksGwCphJGA7tKOCO8A `src/fs_ext.rs`：`FsExtDriver` 的散列读写、范围锁、链接与时间戳。
+-oppgGOnybhMq9ycBNyjpQ `src/net_ext.rs`：`NetExtDriver` 的套接字调优、非消费窥探与散列数据报。
+-8smlbOvQWqnUfWEH0dF4w `src/uds_pass.rs`：`SCM_RIGHTS` 多句柄传递与 `MAX_PASS_FD`。
+1jhzNB6uipISJVZaBvua4g `src/mount.rs`：`EVFILT_FS` + `getfsstat` 挂载表快照与差异合并（复用 `hio_trait::diff_mount_li`，剩余与总容量变化均不计为重挂载）；句柄槽位复用 `hio_slab::GenSlab`，卷块大小缺失时回退到 `hio_buf::page_byte()`。
+02qiVN-ND8riV8PyqLG09w `tests/unit/`：`kqueue.rs`、`net.rs`、`mount.rs`、`watch.rs`、`topo.rs` 与 `tune.rs` 覆盖暂存提交、就绪表与平台探测；`tests/net_ready.rs` 等集成测试位于 `tests/` 根目录。
+EziX0ds_LBtY1VYRF3fepw `examples/wake_cancel.rs`：跨线程唤醒、辅助排空、暂存提交与空闲回收演示。
+BXoO_HU2cZBOVow1rNM8zA # 使用与接口
+hOm0ZQCIfS4a50isyI6gvg 以下完整可运行示例对应 [examples/wake_cancel.rs](https://atomgit.com/net3/hio/blob/main/mac/examples/wake_cancel.rs)：
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+D2HIKyIKfqYnzDosX6zdIA //! 单个 macOS 事件循环上的跨线程唤醒、辅助排空与暂存提交。
+nfhCo8ZOteNgdni86NL53Q #[cfg(target_os = "macos")]
+5WbfNdY7Q6eQd1VeaaVV5g use std::io;
+nfhCo8ZOteNgdni86NL53Q #[cfg(target_os = "macos")]
+mcHNUFGqJO5CxOgyiKifEQ mod imp {
+nSw0a2_7JpcPIFsYnAIvMg use std::{
+iokK0iyZscxufA2rDXofaQ cell::Cell,
+_YtU8dvlFT6qtuYg1nGsVg io,
+qZW6uT5sAlLxTLgM0QkmbA rc::{Rc, Weak},
+As4aEzTxwtI7ZHq98QH0AQ sync::{
+knDuh0YGkK3icFpC3oMMZA Arc,
+ZIMucTjr6cFLG6ydiPyAZg atomic::{AtomicBool, AtomicUsize, Ordering},
+HNxYrR34OaywW5ulVv7d2g thread,
+KRfXsZXlazM9HqM0HlzXiA time::{Duration, Instant},
+80VExCqlHNLuhTKfC8inxg use hio_mac::{AuxDrain, MacClock, MacPlatform, MacTopo, mono_now_ns};
+G8IQBUvyM1qOYQjxlB6jdQ use hio_trait::{Clock, DriverCfg, IoDriver, Platform, RemoteWake, Topology};
+Tmtyudo69J73A9-_1_ChQw /// 演示允许发送方运行的时间。
+GcxgqDSwfnJGLRq9y6FmBA const WAIT_BOUND: Duration = Duration::from_secs(2);
+kiVVoFtDnpjMA-pu8p5wgg /// 发送方两次唤醒之间的间隔。
+r0ICRrtLwIF4WQuDe3Ac0w const SEND_PAUSE: Duration = Duration::from_millis(1);
+5o0_jZTMC_8a7qPey4QEQQ /// 结束演示的短等待上限。
+hdNiOSxMKtoCkSxaNofe5A const SHORT_WAIT: Duration = Duration::from_millis(1);
+ju-Fi3-KTxrXKobat7BhwQ /// 生产者每次唤醒推入的条目数。
+ps3_szsc33iQYLDG8GY9Bg const ITEM_CNT: usize = 3;
+CD_xhY9KqOKyUpv82Hs2yQ /// 循环在每次等待前后排空的辅助来源。
+G721Xf0r2LH1WwvdNavX1Q struct DrainHook {
+-zhDk6otmNM3b_WFeyD0zw /// 生产者已推入但循环尚未释放的条目数。
+LkcUb93nlIp2f5kkHoGrhw pending: Arc<AtomicUsize>,
+MIC7ZvXrtYS4ddUV0CALrA /// 本钩子在循环生命周期内释放的条目数。
+Ako7v3APeRBFd3jgOxm59g drained: Cell<usize>,
+YoNHe8XbsqXXtfYm6B34Zw impl AuxDrain for DrainHook {
+45lt5azOv2UZSptvvD8jsQ fn drain(&self) -> usize {
+UHcINbSa5PS06YascaROuw let n = self.pending.swap(0, Ordering::AcqRel);
+sbRRct4HdpILFQt4aqZhKA self.drained.set(self.drained.get() + n);
+rb6goYe0YF8-V9-Zd3rDQg n
+X4ZAvCLZlEhW5osRPb5V8Q /// 运行演示。
+jXNQeWq9SxR1LqVatr2hvw pub fn run() -> io::Result<()> {
+PvWIob67mBxuJRDMpCgJtg let topo = MacPlatform::probe_topo()?;
+0bjIyNJnUvxJ_Da_K4tqnw let cpu_li = topo.allowed_cpu_li();
+GCxClaiXs-7E7oAbYbshaw assert!(!cpu_li.is_empty(), "the kernel must report a CPU");
+Rakm35idEgwZWIHYXjSWvQ // macOS 无法固定线程 id，放置时改为请求所选核心的服务质量类，
+R_dXaAY5zaTx--mVkVZsdA // 并在其旁附加 Mach 缓存亲和提示。
+ocuiPBkm0DSUl0dOVWl9iw MacTopo::pin_current(&cpu_li[0])?;
+ZI_pFQ4xGDnXiBJ1c4ZcYg let (driver, wake) = MacPlatform::new_driver(&DriverCfg::new())?;
+uWgc7v8q7gGizw36TeoIZw let pending = Arc::new(AtomicUsize::new(0));
+jaLwBmtNPLcB2k7LUUj_eg let hook = Rc::new(DrainHook {
+KLJzRYwVKW5TVYY5j51Cww pending: Arc::clone(&pending),
+0AyU6wloghimU99xekE2OA drained: Cell::new(0),
+LQeULqLXHXdNGppa1OZ7-Q // 循环只持有弱引用，来源自行掌管自身生命周期。
+k_fT_uoMlKM3cw4pmZwnHA driver.register_aux_drain(Rc::downgrade(&hook) as Weak<dyn AuxDrain>);
+wLwECAIi4yNJXT3jEj_GqQ // 普通操作系统线程不持有循环，因此只抬高唤醒计数，
+S72ypHjwBBqt4OBDfYqC2g // 并为辅助排空推入工作。
+0rLOwuEoQUKXrI16vu4w_w let stop = Arc::new(AtomicBool::new(false));
+hySlViExoF5UrZntRk9Pxw let sender_stop = Arc::clone(&stop);
+zw5UjRRnlBBfVMNcmmoULw let sender_pending = Arc::clone(&pending);
+PGzvP2tKYi2vDjYTkRWP1w let sender = thread::spawn(move || -> io::Result<()> {
+YjAqiyLTU7eNOVIj2Hk8Sw while !sender_stop.load(Ordering::Relaxed) {
+8yarrtxE0A3wy9GrIQORSw sender_pending.fetch_add(ITEM_CNT, Ordering::Relaxed);
+Mvl1e8dc3qz7FMaVanK0eA wake.wake()?;
+AKzQD34ZJehI4oLT7c-KWQ thread::sleep(SEND_PAUSE);
+IiaUsE3iirBwE11e74ZaEA Ok(())
+cWsdbU6j_Yh0K6u4p3kcuQ let clock = MacClock;
+rHbK2pTmQvC8WJX6NOlXAQ let start_ns = clock.now_ns();
+2aiSVbSASOwvuq5lkxm-Tg let deadline = Instant::now() + WAIT_BOUND;
+utcWNu1ypcoFULt7iYfMzA // 循环复位到空闲之前到达的唤醒，只会让下一轮变成没有内核事件的
+YCMyG6rDV5KUblB1RqjZKg // 非阻塞扫描，因此发送方持续唤醒，直到真正收割到一个唤醒事件。
+t82B_7vgIc9B2aof7KNdbg while driver.wake_event_cnt() == 0 && Instant::now() < deadline {
+Hc4C0hlhrbAuCD0YCxLhzQ driver.submit_wait(Some(SEND_PAUSE))?;
+mNMfyC27irLxZjklhEiKww stop.store(true, Ordering::Relaxed);
+Kz7GXjJkK6_-dBJc1sxfgg sender.join().expect("sender thread panicked")?;
+ys_YCBAZ0kJt-UYriRnlew assert!(
+e6FGskcZaogsWZ0CSppaVg driver.wake_event_cnt() >= 1,
+VSbNQiYxFltRIR6tNYwV-g "a wake event must be harvested"
+ys_YCBAZ0kJt-UYriRnlew assert!(
+EOQUnamgyhw75RaD2ho2bg hook.drained.get() > 0,
+zhImTvv4SgrCy_-p0jScoA "the loop must drain the auxiliary source"
+HnE2j1mH9RPHXXMMddtfrQ // 基础构建不暂存任何内核变更，因此冲刷不递交任何内容。
+vEPCTixpxt7AdQAt0Z5auA let flushed = driver.flush_submit()?;
+YVv-160nExZo0WoO2CefzA assert_eq!(flushed, 0, "nothing was staged");
+16dEKJh7P5PMsRyvxmZoWQ // 有界等待即使没有完成，也会在计时器到期后返回。
+4aaVjgdzrorE1mwk1ENEPQ driver.submit_wait(Some(SHORT_WAIT))?;
+ys_YCBAZ0kJt-UYriRnlew assert!(
+-ng6BYGvG6EX_XOSsTBFCw mono_now_ns() >= start_ns,
+yWJwhKTFhOCbZY2IUcMnbw "the clock must not run backwards"
+g_Uyy6yet8VtrY9zeUZS0A // 空闲回收释放已排空突发留下的缓冲。
+lCVQG-ELsdCUSd3CE1s6nQ driver.reclaim_idle();
+96FS-aAweFkv0-px2hP4cA assert_eq!(driver.pending_change_cnt(), 0);
+IiaUsE3iirBwE11e74ZaEA Ok(())
+nfhCo8ZOteNgdni86NL53Q #[cfg(target_os = "macos")]
+Fc3nXG0KXlhoeiAKT_J4xA fn main() -> io::Result<()> {
+ykt-V6wdMSGOOcxGhLAluA imp::run()
+IVrqhpxheZ6oN33J6FkTRg #[cfg(not(target_os = "macos"))]
+mFV-txaKzEVyiU5RRFq05Q fn main() {}
+j9puHgaNvpb1sY_XsgqlVw ```
+F1oQ1ypxv3AvF8dxlK5dDw # 基础驱动与跨线程唤醒
+0qi4afw0o2fpUmoIJnQHiw `MacPlatform` 实现 `Platform`，`probe_topo` 返回 `MacTopo`，`new_driver` 创建绑定当前线程的 `Rc<MacDriver>` 与可跨线程传递的 `MacWake`，并尽力把当前线程设为 `QOS_CLASS_USER_INTERACTIVE`。`MacDriver::new` 等价可用；`new_with_tick` 直接接收等待刻度。
+8oNbmMBt4ID-avicqgl56A `MacDriver` 实现 `IoDriver`，提供 `flush_submit`、`submit_wait`、`reclaim_idle` 与 `local_wake`。`submit_wait(None)` 等到完成、唤醒或信号，`Some(d)` 限定等待时长；安装刻度后非零等待向上取整到该刻度，未安装刻度或零等待保持原时长，超过 `i32::MAX` 秒的超时会被截断。
+gdod1oLJs8kKfThyYxAXYw `MacDriver` 另有 `cfg`、`timer_tick_ns`、`kq_fd`、`wake_event_cnt`、`pending_change_cnt` 与 `register_aux_drain`。开启 `net` 后提供 `ready_live_cnt`、`ready_seg_cnt`；开启 `fs` 后提供 `fs_pool_started` 与 `fs_pool`。
+inw22ZhGlox3LU3SXUZ7qA `AuxDrain::drain` 返回本轮处理的条目数。`submit_wait` 在休眠前与返回后各排空一次已注册来源，所以核心线程推入的条目无需等待定时器，其他线程推入的条目随唤醒一起到达。
+5M6cc26lh9NnpGg_JRWiow `MacWake` 实现 `RemoteWake`，`wake` 可在任意线程调用。句柄关闭后调用变为空操作；目标循环正在运行时只设置共享标志，目标处于空闲时才触发 `EVFILT_USER`。
+sYemvqdwzAgWzePgDGGQBQ # 拓扑探测与时钟
+cKxqZgDydLnDOSF2prTw6Q `MacTopo` 实现 `Topology`，读取 `hw.nperflevels` 以及 `hw.perflevel{level}.logicalcpu`、`hw.perflevel{level}.physicalcpu`，把级别零标为性能核、其余标为效率核；缺少该树时回退到 `hw.logicalcpu`、`hw.ncpu` 与 `hw.physicalcpu`。
+_Q6ZRJ906586ovFH7PAdMA `pin_current` 按核类型设置 `QOS_CLASS_USER_INTERACTIVE` 或 `QOS_CLASS_UTILITY`，并以 `thread_affinity_policy` 写入缓存亲和标签；`pin_verify` 读回亲和策略，内核不支持查询时改用本线程的服务质量提示。
+k_naxiGmVPxyKsNtgfBCBg `probe_page_byte` 优先读 `hw.pagesize`，失败回退 `hio_buf::page_byte()`，再回退 4 KiB；`probe_low_power` 只读 `HIO_LOW_POWER`，缺失或为 `0` 即 `false`，不会因探测失败而误开忙轮询。
+lmbqNNUDcR_8vrIB2yYjQA `profile_env` 把基页、低电量与预设组合为 `ProfileEnv`；macOS 没有 NUMA 与 cgroup，两项保持关闭。
+Oz1hil20ZdPnyCJ3zOQGEw `background_worker_init` 可直接传给 `hio_exec::BlockingCfg::with_worker_init`；`MacDriver` 创建时以同一原语把当前线程设为交互类。两者都用 `pthread_set_qos_class_np` 设置当前线程，失败只保留继承类别。
+-dk_kzfKaVnVEpdRI33yjw `MacClock` 实现 `Clock`，`now_ns` 与 `mono_now_ns` 都读取 `clock_gettime_nsec_np(CLOCK_UPTIME_RAW)`。该时钟由 commpage 提供，采样不进入系统调用，并在进程生命周期内保持单调。
+KXWChCRv5xusCAHs6rprWA `platform` 模块仅在 macOS 构建中存在，`IS_NATIVE` 恒为真。
+dlyZ0OQyTVxAwiHaLisIyA # 硬件自适应档位
+KUyBJWlomNbvAlOB6of3Aw 页大小以 `hw.pagesize` 为准，`io_align` 取 `max(4 KiB, page_byte)`；Apple Silicon 的 16 KiB 页因此同时约束直接 I/O 缓冲与预分配区间。
+QSu0FRcbY6D95rE2Pdx1gQ 事件循环默认保留调用方的精确等待；由 `new_with_tick` 传入非零刻度时，有界超时向上取整到该刻度，零超时仍只做一次非阻塞扫描。
+us0-P0f3E2bAN3Ya5VJklw P/E 核由 `hw.perflevel*` 判定，缺失时全部回退为性能核；事件循环取交互类，阻塞线程可安装工具类，设置可在运行中安全失败，已有绑核的线程保留其核心类别。
+oM8fwj9kxoYsrzWFa6HhrA 低电量由启动方通过 `HIO_LOW_POWER` 声明（非空且不为 `0` 即开启）；置位后运行时强制 `Interrupt` 并关闭 NAPI，macOS 后端不自行猜测电池状态。
+yP2Y1pilRDth1h0Od_wLtA # 通用套接字与缓冲区
+JkdR1qMzPo2XEWRFBUl_eg 需开启 `net` 特性。
+yLqBeEIvds6iA_CZRshMvA `UnboundSock` 封装尚未归属某个循环的描述符，实现 `AsRawFd` 与 `AsFd`，可用 `domain`、`sock_type` 查看协议族与类型，并在核心间按值迁移。
+AhbXc8wkmhdUeLzsLSHYeQ `MacSock` 是已被循环收养的套接字，提供 `raw_fd`、`domain`、`sock_type` 与 `AsRawFd`。该类型不可跨线程，析构时归还就绪槽位。
+-C2FVHP77dhlvqJwEXGdnQ `MacBufPool` 与 `MacManagedBuf` 分别是 `hio_buf::ManagedBufPool` 与 `ManagedBuf` 的类型别名，与其它后端共用同一实现。池提供 `buf_cap`、`buf_len`、`live_block_cnt`、`total_arena_cnt` 与 `mapped_byte_cnt`；缓冲区提供 `len`、`cap`、`is_empty`、`class`、`as_slice`，并实现 `Deref<[u8]>`、`AsRef<[u8]>`、`IoBuf`、`IoBufMut` 与 `SetLen`。
+uqeqzCqagyWyt9884at0Kg `MacDriver` 实现 `NetDriver`，提供 `sock_open`、`sock_adopt`、`sock_from_std_tcp`、`sock_from_std_udp`、`buf_pool_new`、`sock_close` 与默认的 `sock_drop`。新建描述符统一设为非阻塞、`FD_CLOEXEC` 与 `SO_NOSIGPIPE`，并按 `SockCfg` 应用地址复用、`TCP_NODELAY`、收发缓冲与 `IPV6_V6ONLY`。
+EQkuzUvOazeJo2ZCXKnRBw 地址编码写入 `sin_len` 或 `sin6_len`；解码时先校验长度足够覆盖地址族与对应变体，再读取字段。
+6aF_eKTjTVbaa71mzPtOKg # TCP 传输与发送文件
+VoF3gPr01PeEONKpuWwqAw 开启 `tcp` 特性后，`MacDriver` 实现 `TcpDriver`：`tcp_bind`、`tcp_listen`、`tcp_local_addr`、`tcp_peer_addr`、`tcp_set_nodelay`、`tcp_accept_unbound`、`tcp_connect`、`tcp_connect_with`、`tcp_recv`、`tcp_recv_managed`、`tcp_recv_vec`、`tcp_send`、`tcp_send_zc`、`tcp_send_vec` 与 `tcp_shutdown`。
+ep7p10BwFMzyU8XJBXdelQ `tcp_connect_with` 优先调用 `connectx` 并把首包随 SYN 送出；内核拒绝该调用时退回普通 `connect` 加发送。异步建连完成后以 `SO_ERROR` 区分成功与拒绝。
+ja3vn3g6Ymuf1h0GLHg2pg 向量收发使用 `readv` 与 `writev`；16 个以内 `iovec` 放在栈上，超出后移到堆并受 `IOV_MAX` 限制。`tcp_send_zc` 在 Darwin 上没有零拷贝路径，与 `tcp_send` 相同。
+nsYe4xUi8xN6JAkSQJ9p_g `tcp_recv_managed` 读取就绪事件携带的字节提示，必要时用 `FIONREAD` 与一次 `MSG_PEEK` 复核，再按提示借用最小尺寸的池块；提示落空时归还池块并重新休眠。
+jwB0g7Z9J4xROVCuFOpB0A 同时开启 `fs` 与 `tcp` 时，`MacDriver::send_file_fd` 与 `SendFileDriver::send_file_raw` 使用 `sendfile` 搬运文件区间。内核在 `EAGAIN` 或信号中断时也会写出已推进的字节数，循环据此推进偏移；零长度请求在调用前直接返回，非流式套接字报 `InvalidInput`。
+qPSI9w8S_VNsnkBTeNEJ8w # UDP 批处理与 ECN
+RiOecgICpLeKLdv9cKjOyg 需开启 `udp` 特性。
+PJ1e_jHu1OG7s9Lz2-fe_g `MacDriver` 实现 `UdpDriver`，包含同步配置（`udp_bind`、`udp_connect`、`udp_local_addr`、`set_gro`、`gso_max_seg`、`set_tos_ecn`、`set_ttl`、`dont_frag_ok`）、异步单包与批收发（`udp_recv_from`、`udp_send_to`、`udp_recv_batch`、`udp_send_batch`、`udp_send_gso`）及非阻塞快路径（`try_recv_from`、`try_send_to`、`try_recv_batch`、`try_send_batch`、`try_send_gso`）。
+hOCvKzsPr8sqfOR9IskaZg 单批上限为 64 个数据报。`recvmsg_x` 与 `sendmsg_x` 通过 `dlsym(RTLD_DEFAULT, ...)` 在首次使用时解析并按进程缓存；符号缺失或返回 `ENOSYS`、`ENOTSUP`、`EOPNOTSUPP` 时逐包回退 `recvmsg` 与 `sendmsg`。调试构建设置 `HIO_MAC_UDP_NO_MSG_X` 可强制走回退路径，变量按进程读取一次。
+x7c9VkdVbiLq2o_r6Dc8Rg `udp_send_connected` 与 `try_send_connected` 在已连接套接字上省略目的地址，避免 XNU 以 `EISCONN` 拒绝显式地址。
+9MO9l126giCRPdqhFnvPXw `MsghdrX` 按 XNU 的 `struct msghdr_x` 声明，编译期断言把公开 `msghdr` 的每个字段偏移与整体的尺寸、对齐钉到该结构上。
+mFtrgrvh_rEW26s2kO-IPg 接收端通过 `IP_RECVTOS` 或 `IPV6_RECVTCLASS` 读取每包流量类别，取低两位作为 ECN 码点；`set_tos_ecn` 分别写入 `IP_TOS` 与 `IPV6_TCLASS`。
+iYsPQmI9jdQ2MHay3Bu6pw 已连接套接字的批量发送先以 `getpeername` 读出对端并逐包比对，不匹配时报告 `EISCONN`，避免 `sendmsg_x` 在连接快路径上静默忽略目的地址。
+gdmPQp8RgLr8plDEWZpjwQ `set_gro` 接受请求但不执行合并，`gso_max_seg` 返回 1；`udp_send_gso` 把每段作为独立数据报交给批量调用。
+zCs0DBrTw4TdqXlGd830Dg # Unix 域套接字
+c-2TdRrzpsMYfaN4SfjSxw 需开启 `uds` 特性。
+_1cZvGAS1Yk8mVhqYNmfwA `MacDriver` 实现 `UdsDriver`，提供 `uds_bind`、`uds_listen`、`uds_accept_unbound`、`uds_connect`、`uds_recv`、`uds_send` 与 `uds_shutdown`。
+AaA278UWXrdLqSL-2L0xyQ 路径必须为非空的文件系统路径：首字节为 NUL 的抽象名称被拒绝，内部 NUL 与路径连同结尾 NUL 放不进 `sun_path` 的长度同样报错；编码时写入 `sun_len`，长度覆盖地址族、路径与结尾 NUL。
+8-77ZYI4CBI8CRGCM1Ywhw `uds_bind` 遇到 `EADDRINUSE` 时先用数据报探针连接该路径：只有仍为套接字文件且返回 `ECONNREFUSED` 的陈旧条目会被删除后重试，活动监听者、普通文件、目录与符号链接保持原样。
+KB7b5yF0cXFvPY7ETJnSgQ # 监听句柄的延迟释放
+PrSlYaDQEdGHHz0tyq-rtw 目录监听与挂载监听的句柄在循环状态被借用时析构，会把槽位与描述符交给线程本地 `hio_slab::DeferQueue` 延迟队列，下一轮 `submit_wait` 关闭；描述符保持打开到 `EV_DELETE` 完成，避免删除复用同一描述符号的新监听。
+ivD02hlDDEp-zxMU-oeq3g 套接字释放队列为空时跳过弱引用降级与属主比对，空闲轮次不再付出这部分开销。
+JMrf40DzL8QqTFsmMcGbPQ `MacDirWatch::with_snap_cap` 可选启用有界文件名差分，上限为 `MAX_SNAP_ENTRY`；默认（容量为零）只产生目录级脏事件，调用方配合 `FsBulkDirDriver` 重新扫描。
+MQh37odfJJNSFL2xB5eynw # 文件操作与磁盘池
+MAVfLY_M7scYlyiI3KFjgg 需开启 `fs` 特性。
+cSaw1nAHN1V7xA93y_82Vg `MacFile` 提供 `raw_fd`、`AsRawFd` 与 `Debug`。描述符以 `Rc<OwnedFd>` 保存，在途操作持有自己的克隆，取消 future 并丢弃句柄后仍由最后一个持有者关闭。
+pB5MbEjR-aL_HDjl4rwofg `hio_fsblock::FsPool` 由 `MacDriver::fs_pool` 按需启动。`submit` 返回 `FsFuture`，`submit_batch` 返回按输入顺序排列的 `Vec<FsFuture<R>>`，其输出均为 `(FsOutcome, R)`；`live_slot_cnt`、`in_flight_cnt`、`skipped_cancel_cnt` 与 `worker_qos` 用于观测。
+BYIEb0kD6XOG0ZnA_NMsmQ `FsOp` 提供 `nop`、`callback`，以及要求调用方保证描述符与缓冲区存活的不安全构造器 `read_at`、`write_at`。future 被提前丢弃时按环槽取消标志短路，被放弃的负载停靠在槽位旁，由核心线程在排空完成事件时释放。
+5DZg46sGmVoy-5PUEmqUjQ 核心与工作线程之间是两条 256 槽单生产者单消费者环，两个索引各占一条 128 字节缓存行；工作线程进入休眠前与核心线程敲门铃前都执行 `SeqCst` 栅栏，避免 ARM64 上存储与载入的重排丢失唤醒。工作线程捕获操作 panic 并发布错误完成，避免环槽永久丢失。
+tMzJc4FCkZy2aGTzz6X6lA `MacDriver` 实现 `FsDriver`：`file_open`、`file_read_at`、`file_write_at`、`file_sync`、`file_set_len`、`file_alloc`、`file_advise`、`file_stat`、`file_close`、默认的 `file_drop`，以及 `fs_stat`、`fs_mkdir`、`fs_mkdir_all`、`fs_unlink`、`fs_rmdir`、`fs_rename`、`fs_sync_dir`、`fs_read_dir`。
+zq0LVK0tfzQd__u2q5SeRg Darwin 没有 `O_DIRECT`，`Cap::direct_io` 为真，打开时以 `F_NOCACHE` 关掉该描述符的统一缓冲缓存，拒绝该提示会让打开失败；`no_cache` 只尽力关闭缓存。普通读写分别以 `pread` 与 `pwrite` 交给工作线程，单次长度不超过 `i32::MAX`；带 `O_APPEND` 的句柄改用 `write`，因为 XNU 会在 `pwrite` 上丢弃追加语义。
+Ylc26p6jYeb0R2fzNejqHw `file_sync` 的 `SyncMode::Data` 与 `SyncMode::Barrier` 走 `F_BARRIERFSYNC`，`SyncMode::Full` 走 `F_FULLFSYNC`；卷不支持对应命令时回退到 `fsync`。`fs_sync_dir` 以 `O_DIRECTORY` 打开目录后执行 `F_FULLFSYNC`。
+piopvooNl2cqXeRLWCdNyQ `file_alloc` 先把 `[off, off + len)` 按 `io_align` 向外取整，再用 `F_PREALLOCATE` 与 `F_PEOFPOSMODE` 预留到目标末尾，先要求连续，失败后去掉连续性再试；取整会越过 `i64::MAX` 时保留原区间交范围检查裁决，原本就越界的请求返回无效输入，不会回绕。
+lvhbYj6VBV6_hykX2c_FPQ 经 `F_NOCACHE` 打开的描述符不经过统一缓存，读写缓冲与文件区间应落在 `io_align` 边界；缓冲一侧由 `hio_buf::AlignedBuf` 保证，`file_advise` 则用 `F_RDAHEAD` 开关顺序预读，`Advise::DontNeed` 直接返回。
+M9lzKAbcfaXKIQ5eJ_rJuA # 非 macOS 交叉构建
+5TQDtvtjZVXZQFErz76HSA 非 macOS 目标下不编译驱动、网络与文件模块，`platform` 模块也不存在，crate 只保留空的根模块。上层工作区因此可以在 Linux、Windows 等环境完成跨平台编译与检查。
+@README.md/en/YWZGIaFVMMn2Bm1SfGtpYg
+IrTG7DfgaNKZ3IbKdu56Mg # hio_mac
+ZX0TaYrZWfBBuVlY_r-G8Q The macOS backend for the hio runtime, implemented directly on the `kqueue` `kevent64` interface, providing topology and quality-of-service management, cross-thread wakeup, socket readiness caching, TCP, UDP, Unix domain sockets, and an on-demand file pool to a single-core execution loop.
+0u859A3podrOmNkOFWF2gA macOS has no `eventfd`, nor can it issue asynchronous submissions on sockets. `hio_mac` carries the loop on a single `kqueue` descriptor, converging submission, reaping, and wakeup into the same path; regular files cannot be driven by `kqueue` and are handed to an on-demand file-pool thread.
+_80e2-l1a72VuFQgP6SQvA # Core Features
+x0BVnThcJTtAGQWUAvNjfg Single-descriptor event loop: submission, reaping, and wake-up share one `kqueue`; changes are batched to the kernel in groups of 128 with `EV_ERROR` receipts read back, and event batches are capped at 128 as well.
+MICq14C9SZOySx4vZxrHhw Edge-triggered readiness: on first adoption, `EVFILT_READ` and `EVFILT_WRITE` (with `EV_CLEAR`) are staged and registered in a batch on the next `submit_wait`; steady-state I/O no longer submits changes. Handle wrappers share the engine's `hio_reactor::Sock`, connected directly to the `Rc<SockReady>` single-core cache with a lock-free hot path. After a successful submission, `set_registered(true)` is written directly for the consumed prefix, without decoding `udata` or consulting a table; the bookkeeping cost of the paired-filter marker is independent of change length. The consumed prefix advances via a `change_head` cursor, with no tail shuffling. When the prefix is truncated mid-pair, that pair remains pending and only the consumed count is subtracted; releasing a socket merely tombstones its changes and removes the corresponding pending entry, with the tail compacted once at the next submission rather than reordering the remaining indices per socket.
+6AKOFKlG3Ilza5-Q0jL7tg Partitioned deferred release: when a descriptor is closed by a loop that is currently borrowed, release items are queued in groups by owning loop; each round dequeues only the current loop's group, pending releases from other loops are not scanned, and groups belonging to already-vanished loops are released uniformly by the current thread before kernel completion.
+p7rv-DLyw4kegnsFw4732w Base-page and alignment adaptation: the `getattrlistbulk` batch buffer is rounded up to a multiple of `hio_buf::page_byte()`; volume information falls back to the base page when `statfs` does not report a block size. `F_PREALLOCATE` ranges are rounded outward to `hio_buf::io_align()` (a base page no smaller than 4 KiB), so 4 KiB is no longer mistaken for the Apple Silicon page size.
+kByUT2W45wgzh1U4gNlfig Cross-thread wake-up: `MacWake` holds a shared awake flag and a registered `EVFILT_USER`; while the target loop is running, only the flag is set, and `NOTE_TRIGGER` is passed to the kernel only when the target is idle or about to sleep.
+Tku3rXwG6Kbq_Q7ASvpzOA QoS placement: `MacTopo` parses performance and efficiency cores from `hw.perflevel*`, sets the `pthread` quality-of-service class at placement time, and attaches a Mach cache-affinity hint. The event loop uses `QOS_CLASS_USER_INTERACTIVE`; blocking worker threads can opt into `QOS_CLASS_UTILITY` via `background_worker_init`. If the kernel rejects the change, the inherited class is retained. The disk-pool worker class is probed by `hio_fsblock` itself.
+Ycr5kqFd9kCIOE0hxm0vgQ Optional disk pool: `hio_fsblock::FsPool` is started on the first file operation. Worker threads park on performance cores with `QOS_CLASS_USER_INITIATED`, avoiding the cross-cluster wakeup latency of synchronous bursts. The core and worker threads communicate over two 128-byte-aligned single-producer single-consumer rings; ring slots are confined to a single cache line (`FsOp` ≤ 48 bytes, `SubJob` and `DoneJob` ≤ 64 bytes). Idle `OpenPath` and `IovSet` boxes are returned to the pool for reuse.
+eJca566pxcnuzo1KoVj1Vg Synchronous drop: `Drop` on `MacFile` and `MacSock` releases descriptors and readiness registrations on the calling thread via the default `file_drop` / `sock_drop`, allocating no tasks and not depending on the loop being running.
+a1fFt6CXEVbSEkQ9uaovuw Orthogonal feature slices：`net`、`tcp`、`udp`、`uds`、`fs`、`watch`、`shm`、`proc`、`tty`、`signal` each gated，pulling in corresponding primitives on demand。
+CKU7q6XlSFSJfryah5zwWg # Feature Gating
+-z-t8hYWYH2OujRnGmXWqQ Default empty features: `MacPlatform`, `MacDriver`, `MacWake`, `MacTopo`, `MacClock`, `mono_now_ns`, `AuxDrain`
+t8WFhDZZxjpgimbJt8gxIQ `net` (which also enables `hio_posix/net`, `hio_reactor/net`, `ihash`): `UnboundSock`, `MacSock`, `MacBufPool`, `MacManagedBuf`, the `hio_reactor` shared readiness table
+NBbXw8U5-m1dIKXzRo3W5g `tcp` (which also enables `net`, `hio_posix/tcp`, `hio_reactor/tcp`): `TcpDriver` implementation, `connectx` connection establishment, vectored send/recv, managed packet reception hinted by `kevent64_s::data`
+_kdobf54gBpWvpl4TQ9xew `udp` (which also enables `net`, `hio_posix/udp`, `hio_reactor/udp`): `UdpDriver` implementation, 64-packet batch send/recv, ECN send/recv, connected-socket destination validation
+Dc07a16eP5W2F1-hk31LYg `uds` (which also enables `net`, `hio_posix/uds`, `hio_reactor/uds`): `UdsDriver`, `UdsHandlePassDriver` (atomic transfer of multiple handles via `SCM_RIGHTS`)
+abpxGgtcyeLiPAHIEjpkJA `fs` (which also enables `hio_fsblock`, `hio_posix/fs`): `MacFile`, `hio_fsblock`'s `FsOp`/`FsPool`, the full set of async file operations with `FsExtDriver`, `FsBulkDirDriver` (`getattrlistbulk`)
+pbEyzHp8JjVBjQa5k5t_4Q `watch` (which also enables `hio_posix/fs`): `WatchDriver` (`EVFILT_VNODE`/`EVFILT_PROC`/pipes) and `MountWatchDriver` (`EVFILT_FS` + `getfsstat`)
+oKtgADP2E391dYnJ1s7jcw `shm` (which also enables `hio_posix/shm`): `ShmDriver` and `MacShm` (`shm_open` + `mmap`)
+ph_WJ8x8U4WoiyuXvcyWfg `proc` (which also enables `hio_posix/proc`): `ProcSpawnDriver` (`posix_spawnp` whitelist inheritance, `Suspend`/`Resume`/`Kill`)
+3jKPCSaXoOUqpmvVZa2laQ `tty` (which also enables `hio_posix/tty`): `TtyDriver` and `MacRawGuard`
+SfluiU12pH5870-m-Xxv-g `signal` (which also enables `hio_posix/signal`, `parking_lot`): `SignalDriver` and `MacSignal` (`EVFILT_SIGNAL`)
+HIzHS4CvUDP3wEtFMlwYmQ When both `fs` and `tcp` are enabled, `MacDriver` additionally implements `SendFileDriver`, using Darwin `sendfile` to pump file ranges into sockets.
+FUjSdWX5QRplGnSFU0CTbw # File Layout
+CU3YItFQ0hORtrKxdJ58vw `src/lib.rs`: module organization, feature gating, and public exports at the crate root.
+IsderJ6RKqaBvGmPi30zrQ `src/tune.rs`: platform-agnostic pure derivation: QoS class mapping, wait-timeout rounding to the tick, `io_align` range rounding, and probe fallbacks; unit-testable on non-Darwin hosts.
+0Tm79w6k4dMzrgqpPkLAwg `src/topo.rs`: `MacTopo` topology parsing and QoS placement, base-page and low-power probing, `MacClock`, `mono_now_ns`.
+qoez_NFQY0ay6QqnbweCQQ `src/wake.rs`: shared awake flag and `EVFILT_USER` wake-up implementation `MacWake`.
+F3tMENwJZFG9wGx6cwNhIg `src/kqueue.rs`：`MacPlatform`、`MacDriver` and `kevent64` event loop、shared readiness state `ReactorInner`；pending list uses `change_head` cursor and tombstone markers to eliminate per-socket relocation，`compact_dead_change` compresses in one pass on next commit，reclamation and write-interest changes enter `hio_slab::DeferQueue`，auxiliary drain registration reuses `hio_posix::aux`。
+b1PFXgFBprMA3maEq-4t8Q `src/watch.rs`：`WatchDriver` impl for directory、process-exit and bare-fd monitoring；slot table reuses `hio_slab::GenSlab`，watch tokens keep a high-bit watch flag，closing a handle enters `DeferQueue` deferred queue。
+rdvcn8B-FJhSxXamjvl1kA `src/net.rs`: `UnboundSock`, `MacSock`, `MacBufPool`, `MacManagedBuf`, and `ReactorHost` implementations, plus `NetDriver` / `NetStdDriver` forwarding to the shared engine.
+kyJdyU6S1T3ekbCwj_fnjQ `src/tcp.rs`: `TcpDriver` forwarding, `connectx` connection establishment, `sendfile`, and `StreamVecHost`'s `writev` scatter send.
+OARV_ydvY2G3s3r6C0mOfQ `src/udp.rs`: `UdpDriver` forwarding and `UdpBatchHost`'s `recvmsg_x`/`sendmsg_x` batching with per-packet fallback.
+WOXGJjlva5Uei-KmtxB5bA `src/uds.rs`: `UdsDriver` forwarding; Unix domain addressing, binding, and stale-path reclamation are provided by the shared engine and `hio_posix::uds`.
+s1fLcgg5fCLZLizFk3PvBw `src/fs.rs`: opaque `MacFile` handles, `FsBlockHost` binding, `FsDriver` and `SendFileDriver` forwarding; `file_alloc` rounds ranges to `io_align` before handing them to the disk pool. The disk pool and generic file operations come from `hio_fsblock`; POSIX file helpers come from `hio_posix`.
+_54bdop5B_ZOG4T9oiWakQ `src/fs_bulk.rs`: `FsBulkDirDriver`'s `getattrlistbulk` batch scanning and volume-info reading; batch buffers are rounded up to the base page.
+5reWksGwCphJGA7tKOCO8A `src/fs_ext.rs`：`FsExtDriver`'s scatter/gather I/O、range locks、links and timestamps。
+-oppgGOnybhMq9ycBNyjpQ `src/net_ext.rs`：`NetExtDriver`'s socket tuning、non-consuming peek and scatter datagrams。
+-8smlbOvQWqnUfWEH0dF4w `src/uds_pass.rs`：`SCM_RIGHTS` multi-handle passing and `MAX_PASS_FD`。
+1jhzNB6uipISJVZaBvua4g `src/mount.rs`: `EVFILT_FS` + `getfsstat` mount-table snapshots and diff merging (reusing `hio_trait::diff_mount_li`; changes in remaining or total capacity are not treated as remounts); handle slots reuse `hio_slab::GenSlab`, and a missing volume block size falls back to `hio_buf::page_byte()`.
+02qiVN-ND8riV8PyqLG09w `tests/unit/`：`kqueue.rs`、`net.rs`、`mount.rs`、`watch.rs`、`topo.rs` and `tune.rs` cover pending commit、readiness table and platform probing；integration tests such as `tests/net_ready.rs` live in `tests/` root。
+EziX0ds_LBtY1VYRF3fepw `examples/wake_cancel.rs`: cross-thread wake-up, auxiliary drain, staged submission, and idle reclamation demo.
+BXoO_HU2cZBOVow1rNM8zA # Usage and Interfaces
+hOm0ZQCIfS4a50isyI6gvg The following complete runnable example corresponds to [examples/wake_cancel.rs](https://atomgit.com/net3/hio/blob/main/mac/examples/wake_cancel.rs):
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+D2HIKyIKfqYnzDosX6zdIA //! Cross-thread wakeup, auxiliary drain, and staged submission on a single macOS event loop.
+nfhCo8ZOteNgdni86NL53Q #[cfg(target_os = "macos")]
+5WbfNdY7Q6eQd1VeaaVV5g use std::io;
+nfhCo8ZOteNgdni86NL53Q #[cfg(target_os = "macos")]
+mcHNUFGqJO5CxOgyiKifEQ mod imp {
+nSw0a2_7JpcPIFsYnAIvMg use std::{
+iokK0iyZscxufA2rDXofaQ cell::Cell,
+_YtU8dvlFT6qtuYg1nGsVg io,
+qZW6uT5sAlLxTLgM0QkmbA rc::{Rc, Weak},
+As4aEzTxwtI7ZHq98QH0AQ sync::{
+knDuh0YGkK3icFpC3oMMZA Arc,
+ZIMucTjr6cFLG6ydiPyAZg atomic::{AtomicBool, AtomicUsize, Ordering},
+HNxYrR34OaywW5ulVv7d2g thread,
+KRfXsZXlazM9HqM0HlzXiA time::{Duration, Instant},
+80VExCqlHNLuhTKfC8inxg use hio_mac::{AuxDrain, MacClock, MacPlatform, MacTopo, mono_now_ns};
+G8IQBUvyM1qOYQjxlB6jdQ use hio_trait::{Clock, DriverCfg, IoDriver, Platform, RemoteWake, Topology};
+Tmtyudo69J73A9-_1_ChQw /// The time window during which the sender is allowed to run.
+GcxgqDSwfnJGLRq9y6FmBA const WAIT_BOUND: Duration = Duration::from_secs(2);
+kiVVoFtDnpjMA-pu8p5wgg /// The interval between two sender wakeups.
+r0ICRrtLwIF4WQuDe3Ac0w const SEND_PAUSE: Duration = Duration::from_millis(1);
+5o0_jZTMC_8a7qPey4QEQQ /// The short wait cap to end the demo.
+hdNiOSxMKtoCkSxaNofe5A const SHORT_WAIT: Duration = Duration::from_millis(1);
+ju-Fi3-KTxrXKobat7BhwQ /// The number of entries the producer pushes per wakeup.
+ps3_szsc33iQYLDG8GY9Bg const ITEM_CNT: usize = 3;
+CD_xhY9KqOKyUpv82Hs2yQ /// The auxiliary sources the loop drains before and after each wait.
+G721Xf0r2LH1WwvdNavX1Q struct DrainHook {
+-zhDk6otmNM3b_WFeyD0zw /// The number of entries the producer has pushed but the loop has not yet released.
+LkcUb93nlIp2f5kkHoGrhw pending: Arc<AtomicUsize>,
+MIC7ZvXrtYS4ddUV0CALrA /// The number of entries this hook releases over the loop's lifetime.
+Ako7v3APeRBFd3jgOxm59g drained: Cell<usize>,
+YoNHe8XbsqXXtfYm6B34Zw impl AuxDrain for DrainHook {
+45lt5azOv2UZSptvvD8jsQ fn drain(&self) -> usize {
+UHcINbSa5PS06YascaROuw let n = self.pending.swap(0, Ordering::AcqRel);
+sbRRct4HdpILFQt4aqZhKA self.drained.set(self.drained.get() + n);
+rb6goYe0YF8-V9-Zd3rDQg n
+X4ZAvCLZlEhW5osRPb5V8Q /// Run the demo.
+jXNQeWq9SxR1LqVatr2hvw pub fn run() -> io::Result<()> {
+PvWIob67mBxuJRDMpCgJtg let topo = MacPlatform::probe_topo()?;
+0bjIyNJnUvxJ_Da_K4tqnw let cpu_li = topo.allowed_cpu_li();
+GCxClaiXs-7E7oAbYbshaw assert!(!cpu_li.is_empty(), "the kernel must report a CPU");
+Rakm35idEgwZWIHYXjSWvQ // macOS cannot pin thread IDs; placement instead requests the QoS class for the selected core,
+R_dXaAY5zaTx--mVkVZsdA // and attaches a Mach cache-affinity hint alongside it.
+ocuiPBkm0DSUl0dOVWl9iw MacTopo::pin_current(&cpu_li[0])?;
+ZI_pFQ4xGDnXiBJ1c4ZcYg let (driver, wake) = MacPlatform::new_driver(&DriverCfg::new())?;
+uWgc7v8q7gGizw36TeoIZw let pending = Arc::new(AtomicUsize::new(0));
+jaLwBmtNPLcB2k7LUUj_eg let hook = Rc::new(DrainHook {
+KLJzRYwVKW5TVYY5j51Cww pending: Arc::clone(&pending),
+0AyU6wloghimU99xekE2OA drained: Cell::new(0),
+LQeULqLXHXdNGppa1OZ7-Q // The loop holds only a weak reference; each source manages its own lifetime.
+k_fT_uoMlKM3cw4pmZwnHA driver.register_aux_drain(Rc::downgrade(&hook) as Weak<dyn AuxDrain>);
+wLwECAIi4yNJXT3jEj_GqQ // Regular OS threads do not hold the loop, so they only bump the wakeup counter,
+S72ypHjwBBqt4OBDfYqC2g // and push work for auxiliary drain.
+0rLOwuEoQUKXrI16vu4w_w let stop = Arc::new(AtomicBool::new(false));
+hySlViExoF5UrZntRk9Pxw let sender_stop = Arc::clone(&stop);
+zw5UjRRnlBBfVMNcmmoULw let sender_pending = Arc::clone(&pending);
+PGzvP2tKYi2vDjYTkRWP1w let sender = thread::spawn(move || -> io::Result<()> {
+YjAqiyLTU7eNOVIj2Hk8Sw while !sender_stop.load(Ordering::Relaxed) {
+8yarrtxE0A3wy9GrIQORSw sender_pending.fetch_add(ITEM_CNT, Ordering::Relaxed);
+Mvl1e8dc3qz7FMaVanK0eA wake.wake()?;
+AKzQD34ZJehI4oLT7c-KWQ thread::sleep(SEND_PAUSE);
+IiaUsE3iirBwE11e74ZaEA Ok(())
+cWsdbU6j_Yh0K6u4p3kcuQ let clock = MacClock;
+rHbK2pTmQvC8WJX6NOlXAQ let start_ns = clock.now_ns();
+2aiSVbSASOwvuq5lkxm-Tg let deadline = Instant::now() + WAIT_BOUND;
+utcWNu1ypcoFULt7iYfMzA // A wakeup arriving before the loop resets to idle merely turns the next round into a non-blocking scan with no kernel events,
+YCMyG6rDV5KUblB1RqjZKg // so the sender keeps waking up until a real wakeup event is actually reaped.
+t82B_7vgIc9B2aof7KNdbg while driver.wake_event_cnt() == 0 && Instant::now() < deadline {
+Hc4C0hlhrbAuCD0YCxLhzQ driver.submit_wait(Some(SEND_PAUSE))?;
+mNMfyC27irLxZjklhEiKww stop.store(true, Ordering::Relaxed);
+Kz7GXjJkK6_-dBJc1sxfgg sender.join().expect("sender thread panicked")?;
+ys_YCBAZ0kJt-UYriRnlew assert!(
+e6FGskcZaogsWZ0CSppaVg driver.wake_event_cnt() >= 1,
+VSbNQiYxFltRIR6tNYwV-g "a wake event must be harvested"
+ys_YCBAZ0kJt-UYriRnlew assert!(
+EOQUnamgyhw75RaD2ho2bg hook.drained.get() > 0,
+zhImTvv4SgrCy_-p0jScoA "the loop must drain the auxiliary source"
+HnE2j1mH9RPHXXMMddtfrQ // The base build stages no kernel changes, so flush submits nothing.
+vEPCTixpxt7AdQAt0Z5auA let flushed = driver.flush_submit()?;
+YVv-160nExZo0WoO2CefzA assert_eq!(flushed, 0, "nothing was staged");
+16dEKJh7P5PMsRyvxmZoWQ // A bounded wait returns after the timer expires even if nothing has completed.
+4aaVjgdzrorE1mwk1ENEPQ driver.submit_wait(Some(SHORT_WAIT))?;
+ys_YCBAZ0kJt-UYriRnlew assert!(
+-ng6BYGvG6EX_XOSsTBFCw mono_now_ns() >= start_ns,
+yWJwhKTFhOCbZY2IUcMnbw "the clock must not run backwards"
+g_Uyy6yet8VtrY9zeUZS0A // Idle reclaim releases buffers left behind by drained bursts.
+lCVQG-ELsdCUSd3CE1s6nQ driver.reclaim_idle();
+96FS-aAweFkv0-px2hP4cA assert_eq!(driver.pending_change_cnt(), 0);
+IiaUsE3iirBwE11e74ZaEA Ok(())
+nfhCo8ZOteNgdni86NL53Q #[cfg(target_os = "macos")]
+Fc3nXG0KXlhoeiAKT_J4xA fn main() -> io::Result<()> {
+ykt-V6wdMSGOOcxGhLAluA imp::run()
+IVrqhpxheZ6oN33J6FkTRg #[cfg(not(target_os = "macos"))]
+mFV-txaKzEVyiU5RRFq05Q fn main() {}
+j9puHgaNvpb1sY_XsgqlVw ```
+F1oQ1ypxv3AvF8dxlK5dDw # Core Driver and Cross-Thread Wake-Up
+0qi4afw0o2fpUmoIJnQHiw `MacPlatform` implements `Platform`; `probe_topo` returns `MacTopo`, and `new_driver` creates an `Rc<MacDriver>` bound to the current thread along with a `MacWake` that can be passed across threads, best-effort setting the current thread to `QOS_CLASS_USER_INTERACTIVE`. `MacDriver::new` is equivalently usable; `new_with_tick` accepts a wait tick directly.
+8oNbmMBt4ID-avicqgl56A `MacDriver` implements `IoDriver`, providing `flush_submit`, `submit_wait`, `reclaim_idle`, and `local_wake`. `submit_wait(None)` waits for completion, wakeup, or a signal; `Some(d)` bounds the wait duration. With a tick installed, non-zero waits are rounded up to that tick; without a tick or with a zero wait, the original duration is kept, and timeouts exceeding `i32::MAX` seconds are truncated.
+gdod1oLJs8kKfThyYxAXYw `MacDriver` also exposes `cfg`, `timer_tick_ns`, `kq_fd`, `wake_event_cnt`, `pending_change_cnt`, and `register_aux_drain`. Enabling `net` additionally provides `ready_live_cnt` and `ready_seg_cnt`; enabling `fs` provides `fs_pool_started` and `fs_pool`.
+inw22ZhGlox3LU3SXUZ7qA `AuxDrain::drain` returns the number of entries processed in this round. `submit_wait` drains registered sources once before sleeping and once after returning, so entries pushed by the core thread need not wait for a timer; entries pushed by other threads arrive alongside the wake-up.
+5M6cc26lh9NnpGg_JRWiow `MacWake` implements `RemoteWake`; `wake` can be called from any thread. After the handle is closed, calls become no-ops. While the target loop is running, only the shared flag is set; `EVFILT_USER` is triggered only when the target is idle.
+sYemvqdwzAgWzePgDGGQBQ # Topology Probing and Clocks
+cKxqZgDydLnDOSF2prTw6Q `MacTopo` implements `Topology`, reading `hw.nperflevels` along with `hw.perflevel{level}.logicalcpu` and `hw.perflevel{level}.physicalcpu`; level zero is marked as performance cores and the rest as efficiency cores. If the tree is absent, it falls back to `hw.logicalcpu`, `hw.ncpu`, and `hw.physicalcpu`.
+_Q6ZRJ906586ovFH7PAdMA `pin_current` sets `QOS_CLASS_USER_INTERACTIVE` or `QOS_CLASS_UTILITY` based on core type and writes cache-affinity tags via `thread_affinity_policy`; `pin_verify` reads back the affinity policy, falling back to the thread's QoS hint when the kernel does not support querying.
+k_naxiGmVPxyKsNtgfBCBg `probe_page_byte` reads `hw.pagesize` first, falling back to `hio_buf::page_byte()`, then to 4 KiB. `probe_low_power` reads only `HIO_LOW_POWER`; a missing or `0` value yields `false`, so a probe failure will not erroneously enable busy-polling.
+lmbqNNUDcR_8vrIB2yYjQA `profile_env` combines the base page, low-power flag, and preset into a `ProfileEnv`; macOS has no NUMA or cgroup, so both remain off.
+Oz1hil20ZdPnyCJ3zOQGEw `background_worker_init` can be passed directly to `hio_exec::BlockingCfg::with_worker_init`; when creating a `MacDriver`, the same primitive sets the current thread to the interactive class. Both use `pthread_set_qos_class_np` on the current thread; on failure the inherited class is retained.
+-dk_kzfKaVnVEpdRI33yjw `MacClock` implements `Clock`; both `now_ns` and `mono_now_ns` read `clock_gettime_nsec_np(CLOCK_UPTIME_RAW)`. This clock is provided by the commpage, so sampling does not enter a system call, and it remains monotonic across the process lifetime.
+KXWChCRv5xusCAHs6rprWA The `platform` module exists only in macOS builds; `IS_NATIVE` is always true.
+dlyZ0OQyTVxAwiHaLisIyA # Hardware-adaptive tiers
+KUyBJWlomNbvAlOB6of3Aw Page size follows `hw.pagesize`; `io_align` is `max(4 KiB, page_byte)`. Apple Silicon's 16 KiB page therefore constrains both direct-I/O buffers and pre-allocation ranges.
+QSu0FRcbY6D95rE2Pdx1gQ The event loop preserves the caller's exact wait by default; when a non-zero tick is passed via `new_with_tick`, bounded timeouts are rounded up to that tick, and a zero timeout still performs a single non-blocking scan.
+us0-P0f3E2bAN3Ya5VJklw P/E cores are determined by `hw.perflevel*`; when unavailable, all fall back to performance cores. The event loop uses the interactive class, blocking threads can install the utility class, and the setting can safely fail at runtime. Threads already bound to a core retain their core class.
+oM8fwj9kxoYsrzWFa6HhrA Low-power mode is declared by the caller via `HIO_LOW_POWER` (non-empty and not `0` enables it). Once set, the runtime forces `Interrupt` and disables NAPI; the macOS backend does not infer battery state on its own.
+yP2Y1pilRDth1h0Od_wLtA # Generic Sockets and Buffers
+JkdR1qMzPo2XEWRFBUl_eg Requires the `net` feature.
+yLqBeEIvds6iA_CZRshMvA `UnboundSock` wraps a descriptor not yet owned by any loop; it implements `AsRawFd` and `AsFd`, exposes `domain` and `sock_type` for inspecting the protocol family and type, and can be moved by value between cores.
+AhbXc8wkmhdUeLzsLSHYeQ `MacSock` is a socket already adopted by a loop, providing `raw_fd`, `domain`, `sock_type`, and `AsRawFd`. This type is not Send; it returns its readiness slot on drop.
+-C2FVHP77dhlvqJwEXGdnQ `MacBufPool` and `MacManagedBuf` are type aliases for `hio_buf::ManagedBufPool` and `ManagedBuf` respectively, sharing the same implementation as other backends. The pool exposes `buf_cap`, `buf_len`, `live_block_cnt`, `total_arena_cnt`, and `mapped_byte_cnt`; buffers expose `len`, `cap`, `is_empty`, `class`, and `as_slice`, and implement `Deref<[u8]>`, `AsRef<[u8]>`, `IoBuf`, `IoBufMut`, and `SetLen`.
+uqeqzCqagyWyt9884at0Kg `MacDriver` implements `NetDriver`, providing `sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new`, `sock_close`, and the default `sock_drop`. Newly created descriptors are uniformly set to non-blocking with `FD_CLOEXEC` and `SO_NOSIGPIPE`, and address reuse, `TCP_NODELAY`, send/receive buffer sizes, and `IPV6_V6ONLY` are applied per `SockCfg`.
+EQkuzUvOazeJo2ZCXKnRBw Address encoding writes `sin_len` or `sin6_len`; decoding first validates that the length is sufficient to cover the address family and the corresponding variant before reading fields.
+6aF_eKTjTVbaa71mzPtOKg # TCP Transport and File Sending
+VoF3gPr01PeEONKpuWwqAw With the `tcp` feature enabled, `MacDriver` implements `TcpDriver`: `tcp_bind`, `tcp_listen`, `tcp_local_addr`, `tcp_peer_addr`, `tcp_set_nodelay`, `tcp_accept_unbound`, `tcp_connect`, `tcp_connect_with`, `tcp_recv`, `tcp_recv_managed`, `tcp_recv_vec`, `tcp_send`, `tcp_send_zc`, `tcp_send_vec`, and `tcp_shutdown`.
+ep7p10BwFMzyU8XJBXdelQ `tcp_connect_with` prefers `connectx` to send the first packet with the SYN; if the kernel rejects the call, it falls back to plain `connect` plus send. After the asynchronous connection completes, `SO_ERROR` distinguishes success from rejection.
+ja3vn3g6Ymuf1h0GLHg2pg Vectored I/O uses `readv` and `writev`; up to 16 `iovec` entries stay on the stack, beyond which they move to the heap and are bounded by `IOV_MAX`. `tcp_send_zc` has no zero-copy path on Darwin and behaves identically to `tcp_send`.
+nsYe4xUi8xN6JAkSQJ9p_g `tcp_recv_managed` reads the byte hint carried by the readiness event, optionally cross-checks with `FIONREAD` and a single `MSG_PEEK`, then borrows the smallest pool block sized to the hint. If the hint proves empty, the pool block is returned and the loop re-sleeps.
+jwB0g7Z9J4xROVCuFOpB0A When both `fs` and `tcp` are enabled, `MacDriver::send_file_fd` and `SendFileDriver::send_file_raw` use `sendfile` to transfer file ranges. The kernel reports the number of bytes advanced even on `EAGAIN` or signal interruption, and the loop advances the offset accordingly; zero-length requests return before the call, and non-stream sockets yield `InvalidInput`.
+qPSI9w8S_VNsnkBTeNEJ8w # UDP Batching and ECN
+RiOecgICpLeKLdv9cKjOyg Requires the `udp` feature.
+PJ1e_jHu1OG7s9Lz2-fe_g `MacDriver` implements `UdpDriver`，including sync config（`udp_bind`、`udp_connect`、`udp_local_addr`、`set_gro`、`gso_max_seg`、`set_tos_ecn`、`set_ttl`、`dont_frag_ok`）、async single-pkt and batch I/O（`udp_recv_from`、`udp_send_to`、`udp_recv_batch`、`udp_send_batch`、`udp_send_gso`）and non-blocking fast paths（`try_recv_from`、`try_send_to`、`try_recv_batch`、`try_send_batch`、`try_send_gso`）。
+hOCvKzsPr8sqfOR9IskaZg The per-batch cap is 64 datagrams. `recvmsg_x` and `sendmsg_x` are resolved via `dlsym(RTLD_DEFAULT, ...)` on first use and cached per process; if the symbol is missing or returns `ENOSYS`, `ENOTSUP`, or `EOPNOTSUPP`, a per-packet fallback to `recvmsg` and `sendmsg` is used. In debug builds, setting `HIO_MAC_UDP_NO_MSG_X` forces the fallback path; the variable is read once per process.
+x7c9VkdVbiLq2o_r6Dc8Rg `udp_send_connected` and `try_send_connected` omit the destination address on connected sockets, preventing XNU from rejecting an explicit address with `EISCONN`.
+9MO9l126giCRPdqhFnvPXw `MsghdrX` is declared to match XNU's `struct msghdr_x`; compile-time assertions pin each field offset and the overall size and alignment of the public `msghdr` to this structure.
+mFtrgrvh_rEW26s2kO-IPg The receiver reads the per-packet traffic class via `IP_RECVTOS` or `IPV6_RECVTCLASS` and takes the low two bits as the ECN code point; `set_tos_ecn` writes `IP_TOS` and `IPV6_TCLASS` respectively.
+iYsPQmI9jdQ2MHay3Bu6pw For connected sockets, batch send first reads the peer via `getpeername` and compares per packet; a mismatch reports `EISCONN`, preventing `sendmsg_x` from silently ignoring the destination address on the connected fast path.
+gdmPQp8RgLr8plDEWZpjwQ `set_gro` accepts the request but does not perform coalescing; `gso_max_seg` returns 1. `udp_send_gso` passes each segment as an independent datagram to the batch call.
+zCs0DBrTw4TdqXlGd830Dg # Unix Domain Sockets
+c-2TdRrzpsMYfaN4SfjSxw Requires the `uds` feature.
+_1cZvGAS1Yk8mVhqYNmfwA `MacDriver` implements `UdsDriver`, providing `uds_bind`, `uds_listen`, `uds_accept_unbound`, `uds_connect`, `uds_recv`, `uds_send`, and `uds_shutdown`.
+AaA278UWXrdLqSL-2L0xyQ The path must be a non-empty filesystem path: abstract names whose first byte is NUL are rejected, and paths containing internal NULs or whose total length (including the trailing NUL) does not fit in `sun_path` are also rejected. Encoding writes `sun_len` covering the address family, path, and trailing NUL.
+8-77ZYI4CBI8CRGCM1Ywhw On `EADDRINUSE`, `uds_bind` first probes the path with a datagram connect: only stale entries that are still socket files and return `ECONNREFUSED` are unlinked and retried. Active listeners, regular files, directories, and symbolic links are left intact.
+KB7b5yF0cXFvPY7ETJnSgQ # Deferred release of watch handles
+PrSlYaDQEdGHHz0tyq-rtw Directory-watch and mount-watch handles，when destructed while loop state is borrowed，hand off their slot and descriptor to the thread-local `hio_slab::DeferQueue` deferred queue，next `submit_wait` round closes them；descriptors stay open until `EV_DELETE` completes，avoiding deletion of a new watch that reuses the same descriptor。
+ivD02hlDDEp-zxMU-oeq3g When the socket release queue is empty, weak-reference demotion and ownership checks are skipped, so idle rounds no longer pay this cost.
+JMrf40DzL8QqTFsmMcGbPQ `MacDirWatch::with_snap_cap` optionally enables bounded filename diffing，capped at `MAX_SNAP_ENTRY`；default（zero capacity）only emits directory-level dirty events，callers pair with `FsBulkDirDriver` to rescan。
+MQh37odfJJNSFL2xB5eynw # File Operations and Disk Pool
+MAVfLY_M7scYlyiI3KFjgg Requires the `fs` feature.
+cSaw1nAHN1V7xA93y_82Vg `MacFile` provides `raw_fd`, `AsRawFd`, and `Debug`. The descriptor is stored as `Rc<OwnedFd>`; in-flight operations hold their own clones, so even after a future is cancelled and the handle dropped, the last holder still closes it.
+pB5MbEjR-aL_HDjl4rwofg `hio_fsblock::FsPool` is started on demand via `MacDriver::fs_pool`. `submit` returns `FsFuture`; `submit_batch` returns a `Vec<FsFuture<R>>` in input order, each yielding `(FsOutcome, R)`. `live_slot_cnt`, `in_flight_cnt`, `skipped_cancel_cnt`, and `worker_qos` are exposed for observability.
+BYIEb0kD6XOG0ZnA_NMsmQ `FsOp` provides `nop`, `callback`, and the unsafe constructors `read_at` and `write_at`, which require the caller to guarantee the liveness of the descriptor and buffers. When a future is dropped early, the ring slot's cancel flag short-circuits it; the abandoned payload parks next to the slot and is released by the core thread when draining completion events.
+5DZg46sGmVoy-5PUEmqUjQ Between the core and worker threads there are two 256-slot single-producer single-consumer rings, with each index occupying its own 128-byte cache line. Both the worker before sleeping and the core before ringing the doorbell execute `SeqCst` fences to prevent ARM64 store-load reordering from losing a wake-up. The worker thread catches operation panics and publishes an error completion, preventing permanent loss of ring slots.
+tMzJc4FCkZy2aGTzz6X6lA `MacDriver` implements `FsDriver`: `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, default `file_drop`, as well as `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, and `fs_read_dir`.
+zq0LVK0tfzQd__u2q5SeRg Darwin has no `O_DIRECT`; when `Cap::direct_io` is true, the open path sets `F_NOCACHE` to disable the unified buffered cache for that descriptor—refusing the hint would cause the open to fail. `no_cache` merely best-effort disables the cache. Regular reads and writes are dispatched to worker threads via `pread` and `pwrite` respectively, with a per-call length capped at `i32::MAX`. Handles with `O_APPEND` use `write` instead, because XNU discards append semantics on `pwrite`.
+Ylc26p6jYeb0R2fzNejqHw `file_sync` uses `F_BARRIERFSYNC` for both `SyncMode::Data` and `SyncMode::Barrier`, and `F_FULLFSYNC` for `SyncMode::Full`; if the volume does not support the corresponding command, it falls back to `fsync`. `fs_sync_dir` opens the directory with `O_DIRECTORY` and then issues `F_FULLFSYNC`.
+piopvooNl2cqXeRLWCdNyQ `file_alloc` first rounds `[off, off + len)` outward to `io_align`, then uses `F_PREALLOCATE` with `F_PEOFPOSMODE` to reserve up to the target end, requiring contiguity first and retrying without it on failure; if rounding would overflow `i64::MAX`, the original range is kept and left to range checks. Requests that were already out of bounds return invalid input without wrapping.
+lvhbYj6VBV6_hykX2c_FPQ Descriptors opened with `F_NOCACHE` bypass the unified cache; read/write buffers and file ranges should align to `io_align` boundaries. The buffer side is guaranteed by `hio_buf::AlignedBuf`; `file_advise` toggles sequential pre-reading via `F_RDAHEAD`, and `Advise::DontNeed` returns immediately.
+M9lzKAbcfaXKIQ5eJ_rJuA # Non-macOS Cross Builds
+5TQDtvtjZVXZQFErz76HSA On non-macOS targets the driver, networking, and file modules are not compiled and the `platform` module does not exist; the crate retains only an empty root module. This allows upstream workspaces to complete cross-platform compilation and checks on Linux, Windows, and other environments.

@@ -7,7 +7,7 @@ The two system backends differ in their readiness loops, but the underlying sysc
 ## Core Features
 
 - One-time socket address encoding: `SockAddrBuf` supports both Linux fixed-length addresses and Darwin's `sin_len` prefix, shared across bind, connect, accept, and name lookup.
-- Eliminate three copies of Unix domain socket code: `SockAddrUn`, `bind_fd`, and `reclaim_stale` uniformly handle file paths, Linux abstract namespace, and stale socket detection.
+- Eliminate duplicated Unix domain socket code: `SockAddrUn`, `bind_fd`, and `reclaim_stale` now uniformly handle file paths, the Linux abstract namespace, and stale-socket detection.
 - Unified signal mapping: the conversion between POSIX signal numbers and `SignalKind` is maintained in a single place. Linux's `sigaction` handler, wakeup-descriptor slots, and process-level registry are carried by hio_linux_sys; macOS `kqueue` retains its own installation and propagation mechanism.
 - Portable shared memory: `PosixShm` unifies `MAP_SHARED` mapping, backing-object length validation, descriptor adoption, and release; the creation method is still provided by each backend.
 - Child-process foundation: `encode_env_pair` / `build_envp` complete environment encoding before fork or `posix_spawn`; `proc_kill` delivers standard signals uniformly.
@@ -15,18 +15,16 @@ The two system backends differ in their readiness loops, but the underlying sysc
 
 ## Feature Gates
 
-| Feature       | Enables   | New Capabilities                                                          |
-| ------------ | -------- | -------------------------------------------------------------------------- |
-| Default empty feature   | None       | `retry_eintr`, `retry_eintr_size`, `AuxDrain`, `AuxList`, `check_raw_fd`, `set_cloexec`, `MAX_IOV_CNT` |
-| `net`        | None       | `SockAddrBuf`, `sock_name`, integer socket options, `configure_fd`, `apply_sock_cfg`, `iov_dst`; `net_ext` keepalive, linger, broadcast, TTL, multicast, `sock_fionread`, batch limits and auxiliary data helpers |
-| `tcp`        | `net`, `hio_buf` | `class_for_hint`; `connect_in_progress` / `take_sock_error` (shared with `uds`) |
-| `udp`        | `net`    | `enable_dgram_ecn`, `is_dont_frag`, `set_sock_tos` / `set_sock_ttl`; Linux additionally has `UdpAux`, `set_gro` and `GSO_OFF` / `GSO_STUCK` states |
-| `uds`        | `net`    | `SockAddrUn`, `open_unix`, `bind_fd`, `reclaim_stale`, `connect_in_progress` / `take_sock_error`, `uds_pass`'s `MAX_PASS_FD` / `RecvFdGuard` and `SCM_RIGHTS` helpers |
-| `fs`         | none      | POSIX open/sync/preallocate/advise/range-lock/link helpers                |
-| `signal`     | none      | `POSIX_SUPPORTED`, `kind_to_sig`, `sig_to_kind`                           |
-| `shm`        | none      | `PosixShm`, `check_shm_len`, `map_shared_fd`, `shm_from_raw_fd`           |
-| `proc`       | none      | `encode_env_pair`, `build_envp`, `proc_kill`                               |
-| `tty`        | None       | `PosixRawGuard`, `tty_info`, `tty_set_raw`                                 |
+- Default (empty) feature: `retry_eintr`, `retry_eintr_size`, `AuxDrain`, `AuxList`, `check_raw_fd`, `set_cloexec`, `MAX_IOV_CNT`
+- `net`: `SockAddrBuf`, `sock_name`, integer socket options, `configure_fd`, `apply_sock_cfg`, `iov_dst`; keepalive, linger, broadcast, TTL, multicast, `sock_fionread`, batch limits, and auxiliary-data helpers for `net_ext`
+- `tcp` (enables `net` and `hio_buf`): `class_for_hint`; `connect_in_progress` / `take_sock_error` (shared with `uds`)
+- `udp` (enables `net`): `enable_dgram_ecn`, `is_dont_frag`, `set_sock_tos` / `set_sock_ttl`; on Linux additionally `UdpAux`, `set_gro`, and `GSO_OFF` / `GSO_STUCK` states
+- `uds` (enables `net`): `SockAddrUn`, `open_unix`, `bind_fd`, `reclaim_stale`, `connect_in_progress` / `take_sock_error`, `MAX_PASS_FD` / `CmsgPassBuf` in `uds_pass`, and `SCM_RIGHTS` control-message codec and validation helpers
+- `fs`: POSIX open / sync / fallocate / fadvise / range-lock / link helpers
+- `signal`: `POSIX_SUPPORTED`, `kind_to_sig`, `sig_to_kind`
+- `shm`: `PosixShm`, `check_shm_len`, `map_shared_fd`, `shm_from_raw_fd`
+- `proc`: `encode_env_pair`, `build_envp`, `proc_kill`
+- `tty`: `PosixRawGuard`, `tty_info`, `tty_set_raw`
 
 Non-Unix targets compile no modules; the crate still builds cleanly, facilitating workspace-wide slice checks.
 
@@ -40,7 +38,7 @@ Non-Unix targets compile no modules; the crate still builds cleanly, facilitatin
 - `src/net_ext.rs`: Keepalive, linger, broadcast, TTL, multicast, `sock_fionread`, batch limits and auxiliary data decoding.
 - `src/udp.rs`: GSO/GRO probe state `UdpAux` and `set_gro` for Linux datagrams.
 - `src/uds.rs`: Unix domain socket addresses, open, bind, and stale file reclamation.
-- `src/uds_pass.rs`: `SCM_RIGHTS` descriptor passing, `RecvFdGuard` and control message helpers.
+- `src/uds_pass.rs`: `SCM_RIGHTS` descriptor passing, `CmsgPassBuf` control buffer, validation, and control-message codec helpers.
 - `src/fs.rs`: POSIX file and directory syscall helpers.
 - `src/signal.rs`: Mapping between POSIX signal numbers and signal kinds, shared across backends and hio_linux_sys.
 - `src/shm.rs`: `MAP_SHARED` mapping and shared-memory descriptor adoption.
@@ -92,6 +90,10 @@ The `net` module provides basic functions for address encoding and integer optio
 ### File Descriptor Helpers
 
 `check_raw_fd` rejects already-closed descriptors before they are handed to the kernel; `set_cloexec` marks descriptors as close-on-exec.
+
+### Descriptor Passing
+
+The `uds_pass` module encapsulates `SCM_RIGHTS` descriptor passing: `CmsgPassBuf` provides a word-aligned control buffer, and a single message carries at most `MAX_PASS_FD` descriptors. `validate_send_pass` and `validate_recv_pass` check payload length, handle list, and receive capacity before entering the system call; `rights_cmsg_space` computes the control-area byte count, `write_rights_cmsg` and `fill_pass_cmsg` write the `SCM_RIGHTS` message, and `extract_pass_fd_li` extracts descriptors and sets `FD_CLOEXEC` on non-Linux platforms; on `MSG_CTRUNC` truncation or async cancellation (`close_pass_fd_li`), installed descriptors are closed in O(1) space with zero heap allocation.
 
 ### Weak Hook Registry
 

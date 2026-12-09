@@ -34,20 +34,18 @@ This crate only carries the completion-based loop and its kernel ABI. Dual-backe
 
 ## Feature Gates
 
-| Feature   | Also Enables                          | Added Capabilities                                                                                   |
-| -------- | --------------------------------- | ------------------------------------------------------------------------------------------ |
-| Default (empty)   | None                                | Bare ring, slot table, cancellation, cross-core wakeup, and `UringDriver`                                               |
-| `net`    | `hio_posix/net`                   | `UringUnboundSock`, `UringSock`, `UringBufPool`, `UringManagedBuf`, sparse fixed descriptor table, `register_napi` |
-| `tcp`    | `net`, `hio_posix/tcp`            | `TcpDriver`, `IORING_ACCEPT_MULTISHOT` multishot accept, `IORING_RECV_MULTISHOT` + `PBUF_RING` managed receive (with `ENOBUFS` single-shot fallback and incremental ring), and `SEND_ZC` zero-copy send (uses the fixed form when a registered fixed buffer is available) |
-| `udp`    | `net`, `hio_posix/udp`            | `UdpDriver`, connected send, 64-packet batch send/receive, GSO segmentation and GRO aggregation; multishot `recvmsg` managed receive also requires `tcp` to be enabled |
-| `uds`    | `net`, `hio_posix/uds`            | `UdsDriver`, multishot accept and `SCM_RIGHTS` descriptor passing                                          |
-| `fs`     | `hio_posix/fs`, `hio_linux_sys/fs`, `hio_fsblock` | `UringFile`, positional read/write, `O_DIRECT`, fixed buffers (`register_buf_li` also serves TCP/UDP zero-copy send), fixed file slots, `fsync`, preallocation, batch directory scan, and splice |
-| `ktls`   | `hio_linux_sys/ktls`              | Kernel TLS commitment in the capability flags; when `tcp` is also enabled, `UringSock` implements `AsKtlsFd`: `ktls_supported` reports the probe result, and `install_ktls` rejects non-stream handles via `install_ktls_stream` before installing send/receive keys |
-| `proc`   | `hio_linux_sys/proc`              | Process spawning and signal delivery                                                                         |
-| `signal` | `hio_posix/signal`, `hio_linux_sys/signal` | signalfd signal engine                                                                |
-| `shm`    | `hio_linux_sys/shm`               | memfd shared memory                                                                             |
-| `tty`    | `hio_posix/tty`                   | Terminal information and raw terminal mode                                                                     |
-| `watch`  | `hio_linux_sys/watch`, `hio_posix` | Directory, process-exit, raw-descriptor, and mount-table monitoring                                                     |
+- Default empty: bare ring, slot table, cancel, cross-core wakeup, and `UringDriver`
+- `net` (enables `hio_posix/net`): `UringUnboundSock`, `UringSock`, `UringBufPool`, `UringManagedBuf`, sparse fixed descriptor table, `register_napi`
+- `tcp` (enables `net`, `hio_posix/tcp`): `TcpDriver`, `IORING_ACCEPT_MULTISHOT` multishot accept, `IORING_RECV_MULTISHOT` + `PBUF_RING` managed receive (with `ENOBUFS` single-shot fallback and incremental ring), and `SEND_ZC` zero-copy send (uses the fixed form when a registered fixed buffer is present)
+- `udp` (enables `net`, `hio_posix/udp`): `UdpDriver`, connected send, 64-packet bulk send/recv, GSO segmentation and GRO aggregation; multishot `recvmsg` managed receive also requires `tcp`
+- `uds` (enables `net`, `hio_posix/uds`): `UdsDriver`, multishot accept, and `SCM_RIGHTS` file descriptor passing
+- `fs` (enables `hio_posix/fs`, `hio_linux_sys/fs`, `hio_fsblock`): `UringFile`, positional I/O, `O_DIRECT`, fixed buffers (`register_buf_li` also serves TCP/UDP zero-copy send), fixed file slot, `fsync`, preallocation, batch directory scan, and splice
+- `ktls` (enables `hio_linux_sys/ktls`): kernel TLS capability bit; when `tcp` is also enabled, `UringSock` implements `AsKtlsFd`: `ktls_supported` reports probe results, and `install_ktls` rejects non-stream handles via `install_ktls_stream` before installing send/receive keys
+- `proc` (enables `hio_linux_sys/proc`): process spawn and signal delivery
+- `signal` (enables `hio_posix/signal`, `hio_linux_sys/signal`): signalfd signal engine
+- `shm` (enables `hio_linux_sys/shm`): memfd shared memory
+- `tty` (enables `hio_posix/tty`): terminal info and raw terminal mode
+- `watch` (enables `hio_linux_sys/watch`, `hio_posix`): watching directories, process exits, raw descriptors, and the mount table
 
 ## File Layout
 

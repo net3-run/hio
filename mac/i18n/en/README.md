@@ -18,19 +18,17 @@ macOS has no `eventfd`, nor can it issue asynchronous submissions on sockets. `h
 
 ## Feature Gating
 
-| Feature      | Implies | Capabilities                                                                                       |
-| ---------- | -------- | ---------------------------------------------------------------------------------------------------- |
-| Default empty feature | none       | `MacPlatform`, `MacDriver`, `MacWake`, `MacTopo`, `MacClock`, `mono_now_ns`, `AuxDrain`         |
-| `net`      | `hio_posix/net`、`hio_reactor/net`、`ihash` | `UnboundSock`、`MacSock`、`MacBufPool`、`MacManagedBuf`、`hio_reactor` shared readiness table        |
-| `tcp`      | `net`、`hio_posix/tcp`、`hio_reactor/tcp` | `TcpDriver` impl、`connectx` connect、vector I/O、managed recv guided by `kevent64_s::data` hint          |
-| `udp`      | `net`、`hio_posix/udp`、`hio_reactor/udp` | `UdpDriver` impl、64-pkt batch I/O、ECN send/recv、connected-socket destination check                              |
-| `uds`      | `net`、`hio_posix/uds`、`hio_reactor/uds` | `UdsDriver`、`UdsHandlePassDriver`（`SCM_RIGHTS` multi-handle atomic passing）                          |
-| `fs`       | `hio_fsblock`、`hio_posix/fs` | `MacFile`、`hio_fsblock`'s `FsOp`/`FsPool`、full async file suite with `FsExtDriver`、`FsBulkDirDriver`（`getattrlistbulk`） |
-| `watch`    | `hio_posix/fs` | `WatchDriver`（`EVFILT_VNODE`/`EVFILT_PROC`/pipes）and `MountWatchDriver`（`EVFILT_FS` + `getfsstat`） |
-| `shm`      | `hio_posix/shm` | `ShmDriver` and `MacShm`（`shm_open` + `mmap`）                                                 |
-| `proc`     | `hio_posix/proc` | `ProcSpawnDriver`（`posix_spawnp` whitelist inheritance、`Suspend`/`Resume`/`Kill`）                      |
-| `tty`      | `hio_posix/tty` | `TtyDriver` and `MacRawGuard`                                                                     |
-| `signal`   | `hio_posix/signal`、`parking_lot` | `SignalDriver` and `MacSignal`（`EVFILT_SIGNAL`）                                       |
+- Default empty features: `MacPlatform`, `MacDriver`, `MacWake`, `MacTopo`, `MacClock`, `mono_now_ns`, `AuxDrain`
+- `net` (which also enables `hio_posix/net`, `hio_reactor/net`, `ihash`): `UnboundSock`, `MacSock`, `MacBufPool`, `MacManagedBuf`, the `hio_reactor` shared readiness table
+- `tcp` (which also enables `net`, `hio_posix/tcp`, `hio_reactor/tcp`): `TcpDriver` implementation, `connectx` connection establishment, vectored send/recv, managed packet reception hinted by `kevent64_s::data`
+- `udp` (which also enables `net`, `hio_posix/udp`, `hio_reactor/udp`): `UdpDriver` implementation, 64-packet batch send/recv, ECN send/recv, connected-socket destination validation
+- `uds` (which also enables `net`, `hio_posix/uds`, `hio_reactor/uds`): `UdsDriver`, `UdsHandlePassDriver` (atomic transfer of multiple handles via `SCM_RIGHTS`)
+- `fs` (which also enables `hio_fsblock`, `hio_posix/fs`): `MacFile`, `hio_fsblock`'s `FsOp`/`FsPool`, the full set of async file operations with `FsExtDriver`, `FsBulkDirDriver` (`getattrlistbulk`)
+- `watch` (which also enables `hio_posix/fs`): `WatchDriver` (`EVFILT_VNODE`/`EVFILT_PROC`/pipes) and `MountWatchDriver` (`EVFILT_FS` + `getfsstat`)
+- `shm` (which also enables `hio_posix/shm`): `ShmDriver` and `MacShm` (`shm_open` + `mmap`)
+- `proc` (which also enables `hio_posix/proc`): `ProcSpawnDriver` (`posix_spawnp` whitelist inheritance, `Suspend`/`Resume`/`Kill`)
+- `tty` (which also enables `hio_posix/tty`): `TtyDriver` and `MacRawGuard`
+- `signal` (which also enables `hio_posix/signal`, `parking_lot`): `SignalDriver` and `MacSignal` (`EVFILT_SIGNAL`)
 
 When both `fs` and `tcp` are enabled, `MacDriver` additionally implements `SendFileDriver`, using Darwin `sendfile` to pump file ranges into sockets.
 
@@ -57,7 +55,7 @@ When both `fs` and `tcp` are enabled, `MacDriver` additionally implements `SendF
 
 ## Usage and Interfaces
 
-The following fully runnable example corresponds to `examples/wake_cancel.rs`:
+The following complete runnable example corresponds to [examples/wake_cancel.rs](https://atomgit.com/net3/hio/blob/main/mac/examples/wake_cancel.rs):
 
 ```rust
 //! Cross-thread wakeup, auxiliary drain, and staged submission on a single macOS event loop.

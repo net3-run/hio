@@ -49,6 +49,7 @@ members = [
   "dns",
   "tls",
   "req",
+  "api/srv",
 
   # Layer 6: proc-macro library and static assembly facade.
   "macro",

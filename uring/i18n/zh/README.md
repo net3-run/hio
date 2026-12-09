@@ -34,20 +34,18 @@ hio 运行时的 Linux `io_uring` 完成型后端：每个工作核独占一个�
 
 ## 特性门控
 
-| 特性名   | 连带开启                          | 新增能力                                                                                   |
-| -------- | --------------------------------- | ------------------------------------------------------------------------------------------ |
-| 默认空   | 无                                | 裸环、槽位表、取消、跨核唤醒与 `UringDriver`                                               |
-| `net`    | `hio_posix/net`                   | `UringUnboundSock`、`UringSock`、`UringBufPool`、`UringManagedBuf`、稀疏固定描述符表、`register_napi` |
-| `tcp`    | `net`、`hio_posix/tcp`            | `TcpDriver`、`IORING_ACCEPT_MULTISHOT` 多发型接受、`IORING_RECV_MULTISHOT` + `PBUF_RING` 托管收包（含 `ENOBUFS` 单发回退与增量环）与 `SEND_ZC` 零拷贝发送（已注册固定缓冲时走 fixed 形式） |
-| `udp`    | `net`、`hio_posix/udp`            | `UdpDriver`、已连接发送、64 包批量收发、GSO 分段与 GRO 聚合；多发型 `recvmsg` 托管收包还需同开 `tcp` |
-| `uds`    | `net`、`hio_posix/uds`            | `UdsDriver`、多发型接受与 `SCM_RIGHTS` 描述符传递                                          |
-| `fs`     | `hio_posix/fs`、`hio_linux_sys/fs`、`hio_fsblock` | `UringFile`、定点读写、`O_DIRECT`、固定缓冲（`register_buf_li` 同时供 TCP/UDP 零拷贝发送）、固定文件槽位、`fsync`、预分配、批量目录扫描与 splice |
-| `ktls`   | `hio_linux_sys/ktls`              | 能力位中的内核 TLS 承诺；同开 `tcp` 时 `UringSock` 实现 `AsKtlsFd`：`ktls_supported` 报告探测结果，`install_ktls` 经 `install_ktls_stream` 拒绝非流式句柄后安装收发密钥 |
-| `proc`   | `hio_linux_sys/proc`              | 进程派生与信号投递                                                                         |
-| `signal` | `hio_posix/signal`、`hio_linux_sys/signal` | signalfd 信号引擎                                                                |
-| `shm`    | `hio_linux_sys/shm`               | memfd 共享内存                                                                             |
-| `tty`    | `hio_posix/tty`                   | 终端信息与原始终端模式                                                                     |
-| `watch`  | `hio_linux_sys/watch`、`hio_posix` | 目录、进程退出、原始描述符与挂载表监听                                                     |
+- 默认空：裸环、槽位表、取消、跨核唤醒与 `UringDriver`
+- `net`（连带开启 `hio_posix/net`）：`UringUnboundSock`、`UringSock`、`UringBufPool`、`UringManagedBuf`、稀疏固定描述符表、`register_napi`
+- `tcp`（连带开启 `net`、`hio_posix/tcp`）：`TcpDriver`、`IORING_ACCEPT_MULTISHOT` 多发型接受、`IORING_RECV_MULTISHOT` + `PBUF_RING` 托管收包（含 `ENOBUFS` 单发回退与增量环）与 `SEND_ZC` 零拷贝发送（已注册固定缓冲时走 fixed 形式）
+- `udp`（连带开启 `net`、`hio_posix/udp`）：`UdpDriver`、已连接发送、64 包批量收发、GSO 分段与 GRO 聚合；多发型 `recvmsg` 托管收包还需同开 `tcp`
+- `uds`（连带开启 `net`、`hio_posix/uds`）：`UdsDriver`、多发型接受与 `SCM_RIGHTS` 描述符传递
+- `fs`（连带开启 `hio_posix/fs`、`hio_linux_sys/fs`、`hio_fsblock`）：`UringFile`、定点读写、`O_DIRECT`、固定缓冲（`register_buf_li` 同时供 TCP/UDP 零拷贝发送）、固定文件槽位、`fsync`、预分配、批量目录扫描与 splice
+- `ktls`（连带开启 `hio_linux_sys/ktls`）：能力位中的内核 TLS 承诺；同开 `tcp` 时 `UringSock` 实现 `AsKtlsFd`：`ktls_supported` 报告探测结果，`install_ktls` 经 `install_ktls_stream` 拒绝非流式句柄后安装收发密钥
+- `proc`（连带开启 `hio_linux_sys/proc`）：进程派生与信号投递
+- `signal`（连带开启 `hio_posix/signal`、`hio_linux_sys/signal`）：signalfd 信号引擎
+- `shm`（连带开启 `hio_linux_sys/shm`）：memfd 共享内存
+- `tty`（连带开启 `hio_posix/tty`）：终端信息与原始终端模式
+- `watch`（连带开启 `hio_linux_sys/watch`、`hio_posix`）：目录、进程退出、原始描述符与挂载表监听
 
 ## 文件布局
 

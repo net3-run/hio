@@ -1,8 +1,4 @@
 #![cfg(all(target_os = "macos", feature = "net", feature = "uds"))]
-#![expect(
-  clippy::disallowed_types,
-  reason = "integration tests share process-wide fixtures across threads with a lock and counters"
-)]
 
 //! Integration tests for [`NetExtDriver`] options/peek/vec and [`UdsHandlePassDriver`] `SCM_RIGHTS`.
 
@@ -44,7 +40,15 @@ const LISTEN_BACKLOG: i32 = 8;
 /// Descriptor count sent in the `MSG_CTRUNC` test (1 past Darwin's 512B 125-fd capacity).
 const TRUNC_FD_CNT: usize = 126;
 
+#[expect(
+  clippy::disallowed_types,
+  reason = "integration tests serialize process-wide descriptor counting with a lock"
+)]
 static PROCESS_LOCK: Mutex<()> = Mutex::new(());
+#[expect(
+  clippy::disallowed_types,
+  reason = "integration tests generate unique temporary directory suffixes"
+)]
 static TMP_SEQ: AtomicU64 = AtomicU64::new(0);
 
 fn process_guard() -> MutexGuard<'static, ()> {
@@ -309,6 +313,34 @@ fn uds_pass_multi_fd_cloexec() {
     }
 
     drop((rd_a, wr_a, rd_b, wr_b));
+    close_sock_li(exec.driver(), [client, server, listener]).await;
+  });
+}
+
+#[test]
+fn uds_pass_empty_handle_roundtrip() {
+  let _guard = process_guard();
+  let tmp = TempDir::new("empty_pass");
+  let (driver, _wake) = MacDriver::new(&DriverCfg::new()).expect("driver");
+  let exec = Executor::new(driver);
+
+  exec.block_on(async {
+    let (listener, client, server) = uds_pair(exec.driver(), &tmp.dir.join("empty.sock")).await;
+    let (s_res, _) = exec
+      .driver()
+      .uds_send_with_handle(&client, b"plain".to_vec(), &[])
+      .await;
+    assert_eq!(s_res.expect("send without handles"), 5);
+
+    let mut recv_handle_li = Vec::new();
+    let (r_res, r_buf) = exec
+      .driver()
+      .uds_recv_with_handle(&server, vec![0u8; 16], &mut recv_handle_li)
+      .await;
+    assert_eq!(r_res.expect("recv without handles"), 5);
+    assert_eq!(&r_buf, b"plain");
+    assert!(recv_handle_li.is_empty());
+
     close_sock_li(exec.driver(), [client, server, listener]).await;
   });
 }

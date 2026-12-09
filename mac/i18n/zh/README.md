@@ -18,19 +18,17 @@ macOS 没有 `eventfd`，也不能对套接字发起异步提交。`hio_mac` 以
 
 ## 特性门控
 
-| 特性名     | 连带开启 | 新增能力                                                                                             |
-| ---------- | -------- | ---------------------------------------------------------------------------------------------------- |
-| 默认空特性 | 无       | `MacPlatform`、`MacDriver`、`MacWake`、`MacTopo`、`MacClock`、`mono_now_ns`、`AuxDrain`         |
-| `net`      | `hio_posix/net`、`hio_reactor/net`、`ihash` | `UnboundSock`、`MacSock`、`MacBufPool`、`MacManagedBuf`、`hio_reactor` 共享就绪表        |
-| `tcp`      | `net`、`hio_posix/tcp`、`hio_reactor/tcp` | `TcpDriver` 实现、`connectx` 建连、向量收发、按 `kevent64_s::data` 提示的托管收包          |
-| `udp`      | `net`、`hio_posix/udp`、`hio_reactor/udp` | `UdpDriver` 实现、64 包批收发、ECN 收发、连接套接字目的地校验                              |
-| `uds`      | `net`、`hio_posix/uds`、`hio_reactor/uds` | `UdsDriver`、`UdsHandlePassDriver`（`SCM_RIGHTS` 多句柄原子传递）                          |
-| `fs`       | `hio_fsblock`、`hio_posix/fs` | `MacFile`、`hio_fsblock` 的 `FsOp`/`FsPool`、全套异步文件与 `FsExtDriver`、`FsBulkDirDriver`（`getattrlistbulk`） |
-| `watch`    | `hio_posix/fs` | `WatchDriver`（`EVFILT_VNODE`/`EVFILT_PROC`/管道）与 `MountWatchDriver`（`EVFILT_FS` + `getfsstat`） |
-| `shm`      | `hio_posix/shm` | `ShmDriver` 与 `MacShm`（`shm_open` + `mmap`）                                                 |
-| `proc`     | `hio_posix/proc` | `ProcSpawnDriver`（`posix_spawnp` 白名单继承、`Suspend`/`Resume`/`Kill`）                      |
-| `tty`      | `hio_posix/tty` | `TtyDriver` 与 `MacRawGuard`                                                                     |
-| `signal`   | `hio_posix/signal`、`parking_lot` | `SignalDriver` 与 `MacSignal`（`EVFILT_SIGNAL`）                                       |
+- 默认空特性：`MacPlatform`、`MacDriver`、`MacWake`、`MacTopo`、`MacClock`、`mono_now_ns`、`AuxDrain`
+- `net`（连带开启 `hio_posix/net`、`hio_reactor/net`、`ihash`）：`UnboundSock`、`MacSock`、`MacBufPool`、`MacManagedBuf`、`hio_reactor` 共享就绪表
+- `tcp`（连带开启 `net`、`hio_posix/tcp`、`hio_reactor/tcp`）：`TcpDriver` 实现、`connectx` 建连、向量收发、按 `kevent64_s::data` 提示的托管收包
+- `udp`（连带开启 `net`、`hio_posix/udp`、`hio_reactor/udp`）：`UdpDriver` 实现、64 包批收发、ECN 收发、连接套接字目的地校验
+- `uds`（连带开启 `net`、`hio_posix/uds`、`hio_reactor/uds`）：`UdsDriver`、`UdsHandlePassDriver`（`SCM_RIGHTS` 多句柄原子传递）
+- `fs`（连带开启 `hio_fsblock`、`hio_posix/fs`）：`MacFile`、`hio_fsblock` 的 `FsOp`/`FsPool`、全套异步文件与 `FsExtDriver`、`FsBulkDirDriver`（`getattrlistbulk`）
+- `watch`（连带开启 `hio_posix/fs`）：`WatchDriver`（`EVFILT_VNODE`/`EVFILT_PROC`/管道）与 `MountWatchDriver`（`EVFILT_FS` + `getfsstat`）
+- `shm`（连带开启 `hio_posix/shm`）：`ShmDriver` 与 `MacShm`（`shm_open` + `mmap`）
+- `proc`（连带开启 `hio_posix/proc`）：`ProcSpawnDriver`（`posix_spawnp` 白名单继承、`Suspend`/`Resume`/`Kill`）
+- `tty`（连带开启 `hio_posix/tty`）：`TtyDriver` 与 `MacRawGuard`
+- `signal`（连带开启 `hio_posix/signal`、`parking_lot`）：`SignalDriver` 与 `MacSignal`（`EVFILT_SIGNAL`）
 
 同时开启 `fs` 与 `tcp` 时，`MacDriver` 额外实现 `SendFileDriver`，通过 Darwin `sendfile` 把文件区间送入套接字。
 
@@ -57,7 +55,7 @@ macOS 没有 `eventfd`，也不能对套接字发起异步提交。`hio_mac` 以
 
 ## 使用与接口
 
-以下完整可运行示例对应 `examples/wake_cancel.rs`：
+以下完整可运行示例对应 [examples/wake_cancel.rs](https://atomgit.com/net3/hio/blob/main/mac/examples/wake_cancel.rs)：
 
 ```rust
 //! 单个 macOS 事件循环上的跨线程唤醒、辅助排空与暂存提交。

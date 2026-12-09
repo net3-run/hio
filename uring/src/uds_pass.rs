@@ -168,6 +168,9 @@ impl<B: IoBufMut> Drop for RecvPassState<B> {
     if self.harvested {
       return;
     }
+    // Refresh `msg_control` from `&mut self.cbuf` so Stacked Borrows does not see
+    // a stale pointer after `&mut self` retags `RecvPassState`.
+    self.msg.msg_control = self.cbuf.as_mut_ptr();
     // The kernel may have installed descriptors after the future was dropped,
     // so the control buffer is walked again and every handle it names closes.
     // SAFETY: `self.msg` names `self.cbuf`, which is still live during its drop.

@@ -19,13 +19,11 @@ hio 就绪型后端共享的套接字引擎，由 Linux `epoll` 与 macOS `kqueu
 
 ## 特性门控
 
-| 特性名 | 连带开启        | 新增能力                                                         |
-| ------ | --------------- | ---------------------------------------------------------------- |
-| 默认空 | 无              | `ReactorInner`（不含网络部分时为空状态）                          |
-| `net`  | `hio_posix/net`、`hio_buf`、`hio_slab`、`libc` | `ReactorHost`、`Sock`、`UnboundSock`、就绪表、流式收发与扩展选项 |
-| `tcp`  | `net`、`hio_posix/tcp` | TCP 绑定/监听/连接、托管接收、散列收发、`StreamVecHost`          |
-| `udp`  | `net`、`hio_posix/udp` | 数据报收发、批量窗口、ECN、GSO（Linux；macOS 为等价空操作）、`UdpBatchHost` |
-| `uds`  | `net`、`hio_posix/uds` | Unix 域绑定/连接/监听与 `SCM_RIGHTS` 描述符传递                  |
+- 默认空：`ReactorInner`（不含网络部分时为空状态）
+- `net`（连带开启 `hio_posix/net`、`hio_buf`、`hio_slab`、`libc`）：`ReactorHost`、`Sock`、`UnboundSock`、就绪表、流式收发与扩展选项
+- `tcp`（连带开启 `net`、`hio_posix/tcp`）：TCP 绑定/监听/连接、托管接收、散列收发、`StreamVecHost`
+- `udp`（连带开启 `net`、`hio_posix/udp`）：数据报收发、批量窗口、ECN、GSO（Linux；macOS 为等价空操作）、`UdpBatchHost`
+- `uds`（连带开启 `net`、`hio_posix/uds`）：Unix 域绑定/连接/监听与 `SCM_RIGHTS` 描述符传递
 
 非 Unix 目标不编译任何模块，crate 仍可正常构建，便于全工作区切片检查。
 
