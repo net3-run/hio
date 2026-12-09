@@ -1,7 +1,7 @@
 #![cfg(all(unix, feature = "uds"))]
 #![cfg(not(miri))]
 
-//! `SCM_RIGHTS` control-message build and extraction against real descriptors.
+//! `SCM_RIGHTS` control-message build, extraction, and cancellation against real descriptors.
 
 use std::{
   io,
@@ -9,14 +9,20 @@ use std::{
   os::fd::RawFd,
 };
 
-use hio_posix::uds_pass::{CmsgPassBuf, extract_pass_fd_li, fill_pass_cmsg, validate_send_pass};
-use libc::{CMSG_SPACE, F_GETFD, MSG_CTRUNC, c_uint, fcntl, msghdr};
+use hio_posix::uds_pass::{
+  CmsgPassBuf, MAX_PASS_FD, close_pass_fd_li, extract_pass_fd_li, fill_pass_cmsg,
+  rights_cmsg_space, validate_recv_pass, validate_send_pass, write_rights_cmsg,
+};
+use libc::{
+  CMSG_SPACE, EINTR, F_GETFD, MSG_CTRUNC, POLLERR, POLLHUP, POLLOUT, c_uint, close, fcntl, msghdr,
+  pipe, poll, pollfd,
+};
 
 /// Creates one pipe and returns its two descriptors.
 fn pipe_fd() -> [RawFd; 2] {
   let mut fd_li = [0 as RawFd; 2];
   // SAFETY: `fd_li` holds two writable slots and a successful call fills both.
-  assert_eq!(unsafe { libc::pipe(fd_li.as_mut_ptr()) }, 0);
+  assert_eq!(unsafe { pipe(fd_li.as_mut_ptr()) }, 0);
   fd_li
 }
 
@@ -30,7 +36,7 @@ fn is_open(fd: RawFd) -> bool {
 fn close_fd(fd: RawFd) {
   // SAFETY: `fd` is owned by this test and closed at most once.
   unsafe {
-    let _ = libc::close(fd);
+    let _ = close(fd);
   }
 }
 
@@ -50,18 +56,18 @@ fn close_fd(fd: RawFd) {
 /// error is a property of the pipe pair, not of the reused number.
 fn peer_closed(peer_wr: RawFd) -> bool {
   loop {
-    let mut pfd = libc::pollfd {
+    let mut pfd = pollfd {
       fd: peer_wr,
-      events: libc::POLLOUT,
+      events: POLLOUT,
       revents: 0,
     };
     // SAFETY: `pfd` names one descriptor this test owns and stays writable
     // for the whole call, and the zero timeout keeps the call non-blocking.
-    let rc = unsafe { libc::poll(&raw mut pfd, 1, 0) };
+    let rc = unsafe { poll(&raw mut pfd, 1, 0) };
     if rc >= 0 {
-      return (pfd.revents & (libc::POLLERR | libc::POLLHUP)) != 0;
+      return (pfd.revents & (POLLERR | POLLHUP)) != 0;
     }
-    if io::Error::last_os_error().raw_os_error() != Some(libc::EINTR) {
+    if io::Error::last_os_error().raw_os_error() != Some(EINTR) {
       return false;
     }
   }
@@ -148,4 +154,62 @@ fn truncation_closes_partial_handle() {
     assert!(is_open(fd), "descriptor {fd} was closed without extraction");
     close_fd(fd);
   }
+}
+
+#[test]
+fn close_pass_fd_li_closes_all_without_extraction() {
+  let first = pipe_fd();
+  let second = pipe_fd();
+  let handle_li = [first[0], second[0]];
+
+  let mut cbuf = CmsgPassBuf::zeroed();
+  // SAFETY: `msghdr` is valid when zeroed and fields are populated below.
+  let mut msg: msghdr = unsafe { zeroed() };
+  fill_pass_cmsg(&mut msg, &mut cbuf, &handle_li).expect("build cmsg");
+  assert!(!peer_closed(first[1]) && !peer_closed(second[1]));
+
+  // SAFETY: `msg` points at live `cbuf` storage.
+  unsafe { close_pass_fd_li(&msg, CmsgPassBuf::capacity()) };
+  for &peer_wr in &[first[1], second[1]] {
+    assert!(peer_closed(peer_wr), "close_pass_fd_li left fd open");
+    close_fd(peer_wr);
+  }
+}
+
+#[test]
+fn write_rights_cmsg_handles_empty_oversized_and_short_ctrl() {
+  let first = pipe_fd();
+  let mut small_ctrl = [0u64; 1];
+  // SAFETY: `msghdr` is valid when zeroed.
+  let mut msg: msghdr = unsafe { zeroed() };
+
+  assert_eq!(
+    write_rights_cmsg(&mut msg, &mut small_ctrl, &[]).expect("empty handles"),
+    0
+  );
+  assert!(msg.msg_control.is_null());
+  assert_eq!(msg.msg_controllen, 0);
+
+  let err = write_rights_cmsg(&mut msg, &mut small_ctrl, &[first[0]])
+    .expect_err("undersized buffer must fail");
+  assert_eq!(err.kind(), io::ErrorKind::InvalidInput);
+
+  let big_li = vec![first[0]; MAX_PASS_FD + 10];
+  let space = rights_cmsg_space(big_li.len()).expect("space");
+  let mut big_ctrl = vec![0u64; space.div_ceil(size_of::<u64>())];
+  let written = write_rights_cmsg(&mut msg, &mut big_ctrl, &big_li).expect("oversized ctrl");
+  assert_eq!(written, space);
+  // SAFETY: `msg` points at `big_ctrl` with `space` readable bytes.
+  let got = unsafe { extract_pass_fd_li(&msg, space) }.expect("extract oversized");
+  assert_eq!(got, big_li);
+
+  close_fd(first[0]);
+  close_fd(first[1]);
+}
+
+#[test]
+fn validate_recv_pass_rejects_zero_cap() {
+  let err = validate_recv_pass(0).expect_err("zero cap must fail");
+  assert_eq!(err.kind(), io::ErrorKind::InvalidInput);
+  validate_recv_pass(1).expect("positive cap must succeed");
 }

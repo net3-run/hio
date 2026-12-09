@@ -8,8 +8,10 @@
 use std::{future::Future, mem::zeroed, os::fd::RawFd, ptr::null_mut};
 
 pub use hio_posix::uds_pass::MAX_PASS_FD;
-use hio_posix::uds_pass::{CmsgPassBuf, extract_pass_fd_li, fill_pass_cmsg, validate_send_pass};
-use hio_trait::{BufResult, IoBuf, IoBufMut, IoError};
+use hio_posix::uds_pass::{
+  CmsgPassBuf, extract_pass_fd_li, fill_pass_cmsg, validate_recv_pass, validate_send_pass,
+};
+use hio_trait::{BufResult, IoBuf, IoBufMut};
 use libc::{MSG_DONTWAIT, c_void, iovec, msghdr, recvmsg, sendmsg};
 
 use crate::{
@@ -76,13 +78,8 @@ pub fn uds_recv_with_handle<'a, H: ReactorHost, B: IoBufMut>(
       Err(err) => return (Err(err), buf),
     };
     let cap = buf.buf_cap();
-    if cap == 0 {
-      return (
-        Err(IoError::invalid_input(
-          "receive buffer must have positive capacity",
-        )),
-        buf,
-      );
+    if let Err(err) = validate_recv_pass(cap) {
+      return (Err(err), buf);
     }
 
     let mut cbuf = CmsgPassBuf::zeroed();

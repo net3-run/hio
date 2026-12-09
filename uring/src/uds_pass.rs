@@ -16,7 +16,8 @@ use std::{
 };
 
 use hio_posix::uds_pass::{
-  CmsgPassBuf, close_pass_fd_li, extract_pass_fd_li, fill_pass_cmsg, validate_send_pass,
+  CmsgPassBuf, close_pass_fd_li, extract_pass_fd_li, fill_pass_cmsg, validate_recv_pass,
+  validate_send_pass,
 };
 use hio_slab::SlotKey;
 use hio_trait::{BufResult, IoBuf, IoBufMut, IoError, UdsHandlePassDriver};
@@ -33,9 +34,6 @@ use crate::{
     },
   },
 };
-
-/// Message returned when a receive buffer has no writable capacity.
-const TXT_ZERO_CAP: &str = "receive buffer must have positive capacity";
 
 /// Message state the kernel reads for one handle-passing send.
 struct SendPassState<B: IoBuf> {
@@ -334,8 +332,8 @@ impl UdsHandlePassDriver for UringDriver {
         Ok(target) => target,
         Err(err) => return (Err(err), buf),
       };
-      if buf.buf_cap() == 0 {
-        return (Err(IoError::invalid_input(TXT_ZERO_CAP)), buf);
+      if let Err(err) = validate_recv_pass(buf.buf_cap()) {
+        return (Err(err), buf);
       }
       let (res, fd_li) = OpFuture::new(&self.inner, RecvPassOp { fd, fixed_idx, buf }).await;
       if res.0.is_ok() {
