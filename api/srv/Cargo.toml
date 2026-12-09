@@ -1,0 +1,57 @@
+[package]
+name = "hio_api_srv"
+version = "0.1.0"
+description = "Thread-per-core HTTP/1.1 server for hio: zero-copy request parsing, generic routing, middleware layers, streaming responses and graceful shutdown"
+keywords = ["http", "server", "router", "middleware", "async"]
+categories = ["network-programming", "web-programming::http-server"]
+
+[package.edition]
+workspace = true
+
+[package.rust-version]
+workspace = true
+
+[package.license]
+workspace = true
+
+[package.license-file]
+workspace = true
+
+[package.repository]
+workspace = true
+
+[package.metadata.docs.rs]
+all-features = true
+
+[features]
+default = []
+tls = ["dep:hio_tls"]
+
+[lints]
+workspace = true
+
+[dependencies]
+hio = { version = "0.1.6", path = "../../hio", default-features = false, features = ["tcp"] }
+hio_buf = { version = "0.1.9", path = "../../buf" }
+hio_chan = { version = "0.1.8", path = "../../chan" }
+hio_ctrl_c = { version = "0.1.0", path = "../../ctrl_c" }
+hio_exec = { version = "0.1.6", path = "../../exec" }
+hio_net = { version = "0.1.6", path = "../../net" }
+hio_signal = { version = "0.1.5", path = "../../signal" }
+hio_sync = { version = "0.1.6", path = "../../sync" }
+hio_tcp = { version = "0.1.4", path = "../../tcp" }
+hio_tls = { version = "0.1.6", path = "../../tls", optional = true }
+hio_trait = { version = "0.1.7", path = "../../trait", features = ["std"] }
+itoa = "1.0.19"
+memchr = "2.8.4"
+smallvec = "1.16.6"
+thiserror = "2.0.21"
+
+[dev-dependencies]
+hio_mock = { path = "../../mock" }
+rcgen = { version = "0.14.12", default-features = false, features = ["ring"] }
+rustls = { version = "0.23.48", default-features = false, features = [
+  "ring",
+  "std",
+  "tls12"
+] }
