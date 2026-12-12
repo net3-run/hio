@@ -58,7 +58,7 @@ path = "../h3"
 optional = true
 
 [dependencies.hio_quic]
-version = "0.1.0"
+version = "0.1.1"
 path = "../../transport/quic"
 optional = true
 
@@ -88,7 +88,7 @@ version = "0.1.5"
 path = "../../network/tcp"
 
 [dependencies.hio_tls]
-version = "0.1.7"
+version = "0.1.8"
 path = "../../crypto/tls"
 optional = true
 

@@ -1,5 +1,5 @@
 [package]
-version = "0.1.5"
+version = "0.1.6"
 readme = "README.md"
 name = "hio_linux"
 description = "Dual-backend Linux runtime selector for hio: io_uring and epoll auto-selection with one portable handle API"
@@ -91,7 +91,7 @@ path = "../slab"
 optional = true
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_uring]
-version = "0.1.6"
+version = "0.1.7"
 path = "../uring"
 default-features = false
 optional = true

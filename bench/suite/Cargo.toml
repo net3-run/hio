@@ -105,7 +105,7 @@ features = ["async"]
 
 [dependencies.hio]
 package = "hio"
-version = "0.1.6"
+version = "0.1.7"
 path = "../../hio"
 features = ["fs", "idle", "net", "tcp", "udp", "uds", "sync", "mesh"]
 
@@ -159,7 +159,7 @@ path = "../../network/tcp"
 features = ["idle"]
 
 [dependencies.hio_tls]
-version = "0.1.7"
+version = "0.1.8"
 path = "../../crypto/tls"
 optional = true
 

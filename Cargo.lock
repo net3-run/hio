@@ -912,7 +912,7 @@ dependencies = [
 
 [[package]]
 name = "hio"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "hio_bare",
  "hio_buf",
@@ -1121,7 +1121,7 @@ dependencies = [
 
 [[package]]
 name = "hio_cert"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "graviola-quic",
  "hio",
@@ -1298,7 +1298,7 @@ dependencies = [
 
 [[package]]
 name = "hio_linux"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "hio_epoll",
  "hio_linux_sys",
@@ -1403,7 +1403,7 @@ dependencies = [
 
 [[package]]
 name = "hio_quic"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "graviola-quic",
  "hio",
@@ -1439,7 +1439,7 @@ dependencies = [
 
 [[package]]
 name = "hio_req"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "hio_buf",
  "hio_dns",
@@ -1609,7 +1609,7 @@ version = "0.1.0"
 
 [[package]]
 name = "hio_tls"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "hio_buf",
  "hio_exec",
@@ -1667,7 +1667,7 @@ dependencies = [
 
 [[package]]
 name = "hio_uring"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "hio_buf",
  "hio_fsblock",
@@ -1682,7 +1682,7 @@ dependencies = [
 
 [[package]]
 name = "hio_win"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "hio_buf",
  "hio_queue",

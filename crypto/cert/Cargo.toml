@@ -1,6 +1,6 @@
 [package]
 name = "hio_cert"
-version = "0.1.0"
+version = "0.1.1"
 readme = "README.md"
 description = "Single-core dynamic certificate cache for hio: lazy SNI loading, singleflight, S3-FIFO eviction, negative caching and TCP plus QUIC server configurations"
 keywords = ["certificate", "cache", "tls", "quic", "sni"]
@@ -33,7 +33,7 @@ hio_cert_trait = { version = "0.1.0", path = "../cert_trait" }
 hio_exec = { version = "0.1.7", path = "../../kernel/exec" }
 hio_signal = { version = "0.1.6", path = "../../signal" }
 hio_sync = { version = "0.1.7", path = "../../kernel/sync" }
-hio_tls = { version = "0.1.7", path = "../tls", default-features = false }
+hio_tls = { version = "0.1.8", path = "../tls", default-features = false }
 ihash = "0.2.5"
 log = "0.4.35"
 rustls = { version = "0.23.49", default-features = false, features = ["std"] }
