@@ -53,7 +53,7 @@ version = "0.1.7"
 path = "../../kernel/exec"
 
 [dependencies.hio_sync]
-version = "0.1.6"
+version = "0.1.7"
 path = "../../kernel/sync"
 
 [dev-dependencies]

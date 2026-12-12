@@ -62,7 +62,11 @@ export const hostList = (host_li) => {
       ])
     )
   },
-  hostLoad = async (scene_key = SCENE_TEST, raw_host = null, allow_empty = false) => {
+  hostLoad = async (
+    scene_key = SCENE_TEST,
+    raw_host = null,
+    allow_empty = false
+  ) => {
     try {
       const global_conf = await confLoad(),
         project_conf = await projectConfLoad(ROOT),

@@ -33,13 +33,15 @@ workspace = true
 
 [dependencies]
 hio_quic_dcid = { version = "0.1.0", path = "../quic_dcid" }
-hio_trait = { version = "0.1.8", path = "../../kernel/trait", features = ["std"] }
+hio_trait = { version = "0.1.8", path = "../../kernel/trait", features = [
+  "std"
+] }
 thiserror = "2.0.21"
 
 [target."cfg(unix)".dependencies]
 hio_buf = { version = "0.1.10", path = "../../kernel/buf" }
 hio_net = { version = "0.1.7", path = "../../network/net" }
-hio_tcp = { version = "0.1.4", path = "../../network/tcp" }
+hio_tcp = { version = "0.1.5", path = "../../network/tcp" }
 hio_uds = { version = "0.1.4", path = "../../network/uds" }
 libc = "0.2.191"
 

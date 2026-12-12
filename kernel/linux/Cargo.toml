@@ -28,7 +28,13 @@ all-features = true
 default = ["uring", "poll"]
 uring = ["dep:hio_uring"]
 # Adds the epoll poller used by the idle batch watch.
-idle = ["tcp", "hio_trait/idle", "hio_posix/idle", "dep:hio_slab", "hio_slab/idle"]
+idle = [
+  "tcp",
+  "hio_trait/idle",
+  "hio_posix/idle",
+  "dep:hio_slab",
+  "hio_slab/idle"
+]
 poll = ["dep:hio_epoll"]
 net = ["hio_posix/net", "hio_uring?/net", "hio_epoll?/net"]
 tcp = ["net", "hio_posix/tcp", "hio_uring?/tcp", "hio_epoll?/tcp"]
@@ -67,7 +73,7 @@ path = "../trait"
 features = ["std"]
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_epoll]
-version = "0.1.5"
+version = "0.1.6"
 path = "../epoll"
 default-features = false
 optional = true

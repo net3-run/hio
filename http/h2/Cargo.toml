@@ -42,7 +42,7 @@ version = "0.1.0"
 
 [dependencies.hio_sync]
 path = "../../kernel/sync"
-version = "0.1.6"
+version = "0.1.7"
 
 [dependencies.hio_trait]
 path = "../../kernel/trait"

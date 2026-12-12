@@ -1,5 +1,5 @@
 [package]
-version = "0.1.4"
+version = "0.1.5"
 readme = "README.md"
 name = "hio_tcp"
 description = "TCP socket and stream layer for hio: reuse-bound listener and hole-punching socket builder, zero-atomic split halves, managed receive windows and adaptive zero-copy writes"

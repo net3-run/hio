@@ -92,7 +92,7 @@ version = "0.1.7"
 
 [dependencies.hio_tcp]
 path = "../../network/tcp"
-version = "0.1.4"
+version = "0.1.5"
 
 [dependencies.hio_dns]
 path = "../../network/dns"
@@ -102,7 +102,7 @@ features = ["tcp"]
 [dependencies.hio_tls]
 path = "../../crypto/tls"
 optional = true
-version = "0.1.6"
+version = "0.1.7"
 
 [lints]
 workspace = true

@@ -1,5 +1,5 @@
 [package]
-version = "0.1.5"
+version = "0.1.6"
 readme = "README.md"
 name = "hio_epoll"
 description = "Linux epoll backend for hio: readiness-driven TCP/UDP/UDS, async file pool, signal and sendfile with eventfd wake"
@@ -31,7 +31,7 @@ net = [
   "hio_reactor/net",
   "dep:hio_buf",
   "dep:hio_reactor",
-  "dep:hio_slab",
+  "dep:hio_slab"
 ]
 tcp = ["net", "hio_posix/tcp", "hio_reactor/tcp"]
 udp = ["net", "hio_posix/udp", "hio_reactor/udp"]
@@ -56,7 +56,7 @@ path = "../buf"
 optional = true
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_reactor]
-version = "0.1.6"
+version = "0.1.7"
 path = "../reactor"
 optional = true
 

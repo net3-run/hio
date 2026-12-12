@@ -648,9 +648,7 @@ if (skip_li.length !== 0) {
 // `entry === undefined` rows already fail above, so this only covers the paths
 // that skip: nothing measurable, or every measured row skipped for its spread.
 if (cmp_cnt === 0 && fail_li.length === 0) {
-  fail_li.push(
-    'no protected row was compared (' + skip_all_li.join(', ') + ')'
-  )
+  fail_li.push('no protected row was compared (' + skip_all_li.join(', ') + ')')
 }
 if (fail_li.length !== 0) {
   stderr.write(TXT_FAIL + ' ' + fail_li.join('; ') + '\n')

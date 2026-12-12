@@ -9,7 +9,7 @@ disallowed-types = [
   { path = "std::hash::DefaultHasher", reason = "use ihash::IHasher instead" },
   "std::sync::Weak",
   "alloc::sync::Weak",
-  "std::sync::RwLock",
+  "std::sync::RwLock"
 ]
 
 # Runtime-facing code must not create threads or processes behind the

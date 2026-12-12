@@ -149,17 +149,17 @@ version = "0.1.9"
 path = "../../kernel/slab"
 
 [dependencies.hio_sync]
-version = "0.1.6"
+version = "0.1.7"
 path = "../../kernel/sync"
 optional = true
 
 [dependencies.hio_tcp]
-version = "0.1.4"
+version = "0.1.5"
 path = "../../network/tcp"
 features = ["idle"]
 
 [dependencies.hio_tls]
-version = "0.1.6"
+version = "0.1.7"
 path = "../../crypto/tls"
 optional = true
 

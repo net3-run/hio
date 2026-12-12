@@ -8,7 +8,7 @@ disallowed-types = [
   { path = "std::collections::hash_map::DefaultHasher", reason = "use ihash::IHasher instead" },
   { path = "std::hash::DefaultHasher", reason = "use ihash::IHasher instead" },
   "std::sync::Mutex",
-  "std::sync::RwLock",
+  "std::sync::RwLock"
 ]
 
 # Runtime-facing code must not create threads or processes behind the

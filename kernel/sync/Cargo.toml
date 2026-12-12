@@ -1,5 +1,5 @@
 [package]
-version = "0.1.6"
+version = "0.1.7"
 readme = "README.md"
 name = "hio_sync"
 description = "Single-core zero-allocation async synchronization primitives for hio"

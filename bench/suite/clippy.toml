@@ -15,7 +15,7 @@ disallowed-types = [
   "std::sync::Weak",
   "alloc::sync::Weak",
   "std::sync::Mutex",
-  "std::sync::RwLock",
+  "std::sync::RwLock"
 ]
 
 # Runtime-facing code must not create threads or processes behind the

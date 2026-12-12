@@ -30,9 +30,9 @@ await binCheck(['cargo'])
 // than its integration tests, whose dev-dependencies the target does not carry.
 const SKIP_FEATURE = new Set(['epoll', 'uring', 'ktls', 'bare', 'full']),
   metadata = JSON.parse(
-    (await $({
+    await $({
       cwd: ROOT
-    })`cargo metadata --offline --no-deps --format-version 1`.text())
+    })`cargo metadata --offline --no-deps --format-version 1`.text()
   ),
   facade = metadata.packages.find((entry) => entry.name === 'hio'),
   HIO_FEATURE = Object.keys(facade.features)

@@ -70,7 +70,9 @@ const PKG_LI = [
   // editing this file. One `cargo metadata` call feeds this matrix and
   // `tool/winCheck.js`.
   metadata = JSON.parse(
-    (await $({ cwd: ROOT })`cargo metadata --offline --no-deps --format-version 1`.text())
+    await $({
+      cwd: ROOT
+    })`cargo metadata --offline --no-deps --format-version 1`.text()
   ),
   featureLi = (pkg) => {
     const found = metadata.packages.find((entry) => entry.name === pkg)
@@ -230,7 +232,12 @@ const PKG_LI = [
   // The watch combinations that pair the hook layers with each other, and the
   // combined image that enables every layer at once. Each single layer is
   // covered by the manifest-driven list at the call sites.
-  BARE_COMBO_LI = ['watch,signal', 'watch,proc', 'fs,net,watch', 'fs,net,watch,shm,proc,tty,signal'],
+  BARE_COMBO_LI = [
+    'watch,signal',
+    'watch,proc',
+    'fs,net,watch',
+    'fs,net,watch,shm,proc,tty,signal'
+  ],
   // The ARM cross-check compiles one representative slice per layer: the bare
   // base plus the filesystem and network capabilities shared by every Linux
   // backend. The full matrix stays on the x86_64 triple.
@@ -361,9 +368,15 @@ console.log('==> hio_restart slices')
 await sliceEach('hio_restart', '', [SLICE_BASE, 'test-support'])
 
 console.log('==> ' + TRIPLE_LINUX + ' POSIX base slices')
-await sliceEach('hio_posix', TRIPLE_LINUX, [SLICE_BASE, ...featureLi('hio_posix')])
+await sliceEach('hio_posix', TRIPLE_LINUX, [
+  SLICE_BASE,
+  ...featureLi('hio_posix')
+])
 await sliceCheck('hio_fsblock', TRIPLE_LINUX, SLICE_BASE)
-await sliceEach('hio_reactor', TRIPLE_LINUX, [SLICE_BASE, ...featureLi('hio_reactor')])
+await sliceEach('hio_reactor', TRIPLE_LINUX, [
+  SLICE_BASE,
+  ...featureLi('hio_reactor')
+])
 
 console.log('==> ' + TRIPLE_LINUX + ' Linux OS primitive slices')
 await sliceEach('hio_linux_sys', TRIPLE_LINUX, [
@@ -394,9 +407,15 @@ await sliceEach('hio_epoll', TRIPLE_LINUX_ARM, ARM_SLICE_LI)
 await sliceEach('hio_linux', TRIPLE_LINUX_ARM, ARM_LINUX_SLICE_LI)
 
 console.log('==> ' + TRIPLE_MACOS + ' backend slices')
-await sliceEach('hio_posix', TRIPLE_MACOS, [SLICE_BASE, ...featureLi('hio_posix')])
+await sliceEach('hio_posix', TRIPLE_MACOS, [
+  SLICE_BASE,
+  ...featureLi('hio_posix')
+])
 await sliceCheck('hio_fsblock', TRIPLE_MACOS, SLICE_BASE)
-await sliceEach('hio_reactor', TRIPLE_MACOS, [SLICE_BASE, ...featureLi('hio_reactor')])
+await sliceEach('hio_reactor', TRIPLE_MACOS, [
+  SLICE_BASE,
+  ...featureLi('hio_reactor')
+])
 await sliceEach('hio_linux_sys', TRIPLE_MACOS, [
   SLICE_BASE,
   ...featureLi('hio_linux_sys')
@@ -449,7 +468,10 @@ console.log('==> ' + TRIPLE_WIN + ' backend slices')
 // The shared POSIX base keeps only its platform-neutral error type here, which
 // proves every capability slice stays free of Unix-only dependencies on a
 // non-Unix target.
-await sliceEach('hio_posix', TRIPLE_WIN, [SLICE_BASE, ...featureLi('hio_posix')])
+await sliceEach('hio_posix', TRIPLE_WIN, [
+  SLICE_BASE,
+  ...featureLi('hio_posix')
+])
 await sliceCheck('hio_fsblock', TRIPLE_WIN, SLICE_BASE)
 await sliceCheck('hio_reactor', TRIPLE_WIN, SLICE_BASE)
 await sliceEach('hio_linux_sys', TRIPLE_WIN, [
@@ -460,11 +482,10 @@ await sliceEach('hio_win', TRIPLE_WIN, [SLICE_BASE, ...featureLi('hio_win')])
 // The facade's Linux-only and bare-metal features cannot compile for a Windows
 // target, and `full` is the aggregate of the rest.
 const win_skip = new Set(['epoll', 'uring', 'ktls', 'bare', 'full'])
-await sliceEach(
-  'hio',
-  TRIPLE_WIN,
-  [SLICE_BASE, ...featureLi('hio').filter((feat) => !win_skip.has(feat))]
-)
+await sliceEach('hio', TRIPLE_WIN, [
+  SLICE_BASE,
+  ...featureLi('hio').filter((feat) => !win_skip.has(feat))
+])
 
 // The signal handler owns both the cleanup and the signal exit code; exiting
 // here would truncate its cleanup and replace the code with a plain success.
