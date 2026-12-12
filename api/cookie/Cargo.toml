@@ -1,0 +1,46 @@
+[package]
+name = "hio_api_cookie"
+version = "0.1.0"
+readme = "README.md"
+description = "Device cookie middleware and DeviceId extractor for hio_api_core: fixed-width base64url identity with embedded issue day"
+
+[package.edition]
+workspace = true
+
+[package.rust-version]
+workspace = true
+
+[package.license]
+workspace = true
+
+[package.license-file]
+workspace = true
+
+[package.repository]
+workspace = true
+
+[package.metadata.docs.rs]
+all-features = true
+
+[lints]
+workspace = true
+
+[dependencies]
+fastrand = "2.5.0"
+hio_api_core = { version = "0.1.0", path = "../core" }
+hio_http_base = { version = "0.1.0", path = "../../http/http_base" }
+hio_srv = { version = "0.1.0", path = "../../http/srv" }
+itoa = "1"
+thiserror = "2.0.21"
+
+[dev-dependencies]
+hio = { workspace = true, features = ["tcp", "signal"] }
+hio_buf = { path = "../../kernel/buf" }
+hio_exec = { path = "../../kernel/exec" }
+hio_mock = { path = "../../kernel/mock" }
+hio_net = { path = "../../network/net" }
+hio_signal = { path = "../../signal" }
+hio_tcp = { path = "../../network/tcp" }
+hio_test_http = { path = "../../test/test_http", features = ["rpc"] }
+hio_trait = { path = "../../kernel/trait", features = ["std"] }
+icode = "0.1.1"

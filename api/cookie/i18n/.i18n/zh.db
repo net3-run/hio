@@ -1,0 +1,106 @@
+$RIjMpipQBwosW9Skl4w4sg
+hnC-6qKlQuQRbLJMYWgK5w [![crates.io](https://img.shields.io/crates/v/hio_api_cookie.svg)](https://crates.io/crates/hio_api_cookie) [![docs.rs](https://img.shields.io/docsrs/hio_api_cookie)](https://docs.rs/crate/hio_api_cookie) [![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
+aCDA-kA_frPoJ3d2RZod2A [![English](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/en.svg)](https://atomgit.com/net3/hio/blob/main/api/cookie/README.md) [![简体中文](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/zh.svg)](https://atomgit.com/net3/hio/blob/main/api/cookie/i18n/zh/README.md)
+LJF5DOlRLdc9wlmrK3z71w # hio_api_cookie
+SqzFp2ZqnBAp38Zb9_5RIw [hio_api_core](https://atomgit.com/net3/hio/tree/main/api/core) 的设备 Cookie 中间件与 `DeviceId` 提取器。
+rwMEKOFRyjebeoMZjODMNw 设备在没有登录的情况下也能获得一个稳定的随机身份。中间件在路由之前解析身份，签发日超过续期间隔时重发，并把结果写入请求属性，供提取器读取。
+_80e2-l1a72VuFQgP6SQvA # 核心特点
+a4nynJJCkuTMCv6mrew5Zw 只使用一个 `i` Cookie，值为十六字节标识的无填充 base64url 编码，后接三字节签发日，无分隔符。值固定为二十六个字符，标识前缀在续期时保持不变，边缘代理据此把一个设备固定到同一后端。
+w1kzvw-xGxpvZjP9H0xwCA 标识缺失或非法时用随机字节替换。签发日缺失或损坏时保留标识，只触发重发，尾部损坏不会丢失身份。
+bwbFKRPCuW3aBAtD6GcvNQ Cookie 有效期为四百天，带 `HttpOnly`、`Secure`、`Path=/` 与 `Partitioned`。在续期间隔内复用不写响应头。
+F6eCTTMlFzrPxQxWVDZo_w 域名策略支持自动主域、校验后的固定域名与仅主机。
+0D3x0UnsGkFp4m-qs8dlnA `DeviceId` 实现 `hio_api_core::Extract`，通过 `Ctx::attr` 读取标识与标志；未挂载中间件时生成新身份，不信任客户端 Cookie。
+BToVobQvOJ2eIicmbQg8UA # 使用
+b8hIplklYM1uRGZFyK0JGw 以下示例对应 `examples/cookie.rs`。
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+14mDHfd1Q0WO6vVhkCM5UA use std::rc::Rc;
+d63n-h1HaGE3mZHK8EAGtQ use hio::rt::{Runtime, current_net_core};
+LfaXvVURemeMJ2FqKJRDEw use hio_api_cookie::{CookieDomain, CookieI, DeviceId};
+fmbdQ4JtS-GiUKt3gDsY6A use hio_api_core::{Ctx, FrameTx, RpcHandler, RpcService};
+-mtjB3Hv5H-eb9-8ufzThg use hio_srv::{Router, Server};
+_U-4BSzmQZ0ph9hswLHhhQ // 演示分发器
+byPPINrMUiik00JomcRGWw struct Api;
+0ayEsfzqxsfu-DeVsgmHig impl RpcHandler for Api {
+lFLpoD0kMiaqBcSgTHad3g fn writes_head(&self, _func_id: u32) -> bool {
+YhIUOjAW1c8HfMuInbgfyA false
+YwMCt9LbJQHeB0TnXevcAQ async fn call(&self, ctx: Rc<Ctx>, _func_id: u32, _call_id: u32, _arg: Vec<u8>, tx: FrameTx) {
+F5uTgBdmjp3NUaxyqvlc6A match ctx.extract::<DeviceId>().await {
+f9cGdc6PgJK9Antezsfp2Q Ok(device) => {
+BaZMMuZeHbb10-WazQrfKw let _ = tx.ok(&device.as_b64()).await;
+iLPH51Q-LFwcXXxV_ZeMlg Err(err) => {
+qUhkzzM7dgwF71gFDzUfsQ let _ = tx.send_state(err.0, err.1).await;
+6SLksDUi88GBrtEh_8hkrQ fn main() -> hio::IoResult<()> {
+d0CidW7Iuo29I-Pn6HqTww let rt = Runtime::new()?;
+YQ3W4aXrLjpA7Qan4giQwg rt.block_on(async {
+mPRmD5crUCL1ZHQWoyap7w let app = Router::new()
+AAT8t6TVCLF0PSc0PBGFow .put("/rpc", RpcService::new(Api))
+ShZt0cKXqrIx-41qhch5SQ .layer(CookieI::new().with_domain(CookieDomain::AUTO_TLD));
+7PF4IHjmNWm40PTa2qul2w Server::on(current_net_core(), "127.0.0.1:8080")?
+TK867RoRSijjRuLTBB6A6Q .serve(app)
+H0k-4hG7ND0b8E19Bdb10Q .await
+j9puHgaNvpb1sY_XsgqlVw ```
+1LU-Hxih-Gai7p9lQLzlTg 生成的分发器以 `Ext<DeviceId>` 把值交给业务函数，`Ext` 会解引用到提取器：
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+iNAxFKqgSOawY5V59QtIMA use hio_api_core::{Ext, Result};
+KJIDkEKrmz7olRU_yqKyOw pub async fn who(device: Ext<hio_api_cookie::DeviceId>) -> Result<String> {
+aW8ekVarcJ2kwR8amzLOkQ Ok(device.as_b64())
+j9puHgaNvpb1sY_XsgqlVw ```
+chuYXfB1PfdE_QTkVw4REw # 接口
+U-kjSQE9ULIJN73ThxtChA `CookieI`：`new`、`with_name`、`with_domain`、`with_fixed_domain`、`with_renew_sec` 与 `with_tld_level`；实现 `hio_srv::Layer`。
+qy2nI7IskkMLwTJM8UJRUA `CookieDomain`：`AUTO_TLD`、`HOST_ONLY` 与 `fixed`；名称非法时返回 `CookieErr::BadDomain`。
+re_fg7WPGOewWGXt4mj9Zw `CookieErr`：名称或域名非法，或自动主域标签数小于 2。
+IBlmGdlKUFFeCdLalxzaNw `DeviceId`：`bin`、`as_b64`、`is_new` 与 `is_renew`；实现 `Extract`。
+hj9mh16P7E0jc2xHtC1jJg `DEVICE_ID_LEN`：原始标识的字节长度。
+@README.md/en/RIjMpipQBwosW9Skl4w4sg
+hnC-6qKlQuQRbLJMYWgK5w [![crates.io](https://img.shields.io/crates/v/hio_api_cookie.svg)](https://crates.io/crates/hio_api_cookie) [![docs.rs](https://img.shields.io/docsrs/hio_api_cookie)](https://docs.rs/crate/hio_api_cookie) [![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
+aCDA-kA_frPoJ3d2RZod2A [![English](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/en.svg)](https://atomgit.com/net3/hio/blob/main/api/cookie/README.md) [![Simplified Chinese](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/zh.svg)](https://atomgit.com/net3/hio/blob/main/api/cookie/i18n/zh/README.md)
+LJF5DOlRLdc9wlmrK3z71w # hio_api_cookie
+SqzFp2ZqnBAp38Zb9_5RIw The device cookie middleware and `DeviceId` extractor for [hio_api_core](https://atomgit.com/net3/hio/tree/main/api/core).
+rwMEKOFRyjebeoMZjODMNw A device obtains a stable random identity even without logging in. The middleware resolves the identity before routing, reissues it when the issue date exceeds the renewal interval, and writes the result into request attributes for the extractor to read.
+_80e2-l1a72VuFQgP6SQvA # Core Features
+a4nynJJCkuTMCv6mrew5Zw A single `i` cookie is used, with a value of the unpadded base64url encoding of a 16-byte identifier followed by a 3-byte issue date, with no delimiter. The value is always 26 characters; the identifier prefix remains unchanged on renewal, allowing edge proxies to pin a device to the same backend.
+w1kzvw-xGxpvZjP9H0xwCA A missing or invalid identifier is replaced with random bytes. A missing or corrupted issue date preserves the identifier and only triggers reissue; corruption at the tail does not lose the identity.
+bwbFKRPCuW3aBAtD6GcvNQ The cookie has a 400-day validity period with `HttpOnly`, `Secure`, `Path=/`, and `Partitioned`. Within the renewal interval it is reused without writing response headers.
+F6eCTTMlFzrPxQxWVDZo_w The domain policy supports automatic eTLD+1, a validated fixed domain, and host-only.
+0D3x0UnsGkFp4m-qs8dlnA `DeviceId` implements `hio_api_core::Extract`, reading the identifier and flags via `Ctx::attr`; when the middleware is not mounted a new identity is generated and client-supplied cookies are not trusted.
+BToVobQvOJ2eIicmbQg8UA # Usage
+b8hIplklYM1uRGZFyK0JGw The following example corresponds to `examples/cookie.rs`.
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+14mDHfd1Q0WO6vVhkCM5UA use std::rc::Rc;
+d63n-h1HaGE3mZHK8EAGtQ use hio::rt::{Runtime, current_net_core};
+LfaXvVURemeMJ2FqKJRDEw use hio_api_cookie::{CookieDomain, CookieI, DeviceId};
+fmbdQ4JtS-GiUKt3gDsY6A use hio_api_core::{Ctx, FrameTx, RpcHandler, RpcService};
+-mtjB3Hv5H-eb9-8ufzThg use hio_srv::{Router, Server};
+_U-4BSzmQZ0ph9hswLHhhQ // Demo dispatcher
+byPPINrMUiik00JomcRGWw struct Api;
+0ayEsfzqxsfu-DeVsgmHig impl RpcHandler for Api {
+lFLpoD0kMiaqBcSgTHad3g fn writes_head(&self, _func_id: u32) -> bool {
+YhIUOjAW1c8HfMuInbgfyA false
+YwMCt9LbJQHeB0TnXevcAQ async fn call(&self, ctx: Rc<Ctx>, _func_id: u32, _call_id: u32, _arg: Vec<u8>, tx: FrameTx) {
+F5uTgBdmjp3NUaxyqvlc6A match ctx.extract::<DeviceId>().await {
+f9cGdc6PgJK9Antezsfp2Q Ok(device) => {
+BaZMMuZeHbb10-WazQrfKw let _ = tx.ok(&device.as_b64()).await;
+iLPH51Q-LFwcXXxV_ZeMlg Err(err) => {
+qUhkzzM7dgwF71gFDzUfsQ let _ = tx.send_state(err.0, err.1).await;
+6SLksDUi88GBrtEh_8hkrQ fn main() -> hio::IoResult<()> {
+d0CidW7Iuo29I-Pn6HqTww let rt = Runtime::new()?;
+YQ3W4aXrLjpA7Qan4giQwg rt.block_on(async {
+mPRmD5crUCL1ZHQWoyap7w let app = Router::new()
+AAT8t6TVCLF0PSc0PBGFow .put("/rpc", RpcService::new(Api))
+ShZt0cKXqrIx-41qhch5SQ .layer(CookieI::new().with_domain(CookieDomain::AUTO_TLD));
+7PF4IHjmNWm40PTa2qul2w Server::on(current_net_core(), "127.0.0.1:8080")?
+TK867RoRSijjRuLTBB6A6Q .serve(app)
+H0k-4hG7ND0b8E19Bdb10Q .await
+j9puHgaNvpb1sY_XsgqlVw ```
+1LU-Hxih-Gai7p9lQLzlTg The generated dispatcher passes the value to the business function via `Ext<DeviceId>`; `Ext` dereferences to the extractor:
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+iNAxFKqgSOawY5V59QtIMA use hio_api_core::{Ext, Result};
+KJIDkEKrmz7olRU_yqKyOw pub async fn who(device: Ext<hio_api_cookie::DeviceId>) -> Result<String> {
+aW8ekVarcJ2kwR8amzLOkQ Ok(device.as_b64())
+j9puHgaNvpb1sY_XsgqlVw ```
+chuYXfB1PfdE_QTkVw4REw # API
+U-kjSQE9ULIJN73ThxtChA `CookieI`: `new`, `with_name`, `with_domain`, `with_fixed_domain`, `with_renew_sec`, and `with_tld_level`; implements `hio_srv::Layer`.
+qy2nI7IskkMLwTJM8UJRUA `CookieDomain`: `AUTO_TLD`, `HOST_ONLY`, and `fixed`; returns `CookieErr::BadDomain` when the name is invalid.
+re_fg7WPGOewWGXt4mj9Zw `CookieErr`: raised when the name or domain is invalid, or the automatic eTLD+1 has fewer than 2 labels.
+IBlmGdlKUFFeCdLalxzaNw `DeviceId`: `bin`, `as_b64`, `is_new`, and `is_renew`; implements `Extract`.
+hj9mh16P7E0jc2xHtC1jJg `DEVICE_ID_LEN`: the byte length of the raw identifier.

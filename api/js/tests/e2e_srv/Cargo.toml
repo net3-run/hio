@@ -1,0 +1,25 @@
+[package]
+name = "hio_api_e2e_srv"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+hio = { path = "../../../../hio", default-features = false, features = [
+  "epoll",
+  "tcp",
+  "signal"
+] }
+hio_api_core = { path = "../../../core" }
+hio_api_cookie = { path = "../../../cookie" }
+hio_api_captcha = { path = "../../../captcha" }
+hio_srv = { path = "../../../../http/srv" }
+hio_srv_mw = { path = "../../../../http/srv_mw" }
+hio_exec = { path = "../../../../kernel/exec" }
+icode = "0.1.1"
+
+[lints.clippy]
+absolute_paths = "deny"
+disallowed_types = "deny"

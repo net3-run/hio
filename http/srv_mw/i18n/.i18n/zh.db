@@ -1,0 +1,98 @@
+$gh3lKJZ_dEcNhazlIG-_Gw
+kpnh2Oj2ECTjngmviD43AQ [![crates.io](https://img.shields.io/crates/v/hio_srv_mw.svg)](https://crates.io/crates/hio_srv_mw) [![docs.rs](https://img.shields.io/docsrs/hio_srv_mw)](https://docs.rs/crate/hio_srv_mw) [![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
+5MDA27_jDROAjbnN6N8vZQ [![English](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/en.svg)](https://atomgit.com/net3/hio/blob/main/http/srv_mw/README.md) [![简体中文](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/zh.svg)](https://atomgit.com/net3/hio/blob/main/http/srv_mw/i18n/zh/README.md)
+z2palUDzExmcYOHV5KuLaA # hio_srv_mw
+3slXkSL3BEWOgilO4Dz0Rw [hio_srv](https://atomgit.com/net3/hio/tree/main/srv) 的通用 HTTP 中间件：可信客户端 IP、CORS、请求体大小限制与请求耗时日志。
+CH8tJRJx9Bc5uE5S36FNHg 中间件只读取请求头、连接对端与请求属性，不认识 RPC 分帧、设备 Cookie 与验证码，因此普通服务端应用与 RPC 内核可以共用同一套层。
+_GojbSemJblchqyzfyB9cg # 特性
+CkXNQ8oYZPjusUYbSK82wg `RealIp` 依次从 `CF-Connecting-IP`、`X-Real-IP`、`X-Forwarded-For` 末项解析客户端地址，支持 `ip:port` 与 `[ipv6]:port`。只有显式开启信任时才读取代理头；单值头必须恰好出现一次并整值解析，重复或含逗号即被拒绝。按上述顺序第一个存在的头独占解析，没有候选头或它不可解析时回落到连接对端。需要单独解析头时调用 `RealIp::parse_head`。
+bVvF2DD2zWqUJVXuWFcycg `set_real_ip` 把已解析的 `IpAddr` 写入请求属性，`real_ip_of` / `real_ip_of_attr` 读取并回落到对端。`Ip` 把地址包装成请求值。
+FdJqW8qlnQA3YgKokqzaSA `Cors` 以 `204` 应答带 `Access-Control-Request-Method` 的预检 `OPTIONS` 并公布允许的方法与请求头，普通 `OPTIONS` 照常进入路由；`Cors::new` 默认允许任意来源且不带凭据，响应因此携带 `*` 且没有凭据字段，凭据由 `with_credential(true)` 显式开启，此后通配策略会回显请求来源而不是 `*`。依赖请求来源的策略即使请求不带来源也始终发送 `Vary: Origin`。重复的 `Origin` 会被拒绝：既不参与预检，也不回显。`CorsOrigin` 支持任意来源、回显来源与固定列表。默认请求头只允许 `content-type`，其他头通过 `allow_header` 显式追加。
+VueLHGy2Ga_euL9jY3XLWg `BodyLimit` 在声明长度或已收请求体超过限制时以 `413` 拒绝。
+_SGgyQAS3QM4jkRU4tb0Ow `TraceLog` 通过 `log` 在 `hio_srv_mw::trace` 目标上记录方法、路径、状态、对端与耗时。目标未开启 `Info` 时不测量任何东西。
+BToVobQvOJ2eIicmbQg8UA # 使用
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+5rFW7ZVYcWnOlDMvsPSLAQ use hio::rt::current_net_core;
+-mtjB3Hv5H-eb9-8ufzThg use hio_srv::{Router, Server};
+xBRx9diwKiqZmxTv8taSOw use hio_srv_mw::{BodyLimit, Cors, CorsOrigin, RealIp, TraceLog};
+6SLksDUi88GBrtEh_8hkrQ fn main() -> hio::IoResult<()> {
+ln0WGQI4XE9CAZpIr4SXXw let rt = hio::Runtime::new()?;
+YQ3W4aXrLjpA7Qan4giQwg rt.block_on(async {
+mPRmD5crUCL1ZHQWoyap7w let app = Router::new()
+Ef-r4jrYBeZsgUlXgcykuA .get("/", || async { "hello" })
+y3fQGpPJKSnwCEPPwTKdgQ .layer(RealIp::new().trusted())
+kBSURG9H5gHnSbfDW_mUJg // 带凭据的来源与验证码头需要显式放行
+f5txFlm7mbHeYQD8ROGpsQ .layer(
+5hI2MZE39gpXTrtRoD45aw Cors::new()
+sjsQRtcTh0lPLXXMmCUrSQ .with_origin(CorsOrigin::Echo)
+GaQoM5MSQgaAuuMbDr6s4Q .with_credential(true)
+Z9EGowqNgRW0ZxjkyVWABQ .allow_header("c"),
+SBB9qQRQHDP9KEboMbjXVA .layer(BodyLimit::new(1024 * 1024))
+_eQruZjK-YiorsEWrSZV3g .layer(TraceLog::new());
+7PF4IHjmNWm40PTa2qul2w Server::on(current_net_core(), "127.0.0.1:8080")?
+TK867RoRSijjRuLTBB6A6Q .serve(app)
+H0k-4hG7ND0b8E19Bdb10Q .await
+j9puHgaNvpb1sY_XsgqlVw ```
+3Bn-RzuRz4_FkdRZXu2amg 这些层也可以直接挂到 `hio_srv` 的路由器上。
+mz0e1I3i9CgiDzxNp4nKSQ `Ip` 通过提取器接入 RPC 内核：
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+iNAxFKqgSOawY5V59QtIMA use hio_api_core::{Ext, Result};
+iLCU-MGhhKWoi3oFt6f0EA pub async fn who(ip: Ext<hio_srv_mw::Ip>) -> Result<String> {
+Db9pH1hplRB3LkNIhr1CMw Ok(ip.get().to_string())
+j9puHgaNvpb1sY_XsgqlVw ```
+chuYXfB1PfdE_QTkVw4REw # 接口
+QW_5bdE3yGn-TgHtkdOeKQ `RealIp`：`new`、`trusted`、`with_trusted`、`parse_head`，实现 `Layer`。
+q4tNjx_Giovanzx65NXwPg `set_real_ip`、`real_ip_of`、`real_ip_of_attr`：类型化写入与读取函数；属性键为内部常量，只能存入 `IpAddr`。
+Gh1HKazw1GYH2v3VjyTpOw `Ip`：`get`，以及公开的地址字段；实现 `hio_api_core::Extract`，业务函数以 `Ext<Ip>` 接收。
+ren8CGFKKefQ6CIrpjyxIA `Cors` 与 `CorsOrigin`：`new`、`with_origin`、`allow_method`、`allow_header`、`with_credential`、`with_max_age`。
+dvf8iJUf1BEkimf4b4iTqQ `BodyLimit`：`new`。
+o2YYACTwC-QFMxMBJXzaug `TraceLog`：`new`。
+@README.md/en/gh3lKJZ_dEcNhazlIG-_Gw
+kpnh2Oj2ECTjngmviD43AQ [![crates.io](https://img.shields.io/crates/v/hio_srv_mw.svg)](https://crates.io/crates/hio_srv_mw) [![docs.rs](https://img.shields.io/docsrs/hio_srv_mw)](https://docs.rs/crate/hio_srv_mw) [![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
+5MDA27_jDROAjbnN6N8vZQ [![English](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/en.svg)](https://atomgit.com/net3/hio/blob/main/http/srv_mw/README.md) [![Simplified Chinese](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/zh.svg)](https://atomgit.com/net3/hio/blob/main/http/srv_mw/i18n/zh/README.md)
+z2palUDzExmcYOHV5KuLaA # hio_srv_mw
+3slXkSL3BEWOgilO4Dz0Rw General-purpose HTTP middleware for [hio_srv](https://atomgit.com/net3/hio/tree/main/srv): trusted client IPs, CORS, request body size limits, and request latency logging.
+CH8tJRJx9Bc5uE5S36FNHg The middleware only reads request headers, the connection peer, and request attributes. It is unaware of RPC frame segmentation, device cookies, and verification codes, so regular server-side applications and the RPC kernel can share the same layer stack.
+_GojbSemJblchqyzfyB9cg # Features
+CkXNQ8oYZPjusUYbSK82wg `RealIp` parses the client address in sequence from `CF-Connecting-IP`, `X-Real-IP`, and the last entry in `X-Forwarded-For`, supporting `ip:port` and `[ipv6]:port`. Proxy headers are read only when trust is explicitly enabled; a single-value header must appear exactly once and be parsed as a whole value—duplicates or commas cause rejection. The first existing header in the above order is exclusively used for parsing; if no candidate headers exist or the applicable one is unparseable, it falls back to the connection peer. Call `RealIp::parse_head` when a header needs to be parsed in isolation.
+bVvF2DD2zWqUJVXuWFcycg `set_real_ip` writes the parsed `IpAddr` into the request attributes, while `real_ip_of` / `real_ip_of_attr` read it and fall back to the peer. `Ip` wraps the address into a request value.
+FdJqW8qlnQA3YgKokqzaSA `Cors` responds to preflight `OPTIONS` requests carrying `Access-Control-Request-Method` with `204`, advertising the allowed methods and request headers; regular `OPTIONS` requests proceed to routing as usual. `Cors::new` allows any origin by default without credentials, so the response carries `*` and omits the credential field; credentials are explicitly enabled via `with_credential(true)`, after which the wildcard policy echoes the request origin instead of `*`. Policies that depend on the request origin always send `Vary: Origin`, even when the request carries no origin. Duplicate `Origin` headers are rejected: they are excluded from preflight checks and not echoed back. `CorsOrigin` supports any origin, echoing the origin, and a fixed list. The default allowed request header is `content-type` only; other headers must be explicitly appended via `allow_header`.
+VueLHGy2Ga_euL9jY3XLWg `BodyLimit` rejects requests with `413` when the declared length or the received body exceeds the limit.
+_SGgyQAS3QM4jkRU4tb0Ow `TraceLog` records the method, path, status, peer, and latency on the `hio_srv_mw::trace` target via `log`. No measurements are taken if the target does not have `Info` enabled.
+BToVobQvOJ2eIicmbQg8UA # Usage
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+5rFW7ZVYcWnOlDMvsPSLAQ use hio::rt::current_net_core;
+-mtjB3Hv5H-eb9-8ufzThg use hio_srv::{Router, Server};
+xBRx9diwKiqZmxTv8taSOw use hio_srv_mw::{BodyLimit, Cors, CorsOrigin, RealIp, TraceLog};
+6SLksDUi88GBrtEh_8hkrQ fn main() -> hio::IoResult<()> {
+ln0WGQI4XE9CAZpIr4SXXw let rt = hio::Runtime::new()?;
+YQ3W4aXrLjpA7Qan4giQwg rt.block_on(async {
+mPRmD5crUCL1ZHQWoyap7w let app = Router::new()
+Ef-r4jrYBeZsgUlXgcykuA .get("/", || async { "hello" })
+y3fQGpPJKSnwCEPPwTKdgQ .layer(RealIp::new().trusted())
+kBSURG9H5gHnSbfDW_mUJg // Origins with credentials and verification code headers must be explicitly allowed
+f5txFlm7mbHeYQD8ROGpsQ .layer(
+5hI2MZE39gpXTrtRoD45aw Cors::new()
+sjsQRtcTh0lPLXXMmCUrSQ .with_origin(CorsOrigin::Echo)
+GaQoM5MSQgaAuuMbDr6s4Q .with_credential(true)
+Z9EGowqNgRW0ZxjkyVWABQ .allow_header("c"),
+SBB9qQRQHDP9KEboMbjXVA .layer(BodyLimit::new(1024 * 1024))
+_eQruZjK-YiorsEWrSZV3g .layer(TraceLog::new());
+7PF4IHjmNWm40PTa2qul2w Server::on(current_net_core(), "127.0.0.1:8080")?
+TK867RoRSijjRuLTBB6A6Q .serve(app)
+H0k-4hG7ND0b8E19Bdb10Q .await
+j9puHgaNvpb1sY_XsgqlVw ```
+3Bn-RzuRz4_FkdRZXu2amg These layers can also be mounted directly on the `hio_srv` router.
+mz0e1I3i9CgiDzxNp4nKSQ `Ip` hooks into the RPC kernel via an extractor:
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+iNAxFKqgSOawY5V59QtIMA use hio_api_core::{Ext, Result};
+iLCU-MGhhKWoi3oFt6f0EA pub async fn who(ip: Ext<hio_srv_mw::Ip>) -> Result<String> {
+Db9pH1hplRB3LkNIhr1CMw Ok(ip.get().to_string())
+j9puHgaNvpb1sY_XsgqlVw ```
+chuYXfB1PfdE_QTkVw4REw # Interfaces
+QW_5bdE3yGn-TgHtkdOeKQ `RealIp`: `new`, `trusted`, `with_trusted`, `parse_head`; implements `Layer`.
+q4tNjx_Giovanzx65NXwPg `set_real_ip`, `real_ip_of`, `real_ip_of_attr`: typed write and read functions; the attribute key is an internal constant and can only hold an `IpAddr`.
+Gh1HKazw1GYH2v3VjyTpOw `Ip`: `get` and public address fields; implements `hio_api_core::Extract`, so business functions can receive it as `Ext<Ip>`.
+ren8CGFKKefQ6CIrpjyxIA `Cors` and `CorsOrigin`: `new`, `with_origin`, `allow_method`, `allow_header`, `with_credential`, `with_max_age`.
+dvf8iJUf1BEkimf4b4iTqQ `BodyLimit`: `new`.
+o2YYACTwC-QFMxMBJXzaug `TraceLog`: `new`.

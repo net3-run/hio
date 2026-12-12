@@ -1,0 +1,168 @@
+$4f9rrG0YciUTVeLaLf69Kg
+CSisrUtg5-lYlYNC4oVoeA # hio_srv
+R3LWvqKRcFQOs4eTk-u4kQ hio 的 HTTP 服务端，默认提供 HTTP/1.1，并可通过特性启用 HTTP/2 与 HTTP/3。
+_6QSeZ8HOcu-CEM14EbzNw 请求头在读取窗口内原地解析，路由与中间件在编译期组合成泛型类型，响应支持一次性缓冲与流式推送。每个连接都留在接受它的核上，请求路径中没有 `Arc`、锁、`dyn` 对象或装箱 future。
+_80e2-l1a72VuFQgP6SQvA # 核心特点
+L6Xg1y64L8avU6UIifGGLA 零拷贝请求头解析：字段名与值都是读取窗口内的字节跨度，不复制成 `String`；SIMD 扫描、RFC 9110 token 表与 chunked 解码来自 `hio_http1`，与客户端共用同一份安全内核。
+ba-vDvSmRMCnq9VGL0TOtw 严格防请求走私：拒绝 `Content-Length` 与 `Transfer-Encoding` 并存、重复长度、obs-fold、控制字符，并限制请求头大小与字段数量。
+HTrr9_YoZfmiG58cAoYNtw 支持空请求体、`Content-Length` 与 `Transfer-Encoding: chunked` 请求体，统一解码为 `LocalBuf`。
+xT45yAfAvXo_Pz57C1jMeQ `H1Conn` 可把请求体读入一个 `LocalBuf`，也可逐块产出；`Router` 路径会在分发前收集完整请求体，处理函数拿到的总是完整内容。
+lzNhtxYD1TzIKI-k2nC0Qg 响应支持一次性缓冲与分块流式推送，流式发送句柄为 `ChunkTx`。
+4fh-IKR_bSNPAJlH625uAw `StreamBody::deferred` 与 `ChunkTx::write_head` 支持延迟刷出响应头，同步的 `ChunkTx::release_head` 供 `Drop` 守卫使用，两者可在上层实现写头屏障。
+prs4HkXhpp9Mu5d7KRh_JQ 连接写入失败时立即关闭通道，`ChunkTx` 的发送随即报错，业务协程可以马上取消。
+F3Z03FtPayPDLGJ3NvKwmg 泛型 `Router` 支持 `route`、`get`、`post`、`put`、`delete`、`patch`、`head`、`nest`、`merge` 与 `layer`。
+FKksh0RcLk2PY5NjnRuK-Q 可选 `tls` 特性，基于 `hio_tls` 完成服务端握手。
+lB0Wg0a1aTelYci13YbM1w 可选 `h2` 特性，提供 HTTP/2 服务端：HPACK、多路复用流、流量控制、`PRIORITY` 解析、`PING`、`RST_STREAM` 与 `GOAWAY`。
+ott8A95PvrUBnWXqarObtQ 可选 `h3` 特性，基于 `hio_quic` 提供 HTTP/3 服务端：RFC 9114 帧、RFC 9204 QPACK、同端口 TCP 与 UDP 双栈监听，以及 `Alt-Svc` 发现。关闭该特性时不会编译任何 HTTP/3 或 QUIC 代码。
+Y0lPi7P5JMouB8FW9eQsrQ TLS 连接按 ALPN 分发；明文连接先探测 h2c 连接前言，HTTP/1.1 请求无需等待前言即可交给 HTTP/1.1 解析器。
+w1RXWr_69r44ckur4oEWLg HTTP/2 流式响应沿用 `ChunkTx` 与延迟头屏障，带流量控制背压；对端重置流时立即中止业务侧。
+BzWfl61ao1bfP0_nFnoQ_Q 通过 `hio_signal::ShutdownFlag` 与 `watch_ctrl_c` 提供的 Ctrl+C/SIGTERM 闩锁优雅停机，等待在途连接在排空窗口内结束。
+BToVobQvOJ2eIicmbQg8UA # 使用
+ftBD_iYbebQ-yLUIJlDjTg 以下示例对应 `examples/hello.rs`。
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+kVOt8bIjD9llWFDJC_xWdQ use hio::{Runtime, rt::current_net_core, signal::ShutdownFlag};
+j9vajqEL4kkrIghH9e4-iA use hio_srv::{Response, Router, Server};
+6SLksDUi88GBrtEh_8hkrQ fn main() -> hio::IoResult<()> {
+d0CidW7Iuo29I-Pn6HqTww let rt = Runtime::new()?;
+YQ3W4aXrLjpA7Qan4giQwg rt.block_on(async {
+mPRmD5crUCL1ZHQWoyap7w let app = Router::new()
+ydFFBuOQ9nT8ZaCfg7eLpg .get("/", || async { Response::ok("hello") })
+KQcK3sGpmYeue__n3_qCvg .get("/health", || async { Response::ok("ok") });
+7PF4IHjmNWm40PTa2qul2w Server::on(current_net_core(), "127.0.0.1:8080")?
+IMHViBQsqmUCRtagZSAbrA .with_shutdown_flag(ShutdownFlag::new())
+TK867RoRSijjRuLTBB6A6Q .serve(app)
+H0k-4hG7ND0b8E19Bdb10Q .await
+j9puHgaNvpb1sY_XsgqlVw ```
+vYZxtZ8kAVem_jop_gaS-w 本 crate 只提供显式接收驱动的 `Server::on` 与 `Server::with_listener`。隐式取当前运行时的 `bind` 与 `with_ctrl_c` 由门面 [`hio::srv::Server`](https://atomgit.com/net3/hio/blob/main/hio/i18n/zh/README.md) 提供，避免协议包反向依赖门面。
+chuYXfB1PfdE_QTkVw4REw # 接口
+3E8Zk724B8SpnTPr_vhhQg `Router`：`new`、`with_state`、`route`、`get`、`post`、`put`、`delete`、`patch`、`head`、`nest`、`merge`、`layer`。
+FvS0xU82QRGSreyzjtgNug `Server`：`on`、`with_listener`、`cfg`、`with_shutdown_flag`、`with_alt_svc`、`with_tls`、`local_addr`、`serve`、`serve_h3`。
+NdNPXmqohfJCHiyO3P8i_w `H3Cfg`：`new`、`with_qpack`；`serve_h3` 的 QUIC 端点与 QPACK 表参数，连接上限与超时统一取自 `SrvCfg`。
+ySr3sRf0FiBx0j_nFcYgvA `Response`：`new`、`ok`、`text`、`from_vec`、`header`、`set_cookie`、`with_alt_svc`、`stream`、`stream_deferred`。
+0dcr1CC9IG4BAVziyrFYBw `StreamBody` 与 `ChunkTx`：`channel`、`deferred`、`send`、`try_send`、`write_head`、`release_head`；延迟发头前仍可调用 `header`、`set_cookie` 与 `set_status`。
+Mdc8OS-WR-ZMhd6zIe7RVA `Layer` 与 `Service`：中间件契约，按值包装内层服务。
+guofdHUd_trcvQalPis2Mg `Ctx`：`peer`、`method`、`path`、`query`、`body`、`header`、`state`、`param`、`attr`。
+XcaB8yPc5-P5VVBlY-UKrA `SrvCfg`：请求头与请求体上限、长连接、单次读超时、整头总预算、排空窗口与 `with_max_stream_limit`；`with_head_timeout` 设置 `head_timeout` 整头总预算，分别约束 TLS 握手、明文 HTTP/2 探测、握手后的 preface，以及从首个头字节到完整请求头，HTTP/3 的一条请求头也受同一预算约束；已建立连接上的 keep-alive 空闲等待仍只受 `read_timeout` 约束。
+FUjSdWX5QRplGnSFU0CTbw # 文件布局
+_YYRhkzamyciTncHWy7mKg `src/server.rs`：`Server` 绑定、监听、优雅停机与协议分派。
+FIBSaLfgn1Y8PMuFGXAMGw `src/router.rs`、`src/layer.rs`：泛型路由、方法匹配与中间件层。
+BiYr5QbdzoKg1I1-wRWtCQ `src/ctx.rs`、`src/body.rs`、`src/http.rs`：请求上下文、请求体与 HTTP 版本等公共类型。
+QNWPd6FzD3Dxv4IRQHKMmQ `src/response.rs`、`src/write.rs`：缓冲响应、`StreamBody`、`ChunkTx` 与写头屏障。
+Ly8M3uYX2DtLpkeaRgbHTw `src/h1/`：HTTP/1.1 连接与头部视图；分帧文法、字段切分与 chunked 解码来自 `hio_http1`，`scan.rs` 只保留服务端特化。
+r2HStTQCnD6KPmThSZCEoA `src/h2/`：HTTP/2 连接与流表，`conn/` 按分派、帧、生命周期、泵与状态拆分。
+CrwkqoZ9zLdnd00Oh4wA7Q `src/h3/`：HTTP/3 头部视图与写入协程。
+Dx-G7TiRkkbojlZYNPgZvA # TLS
+ZUjm9Orztzl3zdOA9fNbhQ 启用 `tls` 特性后，把 `hio_tls::TlsAcceptor` 传给 `Server::with_tls`。未启用时不引入 TLS 依赖。
+XKbt-FhGN_7fK4CZvbaxSw # HTTP/2
+sapgXIU1rQDqdeWKzbRLrw 启用 `h2` 特性。默认构建仍只包含 HTTP/1.1，未启用时不增加任何依赖。
+vo3GHbCRuITGj8eeOQ7KPw TLS 连接按 ALPN 分发：协商 `h2` 进入 HTTP/2 连接，协商 `http/1.1` 或未协商协议进入 HTTP/1.1，其他协议直接关闭。服务端用内置常量声明支持的协议列表：
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+CK82AiOC3byquCdeuuJQPw // rustls 服务端配置列出本服务支持的 ALPN 协议。
+cEKD0rlcQ5GeLGoi1oUIlg server_cfg.alpn_protocols = vec![
+w_e24HB6gX63y-rNaqMIUg hio_srv::ALPN_PROTOCOL_H2.to_vec(),
+Q-at6RKVAESvYGrBUTIr2A hio_srv::ALPN_PROTOCOL_HTTP11.to_vec(),
+j9puHgaNvpb1sY_XsgqlVw ```
+Cb4kcft7p3brLPezDJZ_XA 明文连接会探测 HTTP/2 连接前言，逐字节比较并在首个不匹配处停止，因此短小的 HTTP/1.1 请求无需等待后续字节即交给 HTTP/1.1 解析器；探测期间读到的字节会原样回放给该解析器。
+GBL2v79YoJsHHI3xDeZQkg 处理函数在 HTTP/2 请求中读到 `Version::Http2`，继续使用同一套 `Ctx`、`Router`、`Response`、`StreamBody` 与 `ChunkTx`。缓冲响应编码为一个 `HEADERS` 帧与受流控约束的 `DATA` 帧；流式响应在发头前遵守延迟头屏障，随后按对端帧大小与连接、流两级发送窗口切分每个数据块，对端发送 `RST_STREAM` 时立即中止该流，业务侧下一次 `ChunkTx::send` 返回 `StreamClosed`。`SrvCfg::with_max_stream_limit` 设置对外公布的并发流上限。
+shbbum8uXEBjSiGm3LCksA 停机时连接发送携带首个拒绝流号的 `GOAWAY`，拒绝新流，等待已接受流完成；流表清空或排空窗口到期后关闭连接。
+FZNQVFyJ3K_clBX_ROQUiw # HTTP/3
+9hHaL-3YwYxdiQjOdtyiuw 启用 `h3` 特性即可接入 QUIC 传输与 HTTP/3 协议栈；不启用时构建中不包含任何 HTTP/3 或 QUIC 代码。
+umSODmLL964m2ZBj84kxZg `Server::serve_h3` 在与 TCP 监听相同地址上绑定 UDP 套接字，并同时驱动两种传输。HTTP/1.1 与 HTTP/2 连接走 TCP，QUIC 连接走 UDP，并转换为 HTTP/3 请求流。两种传输共享同一个 `Router`、同一个停机开关，以及同一套 `Ctx`、`Response`、`StreamBody` 与 `ChunkTx`：处理函数读到 `Version::Http3`，其余行为与 HTTP/1.1、HTTP/2 完全一致。延迟响应头与流式响应体沿用相同的写头屏障与取消语义。
+TaH3SImW_PwskN672v6U9g 任一循环结束时，`serve_h3` 会停止其余传输并返回导致结束的错误。正常停机与 QUIC 排空完成返回 `Ok`。
+0GsuHJiPQNhGnhd3wolfrA QUIC 的 TLS 配置必须列出 `hio_h3::ALPN_H3`。客户端通过 `Alt-Svc` 得知端点后，用 UDP 连接同一端口。
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+InMhVxPhV2HJGlkEytlNPg use core::net::SocketAddr;
+z54QYlQjp13kuiPOY_u6xg let addr: SocketAddr = "127.0.0.1:8443".parse()?;
+3gHdZDiTU0DhvF8nbJk_ew let app = Router::new().get("/", || async { Response::ok("hello") });
+qFIjyqXCKKD26xwGWZ7JUw Server::on(current_net_core(), addr)?
+y2jmCG_04MvI4uGrezp2MQ .with_alt_svc(addr.port())
+aYcX2sRXJmSJ2EDCQio8-Q .serve_h3(app, H3Cfg::new(addr, quic_server_cfg))
+H0k-4hG7ND0b8E19Bdb10Q .await
+j9puHgaNvpb1sY_XsgqlVw ```
+1JOigWL-vSxFGmDcKqA9zw `Server::with_alt_svc` 与 `Response::with_alt_svc` 会为 HTTP/1.1、HTTP/2 与 HTTP/3 响应追加 `Alt-Svc: h3=":PORT"; ma=86400`。响应已带 `alt-svc` 字段时保持原值，端口为 0 时忽略。若由反向代理终止 QUIC，传入代理自己的端口即可。
+X3yhtyO179kXhCtTKnQdXA 客户端对响应流发送 `STOP_SENDING` 时，HTTP/3 写入协程立即被唤醒。写入协程丢弃响应体接收端，业务侧下一次 `ChunkTx::send` 随即返回 `StreamClosed`，流式 RPC 生成器无需等待一个永远不会完成的请求。
+PT1aYTIN6PVS1w5NYVLDQw 热重启期间，QUIC 端点在服务端下发的 DCID 中携带世代与核编号。eBPF `SK_REUSEPORT` 程序把旧世代的短头数据包送回持有其密钥的套接字，新 Initial 包则跟随当前世代。停机开关触发后，旧端点以首个拒绝流号发送 `GOAWAY`，拒绝新请求，继续服务所有已接受的流，待端点排空后退出。
+@README.md/en/4f9rrG0YciUTVeLaLf69Kg
+CSisrUtg5-lYlYNC4oVoeA # hio_srv
+R3LWvqKRcFQOs4eTk-u4kQ The HTTP server for hio. HTTP/1.1 is provided by default, with HTTP/2 and HTTP/3 available via feature flags.
+_6QSeZ8HOcu-CEM14EbzNw Request headers are parsed in place within the read window; routes and middleware are composed into generic types at compile time. Responses support one-shot buffering and streaming. Each connection stays on the core that accepted it; the request path contains no `Arc`, locks, `dyn` objects, or boxed futures.
+_80e2-l1a72VuFQgP6SQvA # Core Features
+L6Xg1y64L8avU6UIifGGLA Zero-copy request header parsing: field names and values are byte spans within the read window, not copied into `String`; SIMD scanning, RFC 9110 token tables, and chunked decoding come from `hio_http1`, sharing the same security kernel as the client.
+ba-vDvSmRMCnq9VGL0TOtw Strict request-smuggling prevention: rejects concurrent `Content-Length` and `Transfer-Encoding`, duplicate length values, obs-fold, and control characters; caps request header size and field count.
+HTrr9_YoZfmiG58cAoYNtw Supports empty request bodies, `Content-Length` bodies, and `Transfer-Encoding: chunked` bodies, all decoded into a uniform `LocalBuf`.
+xT45yAfAvXo_Pz57C1jMeQ `H1Conn` can read the request body into a `LocalBuf` or yield it chunk by chunk; the `Router` path collects the complete request body before dispatch, so handler functions always receive the full content.
+lzNhtxYD1TzIKI-k2nC0Qg Responses support one-shot buffering and chunked streaming; the streaming send handle is `ChunkTx`.
+4fh-IKR_bSNPAJlH625uAw `StreamBody::deferred` and `ChunkTx::write_head` support deferred flushing of response headers; the synchronous `ChunkTx::release_head` is available for `Drop` guards. Together they enable a write-header barrier at the upper layer.
+prs4HkXhpp9Mu5d7KRh_JQ When a connection write fails, the channel is closed immediately; subsequent `ChunkTx` sends return errors, allowing business coroutines to cancel at once.
+F3Z03FtPayPDLGJ3NvKwmg The generic `Router` supports `route`, `get`, `post`, `put`, `delete`, `patch`, `head`, `nest`, `merge`, and `layer`.
+FKksh0RcLk2PY5NjnRuK-Q Optional `tls` feature: server-side handshakes via `hio_tls`.
+lB0Wg0a1aTelYci13YbM1w Optional `h2` feature: an HTTP/2 server with HPACK, multiplexed streams, flow control, `PRIORITY` parsing, `PING`, `RST_STREAM`, and `GOAWAY`.
+ott8A95PvrUBnWXqarObtQ Optional `h3` feature: an HTTP/3 server built on `hio_quic`, supporting RFC 9114 frames, RFC 9204 QPACK, dual-stack TCP/UDP listening on the same port, and `Alt-Svc` discovery. When this feature is disabled, no HTTP/3 or QUIC code is compiled.
+Y0lPi7P5JMouB8FW9eQsrQ TLS connections are dispatched by ALPN; plaintext connections first probe for an h2c connection preface, and HTTP/1.1 requests are handed to the HTTP/1.1 parser without waiting for the preface.
+w1RXWr_69r44ckur4oEWLg HTTP/2 streaming responses reuse `ChunkTx` and the deferred-header barrier, with flow-control back-pressure; when the peer resets the stream, the business side is aborted immediately.
+BzWfl61ao1bfP0_nFnoQ_Q Graceful shutdown via the Ctrl+C/SIGTERM latch provided by `hio_signal::ShutdownFlag` and `watch_ctrl_c`, waiting for in-flight connections to drain within the configured window.
+BToVobQvOJ2eIicmbQg8UA # Usage
+ftBD_iYbebQ-yLUIJlDjTg The example below corresponds to `examples/hello.rs`.
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+kVOt8bIjD9llWFDJC_xWdQ use hio::{Runtime, rt::current_net_core, signal::ShutdownFlag};
+j9vajqEL4kkrIghH9e4-iA use hio_srv::{Response, Router, Server};
+6SLksDUi88GBrtEh_8hkrQ fn main() -> hio::IoResult<()> {
+d0CidW7Iuo29I-Pn6HqTww let rt = Runtime::new()?;
+YQ3W4aXrLjpA7Qan4giQwg rt.block_on(async {
+mPRmD5crUCL1ZHQWoyap7w let app = Router::new()
+ydFFBuOQ9nT8ZaCfg7eLpg .get("/", || async { Response::ok("hello") })
+KQcK3sGpmYeue__n3_qCvg .get("/health", || async { Response::ok("ok") });
+7PF4IHjmNWm40PTa2qul2w Server::on(current_net_core(), "127.0.0.1:8080")?
+IMHViBQsqmUCRtagZSAbrA .with_shutdown_flag(ShutdownFlag::new())
+TK867RoRSijjRuLTBB6A6Q .serve(app)
+H0k-4hG7ND0b8E19Bdb10Q .await
+j9puHgaNvpb1sY_XsgqlVw ```
+vYZxtZ8kAVem_jop_gaS-w This crate only exposes the explicit, receive-driven `Server::on` and `Server::with_listener`. The implicit, runtime-capturing `bind` and `with_ctrl_c` are provided by the façade [`hio::srv::Server`](https://atomgit.com/net3/hio/blob/main/hio/i18n/zh/README.md), avoiding a reverse dependency from the protocol crate to the façade.
+chuYXfB1PfdE_QTkVw4REw # API
+3E8Zk724B8SpnTPr_vhhQg `Router`: `new`, `with_state`, `route`, `get`, `post`, `put`, `delete`, `patch`, `head`, `nest`, `merge`, `layer`.
+FvS0xU82QRGSreyzjtgNug `Server`: `on`, `with_listener`, `cfg`, `with_shutdown_flag`, `with_alt_svc`, `with_tls`, `local_addr`, `serve`, `serve_h3`.
+NdNPXmqohfJCHiyO3P8i_w `H3Cfg`: `new`, `with_qpack`; the QUIC endpoint and QPACK table parameters for `serve_h3`; connection limits and timeouts are uniformly sourced from `SrvCfg`.
+ySr3sRf0FiBx0j_nFcYgvA `Response`: `new`, `ok`, `text`, `from_vec`, `header`, `set_cookie`, `with_alt_svc`, `stream`, `stream_deferred`.
+0dcr1CC9IG4BAVziyrFYBw `StreamBody` and `ChunkTx`: `channel`, `deferred`, `send`, `try_send`, `write_head`, `release_head`; before the deferred header is flushed, `header`, `set_cookie`, and `set_status` can still be called.
+Mdc8OS-WR-ZMhd6zIe7RVA `Layer` and `Service`: the middleware contract, wrapping the inner service by value.
+guofdHUd_trcvQalPis2Mg `Ctx`: `peer`, `method`, `path`, `query`, `body`, `header`, `state`, `param`, `attr`.
+XcaB8yPc5-P5VVBlY-UKrA `SrvCfg`: request header and body limits, keep-alive connections, per-read timeout, total header budget, drain window, and `with_max_stream_limit`; `with_head_timeout` sets the `head_timeout` total header budget, which respectively bounds the TLS handshake, plaintext HTTP/2 probing, the post-handshake preface, and the span from the first header byte to the complete request header; a single HTTP/3 request header is also subject to the same budget; keep-alive idle waiting on an established connection remains governed solely by `read_timeout`.
+FUjSdWX5QRplGnSFU0CTbw # File Layout
+_YYRhkzamyciTncHWy7mKg `src/server.rs`: `Server` binding, listening, graceful shutdown, and protocol dispatch.
+FIBSaLfgn1Y8PMuFGXAMGw `src/router.rs`, `src/layer.rs`: generic routing, method matching, and middleware layers.
+BiYr5QbdzoKg1I1-wRWtCQ `src/ctx.rs`, `src/body.rs`, `src/http.rs`: public types for request context, request body, HTTP version, and so on.
+QNWPd6FzD3Dxv4IRQHKMmQ `src/response.rs`, `src/write.rs`: buffered responses, `StreamBody`, `ChunkTx`, and the write-header barrier.
+Ly8M3uYX2DtLpkeaRgbHTw `src/h1/`: HTTP/1.1 connections and header views; framing grammar, field splitting, and chunked decoding come from `hio_http1`; `scan.rs` retains only the server-side specializations.
+r2HStTQCnD6KPmThSZCEoA `src/h2/`: HTTP/2 connections and stream tables; `conn/` is split into dispatch, frames, lifecycle, pump, and state.
+CrwkqoZ9zLdnd00Oh4wA7Q `src/h3/`: HTTP/3 header views and write coroutines.
+Dx-G7TiRkkbojlZYNPgZvA # TLS
+ZUjm9Orztzl3zdOA9fNbhQ After enabling the `tls` feature, pass `hio_tls::TlsAcceptor` to `Server::with_tls`. When disabled, no TLS dependencies are introduced.
+XKbt-FhGN_7fK4CZvbaxSw # HTTP/2
+sapgXIU1rQDqdeWKzbRLrw Enables the `h2` feature. The default build still includes only HTTP/1.1; when disabled, no dependencies are added.
+vo3GHbCRuITGj8eeOQ7KPw TLS connections are dispatched by ALPN: negotiating `h2` enters an HTTP/2 connection, negotiating `http/1.1` or failing to negotiate a protocol enters HTTP/1.1, and other protocols are closed directly. The server declares the supported protocol list using built-in constants:
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+CK82AiOC3byquCdeuuJQPw // The rustls server configuration lists the ALPN protocols supported by this service.
+cEKD0rlcQ5GeLGoi1oUIlg server_cfg.alpn_protocols = vec![
+w_e24HB6gX63y-rNaqMIUg hio_srv::ALPN_PROTOCOL_H2.to_vec(),
+Q-at6RKVAESvYGrBUTIr2A hio_srv::ALPN_PROTOCOL_HTTP11.to_vec(),
+j9puHgaNvpb1sY_XsgqlVw ```
+Cb4kcft7p3brLPezDJZ_XA Plaintext connections probe the HTTP/2 connection preamble, comparing byte by byte and stopping at the first mismatch; therefore, short HTTP/1.1 requests are handed to the HTTP/1.1 parser without waiting for subsequent bytes. Bytes read during probing are replayed unchanged to that parser.
+GBL2v79YoJsHHI3xDeZQkg In an HTTP/2 request, the handler reads `Version::Http2` and continues using the same `Ctx`, `Router`, `Response`, `StreamBody`, and `ChunkTx`. Buffered responses are encoded as one `HEADERS` frame and flow-controlled `DATA` frames; before sending headers, streaming responses honor the delayed header barrier, then split each data block according to the peer frame size and the connection- and stream-level send windows. When the peer sends `RST_STREAM`, the stream is aborted immediately, and the next `ChunkTx::send` on the application side returns `StreamClosed`. `SrvCfg::with_max_stream_limit` sets the advertised concurrent stream limit.
+shbbum8uXEBjSiGm3LCksA On shutdown, the connection sends a `GOAWAY` carrying the first rejected stream number, rejects new streams, and waits for accepted streams to complete; the connection is closed after the stream table is cleared or the drain window expires.
+FZNQVFyJ3K_clBX_ROQUiw # HTTP/3
+9hHaL-3YwYxdiQjOdtyiuw Enabling the `h3` feature integrates QUIC transport and the HTTP/3 protocol stack; when disabled, the build contains no HTTP/3 or QUIC code.
+umSODmLL964m2ZBj84kxZg `Server::serve_h3` binds a UDP socket on the same address as the TCP listener and drives both transports concurrently. HTTP/1.1 and HTTP/2 connections use TCP, while QUIC connections use UDP and are converted into HTTP/3 request streams. Both transports share the same `Router`, the same shutdown switch, and the same `Ctx`, `Response`, `StreamBody`, and `ChunkTx`: the handler reads `Version::Http3`, and all other behavior is exactly the same as HTTP/1.1 and HTTP/2. Delayed response headers and streaming response bodies use the same header-write barrier and cancellation semantics.
+TaH3SImW_PwskN672v6U9g When any loop ends, `serve_h3` stops the remaining transports and returns the error that caused the termination. Graceful shutdown and QUIC drain completion return `Ok`.
+0GsuHJiPQNhGnhd3wolfrA The QUIC TLS configuration must list `hio_h3::ALPN_H3`. After learning the endpoint through `Alt-Svc`, the client connects to the same port over UDP.
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+InMhVxPhV2HJGlkEytlNPg use core::net::SocketAddr;
+z54QYlQjp13kuiPOY_u6xg let addr: SocketAddr = "127.0.0.1:8443".parse()?;
+3gHdZDiTU0DhvF8nbJk_ew let app = Router::new().get("/", || async { Response::ok("hello") });
+qFIjyqXCKKD26xwGWZ7JUw Server::on(current_net_core(), addr)?
+y2jmCG_04MvI4uGrezp2MQ .with_alt_svc(addr.port())
+aYcX2sRXJmSJ2EDCQio8-Q .serve_h3(app, H3Cfg::new(addr, quic_server_cfg))
+H0k-4hG7ND0b8E19Bdb10Q .await
+j9puHgaNvpb1sY_XsgqlVw ```
+1JOigWL-vSxFGmDcKqA9zw `Server::with_alt_svc` and `Response::with_alt_svc` append `Alt-Svc: h3=":PORT"; ma=86400` to HTTP/1.1, HTTP/2, and HTTP/3 responses. If the response already has an `alt-svc` field, its original value is preserved; when the port is 0, it is ignored. If QUIC is terminated by a reverse proxy, pass the proxy's own port.
+X3yhtyO179kXhCtTKnQdXA When the client sends `STOP_SENDING` for a response stream, the HTTP/3 write coroutine is awakened immediately. The write coroutine discards the response body receiver, and the next `ChunkTx::send` on the application side immediately returns `StreamClosed`; streaming RPC generators do not need to wait for a request that will never complete.
+PT1aYTIN6PVS1w5NYVLDQw During a hot restart, the QUIC endpoint carries the generation and core number in the DCID issued by the server. The eBPF `SK_REUSEPORT` program sends short-header packets from the old generation back to the socket holding their keys, while new Initial packets follow the current generation. After the shutdown switch is triggered, the old endpoint sends a `GOAWAY` with the first rejected stream number, rejects new requests, continues serving all accepted streams, and exits after the endpoint is drained.

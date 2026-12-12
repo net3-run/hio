@@ -1,0 +1,84 @@
+$iRFgNb1ipuA1WnSxqhQq-w
+Gx3_Svpiz_YIVErkQGisvA [![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
+ted0mrJsiq3tcPAr1FQF0A [![English](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/en.svg)](https://atomgit.com/net3/hio/blob/main/http/http1/README.md) [![简体中文](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/zh.svg)](https://atomgit.com/net3/hio/blob/main/http/http1/i18n/zh/README.md)
+_dyg1FmcLtkpO9m3SqsoSw # hio_http1
+y8J5lQxkdYJ7ZfL5zRi9fg hio 客户端与服务端共用的 HTTP/1.1 字节层分帧。
+CDo1cPoGs55ytZrAJxcZXQ 两个方向解析同一套线格式，因此安全敏感的解析内核只保留一份：字段行切分、预读窗口、chunked 传输解码与连接/分帧字段折叠。RFC 9110 token 表与控制字节扫描来自 [hio_http_base](https://atomgit.com/net3/hio/blob/main/http/http_base/README.md)，与 HTTP/2、HTTP/3 共用。各协议层只保留自己的起始行、方向策略与错误映射。
+_80e2-l1a72VuFQgP6SQvA # 核心特点
+pOpbwe8vA8XU_Gw8aswv5Q 共用的控制字节扫描按机器字一次判断八个字节，token 表在编译期生成。
+bh2doLR3I3JcguZsSi63NA 字段名与字段值都是读取窗口上的字节区间，切分字段不复制内容。
+EkhwFFdZU5oe_klffHmO0A 读取窗口只推进已消费位置而不搬移字节，完整头部直接切分成同一块的零拷贝视图。
+75Qo2efK0-GrJ38cFCqN0g 唯一的增量头部扫描器持有行游标、CRLF 与空行判定、字段计数与两个上限，客户端与服务端只提供起始行、方向策略与错误构造。
+jYhcrpqzWRHbu2ArP-u6LQ `Connection`、`Content-Length` 与 `Transfer-Encoding` 的字段折叠在本 crate 实现一次，两端只选择重复长度与未知 coding 的策略。
+xiuR_outetJQo-js7acOQg chunked 解码器只保存状态机，读取窗口、传输与超时由连接提供。
+9F33L7Gs5mBkV8AH4w-MPQ 单一错误类型区分走私、协议、字段、超限、EOF、超时与传输失败，两侧各自映射到自己的错误。
+JB1U_aTJUGSoe4pB3ymqYw 只依赖 `hio_buf`、`hio_exec` 与 `hio_trait`，不绑定具体传输或事件循环。
+BToVobQvOJ2eIicmbQg8UA # 使用
+BdLBUx0P9dgl_P2-ROUl1A 切分一行字段：
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+yddx1kE162jYQCWwdXK69g use hio_http1::field_split;
+MHBv_zIseHveBob3WH92hQ let field = field_split(b"Content-Type: text/plain")?;
+DH0q68s7ET01pkXB2SKF2g // field.name 与 field.val 借用输入字节。
+j9puHgaNvpb1sY_XsgqlVw ```
+b5qB4Y_2yjCyfQD6NIWKjg 在任意 `AsyncReadRent` 传输上读取头部，再读 chunked 正文：
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+OJLpSCdR38Cu2BiSj0VKcQ use hio_http1::{BodyMode, BodyReader, H1Cfg};
+yoe1WTMuxPUn2Ktn1YDEug let mut body = BodyReader::new(H1Cfg::new());
+WrnYszjq99JBWd74_boj1Q // 持续填充读取窗口直到包含完整头部，再切出头部。
+OlN2wW_ao-vKtA6-9I67Og let head = body.recv_mut().take_head(head_len);
+nA37fPQFMMcVH6T1WrPdsQ body.start(BodyMode::Chunked);
+X3qrj_kqp4fPb5tcZVQ7AQ while let Some(data) = body.read_body_chunk(&mut io).await? {
+u-mHf8GumZ-6CAorBU9O_A let cnt = data.len();
+GHL0pFcmSuPWWvj_BEnOcA // 把字节交给调用方，然后消费。
+OHGHjxet0ncTX8Lb-e6l0A body.consume(cnt);
+j9puHgaNvpb1sY_XsgqlVw ```
+chuYXfB1PfdE_QTkVw4REw # 接口
+CZ_IcXtEdAUwsJ5noRLstw 文法：`is_tchar`、`is_token`、`field_split`、`trim_ows`、`check_trailer`、`has_bad_ctl`、`has_bad_field_ctl`、`find_byte`、`find_lf`、`find_colon`。
+9hVhGyywPea4St3yLEHrXQ 区间：`Span`、`HeaderSpan`、`HeaderView`、`Field`、`INLINE_SPAN_CNT`。
+X8WP30nZdxG7vrHvWLD1kg 分帧折叠：`Framing`、`FramingErr`、`ContentLenPolicy`。
+Pgdze0T-M7BPuTsLXWA3ig 读取窗口：`Recv`。
+j-7uAQNgRab2R6J4KtQ6ug 头部扫描：`HeadScan`、`HeadLine`。
+5RKSm_QVJsVgxCI4q6QqsQ 正文：`BodyMode`、`BodyReader`、`H1Cfg`、`DEFAULT_MAX_HEAD_LEN`。
+HwhLvlBFfb4W0PcAWsFALg 错误：`FrameErr`、`TXT_BARE_LF`，以及客户端与服务端共用的 `text` 文案。
+@README.md/en/iRFgNb1ipuA1WnSxqhQq-w
+Gx3_Svpiz_YIVErkQGisvA [![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
+ted0mrJsiq3tcPAr1FQF0A [![English](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/en.svg)](https://atomgit.com/net3/hio/blob/main/http/http1/README.md) [![Simplified Chinese](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/zh.svg)](https://atomgit.com/net3/hio/blob/main/http/http1/i18n/zh/README.md)
+_dyg1FmcLtkpO9m3SqsoSw # hio_http1
+y8J5lQxkdYJ7ZfL5zRi9fg HTTP/1.1 byte-layer framing shared by the hio client and server.
+CDo1cPoGs55ytZrAJxcZXQ Both directions parse the same line format, so the security-sensitive parsing kernel is kept as a single shared copy: field-line splitting, pre-read window, chunked transfer decoding, and connection/framing field folding. The RFC 9110 token table and control-byte scanning are sourced from [hio_http_base](https://atomgit.com/net3/hio/blob/main/http/http_base/README.md), shared across HTTP/2 and HTTP/3. Each protocol layer retains only its own start-line handling, direction policies, and error mappings.
+_80e2-l1a72VuFQgP6SQvA # Core Features
+pOpbwe8vA8XU_Gw8aswv5Q The shared control-byte scanning evaluates eight bytes per machine word; the token table is generated at compile time.
+bh2doLR3I3JcguZsSi63NA Both field names and field values are byte ranges on the read window; splitting a field does not copy its content.
+EkhwFFdZU5oe_klffHmO0A The read window only advances the consumed position without moving bytes; a complete header is split directly into zero-copy views over the same block.
+75Qo2efK0-GrJ38cFCqN0g The sole incremental header scanner manages the line cursor, CRLF and blank-line detection, field counting, and two upper limits; the client and server only supply the start line, direction strategy, and error construction.
+jYhcrpqzWRHbu2ArP-u6LQ Field folding for `Connection`, `Content-Length`, and `Transfer-Encoding` is implemented once in this crate; both sides only select their policies for repeated lengths and unknown codings.
+xiuR_outetJQo-js7acOQg The chunked decoder holds only the state machine; the read window, transport, and timeouts are supplied by the connection.
+9F33L7Gs5mBkV8AH4w-MPQ A single error type distinguishes smuggling, protocol, field, limit-exceeded, EOF, timeout, and transport failures; each side maps them to its own error type.
+JB1U_aTJUGSoe4pB3ymqYw Depends only on `hio_buf`, `hio_exec`, and `hio_trait`; no binding to a specific transport or event loop.
+BToVobQvOJ2eIicmbQg8UA # Usage
+BdLBUx0P9dgl_P2-ROUl1A Split a line of fields:
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+yddx1kE162jYQCWwdXK69g use hio_http1::field_split;
+MHBv_zIseHveBob3WH92hQ let field = field_split(b"Content-Type: text/plain")?;
+DH0q68s7ET01pkXB2SKF2g // field.name and field.val borrow from the input bytes.
+j9puHgaNvpb1sY_XsgqlVw ```
+b5qB4Y_2yjCyfQD6NIWKjg Read the header over any `AsyncReadRent` transport, then read the chunked body:
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+OJLpSCdR38Cu2BiSj0VKcQ use hio_http1::{BodyMode, BodyReader, H1Cfg};
+yoe1WTMuxPUn2Ktn1YDEug let mut body = BodyReader::new(H1Cfg::new());
+WrnYszjq99JBWd74_boj1Q // Continuously fill the read window until it contains the complete headers, then slice out the headers.
+OlN2wW_ao-vKtA6-9I67Og let head = body.recv_mut().take_head(head_len);
+nA37fPQFMMcVH6T1WrPdsQ body.start(BodyMode::Chunked);
+X3qrj_kqp4fPb5tcZVQ7AQ while let Some(data) = body.read_body_chunk(&mut io).await? {
+u-mHf8GumZ-6CAorBU9O_A let cnt = data.len();
+GHL0pFcmSuPWWvj_BEnOcA // Hand the bytes to the caller, then consume.
+OHGHjxet0ncTX8Lb-e6l0A body.consume(cnt);
+j9puHgaNvpb1sY_XsgqlVw ```
+chuYXfB1PfdE_QTkVw4REw # Interfaces
+CZ_IcXtEdAUwsJ5noRLstw Grammar: `is_tchar`, `is_token`, `field_split`, `trim_ows`, `check_trailer`, `has_bad_ctl`, `has_bad_field_ctl`, `find_byte`, `find_lf`, `find_colon`.
+9hVhGyywPea4St3yLEHrXQ Spans: `Span`, `HeaderSpan`, `HeaderView`, `Field`, `INLINE_SPAN_CNT`.
+X8WP30nZdxG7vrHvWLD1kg Framing folding: `Framing`, `FramingErr`, `ContentLenPolicy`.
+Pgdze0T-M7BPuTsLXWA3ig Read window: `Recv`.
+j-7uAQNgRab2R6J4KtQ6ug Header scanning: `HeadScan`, `HeadLine`.
+5RKSm_QVJsVgxCI4q6QqsQ Body: `BodyMode`, `BodyReader`, `H1Cfg`, `DEFAULT_MAX_HEAD_LEN`.
+HwhLvlBFfb4W0PcAWsFALg Errors: `FrameErr`, `TXT_BARE_LF`, and the `text` copy shared between client and server.

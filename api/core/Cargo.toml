@@ -1,0 +1,83 @@
+[package]
+name = "hio_api_core"
+version = "0.1.0"
+readme = "README.md"
+description = "Thread-local icode RPC kernel for hio: batched PUT calls, out-of-order streaming frames, write-head barriers and per-request extractor caching"
+keywords = ["rpc", "icode", "streaming", "batch", "thread-local"]
+categories = ["network-programming", "web-programming::http-server"]
+
+[package.edition]
+workspace = true
+
+[package.rust-version]
+workspace = true
+
+[package.license]
+workspace = true
+
+[package.license-file]
+workspace = true
+
+[package.repository]
+workspace = true
+
+[package.metadata.docs.rs]
+all-features = true
+
+[lints]
+workspace = true
+
+[dependencies]
+hio_http_base = { version = "0.1.0", path = "../../http/http_base" }
+icode = "0.1.1"
+ihash = "0.2.5"
+smallvec = "1.16.6"
+thiserror = "2"
+
+[dependencies.hio_srv]
+version = "0.1.0"
+path = "../../http/srv"
+
+[dependencies.hio_srv_mw]
+version = "0.1.0"
+path = "../../http/srv_mw"
+
+[dependencies.hio_buf]
+version = "0.1.10"
+path = "../../kernel/buf"
+
+[dependencies.hio_exec]
+version = "0.1.7"
+path = "../../kernel/exec"
+
+[dependencies.hio_sync]
+version = "0.1.6"
+path = "../../kernel/sync"
+
+[dev-dependencies]
+hio_test_http = { path = "../../test/test_http", features = ["rpc"] }
+
+[dev-dependencies.hio]
+workspace = true
+features = ["tcp", "signal"]
+
+[dev-dependencies.hio_mock]
+path = "../../kernel/mock"
+version = "0.1.6"
+
+[dev-dependencies.hio_net]
+path = "../../network/net"
+version = "0.1.6"
+
+[dev-dependencies.hio_signal]
+path = "../../signal"
+version = "0.1.5"
+
+[dev-dependencies.hio_tcp]
+path = "../../network/tcp"
+version = "0.1.4"
+
+[dev-dependencies.hio_trait]
+path = "../../kernel/trait"
+features = ["std"]
+version = "0.1.7"

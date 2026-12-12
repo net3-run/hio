@@ -1,0 +1,154 @@
+[package]
+name = "hio_srv"
+version = "0.1.0"
+readme = "README.md"
+description = "Thread-per-core HTTP/1.1, HTTP/2 and HTTP/3 server for hio: zero-copy request parsing, generic routing, middleware layers, streaming responses and graceful shutdown"
+keywords = ["http", "server", "http2", "http3", "router"]
+categories = ["network-programming", "web-programming::http-server"]
+
+[package.edition]
+workspace = true
+
+[package.rust-version]
+workspace = true
+
+[package.license]
+workspace = true
+
+[package.license-file]
+workspace = true
+
+[package.repository]
+workspace = true
+
+[package.metadata.docs.rs]
+all-features = true
+
+[features]
+default = []
+tls = ["dep:hio_tls"]
+h2 = ["dep:hio_h2", "dep:ihash"]
+h3 = ["tls", "dep:hio_h3", "dep:hio_quic", "dep:hio_udp"]
+
+[lints]
+workspace = true
+
+[dependencies]
+itoa = "1.0.19"
+log = "0.4.35"
+memchr = "2.8.4"
+smallvec = "1.16.6"
+thiserror = "2.0.21"
+
+[dependencies.hio_buf]
+version = "0.1.10"
+path = "../../kernel/buf"
+
+[dependencies.hio_exec]
+version = "0.1.7"
+path = "../../kernel/exec"
+
+[dependencies.hio_http_base]
+version = "0.1.0"
+path = "../http_base"
+
+[dependencies.hio_h3]
+version = "0.1.0"
+path = "../h3"
+optional = true
+
+[dependencies.hio_quic]
+version = "0.1.0"
+path = "../../transport/quic"
+optional = true
+
+[dependencies.hio_h2]
+version = "0.1.0"
+path = "../h2"
+optional = true
+
+[dependencies.hio_http1]
+version = "0.1.0"
+path = "../http1"
+
+[dependencies.hio_net]
+version = "0.1.7"
+path = "../../network/net"
+
+[dependencies.hio_signal]
+version = "0.1.5"
+path = "../../signal"
+
+[dependencies.hio_sync]
+version = "0.1.6"
+path = "../../kernel/sync"
+
+[dependencies.hio_tcp]
+version = "0.1.4"
+path = "../../network/tcp"
+
+[dependencies.hio_tls]
+version = "0.1.6"
+path = "../../crypto/tls"
+optional = true
+
+[dependencies.hio_trait]
+version = "0.1.8"
+path = "../../kernel/trait"
+features = ["std"]
+
+[dependencies.hio_udp]
+version = "0.1.4"
+path = "../../network/udp"
+optional = true
+
+[dependencies.ihash]
+version = "0.2.5"
+optional = true
+
+[dev-dependencies]
+hio_quic_dcid = { path = "../../transport/quic_dcid" }
+hio_quic = { path = "../../transport/quic", features = ["test-support"] }
+hio_restart = { path = "../../transport/restart", features = ["test-support"] }
+hio_test_http = { path = "../../test/test_http" }
+icode = "0.1.1"
+rustls = { version = "0.23.48", default-features = false, features = [
+  "std",
+  "tls12"
+] }
+rustls-graviola-quic = "0.4.9"
+
+[dev-dependencies.hio]
+version = "0.1.6"
+path = "../../hio"
+default-features = false
+features = ["tcp", "udp", "uds", "signal", "fs", "epoll", "uring"]
+
+[dev-dependencies.hio_api_core]
+path = "../../api/core"
+version = "0.1.0"
+
+[dev-dependencies.hio_dns]
+path = "../../network/dns"
+version = "0.1.8"
+
+[dev-dependencies.hio_mock]
+path = "../../kernel/mock"
+version = "0.1.6"
+
+[dev-dependencies.hio_req]
+path = "../req"
+features = ["tls", "test-support"]
+version = "0.1.8"
+
+[dev-dependencies.hio_tls]
+path = "../../crypto/tls"
+version = "0.1.6"
+
+[dev-dependencies.hio_fixture]
+version = "0.1.0"
+path = "../../test/fixture"
+
+[[example]]
+name = "proto_bench"
+required-features = ["h2", "h3"]

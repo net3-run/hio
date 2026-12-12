@@ -1,0 +1,107 @@
+# hio
+
+Tværplatforms asynkron runtime, enkelttrådet pr. kerne med lavt mindeforbrug, designet til lagermotorer og multipath-netværkstransport.
+
+Hver eksekveringskerne kører uafhængigt en privat begivenhedsløkke og mindepulje; varmstien eliminerer atomare operationer og låsekonkurrence, og inaktive fysiske sider returneres automatisk til operativsystemet, når højkonkurrencespitserne aftager.
+
+## Ydelsestest
+
+Nativt kompileret på 11 rigtige maskiner, sammenlignet med `tokio`, `smol`, `compio`, `monoio` samt diverse kanal-, kø- og bytebuffer-biblioteker på samme maskin, med dækning af Linux (x86_64, aarch64), macOS og Windows – i alt 103 sammenlignelige scenarier. Den geometriske gennemsnitlige fremskytningsfaktor over alle scenarier er ×1.4 (større end 1 betyder at hio er hurtigere):
+
+| Platform | Antal maskiner | Geometrisk gennemsnitsacceleration |
+|---|---:|---:|
+| Linux x86_64 | 5 | 1.3 |
+| Linux aarch64 | 2 | 1.4 |
+| macOS aarch64 | 2 | 1.7 |
+| Windows x86_64 | 1 | 1.7 |
+| Windows aarch64 | 1 | 1.6 |
+
+Synkroniseringsprimitiver (×6.6), DNS-opløsning (×4.4), timere (×3.8), signaler (×3) og opgaveafledning (×2.6) fører; kanaler, netværk og klientforespørgsler har indhentet basen (×1), mens kun slottabellen (×0.7) stadig er bagud. Forbedringer er dokumenteret i [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). Kategoriseret opsummering, scene-for-scene-sammenligning og per-node-detaljer: se [evalueringssrapport](https://atomgit.com/net3/hio/blob/main/bench/suite/bench/i18n/zh/README.md).
+
+## Kerneegenskaber
+
+- Enkelkernet-scheduling: 56 bytes bias-baseret task-header, 2 KB fast ready-ringe med invasiv overflow-liste, 4 KB bitmap-baseret hierarkisk tidshjul, enkeltkernet resident hukommelse under 64 KB, nul atomare instruktioner i den varme sti.
+- Elastisk fysisk sidegenoptagelse: 4 KB mikroside-dobbeltlags bitmap-slottabel og nul-diskriminator `PagedGenSlab` i kombination med monotont generationsnedre grænse forhindrer falske træffere; femniveaut sideudlignet bufferpool returnerer fysisk hukommelse automatisk ved glidende vandstand; i kombination med `idle`-modulet i `hio_tcp` beløber stakkosten på Linux for 20.000 inaktive TCP-forbindelser sig til kun 15 bytes pr. forbindelse (311,2 KiB samlet stakhukommelse – se [hio_tcp::idle](https://atomgit.com/net3/hio/blob/main/network/tcp/src/idle.rs) og [hio_bench_mem](https://atomgit.com/net3/hio/tree/main/bench_mem)).
+- Native tværplatformsdrev: Linux bruger som standard `io_uring` på moderne kernel (5.1+) med bevaret kernel-offload og går automatisk tilbage til `epoll` på ældre kernel eller i begrænsede containere. Backend kan angives via `RuntimeBuilder::backend` / `Backend` eller `HIO_LINUX_BACKEND`, og den faktiske backend kan slås op via `Runtime::backend()`; macOS tilpasser servicegrad for performance-/effektivitetskernel og eventbytehints; Windows integrerer nulbytes-sondering og trådløse I/O-ringe. Hver platform kompileres isoleret i separate pakker.
+- Platformtilpasset optimering: Ved bygtid detekteres lavt strømforbrug, cgroup CPU-kvota og NUMA-lokale noder, hvorefter afbrydtsvent anvendes, kernel-polling-tråde undgås, og ringekøer allokeres på den lokale node; blokerende tråde nedgraderes pr. platform (macOS baggrundsservicegrad, Windows EcoQoS, Linux begrænsning til energieffektive kernetil). `HIO_LOW_POWER`, `HIO_CGROUP_CPU_QUOTA` og `HIO_NO_NUMA_LOCAL` kan bruges til at overskrive.
+- Ortogonale evneskær: netværksfundament, strømmende transport, datagrammer, lokale domænesockets, fil-I/O, DNS-opsløsning, krypteret transport og HTTP-anmodninger er gensidigt løsrevet; funktioner aktiveres efter behov, uaktiverede moduler med nul kompilieringsomkostning.
+- Ren ejendomsudlejning: hele stacken baseret på ejendomsudlejning og forvaltede nul-kopi-vinduer; krypterede strømme bruger dobbeltbufferfri in-platse kryptering/afkryptering med kernetoffload-støtte; anmodningsmotoren bruger inline site-nøgler og ord-bredde vektor-scan.
+
+## Lagdelt pakkestruktur
+
+Workspace'et er lagdelt efter afhængighedens retning: kontrakt, grundlag, POSIX-basis, bagkond, scheduling, domæne og protokoller, applikationer, facade – samt en tværgående evalueringssuite. Hvert lag afhænger kun af det underliggende lag; medlemspakker kan udgives uafhængigt.
+
+1. Kontraktlag: `hio_trait` (bufferdekonstruktionsprotokol, hardwaretopologi, inter-core-ophed og ortogonale drevtræk).
+2. Grundlaglag: `hio_slab` (intrusiv kædelist og mikroside-slåetabel), `hio_buf` (råmarkørdekonstruktion, ikke-atomære slice-buffer, femtrins hukommelsespulje og generelle stream-kombinatorer), `hio_queue` (procesmellemliggende spirløse delte hukommelserringe, sekvenslåsbaseret slåetabel og adressebaseret vent-synkronisering).
+3. POSIX-bundlag: `hio_posix` (POSIX-inkapsling delagt af Linux- og macOS-backends), `hio_linux_sys` (systemprimitiver delagt af de to Linux-eventloop), `hio_fsblock` (blokerende filmotor, genererer fildriver-videresendelse via `fs_driver_impl!`), `hio_reactor` (ready-motor delagt af de to POSIX-eventloop, genererer sokkeldriver-videresendelse via `tcp_driver_impl!`, `udp_driver_impl!`, `net_driver_impl!` og `uds_driver_impl!`).
+4. Backend-lag: `hio_uring` (direkte tilkobling til `io_uring`-ringe uden inkapsling; multi-shot-ventere deler `multishot`-tilstandsmaskinen), `hio_linux` (automatisk tilpasning mellem `io_uring` og `epoll`), `hio_epoll`, `hio_mac`, `hio_win`, ren minne-baseret deterministisk chaos-testbackend `hio_mock` og bare-metal-baseret backend `hio_bare`. Sokkel- og fildriverne i `hio_epoll` og `hio_mac` genereres af bundlagets makroer; der opretholdes kun eventloop, offentlige håndtag og platformsspecifikke systemkald.
+5. Schedulerlag: `hio_exec` (enkeltkernel eventsløkke og lazy-start blokerende pulje), `hio_sync` (stackinline nul-hed-allokeringssynkroniseringsprimitiver), `hio_mesh` (på-efterførsel lazy-allokeret inter-core kanalgrid), `hio_chan` (blokerende og asynkron spirløse kanaler).
+6. Domæne- og protokollag: `hio_signal`, `hio_net`, `hio_tcp`, `hio_udp`, `hio_uds`, `hio_fs`, `hio_dns`, `hio_tls` og `hio_req`, samt klient- og serverfælles `hio_http_base` (fælles feltgrammatik, Huffman- og prefixerede tal for HTTP/1.1, HTTP/2 og HTTP/3), `hio_h2` (HPACK, RFC 9113 ramme-kode/decode og single-kernel generationsbredcastsport) og `hio_http1` (SWAR kontrolbyte-scanning, RFC 9110 token-tabel, feltlinjeskift, forudlæsningsvindue og chunked-udkodning).
+7. Applikationslag: `hio_srv` (HTTP/1.1, HTTP/2 og HTTP/3 server), `hio_srv_mw` (generiske HTTP-middleware: betroet klient-IP, CORS, anmodningsstørrelsesgrænser og anmodningstid), `hio_restart` (forbindelsesoverdragelse uden afbrydelse og eBPF-trafikfordeling), `hio_quic` (QUIC-overførsel), `hio_quic_dcid` (QUIC-målførte forbindelses-ID-layout, fælles for brugerstatstacks og eBPF-genstartsrouting), `hio_h3` (HTTP/3 og QPACK), `hio_api_core` (single-kernel icode RPC-kernen), `hio_api_cookie` (enhedscookie-middleware og ekstraktør), `hio_api_captcha` (captcha-genforsøgsbevis-ekstraktør), `hio_api_gen` (macro-fri API-scanning og kodegenerering), `hio_cert` (single-kernel dynamisk certifikatcache) og `hio_cert_trait` (certifikatindlæsning-kontrakt).
+8. Facadelag: `hio_macro` (rens standardbibliotek process-uro makro uden afhængigheder) og top-niveaus statisk monteringsfacade `hio` (pakke- og biblioteknavnet er begge `hio`; interne optimerings- og tilkoblingssymboler afsluttes med `#[doc(hidden)]`).
+9. Evalueringssuit: `hio_bench` (tværruntime ydelsesbenchmark) og `hio_bench_mem` (isoleret proces inaktive tilslutninger hukommelsesbevis).
+
+## Brug og grænseflader
+
+Opgaveopdeling og arkitekturudvikling – se [issue](https://atomgit.com/net3/hio/tree/main/issue). Facadepakken har pakkenavnet `hio` og biblioteksnavnet `hio`.
+
+Facaden aktiverer standardmæssigt `macro`, `epoll` og `uring`; single-kernel-eksemplerne nedenfor kræver `req`-featuret (medfører implicit `tcp`, `dns`, `tls`, `fs`), mens multi-kernel-eksempler kræver `tcp`.
+
+Eksempel på minimal enkeltkernet kørsel:
+
+```rust
+#[hio::main]
+async fn main(ctx: hio::CoreCtx) -> std::io::Result<()> {
+    // Opret klient og send HTTPS-anmodning, læs hele responskroppen
+    let client = hio::req::Client::new(std::rc::Rc::clone(ctx.driver()))?;
+    let body = client.get("https://example.com").send().await?.into_buf().await?;
+    println!("received {} bytes", body.len());
+    Ok(())
+}
+```
+
+### Bekvemmelighedsgrænseflader
+
+Facaden i `hio::tcp` har fået nye bekvemmelighedsfunktioner baseret på den nuværende kerne, så du slipper for manuelt at oprette `NetCore`:
+
+```rust
+#[hio::main]
+async fn main() -> std::io::Result<()> {
+    let listener = hio::tcp::listen("127.0.0.1:8080")?;
+    let stream = hio::tcp::connect_host("example.com", 443).await?;
+    // ...
+    drop((listener, stream));
+    Ok(())
+}
+```
+
+- `listen` / `listen_reused`: Binder lytteadresse på den nuværende runtime-kerne; den sidstnævnte aktiverer adressegenbrug.
+- `connect`: Forbinder til en numerisk adresse.
+- `connect_host` (kræver `dns`-feature): IP-literaler tilsluttes direkte; domænenavne opløses skiftevis med A/AAAA, og hver adresse deltager i en forskudt race – en defekt familie eller dødt adresse koster kun et RTTs overskud.
+- `hio::current_resolver` / `hio::try_current_resolver`: henter trådenes opløser for den aktuelle kernel.
+
+Bekvemmelighedsgrænseflader for buffer- og filside:
+
+- `hio::buf::ReadRentExt::append(buf)`: Læser direkte ind i `Vec`'s resterende kapacitet og forlænger længden; ved nul ledig kapacitet returneres `Ok(0)` uden midlertidig allokering.
+- `AsyncWriteAtRent::write_at(&self, buf, off)`: Positioned skrivning skifter til delt modtager; bagenden commit'er ved eksplicit offset, og skriver i flere disjunkte intervaller kan køre parallelt.
+
+Eksempel på multicore symmetrisk lytning (nul tværkerne-kø-omkostning):
+
+```rust
+#[hio::main(core_cnt = 4, mode = "each")]
+async fn main(ctx: hio::CoreCtx) -> std::io::Result<()> {
+    use hio::buf::AsyncWriteRent;
+    // Bind og genbrug lytteadresse
+    let core = hio::net::NetCore::new(std::rc::Rc::clone(ctx.driver()));
+    let listener = hio::tcp::TcpListener::bind_reused(core, "0.0.0.0:8080")?;
+    listener
+        .serve(async |mut stream, _peer| {
+            // Modtagelse med forvaltet vindue, efterfulgt af skrive tilbage som det er (`write` bruger adaptiv nullkopi baseret på belastningsstørrelse)
+            let buf = stream.recv_managed().await?;
+            let (res, _) = stream.write(buf).await;
+            res.map(|_| ())
+        })
+        .await?;
+    Ok(())
+}
+```
