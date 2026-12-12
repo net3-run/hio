@@ -1096,7 +1096,7 @@ dAzOt2nWKtH7oxnrYzA6aA #[hio::test(core_cnt = 2, mode = "each")]
 YgKUPilZxmPM5c2wz6BpTw async fn every_core(ctx: CoreCtx) {
 rSHmN5VeSoN2I2qb3FBAlw assert!(ctx.core_idx < 2);
 j9puHgaNvpb1sY_XsgqlVw ```
-@README.md/eo/tolMxDEQcI6CCCIPPmNPzw
+@README.md/eo/LKQfJhfGCKtP603KdoIXKA
 j5DAGxfdcbGpBEHGy1AMRg # hio_macro
 McIoPzzcqgEerESfjsr2PQ La proceza makro-karguo de hio, kiu kongruas `async fn` je rekte rulumata enirejo aŭ testo.
 UKdS3WH9bURy12zHeoflsg La makro analizas la atributojn kaj funkciajn subskribojn en kompila periodo kaj plivastigas ilin en sinkronan envolvan funkcion: interne la originala asinkrona funkcikorpo konserviĝas, eksterne la rulumtempo konstruiĝas laŭ la kerna nombro kaj la ekzekuta reĝimo kaj oni kondukas ĝin. Kiam atributoj aŭ subskriboj ne estas validaj, la makro generas `compile_error!` je la pozicio de la erara vorteto.
@@ -1114,8 +1114,8 @@ aIApOgaoSAVNNHJlxr2veg `#[hio::main]` kaj `#[hio::test]` estas reeksportataj de 
 MGAC3h-qGvzn0Ljai26_zg Ambaŭ ornamaĵas nur `async fn`, akceptas al plej unu kuntekstan parameteron, kaj ne akceptas ĝeneraligitajn parameterojn, `where`-subfrazojn, `self`-ricevontojn, nek `const`, `unsafe`, `extern` ornamaĵojn.
 4GTK9phqhqgiaZbRELmP3g `#[hio::test]` aŭtomate aldonas `#[test]` kiam ĝi mankas, kaj konservas la ekzistantajn atributojn kaj videblecon de la vokanto, do `#[should_panic]` restas valida.
 SAOOFhGobdumxU2V__QEuA # Atributaj parametroj
-89StQrkF4uN7ECZQINC0Ng `core_cnt = N`: pozitiva entira kerna nombro; subtenas dekan, `0x`, `0o`, `0b` prefiksojn kaj sublinian apartigon; kiam ne skribita, la kerna nombro estas 1, kaj la `master` reĝimo ignoras tiun valoron.
-WQirEWDaQjweqXq2jmWYgg `core_cnt = "all"`: uzas ĉiujn logikajn kerno, kiujn la platforma topologio permesas.
+a2gMKDOw9zIHWlqNBMkdEw `core_cnt = N`：entjera nombro de kernoj, subtenante dekuman notacion, la antaŭsignojn `0x`, `0o`, `0b` kaj strekojn por apartigo; uzata nur kiam `mode = "each"`; en reĝimo `master` skribi `N` rekte kaŭzas eraron.
+xjm7TnFROBudsMFFUW5-Cg `core_cnt = "all"`：uzas ĉiujn logikajn kernojn permesatajn de la platforma topologio. Uzata nur kiam `mode = "each"`; en reĝimo `master` rekte kaŭzas eraron.
 nVHkFuEa8BlJtxhLDcILKw `core_cnt = "p_core"`: preferas rindajn kernojn; kiam ne ekzistas rindaj kerno, revenas al ĉiuj permesitaj kerno. `master` uzas ĝin nur por determini la ligilan keron; la kerna nombro restos 1.
 WUOUi6OCiRnjdeicAU6WIQ `mode = "master"`: la defaŭlta reĝimo. Unu kordona kerno kondukas unu estontecon kaj revenas ĝian revaloron neŝanĝite.
 9shnUvYa--M6l11g1YuRYw `mode = "each"`: ĉiu kerno rulas propran estonto-kopion kaj revenas la valoron de kerno 0. Kiam la revena tipo estas la litera `Result<...>`, iu ajn kerno, kiu revenas `Err`, faras ke la tuta rezulto reveru tiun eraron; tipaj aliasoj ne partoprenas en la rekono.
@@ -1889,7 +1889,7 @@ dAzOt2nWKtH7oxnrYzA6aA #[hio::test(core_cnt = 2, mode = "each")]
 YgKUPilZxmPM5c2wz6BpTw async fn every_core(ctx: CoreCtx) {
 rSHmN5VeSoN2I2qb3FBAlw assert!(ctx.core_idx < 2);
 j9puHgaNvpb1sY_XsgqlVw ```
-@README.md/hr/tolMxDEQcI6CCCIPPmNPzw
+@README.md/hr/LKQfJhfGCKtP603KdoIXKA
 j5DAGxfdcbGpBEHGy1AMRg # hio_macro
 McIoPzzcqgEerESfjsr2PQ Procesni makro crate za hio, koji pretvara `async fn` u izravno pokrenjivi ulaz ili test.
 UKdS3WH9bURy12zHeoflsg Makro u fazi kompilacije analizira atribute i potpis funkcije te se razvija u sinkroni omotač: unutra zadržava tijelo izvorne asinkrone funkcije, a izvana gradi runtime prema broju jezgri i načinu izvršenja te ga pokreće. Kada atributi ili potpis nisu valjani, makro na položaju greške u tokenu generira `compile_error!`.
@@ -1907,8 +1907,8 @@ aIApOgaoSAVNNHJlxr2veg `#[hio::main]` i `#[hio::test]` preusmjerava fasoni crate
 MGAC3h-qGvzn0Ljai26_zg Oba mogu dekorirati isključivo `async fn`, prihvaćaju najviše jedan kontekstni parametar, ne prihvaćaju generičke parametre, `where` klauzulu, `self` primaoca niti ukrase `const`, `unsafe` i `extern`.
 4GTK9phqhqgiaZbRELmP3g `#[hio::test]` automatski dopunjuje `#[test]` ako nedostaje te zadržava postojeće atribute i vidljivost pozivača, pa `#[should_panic]` i dalje vrijedi.
 SAOOFhGobdumxU2V__QEuA # Parametri atributa
-89StQrkF4uN7ECZQINC0Ng `core_cnt = N`: pozitivan cijeli broj jezgri, podržava decimalni zapis, prefikse `0x`, `0o`, `0b` i razdvajanje crtom pod crtom; ako nije naveden, broj jezgri iznosi 1, način `master` ignorira tu vrijednost.
-WQirEWDaQjweqXq2jmWYgg `core_cnt = "all"`: koristi sve logičke jezgre koje dopušta topologija platforme.
+a2gMKDOw9zIHWlqNBMkdEw `core_cnt = N`: pozitivni cijeli broj jezgri, podržani decimalni, `0x`, `0o` i `0b` prefiksi te razdvajanje donjom crtom; koristi se isključivo za `mode = "each"`, unos `N` u načinu `master` izravno uzrokuje pogrešku.
+xjm7TnFROBudsMFFUW5-Cg `core_cnt = "all"`: koristi sva logička jezgra dopuštena topologijom platforme. Koristi se isključivo za `mode = "each"`, u načinu `master` izravno uzrokuje pogrešku.
 nVHkFuEa8BlJtxhLDcILKw `core_cnt = "p_core"`: prednost daju jezgrama za performansu; ako ih nema, koristi se svih dopuštenih jezgri. `master` koristi ga samo za određivanje vezane jezgre, broj jezgri je uvijek 1.
 WUOUi6OCiRnjdeicAU6WIQ `mode = "master"`: zadani način. Jedna koordinacijska jezgra pokreće jedan future i vraća njegovu vrijednost nepromijenjenu.
 9shnUvYa--M6l11g1YuRYw `mode = "each"`: svaka jezgra pokreće svoju instancu futurea, vraća se vrijednost s jezgre 0. Ako je tip povratne vrijednosti doslovno napisan kao `Result<...>`, `Err` s bilo koje jezgre povlaća povrat te greške za cijelu operaciju; tipovni aliasi se ne prepoznaju.
@@ -2255,7 +2255,7 @@ dAzOt2nWKtH7oxnrYzA6aA #[hio::test(core_cnt = 2, mode = "each")]
 YgKUPilZxmPM5c2wz6BpTw async fn every_core(ctx: CoreCtx) {
 rSHmN5VeSoN2I2qb3FBAlw assert!(ctx.core_idx < 2);
 j9puHgaNvpb1sY_XsgqlVw ```
-@README.md/ja/tolMxDEQcI6CCCIPPmNPzw
+@README.md/ja/LKQfJhfGCKtP603KdoIXKA
 j5DAGxfdcbGpBEHGy1AMRg # hio_macro
 McIoPzzcqgEerESfjsr2PQ hio のプロセスマクロ crate。`async fn` を直接実行可能なエントリポイントまたはテストに組み立てる。
 UKdS3WH9bURy12zHeoflsg マクロはコンパイル時にアトリビュートと関数シグネチャを解析し、同期ラッパー関数に展開する。内部では元の非同期関数本体を保持し、外部ではコア数と実行モードに応じてランタイムを構築して駆動する。アトリビュートやシグネチャが不正な場合、マクロはエラーが発生したトークンの位置に `compile_error!` を生成する。
@@ -2273,8 +2273,8 @@ aIApOgaoSAVNNHJlxr2veg `#[hio::main]` と `#[hio::test]` は [hio](https://docs.
 MGAC3h-qGvzn0Ljai26_zg どちらも `async fn` にのみ付与可能で、コンテキスト引数は最大 1 個まで。ジェネリックパラメータ、`where` 句、`self` 受信、`const`・`unsafe`・`extern` 修飾子は受け付けない。
 4GTK9phqhqgiaZbRELmP3g `#[hio::test]` は `#[test]` が欠落している場合に自動付与し、呼び出し側が既に持つアトリビュートと可視性を保持するため、`#[should_panic]` も引き続き有効に働く。
 SAOOFhGobdumxU2V__QEuA # アトリビュートパラメータ
-89StQrkF4uN7ECZQINC0Ng `core_cnt = N`：正整数のコア数。10 進、`0x`・`0o`・`0b` プレフィックスとアンダースコア区切りに対応。未指定時はコア数が 1、`master` モードではこの値は無視される。
-WQirEWDaQjweqXq2jmWYgg `core_cnt = "all"`：プラットフォームトポロジーが許可するすべての論理コアを使用する。
+a2gMKDOw9zIHWlqNBMkdEw `core_cnt = N`：正の整数コア数。10進数、`0x`、`0o`、`0b` 接頭辞および下線区切りに対応；`mode = "each"` でのみ使用可能、`master` 下で `N` を書くと即エラー。
+xjm7TnFROBudsMFFUW5-Cg `core_cnt = "all"`：プラットフォームのトポロジーで許可された全論理コアを使用。`mode = "each"` でのみ使用可能、`master` 下では即エラー。
 nVHkFuEa8BlJtxhLDcILKw `core_cnt = "p_core"`：性能コアを優先的に使用し、性能コアがない場合は許可された全コアにフォールバックする。`master` ではこれを用いてバインドするコアのみを決定し、コア数は常に 1 である。
 WUOUi6OCiRnjdeicAU6WIQ `mode = "master"`：デフォルトモード。1 つのコーディネーターコアが 1 つの future を駆動し、その返り値をそのまま返す。
 9shnUvYa--M6l11g1YuRYw `mode = "each"`：各コアがそれぞれ 1 つの future を実行し、コア 0 の値を返す。戻り値の型がリテラル `Result<...>` の場合、いずれかのコアが `Err` を返すと全体としてそのエラーを返す。型エイリアスは識別対象に含まれない。
@@ -3292,7 +3292,7 @@ dAzOt2nWKtH7oxnrYzA6aA #[hio::test(core_cnt = 2, mode = "each")]
 YgKUPilZxmPM5c2wz6BpTw async fn every_core(ctx: CoreCtx) {
 rSHmN5VeSoN2I2qb3FBAlw assert!(ctx.core_idx < 2);
 j9puHgaNvpb1sY_XsgqlVw ```
-@README.md/ne/tolMxDEQcI6CCCIPPmNPzw
+@README.md/ne/LKQfJhfGCKtP603KdoIXKA
 j5DAGxfdcbGpBEHGy1AMRg # hio_macro
 McIoPzzcqgEerESfjsr2PQ hio को procedural macro crate, जुन `async fn` लाई सिधै चलाउन सकिने entry point वा test मा संयोजन गर्छ।
 UKdS3WH9bURy12zHeoflsg macro ले संकलनकालमा attribute र function signature parse गरेर synchronous wrapper function मा expand गर्छ: भित्रमा मूल async function body सुरक्षित रहन्छ, बाहिर core संख्या र execution mode अनुसार runtime निर्माण गरेर सञ्चालन गर्छ। attribute वा signature अवैध हुँदा, macro ले त्रुटि भएको token को स्थानमा `compile_error!` उत्पन्न गर्छ।
@@ -3310,8 +3310,8 @@ aIApOgaoSAVNNHJlxr2veg `#[hio::main]` र `#[hio::test]` लाई [hio](https:/
 MGAC3h-qGvzn0Ljai26_zg दुवैले `async fn` मा मात्र decorate गर्न सक्छन्, बढीमा एक context parameter स्वीकार गर्छन्, generic parameters, `where` clause, `self` receiver, र `const`, `unsafe`, `extern` modifiers स्वीकार गर्दैनन्।
 4GTK9phqhqgiaZbRELmP3g `#[hio::test]` ले `#[test]` नभएको अवस्थामा स्वतः थप्छ, र caller को पहिले नै रहेका attribute र visibility रहन दिन्छ, त्यसैले `#[should_panic]` पनि लागू रहन्छ।
 SAOOFhGobdumxU2V__QEuA # Attribute parameters
-89StQrkF4uN7ECZQINC0Ng `core_cnt = N`: धनात्मक पूर्णांक core संख्या; decimal, `0x`, `0o`, `0b` prefix र underscore separator समर्थित; लेखेन भए core संख्या 1 हुन्छ, `master` mode ले यो मान ignore गर्छ।
-WQirEWDaQjweqXq2jmWYgg `core_cnt = "all"`: platform topology ले allow गर्ने सबै logical core प्रयोग गर्ने।
+a2gMKDOw9zIHWlqNBMkdEw `core_cnt = N`: धनात्मक पूर्णाङ्क कोर सङ्ख्या; दशांश, `0x`, `0o`, `0b` उपसर्ग र अन्डरस्कोर छुट्याउने समर्थन गर्छ; केवल `mode = "each"` मा प्रयोग हुन्छ, `master` मा `N` लेख्दा सिधै त्रुटि आउँछ।
+xjm7TnFROBudsMFFUW5-Cg `core_cnt = "all"`: प्लेटफर्म टोपोलोजीले अनुमति दिने सबै लजिकल कोर प्रयोग गर्छ। केवल `mode = "each"` मा प्रयोग हुन्छ, `master` मा सिधै त्रुटि आउँछ।
 nVHkFuEa8BlJtxhLDcILKw `core_cnt = "p_core"`: performance core लाई प्राथमिकता दिइन्छ; performance core नभएमा सबै allowed core मा फिर्ता। `master` ले यसलाई bound core निर्धारण गर्न मात्र प्रयोग गर्छ, core संख्या सधैं 1 रहन्छ।
 WUOUi6OCiRnjdeicAU6WIQ `mode = "master"`: default mode। एक coordinating core ले एक future सञ्चालन गर्छ, यसको return value मूल्याकृति फिर्ता गर्छ।
 9shnUvYa--M6l11g1YuRYw `mode = "each"`: प्रत्येक core ले future को एक instance चलाउँछ, core 0 को मान फिर्ता गर्छ। Return type literal `Result<...>` भए, कुनै पनि core ले `Err` फिर्ता गर्दा समग्रले सोही त्रुटि फिर्ता गर्छ; type alias पहिचानमा सम्मिलित हुँदैन।
@@ -3336,7 +3336,7 @@ SysSHHom7aDt5rnZJN6j7g #[hio::main(core_cnt = 4, mode = "each")]
 zdYactOT9dCr_Vs2rwuAQw async fn work(ctx: CoreCtx) -> io::Result<usize> {
 lm4WL0nHbx7rzsJmXgX2-Q Ok(ctx.core_idx)
 j9puHgaNvpb1sY_XsgqlVw ```
-x78r30rD5dbTqxml1-eyuA # Mock driver test
+x78r30rD5dbTqxml1-eyuA # सिमुलेसन ड्राइभर परीक्षण
 tcViWnnpe7GAcwOmm6dJ8g ```rust
 14mDHfd1Q0WO6vVhkCM5UA use std::rc::Rc;
 nk3uJE6pthciaNUV4EfdXQ use hio_mock::MockDriver;
@@ -3414,7 +3414,7 @@ dAzOt2nWKtH7oxnrYzA6aA #[hio::test(core_cnt = 2, mode = "each")]
 YgKUPilZxmPM5c2wz6BpTw async fn every_core(ctx: CoreCtx) {
 rSHmN5VeSoN2I2qb3FBAlw assert!(ctx.core_idx < 2);
 j9puHgaNvpb1sY_XsgqlVw ```
-@README.md/nn/tolMxDEQcI6CCCIPPmNPzw
+@README.md/nn/LKQfJhfGCKtP603KdoIXKA
 j5DAGxfdcbGpBEHGy1AMRg # hio_macro
 McIoPzzcqgEerESfjsr2PQ Prosesmakro-crate for hio som set saman `async fn` til direkte kørbare inngangspunkt eller tester.
 UKdS3WH9bURy12zHeoflsg Makroen tolkar attributter og funksjonssignaturar i kompileringsfasen og utvidar dei til ein synkron vrapfunksjon: innsida beheld den opphavlege asynkrone funksjonslegamen, utsida bygger køretid basert på kjerneantall og utførsingsmodus og driv han. Når attributt eller signatur er ugyldig, genererer makroen `compile_error!` ved den aktuelle tokenen.
@@ -3432,8 +3432,8 @@ aIApOgaoSAVNNHJlxr2veg `#[hio::main]` og `#[hio::test]` vert gjeneksporterte av 
 MGAC3h-qGvzn0Ljai26_zg Begge kan berre dekorere `async fn`, tek i mot høgst éin kontekstparameter, og accepterer ikkje generiske parametrar, `where`-setningar, `self`-mottakar, eller `const`, `unsafe`, `extern`-modifikatorar.
 4GTK9phqhqgiaZbRELmP3g `#[hio::test]` fyller på `#[test]` automatisk når det manglar, og beheld kallarens eksisterande attributtar og synlegheit, slik at `#[should_panic]` framleis verkar.
 SAOOFhGobdumxU2V__QEuA # Attributt-parametrar
-89StQrkF4uN7ECZQINC0Ng `core_cnt = N`: positivt heiltal for kjerneantall, støttar desimaltal, `0x`, `0o`, `0b`-prefiks og understrekk-separasjon; når ikkje oppgitt er kjerneantalet 1, `master`-modus ignorerer verdien.
-WQirEWDaQjweqXq2jmWYgg `core_cnt = "all"`: brukar alle logiske kjernar som plattformtopologien tillèt.
+a2gMKDOw9zIHWlqNBMkdEw `core_cnt = N`: Talet på kjernar, eit positivt heiltal; støttar desimalt format, prefiksa `0x`, `0o`, `0b` og skiljing med understrek. Berre brukt når `mode = "each"`; å skrive `N` under `master` gir direkte feil.
+xjm7TnFROBudsMFFUW5-Cg `core_cnt = "all"`: Brukar alle logiske kjernar som plattformtopologien tillèt. Berre brukt når `mode = "each"`; under `master` gir det direkte feil.
 nVHkFuEa8BlJtxhLDcILKw `core_cnt = "p_core"`: prioriterer ytelseskjernar; utan ytelseskjernar fell det attende til alle tillatne kjernar. `master` brukar det berre for å velje knytt kjern, kjerneantall er alltid 1.
 WUOUi6OCiRnjdeicAU6WIQ `mode = "master"`: standardmodus. Éi koordinerande kjern driv ein future og returnerer returveien uendra.
 9shnUvYa--M6l11g1YuRYw `mode = "each"`: kvar kjern kjører sin eigen future, returnerer verdien frå kjern 0. Når returtypen er bokstaveleg `Result<...>`, vert `Err` frå den første kjernen som gir `Err` returnert som den samla feilen; typealiasar gjer ikkje del i gjenkjenninga.
@@ -5061,311 +5061,6 @@ dAzOt2nWKtH7oxnrYzA6aA #[hio::test(core_cnt = 2, mode = "each")]
 YgKUPilZxmPM5c2wz6BpTw async fn every_core(ctx: CoreCtx) {
 rSHmN5VeSoN2I2qb3FBAlw assert!(ctx.core_idx < 2);
 j9puHgaNvpb1sY_XsgqlVw ```
-@README.md/zh-TW/tolMxDEQcI6CCCIPPmNPzw
-j5DAGxfdcbGpBEHGy1AMRg # hio_macro
-McIoPzzcqgEerESfjsr2PQ hio 的過程宏 crate，把 `async fn` 裝配成可直接運行的入口或測試。
-UKdS3WH9bURy12zHeoflsg 宏在編譯期解析屬性與函數簽名，展開為同步包裝函數：內部保留原異步函數體，外部按核心數與執行模式構建運行時並驅動它。屬性或簽名不合法時，宏在出錯的詞元位置生成 `compile_error!`。
-_80e2-l1a72VuFQgP6SQvA # 核心特點
-00k2VjayRWl4-CqP-6RcDw 不引入外部宏庫：詞法分析與遞迴下降解析只使用標準庫 `proc_macro`，不依賴 `syn`、`quote` 等庫。
-QKcufnSDfBus_PngNhM_sg 解析器可獨立測試：`src/parse/` 以泛型抽象跨度與原始詞元，測試位於 `tests/parse.rs`，脫離 `proc_macro` 伺服器運行。
-gDJFNTc8IC5kbNhmpWoe0Q 編譯期屬性解析：`core_cnt`、`mode`、`mock`、`crate` 逐項校驗，重複、未知或取值非法的屬性都在對應詞元上報錯。
-hLGZtQGZXA-sxQixmg7TLw 單核與對稱多核：`master` 在一個協調核心上驅動 future 並原樣返回結果；`each` 為每個核心各跑一份 future，匯總各核心結果。
-4z6S0BfoJlwaJvkGJN_-gw 模擬驅動測試：`mock = true` 改用確定性 `hio_mock::MockDriver`，測試可在不觸碰作業系統調度器的情況下運行。
-FUjSdWX5QRplGnSFU0CTbw # 文件布局
-AYx0CCeruW-jzjCZW1xMKA `src/lib.rs`：`main` 與 `test` 兩個屬性宏入口，以及詞元保留、程式碼片段發射與展開邏輯。
-4-k54-7Yd-5qlEQpHJU1jA `src/parse/`：純 Rust 遞迴下降解析器。`mod.rs` 定義詞元模型與共用輔助，`attr.rs` 解析屬性參數，`item.rs` 解析 `async fn`；對外給出屬性配置 `AttrCfg`、函數描述 `FnSpec` 與帶跨度的錯誤 `ParseErr`。
-BXoO_HU2cZBOVow1rNM8zA # 使用與介面
-aIApOgaoSAVNNHJlxr2veg `#[hio::main]` 與 `#[hio::test]` 由 [hio](https://docs.rs/hio) 門面 crate 在預設啟用的 `macro` 特性下重匯出；也可直接寫 `hio_macro::main`、`hio_macro::test`。
-MGAC3h-qGvzn0Ljai26_zg 兩者都只能修飾 `async fn`，至多接受一個上下文參數，不接受泛型參數、`where` 子句、`self` 接收者，以及 `const`、`unsafe`、`extern` 修飾。
-4GTK9phqhqgiaZbRELmP3g `#[hio::test]` 在缺少 `#[test]` 時自動補上，並保留呼叫方已有的屬性與可見性，因此 `#[should_panic]` 仍然生效。
-SAOOFhGobdumxU2V__QEuA # 屬性參數
-89StQrkF4uN7ECZQINC0Ng `core_cnt = N`：正整數核心數，支援十進位、`0x`、`0o`、`0b` 前綴與底線分隔；未寫時核心數為 1，`master` 模式忽略該值。
-WQirEWDaQjweqXq2jmWYgg `core_cnt = "all"`：使用平台拓撲允許的全部邏輯核心。
-nVHkFuEa8BlJtxhLDcILKw `core_cnt = "p_core"`：優先使用效能核；沒有效能核時退回全部允許核心。`master` 只用它決定綁定核，核心數始終為 1。
-WUOUi6OCiRnjdeicAU6WIQ `mode = "master"`：預設模式。一個協調核心驅動一個 future，原樣返回其返回值。
-9shnUvYa--M6l11g1YuRYw `mode = "each"`：每個核心各跑一份 future，返回 0 號核心的值。返回類型為字面 `Result<...>` 時，任一核心返回 `Err` 即整體返回該錯誤；類型別名不參與識別。
-AL7nLEEhdN97C_fGej8AgQ `mock = true` 或裸寫 `mock`：僅用於 `#[hio::test]`，改用 `hio_mock::MockDriver`，測試 crate 需直接依賴 [hio_mock](https://docs.rs/hio_mock)。不能與 `mode = "each"` 或 `core_cnt` 同時使用。
-7SqngdsbQ4xZuYtnq9jZdw `mock = false`：顯式關閉模擬驅動，使用平台運行時。
-cCygLPETcyxJYOmBUnsgYg `crate = <標識符>`：`hio` 門面 crate 以別名匯入時，指定實際標識符。
-Zr98UNDzFDlw_F_iVuA9bQ # 單核入口
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-5WbfNdY7Q6eQd1VeaaVV5g use std::io;
-whjSmfJWf80rHQ6DOxSr4Q // 預設 master 模式：一個協調核心驅動 future，返回值原樣傳出
-W4WbrbP74Zls32eBcKpA9Q #[hio::main]
-a7O8JNjB-h8Vn8ZxxvAkiQ async fn main() -> io::Result<()> {
-Aozg_bUuq1GaCA7SSf2D4g hio::spawn_local(async {}).await.expect("join");
-IiaUsE3iirBwE11e74ZaEA Ok(())
-j9puHgaNvpb1sY_XsgqlVw ```
-jMydqJkEIbJymfDLUvOvBg # 對稱多核
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-5WbfNdY7Q6eQd1VeaaVV5g use std::io;
-TcbQ6gkMNwTWNr7vxVBFsQ use hio::CoreCtx;
-_Zdl6sVAtUk_-6JjIMUFaw // 4 個核心各跑一份；返回 0 號核心的值，任一核心出錯則整體出錯
-SysSHHom7aDt5rnZJN6j7g #[hio::main(core_cnt = 4, mode = "each")]
-zdYactOT9dCr_Vs2rwuAQw async fn work(ctx: CoreCtx) -> io::Result<usize> {
-lm4WL0nHbx7rzsJmXgX2-Q Ok(ctx.core_idx)
-j9puHgaNvpb1sY_XsgqlVw ```
-x78r30rD5dbTqxml1-eyuA # 模擬驅動測試
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-14mDHfd1Q0WO6vVhkCM5UA use std::rc::Rc;
-nk3uJE6pthciaNUV4EfdXQ use hio_mock::MockDriver;
-5uh8X9nwqWIJpUCgYNmhuA // 在確定性驅動上運行，參數為 Rc<MockDriver>
-XpVAgbF-G_ZFEfQG9I1dxA #[hio::test(mock = true)]
-Y5ZwVnjZp6n23NPr0h42Xw async fn submit_count_is_zero(driver: Rc<MockDriver>) {
-MGVFr-7H6JqVlQk-U-LI0A assert_eq!(driver.chaos_stat().submit_cnt, 0);
-j9puHgaNvpb1sY_XsgqlVw ```
-00RIW5kEEfG379mQUS3BAA # 每核測試
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-TcbQ6gkMNwTWNr7vxVBFsQ use hio::CoreCtx;
-UUo0N9qqVSX52z4A3O2ikw // 每個核心各跑一份；CoreCtx 提供 core_idx、cpu 與 driver()
-dAzOt2nWKtH7oxnrYzA6aA #[hio::test(core_cnt = 2, mode = "each")]
-YgKUPilZxmPM5c2wz6BpTw async fn every_core(ctx: CoreCtx) {
-rSHmN5VeSoN2I2qb3FBAlw assert!(ctx.core_idx < 2);
-j9puHgaNvpb1sY_XsgqlVw ```
-@README.md/nn/LKQfJhfGCKtP603KdoIXKA
-j5DAGxfdcbGpBEHGy1AMRg # hio_macro
-McIoPzzcqgEerESfjsr2PQ Prosesmakro-crate for hio som set saman `async fn` til direkte kørbare inngangspunkt eller tester.
-UKdS3WH9bURy12zHeoflsg Makroen tolkar attributter og funksjonssignaturar i kompileringsfasen og utvidar dei til ein synkron vrapfunksjon: innsida beheld den opphavlege asynkrone funksjonslegamen, utsida bygger køretid basert på kjerneantall og utførsingsmodus og driv han. Når attributt eller signatur er ugyldig, genererer makroen `compile_error!` ved den aktuelle tokenen.
-_80e2-l1a72VuFQgP6SQvA # Hovudeigenskapar
-00k2VjayRWl4-CqP-6RcDw Ingen eksterne makrobibliotek: leksisk analyse og rekursiv top-ned-analyse bruker berre standardbiblioteket `proc_macro`, utan avhengigheit av bibliotek som `syn`, `quote` m.m.
-QKcufnSDfBus_PngNhM_sg Analyseren kan testast uavhengig: `src/parse/` abstraherer span og råe tokens med generisk abstraksjon, testa ligg i `tests/parse.rs` og kjører utan `proc_macro`-tjeneren.
-gDJFNTc8IC5kbNhmpWoe0Q Attributtanalyse i kompileringsfasen: `core_cnt`, `mode`, `mock`, `crate` blir validera ein for ein; dubletterte, ukjende eller ulovlege attributtar feilklarar ved den respektive tokenen.
-hLGZtQGZXA-sxQixmg7TLw Enkelkjern og symmetrisk fleirkjern: `master` driv ein future på éi koordinerande kjern og returnerer resultatet uendra; `each` kjører ein future per kjern og samlar resultat frå alle kjernar.
-4z6S0BfoJlwaJvkGJN_-gw Simulert drivertest: `mock = true` byter til deterministisk `hio_mock::MockDriver`, testa kan køyrast utan å røre operativsystemets planleggjaren.
-FUjSdWX5QRplGnSFU0CTbw # Filsamansetjing
-AYx0CCeruW-jzjCZW1xMKA `src/lib.rs`: to attributtmakro-inngangspunkt, `main` og `test`, samt tokenbevaring, kodesnutte-emisjon og utvidingslogikk.
-4-k54-7Yd-5qlEQpHJU1jA `src/parse/`: rein Rust-rekursiv top-ned-analysator. `mod.rs` definerer tokenmodellen og felles hjelpemiddel, `attr.rs` parsar attributt-parametrar, `item.rs` parsar `async fn`; gjev ut attributtkonfigurasjon `AttrCfg`, funksjonsbeskriving `FnSpec` og feil med span `ParseErr`.
-BXoO_HU2cZBOVow1rNM8zA # Bruk og grensesnitt
-aIApOgaoSAVNNHJlxr2veg `#[hio::main]` og `#[hio::test]` vert gjeneksporterte av fasadecraten [hio](https://docs.rs/hio) under den standardaktive `macro`-eigenskapen; dei kan òg skrivast direkte som `hio_macro::main` og `hio_macro::test`.
-MGAC3h-qGvzn0Ljai26_zg Begge kan berre dekorere `async fn`, tek i mot høgst éin kontekstparameter, og accepterer ikkje generiske parametrar, `where`-setningar, `self`-mottakar, eller `const`, `unsafe`, `extern`-modifikatorar.
-4GTK9phqhqgiaZbRELmP3g `#[hio::test]` fyller på `#[test]` automatisk når det manglar, og beheld kallarens eksisterande attributtar og synlegheit, slik at `#[should_panic]` framleis verkar.
-SAOOFhGobdumxU2V__QEuA # Attributt-parametrar
-a2gMKDOw9zIHWlqNBMkdEw `core_cnt = N`: Talet på kjernar, eit positivt heiltal; støttar desimalt format, prefiksa `0x`, `0o`, `0b` og skiljing med understrek. Berre brukt når `mode = "each"`; å skrive `N` under `master` gir direkte feil.
-xjm7TnFROBudsMFFUW5-Cg `core_cnt = "all"`: Brukar alle logiske kjernar som plattformtopologien tillèt. Berre brukt når `mode = "each"`; under `master` gir det direkte feil.
-nVHkFuEa8BlJtxhLDcILKw `core_cnt = "p_core"`: prioriterer ytelseskjernar; utan ytelseskjernar fell det attende til alle tillatne kjernar. `master` brukar det berre for å velje knytt kjern, kjerneantall er alltid 1.
-WUOUi6OCiRnjdeicAU6WIQ `mode = "master"`: standardmodus. Éi koordinerande kjern driv ein future og returnerer returveien uendra.
-9shnUvYa--M6l11g1YuRYw `mode = "each"`: kvar kjern kjører sin eigen future, returnerer verdien frå kjern 0. Når returtypen er bokstaveleg `Result<...>`, vert `Err` frå den første kjernen som gir `Err` returnert som den samla feilen; typealiasar gjer ikkje del i gjenkjenninga.
-AL7nLEEhdN97C_fGej8AgQ `mock = true` eller berre `mock`: berre for `#[hio::test]`, byter til `hio_mock::MockDriver`, test-craten må vere direkte avhengig av [hio_mock](https://docs.rs/hio_mock). Kan ikkje brukast saman med `mode = "each"` eller `core_cnt`.
-7SqngdsbQ4xZuYtnq9jZdw `mock = false`: slå av simulert driv explicit, bruk plattformens køretid.
-cCygLPETcyxJYOmBUnsgYg `crate = <identifikator>`: når `hio`-fasadecraten blir importert med alias, angir ein den faktiske identifikatoren.
-Zr98UNDzFDlw_F_iVuA9bQ # Enkelkjern-inngangspunkt
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-5WbfNdY7Q6eQd1VeaaVV5g use std::io;
-whjSmfJWf80rHQ6DOxSr4Q // Standard master-modus: éi koordinerande kjern driv future, returveien sendst ut uendra.
-W4WbrbP74Zls32eBcKpA9Q #[hio::main]
-a7O8JNjB-h8Vn8ZxxvAkiQ async fn main() -> io::Result<()> {
-Aozg_bUuq1GaCA7SSf2D4g hio::spawn_local(async {}).await.expect("join");
-IiaUsE3iirBwE11e74ZaEA Ok(())
-j9puHgaNvpb1sY_XsgqlVw ```
-jMydqJkEIbJymfDLUvOvBg # Symmetrisk fleirkjern
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-5WbfNdY7Q6eQd1VeaaVV5g use std::io;
-TcbQ6gkMNwTWNr7vxVBFsQ use hio::CoreCtx;
-_Zdl6sVAtUk_-6JjIMUFaw // 4 kjernar kjører kvar sin; returnerer verdien frå kjern 0, om éin kjern feilar feilar det heile.
-SysSHHom7aDt5rnZJN6j7g #[hio::main(core_cnt = 4, mode = "each")]
-zdYactOT9dCr_Vs2rwuAQw async fn work(ctx: CoreCtx) -> io::Result<usize> {
-lm4WL0nHbx7rzsJmXgX2-Q Ok(ctx.core_idx)
-j9puHgaNvpb1sY_XsgqlVw ```
-x78r30rD5dbTqxml1-eyuA # Simulert drivertest
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-14mDHfd1Q0WO6vVhkCM5UA use std::rc::Rc;
-nk3uJE6pthciaNUV4EfdXQ use hio_mock::MockDriver;
-5uh8X9nwqWIJpUCgYNmhuA // Køyrast på deterministisk drivar, parameteren er Rc<MockDriver>.
-XpVAgbF-G_ZFEfQG9I1dxA #[hio::test(mock = true)]
-Y5ZwVnjZp6n23NPr0h42Xw async fn submit_count_is_zero(driver: Rc<MockDriver>) {
-MGVFr-7H6JqVlQk-U-LI0A assert_eq!(driver.chaos_stat().submit_cnt, 0);
-j9puHgaNvpb1sY_XsgqlVw ```
-00RIW5kEEfG379mQUS3BAA # Test per kjern
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-TcbQ6gkMNwTWNr7vxVBFsQ use hio::CoreCtx;
-UUo0N9qqVSX52z4A3O2ikw // Kvar kjern kjører sin eigen; CoreCtx gjev core_idx, cpu og driver().
-dAzOt2nWKtH7oxnrYzA6aA #[hio::test(core_cnt = 2, mode = "each")]
-YgKUPilZxmPM5c2wz6BpTw async fn every_core(ctx: CoreCtx) {
-rSHmN5VeSoN2I2qb3FBAlw assert!(ctx.core_idx < 2);
-j9puHgaNvpb1sY_XsgqlVw ```
-@README.md/hr/LKQfJhfGCKtP603KdoIXKA
-j5DAGxfdcbGpBEHGy1AMRg # hio_macro
-McIoPzzcqgEerESfjsr2PQ Procesni makro crate za hio, koji pretvara `async fn` u izravno pokrenjivi ulaz ili test.
-UKdS3WH9bURy12zHeoflsg Makro u fazi kompilacije analizira atribute i potpis funkcije te se razvija u sinkroni omotač: unutra zadržava tijelo izvorne asinkrone funkcije, a izvana gradi runtime prema broju jezgri i načinu izvršenja te ga pokreće. Kada atributi ili potpis nisu valjani, makro na položaju greške u tokenu generira `compile_error!`.
-_80e2-l1a72VuFQgP6SQvA # Ključne značajke
-00k2VjayRWl4-CqP-6RcDw Bez vanjskih makro knjižnica: leksička analiza i rekurzivni spusti parser koriste isključivo standardnu knjižnicu `proc_macro`, bez ovisnosti o knjižnicama poput `syn` ili `quote`.
-QKcufnSDfBus_PngNhM_sg Parser je moguće testirati neovisno: `src/parse/` generički apstrahira raspone i sirove tokene, testovi se nalaze u `tests/parse.rs` i pokreću se van `proc_macro` poslužnika.
-gDJFNTc8IC5kbNhmpWoe0Q Analiza atributa u fazi kompilacije: `core_cnt`, `mode`, `mock`, `crate` — svaki se pojedinačno provjerava; duplicirani, nepoznati ili nevaljani atributi izazivaju grešku na odgovarajućem tokenu.
-hLGZtQGZXA-sxQixmg7TLw Jednojezgrena i simetrična višejegrena konfiguracija: `master` pokreće future na jednoj koordinacijskoj jezgri i vraća rezultat nepromijenjen; `each` pokreće po jedan future na svakoj jezgri i zbraja rezultate s svih jezgri.
-4z6S0BfoJlwaJvkGJN_-gw Test s simuliranim pokretanjem: `mock = true` prebacuje na deterministički `hio_mock::MockDriver`, testovi se mogu pokretati bez dodirivanja upravitelja operativnog sustava.
-FUjSdWX5QRplGnSFU0CTbw # Raspored datoteka
-AYx0CCeruW-jzjCZW1xMKA `src/lib.rs`: ulazi za dva atributna makra — `main` i `test` — te logika zadržavanja tokena, emitiranja kodnih fragmenata i razvijanja.
-4-k54-7Yd-5qlEQpHJU1jA `src/parse/`: čist Rust rekurzivni spusti parser. `mod.rs` definira model tokena i zajedničke pomoćnike, `attr.rs` analizira parametre atributa, `item.rs` analizira `async fn`; prema van izlaže atributnu postavku `AttrCfg`, opis funkcije `FnSpec` i pogrešku s rasponom `ParseErr`.
-BXoO_HU2cZBOVow1rNM8zA # Korištenje i sučelja
-aIApOgaoSAVNNHJlxr2veg `#[hio::main]` i `#[hio::test]` preusmjerava fasoni crate [hio](https://docs.rs/hio) pod značajkom `macro` koja je zadano uključena; može se izravno napisati i `hio_macro::main`, `hio_macro::test`.
-MGAC3h-qGvzn0Ljai26_zg Oba mogu dekorirati isključivo `async fn`, prihvaćaju najviše jedan kontekstni parametar, ne prihvaćaju generičke parametre, `where` klauzulu, `self` primaoca niti ukrase `const`, `unsafe` i `extern`.
-4GTK9phqhqgiaZbRELmP3g `#[hio::test]` automatski dopunjuje `#[test]` ako nedostaje te zadržava postojeće atribute i vidljivost pozivača, pa `#[should_panic]` i dalje vrijedi.
-SAOOFhGobdumxU2V__QEuA # Parametri atributa
-a2gMKDOw9zIHWlqNBMkdEw `core_cnt = N`: pozitivni cijeli broj jezgri, podržani decimalni, `0x`, `0o` i `0b` prefiksi te razdvajanje donjom crtom; koristi se isključivo za `mode = "each"`, unos `N` u načinu `master` izravno uzrokuje pogrešku.
-xjm7TnFROBudsMFFUW5-Cg `core_cnt = "all"`: koristi sva logička jezgra dopuštena topologijom platforme. Koristi se isključivo za `mode = "each"`, u načinu `master` izravno uzrokuje pogrešku.
-nVHkFuEa8BlJtxhLDcILKw `core_cnt = "p_core"`: prednost daju jezgrama za performansu; ako ih nema, koristi se svih dopuštenih jezgri. `master` koristi ga samo za određivanje vezane jezgre, broj jezgri je uvijek 1.
-WUOUi6OCiRnjdeicAU6WIQ `mode = "master"`: zadani način. Jedna koordinacijska jezgra pokreće jedan future i vraća njegovu vrijednost nepromijenjenu.
-9shnUvYa--M6l11g1YuRYw `mode = "each"`: svaka jezgra pokreće svoju instancu futurea, vraća se vrijednost s jezgre 0. Ako je tip povratne vrijednosti doslovno napisan kao `Result<...>`, `Err` s bilo koje jezgre povlaća povrat te greške za cijelu operaciju; tipovni aliasi se ne prepoznaju.
-AL7nLEEhdN97C_fGej8AgQ `mock = true` ili samo `mock`: isključivo za `#[hio::test]`, koristi se `hio_mock::MockDriver`; test crate mora izravno ovisiti o [hio_mock](https://docs.rs/hio_mock). Ne može se koristiti zajedno s `mode = "each"` ili `core_cnt`.
-7SqngdsbQ4xZuYtnq9jZdw `mock = false`: izričito isključuje simulirano pokretanje i koristi platformski runtime.
-cCygLPETcyxJYOmBUnsgYg `crate = <identifikator>`: kad se fasoni crate `hio` uveze pod aliasom, ovime se navodi stvarni identifikator.
-Zr98UNDzFDlw_F_iVuA9bQ # Ulaz za jednu jezgru
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-5WbfNdY7Q6eQd1VeaaVV5g use std::io;
-whjSmfJWf80rHQ6DOxSr4Q // Zadani master način: jedna koordinacijska jezgra pokreće future, povratna vrijednost se prenosi nepromijenjena
-W4WbrbP74Zls32eBcKpA9Q #[hio::main]
-a7O8JNjB-h8Vn8ZxxvAkiQ async fn main() -> io::Result<()> {
-Aozg_bUuq1GaCA7SSf2D4g hio::spawn_local(async {}).await.expect("join");
-IiaUsE3iirBwE11e74ZaEA Ok(())
-j9puHgaNvpb1sY_XsgqlVw ```
-jMydqJkEIbJymfDLUvOvBg # Simetrična višejegrena
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-5WbfNdY7Q6eQd1VeaaVV5g use std::io;
-TcbQ6gkMNwTWNr7vxVBFsQ use hio::CoreCtx;
-_Zdl6sVAtUk_-6JjIMUFaw // 4 jezgre, svaka pokreće svoju instancu; vraća se vrijednost s jezgre 0, greška na bilo kojoj jezgri povlaća ukupnu grešku
-SysSHHom7aDt5rnZJN6j7g #[hio::main(core_cnt = 4, mode = "each")]
-zdYactOT9dCr_Vs2rwuAQw async fn work(ctx: CoreCtx) -> io::Result<usize> {
-lm4WL0nHbx7rzsJmXgX2-Q Ok(ctx.core_idx)
-j9puHgaNvpb1sY_XsgqlVw ```
-x78r30rD5dbTqxml1-eyuA # Test s simuliranim pokretanjem
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-14mDHfd1Q0WO6vVhkCM5UA use std::rc::Rc;
-nk3uJE6pthciaNUV4EfdXQ use hio_mock::MockDriver;
-5uh8X9nwqWIJpUCgYNmhuA // Radi na determinističkom pokretaču, parametar je Rc<MockDriver>
-XpVAgbF-G_ZFEfQG9I1dxA #[hio::test(mock = true)]
-Y5ZwVnjZp6n23NPr0h42Xw async fn submit_count_is_zero(driver: Rc<MockDriver>) {
-MGVFr-7H6JqVlQk-U-LI0A assert_eq!(driver.chaos_stat().submit_cnt, 0);
-j9puHgaNvpb1sY_XsgqlVw ```
-00RIW5kEEfG379mQUS3BAA # Test po jezgri
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-TcbQ6gkMNwTWNr7vxVBFsQ use hio::CoreCtx;
-UUo0N9qqVSX52z4A3O2ikw // Svaka jezgra pokreće svoju instancu; CoreCtx osim core_idx i cpu pruža driver()
-dAzOt2nWKtH7oxnrYzA6aA #[hio::test(core_cnt = 2, mode = "each")]
-YgKUPilZxmPM5c2wz6BpTw async fn every_core(ctx: CoreCtx) {
-rSHmN5VeSoN2I2qb3FBAlw assert!(ctx.core_idx < 2);
-j9puHgaNvpb1sY_XsgqlVw ```
-@README.md/ne/LKQfJhfGCKtP603KdoIXKA
-j5DAGxfdcbGpBEHGy1AMRg # hio_macro
-McIoPzzcqgEerESfjsr2PQ hio को procedural macro crate, जुन `async fn` लाई सिधै चलाउन सकिने entry point वा test मा संयोजन गर्छ।
-UKdS3WH9bURy12zHeoflsg macro ले संकलनकालमा attribute र function signature parse गरेर synchronous wrapper function मा expand गर्छ: भित्रमा मूल async function body सुरक्षित रहन्छ, बाहिर core संख्या र execution mode अनुसार runtime निर्माण गरेर सञ्चालन गर्छ। attribute वा signature अवैध हुँदा, macro ले त्रुटि भएको token को स्थानमा `compile_error!` उत्पन्न गर्छ।
-_80e2-l1a72VuFQgP6SQvA # मुख्य विशेषताहरू
-00k2VjayRWl4-CqP-6RcDw बाहिरी macro library प्रयोग हुँदैन: lexical analysis र recursive descent parsing का लागि मात्र standard library `proc_macro` प्रयोग गरिन्छ, `syn`, `quote` जस्ता library मा निर्भरता हुँदैन।
-QKcufnSDfBus_PngNhM_sg Parser लाई स्वतन्त्र रूपमा test गर्न सकिन्छ: `src/parse/` मा generics द्वारा span र raw token को abstraction गरिएको छ, test `tests/parse.rs` मा अवस्थित छ, र `proc_macro` server बिना सञ्चालन हुन्छ।
-gDJFNTc8IC5kbNhmpWoe0Q संकलनकाल attribute parsing: `core_cnt`, `mode`, `mock`, `crate` लाई वस्तुनिष्ठ validate गरिन्छ; दोहोरो, अज्ञात, वा अवैध मान भएका attribute सबै संबंधित token मा त्रुटि देखाउँछन्।
-hLGZtQGZXA-sxQixmg7TLw Single-core र symmetric multi-core: `master` ले एक coordinating core मा future सञ्चालन गरेर नतिजा मूल्याकृति फिर्ता गर्छ; `each` ले प्रत्येक core मा future को एक instance चलाएर सबै core को नतिजा संकलन गर्छ।
-4z6S0BfoJlwaJvkGJN_-gw Mock driver test: `mock = true` मा deterministic `hio_mock::MockDriver` प्रयोग हुन्छ, test OS scheduler मा छुने बिना सञ्चालन गर्न सकिन्छ।
-FUjSdWX5QRplGnSFU0CTbw # फाइल संरचना
-AYx0CCeruW-jzjCZW1xMKA `src/lib.rs`: `main` र `test` – दुईवटा attribute macro entry point, साथै token preservation, code fragment emission र expansion logic।
-4-k54-7Yd-5qlEQpHJU1jA `src/parse/`: शुद्ध Rust recursive descent parser। `mod.rs` ले token model र shared helpers परिभाषित गर्छ, `attr.rs` ले attribute parameters parse गर्छ, `item.rs` ले `async fn` parse गर्छ; बाहिर attribute configuration `AttrCfg`, function description `FnSpec`, र span सहितको त्रुटि `ParseErr` प्रदान गर्छ।
-BXoO_HU2cZBOVow1rNM8zA # प्रयोग र interface
-aIApOgaoSAVNNHJlxr2veg `#[hio::main]` र `#[hio::test]` लाई [hio](https://docs.rs/hio) façade crate ले default मा enabled `macro` feature तहत re-export गर्छ; सिधै `hio_macro::main`, `hio_macro::test` लेख्न पनि सकिन्छ।
-MGAC3h-qGvzn0Ljai26_zg दुवैले `async fn` मा मात्र decorate गर्न सक्छन्, बढीमा एक context parameter स्वीकार गर्छन्, generic parameters, `where` clause, `self` receiver, र `const`, `unsafe`, `extern` modifiers स्वीकार गर्दैनन्।
-4GTK9phqhqgiaZbRELmP3g `#[hio::test]` ले `#[test]` नभएको अवस्थामा स्वतः थप्छ, र caller को पहिले नै रहेका attribute र visibility रहन दिन्छ, त्यसैले `#[should_panic]` पनि लागू रहन्छ।
-SAOOFhGobdumxU2V__QEuA # Attribute parameters
-a2gMKDOw9zIHWlqNBMkdEw `core_cnt = N`: धनात्मक पूर्णाङ्क कोर सङ्ख्या; दशांश, `0x`, `0o`, `0b` उपसर्ग र अन्डरस्कोर छुट्याउने समर्थन गर्छ; केवल `mode = "each"` मा प्रयोग हुन्छ, `master` मा `N` लेख्दा सिधै त्रुटि आउँछ।
-xjm7TnFROBudsMFFUW5-Cg `core_cnt = "all"`: प्लेटफर्म टोपोलोजीले अनुमति दिने सबै लजिकल कोर प्रयोग गर्छ। केवल `mode = "each"` मा प्रयोग हुन्छ, `master` मा सिधै त्रुटि आउँछ।
-nVHkFuEa8BlJtxhLDcILKw `core_cnt = "p_core"`: performance core लाई प्राथमिकता दिइन्छ; performance core नभएमा सबै allowed core मा फिर्ता। `master` ले यसलाई bound core निर्धारण गर्न मात्र प्रयोग गर्छ, core संख्या सधैं 1 रहन्छ।
-WUOUi6OCiRnjdeicAU6WIQ `mode = "master"`: default mode। एक coordinating core ले एक future सञ्चालन गर्छ, यसको return value मूल्याकृति फिर्ता गर्छ।
-9shnUvYa--M6l11g1YuRYw `mode = "each"`: प्रत्येक core ले future को एक instance चलाउँछ, core 0 को मान फिर्ता गर्छ। Return type literal `Result<...>` भए, कुनै पनि core ले `Err` फिर्ता गर्दा समग्रले सोही त्रुटि फिर्ता गर्छ; type alias पहिचानमा सम्मिलित हुँदैन।
-AL7nLEEhdN97C_fGej8AgQ `mock = true` वा केवल `mock`: `#[hio::test]` मा मात्र, `hio_mock::MockDriver` प्रयोग गर्ने, test crate ले सिधै [hio_mock](https://docs.rs/hio_mock) मा निर्भर गर्नुपर्छ। `mode = "each"` वा `core_cnt` सँग एकसाथ प्रयोग गर्न मिल्दैन।
-7SqngdsbQ4xZuYtnq9jZdw `mock = false`: mock driver स्पष्ट रूपमा निष्क्रिय, platform runtime प्रयोग गर्ने।
-cCygLPETcyxJYOmBUnsgYg `crate = <identifier>`: `hio` façade crate लाई alias import गर्दा, वास्तविक identifier निर्दिष्ट गर्ने।
-Zr98UNDzFDlw_F_iVuA9bQ # Single-core entry point
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-5WbfNdY7Q6eQd1VeaaVV5g use std::io;
-whjSmfJWf80rHQ6DOxSr4Q // default master mode: एक coordinating core ले future सञ्चालन गर्छ, return value मूल्याकृति बाहिर पठाइन्छ
-W4WbrbP74Zls32eBcKpA9Q #[hio::main]
-a7O8JNjB-h8Vn8ZxxvAkiQ async fn main() -> io::Result<()> {
-Aozg_bUuq1GaCA7SSf2D4g hio::spawn_local(async {}).await.expect("join");
-IiaUsE3iirBwE11e74ZaEA Ok(())
-j9puHgaNvpb1sY_XsgqlVw ```
-jMydqJkEIbJymfDLUvOvBg # Symmetric multi-core
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-5WbfNdY7Q6eQd1VeaaVV5g use std::io;
-TcbQ6gkMNwTWNr7vxVBFsQ use hio::CoreCtx;
-_Zdl6sVAtUk_-6JjIMUFaw // 4 core को प्रत्येकमा एक instance; core 0 को मान फिर्ता, कुनै core ले त्रुटि देखाएमा समग्र त्रुटि
-SysSHHom7aDt5rnZJN6j7g #[hio::main(core_cnt = 4, mode = "each")]
-zdYactOT9dCr_Vs2rwuAQw async fn work(ctx: CoreCtx) -> io::Result<usize> {
-lm4WL0nHbx7rzsJmXgX2-Q Ok(ctx.core_idx)
-j9puHgaNvpb1sY_XsgqlVw ```
-x78r30rD5dbTqxml1-eyuA # सिमुलेसन ड्राइभर परीक्षण
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-14mDHfd1Q0WO6vVhkCM5UA use std::rc::Rc;
-nk3uJE6pthciaNUV4EfdXQ use hio_mock::MockDriver;
-5uh8X9nwqWIJpUCgYNmhuA // deterministic driver मा सञ्चालन, parameter `Rc<MockDriver>`
-XpVAgbF-G_ZFEfQG9I1dxA #[hio::test(mock = true)]
-Y5ZwVnjZp6n23NPr0h42Xw async fn submit_count_is_zero(driver: Rc<MockDriver>) {
-MGVFr-7H6JqVlQk-U-LI0A assert_eq!(driver.chaos_stat().submit_cnt, 0);
-j9puHgaNvpb1sY_XsgqlVw ```
-00RIW5kEEfG379mQUS3BAA # Per-core test
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-TcbQ6gkMNwTWNr7vxVBFsQ use hio::CoreCtx;
-UUo0N9qqVSX52z4A3O2ikw // प्रत्येक core मा एक instance; `CoreCtx` ले `core_idx`, `cpu`, र `driver()` प्रदान गर्छ
-dAzOt2nWKtH7oxnrYzA6aA #[hio::test(core_cnt = 2, mode = "each")]
-YgKUPilZxmPM5c2wz6BpTw async fn every_core(ctx: CoreCtx) {
-rSHmN5VeSoN2I2qb3FBAlw assert!(ctx.core_idx < 2);
-j9puHgaNvpb1sY_XsgqlVw ```
-@README.md/ja/LKQfJhfGCKtP603KdoIXKA
-j5DAGxfdcbGpBEHGy1AMRg # hio_macro
-McIoPzzcqgEerESfjsr2PQ hio のプロセスマクロ crate。`async fn` を直接実行可能なエントリポイントまたはテストに組み立てる。
-UKdS3WH9bURy12zHeoflsg マクロはコンパイル時にアトリビュートと関数シグネチャを解析し、同期ラッパー関数に展開する。内部では元の非同期関数本体を保持し、外部ではコア数と実行モードに応じてランタイムを構築して駆動する。アトリビュートやシグネチャが不正な場合、マクロはエラーが発生したトークンの位置に `compile_error!` を生成する。
-_80e2-l1a72VuFQgP6SQvA # 主な特徴
-00k2VjayRWl4-CqP-6RcDw 外部マクロライブラリに依存しない：トークン解析と再帰降下法解析は標準ライブラリの `proc_macro` のみを使用し、`syn` や `quote` などのライブラリに依存しない。
-QKcufnSDfBus_PngNhM_sg パーサーは独立してテスト可能：`src/parse/` ではジェネリックでスパンと生トークンを抽象化し、テストは `tests/parse.rs` にあり、`proc_macro` サーバーから独立して実行できる。
-gDJFNTc8IC5kbNhmpWoe0Q コンパイル時のアトリビュート解析：`core_cnt`、`mode`、`mock`、`crate` を項目ごとに検証し、重複・未知・不正な値を持つアトリビュートは該当トークンの位置でエラーを報告する。
-hLGZtQGZXA-sxQixmg7TLw シングルコアと対称マルチコア：`master` は 1 つのコーディネーターコア上で future を駆動し、結果をそのまま返す。`each` は各コアで future を 1 つずつ実行し、各コアの結果を集約する。
-4z6S0BfoJlwaJvkGJN_-gw モックドライバーによるテスト：`mock = true` で決定的な `hio_mock::MockDriver` を使用し、OS スケジューラーを介さずにテストを実行できる。
-FUjSdWX5QRplGnSFU0CTbw # ファイル構成
-AYx0CCeruW-jzjCZW1xMKA `src/lib.rs`：`main` と `test` の 2 つのプロセスマクロエントリポイント、トークン保持、コードスニペットの発行と展開ロジック。
-4-k54-7Yd-5qlEQpHJU1jA `src/parse/`：純 Rust の再帰降下法パーサー。`mod.rs` がトークンモデルと共通ヘルパーを定義し、`attr.rs` がアトリビュートパラメータを解析、`item.rs` が `async fn` を解析する。対外にはアトリビュート設定 `AttrCfg`、関数記述 `FnSpec`、スパン付きエラー `ParseErr` を提供する。
-BXoO_HU2cZBOVow1rNM8zA # 使い方とインターフェース
-aIApOgaoSAVNNHJlxr2veg `#[hio::main]` と `#[hio::test]` は [hio](https://docs.rs/hio) ファザード crate がデフォルトで有効な `macro` 機能の下で再エクスポートする。直接 `hio_macro::main`、`hio_macro::test` と書くことも可能。
-MGAC3h-qGvzn0Ljai26_zg どちらも `async fn` にのみ付与可能で、コンテキスト引数は最大 1 個まで。ジェネリックパラメータ、`where` 句、`self` 受信、`const`・`unsafe`・`extern` 修飾子は受け付けない。
-4GTK9phqhqgiaZbRELmP3g `#[hio::test]` は `#[test]` が欠落している場合に自動付与し、呼び出し側が既に持つアトリビュートと可視性を保持するため、`#[should_panic]` も引き続き有効に働く。
-SAOOFhGobdumxU2V__QEuA # アトリビュートパラメータ
-a2gMKDOw9zIHWlqNBMkdEw `core_cnt = N`：正の整数コア数。10進数、`0x`、`0o`、`0b` 接頭辞および下線区切りに対応；`mode = "each"` でのみ使用可能、`master` 下で `N` を書くと即エラー。
-xjm7TnFROBudsMFFUW5-Cg `core_cnt = "all"`：プラットフォームのトポロジーで許可された全論理コアを使用。`mode = "each"` でのみ使用可能、`master` 下では即エラー。
-nVHkFuEa8BlJtxhLDcILKw `core_cnt = "p_core"`：性能コアを優先的に使用し、性能コアがない場合は許可された全コアにフォールバックする。`master` ではこれを用いてバインドするコアのみを決定し、コア数は常に 1 である。
-WUOUi6OCiRnjdeicAU6WIQ `mode = "master"`：デフォルトモード。1 つのコーディネーターコアが 1 つの future を駆動し、その返り値をそのまま返す。
-9shnUvYa--M6l11g1YuRYw `mode = "each"`：各コアがそれぞれ 1 つの future を実行し、コア 0 の値を返す。戻り値の型がリテラル `Result<...>` の場合、いずれかのコアが `Err` を返すと全体としてそのエラーを返す。型エイリアスは識別対象に含まれない。
-AL7nLEEhdN97C_fGej8AgQ `mock = true` または単に `mock`：`#[hio::test]` のみで使用可能。`hio_mock::MockDriver` に切り替え、テスト crate は [hio_mock](https://docs.rs/hio_mock) に直接依存する必要がある。`mode = "each"` や `core_cnt` との併用は不可。
-7SqngdsbQ4xZuYtnq9jZdw `mock = false`：モックドライバーを明示的に無効にし、プラットフォームランタイムを使用する。
-cCygLPETcyxJYOmBUnsgYg `crate = <識別子>`：`hio` ファザード crate をエイリアスでインポートした場合、実際の識別子を指定する。
-Zr98UNDzFDlw_F_iVuA9bQ # シングルコアエントリポイント
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-5WbfNdY7Q6eQd1VeaaVV5g use std::io;
-whjSmfJWf80rHQ6DOxSr4Q // デフォルトの master モード：1 つのコーディネーターコアが future を駆動し、返り値をそのまま出力
-W4WbrbP74Zls32eBcKpA9Q #[hio::main]
-a7O8JNjB-h8Vn8ZxxvAkiQ async fn main() -> io::Result<()> {
-Aozg_bUuq1GaCA7SSf2D4g hio::spawn_local(async {}).await.expect("join");
-IiaUsE3iirBwE11e74ZaEA Ok(())
-j9puHgaNvpb1sY_XsgqlVw ```
-jMydqJkEIbJymfDLUvOvBg # 対称マルチコア
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-5WbfNdY7Q6eQd1VeaaVV5g use std::io;
-TcbQ6gkMNwTWNr7vxVBFsQ use hio::CoreCtx;
-_Zdl6sVAtUk_-6JjIMUFaw // 4 コアそれぞれが future を実行；コア 0 の値を返し、いずれかのコアでエラーが生じると全体としてエラー
-SysSHHom7aDt5rnZJN6j7g #[hio::main(core_cnt = 4, mode = "each")]
-zdYactOT9dCr_Vs2rwuAQw async fn work(ctx: CoreCtx) -> io::Result<usize> {
-lm4WL0nHbx7rzsJmXgX2-Q Ok(ctx.core_idx)
-j9puHgaNvpb1sY_XsgqlVw ```
-x78r30rD5dbTqxml1-eyuA # モックドライバーによるテスト
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-14mDHfd1Q0WO6vVhkCM5UA use std::rc::Rc;
-nk3uJE6pthciaNUV4EfdXQ use hio_mock::MockDriver;
-5uh8X9nwqWIJpUCgYNmhuA // 決定的ドライバー上で実行、引数は Rc<MockDriver>
-XpVAgbF-G_ZFEfQG9I1dxA #[hio::test(mock = true)]
-Y5ZwVnjZp6n23NPr0h42Xw async fn submit_count_is_zero(driver: Rc<MockDriver>) {
-MGVFr-7H6JqVlQk-U-LI0A assert_eq!(driver.chaos_stat().submit_cnt, 0);
-j9puHgaNvpb1sY_XsgqlVw ```
-00RIW5kEEfG379mQUS3BAA # コア毎テスト
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-TcbQ6gkMNwTWNr7vxVBFsQ use hio::CoreCtx;
-UUo0N9qqVSX52z4A3O2ikw // 各コアがそれぞれ 1 つ実行；CoreCtx は core_idx、cpu、driver() を提供する
-dAzOt2nWKtH7oxnrYzA6aA #[hio::test(core_cnt = 2, mode = "each")]
-YgKUPilZxmPM5c2wz6BpTw async fn every_core(ctx: CoreCtx) {
-rSHmN5VeSoN2I2qb3FBAlw assert!(ctx.core_idx < 2);
-j9puHgaNvpb1sY_XsgqlVw ```
 @README.md/zh-TW/LKQfJhfGCKtP603KdoIXKA
 j5DAGxfdcbGpBEHGy1AMRg # hio_macro
 McIoPzzcqgEerESfjsr2PQ hio 的過程宏 crate，把 `async fn` 裝配成可直接運行的入口或測試。
@@ -5423,67 +5118,6 @@ j9puHgaNvpb1sY_XsgqlVw ```
 tcViWnnpe7GAcwOmm6dJ8g ```rust
 TcbQ6gkMNwTWNr7vxVBFsQ use hio::CoreCtx;
 UUo0N9qqVSX52z4A3O2ikw // 每個核心各跑一份；CoreCtx 提供 core_idx、cpu 與 driver()
-dAzOt2nWKtH7oxnrYzA6aA #[hio::test(core_cnt = 2, mode = "each")]
-YgKUPilZxmPM5c2wz6BpTw async fn every_core(ctx: CoreCtx) {
-rSHmN5VeSoN2I2qb3FBAlw assert!(ctx.core_idx < 2);
-j9puHgaNvpb1sY_XsgqlVw ```
-@README.md/eo/LKQfJhfGCKtP603KdoIXKA
-j5DAGxfdcbGpBEHGy1AMRg # hio_macro
-McIoPzzcqgEerESfjsr2PQ La proceza makro-karguo de hio, kiu kongruas `async fn` je rekte rulumata enirejo aŭ testo.
-UKdS3WH9bURy12zHeoflsg La makro analizas la atributojn kaj funkciajn subskribojn en kompila periodo kaj plivastigas ilin en sinkronan envolvan funkcion: interne la originala asinkrona funkcikorpo konserviĝas, eksterne la rulumtempo konstruiĝas laŭ la kerna nombro kaj la ekzekuta reĝimo kaj oni kondukas ĝin. Kiam atributoj aŭ subskriboj ne estas validaj, la makro generas `compile_error!` je la pozicio de la erara vorteto.
-_80e2-l1a72VuFQgP6SQvA # Esencaj trajtoj
-00k2VjayRWl4-CqP-6RcDw Neniuj eksteraj makrobibliotekoj: la leksika analizo kaj rekursiva desenda analizo uzas nur la standardan bibliotekon `proc_macro`, sen dependeeco de `syn`, `quote` kaj aliaj bibliotekoj.
-QKcufnSDfBus_PngNhM_sg La analizilo estas sendepende testabile: `src/parse/` abstraktas la spanojn kaj krudajn vortetojn per ĝeneraligitaj tipoj; la testoj troviĝas en `tests/parse.rs` kaj funkcias for de la `proc_macro` servilo.
-gDJFNTc8IC5kbNhmpWoe0Q Atributa analizo en kompila periodo: `core_cnt`, `mode`, `mock`, `crate` estas kontrolataj laŭvorte; duplikaj, nekonataj aŭ nevalidaj atributvaloj raportas eraron je la koresponda vorteto.
-hLGZtQGZXA-sxQixmg7TLw Unukerna kaj simetria multikerna: `master` kondukas la estontecon sur unu kordona kerno kaj revenas la rezulton neŝanĝite; `each` rulas po unu estonto-kopio por ĉiu kerno kaj kongruas la rezultojn de ĉiuj kerno.
-4z6S0BfoJlwaJvkGJN_-gw Simula kondukilo-testado: `mock = true` ŝanĝas al determinisma `hio_mock::MockDriver`, tiel ke la testoj povas funkcii sen tuŝi la operacisisteman planilon.
-FUjSdWX5QRplGnSFU0CTbw # Dosieraj aranĝo
-AYx0CCeruW-jzjCZW1xMKA `src/lib.rs`: du atributaj makro-enejoj `main` kaj `test`, kiel ankaŭ la logiko de vorteto-konservo, kodopeco-eltiro kaj plivastigo.
-4-k54-7Yd-5qlEQpHJU1jA `src/parse/`: pura Rusta rekursiva desenda analizilo. `mod.rs` difinas la vortetan modelon kaj komunajn helpojn, `attr.rs` analizas la atributajn parameterojn, `item.rs` analizas `async fn`; eksteren ĝi provizas la atributan agordon `AttrCfg`, la funkcian priskribon `FnSpec` kaj la spanan eraron `ParseErr`.
-BXoO_HU2cZBOVow1rNM8zA # Uzado kaj interfaco
-aIApOgaoSAVNNHJlxr2veg `#[hio::main]` kaj `#[hio::test]` estas reeksportataj de la [hio](https://docs.rs/hio) fasada karguo sub la per defaŭlto aktivigita `macro` trajto; oni povas ankaŭ rekte skribi `hio_macro::main` kaj `hio_macro::test`.
-MGAC3h-qGvzn0Ljai26_zg Ambaŭ ornamaĵas nur `async fn`, akceptas al plej unu kuntekstan parameteron, kaj ne akceptas ĝeneraligitajn parameterojn, `where`-subfrazojn, `self`-ricevontojn, nek `const`, `unsafe`, `extern` ornamaĵojn.
-4GTK9phqhqgiaZbRELmP3g `#[hio::test]` aŭtomate aldonas `#[test]` kiam ĝi mankas, kaj konservas la ekzistantajn atributojn kaj videblecon de la vokanto, do `#[should_panic]` restas valida.
-SAOOFhGobdumxU2V__QEuA # Atributaj parametroj
-a2gMKDOw9zIHWlqNBMkdEw `core_cnt = N`：entjera nombro de kernoj, subtenante dekuman notacion, la antaŭsignojn `0x`, `0o`, `0b` kaj strekojn por apartigo; uzata nur kiam `mode = "each"`; en reĝimo `master` skribi `N` rekte kaŭzas eraron.
-xjm7TnFROBudsMFFUW5-Cg `core_cnt = "all"`：uzas ĉiujn logikajn kernojn permesatajn de la platforma topologio. Uzata nur kiam `mode = "each"`; en reĝimo `master` rekte kaŭzas eraron.
-nVHkFuEa8BlJtxhLDcILKw `core_cnt = "p_core"`: preferas rindajn kernojn; kiam ne ekzistas rindaj kerno, revenas al ĉiuj permesitaj kerno. `master` uzas ĝin nur por determini la ligilan keron; la kerna nombro restos 1.
-WUOUi6OCiRnjdeicAU6WIQ `mode = "master"`: la defaŭlta reĝimo. Unu kordona kerno kondukas unu estontecon kaj revenas ĝian revaloron neŝanĝite.
-9shnUvYa--M6l11g1YuRYw `mode = "each"`: ĉiu kerno rulas propran estonto-kopion kaj revenas la valoron de kerno 0. Kiam la revena tipo estas la litera `Result<...>`, iu ajn kerno, kiu revenas `Err`, faras ke la tuta rezulto reveru tiun eraron; tipaj aliasoj ne partoprenas en la rekono.
-AL7nLEEhdN97C_fGej8AgQ `mock = true` aŭ sola `mock`: nur por `#[hio::test]`, ŝanĝas al `hio_mock::MockDriver`; la testa karguo devas rekte dependi de [hio_mock](https://docs.rs/hio_mock). Ne povas uzi kun `mode = "each"` aŭ `core_cnt` samtempe.
-7SqngdsbQ4xZuYtnq9jZdw `mock = false`: eksplicite malebligas la simulan kondukilon kaj uzas la platforman rulumtempon.
-cCygLPETcyxJYOmBUnsgYg `crate = <identifikilo>`: kiam la `hio` fasada karguo importas per aliaso, specifas la realan identifikilon.
-Zr98UNDzFDlw_F_iVuA9bQ # Unukerna enirejo
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-5WbfNdY7Q6eQd1VeaaVV5g use std::io;
-whjSmfJWf80rHQ6DOxSr4Q // Defaŭlta master-reĝimo: unu kordona kerno kondukas la estontecon, la revaloro forpasiiĝas neŝanĝite
-W4WbrbP74Zls32eBcKpA9Q #[hio::main]
-a7O8JNjB-h8Vn8ZxxvAkiQ async fn main() -> io::Result<()> {
-Aozg_bUuq1GaCA7SSf2D4g hio::spawn_local(async {}).await.expect("join");
-IiaUsE3iirBwE11e74ZaEA Ok(())
-j9puHgaNvpb1sY_XsgqlVw ```
-jMydqJkEIbJymfDLUvOvBg # Simetria multikerno
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-5WbfNdY7Q6eQd1VeaaVV5g use std::io;
-TcbQ6gkMNwTWNr7vxVBFsQ use hio::CoreCtx;
-_Zdl6sVAtUk_-6JjIMUFaw // 4 kerno rulas po unu kopio; revenas la valoron de kerno 0, se iu kerno eraras, la tuta rezulto eraras
-SysSHHom7aDt5rnZJN6j7g #[hio::main(core_cnt = 4, mode = "each")]
-zdYactOT9dCr_Vs2rwuAQw async fn work(ctx: CoreCtx) -> io::Result<usize> {
-lm4WL0nHbx7rzsJmXgX2-Q Ok(ctx.core_idx)
-j9puHgaNvpb1sY_XsgqlVw ```
-x78r30rD5dbTqxml1-eyuA # Simula kondukilo-testado
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-14mDHfd1Q0WO6vVhkCM5UA use std::rc::Rc;
-nk3uJE6pthciaNUV4EfdXQ use hio_mock::MockDriver;
-5uh8X9nwqWIJpUCgYNmhuA // Rulumas sur determinisma kondukilo; la parametro estas Rc<MockDriver>
-XpVAgbF-G_ZFEfQG9I1dxA #[hio::test(mock = true)]
-Y5ZwVnjZp6n23NPr0h42Xw async fn submit_count_is_zero(driver: Rc<MockDriver>) {
-MGVFr-7H6JqVlQk-U-LI0A assert_eq!(driver.chaos_stat().submit_cnt, 0);
-j9puHgaNvpb1sY_XsgqlVw ```
-00RIW5kEEfG379mQUS3BAA # Po-kerne testado
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-TcbQ6gkMNwTWNr7vxVBFsQ use hio::CoreCtx;
-UUo0N9qqVSX52z4A3O2ikw // Ĉiu kerno rulas propran kopion; CoreCtx provizas core_idx, cpu kaj driver()
 dAzOt2nWKtH7oxnrYzA6aA #[hio::test(core_cnt = 2, mode = "each")]
 YgKUPilZxmPM5c2wz6BpTw async fn every_core(ctx: CoreCtx) {
 rSHmN5VeSoN2I2qb3FBAlw assert!(ctx.core_idx < 2);

@@ -1,4 +1,4 @@
-$9Akao_tHmEbB3BvARFGt9A
+$VAU7IrVTgH4AE82Rl16SOQ
 Gx3_Svpiz_YIVErkQGisvA [![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
 nI-1iFZri7Xmr6ZO6wQKCg [![English](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/en.svg)](https://atomgit.com/net3/hio/blob/main/api/gen/README.md) [![简体中文](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/zh.svg)](https://atomgit.com/net3/hio/blob/main/api/gen/i18n/zh/README.md)
 coozsS-fb9r73XqIAJTKaA # hio_api_gen
@@ -26,7 +26,7 @@ AHp6rHERWbZO3GN1w3NLfg `&Ctx`。
 tbseFktPdpxd5rjsZjtp-A `SetCookie` 与 `SetHeader`，出现任一即把接口标记为写响应头。
 k0F1j2eNAS1cIrsfLxH93w `Ext<T>`，从请求上下文提取后以 `Ext(Rc<T>)` 传入。
 cC6cHhXV4Z0JmSPQ8VYNag `StreamTx<T>`，把接口标记为服务端流式调用，条目类型为 `T`。
-GihHAUUcaSu6E6DobV_8Vw 其余参数都是业务入参。函数返回 `Result<T>` 或 `Result<T, E>`，流式函数返回 `Result<()>` 或 `Result<(), E>`。
+r34yKQ8YBVLd7_p7ChRoow 其余参数都是业务入参。函数返回 `hio_api_core::Result<T>` 或 `hio_api_core::Result<T, E>`，流式函数返回 `hio_api_core::Result<()>` 或 `hio_api_core::Result<(), E>`。线级的 `Result<T, E>` 入参或流元素必须写明两个类型参数，并渲染为 `core::result::Result`。
 Mj3qgcukLBNJKB18syn41A 生成产物的路径必须为 ASCII。路径按 ASCII 大小写折叠后，与内置文件及彼此查重；非 ASCII 路径或冲突都会在写出任何文件之前中止。
 XyAT-2Ikkz9RO6NRHJz3wA # 稳定函数编号
 x0RvGYAD2PyShp7E6i0cRw 生成前会读取上一次的 `Func` 枚举。已有变体保留编号，已删除的变体以 `// Variant = Id,` 注释保留，新变体从历史最大编号之后顺延。编号不会改分配给其他函数，灰度升级期间旧客户端仍然兼容。编号只来自输出目录中的 `func.rs`：它缺失而其他生成文件仍在、不可读或不可解析时，生成直接失败而不是重新编号；删除整个输出目录才是显式重编号。
@@ -59,7 +59,7 @@ QhFDUaCT8-X9jO-Xc49kKg 递归类型会被拒绝，因为生成的 JS 编解码�
 GQBfqQYZy-y5SZNCS4JKBQ `&[u8]` 入参在包装结构体中按 `Vec<u8>` 解码，调用时再借用，因为 icode 没有借用字节切片的解码器。
 yvyFyCeWFK_xLwfVGe0GYg `Cow` 仅支持 `str`；显式生命周期只允许 `'_`，`'static` 与命名生命周期会被拒绝；可变借用入参不支持。
 UkrCBKpWWEPgMLaYAwKhbg `cfg` 与 `cfg_attr` 不能门控 API 项、结构体字段与枚举变体；生成器无法在命令行求值目标 feature，会带源码位置报错。
-@README.md/en/9Akao_tHmEbB3BvARFGt9A
+@README.md/en/VAU7IrVTgH4AE82Rl16SOQ
 Gx3_Svpiz_YIVErkQGisvA [![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
 nI-1iFZri7Xmr6ZO6wQKCg [![English](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/en.svg)](https://atomgit.com/net3/hio/blob/main/api/gen/README.md) [![Simplified Chinese](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/zh.svg)](https://atomgit.com/net3/hio/blob/main/api/gen/i18n/zh/README.md)
 coozsS-fb9r73XqIAJTKaA # hio_api_gen
@@ -87,68 +87,7 @@ AHp6rHERWbZO3GN1w3NLfg `&Ctx`.
 tbseFktPdpxd5rjsZjtp-A `SetCookie` and `SetHeader`—if either appears, the interface is marked as writing response headers.
 k0F1j2eNAS1cIrsfLxH93w `Ext<T>`—extracted from the request context and passed in as `Ext(Rc<T>)`.
 cC6cHhXV4Z0JmSPQ8VYNag `StreamTx<T>`—marks the interface as a server-side streaming call; the entry type is `T`.
-GihHAUUcaSu6E6DobV_8Vw All remaining parameters are business inputs. The function returns `Result<T>` or `Result<T, E>`; streaming functions return `Result<()>` or `Result<(), E>`.
-Mj3qgcukLBNJKB18syn41A Paths of generated artifacts must be ASCII. After ASCII case folding, paths are checked for duplicates against built-in files and against each other; non-ASCII paths or conflicts abort before any files are written.
-XyAT-2Ikkz9RO6NRHJz3wA # Stable function numbering
-x0RvGYAD2PyShp7E6i0cRw Before generation, the previous `Func` enum is read. Existing variants keep their numbers; deleted variants are retained as `// Variant = Id,` comments; new variants continue after the highest historical number. Numbers are never reassigned to other functions, so old clients remain compatible during canary upgrades. Numbers come only from `func.rs` in the output directory: if it is missing while other generated files are still present, unreadable, or unparsable, generation fails outright instead of renumbering; deleting the entire output directory is the explicit way to renumber.
-uyn-TWk2An9aRNh7KW0otQ # Input parameter wrapping
-ozFKMBNDghKzULcZhUcn7g Business input parameters are decoded uniformly at a single point:
-QK2WuWErQ2Mi5I_qRdceHA No business input parameters: the request payload is empty.
-zS7NnYgELcmNbDYhaBIWUg The sole business input is a struct: the struct is decoded directly.
-fYURCRWU9fNc7LY-WBubdA The sole business input is a scalar, container, tuple, or enum, or there are multiple inputs: a hidden `#[derive(icode::Decode)] struct __<Route><Fn>Args` is generated.
-i7AtRLchs9Ch34OZH3sr-w `&str` borrows are preserved, so the wrapper struct carries a lifetime; `&[u8]` is stored as `Vec<u8>` and re-borrowed at call time.
-cbn6DsTrmycu54l6GUkXnA Trailing consecutive `Option<T>` fields automatically get `#[icode(default)]`, so older clients can omit them.
-BIObSI0_LK1DjJou3ZWKVw Each route also generates a `Service` implementing `RpcHandler` and a `service()` constructor for use with `Router::put`.
-VJooy0MGga9NLhWIy_rxfw # Type reachability
-OhcsPji_H4wQgrf_GUYOjQ The scanner traces `mod`, `use`, and `pub use` along input parameters, return values, streaming entries, and business errors, covering path dependencies within the workspace, and generates only truly reachable types.
-Km36skPoumdpEigZWhKPXg Generic structs and enums are monomorphized based on their concrete type arguments.
-kURyU4bo2JwsjnJEDg8CKQ `type` aliases are automatically expanded; aliases specified via `--bigint-type` do not generate files and use BigInt codec directly.
-KsZFMN0hr7lEtS3iJI-iVQ Field-level `#[icode(skip)]`, `#[icode(default)]`, and literal `#[icode(default = ...)]` are synced into the schema; a bare `#[icode(default)]` is derived only from a `Default::default()` that can be statically reproduced.
-rLoEQbe8JLnUGuzSaKhyCg Both container-level and field-level `#[icode(...)]` are strictly parsed; unknown attributes and `default = ...` always produce errors.
-k-5Er6ymNqZ2hE4cGXj5RQ Generation fails with the source file and line number when a `Default` impl is hand-written, an enum is missing `#[default]` or has multiple, a `Result` field is present, the default value is not a literal, a field without an explicit default follows a default field, or a reachable type lacks `Encode`/`Decode` derives.
-WaIu2m-3BVecdx7UKqFuuQ # Frontend artifacts
-oUKRQaMeZtsaFcB0ax9vnw Frontend artifacts mirror `icode.js`:
-y7UNYoPAb_oEGU3nyQwa_Q Repeated compound expressions are extracted into `_e.js` and `_d.js`, marked with `/*#__PURE__*/`; types with identical wire formats within the same namespace re-export the first codec directly.
-PvH9NnCvt-uoRFuRvH156w Each named type generates `<Name>E.js` and `<Name>D.js`.
-pDhqvoz93cadvFpndauboA Struct field indices are exported as `export const Name = { field: 0 }`; enum variant numbers are exported similarly.
-0wVo3fh6Tdyn6yMBs-0IoQ Each route generates `<route>.js`, importing `req` and `stream` from `--runtime`, and binding the function number, input encoder, result decoder, and error decoder.
-CwbCgQHVoFvgaANLUVNYPg `ty.d.ts` declares struct named tuples, read-only index constants, enum unions, and payload-carrying variants.
-76kYAJrBB3wYQs8fE01s4w `///` doc comments are carried through to JS and `.d.ts`, converted to JSDoc.
-nmAtaccWUD6RQrG2CMvjXg # Limitations
-EoTTvhHfFaivtOJhQXeIQA `HashMap` and `HashSet` have no icode codec; use `BTreeMap` and `BTreeSet` instead.
-QhFDUaCT8-X9jO-Xc49kKg Recursive types are rejected because the generated JS codec cannot express cycles.
-GQBfqQYZy-y5SZNCS4JKBQ `&[u8]` inputs are decoded as `Vec<u8>` in the wrapper struct and re-borrowed at call time, because icode has no decoder for borrowed byte slices.
-yvyFyCeWFK_xLwfVGe0GYg `Cow` supports `str` only; explicit lifetimes allow only `'_`, while `'static` and named lifetimes are rejected; mutable borrow inputs are not supported.
-UkrCBKpWWEPgMLaYAwKhbg `cfg` and `cfg_attr` cannot be used to gate API items, struct fields, or enum variants; the generator cannot evaluate the target feature on the command line and will report an error with the source code location.
-@README.md/en/9Akao_tHmEbB3BvARFGt9A
-Gx3_Svpiz_YIVErkQGisvA [![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-nI-1iFZri7Xmr6ZO6wQKCg [![English](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/en.svg)](https://atomgit.com/net3/hio/blob/main/api/gen/README.md) [![Simplified Chinese](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/zh.svg)](https://atomgit.com/net3/hio/blob/main/api/gen/i18n/zh/README.md)
-coozsS-fb9r73XqIAJTKaA # hio_api_gen
-wzahirPCz-h2x_Dna68JVw A zero-macro scanning and code generation tool for the hio API stack.
-J3C9VICRdmieBnr1B7VQjg It reads Rust source code from a conventional directory, resolves all wire-format types reachable from public async functions, and outputs a stable Rust dispatcher along with browser encode/decode modules that are byte-compatible with Rust icode.
-4hZR5xh1i1rh15f-AfF42A # Installation
-IvYB-8GN3Em4pXgppeN0-w ```sh
-M0N6yhJnFYKX6AUoqjvevQ cargo install --path api/gen
-j9puHgaNvpb1sY_XsgqlVw ```
-BToVobQvOJ2eIicmbQg8UA # Usage
-IvYB-8GN3Em4pXgppeN0-w ```sh
-luYXBLWtHatKF9JFr5x7MQ hio-api-gen src/api --rs src/gen --js web/src/api
-j9puHgaNvpb1sY_XsgqlVw ```
-4727gYakzZXOSL_C9S-9Hg Parameters:
-sVA9fBExn1jCc9mEyKikkw `<api_dir>`: The directory containing `mod.rs` or `lib.rs`; each public sub-module under it maps to a route group.
-p83fgjX-CecE71fbEnWglg `--rs`: Output directory for `func.rs`, `mod.rs`, and per-route dispatcher files.
-ok47NNdlWk3wfJvngFKjnA `--js`: Output directory for encode/decode modules, constants, and `.d.ts` declarations.
-kqBx0986jEQHQA0SBuuUDQ `--runtime`: Import path for the frontend runtime, default `./_.js`.
--LsrRZjyATN3vLgHO8hNDQ `--icode-pkg`: Package name or source path for the frontend icode runtime, default `@i18n.site/icode`.
-BmcVlX7xGVvoI2f8Be8fGw `--bigint-type`: Type aliases to map to `u64n` or `i64n` BigInt encode/decode; may be passed repeatedly or comma-separated.
-NLCE-AxjNgJQkiN1b5VJCw # Scanning Conventions
-5wmhZzluuo_IwoQfKOLrzg Routes are public sub-modules under `api_dir`; each public `async fn` within a module is an interface, and parameter order defines wire-format order. Nested public modules under a route remain in that route group.
-UPPeIqOk0EF6sb_VPG1OTw Framework parameters are excluded from frontend signatures:
-AHp6rHERWbZO3GN1w3NLfg `&Ctx`.
-tbseFktPdpxd5rjsZjtp-A `SetCookie` and `SetHeader`—if either appears, the interface is marked as writing response headers.
-k0F1j2eNAS1cIrsfLxH93w `Ext<T>`—extracted from the request context and passed in as `Ext(Rc<T>)`.
-cC6cHhXV4Z0JmSPQ8VYNag `StreamTx<T>`—marks the interface as a server-side streaming call; the entry type is `T`.
-GihHAUUcaSu6E6DobV_8Vw All remaining parameters are business inputs. The function returns `hio_api_core::Result<T>` or `hio_api_core::Result<T, E>`; streaming functions return `hio_api_core::Result<()>` or `hio_api_core::Result<(), E>`. A wire-level `Result<T, E>` argument or stream item keeps both type arguments and renders as `core::result::Result`.
+r34yKQ8YBVLd7_p7ChRoow All other parameters are business input parameters. The function returns `hio_api_core::Result<T>` or `hio_api_core::Result<T, E>`; streaming functions return `hio_api_core::Result<()>` or `hio_api_core::Result<(), E>`. Wire-level `Result<T, E>` input parameters or stream elements must explicitly specify both type parameters and are rendered as `core::result::Result`.
 Mj3qgcukLBNJKB18syn41A Paths of generated artifacts must be ASCII. After ASCII case folding, paths are checked for duplicates against built-in files and against each other; non-ASCII paths or conflicts abort before any files are written.
 XyAT-2Ikkz9RO6NRHJz3wA # Stable function numbering
 x0RvGYAD2PyShp7E6i0cRw Before generation, the previous `Func` enum is read. Existing variants keep their numbers; deleted variants are retained as `// Variant = Id,` comments; new variants continue after the highest historical number. Numbers are never reassigned to other functions, so old clients remain compatible during canary upgrades. Numbers come only from `func.rs` in the output directory: if it is missing while other generated files are still present, unreadable, or unparsable, generation fails outright instead of renumbering; deleting the entire output directory is the explicit way to renumber.

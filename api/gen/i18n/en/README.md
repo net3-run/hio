@@ -40,7 +40,7 @@ Framework parameters are excluded from frontend signatures:
 - `Ext<T>`—extracted from the request context and passed in as `Ext(Rc<T>)`.
 - `StreamTx<T>`—marks the interface as a server-side streaming call; the entry type is `T`.
 
-All remaining parameters are business inputs. The function returns `hio_api_core::Result<T>` or `hio_api_core::Result<T, E>`; streaming functions return `hio_api_core::Result<()>` or `hio_api_core::Result<(), E>`. A wire-level `Result<T, E>` argument or stream item keeps both type arguments and renders as `core::result::Result`.
+All other parameters are business input parameters. The function returns `hio_api_core::Result<T>` or `hio_api_core::Result<T, E>`; streaming functions return `hio_api_core::Result<()>` or `hio_api_core::Result<(), E>`. Wire-level `Result<T, E>` input parameters or stream elements must explicitly specify both type parameters and are rendered as `core::result::Result`.
 
 Paths of generated artifacts must be ASCII. After ASCII case folding, paths are checked for duplicates against built-in files and against each other; non-ASCII paths or conflicts abort before any files are written.
 
