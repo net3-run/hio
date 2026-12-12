@@ -1,0 +1,178 @@
+$EzVcssQ_EB51QVguyZAycw
+h470wzlElRwBG6xRd9aFww # hio_api_core
+ombto8MZAT-E5a0QdCbT0Q 基于 hio 单核运行时与 [icode](https://atomgit.com/i18n-site/rs/tree/main/icode) 的流式批处理 RPC 内核，构建在 [hio_srv](https://atomgit.com/net3/hio/tree/main/srv) 之上。
+H5zmhyWxm0T5ub8W8CQOyw 单次 PUT 请求携带一批 icode 编码的调用。服务端在接受连接的核上并发执行全部子调用，并按完成顺序把结果写入显式分帧的响应流；单个调用也可以持续推送数据。批次中包含写响应头的调用时，响应头会等到最后一个写头调用结束再统一发出。
+_80e2-l1a72VuFQgP6SQvA # 核心特点
+9mFe2TFaJsk6VEtJup0m-g 请求体为 `CallLi`，并行列表分别给出调用序号、函数编号与 icode 编码的入参，解码时校验长度一致、调用序号非 0 且不重复、批次数量与字节上限；超限的请求体在列式解码分配内存之前就被拒绝。
+UIQ3598MA4FRa6tmqVQMiQ 响应流在 HTTP 分块体内使用显式分帧 `[uvarint call_id][u8 state][uvarint payload_len][payload_bytes]`，调用序号从 1 开始，0 保留给批次级协议错误；解析不依赖传输层切包边界；变长整数采用紧凑 LEB128，超出整数宽度或使用冗余字节的非最小编码都按协议错误拒绝。
+o6AY91ftqLssoxVS_-jI-w 分帧解析直接借用响应缓冲，不复制载荷，调用方可以按到达顺序逐帧读取；解码失败时不移动调用方的游标。
+bMpxxjGmBWPUGpy7AsVEMw 状态码覆盖成功、流式条目、流结束、业务错误、验证码、未登录、无权限、限流、函数不存在、入参错误、批次超限、内部错误与中间件错误。
+3zK3BE0_tXh_TCMJF5ODEQ 错误模型区分框架状态与强类型业务错误；业务错误可用 `?` 自动转换，状态码可裸返回或携带编码后的载荷，提取器返回的状态也能转换进任意业务错误类型。
+PKqYQh81Y2c_X-VDqrhkcQ 同一批次的并发子调用共享请求上下文。自定义提取器按类型缓存，多个子调用同时提取同一类型时只执行一次 `from_ctx`，其余等待并复用结果；失败同样复用，提取任务被取消时等待者收到错误而不是一直挂起。
+h4uhM3EzBAMe28AvcnuOpQ `Ctx::attr` 暴露中间件挂载的请求属性，外部 `Extract` 实现据此读取属性，内核无需认识任何业务字段。设备 Cookie、验证码与可信客户端 IP 分别在 [hio_api_cookie](https://atomgit.com/net3/hio/tree/main/api/cookie)、[hio_api_captcha](https://atomgit.com/net3/hio/tree/main/api/captcha) 与 [hio_srv_mw](https://atomgit.com/net3/hio/tree/main/srv_mw)。
+Rrr3Vo5ThgxLjAouU4CQ3A 写头屏障按编译期签名标记：批次不含写头调用时立即发出响应头；包含写头调用时先并发执行全部子调用，普通调用的结果帧暂存，最后一个写头调用结束时合并响应头并一次性放出。屏障由调用发送器的 `Drop` 结算，写头调用 panic 或被取消时仍能放出响应头。
+hqh4LeScJxJF2xnG3MOGuw 调用在终止帧之后关闭，后续重复发送被忽略。
+xYiCqyhT-yDMJFegF3wBVQ 服务端流式接口通过 `StreamTx` 持续发送条目；客户端断开导致底层通道关闭时，发送立即返回错误，业务任务可以退出。
+HXz4-LZQVEZ42gmILeGUiA 全部状态使用 `Rc`、`Cell` 与 `RefCell`，不引入跨核锁、原子操作或装箱 future。
+BToVobQvOJ2eIicmbQg8UA # 使用
+GYW9m3zQHmHUA0JQY37vqw 以下示例对应 `examples/rpc.rs`。
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+elQ7wPVA_8vmsr_63i_XYA use core::str::from_utf8;
+14mDHfd1Q0WO6vVhkCM5UA use std::rc::Rc;
+d63n-h1HaGE3mZHK8EAGtQ use hio::rt::{Runtime, current_net_core};
+W1FHC6FnEpg6iDyXYe_bEQ use hio_api_core::{Ctx, Extract, FrameTx, Result, RpcHandler, RpcService, SetCookie, State};
+-mtjB3Hv5H-eb9-8ufzThg use hio_srv::{Router, Server};
+_U-4BSzmQZ0ph9hswLHhhQ // 演示分发器
+byPPINrMUiik00JomcRGWw struct Api;
+0ayEsfzqxsfu-DeVsgmHig impl RpcHandler for Api {
+ID1FoBK0Wi8OHmShpbOwJA fn writes_head(&self, func_id: u32) -> bool {
+JRi_sKSTLU-zhv1fL2sBFg func_id == 2
+JQB542M_-dOxBMm9TFdSNQ async fn call(
+_VYttdq7wtXBonfsy7zKCg &self,
+PMEG0LR22qMLce_bqdjECw ctx: Rc<Ctx>,
+XMmzFbsy33DO2OF2TjitvQ func_id: u32,
+TyqhJoRS-1g0fI_1ImwI8A _call_id: u32,
+qvlrKb5dircS0t2lIyV62g arg: Vec<u8>,
+od4Csw2NS0kGEjChl6kMwA tx: FrameTx,
+mm0DSHxZEb04UveSQcpgTw match func_id {
+TZJlU3xOnPYJK3okxTMWiw let _ = tx.reply(echo(&arg)).await;
+HXjpdMmd7UEgCa6tFQZjfg SetCookie::new(Rc::clone(&ctx)).set_max("sid", "token");
+jjLjIQtDo1KMqLts1-04sg let _ = tx.ok(&"signed in").await;
+mBtbA-iqwWVCbYOg2JNAxA let stream = tx.stream_tx::<u32>();
+N1LSGqaObDG3rfMH_P1UeQ for item in [1, 2, 3] {
+BIxp7s1cPoSujkZogT8Zlw if stream.send(&item).await.is_err() {
+MzWDXwhqWhUBE2fNQhDZDw return;
+w9ppbsJpG3XacU4IU_5vLg let _ = tx.reply_stream::<()>(Ok(())).await;
+wEzc18DyLIwcjriM9LJJ_g let _ = tx.reply(profile(&ctx).await).await;
+4Tqwk_DhJ-LWL0GoR-uh2w let _ = tx.send_status(State::MissFunc).await;
+oIsHiYdXh3nZieovInoqTA // 每批次提取一次登录用户
+1-X74zFGUkZ6foLQYZol7w struct AuthUser {
+djJT_4WLmd5XyyWTQDOo9w name: String,
+wPzpVjKN-iGWi0qvVMPnJg impl Extract for AuthUser {
+T_OqCYoRBMQOAcx6NfY2nQ async fn from_ctx(ctx: &Ctx) -> Result<Self> {
+P8ZMkYwlzYZbY1Dc6x-FUA let Some(name) = ctx.header("x-user") else {
+Y9p4Le9isWb1_enk0LmjJQ return Err(State::NeedSignin.into());
+aYN7V1cCLrQmw4HiCMBYbQ Ok(Self {
+3Y8Kkxf2tHyUXPh1edpVkQ name: name.to_owned(),
+WxamUE7gMzjtZBt96fRSQA // 演示业务错误
+x_oa4aZ2vWTgDmKO_-VuaQ #[derive(Debug, icode::Encode)]
+OFLTJ-xvMOXZ2IewR4m5Sw enum BizErr {
+jdqxH85eGnNvnG9bWnAPAA Locked,
+SFsmKw1h4Z2pvGkMg1sQaw // 业务函数：`?` 把提取器状态透传到 `Result<_, BizErr>`
+2eDeT6yLCjxryCGBUDMLuA async fn profile(ctx: &Ctx) -> Result<String, BizErr> {
+uYrzX8r9jIIhWGl4E5-vMA let user = ctx.extract::<AuthUser>().await?;
+w9yWORCnLQHYaH6DfhM20A if user.name.is_empty() {
+x909o5H20tgQZEPgo4cIzw return Err(BizErr::Locked.into());
+TMGgMlFQbUrEfIW6Y9fJIQ Ok(user.name.clone())
+IaMPSavADQIf_ylnHyxRFg // 回显一个 UTF-8 参数
+nNZnKf4lqpnFeQjnLLj65Q fn echo(arg: &[u8]) -> Result<String> {
+3TPH2QR3fdkZbseGn4U2Mw Ok(from_utf8(arg).unwrap_or_default().to_owned())
+6SLksDUi88GBrtEh_8hkrQ fn main() -> hio::IoResult<()> {
+d0CidW7Iuo29I-Pn6HqTww let rt = Runtime::new()?;
+YQ3W4aXrLjpA7Qan4giQwg rt.block_on(async {
+9ZMOQl8IMh5lGCyPBtzLpw let app = Router::new().put("/rpc", RpcService::new(Api));
+7PF4IHjmNWm40PTa2qul2w Server::on(current_net_core(), "127.0.0.1:8080")?
+TK867RoRSijjRuLTBB6A6Q .serve(app)
+H0k-4hG7ND0b8E19Bdb10Q .await
+j9puHgaNvpb1sY_XsgqlVw ```
+UOBXl4GsVjIbBIdrkDCQYQ `Extract::from_ctx` 返回 crate 的 `Result`，`Ctx::extract` 返回 `StatusErr`；两处转换让业务函数无论返回 `Result<T>` 还是 `Result<T, BizErr>` 都能直接用 `?` 透传。
+chuYXfB1PfdE_QTkVw4REw # 接口
+QH1KfqVP-ZuCPnKt69_qxg `RpcHandler`：`writes_head` 与 `call`，由生成的代码实现每组函数的分发。
+komVIyfDj8l4OgbYSUuybQ `RpcService`：`new`、`with_cfg`、`with_batch_limit`；实现 `Handler`，直接挂到 `Router::put`，可继续叠加中间件层。
+eRORapNajyH3A3636ljw-Q `Ctx`：`peer`、`ip`、`attr`、`attr_li`、`method`、`method_str`、`version`、`path`、`target`、`query`、`head`、`header`、`body`、`extract`。
+gknTBgfEgo2LZpg_Sn88_Q `Extract` 与 `Ext`：自定义提取器契约与给业务函数的包装类型。
+kWJtAy132Myz4U6NL9c5Kw `SetHeader`：追加响应头与覆盖状态码。`SetCookie`：追加 Cookie。
+0guf7kupvBKzDQ3TSEhEkg `FrameTx`：`send_state`、`send_status`、`ok`、`reply`、`reply_stream`、`stream_tx`。
+o5GNB6hj5eFtzIkJEinaCA `StreamTx`：`send`，发送 `StreamItem` 帧。
+_5QgWA7hK_2oMaXoPid0LA `State`、`ApiErr`、`StatusErr`、`Result`：状态码、错误载体、提取器状态与结果别名。
+9n8TtrbZwo8OZ80wj1nvUw `Frame`、`FrameRef`、`FrameReader`、`FrameErr` 与 `decode_frame_li`：响应分帧编解码，其中 `FrameRef` 零拷贝借用源缓冲。
+pjjubzC9sAwefsZ9U9Lupg `CallLi` 与 `RpcCfg`：请求批次与数量、长度、原始请求体上限。
+@README.md/en/EzVcssQ_EB51QVguyZAycw
+h470wzlElRwBG6xRd9aFww # hio_api_core
+ombto8MZAT-E5a0QdCbT0Q Built on the hio single-core runtime and the streaming batch RPC kernel from [icode](https://atomgit.com/i18n-site/rs/tree/main/icode), atop [hio_srv](https://atomgit.com/net3/hio/tree/main/srv).
+H5zmhyWxm0T5ub8W8CQOyw A single PUT request carries a batch of icode-encoded calls. The server concurrently executes all subcalls on the core that accepted the connection and writes results into an explicitly framed response stream in completion order; individual calls can also continuously push data. When the batch contains calls that write response headers, the headers are held until the last header-writing call finishes, then sent together.
+_80e2-l1a72VuFQgP6SQvA # Key Features
+9mFe2TFaJsk6VEtJup0m-g The request body is `CallLi`; parallel lists respectively provide the call sequence number, function ID, and icode-encoded input arguments; during decoding, validate that their lengths match, call sequence numbers are non-zero and unique, and the batch count and byte limit are respected; an over-limit request body is rejected before columnar decoding allocates memory.
+UIQ3598MA4FRa6tmqVQMiQ The response stream uses explicit framing within the HTTP chunked body: `[uvarint call_id][u8 state][uvarint payload_len][payload_bytes]`; call sequence numbers start at 1, with 0 reserved for batch-level protocol errors; parsing does not depend on transport-layer packet boundaries; variable-length integers use compact LEB128, and non-minimal encodings that exceed the integer width or use redundant bytes are rejected as protocol errors.
+o6AY91ftqLssoxVS_-jI-w Frame parsing borrows the response buffer directly without copying payloads, allowing callers to read frames in arrival order. On a decode failure the caller's cursor is not advanced.
+bMpxxjGmBWPUGpy7AsVEMw Status codes cover success, streaming entry, stream end, business error, verification code, unauthenticated, unauthorized, rate-limited, function not found, invalid input, batch limit exceeded, internal error, and middleware error.
+3zK3BE0_tXh_TCMJF5ODEQ The error model distinguishes framework status from strongly typed business errors. Business errors can be auto-converted with `?`; status codes can be returned bare or carry an encoded payload. Status returned by extractors can also be converted into any business error type.
+PKqYQh81Y2c_X-VDqrhkcQ Concurrent subcalls within the same batch share the request context. Custom extractors are cached by type: when multiple subcalls extract the same type simultaneously, `from_ctx` runs only once and the rest wait to reuse the result. Failures are likewise shared; if the extraction task is cancelled, waiters receive the error rather than hanging indefinitely.
+h4uhM3EzBAMe28AvcnuOpQ `Ctx::attr` exposes request attributes mounted by middleware, so external `Extract` implementations can read them without the kernel needing to know about any business fields. Device cookies, verification codes, and trusted client IPs are provided by [hio_api_cookie](https://atomgit.com/net3/hio/tree/main/api/cookie), [hio_api_captcha](https://atomgit.com/net3/hio/tree/main/api/captcha), and [hio_srv_mw](https://atomgit.com/net3/hio/tree/main/srv_mw) respectively.
+Rrr3Vo5ThgxLjAouU4CQ3A The header-write barrier is marked at compile time by signature: if the batch contains no header-writing calls, response headers are sent immediately. If it does, all subcalls are first executed concurrently, result frames from ordinary calls are held, and when the last header-writing call finishes, the headers are merged and released in one shot. The barrier is settled by the `Drop` of the call sender, so headers are still released even if a header-writing call panics or is cancelled.
+hqh4LeScJxJF2xnG3MOGuw A call is closed after its termination frame; subsequent duplicate sends are ignored.
+xYiCqyhT-yDMJFegF3wBVQ The server-side streaming interface continuously sends entries via `StreamTx`; when a client disconnect closes the underlying channel, the send returns an error immediately, allowing the business task to exit.
+HXz4-LZQVEZ42gmILeGUiA All state uses `Rc`, `Cell`, and `RefCell`; no cross-core locks, atomic operations, or boxed futures are introduced.
+BToVobQvOJ2eIicmbQg8UA # Usage
+GYW9m3zQHmHUA0JQY37vqw The example below corresponds to `examples/rpc.rs`.
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+elQ7wPVA_8vmsr_63i_XYA use core::str::from_utf8;
+14mDHfd1Q0WO6vVhkCM5UA use std::rc::Rc;
+d63n-h1HaGE3mZHK8EAGtQ use hio::rt::{Runtime, current_net_core};
+W1FHC6FnEpg6iDyXYe_bEQ use hio_api_core::{Ctx, Extract, FrameTx, Result, RpcHandler, RpcService, SetCookie, State};
+-mtjB3Hv5H-eb9-8ufzThg use hio_srv::{Router, Server};
+_U-4BSzmQZ0ph9hswLHhhQ // Demonstrates the dispatcher
+byPPINrMUiik00JomcRGWw struct Api;
+0ayEsfzqxsfu-DeVsgmHig impl RpcHandler for Api {
+ID1FoBK0Wi8OHmShpbOwJA fn writes_head(&self, func_id: u32) -> bool {
+JRi_sKSTLU-zhv1fL2sBFg func_id == 2
+JQB542M_-dOxBMm9TFdSNQ async fn call(
+_VYttdq7wtXBonfsy7zKCg &self,
+PMEG0LR22qMLce_bqdjECw ctx: Rc<Ctx>,
+XMmzFbsy33DO2OF2TjitvQ func_id: u32,
+TyqhJoRS-1g0fI_1ImwI8A _call_id: u32,
+qvlrKb5dircS0t2lIyV62g arg: Vec<u8>,
+od4Csw2NS0kGEjChl6kMwA tx: FrameTx,
+mm0DSHxZEb04UveSQcpgTw match func_id {
+TZJlU3xOnPYJK3okxTMWiw let _ = tx.reply(echo(&arg)).await;
+HXjpdMmd7UEgCa6tFQZjfg SetCookie::new(Rc::clone(&ctx)).set_max("sid", "token");
+jjLjIQtDo1KMqLts1-04sg let _ = tx.ok(&"signed in").await;
+mBtbA-iqwWVCbYOg2JNAxA let stream = tx.stream_tx::<u32>();
+N1LSGqaObDG3rfMH_P1UeQ for item in [1, 2, 3] {
+BIxp7s1cPoSujkZogT8Zlw if stream.send(&item).await.is_err() {
+MzWDXwhqWhUBE2fNQhDZDw return;
+w9ppbsJpG3XacU4IU_5vLg let _ = tx.reply_stream::<()>(Ok(())).await;
+wEzc18DyLIwcjriM9LJJ_g let _ = tx.reply(profile(&ctx).await).await;
+4Tqwk_DhJ-LWL0GoR-uh2w let _ = tx.send_status(State::MissFunc).await;
+oIsHiYdXh3nZieovInoqTA // Extracts the logged-in user once per batch
+1-X74zFGUkZ6foLQYZol7w struct AuthUser {
+djJT_4WLmd5XyyWTQDOo9w name: String,
+wPzpVjKN-iGWi0qvVMPnJg impl Extract for AuthUser {
+T_OqCYoRBMQOAcx6NfY2nQ async fn from_ctx(ctx: &Ctx) -> Result<Self> {
+P8ZMkYwlzYZbY1Dc6x-FUA let Some(name) = ctx.header("x-user") else {
+Y9p4Le9isWb1_enk0LmjJQ return Err(State::NeedSignin.into());
+aYN7V1cCLrQmw4HiCMBYbQ Ok(Self {
+3Y8Kkxf2tHyUXPh1edpVkQ name: name.to_owned(),
+WxamUE7gMzjtZBt96fRSQA // Demonstrates business errors
+x_oa4aZ2vWTgDmKO_-VuaQ #[derive(Debug, icode::Encode)]
+OFLTJ-xvMOXZ2IewR4m5Sw enum BizErr {
+jdqxH85eGnNvnG9bWnAPAA Locked,
+SFsmKw1h4Z2pvGkMg1sQaw // Business function: `?` propagates extractor status to `Result<_, BizErr>`
+2eDeT6yLCjxryCGBUDMLuA async fn profile(ctx: &Ctx) -> Result<String, BizErr> {
+uYrzX8r9jIIhWGl4E5-vMA let user = ctx.extract::<AuthUser>().await?;
+w9yWORCnLQHYaH6DfhM20A if user.name.is_empty() {
+x909o5H20tgQZEPgo4cIzw return Err(BizErr::Locked.into());
+TMGgMlFQbUrEfIW6Y9fJIQ Ok(user.name.clone())
+IaMPSavADQIf_ylnHyxRFg // Echoes back a UTF-8 parameter
+nNZnKf4lqpnFeQjnLLj65Q fn echo(arg: &[u8]) -> Result<String> {
+3TPH2QR3fdkZbseGn4U2Mw Ok(from_utf8(arg).unwrap_or_default().to_owned())
+6SLksDUi88GBrtEh_8hkrQ fn main() -> hio::IoResult<()> {
+d0CidW7Iuo29I-Pn6HqTww let rt = Runtime::new()?;
+YQ3W4aXrLjpA7Qan4giQwg rt.block_on(async {
+9ZMOQl8IMh5lGCyPBtzLpw let app = Router::new().put("/rpc", RpcService::new(Api));
+7PF4IHjmNWm40PTa2qul2w Server::on(current_net_core(), "127.0.0.1:8080")?
+TK867RoRSijjRuLTBB6A6Q .serve(app)
+H0k-4hG7ND0b8E19Bdb10Q .await
+j9puHgaNvpb1sY_XsgqlVw ```
+UOBXl4GsVjIbBIdrkDCQYQ `Extract::from_ctx` returns the crate's `Result`; `Ctx::extract` returns `StatusErr`. Both conversions let a business function use `?` to propagate errors directly, whether it returns `Result<T>` or `Result<T, BizErr>`.
+chuYXfB1PfdE_QTkVw4REw # Interfaces
+QH1KfqVP-ZuCPnKt69_qxg `RpcHandler`: `writes_head` and `call`; generated code implements dispatch for each function group.
+komVIyfDj8l4OgbYSUuybQ `RpcService`: `new`, `with_cfg`, `with_batch_limit`; implements `Handler` and can be mounted directly on `Router::put` with additional middleware layers stacked on top.
+eRORapNajyH3A3636ljw-Q `Ctx`: `peer`, `ip`, `attr`, `attr_li`, `method`, `method_str`, `version`, `path`, `target`, `query`, `head`, `header`, `body`, `extract`.
+gknTBgfEgo2LZpg_Sn88_Q `Extract` and `Ext`: the contract for custom extractors and a wrapper type for business functions.
+kWJtAy132Myz4U6NL9c5Kw `SetHeader`: appends response headers and overrides the status code. `SetCookie`: appends a cookie.
+0guf7kupvBKzDQ3TSEhEkg `FrameTx`: `send_state`, `send_status`, `ok`, `reply`, `reply_stream`, `stream_tx`.
+o5GNB6hj5eFtzIkJEinaCA `StreamTx`: `send`, which sends a `StreamItem` frame.
+_5QgWA7hK_2oMaXoPid0LA `State`, `ApiErr`, `StatusErr`, `Result`: status codes, error carriers, extractor status, and result aliases.
+9n8TtrbZwo8OZ80wj1nvUw `Frame`, `FrameRef`, `FrameReader`, `FrameErr`, and `decode_frame_li`: response frame encoding/decoding, where `FrameRef` borrows the source buffer with zero copy.
+pjjubzC9sAwefsZ9U9Lupg `CallLi` and `RpcCfg`: request batch with limits on call count, length, and raw request body size.

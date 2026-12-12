@@ -1,0 +1,15 @@
+{
+  "lockfileVersion": 2,
+  "configVersion": 1,
+  "workspaces": {
+    "": {
+      "name": "@i18n.site/hio-api",
+      "dependencies": {
+        "@i18n.site/icode": "^0.1.2",
+      },
+    },
+  },
+  "packages": {
+    "@i18n.site/icode": ["@i18n.site/icode@0.1.2", "", { "bin": { "icode2js": "cli.js" } }, "sha512-C5KiNH9kpA8KuvHipVC237r4Y13Lus+rPIhvtQruNTa+oL+BsgNExSG4sPgm9qwzcSqB7+CkXrs2WEiBToqEbg=="],
+  }
+}

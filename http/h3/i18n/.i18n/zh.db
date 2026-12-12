@@ -1,0 +1,140 @@
+$cHpNhmsuJUJ_RgEi0E5saw
+rukjBOZlgf1kBpurPxVMMg # hio_h3
+Hm46zsxEtdC9R-GoZEUlMA 基于 [hio_quic](https://atomgit.com/net3/hio/blob/main/transport/quic/README.md) 传输层实现的 HTTP/3 与 QPACK。
+fCDj2ytlNHBiKX4QjNyeVg crate 实现 RFC 9114 的帧、控制流与双向请求流，以及 RFC 9204 QPACK 的静态表和同一条连接内所有请求共享的有界动态表。每个连接只占一条 QUIC 连接，所有流都留在所属核上，请求路径中没有 `Arc`、锁、`dyn` 对象或装箱 future。
+hSPAURM6WzjoR7hZLeSyMA # 性能评测
+MHS1KsrODuLZPOhThVlD9w 通过 [hio_srv](https://atomgit.com/net3/hio/blob/main/http/srv/README.md) 的双栈服务器做端到端对比。在本机运行，终端中的数值均为实测：
+GnmLvQW5ugSKK6rcLVfdxw ```text
+8E4Z9LaOrnwxHWij89Zaew cargo run --release --example proto_bench -p hio_srv --features h2,h3
+j9puHgaNvpb1sY_XsgqlVw ```
+_80e2-l1a72VuFQgP6SQvA # 核心特点
+ztAO5b9GE9UxuercUEC-5Q 实现 RFC 9114 的 `DATA`、`HEADERS`、`CANCEL_PUSH`、`SETTINGS`、`PUSH_PROMISE`、`GOAWAY` 与 `MAX_PUSH_ID` 帧。
+SyO-LOU269QLW2piKcaueA 控制流首帧必须为 `SETTINGS`，拒绝重复的关键单向流，并按 `GOAWAY` 中的流编号拒绝新请求。
+nHWf2JhAMBGtkM0LvoQtvw 客户端从不声明 `MAX_PUSH_ID`，收到 `PUSH_PROMISE` 或推送流以 `H3_ID_ERROR` 关闭连接；服务端收到 `PUSH_PROMISE` 仍以 `H3_FRAME_UNEXPECTED` 拒绝。
+i-TED6gpjDuCn5eP2F_CFQ 未知帧类型、GREASE 帧类型与未知设置项安全忽略；HTTP/2 保留的帧编号以 `H3_FRAME_UNEXPECTED` 拒绝。
+hqYAAKXWGyK8aukZIuQjIA QPACK 静态表、前缀整数、通过 [hio_http_base](https://atomgit.com/net3/hio/blob/main/http/http_base/README.md) 共用的 Huffman 字符串、编码器与解码器单向流、动态表插入、复制、环形淘汰、段确认、流取消与插入计数递增。非 Huffman 的长字段名与字段值直接引用 HEADERS 帧缓冲，不再逐字段复制。
+o-WZrR2zYhEKTu75-u6GdA 字段段所需的插入计数尚未到达时，等待对端编码器流，条目到达后立即解码，并受已声明的阻塞流上限约束。
+axSE462KD_DtoGSYdn7Kcg 服务端与客户端连接类型提供请求头、流式请求体、trailer、流式响应与 `GOAWAY`。
+BuVQZNhQxxvByOMG8cVwKQ 服务端为每个请求流单独解析请求头，慢请求头不会阻塞之后接受的流。
+D8k2w72y4kxSzxGqpIZY7w 未读完的请求体或响应体被丢弃时，向对端发送 `STOP_SENDING`，释放流与连接流控额度。
+O3kcyR0jgIWcL7WKEsbhWg `read_timeout` 只约束单向流握手与请求或响应流的单次读取；已建立的控制流与 QPACK 流可长期静默，因此它不是连接空闲超时。
+lKf-9078bKDwIDoznoAdJQ `head_timeout` 约束一条完整头部从开始读取（含等待首字节）到字段解码完成的总时长，含 QPACK 阻塞等待，慢速或被阻塞的头部不会长期占住头部任务；body 读取仍只受 `read_timeout` 约束。
+b506hotJd3pTy6geWcUHOQ 响应写入在等待下一块时同时监听对端 `STOP_SENDING`，流被取消时立即唤醒生产者退出。
+U6TEaUeWZIsCHzGSQdjv6w 请求头按 RFC 9114 校验：头名必须小写，字段值不得以 SP 或 HTAB 开头或结尾，伪头必须在常规字段之前，伪头不得重复，禁止逐跳字段，并检查 `content-length`。
+BToVobQvOJ2eIicmbQg8UA # 使用
+_hZkDLg3PsldPsBwUZAtsg 完整可运行示例见 `examples/echo.rs`：它启动自签名 QUIC 端点，处理一个请求并打印响应。
+qDWlq0GCXZNSBaqW2m-Hhw 服务端在 QUIC 握手完成后：
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+oe4__YbSr6CwdHsTvIeEtg use hio_h3::{H3ConnCfg, H3ServerConn, ResponseHead};
+CMHXiMd84eeMqLPxeZI88Q let mut h3 = H3ServerConn::accept(conn, H3ConnCfg::default()).await?;
+C_bCc1luBh9YC2RKvcQjcw while let Some(req) = h3.accept_request().await? {
+L2efcsxo7mysAzS86iIjDg let (head, mut body, writer) = req.into_part();
+AVV8PqNyQxUeHgoGlw-0Xw let data = body.read_all(1 << 20).await?;
+fRgXf9Fl4Y5SaUd9EJmQsA writer
+C9en6rOV-kqUpHLLxJl0dw .write_head(ResponseHead::new(200), false)
+bjV-xUabXpSLx3Gc8w-l5g .await?;
+6NpqXXQuVmq0dvpyof01LQ writer.write_chunk(&data, true).await?;
+j9puHgaNvpb1sY_XsgqlVw ```
+i5_4pCtMyix2TfQyrl10Fw 客户端：
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+egTq6USaLvYR0uJFbTx3Ng use hio_h3::{H3ClientConn, H3ConnCfg, HeaderField, RequestHead};
+X8zjDI4e3RTjHCbwO45i8Q use hio_buf::LocalBuf;
+1wn9KPr6_irV_hnbMz4lZQ let h3 = H3ClientConn::connect(conn, H3ConnCfg::default()).await?;
+nSDbKUW1euWMN8Y3gUFO6w let resp = h3
+ZlyhIEKjeImC892vgQb8xQ .request(
+QlVA0TWUeu2oV6UsD5HPWw RequestHead {
+FXDgDukkBfANTW35AReIHw method: LocalBuf::from_static(b"POST"),
+hyWyx3vR-cSw9AqH4ZsJRQ scheme: Some(LocalBuf::from_static(b"https")),
+SMlIicPdjSY7jFfm13TM0A authority: Some(LocalBuf::from_static(b"localhost")),
+N0z2oupHlV0lDaEtWImblw path: Some(LocalBuf::from_static(b"/echo")),
+Gt6ppHz_31tvRUD0ac_QAQ field_li: vec![HeaderField::new(b"x-trace".to_vec(), b"demo".to_vec())],
+fCg_rFdG_qutLBFg5zZJMw content_length: None,
+nwmNCph9PgBcfechn7XuPQ b"hello",
+bjV-xUabXpSLx3Gc8w-l5g .await?;
+j9puHgaNvpb1sY_XsgqlVw ```
+2OjnRx193GE_pVO95pTz8g QUIC 的 TLS 配置必须在 `alpn_protocols` 中列出 `hio_h3::ALPN_H3`。
+chuYXfB1PfdE_QTkVw4REw # 接口
+6TkIK2LodkJYV8Nc0xjJvg `H3ServerConn`：`accept`、`accept_request`、`take_request`、`goaway`、`goaway_with`、`accepted_max`、`stop`、`finish`、`close`、`peer_setting`、`peer_addr`、`fail`。
+2T5u_ktLF_TTdYuMlTFziQ `H3ClientConn`：`connect`、`request`、`open_request`、`goaway_id`、`peer_setting`、`conn`。
+5OvBveNE4p28r-6JMX-d2Q `H3Request`：`peer`、`head`、`body`、`send`、`into_part`。
+du1phDFKCEvdOGrIUmTZuQ `RequestBody`：`next_chunk`、`read_all`、`trailer_li`、`content_length`。
+_9ZiZAZ0H-zp5l1IL3EFPQ `ResponseWriter`：`write_head`、`write_data`、`write_chunk`、`finish`、`reset`、`stopped`、`fail`。
+8-cspIZRafBN-ECDRaLacQ `H3ResponseReader`：`recv_head`、`next_chunk`、`read_all`、`cancel`、`trailer_li`。
+jS43GXk03ALkToOkknuHqQ `H3Response`：`status`、`header_li`、`body`、`trailer_li`。
+u-7XrIKyH5vLNX0DBgr28Q `H3ConnCfg`：`max_head_len`、`max_header_cnt`、`max_body_len`、`read_timeout`、`head_timeout`、`qpack_max_table_capacity`、`qpack_blocked_stream`。
+v43a2wa3srw16r4e5R0TIw `H3Setting`：对端 `SETTINGS` 帧中的设置。
+gY2cGCjNqnDHsENaPJ2CcA `QpackEncoder` 与 `QpackDecoder`：`new`、`encode`、`decode`、`feed_encoder`、`feed_decoder`、`take_pending`。
+EhtRofrXPuVxMnzEUd8TjA `DynTable`、`STATIC_TABLE` 与 `static_entry`：动态表与 RFC 静态条目。
+pFuxEeLwtr_o_gBrZSoO-w `HeaderField`、`RequestHead`、`ResponseHead` 与 `validate_field`：解码后的头部类型与字段语法校验。
+EVR1d03qG7VKCXxfAROgdQ `response_from_field` 与 `trailer_from_field`：解析响应头段与 trailer 段，每个字段只做一遍文法扫描。
+p8nm0wqyL6UQvvYT0TVbmA `Error`、`Result`、`code` 与 `ALPN_H3`：错误类型与协议常量。
+@README.md/en/cHpNhmsuJUJ_RgEi0E5saw
+rukjBOZlgf1kBpurPxVMMg # hio_h3
+Hm46zsxEtdC9R-GoZEUlMA HTTP/3 and QPACK built on the [hio_quic](https://atomgit.com/net3/hio/blob/main/transport/quic/README.md) transport layer.
+fCDj2ytlNHBiKX4QjNyeVg The crate implements the frames, control flow, and bidirectional request streams defined in RFC 9114, as well as the static table and the bounded dynamic table shared across all requests on the same connection, as specified in RFC 9204 QPACK. Each connection occupies a single QUIC connection, all streams stay pinned to their owning core, and the request path contains no `Arc`, locks, `dyn` objects, or boxed futures.
+hSPAURM6WzjoR7hZLeSyMA # Performance Benchmarks
+MHS1KsrODuLZPOhThVlD9w End-to-end comparison via the dual-stack server in [hio_srv](https://atomgit.com/net3/hio/blob/main/http/srv/README.md). Run on this machine; all values in the terminal are measured:
+GnmLvQW5ugSKK6rcLVfdxw ```text
+8E4Z9LaOrnwxHWij89Zaew cargo run --release --example proto_bench -p hio_srv --features h2,h3
+j9puHgaNvpb1sY_XsgqlVw ```
+_80e2-l1a72VuFQgP6SQvA # Key Features
+ztAO5b9GE9UxuercUEC-5Q Implements the `DATA`, `HEADERS`, `CANCEL_PUSH`, `SETTINGS`, `PUSH_PROMISE`, `GOAWAY`, and `MAX_PUSH_ID` frames from RFC 9114.
+SyO-LOU269QLW2piKcaueA The first frame on a control stream must be `SETTINGS`; duplicate critical unidirectional streams are rejected, and new requests are refused based on the stream ID carried in `GOAWAY`.
+nHWf2JhAMBGtkM0LvoQtvw The client never declares `MAX_PUSH_ID`; upon receiving a `PUSH_PROMISE` or a push stream it closes the connection with `H3_ID_ERROR`. The server rejects a `PUSH_PROMISE` with `H3_FRAME_UNEXPECTED`.
+i-TED6gpjDuCn5eP2F_CFQ Unknown frame types, GREASE frame types, and unrecognized settings are safely ignored; frame numbers reserved by HTTP/2 are rejected with `H3_FRAME_UNEXPECTED`.
+hqYAAKXWGyK8aukZIuQjIA QPACK static table, prefixed integers, Huffman strings shared via [hio_http_base](https://atomgit.com/net3/hio/blob/main/http/http_base/README.md), encoder and decoder unidirectional streams, dynamic-table insertion, duplication, ring eviction, section acknowledgment, stream cancellation, and insertion-count increment. Non-Huffman long field names and values reference the HEADERS frame buffer directly instead of being copied per field.
+o-WZrR2zYhEKTu75-u6GdA When the insertion count required by a field segment has not yet been reached, the decoder waits on the remote encoder stream; once the entry arrives, it is decoded immediately, subject to the declared blocked-stream limit.
+axSE462KD_DtoGSYdn7Kcg Both the server-side and client-side connection types expose request headers, streamed request bodies, trailers, streamed responses, and `GOAWAY`.
+BuVQZNhQxxvByOMG8cVwKQ The server parses request headers independently for each request stream, so a slow header does not block subsequently accepted streams.
+D8k2w72y4kxSzxGqpIZY7w When an unread request or response body is discarded, `STOP_SENDING` is sent to the peer and the stream and connection flow-control credits are released.
+O3kcyR0jgIWcL7WKEsbhWg `read_timeout` constrains only a single read on the unidirectional stream handshake or on a request/response stream; established control and QPACK streams may stay silent for a long time, so this is not a connection idle timeout.
+lKf-9078bKDwIDoznoAdJQ `head_timeout` bounds the total duration of reading a complete header set — from the start of the read (including waiting for the first byte) to the completion of field decoding — including QPACK blocking waits. A slow or blocked header set will not hold the header task indefinitely; body reads remain constrained only by `read_timeout`.
+b506hotJd3pTy6geWcUHOQ While waiting for the next chunk, response writing also listens for the remote `STOP_SENDING`; when the stream is canceled, the producer is woken immediately to exit.
+U6TEaUeWZIsCHzGSQdjv6w Validate request headers according to RFC 9114: header names must be lowercase, field values must not begin or end with SP or HTAB, pseudo-headers must precede regular fields, pseudo-headers must not be duplicated, hop-by-hop headers are prohibited, and `content-length` must be checked.
+BToVobQvOJ2eIicmbQg8UA # Usage
+_hZkDLg3PsldPsBwUZAtsg A complete, runnable example lives in `examples/echo.rs`: it starts a self-signed QUIC endpoint, handles one request, and prints the response.
+qDWlq0GCXZNSBaqW2m-Hhw After the QUIC handshake completes, the server:
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+oe4__YbSr6CwdHsTvIeEtg use hio_h3::{H3ConnCfg, H3ServerConn, ResponseHead};
+CMHXiMd84eeMqLPxeZI88Q let mut h3 = H3ServerConn::accept(conn, H3ConnCfg::default()).await?;
+C_bCc1luBh9YC2RKvcQjcw while let Some(req) = h3.accept_request().await? {
+L2efcsxo7mysAzS86iIjDg let (head, mut body, writer) = req.into_part();
+AVV8PqNyQxUeHgoGlw-0Xw let data = body.read_all(1 << 20).await?;
+fRgXf9Fl4Y5SaUd9EJmQsA writer
+C9en6rOV-kqUpHLLxJl0dw .write_head(ResponseHead::new(200), false)
+bjV-xUabXpSLx3Gc8w-l5g .await?;
+6NpqXXQuVmq0dvpyof01LQ writer.write_chunk(&data, true).await?;
+j9puHgaNvpb1sY_XsgqlVw ```
+i5_4pCtMyix2TfQyrl10Fw Client:
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+egTq6USaLvYR0uJFbTx3Ng use hio_h3::{H3ClientConn, H3ConnCfg, HeaderField, RequestHead};
+X8zjDI4e3RTjHCbwO45i8Q use hio_buf::LocalBuf;
+1wn9KPr6_irV_hnbMz4lZQ let h3 = H3ClientConn::connect(conn, H3ConnCfg::default()).await?;
+nSDbKUW1euWMN8Y3gUFO6w let resp = h3
+ZlyhIEKjeImC892vgQb8xQ .request(
+QlVA0TWUeu2oV6UsD5HPWw RequestHead {
+FXDgDukkBfANTW35AReIHw method: LocalBuf::from_static(b"POST"),
+hyWyx3vR-cSw9AqH4ZsJRQ scheme: Some(LocalBuf::from_static(b"https")),
+SMlIicPdjSY7jFfm13TM0A authority: Some(LocalBuf::from_static(b"localhost")),
+N0z2oupHlV0lDaEtWImblw path: Some(LocalBuf::from_static(b"/echo")),
+Gt6ppHz_31tvRUD0ac_QAQ field_li: vec![HeaderField::new(b"x-trace".to_vec(), b"demo".to_vec())],
+fCg_rFdG_qutLBFg5zZJMw content_length: None,
+nwmNCph9PgBcfechn7XuPQ b"hello",
+bjV-xUabXpSLx3Gc8w-l5g .await?;
+j9puHgaNvpb1sY_XsgqlVw ```
+2OjnRx193GE_pVO95pTz8g The QUIC TLS configuration must list `hio_h3::ALPN_H3` in `alpn_protocols`.
+chuYXfB1PfdE_QTkVw4REw # API
+6TkIK2LodkJYV8Nc0xjJvg `H3ServerConn`: `accept`, `accept_request`, `take_request`, `goaway`, `goaway_with`, `accepted_max`, `stop`, `finish`, `close`, `peer_setting`, `peer_addr`, `fail`.
+2T5u_ktLF_TTdYuMlTFziQ `H3ClientConn`: `connect`, `request`, `open_request`, `goaway_id`, `peer_setting`, `conn`.
+5OvBveNE4p28r-6JMX-d2Q `H3Request`: `peer`, `head`, `body`, `send`, `into_part`.
+du1phDFKCEvdOGrIUmTZuQ `RequestBody`: `next_chunk`, `read_all`, `trailer_li`, `content_length`.
+_9ZiZAZ0H-zp5l1IL3EFPQ `ResponseWriter`：`write_head`、`write_data`、`write_chunk`、`finish`、`reset`、`stopped`、`fail`。
+8-cspIZRafBN-ECDRaLacQ `H3ResponseReader`：`recv_head`、`next_chunk`、`read_all`、`cancel`、`trailer_li`。
+jS43GXk03ALkToOkknuHqQ `H3Response`：`status`、`header_li`、`body`、`trailer_li`。
+u-7XrIKyH5vLNX0DBgr28Q `H3ConnCfg`: `max_head_len`, `max_header_cnt`, `max_body_len`, `read_timeout`, `head_timeout`, `qpack_max_table_capacity`, `qpack_blocked_stream`.
+v43a2wa3srw16r4e5R0TIw `H3Setting`：Settings in the peer's `SETTINGS` frame。
+gY2cGCjNqnDHsENaPJ2CcA `QpackEncoder` and `QpackDecoder`：`new`、`encode`、`decode`、`feed_encoder`、`feed_decoder`、`take_pending`。
+EhtRofrXPuVxMnzEUd8TjA `DynTable`、`STATIC_TABLE` and `static_entry`：Dynamic table and RFC static entries。
+pFuxEeLwtr_o_gBrZSoO-w `HeaderField`、`RequestHead`、`ResponseHead` and `validate_field`：Decoded header types and field syntax validation。
+EVR1d03qG7VKCXxfAROgdQ `response_from_field` and `trailer_from_field`：Parse response header and trailer sections，each field undergoes only one grammar scan。
+p8nm0wqyL6UQvvYT0TVbmA `Error`、`Result`、`code` and `ALPN_H3`：Error types and protocol constants。

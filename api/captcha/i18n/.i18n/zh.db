@@ -1,0 +1,96 @@
+$EVeh8Kd4srSQ8barKdnSyg
+DzTvXGqcODNpQ8u_t4m96Q [![crates.io](https://img.shields.io/crates/v/hio_api_captcha.svg)](https://crates.io/crates/hio_api_captcha) [![docs.rs](https://img.shields.io/docsrs/hio_api_captcha)](https://docs.rs/crate/hio_api_captcha) [![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
+e98gYxy7t5UI9WjzmgLuMA [![English](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/en.svg)](https://atomgit.com/net3/hio/blob/main/api/captcha/README.md) [![简体中文](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/zh.svg)](https://atomgit.com/net3/hio/blob/main/api/captcha/i18n/zh/README.md)
+OgTKSlw332y1_cfWBCCeSQ # hio_api_captcha
+_f0sA-var5r8FjcLtkUBcA [hio_api_core](https://atomgit.com/net3/hio/tree/main/api/core) 的验证码重试凭证提取器。
+dWfwjTQdKFpSpY1TB1Yo-Q 调用返回验证码状态后，浏览器把验证凭证放进 `c` 头重试。提取器把该头解码为 `CaptchaToken`，RPC 内核无需认识这个业务字段。
+_80e2-l1a72VuFQgP6SQvA # 核心特点
+481fAfdfbrTzPGj4Aa64Rg 把 `c` 头按无填充 base64url 解码，拒绝填充、异字符与非零尾位。
+xek2ooaISiqTIxQXyQGM5Q 缺少该头时提取为空标记；头存在但为空或非法时返回 `State::ArgsInvalid`，两种情况可区分。
+Ka5GUFt9s021Z_EGPWpsKA `require` 在没有凭证时返回 `State::Captcha`，该状态错误可用 `?` 转换进任意业务结果。
+PbG5T2adlzx2aAb6-vGFPw `CAPTCHA_HEADER` 给出头名，便于 CORS 的 `allow_header` 与测试使用。
+BToVobQvOJ2eIicmbQg8UA # 使用
+1HnqUD-ZRsW6ArYA6gIutg 以下示例对应 `examples/captcha.rs`。
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+14mDHfd1Q0WO6vVhkCM5UA use std::rc::Rc;
+d63n-h1HaGE3mZHK8EAGtQ use hio::rt::{Runtime, current_net_core};
+FI3WCdK8tFHJ3Ud5BMBHmw use hio_api_captcha::CaptchaToken;
+AQVUX0OQ4Dv0KuwMqMJ6rg use hio_api_core::{Ctx, FrameTx, Result, RpcHandler, RpcService};
+-mtjB3Hv5H-eb9-8ufzThg use hio_srv::{Router, Server};
+_U-4BSzmQZ0ph9hswLHhhQ // 演示分发器
+byPPINrMUiik00JomcRGWw struct Api;
+0ayEsfzqxsfu-DeVsgmHig impl RpcHandler for Api {
+lFLpoD0kMiaqBcSgTHad3g fn writes_head(&self, _func_id: u32) -> bool {
+YhIUOjAW1c8HfMuInbgfyA false
+YwMCt9LbJQHeB0TnXevcAQ async fn call(&self, ctx: Rc<Ctx>, _func_id: u32, _call_id: u32, _arg: Vec<u8>, tx: FrameTx) {
+mANfYHImQdxTWWOby1noiA let _ = tx.reply(verify(&ctx).await).await;
+PNqawpgNqqQuEjDH6SwEww // 业务函数：用 `?` 透传凭证
+RjNk0P2sdYM2KBjfHERJMg async fn verify(ctx: &Ctx) -> Result<Vec<u8>> {
+xLQ92LU1GmQ6OOWy_NE44A let token = ctx.extract::<CaptchaToken>().await?;
+whBlvQA0eo6ywyLbvwJp1w Ok(token.require()?.to_vec())
+6SLksDUi88GBrtEh_8hkrQ fn main() -> hio::IoResult<()> {
+d0CidW7Iuo29I-Pn6HqTww let rt = Runtime::new()?;
+YQ3W4aXrLjpA7Qan4giQwg rt.block_on(async {
+9ZMOQl8IMh5lGCyPBtzLpw let app = Router::new().put("/rpc", RpcService::new(Api));
+7PF4IHjmNWm40PTa2qul2w Server::on(current_net_core(), "127.0.0.1:8080")?
+TK867RoRSijjRuLTBB6A6Q .serve(app)
+H0k-4hG7ND0b8E19Bdb10Q .await
+j9puHgaNvpb1sY_XsgqlVw ```
+2JJ33KREPwbQ-Rfzy-JR2A 生成的分发器以 `Ext<CaptchaToken>` 把凭证交给业务函数：
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+iNAxFKqgSOawY5V59QtIMA use hio_api_core::{Ext, Result};
+T6DvdzX-tMTej2WRu0Zd6A pub async fn verify(token: Ext<hio_api_captcha::CaptchaToken>) -> Result<Vec<u8>> {
+whBlvQA0eo6ywyLbvwJp1w Ok(token.require()?.to_vec())
+j9puHgaNvpb1sY_XsgqlVw ```
+IrhnQ0z5KxssjXI7PoA10w 挂载 `hio_srv_mw::Cors` 时用 `.allow_header(hio_api_captcha::CAPTCHA_HEADER)` 放行重试请求头。
+chuYXfB1PfdE_QTkVw4REw # 接口
+0Z-bm9vKhV7UDJlH69pGXA `CaptchaToken`：`from_head`、`none`、`as_ref`、`is_some` 与 `require`；实现 `Extract`。
+Eqd8dCIZOn9w-w3YE0WEbA `CAPTCHA_HEADER`：请求头名。
+@README.md/en/EVeh8Kd4srSQ8barKdnSyg
+DzTvXGqcODNpQ8u_t4m96Q [![crates.io](https://img.shields.io/crates/v/hio_api_captcha.svg)](https://crates.io/crates/hio_api_captcha) [![docs.rs](https://img.shields.io/docsrs/hio_api_captcha)](https://docs.rs/crate/hio_api_captcha) [![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
+e98gYxy7t5UI9WjzmgLuMA [![English](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/en.svg)](https://atomgit.com/net3/hio/blob/main/api/captcha/README.md) [![Simplified Chinese](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/zh.svg)](https://atomgit.com/net3/hio/blob/main/api/captcha/i18n/zh/README.md)
+OgTKSlw332y1_cfWBCCeSQ # hio_api_captcha
+_f0sA-var5r8FjcLtkUBcA The captcha retry credential extractor for [hio_api_core](https://atomgit.com/net3/hio/tree/main/api/core).
+dWfwjTQdKFpSpY1TB1Yo-Q After a call returns a captcha status, the browser retries with the verification credential in the `c` header. The extractor decodes that header into a `CaptchaToken`, so the RPC kernel needs no awareness of this business field.
+_80e2-l1a72VuFQgP6SQvA # Core Features
+481fAfdfbrTzPGj4Aa64Rg Decodes the `c` header as unpadded base64url, rejecting padding, foreign characters, and non-zero trailing bits.
+xek2ooaISiqTIxQXyQGM5Q When the header is absent, extraction yields a none marker; when the header is present but empty or malformed, it returns `State::ArgsInvalid` — the two cases are distinguishable.
+Ka5GUFt9s021Z_EGPWpsKA `require` returns `State::Captcha` when no credential is present; this status error can be converted into any business result via `?`.
+PbG5T2adlzx2aAb6-vGFPw `CAPTCHA_HEADER` provides the header name for use with CORS `allow_header` and in tests.
+BToVobQvOJ2eIicmbQg8UA # Usage
+1HnqUD-ZRsW6ArYA6gIutg The examples below correspond to `examples/captcha.rs`.
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+14mDHfd1Q0WO6vVhkCM5UA use std::rc::Rc;
+d63n-h1HaGE3mZHK8EAGtQ use hio::rt::{Runtime, current_net_core};
+FI3WCdK8tFHJ3Ud5BMBHmw use hio_api_captcha::CaptchaToken;
+AQVUX0OQ4Dv0KuwMqMJ6rg use hio_api_core::{Ctx, FrameTx, Result, RpcHandler, RpcService};
+-mtjB3Hv5H-eb9-8ufzThg use hio_srv::{Router, Server};
+_U-4BSzmQZ0ph9hswLHhhQ // Demo dispatcher
+byPPINrMUiik00JomcRGWw struct Api;
+0ayEsfzqxsfu-DeVsgmHig impl RpcHandler for Api {
+lFLpoD0kMiaqBcSgTHad3g fn writes_head(&self, _func_id: u32) -> bool {
+YhIUOjAW1c8HfMuInbgfyA false
+YwMCt9LbJQHeB0TnXevcAQ async fn call(&self, ctx: Rc<Ctx>, _func_id: u32, _call_id: u32, _arg: Vec<u8>, tx: FrameTx) {
+mANfYHImQdxTWWOby1noiA let _ = tx.reply(verify(&ctx).await).await;
+PNqawpgNqqQuEjDH6SwEww // Business function: pass through the credential via `?`
+RjNk0P2sdYM2KBjfHERJMg async fn verify(ctx: &Ctx) -> Result<Vec<u8>> {
+xLQ92LU1GmQ6OOWy_NE44A let token = ctx.extract::<CaptchaToken>().await?;
+whBlvQA0eo6ywyLbvwJp1w Ok(token.require()?.to_vec())
+6SLksDUi88GBrtEh_8hkrQ fn main() -> hio::IoResult<()> {
+d0CidW7Iuo29I-Pn6HqTww let rt = Runtime::new()?;
+YQ3W4aXrLjpA7Qan4giQwg rt.block_on(async {
+9ZMOQl8IMh5lGCyPBtzLpw let app = Router::new().put("/rpc", RpcService::new(Api));
+7PF4IHjmNWm40PTa2qul2w Server::on(current_net_core(), "127.0.0.1:8080")?
+TK867RoRSijjRuLTBB6A6Q .serve(app)
+H0k-4hG7ND0b8E19Bdb10Q .await
+j9puHgaNvpb1sY_XsgqlVw ```
+2JJ33KREPwbQ-Rfzy-JR2A The generated dispatcher hands the credential to the business function via `Ext<CaptchaToken>`:
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+iNAxFKqgSOawY5V59QtIMA use hio_api_core::{Ext, Result};
+T6DvdzX-tMTej2WRu0Zd6A pub async fn verify(token: Ext<hio_api_captcha::CaptchaToken>) -> Result<Vec<u8>> {
+whBlvQA0eo6ywyLbvwJp1w Ok(token.require()?.to_vec())
+j9puHgaNvpb1sY_XsgqlVw ```
+IrhnQ0z5KxssjXI7PoA10w When mounting `hio_srv_mw::Cors`, use `.allow_header(hio_api_captcha::CAPTCHA_HEADER)` to allow the retry request header.
+chuYXfB1PfdE_QTkVw4REw # API
+0Z-bm9vKhV7UDJlH69pGXA `CaptchaToken`: `from_head`, `none`, `as_ref`, `is_some`, and `require`; implements `Extract`.
+Eqd8dCIZOn9w-w3YE0WEbA `CAPTCHA_HEADER`: the request header name.

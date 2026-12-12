@@ -1,0 +1,122 @@
+$jQWWSKY9skjXqTFS3p46GQ
+Gx3_Svpiz_YIVErkQGisvA [![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
+zdjsHBUXoUkulzBJ_dnDGw [![English](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/en.svg)](https://atomgit.com/net3/hio/blob/main/api/js/README.md) [![简体中文](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/zh.svg)](https://atomgit.com/net3/hio/blob/main/api/js/i18n/zh/README.md)
+FJ2jX3mcJeIJYqqnHghuig # hio_api
+lgSIGBk3hcbMemlg4rc0nA hio 批处理 RPC 协议的浏览器运行时。
+zOcfnO-8x22Fvc5wunZqgw 生成器按路由产出调用模块，导出的函数与普通异步函数用法一致。运行时在同一个微任务内合并发往同一路由的调用，以单次 PUT 发送，并解析显式分帧的响应流。流式调用返回异步可迭代对象，验证码帧则为每个调用独立弹出一次验证。
+BToVobQvOJ2eIicmbQg8UA # 使用
+ZRHfgaJFERb4JTH5vTB1Zg ```js
+xmgH6EKSpLmYegVd7zkGaw import { onStatus, setBase, setCaptcha, State } from './_.js'
+nyIt7PJbCsxTiXdn9GJ2yw // 设置接口基地址或路由前缀
+zrsDlpzPWJz88IwPegrcIQ setBase('/api')
+UIXwgCyWUkoUWcQWRuSCjQ // 注册异步验证码弹窗，每次触发单独调用
+EGYwifDfAff_AyxcqXNjAg setCaptcha(async (challenge) => {
+z09MDChgePywh5inOa9Nkg const token = await openCaptchaModal(challenge)
+B9sKxoc6euPzhVsEnEoGjQ return token
+ykzf-PEkch9eArwpA2dnsA // 监听登录态失效等框架状态
+sk9E7IcZ_XPZOJan78W2aQ onStatus(State.NeedSignin, () => {
+YQD2h6RUdcZ5ihHVmTk55w location.href = '/login'
+j9puHgaNvpb1sY_XsgqlVw ```
+O0J6AIE2YOIyf6V6cmAqXw 生成的模块已绑定函数编号与编解码器，业务代码不接触线协议。
+ZRHfgaJFERb4JTH5vTB1Zg ```js
+oBt_7nrJHbi2pLK9f1IFlQ import { info, profile, User } from './pub.js'
+QhAn_XLOBHU39nfoLCv4Mg import { complete, signin, SigninErr } from './auth.js'
+XkvddqUcajohDWEqz6i5dQ // 同一事件循环内发往同一路由的调用合并为一次 PUT
+rFeTygUos0IukPnROZfJhw const [user, userProfile] = await Promise.all([info(1), profile()])
+0Fg8rUjNp1GtFt4r3EdPqA const [id, name] = user
+T1wpK7uFH4FFhLxXDFauug console.log(id, name, user[User.name])
+I__Q2iRY1S9q-0qfmHXwmA // 强类型业务错误解码后原样抛出
+4o0QiHoloUtC_B_SAO0f5g try {
+LpLCXSKaMAuZODsckCV55Q await signin('a@example.com', '123')
+WfGg1N8PHEWogjgWFFGQVQ } catch (err) {
+RXBMLKJcCGjBE5jbGT6GNA if (err === SigninErr.BadPassword) {
+XaO_ly1IiEYGlckqroregw console.log('密码错误')
+gM-DhetAIfBeWGJf2AE2CQ // 流式调用返回异步可迭代对象，支持中断信号
+IvAhUndXvPgpOjyMExssMg const ac = new AbortController()
+zW-G9TWoJU9AhRwFZZ2DLw for await (const item of complete('你好', { signal: ac.signal })) {
+TyNtmrDl3EHBicyJMw1jxw handle(item)
+j9puHgaNvpb1sY_XsgqlVw ```
+fIG4SowncBSrjNohwdt7Dg # 自动合批
+EZs28vnxwXp8qY6fhLaEIg 运行时按路由维护待发队列。队列首个调用通过 `queueMicrotask` 调度冲刷，同一轮事件循环内的调用不会增加额外等待。队列达到 `MAX_BATCH_LEN` 条或参数总字节达到 `MAX_BATCH_BYTES` 时立即发送。
+JwyG9FBqCfdCllUEkZANhA 单条参数达到 `MAX_BATCH_BYTES` 时绕过队列单独发送。尚未发送的调用被中断时直接从队列移除。已发送的调用被中断时，该调用从批次移除，只拒绝它自己；同批仍有存活调用时共享请求继续，已无存活调用时运行时提前关闭该共享请求。
+RkkQ4gXDvxZ7Qls_H_H7ZQ `setBatchCfg` 可调整两个阈值，当前值通过 `MAX_BATCH_LEN` 与 `MAX_BATCH_BYTES` 导出。
+zaKabreq3BfW6kYjfSXekw # 验证码
+MwQi4r_TI6YhemvGC3LOmg 收到验证码状态帧时，该调用脱离批次，以挑战载荷调用已注册的验证码函数。多个调用同时触发时各自弹窗，互不合并。
+90hBt2o2zyKyBigB-QmQsQ 验证码函数返回后，运行时单独重发该调用，并把凭证放入请求头 `c`。原始字节编码为无填充 base64url，字符串去除末尾填充后使用。请求默认携带 `credentials: 'include'`。未注册验证码函数时，验证码状态交给状态钩子，调用以 `StatusError` 拒绝。
+vLPgMRA3m8rHIGSx6CLTbg # 流式推送
+aixYkNo6Nr4BxNHLmx4e6A `stream` 绕过合批队列单独发送，并返回异步可迭代对象。`StreamItem` 帧到达后立即解码并产出，`StreamEnd` 正常结束，业务错误帧抛出解码后的值。
+4q84B0HSAYON_o-mIBQcIA 传入 `opts.signal` 可以中断请求，提前离开循环会取消阅读器。两种方式都会关闭连接，服务端生成器在下一次发送时即可发现并停止。
+VItJnZRjcsobtK4uJ5R3vw # 状态与错误
+m1gIMk0pt8bSouVgPHKmlA 业务错误帧由生成的错误解码器还原并原样抛出，因此可以直接判断 `err === SigninErr.BadPassword`。
+emPtXSapg1YR6y5M4o_GoA 其余框架状态以 `StatusError` 拒绝，其中带有 `state` 与原始 `payload` 字节，并触发对应状态注册的钩子。HTTP 失败、帧格式非法或响应流在全部调用结束前中断时，未决调用统一拒绝。
+chuYXfB1PfdE_QTkVw4REw # 接口
+hRg-99DurKNEtBnypc9FDA `State`：线协议状态值。
+NLcgCHMyYXxG8KW4y-ma2w `StatusError`：携带 `state` 与 `payload` 的框架状态错误。
+wiZvpF--tZySDm_H5wH46g `setBase`：设置基地址或路径前缀。
+dupUkml-v5nE05cG9tnRlg `setCaptcha`：注册或清除验证码处理函数。
+r01xrzmw1XSgPYeZdH2l1g `onStatus`：注册或清除某个状态的钩子，返回取消函数。
+rOM80FJbbecQvHPQDgEiHg `setBatchCfg`：调整合批数量与字节阈值。
+5MMb5LrtFsgZ0FIT538Xog `MAX_BATCH_LEN`、`MAX_BATCH_BYTES`：当前合批阈值。
+7M6mu1RDPo-KqwfRsFFZuA `req`：调用单个函数并返回解码结果。
+th7WAB-u4DmJAf7Cf4ml4w `stream`：发起流式调用并返回异步可迭代对象。
+@README.md/en/jQWWSKY9skjXqTFS3p46GQ
+Gx3_Svpiz_YIVErkQGisvA [![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
+zdjsHBUXoUkulzBJ_dnDGw [![English](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/en.svg)](https://atomgit.com/net3/hio/blob/main/api/js/README.md) [![Simplified Chinese](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/zh.svg)](https://atomgit.com/net3/hio/blob/main/api/js/i18n/zh/README.md)
+FJ2jX3mcJeIJYqqnHghuig # hio_api
+lgSIGBk3hcbMemlg4rc0nA Browser runtime for the hio batch RPC protocol.
+zOcfnO-8x22Fvc5wunZqgw The generator produces call modules per route; the exported functions are used the same way as regular async functions. The runtime coalesces calls to the same route within a single microtask, sends them in one PUT request, and parses explicitly framed response streams. Streaming calls return an async iterable; verification-code frames trigger a separate verification prompt per call.
+BToVobQvOJ2eIicmbQg8UA # Usage
+ZRHfgaJFERb4JTH5vTB1Zg ```js
+xmgH6EKSpLmYegVd7zkGaw import { onStatus, setBase, setCaptcha, State } from './_.js'
+nyIt7PJbCsxTiXdn9GJ2yw // Set the API base address or route prefix
+zrsDlpzPWJz88IwPegrcIQ setBase('/api')
+UIXwgCyWUkoUWcQWRuSCjQ // Register an async verification-code popup; each trigger invokes it separately
+EGYwifDfAff_AyxcqXNjAg setCaptcha(async (challenge) => {
+z09MDChgePywh5inOa9Nkg const token = await openCaptchaModal(challenge)
+B9sKxoc6euPzhVsEnEoGjQ return token
+ykzf-PEkch9eArwpA2dnsA // Listen for framework states such as login-session expiration
+sk9E7IcZ_XPZOJan78W2aQ onStatus(State.NeedSignin, () => {
+YQD2h6RUdcZ5ihHVmTk55w location.href = '/login'
+j9puHgaNvpb1sY_XsgqlVw ```
+O0J6AIE2YOIyf6V6cmAqXw The generated modules are pre-bound to function IDs and codecs; business code never touches the wire protocol.
+ZRHfgaJFERb4JTH5vTB1Zg ```js
+oBt_7nrJHbi2pLK9f1IFlQ import { info, profile, User } from './pub.js'
+QhAn_XLOBHU39nfoLCv4Mg import { complete, signin, SigninErr } from './auth.js'
+XkvddqUcajohDWEqz6i5dQ // Calls to the same route within the same event-loop tick are merged into a single PUT
+rFeTygUos0IukPnROZfJhw const [user, userProfile] = await Promise.all([info(1), profile()])
+0Fg8rUjNp1GtFt4r3EdPqA const [id, name] = user
+T1wpK7uFH4FFhLxXDFauug console.log(id, name, user[User.name])
+I__Q2iRY1S9q-0qfmHXwmA // Strongly-typed business errors are decoded and rethrown as-is
+4o0QiHoloUtC_B_SAO0f5g try {
+LpLCXSKaMAuZODsckCV55Q await signin('a@example.com', '123')
+WfGg1N8PHEWogjgWFFGQVQ } catch (err) {
+RXBMLKJcCGjBE5jbGT6GNA if (err === SigninErr.BadPassword) {
+XaO_ly1IiEYGlckqroregw console.log('Wrong password')
+gM-DhetAIfBeWGJf2AE2CQ // Streaming calls return an async iterable and support abort signals
+IvAhUndXvPgpOjyMExssMg const ac = new AbortController()
+zW-G9TWoJU9AhRwFZZ2DLw for await (const item of complete('Hello', { signal: ac.signal })) {
+TyNtmrDl3EHBicyJMw1jxw handle(item)
+j9puHgaNvpb1sY_XsgqlVw ```
+fIG4SowncBSrjNohwdt7Dg # Automatic batching
+EZs28vnxwXp8qY6fhLaEIg The runtime maintains a pending queue per route. The first call in the queue is flushed via `queueMicrotask`; calls made within the same event-loop iteration add no extra wait. The queue is sent immediately when it reaches `MAX_BATCH_LEN` calls or when total parameter bytes reach `MAX_BATCH_BYTES`.
+JwyG9FBqCfdCllUEkZANhA When a single parameter reaches `MAX_BATCH_BYTES`, it bypasses the queue and is sent individually. An unsent call that is interrupted is removed directly from the queue. When a sent call is interrupted, it is removed from the batch and only itself is rejected; if other calls in the same batch are still alive, the shared request continues; if no calls remain alive, the runtime closes the shared request early.
+RkkQ4gXDvxZ7Qls_H_H7ZQ `setBatchCfg` adjusts the two thresholds; current values are exported as `MAX_BATCH_LEN` and `MAX_BATCH_BYTES`.
+zaKabreq3BfW6kYjfSXekw # Verification code
+MwQi4r_TI6YhemvGC3LOmg When a verification-code status frame arrives, the call is detached from its batch and the registered verification-code function is invoked with the challenge payload. If multiple calls trigger simultaneously, each shows its own prompt; they are never merged.
+90hBt2o2zyKyBigB-QmQsQ After the verification-code function returns, the runtime resends that call individually, placing the credential in the `c` request header. Raw bytes are encoded as unpadded base64url; string values are used after stripping trailing padding. Requests include `credentials: 'include'` by default. If no verification-code function is registered, the status is forwarded to the status hook and the call is rejected with a `StatusError`.
+vLPgMRA3m8rHIGSx6CLTbg # Streaming
+aixYkNo6Nr4BxNHLmx4e6A `stream` bypasses the batch queue and is sent individually, returning an async iterable. `StreamItem` frames are decoded and yielded as soon as they arrive; `StreamEnd` signals normal completion, and business-error frames throw the decoded value.
+4q84B0HSAYON_o-mIBQcIA Passing `opts.signal` aborts the request; leaving the loop early cancels the reader. Both approaches close the connection, and the server-side generator detects this on its next send and stops.
+VItJnZRjcsobtK4uJ5R3vw # Status and errors
+m1gIMk0pt8bSouVgPHKmlA Business-error frames are restored by the generated error decoder and rethrown as-is, so you can check `err === SigninErr.BadPassword` directly.
+emPtXSapg1YR6y5M4o_GoA All other framework states reject with a `StatusError` carrying `state` and the raw `payload` bytes, and trigger the hook registered for that state. Pending calls are rejected uniformly on HTTP failure, malformed frames, or if the response stream is interrupted before all calls complete.
+chuYXfB1PfdE_QTkVw4REw # API
+hRg-99DurKNEtBnypc9FDA `State`: Wire-protocol status values.
+NLcgCHMyYXxG8KW4y-ma2w `StatusError`: Framework status error carrying `state` and `payload`.
+wiZvpF--tZySDm_H5wH46g `setBase`: Set the base address or path prefix.
+dupUkml-v5nE05cG9tnRlg `setCaptcha`: Register or clear the verification-code handler.
+r01xrzmw1XSgPYeZdH2l1g `onStatus`: Register or clear a hook for a given state; returns a cancellation function.
+rOM80FJbbecQvHPQDgEiHg `setBatchCfg`: Adjust the batch-size and byte thresholds.
+5MMb5LrtFsgZ0FIT538Xog `MAX_BATCH_LEN`, `MAX_BATCH_BYTES`: Current batch thresholds.
+7M6mu1RDPo-KqwfRsFFZuA `req`: Invoke a single function and return the decoded result.
+th7WAB-u4DmJAf7Cf4ml4w `stream`: Initiate a streaming call and return an async iterable.

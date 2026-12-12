@@ -1,0 +1,158 @@
+$P-LK2dbEikSzP0KnBCxB0g
+Gx3_Svpiz_YIVErkQGisvA [![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
+suW3l4cTg6egrzPcC5JROg [![English](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/en.svg)](https://atomgit.com/net3/hio/blob/main/crypto/cert_trait/README.md) [![简体中文](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/zh.svg)](https://atomgit.com/net3/hio/blob/main/crypto/cert_trait/i18n/zh/README.md)
+6Vx7G0S9sdD8sa1saPVm_g # hio_cert_trait
+1ektQYJPQ0OvxwS___Ruyw 动态证书缓存与底层存储之间的证书加载契约。
+Q9cNqCz17PE_huT9aKx3Xg 本 crate 定义缓存向存储索取什么，以及证书记录过期后回报什么。它只依赖标准库，数据库、Redis、S3 或 ACME 适配器无需引入 TLS 栈或 hio 运行时即可实现这一契约。
+n_66AirkCeimw3I5QhWXHA # 类型
+6LGC4LGR3VW3H6NdPQllwg `CertBundle` 携带编码后的证书链与私钥，可用 PEM 文本或每项一张 DER 证书构造；`with_scope` 声明证书覆盖的主机名。
+9MIMcfPPijIoeqCtaGK4Ww `CertScope` 的 `Exact` 表示请求的精确主机，`Wildcard` 表示由请求推导出的泛域名下的所有单级子域，`Default` 表示任意主机，包括未发送 SNI 的客户端。
+LiWdHaZo23EDhiGmXbo35A `ExpiredCert` 回报过期证书的加载主机、`not_after` 时刻与叶证书 DER 的 SHA-256 摘要，存储可以据此条件删除，不会误删另一个核刚续期的新证书。
+yN7_I7FGbFlHm7EW_eBtIQ `CertLoader` 按可选主机加载证书并删除过期证书，两个方法都返回不带 `Send` 约束的原生 future，与线程每核运行时一致。
+60s0sVzsU0dE-5-DKzrLJQ 空结果是明确的否定答案，会被短暂缓存；错误属于瞬时失败，会更早重试。
+BToVobQvOJ2eIicmbQg8UA # 使用
+ZufmccJ-ss9-aWNV2EXYBg 以下示例对应 `examples/file_loader.rs`。
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+TIMTWqER0KHw8XsrnxxiTQ //! 从以主机名命名的目录加载一份证书与私钥。
+CchWY7SLYt5kad3lGZItGQ //! 适配器展示存储需要实现的两个调用：缓存未命中时读取 `<host>.crt` 与
+loyQ8b0VrU10GYcWcnWTwA //! `<host>.key`，缓存证书过期时删除这两个文件。这里的 future 无需运行时即可
+fuYRhrzj65pIobZ3vjLKaQ //! 完成，示例用一个最小轮询循环驱动它们。
+36R7oyPQdAmeQM2WxnOPSA use core::{
+MsIneGM6dGhFaPWzrWDatw future::{Future, ready},
+AnQZmfN3eATi8fDyzj7PWg task::{Context, Poll, Waker},
+l5UqGSVTVmPomfZQWFjZ1g use std::{fs, io, path::PathBuf, pin::pin, time::SystemTime};
+eJMKst335WDqd6l2i13z4A use hio_cert_trait::{CertBundle, CertLoader, ExpiredCert};
+kpninUo7yEOYHb-CzFVCiQ /// 以主机名为键的目录证书存储。
+WiENpb6jA5mLxZ-KP90_3A struct FileLoader {
+GYiawbRZU4Jce-1vLiXh3g /// 存放 PEM 文件的根目录。
+28QR_QlYEaXpseH85_jHEw dir: PathBuf,
+U-scLkj6pY4-xQvC33za1w impl FileLoader {
+HcW1OJ2dvFAalg3iKMRD8A /// 以 `dir` 作为证书根目录。
+BNdR-kqybWpnAEEqK75i4w fn new(dir: impl Into<PathBuf>) -> Self {
+6X5__ikMdSHup3Ta6oyCWg Self { dir: dir.into() }
+LHQCOoJTWmM7G7wLFsG3Bg /// 主机 `host` 与扩展名对应的文件路径。
+hJzGdaUVr-jlyqrMy1hRXQ fn path_of(&self, host: &str, ext: &str) -> PathBuf {
+cgLRpG7FzSiQ6lsqsg97KA self.dir.join(format!("{host}.{ext}"))
+zF2XjQeMOW5-EQNSfpivkw impl CertLoader for FileLoader {
+PJds35yp-7eHK8-t-9jgYw type Err = io::Error;
+BMpjDw0iTFRqau1veJGlgA fn load(
+_VYttdq7wtXBonfsy7zKCg &self,
+k9Cwyjmt4jVGmaKG7lZyFA host: Option<&str>,
+mXNfTpO8DAP4dbpFbT6Xlg ) -> impl Future<Output = Result<Option<CertBundle>, io::Error>> {
+opuQIutQ8lpNRvnGFFBb3Q let Some(host) = host else {
+lQsuZr1rlt52zeOczF6oFA return ready(Ok(None));
+B2AEU3xawaGQSohYnxNLig let chain = fs::read_to_string(self.path_of(host, "crt"));
+hBUpDXvl7IE2INKr_RX2UQ let key = fs::read_to_string(self.path_of(host, "key"));
+l7KwbkRFI_bU2UTVqF6ptw ready(match (chain, key) {
+dGVwGYodG7ZHX6jE4hDvag (Ok(chain), Ok(key)) => Ok(Some(CertBundle::pem(chain, key))),
+Zc47pikutzZCRsG6dTx6Hw (Err(err), _) | (_, Err(err)) if err.kind() == io::ErrorKind::NotFound => Ok(None),
+yGeoQpzj2-8yv9JxL_9Qdg (Err(err), _) | (_, Err(err)) => Err(err),
+B_qBVIYyjfK7HuZDSQ7b_g fn remove(&self, cert: &ExpiredCert<'_>) -> impl Future<Output = Result<(), io::Error>> {
+Dw0L9kIIAMBiY8sQfQ8rjg let Some(host) = cert.host else {
+7oqn5yacX86FF0sG_HpnoA return ready(Ok(()));
+3YLW1rjMovMsodYhF9jXfA // 文件已不存在即视为删除完成；其他错误交给缓存处理。
+zSox3BnGfSOyY9i5kQbZ6A let chain = ignore_missing(fs::remove_file(self.path_of(host, "crt")));
+sXZy0pgEFPOoQF2b4Nl67Q let key = ignore_missing(fs::remove_file(self.path_of(host, "key")));
+ZJaAioRx3jVupW4cuKwFLg ready(chain.and(key))
+bGSEXhRg3L7f7r-1XtA7cA /// 文件已不存在即视为删除完成。
+jTu60tT5spih6U_Dv047mg fn ignore_missing(res: io::Result<()>) -> io::Result<()> {
+X0Fq2wUesXEyQ-8JWeKF8w match res {
+T5NuymhIUbDvsALRcxAWhw Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(()),
+4iEE9pNlkx0M51j58kzw2Q res => res,
+hIFZqcGCDEkJHXf4LG0E_A /// 驱动一个立即就绪的 future 直到完成。
+f5ZSWgiLnUHXjTPZagXl-w fn block_on<F: Future>(fut: F) -> F::Output {
+62GnbCG0RfNFzYaRBn3zOw let mut fut = pin!(fut);
+sJsOwDwspCQOcre6PmW6bw let mut cx = Context::from_waker(Waker::noop());
+BJx_PDIHhT35WYV1u_-KnQ loop {
+LzI1m5VcveugKVQCNS9B8Q if let Poll::Ready(out) = fut.as_mut().poll(&mut cx) {
+8LJD7QTRCEhPLp3HCyEb6g return out;
+Fc3nXG0KXlhoeiAKT_J4xA fn main() -> io::Result<()> {
+dGqtBwK1tQHOv5Nzntkd8g let loader = FileLoader::new("certs");
+RqzB2wEGfR7a2Rg9Aw_BGQ // 目录中没有该主机时，加载返回 `Ok(None)`。
+v_Ho0_q5GSLHbN0mVH87-Q let _bundle = block_on(loader.load(Some("example.com")))?;
+-yE22V1PuzoHRe7Cu2RAHQ // 过期回报会删除缓存为该主机加载的证书与私钥。
+L-82IZYlniXcFCSgMLN_og block_on(loader.remove(&ExpiredCert {
+D6bIUy2bBLsR-xk1eVQjLg host: Some("example.com"),
+LorEBBnkejWmpbI1BlHVvg not_after: SystemTime::now(),
+v_QPj6P0nuBeUyUBKe05hg sha256: [0; 32],
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+@README.md/en/P-LK2dbEikSzP0KnBCxB0g
+Gx3_Svpiz_YIVErkQGisvA [![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
+suW3l4cTg6egrzPcC5JROg [![English](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/en.svg)](https://atomgit.com/net3/hio/blob/main/crypto/cert_trait/README.md) [![Simplified Chinese](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/zh.svg)](https://atomgit.com/net3/hio/blob/main/crypto/cert_trait/i18n/zh/README.md)
+6Vx7G0S9sdD8sa1saPVm_g # hio_cert_trait
+1ektQYJPQ0OvxwS___Ruyw The contract for certificate loading between the dynamic certificate cache and the underlying storage.
+Q9cNqCz17PE_huT9aKx3Xg This crate defines what the cache requests from storage and what is reported back after a certificate record expires. It depends only on the standard library; database, Redis, S3, or ACME adapters can implement this contract without pulling in a TLS stack or the hio runtime.
+n_66AirkCeimw3I5QhWXHA # Types
+6LGC4LGR3VW3H6NdPQllwg `CertBundle` carries the encoded certificate chain and private key; it can be constructed from PEM text or one DER certificate per item. `with_scope` declares the hostnames covered by the certificate.
+9MIMcfPPijIoeqCtaGK4Ww For `CertScope`, `Exact` denotes the exact hostname in the request, `Wildcard` denotes all single-level subdomains under the wildcard domain derived from the request, and `Default` denotes any hostname, including clients that do not send SNI.
+LiWdHaZo23EDhiGmXbo35A `ExpiredCert` reports the hostname that loaded the expired certificate, its `not_after` timestamp, and the SHA-256 digest of the leaf certificate DER, so that storage can delete conditionally without clobbering a newly renewed certificate on another core.
+yN7_I7FGbFlHm7EW_eBtIQ `CertLoader` loads a certificate for an optional hostname and removes expired certificates. Both methods return native futures without a `Send` bound, consistent with a thread-per-core runtime.
+60s0sVzsU0dE-5-DKzrLJQ An empty result is an explicit negative answer and will be cached briefly; an error is a transient failure and will be retried sooner.
+BToVobQvOJ2eIicmbQg8UA # Usage
+ZufmccJ-ss9-aWNV2EXYBg The example below corresponds to `examples/file_loader.rs`.
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+TIMTWqER0KHw8XsrnxxiTQ //! Load a certificate and key from a directory named after the hostname.
+CchWY7SLYt5kad3lGZItGQ //! The adapter shows the two calls storage must implement: read `<host>.crt` and
+loyQ8b0VrU10GYcWcnWTwA //! `<host>.key` on a cache miss, and delete these two files when the cached certificate expires. The futures here can complete
+fuYRhrzj65pIobZ3vjLKaQ //! without a runtime; the example drives them with a minimal polling loop.
+36R7oyPQdAmeQM2WxnOPSA use core::{
+MsIneGM6dGhFaPWzrWDatw future::{Future, ready},
+AnQZmfN3eATi8fDyzj7PWg task::{Context, Poll, Waker},
+l5UqGSVTVmPomfZQWFjZ1g use std::{fs, io, path::PathBuf, pin::pin, time::SystemTime};
+eJMKst335WDqd6l2i13z4A use hio_cert_trait::{CertBundle, CertLoader, ExpiredCert};
+kpninUo7yEOYHb-CzFVCiQ /// A directory-based certificate store keyed by hostname.
+WiENpb6jA5mLxZ-KP90_3A struct FileLoader {
+GYiawbRZU4Jce-1vLiXh3g /// Root directory holding the PEM files.
+28QR_QlYEaXpseH85_jHEw dir: PathBuf,
+U-scLkj6pY4-xQvC33za1w impl FileLoader {
+HcW1OJ2dvFAalg3iKMRD8A /// Use `dir` as the certificate root directory.
+BNdR-kqybWpnAEEqK75i4w fn new(dir: impl Into<PathBuf>) -> Self {
+6X5__ikMdSHup3Ta6oyCWg Self { dir: dir.into() }
+LHQCOoJTWmM7G7wLFsG3Bg /// The file path for hostname `host` with the given extension.
+hJzGdaUVr-jlyqrMy1hRXQ fn path_of(&self, host: &str, ext: &str) -> PathBuf {
+cgLRpG7FzSiQ6lsqsg97KA self.dir.join(format!("{host}.{ext}"))
+zF2XjQeMOW5-EQNSfpivkw impl CertLoader for FileLoader {
+PJds35yp-7eHK8-t-9jgYw type Err = io::Error;
+BMpjDw0iTFRqau1veJGlgA fn load(
+_VYttdq7wtXBonfsy7zKCg &self,
+k9Cwyjmt4jVGmaKG7lZyFA host: Option<&str>,
+mXNfTpO8DAP4dbpFbT6Xlg ) -> impl Future<Output = Result<Option<CertBundle>, io::Error>> {
+opuQIutQ8lpNRvnGFFBb3Q let Some(host) = host else {
+lQsuZr1rlt52zeOczF6oFA return ready(Ok(None));
+B2AEU3xawaGQSohYnxNLig let chain = fs::read_to_string(self.path_of(host, "crt"));
+hBUpDXvl7IE2INKr_RX2UQ let key = fs::read_to_string(self.path_of(host, "key"));
+l7KwbkRFI_bU2UTVqF6ptw ready(match (chain, key) {
+dGVwGYodG7ZHX6jE4hDvag (Ok(chain), Ok(key)) => Ok(Some(CertBundle::pem(chain, key))),
+Zc47pikutzZCRsG6dTx6Hw (Err(err), _) | (_, Err(err)) if err.kind() == io::ErrorKind::NotFound => Ok(None),
+yGeoQpzj2-8yv9JxL_9Qdg (Err(err), _) | (_, Err(err)) => Err(err),
+B_qBVIYyjfK7HuZDSQ7b_g fn remove(&self, cert: &ExpiredCert<'_>) -> impl Future<Output = Result<(), io::Error>> {
+Dw0L9kIIAMBiY8sQfQ8rjg let Some(host) = cert.host else {
+7oqn5yacX86FF0sG_HpnoA return ready(Ok(()));
+3YLW1rjMovMsodYhF9jXfA // If the file no longer exists, treat the deletion as complete; other errors are left to the cache.
+zSox3BnGfSOyY9i5kQbZ6A let chain = ignore_missing(fs::remove_file(self.path_of(host, "crt")));
+sXZy0pgEFPOoQF2b4Nl67Q let key = ignore_missing(fs::remove_file(self.path_of(host, "key")));
+ZJaAioRx3jVupW4cuKwFLg ready(chain.and(key))
+bGSEXhRg3L7f7r-1XtA7cA /// If the file no longer exists, treat the deletion as complete.
+jTu60tT5spih6U_Dv047mg fn ignore_missing(res: io::Result<()>) -> io::Result<()> {
+X0Fq2wUesXEyQ-8JWeKF8w match res {
+T5NuymhIUbDvsALRcxAWhw Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(()),
+4iEE9pNlkx0M51j58kzw2Q res => res,
+hIFZqcGCDEkJHXf4LG0E_A /// Drive a future that is immediately ready to completion.
+f5ZSWgiLnUHXjTPZagXl-w fn block_on<F: Future>(fut: F) -> F::Output {
+62GnbCG0RfNFzYaRBn3zOw let mut fut = pin!(fut);
+sJsOwDwspCQOcre6PmW6bw let mut cx = Context::from_waker(Waker::noop());
+BJx_PDIHhT35WYV1u_-KnQ loop {
+LzI1m5VcveugKVQCNS9B8Q if let Poll::Ready(out) = fut.as_mut().poll(&mut cx) {
+8LJD7QTRCEhPLp3HCyEb6g return out;
+Fc3nXG0KXlhoeiAKT_J4xA fn main() -> io::Result<()> {
+dGqtBwK1tQHOv5Nzntkd8g let loader = FileLoader::new("certs");
+RqzB2wEGfR7a2Rg9Aw_BGQ // If the directory has no entry for this hostname, loading returns `Ok(None)`.
+v_Ho0_q5GSLHbN0mVH87-Q let _bundle = block_on(loader.load(Some("example.com")))?;
+-yE22V1PuzoHRe7Cu2RAHQ // An expiry report removes the certificate and key the cache loaded for this hostname.
+L-82IZYlniXcFCSgMLN_og block_on(loader.remove(&ExpiredCert {
+D6bIUy2bBLsR-xk1eVQjLg host: Some("example.com"),
+LorEBBnkejWmpbI1BlHVvg not_after: SystemTime::now(),
+v_QPj6P0nuBeUyUBKe05hg sha256: [0; 32],
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```

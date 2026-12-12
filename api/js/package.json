@@ -1,0 +1,20 @@
+{
+  "name": "@i18n.site/hio-api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./_.js",
+  "types": "./_.d.ts",
+  "exports": {
+    ".": {
+      "types": "./_.d.ts",
+      "import": "./_.js"
+    }
+  },
+  "dependencies": {
+    "@i18n.site/icode": "^0.1.2"
+  },
+  "scripts": {
+    "test": "bun test"
+  }
+}

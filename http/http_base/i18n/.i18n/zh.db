@@ -1,0 +1,66 @@
+$H5wUfj8NEr5b5SfD4XpPdg
+AaB-ZpNE0TNunM8MB4d_iA # hio_http_base
+UHfbZs5tiqDM_OepYTyRPQ HTTP/1.1、HTTP/2 与 HTTP/3 共用的字节级文法。
+OzHXa0d5qHD9ZgGwaydobw 三套协议共用字段名、控制字节与 Huffman 编码的表和扫描器，集中在这里，避免各协议层各写一份后逐渐分叉。
+bCgrFqs7KLjIIFHLBvR8Fw 字段值首尾的空白（OWS）是协议差异所在：HTTP/2 与 HTTP/3 按 RFC 9113 §8.2.1、RFC 9114 §4.1.2 拒绝，HTTP/1.1 的字段行允许并裁剪。
+_80e2-l1a72VuFQgP6SQvA # 核心特点
+33r95UZexYIDntgTG2eRjg RFC 9110 的 token 表在编译期生成，控制字节扫描在运行时选择最宽的 SIMD 级别，字段值的 UTF-8 校验与它融合为同一次遍历。
+VlHqnINi2E645heBhU3xug RFC 7541 Appendix B 的 Huffman 表、编码器与有上限的解码器各只有一份。
+VL1KO4nwAyj95ZJo5j2NOg RFC 7541 §5.1 与 RFC 9204 §4.1 的前缀整数共用一份编解码。
+QK669KN-q__Gkyoy_RO7yA HTTP/2 字段校验与伪头扫描同时服务客户端与服务端。
+UzhpzMXm0olKxRtTLZJVAA 无填充 base64url 编解码与 `Method`/`StatusCode` 词汇表也由本 crate 统一提供。
+J9DhAvyXGpcKRqX37gX7lQ 只依赖 `hio_buf`，不引入任何协议栈或事件循环。
+WDMnSAEFZRJOD7wFwgvGHg Cookie 值文法、寿命上限与错误文案由本 crate 统一提供，供 RPC 内核与设备 cookie 层复用。
+BToVobQvOJ2eIicmbQg8UA # 使用
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+0JzYo3LmaWizK1T1tW9Oog use hio_http_base::grammar::{h2_field_err, parse_decimal_u64, trim_ows};
+5DNQ5zpFJDvmLvYqaSKAGw use hio_http_base::huffman::{huffman_decode, huffman_encode};
+-TXLH2XZfZsC-lX8S2EmBA let len = parse_decimal_u64(b"123");
+MVVSt88St_RS0IJen62PxA assert_eq!(len, Some(123));
+J94BZ8JEM1aWYwlnfUA5vA assert!(h2_field_err(b"content-type", b"text/plain").is_none());
+dSshcrlxnXHRqLJeJBN9WA assert_eq!(trim_ows(b" x "), b"x");
+Vzmp-GOJoi8UX0i967uOXg let coded = huffman_encode(b"www.example.com");
+_f3cwh4txGRU3S1qyAiu1A let plain = huffman_decode(&coded, 64)?;
+lrAdy2gxrBPTU4t8qHFXaQ assert_eq!(plain.as_slice(), b"www.example.com");
+j9puHgaNvpb1sY_XsgqlVw ```
+chuYXfB1PfdE_QTkVw4REw # 接口
+K9C-byFveWn9Gq9jKCEl2A 文法：`is_tchar`、`is_token`、`has_bad_ctl`、`has_bad_field_ctl`、`validate_field_value`、`FieldValErr`、`trim_ows`、`is_hop_field`、`H2FieldErr`、`h2_field_err`、`h2_field_str_err`、`h2_response_name_ok`、`h2_response_field_ok`、`h2_trailer_field_ok`、`is_host_byte`、`valid_authority`、`valid_path`、`parse_decimal_u64`、`scheme_prefix_len`、`DEFAULT_MAX_FIELD_CNT`、`is_forbidden_trailer`、`te_trailers`、`h2_request_field_ok`、`parse_status_code`。
+opT0FPASJtLSXGhS5fzCxA Huffman：`huffman_len`、`huffman_encode`、`huffman_encode_into`、`huffman_decode`、`HuffmanError`。
+GE5ZDgLBxUBYhupxRKUIsA 前缀整数：`ByteSink`、`encode`、`decode`、`PrefixIntErr`。
+ziSnjiO4Uai3V5oCBdC1eQ Base64url（`b64`）：`encoded_len`、`encode`、`decode`、`decode_exact`。
+_5UllSv9m_jEo8xuyqzjbQ 词汇（`vocab`）：`Method`（`from_bytes`、`as_str`、`is_head`、`is_idempotent`）、`StatusCode`（`from_u16`、`as_u16`、`is_success`、`is_bodyless`、`reason`）。
+p_AlKFLtQgvvoaqtg6r5TQ 伪头：`Pseudo`、`FieldErr`、`scan_pseudo`、`PseudoReqErr`、`validate_request_pseudo`。
+Ye1BquSjP62P-5QbPqHZag Cookie（`cookie`）：`MAX_AGE_SEC`、`ERR_NAME`、`ERR_VALUE`、`value_ok`。
+@README.md/en/H5wUfj8NEr5b5SfD4XpPdg
+AaB-ZpNE0TNunM8MB4d_iA # hio_http_base
+UHfbZs5tiqDM_OepYTyRPQ Byte-level grammar shared by HTTP/1.1, HTTP/2, and HTTP/3.
+OzHXa0d5qHD9ZgGwaydobw The table and scanner for field names, control bytes, and Huffman encoding shared across the three protocols are centralized here, preventing each protocol layer from maintaining its own copy and gradually diverging.
+bCgrFqs7KLjIIFHLBvR8Fw Leading and trailing whitespace (OWS) in field values is where the protocols differ: HTTP/2 and HTTP/3 reject it per RFC 9113 §8.2.1 and RFC 9114 §4.1.2, while HTTP/1.1 field lines allow it and trim the whitespace.
+_80e2-l1a72VuFQgP6SQvA # Core Features
+33r95UZexYIDntgTG2eRjg The token table for RFC 9110 is generated at compile time; control-byte scanning selects the widest SIMD level at runtime, and UTF-8 validation of field values is fused with it into a single pass.
+VlHqnINi2E645heBhU3xug Exactly one copy each of the RFC 7541 Appendix B Huffman table, encoder, and bounded decoder.
+VL1KO4nwAyj95ZJo5j2NOg HTTP/2 field validation and pseudo-header scanning serve both client and server.
+QK669KN-q__Gkyoy_RO7yA Depends only on `hio_buf`; introduces no protocol stack or event loop.
+UzhpzMXm0olKxRtTLZJVAA Unpadded base64url encoding/decoding and the `Method`/`StatusCode` vocabularies are also provided centrally by this crate.
+J9DhAvyXGpcKRqX37gX7lQ Relies solely on `hio_buf`, without introducing any protocol stacks or event loops.
+WDMnSAEFZRJOD7wFwgvGHg Cookie value grammar, lifetime limits, and error messages are provided centrally by this crate for reuse by the RPC kernel and device cookie layer.
+BToVobQvOJ2eIicmbQg8UA # ```rust
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+0JzYo3LmaWizK1T1tW9Oog use hio_http_base::grammar::{h2_field_err, parse_decimal_u64, trim_ows};
+5DNQ5zpFJDvmLvYqaSKAGw use hio_http_base::huffman::{huffman_decode, huffman_encode};
+-TXLH2XZfZsC-lX8S2EmBA assert_eq!(len, Some(123));
+MVVSt88St_RS0IJen62PxA assert!(h2_field_err(b"content-type", b"text/plain").is_none());
+J94BZ8JEM1aWYwlnfUA5vA assert!(h2_field_err(b"content-type", b"text/plain").is_none());
+dSshcrlxnXHRqLJeJBN9WA assert_eq!(trim_ows(b" x "), b"x");
+Vzmp-GOJoi8UX0i967uOXg let coded = huffman_encode(b"www.example.com");
+_f3cwh4txGRU3S1qyAiu1A let plain = huffman_decode(&coded, 64)?;
+lrAdy2gxrBPTU4t8qHFXaQ assert_eq!(plain.as_slice(), b"www.example.com");
+j9puHgaNvpb1sY_XsgqlVw ```
+chuYXfB1PfdE_QTkVw4REw # API
+K9C-byFveWn9Gq9jKCEl2A Grammar: `is_tchar`, `is_token`, `has_bad_ctl`, `has_bad_field_ctl`, `validate_field_value`, `FieldValErr`, `trim_ows`, `is_hop_field`, `H2FieldErr`, `h2_field_err`, `h2_field_str_err`, `h2_response_name_ok`, `h2_response_field_ok`, `h2_trailer_field_ok`, `is_host_byte`, `valid_authority`, `valid_path`, `parse_decimal_u64`, `scheme_prefix_len`, `DEFAULT_MAX_FIELD_CNT`, `is_forbidden_trailer`, `te_trailers`, `h2_request_field_ok`, `parse_status_code`.
+opT0FPASJtLSXGhS5fzCxA Huffman: `huffman_len`, `huffman_encode`, `huffman_encode_into`, `huffman_decode`, `HuffmanError`.
+GE5ZDgLBxUBYhupxRKUIsA Prefix integers: `ByteSink`, `encode`, `decode`, `PrefixIntErr`.
+ziSnjiO4Uai3V5oCBdC1eQ Base64url (`b64`): `encoded_len`, `encode`, `decode`, `decode_exact`.
+_5UllSv9m_jEo8xuyqzjbQ Vocab (`vocab`): `Method` (`from_bytes`, `as_str`, `is_head`, `is_idempotent`), `StatusCode` (`from_u16`, `as_u16`, `is_success`, `is_bodyless`, `reason`).
+p_AlKFLtQgvvoaqtg6r5TQ Pseudo-headers: `Pseudo`, `FieldErr`, `scan_pseudo`, `PseudoReqErr`, `validate_request_pseudo`.
+Ye1BquSjP62P-5QbPqHZag Cookie (`cookie`): `MAX_AGE_SEC`, `ERR_NAME`, `ERR_VALUE`, `value_ok`.

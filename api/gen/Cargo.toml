@@ -1,0 +1,67 @@
+[package]
+name = "hio_api_gen"
+version = "0.1.0"
+readme = "README.md"
+description = "Zero-macro Rust API scanner and generator: stable RPC function ids, server dispatchers and icode browser codecs"
+keywords = ["codegen", "rpc", "icode", "typescript", "syn"]
+categories = ["development-tools::build-utils", "web-programming"]
+
+[package.edition]
+workspace = true
+
+[package.rust-version]
+workspace = true
+
+[package.license]
+workspace = true
+
+[package.license-file]
+workspace = true
+
+[package.repository]
+workspace = true
+
+[[bin]]
+name = "hio-api-gen"
+path = "src/main.rs"
+
+[dependencies]
+ihash = "0.2.5"
+quote = "1.0.47"
+thiserror = "2.0.21"
+toml = "1.2.3"
+
+[dependencies.clap_args]
+version = "0.1.9"
+features = ["macro"]
+
+[dependencies.proc-macro2]
+version = "1.0.107"
+features = ["span-locations"]
+
+[dependencies.syn]
+version = "3.0.10"
+features = ["full", "visit", "visit-mut", "extra-traits", "parsing", "printing"]
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+icode = "0.1.1"
+
+[dev-dependencies.hio]
+workspace = true
+features = ["proc", "watch"]
+
+[dev-dependencies.hio_api_core]
+path = "../core"
+version = "0.1.0"
+
+[dev-dependencies.hio_exec]
+path = "../../kernel/exec"
+version = "0.1.7"
+
+[dev-dependencies.hio_trait]
+path = "../../kernel/trait"
+features = ["std"]
+version = "0.1.8"

@@ -1,0 +1,301 @@
+//! Per-request context: connection peer, parsed head, body and local state.
+
+use core::{
+  cell::Cell,
+  fmt::{Display, Formatter, Result as FmtResult},
+  net::{IpAddr, SocketAddr},
+};
+use std::rc::Rc;
+
+use hio_buf::LocalBuf;
+use smallvec::SmallVec;
+
+use crate::{
+  h1::RequestHead,
+  http::{Method, Version},
+};
+
+/// Address of the connected peer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct PeerAddr(SocketAddr);
+
+impl PeerAddr {
+  /// Wraps one socket address.
+  #[inline]
+  pub const fn new(addr: SocketAddr) -> Self {
+    Self(addr)
+  }
+
+  /// Inner socket address.
+  #[inline]
+  pub const fn get(self) -> SocketAddr {
+    self.0
+  }
+
+  /// IP address of the peer.
+  #[inline]
+  pub const fn ip(self) -> IpAddr {
+    self.0.ip()
+  }
+
+  /// Port of the peer.
+  #[inline]
+  pub const fn port(self) -> u16 {
+    self.0.port()
+  }
+}
+
+impl Display for PeerAddr {
+  fn fmt(&self, f: &mut Formatter<'_>) -> FmtResult {
+    Display::fmt(&self.0, f)
+  }
+}
+
+impl From<SocketAddr> for PeerAddr {
+  #[inline]
+  fn from(addr: SocketAddr) -> Self {
+    Self(addr)
+  }
+}
+
+impl From<PeerAddr> for SocketAddr {
+  #[inline]
+  fn from(addr: PeerAddr) -> Self {
+    addr.0
+  }
+}
+
+/// Named extension value a middleware may attach to a request.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum AttrValue {
+  /// UTF-8 text.
+  Text(String),
+  /// Unsigned integer.
+  Uint(u64),
+  /// Boolean.
+  Bool(bool),
+  /// Raw bytes, inline for the fixed-size identities middleware stores.
+  Bin(SmallVec<[u8; 16]>),
+  /// A parsed IP address, stored without a byte layout.
+  Ip(IpAddr),
+}
+
+impl AttrValue {
+  /// Wraps raw bytes, keeping up to sixteen of them inline.
+  #[inline]
+  pub fn bin(bytes: &[u8]) -> Self {
+    Self::Bin(SmallVec::from_slice(bytes))
+  }
+}
+
+/// One named extension entry.
+///
+/// The key is a `'static` name: every framework attribute is a constant, so the
+/// channel never allocates for a key.
+type Attr = (&'static str, AttrValue);
+
+/// Path captures of one matched route.
+pub(crate) type ParamLi = SmallVec<[(Rc<str>, String); 4]>;
+
+/// Request context passed to handlers and middleware.
+///
+/// The context owns the parsed head and the collected request body. `state` is
+/// shared with the router by reference count, so a handler reads it without a
+/// clone and mutation stays explicit through the user's own interior
+/// mutability.
+pub struct Ctx<S> {
+  /// Connected peer.
+  peer: PeerAddr,
+  /// Parsed request head.
+  head: RequestHead,
+  /// Collected request body.
+  body: LocalBuf,
+  /// Router state shared by every request.
+  state: Rc<S>,
+  /// Bytes stripped from the front of the path by a nested router.
+  strip: usize,
+  /// Path captures of the route that matched.
+  param_li: ParamLi,
+  /// Named extension values attached by middleware.
+  attr_li: SmallVec<[Attr; 4]>,
+  /// Whether a route already handled the request; created lazily by merge or
+  /// nest and shared with every clone so a speculative dispatch can report its
+  /// outcome without allocating on the common single-router path.
+  matched: Option<Rc<Cell<bool>>>,
+}
+
+impl<S> Ctx<S> {
+  /// Builds a context for one parsed request.
+  pub(crate) fn new(peer: PeerAddr, head: RequestHead, body: LocalBuf, state: Rc<S>) -> Self {
+    Self {
+      peer,
+      head,
+      body,
+      state,
+      strip: 0,
+      param_li: SmallVec::new(),
+      attr_li: SmallVec::new(),
+      matched: None,
+    }
+  }
+
+  /// Connected peer.
+  #[inline]
+  pub const fn peer(&self) -> PeerAddr {
+    self.peer
+  }
+
+  /// Parsed method.
+  #[inline]
+  pub const fn method(&self) -> Method {
+    self.head.method()
+  }
+
+  /// Method token as it appeared on the wire.
+  #[inline]
+  pub fn method_str(&self) -> &str {
+    self.head.method_str()
+  }
+
+  /// Protocol version.
+  #[inline]
+  pub const fn version(&self) -> Version {
+    self.head.version()
+  }
+
+  /// Request path with the nested-router prefix removed.
+  ///
+  /// A nested router mounted exactly at its prefix sees `/`, so a root route
+  /// inside it matches.
+  #[inline]
+  pub fn path(&self) -> &str {
+    let path = self.head.path();
+    match path.get(self.strip..) {
+      Some("") | None => "/",
+      Some(rest) => rest,
+    }
+  }
+
+  /// Full request target, query string included.
+  #[inline]
+  pub fn target(&self) -> &str {
+    self.head.target()
+  }
+
+  /// Query string without the leading `?`.
+  #[inline]
+  pub fn query(&self) -> &str {
+    self.head.query()
+  }
+
+  /// Parsed head.
+  #[inline]
+  pub const fn head(&self) -> &RequestHead {
+    &self.head
+  }
+
+  /// Collected request body.
+  #[inline]
+  pub fn body(&self) -> &[u8] {
+    self.body.as_slice()
+  }
+
+  /// Collected request body as its owning buffer.
+  #[inline]
+  pub const fn body_buf(&self) -> &LocalBuf {
+    &self.body
+  }
+
+  /// First value of the field named `name`, compared case-insensitively.
+  #[inline]
+  pub fn header(&self, name: &str) -> Option<&str> {
+    self.head.header(name)
+  }
+
+  /// Router state.
+  #[inline]
+  pub fn state(&self) -> &S {
+    &self.state
+  }
+
+  /// Path capture named `name`, if the matched route declared it.
+  pub fn param(&self, name: &str) -> Option<&str> {
+    self
+      .param_li
+      .iter()
+      .find(|(key, _)| key.as_ref() == name)
+      .map(|(_, val)| val.as_str())
+  }
+
+  /// Named extension values attached by middleware.
+  pub fn attr_li(&self) -> impl Iterator<Item = (&'static str, &AttrValue)> {
+    self.attr_li.iter().map(|(key, val)| (*key, val))
+  }
+
+  /// Named extension value.
+  pub fn attr(&self, name: &str) -> Option<&AttrValue> {
+    self
+      .attr_li
+      .iter()
+      .find(|(key, _)| *key == name)
+      .map(|(_, val)| val)
+  }
+
+  /// Inserts or replaces one named extension value.
+  pub fn set_attr(&mut self, name: &'static str, val: AttrValue) {
+    if let Some(entry) = self.attr_li.iter_mut().find(|(key, _)| *key == name) {
+      entry.1 = val;
+    } else {
+      self.attr_li.push((name, val));
+    }
+  }
+
+  /// Appends the captured path parameters of the matched route.
+  pub(crate) fn extend_param(&mut self, param_li: ParamLi) {
+    self.param_li.extend(param_li);
+  }
+
+  /// Replaces the router state when a nested or merged router owns its own.
+  #[inline]
+  pub(crate) fn replace_state(&mut self, state: Rc<S>) {
+    self.state = state;
+  }
+
+  /// Removes the leading `len` bytes of the path for a nested router.
+  #[inline]
+  pub(crate) fn push_strip(&mut self, len: usize) {
+    self.strip = self.strip.saturating_add(len);
+  }
+
+  /// Creates the shared match cell when a merging or nesting router needs it.
+  pub(crate) fn ensure_matched(&mut self) -> Rc<Cell<bool>> {
+    Rc::clone(
+      self
+        .matched
+        .get_or_insert_with(|| Rc::new(Cell::new(false))),
+    )
+  }
+
+  /// Records that a route handled the request.
+  #[inline]
+  pub(crate) fn mark_matched(&mut self) {
+    if let Some(cell) = &self.matched {
+      cell.set(true);
+    }
+  }
+}
+
+impl<S> Clone for Ctx<S> {
+  fn clone(&self) -> Self {
+    Self {
+      peer: self.peer,
+      head: self.head.clone(),
+      body: self.body.clone(),
+      state: Rc::clone(&self.state),
+      strip: self.strip,
+      param_li: self.param_li.clone(),
+      attr_li: self.attr_li.clone(),
+      matched: self.matched.as_ref().map(Rc::clone),
+    }
+  }
+}

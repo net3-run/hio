@@ -1,0 +1,93 @@
+[package]
+version = "0.1.7"
+readme = "README.md"
+name = "hio_tls"
+description = "Unbuffered TLS stream for hio: in-place rustls state machine over any rental stream, zero idle buffers, and Linux kTLS hand-off after the handshake"
+keywords = ["tls", "rustls", "ktls", "zero-copy", "async"]
+categories = ["network-programming", "asynchronous", "cryptography"]
+
+[package.edition]
+workspace = true
+
+[package.rust-version]
+workspace = true
+
+[package.license]
+workspace = true
+
+[package.license-file]
+workspace = true
+
+[package.repository]
+workspace = true
+
+[package.metadata.docs.rs]
+all-features = true
+
+[features]
+default = []
+ktls = []
+
+[[test]]
+name = "ktls"
+path = "tests/ktls.rs"
+required-features = ["ktls"]
+
+[dependencies]
+thiserror = "2.0.21"
+
+[dependencies.rustls]
+version = "0.23.49"
+default-features = false
+features = ["std", "tls12"]
+
+[dependencies.hio_sync]
+version = "0.1.7"
+path = "../../kernel/sync"
+
+[dependencies.hio_trait]
+path = "../../kernel/trait"
+version = "0.1.8"
+features = ["std"]
+
+[dependencies.hio_buf]
+path = "../../kernel/buf"
+version = "0.1.10"
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+rustls-graviola-quic = "0.4.9"
+
+[dev-dependencies.hio_exec]
+path = "../../kernel/exec"
+version = "0.1.7"
+
+[dev-dependencies.hio_fs]
+path = "../../fs"
+version = "0.1.8"
+
+[dev-dependencies.hio_mock]
+path = "../../kernel/mock"
+version = "0.1.7"
+
+[dev-dependencies.hio_net]
+path = "../../network/net"
+version = "0.1.7"
+
+[dev-dependencies.hio_tcp]
+path = "../../network/tcp"
+version = "0.1.5"
+
+[dev-dependencies.hio_fixture]
+version = "0.1.0"
+path = "../../test/fixture"
+
+[target."cfg(target_os = \"linux\")".dev-dependencies]
+libc = "0.2.191"
+
+[target."cfg(target_os = \"linux\")".dev-dependencies.hio_linux]
+path = "../../kernel/linux"
+version = "0.1.5"
+features = ["tcp", "fs", "ktls"]

@@ -1,0 +1,351 @@
+[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
+
+# hio_req
+
+Klien HTTP berlokaliti kaitan hio.
+
+Ia menyusun URL dan kolam sambungan, pemesejan HTTP/1.1, pelbagai aliran HTTP/2, HPACK, DNS, TLS serta JSON pada lapisan yang sama, tetapi setiap komponen berdiri sendiri: setiap sambungan hanya dimiliki oleh satu teras, keadaan diuruskan oleh `Rc`, `RefCell`, `Cell`, dan laluan panas tiada kunci serta operasi atomik.
+
+Lapisan atas boleh menulis `get`, `post` dan `.await` seperti klien biasa, manakala lapisan bawah masih mengguna semula kolam sambungan satu teras dan sambungan pelbagai aliran; middleware digabungkan menggunakan `AsyncFn` Rust 2024, keseluruhan rantai disatukan secara monomorfik pada masa kompila, tiada `Box<dyn ...>` dijana.
+
+## Ciri-ciri Inti
+
+- Satu teras tanpa kunci: kolam sambungan, jadual aliran dan tetingkap trafik dipemodelkan mengikut pemilikan kaitan, tidak dikongsi merentas teras.
+- Pemakaian semula sambungan: sambungan santai HTTP/1.1 dikutip mengikut laman dan automatik dikembalikan ke kolam selepas respons `keep-alive` dikosongkan; sambungan HTTP/2 kekal dan digunakan semula mengikut laman.
+- Perundingan protokol automatik: TLS menyediakan `h2` dan `http/1.1` mengikut `AlpnPolicy`, selepas pertukaran kunci protokol dipilih berdasarkan `alpn_protocol` sama ada pelbagai aliran atau sambungan pemesejan; teks biasa boleh terus menggunakan pengetahuan prasebelum HTTP/2.
+- Muat naik tanpa salinan: `.body_file(file, offset, len)` menggunakan `send_file` pada sambungan teks biasa atau yang dicampakkan ke teras; pada TLS pengguna, ia secara automatik berpatah balik ke baca/tulis terenkripsi, tidak sekali pun melangkau pelindung rekod.
+- Penerimaan tanpa salinan: `chunk_managed` HTTP/2 terus mengembalikan blok berbingkai berkolam; HTTP/1.1 menyalin satu salinan dari tetingkap baca sambungan lalu terus memulangkannya.
+- Middleware monomorfik: `AsyncFn`, `Next`, `pipe` dan `Middleware` membentuk saluran tanpa kotak; percubaan semula, tamat masa dan pengepal pengesahan semuanya diinline pada masa kompila.
+- Pertahanan pemesejan ketat: risiko penyamaran permintaan seperti `Content-Length` yang konflik, `Transfer-Encoding` dan `Content-Length` sedia serentak, serta lipatan obs semuanya ditolak.
+- JSON pilihan: `sonic-rs` hanya dimasukkan apabila ciri `json` diaktifkan; pembinaan lalai tiada sebarang kebergantungan JSON.
+
+## Mula Pantas
+
+Contoh berikut sepadan dengan `examples/req_basic.rs`, memulakan pelayan simpan hidup pada backend simulasi deterministik, dan memperagakan berturutan middleware percubaan semula, middleware pengepal pengesahan, `get`/`post` berlokaliti kaitan serta `into_buf`.
+
+```rust
+//! Demo HTTP/1.1 yang dijalankan di atas backend simulasi deterministik.
+//!
+//! Program memulakan pelayan simpan hidup dalam proses terlebih dahulu, sengaja memotong respons pertama agar middleware percubaan semula mempunyai tugas,
+//! kemudian menghantar permintaan masing-masing melalui klien berjenis dan fungsi mudah guna berlokaliti kaitan.
+//! Tiada soket sebenar disentuh sepanjang proses, jadi ia boleh selesai serta-merta di mana-mana platform.
+
+use std::{
+  cell::Cell,
+  io::{Error as IoError, ErrorKind, Result as IoResult},
+  net::Ipv4Addr,
+  rc::Rc,
+  time::Duration,
+};
+
+use hio_buf::{LocalBuf, LocalBufMut, WriteRentExt};
+use hio_exec::{Executor, spawn_local};
+use hio_mock::MockDriver;
+use hio_net::NetCore;
+use hio_req::{
+  ClientBuilder, RetryCfg, bearer_auth_mid, get, header_mid, install_default_client, post,
+  retry_mid,
+};
+use hio_tcp::TcpListener;
+use hio_trait::{AsyncReadRent, AsyncWriteRent, Clock, DriverCfg};
+
+/// Bilangan maksimum bait yang dibaca pelayan demo pada satu kali bacaan.
+const READ_CHUNK: usize = 4096;
+
+/// Badan respons yang dikembalikan pelayan selepas sambungan normal.
+const BODY: &[u8] = b"hello from hio_req";
+
+fn main() {
+  let (driver, _wake) = MockDriver::new(&DriverCfg::new()).expect("mock driver");
+  let core = NetCore::new(Rc::clone(&driver));
+  let exec = Executor::with_driver_clock(Rc::clone(&driver));
+  exec.block_on(async move {
+    let listener = TcpListener::bind(core.clone(), (Ipv4Addr::LOCALHOST, 0)).expect("bind");
+    let addr = listener.local_addr().expect("listener address");
+    let first = Rc::new(Cell::new(true));
+    let _server = spawn_local(async move {
+      loop {
+        let Ok((stream, _peer)) = listener.accept().await else {
+          return;
+        };
+        let flag = Rc::clone(&first);
+        drop(spawn_local(serve(stream, flag)));
+      }
+    });
+
+    let clock: Rc<dyn Clock> = Rc::clone(&driver) as Rc<dyn Clock>;
+    let client = ClientBuilder::new(Rc::clone(&driver))
+      .with_clock(clock)
+      .build()
+      .expect("client");
+    let url = format!("http://127.0.0.1:{}/demo", addr.port());
+
+    // Permintaan pertama menemui respons terpotong; middleware percubaan semula membuka sambungan baharu dan berjaya.
+    let resp = client
+      .get(url.clone())
+      .send_with(retry_mid(
+        RetryCfg::new().with_delay(Duration::from_millis(1)),
+      ))
+      .await
+      .expect("retried request");
+    println!("retry status: {}", resp.status());
+    let body = resp.into_buf().await.expect("retry body");
+    println!("retry body: {}", String::from_utf8_lossy(body.as_slice()));
+
+    // Middleware pengepal menyuntik satu medan ke dalam permintaan biasa.
+    let resp = client
+      .get(url.clone())
+      .send_with(bearer_auth_mid("demo-token"))
+      .await
+      .expect("header middleware");
+    let body = resp.into_buf().await.expect("header body");
+    println!("header body: {}", String::from_utf8_lossy(body.as_slice()));
+
+    // Laluan mudah guna menggunakan klien lalai berlokaliti kaitan.
+    install_default_client(client);
+    let body = get(url.clone())
+      .header("x-demo", "convenience")
+      .send()
+      .await
+      .expect("default get")
+      .into_buf()
+      .expect("default body");
+    println!("default get: {}", String::from_utf8_lossy(body.as_slice()));
+
+    let body = post(url)
+      .body_buf(b"payload".as_slice())
+      .send()
+      .await
+      .expect("default post")
+      .into_buf()
+      .expect("default post body");
+    println!("default post: {}", String::from_utf8_lossy(body.as_slice()));
+
+    // Pembina middleware hanyalah nilai biasa; baris ini hanya memperagakan pembina nilai bantu pengepal tanpa memegang klien.
+    let _mid = header_mid("x-example", "value");
+  });
+}
+
+/// Terus membaca lebih banyak bait ke dalam `buf`, kembalikan `false` apabila input habis.
+async fn fill<S: AsyncReadRent>(stream: &mut S, buf: &mut Vec<u8>) -> bool {
+  let chunk = LocalBufMut::with_cap(READ_CHUNK);
+  let (res, chunk) = stream.read(chunk).await;
+  match res {
+    Ok(0) => false,
+    Ok(cnt) => {
+      buf.extend_from_slice(&chunk.as_slice()[..cnt]);
+      true
+    }
+    Err(_) => false,
+  }
+}
+
+/// Baca satu pengepal permintaan dan kembalikan panjangnya.
+async fn read_head<S: AsyncReadRent>(stream: &mut S, buf: &mut Vec<u8>) -> IoResult<usize> {
+  loop {
+    if let Some(pos) = buf.windows(4).position(|win| win == b"\r\n\r\n") {
+      return Ok(pos + 4);
+    }
+    if !fill(stream, buf).await {
+      return Err(IoError::from(ErrorKind::UnexpectedEof));
+    }
+  }
+}
+
+/// Layan permintaan simpan hidup; respons pertama sengaja dipotong.
+async fn serve<S: AsyncReadRent + AsyncWriteRent>(mut stream: S, first: Rc<Cell<bool>>) {
+  let mut buf = Vec::new();
+  loop {
+    let Ok(head_end) = read_head(&mut stream, &mut buf).await else {
+      return;
+    };
+    buf.drain(..head_end);
+    if first.replace(false) {
+      let _ = stream
+        .write_all(LocalBuf::from_static(b"HTTP/1.1 200 OK\r\nContent-Len"))
+        .await;
+      return;
+    }
+    let mut out = format!(
+      "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nX-Demo: yes\r\n\r\n",
+      BODY.len()
+    )
+    .into_bytes();
+    out.extend_from_slice(BODY);
+    if stream
+      .write_all(LocalBuf::copy_from_slice(&out))
+      .await
+      .0
+      .is_err()
+    {
+      return;
+    }
+    let _ = stream.flush().await;
+  }
+}
+```
+
+## Sanjung Ciri
+
+Lalai tiada kebergantungan pilihan diaktifkan.
+
+- `json`: mengaktifkan penyandian/pemecodan `sonic-rs`, menambah `.json_body()`, `Response::json()` serta `DefaultResponse::json()`.
+- `tls`: mengaktifkan `hio_tls` dan `rustls`, menambah HTTPS, perundingan ALPN serta `ClientBuilder::with_tls_cfg`.
+- `ktls`: di atas `tls`, menyerahkan lapisan rekod TLS kepada teras Linux, sambungan tidak lagi menempati keadaan TLS pengguna selepas pertukaran kunci; jika teras belum memuatkan modul `tls`, secara automatik berpatah balik ke ruang pengguna.
+
+Nyalakan mengikut keperluan di bahagian kebergantungan `Cargo.toml`, misalnya mengaktifkan JSON dan TLS serentak: `features = ["json", "tls"]`.
+
+## Klien
+
+`ClientBuilder::new(driver)` menerima satu pemacu, selepas pembinaan menghasilkan `Client` yang boleh diklon; pengklonan hanya meningkatkan kiraan rujukan sekali, semua pemegang perkongsi kolam sambungan, peresol dan konfigurasi TLS.
+
+Konfigurasi biasa:
+
+- `with_timeout(Duration)`: tempoh lalai untuk keseluruhan permintaan, `.timeout()` boleh menimpa mengikut permintaan.
+- `with_pool_cfg(PoolCfg)`: had sambungan santai setiap laman dan jumlah keseluruhan, serta tempoh hidup santai.
+- `with_alpn(AlpnPolicy)`: `Http1Only`, `Auto` atau `H2PriorKnowledge`.
+- `with_default_header(name, value)`: disuntik apabila permintaan tiada medan tersebut.
+- `with_max_redirect(u32)`: lalai 5; tetapkan 0 untuk tidak mengikut alih.
+- `with_resolver(Resolver)`: menggantikan peresol DNS lalai.
+- `with_clock(Rc<dyn Clock>)`: menggantikan jam yang digunakan untuk cap masa santai; pada ujian deterministik, teruskan pemacu simulasi.
+- `with_tls_cfg(ClientConfig)`: menggunakan konfigurasi rustls yang dibina oleh pemanggil; semasa pembinaan, `alpn_protocols` masih ditimpa dan ekstrasi kunci trafik dibuka.
+- `with_root_cert(der)`: menambah satu peti kepercayaan DER ke konfigurasi lalai.
+
+Set sijil punca konfigurasi TLS lalai kosong; HTTPS mesti secara eksplisit menyediakan peti kepercayaan atau konfigurasi penuh, jika tidak pertukaran kunci akan gagal kerana sijil pelayan tidak dapat dipatenkan.
+
+```rust
+// system_root_li() membaca pangkalan sijil platform, mengembalikan senarai CertificateDer.
+let mut root_li = rustls::RootCertStore::empty();
+for der in system_root_li() {
+  root_li.add(der)?;
+}
+let tls_cfg = rustls::ClientConfig::builder()
+  .with_root_certificates(root_li)
+  .with_no_client_auth();
+
+// Boleh juga hanya memanggil .with_root_cert(der) untuk menambah satu peti kepercayaan.
+let client = hio_req::ClientBuilder::new(driver.clone())
+  .with_timeout(std::time::Duration::from_secs(30))
+  .with_tls_cfg(tls_cfg)
+  .build()?;
+
+let resp = client
+  .post("https://example.com/api")
+  .header("accept", "application/json")
+  .body_buf(b"payload".as_slice())
+  .send()
+  .await?;
+```
+
+`Client` menyediakan `get`, `post`, `put`, `delete`, `head` dan `request(method, url)`. Kaedah `RequestBuilder` semuanya berantai:
+
+- `header(name, value)`: menambah medan, nama diseragamkan ke huruf kecil.
+- `body_buf(impl IoBuf)`: menyalin awan yang boleh dilihat sebagai badan memori.
+- `body_local(LocalBuf)`: terus menyerahkan badan memori, tiada salinan.
+- `body_file(file, offset, len)`: menggunakan selang fail sebagai badan permintaan.
+- `timeout(Duration)`: menimpa tempoh permintaan ini.
+- `json_body(&T)`: menterjemahkan ke badan JSON dan menetapkan jenis kandungan.
+- `send()`: menghantar melalui saluran lalai.
+- `send_with(mid)`: melapisi satu lapisan middleware tambahan di luar `Client::execute`.
+- `into_request()`: hanya menguraikan URL dan mengembalikan `Request`, memudahkan percampuran perkhidmatan khusus.
+
+`Response` pendedahan:
+
+- `status()`: `StatusCode`, dengan `is_success()`, `is_redirection()`, `is_client_error()`, `is_server_error()` dan `is_informational()`.
+- `header(name)`: mencari medan pertama mengikut nama, tidak peka huruf besar/kecil.
+- `header_li()`: mengembalikan semua pandangan medan mengikut susunan garisan.
+- `chunk_managed()`: mengembalikan kepingan `LocalBuf` seterusnya, mengembalikan `None` apabila habis.
+- `into_buf()`: mengagregasi baki badan respons ke dalam satu `LocalBuf`.
+- `json::<T>()`: memecodkan baki badan respons sebagai JSON.
+
+Jenis badan permintaan dan kod status masing-masing ialah `Body`, `Method`, `StatusCode` dan `HeaderPair`; `Method::custom` mengesahkan kaedah khusus mengikut sintaks token RFC 9110.
+
+## Middleware
+
+Middleware berasaskan `AsyncFn`: perkhidmatan ialah sebarang `AsyncFn(Request) -> Result<Response>`, middleware ialah `AsyncFn(Request, Next<&S>) -> Result<Response>`. `pipe` menggabungkan kedua-duanya, `Middleware` terus membungkus hasil gabungan, keseluruhan rantai tiada pengagihan dinamik.
+
+```rust
+use hio_req::{Next, pipe};
+
+let service = async |req| client.execute(req).await;
+let stack = pipe(service, async |req, next: Next<_>| {
+  let resp = next.run(req).await?;
+  Ok(resp)
+});
+let resp = stack(request).await?;
+```
+
+Middleware yang perlu menyimpan konfigurasi dilaksanakan melalui `Mid`: kaedah `run`-nya menjadikan perkhidmatan dalaman sebagai parameter generik, jadi fungsi bantu tidak perlu menamakan jenis perkhidmatan khusus, kekal sepenuhnya monomorfik.
+
+- `retry_mid(RetryCfg)`: hanya mengulangi kaedah idempoten; lalai mengulang dua kali. `RetryCfg` menyokong `with_max_retry`, `with_delay`, `with_backoff` dan `with_retry_if`, penentu terbina meliputi `UnexpectedEof`, reset sambungan, tiub terputus dan tamat masa. Permintaan dengan badan respons yang tidak boleh dimain semula (seperti fail terbuka) tidak diulang.
+- `timeout_mid(Duration)`: tempoh untuk satu percubaan, tamat masa mengembalikan `ReqError::Timeout`.
+- `header_mid(name, value)`: disuntik apabila medan tersebut tiada.
+- `bearer_auth_mid(token)`: menyuntik `authorization: Bearer <token>`.
+
+```rust
+let resp = client
+  .get("http://example.com/data")
+  .send_with(retry_mid(RetryCfg::new().with_delay(Duration::from_millis(20))))
+  .await?;
+```
+
+`Middleware::with` menyambung middleware `AsyncFn` asal, `Middleware::with_mid` menyambung pembina `Mid`, kedua-duanya boleh digabungkan secara berantai bergiliran.
+
+## Klien Lalai Berlokaliti Kaitan
+
+`install_default_client(client)` memasang klien khusus ke kaitan semasa, `clear_default_client()` menghapusnya. Selepas itu, fungsi bebas boleh dipanggil terus tanpa perlu memegang klien secara eksplisit:
+
+```rust
+use hio_req::{get, post, install_default_client};
+
+install_default_client(client);
+let body = get("http://127.0.0.1:8080/").send().await?.into_buf()?;
+let resp = post("http://127.0.0.1:8080/echo")
+  .body_buf(b"hello".as_slice())
+  .send()
+  .await?;
+```
+
+Fungsi bebas termasuk `get`, `post`, `put`, `delete`, `head` dan `request(method, url)`, mengembalikan `DefaultRequestBuilder`, selepas hantaran diperoleh `DefaultResponse`. Slot lalai disimpan dengan `thread_local! { LazyCell<RefCell<Option<...>>> }`, tidak dialokasi apabila tidak digunakan.
+
+Laluan mudah guna ini perlu menghapus jenis pemacu khusus, jadi setiap panggilan mengotak-kotakkan satu future lokal; `Client` berjenis dan keseluruhan saluran middleware kekal tanpa kotak. Hantaran tanpa klien dipasang mengembalikan `ReqError::NoDefaultClient`.
+
+## Pemakaian Semula Sambungan dan Perundingan Protokol
+
+Sambungan HTTP/1.1 diletakkan ke dalam `ConnPool` mengikut laman. Apabila badan respons sepenuhnya dikosongkan dan `keep-alive` masih sah, sewa digunakan `mark_reusable` untuk dikembalikan ke kolam; sambungan yang dibuang awal, ralat protokol atau tamat masa ditutup terus. Pencangkuk kitaran 1 Hz pada pelaksana membersihkan sambungan santai yang luput, `Client::idle_conn_cnt()` dan `idle_site_cnt()` boleh diperhatikan untuk status kolam.
+
+Sambungan HTTP/2 disimpan mengikut laman dalam peti tunggal teras; beberapa permintaan pada sambungan sama masing-masing memegang `H2Stream` bebas. Selepas sambungan menerima `GOAWAY`, ralat penghantaran atau ditutup, carian seterusnya akan membuangnya dan membina baharu mengikut keperluan; peti mempunyai had laman, apabila dilebihi sambungan tidak boleh guna dibuang dahulu.
+
+Semasa memilih protokol:
+
+- Teks biasa dengan `H2PriorKnowledge`: terus memecahkan `TcpStream`, menghantar pengetahuan prasebelum HTTP/2.
+- Teks biasa dengan strategi lain: gunakan HTTP/1.1.
+- TLS: baca ALPN selepas pertukaran kunci; jika `h2` dipersetujui, pecahkan aliran TLS ke HTTP/2, jika tidak gunakan HTTP/1.1.
+
+Apabila hos URL ialah litaral IPv4 atau IPv6, sambung terus tanpa pertanyaan DNS; hos lain diproses mengikut Happy Eyeballs v2 RFC 8305: pertanya AAAA dan A secara selari, gandingkan mengikut keluarga, mulakan sambungan seterusnya setiap 250 milisaat, yang pertama berjaya menang dan baki percubaan dibatalkan. Kegagalan atau kekosongan satu keluarga tidak akan melewatkan keluarga lain.
+
+Alih lalai maksimum 5 lompatan, menyokong 301, 302, 303, 307, 308. Permintaan bukan idempoten untuk 303 dan 301/302 ditukar ke `GET` dan badan permintaan dibuang, pada masa yang sama medan yang menerangkan badan tersebut dipadam; 307/308 mengekalkan kaedah dan badan yang boleh dimain semula, jika tidak boleh dimain semula, respons dikembalikan apa adanya. `Location` relatif digabungkan mengikut RFC 3986, rujukan fragment `#fragment` mengekalkan laluan dan jujukan carian semasa, lompatan merentas sumber membuang medan `authorization`, `cookie`, `proxy-authorization` dan `host` lama. Apabila lompatan habis, kembalikan `ReqError::TooManyRedirect`; tetapkan `with_max_redirect` kepada 0 untuk tidak mengikut, terus kembalikan respons `3xx`.
+
+## Struktur Modul
+
+- `src/client.rs`: klien, pembina, permintaan dan respons, klien lalai serta pengagihan protokol.
+- `src/mid.rs`: middleware `AsyncFn`, `Next`, `pipe`, `Middleware` serta percubaan semula, tamat masa, penyuntikan pengepal.
+- `src/auth.rs`: penguraian URL dan otoriti 24 bait selari.
+- `src/pool.rs`: kolam sambungan santai dikawal mengikut laman dan jumlah keseluruhan serta pencangkuk kitaran.
+- `src/h1.rs`: pengimbasan pemesejan HTTP/1.1, penguraian pengepal, pemecodan pecahan serta penyandian permintaan.
+- `src/hpack.rs`: jadual statik RFC 7541, penyandian/pemecodan Huffman piawai serta jadual dinamik 4 KB.
+- `src/h2.rs`: penyandian/pemecodan bingkai RFC 9113, kawalan trafik dwi-arah, mesin keadaan aliran serta pintu masuk sambungan.
+- `src/error.rs`: `ReqError` terseragam, ralat kebergantungan diteruskan secara lutsinar.
+- `tests/client.rs`: kes hujung-ke-hujung HTTP/1.1, HTTP/2, muat naik fail, alih, JSON, middleware, klien lalai serta TLS.
+- `tests/h2.rs`: kes regresi penyandian/pemecodan HPACK, mesin keadaan bingkai, kawalan trafik, pembatalan serta pembangungan.
+- `tests/miri_mem.rs`: pembatalan, percubaan semula separuh paket, pembatalan seratus aliran, kitaran ke sifar serta audit ketumpatan seribu sambungan.
+
+## Ujian
+
+```sh
+./test.sh
+cargo nextest run -p hio_req --all-features
+./tool/miriTest.js -p hio_req
+```
+
+Bahagian simulasi `tests/miri_mem.rs` dijalankan di bawah Tree Borrows dan semakan sumber ketat Miri; bahagian gelung sebenar membina seribu sambungan simpan hidup pada Linux dan macOS, memaparkan `ktls_cnt`, `user_tls_size`, `rss_delta_kb` dan `kb_per_conn`, serta mengesahkan bilangan penterang kembali ke permulaan. Apabila Linux mengaktifkan `ktls` dan teras telah memuatkan modul `tls`, `ktls_cnt` patut 1000, `user_tls_size` patut 0; jika tidak, berpatah balik ke TLS pengguna, setiap sambungan menempati kurang daripada 2 KB.
