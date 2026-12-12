@@ -59,19 +59,16 @@ version = "0.1.5"
 path = "../../network/tcp"
 
 [target."cfg(unix)".dependencies.hio_uds]
-version = "0.1.4"
+version = "0.1.5"
 path = "../../network/uds"
 
 [dev-dependencies.hio]
 path = "../../hio"
 default-features = false
 features = ["tcp", "udp", "uds", "signal", "fs", "epoll", "uring"]
-version = "0.1.6"
 
 [dev-dependencies.hio_srv]
 path = "../../http/srv"
-version = "0.1.0"
 
 [dev-dependencies.hio_signal]
 path = "../../signal"
-version = "0.1.6"

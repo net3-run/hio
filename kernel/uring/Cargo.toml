@@ -78,4 +78,3 @@ default-features = false
 
 [dev-dependencies.hio_test_support]
 path = "../../test/test_support"
-version = "0.1.0"

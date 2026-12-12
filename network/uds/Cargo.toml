@@ -1,5 +1,5 @@
 [package]
-version = "0.1.4"
+version = "0.1.5"
 readme = "README.md"
 name = "hio_uds"
 description = "Unix domain stream and listener for hio: path-addressed bind and connect, zero-atomic split halves, accept loops and optional handle passing"
@@ -38,33 +38,26 @@ version = "0.1.7"
 
 [dev-dependencies.hio_test_support]
 path = "../../test/test_support"
-version = "0.1.0"
 
 [dev-dependencies.hio_buf]
 path = "../../kernel/buf"
-version = "0.1.10"
 
 [dev-dependencies.hio_exec]
 path = "../../kernel/exec"
-version = "0.1.7"
 
 [dev-dependencies.hio_mock]
 path = "../../kernel/mock"
-version = "0.1.7"
 
 [target."cfg(target_os = \"macos\")".dev-dependencies.hio_mac]
 path = "../../kernel/mac"
-version = "0.1.7"
 features = ["uds"]
 
 [target."cfg(target_os = \"linux\")".dev-dependencies.hio_linux]
 path = "../../kernel/linux"
-version = "0.1.5"
 features = ["uds"]
 
 [target."cfg(target_os = \"windows\")".dev-dependencies.hio_win]
 path = "../../kernel/win"
-version = "0.1.5"
 features = ["uds"]
 
 [lints]

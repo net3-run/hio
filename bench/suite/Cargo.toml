@@ -172,7 +172,7 @@ version = "0.1.5"
 path = "../../network/udp"
 
 [dependencies.hio_uds]
-version = "0.1.4"
+version = "0.1.5"
 path = "../../network/uds"
 
 [dependencies.hio_fixture]

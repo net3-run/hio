@@ -98,8 +98,6 @@ optional = true
 
 [target."cfg(target_os = \"linux\")".dev-dependencies.hio_queue]
 path = "../queue"
-version = "0.1.10"
 
 [target."cfg(target_os = \"linux\")".dev-dependencies.hio_slab]
-version = "0.1.9"
 path = "../slab"
