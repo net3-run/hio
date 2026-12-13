@@ -382,6 +382,10 @@ fn kernel_eio_maps_close_notify_to_eof_and_preserves_real_eio() {
   }
 
   impl AsyncReadable for EioMock {
+    fn has_buffered_read(&self) -> bool {
+      false
+    }
+
     async fn readable(&self) -> IoResult<()> {
       Ok(())
     }
