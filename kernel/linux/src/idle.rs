@@ -91,8 +91,8 @@ impl IdlePoll for LinuxDriver {
     self.park_sock(sock)
   }
 
-  async fn idle_settle_detach<'a>(
-    &'a self,
+  async fn idle_settle_detach(
+    &self,
     sock: Self::Sock,
   ) -> Result<Self::Parked, (Self::Sock, IoError)> {
     self.park_sock_settled(sock).await
