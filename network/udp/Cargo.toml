@@ -29,7 +29,7 @@ thiserror = "2.0.21"
 
 [dependencies.hio_trait]
 path = "../../kernel/trait"
-version = "0.1.8"
+version = "0.1.9"
 features = ["std"]
 
 [dependencies.hio_buf]
@@ -38,7 +38,7 @@ version = "0.1.10"
 
 [dependencies.hio_net]
 path = "../net"
-version = "0.1.7"
+version = "0.1.8"
 
 [lints]
 workspace = true

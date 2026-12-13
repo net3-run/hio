@@ -36,7 +36,7 @@ thiserror = "2.0.21"
 
 [dependencies.hio_trait]
 path = "../trait"
-version = "0.1.8"
+version = "0.1.9"
 features = ["std"]
 optional = true
 
@@ -48,12 +48,12 @@ version = "0.1.10"
 
 [dependencies.hio_slab]
 path = "../slab"
-version = "0.1.9"
+version = "0.1.10"
 
 [dependencies.hio_exec]
 path = "../exec"
 optional = true
-version = "0.1.7"
+version = "0.1.8"
 
 [lints]
 workspace = true

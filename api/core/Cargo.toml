@@ -50,11 +50,11 @@ version = "0.1.10"
 path = "../../kernel/buf"
 
 [dependencies.hio_exec]
-version = "0.1.7"
+version = "0.1.8"
 path = "../../kernel/exec"
 
 [dependencies.hio_sync]
-version = "0.1.7"
+version = "0.1.8"
 path = "../../kernel/sync"
 
 [dev-dependencies.hio_test_http]

@@ -38,7 +38,7 @@ proc = ["dep:ihash"]
 tty = []
 
 [dependencies.hio_trait]
-version = "0.1.8"
+version = "0.1.9"
 path = "../trait"
 features = ["std"]
 
@@ -88,7 +88,7 @@ version = "0.2.5"
 optional = true
 
 [target."cfg(unix)".dependencies.hio_slab]
-version = "0.1.9"
+version = "0.1.10"
 path = "../slab"
 
 [dev-dependencies.hio_test_support]

@@ -39,7 +39,7 @@ version = "0.1.0"
 path = "../quic_dcid"
 
 [dependencies.hio_trait]
-version = "0.1.8"
+version = "0.1.9"
 path = "../../kernel/trait"
 features = ["std"]
 
@@ -51,11 +51,11 @@ version = "0.1.10"
 path = "../../kernel/buf"
 
 [target."cfg(unix)".dependencies.hio_net]
-version = "0.1.7"
+version = "0.1.8"
 path = "../../network/net"
 
 [target."cfg(unix)".dependencies.hio_tcp]
-version = "0.1.5"
+version = "0.1.6"
 path = "../../network/tcp"
 
 [target."cfg(unix)".dependencies.hio_uds]

@@ -51,7 +51,7 @@ default-features = false
 features = ["std"]
 
 [dependencies.hio_exec]
-version = "0.1.7"
+version = "0.1.8"
 path = "../../kernel/exec"
 
 [dependencies.hio_signal]
@@ -59,7 +59,7 @@ version = "0.1.6"
 path = "../../signal"
 
 [dependencies.hio_trait]
-version = "0.1.8"
+version = "0.1.9"
 path = "../../kernel/trait"
 features = ["std"]
 

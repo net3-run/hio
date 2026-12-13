@@ -38,13 +38,13 @@ version = "0.1.5"
 path = "../udp"
 
 [dependencies.hio_tcp]
-version = "0.1.5"
+version = "0.1.6"
 path = "../tcp"
 optional = true
 
 [dependencies.hio_trait]
 path = "../../kernel/trait"
-version = "0.1.8"
+version = "0.1.9"
 features = ["std"]
 
 [dependencies.hio_buf]
@@ -53,15 +53,15 @@ version = "0.1.10"
 
 [dependencies.hio_exec]
 path = "../../kernel/exec"
-version = "0.1.7"
+version = "0.1.8"
 
 [dependencies.hio_sync]
 path = "../../kernel/sync"
-version = "0.1.7"
+version = "0.1.8"
 
 [dependencies.hio_net]
 path = "../net"
-version = "0.1.7"
+version = "0.1.8"
 
 [dev-dependencies.hio_test_support]
 path = "../../test/test_support"

@@ -105,7 +105,7 @@ features = ["async"]
 
 [dependencies.hio]
 package = "hio"
-version = "0.1.7"
+version = "0.1.8"
 path = "../../hio"
 features = ["fs", "idle", "net", "tcp", "udp", "uds", "sync", "mesh"]
 
@@ -125,7 +125,7 @@ path = "../../network/dns"
 optional = true
 
 [dependencies.hio_exec]
-version = "0.1.7"
+version = "0.1.8"
 path = "../../kernel/exec"
 
 [dependencies.hio_fs]
@@ -137,7 +137,7 @@ version = "0.1.7"
 path = "../../kernel/mock"
 
 [dependencies.hio_net]
-version = "0.1.7"
+version = "0.1.8"
 path = "../../network/net"
 
 [dependencies.hio_queue]
@@ -145,26 +145,26 @@ version = "0.1.10"
 path = "../../kernel/queue"
 
 [dependencies.hio_slab]
-version = "0.1.9"
+version = "0.1.10"
 path = "../../kernel/slab"
 
 [dependencies.hio_sync]
-version = "0.1.7"
+version = "0.1.8"
 path = "../../kernel/sync"
 optional = true
 
 [dependencies.hio_tcp]
-version = "0.1.5"
+version = "0.1.6"
 path = "../../network/tcp"
 features = ["idle"]
 
 [dependencies.hio_tls]
-version = "0.1.8"
+version = "0.1.9"
 path = "../../crypto/tls"
 optional = true
 
 [dependencies.hio_trait]
-version = "0.1.8"
+version = "0.1.9"
 path = "../../kernel/trait"
 
 [dependencies.hio_udp]

@@ -45,7 +45,7 @@ version = "0.1.10"
 path = "../../kernel/buf"
 
 [dependencies.hio_exec]
-version = "0.1.7"
+version = "0.1.8"
 path = "../../kernel/exec"
 
 [dependencies.hio_http_base]
@@ -72,7 +72,7 @@ version = "0.1.0"
 path = "../http1"
 
 [dependencies.hio_net]
-version = "0.1.7"
+version = "0.1.8"
 path = "../../network/net"
 
 [dependencies.hio_signal]
@@ -80,20 +80,20 @@ version = "0.1.6"
 path = "../../signal"
 
 [dependencies.hio_sync]
-version = "0.1.7"
+version = "0.1.8"
 path = "../../kernel/sync"
 
 [dependencies.hio_tcp]
-version = "0.1.5"
+version = "0.1.6"
 path = "../../network/tcp"
 
 [dependencies.hio_tls]
-version = "0.1.8"
+version = "0.1.9"
 path = "../../crypto/tls"
 optional = true
 
 [dependencies.hio_trait]
-version = "0.1.8"
+version = "0.1.9"
 path = "../../kernel/trait"
 features = ["std"]
 

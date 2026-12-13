@@ -37,11 +37,11 @@ version = "0.1.0"
 
 [dependencies.hio_exec]
 path = "../../kernel/exec"
-version = "0.1.7"
+version = "0.1.8"
 
 [dependencies.hio_trait]
 path = "../../kernel/trait"
-version = "0.1.8"
+version = "0.1.9"
 features = ["std"]
 
 [lints]

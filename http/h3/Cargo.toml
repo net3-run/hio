@@ -49,11 +49,11 @@ version = "0.1.0"
 path = "../http_base"
 
 [dependencies.hio_exec]
-version = "0.1.7"
+version = "0.1.8"
 path = "../../kernel/exec"
 
 [dependencies.hio_sync]
-version = "0.1.7"
+version = "0.1.8"
 path = "../../kernel/sync"
 
 [dev-dependencies]

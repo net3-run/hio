@@ -1,5 +1,5 @@
 [package]
-version = "0.1.7"
+version = "0.1.8"
 readme = "README.md"
 name = "hio_mac"
 description = "macOS kqueue backend for hio: core-pinned QoS driver, EVFILT_USER wake, TCP connectx/sendfile, UDP recvmsg_x/sendmsg_x batching, UDS, and a lazy file pool"
@@ -47,7 +47,7 @@ signal = ["hio_posix/signal", "dep:parking_lot", "dep:hio_slab"]
 
 [dependencies.hio_trait]
 path = "../trait"
-version = "0.1.8"
+version = "0.1.9"
 features = ["std"]
 
 [lints]
@@ -57,12 +57,12 @@ workspace = true
 libc = "0.2.191"
 
 [target."cfg(target_os = \"macos\")".dependencies.hio_reactor]
-version = "0.1.7"
+version = "0.1.8"
 path = "../reactor"
 optional = true
 
 [target."cfg(target_os = \"macos\")".dependencies.hio_slab]
-version = "0.1.9"
+version = "0.1.10"
 path = "../slab"
 optional = true
 
