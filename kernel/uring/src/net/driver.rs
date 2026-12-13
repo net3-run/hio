@@ -1,9 +1,10 @@
 use std::{
   cell::{Cell, RefCell},
-  future::Future,
+  future::{Future, poll_fn},
   net::{TcpListener as StdTcpListener, TcpStream, UdpSocket},
   os::fd::{AsRawFd, FromRawFd, OwnedFd, RawFd},
   rc::Rc,
+  task::Poll,
 };
 
 use hio_buf::BufPool;
@@ -17,7 +18,7 @@ use hio_posix::{
 };
 #[cfg(feature = "net")]
 use hio_trait::{
-  Domain, IoError, IoResult, NetDriver, NetStdDriver, ReclaimHook, SockCfg, SockType,
+  Domain, ErrorKind, IoError, IoResult, NetDriver, NetStdDriver, ReclaimHook, SockCfg, SockType,
   TXT_FOREIGN_SOCK, TXT_POOL_CFG,
 };
 use libc::{AF_INET, AF_INET6, SOCK_CLOEXEC, SOCK_DGRAM, SOCK_NONBLOCK, SOCK_STREAM, socket};
@@ -173,6 +174,93 @@ impl UringDriver {
       Ok(fd) => Ok((fd, domain)),
       Err(err) => Err((sock, err)),
     }
+  }
+
+  /// Drops any quiet multishot receiver, flushes deferred cancel completions,
+  /// and awaits remaining in-flight references before detaching `sock`.
+  ///
+  /// Returns `Err((sock, WouldBlock))` without touching the socket if `MultiRecv`
+  /// already holds unread payloads, EOF, or a terminal error.
+  pub async fn sock_settle_detach(&self, mut sock: UringSock) -> DetachResult {
+    if !sock.belongs_to(&self.inner) {
+      return Err((sock, IoError::invalid_input(TXT_FOREIGN_SOCK)));
+    }
+    let slot = sock.fd_slot();
+    if slot == NO_FD_SLOT {
+      return Err((sock, IoError::closed()));
+    }
+    let domain = sock.domain();
+
+    let wakers = {
+      let mut inner = self.inner.borrow_mut();
+      #[cfg(feature = "tcp")]
+      if inner.multi_recv_has_unread(slot) {
+        drop(inner);
+        return Err((sock, IoError::new(ErrorKind::WouldBlock)));
+      }
+      inner.drop_multi_slabs(slot)
+    };
+    for waker in wakers {
+      waker.wake();
+    }
+
+    // Fast path: detach immediately if no other reference remains.
+    match sock.try_detach_fd() {
+      Ok(fd) => return Ok((fd, domain)),
+      Err(err) if err.kind() != ErrorKind::WouldBlock => return Err((sock, err)),
+      Err(_) => {}
+    }
+
+    // Flush queued cancel SQEs and DEFER_TASKRUN completions synchronously in one enter call.
+    self.flush_cqe_and_settle();
+    match sock.try_detach_fd() {
+      Ok(fd) => return Ok((fd, domain)),
+      Err(err) if err.kind() != ErrorKind::WouldBlock => return Err((sock, err)),
+      Err(_) => {}
+    }
+
+    // Event-driven wait until in-flight operations drop `ref_cnt` back to 1.
+    struct DetachWaitGuard<'a>(&'a Rc<RefCell<DriverInner>>, u32);
+    impl Drop for DetachWaitGuard<'_> {
+      fn drop(&mut self) {
+        let old = self
+          .0
+          .try_borrow_mut()
+          .ok()
+          .and_then(|mut inner| inner.remove_detach_wait(self.1));
+        drop(old);
+      }
+    }
+
+    let _guard = DetachWaitGuard(&self.inner, slot);
+    let mut sock_opt = Some(sock);
+    poll_fn(|cx| {
+      let mut sock = sock_opt.take().expect("poll after completion");
+      match sock.try_detach_fd() {
+        Ok(fd) => Poll::Ready(Ok((fd, domain))),
+        Err(err) if err.kind() != ErrorKind::WouldBlock => Poll::Ready(Err((sock, err))),
+        Err(_) => {
+          let mut inner = self.inner.borrow_mut();
+          let ref_cnt = inner.fd_ref_cnt(slot);
+          if ref_cnt == 0 {
+            Poll::Ready(Err((sock, IoError::closed())))
+          } else if ref_cnt == 1 {
+            drop(inner);
+            match sock.try_detach_fd() {
+              Ok(fd) => Poll::Ready(Ok((fd, domain))),
+              Err(e) => Poll::Ready(Err((sock, e))),
+            }
+          } else {
+            let old = inner.register_detach_wait(slot, cx.waker());
+            drop(inner);
+            drop(old);
+            sock_opt = Some(sock);
+            Poll::Pending
+          }
+        }
+      }
+    })
+    .await
   }
 }
 

@@ -90,3 +90,42 @@ fn generation_wraps_and_page_reclaims() {
   assert_eq!(slab.get(stale), None);
   assert_eq!(slab.get(fresh), Some(&2));
 }
+
+#[test]
+fn steady_state_headroom_stops_has_reclaimable_spin() {
+  let mut slab = PagedGenSlab::new();
+  // Warm EWMA near 53 live items so 25% headroom requires 2 pages (53 + 13 = 66 > 64).
+  let mut k_li = Vec::new();
+  for i in 0..53usize {
+    k_li.push(slab.insert(i));
+  }
+  for step in 0..24u64 {
+    let _ = slab.reclaim_idle(step * 10_000_000);
+  }
+  // Spike to 65 items (opening page 1) then return to 53 live items (empty page 1).
+  for i in 53..65usize {
+    k_li.push(slab.insert(i));
+  }
+  for k in k_li.drain(53..) {
+    assert!(slab.remove(k).is_some());
+  }
+  assert_eq!(slab.len(), 53);
+  assert_eq!(slab.page_cnt(), 2);
+
+  // Page 1 is intentional 25% headroom at steady 53 live items: reclaim frees 0 pages and has_reclaimable() is false.
+  assert_eq!(slab.reclaim_idle(1_500_000_000), 0);
+  assert!(!slab.has_reclaimable());
+
+  // Drop to 10 live items (steady_target(10) = 12 -> keep_page = 1): empty page 1 becomes reclaimable.
+  for k in k_li.drain(10..) {
+    assert!(slab.remove(k).is_some());
+  }
+  assert!(slab.has_reclaimable());
+  let mut t = 2_500_000_000u64;
+  while slab.page_cnt() > 1 {
+    t += 1_000_000_000;
+    slab.reclaim_idle(t);
+  }
+  assert_eq!(slab.page_cnt(), 1);
+  assert!(!slab.has_reclaimable());
+}

@@ -11,7 +11,8 @@
 //! set without depending on the protocol layer above it.
 
 use hio_trait::{
-  Domain, IDLE_DRAIN_CAP, IdleEvent, IdleKey, IdleParkResult, IdlePoll, IoError, IoResult,
+  Domain, ErrorKind, IDLE_DRAIN_CAP, IdleEvent, IdleKey, IdleParkResult, IdlePoll, IoError,
+  IoResult,
 };
 
 use crate::{PagedGenSlab, SlabKey};
@@ -99,6 +100,12 @@ impl<D: IdlePoll, T> PollIdleSet<D, T> {
     self.slot_slab.page_cnt()
   }
 
+  /// Whether at least one empty slab page exceeds the steady-state headroom budget.
+  #[inline]
+  pub fn has_reclaimable(&self) -> bool {
+    self.slot_slab.has_reclaimable()
+  }
+
   /// Borrows caller metadata for `key`.
   #[inline]
   pub fn get(&self, key: IdleKey) -> Option<&T> {
@@ -148,6 +155,30 @@ impl<D: IdlePoll, T> PollIdleSet<D, T> {
     }
   }
 
+  /// Parks `sock` with `user` metadata, awaiting cancelled in-flight completion if detach initially
+  /// reports [`ErrorKind::WouldBlock`].
+  pub async fn park_settled(
+    &mut self,
+    driver: &D,
+    sock: D::Sock,
+    user: T,
+  ) -> IdleParkResult<(D::Sock, T)> {
+    let domain = driver.idle_sock_domain(&sock);
+    let (sock, user) = match self.park(driver, sock, user) {
+      Ok(key) => return Ok(key),
+      Err((pair, err)) if err.kind() == ErrorKind::WouldBlock => pair,
+      Err(other) => return Err(other),
+    };
+    let parked = match driver.idle_settle_detach(sock).await {
+      Ok(parked) => parked,
+      Err((sock, err)) => return Err(((sock, user), err)),
+    };
+    let sock = driver
+      .idle_attach(parked, domain)
+      .expect("re-attaching a settled descriptor must succeed");
+    self.park(driver, sock, user)
+  }
+
   /// Non-blocking receive directly on a parked handle.
   #[inline]
   pub fn try_recv(&mut self, driver: &D, key: IdleKey, buf: &mut [u8]) -> IoResult<usize> {
@@ -188,7 +219,75 @@ impl<D: IdlePoll, T> PollIdleSet<D, T> {
     Ok(())
   }
 
-  /// Removes `key` from the set, deletes any remaining poller interest, and
+  /// Re-arms one-shot readiness on all `key_li` entries, processing every entry
+  /// and returning the first error encountered.
+  pub fn rearm_batch(&mut self, driver: &D, key_li: &[IdleKey]) -> IoResult<()> {
+    let mut first_err: Option<IoError> = None;
+    for chunk in key_li.chunks(IDLE_DRAIN_CAP) {
+      let mut valid_li = [const { SlabKey::decode(0) }; IDLE_DRAIN_CAP];
+      let mut valid_cnt = 0usize;
+      for &key in chunk {
+        let sk = slot(key);
+        let Some(entry) = self.slot_slab.get(sk) else {
+          if first_err.is_none() {
+            first_err = Some(IoError::closed());
+          }
+          continue;
+        };
+        if (entry.meta & BIT_REARM_QUEUED) != 0 || valid_li[..valid_cnt].contains(&sk) {
+          continue;
+        }
+        valid_li[valid_cnt] = sk;
+        valid_cnt += 1;
+      }
+      if valid_cnt == 0 {
+        continue;
+      }
+      let Self {
+        slot_slab,
+        poll,
+        state,
+      } = self;
+      let mut queued = [false; IDLE_DRAIN_CAP];
+      let res = {
+        let first = slot_slab.get(valid_li[0]).expect("validated above");
+        let mut item_li = [(&first.sock, valid_li[0].encode()); IDLE_DRAIN_CAP];
+        for i in 1..valid_cnt {
+          let sk = valid_li[i];
+          let entry = slot_slab.get(sk).expect("validated above");
+          item_li[i] = (&entry.sock, sk.encode());
+        }
+        driver.idle_rewatch_batch(poll, state, &item_li[..valid_cnt], &mut queued[..valid_cnt])
+      };
+      let batch_ok = match res {
+        Ok(()) => true,
+        Err(err) => {
+          if first_err.is_none() {
+            first_err = Some(err);
+          }
+          false
+        }
+      };
+      for i in 0..valid_cnt {
+        if let Some(entry) = slot_slab.get_mut(valid_li[i])
+          && (batch_ok || queued[i])
+        {
+          entry.meta &= !BIT_FIRED;
+          if queued[i] {
+            entry.meta |= BIT_REARM_QUEUED;
+          } else {
+            entry.meta &= !BIT_REARM_QUEUED;
+          }
+        }
+      }
+    }
+    if let Some(err) = first_err {
+      Err(err)
+    } else {
+      Ok(())
+    }
+  }
+  /// Removes a parked socket from the poll set, cancels any queued re-arm, and
   /// re-attaches it.
   pub fn unpark(&mut self, driver: &D, key: IdleKey) -> IoResult<(D::Sock, T)> {
     let Self {
@@ -218,6 +317,59 @@ impl<D: IdlePoll, T> PollIdleSet<D, T> {
       let _ = driver.idle_cancel_queued(&mut self.state, &parked.sock);
     }
     Some(parked.user)
+  }
+
+  /// Closes all live entries in `key_li`, passing each metadata item to `on_meta`,
+  /// and returns the number of live entries removed.
+  pub fn close_batch_with(
+    &mut self,
+    driver: &D,
+    key_li: &[IdleKey],
+    mut on_meta: impl FnMut(T),
+  ) -> usize {
+    let mut closed = 0usize;
+    for chunk in key_li.chunks(IDLE_DRAIN_CAP) {
+      let mut removed: [Option<Parked<D, T>>; IDLE_DRAIN_CAP] = [const { None }; IDLE_DRAIN_CAP];
+      let mut cnt = 0usize;
+      for &key in chunk {
+        if let Some(entry) = self.slot_slab.remove(slot(key)) {
+          removed[cnt] = Some(entry);
+          cnt += 1;
+        }
+      }
+      if cnt == 0 {
+        continue;
+      }
+      if let Some(first_queued) = removed[..cnt]
+        .iter()
+        .flatten()
+        .find(|entry| (entry.meta & BIT_REARM_QUEUED) != 0)
+      {
+        let mut cancel_refs = [&first_queued.sock; IDLE_DRAIN_CAP];
+        let mut cancel_cnt = 0usize;
+        for entry in removed[..cnt].iter().flatten() {
+          if (entry.meta & BIT_REARM_QUEUED) != 0 {
+            cancel_refs[cancel_cnt] = &entry.sock;
+            cancel_cnt += 1;
+          }
+        }
+        driver.idle_cancel_queued_batch(&mut self.state, &cancel_refs[..cancel_cnt]);
+      }
+      for slot in &mut removed[..cnt] {
+        if let Some(entry) = slot.take() {
+          drop(entry.sock);
+          on_meta(entry.user);
+          closed += 1;
+        }
+      }
+    }
+    closed
+  }
+
+  /// Closes all live entries in `key_li` and drops their metadata, returning the count closed.
+  #[inline]
+  pub fn close_batch(&mut self, driver: &D, key_li: &[IdleKey]) -> usize {
+    self.close_batch_with(driver, key_li, drop)
   }
 
   /// Reclaims completely empty slab pages and trims idle poller buffers.
@@ -317,6 +469,15 @@ macro_rules! impl_idle_poll_driver {
         set.park(self, sock, meta)
       }
 
+      async fn idle_park_settled<'a, T>(
+        &'a self,
+        set: &'a mut Self::IdleSet<T>,
+        sock: Self::Sock,
+        meta: T,
+      ) -> $crate::__trait::IdleParkResult<(Self::Sock, T)> {
+        set.park_settled(self, sock, meta).await
+      }
+
       #[inline]
       fn idle_get<T>(set: &Self::IdleSet<T>, key: $crate::__trait::IdleKey) -> Option<&T> {
         set.get(key)
@@ -380,6 +541,30 @@ macro_rules! impl_idle_poll_driver {
       #[inline]
       fn idle_reclaim<T>(&self, set: &mut Self::IdleSet<T>) -> usize {
         set.reclaim(self)
+      }
+
+      #[inline]
+      fn idle_has_reclaim<T>(set: &Self::IdleSet<T>) -> bool {
+        set.has_reclaimable()
+      }
+
+      #[inline]
+      fn idle_rearm_batch<T>(
+        &self,
+        set: &mut Self::IdleSet<T>,
+        key_li: &[$crate::__trait::IdleKey],
+      ) -> $crate::__trait::IoResult<()> {
+        set.rearm_batch(self, key_li)
+      }
+
+      #[inline]
+      fn idle_close_batch<T>(
+        &self,
+        set: &mut Self::IdleSet<T>,
+        key_li: &[$crate::__trait::IdleKey],
+        on_meta: impl FnMut(T),
+      ) -> usize {
+        set.close_batch_with(self, key_li, on_meta)
       }
 
       async fn idle_wait<'a, T>(

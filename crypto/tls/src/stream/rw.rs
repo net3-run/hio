@@ -193,6 +193,9 @@ pub(super) async fn read_via<D: Session, B: IoBufMut>(
   }
   #[cfg(all(target_os = "linux", feature = "ktls"))]
   if session.kernel() {
+    if session.peer_closed() {
+      return (Ok(0), buf);
+    }
     return session.kernel_read(buf).await;
   }
   if buf.buf_cap() == 0 {
@@ -220,7 +223,12 @@ pub(super) async fn read_via<D: Session, B: IoBufMut>(
           return (Ok(cnt), buf);
         }
         #[cfg(all(target_os = "linux", feature = "ktls"))]
-        ReadOut::Kernel => return session.kernel_read(buf).await,
+        ReadOut::Kernel => {
+          if session.peer_closed() {
+            return (Ok(0), buf);
+          }
+          return session.kernel_read(buf).await;
+        }
         ReadOut::NeedInput => {}
         ReadOut::PeerClosed | ReadOut::Closed => return (Ok(0), buf),
         ReadOut::Failed(err) => return (Err(err.into()), buf),
@@ -284,6 +292,9 @@ pub(super) async fn read_vec_via<D: Session, B: IoVecBufMut>(
   }
   #[cfg(all(target_os = "linux", feature = "ktls"))]
   if session.kernel() {
+    if session.peer_closed() {
+      return (Ok(0), buf);
+    }
     return session.kernel_read_vec(buf).await;
   }
   if buf.total_cap() == 0 {

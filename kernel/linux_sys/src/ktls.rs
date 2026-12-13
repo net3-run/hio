@@ -15,22 +15,23 @@
 use std::{
   ffi::c_void,
   fmt::{Debug, Formatter, Result as FmtResult},
-  mem::{offset_of, size_of},
+  mem::{MaybeUninit, offset_of, size_of, zeroed},
   os::fd::RawFd,
-  ptr::{from_ref, write_volatile},
+  ptr::{from_ref, read_unaligned, write_volatile},
   sync::{
     OnceLock,
     atomic::{Ordering, compiler_fence},
   },
 };
 
-use hio_posix::err::last_os_err;
+use hio_posix::err::{last_os_err, retry_eintr_size};
 use hio_trait::{
   ErrorKind, IoError, IoResult, KtlsCipher, KtlsKey, KtlsVersion, assert_align, assert_size,
 };
 use libc::{
-  AF_INET, ENOTCONN, SOCK_CLOEXEC, SOCK_STREAM, SOL_TCP, c_int, close, setsockopt, socket,
-  socklen_t,
+  AF_INET, CMSG_DATA, CMSG_FIRSTHDR, CMSG_NXTHDR, ENOTCONN, MSG_CTRUNC, MSG_DONTWAIT, MSG_PEEK,
+  SOCK_CLOEXEC, SOCK_STREAM, SOL_TCP, c_int, close, cmsghdr, iovec, msghdr, recvmsg, setsockopt,
+  socket, socklen_t,
 };
 
 /// Socket option level that carries the TLS record crypto information.
@@ -60,6 +61,12 @@ pub const TLS_CIPHER_AES_GCM_128: u16 = 51;
 pub const TLS_CIPHER_AES_GCM_256: u16 = 52;
 /// Cipher code of ChaCha20-Poly1305.
 pub const TLS_CIPHER_CHACHA20_POLY1305: u16 = 54;
+/// Control message type attached by kTLS to non-data records (`<linux/tls.h>`).
+pub const TLS_GET_RECORD_TYPE: c_int = 2;
+/// TLS alert record content type.
+const TLS_RECORD_ALERT: u8 = 21;
+/// TLS `close_notify` alert description code.
+const ALERT_CLOSE_NOTIFY: u8 = 0;
 
 // The numeric values above must match `linux/tls.h`; `libc` exports only the
 // two socket-option names, which are pinned here against their kernel values.
@@ -440,4 +447,103 @@ pub fn install_ktls_key(fd: RawFd, tx: &KtlsKey, rx: &KtlsKey) -> IoResult<()> {
   tune_dir(fd, TLS_TX_ZEROCOPY);
   tune_dir(fd, TLS_RX_EXPECT_NO_PAD);
   Ok(())
+}
+
+/// Checks whether a kTLS socket's next pending non-data record is a 2-byte TLS
+/// `close_notify` alert, and drains it when so.
+///
+/// Stage 1 uses `MSG_DONTWAIT | MSG_PEEK` so handshake records such as
+/// `NewSessionTicket` (`22`) or fatal alerts remain untouched (`false`). Only
+/// after verifying `SOL_TLS` / `TLS_GET_RECORD_TYPE == 21` and a 2-byte
+/// `close_notify` payload does Stage 2 consume the alert with `MSG_DONTWAIT` so
+/// level-triggered pollers do not spin on the socket.
+pub fn consume_ktls_close_notify(fd: RawFd) -> bool {
+  #[repr(C)]
+  union CmsgAlign {
+    _hdr: cmsghdr,
+    buf: [u8; 64],
+  }
+
+  if fd < 0 {
+    return false;
+  }
+
+  let mut cmsg_buf = MaybeUninit::<CmsgAlign>::uninit();
+  let cmsg_ptr = cmsg_buf.as_mut_ptr().cast::<c_void>();
+  let cmsg_len = size_of::<CmsgAlign>();
+
+  // Stage 1: PEEK with a dedicated stack buffer/iovec so later inspection of
+  // `payload` cannot invalidate any `iov_base` provenance used in Stage 2.
+  let is_close_notify = {
+    let mut payload = [0u8; 4];
+    let mut iov = iovec {
+      iov_base: payload.as_mut_ptr().cast::<c_void>(),
+      iov_len: payload.len(),
+    };
+    // SAFETY: `msghdr` is an all-fields-valid FFI POD struct zero-initialized to
+    // cover private platform padding fields before populating iov/cmsg spans.
+    let mut msg: msghdr = unsafe { zeroed() };
+    msg.msg_iov = &raw mut iov;
+    msg.msg_iovlen = 1;
+    msg.msg_control = cmsg_ptr;
+    msg.msg_controllen = cmsg_len.try_into().unwrap_or_default();
+    let Ok(n) = retry_eintr_size(|| {
+      // SAFETY: `fd` is a connected socket descriptor and `msg` points to valid stack buffers.
+      unsafe { recvmsg(fd, &raw mut msg, MSG_DONTWAIT | MSG_PEEK) }
+    }) else {
+      return false;
+    };
+    if (msg.msg_flags & MSG_CTRUNC) != 0 {
+      return false;
+    }
+    let mut rec_type = None;
+    // SAFETY: `recvmsg` initialized control headers up to `msg_controllen` inside aligned `cmsg_buf`.
+    let mut hdr = unsafe { CMSG_FIRSTHDR(&raw const msg) };
+    while !hdr.is_null() {
+      // SAFETY: `hdr` lies inside `msg_control` and is aligned for `cmsghdr`.
+      let h = unsafe { &*hdr };
+      if h.cmsg_level == SOL_TLS && h.cmsg_type == TLS_GET_RECORD_TYPE {
+        // SAFETY: `CMSG_DATA(hdr)` points inside `msg_control` when `cmsg_len` covers at least one byte past header.
+        let data = unsafe { CMSG_DATA(hdr) };
+        let hdr_len = usize::try_from(h.cmsg_len).unwrap_or(0);
+        // SAFETY: `data` and `hdr` lie within the same `cmsg_buf` object.
+        let data_off = unsafe { data.offset_from(hdr.cast::<u8>()) };
+        if data_off >= 0 && (data_off as usize) < hdr_len {
+          // SAFETY: `hdr_len > data_off`, so at least one payload byte is initialized at `data`.
+          rec_type = Some(unsafe { read_unaligned(data) });
+        }
+        break;
+      }
+      // SAFETY: `hdr` and `msg` remain valid across `CMSG_NXTHDR`.
+      hdr = unsafe { CMSG_NXTHDR(&raw const msg, hdr) };
+    }
+    n == 2
+      && rec_type == Some(TLS_RECORD_ALERT)
+      && payload[1] == ALERT_CLOSE_NOTIFY
+      && (payload[0] == 1 || payload[0] == 2)
+  };
+
+  if !is_close_notify {
+    return false;
+  }
+
+  // Stage 2: Drain the confirmed 2-byte `close_notify` with a fresh stack
+  // buffer/iovec so pointer provenance stays isolated from Stage 1.
+  let mut drain_payload = [0u8; 4];
+  let mut drain_iov = iovec {
+    iov_base: drain_payload.as_mut_ptr().cast::<c_void>(),
+    iov_len: drain_payload.len(),
+  };
+  // SAFETY: `msghdr` is an all-fields-valid FFI POD struct zero-initialized
+  // before populating the drain iovec and control buffer spans.
+  let mut drain_msg: msghdr = unsafe { zeroed() };
+  drain_msg.msg_iov = &raw mut drain_iov;
+  drain_msg.msg_iovlen = 1;
+  drain_msg.msg_control = cmsg_ptr;
+  drain_msg.msg_controllen = cmsg_len.try_into().unwrap_or_default();
+  let _ = retry_eintr_size(|| {
+    // SAFETY: `fd` and `drain_msg` remain valid for draining the peeked control alert.
+    unsafe { recvmsg(fd, &raw mut drain_msg, MSG_DONTWAIT) }
+  });
+  true
 }

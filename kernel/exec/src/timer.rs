@@ -17,17 +17,25 @@
 
 mod entry;
 mod reclaim;
+mod slot;
 mod wait;
 mod wheel;
 
 pub use entry::{
-  interval, register_reclaim, sleep, sleep_until, timeout, timeout_at, try_register_reclaim,
-  unregister_reclaim,
+  interval, now_ms, now_ns, register_reclaim, register_wake_hook, sleep, sleep_until, timeout,
+  timeout_at, try_now_ms, try_now_ns, try_register_reclaim, try_register_wake_hook,
+  unregister_reclaim, unregister_wake_hook,
 };
-pub(crate) use reclaim::ReclaimHookList;
-pub use reclaim::{RECLAIM_INTERVAL_NS, ReclaimId, ReclaimSlot, WeakReclaim};
+#[cfg(feature = "std")]
+pub use entry::{
+  set_wall_clock_us, try_set_wall_clock_us, try_wall_clock_ms, try_wall_clock_us, wall_clock_ms,
+  wall_clock_us,
+};
+pub use reclaim::{RECLAIM_INTERVAL_NS, ReclaimId, ReclaimSlot, WakeHookId, WeakReclaim};
+pub(crate) use reclaim::{ReclaimHookList, WakeHookList};
+pub use slot::TimerSlot;
 pub use wait::{Deadline, Elapsed, Interval, Sleep, Timeout};
-pub(crate) use wait::{SleepPhase, SleepWheel};
+pub(crate) use wait::{SleepPhase, SleepSpec, SleepWheel};
 pub use wheel::{NS_PER_TICK, NS_PER_TICK_NZ, TimerNode, TimerStat, TimerWheel};
 #[cfg(test)]
 pub(crate) use wheel::{SLOT_CNT, WHEEL_SPAN};

@@ -39,8 +39,19 @@ pub(crate) struct CoreInner {
   pub(crate) waker_scratch: RefCell<Vec<Waker>>,
   /// 1 Hz idle-memory reclaim hooks of this context.
   pub(crate) reclaim: ReclaimHookList,
+  /// Post-park callbacks executed immediately after `submit_wait` unparks.
+  pub(crate) park_wake_li: WakeHookList,
   /// Clock reading of the last built-in task-cell reclaim tick.
   pub(crate) slab_reclaim_ns: Cell<u64>,
+  /// Cached Unix epoch microseconds corresponding to `wall_mono_ns`.
+  #[cfg(feature = "std")]
+  pub(crate) wall_epoch_us: Cell<u64>,
+  /// Monotonic reading captured at the last wall-clock synchronization.
+  #[cfg(feature = "std")]
+  pub(crate) wall_mono_ns: Cell<u64>,
+  /// Marked dirty after reactor park so the next explicit read resynchronizes.
+  #[cfg(feature = "std")]
+  pub(crate) wall_stale: Cell<bool>,
   /// Anchor that maps an `Instant` deadline onto the wheel timeline.
   #[cfg(feature = "std")]
   pub(crate) clock_anchor: Cell<Option<(Instant, u64)>>,
@@ -130,6 +141,45 @@ impl CoreInner {
   }
 }
 
+/// Reads current host wall clock in microseconds since UNIX_EPOCH.
+#[cfg(feature = "std")]
+#[inline]
+fn system_epoch_us() -> u64 {
+  u64::try_from(
+    SystemTime::now()
+      .duration_since(UNIX_EPOCH)
+      .unwrap_or(Duration::ZERO)
+      .as_micros(),
+  )
+  .unwrap_or(u64::MAX)
+}
+
+/// Returns the cached wall clock in microseconds, resyncing when stale or expired.
+#[cfg(feature = "std")]
+#[inline]
+pub(super) fn wall_clock_us_inner(inner: &CoreInner) -> u64 {
+  let now_ns = fresh_now_ns(inner);
+  let elapsed_ns = now_ns.saturating_sub(inner.wall_mono_ns.get());
+  if inner.wall_stale.replace(false) || elapsed_ns >= RECLAIM_INTERVAL_NS {
+    let epoch_us = system_epoch_us();
+    inner.wall_epoch_us.set(epoch_us);
+    inner.wall_mono_ns.set(now_ns);
+    epoch_us
+  } else {
+    inner.wall_epoch_us.get().saturating_add(elapsed_ns / 1_000)
+  }
+}
+
+/// Anchors the cached wall clock to `epoch_us` at the current monotonic reading.
+#[cfg(feature = "std")]
+#[inline]
+pub(super) fn set_wall_clock_us_inner(inner: &CoreInner, epoch_us: u64) {
+  let now_ns = fresh_now_ns(inner);
+  inner.wall_epoch_us.set(epoch_us);
+  inner.wall_mono_ns.set(now_ns);
+  inner.wall_stale.set(false);
+}
+
 impl CoreContext {
   /// Creates an empty context on the calling thread and registers it.
   pub fn new() -> Self {
@@ -169,7 +219,14 @@ impl CoreContext {
       timer: Rc::new(RefCell::new(TimerWheel::with_tick_ns(now_ns, tick_ns))),
       waker_scratch: RefCell::new(Vec::new()),
       reclaim: ReclaimHookList::new(now_ns, ctx_id),
+      park_wake_li: WakeHookList::new(ctx_id),
       slab_reclaim_ns: Cell::new(now_ns),
+      #[cfg(feature = "std")]
+      wall_epoch_us: Cell::new(0),
+      #[cfg(feature = "std")]
+      wall_mono_ns: Cell::new(now_ns),
+      #[cfg(feature = "std")]
+      wall_stale: Cell::new(true),
       #[cfg(feature = "std")]
       clock_anchor: Cell::new(None),
       time_src: RefCell::new(None),
@@ -251,6 +308,44 @@ impl CoreContext {
   #[inline]
   pub fn now_ns(&self) -> u64 {
     fresh_now_ns(self.inner())
+  }
+
+  /// Current monotonic clock reading of this context in milliseconds.
+  #[inline]
+  pub fn now_ms(&self) -> u64 {
+    self.now_ns() / 1_000_000
+  }
+
+  /// Lazily cached Unix epoch wall clock in microseconds.
+  ///
+  /// Refreshes via `SystemTime::now()` only after a blocking reactor park or
+  /// once at least one second elapsed since the prior sync; intra-second turns
+  /// advance deterministically via the monotonic clock at zero syscall cost.
+  #[cfg(feature = "std")]
+  #[inline]
+  pub fn wall_clock_us(&self) -> u64 {
+    wall_clock_us_inner(self.inner())
+  }
+
+  /// Lazily cached Unix epoch wall clock in milliseconds.
+  #[cfg(feature = "std")]
+  #[inline]
+  pub fn wall_clock_ms(&self) -> u64 {
+    self.wall_clock_us() / 1_000
+  }
+
+  /// Pins the cached wall clock to `epoch_us` at the current monotonic instant.
+  #[cfg(feature = "std")]
+  #[inline]
+  pub fn set_wall_clock_us(&self, epoch_us: u64) {
+    set_wall_clock_us_inner(self.inner(), epoch_us);
+  }
+
+  /// Marks the cached wall clock stale after exiting a blocking reactor park.
+  #[cfg(feature = "std")]
+  #[inline]
+  pub(crate) fn mark_wall_stale(&self) {
+    self.inner().wall_stale.set(true);
   }
 
   /// Wheel reading of this context without refreshing it.
@@ -414,6 +509,33 @@ impl CoreContext {
       "reclaim id belongs to another context",
     );
     inner.reclaim.unregister(id.key)
+  }
+
+  /// Registers a post-park callback invoked immediately after a reactor wait returns.
+  pub fn register_wake_hook(&self, hook: Rc<dyn Fn()>) -> WakeHookId {
+    self.inner().park_wake_li.register(hook)
+  }
+
+  /// Removes a previously registered post-park callback from this context.
+  ///
+  /// # Panics
+  ///
+  /// Panics when `id` belongs to another context.
+  #[inline]
+  #[track_caller]
+  pub fn unregister_wake_hook(&self, id: WakeHookId) -> bool {
+    let inner = self.inner();
+    assert!(
+      id.ctx_id == inner.ctx_id,
+      "wake hook id belongs to another context",
+    );
+    inner.park_wake_li.unregister(id.key)
+  }
+
+  /// Invokes registered post-park wake hooks immediately after `submit_wait` returns.
+  #[inline]
+  pub(crate) fn fire_wake_hooks(&self) -> usize {
+    self.inner().park_wake_li.fire()
   }
 
   /// Installs the wake source used by remote tickets and job completions.
@@ -644,6 +766,7 @@ impl Drop for CoreContext {
     // surviving `Sleep` may still own. The leftover wakers drop after the wheel
     // borrow ended, so their destructors may re-enter this context.
     inner.reclaim.clear();
+    inner.park_wake_li.clear();
     drain_active_and_timer(inner);
     self.shutdown_active();
     // Joining the workers here guarantees that every completion they raise has
@@ -656,6 +779,7 @@ impl Drop for CoreContext {
     // A waker or hook destructor above may have spawned work or armed a timer,
     // so sweep once more.
     inner.reclaim.clear();
+    inner.park_wake_li.clear();
     drain_active_and_timer(inner);
     self.shutdown_active();
     let hook = inner.wake_hook.borrow_mut().take();

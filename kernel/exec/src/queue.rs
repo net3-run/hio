@@ -25,7 +25,7 @@ use core::{
   task::{Context, Poll, Waker},
 };
 #[cfg(feature = "std")]
-use std::time::Instant;
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use hio_slab::IntrusiveList;
 use hio_trait::{Clock, DropTicket, LocalSpawn, ReclaimHook, RemoteWake, WakeSink, assert_size};
@@ -48,9 +48,9 @@ use crate::{
     sched_group_set, slot_flag_get, slot_flag_set, state_and, state_get, state_or, vtable_of,
   },
   timer::{
-    NS_PER_TICK_NZ, RECLAIM_INTERVAL_NS, ReclaimHookList, ReclaimId, SleepPhase, SleepWheel,
-    TimerNode, TimerStat, TimerWheel, node_deadline_ns_set, node_mark_fired_immediate,
-    node_take_waker,
+    NS_PER_TICK_NZ, RECLAIM_INTERVAL_NS, ReclaimHookList, ReclaimId, SleepPhase, SleepSpec,
+    SleepWheel, TimerNode, TimerStat, TimerWheel, WakeHookId, WakeHookList, node_deadline_ns_set,
+    node_mark_fired_immediate, node_take_waker,
   },
   tls::{self, ExecTlsState},
   waker::{WakeDrainQueue, WakeHook, WakeInbox, local_waker_hdr},
@@ -67,15 +67,22 @@ mod yield_fut;
 
 pub use ctx::CoreContext;
 pub(crate) use ctx::CoreInner;
-pub(crate) use guard::{current_ctx_now_ns, unlink_active_task};
+pub(crate) use guard::{current_ctx_now_ns, try_current_ctx_now_ns, unlink_active_task};
+#[cfg(feature = "std")]
+pub(crate) use guard::{
+  current_ctx_wall_clock_us, set_current_ctx_wall_clock_us, try_current_ctx_wall_clock_us,
+};
 #[cfg(test)]
 pub(crate) use ready::LIFO_STREAK_MAX;
 pub(crate) use ready::release_queue_ref;
 pub use ready::{COOP_BUDGET, DriveStat, ReadyQueue};
 #[cfg(feature = "std")]
+pub(crate) use sched::resolve_current_deadline_ns;
+#[cfg(feature = "std")]
 pub(crate) use sched::spawn_blocking_current;
 pub(crate) use sched::{
-  CoreSched, arm_current_sleep, register_reclaim_current, unregister_reclaim_owned,
+  CoreSched, arm_current_node, arm_current_sleep, register_reclaim_current,
+  register_wake_hook_current, unregister_reclaim_owned, unregister_wake_hook_owned,
 };
 pub use sched::{
   group_share, sched_group, set_group_share, spawn_local, spawn_local_in, try_group_share,

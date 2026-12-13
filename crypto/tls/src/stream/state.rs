@@ -31,14 +31,15 @@ use crate::error::{Result, TlsError};
 /// kernel offloaded drops that machine and with it the pool reference, so a
 /// kTLS stream holds neither a record window nor a pool handle.
 pub(super) struct TlsCore {
-  /// Userspace state machine, or the kernel offload marker.
+  /// Userspace state machine, or the kernel offload marker carrying ALPN.
   pub(super) state: Option<TlsMode>,
   /// Whether a cancelled or failed transfer left the record stream misaligned.
   pub(super) broken: bool,
   /// Kernel-TLS stage this stream reached.
   pub(super) ktls: super::KtlsState,
-  /// Negotiated application protocol, kept after offload drops `state`.
-  pub(super) alpn: super::Alpn,
+  /// Whether an offloaded Linux kTLS socket already consumed `close_notify`.
+  #[cfg(all(target_os = "linux", feature = "ktls"))]
+  pub(super) kernel_peer_closed: bool,
 }
 
 impl TlsCore {
@@ -50,7 +51,8 @@ impl TlsCore {
       )))),
       broken: false,
       ktls: super::KtlsState::Unsupported,
-      alpn: super::Alpn::None,
+      #[cfg(all(target_os = "linux", feature = "ktls"))]
+      kernel_peer_closed: false,
     }
   }
 
@@ -59,7 +61,7 @@ impl TlsCore {
   pub(super) fn kernel(&self) -> bool {
     #[cfg(all(target_os = "linux", feature = "ktls"))]
     {
-      matches!(self.state, Some(TlsMode::Kernel))
+      matches!(self.state, Some(TlsMode::Kernel(_)))
     }
     #[cfg(not(all(target_os = "linux", feature = "ktls")))]
     {
@@ -87,7 +89,9 @@ impl TlsCore {
   pub(super) fn alpn_protocol(&self) -> Option<&[u8]> {
     match self.state.as_ref() {
       Some(TlsMode::User(user)) => user.conn.alpn_protocol(),
-      _ => self.alpn.as_slice(),
+      #[cfg(all(target_os = "linux", feature = "ktls"))]
+      Some(TlsMode::Kernel(alpn)) => alpn.as_slice(),
+      None => None,
     }
   }
 
@@ -128,7 +132,9 @@ impl TlsCore {
       Some(TlsMode::User(user)) => {
         !user.plain.is_empty() || user.rx_len > user.rx_pos || user.peer_closed
       }
-      _ => false,
+      #[cfg(all(target_os = "linux", feature = "ktls"))]
+      Some(TlsMode::Kernel(_)) => self.kernel_peer_closed,
+      None => false,
     }
   }
 
@@ -161,8 +167,17 @@ impl TlsCore {
   pub(super) fn peer_closed(&self) -> bool {
     match self.state.as_ref() {
       Some(TlsMode::User(user)) => user.peer_closed,
-      _ => false,
+      #[cfg(all(target_os = "linux", feature = "ktls"))]
+      Some(TlsMode::Kernel(_)) => self.kernel_peer_closed,
+      None => false,
     }
+  }
+
+  /// Marks an offloaded kTLS connection as cleanly closed by the peer.
+  #[cfg(all(target_os = "linux", feature = "ktls"))]
+  #[inline]
+  pub(super) fn set_kernel_peer_closed(&mut self) {
+    self.kernel_peer_closed = true;
   }
 
   /// Runs one state-machine step.
@@ -170,7 +185,7 @@ impl TlsCore {
     match self.state.as_mut() {
       Some(TlsMode::User(user)) => user.step(want),
       #[cfg(all(target_os = "linux", feature = "ktls"))]
-      Some(TlsMode::Kernel) => Ok(Step::Kernel),
+      Some(TlsMode::Kernel(_)) => Ok(Step::Kernel),
       None => Ok(Step::Closed),
     }
   }
@@ -427,9 +442,9 @@ pub(super) const fn next_rx_class(class: SizeClass, filled: bool, end: usize) ->
 pub(super) enum TlsMode {
   /// Userspace rustls machine.
   User(Box<UserTlsState>),
-  /// Kernel owns record protection.
+  /// Kernel owns record protection; retains the negotiated ALPN after dropping `UserTlsState`.
   #[cfg(all(target_os = "linux", feature = "ktls"))]
-  Kernel,
+  Kernel(super::Alpn),
 }
 
 /// Userspace state machine of one connection.

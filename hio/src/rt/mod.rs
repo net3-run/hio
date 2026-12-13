@@ -66,7 +66,6 @@ pub type PlatDriver = LinuxDriver;
 pub type PlatTopo = <LinuxPlatform as hio_trait::Platform>::Topo;
 #[cfg(target_os = "linux")]
 /// Static remote wake handle on Linux.
-#[doc(hidden)]
 pub type PlatWake = LinuxWake;
 
 #[cfg(target_os = "macos")]
@@ -80,7 +79,6 @@ pub type PlatDriver = MacDriver;
 pub type PlatTopo = MacTopo;
 #[cfg(target_os = "macos")]
 /// Static remote wake handle on macOS.
-#[doc(hidden)]
 pub type PlatWake = MacWake;
 
 #[cfg(target_os = "windows")]
@@ -94,7 +92,6 @@ pub type PlatDriver = WinDriver;
 pub type PlatTopo = WinTopo;
 #[cfg(target_os = "windows")]
 /// Static remote wake handle on Windows.
-#[doc(hidden)]
 pub type PlatWake = WinWake;
 
 thread_local! {

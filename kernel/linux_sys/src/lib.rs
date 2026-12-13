@@ -43,6 +43,12 @@ macro_rules! ktls_fd_impl {
           rx,
         )
       }
+
+      #[inline]
+      fn ktls_consume_close_notify(&self) -> bool {
+        self.$sty() == ::hio_trait::SockType::Stream
+          && $crate::ktls::consume_ktls_close_notify(self.$fd())
+      }
     }
 
     #[cfg(all(feature = "tcp", not(feature = "ktls")))]

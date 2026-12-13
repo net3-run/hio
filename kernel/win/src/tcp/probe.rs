@@ -176,6 +176,24 @@ impl ZeroRecvProbe {
     })
   }
 
+  /// Creates an already-armed probe wrapper from an existing pending slot on `sock`.
+  #[cfg(feature = "idle")]
+  #[inline]
+  pub(crate) fn from_slot(driver: &WinDriver, sock: &WinSock, slot: SlotKey) -> Self {
+    Self {
+      driver: Rc::downgrade(driver.inner()),
+      handle: sock.raw_handle(),
+      slot: Some(slot),
+    }
+  }
+
+  /// Extracts the pending slot key without cancelling the underlying operation.
+  #[cfg(feature = "idle")]
+  #[inline]
+  pub(crate) fn into_slot(mut self) -> Option<SlotKey> {
+    self.slot.take()
+  }
+
   /// Polls the pending probe and reports readiness.
   ///
   /// A slot that is already gone (cancelled or completed elsewhere) reports a

@@ -85,6 +85,7 @@ impl<S: TlsIo> TlsStream<S> {
     // install the new key back into the socket, which the transport interface
     // does not expose. The stream documents that boundary instead of carrying a
     // connection that cannot observe the events it exists for.
+    let alpn = super::Alpn::from_proto(conn.alpn_protocol());
     let extracted = match conn {
       UserConn::Client(conn) => conn
         .dangerous_into_kernel_connection()
@@ -97,7 +98,7 @@ impl<S: TlsIo> TlsStream<S> {
     let tx = ktls_key_of_secret(extracted.tx.0, &extracted.tx.1, version)?;
     let rx = ktls_key_of_secret(extracted.rx.0, &extracted.rx.1, version)?;
     self.io.install_ktls(&tx, &rx)?;
-    self.core.state = Some(TlsMode::Kernel);
+    self.core.state = Some(TlsMode::Kernel(alpn));
     self.core.broken = false;
     self.core.ktls = KtlsState::Offloaded;
     Ok(())

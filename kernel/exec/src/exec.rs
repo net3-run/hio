@@ -53,7 +53,7 @@ use crate::{
   queue::{COOP_BUDGET, CoreContext, CoreGuard},
   sched::SchedGroup,
   task::current_owner_id,
-  timer::{NS_PER_TICK_NZ, RECLAIM_INTERVAL_NS, ReclaimId},
+  timer::{NS_PER_TICK_NZ, RECLAIM_INTERVAL_NS, ReclaimId, WakeHookId},
   ui_wake::{CompositeWake, UiDisarmFlag, UiWakeBridge},
 };
 
@@ -495,6 +495,23 @@ impl<D: IoDriver, C: Clock> ExecutorWithClock<D, C> {
     self.ctx.unregister_reclaim(id)
   }
 
+  /// Registers a post-park callback invoked immediately after `submit_wait` returns.
+  #[inline]
+  pub fn register_wake_hook(&self, hook: Rc<dyn Fn()>) -> WakeHookId {
+    self.ctx.register_wake_hook(hook)
+  }
+
+  /// Removes a post-park callback from this executor.
+  ///
+  /// # Panics
+  ///
+  /// Panics when `id` was registered on another context.
+  #[inline]
+  #[track_caller]
+  pub fn unregister_wake_hook(&self, id: WakeHookId) -> bool {
+    self.ctx.unregister_wake_hook(id)
+  }
+
   /// Whether a queued task, a pending remote ticket or a woken root still owes
   /// the loop one turn before it may park.
   #[inline]
@@ -778,6 +795,9 @@ impl<D: IoDriver, C: Clock> ExecutorWithClock<D, C> {
       if shared {
         self.core_state.leave_sleep();
       }
+      #[cfg(feature = "std")]
+      self.ctx.mark_wall_stale();
+      self.ctx.fire_wake_hooks();
       // A park may last arbitrarily long, so the turn after it samples the
       // reclaim clock before deciding whether idle memory is due.
       reclaim_turn = 0;

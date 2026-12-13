@@ -25,7 +25,7 @@
 //! TLS.
 //!
 //! [`TlsStream::alpn_protocol`] reports the application protocol the handshake
-//! negotiated, and keeps `h2` and `http/1.1` readable after kernel offload.
+//! negotiated, retaining both standard and custom protocols after kernel offload.
 //! [`TlsStream::into_split_with`] divides a stream into [`TlsReadHalf`] and
 //! [`TlsWriteHalf`] over a caller-supplied transport split, so a reader and a
 //! writer make progress at the same time without the crate depending on any
@@ -48,5 +48,5 @@ pub use error::{Result, TlsError};
 pub use ktls::{ktls_cipher, ktls_key_of_raw, ktls_key_of_secret, ktls_version};
 pub use stream::{
   KtlsState, SecretExtract, SniFuture, SniResolve, TlsAcceptor, TlsConnector, TlsIo, TlsReadHalf,
-  TlsSplit, TlsState, TlsStream, TlsWriteHalf, USER_TLS_SIZE, parse_client_hello_sni,
+  TlsReadIo, TlsSplit, TlsState, TlsStream, TlsWriteHalf, USER_TLS_SIZE, parse_client_hello_sni,
 };

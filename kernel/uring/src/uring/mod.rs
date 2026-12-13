@@ -353,6 +353,8 @@ impl UringDriver {
       fixed_fd: FixedFdTable::new(cfg.fixed_fd_cap),
       #[cfg(feature = "net")]
       fd_slab: Slab::new(),
+      #[cfg(feature = "net")]
+      detach_wait_li: Vec::new(),
       #[cfg(any(feature = "net", feature = "fs"))]
       release_fd_li: Vec::new(),
       #[cfg(feature = "fs")]
@@ -660,22 +662,39 @@ impl UringDriver {
     Ok(())
   }
 
+  /// Flushes queued cancellations and `DEFER_TASKRUN` completions in one enter call
+  /// and settles any resulting descriptor reference drops.
+  #[cfg(feature = "net")]
+  pub(crate) fn flush_cqe_and_settle(&self) {
+    let mut waker_li = self.waker_buf_li.take();
+    let mut release_raw_li = self.release_raw_buf_li.take();
+    {
+      let mut inner = self.inner.borrow_mut();
+      queue_cancel_li(&mut inner);
+      let _ = inner.ring.submit_and_get_events();
+      reap(&mut inner, &mut waker_li, &mut release_raw_li);
+    }
+    self.settle_turn(waker_li, release_raw_li);
+  }
+
   /// Runs the wakers and releases deferred tokens outside the cell borrow,
   /// then recycles both emptied scratch buffers for the next turn.
   fn settle_turn(&self, mut waker_li: Vec<Waker>, mut release_raw_li: Vec<Box<dyn Any>>) {
-    // An orphan reclaim inside the completion pass may have queued a socket
-    // descriptor reference, a fixed-table index or a parked multishot waiter
-    // until this borrow ended; the three drains settle all of them here.
     #[cfg(feature = "net")]
     drain_pending_fd_release();
     #[cfg(any(feature = "net", feature = "fs"))]
     drain_pending_fixed_release();
     #[cfg(any(feature = "tcp", feature = "uds"))]
     drain_parked_waker_li();
-    // Wakers run only after the cell borrow is gone, so a woken task can enter
-    // the driver again immediately.
-    wake_task_li(&mut waker_li);
+    // Drop deferred orphan futures before scanning detach waiters so `ref_cnt` drops to 1 first.
     release_raw_li.clear();
+    #[cfg(feature = "net")]
+    if let Ok(mut inner) = self.inner.try_borrow_mut()
+      && !inner.detach_wait_li.is_empty()
+    {
+      inner.drain_ready_detach_wakers(&mut waker_li);
+    }
+    wake_task_li(&mut waker_li);
     let prev_waker = self.waker_buf_li.take();
     let waker = if prev_waker.capacity() > waker_li.capacity() {
       prev_waker

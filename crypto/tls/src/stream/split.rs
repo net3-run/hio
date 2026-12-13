@@ -49,13 +49,12 @@ impl<R: AsyncReadRentVec, W: AsyncWriteRentVec> TlsSplit<R, W> {
 
   /// Application protocol the handshake negotiated.
   ///
-  /// The halves answer from the one-byte tag recorded at the end of the
-  /// handshake, so this works without the rustls machine. A protocol outside
-  /// `h2` and `http/1.1` reads `None` here; the whole stream reported it before
-  /// the split.
+  /// The halves read from the copy extracted at split time, so any protocol
+  /// (including custom strings beyond `h2` and `http/1.1`) stays readable even
+  /// after kernel offload dropped the rustls machine.
   #[inline]
   pub fn alpn_protocol(&self) -> Option<&[u8]> {
-    self.shared.core.borrow().alpn.as_slice()
+    self.shared.alpn.as_slice()
   }
 
   /// Borrows the shared driver.

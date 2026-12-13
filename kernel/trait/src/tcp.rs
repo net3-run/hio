@@ -333,6 +333,14 @@ pub trait AsKtlsFd {
   fn install_ktls(&self, _tx: &KtlsKey, _rx: &KtlsKey) -> IoResult<()> {
     Err(IoError::new(ErrorKind::Unsupported))
   }
+
+  /// Inspects and consumes a kTLS `close_notify` alert after `EIO` on `recv`.
+  ///
+  /// Backends without kernel TLS always return `false`.
+  #[inline]
+  fn ktls_consume_close_notify(&self) -> bool {
+    false
+  }
 }
 
 /// Forwards the offload view through a shared reference.
@@ -351,6 +359,11 @@ impl<T: AsKtlsFd + ?Sized> AsKtlsFd for &T {
   fn install_ktls(&self, tx: &KtlsKey, rx: &KtlsKey) -> IoResult<()> {
     (**self).install_ktls(tx, rx)
   }
+
+  #[inline]
+  fn ktls_consume_close_notify(&self) -> bool {
+    (**self).ktls_consume_close_notify()
+  }
 }
 
 /// Forwards the offload view through an exclusive reference.
@@ -368,5 +381,10 @@ impl<T: AsKtlsFd + ?Sized> AsKtlsFd for &mut T {
   #[inline]
   fn install_ktls(&self, tx: &KtlsKey, rx: &KtlsKey) -> IoResult<()> {
     (**self).install_ktls(tx, rx)
+  }
+
+  #[inline]
+  fn ktls_consume_close_notify(&self) -> bool {
+    (**self).ktls_consume_close_notify()
   }
 }

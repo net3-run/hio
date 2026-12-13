@@ -16,9 +16,10 @@ use std::{
   cell::RefCell,
   future::poll_fn,
   marker::PhantomData,
+  mem::ManuallyDrop,
   net::{SocketAddr, TcpListener as StdTcpListener, TcpStream, UdpSocket},
   os::fd::{AsFd, AsRawFd, BorrowedFd, FromRawFd, OwnedFd, RawFd},
-  ptr::eq,
+  ptr::{self, eq},
   rc::{Rc, Weak},
   task::Poll,
 };
@@ -140,6 +141,34 @@ impl<H: ReactorHost> Sock<H> {
   #[inline]
   pub fn ready(&self) -> &SockReady {
     &self.ready
+  }
+
+  /// Decomposes this handle into non-null raw pointers without running `Drop`.
+  #[inline]
+  pub fn into_raw_parts(self) -> (*const SockReady, *const RefCell<H::Inner>) {
+    let this = ManuallyDrop::new(self);
+    // SAFETY: `this` stays suppressed by `ManuallyDrop`, so reading both owned
+    // smart-pointer handles transfers their counts cleanly.
+    let ready = unsafe { ptr::read(&raw const this.ready) };
+    // SAFETY: see above.
+    let owner = unsafe { ptr::read(&raw const this.owner) };
+    (Rc::into_raw(ready), Weak::into_raw(owner))
+  }
+
+  /// Reconstructs a [`Sock`] from pointers produced by [`Sock::into_raw_parts`].
+  ///
+  /// # Safety
+  ///
+  /// `ready` and `owner` must come from a single unconsumed call to [`Sock::into_raw_parts`].
+  #[inline]
+  pub unsafe fn from_raw_parts(ready: *const SockReady, owner: *const RefCell<H::Inner>) -> Self {
+    Self {
+      // SAFETY: forwarded from this function's contract.
+      ready: unsafe { Rc::from_raw(ready) },
+      // SAFETY: forwarded from this function's contract.
+      owner: unsafe { Weak::from_raw(owner) },
+      _not_send: PhantomData,
+    }
   }
 
   /// Clears cached read readiness and reports whether any read bit was set.

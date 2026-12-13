@@ -232,17 +232,19 @@ pub(crate) fn drain_pending_fd_release() {
         // The fixed slot, the multishot entries and its parked wakers leave
         // through the same transition the synchronous detach uses.
         #[cfg(any(feature = "tcp", feature = "uds"))]
-        let waker_li = inner.release_handle_state(item.slot, item.fixed_idx, item.drop_multi);
+        let mut waker_li = inner.release_handle_state(item.slot, item.fixed_idx, item.drop_multi);
         #[cfg(not(any(feature = "tcp", feature = "uds")))]
         inner.release_handle_state(item.slot, item.fixed_idx, false);
         let fd = (item.release_fd && item.slot != NO_FD_SLOT)
           .then(|| inner.release_fd(item.slot))
           .flatten();
+        #[cfg(not(any(feature = "tcp", feature = "uds")))]
+        let mut waker_li = Vec::new();
+        inner.take_detach_wakers(item.slot, &mut waker_li);
         // Drop the driver borrow before closing the descriptor or waking tasks,
         // because either may re-enter the driver.
         drop(inner);
         drop(fd);
-        #[cfg(any(feature = "tcp", feature = "uds"))]
         for waker in waker_li {
           waker.wake();
         }
@@ -267,9 +269,16 @@ impl Drop for SharedFd {
     let pending = match rc.try_borrow_mut() {
       Ok(mut inner) => {
         let fd = inner.release_fd(slot);
+        let mut wake_li = Vec::new();
+        if fd.is_none() {
+          inner.take_detach_wakers(slot, &mut wake_li);
+        }
         // The descriptor closes after the slot borrow ended.
         drop(inner);
         drop(fd);
+        for waker in wake_li {
+          waker.wake();
+        }
         false
       }
       // The completion pass reclaims orphan tokens under the driver borrow, so

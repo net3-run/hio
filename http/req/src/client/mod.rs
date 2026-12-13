@@ -361,7 +361,7 @@ impl<D: ReqDriver, C: Clock + 'static> Client<D, C> {
     let name = server_name(auth.host());
     let tls = timeout_opt(read_timeout, self.core.tls.connect(name, D::tls_wrap(tcp))).await?;
     if tls.alpn_protocol() == Some(b"h2".as_slice()) {
-      let (rx, tx) = tls.into_split_with(D::tls_split);
+      let (rx, tx) = D::tls_split_halves(tls);
       let conn = Rc::new(H2Conn::new((H2Rx::Tls(rx), H2Tx::Tls(tx)))?);
       self.h2_store(auth, Rc::clone(&conn));
       Ok(Opened::H2(conn))

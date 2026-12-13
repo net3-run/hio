@@ -6,7 +6,7 @@
 //! costs one `Cell<bool>` read and write, and a contended waiter links a
 //! stack-pinned node into an intrusive chain, so waiting never allocates.
 //!
-//! The crate provides seven primitives:
+//! The crate provides eight primitives:
 //!
 //! - [`Mutex`]: mutual exclusion with a one-cell fast path and FIFO handoff.
 //! - [`RwLock`]: a writer-preferring reader/writer lock that grants the
@@ -24,6 +24,8 @@
 //!   every active guard before reporting completion.
 //! - [`AbortSource`]: a cooperative cancellation broadcast with cloneable
 //!   [`AbortToken`] listeners.
+//! - [`watch`]: single-core latest-value broadcast channel with version tracking
+//!   and stack-pinned notification waiters.
 //!
 //! Wakeups use baton passing: releasing the mutex wakes exactly one front
 //! waiter, while releasing the reader/writer lock grants the contiguous run of
@@ -47,13 +49,14 @@ mod notify;
 mod rwlock;
 mod sem;
 mod waiter;
+pub mod watch;
 
 pub use abort::{AbortFut, AbortSource, AbortToken};
 #[cfg(feature = "hio_exec")]
 pub use error::AcquireTimeoutError;
 pub use error::{
   AbortedError, ClosedError, GateClosed, SendError, TryAcquireError, TryLockError, TryRecvError,
-  TrySendError,
+  TrySendError, WatchClosed,
 };
 pub use gate::{Gate, GateCloseFut, GateGuard, GateGuardOwned};
 pub use mutex::{Mutex, MutexGuard, MutexLockFut};
@@ -65,6 +68,7 @@ pub use sem::{
   AcquireFut, MAX_PERMIT, OwnedSemaphorePermit, Semaphore, SemaphorePermit, acquire_pair,
   try_acquire_pair,
 };
+pub use watch::{Watch, WatchChangedFut, WatchRef, WatchRx, WatchTx};
 
 /// Debug message for an idle waiter that still holds a waker.
 pub(crate) const IDLE_WAKER_MSG: &str = "an idle waiter kept a waker";

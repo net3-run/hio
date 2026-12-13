@@ -290,6 +290,7 @@ impl<T> PagedGenSlab<T> {
     while let Some(None) = self.page_li.last() {
       let page_idx = self.page_li.len() - 1;
       self.hole.clear(page_idx);
+      self.avail.clear(page_idx);
       self.page_li.pop();
     }
     trim_vec(&mut self.page_li);
@@ -298,13 +299,23 @@ impl<T> PagedGenSlab<T> {
 
   /// Releases empty pages above the recent live water mark and trims trailing
   /// empty entries.
-  ///
-  /// The generation wraps at `u32::MAX` instead of retiring a slot, so a page
-  /// that stays beyond the smoothed need always returns to the allocator.
-  /// Returns the number of pages returned to the allocator.
   #[inline]
   pub fn reclaim_idle(&mut self, now_ns: u64) -> usize {
     self.reclaim_idle_with(now_ns, |_| {})
+  }
+
+  /// Whether at least one empty page exceeds the steady-state headroom budget.
+  #[inline]
+  pub fn has_reclaimable(&self) -> bool {
+    let keep_page = self
+      .watermark
+      .steady_target(self.live_cnt)
+      .div_ceil(PAGE_SLOT_CNT);
+    self.page_cnt > keep_page
+      && self
+        .page_li
+        .iter()
+        .any(|slot| slot.as_deref().is_some_and(|page| page.occ == 0))
   }
 
   /// Number of values currently bound to a slot.

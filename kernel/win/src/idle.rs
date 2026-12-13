@@ -10,18 +10,21 @@ use std::{
   cell::{Cell, RefCell},
   collections::VecDeque,
   future::poll_fn,
-  mem::size_of,
-  ptr::NonNull,
+  mem::{forget, size_of},
+  ptr::{self, NonNull},
   rc::{Rc, Weak},
   task::{Context, Poll, RawWaker, RawWakerVTable, Waker},
 };
 
-use hio_slab::{PAGE_SLOT_CNT, PagedGenSlab, SlabKey};
+use hio_slab::{IN_FLIGHT_GEN_MAX, PAGE_SLOT_CNT, PagedGenSlab, SlabKey, SlotKey};
 use hio_trait::{
   IdleEvent, IdleKey, IdleParkResult, IdlePollDriver, IoError, IoResult, assert_align, assert_size,
 };
 
-use crate::{WinDriver, WinSock, ZeroRecvProbe};
+use crate::{
+  WinDriver, WinSock, ZeroRecvProbe,
+  iocp::{CancelTarget, abandon_slot_in},
+};
 
 /// Maximum synchronous re-arm attempts on spurious `WSAEWOULDBLOCK` peeks.
 const MAX_SPURIOUS_REARM: usize = 8;
@@ -40,10 +43,12 @@ const WAKE_SLOT_MASK: usize = WAKE_SLOT_BYTE - 1;
 
 const _: () = assert!(WAKE_SLOT_BYTE <= WAKE_PAGE_ALIGN);
 
-/// `ParkedWin::state` flag: readiness has already been classified inline.
-const BIT_READY: u8 = 1 << 1;
-/// `ParkedWin::state` flag: classified readiness is EOF/error (`hup = true`).
-const BIT_HUP: u8 = 1 << 2;
+/// Low 30 bits of `probe_meta` store the non-zero generation of `probe_idx`.
+const PROBE_GEN_MASK: u32 = IN_FLIGHT_GEN_MAX;
+/// `probe_meta` bit 30: readiness has already been classified inline.
+const BIT_READY: u32 = 1 << 30;
+/// `probe_meta` bit 31: classified readiness is EOF/error (`hup = true`).
+const BIT_HUP: u32 = 1 << 31;
 
 /// Static waker vtable dispatching IOCP slot completions into a non-generic [`WakeState`].
 static WAKE_VTABLE: RawWakerVTable =
@@ -239,22 +244,115 @@ unsafe fn waker_drop(ptr: *const ()) {
   unsafe { release_wake_page(page_ptr) };
 }
 
-/// Compact parked Windows TCP socket + readiness probe + inline state `T`.
+/// Compact handle for one parked Windows socket plus an inline 8-byte probe slot key.
 ///
-/// The probe precedes the socket so it drops first: dropping it cancels the
-/// pending zero-byte receive while the handle it names is still open.
-struct ParkedWin<T> {
-  /// Pending zero-byte `WSARecv` probe, owned by the entry.
-  probe: Option<ZeroRecvProbe>,
-  /// Winsock handle kept open while parked.
+/// The `Drop` impl abandons any pending zero-byte `WSARecv` slot before `sock`
+/// drops and closes the underlying Winsock handle.
+#[repr(C)]
+struct ParkedHandle {
   sock: WinSock,
-  /// Compact flags (`BIT_READY`, `BIT_HUP`).
-  state: u8,
-  /// Caller-supplied per-connection state stored inline.
+  probe_idx: u32,
+  probe_meta: u32,
+}
+
+impl ParkedHandle {
+  #[inline]
+  const fn new(sock: WinSock) -> Self {
+    Self {
+      sock,
+      probe_idx: 0,
+      probe_meta: 0,
+    }
+  }
+
+  #[inline]
+  const fn probe_slot(&self) -> Option<SlotKey> {
+    let r#gen = self.probe_meta & PROBE_GEN_MASK;
+    if r#gen == 0 {
+      None
+    } else {
+      Some(SlotKey::new(self.probe_idx, r#gen))
+    }
+  }
+
+  #[inline]
+  fn set_probe_slot(&mut self, slot: Option<SlotKey>) {
+    let flags = self.probe_meta & !PROBE_GEN_MASK;
+    match slot {
+      Some(key) => {
+        debug_assert!(key.r#gen > 0 && key.r#gen <= PROBE_GEN_MASK);
+        self.probe_idx = key.idx;
+        self.probe_meta = flags | (key.r#gen & PROBE_GEN_MASK);
+      }
+      None => {
+        self.probe_meta = flags;
+      }
+    }
+  }
+
+  #[inline]
+  fn take_probe_slot(&mut self) -> Option<SlotKey> {
+    let key = self.probe_slot();
+    self.probe_meta &= !PROBE_GEN_MASK;
+    key
+  }
+
+  #[inline]
+  fn take_ready(&mut self) -> Option<bool> {
+    if (self.probe_meta & BIT_READY) == 0 {
+      return None;
+    }
+    let hup = (self.probe_meta & BIT_HUP) != 0;
+    self.probe_meta &= !(BIT_READY | BIT_HUP);
+    Some(hup)
+  }
+
+  #[inline]
+  fn set_ready(&mut self, hup: bool) {
+    self.probe_meta |= BIT_READY | if hup { BIT_HUP } else { 0 };
+  }
+
+  #[inline]
+  fn cancel_probe(&mut self) {
+    let Some(key) = self.take_probe_slot() else {
+      return;
+    };
+    if let Some(rc) = self.sock.owner().upgrade() {
+      abandon_slot_in(
+        &rc,
+        key,
+        CancelTarget::Overlapped(self.sock.raw_handle()),
+        (),
+      );
+    }
+  }
+
+  /// Cancels any pending probe and yields the live `WinSock`.
+  #[inline]
+  fn into_sock(mut self) -> WinSock {
+    self.cancel_probe();
+    // SAFETY: `self.sock` is initialized and `forget(self)` prevents a second drop.
+    let sock = unsafe { ptr::read(&raw const self.sock) };
+    forget(self);
+    sock
+  }
+}
+
+impl Drop for ParkedHandle {
+  #[inline]
+  fn drop(&mut self) {
+    self.cancel_probe();
+  }
+}
+
+/// Compact parked Windows TCP socket + inline state `T`.
+struct ParkedWin<T> {
+  handle: ParkedHandle,
   user: T,
 }
 
-const _: () = assert!(size_of::<ParkedWin<()>>() <= 64);
+#[cfg(target_pointer_width = "64")]
+assert_size!(ParkedWin<()>, 32);
 
 /// Batch watch set of parked Windows TCP connections and inline caller state `T`.
 pub struct WinIdleSet<T = ()> {
@@ -296,8 +394,8 @@ impl<T> WinIdleSet<T> {
 
 /// Outcome of driving a freshly armed or woken probe into pending or ready state.
 enum ProbeStep {
-  /// Probe remains pending on IOCP.
-  Pending(ZeroRecvProbe),
+  /// Probe remains pending on IOCP with its active `SlotKey`.
+  Pending(Option<SlotKey>),
   /// Readiness has been classified (`true` = peer EOF/error).
   Ready(bool),
 }
@@ -314,7 +412,7 @@ fn drive_arm(
   let mut cx = Context::from_waker(waker);
   for _ in 0..MAX_SPURIOUS_REARM {
     let res = match probe.poll(&mut cx) {
-      Poll::Pending => return ProbeStep::Pending(probe),
+      Poll::Pending => return ProbeStep::Pending(probe.into_slot()),
       Poll::Ready(res) => res,
     };
     if res.is_err() {
@@ -345,13 +443,13 @@ fn arm_slot<T>(
   } = set;
   let waker = WinIdleSet::<T>::make_slot_waker(wake, wake_page_li, key);
   let entry = slab.get_mut(key).expect("the slot was just inserted");
-  match drive_arm(driver, &entry.sock, probe, &waker) {
-    ProbeStep::Pending(probe) => {
-      entry.probe = Some(probe);
+  match drive_arm(driver, &entry.handle.sock, probe, &waker) {
+    ProbeStep::Pending(slot_key) => {
+      entry.handle.set_probe_slot(slot_key);
       None
     }
     ProbeStep::Ready(hup) => {
-      entry.state = BIT_READY | if hup { BIT_HUP } else { 0 };
+      entry.handle.set_ready(hup);
       wake.borrow_mut().enqueue(key)
     }
   }
@@ -395,9 +493,7 @@ impl IdlePollDriver for WinDriver {
       Err(err) => return Err(((sock, meta), err)),
     };
     let key = set.slab.insert(ParkedWin {
-      probe: None,
-      sock,
-      state: 0,
+      handle: ParkedHandle::new(sock),
       user: meta,
     });
     let waiter = arm_slot(self, set, key, probe);
@@ -427,7 +523,7 @@ impl IdlePollDriver for WinDriver {
     let Some(entry) = set.slab.get(slot(key)) else {
       return Err(IoError::closed());
     };
-    WinDriver::try_recv_sock(&entry.sock, buf)
+    WinDriver::try_recv_sock(&entry.handle.sock, buf)
   }
 
   #[inline]
@@ -440,17 +536,17 @@ impl IdlePollDriver for WinDriver {
     let Some(entry) = set.slab.get(slot(key)) else {
       return Err(IoError::closed());
     };
-    WinDriver::try_send_sock(&entry.sock, buf)
+    WinDriver::try_send_sock(&entry.handle.sock, buf)
   }
 
   fn idle_rearm<T>(&self, set: &mut Self::IdleSet<T>, key: IdleKey) -> IoResult<()> {
     let Some(entry) = set.slab.get(slot(key)) else {
       return Err(IoError::closed());
     };
-    if entry.probe.is_some() || (entry.state & BIT_READY) != 0 {
+    if entry.handle.probe_slot().is_some() || (entry.handle.probe_meta & BIT_READY) != 0 {
       return Ok(());
     }
-    let probe = ZeroRecvProbe::arm(self, &entry.sock)?;
+    let probe = ZeroRecvProbe::arm(self, &entry.handle.sock)?;
     let waiter = arm_slot(self, set, slot(key), probe);
     if let Some(waiter) = waiter {
       waiter.wake();
@@ -464,8 +560,7 @@ impl IdlePollDriver for WinDriver {
       return Err(IoError::closed());
     };
     set.wake.borrow_mut().clear_queued(slot(key).idx as usize);
-    // The entry drops its pending probe before the socket it names.
-    Ok((parked.sock, parked.user))
+    Ok((parked.handle.into_sock(), parked.user))
   }
 
   fn idle_close<T>(&self, set: &mut Self::IdleSet<T>, key: IdleKey) -> Option<T> {
@@ -473,6 +568,70 @@ impl IdlePollDriver for WinDriver {
     let parked = set.slab.remove(slot(key))?;
     set.wake.borrow_mut().clear_queued(slot(key).idx as usize);
     Some(parked.user)
+  }
+
+  #[inline]
+  fn idle_has_reclaim<T>(set: &Self::IdleSet<T>) -> bool {
+    set.slab.has_reclaimable()
+  }
+
+  fn idle_rearm_batch<T>(&self, set: &mut Self::IdleSet<T>, key_li: &[IdleKey]) -> IoResult<()> {
+    let mut first_err = None;
+    let mut deferred_waiter: Option<Waker> = None;
+    for &key in key_li {
+      let sk = slot(key);
+      let Some(entry) = set.slab.get(sk) else {
+        if first_err.is_none() {
+          first_err = Some(IoError::closed());
+        }
+        continue;
+      };
+      if entry.handle.probe_slot().is_some() || (entry.handle.probe_meta & BIT_READY) != 0 {
+        continue;
+      }
+      match ZeroRecvProbe::arm(self, &entry.handle.sock) {
+        Ok(probe) => {
+          if let Some(waker) = arm_slot(self, set, sk, probe) {
+            deferred_waiter = Some(waker);
+          }
+        }
+        Err(err) => {
+          if first_err.is_none() {
+            first_err = Some(err);
+          }
+        }
+      }
+    }
+    if let Some(waiter) = deferred_waiter {
+      waiter.wake();
+    }
+    if let Some(err) = first_err {
+      Err(err)
+    } else {
+      Ok(())
+    }
+  }
+
+  fn idle_close_batch<T>(
+    &self,
+    set: &mut Self::IdleSet<T>,
+    key_li: &[IdleKey],
+    mut on_meta: impl FnMut(T),
+  ) -> usize {
+    let mut closed = 0usize;
+    for &key in key_li {
+      let sk = slot(key);
+      set.clear_slot_waker(sk);
+      let Some(parked) = set.slab.remove(sk) else {
+        continue;
+      };
+      set.wake.borrow_mut().clear_queued(sk.idx as usize);
+      let ParkedWin { handle, user } = parked;
+      drop(handle);
+      on_meta(user);
+      closed += 1;
+    }
+    closed
   }
 
   fn idle_reclaim<T>(&self, set: &mut Self::IdleSet<T>) -> usize {
@@ -535,15 +694,14 @@ impl IdlePollDriver for WinDriver {
           continue;
         };
         wake.borrow_mut().clear_queued(key.idx as usize);
-        let ready = if (entry.state & BIT_READY) != 0 {
-          let hup = (entry.state & BIT_HUP) != 0;
-          entry.state &= !(BIT_READY | BIT_HUP);
+        let ready = if let Some(hup) = entry.handle.take_ready() {
           Some(hup)
-        } else if let Some(probe) = entry.probe.take() {
+        } else if let Some(slot_key) = entry.handle.take_probe_slot() {
           let waker = WinIdleSet::<T>::make_slot_waker(wake, wake_page_li, key);
-          match drive_arm(self, &entry.sock, probe, &waker) {
-            ProbeStep::Pending(probe) => {
-              entry.probe = Some(probe);
+          let probe = ZeroRecvProbe::from_slot(self, &entry.handle.sock, slot_key);
+          match drive_arm(self, &entry.handle.sock, probe, &waker) {
+            ProbeStep::Pending(next_slot) => {
+              entry.handle.set_probe_slot(next_slot);
               None
             }
             ProbeStep::Ready(hup) => Some(hup),

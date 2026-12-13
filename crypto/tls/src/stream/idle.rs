@@ -32,6 +32,12 @@ impl TlsState {
   pub fn user_tls_size(&self) -> usize {
     self.core.user_tls_size()
   }
+
+  /// Application protocol the handshake negotiated.
+  #[inline]
+  pub fn alpn_protocol(&self) -> Option<&[u8]> {
+    self.core.alpn_protocol()
+  }
 }
 
 impl<S: TlsIo> TlsStream<S> {

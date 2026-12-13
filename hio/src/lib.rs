@@ -25,9 +25,10 @@ mod rt_tuning;
 /// Curated buffer traits and aligned/pooled buffer types.
 pub mod buf {
   pub use hio_buf::{
-    ALIGN_4K, AlignedBuf, BufError, BufPool, IoBufExt, IoBufMutExt, IoPair, LocalBuf, LocalBufMut,
-    PageArena, PoolCfg, PooledBuf, ReadAtRentExt, ReadRentExt, SizeClass, Slice, WriteAtRentExt,
-    WriteRentExt, io_align, page_byte, page_round_down, page_round_up,
+    ALIGN_4K, AlignedBuf, BufError, BufPool, CLASS_CNT, IoBufExt, IoBufMutExt, IoPair, LocalBuf,
+    LocalBufMut, ManagedBuf, ManagedBufPool, PageArena, PoolCfg, PooledBuf, ReadAtRentExt,
+    ReadRentExt, SizeClass, Slice, WriteAtRentExt, WriteRentExt, copy_managed, copy_managed_pooled,
+    io_align, page_byte, page_round_down, page_round_up,
   };
   pub use hio_trait::{
     AsyncReadAtRent, AsyncReadManaged, AsyncReadRent, AsyncReadRentVec, AsyncWriteAtRent,
@@ -162,7 +163,9 @@ pub mod signal;
 /// re-exported instead of copied into every consumer.
 pub mod slab {
   pub use hio_slab::{
-    GenKey, GenSlab, PAGE_SLOT_CNT, PagedGenSlab, PagedSlab, ReadyKey, SLOT_PER_PAGE, Slab, SlabKey,
+    DeferOwner, DeferQueue, DrainGuard, GenKey, GenSlab, IntrusiveList, LinkNode, LinkTarget,
+    PAGE_SLOT_CNT, PagedGenSlab, PagedSlab, ReadyKey, SLOT_PER_PAGE, Slab, SlabKey, WakerSlot,
+    WeakHookList,
   };
 }
 #[cfg(all(feature = "srv", not(target_os = "none")))]
@@ -188,8 +191,8 @@ pub mod sync {
     Gate, GateCloseFut, GateClosed, GateGuard, GateGuardOwned, MAX_PERMIT, Mutex, MutexGuard,
     MutexLockFut, Notified, Notify, OwnedSemaphorePermit, RwLock, RwLockReadFut, RwLockReadGuard,
     RwLockWriteFut, RwLockWriteGuard, Semaphore, SemaphorePermit, SendError, TryAcquireError,
-    TryLockError, TryRecvError, TrySendError, acquire_pair, acquire_pair_timeout, mpsc,
-    try_acquire_pair,
+    TryLockError, TryRecvError, TrySendError, Watch, WatchChangedFut, WatchClosed, WatchRef,
+    WatchRx, WatchTx, acquire_pair, acquire_pair_timeout, mpsc, try_acquire_pair, watch,
   };
 }
 #[cfg(feature = "tcp")]
@@ -197,8 +200,23 @@ pub mod tcp;
 /// Timing primitives backed by the active runtime's 4 KB hierarchical wheel.
 pub mod time {
   pub use hio_exec::{
-    Deadline, Elapsed, Interval, Sleep, Timeout, interval, sleep, sleep_until, timeout, timeout_at,
+    Deadline, Elapsed, Interval, Sleep, Timeout, TimerSlot, interval, now_ms, now_ns, sleep,
+    sleep_until, timeout, timeout_at, try_now_ms, try_now_ns,
   };
+  #[cfg(not(target_os = "none"))]
+  pub use hio_exec::{
+    set_wall_clock_us, try_set_wall_clock_us, try_wall_clock_ms, try_wall_clock_us, wall_clock_ms,
+    wall_clock_us,
+  };
+}
+#[cfg(feature = "cert")]
+/// Dynamic single-core TLS certificate store and loader contract.
+pub mod cert {
+  pub use hio_cert::{
+    CertError, CertStore, CertStoreCfg, Clock, EvictPolicy, SharedCfg, SharedQuicServerConfig,
+    StaticCert, SweepHandle, SystemClock,
+  };
+  pub use hio_cert_trait::{CertBundle, CertChain, CertLoader, CertScope, ExpiredCert, PrivateKey};
 }
 #[cfg(feature = "tls")]
 /// Unbuffered TLS over any ownership-lending transport.
@@ -218,7 +236,7 @@ pub mod tls {
   // the offload result. The raw key helpers stay reachable through `hio_tls`.
   pub use hio_tls::{
     KtlsState, Result, SecretExtract, SniResolve, TlsAcceptor, TlsConnector, TlsError, TlsIo,
-    TlsReadHalf, TlsSplit, TlsState, TlsStream, TlsWriteHalf, ktls_compiled,
+    TlsReadHalf, TlsReadIo, TlsSplit, TlsState, TlsStream, TlsWriteHalf, ktls_compiled,
   };
 }
 #[cfg(not(target_os = "none"))]
@@ -238,15 +256,16 @@ pub mod watch;
 #[cfg(not(target_os = "none"))]
 pub use hio_exec::{BlockingHandle, spawn_blocking, try_spawn_blocking};
 pub use hio_exec::{
-  Either, JoinHandle, MaybeYield, ReclaimId, join, maybe_yield, need_preempt, register_reclaim,
-  select, spawn_local, spawn_local_in, try_join, try_register_reclaim, try_spawn_local,
-  try_spawn_local_in, unregister_reclaim, yield_now,
+  Either, JoinHandle, MaybeYield, ReclaimId, WakeHookId, join, maybe_yield, need_preempt,
+  register_reclaim, register_wake_hook, select, spawn_local, spawn_local_in, try_join,
+  try_register_reclaim, try_register_wake_hook, try_spawn_local, try_spawn_local_in,
+  unregister_reclaim, unregister_wake_hook, yield_now,
 };
 pub use hio_trait::{Cap, ErrorKind, HardwareProfile, IoError, IoResult, ProfilePreset};
 #[cfg(not(target_os = "none"))]
 pub use rt::{
-  Backend, CoreCtx, PlatDriver, PlatPlatform, Runtime, RuntimeBuilder, current_driver, run_each,
-  try_current_driver,
+  Backend, CoreCtx, PlatDriver, PlatPlatform, PlatWake, Runtime, RuntimeBuilder, current_driver,
+  run_each, try_current_driver,
 };
 #[cfg(feature = "mock")]
 pub use rt::{MockRuntime, MockRuntimeBuilder, run_each_mock};

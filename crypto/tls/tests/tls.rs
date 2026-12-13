@@ -1338,4 +1338,30 @@ mod wire {
     block_on(&driver, recv(&mut server, &mut got)).expect("receive payload");
     assert_eq!(got, b"pong");
   }
+
+  #[test]
+  fn custom_alpn_survives_split_and_idle_parts() {
+    let long_proto = b"anydb-custom-wire-protocol-v1";
+    let (driver, _wake) = MockDriver::new(&DriverCfg::new()).expect("mock driver");
+    let (client_cfg, server_cfg) =
+      pair_cfg_alpn(&[long_proto.as_slice()], &[long_proto.as_slice()]);
+    let pool = Rc::new(BufPool::new());
+    let connector = TlsConnector::new(client_cfg, Rc::clone(&pool));
+    let acceptor = TlsAcceptor::new(server_cfg, Rc::clone(&pool));
+    let (client, server) = open_pair(&driver);
+    let (client, server) = handshake(&driver, &connector, &acceptor, client, server);
+
+    assert_eq!(client.alpn_protocol(), Some(long_proto.as_slice()));
+    assert_eq!(server.alpn_protocol(), Some(long_proto.as_slice()));
+
+    let (raw_client, state) = client.into_parts();
+    assert_eq!(state.alpn_protocol(), Some(long_proto.as_slice()));
+    let client = TlsStream::from_parts(raw_client, state);
+    assert_eq!(client.alpn_protocol(), Some(long_proto.as_slice()));
+
+    let (client_rd, client_wr) = client.into_split_with(TcpStream::into_split);
+    assert_eq!(client_rd.alpn_protocol(), Some(long_proto.as_slice()));
+    assert_eq!(client_wr.alpn_protocol(), Some(long_proto.as_slice()));
+    drop((client_rd, client_wr, server));
+  }
 }

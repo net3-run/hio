@@ -358,6 +358,54 @@ mod mock_suite {
     assert_ne!(first, second);
     assert!([first, second].contains(&k1) && [first, second].contains(&k2));
   }
+
+  #[test]
+  fn mock_batch_rearm_and_close_process_full_slice_with_errors() {
+    let (driver, _wake) = MockDriver::new(&DriverCfg::new()).expect("mock driver");
+    let core = NetCore::new(Rc::clone(&driver));
+    let mut set = IdleTcpSet::new(core).expect("idle set");
+    assert!(!set.has_reclaimable());
+
+    let (mut c1, s1) = open_pair(&driver);
+    let (mut c2, s2) = open_pair(&driver);
+    let k1 = set
+      .park_with(s1, 101u32)
+      .map_err(|(_, _, e)| e)
+      .expect("p1");
+    let k2 = set
+      .park_with(s2, 202u32)
+      .map_err(|(_, _, e)| e)
+      .expect("p2");
+
+    // Stale key mixed with valid keys: rearm_batch returns Err(Closed) AFTER still re-arming k1 and k2.
+    let stale = IdleKey::from_u64(u64::MAX);
+    let err = set
+      .rearm_batch(&[stale, k1, k2])
+      .expect_err("stale key reports error");
+    assert_eq!(err.kind(), IoError::closed().kind());
+
+    for (c, msg) in [(&mut c1, b"a".to_vec()), (&mut c2, b"b".to_vec())] {
+      let (res, _) = block_on_steps(c.write(msg), || {
+        let _ = driver.tick();
+      });
+      res.expect("write");
+    }
+    let mut out = [ZERO_EVENT; 4];
+    let cnt = block_on_steps(set.wait_ready(&mut out), || {
+      let _ = driver.tick();
+    })
+    .expect("wait");
+    assert_eq!(cnt, 2);
+
+    // Valid batch rearm succeeds.
+    set.rearm_batch(&[k1, k2]).expect("batch rearm valid");
+
+    let mut metas = Vec::new();
+    let closed = set.close_batch_with(&[stale, k1, k2], |m| metas.push(m));
+    assert_eq!(closed, 2);
+    assert_eq!(metas, [101, 202]);
+    assert!(set.is_empty());
+  }
 }
 
 #[cfg(all(
@@ -562,6 +610,35 @@ mod real_loop {
     #[test]
     fn io_uring_idle_suite() {
       run_backend(LinuxBackend::IoUring);
+
+      let Ok((driver, _wake)) = LinuxDriver::with_backend(&DriverCfg::new(), LinuxBackend::IoUring)
+      else {
+        return;
+      };
+      let core = NetCore::new(Rc::clone(&driver));
+      let (mut client, server) = open_std_pair(&core);
+      let mut set = IdleTcpSet::new(core).expect("idle set");
+      // Poll `readable()` once then drop it while still Pending, leaving an in-flight
+      // kernel poll cancel / ref_cnt > 1; `park_settled_with` must settle deterministically.
+      {
+        let mut fut = pin!(server.readable());
+        let mut cx = Context::from_waker(Waker::noop());
+        assert!(matches!(fut.as_mut().poll(&mut cx), Poll::Pending));
+      }
+      let key = block_on_real(driver.as_ref(), set.park_settled_with(server, 77u32))
+        .map_err(|(_, _, e)| e)
+        .expect("park_settled after dropped readable");
+      assert_eq!(set.get(key), Some(&77u32));
+
+      client.write_all(b"z").expect("write");
+      let mut out = [ZERO_EVENT; 4];
+      let cnt = block_on_real(driver.as_ref(), set.wait_ready(&mut out)).expect("wait");
+      assert_eq!(cnt, 1);
+      let (mut server, meta) = set.unpark_with(key).expect("unpark");
+      assert_eq!(meta, 77);
+      let (res, buf) = block_on_real(driver.as_ref(), server.read(vec![0u8; 4]));
+      let n = res.expect("read");
+      assert_eq!(&buf[..n], b"z");
     }
 
     #[test]

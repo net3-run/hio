@@ -148,9 +148,53 @@ impl IdlePoll for MacDriver {
     Ok(true)
   }
 
+  fn idle_rewatch_batch(
+    &self,
+    poll: &Self::Sock,
+    state: &mut Self::PollState,
+    item_li: &[(&Self::Parked, u64)],
+    out_queued: &mut [bool],
+  ) -> IoResult<()> {
+    let set_fd = poll.as_raw_fd();
+    if state.rearm_li.len() + item_li.len() > IDLE_DRAIN_CAP {
+      state.flush_rearm(set_fd)?;
+    }
+    for ((parked, key), queued) in item_li.iter().zip(out_queued.iter_mut()) {
+      state
+        .rearm_li
+        .push(one_shot_kev(parked.as_raw_fd(), *key, 0));
+      *queued = true;
+    }
+    Ok(())
+  }
+
   #[inline]
   fn idle_cancel_queued(&self, state: &mut Self::PollState, parked: &Self::Parked) -> bool {
     state.drop_queued(parked.as_raw_fd())
+  }
+
+  fn idle_cancel_queued_batch(&self, state: &mut Self::PollState, parked_li: &[&Self::Parked]) {
+    if state.rearm_li.is_empty() || parked_li.is_empty() {
+      return;
+    }
+    if parked_li.len() <= 8 {
+      state
+        .rearm_li
+        .retain(|kev| !parked_li.iter().any(|p| p.as_raw_fd() as u64 == kev.ident));
+      return;
+    }
+    for chunk in parked_li.chunks(IDLE_DRAIN_CAP) {
+      let mut ident_li = [0u64; IDLE_DRAIN_CAP];
+      let n = chunk.len();
+      for (dst, parked) in ident_li[..n].iter_mut().zip(chunk.iter()) {
+        *dst = parked.as_raw_fd() as u64;
+      }
+      let sorted = &mut ident_li[..n];
+      sorted.sort_unstable();
+      state
+        .rearm_li
+        .retain(|kev| sorted.binary_search(&kev.ident).is_err());
+    }
   }
 
   fn idle_unwatch(&self, poll: &Self::Sock, state: &mut Self::PollState, parked: &Self::Parked) {

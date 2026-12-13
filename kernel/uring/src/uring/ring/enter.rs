@@ -203,12 +203,29 @@ impl RawRing {
     wait_nr: u32,
     timeout: Option<Duration>,
   ) -> IoResult<usize> {
+    self.submit_inner(wait_nr, timeout, false)
+  }
+
+  /// Submits staged SQEs and forces `IORING_ENTER_GETEVENTS` with zero wait,
+  /// flushing deferred kernel task work (`DEFER_TASKRUN`) into the CQ in one syscall.
+  #[cfg(feature = "net")]
+  pub(crate) fn submit_and_get_events(&mut self) -> IoResult<usize> {
+    self.submit_inner(0, Some(Duration::ZERO), true)
+  }
+
+  fn submit_inner(
+    &mut self,
+    wait_nr: u32,
+    timeout: Option<Duration>,
+    force_getevents: bool,
+  ) -> IoResult<usize> {
     self.flush_sq();
     // A cached head equal to the published tail proves the kernel consumed
     // everything, because the live head lies between the two. A polled ring
     // still has to enter: its completions only appear when an enter polls the
     // device queue.
-    if self.sq_published == self.cached_sq_head
+    if !force_getevents
+      && self.sq_published == self.cached_sq_head
       && wait_nr == 0
       && !self.is_iopoll()
       && !self.needs_cq_flush()
@@ -224,7 +241,7 @@ impl RawRing {
         self.cached_sq_head
       };
       let to_submit = self.sq_published.wrapping_sub(before_head);
-      let entered = match self.enter_once(to_submit, wait_nr, timeout) {
+      let entered = match self.enter_once(to_submit, wait_nr, timeout, force_getevents) {
         Ok(n) => n,
         Err(err) if err.raw_os_error() == Some(libc::ETIME) => {
           // A timeout only ends the wait; the shared head records exactly what
@@ -265,6 +282,7 @@ impl RawRing {
     to_submit: u32,
     wait_nr: u32,
     timeout: Option<Duration>,
+    force_getevents: bool,
   ) -> IoResult<usize> {
     let sqpoll = self.setup_flag & IORING_SETUP_SQPOLL != 0;
     // A polled ring has its own kernel thread watching the shared tail, so an
@@ -284,7 +302,7 @@ impl RawRing {
     }
     // A zero wait still needs the flag when the completion queue asked for a
     // flush or the ring polls the device queue itself.
-    if wait_nr > 0 || cq_flush || self.is_iopoll() {
+    if force_getevents || wait_nr > 0 || cq_flush || self.is_iopoll() {
       flag |= IORING_ENTER_GETEVENTS;
     }
     if wait_nr > 0 && self.no_iowait {

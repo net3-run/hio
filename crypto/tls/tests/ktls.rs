@@ -36,7 +36,9 @@ use hio_linux::LinuxDriver;
 use hio_net::NetCore;
 use hio_tcp::{TcpListener, TcpSock, TcpStream};
 use hio_tls::{KtlsState, SecretExtract, TlsAcceptor, TlsConnector, TlsStream};
-use hio_trait::{AsyncWriteRent, Domain, DriverCfg, ErrorKind, IoDriver, IoError, SockCfg};
+use hio_trait::{
+  AsyncReadRent, AsyncWriteRent, Domain, DriverCfg, ErrorKind, IoDriver, IoError, SockCfg,
+};
 use rustls::{
   ClientConfig, RootCertStore, ServerConfig,
   pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer},
@@ -414,4 +416,35 @@ fn accept_with_sni_survives_kernel_offload() {
   let (_server, sni) = server.expect("server handshake");
   assert_eq!(sni.as_deref(), Some(SERVER_NAME));
   block_on(&driver, listener.close()).expect("close listener");
+}
+
+#[test]
+fn ktls_close_notify_reads_as_clean_eof() {
+  let (driver, _wake) = LinuxDriver::new(&DriverCfg::new()).expect("Linux driver");
+  let (client_cfg, server_cfg) = pair_cfg();
+  let connector = TlsConnector::new(client_cfg, test_pool());
+  let acceptor = TlsAcceptor::new(server_cfg, test_pool());
+  let (mut client, mut server) = handshake(&driver, &connector, &acceptor);
+  if !client.is_ktls_offloaded() || !server.is_ktls_offloaded() {
+    eprintln!("close_notify: kernel offload unavailable, skipped");
+    return;
+  }
+
+  let exec = Executor::new(Rc::clone(&driver));
+  let sender = exec.spawn(async move {
+    let (res, _) = server.write(b"bye".to_vec()).await;
+    res.expect("write before shutdown");
+    server.shutdown().await.expect("send TLS close_notify");
+  });
+
+  let (res, buf) = exec.block_on(client.read(vec![0u8; 8]));
+  let cnt = res.expect("read payload before close_notify");
+  assert_eq!(&buf[..cnt], b"bye");
+
+  let (res, _) = exec.block_on(client.read(vec![0u8; 8]));
+  assert_eq!(res.expect("kTLS close_notify must converge to Ok(0)"), 0);
+  let (res, _) = exec.block_on(client.read(vec![0u8; 8]));
+  assert_eq!(res.expect("repeated EOF read must remain Ok(0)"), 0);
+
+  exec.block_on(sender).expect("sender task");
 }

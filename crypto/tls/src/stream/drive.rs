@@ -10,15 +10,20 @@ use std::cell::RefCell;
 
 use hio_buf::{PooledBuf, Slice, WriteRentExt};
 use hio_sync::Mutex;
-use hio_trait::{AsyncReadRent, AsyncReadRentVec, AsyncWriteRent, AsyncWriteRentVec, IoResult};
 #[cfg(all(target_os = "linux", feature = "ktls"))]
-use hio_trait::{BufResult, IoBuf, IoBufMut, IoVecBuf, IoVecBufMut};
+use hio_trait::{AsKtlsFd, BufResult, IoBuf, IoBufMut, IoVecBuf, IoVecBufMut};
+use hio_trait::{AsyncReadRent, AsyncReadRentVec, AsyncWriteRent, AsyncWriteRentVec, IoResult};
 
 use super::{
-  TlsIo,
+  Alpn, TlsIo,
   state::{FillFrame, Step, TlsCore, Want},
 };
 use crate::error::{Result, TlsError};
+
+/// Linux `EIO` errno value returned by kTLS `recv` on non-data control records
+/// such as TLS `close_notify` alerts.
+#[cfg(all(target_os = "linux", feature = "ktls"))]
+const LINUX_EIO: i32 = 5;
 
 /// One driven TLS session.
 pub(super) trait Session {
@@ -111,6 +116,22 @@ pub(super) struct Whole<'a, S> {
   pub(super) core: &'a mut TlsCore,
 }
 
+impl<S: TlsIo> Whole<'_, S> {
+  /// Translates a Linux kTLS `EIO` from a peer TLS `close_notify` alert into
+  /// clean EOF `Ok(0)` while preserving genuine transport `EIO` failures.
+  #[cfg(all(target_os = "linux", feature = "ktls"))]
+  fn finish_kernel_read<B>(&mut self, res: IoResult<usize>, buf: B) -> BufResult<usize, B> {
+    if let Err(ref err) = res
+      && err.raw_os_error() == Some(LINUX_EIO)
+      && self.io.ktls_consume_close_notify()
+    {
+      self.core.set_kernel_peer_closed();
+      return (Ok(0), buf);
+    }
+    (res, buf)
+  }
+}
+
 impl<S: TlsIo> Session for Whole<'_, S> {
   #[inline]
   fn step(&mut self, want: Want<'_>) -> Result<Step> {
@@ -156,12 +177,14 @@ impl<S: TlsIo> Session for Whole<'_, S> {
 
   #[cfg(all(target_os = "linux", feature = "ktls"))]
   async fn kernel_read<B: IoBufMut>(&mut self, buf: B) -> BufResult<usize, B> {
-    self.io.read(buf).await
+    let (res, buf) = self.io.read(buf).await;
+    self.finish_kernel_read(res, buf)
   }
 
   #[cfg(all(target_os = "linux", feature = "ktls"))]
   async fn kernel_read_vec<B: IoVecBufMut>(&mut self, buf: B) -> BufResult<usize, B> {
-    self.io.read_vec(buf).await
+    let (res, buf) = self.io.read_vec(buf).await;
+    self.finish_kernel_read(res, buf)
   }
 
   #[cfg(all(target_os = "linux", feature = "ktls"))]
@@ -183,6 +206,11 @@ pub(super) struct SplitShared<R, W> {
   pub(super) rx: Mutex<R>,
   /// Lock that serialises record and alert writes.
   pub(super) tx: Mutex<W>,
+  /// Negotiated ALPN protocol retained across kernel offload and state teardown.
+  pub(super) alpn: Alpn,
+  /// Probes and consumes a pending TLS `close_notify` control record on Linux kTLS.
+  #[cfg(all(target_os = "linux", feature = "ktls"))]
+  pub(super) consume_close_notify: fn(&R) -> bool,
 }
 
 /// Session over the state shared by a split stream.
@@ -255,13 +283,35 @@ impl<R: AsyncReadRentVec, W: AsyncWriteRentVec> Session for SplitIo<'_, R, W> {
   #[cfg(all(target_os = "linux", feature = "ktls"))]
   async fn kernel_read<B: IoBufMut>(&mut self, buf: B) -> BufResult<usize, B> {
     let mut hold = self.shared.rx.lock().await;
-    hold.read(buf).await
+    let (res, buf) = hold.read(buf).await;
+    if let Err(ref err) = res
+      && err.raw_os_error() == Some(LINUX_EIO)
+    {
+      let notified = (self.shared.consume_close_notify)(&*hold);
+      drop(hold);
+      if notified {
+        self.with_core(TlsCore::set_kernel_peer_closed);
+        return (Ok(0), buf);
+      }
+    }
+    (res, buf)
   }
 
   #[cfg(all(target_os = "linux", feature = "ktls"))]
   async fn kernel_read_vec<B: IoVecBufMut>(&mut self, buf: B) -> BufResult<usize, B> {
     let mut hold = self.shared.rx.lock().await;
-    hold.read_vec(buf).await
+    let (res, buf) = hold.read_vec(buf).await;
+    if let Err(ref err) = res
+      && err.raw_os_error() == Some(LINUX_EIO)
+    {
+      let notified = (self.shared.consume_close_notify)(&*hold);
+      drop(hold);
+      if notified {
+        self.with_core(TlsCore::set_kernel_peer_closed);
+        return (Ok(0), buf);
+      }
+    }
+    (res, buf)
   }
 
   #[cfg(all(target_os = "linux", feature = "ktls"))]

@@ -3,6 +3,8 @@
 //! Every type here is an enum over the backends compiled into this build, and
 //! the `NetDriver` family forwards to the loop that actually owns the handle.
 
+#[cfg(all(feature = "uring", feature = "poll"))]
+use std::os::fd::{FromRawFd, IntoRawFd};
 use std::{
   future::Future,
   mem::{MaybeUninit, size_of},
@@ -11,6 +13,8 @@ use std::{
   os::fd::{AsFd, AsRawFd, BorrowedFd, OwnedFd, RawFd},
   time::Duration,
 };
+#[cfg(all(feature = "uring", feature = "poll"))]
+use std::{mem::forget, ptr::NonNull};
 
 #[cfg(feature = "poll")]
 use hio_epoll::{EpollBufPool, EpollManagedBuf, EpollSock, UnboundSock as EpollUnboundSock};
@@ -390,11 +394,128 @@ unsafe impl IoBufMut for LinuxManagedBuf {
   }
 }
 
+/// Compact 16-byte parked handle combining `io_uring` `(fd, domain)` and `epoll` `EpollSock`
+/// without heap allocation (`None` pointer tag selects `Uring`; `Some` holds `EpollSock` raw parts).
+#[cfg(all(feature = "uring", feature = "poll"))]
+#[derive(Clone, Copy)]
+#[repr(C)]
+struct UringParked {
+  fd: RawFd,
+  domain: Domain,
+}
+
+#[cfg(all(feature = "uring", feature = "poll"))]
+#[repr(C)]
+union LinuxParkedTail {
+  uring: UringParked,
+  owner: *const (),
+}
+
+/// Decoded variants consumed out of [`LinuxParked`].
+#[cfg(all(feature = "uring", feature = "poll"))]
+enum LinuxParkedKind {
+  Uring { fd: OwnedFd, domain: Domain },
+  Poll(EpollSock),
+}
+
 /// A connection parked outside its main loop by the idle batch watch.
 ///
-/// The completion backend hands its descriptor over as a bare `OwnedFd`, while
-/// the readiness backend keeps the whole socket handle so its readiness slot is
-/// reused on resume instead of being rebuilt.
+/// The completion backend stores a detached `(OwnedFd, Domain)`, while the
+/// readiness backend keeps the whole socket handle so its readiness slot is
+/// reused on resume. Packed into 16 bytes with zero heap allocation.
+#[cfg(all(feature = "uring", feature = "poll"))]
+#[repr(C)]
+pub struct LinuxParked {
+  ready: Option<NonNull<()>>,
+  tail: LinuxParkedTail,
+}
+
+#[cfg(all(feature = "uring", feature = "poll"))]
+impl LinuxParked {
+  #[inline]
+  fn from_uring(fd: OwnedFd, domain: Domain) -> Self {
+    Self {
+      ready: None,
+      tail: LinuxParkedTail {
+        uring: UringParked {
+          fd: fd.into_raw_fd(),
+          domain,
+        },
+      },
+    }
+  }
+
+  #[inline]
+  fn from_poll(sock: EpollSock) -> Self {
+    let (ready, owner) = sock.into_raw_parts();
+    Self {
+      ready: Some(ready),
+      tail: LinuxParkedTail { owner },
+    }
+  }
+
+  #[inline]
+  fn into_kind(self) -> LinuxParkedKind {
+    let kind = match self.ready {
+      None => {
+        // SAFETY: `ready == None` means `tail.uring` owns the descriptor.
+        let UringParked { fd, domain } = unsafe { self.tail.uring };
+        // SAFETY: `fd` came from `OwnedFd::into_raw_fd` and `forget(self)` suppresses `Drop`.
+        let fd = unsafe { OwnedFd::from_raw_fd(fd) };
+        LinuxParkedKind::Uring { fd, domain }
+      }
+      Some(ready) => {
+        // SAFETY: `ready == Some` means `tail.owner` holds the matching raw pointer.
+        let owner = unsafe { self.tail.owner };
+        // SAFETY: both raw parts came from `EpollSock::into_raw_parts` and `forget(self)` suppresses `Drop`.
+        LinuxParkedKind::Poll(unsafe { EpollSock::from_raw_parts(ready, owner) })
+      }
+    };
+    forget(self);
+    kind
+  }
+}
+
+#[cfg(all(feature = "uring", feature = "poll"))]
+impl Drop for LinuxParked {
+  #[inline]
+  fn drop(&mut self) {
+    match self.ready {
+      None => {
+        // SAFETY: `ready == None` means `tail.uring` holds the sole descriptor ownership.
+        let fd = unsafe { self.tail.uring.fd };
+        // SAFETY: closes the owned descriptor on drop.
+        drop(unsafe { OwnedFd::from_raw_fd(fd) });
+      }
+      Some(ready) => {
+        // SAFETY: `ready == Some` means `tail.owner` holds the matching raw pointer.
+        let owner = unsafe { self.tail.owner };
+        // SAFETY: reconstructs `EpollSock` once to drop its registration cleanly.
+        drop(unsafe { EpollSock::from_raw_parts(ready, owner) });
+      }
+    }
+  }
+}
+
+#[cfg(all(feature = "uring", feature = "poll"))]
+impl AsRawFd for LinuxParked {
+  #[inline]
+  fn as_raw_fd(&self) -> RawFd {
+    match self.ready {
+      None => {
+        // SAFETY: `ready == None` selects `tail.uring`.
+        unsafe { self.tail.uring.fd }
+      }
+      Some(ready) => {
+        // SAFETY: `ready` stays live until `LinuxParked` drops or unparks.
+        unsafe { EpollSock::raw_fd_from_raw(ready) }
+      }
+    }
+  }
+}
+
+/// A connection parked outside its main loop by the idle batch watch.
+#[cfg(not(all(feature = "uring", feature = "poll")))]
 pub enum LinuxParked {
   /// Descriptor detached from an `io_uring` loop.
   #[cfg(feature = "uring")]
@@ -409,6 +530,22 @@ pub enum LinuxParked {
   Poll(EpollSock),
 }
 
+#[cfg(not(all(feature = "uring", feature = "poll")))]
+impl LinuxParked {
+  #[cfg(feature = "uring")]
+  #[inline]
+  fn from_uring(fd: OwnedFd, domain: Domain) -> Self {
+    Self::Uring { fd, domain }
+  }
+
+  #[cfg(feature = "poll")]
+  #[inline]
+  fn from_poll(sock: EpollSock) -> Self {
+    Self::Poll(sock)
+  }
+}
+
+#[cfg(not(all(feature = "uring", feature = "poll")))]
 impl AsRawFd for LinuxParked {
   #[inline]
   fn as_raw_fd(&self) -> RawFd {
@@ -420,6 +557,9 @@ impl AsRawFd for LinuxParked {
     }
   }
 }
+
+#[cfg(target_pointer_width = "64")]
+const _: () = assert!(size_of::<LinuxParked>() <= 16);
 
 /// Result of detaching a socket's descriptor from [`LinuxDriver`].
 pub type LinuxDetachResult = Result<(OwnedFd, Domain), (LinuxSock, IoError)>;
@@ -441,22 +581,40 @@ impl LinuxDriver {
   }
 
   /// Parks `sock` outside this loop without closing it.
-  ///
-  /// The `io_uring` backend detaches the descriptor because re-adoption spends
-  /// no allocation; the `epoll` backend suspends the whole handle so its shared
-  /// readiness state survives and resumed traffic costs nothing.
   #[inline]
   pub fn park_sock(&self, sock: LinuxSock) -> Result<LinuxParked, (LinuxSock, IoError)> {
     match (self, sock) {
       #[cfg(feature = "uring")]
       (Self::Uring(driver), LinuxSock::Uring(sock)) => driver
         .try_detach_sock(sock)
-        .map(|(fd, domain)| LinuxParked::Uring { fd, domain })
+        .map(|(fd, domain)| LinuxParked::from_uring(fd, domain))
         .map_err(|(sock, err)| (LinuxSock::Uring(sock), err)),
       #[cfg(feature = "poll")]
       (Self::Poll(driver), LinuxSock::Poll(sock)) => driver
         .suspend_sock(sock)
-        .map(LinuxParked::Poll)
+        .map(LinuxParked::from_poll)
+        .map_err(|(sock, err)| (LinuxSock::Poll(sock), err)),
+      #[cfg(all(feature = "uring", feature = "poll"))]
+      (_, sock) => Err((sock, foreign_handle(TXT_FOREIGN_HANDLE))),
+    }
+  }
+
+  /// Waits for cancelled in-flight `io_uring` operations on `sock` before parking it.
+  pub async fn park_sock_settled(
+    &self,
+    sock: LinuxSock,
+  ) -> Result<LinuxParked, (LinuxSock, IoError)> {
+    match (self, sock) {
+      #[cfg(feature = "uring")]
+      (Self::Uring(driver), LinuxSock::Uring(sock)) => driver
+        .sock_settle_detach(sock)
+        .await
+        .map(|(fd, domain)| LinuxParked::from_uring(fd, domain))
+        .map_err(|(sock, err)| (LinuxSock::Uring(sock), err)),
+      #[cfg(feature = "poll")]
+      (Self::Poll(driver), LinuxSock::Poll(sock)) => driver
+        .suspend_sock(sock)
+        .map(LinuxParked::from_poll)
         .map_err(|(sock, err)| (LinuxSock::Poll(sock), err)),
       #[cfg(all(feature = "uring", feature = "poll"))]
       (_, sock) => Err((sock, foreign_handle(TXT_FOREIGN_HANDLE))),
@@ -466,9 +624,16 @@ impl LinuxDriver {
   /// Resumes a connection parked by [`Self::park_sock`].
   #[inline]
   pub fn unpark_sock(&self, parked: LinuxParked) -> IoResult<LinuxSock> {
+    #[cfg(all(feature = "uring", feature = "poll"))]
+    let parked = parked.into_kind();
+    #[cfg(all(feature = "uring", feature = "poll"))]
+    type Variant = LinuxParkedKind;
+    #[cfg(not(all(feature = "uring", feature = "poll")))]
+    type Variant = LinuxParked;
+
     match parked {
       #[cfg(feature = "uring")]
-      LinuxParked::Uring { fd, domain } => match self {
+      Variant::Uring { fd, domain } => match self {
         Self::Uring(driver) => driver
           .sock_adopt(UringUnboundSock::from_raw(fd, domain, SockType::Stream))
           .map(LinuxSock::Uring),
@@ -476,8 +641,7 @@ impl LinuxDriver {
         Self::Poll(_) => Err(foreign_handle(TXT_FOREIGN_HANDLE)),
       },
       #[cfg(feature = "poll")]
-      // The readiness backend re-arms the slot it kept across the park.
-      LinuxParked::Poll(sock) => match self {
+      Variant::Poll(sock) => match self {
         Self::Poll(driver) => driver.resume_sock(sock).map(LinuxSock::Poll),
         #[cfg(feature = "uring")]
         Self::Uring(_) => Err(foreign_handle(TXT_FOREIGN_HANDLE)),

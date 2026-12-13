@@ -79,6 +79,19 @@ pub trait IdlePollDriver: TcpDriver {
     meta: T,
   ) -> IdleParkResult<(Self::Sock, T)>;
 
+  /// Parks `sock` asynchronously after settling any cancelled in-flight operations.
+  ///
+  /// Backends whose detach is synchronous simply forward to [`IdlePollDriver::idle_park`].
+  fn idle_park_settled<'a, T>(
+    &'a self,
+    set: &'a mut Self::IdleSet<T>,
+    sock: Self::Sock,
+    meta: T,
+  ) -> impl Future<Output = IdleParkResult<(Self::Sock, T)>> + use<'a, Self, T> {
+    let res = self.idle_park(set, sock, meta);
+    async move { res }
+  }
+
   /// Borrows caller metadata associated with `key`, if still live.
   fn idle_get<T>(set: &Self::IdleSet<T>, key: IdleKey) -> Option<&T>;
 
@@ -114,6 +127,22 @@ pub trait IdlePollDriver: TcpDriver {
   /// Releases completely empty slab pages back to the allocator and returns how
   /// many pages were freed.
   fn idle_reclaim<T>(&self, set: &mut Self::IdleSet<T>) -> usize;
+
+  /// Whether at least one empty slab page exceeds the steady-state headroom budget.
+  fn idle_has_reclaim<T>(set: &Self::IdleSet<T>) -> bool;
+
+  /// Re-arms one-shot readiness on all `key_li` entries, continuing past errors
+  /// and returning the first error encountered.
+  fn idle_rearm_batch<T>(&self, set: &mut Self::IdleSet<T>, key_li: &[IdleKey]) -> IoResult<()>;
+
+  /// Closes every live entry in `key_li`, passing each entry's metadata to `on_meta`,
+  /// and returns the number of live connections closed.
+  fn idle_close_batch<T>(
+    &self,
+    set: &mut Self::IdleSet<T>,
+    key_li: &[IdleKey],
+    on_meta: impl FnMut(T),
+  ) -> usize;
 
   /// Waits until at least one parked connection becomes readable or hangs up.
   fn idle_wait<'a, T>(
@@ -159,6 +188,17 @@ pub trait IdlePoll: TcpDriver {
   /// Returns the untouched socket alongside the backend failure.
   fn idle_detach(&self, sock: Self::Sock) -> IdleDetachResult<Self::Sock, Self::Parked>;
 
+  /// Waits for cancelled in-flight operations on `sock` to finish settling before detaching.
+  ///
+  /// Default implementation forwards directly to [`IdlePoll::idle_detach`].
+  fn idle_settle_detach<'a>(
+    &'a self,
+    sock: Self::Sock,
+  ) -> impl Future<Output = IdleDetachResult<Self::Sock, Self::Parked>> + use<'a, Self> {
+    let res = self.idle_detach(sock);
+    async move { res }
+  }
+
   /// Re-attaches a parked handle to the main loop.
   ///
   /// # Errors
@@ -201,11 +241,47 @@ pub trait IdlePoll: TcpDriver {
     key: u64,
   ) -> IoResult<bool>;
 
+  /// Re-arms one-shot readiness for a batch of parked handles.
+  ///
+  /// Processes the entire slice and returns the first backend error encountered.
+  fn idle_rewatch_batch(
+    &self,
+    poll: &Self::Sock,
+    state: &mut Self::PollState,
+    item_li: &[(&Self::Parked, u64)],
+    out_queued: &mut [bool],
+  ) -> IoResult<()> {
+    let mut first_err = None;
+    for ((parked, key), queued) in item_li.iter().zip(out_queued.iter_mut()) {
+      match self.idle_rewatch(poll, state, parked, *key) {
+        Ok(q) => *queued = q,
+        Err(err) => {
+          *queued = false;
+          if first_err.is_none() {
+            first_err = Some(err);
+          }
+        }
+      }
+    }
+    if let Some(err) = first_err {
+      Err(err)
+    } else {
+      Ok(())
+    }
+  }
+
   /// Cancels a queued, unsubmitted re-arm for `parked`.
   ///
   /// Returns `true` when such a queued change was dropped, so no explicit
   /// delete syscall is needed.
   fn idle_cancel_queued(&self, state: &mut Self::PollState, parked: &Self::Parked) -> bool;
+
+  /// Cancels queued, unsubmitted re-arms for a batch of parked handles.
+  fn idle_cancel_queued_batch(&self, state: &mut Self::PollState, parked_li: &[&Self::Parked]) {
+    for parked in parked_li {
+      let _ = self.idle_cancel_queued(state, parked);
+    }
+  }
 
   /// Removes any live interest in `parked` from the private poller.
   fn idle_unwatch(&self, poll: &Self::Sock, state: &mut Self::PollState, parked: &Self::Parked);

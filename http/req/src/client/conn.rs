@@ -9,7 +9,7 @@ use hio_exec::SystemClock;
 use hio_net::NetCore;
 use hio_tcp::{OwnedReadHalf, OwnedWriteHalf, TcpStream};
 #[cfg(feature = "tls")]
-use hio_tls::{TlsIo, TlsReadHalf, TlsStream, TlsWriteHalf};
+use hio_tls::{TlsIo, TlsReadHalf, TlsReadIo, TlsStream, TlsWriteHalf};
 use hio_trait::{
   AsDriverSock, AsyncReadRent, AsyncReadRentVec, AsyncWriteRent, AsyncWriteRentVec, BufResult,
   Clock, IoBuf, IoBufMut, IoResult, IoVecBuf, IoVecBufMut, SendFileDriver, TcpDriver, UdpDriver,
@@ -53,12 +53,25 @@ pub trait ReqTcp: TcpDriver {
 
   /// Splits a value produced by [`ReqTcp::tls_wrap`] into owned halves.
   fn tls_split(io: Self::Io) -> (OwnedReadHalf<Self>, OwnedWriteHalf<Self>);
+
+  /// Splits a negotiated [`TlsStream`] into owned HTTP/2 halves.
+  #[expect(
+    clippy::type_complexity,
+    reason = "the two TLS halves form the direct split pair for HTTP/2"
+  )]
+  fn tls_split_halves(
+    tls: TlsStream<Self::Io>,
+  ) -> (
+    TlsReadHalf<OwnedReadHalf<Self>, OwnedWriteHalf<Self>>,
+    TlsWriteHalf<OwnedReadHalf<Self>, OwnedWriteHalf<Self>>,
+  );
 }
 
 #[cfg(feature = "tls")]
 impl<T: TcpDriver> ReqTcp for T
 where
   TcpStream<T>: TlsIo,
+  OwnedReadHalf<T>: TlsReadIo,
 {
   type Io = TcpStream<T>;
 
@@ -70,6 +83,16 @@ where
   #[inline]
   fn tls_split(io: Self::Io) -> (OwnedReadHalf<Self>, OwnedWriteHalf<Self>) {
     io.into_split()
+  }
+
+  #[inline]
+  fn tls_split_halves(
+    tls: TlsStream<Self::Io>,
+  ) -> (
+    TlsReadHalf<OwnedReadHalf<Self>, OwnedWriteHalf<Self>>,
+    TlsWriteHalf<OwnedReadHalf<Self>, OwnedWriteHalf<Self>>,
+  ) {
+    tls.into_split_with(Self::tls_split)
   }
 }
 

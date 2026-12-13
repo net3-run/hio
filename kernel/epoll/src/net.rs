@@ -35,6 +35,7 @@ use std::{
   cell::RefCell,
   mem::size_of,
   os::fd::{OwnedFd, RawFd},
+  ptr::NonNull,
   rc::{Rc, Weak},
 };
 
@@ -128,6 +129,39 @@ pub struct UnboundSock(pub(crate) ReactorUnbound);
 /// socket; it lives and dies on that loop's thread.
 pub struct EpollSock(pub(crate) ReactorSock<EpollDriver>);
 
+impl EpollSock {
+  /// Decomposes this handle into erased non-null raw pointers without dropping it.
+  #[inline]
+  pub fn into_raw_parts(self) -> (NonNull<()>, *const ()) {
+    let (ready, owner) = self.0.into_raw_parts();
+    // SAFETY: `Rc::into_raw` always yields a non-null pointer.
+    let ready = unsafe { NonNull::new_unchecked(ready.cast_mut().cast::<()>()) };
+    (ready, owner.cast::<()>())
+  }
+
+  /// Reconstructs an [`EpollSock`] from pointers produced by [`EpollSock::into_raw_parts`].
+  ///
+  /// # Safety
+  ///
+  /// `ready` and `owner` must originate from one unconsumed [`EpollSock::into_raw_parts`] call.
+  #[inline]
+  pub unsafe fn from_raw_parts(ready: NonNull<()>, owner: *const ()) -> Self {
+    // SAFETY: forwarded from this function's contract.
+    Self(unsafe { ReactorSock::from_raw_parts(ready.as_ptr().cast(), owner.cast()) })
+  }
+
+  /// Reads the underlying file descriptor directly from a valid raw `ready` pointer.
+  ///
+  /// # Safety
+  ///
+  /// `ready` must originate from an active [`EpollSock::into_raw_parts`] not yet reconstructed or dropped.
+  #[inline]
+  pub unsafe fn raw_fd_from_raw(ready: NonNull<()>) -> RawFd {
+    // SAFETY: `SockReady` remains live while its `Rc` count is held by the caller's raw parts.
+    unsafe { (&*ready.as_ptr().cast::<SockReady>()).raw_fd() }
+  }
+}
+
 const _: () = assert!(size_of::<EpollSock>() <= SOCK_BYTE_MAX);
 
 /// Handle to one managed buffer pool owned by a loop.
@@ -195,7 +229,11 @@ impl ReactorHost for EpollDriver {
     inner.register_sock(fd, ready)
   }
 
-  fn unregister_sock(inner: &mut DriverInner, key: ReadyKey, fd: Option<RawFd>, _registered: bool) {
+  fn unregister_sock(inner: &mut DriverInner, key: ReadyKey, fd: Option<RawFd>, registered: bool) {
+    if !registered {
+      inner.reactor.ready.unregister(key);
+      return;
+    }
     if let Some(fd) = fd {
       inner.unregister_sock(key, fd);
     }

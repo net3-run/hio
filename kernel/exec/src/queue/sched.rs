@@ -26,6 +26,88 @@ pub(super) fn fresh_now_ns(inner: &CoreInner) -> u64 {
   timer.now_ns()
 }
 
+/// Resolves `spec` against `now_ns` and `inner`'s anchor.
+#[inline]
+fn resolve_spec_ns(inner: &CoreInner, spec: SleepSpec, now_ns: u64) -> u64 {
+  #[cfg(feature = "std")]
+  {
+    spec.resolve_ns(now_ns, inner.clock_anchor.get())
+  }
+  #[cfg(not(feature = "std"))]
+  {
+    let _ = inner;
+    spec.resolve_ns(now_ns)
+  }
+}
+
+/// Resolves `spec` against the currently entered context clock, if any.
+#[cfg(feature = "std")]
+pub(crate) fn resolve_current_deadline_ns(spec: SleepSpec) -> Option<u64> {
+  let ptr = current_ctx()?;
+  // SAFETY: an entered context stays live for the duration of this call.
+  let inner = unsafe { ptr.as_ref() };
+  let now_ns = fresh_now_ns(inner);
+  Some(resolve_spec_ns(inner, spec, now_ns))
+}
+
+/// Links `node_ptr` into `inner`'s timer wheel for `deadline_ns`, or fires immediately.
+///
+/// # Safety
+///
+/// `node_ptr` must point to an initialized, pinned, unlinked `TimerNode`.
+unsafe fn arm_resolved_node(
+  inner: &CoreInner,
+  node_ptr: NonNull<TimerNode>,
+  now_ns: u64,
+  deadline_ns: u64,
+  waker: &Waker,
+) -> Option<SleepWheel> {
+  // SAFETY: caller guarantees `node_ptr` is initialized, pinned, and unlinked.
+  unsafe { node_deadline_ns_set(node_ptr, deadline_ns) };
+  if deadline_ns <= now_ns {
+    // SAFETY: caller guarantees `node_ptr` is pinned and unlinked.
+    unsafe { node_mark_fired_immediate(node_ptr) };
+    // SAFETY: caller guarantees `node_ptr` is live and unlinked.
+    drop(unsafe { node_take_waker(node_ptr) });
+    return None;
+  }
+  let cloned_waker = waker.clone();
+  let handle = SleepWheel {
+    wheel: Rc::downgrade(&inner.timer),
+  };
+  let (armed, old) = {
+    let mut timer = inner.timer.borrow_mut();
+    // SAFETY: `node_ptr` is pinned and unlinked while the wheel arms it.
+    unsafe { timer.arm(node_ptr, cloned_waker) }
+  };
+  drop(old);
+  armed.then_some(handle)
+}
+
+/// Arms an already-initialized pinned `TimerNode` on the currently entered context.
+///
+/// Returns `Some((wheel, deadline_ns))` when queued in the wheel, or `None` if already due.
+///
+/// # Safety
+///
+/// `node_ptr` must point to an initialized, pinned, unlinked `TimerNode`.
+pub(crate) unsafe fn arm_current_node(
+  node_ptr: NonNull<TimerNode>,
+  spec: SleepSpec,
+  waker: &Waker,
+) -> Option<(SleepWheel, u64)> {
+  let Some(ptr) = current_ctx() else {
+    panic!("{}", ExecError::NoExecutor);
+  };
+  // SAFETY: an entered context stays live for the duration of this call.
+  let inner = unsafe { ptr.as_ref() };
+  let now_ns = fresh_now_ns(inner);
+  let deadline_ns = resolve_spec_ns(inner, spec, now_ns);
+  // SAFETY: forwarded from this function's contract.
+  unsafe { arm_resolved_node(inner, node_ptr, now_ns, deadline_ns, waker) }
+    .map(|wheel| (wheel, deadline_ns))
+}
+
 /// Resolves and arms the sleep node on the entered context.
 ///
 /// Returns `true` when the node is linked and `false` when the deadline already
@@ -55,13 +137,7 @@ pub(crate) fn arm_current_sleep(
   // SAFETY: only a shared read of the phase slot is taken; the owner thread is
   // the only writer of it.
   let deadline_ns = match unsafe { &*phase.get() } {
-    SleepPhase::Spec(spec) => {
-      #[cfg(feature = "std")]
-      let deadline_ns = spec.resolve_ns(now_ns, inner.clock_anchor.get());
-      #[cfg(not(feature = "std"))]
-      let deadline_ns = spec.resolve_ns(now_ns);
-      deadline_ns
-    }
+    SleepPhase::Spec(spec) => resolve_spec_ns(inner, *spec, now_ns),
     // A node a previous context unlinked keeps its already resolved absolute
     // deadline, so re-arming on another context resumes the same wait.
     // SAFETY: an armed phase implies a materialized node.
@@ -71,42 +147,30 @@ pub(crate) fn arm_current_sleep(
   if deadline_ns <= now_ns {
     // SAFETY: `slot` and `phase` belong to the same wait.
     let node_ptr = unsafe { NonNull::new_unchecked(materialize_if_spec(slot, phase)) };
-    // SAFETY: the node is pinned inside its `Sleep` and links into no slot.
-    unsafe { node_deadline_ns_set(node_ptr, deadline_ns) };
-    // SAFETY: `node` is pinned inside its `Sleep` and links into no slot.
-    unsafe { node_mark_fired_immediate(node_ptr) };
+    // SAFETY: `node_ptr` is initialized and unlinked here.
+    let _ = unsafe { arm_resolved_node(inner, node_ptr, now_ns, deadline_ns, waker) };
     // SAFETY: the sleep owns `phase` on this thread and replaces it once.
     let old_phase = unsafe { ptr::replace(phase.get(), SleepPhase::Idle) };
-    // The previous spec holds no resource, but it drops outside any borrow.
     drop(old_phase);
-    // SAFETY: `node` is pinned inside its `Sleep` and links into no slot.
-    drop(unsafe { node_take_waker(node_ptr) });
     return false;
   }
-  // Clone before the node exists, so a panicking clone never leaves an
-  // initialized node behind an unresolved phase.
+  // Clone before materializing `node` to preserve spec if `waker.clone()` unwinds.
   let cloned_waker = waker.clone();
   // SAFETY: `slot` and `phase` belong to the same wait.
-  let node = unsafe { &*materialize_if_spec(slot, phase) };
-  let node_ptr = NonNull::from(node);
-  // SAFETY: `node` is borrowed from its pinned `Sleep` for the whole call.
-  unsafe { node_deadline_ns_set(node_ptr, deadline_ns) };
-  // Build the weak handle outside the wheel borrow, so a waker destructor that
-  // drops this sleep cannot re-enter a borrowed wheel.
+  let node_ptr = unsafe { NonNull::new_unchecked(materialize_if_spec(slot, phase)) };
   let handle = SleepWheel {
     wheel: Rc::downgrade(&inner.timer),
   };
   // SAFETY: the sleep owns `phase` on this thread and replaces it once.
   let old_phase = unsafe { ptr::replace(phase.get(), SleepPhase::Armed(handle)) };
-  // Drop the previous spec outside any wheel borrow.
   drop(old_phase);
+  // SAFETY: `node_ptr` is materialized and unlinked; `deadline_ns > now_ns`.
+  unsafe { node_deadline_ns_set(node_ptr, deadline_ns) };
   let (armed, old) = {
     let mut timer = inner.timer.borrow_mut();
-    // SAFETY: `node` is pinned inside its `Sleep` and links into no other
-    // wheel; `arm` fires it when the deadline is already due.
+    // SAFETY: `node_ptr` is pinned inside `Sleep` and links into no other wheel.
     unsafe { timer.arm(node_ptr, cloned_waker) }
   };
-  // The borrow ended above, so an old waker destructor may re-enter the wheel.
   drop(old);
   armed
 }
@@ -154,6 +218,24 @@ pub(crate) fn unregister_reclaim_owned(id: ReclaimId) -> bool {
   // SAFETY: a context in the map stays live until its `Drop` removes it.
   let inner = unsafe { ptr.as_ref() };
   inner.reclaim.unregister(id.key)
+}
+
+/// Registers a post-park wake hook on the entered context.
+pub(crate) fn register_wake_hook_current(hook: Rc<dyn Fn()>) -> Option<WakeHookId> {
+  let ptr = current_ctx()?;
+  // SAFETY: an entered context block stays live until its guard or context drops.
+  let inner = unsafe { ptr.as_ref() };
+  Some(inner.park_wake_li.register(hook))
+}
+
+/// Removes a post-park wake hook from the context its handle names.
+pub(crate) fn unregister_wake_hook_owned(id: WakeHookId) -> bool {
+  let Some(ptr) = lookup_ctx(id.ctx_id) else {
+    return false;
+  };
+  // SAFETY: a context in the map stays live until its `Drop` removes it.
+  let inner = unsafe { ptr.as_ref() };
+  inner.park_wake_li.unregister(id.key)
 }
 
 /// Scheduler stored in tasks spawned through a [`CoreContext`].

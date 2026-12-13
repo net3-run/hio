@@ -143,7 +143,7 @@ fn main() -> hio::IoResult<()> {
 
 ### 模块重导出
 
-`hio::buf`、`hio::sync`、`hio::mesh`、`hio::chan`、`hio::signal`、`hio::net`、`hio::tcp`、`hio::idle`、`hio::udp`、`hio::uds`、`hio::fs`、`hio::dns`、`hio::tls`、`hio::req`、`hio::srv`、`hio::time`、`hio::topo`、`hio::watch`、`hio::shm`、`hio::proc` 与 `hio::tty` 按特性暴露对应 crate 的类型。`hio::rt` 提供 `Runtime`、`CoreCtx`、`run_each` 与静态平台别名，其 `tuning` 子模块暴露调度组、抢占与核状态调优；`hio::r#trait` 提供 `DriverCfg`、`PollMode` 与 `SetupTier` 等后端契约。`hio::time` 提供 `sleep`、`timeout` 与 `interval`；`hio::topo` 提供拓扑探测、可用核列表与绑核。`hio::tcp` 另提供 `listen`、`listen_reused`、`connect` 与 `connect_host`；`hio::idle` 在 `idle` 特性下提供 `IdleTcpSet`、`IdleEvent`、`IdleKey`、`idle_set`、`idle_set_with` 与 `idle_set_on`；`hio::dns` 在 `tcp` 特性下重导出 `connect_happy` 与 `connect_happy_with`；`hio::tls` 重导出 `TlsSplit`、`TlsReadHalf`、`TlsWriteHalf` 与 `ktls_compiled`。`hio::signal` 另提供 `ShutdownFlag` 与 `watch_ctrl_c*`。线程上下文访问器统一从 crate 根取用：`current_driver`、`current_net_core` 与 `current_resolver`（及其 `try_` 形式），显式路径仍是 `hio::rt`。
+`hio::buf`、`hio::sync`、`hio::mesh`、`hio::chan`、`hio::signal`、`hio::net`、`hio::tcp`、`hio::idle`、`hio::udp`、`hio::uds`、`hio::fs`、`hio::dns`、`hio::tls`、`hio::cert`、`hio::req`、`hio::srv`、`hio::time`、`hio::topo`、`hio::watch`、`hio::shm`、`hio::proc` 与 `hio::tty` 按特性暴露对应 crate 的类型。`hio::rt` 提供 `Runtime`、`CoreCtx`、`run_each` 与静态平台别名（含 `PlatWake`），其 `tuning` 子模块暴露调度组、抢占与核状态调优；`hio::r#trait` 提供 `DriverCfg`、`PollMode` 与 `SetupTier` 等后端契约。`hio::time` 提供 `sleep`、`timeout`、`interval`、`TimerSlot` 与墙钟读取；`hio::slab` 补充重导出侵入式链表、`WakerSlot`、`WeakHookList` 与延后队列；`hio::buf` 补充重导出 `ManagedBuf` 与池化拷贝原语；`hio::sync` 包含 `watch` 广播通道；`hio::topo` 提供拓扑探测、可用核列表与绑核。`hio::tcp` 另提供 `listen`、`listen_reused`、`connect` 与 `connect_host`；`hio::idle` 在 `idle` 特性下提供 `IdleTcpSet`、`IdleEvent`、`IdleKey`、`idle_set`、`idle_set_with` 与 `idle_set_on`；`hio::dns` 在 `tcp` 特性下重导出 `connect_happy` 与 `connect_happy_with`；`hio::tls` 重导出 `TlsSplit`、`TlsReadHalf`、`TlsReadIo`、`TlsWriteHalf` 与 `ktls_compiled`；`hio::cert` 在 `cert` 特性下聚合重导出 `hio_cert` 与 `hio_cert_trait`；`hio::signal` 另提供 `ShutdownFlag`、`ReloadFlag`、`PlatSignal`、`PlatControl`、`open_signal`、`open_control`、`watch_reload` 与 `watch_ctrl_c*`。线程上下文访问器与唤醒后钩子统一从 crate 根取用：`current_driver`、`current_net_core`、`current_resolver`（及其 `try_` 形式）与 `register_wake_hook` / `unregister_wake_hook`。
 
 ## 特性门控
 
@@ -163,6 +163,7 @@ fn main() -> hio::IoResult<()> {
 | `dns`      | `net`、`udp`、`sync`            | `hio::dns` 解析器                                    |
 | `fs`       | 后端 `fs`                       | `hio::fs` 异步文件                                   |
 | `tls`      | `hio_tls`、`hio_req?/tls`       | `hio::tls` 用户态 TLS 流                             |
+| `cert`     | `tls`、`hio_cert`、`hio_cert_trait` | `hio::cert` 单核动态证书缓存与加载契约               |
 | `ktls`     | `tls`、`hio_tls/ktls`、`hio_linux/ktls` | 握手后可选的内核 TLS 卸载                            |
 | `req`      | `tcp`、`dns`、`tls`、`fs`       | `hio::req` HTTP 客户端                               |
 | `req-json` | `req`                           | JSON 请求体                                          |
@@ -171,7 +172,7 @@ fn main() -> hio::IoResult<()> {
 | `srv-tls`  | `srv`、`tls`                   | 服务端 TLS 握手                                      |
 | `srv-h2`   | `srv`                           | HTTP/2 服务端                                        |
 | `srv-h3`   | `srv-tls`、`udp`                | HTTP/3 服务端                                        |
-| `srv-cert` | `srv-tls`、`hio_cert`       | 按 SNI 动态解析证书的 TLS 服务端                      |
+| `srv-cert` | `srv-tls`、`cert`              | 按 SNI 动态解析证书的 TLS 服务端                      |
 | `signal`   | `hio_signal`、后端 `signal`     | `hio::signal` 信号流                                 |
 | `shm`      | `hio_queue`                     | `hio::shm` 共享内存                                  |
 | `watch`    | 后端 `watch`                    | `hio::watch` 目录与挂载监听                          |
@@ -179,6 +180,6 @@ fn main() -> hio::IoResult<()> {
 | `tty`      | 后端 `tty`                      | `hio::tty` 终端信息                                  |
 | `ext`      | `hio_fs`                       | `hio_fs::ext` 文件系统扩展便捷函数                    |
 | `bare`     | `hio_bare`                      | 裸机后端                                             |
-| `full`     | `macro`、`sync`、`mesh`、`chan`、`idle`、`tcp`、`udp`、`uds`、`shm`、`watch`、`ext`、`proc`、`tty`、`signal`、`dns`、`fs`、`tls`、`req-json`、`srv-mw`、`srv-h2`、`srv-h3`、`srv-cert` | 含 `srv-h2`/`srv-h3`/`srv-cert`，不含 `mock` 与 `bare` |
+| `full`     | `macro`、`sync`、`mesh`、`chan`、`idle`、`tcp`、`udp`、`uds`、`shm`、`watch`、`ext`、`proc`、`tty`、`signal`、`dns`、`fs`、`tls`、`cert`、`req-json`、`srv-mw`、`srv-h2`、`srv-h3`、`srv-cert` | 含 `srv-h2`/`srv-h3`/`srv-cert`，不含 `mock` 与 `bare` |
 
 `target_os = "none"` 上可编译 `bare`、`net`、`fs`、`watch`、`proc`、`tty` 与 `shm` 切片；宿主专用的 `Runtime`，以及 `sync`、`chan`、`dns`、`mesh`、`signal`、`tls`、`mock` 等宿主层不可用，启用后无法编译（`unresolved import` 或 `std` 缺失）。

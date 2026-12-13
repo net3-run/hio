@@ -65,6 +65,10 @@ pub(crate) fn shrink_scratch(inner: &mut DriverInner) {
   if inner.release_fd_li.is_empty() && inner.release_fd_li.capacity() > SCRATCH_KEEP {
     inner.release_fd_li.shrink_to(SCRATCH_KEEP);
   }
+  #[cfg(feature = "net")]
+  if inner.detach_wait_li.is_empty() && inner.detach_wait_li.capacity() > 0 {
+    inner.detach_wait_li = Vec::new();
+  }
 }
 
 /// Runs one submit-and-wait turn while the caller holds the cell borrow.

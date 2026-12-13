@@ -26,7 +26,44 @@ pub use hio_signal::{
 };
 pub use hio_trait::{SignalDriver, SignalKind, SignalSet};
 
-use crate::{IoResult, rt::try_current_driver};
+use crate::{
+  IoResult,
+  rt::{PlatDriver, try_current_driver},
+};
+
+/// Persistent signal stream backed by the static platform driver.
+pub type PlatSignal = Signal<PlatDriver>;
+
+/// Unified reload and shutdown control stream backed by the static platform
+/// driver.
+pub type PlatControl = Control<PlatDriver>;
+
+/// Opens a persistent signal watch for `set` on the current runtime.
+///
+/// Returns [`SignalError::NoRuntime`] when called outside a runtime.
+pub fn open_signal(set: SignalSet) -> IoResult<PlatSignal> {
+  let driver = try_current_driver().ok_or(SignalError::NoRuntime)?;
+  Signal::open(driver, set).map_err(Into::into)
+}
+
+/// Opens the default control stream ([`SignalSet::SHUTDOWN`] and
+/// [`SignalSet::RELOAD`]) on the current runtime.
+///
+/// Returns [`SignalError::NoRuntime`] when called outside a runtime.
+pub fn open_control() -> IoResult<PlatControl> {
+  let driver = try_current_driver().ok_or(SignalError::NoRuntime)?;
+  Control::open(driver).map_err(Into::into)
+}
+
+/// Arms [`SignalSet::RELOAD`] on the current runtime and advances `flag` on
+/// every delivery.
+///
+/// Returns [`SignalError::NoRuntime`] when called outside a runtime, or
+/// [`SignalError::Unsupported`] on backends without a reload signal.
+pub fn watch_reload(flag: &ReloadFlag) -> IoResult<SignalWatch> {
+  let driver = try_current_driver().ok_or(SignalError::NoRuntime)?;
+  flag.watch(driver).map_err(Into::into)
+}
 
 /// Arms `set` on the current runtime and records delivery in `flag`.
 fn arm(flag: &ShutdownFlag, set: SignalSet) -> IoResult<SignalWatch> {

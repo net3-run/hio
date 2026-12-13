@@ -83,7 +83,8 @@ srv-mw = ["srv", "dep:hio_srv_mw"]
 srv-tls = ["srv", "tls", "hio_srv/tls"]
 srv-h2 = ["srv", "hio_srv/h2", "http2"]
 srv-h3 = ["srv-tls", "udp", "hio_srv/h3", "dep:hio_h3", "dep:hio_quic"]
-srv-cert = ["srv-tls", "dep:hio_cert", "dep:hio_cert_trait"]
+cert = ["tls", "dep:hio_cert", "dep:hio_cert_trait"]
+srv-cert = ["srv-tls", "cert"]
 dns = ["net", "udp", "sync", "dep:hio_dns"]
 fs = ["dep:hio_fs", "hio_linux/fs", "hio_mac/fs", "hio_win/fs", "hio_bare?/fs"]
 http1 = ["dep:hio_http_base", "dep:hio_http1"]
@@ -112,6 +113,7 @@ full = [
   "dns",
   "fs",
   "tls",
+  "cert",
   "req-json",
   "srv-mw",
   "srv-h2",

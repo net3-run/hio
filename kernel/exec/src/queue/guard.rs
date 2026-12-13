@@ -96,6 +96,13 @@ pub(crate) fn current_ctx() -> Option<NonNull<CoreInner>> {
   tls::with_state(|state| state.core_ctx().get()).flatten()
 }
 
+#[inline]
+pub(crate) fn try_current_ctx_now_ns() -> Option<u64> {
+  let ptr = current_ctx()?;
+  // SAFETY: an entered context block stays live for the duration of this call.
+  Some(fresh_now_ns(unsafe { ptr.as_ref() }))
+}
+
 /// Clock reading of the entered context.
 ///
 /// # Panics
@@ -103,10 +110,37 @@ pub(crate) fn current_ctx() -> Option<NonNull<CoreInner>> {
 /// Panics when no context is entered, which is a programming error for a timer
 /// primitive that needs a wheel.
 pub(crate) fn current_ctx_now_ns() -> u64 {
-  let Some(ptr) = current_ctx() else {
+  let Some(now_ns) = try_current_ctx_now_ns() else {
     panic!("{}", ExecError::NoExecutor);
   };
-  // SAFETY: an entered context block stays live until its guard or the context
-  // itself drops, and both are excluded while this call runs.
-  fresh_now_ns(unsafe { ptr.as_ref() })
+  now_ns
+}
+
+/// Cached Unix epoch wall clock in microseconds for the entered context, if any.
+#[cfg(feature = "std")]
+#[inline]
+pub(crate) fn try_current_ctx_wall_clock_us() -> Option<u64> {
+  let ptr = current_ctx()?;
+  // SAFETY: an entered context block stays live for the duration of this call.
+  Some(ctx::wall_clock_us_inner(unsafe { ptr.as_ref() }))
+}
+
+/// Cached Unix epoch wall clock in microseconds for the entered context.
+#[cfg(feature = "std")]
+#[track_caller]
+pub(crate) fn current_ctx_wall_clock_us() -> u64 {
+  let Some(us) = try_current_ctx_wall_clock_us() else {
+    panic!("{}", ExecError::NoExecutor);
+  };
+  us
+}
+
+/// Anchors the cached wall clock of the entered context to `epoch_us`.
+#[cfg(feature = "std")]
+#[inline]
+pub(crate) fn set_current_ctx_wall_clock_us(epoch_us: u64) -> Option<()> {
+  let ptr = current_ctx()?;
+  // SAFETY: an entered context block stays live for the duration of this call.
+  ctx::set_wall_clock_us_inner(unsafe { ptr.as_ref() }, epoch_us);
+  Some(())
 }

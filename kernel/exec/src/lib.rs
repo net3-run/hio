@@ -96,9 +96,15 @@ pub use step::StepOutcome;
 pub use task::{RawTask, TaskHdr, TaskSched, current_owner_id};
 pub use timer::{
   Deadline, Elapsed, Interval, NS_PER_TICK, NS_PER_TICK_NZ, RECLAIM_INTERVAL_NS, ReclaimId,
-  ReclaimSlot, Sleep, Timeout, TimerNode, TimerStat, TimerWheel, WeakReclaim, interval,
-  register_reclaim, sleep, sleep_until, timeout, timeout_at, try_register_reclaim,
-  unregister_reclaim,
+  ReclaimSlot, Sleep, Timeout, TimerNode, TimerSlot, TimerStat, TimerWheel, WakeHookId,
+  WeakReclaim, interval, now_ms, now_ns, register_reclaim, register_wake_hook, sleep, sleep_until,
+  timeout, timeout_at, try_now_ms, try_now_ns, try_register_reclaim, try_register_wake_hook,
+  unregister_reclaim, unregister_wake_hook,
+};
+#[cfg(feature = "std")]
+pub use timer::{
+  set_wall_clock_us, try_set_wall_clock_us, try_wall_clock_ms, try_wall_clock_us, wall_clock_ms,
+  wall_clock_us,
 };
 #[cfg(not(feature = "std"))]
 pub use tls::{BareCoreTlsSlot, register_bare_tls_hook};

@@ -80,10 +80,16 @@ pub(crate) struct MultiRecv {
 }
 
 impl MultiRecv {
-  /// Whether the entry is still armed in the kernel.
+  /// Whether the stream reached its end, so no further entry is needed.
   #[inline]
   pub(crate) fn is_armed(&self) -> bool {
     self.state.armed
+  }
+
+  /// Whether buffered data, EOF or a terminal error awaits consumption by the reader.
+  #[inline]
+  pub(crate) fn has_unread_outcome(&self) -> bool {
+    !self.ready_li.is_empty() || self.eof || self.state.terminal.is_some()
   }
 
   /// Whether the entry still needs an arm entry in the ring.
@@ -288,6 +294,18 @@ impl DriverInner {
     );
     self.set_fd_multi(slot, recv_udata(key));
     key
+  }
+
+  /// Whether buffered data, EOF or a terminal error sits inside `slot`'s `MultiRecv`.
+  #[inline]
+  pub(crate) fn multi_recv_has_unread(&self, slot: u32) -> bool {
+    let Some(key) = recv_key_of(self.fd_multi(slot)) else {
+      return false;
+    };
+    self
+      .recv_slab
+      .get(key)
+      .is_some_and(MultiRecv::has_unread_outcome)
   }
 
   /// Removes every entry of `slot`, cancels its kernel operation and hands back

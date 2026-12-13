@@ -76,6 +76,16 @@ impl EwmaWatermark {
   pub fn target(&self, live: usize) -> usize {
     self.ewma.max(live).saturating_add(self.ewma >> 2)
   }
+
+  /// Steady-state target to which [`Self::target`] converges at constant `live`.
+  ///
+  /// Used by read-only `has_reclaimable()` checks so keeping an intentional
+  /// 25% headroom page never leaves a 1 Hz reclaim timer running forever.
+  #[inline]
+  pub const fn steady_target(&self, live: usize) -> usize {
+    let floor = if self.ewma < live { self.ewma } else { live };
+    live.saturating_add(floor >> 2)
+  }
 }
 
 impl Default for EwmaWatermark {

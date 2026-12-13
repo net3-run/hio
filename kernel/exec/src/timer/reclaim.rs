@@ -145,28 +145,148 @@ impl Drop for ReclaimSlot {
 }
 
 /// One hook snapshot element: the key still stored and the handle it names.
-type ReclaimSnap = (ReadyKey, Rc<dyn ReclaimHook>);
+type HookSnap<H> = (ReadyKey, Rc<H>);
+
+/// Shared snapshot-and-clear hook registry keyed by generation-guarded `ReadyKey`.
+pub(crate) struct CoreHookTbl<H: ?Sized> {
+  hook_tbl: RefCell<GenSlab<Rc<H>>>,
+  snap_li: RefCell<Vec<HookSnap<H>>>,
+}
+
+impl<H: ?Sized> CoreHookTbl<H> {
+  #[inline]
+  fn new() -> Self {
+    Self {
+      hook_tbl: RefCell::new(GenSlab::new()),
+      snap_li: RefCell::new(Vec::new()),
+    }
+  }
+
+  #[inline]
+  fn insert(&self, hook: Rc<H>) -> ReadyKey {
+    self.hook_tbl.borrow_mut().insert(hook)
+  }
+
+  #[inline]
+  fn remove(&self, key: ReadyKey) -> bool {
+    let removed = self.hook_tbl.borrow_mut().remove(key);
+    removed.is_some()
+  }
+
+  #[inline]
+  fn is_empty(&self) -> bool {
+    self.hook_tbl.borrow().is_empty()
+  }
+
+  /// Visits every still-live hook in a reused snapshot buffer outside the table borrow.
+  fn for_each_live(&self, mut invoke: impl FnMut(&H)) -> usize {
+    let mut snap_li = take(&mut *self.snap_li.borrow_mut());
+    snap_li.clear();
+    {
+      let hook_tbl = self.hook_tbl.borrow();
+      if hook_tbl.is_empty() {
+        *self.snap_li.borrow_mut() = snap_li;
+        return 0;
+      }
+      snap_li.extend(hook_tbl.iter().map(|(key, hook)| (key, Rc::clone(hook))));
+    }
+    let mut ran_cnt = 0;
+    for (key, hook) in &snap_li {
+      if !self.hook_tbl.borrow().contains(*key) {
+        continue;
+      }
+      let _ = guard_unwind(|| invoke(hook));
+      ran_cnt += 1;
+    }
+    snap_li.clear();
+    *self.snap_li.borrow_mut() = snap_li;
+    ran_cnt
+  }
+
+  /// Removes every hook and releases `Rc` handles outside table borrows.
+  fn clear(&self) {
+    let mut snap_li = take(&mut *self.snap_li.borrow_mut());
+    loop {
+      {
+        let hook_tbl = self.hook_tbl.borrow();
+        snap_li.extend(hook_tbl.iter().map(|(key, hook)| (key, Rc::clone(hook))));
+      }
+      {
+        let mut hook_tbl = self.hook_tbl.borrow_mut();
+        for (key, _) in &snap_li {
+          let _ = hook_tbl.remove(*key);
+        }
+      }
+      snap_li.clear();
+      if self.hook_tbl.borrow().is_empty() {
+        break;
+      }
+    }
+    *self.snap_li.borrow_mut() = snap_li;
+  }
+}
+
+/// Handle of one registered post-park wake hook.
+///
+/// The handle records the owning context id and slot key on this thread, so it
+/// is `!Send`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct WakeHookId {
+  pub(crate) ctx_id: u32,
+  pub(crate) key: ReadyKey,
+  _marker: PhantomData<*mut ()>,
+}
+
+/// Hooks invoked immediately after a blocking reactor wait returns.
+///
+/// Unlike reclaim hooks, wake hooks never arm timers or wake intervals, so an
+/// idle executor continues to park unbounded.
+pub(crate) struct WakeHookList {
+  ctx_id: u32,
+  tbl: CoreHookTbl<dyn Fn()>,
+  _marker: PhantomData<*mut ()>,
+}
+
+impl WakeHookList {
+  #[inline]
+  pub(crate) fn new(ctx_id: u32) -> Self {
+    Self {
+      ctx_id,
+      tbl: CoreHookTbl::new(),
+      _marker: PhantomData,
+    }
+  }
+
+  pub(crate) fn register(&self, hook: Rc<dyn Fn()>) -> WakeHookId {
+    WakeHookId {
+      ctx_id: self.ctx_id,
+      key: self.tbl.insert(hook),
+      _marker: PhantomData,
+    }
+  }
+
+  pub(crate) fn unregister(&self, key: ReadyKey) -> bool {
+    self.tbl.remove(key)
+  }
+
+  pub(crate) fn fire(&self) -> usize {
+    if self.tbl.is_empty() {
+      return 0;
+    }
+    self.tbl.for_each_live(|hook| hook())
+  }
+
+  pub(crate) fn clear(&self) {
+    self.tbl.clear();
+  }
+}
 
 /// Hooks that run on the 1 Hz reclaim tick of one core.
-///
-/// The list is `!Send + !Sync`: a hook may hold a buffer pool or a slab bound to
-/// the owning core. Callbacks run after the table borrow is released, so a hook
-/// may register or unregister another hook without a re-entrant borrow panic.
-/// The generation-tagged table makes liveness checks O(1), and the snapshot
-/// buffer is reused across ticks, so an idle 1 Hz tick allocates nothing.
-///
-/// The list borrows the snapshot-buffer trick of [`hio_slab::WeakHookList`] but
-/// not its storage: a hook is owned by this list and removed through a
-/// generation-guarded [`ReclaimId`], while `WeakHookList` keeps weak handles an
-/// external owner must keep alive. A weak hook that needs that ownership model
-/// wraps its owner in [`WeakReclaim`] and registers the resulting strong `Rc`.
 pub(crate) struct ReclaimHookList {
   /// Context that owns every handle this list hands out.
   ctx_id: u32,
-  /// Registered hooks in dense slot order.
-  hook_tbl: RefCell<GenSlab<Rc<dyn ReclaimHook>>>,
-  /// Reused snapshot buffer of one reclaim tick.
-  snap_li: RefCell<Vec<ReclaimSnap>>,
+  /// Shared snapshot hook table.
+  tbl: CoreHookTbl<dyn ReclaimHook>,
   /// Clock reading of the last reclaim tick.
   last_reclaim_ns: Cell<u64>,
   /// Keeps the list `!Send + !Sync`.
@@ -179,58 +299,41 @@ impl ReclaimHookList {
   pub(crate) fn new(origin_ns: u64, ctx_id: u32) -> Self {
     Self {
       ctx_id,
-      hook_tbl: RefCell::new(GenSlab::new()),
-      snap_li: RefCell::new(Vec::new()),
+      tbl: CoreHookTbl::new(),
       last_reclaim_ns: Cell::new(origin_ns),
       _marker: PhantomData,
     }
   }
 
   /// Registers `hook` and returns its handle.
-  ///
-  /// Registering into an empty list starts the tick schedule at `now_ns`, so a
-  /// fresh hook waits one full interval before its first callback.
   pub(crate) fn register(&self, hook: Rc<dyn ReclaimHook>, now_ns: u64) -> ReclaimId {
-    let mut hook_tbl = self.hook_tbl.borrow_mut();
-    if hook_tbl.is_empty() {
+    if self.tbl.is_empty() {
       self.last_reclaim_ns.set(now_ns);
     }
     ReclaimId {
       ctx_id: self.ctx_id,
-      key: hook_tbl.insert(hook),
+      key: self.tbl.insert(hook),
       _marker: PhantomData,
     }
   }
 
   /// Removes the hook named by `key`.
-  ///
-  /// The removed `Rc` is released after the table borrow ended, so a hook
-  /// destructor may touch the list again.
   pub(crate) fn unregister(&self, key: ReadyKey) -> bool {
-    let removed = self.hook_tbl.borrow_mut().remove(key);
-    removed.is_some()
+    self.tbl.remove(key)
   }
 
   /// Whether no reclaim hooks are registered.
-  ///
-  /// A [`WeakReclaim`] adapter whose owner dropped stays registered, so this
-  /// reports `false` until the adapter is unregistered; use
-  /// [`Self::has_active`] to test whether any hook is still alive.
   #[inline]
   pub(crate) fn is_empty(&self) -> bool {
-    self.hook_tbl.borrow().is_empty()
+    self.tbl.is_empty()
   }
 
   /// Whether at least one registered hook is still alive.
-  ///
-  /// A [`WeakReclaim`] adapter stays registered after its owner drops but then
-  /// reports [`ReclaimHook::is_alive`] as `false`, so ignoring it here lets an
-  /// otherwise idle loop park unbounded. A live hook keeps the schedule armed
-  /// even when [`ReclaimHook::has_reclaim`] is momentarily `false`.
   #[inline]
   pub(crate) fn has_active(&self) -> bool {
     !self.is_empty()
       && self
+        .tbl
         .hook_tbl
         .borrow()
         .iter()
@@ -252,11 +355,6 @@ impl ReclaimHookList {
   }
 
   /// Runs every hook when a full interval passed since the last tick.
-  ///
-  /// The snapshot is taken and the table borrow released before any callback
-  /// runs, so a hook may unregister a sibling (skipped in this tick) or register
-  /// a new one (kept for the next tick). The buffer is taken out of its cell and
-  /// put back, so a steady tick performs no heap allocation.
   pub(crate) fn run_due(&self, now_ns: u64) -> usize {
     if now_ns
       < self
@@ -267,61 +365,12 @@ impl ReclaimHookList {
       return 0;
     }
     self.last_reclaim_ns.set(now_ns);
-    let mut snap_li = take(&mut *self.snap_li.borrow_mut());
-    snap_li.clear();
-    {
-      let hook_tbl = self.hook_tbl.borrow();
-      if hook_tbl.is_empty() {
-        *self.snap_li.borrow_mut() = snap_li;
-        return 0;
-      }
-      snap_li.extend(hook_tbl.iter().map(|(key, hook)| (key, Rc::clone(hook))));
-    }
-    let mut ran_cnt = 0;
-    for (key, hook) in &snap_li {
-      if !self.hook_tbl.borrow().contains(*key) {
-        continue;
-      }
-      // The hook is user code: contain its panic so it cannot unwind through
-      // `block_on` or `poll_step`. The tick still counts as served.
-      let _ = guard_unwind(|| hook.on_reclaim(now_ns));
-      ran_cnt += 1;
-    }
-    snap_li.clear();
-    *self.snap_li.borrow_mut() = snap_li;
-    ran_cnt
+    self.tbl.for_each_live(|hook| hook.on_reclaim(now_ns))
   }
 
   /// Removes every hook, releasing them after the borrow ended.
-  ///
-  /// The hooks are moved into the reused snapshot buffer while the table is
-  /// borrowed, then dropped once that borrow is gone, so a hook destructor may
-  /// register or unregister another hook without a re-entrant borrow panic. A
-  /// destructor that re-enters [`Self::register`] is swept as well: the snapshot
-  /// repeats until the table stays empty, and only then is the buffer restored.
   pub(crate) fn clear(&self) {
-    let mut snap_li = take(&mut *self.snap_li.borrow_mut());
-    loop {
-      {
-        let hook_tbl = self.hook_tbl.borrow();
-        snap_li.extend(hook_tbl.iter().map(|(key, hook)| (key, Rc::clone(hook))));
-      }
-      {
-        let mut hook_tbl = self.hook_tbl.borrow_mut();
-        // The clone in `snap_li` keeps each hook alive, so the removed `Rc`
-        // never runs a destructor under the borrow.
-        for (key, _) in &snap_li {
-          let _ = hook_tbl.remove(*key);
-        }
-      }
-      // Dropping the removed hooks runs their destructors outside every borrow,
-      // so one may call `register` and repopulate the table.
-      snap_li.clear();
-      if self.hook_tbl.borrow().is_empty() {
-        break;
-      }
-    }
-    *self.snap_li.borrow_mut() = snap_li;
+    self.tbl.clear();
   }
 }
 

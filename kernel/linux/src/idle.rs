@@ -10,12 +10,16 @@ use std::{
   ptr,
 };
 
+#[cfg(feature = "ktls")]
+use hio_linux_sys::ktls::consume_ktls_close_notify;
 use hio_linux_sys::topo::mono_now_ns;
 use hio_posix::{
   err::{last_os_err, retry_eintr},
   idle::{try_recv, try_send},
 };
 use hio_trait::{Domain, IDLE_DRAIN_CAP, IdlePoll, IoError, IoResult};
+#[cfg(feature = "ktls")]
+use libc::EIO;
 use libc::{
   EPOLL_CLOEXEC, EPOLL_CTL_ADD, EPOLL_CTL_DEL, EPOLL_CTL_MOD, EPOLLERR, EPOLLHUP, EPOLLIN,
   EPOLLONESHOT, EPOLLRDHUP, c_int, epoll_create1, epoll_ctl, epoll_event, epoll_wait,
@@ -85,6 +89,13 @@ impl IdlePoll for LinuxDriver {
 
   fn idle_detach(&self, sock: Self::Sock) -> Result<Self::Parked, (Self::Sock, IoError)> {
     self.park_sock(sock)
+  }
+
+  async fn idle_settle_detach<'a>(
+    &'a self,
+    sock: Self::Sock,
+  ) -> Result<Self::Parked, (Self::Sock, IoError)> {
+    self.park_sock_settled(sock).await
   }
 
   fn idle_attach(&self, parked: Self::Parked, _domain: Domain) -> IoResult<Self::Sock> {
@@ -173,7 +184,12 @@ impl IdlePoll for LinuxDriver {
 
   #[inline]
   fn idle_recv(&self, parked: &mut Self::Parked, buf: &mut [u8]) -> IoResult<usize> {
-    try_recv(parked.as_raw_fd(), buf)
+    let fd = parked.as_raw_fd();
+    match try_recv(fd, buf) {
+      #[cfg(feature = "ktls")]
+      Err(err) if err.raw_os_error() == Some(EIO) && consume_ktls_close_notify(fd) => Ok(0),
+      res => res,
+    }
   }
 
   #[inline]

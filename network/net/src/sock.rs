@@ -163,6 +163,11 @@ where
   fn install_ktls(&self, tx: &KtlsKey, rx: &KtlsKey) -> IoResult<()> {
     self.sock().install_ktls(tx, rx)
   }
+
+  #[inline]
+  fn ktls_consume_close_notify(&self) -> bool {
+    self.sock().ktls_consume_close_notify()
+  }
 }
 
 /// Driver and buffer pools of one core.

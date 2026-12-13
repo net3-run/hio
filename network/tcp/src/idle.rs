@@ -56,6 +56,12 @@ impl<D: IdlePollDriver, T> IdleTcpSet<D, T> {
     D::idle_page_cnt(&self.set)
   }
 
+  /// Whether at least one empty slab page exceeds the steady-state headroom budget.
+  #[inline]
+  pub fn has_reclaimable(&self) -> bool {
+    D::idle_has_reclaim(&self.set)
+  }
+
   /// Parks `stream` alongside `meta`, returning stream, metadata and error on failure.
   ///
   /// A stream whose managed receive window holds unconsumed bytes is rejected
@@ -71,6 +77,32 @@ impl<D: IdlePollDriver, T> IdleTcpSet<D, T> {
       Err(stream) => return Err((stream, meta, IoError::new(ErrorKind::WouldBlock))),
     };
     match self.core.driver().idle_park(&mut self.set, sock, meta) {
+      Ok(key) => Ok(key),
+      Err(((sock, meta), err)) => Err((TcpStream::from_raw_sock(core, sock), meta, err)),
+    }
+  }
+
+  /// Parks `stream` alongside `meta`, awaiting settled in-flight cancellation on
+  /// backends like `io_uring` if immediate detach returns `WouldBlock`.
+  ///
+  /// # Errors
+  ///
+  /// Returns `(stream, meta, err)` when buffered data remains or backend parking fails.
+  pub async fn park_settled_with(
+    &mut self,
+    stream: TcpStream<D>,
+    meta: T,
+  ) -> Result<IdleKey, ParkErr<D, T>> {
+    let (core, sock) = match stream.into_raw_sock() {
+      Ok((core, sock)) => (core, sock),
+      Err(stream) => return Err((stream, meta, IoError::new(ErrorKind::WouldBlock))),
+    };
+    match self
+      .core
+      .driver()
+      .idle_park_settled(&mut self.set, sock, meta)
+      .await
+    {
       Ok(key) => Ok(key),
       Err(((sock, meta), err)) => Err((TcpStream::from_raw_sock(core, sock), meta, err)),
     }
@@ -118,6 +150,17 @@ impl<D: IdlePollDriver, T> IdleTcpSet<D, T> {
     self.core.driver().idle_rearm(&mut self.set, key)
   }
 
+  /// Re-arms one-shot readiness on all `key_li` entries, continuing across
+  /// individual errors and returning the first failure encountered.
+  ///
+  /// # Errors
+  ///
+  /// Reports closed keys or backend registration errors.
+  #[inline]
+  pub fn rearm_batch(&mut self, key_li: &[IdleKey]) -> IoResult<()> {
+    self.core.driver().idle_rearm_batch(&mut self.set, key_li)
+  }
+
   /// Removes `key` from the set and returns a full [`TcpStream`] alongside `meta`.
   ///
   /// # Errors
@@ -132,6 +175,22 @@ impl<D: IdlePollDriver, T> IdleTcpSet<D, T> {
   #[inline]
   pub fn close(&mut self, key: IdleKey) -> Option<T> {
     self.core.driver().idle_close(&mut self.set, key)
+  }
+
+  /// Closes every live connection in `key_li`, invoking `on_meta` for each removed
+  /// entry, and returns how many connections were closed.
+  #[inline]
+  pub fn close_batch_with(&mut self, key_li: &[IdleKey], on_meta: impl FnMut(T)) -> usize {
+    self
+      .core
+      .driver()
+      .idle_close_batch(&mut self.set, key_li, on_meta)
+  }
+
+  /// Closes every live connection in `key_li`, dropping metadata and returning the count closed.
+  #[inline]
+  pub fn close_batch(&mut self, key_li: &[IdleKey]) -> usize {
+    self.close_batch_with(key_li, drop)
   }
 
   /// Releases empty slab pages (and platform wake pages) back to the allocator.
@@ -161,6 +220,19 @@ impl<D: IdlePollDriver> IdleTcpSet<D, ()> {
   pub fn park(&mut self, stream: TcpStream<D>) -> IdleParkResult<TcpStream<D>> {
     self
       .park_with(stream, ())
+      .map_err(|(stream, (), err)| (stream, err))
+  }
+
+  /// Parks `stream` with unit metadata, settling any cancelled in-flight operations first.
+  ///
+  /// # Errors
+  ///
+  /// Returns `(stream, err)` when buffered data remains or backend parking fails.
+  #[inline]
+  pub async fn park_settled(&mut self, stream: TcpStream<D>) -> IdleParkResult<TcpStream<D>> {
+    self
+      .park_settled_with(stream, ())
+      .await
       .map_err(|(stream, (), err)| (stream, err))
   }
 

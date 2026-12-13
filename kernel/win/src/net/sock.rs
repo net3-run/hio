@@ -221,6 +221,13 @@ impl WinSock {
   pub(crate) fn belongs_to(&self, inner: &Rc<RefCell<DriverInner>>) -> bool {
     eq(self.owner.as_ptr(), Rc::as_ptr(inner))
   }
+
+  /// Weak reference to the loop that owns this socket handle.
+  #[cfg(feature = "idle")]
+  #[inline]
+  pub(crate) fn owner(&self) -> &Weak<RefCell<DriverInner>> {
+    &self.owner
+  }
 }
 
 impl AsRawSocket for WinSock {

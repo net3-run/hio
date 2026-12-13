@@ -23,8 +23,8 @@
 //! the negotiation, [`split`] owns the two halves, and [`ktls`] performs the
 //! kernel hand-off.
 
-use core::mem::size_of;
-use std::{cell::RefCell, rc::Rc, sync};
+use core::{mem::size_of, ptr::NonNull, slice};
+use std::{alloc, cell::RefCell, ptr, rc::Rc, sync};
 
 use hio_buf::{BufPool, SizeClass};
 use hio_sync::Mutex;
@@ -121,6 +121,24 @@ pub trait TlsIo: AsyncReadRentVec + AsyncWriteRentVec {}
 
 #[cfg(not(all(target_os = "linux", feature = "ktls")))]
 impl<T: AsyncReadRentVec + AsyncWriteRentVec> TlsIo for T {}
+
+/// Read half transport accepted by [`TlsStream::into_split_with`].
+///
+/// On Linux with `ktls`, the read half must also expose [`AsKtlsFd`] so a
+/// post-offload `close_notify` alert reported as `EIO` can be verified and
+/// consumed on the split reader.
+#[cfg(all(target_os = "linux", feature = "ktls"))]
+pub trait TlsReadIo: AsyncReadRentVec + AsKtlsFd {}
+
+#[cfg(all(target_os = "linux", feature = "ktls"))]
+impl<T: AsyncReadRentVec + AsKtlsFd> TlsReadIo for T {}
+
+/// Read half transport accepted by [`TlsStream::into_split_with`].
+#[cfg(not(all(target_os = "linux", feature = "ktls")))]
+pub trait TlsReadIo: AsyncReadRentVec {}
+
+#[cfg(not(all(target_os = "linux", feature = "ktls")))]
+impl<T: AsyncReadRentVec> TlsReadIo for T {}
 
 /// Turns on traffic-secret extraction for kernel TLS offload.
 ///
@@ -246,10 +264,10 @@ impl<S: TlsIo> TlsStream<S> {
 
   /// Application protocol the handshake negotiated.
   ///
-  /// While the userspace machine is alive this reads the protocol rustls
-  /// recorded, so a custom protocol is reported too. After kernel offload the
-  /// one-byte tag recorded at the end of the handshake answers with `h2` or
-  /// `http/1.1`; a custom protocol outside those two reads `None` there.
+  /// Both userspace connections and kernel-offloaded connections retain the
+  /// negotiated protocol (with `h2`, `http/1.1`, and up to 14-byte custom
+  /// protocols stored inline and longer protocols boxed behind a thin
+  /// pointer).
   #[inline]
   pub fn alpn_protocol(&self) -> Option<&[u8]> {
     self.core.alpn_protocol()
@@ -312,15 +330,19 @@ impl<S: TlsIo> TlsStream<S> {
     split: impl FnOnce(S) -> (R, W),
   ) -> (TlsReadHalf<R, W>, TlsWriteHalf<R, W>)
   where
-    R: AsyncReadRentVec,
+    R: TlsReadIo,
     W: AsyncWriteRentVec,
   {
     let Self { io, core } = self;
+    let alpn = Alpn::from_proto(core.alpn_protocol());
     let (rx, tx) = split(io);
     let shared = Rc::new(SplitShared {
       core: RefCell::new(core),
       rx: Mutex::new(rx),
       tx: Mutex::new(tx),
+      alpn,
+      #[cfg(all(target_os = "linux", feature = "ktls"))]
+      consume_close_notify: AsKtlsFd::ktls_consume_close_notify,
     });
     (
       TlsReadHalf::new(Rc::clone(&shared)),
@@ -356,20 +378,13 @@ impl<S: TlsIo> TlsStream<S> {
 
   /// Drives the machine until the handshake can carry application data.
   async fn handshake(&mut self) -> Result<()> {
-    handshake_via(self.whole(), None).await?;
-    // The tag is copied out while the rustls machine still owns the protocol,
-    // so `h2` and `http/1.1` survive the offload that drops the machine.
-    let alpn = Alpn::from_proto(self.core.alpn_protocol());
-    self.core.alpn = alpn;
-    Ok(())
+    handshake_via(self.whole(), None).await
   }
 
   /// Drives the server handshake and returns any SNI hostname presented by the client.
   async fn handshake_with_sni(&mut self) -> Result<Option<Box<str>>> {
     let mut sniffer = SniSniffer::new();
     handshake_via(self.whole(), Some(&mut sniffer)).await?;
-    let alpn = Alpn::from_proto(self.core.alpn_protocol());
-    self.core.alpn = alpn;
     Ok(sniffer.into_sni())
   }
 }
@@ -444,40 +459,181 @@ where
   }
 }
 
-/// Application protocol the handshake negotiated.
-///
-/// The tag costs one byte and shares the padding next to `broken`, so keeping
-/// the protocol on the connection adds neither a heap allocation nor a wider
-/// stream. It also survives kernel offload, which drops the rustls machine that
-/// would otherwise be the only place to ask.
+/// Maximum inline ALPN byte length stored without a heap allocation.
+const INLINE_ALPN_MAX: usize = 14;
+
+/// Header bytes prepended to a heap-allocated ALPN string.
+const HEAP_LEN_BYTES: usize = 2;
+
+/// Non-zero inline ALPN byte length (`1..=14`), preserving enum niches.
 #[repr(u8)]
 #[derive(Clone, Copy)]
-enum Alpn {
-  /// No protocol was negotiated.
+pub(super) enum InlineLen {
+  One = 1,
+  Two = 2,
+  Three = 3,
+  Four = 4,
+  Five = 5,
+  Six = 6,
+  Seven = 7,
+  Eight = 8,
+  Nine = 9,
+  Ten = 10,
+  Eleven = 11,
+  Twelve = 12,
+  Thirteen = 13,
+  Fourteen = 14,
+}
+
+impl InlineLen {
+  /// Encodes a non-zero length within `1..=14`.
+  #[inline]
+  const fn from_len(len: usize) -> Option<Self> {
+    match len {
+      1 => Some(Self::One),
+      2 => Some(Self::Two),
+      3 => Some(Self::Three),
+      4 => Some(Self::Four),
+      5 => Some(Self::Five),
+      6 => Some(Self::Six),
+      7 => Some(Self::Seven),
+      8 => Some(Self::Eight),
+      9 => Some(Self::Nine),
+      10 => Some(Self::Ten),
+      11 => Some(Self::Eleven),
+      12 => Some(Self::Twelve),
+      13 => Some(Self::Thirteen),
+      14 => Some(Self::Fourteen),
+      _ => None,
+    }
+  }
+}
+
+/// Thin pointer owning a heap-allocated ALPN byte string.
+///
+/// Stores a native-endian `u16` byte count in the first two bytes followed by
+/// the protocol bytes in a single byte-aligned allocation so `Alpn::Heap` adds
+/// no extra size beyond one pointer.
+pub(super) struct ThinAlpn {
+  ptr: NonNull<u8>,
+}
+
+impl ThinAlpn {
+  /// Allocates and copies `proto` (clamped to `u16::MAX` bytes).
+  fn new(proto: &[u8]) -> Self {
+    let len = proto.len().min(u16::MAX as usize);
+    let layout = alloc::Layout::array::<u8>(HEAP_LEN_BYTES + len)
+      .expect("ALPN length fits in allocation layout");
+    // SAFETY: `HEAP_LEN_BYTES + len` is at least 2, so `layout.size() > 0`.
+    let raw = unsafe { alloc::alloc(layout) };
+    let ptr = NonNull::new(raw).unwrap_or_else(|| alloc::handle_alloc_error(layout));
+    let hdr = (len as u16).to_ne_bytes();
+    // SAFETY: `raw` is freshly allocated with at least `HEAP_LEN_BYTES + len`
+    // writable bytes and `hdr` does not overlap it.
+    unsafe {
+      ptr::copy_nonoverlapping(hdr.as_ptr(), raw, HEAP_LEN_BYTES);
+      ptr::copy_nonoverlapping(proto.as_ptr(), raw.add(HEAP_LEN_BYTES), len);
+    }
+    Self { ptr }
+  }
+
+  /// Byte length stored in the leading header.
+  #[inline]
+  fn len(&self) -> usize {
+    let mut hdr = [0u8; HEAP_LEN_BYTES];
+    // SAFETY: `self.ptr` always points to an initialized `2 + len` allocation.
+    unsafe {
+      ptr::copy_nonoverlapping(self.ptr.as_ptr(), hdr.as_mut_ptr(), HEAP_LEN_BYTES);
+    }
+    u16::from_ne_bytes(hdr) as usize
+  }
+
+  /// Borrowed protocol slice.
+  #[inline]
+  fn as_slice(&self) -> &[u8] {
+    let len = self.len();
+    // SAFETY: `self.ptr.as_ptr().add(2)` points to `len` initialized bytes
+    // live for `&self`.
+    unsafe { slice::from_raw_parts(self.ptr.as_ptr().add(HEAP_LEN_BYTES), len) }
+  }
+}
+
+impl Clone for ThinAlpn {
+  #[inline]
+  fn clone(&self) -> Self {
+    Self::new(self.as_slice())
+  }
+}
+
+impl Drop for ThinAlpn {
+  fn drop(&mut self) {
+    let len = self.len();
+    let layout = alloc::Layout::array::<u8>(HEAP_LEN_BYTES + len)
+      .expect("stored ALPN length matches allocation layout");
+    // SAFETY: `self.ptr` was allocated with `alloc::alloc(layout)` and has
+    // not been freed yet.
+    unsafe {
+      alloc::dealloc(self.ptr.as_ptr(), layout);
+    }
+  }
+}
+
+/// Application protocol the handshake negotiated.
+///
+/// Well-known values (`h2`, `http/1.1`), empty, and custom strings up to 14
+/// bytes are stored inline inside 16 bytes without touching the heap; longer
+/// protocol names fall back to a single thin pointer. This value lives on
+/// `TlsMode::Kernel` after offload and on `SplitShared` after a stream split,
+/// keeping `TlsCore` at rest within 24 bytes.
+#[derive(Clone)]
+pub(super) enum Alpn {
+  /// No protocol was negotiated (or an empty slice was returned).
   None,
   /// HTTP/2 (`h2`).
   H2,
   /// HTTP/1.1 (`http/1.1`).
   Http11,
+  /// Inline custom protocol (`1..=14` bytes).
+  Inline {
+    len: InlineLen,
+    buf: [u8; INLINE_ALPN_MAX],
+  },
+  /// Heap-allocated protocol exceeding 14 bytes.
+  Heap(ThinAlpn),
 }
 
 impl Alpn {
   /// Classifies the protocol rustls recorded.
-  fn from_proto(proto: Option<&[u8]>) -> Self {
-    match proto {
-      Some(p) if p == b"h2".as_slice() => Self::H2,
-      Some(p) if p == b"http/1.1".as_slice() => Self::Http11,
-      _ => Self::None,
+  pub(super) fn from_proto(proto: Option<&[u8]>) -> Self {
+    let Some(bytes) = proto else {
+      return Self::None;
+    };
+    if bytes.is_empty() {
+      return Self::None;
     }
+    if bytes == b"h2".as_slice() {
+      return Self::H2;
+    }
+    if bytes == b"http/1.1".as_slice() {
+      return Self::Http11;
+    }
+    if let Some(len) = InlineLen::from_len(bytes.len()) {
+      let mut buf = [0u8; INLINE_ALPN_MAX];
+      buf[..bytes.len()].copy_from_slice(bytes);
+      return Self::Inline { len, buf };
+    }
+    Self::Heap(ThinAlpn::new(bytes))
   }
 
   /// Protocol bytes, or `None` when nothing was negotiated.
   #[inline]
-  fn as_slice(self) -> Option<&'static [u8]> {
+  pub(super) fn as_slice(&self) -> Option<&[u8]> {
     match self {
       Self::None => None,
       Self::H2 => Some(b"h2".as_slice()),
       Self::Http11 => Some(b"http/1.1".as_slice()),
+      Self::Inline { len, buf } => Some(&buf[..(*len as usize)]),
+      Self::Heap(thin) => Some(thin.as_slice()),
     }
   }
 }

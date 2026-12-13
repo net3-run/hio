@@ -15,6 +15,8 @@ const TXT_NO_PERMIT: &str = "no permits available";
 const TXT_CHANNEL_CLOSED: &str = "channel closed";
 /// Text shown when a gate has been closed.
 const TXT_GATE_CLOSED: &str = "gate is closed";
+/// Text shown when a watch channel has been closed.
+const TXT_WATCH_CLOSED: &str = "watch closed";
 /// Text shown when an operation was aborted.
 const TXT_ABORTED: &str = "operation aborted";
 /// Text shown when a channel has no value yet.
@@ -64,6 +66,12 @@ fixed_error!(ClosedError, TXT_CLOSED);
 pub struct GateClosed;
 
 fixed_error!(GateClosed, TXT_GATE_CLOSED);
+
+/// The [`Watch`](crate::watch::Watch) has been closed and accepts no further updates.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WatchClosed;
+
+fixed_error!(WatchClosed, TXT_WATCH_CLOSED);
 
 /// The [`AbortSource`](crate::AbortSource) has requested cooperative cancellation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

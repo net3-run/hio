@@ -112,6 +112,7 @@ const PKG_LI = [
     'dns',
     'fs',
     'tls',
+    'cert',
     'ktls',
     'req',
     'req-json',

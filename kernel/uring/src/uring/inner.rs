@@ -4,6 +4,9 @@
 //! borrows it for the duration of a turn, so every helper here assumes the cell
 //! is already borrowed by the caller.
 
+#[cfg(feature = "net")]
+use std::mem::replace;
+
 use hio_posix::err::interrupted;
 
 use super::*;
@@ -117,6 +120,9 @@ pub(crate) struct DriverInner {
   /// entry per socket keeps an idle connection off the allocator entirely.
   #[cfg(feature = "net")]
   pub(crate) fd_slab: Slab<FdEntry>,
+  /// Async `sock_settle_detach` waiters indexed by `fd_slab` slot (empty => 0 alloc).
+  #[cfg(feature = "net")]
+  pub(crate) detach_wait_li: Vec<(u32, Waker)>,
   /// Fixed-table indices waiting for the SQ to flush before release.
   #[cfg(any(feature = "net", feature = "fs"))]
   pub(crate) release_fd_li: Vec<u32>,
@@ -403,7 +409,7 @@ impl DriverInner {
   /// `drop_entry` misses in constant time when `slot` owns no entry of a pump,
   /// so the slabs need no emptiness pre-check.
   #[cfg(all(feature = "net", any(feature = "tcp", feature = "uds")))]
-  fn drop_multi_slabs(&mut self, slot: u32) -> Vec<Waker> {
+  pub(crate) fn drop_multi_slabs(&mut self, slot: u32) -> Vec<Waker> {
     let out = self.drop_multi_accept(slot);
     #[cfg(feature = "tcp")]
     let mut out = out;
@@ -417,7 +423,7 @@ impl DriverInner {
   /// No multishot pump is compiled in, so no entry can be bound to `slot`.
   #[cfg(all(feature = "net", not(any(feature = "tcp", feature = "uds"))))]
   #[inline]
-  fn drop_multi_slabs(&mut self, _slot: u32) -> Vec<Waker> {
+  pub(crate) fn drop_multi_slabs(&mut self, _slot: u32) -> Vec<Waker> {
     Vec::new()
   }
 
@@ -540,6 +546,69 @@ impl DriverInner {
       return None;
     }
     self.fd_slab.remove(slot).map(|entry| entry.fd)
+  }
+
+  /// Current reference count of `slot`, or `0` if closed/removed.
+  #[cfg(feature = "net")]
+  #[inline]
+  pub(crate) fn fd_ref_cnt(&self, slot: u32) -> u32 {
+    self.fd_slab.get(slot).map_or(0, |entry| entry.ref_cnt)
+  }
+
+  /// Registers or updates the async waiter waiting for `slot` to reach `ref_cnt <= 1`.
+  ///
+  /// Returns any replaced waker so the caller drops it outside the `RefCell` borrow.
+  #[cfg(feature = "net")]
+  pub(crate) fn register_detach_wait(&mut self, slot: u32, waker: &Waker) -> Option<Waker> {
+    if let Some((_, existing)) = self.detach_wait_li.iter_mut().find(|(s, _)| *s == slot) {
+      if !existing.will_wake(waker) {
+        return Some(replace(existing, waker.clone()));
+      }
+    } else {
+      self.detach_wait_li.push((slot, waker.clone()));
+    }
+    None
+  }
+
+  /// Removes any async settle-detach waiter for `slot`, returning it so the
+  /// caller drops it outside the `RefCell` borrow.
+  #[cfg(feature = "net")]
+  pub(crate) fn remove_detach_wait(&mut self, slot: u32) -> Option<Waker> {
+    let idx = self.detach_wait_li.iter().position(|(s, _)| *s == slot)?;
+    Some(self.detach_wait_li.swap_remove(idx).1)
+  }
+
+  /// Extracts detach waiters matching `slot` once `slot` is ready or closed (`ref_cnt <= 1`).
+  #[cfg(feature = "net")]
+  pub(crate) fn take_detach_wakers(&mut self, slot: u32, out: &mut Vec<Waker>) {
+    if self.detach_wait_li.is_empty() || self.fd_ref_cnt(slot) > 1 {
+      return;
+    }
+    let mut i = 0;
+    while i < self.detach_wait_li.len() {
+      if self.detach_wait_li[i].0 == slot {
+        out.push(self.detach_wait_li.swap_remove(i).1);
+      } else {
+        i += 1;
+      }
+    }
+  }
+
+  /// Drains all detach waiters whose descriptors now have `ref_cnt <= 1`.
+  #[cfg(feature = "net")]
+  pub(crate) fn drain_ready_detach_wakers(&mut self, out: &mut Vec<Waker>) {
+    if self.detach_wait_li.is_empty() {
+      return;
+    }
+    let mut i = 0;
+    while i < self.detach_wait_li.len() {
+      let slot = self.detach_wait_li[i].0;
+      if self.fd_slab.get(slot).is_none_or(|e| e.ref_cnt <= 1) {
+        out.push(self.detach_wait_li.swap_remove(i).1);
+      } else {
+        i += 1;
+      }
+    }
   }
 }
 

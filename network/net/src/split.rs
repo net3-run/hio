@@ -243,6 +243,11 @@ macro_rules! forward_half {
       fn install_ktls(&self, tx: &KtlsKey, rx: &KtlsKey) -> IoResult<()> {
         AsKtlsFd::install_ktls(self.$field.sock(), tx, rx)
       }
+
+      #[inline]
+      fn ktls_consume_close_notify(&self) -> bool {
+        AsKtlsFd::ktls_consume_close_notify(self.$field.sock())
+      }
     }
   };
 }
@@ -469,6 +474,11 @@ where
   fn install_ktls(&self, tx: &KtlsKey, rx: &KtlsKey) -> IoResult<()> {
     self.inner.install_ktls(tx, rx)
   }
+
+  #[inline]
+  fn ktls_consume_close_notify(&self) -> bool {
+    self.inner.ktls_consume_close_notify()
+  }
 }
 
 /// Borrowed view of one half of a split stream.
@@ -535,6 +545,11 @@ where
   #[inline]
   fn install_ktls(&self, tx: &KtlsKey, rx: &KtlsKey) -> IoResult<()> {
     self.sock.install_ktls(tx, rx)
+  }
+
+  #[inline]
+  fn ktls_consume_close_notify(&self) -> bool {
+    self.sock.ktls_consume_close_notify()
   }
 }
 
@@ -612,6 +627,11 @@ where
   #[inline]
   fn install_ktls(&self, tx: &KtlsKey, rx: &KtlsKey) -> IoResult<()> {
     self.guard.install_ktls(tx, rx)
+  }
+
+  #[inline]
+  fn ktls_consume_close_notify(&self) -> bool {
+    self.guard.ktls_consume_close_notify()
   }
 }
 

@@ -5,9 +5,10 @@ use std::{io, rc::Rc};
 
 use hio_mesh::Sharded as MeshSharded;
 pub use hio_mesh::{
-  AdoptedSock, CoreEndpoint, CoreLoadTable, CoreSelector, CoreWakeGate, MeshError, MeshSpscMatrix,
-  MpscInbox, MpscPush, OwnedConnGuard, RemoteJoinHandle, Result, SelectPolicy, SockCorePort,
-  SockDispatchSplit, SockDispatcher, SockEnvelope, SpawnClient, SpawnHub, SpawnWorker, WakeMatrix,
+  AdoptedSock, CoreEndpoint, CoreLoadTable, CoreSelector, CoreWakeGate, InboxRx, InboxTx,
+  MeshError, MeshSpscMatrix, MpscInbox, MpscPush, OwnedConnGuard, RemoteJoinHandle, Result,
+  SelectPolicy, SockCorePort, SockDispatchSplit, SockDispatcher, SockEnvelope, SpawnClient,
+  SpawnHub, SpawnWorker, WakeMatrix, inbox_channel,
 };
 use hio_trait::{DriverCfg, Placement, Platform, Topology};
 

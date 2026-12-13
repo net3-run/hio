@@ -36,7 +36,7 @@ pub use dispatch::{
   SockDispatchSplit, SockDispatcher, SockEnvelope,
 };
 pub use error::{MeshError, Result};
-pub use mpsc::{MpscInbox, MpscPush};
+pub use mpsc::{InboxRx, InboxTx, MpscInbox, MpscPush, inbox_channel};
 pub use sharded::Sharded;
 pub use spawn::{QueuedJob, RemoteJoinHandle, SpawnClient, SpawnHub, SpawnWorker};
 pub use spsc::{CoreEndpoint, MeshSpscMatrix};

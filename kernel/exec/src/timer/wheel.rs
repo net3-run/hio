@@ -171,7 +171,7 @@ unsafe fn node_heap_idx_set(node: NonNull<TimerNode>, idx: usize) {
 ///
 /// `node` must point to a live `TimerNode`.
 #[inline]
-unsafe fn node_fired_set(node: NonNull<TimerNode>, fired: bool) {
+pub(crate) unsafe fn node_fired_set(node: NonNull<TimerNode>, fired: bool) {
   // SAFETY: the caller guarantees `node` is live, and the field is a `Cell`.
   unsafe { node.as_ref() }.fired.set(fired);
 }

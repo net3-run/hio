@@ -18,7 +18,7 @@ ${ ./bench.md }
 - 干净的半关闭：用户态路径的 `shutdown` 先发送 `close_notify` 再关闭底层写方向；对端关闭后读取返回 0，截断则报 `UnexpectedEof`。
 - 内核卸载：`ktls` 特性下由传输的 `AsKtlsFd` 报告 `ktls_supported()` 与裸描述符；握手完成且无残余数据时把密钥交给驱动的 `install_ktls`，由驱动安装 kTLS。传输或内核不支持则无缝留在用户态。本 crate 不直接依赖 `hio_linux_sys`。
 - 透传与零耦合：`TlsStream` 转发 `AsDriverSock`，`hio_fs::send_file` 可以直接写在 TLS 流上；本 crate 不直接耦合空闲批量监听特性，调用方可在空闲时经 `into_parts` / `from_parts` 取回底层 `TcpStream` 与 `TlsState` 交由 `hio_tcp::idle::IdleTcpSet` 托管。
-- ALPN 协商：`alpn_protocol` 返回握手选定的应用协议；`h2` 与 `http/1.1` 存入一字节标记，内核卸载后仍可读取。
+- ALPN 协商：`alpn_protocol` 返回握手选定的应用协议；16 字节紧凑存储内联常见及不超过 14 字节的自定义协议，超长协议自动退回瘦盒存储，`TlsStream`、`TlsSplit` 与 `TlsState` 在内核卸载后仍完整保留。
 - 错误保真：`TlsError::Io` 直接承载 `hio_trait::IoError`，底层错误种类与原始码在映射到 `io::Error` 时不丢失，转换不分配。
 - 全双工拆分：`into_split_with` 按调用方提供的闭包把连接分成 `TlsReadHalf` 与 `TlsWriteHalf`；两者都解引用到 `TlsSplit<R, W>`，共享同一份 TLS 状态，每个方向一把单核门，读与写可以同时推进。`TlsSplit` 提供 `is_ktls_offloaded`、`user_tls_size` 与 `alpn_protocol`。
 
@@ -26,7 +26,7 @@ ${ ./bench.md }
 
 记录保护交给内核后，用户态不再解析任何 TLS 记录，由此产生三处差异：
 
-- 若传输不支持 `TLS_GET_RECORD_TYPE` 控制消息（`recvmsg` cmsg），握手后的控制记录（如 TLS 1.3 `NewSessionTicket`、`close_notify`）会让内核读取以 `EIO` 失败，而不是作为明文返回。卸载后的服务端若对端用普通 `recv`/`read` 读取，应设置 `send_tls13_tickets = 0`。
+- Linux kTLS 路径识别并消费 2 字节 TLS `close_notify` 警报，将对端正常关闭产生的 `EIO` 干净收敛为 EOF `Ok(0)` 并保留其余真实 `EIO`；其余未处理控制记录（如 TLS 1.3 `NewSessionTicket`）仍通过 `EIO` 暴露，卸载后的服务端若对端用普通 `recv`/`read` 读取，应设置 `send_tls13_tickets = 0`。
 - 内核无法主动发出 `close_notify`，卸载后的 `shutdown` 只做 TCP 半关闭。
 - KeyUpdate 与会话票据缓存随用户态状态机一并释放。内核解密记录，`KeyUpdate`、`NewSessionTicket` 不会回到用户态，而 kTLS 也没有安装新密钥的接口，因此卸载后的连接不跟随 `KeyUpdate`，也不跟踪密码套件的保密上限；长期连接需在到达上限前自行重建，或保留在用户态 TLS。
 
