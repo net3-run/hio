@@ -743,7 +743,7 @@ impl UserConn {
 
   /// Application protocol the handshake negotiated.
   #[inline]
-  fn alpn_protocol(&self) -> Option<&[u8]> {
+  pub(super) fn alpn_protocol(&self) -> Option<&[u8]> {
     dispatch_conn!(self, |conn| conn.alpn_protocol())
   }
 
