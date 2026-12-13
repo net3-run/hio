@@ -464,6 +464,36 @@ pub fn consume_ktls_close_notify(fd: RawFd) -> bool {
     buf: [u8; 64],
   }
 
+  /// Normalizes `cmsg_len` / `msg_controllen` across glibc (`usize`) and musl (`u32`).
+  trait CtrlLen {
+    fn from_usize(len: usize) -> Self;
+    fn to_usize(self) -> usize;
+  }
+
+  impl CtrlLen for u32 {
+    #[inline]
+    fn from_usize(len: usize) -> Self {
+      len as u32
+    }
+
+    #[inline]
+    fn to_usize(self) -> usize {
+      self as usize
+    }
+  }
+
+  impl CtrlLen for usize {
+    #[inline]
+    fn from_usize(len: usize) -> Self {
+      len
+    }
+
+    #[inline]
+    fn to_usize(self) -> usize {
+      self
+    }
+  }
+
   if fd < 0 {
     return false;
   }
@@ -486,7 +516,7 @@ pub fn consume_ktls_close_notify(fd: RawFd) -> bool {
     msg.msg_iov = &raw mut iov;
     msg.msg_iovlen = 1;
     msg.msg_control = cmsg_ptr;
-    msg.msg_controllen = cmsg_len.try_into().unwrap_or_default();
+    msg.msg_controllen = CtrlLen::from_usize(cmsg_len);
     let Ok(n) = retry_eintr_size(|| {
       // SAFETY: `fd` is a connected socket descriptor and `msg` points to valid stack buffers.
       unsafe { recvmsg(fd, &raw mut msg, MSG_DONTWAIT | MSG_PEEK) }
@@ -505,7 +535,7 @@ pub fn consume_ktls_close_notify(fd: RawFd) -> bool {
       if h.cmsg_level == SOL_TLS && h.cmsg_type == TLS_GET_RECORD_TYPE {
         // SAFETY: `CMSG_DATA(hdr)` points inside `msg_control` when `cmsg_len` covers at least one byte past header.
         let data = unsafe { CMSG_DATA(hdr) };
-        let hdr_len = usize::try_from(h.cmsg_len).unwrap_or(0);
+        let hdr_len = CtrlLen::to_usize(h.cmsg_len);
         // SAFETY: `data` and `hdr` lie within the same `cmsg_buf` object.
         let data_off = unsafe { data.offset_from(hdr.cast::<u8>()) };
         if data_off >= 0 && (data_off as usize) < hdr_len {
@@ -540,7 +570,7 @@ pub fn consume_ktls_close_notify(fd: RawFd) -> bool {
   drain_msg.msg_iov = &raw mut drain_iov;
   drain_msg.msg_iovlen = 1;
   drain_msg.msg_control = cmsg_ptr;
-  drain_msg.msg_controllen = cmsg_len.try_into().unwrap_or_default();
+  drain_msg.msg_controllen = CtrlLen::from_usize(cmsg_len);
   let _ = retry_eintr_size(|| {
     // SAFETY: `fd` and `drain_msg` remain valid for draining the peeked control alert.
     unsafe { recvmsg(fd, &raw mut drain_msg, MSG_DONTWAIT) }
