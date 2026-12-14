@@ -1,6 +1,6 @@
 //! Sanity checks of the measurement framework itself.
 
-use std::hint::black_box;
+use std::{cell::RefCell, hint::black_box, rc::Rc};
 
 use hio_bench::{
   Registry, SAMPLE_SEC,
@@ -75,8 +75,20 @@ fn parity_covers_the_measurement_semantics() {
 fn measure_reports_sane_row() {
   let mut reg = Registry::new();
   reg.sync("sanity/count", Work::Op, Vec::new(), || CountUp(0));
-  let entry = reg.entry_li.pop().unwrap();
+  let mut entry = reg.entry_li.pop().unwrap();
+  let batch_li = Rc::new(RefCell::new(Vec::new()));
+  let record = Rc::clone(&batch_li);
+  let mut run = entry.run;
+  entry.run = Box::new(move |iter| {
+    record.borrow_mut().push(iter);
+    run(iter)
+  });
   let row = measure(entry, 0.001);
+  // Skip the warm-up. The first batch of the final size ends calibration.
+  let batch_li = batch_li.borrow();
+  let cal = &batch_li[1..];
+  let last = cal.iter().position(|&iter| iter == row.iter).unwrap();
+  assert_eq!(row.cal_iter, cal[..=last].iter().sum::<u64>());
   assert_eq!(row.scene, "sanity/count");
   assert_eq!(row.imp, "sanity");
   assert_eq!(row.id, "sanity/count/sanity");
@@ -103,6 +115,7 @@ fn panicking_case_costs_one_row_only() {
   assert_eq!(boom_row.imp, "boom");
   assert_eq!(boom_row.work, "op");
   assert_eq!(boom_row.iter, 0);
+  assert_eq!(boom_row.cal_iter, 0);
   assert_eq!(boom_row.ns_med, 0.0);
   assert_eq!(boom_row.lat_iter, 0);
   assert_eq!(boom_row.unit_li, vec![("batch", 32)]);

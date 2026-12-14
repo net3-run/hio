@@ -43,7 +43,7 @@ import { $ } from 'zx'
 import { ERR_EXEC, ROOT, ST_OK, TXT_FAIL, TXT_PASS } from './lib/base/const.js'
 import { runIdNew } from './lib/base/id.js'
 import { pairSkip } from './lib/base/skip.js'
-import { median } from './lib/base/stat.js'
+import { median, unitEst } from './lib/base/stat.js'
 import { benchExeEnsure } from './lib/build/benchExe.js'
 import { cliPass, usageFail } from './lib/cli/arg.js'
 import { tablePrint } from './lib/cli/table.js'
@@ -72,13 +72,6 @@ const USAGE =
   IMP_DEFAULT = 'hio-chan',
   SEC_DEFAULT = 0.2,
   REPEAT_DEFAULT = 3,
-  // `hio_bench` samples one entry with this many timed batches, plus a
-  // calibration ladder before them and a tail latency probe after them.
-  SAMPLE_CNT = 15,
-  LAT_SAMPLE_CNT = 128,
-  // The calibration ladder doubles its batch each round, so the batches before
-  // the reported one sum to about one more batch of the final size.
-  CAL_BATCH_CNT = 1,
   // Counters a per-unit A/B needs. The first two are mandatory: without an
   // instruction count there is nothing load independent to report.
   EVENT_LI = [
@@ -315,42 +308,6 @@ const perfParse = (text) => {
 }
 
 /**
- * Rebuilds the number of scene units one benchmark process ran.
- *
- * `measure_inner` runs one warm-up op, a doubling calibration ladder, then a
- * sample set of [`SAMPLE_CNT`] batches of `row.iter` ops and [`LAT_SAMPLE_CNT`]
- * tail probes of `row.lat_iter` ops. A noisy set is measured again, up to
- * `row.retry_cnt` times, and every retried set runs its own batches, so the
- * report's `retry_cnt` is part of the process total. Only `row.iter` reaches
- * the report, so the ladder is reconstructed from its final size. The unit
- * count per op comes from the row itself: a message row reports the messages
- * one op exchanged.
- *
- * A batched row exchanges `unit_li.batch` messages per op; `ns_med` is the
- * wall time of one such op, not of one message. The report's `ops_s` and
- * `thr_s` are process aggregates, so their ratio repeats the batch and does
- * not change with the producer/consumer thread counts.
- */
-const unitEst = (row) => {
-  const batch = (row.unit_li ?? []).find(([key]) => key === 'batch')?.[1],
-    per_op =
-      row.work === 'op'
-        ? 1
-        : batch > 0
-          ? batch
-          : row.thr_s > 0
-            ? row.thr_s / row.ops_s
-            : 0,
-    set_cnt = 1 + (row.retry_cnt ?? 0),
-    op_cnt =
-      set_cnt * SAMPLE_CNT * row.iter +
-      CAL_BATCH_CNT * row.iter +
-      LAT_SAMPLE_CNT * row.lat_iter +
-      1
-  return { per_op, op_cnt, unit: per_op * op_cnt, set_cnt }
-}
-
-/**
  * Marks a row the tool cannot normalise. The caller reports it and keeps
  * scanning: one stale row must not hide the rest of a table.
  */
@@ -524,6 +481,7 @@ const rowMeasure = async (exe, event_li, item) => {
     raw: {
       ns_op: row.ns_med,
       iter: row.iter,
+      cal_iter: row.cal_iter,
       retry_cnt: row.retry_cnt ?? 0,
       lat_iter: row.lat_iter,
       ops_s: row.ops_s,

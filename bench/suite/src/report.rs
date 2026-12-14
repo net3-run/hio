@@ -22,6 +22,8 @@ pub struct Row {
   pub meta: RowMeta,
   /// Iterations of one timed sample.
   pub iter: u64,
+  /// Iterations across all calibration batches, including the final batch.
+  pub cal_iter: u64,
   /// Median nanoseconds per iteration.
   pub ns_med: f64,
   /// Median absolute deviation of the retained samples.
@@ -222,6 +224,7 @@ fn zero_row(
       ..meta
     },
     iter: 0,
+    cal_iter: 0,
     ns_med: 0.0,
     ns_mad: 0.0,
     ns_p05: 0.0,
@@ -292,12 +295,14 @@ fn measure_inner(mut entry: CaseEntry, sec: f64) -> Row {
   // Calibrate the iteration count until one batch fills the sample window.
   let target = Duration::from_secs_f64(sec.max(SEC_MIN));
   let mut iter = CAL_FIRST;
+  let mut cal_iter = 0;
   let mut work_per_op;
   loop {
     (entry.prep)();
     let t0 = Instant::now();
     let work = (entry.run)(iter);
     let spent = t0.elapsed();
+    cal_iter += iter;
     work_per_op = work as f64 / iter as f64;
     if spent >= target || iter >= entry.iter_max {
       break;
@@ -362,6 +367,7 @@ fn measure_inner(mut entry: CaseEntry, sec: f64) -> Row {
     unit_li: entry.unit_li,
     meta: entry.meta,
     iter,
+    cal_iter,
     ns_med: set.med,
     ns_mad: set.mad,
     ns_p05: set.sorted[P05_IDX],
