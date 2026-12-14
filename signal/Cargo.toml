@@ -1,0 +1,54 @@
+[package]
+version = "0.1.7"
+readme = "README.md"
+name = "hio_signal"
+description = "Platform-neutral signal streams, one-shot waits, reload and shutdown control flow for hio"
+keywords = ["signal", "shutdown", "reload", "async", "runtime"]
+categories = ["asynchronous", "concurrency"]
+
+[package.edition]
+workspace = true
+
+[package.rust-version]
+workspace = true
+
+[package.license]
+workspace = true
+
+
+[package.repository]
+workspace = true
+
+[package.metadata.docs.rs]
+all-features = true
+
+[lints]
+workspace = true
+
+[dependencies]
+thiserror = "2.0.21"
+
+[dependencies.hio_chan]
+version = "0.1.12"
+path = "../kernel/chan"
+optional = true
+
+[dependencies.hio_exec]
+version = "0.1.9"
+path = "../kernel/exec"
+
+[dependencies.hio_trait]
+version = "0.1.11"
+path = "../kernel/trait"
+
+[dev-dependencies.hio_mock]
+path = "../kernel/mock"
+version = "0.1.7"
+
+[features]
+chan = ["dep:hio_chan"]
+
+[[test]]
+name = "chan_bridge"
+path = "tests/chan_bridge.rs"
+required-features = ["chan"]
