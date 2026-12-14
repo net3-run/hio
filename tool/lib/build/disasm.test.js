@@ -68,3 +68,31 @@ test('exempts an outlined atomic only on an approved call edge', () => {
     ])
   }
 })
+
+test('matches LSE store aliases without ordinary stores', () => {
+  const block_map = blockParse(`
+0000000000000000 <_hot_example>:
+  0: stadd x8, [x0]
+  4: stsetl w8, [x0]
+  8: stclrb w8, [x0]
+  c: steorlh w8, [x0]
+ 10: stsmaxlb w8, [x0]
+ 14: stsminh w8, [x0]
+ 18: stumax x8, [x0]
+ 1c: stuminl x8, [x0]
+ 20: str x8, [x0]
+ 24: stp x8, x9, [x0]
+ 28: sturb w8, [x0]
+`),
+    { hit_li } = atomicScan(block_map, ['hot_example'], 'aarch64', 2)
+  expect(hit_li.map((hit) => hit.insn.split(' ')[0])).toEqual([
+    'stadd',
+    'stsetl',
+    'stclrb',
+    'steorlh',
+    'stsmaxlb',
+    'stsminh',
+    'stumax',
+    'stuminl'
+  ])
+})

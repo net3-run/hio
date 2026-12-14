@@ -16,7 +16,7 @@ const X86_ATOMIC = /\block(?:\s|$)/,
   // aarch64: LSE single-instruction atomics and LL/SC pairs, including their
   // acquire/release and width suffixes.
   ARM_ATOMIC =
-    /\b(?:ldadd|ldclr|ldeor|ldset|ldsmax|ldsmin|ldumax|ldumin|swp|cas|ldxr|ldaxr|stxr|stlxr|ldxp|ldaxp|stxp|stlxp|ldlar|stllr|ldar|ldapr|stlr)(?:[abhlp]{1,3})?\b/,
+    /\b(?:st(?:add|clr|eor|set|smax|smin|umax|umin)l?[bh]?|(?:ld(?:add|clr|eor|set|smax|smin|umax|umin)|swp|cas|ldxr|ldaxr|stxr|stlxr|ldxp|ldaxp|stxp|stlxp|ldlar|stllr|ldar|ldapr|stlr)[abhlp]{0,3})\b/,
   // A direct branch to a locally defined symbol: call/return forms plus the
   // sibling-call branches (`b` on AArch64, `jmp` on x86_64) that LLVM emits for
   // a tail call. Indirect branches cannot be resolved statically.
