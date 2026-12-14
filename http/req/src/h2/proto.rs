@@ -31,6 +31,8 @@ const TXT_DATA_CLOSED: &str = "DATA on a half-closed stream";
 const TXT_DATA_NO_HEAD: &str = "DATA before the response head";
 /// `DATA` that arrives on a response whose status forbids a body.
 const TXT_BODY_NOT_ALLOWED: &str = "DATA on a bodyless response";
+/// Body that overruns its declared length or ends before reaching it.
+const TXT_LENGTH: &str = "response body does not match content-length";
 /// Header block that decoded more fields than the budget allows.
 const TXT_HEAD_FIELD: &str = "too many header fields";
 /// `HEADERS` that arrives after the peer already ended the stream.
@@ -98,10 +100,12 @@ impl Role<super::state::RecvSide, ()> for ClientRole<'_> {
     let pad = frame.payload.len() - data.len();
     {
       let mut recv = slot.extra.recv.borrow_mut();
-      recv.chunk_li.push_back(data);
-      if end {
-        recv.end = true;
+      if !recv.accept_frame(data.len(), end) {
+        drop(recv);
+        self.reset(conn, &slot, CODE_PROTOCOL, TXT_LENGTH);
+        return true;
       }
+      recv.chunk_li.push_back(data);
     }
     conn.credit_stream(self, &slot, pad);
     if end {
@@ -254,12 +258,15 @@ impl ClientRole<'_> {
         self.reset(conn, slot, CODE_PROTOCOL, TXT_BAD_HEAD);
         return true;
       }
-      slot.extra.recv.borrow_mut().end = true;
+      if !slot.extra.recv.borrow_mut().accept_frame(0, true) {
+        self.reset(conn, slot, CODE_PROTOCOL, TXT_LENGTH);
+        return true;
+      }
       maybe_remove(conn, slot, self.send);
       slot.gate.bump();
       return true;
     }
-    let head = match build_head(field_li) {
+    let (head, content_len) = match build_head(field_li) {
       Ok(head) => head,
       Err(detail) => {
         self.reset(conn, slot, CODE_PROTOCOL, detail);
@@ -288,11 +295,17 @@ impl ClientRole<'_> {
     {
       let mut recv = slot.extra.recv.borrow_mut();
       recv.body_allowed &= !bodyless_status(head.status());
+      // HEAD and 304 can describe a representation without sending it.
+      if recv.body_allowed {
+        recv.remaining = content_len;
+      }
+      if !recv.accept_frame(0, end) {
+        drop(recv);
+        self.reset(conn, slot, CODE_PROTOCOL, TXT_LENGTH);
+        return true;
+      }
       recv.head = Some(head);
       recv.head_done = true;
-      if end {
-        recv.end = true;
-      }
     }
     if end {
       maybe_remove(conn, slot, self.send);

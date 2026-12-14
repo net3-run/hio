@@ -48,6 +48,8 @@ pub(super) struct RecvBuf {
   pub(super) end: bool,
   /// Whether the response permits a body.
   pub(super) body_allowed: bool,
+  /// Unpadded DATA bytes still owed after the final response head.
+  pub(super) remaining: Option<u64>,
   /// Failure, which the reader turns into an error.
   pub(super) fail: Option<Fail>,
 }
@@ -62,8 +64,24 @@ impl RecvBuf {
       chunk_li: VecDeque::new(),
       end: false,
       body_allowed,
+      remaining: None,
       fail: None,
     }
+  }
+
+  /// Charges unpadded content and accepts END_STREAM only at the boundary.
+  pub(super) fn accept_frame(&mut self, len: usize, end: bool) -> bool {
+    if let Some(left) = self.remaining {
+      let Some(next) = left.checked_sub(len as u64) else {
+        return false;
+      };
+      if end && next != 0 {
+        return false;
+      }
+      self.remaining = Some(next);
+    }
+    self.end = end;
+    true
   }
 }
 

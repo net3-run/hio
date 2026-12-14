@@ -22,7 +22,7 @@ use std::{
 use hio_buf::{LocalBuf, LocalBufMut, ReadRentExt, WriteRentExt};
 use hio_exec::{Executor, timeout};
 use hio_h2::{
-  frame::PREFACE,
+  frame::{CODE_PROTOCOL, PREFACE},
   hpack::{HpackDecoder, HpackEncoder, MAX_DYNAMIC_TABLE_SIZE},
 };
 use hio_mock::MockDriver;
@@ -1695,6 +1695,161 @@ fn trailer_with_end_stream_ends_the_body() {
 // ---------------------------------------------------------------------------
 // Response body framing
 // ---------------------------------------------------------------------------
+
+/// Encodes a response with the supplied content-length field lines.
+fn length_block(encoder: &mut HpackEncoder, status: &str, len_li: &[&str]) -> LocalBuf {
+  let mut block = LocalBufMut::new();
+  encoder.encode_header(&mut block, ":status", status);
+  for len in len_li {
+    encoder.encode_header(&mut block, "content-length", len);
+  }
+  block.freeze()
+}
+
+/// The peer must see a protocol reset for this stream only.
+async fn expect_protocol_reset(peer: &mut End, id: u32) {
+  let rst = read_peer_frame(peer).await;
+  assert_eq!((rst.kind, rst.id), (FRAME_RST_STREAM, id));
+  assert_eq!(read_be_u32(&rst.payload), CODE_PROTOCOL);
+}
+
+#[test]
+fn content_length_error_is_local_to_one_stream() {
+  run(async {
+    let pipe = Rc::new(RefCell::new(Pipe::new()));
+    let conn = H2Conn::new(End::new(&pipe, 0)).expect("connection");
+    let mut peer = End::new(&pipe, 1);
+    handshake(&mut peer).await;
+    let mut encoder = HpackEncoder::new();
+
+    let mut good = conn.start_request(&REQ_HEAD, true).await.expect("start");
+    assert_eq!(read_peer_frame(&mut peer).await.id, good.id());
+    let block = length_block(&mut encoder, "200", &["5"]);
+    send_peer_frame(&mut peer, FRAME_HEADER, FLAG_END_HEADER, good.id(), &block).await;
+    assert_eq!(good.recv_head().await.expect("head").status(), 200);
+
+    for (len, end, trailer) in [
+      ("5", FLAG_END_STREAM, false),
+      ("2", 0, false),
+      ("5", 0, true),
+    ] {
+      let mut bad = conn.start_request(&REQ_HEAD, true).await.expect("start");
+      let id = bad.id();
+      assert_eq!(read_peer_frame(&mut peer).await.id, id);
+      let block = length_block(&mut encoder, "200", &[len]);
+      send_peer_frame(&mut peer, FRAME_HEADER, FLAG_END_HEADER, id, &block).await;
+      assert_eq!(bad.recv_head().await.expect("head").status(), 200);
+      // The frame spends five window bytes but carries only three body bytes.
+      let payload = b"\x01abc\0";
+      send_peer_frame(&mut peer, FRAME_DATA, FLAG_PADDED | end, id, payload).await;
+      if trailer {
+        let part = bad.next_chunk().await.unwrap().unwrap();
+        assert_eq!(part.as_slice(), b"abc");
+        send_peer_frame(
+          &mut peer,
+          FRAME_HEADER,
+          FLAG_END_HEADER | FLAG_END_STREAM,
+          id,
+          &[],
+        )
+        .await;
+      }
+      assert!(matches!(
+        bad.next_chunk().await,
+        Err(ReqError::H2 {
+          code: CODE_PROTOCOL,
+          ..
+        })
+      ));
+      let credit = read_peer_frame(&mut peer).await;
+      assert_eq!((credit.kind, credit.id), (FRAME_WINDOW_UPDATE, 0));
+      assert_eq!(read_be_u32(&credit.payload), payload.len() as u32);
+      expect_protocol_reset(&mut peer, id).await;
+      assert_eq!(conn.active_cnt(), 1);
+    }
+
+    for (len_li, end) in [
+      (&["5"][..], FLAG_END_STREAM),
+      (&[""], 0),
+      (&["5x"], 0),
+      (&["18446744073709551616"], 0),
+      (&["5", "4"], 0),
+      (&["5", "5"], 0),
+    ] {
+      let mut bad = conn.start_request(&REQ_HEAD, true).await.expect("start");
+      let id = bad.id();
+      assert_eq!(read_peer_frame(&mut peer).await.id, id);
+      let block = length_block(&mut encoder, "200", len_li);
+      send_peer_frame(&mut peer, FRAME_HEADER, FLAG_END_HEADER | end, id, &block).await;
+      assert!(matches!(
+        bad.recv_head().await,
+        Err(ReqError::H2 {
+          code: CODE_PROTOCOL,
+          ..
+        })
+      ));
+      expect_protocol_reset(&mut peer, id).await;
+      assert_eq!(conn.active_cnt(), 1);
+    }
+
+    // Padding on both frames must not count towards the declared length.
+    send_peer_frame(&mut peer, FRAME_DATA, FLAG_PADDED, good.id(), b"\x01ab\0").await;
+    send_peer_frame(
+      &mut peer,
+      FRAME_DATA,
+      FLAG_PADDED | FLAG_END_STREAM,
+      good.id(),
+      b"\x02cde\0\0",
+    )
+    .await;
+    assert_eq!(good.next_chunk().await.unwrap().unwrap().as_slice(), b"ab");
+    assert_eq!(good.next_chunk().await.unwrap().unwrap().as_slice(), b"cde");
+    assert!(good.next_chunk().await.unwrap().is_none());
+    assert_eq!(conn.active_cnt(), 0);
+    assert!(conn.is_usable());
+    conn.close();
+  });
+}
+
+#[test]
+fn content_length_on_head_or_not_modified_describes_the_representation() {
+  run(async {
+    let pipe = Rc::new(RefCell::new(Pipe::new()));
+    let conn = H2Conn::new(End::new(&pipe, 0)).expect("connection");
+    let mut peer = End::new(&pipe, 1);
+    handshake(&mut peer).await;
+    let mut encoder = HpackEncoder::new();
+    for (request, status, len) in [
+      (&HEAD_REQ_HEAD, "200", "9"),
+      (&REQ_HEAD, "304", "9"),
+      (&REQ_HEAD, "200", "0"),
+    ] {
+      let mut stream = conn.start_request(request, true).await.expect("start");
+      let id = stream.id();
+      assert_eq!(read_peer_frame(&mut peer).await.id, id);
+      let block = length_block(&mut encoder, status, &[len]);
+      send_peer_frame(
+        &mut peer,
+        FRAME_HEADER,
+        FLAG_END_HEADER | FLAG_END_STREAM,
+        id,
+        &block,
+      )
+      .await;
+      assert_eq!(
+        stream
+          .recv_head()
+          .await
+          .expect("head")
+          .header_str("content-length"),
+        Some(len)
+      );
+      assert!(stream.next_chunk().await.unwrap().is_none());
+    }
+    assert_eq!(conn.active_cnt(), 0);
+    conn.close();
+  });
+}
 
 #[test]
 fn data_on_a_bodyless_response_resets_the_stream() {

@@ -10,7 +10,7 @@ use core::{
 use hio_h2::hpack::HpackField;
 use hio_http_base::{
   field::{FieldErr, PseudoReqErr, scan_pseudo, validate_request_pseudo},
-  grammar::{h2_response_field_ok, parse_status_code},
+  grammar::{h2_response_field_ok, parse_decimal_u64, parse_status_code},
 };
 use smallvec::SmallVec;
 
@@ -103,7 +103,10 @@ impl Debug for H2Head {
   }
 }
 
-/// Turns a decoded HPACK field list into a response head.
+/// A validated response head and its declared content length, if any.
+pub(super) type HeadWithLen = (H2Head, Option<u64>);
+
+/// Extracts the response head and length in one pass.
 ///
 /// `:status` is the only pseudo-header a response may carry and every
 /// pseudo-header must precede the regular ones, so `:status` is necessarily the
@@ -111,7 +114,7 @@ impl Debug for H2Head {
 /// the original allocation instead of filling a second vector.
 pub(super) fn build_head(
   mut field_li: SmallVec<[HpackField; 16]>,
-) -> StdResult<H2Head, &'static str> {
+) -> StdResult<HeadWithLen, &'static str> {
   let status = match field_li.first() {
     Some(field) if field.name.as_slice() == b":status" => {
       parse_status_code(field.val.as_slice()).ok_or(TXT_BAD_HEAD)?
@@ -120,14 +123,23 @@ pub(super) fn build_head(
   };
   // A `:` byte is not a field-name token, so `h2_response_field_ok` also rejects
   // any stray pseudo-header left after `:status`.
+  let mut content_len = None;
   for field in &field_li[1..] {
-    if !h2_response_field_ok(field.name.as_slice(), field.val.as_slice()) {
+    let name = field.name.as_slice();
+    let val = field.val.as_slice();
+    if !h2_response_field_ok(name, val) {
       return Err(TXT_BAD_HEAD);
+    }
+    if name == b"content-length" {
+      if content_len.is_some() {
+        return Err(TXT_BAD_HEAD);
+      }
+      content_len = Some(parse_decimal_u64(val).ok_or(TXT_BAD_HEAD)?);
     }
   }
   // The rest of the list is already the regular fields in wire order.
   field_li.remove(0);
-  Ok(H2Head { status, field_li })
+  Ok((H2Head { status, field_li }, content_len))
 }
 
 /// Whether a request header list carries the mandatory pseudo-headers.
