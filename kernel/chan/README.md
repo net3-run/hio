@@ -108,7 +108,7 @@ Async endpoints do not depend on `rt`: `send` and `recv` generate zero-boxing fu
 - `src/wg.rs`: `WaitGroup`, `InlineWaitGroup`, and `WaitGuard`.
 - `src/stream.rs`: timing race helpers and reusable `AsyncStream`, `AsyncSink` polling state.
 - `src/rt.rs`: Private module under the `rt` feature, providing `TrimSpare` and idle-block reclamation hooks; only `TrimSpare` is re-exported from the crate root.
-- `src/ui_wake.rs`: the single-edge UI wake gate `ChanUiGate` under the `rt` feature, reusing `SleepGate` from [hio_queue](https://atomgit.com/net3/hio/blob/main/kernel/queue/src/lib.rs).
+- `src/ui_wake.rs` provides the `ChanUiGate` UI wake-up gate under the `rt` feature. A successful `try_signal` commits the wake for this frame. Notify the UI only when it returns true.
 - `src/spin_stat.rs`: the thread-local selector counting module under the `spin-stats` feature (`Stats`, `take`, and `record_*`).
 - `examples/basic.rs`: a complete demonstration of blocking select routing and blocking-to-async conversion.
 - `examples/typed_select.rs`: a blocking select routing demonstration for same-type channels with `TypedSelect`.

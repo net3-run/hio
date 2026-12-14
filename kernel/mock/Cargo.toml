@@ -1,5 +1,5 @@
 [package]
-version = "0.1.8"
+version = "0.2.0"
 readme = "README.md"
 name = "hio_mock"
 description = "Deterministic in-memory chaos mock backend for hio"
@@ -26,16 +26,16 @@ idle = ["hio_trait/idle", "hio_slab/idle"]
 
 [dependencies]
 ihash = "0.2.5"
-hio_queue = { version = "0.1.11", path = "../queue" }
+hio_queue = { version = "0.2.0", path = "../queue" }
 
 [dependencies.hio_trait]
 path = "../trait"
-version = "0.1.11"
+version = "0.2.0"
 features = ["std"]
 
 [dependencies.hio_slab]
 path = "../slab"
-version = "0.1.12"
+version = "0.2.0"
 
 [dependencies.fastrand]
 version = "2.5.0"

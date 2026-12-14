@@ -1,5 +1,5 @@
 [package]
-version = "0.1.12"
+version = "0.2.0"
 readme = "README.md"
 name = "hio_slab"
 description = "Low-memory slot, intrusive node and readiness key base for hio"
@@ -30,7 +30,7 @@ idle = ["hio_trait/idle"]
 
 [dependencies.hio_trait]
 path = "../trait"
-version = "0.1.11"
+version = "0.2.0"
 default-features = false
 
 [lints]

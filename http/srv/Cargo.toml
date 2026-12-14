@@ -1,6 +1,6 @@
 [package]
 name = "hio_srv"
-version = "0.1.2"
+version = "0.2.0"
 readme = "README.md"
 description = "Thread-per-core HTTP/1.1, HTTP/2 and HTTP/3 server for hio: zero-copy request parsing, generic routing, middleware layers, streaming responses and graceful shutdown"
 keywords = ["http", "server", "http2", "http3", "router"]
@@ -40,69 +40,69 @@ smallvec = "1.16.6"
 thiserror = "2.0.21"
 
 [dependencies.hio_buf]
-version = "0.1.12"
+version = "0.2.0"
 path = "../../kernel/buf"
 
 [dependencies.hio_compress]
-version = "0.1.1"
+version = "0.2.0"
 path = "../compress"
 optional = true
 
 [dependencies.hio_exec]
-version = "0.1.9"
+version = "0.2.0"
 path = "../../kernel/exec"
 
 [dependencies.hio_http_base]
-version = "0.1.1"
+version = "0.2.0"
 path = "../http_base"
 
 [dependencies.hio_h3]
-version = "0.1.1"
+version = "0.2.0"
 path = "../h3"
 optional = true
 
 [dependencies.hio_quic]
-version = "0.1.2"
+version = "0.2.0"
 path = "../../transport/quic"
 optional = true
 
 [dependencies.hio_h2]
-version = "0.1.1"
+version = "0.2.0"
 path = "../h2"
 optional = true
 
 [dependencies.hio_http1]
-version = "0.1.2"
+version = "0.2.0"
 path = "../http1"
 
 [dependencies.hio_net]
-version = "0.1.9"
+version = "0.2.0"
 path = "../../network/net"
 
 [dependencies.hio_signal]
-version = "0.1.7"
+version = "0.2.0"
 path = "../../signal"
 
 [dependencies.hio_sync]
-version = "0.1.10"
+version = "0.2.0"
 path = "../../kernel/sync"
 
 [dependencies.hio_tcp]
-version = "0.1.8"
+version = "0.2.0"
 path = "../../network/tcp"
 
 [dependencies.hio_tls]
-version = "0.1.10"
+version = "0.2.0"
 path = "../../crypto/tls"
 optional = true
 
 [dependencies.hio_trait]
-version = "0.1.11"
+version = "0.2.0"
 path = "../../kernel/trait"
 features = ["std"]
 
 [dependencies.hio_udp]
-version = "0.1.6"
+version = "0.2.0"
 path = "../../network/udp"
 optional = true
 
@@ -115,7 +115,7 @@ rustls-graviola-quic = "0.4.9"
 
 [dev-dependencies.hio_compress]
 path = "../compress"
-version = "0.1.0"
+version = "0.2.0"
 
 [dev-dependencies.hio_quic_dcid]
 path = "../../transport/quic_dcid"
@@ -124,12 +124,12 @@ version = "0.1.0"
 [dev-dependencies.hio_quic]
 path = "../../transport/quic"
 features = ["test-support"]
-version = "0.1.0"
+version = "0.2.0"
 
 [dev-dependencies.hio_restart]
 path = "../../transport/restart"
 features = ["test-support"]
-version = "0.1.0"
+version = "0.2.0"
 
 [dev-dependencies.hio_test_http]
 path = "../../test/test_http"
@@ -141,27 +141,27 @@ default-features = false
 features = ["std", "tls12"]
 
 [dev-dependencies.hio]
-version = "0.1.6"
+version = "0.2.0"
 path = "../../hio"
 default-features = false
 features = ["tcp", "udp", "uds", "signal", "fs", "epoll", "uring"]
 
 [dev-dependencies.hio_dns]
 path = "../../network/dns"
-version = "0.1.9"
+version = "0.2.0"
 
 [dev-dependencies.hio_mock]
 path = "../../kernel/mock"
-version = "0.1.7"
+version = "0.2.0"
 
 [dev-dependencies.hio_req]
 path = "../req"
 features = ["tls"]
-version = "0.1.9"
+version = "0.2.0"
 
 [dev-dependencies.hio_tls]
 path = "../../crypto/tls"
-version = "0.1.7"
+version = "0.2.0"
 
 [dev-dependencies.hio_fixture]
 version = "0.1.0"

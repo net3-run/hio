@@ -360,8 +360,8 @@ Empty values use a dangling pointer at address `ALIGN_4K`; zero-length slices re
 
 `Slice<B>` stores `start..end` over the underlying buffer, packing both offsets into `u32`; `Slice<Vec<u8>>` is exactly 32 bytes on 64-bit targets and 20 bytes on 32-bit targets, and re-slicing never allocates.
 
-- `Slice::new` / `new_mut`: validates range against the initialized prefix or writable capacity respectively; out-of-bounds returns `BufError::SliceOutOfBound`, and when the end offset does not fit in `u32` returns `CapOverflow`.
-- `into_inner` / `as_inner` / `as_inner_mut`: takes back or borrows the owner; the latter two step out of the view.
+- `Slice::new` requires the range to lie within the initialized prefix. `Slice::new_mut` allows the end to extend into writable capacity, but the start still must not exceed the initialized length. Out-of-bounds access returns `BufError::SliceOutOfBound`; a tail offset exceeding `u32` returns `BufError::CapOverflow`.
+- When retaining a pool block or reusing a receive window, use `Slice::new_keep` or `Slice::new_mut_keep`. On failure, returns `(BufError, B)`; the original buffer remains unchanged. On success, use `into_inner` to recover the buffer.
 - `start` / `end` / `range`: absolute offsets of the view within the underlying buffer.
 - `flatten`: merges two levels of view into one, with offsets relative to the outermost buffer.
 - `IoBufExt::try_slice` / `slice`: slices a view out of each read-only buffer; `slice` panics on out-of-bounds.
@@ -401,6 +401,7 @@ After decomposing the first buffer, a guard holds its token; if the second decom
 `LocalBufMut` has no inline path and does not implement `Clone`: `with_cap` directly allocates a headerless raw block of exactly `cap` bytes when `cap > 0`, with no header at all, so a 4 KiB request hits the allocator's 4 KiB size class precisely; `cap == 0` does not allocate, same as `new`. Exclusive drop frees the raw block directly.
 
 - `new` / `with_cap` / `with_shared_cap`: create an empty value, allocate a raw block of exactly `cap` bytes, or allocate the shared header and payload at once for direct handover by a subsequent `freeze`.
+- First enforce the protocol's frame-length limit, then use `try_with_cap` or `try_with_shared_cap`. If the capacity cannot be represented, `BufError::CapOverflow` is returned. For a shared block, the payload length must fit in `u32`, and the combined size of header and payload must also satisfy memory layout constraints. Memory allocation failures are still handled by the global allocator.
 - `len` / `cap` / `is_empty` / `remaining_mut`: visible length, capacity, emptiness check, and remaining writable space.
 - `as_slice` / `as_mut_slice` / `truncate` / `set_len`: read/write and length adjustment of visible bytes; `set_len` is `unsafe`.
 - `clear`: hides all bytes and, when it is the sole owner, counts the prefix freed at the block head back into capacity; a detached-header block detaches the header simultaneously, restoring the headerless state.

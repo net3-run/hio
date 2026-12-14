@@ -79,7 +79,7 @@ hio_fs covers 5 comparable scenarios, with a geometric mean speedup of ×1.2.
 
 - `src/error.rs`: `FsError` variants `Io`, `InvalidSectorSize`, and `DriverMismatch`; the `Result` alias and conversion to `std::io::Error`.
 - `src/opt.rs`: the `OpenOpt` chainable builder, covering read/write, create, exclusive-create, truncate, append, direct-write, no-cache, and permission bits.
-- `src/file.rs`: `File` open, positional transfers, fill-read and drain-write, sync, truncate, reserve, advise, metadata, and close.
+- `src/file.rs`: `File` open, positioned I/O, fill reads (including `read_to_end_with_stat`, which retrieves metadata and full content in a single call) and drain writes, sync, truncate, reserve, hint, metadata, and close.
 - `src/op.rs`: free functions for whole-file read/write and directory management, taking a driver and a path.
 - `src/sched.rs`: `IoSched`, `IoPermit`, `IoPermitFut`, and `DEFAULT_MAX_INFLIGHT_COST`, which limit in-flight bytes by I/O class.
 - `src/buf_io/`: `DirectBufWriter`, `FlushMode`, `FileBufReader`, and `FileBufWriter`, with shared interrupt-retry and staging loops.

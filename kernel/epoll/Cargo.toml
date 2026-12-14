@@ -1,5 +1,5 @@
 [package]
-version = "0.1.8"
+version = "0.2.0"
 readme = "README.md"
 name = "hio_epoll"
 description = "Linux epoll backend for hio: readiness-driven TCP/UDP/UDS, async file pool, signal and sendfile with eventfd wake"
@@ -49,50 +49,50 @@ workspace = true
 libc = "0.2.191"
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_buf]
-version = "0.1.12"
+version = "0.2.0"
 path = "../buf"
 optional = true
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_reactor]
-version = "0.1.10"
+version = "0.2.0"
 path = "../reactor"
 optional = true
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_slab]
-version = "0.1.12"
+version = "0.2.0"
 path = "../slab"
 optional = true
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_trait]
-version = "0.1.11"
+version = "0.2.0"
 path = "../trait"
 features = ["std"]
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_fsblock]
-version = "0.1.7"
+version = "0.2.0"
 path = "../fsblock"
 optional = true
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_linux_sys]
-version = "0.1.8"
+version = "0.2.0"
 path = "../linux_sys"
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_posix]
-version = "0.1.9"
+version = "0.2.0"
 path = "../posix"
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_queue]
-version = "0.1.11"
+version = "0.2.0"
 path = "../queue"
 default-features = false
 
 [target."cfg(target_os = \"linux\")".dev-dependencies.hio_queue]
 path = "../queue"
-version = "0.1.10"
+version = "0.2.0"
 
 [dev-dependencies.hio_exec]
 path = "../exec"
-version = "0.1.7"
+version = "0.2.0"
 
 [dev-dependencies.hio_test_support]
 path = "../../test/test_support"

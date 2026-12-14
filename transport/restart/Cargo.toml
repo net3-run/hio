@@ -1,6 +1,6 @@
 [package]
 name = "hio_restart"
-version = "0.1.1"
+version = "0.2.0"
 readme = "README.md"
 description = "Zero-downtime listener restart for hio: eBPF SK_REUSEPORT routing, SCM_RIGHTS handover and systemd sd_notify"
 keywords = ["restart", "bpf", "reuseport", "sd-notify", "zero-downtime"]
@@ -37,7 +37,7 @@ version = "0.1.1"
 path = "../quic_dcid"
 
 [dependencies.hio_trait]
-version = "0.1.11"
+version = "0.2.0"
 path = "../../kernel/trait"
 features = ["std"]
 
@@ -45,19 +45,19 @@ features = ["std"]
 libc = "0.2.191"
 
 [target."cfg(unix)".dependencies.hio_buf]
-version = "0.1.12"
+version = "0.2.0"
 path = "../../kernel/buf"
 
 [target."cfg(unix)".dependencies.hio_net]
-version = "0.1.9"
+version = "0.2.0"
 path = "../../network/net"
 
 [target."cfg(unix)".dependencies.hio_tcp]
-version = "0.1.8"
+version = "0.2.0"
 path = "../../network/tcp"
 
 [target."cfg(unix)".dependencies.hio_uds]
-version = "0.1.6"
+version = "0.2.0"
 path = "../../network/uds"
 
 [dev-dependencies.hio]

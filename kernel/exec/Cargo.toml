@@ -1,5 +1,5 @@
 [package]
-version = "0.1.9"
+version = "0.2.0"
 readme = "README.md"
 name = "hio_exec"
 description = "Single-core thread-per-core async scheduler kernel for hio"
@@ -27,18 +27,18 @@ default = ["std"]
 std = ["hio_trait/std", "hio_slab/std", "hio_queue/std"]
 
 [dependencies.hio_queue]
-version = "0.1.11"
+version = "0.2.0"
 path = "../queue"
 default-features = false
 
 [dependencies.hio_trait]
 path = "../trait"
-version = "0.1.11"
+version = "0.2.0"
 default-features = false
 
 [dependencies.hio_slab]
 path = "../slab"
-version = "0.1.12"
+version = "0.2.0"
 default-features = false
 
 [lints]
@@ -46,7 +46,7 @@ workspace = true
 
 [dev-dependencies.hio_mock]
 path = "../mock"
-version = "0.1.7"
+version = "0.2.0"
 
 [dev-dependencies.hio_test_support]
 path = "../../test/test_support"

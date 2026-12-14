@@ -74,7 +74,7 @@ hio_sync covers 7 comparable scenarios with a geometric mean speedup of ×6.5.
 - `src/sem.rs`: Counting semaphore, permit lease, and waiting Future.
 - `src/notify.rs`: One-shot and broadcast notifications.
 - `src/gate.rs`: Closing gate, in-flight count, and drain waiting.
-- `src/abort.rs`: Cancellation broadcast, cloneable token, and listening Future.
+- `src/abort.rs`: canceling broadcasts, `AbortGuard` destructors for cancellation guards, clonable tokens, and listening futures.
 - `src/mpsc.rs`: Bounded multi-producer single-consumer channel.
 - `src/watch.rs`: Single-core latest-value broadcast channel (`Watch`).
 - `examples/sync_core.rs`: Demo running core primitives on a single-core context.

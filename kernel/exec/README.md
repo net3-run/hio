@@ -86,7 +86,7 @@ hio_exec covers 9 comparable scenarios, with a geometric mean speedup of ×2.3.
 - `src/stack.rs`: Worker-thread stack floor calculation (`worker_stack_byte`, `std` only).
 - `src/exec/`: Executor loop, system clock, and shutdown ordering.
 - `src/step.rs`: A nonblocking single-step driver bridge for host event loops (`Executor::poll_step`, `StepOutcome`).
-- `src/fast_wake.rs`: The three-state core-sleep edge gate `CoreState` and the atomics-free direct-wake handle `TaskWakeRef`.
+- `src/fast_wake.rs` provides the core sleep gate `CoreState` and the zero-atomic direct wake handle `TaskWakeRef`.
 - `src/ui_wake.rs`: The host UI wake bridge `UiWakeBridge`, with cross-thread edge coalescing.
 - `src/join.rs`: Task join handles and result extensions.
 - `src/comb.rs`: Zero-allocation `join`, `try_join`, `select`, and `Either`.
@@ -297,7 +297,8 @@ The blocking pool is entirely under the `std` feature. `BlockingPool` creates it
 ### Cross-core Waking and Errors
 
 - `WakeDrainQueue` and `WakeReturn`: `WakeDrainQueue` is the ticket inbox on the owner-thread side, and `set_remote_wake` installs a loopback wake source; `WakeReturn` is the producer handle handed to a remote thread. Cross-core tickets land directly on the inbox pointer recorded in the task, bypassing any registry and acquiring no locks; inboxes are reused by generation, and tickets with a mismatched generation are returned to the sender unchanged. On context destruction, they are recycled back into the in-process reuse pool.
-- `CoreState` and `TaskWakeRef`: `CoreState` encapsulates cross-thread sleep edge-gating and exports four state constants: `CORE_RUNNING`, `CORE_SLEEPING`, `CORE_NOTIFIED`, and `CORE_PENDING`; `TaskWakeRef` is an 8-byte zero-atomic direct-wake handle—construction, waking, and release are all atomic-free on the owner thread.
+- `CoreState::try_notify` runs the passed wake callback only when it claims a sleep edge, and returns its result. If `None` is returned, re-query the state with `load`; `CORE_PENDING` means a wake is still pending.
+- `TaskWakeRef` is constructed on the owning thread; neither wake nor release uses atomic instructions.
 - `UiWakeBridge`: wraps a platform `UiWakeAdapter` to coalesce cross-thread wake signals, providing `new`, `adapter`, `is_armed`, and `rearm_latch`.
 - `BareCoreTlsSlot` and `register_bare_tls_hook`: available only under `not(feature = "std")`, for publishing per-core static slots and callbacks on bare-metal platforms.
 - `ExecError`: distinguishes task cancellation, task panic, missing executor, and executor-shutdown; under `std` it converts to `std::io::Error`, and on bare metal to `hio_trait::IoError`, with the specific cause encoded in the raw system-code field, so `JoinResultExt` can still tell cancellation apart from panic. `TaskWakeRef` remains an 8-byte zero-atomic handle, and `TaskHdr` remains 56 bytes; both are pinned by compile-time `assert_size!`.

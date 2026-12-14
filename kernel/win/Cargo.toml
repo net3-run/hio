@@ -1,5 +1,5 @@
 [package]
-version = "0.1.8"
+version = "0.2.0"
 readme = "README.md"
 name = "hio_win"
 description = "Windows IOCP and IoRing backend for hio: processor-group pinning, private batch completion loop, inline-overlapped slots, TCP/UDP/UDS with USO/URO, and file primitives"
@@ -113,18 +113,18 @@ ihash = "0.2.5"
 
 [target."cfg(target_os = \"windows\")".dependencies.hio_buf]
 path = "../buf"
-version = "0.1.12"
+version = "0.2.0"
 optional = true
 
 [target."cfg(target_os = \"windows\")".dependencies.hio_queue]
-version = "0.1.11"
+version = "0.2.0"
 path = "../queue"
 default-features = false
 features = ["std"]
 
 [target."cfg(target_os = \"windows\")".dependencies.hio_slab]
 path = "../slab"
-version = "0.1.12"
+version = "0.2.0"
 
 [target."cfg(target_os = \"windows\")".dependencies.parking_lot]
 version = "0.12.5"
@@ -132,7 +132,7 @@ optional = true
 
 [target."cfg(target_os = \"windows\")".dependencies.hio_trait]
 path = "../trait"
-version = "0.1.11"
+version = "0.2.0"
 features = ["std"]
 
 [target."cfg(target_os = \"windows\")".dependencies.windows-sys]
