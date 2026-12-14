@@ -23,12 +23,10 @@ const UDP_IDLE_MAX: usize = 4;
 /// One in this many released sockets is closed so the source port rotates.
 const UDP_PORT_ROTATE_SCALE: u8 = 8;
 
-/// Stale datagrams one released socket may drain before it is parked.
+/// Receive attempts allowed when draining a released socket.
 ///
-/// A drained socket holds no reply of an earlier exchange, so a later query
-/// cannot mistake a late datagram whose transaction identifier happened to
-/// collide for its own answer. The bound keeps a peer that floods the source
-/// port from stalling the resolver on the return path.
+/// Only an empty queue allows reuse. Exhausting the budget drops the socket
+/// so a flood cannot stall the resolver or leave queued replies for the next query.
 const UDP_DRAIN_MAX: usize = 8;
 
 /// One pooled datagram socket together with its send and receive windows.
@@ -115,15 +113,17 @@ impl<D: UdpDriver, C: Clock + 'static> Resolver<D, C> {
     let scratch = slot.rx.as_mut_slice();
     for _ in 0..UDP_DRAIN_MAX {
       match slot.sock.try_recv_from(scratch) {
-        None => break,
+        None => {
+          let mut pool = self.inner.udp_idle.borrow_mut();
+          let idle = pool.entry(nameserver).or_default();
+          if idle.len() < UDP_IDLE_MAX {
+            idle.push(slot);
+          }
+          return;
+        }
         Some(Ok(_)) => {}
         Some(Err(_)) => return,
       }
-    }
-    let mut pool = self.inner.udp_idle.borrow_mut();
-    let idle = pool.entry(nameserver).or_default();
-    if idle.len() < UDP_IDLE_MAX {
-      idle.push(slot);
     }
   }
 
