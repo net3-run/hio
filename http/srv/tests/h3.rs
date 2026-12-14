@@ -1116,6 +1116,40 @@ fn varies_on_accept_encoding(resp: &hio_h3::H3Response) -> bool {
 }
 
 #[cfg(feature = "compress")]
+#[path = "support/negotiation.rs"]
+mod negotiation;
+
+#[cfg(feature = "compress")]
+#[test]
+fn h3_negotiates_all_field_lines() {
+  let runtime = Runtime::new().expect("runtime");
+  runtime.block_on(async {
+    let app = Router::new().get("/big", || async {
+      Response::text(StatusCode::OK, negotiation::plain())
+    });
+    let (addr, flag, server_task, client_tls) = start_app(app, SrvCfg::new()).await;
+    let (h3, client_flag) = connect_h3(addr, client_tls).await;
+    for &(value_li, expected) in negotiation::CASE_LI {
+      let field_li = value_li
+        .iter()
+        .map(|val| (b"accept-encoding".as_slice(), val.as_bytes()))
+        .collect::<Vec<_>>();
+      let head = head_with("GET", "/big", &field_li);
+      let resp = h3.request(head, b"").await.expect("response");
+      assert_eq!(resp.status, 200);
+      assert_eq!(
+        resp_header(&resp, "content-encoding"),
+        expected.map(str::as_bytes)
+      );
+      negotiation::check_body(expected, &resp.body);
+    }
+    client_flag.set();
+    flag.set();
+    let _ = timeout(Duration::from_secs(5), server_task).await;
+  });
+}
+
+#[cfg(feature = "compress")]
 #[test]
 fn h3_negotiates_compression_and_weakens_etag() {
   let runtime = Runtime::new().expect("runtime");

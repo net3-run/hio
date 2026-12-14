@@ -74,7 +74,7 @@ fn main() -> hio::IoResult<()> {
 
 ## 压缩
 
-`compress` 特性默认开启。每个响应按 `Accept-Encoding` 在服务端偏好 `zstd`、`br`、`gzip` 中协商一种编码；小于 `min_len` 的响应、已带编码、范围响应、本身已是压缩格式的媒体类型以及标记 `no_compress` 的响应保持明文。只要响应进入内容协商（未关闭、偏好表非空、达到 `min_len`、状态与媒体类型可编码），无论请求是否声明或命中服务端支持的编码，都带 `Vary: Accept-Encoding`；小于 `min_len`、不可编码媒体类型、`no_compress` 与 `disabled()` 不写该字段。实际压缩时强 `ETag` 会弱化。
+`compress` 特性默认开启。服务端按接收顺序读取全部 `Accept-Encoding` 字段，从偏好列表 `zstd`、`br`、`gzip` 中协商一种编码；小于 `min_len` 的响应、已带编码、范围响应、本身已是压缩格式的媒体类型以及标记 `no_compress` 的响应保持明文。只要响应进入内容协商（未关闭、偏好表非空、达到 `min_len`、状态与媒体类型可编码），无论请求是否声明或命中服务端支持的编码，都带 `Vary: Accept-Encoding`；小于 `min_len`、不可编码媒体类型、`no_compress` 与 `disabled()` 不写该字段。实际压缩时强 `ETag` 会弱化。
 
 `CompressLayer` 只改变某一子树的策略：`CompressCfg::disabled()` 关闭压缩且不再发送 `Vary: Accept-Encoding`，`min_len`、`pref_li` 与编码参数覆盖服务端配置。`with_stack` 挂载自定义 `CodecStack`，由该层协商对应编码并自行编码缓冲与流式响应，同时弱化强 `ETag` 并标记响应，写出管线见到已有编码即跳过，不会二次压缩；客户端不接受该编码而保持明文时，仍写 `Vary: Accept-Encoding`。延迟头在释放前仍可修改状态与头部，因此自定义编码对其原样透传：不写 `Content-Encoding`、不写 `Vary`、不弱化 `ETag`。
 

@@ -46,7 +46,7 @@ assert_eq!(plain, b"hello");
 ## 接口
 
 - 编码 token：`Encoding`（`as_token`、`from_token`、`is_compress`、`priority`）、`is_token`、`is_tchar`、`trim_ows`、`parse_content_encoding_buf`、`parse_content_encoding_field_li`（把重复出现的每个字头值依次合并到同一缓冲）。
-- 协商：`negotiate_accept_encoding`、`negotiate_accept_encoding_owned`、`NEGOTIATE_MAX_PREF`。
+- 协商：`negotiate_accept_encoding`、`negotiate_accept_encoding_owned`、`NEGOTIATE_MAX_PREF`。已有字段迭代器时，可按接收顺序将各行的字节切片直接传给 `hio_compress::negotiate::negotiate_iter`，无需先收集成数组。
 - 编解码 Trait：`Codec`、`OneShotEncoder`、`StreamEncoder`、`StreamDecoder`、`DecodeStep`。
 - 静态组合：`CodecStack`、`CodecChain`、`NoCodec`、`ChainEncoder`、`ChainDecoder`、`PassEncoder`、`PassDecoder`。
 - 限制：`DecodeLimit`、`DEFAULT_MAX_WINDOW_BYTE`、`DEFAULT_MAX_OUTPUT_BYTE`、`DEFAULT_MAX_LAYER_CNT`。

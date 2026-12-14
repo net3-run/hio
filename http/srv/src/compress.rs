@@ -20,7 +20,7 @@ use hio_buf::{LocalBuf, LocalBufMut};
 use hio_compress::{
   BuiltinCodec, BuiltinDecoder, BuiltinOneShot, BuiltinStream, CompressError, DecodeLimit,
   Encoding, OneShotEncoder, StreamDecoder, StreamEncoder, br::BrCfg, gzip::GzipCfg,
-  negotiate_accept_encoding, parse_content_encoding_field_li, zstd::ZstdCfg,
+  negotiate::negotiate_iter, parse_content_encoding_field_li, zstd::ZstdCfg,
 };
 use hio_sync::{TryRecvError, mpsc::Receiver};
 
@@ -190,20 +190,14 @@ impl Default for RespCompress {
 }
 
 /// Picks the request's accepted coding from the server preference list.
-pub(crate) fn accept_encoding(head: &RequestHead, cfg: CompressCfg) -> Option<Encoding> {
+fn accept_encoding(head: &RequestHead, cfg: CompressCfg) -> Option<Encoding> {
   if !cfg.enabled {
     return None;
   }
-  let mut val_li: [&[u8]; 4] = [&[]; 4];
-  let mut cnt = 0usize;
-  for val in head.header_all("accept-encoding") {
-    if cnt == val_li.len() {
-      break;
-    }
-    val_li[cnt] = val.as_bytes();
-    cnt += 1;
-  }
-  let chosen = negotiate_accept_encoding(&val_li[..cnt], cfg.pref_li)?;
+  let chosen = negotiate_iter(
+    head.header_all("accept-encoding").map(str::as_bytes),
+    cfg.pref_li,
+  )?;
   chosen.is_compress().then_some(chosen)
 }
 

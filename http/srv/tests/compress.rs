@@ -16,11 +16,14 @@ use hio_http_base::vocab::StatusCode;
 use hio_mock::MockDriver;
 use hio_net::NetCore;
 use hio_signal::ShutdownFlag;
-use hio_srv::{CompressCfg, Response, Router, Server, SrvCfg, StreamBody};
+use hio_srv::{CompressCfg, CompressLayer, Response, Router, Server, SrvCfg, StreamBody};
 use hio_sync::Notify;
 use hio_tcp::TcpStream;
 use hio_test_http::{connect, listen};
 use hio_trait::{AsyncReadRent, DriverCfg, SignalKind};
+
+#[path = "support/negotiation.rs"]
+mod negotiation;
 
 /// Body that is long enough to pass the default threshold and compress well.
 const BIG: &str = "abcdefghijklmnopqrstuvwxyz0123456789abcdefghijklmnopqrstuvwxyz0123456789";
@@ -65,6 +68,34 @@ async fn serve_one<C: hio_srv::Service<()> + 'static>(
   check(addr).await;
   driver.inject_signal(SignalKind::Terminate);
   task.await.expect("server task").expect("serve");
+}
+
+#[test]
+fn h1_and_route_layer_negotiate_all_field_lines() {
+  let (driver, _wake) = MockDriver::new(&DriverCfg::new()).expect("driver");
+  let exec = Executor::with_driver_clock(Rc::clone(&driver));
+  exec.block_on(async move {
+    let handler = || async { Response::text(StatusCode::OK, negotiation::plain()) };
+    let layered = Router::new()
+      .get("/big", handler)
+      .layer(CompressLayer::new());
+    let app = Router::new().get("/big", handler).nest("/api", layered);
+    serve_one(&driver, SrvCfg::new(), app, async |addr| {
+      let mut client = connect(&driver, addr).await;
+      for path in ["/big", "/api/big"] {
+        for &(value_li, expected) in negotiation::CASE_LI {
+          let field = value_li.join("\r\nAccept-Encoding: ");
+          let req = format!("GET {path} HTTP/1.1\r\nHost: x\r\nAccept-Encoding: {field}\r\n\r\n");
+          client.send(req.as_bytes()).await;
+          let resp = client.recv_response().await;
+          assert_eq!(resp.status, 200);
+          assert_eq!(resp.header("content-encoding"), expected);
+          negotiation::check_body(expected, &resp.body);
+        }
+      }
+    })
+    .await;
+  });
 }
 
 #[test]
@@ -326,7 +357,7 @@ mod h2 {
   use hio_tcp::{OwnedReadHalf, OwnedWriteHalf, TcpListener, TcpStream};
   use hio_trait::DriverCfg;
 
-  use super::{BIG, big_body, decode};
+  use super::{BIG, big_body, decode, negotiation};
 
   /// Preference list that offers only zstd to the custom stack.
   const ZSTD_PREF: &[Encoding] = &[Encoding::Zstd];
@@ -380,6 +411,33 @@ mod h2 {
       out.extend_from_slice(&chunk);
     }
     out
+  }
+
+  #[test]
+  fn h2_negotiates_all_field_lines() {
+    let (driver, _wake) = MockDriver::new(&DriverCfg::new()).expect("driver");
+    let exec = Executor::with_driver_clock(Rc::clone(&driver));
+    exec.block_on(async move {
+      let core = NetCore::new(Rc::clone(&driver));
+      let (listener, addr) = bind(&core).await;
+      let app = Router::new().get("/big", || async {
+        Response::text(StatusCode::OK, negotiation::plain())
+      });
+      let _server = spawn_local(async move { Server::with_listener(listener).serve(app).await });
+      let conn = h2_conn(&core, addr).await;
+      for &(value_li, expected) in negotiation::CASE_LI {
+        let mut field_li = Vec::from(req_head("GET", "/big"));
+        field_li.extend(value_li.iter().map(|&val| HeaderRef {
+          name: "accept-encoding",
+          val,
+        }));
+        let mut stream = conn.start_request(&field_li, true).await.expect("stream");
+        let head = stream.recv_head().await.expect("head");
+        assert_eq!(head.status(), 200);
+        assert_eq!(head.header_str("content-encoding"), expected);
+        negotiation::check_body(expected, &read_body(&mut stream).await);
+      }
+    });
   }
 
   #[test]

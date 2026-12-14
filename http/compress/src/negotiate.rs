@@ -44,11 +44,12 @@ pub fn negotiate_accept_encoding(
   negotiate_iter(header_val_li.iter().copied(), pref_li)
 }
 
-/// Negotiates over any sequence of field values.
+/// Negotiates over `Accept-Encoding` field values in arrival order.
 ///
-/// Taking an iterator lets the owned wrapper reuse the same pass without
-/// collecting its values into a temporary slice.
-fn negotiate_iter<'a>(
+/// Applies the rules of [`negotiate_accept_encoding`] in one pass without
+/// collecting the fields into a temporary slice.
+#[must_use]
+pub fn negotiate_iter<'a>(
   header_val_li: impl IntoIterator<Item = &'a [u8]>,
   pref_li: &[Encoding],
 ) -> Option<Encoding> {

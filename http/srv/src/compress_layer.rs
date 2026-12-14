@@ -26,10 +26,7 @@ use hio_sync::mpsc;
 
 use crate::{
   body::StreamBody,
-  compress::{
-    CompressCfg, RespCompress, accept_encoding, mark_encoded, response_eligible,
-    vary_accept_encoding,
-  },
+  compress::{CompressCfg, RespCompress, mark_encoded, response_eligible, vary_accept_encoding},
   ctx::Ctx,
   layer::{Layer, Service},
   response::{Body, Response},
@@ -125,36 +122,30 @@ where
 {
   async fn call(&self, ctx: Ctx<S>) -> Response {
     let is_head = ctx.method().is_head();
-    let accepted = accept_encoding(ctx.head(), self.cfg);
-    let comp = match self.encoding {
-      // The builtin pipeline negotiates from the same head and configuration.
-      None => Some(RespCompress::for_head(ctx.head(), self.cfg)),
-      Some(_) => None,
-    };
+    let comp = RespCompress::for_head(ctx.head(), self.cfg);
     let resp = self.inner.call(ctx).await;
-    match (self.encoding, comp) {
-      (None, Some(comp)) => apply_policy(resp, self.cfg, comp),
-      (Some(encoding), _) => apply_stack(
+    match self.encoding {
+      None => apply_policy(resp, comp),
+      Some(encoding) => apply_stack(
         resp,
         self.cfg,
         encoding,
-        accepted == Some(encoding),
+        comp.accept == Some(encoding),
         &self.stack,
         is_head,
       ),
-      (None, None) => resp,
     }
   }
 }
 
 /// Applies a builtin policy override.
-fn apply_policy(resp: Response, cfg: CompressCfg, comp: RespCompress) -> Response {
+fn apply_policy(resp: Response, comp: RespCompress) -> Response {
   if resp.compress_override().is_some() || resp.is_no_compress() {
     // A nested layer closer to the route already decided the policy; the outer
     // layer must not widen or replace it.
     return resp;
   }
-  if !cfg.enabled {
+  if !comp.cfg.enabled {
     // Opting the subtree out also keeps `Vary` off: no representation under
     // this layer is ever selected from `Accept-Encoding`.
     return resp.no_compress();

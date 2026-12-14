@@ -1,11 +1,20 @@
 //! RFC 9110 `Accept-Encoding` negotiation cases.
 
-use hio_compress::{Encoding, negotiate_accept_encoding};
+use hio_compress::{Encoding, negotiate::negotiate_iter, negotiate_accept_encoding};
 
 const PREF: &[Encoding] = &[Encoding::Zstd, Encoding::Br, Encoding::Gzip];
 
 fn pick(header: &[u8]) -> Option<Encoding> {
   negotiate_accept_encoding(&[header], PREF)
+}
+
+#[test]
+fn iterator_accepts_a_late_wildcard_override() {
+  let field_li = ["*", "br;q=0", "gzip;q=0", "deflate;q=0", "zstd;q=0"];
+  assert_eq!(
+    negotiate_iter(field_li.into_iter().map(str::as_bytes), PREF),
+    None
+  );
 }
 
 #[test]
