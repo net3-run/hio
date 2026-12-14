@@ -108,13 +108,12 @@ impl LocalBufMut {
 
   /// Allocates a header and payload in one block and leaves the length at zero.
   ///
-  /// Crate-internal fallible form behind [`Self::with_shared_cap`], which is
-  /// the only public entry point.
+  /// Like [`Self::with_shared_cap`], a zero capacity needs no allocation.
   ///
   /// # Errors
   /// Returns [`BufError::CapOverflow`] when the capacity cannot be represented.
   #[inline]
-  pub(crate) fn try_with_shared_cap(cap: usize) -> Result<Self, BufError> {
+  pub fn try_with_shared_cap(cap: usize) -> Result<Self, BufError> {
     if cap == 0 {
       return Ok(Self::new());
     }

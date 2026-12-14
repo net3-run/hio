@@ -520,8 +520,18 @@ fn mutable_layout_stays_within_the_pinned_budget() {
 }
 
 #[test]
+fn shared_cap_rejects_unrepresentable_layout() {
+  assert!(matches!(
+    LocalBufMut::try_with_shared_cap(usize::MAX),
+    Err(BufError::CapOverflow { cap: usize::MAX })
+  ));
+  let empty = LocalBufMut::try_with_shared_cap(0).unwrap();
+  assert!(empty.freeze().is_empty());
+}
+
+#[test]
 fn shared_cap_freezes_without_a_second_header_allocation() {
-  let mut out = LocalBufMut::with_shared_cap(4096);
+  let mut out = LocalBufMut::try_with_shared_cap(4096).unwrap();
   assert_eq!(out.cap(), 4096);
   out.put_slice(b"shared payload");
   let frozen = out.freeze();

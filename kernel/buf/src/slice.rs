@@ -134,7 +134,7 @@ impl<B: IoBuf> Slice<B> {
   /// Returns [`BufError::SliceOutOfBound`] when the span exceeds the prefix, or
   /// [`BufError::CapOverflow`] when the end offset does not fit in `u32`,
   /// together with the untouched buffer.
-  pub(crate) fn new_keep(buf: B, start: usize, end: usize) -> Result<Self, (BufError, B)> {
+  pub fn new_keep(buf: B, start: usize, end: usize) -> Result<Self, (BufError, B)> {
     let limit = buf.buf_len();
     if end > u32::MAX as usize {
       return Err((BufError::CapOverflow { cap: end }, buf));
@@ -169,7 +169,7 @@ impl<B: IoBufMut> Slice<B> {
   /// Returns [`BufError::SliceOutOfBound`] when the span is outside the prefix
   /// or the capacity, or [`BufError::CapOverflow`] when the end offset does not
   /// fit in `u32`, together with the untouched buffer.
-  pub(crate) fn new_mut_keep(buf: B, start: usize, end: usize) -> Result<Self, (BufError, B)> {
+  pub fn new_mut_keep(buf: B, start: usize, end: usize) -> Result<Self, (BufError, B)> {
     let start_max = buf.buf_len();
     let end_max = buf.buf_cap();
     if end > u32::MAX as usize {

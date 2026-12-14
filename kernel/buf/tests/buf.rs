@@ -201,6 +201,27 @@ fn slice_mut_extension_chain() {
 }
 
 #[test]
+fn rejected_view_returns_the_original_allocation() {
+  let mut buf = Vec::with_capacity(16);
+  buf.extend_from_slice(b"abc");
+  let ptr = buf.as_ptr();
+  let cap = buf.capacity();
+
+  // A read cannot expose the tail, and a write cannot skip a gap.
+  let (err, buf) = Slice::new_keep(buf, 0, 4).unwrap_err();
+  assert!(matches!(err, BufError::SliceOutOfBound { limit: 3, .. }));
+  let (err, buf) = Slice::new_mut_keep(buf, 4, cap).unwrap_err();
+  assert!(matches!(err, BufError::SliceOutOfBound { limit: 3, .. }));
+  assert_eq!(buf.as_ptr(), ptr);
+  assert_eq!(buf, b"abc");
+
+  let tail = Slice::new_mut_keep(buf, 3, cap).unwrap();
+  assert_eq!(tail.buf_cap(), cap - 3);
+  let prefix = Slice::new_keep(tail.into_inner(), 1, 3).unwrap();
+  assert_eq!(prefix.as_init(), b"bc");
+}
+
+#[test]
 fn slice_reject_span() {
   assert_eq!(
     Slice::new(vec![0u8; 4], 0, 5).unwrap_err(),

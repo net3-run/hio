@@ -313,8 +313,8 @@ fn main() {
 
 `Slice<B>` 在底层缓冲区之上保存 `start..end`，两个偏移压成 `u32`，`Slice<Vec<u8>>` 在 64 位目标恰好 32 字节、32 位目标 20 字节，再次切分不分配。
 
-- `Slice::new` / `new_mut`：分别按已初始化前缀与可写容量检查范围；越界返回 `BufError::SliceOutOfBound`，末尾偏移放不进 `u32` 时返回 `CapOverflow`。
-- `into_inner` / `as_inner` / `as_inner_mut`：取回或借用属主，后两者会跳出视图。
+- `Slice::new` 要求范围落在已初始化前缀内。`Slice::new_mut` 允许终点延伸至可写容量，起点仍不能超过已初始化长度。越界返回 `BufError::SliceOutOfBound`，末尾偏移超出 `u32` 时返回 `BufError::CapOverflow`。
+- 需要保留池块或复用接收窗口时，用 `Slice::new_keep` 或 `Slice::new_mut_keep`。失败返回 `(BufError, B)`，原缓冲区保持不变。成功后用 `into_inner` 取回缓冲区。
 - `start` / `end` / `range`：视图在底层缓冲区中的绝对偏移。
 - `flatten`：把两层视图合并成一层，偏移相对最外层缓冲。
 - `IoBufExt::try_slice` / `slice`：为每个只读缓冲区切出视图，`slice` 越界时恐慌。
@@ -354,6 +354,7 @@ fn main() {
 `LocalBufMut` 没有内联路径，也不实现 `Clone`：`with_cap` 在 `cap > 0` 时直接分配恰好 `cap` 字节的无头裸块，不加任何头部，所以 4 KiB 请求正好命中分配器的 4 KiB 尺寸类；`cap == 0` 与 `new` 一样不分配。独享析构直接释放裸块。
 
 - `new` / `with_cap` / `with_shared_cap`：创建空值、分配恰好 `cap` 字节的裸块，或一次性分配共享头与负载，供随后的 `freeze` 直接移交。
+- 先按协议限制帧长，再用 `try_with_cap` 或 `try_with_shared_cap`。容量无法表示时返回 `BufError::CapOverflow`。共享块的负载长度须能放入 `u32`，头部和负载的总大小还须满足内存布局限制。内存分配失败仍由全局分配器处理。
 - `len` / `cap` / `is_empty` / `remaining_mut`：可见长度、容量、判空与剩余可写。
 - `as_slice` / `as_mut_slice` / `truncate` / `set_len`：可见字节的读写与长度调整，`set_len` 为 `unsafe`。
 - `clear`：隐藏全部字节，并在它是唯一属主时把块首空出的前缀算回容量；分离头块同时脱离头部，恢复为无头状态。
