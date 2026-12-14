@@ -206,6 +206,7 @@ impl CertLoader for TestLoader {
     let not_after = cert.not_after;
     let sha256 = cert.sha256;
     async move {
+      yield_now().await;
       inner.removed.borrow_mut().push(Removed {
         host,
         not_after,
@@ -819,6 +820,117 @@ fn invalidate_drops_the_entry_and_the_next_request_reloads() {
     let before = loader.load_cnt();
     assert!(store.resolve_tcp(Some("gone.example.com")).await.is_some());
     assert_eq!(loader.load_cnt(), before + 1);
+  });
+}
+
+#[test]
+fn invalidate_blocks_only_an_overlapping_flight_result() {
+  let host = "a.example.com";
+  let sibling = "b.example.com";
+  let other = "a.other.com";
+  for (loading, scope, invalidated, reload) in [
+    (Some(host), None, host, true),
+    (Some(sibling), Some(CertScope::Wildcard), host, true),
+    (None, None, host, true),
+    (Some(other), Some(CertScope::Default), host, true),
+    (
+      Some("localhost"),
+      Some(CertScope::Wildcard),
+      "localhost",
+      true,
+    ),
+    (Some(sibling), Some(CertScope::Exact), host, false),
+    (Some(other), Some(CertScope::Wildcard), host, false),
+    (
+      Some("localhost"),
+      Some(CertScope::Wildcard),
+      "example.com",
+      false,
+    ),
+  ] {
+    let loader = TestLoader::new();
+    loader.set_fallback(cert(LEAF_2026, scope).bundle);
+    loader.yield_next();
+    let store = store(&loader, &TestClock::new(BASE_SEC), CertStoreCfg::new());
+    run(async {
+      let mut owner = pin!(store.resolve_tcp(loading));
+      poll_pending(owner.as_mut()).await;
+      store.invalidate(&invalidated.to_ascii_uppercase());
+      store.invalidate("unrelated.test");
+      assert!(owner.await.is_some());
+      loader.set_fallback(cert(LEAF_2027, None).bundle);
+      let next = if reload { Some(invalidated) } else { loading };
+      assert!(store.resolve_quic(next).await.is_some());
+      assert!(store.resolve_tcp(next).await.is_some());
+      assert_eq!(loader.load_cnt(), 1 + usize::from(reload), "{loading:?}");
+    });
+  }
+}
+
+#[test]
+fn invalidate_checks_negative_answer_after_load_or_expired_removal() {
+  let host = "miss.example.com";
+  for (fail, expired, invalidate) in [
+    (false, false, host),
+    (true, false, host),
+    (false, true, host),
+    (false, false, "other.example.com"),
+  ] {
+    let loader = TestLoader::new();
+    if expired {
+      loader.set_fallback(cert(LEAF_2026, None).bundle);
+    } else {
+      loader.yield_next();
+    }
+    if fail {
+      loader.fail_next();
+    }
+    let store = store(
+      &loader,
+      &TestClock::new(LEAF_2026.secs + 1),
+      CertStoreCfg::new(),
+    );
+    run(async {
+      let mut owner = pin!(store.resolve_tcp(Some(host)));
+      poll_pending(owner.as_mut()).await;
+      store.invalidate(invalidate);
+      assert!(owner.await.is_none());
+      assert_eq!(loader.removed(), usize::from(expired));
+      assert_eq!(store.neg_cnt(), usize::from(invalidate != host));
+      loader.set_fallback(cert(LEAF_2027, None).bundle);
+      assert_eq!(
+        store.resolve_quic(Some(host)).await.is_some(),
+        invalidate == host
+      );
+      assert_eq!(
+        store.resolve_tcp(Some(host)).await.is_some(),
+        invalidate == host
+      );
+      assert_eq!(loader.load_cnt(), 1 + usize::from(invalidate == host));
+    });
+  }
+}
+
+#[test]
+fn invalidate_keeps_same_key_and_slot_waiters_live() {
+  let loader = TestLoader::new();
+  loader.set_fallback(cert(LEAF_2027, None).bundle);
+  loader.yield_next();
+  let cfg = CertStoreCfg::new().with_max_inflight_load(1);
+  let store = store(&loader, &TestClock::new(BASE_SEC), cfg);
+  run(async {
+    let host = "a.example.com";
+    let mut owner = pin!(store.resolve_tcp(Some(host)));
+    let mut same = pin!(store.resolve_quic(Some(host)));
+    let mut slot = pin!(store.resolve_tcp(Some("b.example.com")));
+    poll_pending(owner.as_mut()).await;
+    poll_pending(same.as_mut()).await;
+    poll_pending(slot.as_mut()).await;
+    store.invalidate(host);
+    assert!(owner.await.is_some());
+    assert!(same.await.is_some());
+    assert!(slot.await.is_some());
+    assert_eq!(loader.load_cnt(), 3);
   });
 }
 

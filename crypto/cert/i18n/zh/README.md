@@ -18,7 +18,7 @@ TLS 监听器或 QUIC 端点按主机名向缓存索取服务端配置。冷主�
 - 默认 S3-FIFO 淘汰：新条目进入小队列，被复用的条目晋升主队列，纯扫描不会污染主队列；也可选择 LRU，`max_cert_cnt` 约束主机条目数量。
 - 过期有两条路径：命中已过 `not_after` 的条目时移除、回报加载器并重载一次；重载仍是过期证书则再次回报并写入负缓存。每核一个扫描协程负责剔除一天内将过期的条目、回报已经过期的证书，并清理空闲条目与负缓存。
 - 泛域名证书覆盖所有单级子域，顶级域单独解析；默认作用域证书应答任意主机，包括未发送 SNI 的客户端。
-- `resolve_tcp` 与 `resolve_quic` 共享同一份条目，但返回各自 ALPN 列表的配置；在其他核发布续期证书前可用 `invalidate` 丢弃该主机、其否定答案与共享的默认条目。默认条目服务于所有主机，因此依赖它的其他主机也会在下次解析时重新加载。
+- `resolve_tcp` 与 `resolve_quic` 共享同一份条目，但返回各自 ALPN 列表的配置；发布续期证书后，在各核调用 `invalidate`，清除该主机的精确条目与负缓存、能匹配它的泛域名条目及共享的默认条目。失效前启动的加载仍可应答原请求，但无法回填这些条目。等待者醒来后会重新查询，其他主机的精确结果和负缓存仍可写入。
 - 叶证书有效期由纯 Rust 的 DER 读取器解析，支持 RFC 5280 的 `UTCTime` 与 `GeneralizedTime`；叶证书指纹使用 graviola 的 SHA-256。
 - 通过 `ExecClock` 直接读取当前 `hio` 执行器缓存的粗粒度墙钟（无运行时则回退系统时钟），避免在握手和扫描路径上频繁系统调用。
 - 公开子模块 `bundle`（`prepare`、`chain_der`、`key_der`、`server_config_builder`、`build_server_config`、`build_ktls_server_cfg`、`build_cfg`）与 `client`（`ClientVerifyMode`、`client_config_builder`、`webpki_root_store`、`load_system_root_store`、`load_pem_root_store`、`NoVerify`、`VerifyChain`、`client_config`、`tls_connector`），供下游复用证书解析、kTLS 服务端配置以及信任校验。

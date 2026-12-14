@@ -124,14 +124,38 @@ struct NegEntry {
   epoch: u64,
 }
 
+/// Blocked cache writes form a chain. Every invalidation blocks the default,
+/// a sibling also blocks the wildcard, and the same host blocks all writes.
+#[derive(Clone, Copy, Eq, Ord, PartialEq, PartialOrd)]
+enum Block {
+  /// No invalidation since the load started.
+  None,
+  /// The default certificate only.
+  Default,
+  /// The default and the wildcard certificate.
+  Wild,
+  /// Every certificate and the negative answer.
+  All,
+}
+
+/// Shared by the loader, the in-flight table and same-key waiters.
+struct Load {
+  /// Normalized request key.
+  key: Key,
+  /// Wakes same-key waiters on completion or cancellation.
+  notify: Notify,
+  /// Strongest invalidation observed before the result became available.
+  block: Cell<Block>,
+}
+
 /// Singleflight role of one resolution.
 enum Flight {
   /// Another task owns the load.
-  Wait(Rc<Notify>),
+  Wait(Rc<Load>),
   /// The in-flight bound is reached; wait for a slot.
   Full,
   /// This task owns the load.
-  Lead,
+  Lead(Rc<Load>),
 }
 
 /// Cache state of one core.
@@ -175,7 +199,7 @@ struct State {
   /// Negative answers in insertion order with their generation.
   neg_queue: VecDeque<(Key, u64)>,
   /// Loads currently in flight.
-  inflight: HashMap<Key, Rc<Notify>>,
+  inflight: HashMap<Key, Rc<Load>>,
   /// Generation counter.
   next_epoch: u64,
   /// Touch sequence handed out by the LRU policy.
@@ -368,19 +392,17 @@ impl State {
     true
   }
 
-  /// Inserts a prepared bundle and returns the cached entry.
+  /// Returns a prepared entry to its owner, caching it only if still current.
   fn insert(
     &mut self,
     prepared: Prepared,
     loaded_host: Option<&str>,
     scope: Option<CertScope>,
     now: SystemTime,
-    request_key: &Key,
+    load: &Load,
   ) -> Rc<Entry> {
-    self.neg.remove(&**request_key);
-    let site = site_of(request_key, scope);
-    self.next_epoch = self.next_epoch.wrapping_add(1);
-    let epoch = self.next_epoch;
+    let site = site_of(&load.key, scope);
+    let epoch = self.next_epoch.wrapping_add(1);
     let entry = Rc::new(Entry {
       tcp: prepared.tcp,
       quic: prepared.quic,
@@ -392,9 +414,16 @@ impl State {
       touch: Cell::new(0),
       last_use: Cell::new(now),
     });
-    if self.max_cert_cnt == 0 {
+    let blocked = match site {
+      Site::Default => Block::Default,
+      Site::Wild(_) => Block::Wild,
+      Site::Exact(_) => Block::All,
+    };
+    if load.block.get() >= blocked || self.max_cert_cnt == 0 {
       return entry;
     }
+    self.neg.remove(&*load.key);
+    self.next_epoch = epoch;
     match site {
       Site::Default => self.default = Some(Rc::clone(&entry)),
       Site::Exact(key) => {
@@ -620,7 +649,8 @@ impl State {
   /// Removes every entry that could answer `host` and its negative answer.
   fn invalidate(&mut self, host: &str) {
     self.remove(Place::Exact, host);
-    if let Some(suffix) = wildcard_suffix(host) {
+    let suffix = wildcard_suffix(host);
+    if let Some(suffix) = suffix {
       self.remove(Place::Wild, suffix);
     }
     self.neg.remove(host);
@@ -628,6 +658,18 @@ impl State {
     // for `host` as well. Dropping it makes the next resolution reload; hosts
     // that shared it reload on their next request too.
     self.default = None;
+    // The loader chooses the scope after it resumes. Record which sites are
+    // stale now without cancelling the owner or discarding unrelated answers.
+    for load in self.inflight.values() {
+      let block = if &*load.key == host {
+        Block::All
+      } else if suffix.is_some() && suffix == wildcard_suffix(&load.key) {
+        Block::Wild
+      } else {
+        Block::Default
+      };
+      load.block.set(load.block.get().max(block));
+    }
   }
 }
 
@@ -725,15 +767,15 @@ struct FlightGuard<'a, L: CertLoader, C: Clock> {
   /// Store whose flight table this guard owns.
   inner: &'a Inner<L, C>,
   /// Host key of the flight.
-  key: Key,
+  key: &'a str,
 }
 
 impl<L: CertLoader, C: Clock> Drop for FlightGuard<'_, L, C> {
   fn drop(&mut self) {
     // A waiter can synchronously re-enter the store from its waker.
-    let notify = self.inner.state.borrow_mut().inflight.remove(&*self.key);
-    if let Some(notify) = notify {
-      notify.notify_waiter_li();
+    let load = self.inner.state.borrow_mut().inflight.remove(self.key);
+    if let Some(load) = load {
+      load.notify.notify_waiter_li();
     }
     // Broadcast instead of waking only the front waiter: the woken task may
     // answer from the cache without claiming the freed slot, which would
@@ -838,6 +880,9 @@ impl<L: CertLoader, C: Clock> CertStore<L, C> {
   }
 
   /// Drops every entry that could answer `host` and its negative answer.
+  ///
+  /// An earlier load may still answer its owner, but cannot repopulate any
+  /// of these entries. Waiters retry after that load releases its slot.
   pub fn invalidate(&self, host: &str) {
     let norm = norm_host(Some(host));
     self.inner.state.borrow_mut().invalidate(norm.as_ref());
@@ -908,11 +953,9 @@ impl<L: CertLoader, C: Clock> CertStore<L, C> {
       if negative {
         return None;
       }
-      // Only a miss needs an owned key; a hit returns without allocating.
-      let key: Key = Rc::from(host_key);
-      match self.claim_flight(&key) {
-        Flight::Wait(notify) => {
-          notify.notified().await;
+      match self.claim_flight(host_key) {
+        Flight::Wait(load) => {
+          load.notify.notified().await;
           continue;
         }
         Flight::Full => {
@@ -924,53 +967,59 @@ impl<L: CertLoader, C: Clock> CertStore<L, C> {
           self.inner.slot.notified().await;
           continue;
         }
-        Flight::Lead => {
+        Flight::Lead(load) => {
           // The guard releases the flight even when this future is cancelled
           // mid-load, so a dropped connection never strands the host.
           let _flight = FlightGuard {
             inner: &self.inner,
-            key: Rc::clone(&key),
+            key: &load.key,
           };
-          return self.load(&key, host).await;
+          return self.load(&load, host).await;
         }
       }
     }
   }
 
   /// Claims the load for `key`, or reports how to wait for its owner.
-  fn claim_flight(&self, key: &Key) -> Flight {
+  fn claim_flight(&self, key: &str) -> Flight {
     let mut state = self.inner.state.borrow_mut();
-    if let Some(notify) = state.inflight.get(key) {
-      return Flight::Wait(Rc::clone(notify));
+    if let Some(load) = state.inflight.get(key) {
+      return Flight::Wait(Rc::clone(load));
     }
     if state.inflight.len() >= self.inner.cfg.max_inflight_load {
       return Flight::Full;
     }
+    // Only a new owner needs an allocated key.
+    let load = Rc::new(Load {
+      key: Rc::from(key),
+      notify: Notify::new(),
+      block: Cell::new(Block::None),
+    });
     state
       .inflight
-      .insert(Rc::clone(key), Rc::new(Notify::new()));
-    Flight::Lead
+      .insert(Rc::clone(&load.key), Rc::clone(&load));
+    Flight::Lead(load)
   }
 
-  /// Loads one bundle, stores it and reports the cached entry.
-  async fn load(&self, key: &Key, host: Option<&str>) -> Option<Rc<Entry>> {
+  /// Loads one bundle and returns it to the owner.
+  async fn load(&self, load: &Load, host: Option<&str>) -> Option<Rc<Entry>> {
     let cfg = &self.inner.cfg;
     let res = timeout(cfg.load_timeout, self.inner.loader.load(host)).await;
     let now = self.inner.clock.now();
     match res {
-      Ok(Ok(Some(bundle))) => self.prepare(bundle, host, key, now).await,
+      Ok(Ok(Some(bundle))) => self.prepare(bundle, host, load, now).await,
       Ok(Ok(None)) => {
-        self.negate(key, cfg.neg_ttl, now);
+        self.negate(load, cfg.neg_ttl, now);
         None
       }
       Ok(Err(err)) => {
         warn!("certificate load failed: {err}");
-        self.negate(key, cfg.err_ttl, now);
+        self.negate(load, cfg.err_ttl, now);
         None
       }
       Err(_elapsed) => {
         warn!("certificate load timed out");
-        self.negate(key, cfg.err_ttl, now);
+        self.negate(load, cfg.err_ttl, now);
         None
       }
     }
@@ -981,7 +1030,7 @@ impl<L: CertLoader, C: Clock> CertStore<L, C> {
     &self,
     bundle: CertBundle,
     host: Option<&str>,
-    key: &Key,
+    load: &Load,
     now: SystemTime,
   ) -> Option<Rc<Entry>> {
     let scope = bundle.scope;
@@ -991,7 +1040,7 @@ impl<L: CertLoader, C: Clock> CertStore<L, C> {
           .inner
           .state
           .borrow_mut()
-          .insert(prepared, host, scope, now, key),
+          .insert(prepared, host, scope, now, load),
       ),
       Ok(prepared) => {
         warn!("the loaded certificate is already expired");
@@ -1001,24 +1050,27 @@ impl<L: CertLoader, C: Clock> CertStore<L, C> {
           sha256: prepared.sha256,
         };
         self.remove_expired(&expired).await;
-        self.negate(key, self.inner.cfg.neg_ttl, now);
+        self.negate(load, self.inner.cfg.neg_ttl, now);
         None
       }
       Err(err) => {
         warn!("certificate preparation failed: {err}");
-        self.negate(key, self.inner.cfg.err_ttl, now);
+        self.negate(load, self.inner.cfg.err_ttl, now);
         None
       }
     }
   }
 
-  /// Stores a negative answer under `key`.
-  fn negate(&self, key: &Key, ttl: Duration, now: SystemTime) {
+  /// Check at publication time, including after an asynchronous removal.
+  fn negate(&self, load: &Load, ttl: Duration, now: SystemTime) {
+    if load.block.get() == Block::All {
+      return;
+    }
     self
       .inner
       .state
       .borrow_mut()
-      .neg_insert(Rc::clone(key), ttl, now);
+      .neg_insert(Rc::clone(&load.key), ttl, now);
   }
 
   /// Reports one expired certificate to the loader within the load timeout.
