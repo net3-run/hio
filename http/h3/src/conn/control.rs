@@ -4,7 +4,10 @@ use core::time::Duration;
 use std::rc::Rc;
 
 use hio_exec::{Either, select, spawn_local};
-use hio_quic::{Error as QuicError, QuicConn, varint::Reader};
+use hio_quic::{
+  Error as QuicError, QuicConn,
+  varint::{self, Reader},
+};
 use ihash::{HashSet, HashSetExt};
 
 use super::{CONTROL_PAYLOAD_MAX, H3Setting, H3Shared, QPACK_READ_CHUNK, skip_payload};
@@ -243,10 +246,18 @@ async fn control_reader(conn: QuicConn, shared: Rc<H3Shared>, mut reader: FrameR
   }
 }
 
+/// A server GOAWAY must name a client-initiated bidirectional stream.
+pub(super) fn check_goaway_stream(id: u64) -> Result<()> {
+  if id > varint::MAX || !id.is_multiple_of(4) {
+    return Err(Error::h3(code::H3_ID_ERROR, "GOAWAY stream identifier"));
+  }
+  Ok(())
+}
+
 /// Applies one GOAWAY identifier.
 fn apply_goaway(shared: &H3Shared, id: u64) -> Result<()> {
-  if !shared.is_server && id % 4 != 0 {
-    return Err(Error::h3(code::H3_ID_ERROR, "GOAWAY stream identifier"));
+  if !shared.is_server {
+    check_goaway_stream(id)?;
   }
   let mut state = shared.state.borrow_mut();
   if state.goaway_id.is_some_and(|old| id > old) {

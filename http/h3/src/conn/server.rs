@@ -8,8 +8,8 @@ use hio_exec::{Either, select, spawn_local, timeout};
 use hio_quic::{QuicConn, QuicSendStream, QuicStream, varint};
 
 use super::{
-  H3ConnCfg, H3Shared, RequestBody, ResponseWriter, body::BodyLimit, decode_block, skip_payload,
-  start_conn,
+  H3ConnCfg, H3Shared, RequestBody, ResponseWriter, body::BodyLimit, control::check_goaway_stream,
+  decode_block, skip_payload, start_conn,
 };
 use crate::{
   code,
@@ -105,7 +105,8 @@ impl H3ServerConn {
   ///
   /// # Errors
   ///
-  /// Returns the control-stream write failure.
+  /// Returns [`code::H3_ID_ERROR`] if the next stream identifier is out of
+  /// range, or the control-stream write failure.
   pub async fn goaway(&mut self) -> Result<()> {
     let limit = match self.shared.state.borrow().accepted_max {
       Some(max) => max + 4,
@@ -121,8 +122,12 @@ impl H3ServerConn {
   ///
   /// # Errors
   ///
-  /// Returns the control-stream write failure.
+  /// Returns [`code::H3_ID_ERROR`] unless `first_refused` is a client-initiated
+  /// bidirectional stream identifier (a multiple of four up to [`varint::MAX`]).
+  /// Invalid input leaves the send available for retry. Also forwards control
+  /// stream write failures.
   pub async fn goaway_with(&mut self, first_refused: u64) -> Result<()> {
+    check_goaway_stream(first_refused)?;
     if self.sent_goaway {
       return Ok(());
     }

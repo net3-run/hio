@@ -19,7 +19,9 @@ use hio_h3::{
   CANCEL_PUSH, DATA, Error as H3Error, GOAWAY, H3ClientConn, H3ConnCfg, H3ServerConn, HEADERS,
   HeaderField, MAX_PUSH_ID, PUSH_PROMISE, RequestHead, ResponseHead, SETTINGS, code,
 };
-use hio_quic::{ClientCfg, Endpoint, EndpointCfg, Error as QuicError, ServerCfg, crypto::provider};
+use hio_quic::{
+  ClientCfg, Endpoint, EndpointCfg, Error as QuicError, ServerCfg, crypto::provider, varint,
+};
 use hio_quic_dcid::DcidRoute;
 use hio_signal::ShutdownFlag;
 use hio_udp::UdpSock;
@@ -558,6 +560,45 @@ fn dropped_request_body_stops_the_client_sender() {
     server_task.await.expect("server task");
     rig.client_flag.set();
     rig.server_flag.set();
+  });
+}
+
+#[test]
+fn invalid_goaway_preserves_the_next_send() {
+  let runtime = Runtime::new().expect("runtime");
+  runtime.block_on(async {
+    for limit in [4, varint::MAX - 3] {
+      let rig = Rig::new();
+      let (mut server, client) = h3_pair(&rig).await;
+      for id in [1, 2, 3, 1_u64 << 62] {
+        let err = server.goaway_with(id).await.expect_err("invalid stream id");
+        assert_eq!(err.code(), Some(code::H3_ID_ERROR));
+      }
+      // Complete a round trip before checking that the peer saw no GOAWAY.
+      let mut reader = client
+        .open_request(request_head("/", &[]), b"")
+        .await
+        .expect("request");
+      let (_, _body, writer) = accept_one(&mut server).await.into_part();
+      writer
+        .write_head(ResponseHead::new(200), true)
+        .await
+        .expect("response");
+      assert_eq!(reader.recv_head().await.expect("head").0, 200);
+      assert_eq!(client.goaway_id(), None);
+
+      server.goaway_with(limit).await.expect("valid GOAWAY");
+      timeout(Duration::from_secs(5), async {
+        while client.goaway_id().is_none() {
+          sleep(Duration::from_millis(5)).await;
+        }
+      })
+      .await
+      .expect("GOAWAY timeout");
+      assert_eq!(client.goaway_id(), Some(limit));
+      rig.client_flag.set();
+      rig.server_flag.set();
+    }
   });
 }
 

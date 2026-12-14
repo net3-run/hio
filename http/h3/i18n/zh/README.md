@@ -15,7 +15,7 @@ cargo run --release --example proto_bench -p hio_srv --features h2,h3
 ## 核心特点
 
 - 实现 RFC 9114 的 `DATA`、`HEADERS`、`CANCEL_PUSH`、`SETTINGS`、`PUSH_PROMISE`、`GOAWAY` 与 `MAX_PUSH_ID` 帧。
-- 控制流首帧必须为 `SETTINGS`，拒绝重复的关键单向流，并按 `GOAWAY` 中的流编号拒绝新请求。
+- 控制流首帧必须为 `SETTINGS`，拒绝重复的关键单向流，并按 `GOAWAY` 中的流编号拒绝新请求。`H3ServerConn::goaway_with` 接收首个拒绝的客户端双向流编号，须为 4 的倍数且不超过 2⁶² − 1。非法编号返回 `H3_ID_ERROR`，可用合法编号重试。
 - 客户端从不声明 `MAX_PUSH_ID`，收到 `PUSH_PROMISE` 或推送流以 `H3_ID_ERROR` 关闭连接；服务端收到 `PUSH_PROMISE` 仍以 `H3_FRAME_UNEXPECTED` 拒绝。
 - 未知帧类型、GREASE 帧类型与未知设置项安全忽略；HTTP/2 保留的帧编号以 `H3_FRAME_UNEXPECTED` 拒绝。
 - QPACK 静态表、前缀整数、通过 [hio_http_base](https://atomgit.com/net3/hio/blob/main/http/http_base/README.md) 共用的 Huffman 字符串、编码器与解码器单向流、动态表插入、复制、环形淘汰、段确认、流取消与插入计数递增。非 Huffman 的长字段名与字段值直接引用 HEADERS 帧缓冲，不再逐字段复制。
