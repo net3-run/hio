@@ -1,7 +1,5 @@
 //! Extended file metadata adoption, range locking and link simulation ([`FsExtDriver`]).
 
-use std::future::Future;
-
 use hio_trait::{
   BufResult, FsExtDriver, IoResult, IoSliceMutRaw, IoSliceRaw, IoVecBuf, IoVecBufMut, OpenOpt,
   PathOwned, PathView,
@@ -134,55 +132,57 @@ impl FsExtDriver for MockDriver {
 
   unsafe fn file_from_raw(&self, raw: Self::RawHandle) -> IoResult<Self::File> {
     let id = self.inner().borrow_mut().fs.file_from_raw(raw)?;
-    Ok(MockFile { id })
+    Ok(MockFile::new(self, id))
   }
 
-  fn file_readv_at<'a, B: IoVecBufMut>(
-    &'a self,
-    file: &'a Self::File,
+  async fn file_readv_at<B: IoVecBufMut>(
+    &self,
+    file: &Self::File,
     buf: B,
     off: u64,
-  ) -> impl Future<Output = BufResult<usize, B>> + use<'a, B> {
-    let file_id = file.id;
-    async move {
-      // Roll the fault lazily: a future dropped before its first poll must not
-      // advance the RNG or bump the fault counters.
-      let cap = self.vec_fault_cap(VecDir::Read, buf.total_cap());
-      let (res, buf) = self
-        .future_vec_read_with(VecCapBuf { inner: buf, cap }, move |slice_li| {
-          OpData::FileReadVec {
-            file_id,
-            off,
-            slice_li,
-          }
-        })
-        .await;
-      (res, buf.inner)
-    }
+  ) -> BufResult<usize, B> {
+    let file_id = match file.id_for(self) {
+      Ok(id) => id,
+      Err(err) => return (Err(err), buf),
+    };
+    // Roll the fault lazily: a future dropped before its first poll must not
+    // advance the RNG or bump the fault counters.
+    let cap = self.vec_fault_cap(VecDir::Read, buf.total_cap());
+    let (res, buf) = self
+      .future_vec_read_with(VecCapBuf { inner: buf, cap }, move |slice_li| {
+        OpData::FileReadVec {
+          file_id,
+          off,
+          slice_li,
+        }
+      })
+      .await;
+    (res, buf.inner)
   }
 
-  fn file_writev_at<'a, B: IoVecBuf>(
-    &'a self,
-    file: &'a Self::File,
+  async fn file_writev_at<B: IoVecBuf>(
+    &self,
+    file: &Self::File,
     buf: B,
     off: u64,
-  ) -> impl Future<Output = BufResult<usize, B>> + use<'a, B> {
-    let file_id = file.id;
-    async move {
-      // Roll the fault lazily: a future dropped before its first poll must not
-      // advance the RNG or bump the fault counters.
-      let cap = self.vec_fault_cap(VecDir::Write, buf.total_len());
-      let (res, buf) = self
-        .future_vec_write_with(VecCapBuf { inner: buf, cap }, move |slice_li| {
-          OpData::FileWriteVec {
-            file_id,
-            off,
-            slice_li,
-          }
-        })
-        .await;
-      (res, buf.inner)
-    }
+  ) -> BufResult<usize, B> {
+    let file_id = match file.id_for(self) {
+      Ok(id) => id,
+      Err(err) => return (Err(err), buf),
+    };
+    // Roll the fault lazily: a future dropped before its first poll must not
+    // advance the RNG or bump the fault counters.
+    let cap = self.vec_fault_cap(VecDir::Write, buf.total_len());
+    let (res, buf) = self
+      .future_vec_write_with(VecCapBuf { inner: buf, cap }, move |slice_li| {
+        OpData::FileWriteVec {
+          file_id,
+          off,
+          slice_li,
+        }
+      })
+      .await;
+    (res, buf.inner)
   }
 
   async fn file_try_lock_range(
@@ -194,7 +194,7 @@ impl FsExtDriver for MockDriver {
   ) -> IoResult<bool> {
     self
       .future_plain(OpData::FileTryLock {
-        file_id: file.id,
+        file_id: file.id_for(self)?,
         off,
         len,
         exclusive,
@@ -206,7 +206,7 @@ impl FsExtDriver for MockDriver {
   async fn file_unlock_range(&self, file: &Self::File, off: u64, len: u64) -> IoResult<()> {
     self
       .future_plain(OpData::FileUnlock {
-        file_id: file.id,
+        file_id: file.id_for(self)?,
         off,
         len,
       })

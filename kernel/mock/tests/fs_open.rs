@@ -11,7 +11,8 @@ use std::{
 
 use hio_mock::MockDriver;
 use hio_trait::{
-  DriverCfg, FileStat, FsDriver, FsExtDriver, IntoPathView, OpenOpt, PathOwned, PathView,
+  Advise, DriverCfg, FileStat, FsDriver, FsExtDriver, IntoPathView, IoResult, OpenOpt, PathOwned,
+  PathView, SendFileDriver, SyncMode,
 };
 
 /// Drives `fut` to completion by alternating one poll with one mock loop tick.
@@ -325,5 +326,72 @@ fn discarding_a_close_future_releases_the_slot_and_lock() {
     assert_eq!(drv.inode_cnt(), 1);
     drv.file_close(next).await.expect("close reused handle");
     assert_eq!(drv.inode_cnt(), 0);
+  });
+}
+
+fn assert_foreign<T>(result: IoResult<T>) {
+  assert_eq!(
+    result.err().expect("foreign file").kind(),
+    io::ErrorKind::InvalidInput
+  );
+}
+
+#[test]
+fn foreign_file_never_reaches_the_local_handle_table() {
+  let (a, _wake_a) = MockDriver::new(&DriverCfg::new()).expect("driver A");
+  let (b, _wake_b) = MockDriver::new(&DriverCfg::new()).expect("driver B");
+  let opt = OpenOpt::new()
+    .with_read(true)
+    .with_write(true)
+    .with_create(true);
+  let file = block_on(&a, a.file_open(path("/a"), opt)).expect("open A");
+  block_on(&a, a.fs_unlink(path("/a"))).expect("unlink A");
+  block_on(&b, async {
+    let local = b.file_open(path("/b"), opt).await.expect("open B");
+    let (res, _) = b.file_write_at(&local, b"keep".as_slice(), 0).await;
+    assert_eq!(res.expect("seed B"), 4);
+
+    let (res, buf) = b.file_write_at(&file, vec![1, 2, 3], 0).await;
+    assert_foreign(res);
+    assert_eq!(buf, [1, 2, 3]);
+    let (res, buf) = b.file_read_at(&file, vec![7; 4], 0).await;
+    assert_foreign(res);
+    assert_eq!(buf, [7; 4]);
+    let (res, buf) = b.file_writev_at(&file, [b"bad".as_slice()], 0).await;
+    assert_foreign(res);
+    assert_eq!(buf, [b"bad".as_slice()]);
+    let (res, buf) = b.file_readv_at(&file, [vec![8; 4]], 0).await;
+    assert_foreign(res);
+    assert_eq!(buf, [vec![8; 4]]);
+
+    assert_foreign(b.file_sync(&file, SyncMode::Full).await);
+    assert_foreign(b.file_stat(&file).await);
+    assert_foreign(b.file_alloc(&file, 0, 32).await);
+    assert_foreign(b.file_set_len(&file, 1).await);
+    assert_foreign(b.file_advise(&file, 0, 1, Advise::Sequential).await);
+    assert_foreign(b.file_try_lock_range(&file, 0, 1, true).await);
+    assert_foreign(b.file_unlock_range(&file, 0, 1).await);
+    let (tx, _rx) = b.tcp_pair().expect("tcp pair");
+    assert_foreign(b.send_file_raw(&file, &tx, 0, 1).await);
+    let (tx_a, _rx_a) = a.tcp_pair().expect("pair A");
+    assert_foreign(b.send_file_raw(&local, &tx_a, 0, 1).await);
+
+    assert_eq!(a.inode_cnt(), 1);
+    assert_foreign(b.file_close(file).await);
+    assert_eq!(a.inode_cnt(), 0);
+
+    let raw = a.register_raw_file(path("/raw"), opt).expect("register A");
+    // SAFETY: the handle was freshly registered on A and is adopted once.
+    let adopted = unsafe { a.file_from_raw(raw) }.expect("adopt A");
+    block_on(&a, a.fs_unlink(path("/raw"))).expect("unlink raw");
+    assert_foreign(b.file_stat(&adopted).await);
+    b.file_drop(adopted);
+    assert_eq!(a.inode_cnt(), 0);
+
+    assert_eq!(b.file_stat(&local).await.expect("stat B").size, 4);
+    let (res, buf) = b.file_read_at(&local, vec![0; 4], 0).await;
+    assert_eq!(res.expect("read B"), 4);
+    assert_eq!(buf, b"keep");
+    b.file_close(local).await.expect("close B");
   });
 }

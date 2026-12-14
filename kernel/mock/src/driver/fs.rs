@@ -7,39 +7,39 @@ use std::{
 
 use hio_trait::{
   Advise, BufResult, DirEntry, FileStat, FsDriver, IoBuf, IoBufMut, IoResult, OpenOpt, PathView,
-  SendFileDriver, SyncMode,
+  SendFileDriver, SyncMode, TXT_FOREIGN_SOCK,
 };
 
 use super::*;
 use crate::fs::{MockFile, TXT_TOO_LARGE};
 
 impl SendFileDriver for MockDriver {
-  fn send_file_raw<'a>(
-    &'a self,
-    file: &'a Self::File,
-    sock: &'a Self::Sock,
+  async fn send_file_raw(
+    &self,
+    file: &Self::File,
+    sock: &Self::Sock,
     off: u64,
     len: u64,
-  ) -> impl Future<Output = IoResult<u64>> + use<'a> {
-    let file_id = file.id;
-    let ep_id = sock.ep_id;
-    async move {
-      // A 64-bit length exceeds the address space of a 32-bit host; reject the
-      // transfer instead of silently shortening it to the largest slice.
-      let want =
-        usize::try_from(len).map_err(|_| err(io::ErrorKind::InvalidInput, TXT_TOO_LARGE))?;
-      self
-        .future_bare(
-          OpData::SendFile {
-            file_id,
-            ep_id,
-            off,
-          },
-          want,
-        )
-        .await?
-        .into_len()
+  ) -> IoResult<u64> {
+    let file_id = file.id_for(self)?;
+    if !sock.belongs_to(&self.inner) {
+      return Err(foreign_handle(TXT_FOREIGN_SOCK));
     }
+    let ep_id = sock.ep_id;
+    // A 64-bit length exceeds the address space of a 32-bit host; reject the
+    // transfer instead of silently shortening it to the largest slice.
+    let want = usize::try_from(len).map_err(|_| err(io::ErrorKind::InvalidInput, TXT_TOO_LARGE))?;
+    self
+      .future_bare(
+        OpData::SendFile {
+          file_id,
+          ep_id,
+          off,
+        },
+        want,
+      )
+      .await?
+      .into_len()
   }
 }
 
@@ -53,9 +53,7 @@ impl FsDriver for MockDriver {
         opt,
       })
       .await?;
-    Ok(MockFile {
-      id: done.into_file()?,
-    })
+    Ok(MockFile::new(self, done.into_file()?))
   }
 
   async fn file_read_at<B: IoBufMut>(
@@ -64,15 +62,11 @@ impl FsDriver for MockDriver {
     buf: B,
     off: u64,
   ) -> BufResult<usize, B> {
-    self
-      .future_read(
-        OpData::Read {
-          file_id: file.id,
-          off,
-        },
-        buf,
-      )
-      .await
+    let file_id = match file.id_for(self) {
+      Ok(id) => id,
+      Err(err) => return (Err(err), buf),
+    };
+    self.future_read(OpData::Read { file_id, off }, buf).await
   }
 
   async fn file_write_at<B: IoBuf>(
@@ -81,20 +75,18 @@ impl FsDriver for MockDriver {
     buf: B,
     off: u64,
   ) -> BufResult<usize, B> {
-    self
-      .future_write(
-        OpData::Write {
-          file_id: file.id,
-          off,
-        },
-        buf,
-      )
-      .await
+    let file_id = match file.id_for(self) {
+      Ok(id) => id,
+      Err(err) => return (Err(err), buf),
+    };
+    self.future_write(OpData::Write { file_id, off }, buf).await
   }
 
   async fn file_sync(&self, file: &MockFile, _mode: SyncMode) -> IoResult<()> {
     self
-      .future_plain(OpData::Sync { file_id: file.id })
+      .future_plain(OpData::Sync {
+        file_id: file.id_for(self)?,
+      })
       .await?
       .into_unit()
   }
@@ -102,7 +94,7 @@ impl FsDriver for MockDriver {
   async fn file_set_len(&self, file: &MockFile, len: u64) -> IoResult<()> {
     self
       .future_plain(OpData::SetLen {
-        file_id: file.id,
+        file_id: file.id_for(self)?,
         len,
       })
       .await?
@@ -112,7 +104,7 @@ impl FsDriver for MockDriver {
   async fn file_alloc(&self, file: &MockFile, off: u64, len: u64) -> IoResult<()> {
     self
       .future_plain(OpData::Alloc {
-        file_id: file.id,
+        file_id: file.id_for(self)?,
         off,
         len,
       })
@@ -123,7 +115,7 @@ impl FsDriver for MockDriver {
   async fn file_advise(&self, file: &MockFile, off: u64, len: u64, mode: Advise) -> IoResult<()> {
     self
       .future_plain(OpData::Advise {
-        file_id: file.id,
+        file_id: file.id_for(self)?,
         off,
         len,
         mode,
@@ -134,20 +126,16 @@ impl FsDriver for MockDriver {
 
   async fn file_stat(&self, file: &MockFile) -> IoResult<FileStat> {
     self
-      .future_plain(OpData::StatFile { file_id: file.id })
+      .future_plain(OpData::StatFile {
+        file_id: file.id_for(self)?,
+      })
       .await?
       .into_stat()
   }
 
   fn file_close<'a>(&'a self, file: MockFile) -> impl Future<Output = IoResult<()>> + use<'a> {
     // Once ownership transfers, cancelling the wait cannot undo the close.
-    ready(self.inner.borrow_mut().fs.file_close(file.id))
-  }
-
-  fn file_drop(&self, file: MockFile) {
-    // Release the handle and its byte-range locks on the calling thread; a
-    // tight open-and-drop loop must not depend on a running executor.
-    let _ = self.inner.borrow_mut().fs.file_close(file.id);
+    ready(file.close(self))
   }
 
   async fn fs_stat(&self, path: PathView<'_>) -> IoResult<FileStat> {

@@ -1,14 +1,19 @@
 //! Pure in-memory hierarchical file system with inodes, links and range locks.
 
 use std::{
+  cell::RefCell,
   io,
   path::{Path, PathBuf},
+  rc::{Rc, Weak},
 };
 
-use hio_trait::{Advise, IoResult, OpenOpt, VolumeInfo};
+use hio_trait::{Advise, IoResult, OpenOpt, TXT_FOREIGN_FILE, VolumeInfo, foreign_handle};
 use ihash::{HashMap, HashMapExt};
 
-use crate::error::err;
+use crate::{
+  driver::{MockDriver, MockInner},
+  error::err,
+};
 
 mod file;
 mod tree;
@@ -177,7 +182,43 @@ pub(super) struct MockHandle {
 /// File handle returned by [`hio_trait::FsDriver::file_open`].
 #[derive(Debug)]
 pub struct MockFile {
-  pub(crate) id: u64,
+  id: u64,
+  // Keep the allocation identity, without keeping a discarded driver alive.
+  owner: Weak<RefCell<MockInner>>,
+}
+
+impl MockFile {
+  pub(crate) fn new(driver: &MockDriver, id: u64) -> Self {
+    Self {
+      id,
+      owner: Rc::downgrade(driver.inner()),
+    }
+  }
+
+  /// Only the owner may submit operations using this local slot.
+  #[inline]
+  pub(crate) fn id_for(&self, driver: &MockDriver) -> IoResult<u64> {
+    if self.owner.as_ptr() == Rc::as_ptr(driver.inner()) {
+      Ok(self.id)
+    } else {
+      Err(foreign_handle(TXT_FOREIGN_FILE))
+    }
+  }
+
+  pub(crate) fn close(mut self, driver: &MockDriver) -> IoResult<()> {
+    // A foreign close consumes the handle too. Leave the real owner for Drop.
+    let id = self.id_for(driver)?;
+    self.owner = Weak::new();
+    driver.inner().borrow_mut().fs.file_close(id)
+  }
+}
+
+impl Drop for MockFile {
+  fn drop(&mut self) {
+    if let Some(owner) = self.owner.upgrade() {
+      let _ = owner.borrow_mut().fs.file_close(self.id);
+    }
+  }
 }
 
 /// In-memory file system with deterministic directory ordering, links and locks.
