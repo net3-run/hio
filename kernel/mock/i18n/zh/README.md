@@ -464,7 +464,9 @@ fn main() {
 - 取块失败报 `ENOBUFS`，注入耗尽也走到同一错误；`buf_acquire` 与各条托管接收路径共享同一注入计数，因此 UDP 托管收包的池耗尽在 mock 中同样可见。
 - `MockManagedBuf` 是租出的分块：`as_slice` 给出已初始化前缀，`cap` 给出整块容量，实现 `Deref`、`AsRef`、`Debug`、`IoBuf`、`IoBufMut` 与 `SetLen`；析构时把分块还给池。
 
-`MockSock` 是登记在驱动上的套接字句柄。`MockUnboundSock` 是驱动打开但尚未交给事件循环的句柄；`sock_adopt` 核对驱动与属主线程，外来句柄报 `Unsupported`；已接受但未领养的句柄无论在本线程还是其他线程析构，都把端点编号写入驱动的共享释放队列，由驱动下一步释放，符合 `UnboundSock` 的 `Send` 与线性所有权契约。
+`MockSock` 绑定创建或接管端点的驱动。跨实例收发、停泊或关闭会返回 `InvalidInput`，租借缓冲原样归还。关闭会消耗句柄，只释放原驱动上的端点。
+
+`MockUnboundSock` 在本地新建时尚未分配端点，可以在另一驱动上接管。已接受的句柄带有端点，`sock_adopt` 会核对驱动与属主线程，外来句柄报 `Unsupported`。已接受但未领养的句柄无论在本线程还是其他线程析构，都把端点编号写入驱动的共享释放队列，由驱动下一步释放，符合 `UnboundSock` 的 `Send` 与线性所有权契约。
 
 `NetDriver` 的方法有 `sock_open`、`sock_adopt`、`sock_from_std_tcp`、`sock_from_std_udp`、`buf_pool_new` 与 `sock_close`，两个从标准库套接字接管的方法返回 `Unsupported`。
 

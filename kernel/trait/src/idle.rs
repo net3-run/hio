@@ -178,6 +178,19 @@ pub trait IdlePoll: TcpDriver {
   /// Reports a failed poller creation or adoption.
   fn idle_poll_new(&self) -> IdlePollNew<Self::Sock, Self::PollState>;
 
+  /// Checks poller ownership before removing an entry for reattachment.
+  ///
+  /// Backends with driver-local identifiers must reject a foreign poller
+  /// before the set transfers ownership of its parked socket and metadata.
+  ///
+  /// # Errors
+  ///
+  /// Returns an error if this driver cannot use the poller.
+  #[inline]
+  fn idle_check_poll(&self, _poll: &Self::Sock) -> IoResult<()> {
+    Ok(())
+  }
+
   /// Address family of `sock` without issuing a syscall.
   fn idle_sock_domain(&self, sock: &Self::Sock) -> Domain;
 

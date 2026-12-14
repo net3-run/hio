@@ -15,13 +15,15 @@ impl UdsHandlePassDriver for MockDriver {
     buf: B,
     handle_li: &'b [Self::RawHandle],
   ) -> impl Future<Output = BufResult<usize, B>> + use<'a, 'b, B> {
-    self.future_write(
-      OpData::UdsSendHandle {
-        ep_id: sock.ep_id,
-        handle_li: handle_li.to_vec(),
-      },
-      buf,
-    )
+    sock.with_buf(self, buf, |ep_id, buf| {
+      self.future_write(
+        OpData::UdsSendHandle {
+          ep_id,
+          handle_li: handle_li.to_vec(),
+        },
+        buf,
+      )
+    })
   }
 
   fn uds_recv_with_handle<'a, 'b, B: IoBufMut>(
@@ -30,10 +32,8 @@ impl UdsHandlePassDriver for MockDriver {
     buf: B,
     out_handle_li: &'b mut Vec<Self::RawHandle>,
   ) -> impl Future<Output = BufResult<usize, B>> + use<'a, 'b, B> {
-    self.future_pass_recv(
-      OpData::UdsRecvHandle { ep_id: sock.ep_id },
-      buf,
-      out_handle_li,
-    )
+    sock.with_buf(self, buf, |ep_id, buf| {
+      self.future_pass_recv(OpData::UdsRecvHandle { ep_id }, buf, out_handle_li)
+    })
   }
 }

@@ -1,7 +1,7 @@
 //! Socket and address-family plumbing of the mock driver.
 
 use std::{
-  future::Future,
+  future::{Future, ready},
   io,
   net::{TcpStream, UdpSocket},
   rc::Rc,
@@ -68,15 +68,8 @@ impl NetDriver for MockDriver {
   }
 
   fn sock_close<'a>(&'a self, sock: Self::Sock) -> impl Future<Output = IoResult<()>> + use<'a> {
-    // The handle drop that follows this call finds the endpoint already gone.
-    self.inner.borrow_mut().close_ep(sock.ep_id);
-    async move { Ok(()) }
-  }
-
-  fn sock_drop(&self, sock: Self::Sock) {
-    // Release the endpoint table entry on the calling thread; a tight close
-    // loop must not depend on a running executor to reclaim it.
-    self.inner.borrow_mut().close_ep(sock.ep_id);
+    // MockSock drops synchronously through its real owner, even on mismatch.
+    ready(sock.id_for(self).map(drop))
   }
 }
 

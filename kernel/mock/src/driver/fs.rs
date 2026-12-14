@@ -7,7 +7,7 @@ use std::{
 
 use hio_trait::{
   Advise, BufResult, DirEntry, FileStat, FsDriver, IoBuf, IoBufMut, IoResult, OpenOpt, PathView,
-  SendFileDriver, SyncMode, TXT_FOREIGN_SOCK,
+  SendFileDriver, SyncMode,
 };
 
 use super::*;
@@ -22,10 +22,7 @@ impl SendFileDriver for MockDriver {
     len: u64,
   ) -> IoResult<u64> {
     let file_id = file.id_for(self)?;
-    if !sock.belongs_to(&self.inner) {
-      return Err(foreign_handle(TXT_FOREIGN_SOCK));
-    }
-    let ep_id = sock.ep_id;
+    let ep_id = sock.id_for(self)?;
     // A 64-bit length exceeds the address space of a 32-bit host; reject the
     // transfer instead of silently shortening it to the largest slice.
     let want = usize::try_from(len).map_err(|_| err(io::ErrorKind::InvalidInput, TXT_TOO_LARGE))?;

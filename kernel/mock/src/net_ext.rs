@@ -15,7 +15,14 @@ use crate::driver::{MockDriver, OpData};
 
 impl NetExtDriver for MockDriver {
   fn sock_keepalive(&self, sock: &Self::Sock) -> IoResult<SockKeepAlive> {
-    Ok(self.inner().borrow().net.ext_opt(sock.ep_id)?.keepalive)
+    Ok(
+      self
+        .inner()
+        .borrow()
+        .net
+        .ext_opt(sock.id_for(self)?)?
+        .keepalive,
+    )
   }
 
   fn set_keepalive(&self, sock: &Self::Sock, cfg: SockKeepAlive) -> IoResult<()> {
@@ -23,13 +30,20 @@ impl NetExtDriver for MockDriver {
       .inner()
       .borrow_mut()
       .net
-      .ext_opt_mut(sock.ep_id)?
+      .ext_opt_mut(sock.id_for(self)?)?
       .keepalive = cfg;
     Ok(())
   }
 
   fn sock_linger(&self, sock: &Self::Sock) -> IoResult<Option<Duration>> {
-    Ok(self.inner().borrow().net.ext_opt(sock.ep_id)?.linger)
+    Ok(
+      self
+        .inner()
+        .borrow()
+        .net
+        .ext_opt(sock.id_for(self)?)?
+        .linger,
+    )
   }
 
   fn set_linger(&self, sock: &Self::Sock, dur: Option<Duration>) -> IoResult<()> {
@@ -37,13 +51,20 @@ impl NetExtDriver for MockDriver {
       .inner()
       .borrow_mut()
       .net
-      .ext_opt_mut(sock.ep_id)?
+      .ext_opt_mut(sock.id_for(self)?)?
       .linger = dur;
     Ok(())
   }
 
   fn sock_broadcast(&self, sock: &Self::Sock) -> IoResult<bool> {
-    Ok(self.inner().borrow().net.ext_opt(sock.ep_id)?.broadcast)
+    Ok(
+      self
+        .inner()
+        .borrow()
+        .net
+        .ext_opt(sock.id_for(self)?)?
+        .broadcast,
+    )
   }
 
   fn set_broadcast(&self, sock: &Self::Sock, enabled: bool) -> IoResult<()> {
@@ -51,17 +72,28 @@ impl NetExtDriver for MockDriver {
       .inner()
       .borrow_mut()
       .net
-      .ext_opt_mut(sock.ep_id)?
+      .ext_opt_mut(sock.id_for(self)?)?
       .broadcast = enabled;
     Ok(())
   }
 
   fn sock_ip_ttl(&self, sock: &Self::Sock) -> IoResult<u32> {
-    Ok(self.inner().borrow().net.ext_opt(sock.ep_id)?.ip_ttl)
+    Ok(
+      self
+        .inner()
+        .borrow()
+        .net
+        .ext_opt(sock.id_for(self)?)?
+        .ip_ttl,
+    )
   }
 
   fn set_ip_ttl(&self, sock: &Self::Sock, ttl: u32) -> IoResult<()> {
-    self.inner().borrow_mut().net.set_ttl(sock.ep_id, ttl)
+    self
+      .inner()
+      .borrow_mut()
+      .net
+      .set_ttl(sock.id_for(self)?, ttl)
   }
 
   fn sock_join_multicast_v4(
@@ -74,7 +106,7 @@ impl NetExtDriver for MockDriver {
       .inner()
       .borrow_mut()
       .net
-      .ext_opt_mut(sock.ep_id)?
+      .ext_opt_mut(sock.id_for(self)?)?
       .multicast_v4
       .insert((group, iface));
     Ok(())
@@ -90,14 +122,14 @@ impl NetExtDriver for MockDriver {
       .inner()
       .borrow_mut()
       .net
-      .ext_opt_mut(sock.ep_id)?
+      .ext_opt_mut(sock.id_for(self)?)?
       .multicast_v4
       .remove(&(group, iface));
     Ok(())
   }
 
   fn sock_fionread(&self, sock: &Self::Sock) -> IoResult<usize> {
-    self.inner().borrow().net.fionread(sock.ep_id)
+    self.inner().borrow().net.fionread(sock.id_for(self)?)
   }
 
   fn sock_recv_peek<'a, B: IoBufMut>(
@@ -105,7 +137,9 @@ impl NetExtDriver for MockDriver {
     sock: &'a Self::Sock,
     buf: B,
   ) -> impl Future<Output = BufResult<usize, B>> + use<'a, B> {
-    self.future_read(OpData::RecvPeek { ep_id: sock.ep_id }, buf)
+    sock.with_buf(self, buf, move |ep_id, buf| {
+      self.future_read(OpData::RecvPeek { ep_id }, buf)
+    })
   }
 
   fn udp_recv_vec_from<'a, B: IoVecBufMut>(
@@ -113,17 +147,18 @@ impl NetExtDriver for MockDriver {
     sock: &'a Self::Sock,
     buf: B,
   ) -> impl Future<Output = BufResult<(usize, SocketAddr), B>> + use<'a, B> {
-    let ep_id = sock.ep_id;
-    async move {
-      // A table without writable bytes still consumes one datagram, so the
-      // impossible request is refused before it reaches the operation queue.
-      if buf.vec_len() == 0 || buf.total_cap() == 0 {
-        return (Err(udp_empty_cap_err()), buf);
+    sock.with_async_buf(self, buf, move |ep_id, buf| {
+      async move {
+        // A table without writable bytes still consumes one datagram, so the
+        // impossible request is refused before it reaches the operation queue.
+        if buf.vec_len() == 0 || buf.total_cap() == 0 {
+          return (Err(udp_empty_cap_err()), buf);
+        }
+        self
+          .future_vec_recv_from(buf, move |slice_li| OpData::UdpRecvVec { ep_id, slice_li })
+          .await
       }
-      self
-        .future_vec_recv_from(buf, move |slice_li| OpData::UdpRecvVec { ep_id, slice_li })
-        .await
-    }
+    })
   }
 
   fn udp_send_vec_to<'a, B: IoVecBuf>(
@@ -132,11 +167,12 @@ impl NetExtDriver for MockDriver {
     buf: B,
     addr: SocketAddr,
   ) -> impl Future<Output = BufResult<usize, B>> + use<'a, B> {
-    let ep_id = sock.ep_id;
-    self.future_vec_write_with(buf, move |slice_li| OpData::UdpSendVec {
-      ep_id,
-      addr,
-      slice_li,
+    sock.with_buf(self, buf, move |ep_id, buf| {
+      self.future_vec_write_with(buf, move |slice_li| OpData::UdpSendVec {
+        ep_id,
+        addr,
+        slice_li,
+      })
     })
   }
 }

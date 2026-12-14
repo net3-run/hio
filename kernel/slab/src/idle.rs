@@ -295,6 +295,7 @@ impl<D: IdlePoll, T> PollIdleSet<D, T> {
       poll,
       state,
     } = self;
+    driver.idle_check_poll(poll)?;
     let Some(parked) = slot_slab.remove(slot(key)) else {
       return Err(IoError::closed());
     };

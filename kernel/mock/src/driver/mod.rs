@@ -548,7 +548,7 @@ impl MockDriver {
 
   /// Identifier of this driver inside its owning thread.
   #[inline]
-  fn driver_id(&self) -> u64 {
+  pub(crate) fn driver_id(&self) -> u64 {
     self.inner.borrow().driver_id
   }
 

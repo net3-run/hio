@@ -3,7 +3,8 @@
 use std::{future::Future, rc::Rc};
 
 use hio_trait::{
-  BufResult, Domain, IoBuf, IoBufMut, IoResult, PathView, Shutdown, SockCfg, SockType, UdsDriver,
+  BufResult, Domain, IoBuf, IoBufMut, IoResult, PathView, Shutdown, SockCfg, SockType, TcpDriver,
+  UdsDriver,
 };
 
 use super::*;
@@ -15,29 +16,15 @@ impl UdsDriver for MockDriver {
   }
 
   fn uds_listen(&self, sock: &Self::Sock, backlog: i32) -> IoResult<()> {
-    self.inner.borrow_mut().net.listen(sock.ep_id, backlog)
+    self.tcp_listen(sock, backlog)
   }
 
   fn uds_accept_unbound<'a>(
     &'a self,
     listener: &'a Self::Sock,
   ) -> impl Future<Output = IoResult<Self::UnboundSock>> + use<'a> {
-    let fut = self.future_plain(OpData::Accept {
-      ep_id: listener.ep_id,
-    });
-    async move {
-      let (ep_id, _) = fut.await?.into_accept()?;
-      let inner = self.inner.borrow();
-      let (domain, ty, cfg) = inner.net.ep_spec(ep_id)?;
-      Ok(MockUnboundSock::accepted(
-        inner.driver_id,
-        ep_id,
-        domain,
-        ty,
-        cfg,
-        inner.unadopted.clone(),
-      ))
-    }
+    let fut = self.tcp_accept_unbound(listener);
+    async move { fut.await.map(|(sock, _)| sock) }
   }
 
   async fn uds_connect<'a, 'b>(&'a self, path: PathView<'b>) -> IoResult<Self::Sock> {
@@ -89,7 +76,7 @@ impl UdsDriver for MockDriver {
     sock: &'a Self::Sock,
     buf: B,
   ) -> impl Future<Output = BufResult<usize, B>> + use<'a, B> {
-    self.future_read(OpData::Recv { ep_id: sock.ep_id }, buf)
+    self.tcp_recv(sock, buf)
   }
 
   fn uds_send<'a, B: IoBuf>(
@@ -97,7 +84,7 @@ impl UdsDriver for MockDriver {
     sock: &'a Self::Sock,
     buf: B,
   ) -> impl Future<Output = BufResult<usize, B>> + use<'a, B> {
-    self.future_write(OpData::Send { ep_id: sock.ep_id }, buf)
+    self.tcp_send(sock, buf)
   }
 
   fn uds_shutdown<'a>(
@@ -105,10 +92,6 @@ impl UdsDriver for MockDriver {
     sock: &'a Self::Sock,
     how: Shutdown,
   ) -> impl Future<Output = IoResult<()>> + use<'a> {
-    let fut = self.future_plain(OpData::Shutdown {
-      ep_id: sock.ep_id,
-      how,
-    });
-    async move { fut.await?.into_unit() }
+    self.tcp_shutdown(sock, how)
   }
 }

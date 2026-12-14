@@ -3,16 +3,20 @@
 use std::{
   cell::RefCell,
   fmt::{Debug, Formatter, Result as FmtResult},
+  future::{poll_fn, ready},
   marker::PhantomData,
+  pin::Pin,
   rc::Rc,
   sync::Arc,
   thread::{self, ThreadId},
 };
 
 use hio_queue::{MpscSeg, RawQueue};
-use hio_trait::{AsKtlsFd, Domain, SockCfg, SockType};
+use hio_trait::{
+  AsKtlsFd, BufResult, Domain, IoResult, SockCfg, SockType, TXT_FOREIGN_SOCK, foreign_handle,
+};
 
-use crate::driver::{MockInner, wake_all};
+use crate::driver::{MockDriver, MockInner, wake_all};
 
 /// Endpoints released by unbound handles dropped on any thread.
 ///
@@ -131,7 +135,7 @@ impl Drop for MockUnboundSock {
 /// even when no executor runs the close future, matching the platform backends
 /// whose handle closes its descriptor on drop.
 pub struct MockSock {
-  pub(crate) ep_id: u64,
+  ep_id: u64,
   /// State of the driver that owns the endpoint.
   owner: Rc<RefCell<MockInner>>,
   _not_send: PhantomData<*mut ()>,
@@ -147,10 +151,74 @@ impl MockSock {
     }
   }
 
-  /// Whether this handle was created by `inner`.
+  /// Endpoint numbers are meaningful only in the fabric that created them.
   #[inline]
-  pub(crate) fn belongs_to(&self, inner: &Rc<RefCell<MockInner>>) -> bool {
-    Rc::ptr_eq(&self.owner, inner)
+  pub(crate) fn id_for(&self, driver: &MockDriver) -> IoResult<u64> {
+    if Rc::ptr_eq(&self.owner, driver.inner()) {
+      Ok(self.ep_id)
+    } else {
+      Err(foreign_handle(TXT_FOREIGN_SOCK))
+    }
+  }
+
+  /// Keep directly submitted operations movable until they are polled.
+  /// A rejected operation returns its buffer without registering a slot.
+  #[inline]
+  pub(crate) fn with_buf<B, T, F, G>(
+    &self,
+    driver: &MockDriver,
+    buf: B,
+    submit: G,
+  ) -> impl Future<Output = BufResult<T, B>> + use<B, T, F, G>
+  where
+    F: Future<Output = BufResult<T, B>> + Unpin,
+    G: FnOnce(u64, B) -> F,
+  {
+    let mut pending = match self.id_for(driver) {
+      Ok(id) => Ok(submit(id, buf)),
+      Err(err) => Err(ready((Err(err), buf))),
+    };
+    poll_fn(move |cx| match &mut pending {
+      Ok(fut) => Pin::new(fut).poll(cx),
+      Err(fut) => Pin::new(fut).poll(cx),
+    })
+  }
+
+  /// Multi-step operations may use a pinned async block.
+  #[inline]
+  pub(crate) fn with_async_buf<B, T, F, G>(
+    &self,
+    driver: &MockDriver,
+    buf: B,
+    submit: G,
+  ) -> impl Future<Output = BufResult<T, B>> + use<B, T, F, G>
+  where
+    F: Future<Output = BufResult<T, B>>,
+    G: FnOnce(u64, B) -> F,
+  {
+    let pending = match self.id_for(driver) {
+      Ok(id) => Ok(submit(id, buf)),
+      Err(err) => Err((err, buf)),
+    };
+    async move {
+      match pending {
+        Ok(fut) => fut.await,
+        Err((err, buf)) => (Err(err), buf),
+      }
+    }
+  }
+
+  /// Only an empty or blocked socket may return `None`.
+  #[inline]
+  pub(crate) fn try_io<T>(
+    &self,
+    driver: &MockDriver,
+    op: impl FnOnce(u64) -> Option<IoResult<T>>,
+  ) -> Option<IoResult<T>> {
+    match self.id_for(driver) {
+      Ok(id) => op(id),
+      Err(err) => Some(Err(err)),
+    }
   }
 }
 
