@@ -2030,6 +2030,53 @@ fn fs_dir_lifecycle() {
 }
 
 #[test]
+fn fs_rename_preserves_hard_links_to_the_same_file() {
+  let (driver, _wake) = MockDriver::new(&DriverCfg::new()).expect("driver");
+  block_on(&driver, async {
+    let src = Path::new("/src").into_path_view();
+    let opt = OpenOpt::new().with_write(true).with_create(true);
+    let file = driver.file_open(src, opt).await.expect("open");
+    let (res, _) = driver.file_write_at(&file, b"keep".as_slice(), 0).await;
+    assert_eq!(res.expect("write"), 4);
+    let ino = driver.file_stat(&file).await.expect("stat").ino;
+    driver.file_close(file).await.expect("close");
+    driver
+      .fs_mkdir(Path::new("/dir").into_path_view())
+      .await
+      .expect("mkdir");
+
+    for name in ["/alias", "/dir/alias"] {
+      let dst = Path::new(name).into_path_view();
+      driver.fs_hard_link(src, dst).await.expect("link");
+      driver.fs_rename(src, dst).await.expect("rename alias");
+      for path in [src, dst] {
+        let stat = driver.fs_stat(path).await.expect("both names remain");
+        assert_eq!((stat.ino, stat.nlink), (ino, 2));
+        let file = driver
+          .file_open(path, OpenOpt::new().with_read(true))
+          .await
+          .expect("open alias");
+        let (res, data) = driver.file_read_at(&file, vec![0; 4], 0).await;
+        assert_eq!(res.expect("read"), 4);
+        assert_eq!(data, b"keep");
+        driver.file_close(file).await.expect("close alias");
+      }
+      driver.fs_unlink(dst).await.expect("unlink alias");
+    }
+    let dst = Path::new("/other").into_path_view();
+    let other = driver.file_open(dst, opt).await.expect("other");
+    driver.file_close(other).await.expect("close other");
+    driver.fs_rename(src, dst).await.expect("replace");
+    assert_eq!(
+      driver.fs_stat(src).await.expect_err("moved").kind(),
+      ErrorKind::NotFound
+    );
+    assert_eq!(driver.fs_stat(dst).await.expect("replaced").ino, ino);
+    assert_eq!(driver.inode_cnt(), 1);
+  });
+}
+
+#[test]
 fn fs_rename_same_path_requires_existing_source() {
   let (driver, _wake) = MockDriver::new(&DriverCfg::new()).expect("new driver");
 

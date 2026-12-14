@@ -179,32 +179,29 @@ impl MockFs {
     if dst.starts_with(&src_prefix) {
       return Err(err(io::ErrorKind::InvalidInput, TXT_BAD_RENAME));
     }
-    let src_is_dir = match self.node_map.get(&src) {
-      Some(node) => node.is_dir(),
-      None => return Err(err(io::ErrorKind::NotFound, TXT_NOT_FOUND)),
+    let Some(source) = self.node_map.get(&src) else {
+      return Err(err(io::ErrorKind::NotFound, TXT_NOT_FOUND));
     };
-    // A same-path rename is a no-op only after the source is proven to exist,
-    // matching the host `rename(2)` that reports `ENOENT` for a missing path.
     if src == dst {
       return Ok(());
     }
     if let Some(target) = self.node_map.get(&dst) {
-      match (src_is_dir, !target.is_dir()) {
-        (false, false) => return Err(err(io::ErrorKind::IsADirectory, TXT_IS_DIR)),
-        (true, true) => return Err(err(io::ErrorKind::NotADirectory, TXT_NOT_DIR)),
-        (true, false) => {
+      match (source, target) {
+        // Distinct names for one inode must retain both directory entries.
+        (MockNode::File(a), MockNode::File(b)) if a == b => return Ok(()),
+        (MockNode::Dir(_), MockNode::Dir(_)) => {
           if !self.is_empty_dir(&dst) {
             return Err(err(io::ErrorKind::DirectoryNotEmpty, TXT_NOT_EMPTY));
           }
-          self.node_map.remove(&dst);
         }
-        (false, true) => {
-          let dst_path = PathOwned::from(dst.clone()).to_path_buf();
-          self.fs_unlink(&dst_path)?;
-        }
+        (MockNode::Dir(_), _) => return Err(err(io::ErrorKind::NotADirectory, TXT_NOT_DIR)),
+        (_, MockNode::Dir(_)) => return Err(err(io::ErrorKind::IsADirectory, TXT_IS_DIR)),
+        (_, MockNode::File(ino)) => self.drop_file_link(*ino),
+        (_, MockNode::Symlink { .. }) => {}
       }
+    } else {
+      self.ensure_parent(&dst)?;
     }
-    self.ensure_parent(&dst)?;
     let move_li: Vec<Vec<u8>> = self
       .node_map
       .keys()

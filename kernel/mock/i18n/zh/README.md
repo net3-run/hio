@@ -449,7 +449,7 @@ fn main() {
 - 读写按打开时的模式检查权限；追加写落在文件末尾；非空写入会零扩展文件；空写入返回零，长度与时间戳不变；`file_alloc` 只预留容量；`file_set_len` 调整长度；超出地址空间的长度被拒绝，预留失败返回内存不足。
 - 调用 `file_close` 时立即释放句柄和区间锁，丢弃返回的 future 不影响关闭。
 - 注册的原始句柄保持注册时的打开模式与 inode 存活，只能被接管一次，接管后的关闭释放原有引用。
-- 目录操作覆盖创建、递归创建、删除文件、删除空目录、重命名、目录同步与列举；根目录不能删除或重命名，重命名不能把目录移入自身子树。
+- 目录操作覆盖创建、递归创建、删除文件、删除空目录、重命名、目录同步与列举；根目录不能删除或重命名，重命名不能把目录移入自身子树。源和目标是同一文件的硬链接时，重命名成功并保留两个名称。
 - 路径不是合法 UTF-8、范围溢出地址空间、目录非空等情况映射为对应的 `io::ErrorKind`。
 
 `FsDriver` 的关联类型 `File` 为 `MockFile`，方法包括 `file_open`、`file_read_at`、`file_write_at`、`file_sync`、`file_set_len`、`file_alloc`、`file_advise`、`file_stat`、`file_close`，以及 `fs_stat`、`fs_mkdir`、`fs_mkdir_all`、`fs_unlink`、`fs_rmdir`、`fs_rename`、`fs_sync_dir`、`fs_read_dir`。
