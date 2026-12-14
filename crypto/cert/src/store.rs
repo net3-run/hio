@@ -32,6 +32,10 @@ use crate::{
 type Key = Rc<str>;
 /// Highest touch count S3-FIFO keeps per entry.
 const FREQ_MAX: u8 = 3;
+/// Allow stale queue items between negative cache sweeps.
+const NEG_QUEUE_FACTOR: usize = 2;
+/// Extra queue space for small negative caches.
+const NEG_QUEUE_SLACK: usize = 64;
 
 /// Where an entry lives in the cache.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -172,6 +176,8 @@ struct State {
   ghost_cap: usize,
   /// Bound on negative answers.
   max_neg_cnt: usize,
+  /// Bound on live and stale negative queue items together.
+  max_neg_queue: usize,
   /// Window before expiry in which the sweep drops an entry.
   evict_lead: Duration,
   /// Idle lifetime, when the caller set one.
@@ -226,6 +232,10 @@ impl State {
       main_cap,
       ghost_cap: main_cap,
       max_neg_cnt: cfg.max_neg_cnt,
+      max_neg_queue: cfg
+        .max_neg_cnt
+        .saturating_mul(NEG_QUEUE_FACTOR)
+        .saturating_add(NEG_QUEUE_SLACK),
       evict_lead: cfg.evict_lead,
       idle_ttl: cfg.idle_ttl,
       exact: HashMap::new(),
@@ -373,7 +383,7 @@ impl State {
     self.neg_queue.push_back((key, epoch));
     // Expired answers only leave the map, so bound the queue without waiting
     // for the next sweep.
-    while self.neg_queue.len() > self.max_neg_cnt * 2 + 64 {
+    while self.neg_queue.len() > self.max_neg_queue {
       self.pop_neg();
     }
   }

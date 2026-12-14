@@ -126,5 +126,5 @@ fn the_negative_queue_stays_bounded_without_a_sweep() {
     state.neg_insert(key, Duration::from_secs(1), now);
   }
   assert!(state.neg.len() <= 2);
-  assert!(state.neg_queue.len() <= 2 * 2 + 64);
+  assert!(state.neg_queue.len() <= state.max_neg_queue);
 }

@@ -1013,6 +1013,22 @@ fn invalidate_drops_the_default_entry_that_answered_a_host() {
 }
 
 #[test]
+fn negative_cache_capacity_extreme() {
+  let host = Some("unknown.example.com");
+  for cap in [usize::MAX, usize::MAX / 2 - 31, 0] {
+    let loader = TestLoader::new();
+    let cfg = CertStoreCfg::new().with_max_neg_cnt(cap);
+    let store = store(&loader, &TestClock::new(BASE_SEC), cfg);
+    run(async {
+      assert!(store.resolve_tcp(host).await.is_none());
+      assert!(store.resolve_quic(host).await.is_none());
+    });
+    assert_eq!(loader.load_cnt(), if cap == 0 { 2 } else { 1 });
+    assert_eq!(store.neg_cnt(), usize::from(cap != 0));
+  }
+}
+
+#[test]
 fn the_negative_cache_is_bounded() {
   let clock = TestClock::new(BASE_SEC);
   let loader = TestLoader::new();
