@@ -1,14 +1,16 @@
 //! Cache behaviour under a controllable clock and a recording loader.
 
 use core::{
-  future::Future,
+  future::{Future, poll_fn},
   task::{Context, Poll, Waker},
   time::Duration,
 };
 use std::{
   cell::{Cell, RefCell},
-  pin::pin,
+  pin::{Pin, pin},
   rc::Rc,
+  sync::Arc,
+  task::Wake,
   time::{Instant, SystemTime, UNIX_EPOCH},
 };
 
@@ -272,6 +274,15 @@ const BASE_SEC: u64 = 1_767_225_600 + 43_200;
 /// Runs one future on a fresh host runtime.
 fn run<F: Future>(fut: F) -> F::Output {
   Runtime::new().expect("host runtime").block_on(fut)
+}
+
+/// Polls once with the runtime waker so the loader can yield.
+async fn poll_pending<F: Future>(mut fut: Pin<&mut F>) {
+  poll_fn(|cx| {
+    assert!(fut.as_mut().poll(cx).is_pending());
+    Poll::Ready(())
+  })
+  .await;
 }
 
 /// Builds the cache under test.
@@ -672,6 +683,58 @@ fn a_zero_inflight_bound_answers_misses_as_absent() {
   });
   assert_eq!(loader.load_cnt(), 0, "zero slots never start a load");
   assert_eq!(store.cert_cnt(), 0);
+}
+
+thread_local! {
+  // The callback runs on the owner thread. Keep the single-core store there.
+  static WAKE_STORE: Cell<Option<CertStore<TestLoader, TestClock>>> = const { Cell::new(None) };
+}
+
+/// Reads the cache from the synchronous wake callback.
+struct ReadStore;
+
+impl Wake for ReadStore {
+  #[expect(
+    clippy::disallowed_types,
+    reason = "Wake requires Arc for its receiver"
+  )]
+  fn wake(self: Arc<Self>) {
+    let store = WAKE_STORE.take().expect("registered store");
+    let _ = store.cert_cnt();
+  }
+}
+
+#[test]
+fn a_flight_waiter_can_read_the_cache_when_woken() {
+  #[expect(clippy::disallowed_types, reason = "Waker::from requires Arc for Wake")]
+  let waker = Waker::from(Arc::new(ReadStore));
+  let host = Some("wake.example.com");
+  for cancel in [false, true] {
+    let loader = TestLoader::new();
+    loader.set_fallback(cert(LEAF_2027, None).bundle);
+    loader.yield_next();
+    let store = store(&loader, &TestClock::new(BASE_SEC), CertStoreCfg::new());
+
+    run(async {
+      let mut owner = Box::pin(store.resolve_tcp(host));
+      poll_pending(owner.as_mut()).await;
+      let mut waiter = pin!(store.resolve_quic(host));
+      WAKE_STORE.set(Some(store.clone()));
+      assert!(
+        waiter
+          .as_mut()
+          .poll(&mut Context::from_waker(&waker))
+          .is_pending()
+      );
+      if cancel {
+        drop(owner);
+      } else {
+        assert!(owner.await.is_some());
+      }
+      assert!(WAKE_STORE.take().is_none(), "the waiter was woken");
+      assert!(waiter.await.is_some());
+    });
+  }
 }
 
 #[test]

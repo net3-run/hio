@@ -730,11 +730,11 @@ struct FlightGuard<'a, L: CertLoader, C: Clock> {
 
 impl<L: CertLoader, C: Clock> Drop for FlightGuard<'_, L, C> {
   fn drop(&mut self) {
-    let mut state = self.inner.state.borrow_mut();
-    if let Some(notify) = state.inflight.remove(&*self.key) {
+    // A waiter can synchronously re-enter the store from its waker.
+    let notify = self.inner.state.borrow_mut().inflight.remove(&*self.key);
+    if let Some(notify) = notify {
       notify.notify_waiter_li();
     }
-    drop(state);
     // Broadcast instead of waking only the front waiter: the woken task may
     // answer from the cache without claiming the freed slot, which would
     // strand every waiter behind it. A broadcast never stores a permit, so an
