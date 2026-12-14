@@ -1,0 +1,44 @@
+[package]
+name = "hio_cert"
+version = "0.1.1"
+readme = "README.md"
+description = "Single-core dynamic certificate cache for hio: lazy SNI loading, singleflight, S3-FIFO eviction, negative caching and TCP plus QUIC server configurations"
+keywords = ["certificate", "cache", "tls", "quic", "sni"]
+categories = ["network-programming", "cryptography"]
+
+[package.edition]
+workspace = true
+
+[package.rust-version]
+workspace = true
+
+[package.license]
+workspace = true
+
+
+[package.repository]
+workspace = true
+
+[package.metadata.docs.rs]
+all-features = true
+
+[lints]
+workspace = true
+
+[dependencies]
+graviola-quic = "0.4.7"
+hio_cert_trait = { version = "0.1.0", path = "../cert_trait" }
+hio_exec = { version = "0.1.8", path = "../../kernel/exec" }
+hio_signal = { version = "0.1.6", path = "../../signal" }
+hio_sync = { version = "0.1.8", path = "../../kernel/sync" }
+hio_tls = { version = "0.1.9", path = "../tls", default-features = false }
+ihash = "0.2.5"
+log = "0.4.35"
+rustls = { version = "0.23.49", default-features = false, features = ["std"] }
+rustls-graviola-quic = "0.4.9"
+rustls-pemfile = "2.2.0"
+thiserror = "2.0.21"
+
+[dev-dependencies]
+hio = { version = "0.1.6", path = "../../hio" }
+hio_fixture = { version = "0.1.0", path = "../../test/fixture" }
