@@ -65,4 +65,4 @@ pub async fn who(ip: Ext<hio_srv_mw::Ip>) -> Result<String> {
 - `Ip`: `get`, and public address fields; implements `hix::Extract`, so business functions receive it as `Ext<Ip>`.
 - `Cors` and `CorsOrigin`: `new`, `with_origin`, `allow_method`, `allow_header`, `with_credential`, `with_max_age`.
 - `BodyLimit`: `new`.
-- `TraceLog`: `new`.
+- `TraceLog`: `new`; `DurFmt` provides concise duration formatting (`us` / `ms` / `s`).

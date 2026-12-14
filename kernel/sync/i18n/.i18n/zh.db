@@ -2958,7 +2958,7 @@ KYBLyXUUaiHSGYXwhtrQsg Το `Sender` παρέχει `send`, `try_send`, `is_clos
 Btoqx8Q-cWdz6uzv_vQiVA Το `Receiver` παρέχει `recv`, `recv_many`, `try_recv`, `close`, `is_closed`, `len`, `is_empty`, `capacity` και `max_capacity`. Το `recv_many(out, limit)` μεταφέρει ταυτόχρονα έως `limit` τιμές και επιστρέφει τον αριθμό· επιστροφή `0` σημαίνει ότι το κανάλι έχει κλειστεί και αποκενωθεί, ή ότι το `limit` είναι ίδιο μηδέν. Το `close` διακόπτει τη λήψη νέων τιμών και αφυπνίζει τους μπλοκαρισμένους παραγωγούς με `SendError`.
 poKragILYLYgze79K3O9rw # Σφάλματα
 4OqqFYACunvP05lGL-Rk9A Το `TryLockError::WouldBlock` δηλώνει αποτυχία μη-απασχημομένου κλειδώματος. Το `TryAcquireError` διακρίνει `Closed` και `NoPermit`, το `ClosedError` δηλώνει ότι το σήμαλο έχει κλειστεί. Το `TryRecvError` διακρίνει `Empty` και `Closed`, το `RecvError` δηλώνει ότι το μονοτιμικό κανάλι έχει κλειστεί. Τα `SendError<T>` και `TrySendError<T>` διατηρούν την τιμή που δεν αποστέλλτηκε, το τελευταίο διακρίνει `Full` και `Closed` και παρέχει `into_inner`.
-$tzTzCUUch2pD3DsuF8T16Q
+$B8YjpkEZTwoouHtI-x9WfQ
 fvrLijhVVxfqA_dDSo9TDw # hio_sync
 GbW3XuaQmqTNYUtjxPFjyA hio 的单核同步原语，覆盖互斥锁、读写锁、信号量、通知、关闭闸门、取消广播、状态广播（`Watch`）与多生产者单消费者通道。
 ea8Ntf-buWxVS-fgGB5cSA 运行时每个操作系统线程独占一个执行核心，原语从不跨线程共享，因此全部状态由普通单元格承担，热路径没有原子指令。互斥锁、读写锁、信号量、通知与多生产者通道的等待者把节点放在调用方栈上挂入侵入式链表，挂起、唤醒与取消都不分配内存。释放资源时直接把所有权交给队首，既不惊群，也不丢唤醒。
@@ -2981,7 +2981,7 @@ bsuOi34hXQgVDYRoCSxgqQ `src/rwlock.rs`：读写锁、读守卫、写守卫与等
 s4UG3M8lh8K8XdQEPzavKg `src/sem.rs`：计数信号量、许可租约与等待 Future。
 1UwTi7MecNz5qiOOFSEVPQ `src/notify.rs`：单次与广播通知。
 3wCfqxcV_Uj7vLbqIDSnoA `src/gate.rs`：关闭闸门、进行中计数与排空等待。
-jFZdOQ-HJs-RDCUs6a0Xow `src/abort.rs`：取消广播、可克隆令牌与监听 Future。
+CrUcV4_ye-EvI11skquxKg `src/abort.rs`：取消广播、`AbortGuard` 析构中止守卫、可克隆令牌与监听 Future。
 xOpzU9FXfQluESKn3S0XSA `src/mpsc.rs`：有界多生产者单消费者通道。
 GF9flUr00tJ00dfEBVofzg `src/watch.rs`：单核最新值广播通道（`Watch`）。
 X47ELNT55cQzbuUfMq2GYg `examples/sync_core.rs`：在单核上下文上运行核心原语的演示。
@@ -3151,7 +3151,7 @@ RUuUZ9VoYdXk3cWnRYjaFQ `TryRecvError` 区分 `Empty` 与 `Closed`。`SendError<T
 u8oiHG9z2dN19dG3wy2ABw 固定消息的错误由内部 `fixed_error!` 宏实现 `Display` 与 `Error`，不分配也不携带文本；启用 `hio_exec` 后 `AcquireTimeoutError` 区分 `Closed` 与 `TimedOut`。
 GNakZMKWONZNsIWmoFjxLQ # 性能评测明细
 CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }
-@README.md/en/tzTzCUUch2pD3DsuF8T16Q
+@README.md/en/B8YjpkEZTwoouHtI-x9WfQ
 fvrLijhVVxfqA_dDSo9TDw # hio_sync
 GbW3XuaQmqTNYUtjxPFjyA hio's single-core synchronization primitives, covering mutexes, read-write locks, semaphores, notifications, shutdown gates, cancellation broadcasts, state broadcasts (`Watch`), and multi-producer single-consumer channels.
 ea8Ntf-buWxVS-fgGB5cSA At runtime, each OS thread owns one execution core exclusively; primitives are never shared across threads, so all state lives in plain cells and the hot paths contain no atomic instructions. Waiters for mutexes, reader-writer locks, semaphores, notifications, and multi-producer channels park their nodes on the caller's stack in an intrusive linked list; suspend, wake, and cancel all run without heap allocation. When a resource is released, ownership is handed directly to the head of the queue—no thundering herd, no lost wakeup.
@@ -3174,7 +3174,7 @@ bsuOi34hXQgVDYRoCSxgqQ `src/rwlock.rs`: Read-write lock, read guard, write guard
 s4UG3M8lh8K8XdQEPzavKg `src/sem.rs`: Counting semaphore, permit lease, and waiting Future.
 1UwTi7MecNz5qiOOFSEVPQ `src/notify.rs`: One-shot and broadcast notifications.
 3wCfqxcV_Uj7vLbqIDSnoA `src/gate.rs`: Closing gate, in-flight count, and drain waiting.
-jFZdOQ-HJs-RDCUs6a0Xow `src/abort.rs`: Cancellation broadcast, cloneable token, and listening Future.
+CrUcV4_ye-EvI11skquxKg `src/abort.rs`: canceling broadcasts, `AbortGuard` destructors for cancellation guards, clonable tokens, and listening futures.
 xOpzU9FXfQluESKn3S0XSA `src/mpsc.rs`: Bounded multi-producer single-consumer channel.
 GF9flUr00tJ00dfEBVofzg `src/watch.rs`: Single-core latest-value broadcast channel (`Watch`).
 X47ELNT55cQzbuUfMq2GYg `examples/sync_core.rs`: Demo running core primitives on a single-core context.

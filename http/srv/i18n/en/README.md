@@ -54,12 +54,12 @@ This crate only exposes the explicit, receive-driven `Server::on` and `Server::w
 - `Router`: `new`, `with_state`, `route`, `get`, `post`, `put`, `delete`, `patch`, `head`, `nest`, `merge`, `layer`.
 - `Server`: `on`, `with_listener`, `cfg`, `with_shutdown_flag`, `with_alt_svc`, `with_tls`, `local_addr`, `serve`, `serve_h3`.
 - `H3Cfg`: `new`, `with_qpack`; the QUIC endpoint and QPACK table parameters for `serve_h3`; connection limits and timeouts are uniformly sourced from `SrvCfg`.
-- `Response`: `new`, `ok`, `text`, `from_vec`, `header`, `set_cookie`, `with_alt_svc`, `stream`, `stream_deferred`, `no_compress`, `on_stream_done`.
+- `Response`: `new`, `ok`, `text`, `from_vec`, `header`, `set_cookie`, `with_alt_svc`, `stream`, `stream_deferred`, `no_compress`, `on_stream_done`; response header list aliases `HeaderLi` and `HeaderPair` share the same inline capacity.
 - `CompressCfg`: `new`, `disabled`, `with_enabled`, `with_min_len`, `with_pref_li`, `with_stream_batch_max`, `with_req_decompress`, `with_zstd`, `with_br`, `with_gzip`; installed via `SrvCfg::with_compress`.
 - `CompressLayer`: `new`, `with_cfg`, `with_stack`; a route-level compression policy layer that can override the compression configuration for a subtree or attach a static `CodecStack` composed of custom `Codec`s.
 - `StreamBody`, `ChunkTx`, and completion callbacks: `channel`, `deferred`, `on_done`, `send`, `try_send`, `write_head`, `release_head`, `closed`. Before the deferred header is sent, `header`, `set_cookie`, and `set_status` remain callable. At stream end, `StreamDone` and `StreamOutcome` are passed to the callback.
 - `Layer` and `Service`: the middleware contract, wrapping the inner service by value.
-- `Ctx`: `peer`, `method`, `path`, `query`, `body`, `header`, `state`, `param`, `attr`.
+- `Ctx`: `peer`, `method`, `path`, `query`, `body`, `header`, `state`, `param`, `attr`, `without_state`, `into_without_state`.
 - `SrvCfg`: request header and body limits, persistent connections, per-read timeout, total header budget, drain window, `with_max_stream_limit`, and `with_compress`; `with_head_timeout` sets the `head_timeout` total header budget, constraining TLS handshakes, plaintext HTTP/2 probing, the preface after handshake, and the span from the first header byte to the complete request headers respectively; a single HTTP/3 request header is also subject to the same budget; keep-alive idle waits on established connections remain constrained only by `read_timeout`.
 ## File Layout
 

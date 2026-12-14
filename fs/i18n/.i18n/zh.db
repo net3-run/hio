@@ -2302,7 +2302,151 @@ EhC8PLtjbncO4PkRetcjrg # Ελεύθερες ενέργειες
 vF-qiYw_C5HVLsYM_d2MFA Το `read` διαβάζει ολόκληρο αρχείο, το `write` αντικαθιστά ολόκληρο αρχείο, το `metadata` διαβάζει μετα-δεδομένα διαδρομής, τα `create_dir`, `create_dir_all`, `remove_file`, `remove_dir`, `rename`, `sync_dir` και `read_dir` αντιστοιχούν ομώνυμες ενέργειες καταλόγου, το `list_file_li` επιστρέφει μόνο τα ονόματα κανονικών αρχείων υπό τον κατάλογο.
 GNakZMKWONZNsIWmoFjxLQ # Λεπτομέρειες αξιολόγησης απόδοσης
 CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }
-@README.md/en/atN-FggHqsYEPMhjQnnjUw
+$DEjpf668CTXkjzd9lIKuAQ
+pCecx-TQsJrCFdJl0j4h9A # hio_fs
+rP3Fbsj4XdLm1SiEqZcYOw hio 的异步文件系统层。
+lTSqt3aHx2FIYZM6ZPq_Fg 它以一次打开、一对定点传输与一组自由操作，覆盖存储引擎对磁盘的全部要求：按偏移读写、三档持久化、空间预留、缓存提示、目录创建、改名与列举。
+sKfke03ZoWSe9E0p0Gm8xA 整套接口里没有任何操作系统条件编译，同一份调用既能驱动内存模拟，也能驱动 kqueue、io_uring 与 IOCP 后端。
+BDhTpJ5HKdqR9_VsxdY2IQ 打开选项绑定到某个驱动，并直接返回 `File`。`File` 实现了定点租赁特征，通用助手不必指名具体的驱动类型。
+AGc0p1lo5cueKitx4NBWMg `DirectBufWriter` 把任意长度的小切片拼成整扇区，写入以非缓冲方式打开的文件。`FileBufReader` 与 `FileBufWriter` 每次只向缓冲池借一块，句柄暂停使用时不再占住缓冲。
+pru4SVoR5HY_Fvm7kH0rOg `send_file` 只在文件与套接字同属一个驱动时才发起内核传输，`send_file_fallback` 为没有 sendfile 的后端提供池化中转。
+_8IYh_29PHPdVioDOJTIRg 所有路径参数各自拥有独立生命周期。短生命周期的局部路径可以直接交给任一操作，不必延长驱动的借用。
+XYp_juBY7oDASofkNE8sfw 默认启用 `std`，提供 `Path`/`OsString` 便捷接口与 `std::io::Error` 互转；关闭后以 `no_std + alloc` 构建，路径经 `PathArg` 传入。`ext` 开启扩展元数据、区间锁、分散聚集 I/O 与链接操作，`watch` 开启 `FileWatch`，两者都要求 `std`。
+hSPAURM6WzjoR7hZLeSyMA # 性能评测
+Gg9tu7ev0fmbvOYk-7djzg ${ ./bench.md }
+_80e2-l1a72VuFQgP6SQvA # 核心特点
+hCIl_7aEZW1ugZFGZrEY5w 驱动即上下文：`OpenOpt::new(driver)` 记住驱动，`open` 直接返回 `File`；`File` 同时实现 `AsyncReadAtRent`、`AsyncWriteAtRent` 与 `AsDriverFile`，按偏移读不推进游标，多个读者可以共用同一句柄。
+4sfwWLUkXG1vz8M6Vmoh5g 三档同步：`sync_data` 只刷数据，`sync_barrier` 连元数据一起落盘，`sync_all` 走到设备写缓存之后（macOS 上即 `F_FULLFSYNC`）。
+U6v1TehAlkG-Vz1ic4TVTw 扇区自动拼接：`DirectBufWriter` 内部持有一块扇区对齐缓冲，写满整扇区立即落盘，`flush` 时按 `FlushMode` 补齐最后一块——零填充，或读回原扇区保留其尾部字节。热路径上没有堆分配。
+akm9jlVwxORS10EgxNy-2A 池化流式读写：`FileBufReader` 与 `FileBufWriter` 从 [BufPool](https://docs.rs/hio_buf) 按需借块，排空即归还，闲置句柄不占内存。
+ygTbryyR6PhMLYYF202gTg 无交叉依赖的零拷贝：`send_file` 只约束 `SendFileDriver`、`AsDriverFile` 与 `AsDriverSock`，先校验文件与套接字来自同一驱动，再交给后端触发 `sendfile`、`SPLICE` 或 `TransmitFile`；本包因此不依赖任何网络协议包。
+WK9lwpbP5AS2AMoERQK92Q 句柄线性所有权：`close` 消费句柄并等待驱动异步关闭；析构则经 `file_drop` 在调用线程同步释放句柄，零分配，也不依赖执行器。
+FUjSdWX5QRplGnSFU0CTbw # 文件布局
+cOTt-dJhfTj3S8a4QOJAKQ `src/error.rs`：`FsError` 的 `Io`、`InvalidSectorSize`、`DriverMismatch` 分支，`Result` 别名与到 `std::io::Error` 的转换。
+cC_UW9ga4PES0pbaKi1e3A `src/opt.rs`：`OpenOpt` 链式构建器，覆盖读写、创建、排他创建、截断、追加、直写、免缓存与权限位。
+ZDBvEA2zVzSqkAeIC-CNvw `src/file.rs`：`File` 的打开、定点传输、填充读（含一次取出元数据与全部内容的 `read_to_end_with_stat`）与排空写、同步、截断、预留、提示、元数据与关闭。
+M5_nrAUsc4ZPmwVQJ9amnA `src/op.rs`：整文件读写与目录管理自由函数，接收驱动与路径。
+JSUERWSIowLvSNDRzIAUnQ `src/sched.rs`：`IoSched`、`IoPermit`、`IoPermitFut` 与 `DEFAULT_MAX_INFLIGHT_COST`，按 I/O 类别限制在途字节。
+rYeodJ9w9UeOL5_WumB6wA `src/buf_io/`：`DirectBufWriter`、`FlushMode`、`FileBufReader` 与 `FileBufWriter`，共享的中断重试与暂存循环。
+gtQNtmsxDsLgQKgnbyV6YA `src/ext.rs`：`ext` 特性下的扩展操作，包括时间戳、inode、区间锁与硬链接、符号链接。
+AUj_LO0HkyxPa_CHtPpTfg `src/watch.rs`：`watch` 特性下的 `FileWatch`，把目录监视收窄到单个文件名。
+m4dRwOQ3EXIA_lHBMWQCRQ `src/send_file.rs`：`send_file` 与 `send_file_fallback`。
+7kMit4llg0QHtLhRLvtSOg `examples/fs_direct.rs`：非缓冲写入奇数碎块、再经池化读者读回校验的完整演示。
+BXoO_HU2cZBOVow1rNM8zA # 使用与接口
+GkQq1mitWq791kD8R99_Ww 以下完整可运行示例对应 `examples/fs_direct.rs`：
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+zrUJxUq3gJBtdQSrHrxufg //! 通过扇区对齐写入器把奇数长度的碎块写入非缓冲文件，再经池化读取器读回。
+-lxlplDGOzuL6sx74k0Gvg //! 模拟后端把整个示例保存在内存中，因此无需触碰真实描述符即可在任何环境运行。每个 future 都由
+PUlcotueUpM8P3HUSoozbw //! 下面的小循环驱动，不需要执行器 crate。
+nSw0a2_7JpcPIFsYnAIvMg use std::{
+PChS3HIjARhm-A9k6gz2ZQ future::Future,
+_YtU8dvlFT6qtuYg1nGsVg io,
+rZ4QKXGmVQIVokELXm3Q6w path::Path,
+vdQcJwngJWpCyWX7Exj70Q pin::pin,
+9q9lyw7kcFMj8oaLiN8yyg rc::Rc,
+AnQZmfN3eATi8fDyzj7PWg task::{Context, Poll, Waker},
+-z9OwbL_MTFsOLpJoo1Fpw use hio_buf::BufPool;
+MlhDYG0a-dx1ep0HDaf6ew use hio_fs::{DirectBufWriter, File, FileBufReader, FlushMode, OpenOpt, read as read_all};
+nk3uJE6pthciaNUV4EfdXQ use hio_mock::MockDriver;
+n3ILgLojTGYivJFhTu5uwA use hio_trait::DriverCfg;
+ObJFurjRe6QM20KNTQUDGQ /// 交给写入器的碎块大小，均非扇区对齐。
+SIjd0Tl8_GeHmWOzWSZaDw const CHUNK_LEN_LI: [usize; 4] = [13, 317, 5000, 1];
+9IB-Yie7UeKNTJgXJlnNWA /// 示例写入的目录。
+ahIMw7SvXSKpYA-3GrTB7A const DIR: &str = "/demo";
+4Qas3572fm9QwsLvIjK-Pg /// 在循环步骤之间轮询 `fut`，驱动其直至完成。
+gKgOQKNqRcAKkMBDgbZXjg fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
+62GnbCG0RfNFzYaRBn3zOw let mut fut = pin!(fut);
+sJsOwDwspCQOcre6PmW6bw let mut cx = Context::from_waker(Waker::noop());
+BJx_PDIHhT35WYV1u_-KnQ loop {
+LzI1m5VcveugKVQCNS9B8Q if let Poll::Ready(out) = fut.as_mut().poll(&mut cx) {
+8LJD7QTRCEhPLp3HCyEb6g return out;
+wGO1ORHa84_GltDzuDPoBQ driver.tick();
+Fc3nXG0KXlhoeiAKT_J4xA fn main() -> io::Result<()> {
+b9NoDBcG6XsuyPHWf0cu-g let (driver, _wake) = MockDriver::new(&DriverCfg::new())?;
+3c9PtKT2EQqT3YDMz1Wi_g // 在后端声明支持之前，模拟后端会拒绝非缓冲打开。
+PCkfgRkqwQJrxoaUy8JUXA driver.set_direct_io(true);
+mcCk_BeMJbzB7eijxzQjFA block_on(&driver, hio_fs::create_dir_all(&*driver, DIR))?;
+VC3g3QNV5aF783MtPHYI_A let path = Path::new(DIR).join("log.bin");
+EVARfbd33x2piXJ099TAqg // 任意长度的碎块，被流式拼接成整扇区。
+QWN3N8YXGW8jiCigRiKm4g let chunk_li: Vec<Vec<u8>> = CHUNK_LEN_LI
+RMZIvW55M3P4qqVNBER--A .iter()
+fc3_PxF3hcv34dRsgBMutg .enumerate()
+O8PQBtJRDXoiUmuBifqR7g .map(|(idx, &len)| vec![idx as u8 + 1; len])
+IsgnbADlEVvfwutVcJ1aQw .collect();
+penmmu_415lEV1_ATWaY9g let file = block_on(
+iRhDwzS7CSZu0tCFcEI8Ng &driver,
+O3n1RlG8aE0sWgegIx9feQ OpenOpt::new(Rc::clone(&driver))
+qkyxOqSAMP6B7ZjUB_JpeA .read(true)
+pw8P1YSGXu9e3gpneYPnXQ .write(true)
+IvQL2AqchnvNRsf6WUIw_Q .create(true)
+W1TcIWQJJ5aYuSex9TPqNg .truncate(true)
+58m8E1S_vQEB_6g2lbFtVw .direct(true)
+KeVHkP41jUvTplr7JtbRKw .open(&path),
+DfZblZZjHSU9-aCr2fFfXQ let mut writer = DirectBufWriter::new(file);
+0_v1fQSRn6EyisCZitfbEA writer.flush_mode(FlushMode::ZeroPad);
+Y6W3N8xcngDUuH5HMUjH_g // 把最后一个扇区的零填充裁回到逻辑长度。
+_mu0Iyi5oCSgQQuTrbpIoQ writer.exact_len(true);
+6TpQ9fe8tjXeDaA-9AmEEg for chunk in &chunk_li {
+0fFQwNWvYC9p2mqDQ5bRxA block_on(&driver, writer.write(chunk))?;
+lA37lbjWAXLBWEoe5XjNFg let written = writer.pos();
+EunJjGwDznEBJysOscJpPA block_on(&driver, writer.close())?;
+h0_WbRa3BbSs3XC3_ppAGQ println!("staged {written} bytes into whole sectors");
+a44n5641ecqpH_d0XkN6Mw // 一次经一个池块读回，正好得到那些字节。
+xwu5DQknvNzDrI1NTZCYIQ let expect: Vec<u8> = chunk_li.concat();
+-7pGE4zmhMeUWgMIRqZ_Iw let file = block_on(&driver, File::open(Rc::clone(&driver), &path))?;
+iLaF80fMSRo4rVir1_Fjfw let mut reader = FileBufReader::new(file, Rc::new(BufPool::new()));
+MHC5RVIiFRTcvU6OvVRPzg let mut got = vec![0u8; expect.len()];
+2FATm5rhfu-aTgadCsQnXQ block_on(&driver, reader.read_exact(&mut got))?;
+FmG896rR4p_-vAnV5kIBww block_on(&driver, reader.close())?;
+Tx9UTK8_2r7FcgwXTCT63Q assert_eq!(got, expect, "the pooled reader must reproduce the payload");
+4EVs_uVcOPvuMUCiyfw6_A let stored = block_on(&driver, read_all(&driver, &path))?;
+srZzArUrceibeZxVRE_Mmg println!("read {} bytes back through the pooled reader", got.len());
+qPAMZpG9ORrpGe9h7dlAwQ println!("stored length on the file is {}", stored.len());
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+chuYXfB1PfdE_QTkVw4REw # 接口
+lD_tmAKithWyCXERI-wWNQ # 打开
+pKEKE3QP0AvHhL_Vx2s12w `OpenOpt` 的每个方法消费并返回构建器，`open` 借用构建器完成打开。`direct(true)` 要求后端原生开启非缓冲传输；设备无法满足时打开直接失败，而不是悄悄退回页缓存，调用方的降级分支因此总是可达。
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+HI7buP2h_5L3ru8jey5x9g let file = OpenOpt::new(driver)
+qkyxOqSAMP6B7ZjUB_JpeA .read(true)
+pw8P1YSGXu9e3gpneYPnXQ .write(true)
+UylRKwnVI7leWG9FKOnG_g .create_new(true)
+58m8E1S_vQEB_6g2lbFtVw .direct(true)
+z0mdWykV0f3d0cTX1iIhQQ .mode(0o640)
+ZcSw0Mb6WkNg06epTf44tg .open("payload.bin")
+bjV-xUabXpSLx3Gc8w-l5g .await?;
+j9puHgaNvpb1sY_XsgqlVw ```
+V0Gcsxja2OVip8q2ySFRhA `raw_opt` 取出底层的 `hio_trait::OpenOpt`，`driver` 取出绑定的驱动。
+MVp98o0P2xy5r3g9Nxpjyw # 定点传输与存储治理
+yb4iM7gBPZWazomGHxTsXQ `File::read_at` 与 `write_at` 各发起一次传输，返回实际字节数与缓冲。`read_exact_at` 与 `write_all_at` 在内部循环，每次只把尚未处理的一段交给同一缓冲的视图，全程不复制字节。`readv_at` 与 `writev_at` 要求驱动实现 `FsExtDriver`，接受分散聚集缓冲且以 `&self` 调用；`read_to_end(off, prealloc_max)` 从指定偏移读到文件末尾。
+FKeLLR6k5s1LSFTIiVbGRw `sync_data`、`sync_barrier`、`sync_all` 对应三档持久化；`set_len` 截断或扩展，`allocate` 预留空间而不延长文件，`advise` 提示访问模式，`stat` 读取元数据，`close` 消费句柄并等待释放；析构则经 `file_drop` 同步归还，两条轨道都不泄漏描述符。
+jUIrlW7SGlLQ9I4mbaZ6-A `File::open` 以只读方式打开，`File::create` 写入并截断，`File::from_raw` 接管后端已经打开的句柄。
+z8Uj0oW0EshvPAEW2ZIpIQ # I/O 调度
+n9wi3dAgrzV_IKMVobtYwQ `IoSched` 按 `IoClass` 与 `IoOpKind` 限制在途字节，超过预算的请求先挂起，待已完成的 I/O 归还额度后再放行。
+xBtR7aAbOeeP8tAD9Z26Wg `new(max_inflight_cost)` 与 `with_default` 创建调度器，`DEFAULT_MAX_INFLIGHT_COST` 为 4 MiB。
+rH1GgbN0vEhTS0fDD3GhFA `acquire` 返回 `IoPermitFut`，等待到 `IoPermit` 后即可发起操作。
+cCmsZ0dU-sFBL0xwxM_A0A `read_at`、`write_at`、`readv_at`、`writev_at` 在许可内执行对应的定点传输，四者都只接收 `&File<D>`，同一句柄上不同偏移的读写可并发；`readv_at`、`writev_at` 还要求 `FsExtDriver`。
+RzjXSN4T4o5kss5TjYKukw `set_share`、`share`、`set_class_cfg` 调整各 I/O 类别的份额与成本参数。
+riy9whk_irDzQNHH2kQRFg # 扩展操作
+Uor-coAxQ-CsuI1uE2eaJA 启用 `ext` 后，`hio_fs::ext` 提供 `birthtime_ns`、`ino`、`try_lock_range`、`unlock_range`、`read_link`、`symlink`、`hard_link`、`set_time` 与 `unsafe fn from_raw`。区间锁和链接操作要求 `FsExtDriver`。
+0HJ19CAliHEI_E-y1uwOEQ 启用 `watch` 后，`FileWatch::open` 接收驱动、路径与 `WatchFilter`，`next` 把目录事件写入调用方提供的 `Vec<DirEvent>`，`close` 释放监视。
+sfFFYdYY3qv2vNwk233DTA # 扇区写入
+TcQ5_dNDage9gLKAlXG79Q `DirectBufWriter::new` 使用 4KB 扇区，`with_sector` 接受任何不小于 4KB 的 2 的幂，非法值返回 `FsError::InvalidSectorSize`。
+ga0XJhmF3GQGZjsf9jELCQ `write` 接受任意长度切片，写满整扇区即落盘；`flush` 补齐最后一块，之后仍可继续写入；`close` 补齐、按需截断到写入长度并关闭。写入失败时该扇区仍暂存在内部，下一次 `write` 或 `flush` 会先重试，调用方不必重新提交。
+nNiH1pkd7egvWrTicpxgoA `flush_mode` 选择补齐方式：`FlushMode::ZeroPad` 只做零填充，`FlushMode::ReadModifyWrite` 先读回原扇区，保住逻辑末尾之后的已存字节。`sync_on_flush` 让每次落盘都走到设备写缓存。`exact_len` 让文件长度等于逻辑写入长度，只在零填充下生效——读-改-写本就是为了保留扇区尾部。
+GLzZkcgEPMRyJyyVW9cpiQ # 池化流式读写
+8XJ0R6xpKHgixjqF_PaOSA `FileBufReader::new` 使用 64KB 块，`with_class` 指定 `SizeClass`。`fill_buf` 借出当前窗口，`consume` 归还前缀，`read` 与 `read_exact` 直接复制进调用方切片。窗口读空即刻归还缓冲；`release_idle` 把尚未读空的窗口也还给缓冲池，并把文件偏移回退到未读字节，下次读取会重新取到它们。
+LLX6x0MyVT_KeRx6oFU-oA `FileBufWriter::new` 与 `with_class` 用法相同。`write_all` 把字节暂存进池块，写满即提交；`flush` 提交剩余字节并归还缓冲。短读从停下的偏移续读，`Interrupted` 在内部重试，缓冲块不会因此重新借取。
+scY8-kfLGy1jI-5KLk1ZKg 非缓冲文件请配 `DirectBufWriter`：池化写者在 `flush` 时可能只提交不足一个扇区的长度。
+NDfFVtI2Hyzh2ZeMVOBHnQ # 零拷贝传文件
+ZWKHT_XD4ucLY35sz__vaA `send_file` 接受 `AsDriverFile` 与 `AsDriverSock`，校验两者同属一个驱动后循环发起内核传输，直到请求长度送达或遇到文件末尾，返回实际传输字节数。
+VrCJw5rfH7T0tasY25Pe5Q `send_file_fallback` 面向只有 `AsyncWriteRent` 的传输：按 64KB 从缓冲池借块，读出即写出，块在每次提交后归还。每次读取的可写范围会收窄到请求区间，驱动不会读进区间之外。
+EhC8PLtjbncO4PkRetcjrg # 自由操作
+vF-qiYw_C5HVLsYM_d2MFA `read` 读入整个文件，`write` 覆盖整个文件，`metadata` 读路径元数据，`create_dir`、`create_dir_all`、`remove_file`、`remove_dir`、`rename`、`sync_dir` 与 `read_dir` 对应同名目录操作，`list_file_li` 只返回目录下常规文件的名字。
+GNakZMKWONZNsIWmoFjxLQ # 性能评测明细
+CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }
+@README.md/en/DEjpf668CTXkjzd9lIKuAQ
 pCecx-TQsJrCFdJl0j4h9A # hio_fs
 rP3Fbsj4XdLm1SiEqZcYOw hio's async filesystem layer.
 lTSqt3aHx2FIYZM6ZPq_Fg With a single open, a pair of positional transfers, and a set of free functions, it covers every requirement a storage engine places on disk: read/write at offset, three-tier persistence, space reservation, cache hints, directory creation, rename, and listing.
@@ -2324,7 +2468,7 @@ WK9lwpbP5AS2AMoERQK92Q Handle linear ownership: `close` consumes the handle and 
 FUjSdWX5QRplGnSFU0CTbw # File Layout
 cOTt-dJhfTj3S8a4QOJAKQ `src/error.rs`: `FsError` variants `Io`, `InvalidSectorSize`, and `DriverMismatch`; the `Result` alias and conversion to `std::io::Error`.
 cC_UW9ga4PES0pbaKi1e3A `src/opt.rs`: the `OpenOpt` chainable builder, covering read/write, create, exclusive-create, truncate, append, direct-write, no-cache, and permission bits.
-XbXYFpQV0Vw9x1iMHyOhEA `src/file.rs`: `File` open, positional transfers, fill-read and drain-write, sync, truncate, reserve, advise, metadata, and close.
+ZDBvEA2zVzSqkAeIC-CNvw `src/file.rs`: `File` open, positioned I/O, fill reads (including `read_to_end_with_stat`, which retrieves metadata and full content in a single call) and drain writes, sync, truncate, reserve, hint, metadata, and close.
 M5_nrAUsc4ZPmwVQJ9amnA `src/op.rs`: free functions for whole-file read/write and directory management, taking a driver and a path.
 JSUERWSIowLvSNDRzIAUnQ `src/sched.rs`: `IoSched`, `IoPermit`, `IoPermitFut`, and `DEFAULT_MAX_INFLIGHT_COST`, which limit in-flight bytes by I/O class.
 rYeodJ9w9UeOL5_WumB6wA `src/buf_io/`: `DirectBufWriter`, `FlushMode`, `FileBufReader`, and `FileBufWriter`, with shared interrupt-retry and staging loops.

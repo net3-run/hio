@@ -7695,193 +7695,17 @@ BTc6jBWRQfWHLRPPja6MmA # Paşxaneya sêwirandinê
 LAyjf_nvtFMerB_D6CajHA Ji bo ragihandina nav-navokî du awayên gelemperî hene: parvekirina yek rêza gerdûnî, an jî avakirina kanalên serbixwe ji bo her cotek navokan. Rêza parvekirî hevdengkirineke gerdûnî pêwîst dike, çiqas navok zêde bibin nakokî girtir dibe; kanalên serbixwe nakokiyê di nav cotek navokan de sînordar dikin, lê bîra xanî ya `core_cnt²` xelekan dibe ku zêdetirî qebareya ragihandina rastîn be. `hio_mesh` nermahiyên bê-kilit ên kanalên serbixwe diparêze, di heman demê de veqetandina xaniyan dixîne beriya nivîsîna yekem: lêçûna sabit tenê `core_cnt²` serîyên xelekê û `core_cnt` dergehên hişyarkirinê ne, lêçûna rastîn bi cotên çalak ên arastekirî re mezin dibe. Cotekên navokên vala ne cîh veqetînin û ne jî pêşbazîya xeta kaşê çêdikin.
 Mo3ZpKrb1eLoKfKkTy1jLQ Sêwirana qiraxa xewê li hember nelihevhatina lêçûna her du aliyan tê. Hilberîner li ser her peyamê tenê carekê `light_barrier` û carekê xwendina rejîmê pêk tîne, armancên `CORE_RUNNING` an `CORE_NOTIFIED` gazîkirina pergalê naçêlînin; xerîkar her cara rawestanê tenê carekê `heavy_barrier` pêk tîne, û bi ji nû ve saxtina rêzê piştî ketina rewşa xewê pencereya hişyarkirina windabûyî digire. Tenê hilberînerê ku ji `CORE_SLEEPING` derbasî `CORE_PENDING` dibe aliyê paşve gazî dike ku hişyar bike, piştî qebûla paşve `CORE_NOTIFIED` tê weşandin; dema têk çû, vedigere `CORE_SLEEPING`, agahdariya hilberînerên paşê vê hişyarkirinê ji nû ve dide dest pê kirin. Hilberînerê ku rastî danûstendina berdest a `CORE_PENDING` tê li benda qerara wê disekine, ji ber vê yekê qiraxa "hatiye hesibandin lê qet nehatiye gihandin" wek agahdarkirî nayê dîtin. Dergeh li gorî navokê serbixwe xeta kaşê tije dike, agahdariya yek hilberîner rewşa xewê ya navokên cîran betal nake.
 YvLxgZjx4Y1p5769L60kFw Danîna soketan hilbijartina du-carî ya rasthatinî bikar tîne: her carî tenê hejmarên rawestî yên du corean dixwîne û yê sivûtir dihilbijêre, girtina navxweyî hewce nake, wêneya atomî ya hemû corean jî hewce nake. Hejmarên `CoreLoadTable` serbixwe ne, encama hilbijartinê tenê nîşandana danînê ye ne xala hevkirinîyê; rastîya rastîn ji alî `OwnedConnGuard` ve garantî tê, heringeya tije, betalkirin û girtin hemû dema tunebûna perçeyê yek dagirkirinê bi rastî bagerînin. Rewşa hilbijêrê bi perçeyê li ser vê coreê dimîne, `PowerOfTwo` û `RoundRobin` dema sabît in, `LeastLoaded` lêgerîna xêzikî ye.
-$NRi9Igf87xjeFuh_gRa2sw
-VBj9KLkzcbBXEA1sajJXeA # hio_mesh
-l8n7AoliXCY6prisZQFkvw hio 运行时的跨核通信层，面向共享内存多核与线程绑定运行时。它为每对核心维护一条有向单生产者单消费者通道，为每个核心维护一个外部生产者可并发写入的收件箱，并用睡眠边沿协调跨核唤醒。
-UYQDz9GQXevbq6fNgEtU8A 在通道与收件箱之上提供三个子系统：`SockDispatcher` 把监听侧收到的未绑定套接字按负载分散到各核心；`SpawnHub` 按核建立收件箱并拆分为 worker 与 client，`SpawnClient::spawn_on` 把 `!Send` future 投递到指定核心执行；`Sharded<T>` 为每个核心在专属线程上持有一份 `!Send` 服务实例，并提供跨核调用入口。这些路径都只传递所有权，不共享任务状态。
-_80e2-l1a72VuFQgP6SQvA # 核心特点
-EwhKRzLDl5Ue9omuyekZDA 惰性分配的有向 SPSC 矩阵：`MeshSpscMatrix::new(core_cnt, ring_cap)` 只分配 `core_cnt²` 个 `CachePad<LazySpscRing<T>>` 头部，槽位数组在首次写入时才分配。未通信的定向对与未使用的对角线不占槽位内存。`CachePad` 在 x86_64 与 aarch64 上按 128 字节对齐，相邻定向对不会互相争用缓存行。矩阵为 `!Sync`，`split` 按核切出唯一的 `CoreEndpoint`；端点 `Send` 而 `!Sync`，保证每条环只有一个生产者线程和一个消费者线程。
-qj9Ghkm-bduFxYWoI04PTQ 分段无盒 MPSC 收件箱：`MpscInbox<T>` 直接以 `hio_queue::MpscSeg<T>` 保存值，首次入队前不分配，稳定流量按 64 槽块复用并保留两块备用块，不再为每条消息装箱。入队先 `pending_cnt.fetch_add(1, Release)` 再写入值，睡眠边沿的重查不会漏掉正在发布的元素；`try_pop` 取出后 `fetch_sub(1, AcqRel)`，遇到已占位未发布的元素时退避而不是空转，`trim_spare` 可归还备用块。生产者通过 `MpscPush<'_, T>` 写入，收件箱本身保持 `!Sync`，单消费者约束成立。
-uf7mkv3_CsVlonO2HANYLQ 睡眠边沿唤醒：`CoreWakeGate<R>` 以 `CORE_RUNNING`、`CORE_SLEEPING`、`CORE_PENDING`、`CORE_NOTIFIED` 四个状态协调两侧，状态机复用 `hio_queue::SleepGate`，与执行器及其他 hio 组件闭合同一条 Dekker 边沿。生产者先发布消息，执行 `light_barrier` 后读取状态；只有 `CORE_SLEEPING -> CORE_PENDING` 这一窄边沿才调用 `RemoteWake` 进入内核，后端接受后才置 `CORE_NOTIFIED`。撞上 `CORE_PENDING` 的生产者等待这次认领落定，不会把未送达的认领当成已通知；唤醒失败则把边沿退回 `CORE_SLEEPING`，下一个生产者（或调用方重试）会重新发起唤醒。消费者 `prepare_sleep` 先进入睡眠态（该操作自带全进程写缓冲刷新），再重查队列，只有确实无工作才允许挂起；挂起返回后调用 `finish_sleep`。`WakeMatrix<R>` 为每个核心保存一条独立的缓存行对齐门，可用 `new` 独立建态，也可用 `new_with_state` 共享执行器的 `CoreState`。
-5GjFkNMPuSoXgx8WQ62cIA 远程执行 `!Send` future：`SpawnClient::spawn_on` 的约束是 `F: AsyncFnOnce() -> T + Send + 'static` 与 `T: Send + 'static`，闭包环境与输出需要跨线程，闭包在目标核心内构造的 future 可以是 `!Send`，可持有 `Rc`、`Cell`、`RefCell`。目标核心在线程进入 `CoreContext` 后执行闭包，并用 `try_spawn_local` 调度 future；panic 被捕获并转换为 `MeshError::TaskPanicked`。结果经 `RemoteJoinHandle<T>` 返回，该句柄基于 `hio_queue::Oneshot` 无锁单值通道，目标核心发布结果时不加锁，可在原核心、第三核心或外部执行器中等待；丢弃句柄只解除等待，不取消任务。
-1zeHAU1PuxUhS-ij8-s9ew 对称分片容器：`Sharded<T>` 为每个核心在专属线程上构造一份 `!Send` 服务实例，`invoke_on` / `invoke_on_all` / `map_reduce` 跨核调用并汇聚结果，`stop` 先排空任务再逐个回收。`invoke_on` 只发一次唤醒：任务入队后由分片自己的根唤醒器同时标记目标 Future 并唤醒循环；分片循环与停止信号共用同一个无锁唤醒槽，替换旧唤醒器时只把旧盒挂到退休链表，等槽位析构再释放。`start_with_arg` 接收每核参数，`start_with_enter` 在驱动建立后安装一个随工作线程存活到退出的进入守卫，覆盖 `init` 与全部调用；`start_with_enter_tick` 让分片执行器沿用调用方运行时的定时器刻度。
-_3rnaEChzgr52IFH4PRqzw 套接字分发：`SockDispatcher::new(core_cnt, ring_cap, wake, policy)` 固定核心数、环容量、唤醒矩阵与选择策略，`split` 给出每核一个 `SockCorePort`、共享的 `Arc<CoreLoadTable>` 与 `Arc<WakeMatrix<R>>`。`CoreLoadTable` 为每核一条缓存行对齐的 `AtomicU32`；`SelectPolicy::PowerOfTwo` 只做两次松弛读取并在常数时间内选出目标，`RoundRobin` 使用端口私有游标，`LeastLoaded` 线性扫描；随机源为 `fastrand::Rng`，种子由调用方给出。每次分发先由 `OwnedConnGuard::acquire` 占用目标负载槽，环满、取消或关闭时随信封析构自动回滚。目标核心通过 `try_recv_from` 或 `drain_inbox` 取得 `AdoptedSock<S>`，套接字存活期间负载计数保持，守卫释放后将该核心计数减一，无其他连接时归零。
-FUjSdWX5QRplGnSFU0CTbw # 文件布局
-skV-ZLn_c7OYNwk5xYxI3A `src/lib.rs`：模块声明、crate 根重导出、crate 级文档与全局 lint 约束。
-YqX_7kZBLXRr5XzQgzYtwg `src/error.rs`：`MeshError` 的各失败分支与 `Result<T>` 别名。
-CMGQ2D-Gzqw-09Pwyd9vAw `src/spsc.rs`：`MeshSpscMatrix` 与每核端点 `CoreEndpoint`。
-gm18fBSeaVaB-1C2J51A7A `src/mpsc.rs`：`MpscInbox` 与生产者句柄 `MpscPush`。
--MFLT7RZmdkfdAXq6D5P4g `src/wake.rs`：`CoreWakeGate` 四态边沿与 `WakeMatrix`。
-5RXBtJHSWaX61nIh3umVwg `src/spawn.rs`：`SpawnHub`、`SpawnClient`、`SpawnWorker` 与基于 `hio_queue::Oneshot` 的 `RemoteJoinHandle`。
-PbH6fsBCpq41M5BMLgGpKQ `src/sharded.rs`：`Sharded<T>` 对称分片容器、两阶段启动与进入守卫生命周期。
-2NoyICZAo2BmWpbuw8K99g `src/dispatch.rs`：`SockDispatcher`、`SockCorePort`、`SockDispatchSplit`、`SockEnvelope`、`AdoptedSock`、`CoreLoadTable`、`OwnedConnGuard`、`CoreSelector` 与 `SelectPolicy`。
-if0VOHVmYVPjZMkEKpozRw `examples/spawn_dispatch.rs`：远程执行 `!Send` future 与按核分发套接字的完整演示。
-BXoO_HU2cZBOVow1rNM8zA # 使用与接口
-SMM9gJxIANzW8UHooxVYrA 以下完整可运行示例对应 `examples/spawn_dispatch.rs`：
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-rBUnxJrwnL2wD2QnZKEe9g //! 在工作核上运行 `!Send` future，并在 mesh 各核间分发套接字。
-nSw0a2_7JpcPIFsYnAIvMg use std::{
-iokK0iyZscxufA2rDXofaQ cell::Cell,
-bhkN4EsRb9JqR9wDU_qCyg error::Error,
-PChS3HIjARhm-A9k6gz2ZQ future::Future,
-_YtU8dvlFT6qtuYg1nGsVg io,
-cxot4OzwyasKS0i1BTsfCg net::SocketAddr,
-vdQcJwngJWpCyWX7Exj70Q pin::pin,
-9q9lyw7kcFMj8oaLiN8yyg rc::Rc,
-As4aEzTxwtI7ZHq98QH0AQ sync::{
-knDuh0YGkK3icFpC3oMMZA Arc,
-k_C8XPeT2-aIQWCIsXjkYg atomic::{AtomicBool, Ordering},
-7mfIgMIZkyGgXJ9ramzgIw mpsc::{Receiver, Sender, channel},
-6kA04s9mH7T-0kh4byaFgg task::{Context, Poll, Wake, Waker},
-HNxYrR34OaywW5ulVv7d2g thread,
-7SBpjBjruEWDsmSHvgN5mg use hio_exec::CoreContext;
-kMJ0uZ1v0RaZ4rUp16xcXA use hio_mesh::{RemoteJoinHandle, SelectPolicy, SockDispatcher, SpawnHub, SpawnWorker, WakeMatrix};
-SoJG6cA3jLFvQCco-cIm9w use hio_trait::RemoteWake;
-U4_y5nEZ7IcNy1jq_w5MNQ /// 接收远程派生的工作核。
-nH9EMHDonWsCxo3g4RYpvg const SPAWN_CORE: usize = 0;
-YNwnHH3AXrIU5trBEyJeQg /// 交给分发器的套接字数量。
-PZSyto8JqtYjfnTaO9IlDA const CONN_CNT: usize = 16;
-i-p11zkW_xQFAzlb5oR0Mg /// 分发器覆盖的核数。
-ppOo78ofiJz0qiZk4SDusQ const CORE_CNT: usize = 3;
-uZbc_62nxj_KOmdjc-XtkQ /// 环容量：每个分发的套接字都能容纳，不会因队满回滚。
-H-uMR6goxn0MlQDtgXFwqg const RING_CAP: usize = CONN_CNT;
-YerdBsxFtveIK7hh5CPpHQ /// 每轮工作线程处理的作业与任务预算。
-fSN6onUxu-s1thJieNLh0g const BUDGET: usize = 32;
-BRvIEMxGYCTA3fdQ0Erd6w /// 模拟线性套接字：非 `Copy`，因此分发时像真实描述符一样移动。
-eGwAy9acZmvF0AJEMYtpGg struct MockUnboundSock {
-BriXvcErfZm94YpKqtvPQw /// 代替文件描述符的唯一标识。
-hjHyI8RGpDWbGiIr-gLvIg fd_id: usize,
-4bIY41jrWv7k33WB_T6ixA /// 由套接字标识派生的确定性对端地址。
-9C5kx9Bh1iMpJrzy_GbEwA fn addr_for(fd_id: usize) -> SocketAddr {
-t8XUIip8MMru1cJvSpXMWw SocketAddr::from(([127, 0, 0, 1], (fd_id % 60_000 + 1) as u16))
-ILSXw5pbFd1KkloH5kc9hQ /// 由无界通道支撑的唤醒句柄。
-ISRf8T9QJLPlfv31F8uoQA /// 在睡眠重查与挂起之间发出的唤醒会留在队列中，因此
-RK395SCKUTtZXOAnjB871Q /// 工作线程不会在已经发生的通知上阻塞。
-ZdYes6FF404lEjFzf4LAJw #[derive(Clone)]
-Li6bAzbNG9LXz80URDlAkg struct ParkWake {
--y_CZlV7i06IxGafUQKJ0g /// 唤醒已挂起的工作线程。
-lTU6ryzrSHLdobRmGepIOQ tx: Sender<()>,
-Ld_Bem5u6TsiQbi9tpUxig impl ParkWake {
-QnEK2Ndj81o-7NNxZhTF_w /// 创建工作线程持有的接收端及对应句柄。
-q9D5a18nOlHwr98vWwpTtQ fn new() -> (Self, Receiver<()>) {
-cWF354j-3l1whjVMMR9N1Q let (tx, rx) = channel();
-FhsxOWnh9VGO1VYW2NpWMg (Self { tx }, rx)
-6bCrAIVQt1LDLf98fYpUjw /// 为从不挂起的核创建句柄。
-pNuMyFDbbBuLek_pJKNsvA fn detached() -> Self {
-wXR8K5yhjoHuuLMUoL-RJQ Self::new().0
-xnofCITPZOs8TlN1DMWdkw impl RemoteWake for ParkWake {
-gUidfUDVKW3JPHZ_QXjKLA fn wake(&self) -> io::Result<()> {
-bN-6AxG17QrmeNM4SREhcQ let _ = self.tx.send(());
-IiaUsE3iirBwE11e74ZaEA Ok(())
-7E04q_V0X_rhHNeXWnO9Yg /// 解除等待线程挂起的本地任务唤醒器。
-22PaOgTuL9FH1AszYp-eFg struct ThreadWake {
-ilavIaTPDis0mQOsRRs4-A /// 阻塞在 `block_on` 中的线程。
-paNCRDvc_vZk3kZDlHhNcg thread: thread::Thread,
-3u5tVzd_Xc3zd-P__XJyvQ impl Wake for ThreadWake {
-bGVM9fJ6XOAtDsqAIBCChA fn wake(self: Arc<Self>) {
-UMfcq1OQq9movt4F7QhKqA self.thread.unpark();
-QmYALOdy8G1YmbbE0esdTA fn wake_by_ref(self: &Arc<Self>) {
-UMfcq1OQq9movt4F7QhKqA self.thread.unpark();
-VMSgqIGIBrlqslpMymyUew /// 在调用线程上驱动 `fut` 直到完成。
-f5ZSWgiLnUHXjTPZagXl-w fn block_on<F: Future>(fut: F) -> F::Output {
-hFrUh5XwRYvagi0staoP8g let waker = Waker::from(Arc::new(ThreadWake {
-X42kB6cSvYcIklmpBRCt1w thread: thread::current(),
-Msk5ZJTWztGiZy0BIhIj3w let mut cx = Context::from_waker(&waker);
-62GnbCG0RfNFzYaRBn3zOw let mut fut = pin!(fut);
-BJx_PDIHhT35WYV1u_-KnQ loop {
-LzI1m5VcveugKVQCNS9B8Q if let Poll::Ready(out) = fut.as_mut().poll(&mut cx) {
-8LJD7QTRCEhPLp3HCyEb6g return out;
-NEY6ZKc1JLJIERzvqPXwEA thread::park();
-uuezGEGzGEKsOUARRpodgw /// 为单个核排空派生作业与本地任务，直到 `stop` 置位。
-gZ9szWqHjCxyppjkggKleA fn run_core(worker: SpawnWorker<ParkWake>, park_rx: Receiver<()>, stop: Arc<AtomicBool>) {
-tyt6HDIYwOxTL2CGlfIBsw let ctx = CoreContext::new();
-UVuHMU72i__IhPcJS8W0eg let _enter = ctx.enter();
-YBzNQ47BK_4DyhlAKzfKaA while !stop.load(Ordering::Acquire) {
-qGR0DRlLa7UnDTgm88yYYQ // `run_step` 先运行排队作业，再在睡眠门的全屏障下
-l2D0U-NEdxQdLKbB0DopFg // 重查收件箱与本地队列，然后才允许挂起。
-AM6sU9VorNYU0LwjQwS_NQ let may_park = worker
-xMt8Slaoj7p2yVyiP6r09w .run_step(BUDGET, || !ctx.ready().borrow().is_empty())
-j_cFRim2DMCFGPr5jzLYLg .expect("run step");
-NbQE1LcGVrdh38wnioCJSw ctx.drive_budget(BUDGET);
-ttFploF2D8nEUDovqag9Jw if may_park {
-h9Ji3l5J5ATMxF8FgRnSZQ if ctx.ready().borrow().is_empty() {
-kZW9WsEVqpeivWh3Z5r1Mw let _ = park_rx.recv();
-Al60okxxGjgWbQLU0kQ9aw worker.finish_sleep().expect("finish sleep");
-V8Il2E_pZjy17HcbeGeU3g /// 在 `SPAWN_CORE` 上运行 `!Send` future 并等待结果。
-Rc8C9JZGYIPFmR2s-aN8mQ fn spawn_demo() -> Result<(), Box<dyn Error>> {
-sFbikI7kgMsfzwAMrSohKQ let (park, park_rx) = ParkWake::new();
-uO9d0xfi_IHrpi_Lnvsl6Q let wake = WakeMatrix::new(vec![park.clone()])?;
-lkDuxxP2544ZJPi3FV-OTA let (worker_li, client) = SpawnHub::new(wake).split();
-ZhOAJylZH-JZStviCf6piw let worker = worker_li.into_iter().next().expect("one worker");
-0rLOwuEoQUKXrI16vu4w_w let stop = Arc::new(AtomicBool::new(false));
-QIv7H0QLiV5_Ir-8pik2cw let worker_stop = Arc::clone(&stop);
-8FtQ6f3X3Np0WzrYyZ0fvQ let join = thread::spawn(move || run_core(worker, park_rx, worker_stop));
-_akt8E_ui5SVHKIkQZtHpA let caller = thread::current().id();
-yZz5x5Zf5JjS1QiB62DyVg let handle: RemoteJoinHandle<u32> = client.spawn_on(SPAWN_CORE, async move || {
-YSFCkTWZ2AY6lDIZwRzbaA // 两个 `Rc<Cell>` 局部变量使该 future 成为 `!Send`；二者都只在
-zsZFJf9oS8ImhgOalBiQ6A // 工作核上创建和使用，绝不在调用线程上。
-g__6aV1buu4AyWcOpEMz2g let base = Rc::new(Cell::new(1u32));
-KXA0lJEkyHD87fd593V1jA let step = Rc::new(Cell::new(41u32));
-ZYsslPU2G36DBUE841n7gw assert_ne!(thread::current().id(), caller);
-Q9dqWZ7PQYDPEQxBMgJldA base.set(base.get() + step.get());
-LPULD0dVKckdj0VSqyGocQ base.get()
-_mOWvuHg8BdiUByKhNbIaQ assert_eq!(block_on(handle), Ok(42));
-nl8_4J4W24sLJYob--OC9w // 释放挂起的工作线程，让其循环观察到停止标志。
-nVaT4Poi-0P8m6bcEa82WQ stop.store(true, Ordering::Release);
-17MgL4zFmb6gf7i_6RdG8Q park.wake()?;
-wzsSsaVsnh2ZCfUPzOaupw join.join().expect("worker thread");
-IiaUsE3iirBwE11e74ZaEA Ok(())
-0qrVn4Xqp2jTuIHelTQxog /// 以二次随机选择分发模拟套接字，并检查负载释放。
-6Y0Lm-oVwgx2e-hu2T3VPA fn dispatch_demo() -> Result<(), Box<dyn Error>> {
-Hmge0-gWyFSxk9HJ-n4Vzw let remote_li: Vec<ParkWake> = (0..CORE_CNT).map(|_| ParkWake::detached()).collect();
-9IBtCXHreyykanLRela9XQ let wake = WakeMatrix::new(remote_li)?;
-3rrMBvyFujnlZegGHvdgUQ let dispatcher = SockDispatcher::<MockUnboundSock, ParkWake>::new(
-G1fhudSr2iTsqt0udpEWiQ CORE_CNT,
-9Kb4vO2MzXSGoHo-0b9npA RING_CAP,
-sUHC_4b1cbZXKacP797HCw wake,
-8G1gJQpnV5Euk0Y_72dRaQ SelectPolicy::PowerOfTwo,
-hf1xvqNrDTwTAJevAOeQCw let (mut port_li, load_table, _wake) = dispatcher.split();
-MXb0y2nvvaGp_zmAuK2OCg // 核 0 充当接受者：每个套接字由二次随机
-lGybPUd7sqGKVK7ebu8XDQ // 策略选定，并经目标核的有向环移动。
-ElyxPUrhxSwEsc-23ETzxQ let acceptor = port_li.first_mut().expect("core 0");
-8ibFjHQxMDdn91NzU2ZsZA for fd_id in 0..CONN_CNT {
-m4LQSvEiQt1HDkIwpxRaRg let target = acceptor.dispatch(MockUnboundSock { fd_id }, addr_for(fd_id))?;
-fVsSufkY9UHKwW1wJHZZ0A assert!(target < CORE_CNT, "target {target} outside the mesh");
-C1tWUXtWrU5fmtmt6N2VUw // 每个端口排空发往自己核的套接字。
-ZfISduRVcy_kv18EPVt3tA let mut held_li = Vec::with_capacity(CONN_CNT);
-x6IUyfXvBwv0oSJV6Z_izQ for port in &mut port_li {
-l6ft1erQwXr76zloW708MQ let core = port.core_id();
-PTPx-pY6UezWqr2bKa4n2g let before = held_li.len();
-9JhBfa72Yz8V2XqFt7DOWA port.drain_inbox(&mut held_li, usize::MAX);
-tePmaLBLKaB97sKuo5U7qg for adopted in &held_li[before..] {
-zfjAQmAl6qVLhb8zvqt6YQ assert_eq!(adopted.core(), core, "a socket landed on the wrong core");
-mjNiZIFm4k_28Ghv-pohFw assert_eq!(adopted.peer_addr, addr_for(adopted.sock.fd_id));
-Yf0vKKGSqURGglfWFWVuRA assert_eq!(held_li.len(), CONN_CNT);
-pgOgwywv8e1l4mRfZMk2UQ assert_eq!(load_table.total(), CONN_CNT as u64);
-i1P6isxlMJtIEoFD5oluNQ // 丢弃接纳的套接字释放全部守卫，并把负载表归零。
-wef0kI5wx_RTxh9VgR7BnA drop(held_li);
-k78kHIXH6dUim5_zyfN_2g assert_eq!(load_table.total(), 0);
-IiaUsE3iirBwE11e74ZaEA Ok(())
-lDo5Pxod6_q7Sp1uDCwoyw fn main() -> Result<(), Box<dyn Error>> {
-d5eTX2EEHdJ3HwkMR8jXvw spawn_demo()?;
-H_7XRbfqsqjWPu7w9UIhgg dispatch_demo()?;
-IiaUsE3iirBwE11e74ZaEA Ok(())
-j9puHgaNvpb1sY_XsgqlVw ```
-BTc6jBWRQfWHLRPPja6MmA # 设计背景
-LAyjf_nvtFMerB_D6CajHA 跨核通信有两种常见做法：共享一个全局队列，或者为每对核心建立独立通道。共享队列需要全局同步，核心越多争用越重；独立通道把争用限制在一对核心之间，但 `core_cnt²` 条环的槽位内存可能远超实际通信量。`hio_mesh` 保留独立通道的无锁性质，同时把槽位分配推迟到首次写入：固定成本只有 `core_cnt²` 个环头部与 `core_cnt` 个唤醒门，实际成本随活跃定向对增长。空闲核心对既不分配槽位，也不产生缓存行争用。
-Mo3ZpKrb1eLoKfKkTy1jLQ 睡眠边沿的设计针对两侧成本不对称。生产者在每条消息上只执行一次 `light_barrier` 与一次状态读取，`CORE_RUNNING` 或 `CORE_NOTIFIED` 的目标不触发系统调用；消费者每次挂起只执行一次 `heavy_barrier`，并用进入睡眠态后的队列重查封住丢失唤醒窗口。只有从 `CORE_SLEEPING` 认领到 `CORE_PENDING` 的生产者才调用后端唤醒，后端接受后才发布 `CORE_NOTIFIED`；失败则退回 `CORE_SLEEPING`，后续生产者的通知会重新发起这次唤醒。撞上 `CORE_PENDING` 在途认领的生产者会等它落定再决定，因此不会出现「已认领但从未送达」却被当成已通知的边沿。门按核心独立填充缓存行，一个生产者的通知不会使相邻核心的睡眠状态失效。
-YvLxgZjx4Y1p5769L60kFw 套接字放置采用二次随机选择：每次只读取两个核心的松弛计数并选择较轻者，不需要全局锁，也不需要所有核心的原子快照。`CoreLoadTable` 的计数器各自独立，选择结果只是放置提示而非同步点；真正的正确性由 `OwnedConnGuard` 保证，环满、取消与关闭都会在信封析构时精确回滚一次占用。选择器状态随端口留在本核，`PowerOfTwo` 与 `RoundRobin` 为常数时间，`LeastLoaded` 为线性扫描。
-@README.md/ky/NRi9Igf87xjeFuh_gRa2sw
+@README.md/ky/VozLQzX-gtC4l9w8mWr6NQ
 VBj9KLkzcbBXEA1sajJXeA # hio_mesh
 l8n7AoliXCY6prisZQFkvw hio иштетүү убактысынын өзөктөр аралык байланыш катмары, жалпы эстутумдуу көп өзөктүү жана жипке байланган иштетүү убактысына арналган. Ал ар бир өзөктүү жуп үчүн багытталган бир өндүрүүчү жана бир керектөөчү каналды, ар бир өзөк үчүн тышкы өндүрүүчүлөр параллель жаза ала турган кирүү кутусун кармайт жана уйку четтери менен өзөктөр аралык ойготууну шайкештештирет.
-UYQDz9GQXevbq6fNgEtU8A Канал жана кирүү кутусу үстүнөн үч подсистеманы сунуштайт: `SockDispatcher` угуучу тараптан алынган байланбаган сокеттерди жүккө жараша өзөктөргө бөлүштүрөт; `SpawnHub` өзөк боюнча кирүү кутусун түзүп, аны worker жана client болуп бөлөт, `SpawnClient::spawn_on` `!Send` future'ду көрсөтүлгөн өзөктө аткарууга жиберет; `Sharded<T>` ар бир өзөк үчүн атайын жипте `!Send` кызмат экземплярынын бир даанасын кармайт жана өзөктөр аралык чакыруу кирүүсүн сунуштайт. Бул жолдордун баары ээлик укугун гана өткөрөт, тапшырма абалын бөлүшпөйт.
+HS5JIBkKx9SxToV1X9rVzA Каналдар жана inbox'тун үстүндө үч подсистема сунуштайт: `SockDispatcher` угучу тараптан кабыл алынган байланбаган сокеттерди жүктөм боюнча ядролорго бөлүп жайгаштырат; `SpawnHub` ядро боюнча inbox түзүп, аны worker жана client катары бөлөт, `SpawnClient::spawn_on` `!Send` future'ду белгиленген ядрого жеткирип аткарат; `Sharded<T>` ар бир ядро үчүн арнаалыу калдыкта `!Send` кызмат инстансын карайт жана ядролор аралык чалуу кирүүчүсүн сунуштайт. `Sharded` ар бир бөлмүн ички `SpawnInbox` жана ояткыруу слоту `WakeSlot`'ту түз колдонот, `SpawnHub` же `WakeMatrix` аркылуу өтпөйт. Бул жолдордун баары гана ownership'ду өткөрөт, иш абалын бөлүшпөйт.
 _80e2-l1a72VuFQgP6SQvA # Негизги өзгөчөлөр
 EwhKRzLDl5Ue9omuyekZDA Кеч бөлүүлүү багыттуу SPSC матрицасы: `MeshSpscMatrix::new(core_cnt, ring_cap)` болгону `core_cnt²` `CachePad<LazySpscRing<T>>` баштарын бөлөт, слот массиви биринчи жазууда гана бөлүнөт. Байланышпаган багыттуу жуптар жана колдонулбаган диагоналдар слот эс тутумун ээлебейт. `CachePad` x86_64 жана aarch64'та 128 байт боюнча теңдештирилген, кошуна багыттуу жуптар бири-биринин кэш жолун тартышпайт. Матрица `!Sync`, `split` ядро боюнча бир гана `CoreEndpoint'`ту бөлөт; endpoint `Send` болуп `!Sync`, ар бир каналда бир жөнөтүүчү thread жана бир келтирүүчү thread болушун камсыздайт.
-qj9Ghkm-bduFxYWoI04PTQ Сегменттик кутусуз MPSC кирүү кутусу: `MpscInbox<T>` маанилерди түздөн-түз `hio_queue::MpscSeg<T>` аркылуу сактайт, биринчи кезекке кошууга чейин эч нерсе бөлүштүрбөйт, туруктуу агымда 64 уячалык блоктор боюнча кайра колдонуп, эки камдык блокту кармайт, мындан ары ар бир билдирүүнү кутучага салбайт. Кезекке кошууда адегенде `pending_cnt.fetch_add(1, Release)` аткарылат, анан маани жазылат, уйку четтеринин кайра текшерүүсү жарыяланып жаткан элементтерди өткөрүп жибербейт; `try_pop` алгандан кийин `fetch_sub(1, AcqRel)` аткарат, ээленген бирок жарыяланбаган элементке туш болгондо бош айлануунун ордуна артка чегинет, `trim_spare` камдык блокторду кайтара алат. Өндүрүүчү `MpscPush<'_, T>` аркылуу жазат, кирүү кутусу өзү `!Sync` бойдон калат, бир керектөөчү чектөөсү аткарылат.
+OQ4xVH6E0LYoLYD57tUNhA Бөлмөлүү, ташталага киргизилбеген MPSC inbox: `MpscInbox<T>` маанилерди түз `hio_queue::MpscSeg<T>` аркылуу сактайт, баштапкы кезекке кошуудан мурун бөлүштүрүү жасалбайт, туруктуу агым 64 слоттук блоктар боюнча кайра колдонулат жана эки запастык блок сакталат, ар бир билдирүү үчүн ташталага киргизүү калтырылды. Кезекке кошууда алгач `pending_cnt.fetch_add(1, Release)` аткарылат, андан кийин маани жазылат, үйкү чек аралында кайра текшерүү жарыялануучу элементти көз иретпейт; `try_pop` алып чыкканда `fetch_sub(1, Release)` аткарылат, орнотулуп бирок жарыяланбаган элементке жеткенде backoff колдонулуп, busy-wait эмес, `trim_spare` запастык блоктарды кайтарып берет. Өндүрүүчү handle'сы `MpscPush<'_, T>` жана `InboxTx<T>` `Sync`'ти ишке ашырып, бир нече өндүрүүчүнүн орток жазуусун колдойт, `InboxRx<T>` жана `MpscInbox` бир байттуу блокировкасыз ояткыруу слоту `InboxWaker` аркылуу нөл кайталоолуу `recv_async` жана `drain_async` сунуштайт.
 uf7mkv3_CsVlonO2HANYLQ Уйку четтери аркылуу ойготуу: `CoreWakeGate<R>` эки тарапты `CORE_RUNNING`, `CORE_SLEEPING`, `CORE_PENDING`, `CORE_NOTIFIED` деген төрт абал менен координациялайт, абал машинасы `hio_queue::SleepGate`ти кайра колдонуп, аткаруучу жана башка hio компоненттери менен бирдей Dekker четинде жабылат. Өндүрүүчү адегенде билдирүүнү жарыялайт, `light_barrier` аткаргандан кийин абалды окуйт; `CORE_SLEEPING -> CORE_PENDING` деген тар чети гана `RemoteWake` чакырып ядрого кирет, арткы тарап кабыл алгандан кийин гана `CORE_NOTIFIED` коюлат. `CORE_PENDING`ке туш болгон өндүрүүчү бул талаптын (claim) чечилишин күтөт, жеткирилбеген талапты билдирилген деп эсептебейт; ойготуу ишке ашпаса, четти `CORE_SLEEPING`ке кайтарат, кийинки өндүрүүчү (же чакыруучу кайталаса) ойготууну кайра баштайт. Керектөөчү `prepare_sleep` адегенде уйку абалына өтөт (бул операция бүтүндөй процесс боюнча жазуу буферин тазалайт), анан кезекти кайра текшерет, чындыгында иш жок болгондо гана илинүүгө уруксат берилет; илинүү кайткандан кийин `finish_sleep` чакырылат. `WakeMatrix<R>` ар бир өзөк үчүн өзүнчө кэш сабына туураланган дарбазаны сактайт, аны `new` менен өзүнчө түзсө болот, же `new_with_state` аркылуу аткаруучунун `CoreState`ин бөлүшүп түзсө болот.
-5GjFkNMPuSoXgx8WQ62cIA `!Send` future'ду алыстан аткаруу: `SpawnClient::spawn_on` чектөөсү `F: AsyncFnOnce() -> T + Send + 'static` жана `T: Send + 'static` болуп саналат, жабылуу чөйрөсү жана чыгышы жиптер аралык болушу керек, жабылуу максаттуу өзөктүн ичинде түзгөн future `!Send` боло алат, `Rc`, `Cell`, `RefCell` кармай алат. Максаттуу өзөк жип `CoreContext`ке киргенден кийин жабылууну аткарат жана future'ду `try_spawn_local` менен пландаштырат; panic кармалып, `MeshError::TaskPanicked`ке айландырылат. Натыйжа `RemoteJoinHandle<T>` аркылуу кайтарылат, бул тутка `hio_queue::Oneshot` кулпуланбаган бир маанилүү каналга негизделген, максаттуу өзөк натыйжаны жарыялаганда кулпуланбайт, аны баштапкы өзөктө, үчүнчү өзөктө же тышкы аткаруучуда күтүүгө болот; тутканы таштоо күтүүнү гана токтотот, тапшырманы жокко чыгарбайт.
-1zeHAU1PuxUhS-ij8-s9ew Симметриялык бөлүктөлгөн контейнер: `Sharded<T>` ар бир өзөк үчүн атайын жипте `!Send` кызмат экземплярынын бир даанасын түзөт, `invoke_on` / `invoke_on_all` / `map_reduce` өзөктөр аралык чакырып, натыйжаларды чогултат, `stop` адегенде тапшырмаларды бошотуп, анан ар бирин бир-бирден кайтарып алат. `invoke_on` бир гана ойготуу жиберет: тапшырма кезекке киргенден кийин бөлүктүн өзүнүн тамыр ойготкучу ошол эле учурда максаттуу Future'ду белгилейт жана циклды ойготот; бөлүк цикли жана токтотуу сигналы бирдей кулпуланбаган ойготуу уячасын бөлүшөт, эски ойготкучту алмаштырганда эски кутучаны гана артка кайтарылгандардын тизмесине илип, уяча жоюлганда бошотот. `start_with_arg` ар бир өзөктүн параметрлерин кабыл алат, `start_with_enter` драйвер түзүлгөндөн кийин жумушчу жип менен бирге чыкканга чейин жашай турган кирүү күзөтчүсүн орнотот, ал `init` жана бардык чакырууларды камтыйт; `start_with_enter_tick` бөлүк аткаруучусуна чакыруучунун иштетүү убактысынын таймердик тактысын улантууга мүмкүндүк берет.
-_3rnaEChzgr52IFH4PRqzw Сокеттерди бөлүштүрүү: `SockDispatcher::new(core_cnt, ring_cap, wake, policy)` өзөктөрдүн санын, шакекче сыйымдуулугун, ойготуу матрицасын жана тандоо стратегиясын бекитет, `split` ар бир өзөк үчүн бир `SockCorePort`, жалпы `Arc<CoreLoadTable>` жана `Arc<WakeMatrix<R>>` берет. `CoreLoadTable` ар бир өзөк үчүн кэш сабына туураланган `AtomicU32`; `SelectPolicy::PowerOfTwo` эки релакст окууну гана аткарат жана туруктуу убакытта максатты тандайт, `RoundRobin` порттун жеке курсорун колдонот, `LeastLoaded` сызыктуу скандайт; кокустук булагы `fastrand::Rng`, үрөндү чакыруучу берет. Ар бир бөлүштүрүүдө адегенде `OwnedConnGuard::acquire` максаттуу жүк уячасын ээлейт, шакекче толгондо, жокко чыгарылганда же жабылганда конверт жоюлганда автоматтык түрдө артка кайтарылат. Максаттуу өзөк `try_recv_from` же `drain_inbox` аркылуу `AdoptedSock<S>` алат, сокет тирүү болгон убакытта жүк эсептегичи сакталат, күзөтчү бошотулгандан кийин ошол өзөктүн эсептегичи бирге азаят, башка туташуу жок болсо нөлгө түшөт.
+cDqBhz_cp6gWLsXGjsiAug Алыскы `!Send` future'ду ишкени өткөрүү: `SpawnClient::spawn_on`'дун чектөөлөрү `F: AsyncFnOnce() -> T + Send + 'static` жана `T: Send + 'static`, closure мухити жана чыгышы калдыктар аралык болушу керек, closure максат ядросу ичинде түзүлгөн future `!Send` болушу мүмкүн, `Rc`, `Cell`, `RefCell` ээлөөсү мүмкүн. Максат ядросу калдык `CoreContext`'ке киргенден кийин closure'ду иштетет жана future'ду `try_spawn_local` аркылуу пландаштырат; panic кармалып `MeshError::TaskPanicked`'ке айланат. Натыйжа `RemoteJoinHandle<T>` аркылуу кайтарылат, бул handle `hio_queue::Oneshot` блокировкасыз бир маанили каналга негизделген, максат ядросу натыйжаны жарыялаганда блокировка колдонулбайт, баштапкы ядрода, үчүнчү ядрода же сырткы аткаруучуда күтүүгө болот; handle'ди таштоо гана күтүүнү бошоқтот, ишти жоогобойт. Иш алгач кезекке кошулат, андан кийин ояттырылат, `spawn_on` ошондуктан `(RemoteJoinHandle<T>, Result<()>)` кайтарат: сырткы деңгээл гана кезекке кошулбаганын билдирет, ички деңгээл кезекке кошулган иштин ояттыруу натыйжасын билдирет. Ояттыруу ийгиликсиз болгондо `MeshError::WakeFailed` кайтарылат, иш дагы inbox'то калат, handle дагы эле жарактуу, чалуучу `SpawnClient::notify` аркылуу кайра ояттырууну унап, handle'ду адаттагыдай await кылып натыйжаны алат, кайра жеткирүү талап кылынбайт, натыйжа да жоголбойт.
+yCjqoOBl8wCIco-XXQX_nw Симметриялык шард контейнери: `Sharded<T>` ар бир өзөк үчүн атайын жипте `!Send` кызмат экземплярын түзөт, `invoke_on` / `invoke_on_all` / `map_reduce` өзөктөр аралык чакырып, натыйжаларды чогултат, `stop` адегенде тапшырмаларды түгөтүп, анан бирин-бирин тазалайт. `invoke_on` бир гана жолу ойготуу жөнөтөт: тапшырма ошол шарддын `SpawnInbox` ине жазылгандан кийин, шарддын өз тамыр ойготкучу максаттуу `Future`ти ошол эле учурда белгилеп, циклди ойготот; шард цикли менен токтотуу сигналы бир эле ички кулпулабаган ойготуу уячасын `WakeSlot`ты бөлүшөт, эски ойготкучту алмаштырганда эски кутучаны гана отставкадагы тизмеге илип коёт, уяча жок кылынгандан кийин гана бошотот. Ишке киргизүү кириши үч деңгээлге бөлүнөт: `start_with` бирдик параметри менен ишке киргизет, `start_with_arg` ар бир өзөк үчүн параметр кабыл алат, `start_with_enter` драйвер түзүлгөндөн кийин жумушчу жип менен чыкканга чейин жашаган кирүү сакчысын орнотот, ал `init` жана бардык чакырыктарды камтыйт; `start_with_enter_tick` шард аткаруучусуна чакыруучунун иштөө убакытындагы таймердик тикти колдонууга мүмкүндүк берет. `core_cnt`, `stop` жана `stop_blocking` тиешелүүлүгүнө жараша шарддардын санын сурайт, асинхрондук же синхрондук жабат。
+gipfMiBo08RfPuxYgmGSTg Сокеттерди бөлүштүрүү: `SockDispatcher::new(core_cnt, ring_cap, wake, policy)` өзөктөрдүн санын, шакек сыйымдуулугун, ойготуу матрицасын жана тандоо стратегиясын туруктуу белгилейт; `split` ар бир өзөк үчүн бирден `SockCorePort`, жалпыга бирдей `Arc<CoreLoadTable>` жана `Arc<WakeMatrix<R>>` берет. `CoreLoadTable` ар бир өзөк үчүн кэш сабына тегизделген бирден `AtomicU32` болуп саналат; `SelectPolicy::PowerOfTwo` эки гана бошатуучу окууну аткарып, максаттуу өзөктү туруктуу убакытта тандайт, `RoundRobin` портко таандык жеке курьерди колдонот, ал эми `LeastLoaded` сызыктуу издөө жүргүзөт; кокусунан тандоо булагы — `fastrand::Rng`, анын үрөнүн чакыруучу тарап берет. Ар бир бөлүштүрүүдө адегенде `OwnedConnGuard::acquire` максаттуу жүк слотун ээлеп алат; шакек толсо, операция токтотулса же жабылса, конверт жок болгондо автоматтык түрдө кайтарылат. Максаттуу өзөк `try_recv_from` же `drain_inbox` аркылуу `AdoptedSock<S>` алат; сокет жашап турган убакытта жүк эсеби сакталат, коргоочу босотулгандан кийин ошол өзөктүн эсеби бирге азаят, башка туташуулар болбосо нөлгө түшөт. `dispatch_to` билдирүүнү түздөн-түз көрсөтүлгөн өзөккө жеткирет, `try_recv_envelope_from` коргоочу менен бирге `SockEnvelope<S>` кайтарып алат; `new_from_remote_li` ар бир өзөктүн ойготуу дескрипторун колдонуп, бөлүштүрүүчүнү түздөн-түз түзөт, ал эми `load_table` / `wake_gate` / `has_pending` иштөөчү потокторго маалымат сурап алууга мүмкүндүк берет.
 FUjSdWX5QRplGnSFU0CTbw # Файлдардын жайгашуусу
 skV-ZLn_c7OYNwk5xYxI3A `src/lib.rs`: модул декларациялары, crate тамыр кайра-эксportтору, crate деңгээлдүү документация жана глобалдык lint чектөөлөрү.
 YqX_7kZBLXRr5XzQgzYtwg `src/error.rs`: `MeshError`'дун ар бир ийгиликсиз бөлүгү жана `Result<T>` алиаси.
@@ -7889,18 +7713,20 @@ CMGQ2D-Gzqw-09Pwyd9vAw `src/spsc.rs`: `MeshSpscMatrix` жана ядро бою�
 gm18fBSeaVaB-1C2J51A7A `src/mpsc.rs`: `MpscInbox` жана жөнөтүүчү колдоочу `MpscPush`.
 -MFLT7RZmdkfdAXq6D5P4g `src/wake.rs`：`CoreWakeGate` төрт абалдуу чет жана `WakeMatrix`.
 5RXBtJHSWaX61nIh3umVwg `src/spawn.rs`：`SpawnHub`, `SpawnClient`, `SpawnWorker` жана `hio_queue::Oneshot` негизиндеги `RemoteJoinHandle`.
-PbH6fsBCpq41M5BMLgGpKQ `src/sharded.rs`：`Sharded<T>` симметриялуу бөлүштүрүлгөн контейнер, эки баскычтуу ишке киргизүү жана кирүү күзөтчүсүнүн жашоо цикли.
+4GtzVfhubrH9AoaxXF623w `src/sharded/`:`Sharded<T>` симметриялуу бөлүктөлгөн контейнер, ар бир бөлүктүн кирүүчү почтасын, оятуу слотун, баштоо кол алышуусун, токтотуу сигналын жана жумушчу ниттин жашоо циклин камтыйт; жумушчу ниттин стегинин төмөнкү чеги runtime менен бирдей.
 2NoyICZAo2BmWpbuw8K99g `src/dispatch.rs`: `SockDispatcher`, `SockCorePort`, `SockDispatchSplit`, `SockEnvelope`, `AdoptedSock`, `CoreLoadTable`, `OwnedConnGuard`, `CoreSelector` жана `SelectPolicy`.
 if0VOHVmYVPjZMkEKpozRw `examples/spawn_dispatch.rs`: алыскы `!Send` future аткаруу жана ядро боюнча сокет бөлүштүрүүнүн толук демонстрациясы.
 BXoO_HU2cZBOVow1rNM8zA # Колдонуу жана интерфейс
 SMM9gJxIANzW8UHooxVYrA Төмөндөгү толук иштеш мисалы `examples/spawn_dispatch.rs`'ке туура келет:
 tcViWnnpe7GAcwOmm6dJ8g ```rust
 rBUnxJrwnL2wD2QnZKEe9g //! Жумушчу өзөктө `!Send` future'ду аткарып, meshтин өзөктөрүнүн ортосунда сокеттерди бөлүштүрүү.
+gbtX8ioJHq-92YaFj7aDFA #![expect(
+3N1IZO8E8rSz3bZdfL22mA clippy::disallowed_methods,
+GVlOhPTwEJtcgJeV29oE1Q reason = "the example dispatches with real threads and a std mpsc channel"
 nSw0a2_7JpcPIFsYnAIvMg use std::{
 iokK0iyZscxufA2rDXofaQ cell::Cell,
 bhkN4EsRb9JqR9wDU_qCyg error::Error,
 PChS3HIjARhm-A9k6gz2ZQ future::Future,
-_YtU8dvlFT6qtuYg1nGsVg io,
 cxot4OzwyasKS0i1BTsfCg net::SocketAddr,
 vdQcJwngJWpCyWX7Exj70Q pin::pin,
 9q9lyw7kcFMj8oaLiN8yyg rc::Rc,
@@ -7912,7 +7738,7 @@ k_C8XPeT2-aIQWCIsXjkYg atomic::{AtomicBool, Ordering},
 HNxYrR34OaywW5ulVv7d2g thread,
 7SBpjBjruEWDsmSHvgN5mg use hio_exec::CoreContext;
 kMJ0uZ1v0RaZ4rUp16xcXA use hio_mesh::{RemoteJoinHandle, SelectPolicy, SockDispatcher, SpawnHub, SpawnWorker, WakeMatrix};
-SoJG6cA3jLFvQCco-cIm9w use hio_trait::RemoteWake;
+Z5d_uXtlbTMaBoBeIEhntA use hio_trait::{IoResult, RemoteWake};
 U4_y5nEZ7IcNy1jq_w5MNQ /// Алыстан жаралган жумушчу өзөктү кабыл алуучу.
 nH9EMHDonWsCxo3g4RYpvg const SPAWN_CORE: usize = 0;
 YNwnHH3AXrIU5trBEyJeQg /// Бөлүштүрүүчүгө берилүүчү сокеттердин саны.
@@ -7946,7 +7772,7 @@ FhsxOWnh9VGO1VYW2NpWMg (Self { tx }, rx)
 pNuMyFDbbBuLek_pJKNsvA fn detached() -> Self {
 wXR8K5yhjoHuuLMUoL-RJQ Self::new().0
 xnofCITPZOs8TlN1DMWdkw impl RemoteWake for ParkWake {
-gUidfUDVKW3JPHZ_QXjKLA fn wake(&self) -> io::Result<()> {
+LtBYUPX50P70HMdX9GAhUQ fn wake(&self) -> IoResult<()> {
 bN-6AxG17QrmeNM4SREhcQ let _ = self.tx.send(());
 IiaUsE3iirBwE11e74ZaEA Ok(())
 7E04q_V0X_rhHNeXWnO9Yg /// Күтүп жаткан жиптин илинүүсүн чечүүчү жергиликтүү тапшырма ойготкучу.
@@ -7975,14 +7801,12 @@ UVuHMU72i__IhPcJS8W0eg let _enter = ctx.enter();
 YBzNQ47BK_4DyhlAKzfKaA while !stop.load(Ordering::Acquire) {
 qGR0DRlLa7UnDTgm88yYYQ // `run_step` адегенде кезектеги жумуштарды аткарат, анан уйку дарбазасынын толук барьери астында
 l2D0U-NEdxQdLKbB0DopFg // кирүү кутусун жана жергиликтүү кезекти кайра текшерет, ошондон кийин гана илинүүгө уруксат берет.
-AM6sU9VorNYU0LwjQwS_NQ let may_park = worker
-xMt8Slaoj7p2yVyiP6r09w .run_step(BUDGET, || !ctx.ready().borrow().is_empty())
-j_cFRim2DMCFGPr5jzLYLg .expect("run step");
+ykpMGMw_ry_onN5CkSTcyw let may_park = worker.run_step(BUDGET, || ctx.has_queued());
 NbQE1LcGVrdh38wnioCJSw ctx.drive_budget(BUDGET);
 ttFploF2D8nEUDovqag9Jw if may_park {
-h9Ji3l5J5ATMxF8FgRnSZQ if ctx.ready().borrow().is_empty() {
+MBbxCbfdUYi7RuQJh7uCig if !ctx.has_queued() {
 kZW9WsEVqpeivWh3Z5r1Mw let _ = park_rx.recv();
-Al60okxxGjgWbQLU0kQ9aw worker.finish_sleep().expect("finish sleep");
+biiUWo2H0MivuzM_fH8Kzw worker.finish_sleep();
 V8Il2E_pZjy17HcbeGeU3g /// `SPAWN_CORE` өзөгүндө `!Send` future'ду аткарат жана натыйжаны күтөт.
 Rc8C9JZGYIPFmR2s-aN8mQ fn spawn_demo() -> Result<(), Box<dyn Error>> {
 sFbikI7kgMsfzwAMrSohKQ let (park, park_rx) = ParkWake::new();
@@ -7993,7 +7817,9 @@ ZhOAJylZH-JZStviCf6piw let worker = worker_li.into_iter().next().expect("one wor
 QIv7H0QLiV5_Ir-8pik2cw let worker_stop = Arc::clone(&stop);
 8FtQ6f3X3Np0WzrYyZ0fvQ let join = thread::spawn(move || run_core(worker, park_rx, worker_stop));
 _akt8E_ui5SVHKIkQZtHpA let caller = thread::current().id();
-yZz5x5Zf5JjS1QiB62DyVg let handle: RemoteJoinHandle<u32> = client.spawn_on(SPAWN_CORE, async move || {
+DrFG0rnxMRMepkwEPBmgeQ // Ички натыйжа кезекке коюлган тапшырманын оятуу натыйжасын билдирет; оятууну кайталап аракет кылуу керек болсо да, тутка жарактуу бойдон калат.
+i1JPau9lS964NdVhPlH0-w let (handle, wake): (RemoteJoinHandle<u32>, _) =
+MFszYYIMgJayzYQKfZGxZg client.spawn_on(SPAWN_CORE, async move || {
 YSFCkTWZ2AY6lDIZwRzbaA // Эки жергиликтүү `Rc<Cell>` өзгөрмөсү бул future'ду `!Send` кылат; экөө тең бир гана
 zsZFJf9oS8ImhgOalBiQ6A // жумушчу өзөктө түзүлүп жана колдонулат, эч качан чакыруучу жипте эмес.
 g__6aV1buu4AyWcOpEMz2g let base = Rc::new(Cell::new(1u32));
@@ -8001,6 +7827,7 @@ KXA0lJEkyHD87fd593V1jA let step = Rc::new(Cell::new(41u32));
 ZYsslPU2G36DBUE841n7gw assert_ne!(thread::current().id(), caller);
 Q9dqWZ7PQYDPEQxBMgJldA base.set(base.get() + step.get());
 LPULD0dVKckdj0VSqyGocQ base.get()
+MTM7aGYCZ3POjQzcgB-yeg wake?;
 _mOWvuHg8BdiUByKhNbIaQ assert_eq!(block_on(handle), Ok(42));
 nl8_4J4W24sLJYob--OC9w // Илинип турган жумушчу жипти бошотуп, анын цикли токтотуу белгисин көрүшүнө жол берет.
 nVaT4Poi-0P8m6bcEa82WQ stop.store(true, Ordering::Release);
@@ -8763,17 +8590,17 @@ BTc6jBWRQfWHLRPPja6MmA # Дизајнерска позадина
 LAyjf_nvtFMerB_D6CajHA Меѓукернатата комуникација има два чести пристапа: споделување на еден глобален ред, или создавање на посебен канал за секој пар јадрa. Глобалниот ред бара глобална синхронизација, колку повеќе јадрa толку поголемо се натпреварувањето; посебните канали го ограничуваат натпреварувањето на еден пар јадрa, но меморијата на слотовите за `core_cnt²` прстена може значително да надмине вистинската комуникациска количина. `hio_mesh` го задржува без-класниот карактер на посебните канали, а истовремено го одложува алоцирањето на слотови до прво пишување: фиктниот трошок е само `core_cnt²` прстен-глави и `core_cnt` буд-врати, вистинскиот трошок расте со активните насочени парови. Неактивен пар јадрa ниту алоцира слотови, ниту создава кеш-ред натпреварување.
 Mo3ZpKrb1eLoKfKkTy1jLQ Дизајнот на сон-раб е насочен кон асиметријата на трошок на двете страни. Продуцентот за секоја порака извршува само еден `light_barrier` и едно читање на состојба, целта `CORE_RUNNING` или `CORE_NOTIFIED` не предизвикува системски повик; конзумерот при секое закашување извршува само еден `heavy_barrier`, и со повторното прегледување на редот по влегувањето во сон-состојба го затвора прозорецот на изгубено будење. Само продуцент што присвојува од `CORE_SLEEPING` кон `CORE_PENDING` ја повикува backend-будката, и дури откако backend-от ќе прифати се објавува `CORE_NOTIFIED`; при неуспех се вратува на `CORE_SLEEPING`, известувањето на следниот продуцент ќе ја иницира будката повторно. Продуцент што ќе се судри со `CORE_PENDING` во тек присвојување ќе чека тоа да се утврди пред да одлучи, затоа нема раб каде „присвоено но никогаш испратено" се смета за известено. Вратите се појадно полнети по кеш-ред по јадро, известувањето на еден продуцент не го невалидира сон-состојбата на соседното јадро.
 YvLxgZjx4Y1p5769L60kFw Поставувањето на сокети користи двојен случаен избор: секој пат се читаат само лабани бројачи за два јадра и се избира помалку оптоварениот, без глобален заклучок и без атомски сноти на сите јадра. Бројачите на `CoreLoadTable` се независни, резултатот од изборот е само совет за поставување а не точка на синхронизација; вистинската точност ја гарантира `OwnedConnGuard`, полн прстен, поништување и затворање автоматски се враќаат точно еднаш при деструкција на омотокот. Состојбата на селекторот останува со портот на локалното јадро, `PowerOfTwo` и `RoundRobin` се константно време, `LeastLoaded` е линеарно скенирање.
-@README.md/ml/NRi9Igf87xjeFuh_gRa2sw
+@README.md/ml/VozLQzX-gtC4l9w8mWr6NQ
 VBj9KLkzcbBXEA1sajJXeA # hio_mesh
 l8n7AoliXCY6prisZQFkvw hio റൺടൈമിന്റെ കോർ-ടു-കോർ കമ്മ്യൂണിക്കേഷൻ പാളി; ഷെയർഡ് മെമോറി മൾട്ടികോറും ത്രെഡ്-ബൈൻഡ്ഡ് റൺടൈമും ലക്ഷ്യമിടുന്നു. ഓരോ കോർ ജോടിക്കും ഒരു ഡയറക്റ്റഡ് സിംഗൽ-പ്രൊഡ്യൂസർ-സിംഗൽ-കൺസ്യൂമർ ചാനൽ പരിപാലിക്കുന്നു, ഓരോ കോറിനും ബാഹ്യ പ്രൊഡ്യൂസർമാർ സമാനസമയത്തിൽ എഴുതാൻ കഴിയുന്ന ഇൻബോക്സ് പരിപാലിക്കുന്നു, ഉറക്കം-എഡ്ജ് ഉപയോഗിച്ച് കോർ-ടു-കോർ റേക്കപ്പ് ഐക്യവൽക്കരിക്കുന്നു.
-UYQDz9GQXevbq6fNgEtU8A ചാനലുകളും ഇൻബോക്സുകളുമിടയിൽ മൂന്ന് സബ്-സിസ്റ്റങ്ങൾ: `SockDispatcher` ലിസ്റ്റനിംഗ് സൈഡിൽ ലഭിച്ച ബൈൻഡ് ചെയ്യാത്ത സോക്കറ്റുകളെ ലോഡ് അടിസ്ഥാനമാക്കി കോറുകളിലേക്ക് വിതരിപ്പിക്കുന്നു; `SpawnHub` കോർ അടിസ്ഥാനത്തിൽ ഇൻബോക്സുകൾ സൃഷ്ടിച്ച് worker-ും client-ും വേർതിരിക്കുന്നു, `SpawnClient::spawn_on` `!Send` future-നെ നിശ്ചിത കോറിൽ എക്സിക്യൂട്ട് ചെയ്യാൻ പാറുന്നു; `Sharded<T>` ഓരോ കോറിനും അതിന്റെ എക്സ്ക്ലൂസീവ് ത്രെഡിൽ ഒരു `!Send` സർവീസ് ഇൻസ്റ്റൻസ് പരിപാലിക്കുന്നു, കോർ-ടു-കോർ ഇൻവോക്കേഷൻ എൻട്രി പോയിന്റ് നൽകുന്നു. ഇവയെല്ലാം മൂല്യം മാത്രം കൈമാറുന്നു, ടാസ്ക് സ്റ്റേറ്റ് ഷെയർ ചെയ്യില്ല.
+HS5JIBkKx9SxToV1X9rVzA ചാനലുകളുടെയും ഇൻബോക്സുകളുടെയും മുകളിൽ മൂന്ന് ഉപസംവിധാനങ്ങൾ നൽകുന്നു: `SockDispatcher` ലിസൺ ഭാഗത്ത് ലഭിക്കുന്ന ബന്ധിക്കപ്പെടാത്ത സോക്കറ്റുകളെ ലോഡ് അനുസരിച്ച് ഓരോ കോറിലേക്കും വിതരണം ചെയ്യുന്നു; `SpawnHub` കോറനുസരിച്ച് ഇൻബോക്സുകൾ നിർമ്മിച്ച് അവയെ worker-ഉം client-ഉം ആയി വിഭജിക്കുന്നു, `SpawnClient::spawn_on` `!Send` future-കളെ നിർദ്ദിഷ്ട കോറിലേക്ക് അയച്ച് നിർവ്വഹിക്കുന്നു; `Sharded<T>` ഓരോ കോറിനും സമർപ്പിത ത്രെഡിൽ ഒരു `!Send` സേവന ഇൻസ്റ്റൻസ് സൂക്ഷിക്കുകയും കോറുകൾക്കിടയിലെ വിളി പ്രവേശനം നൽകുകയും ചെയ്യുന്നു. `Sharded` ഓരോ ഷാർഡിനുള്ളിലെയും `SpawnInbox`-ഉം `WakeSlot` ഉണർത്തൽ സ്ലോട്ടും നേരിട്ട് ഉപയോഗിക്കുന്നു, `SpawnHub`-ഇലൂടെയോ `WakeMatrix`-ഇലൂടെയോ പോകുന്നില്ല. ഈ പാതകളെല്ലാം ഉടമസ്ഥത മാത്രം കൈമാറുന്നു, ടാസ്ക് അവസ്ഥ പങ്കിടുന്നില്ല.
 _80e2-l1a72VuFQgP6SQvA # പ്രധാന സവിശേഷതകൾ
 EwhKRzLDl5Ue9omuyekZDA ലേസി ഹോക്കേറ്റുചെയ്ത ഡയറക്ടഡ് SPSC മാട്രിക്സ്: `MeshSpscMatrix::new(core_cnt, ring_cap)` `core_cnt²` `CachePad<LazySpscRing<T>>` ഹെഡുകൾ മാത്രം ഹോക്കേറ്റ് ചെയ്യുന്നു, സളോട്ട് ഏരേസ് ആദ്യ എഴുതിൽ മാത്രം ഹോക്കേറ്റ് ചെയ്യുന്നു. ആശയവിനിമയം നടത്താത്ത ഡയറക്ടഡ് ജോഡികളും ഉപയോഗിക്കാത്ത ഡയഗണലുകളും സളോട്ട് മെമറി ഉപയോഗിക്കുന്നില്ല. `CachePad` x86_64-ലും aarch64-ലും 128 ബൈറ്റ് അലൈൻമെന്റ് പിന്തുണയ്ക്കുന്നു, അടുത്തുള്ള ഡയറക്ടഡ് ജോഡികൾ കാച്ച്-റോ കൺടെൻഷൻ തമ്മിൽ മുട്ടുകില്ല. മാട്രിക്സ് `!Sync` ആണ്, `split` കോർ-അടിസ്ഥാനത്തിൽ ഒരൊറ്റ `CoreEndpoint` വേർതിരിച്ചുനൽകുന്നു; എൻഡ്പോയിന്റ് `Send` എന്നാൽ `!Sync`, ഓരോ റിംഗിനും ഒരു പ്രൊഡ്യൂസർ ത്രെഡും ഒരു കൺസ്യൂമർ ത്രെഡും മാത്രമേ ഉണ്ടാകുമെന്ന് ഉറപ്പുനൽകുന്നു.
-qj9Ghkm-bduFxYWoI04PTQ സെഗ്മെന്റഡ് അൺബോക്സഡ് MPSC ഇൻബോക്സ്: `MpscInbox<T>` `hio_queue::MpscSeg<T>` ഉപയോഗിച്ച് വിലങ്ങൾ നേരിട്ട് സൂചിപ്പിക്കുന്നു; ആദ്യ എൻ-ക്യൂ ചെയ്യുന്നതുവരെ അലോക്കേഷൻ സംഭവിക്കില്ല; സ്ഥിരമായ ട്രാഫിക് 64-സ്ലോട്ട് ബ്ലോക്കുകൾ റീയൂസ് ചെയ്യുകയും രണ്ട് ബാക്ക്-അപ്പ് ബ്ലോക്കുകൾ സൂചിപ്പിക്കുകയും ചെയ്യുന്നു, ഓരോ മെസ്സേജിനും ബോക്സിംഗ് ഒഴിവാക്കുന്നു. എൻ-ക്യൂ ചെയ്യുമ്പോൾ ആദ്യം `pending_cnt.fetch_add(1, Release)` ചെയ്ത് തുടർന്ന് വിലം എഴുതുന്നു; ഉറക്കം-എഡ്ജിന്റെ റി-ചെക്ക് പ്രൊപഗേറ്റ് ചെയ്യുന്ന എലമെന്റ് ഒഴിവാക്കുകയില്ല; `try_pop` എടുത്ത ശേഷം `fetch_sub(1, AcqRel)` ചെയ്യുന്നു, റിസർവ് ചെയ്തതെങ്കിലും പ്രൊപഗേറ്റ് ചെയ്യാത്ത എലമെന്റ് കണ്ടെത്തിയാൽ സ്പിൻ ചെയ്യുന്നതിന് പകരം ബാക്ക്-ഓഫ് ചെയ്യുന്നു; `trim_spare` ബാക്ക്-അപ്പ് ബ്ലോക്കുകൾ തിരിച്ചടിക്കാം. പ്രൊഡ്യൂസർ `MpscPush<'_, T>` വഴി എഴുതുന്നു; ഇൻബോക്സ് സ്വയം `!Sync` നിലനിർത്തുന്നു, സിംഗൽ-കൺസ്യൂമർ പരിമിതി സത്യാവിധമാണ്.
+OQ4xVH6E0LYoLYD57tUNhA സെഗ്മെന്റുചെയ്ത, ബോക്സ് ഇല്ലാത്ത MPSC ഇൻബോക്സ്: `MpscInbox<T>` മൂല്യങ്ങൾ നേരിട്ട് `hio_queue::MpscSeg<T>` ഉപയോഗിച്ച് സൂക്ഷിക്കുന്നു, ആദ്യമായി ക്യൂവിൽ ചേർക്കുന്നതിന് മുമ്പ് അലോക്കേഷൻ നടത്തുന്നില്ല, സ്ഥിരമായ ട്രാഫിക്കിൽ 64 സ്ലോട്ട് ബ്ലോക്കുകൾ പുനരുപയോഗിച്ച് രണ്ട് കരുതൽ ബ്ലോക്കുകൾ സൂക്ഷിക്കുന്നു, ഓരോ സന്ദേശത്തിനും ഇനി ബോക്സ് ചെയ്യുന്നില്ല. ക്യൂവിൽ ചേർക്കുമ്പോൾ ആദ്യം `pending_cnt.fetch_add(1, Release)` ചെയ്ത ശേഷമാണ് മൂല്യം എഴുതുന്നത്, അതിനാൽ ഉറക്കത്തിന്റെ അരികിലെ പുനർപരിശോധന പ്രകാശിപ്പിക്കപ്പെടുന്ന ഘടകങ്ങൾ വിട്ടുകളയില്ല; `try_pop` എടുത്തതിന് ശേഷം `fetch_sub(1, Release)` ചെയ്യുന്നു, സ്ഥാനം പിടിച്ചെങ്കിലും പ്രകാശിപ്പിക്കാത്ത ഘടകങ്ങൾ കണ്ടെത്തുമ്പോൾ വെറുതെ കറങ്ങാതെ പിന്നോട്ട് മാറുന്നു, `trim_spare` കരുതൽ ബ്ലോക്കുകൾ തിരികെ നൽകാം. പ്രൊഡ്യൂസർ ഹാൻഡിലുകളായ `MpscPush<'_, T>`-ഉം `InboxTx<T>`-ഉം `Sync` നടപ്പിലാക്കുന്നതിനാൽ ഒന്നിലധികം പ്രൊഡ്യൂസർമാർക്ക് പങ്കിട്ട് എഴുതാം, `InboxRx<T>`-ഉം `MpscInbox`-ഉം ഒറ്റ ബൈറ്റ് ലോക്ക്-രഹിത ഉണർത്തൽ സ്ലോട്ട് `InboxWaker` വഴി പോളിംഗ് ഇല്ലാത്ത `recv_async`-ഉം `drain_async`-ഉം നൽകുന്നു.
 uf7mkv3_CsVlonO2HANYLQ ഉറക്കം-എഡ്ജ് റേക്കപ്പ്: `CoreWakeGate<R>` `CORE_RUNNING`, `CORE_SLEEPING`, `CORE_PENDING`, `CORE_NOTIFIED` എന്ന നാല് സ്റ്റേറ്റുകൾ ഉപയോഗിച്ച് ഇരുവശവും ഐക്യവൽക്കരിക്കുന്നു; സ്റ്റേറ്റ്-മാഷീൻ `hio_queue::SleepGate` റീയൂസ് ചെയ്യുന്നു, എക്സിക്യൂട്ടറും മറ്റ് hio കോമ്പോണന്റുകളും ഒരേ Dekker എഡ്ജ് ഡിമോയിൽ അടങ്ങിനിൽക്കുന്നു. പ്രൊഡ്യൂസർ ആദ്യം മെസ്സേജ് പ്രൊപഗേറ്റ് ചെയ്യുന്നു, `light_barrier` എക്സിക്യൂട്ട് ചെയ്ത ശേഷം സ്റ്റേറ്റ് റെഡ് ചെയ്യുന്നു; `CORE_SLEEPING -> CORE_PENDING` എന്ന ഇടുങ്ങിയ എഡ്ജ് മാത്രമേ `RemoteWake` കോൾ ചെയ്ത് കേർണലിൽ പ്രവേശിക്കൂ; ബാക്ക്-എൻഡ് അംഗീകരിക്കുന്നതുവരെ `CORE_NOTIFIED` സെറ്റ് ചെയ്യില്ല. `CORE_PENDING`-ൽ തട്ടുന്ന പ്രൊഡ്യൂസർ ഈ ക്ലെയിം സെറ്റിൾ ആകാൻ കാത്തിരിക്കും, ഡെലിവർ ചെയ്യാത്ത ക്ലെയിമിനെ നോട്ടിഫൈഡ് എന്ന് കരുതുകയില്ല; റേക്കപ്പ് ഫെയിൽ ചെയ്താൽ എഡ്ജ് `CORE_SLEEPING`-ലേക്ക് തിരിച്ചടിക്കുന്നു, അടുത്ത പ്രൊഡ്യൂസർ (അല്ലെങ്കിൽ കാളർ റിട്രൈ) റേക്കപ്പ് വീണ്ടും ഹെരിയേറ്റ് ചെയ്യും. കൺസ്യൂമർ `prepare_sleep` ആദ്യം സ്ലീപ്പിംഗ് സ്റ്റേറ്റിലേക്ക് കടക്കുന്നു (ഈ ഓപറേഷൻ സ്വയം പ്രോസസ്-വൈഡ് റൈറ്റ്-ബഫർ ഫ്ലഷ് ഉൾക്കൊള്ളുന്നു), തുടർന്ന് ക്യൂ റി-ചെക്ക് ചെയ്യുന്നു; വർക്കുകളൊന്നും ഇല്ലെന്ന് ഉറപ്പായാൽ മാത്രം സസ്പെൻഡ് അനുവദിക്കുന്നു; സസ്പെൻഡ് നിന്ന് തിരിച്ചുവന്ന ശേഷം `finish_sleep` കോൾ ചെയ്യുന്നു. `WakeMatrix<R>` ഓരോ കോറിനും വ്യക്തമായ കാച്ച്-ലൈൻ-ആലൈൻഡ് ഗേറ്റ് സൂചിപ്പിക്കുന്നു; `new` ഉപയോഗിച്ച് സ്വതന്ത്ര സ്റ്റേറ്റ് സൃഷ്ടിക്കാനും, `new_with_state` ഉപയോഗിച്ച് എക്സിക്യൂട്ടറിന്റെ `CoreState` ഷെയർ ചെയ്യാനും കഴിയും.
-5GjFkNMPuSoXgx8WQ62cIA റിമോട്ട് എക്സിക്യൂഷൻ `!Send` future: `SpawnClient::spawn_on`-ന്റെ പരിമിതികൾ `F: AsyncFnOnce() -> T + Send + 'static` ഉം `T: Send + 'static` ഉം; ക്ലോസർ എൻവയറോൺമെന്റും ഔട്ട്പുട്ടും ത്രെഡുകൾക്കിടയിൽ കടന്നുപോകേണ്ടതുണ്ട്, ലക്ഷ്യ കോറിൽ ക്ലോസർ സൃഷ്ടിക്കുന്ന future `!Send` ആകാം, `Rc`, `Cell`, `RefCell` ധരിക്കാം. ലക്ഷ്യ കോർ ത്രെഡ് `CoreContext`-ൽ പ്രവേശിച്ച ശേഷം ക്ലോസർ എക്സിക്യൂട്ട് ചെയ്യുന്നു, `try_spawn_local` ഉപയോഗിച്ച് future ഷെഡ്യൂൾ ചെയ്യുന്നു; panic ക്യാപ്চার ചെയ്ത് `MeshError::TaskPanicked` ആക്കി മാറ്റുന്നു. ഫലം `RemoteJoinHandle<T>` വഴി തിരിച്ചുവരുന്നു; ഈ ഹാൻഡിൽ `hio_queue::Oneshot` ലോക്ക്-ഫ്രീ സിംഗിൽ-വലൂ ചാനലിലധാരമാണ്, ലക്ഷ്യ കോർ ഫലം പ്രൊപഗേറ്റ് ചെയ്യുമ്പോൾ ലോക്ക് ഇല്ല, യഥാർത്ഥ കോറിൽ, മൂന്നാം കോറിൽ, അല്ലെങ്കിൽ ബാഹ്യ എക്സിക്യൂട്ടറിൽ കാത്തിരിക്കാം; ഹാൻഡിൽ നീക്കം ചെയ്താൽ കാത്തിരിപ്പ് മാത്രം നീക്കം ചെയ്യുന്നു, ടാസ്ക് റദ്ദാക്കുകയല്ല.
-1zeHAU1PuxUhS-ij8-s9ew സിമെട്രിക് ഷാർഡഡ് കണ്ടെയ്നർ: `Sharded<T>` ഓരോ കോറിനും അതിന്റെ എക്സ്ക്ലൂസീവ് ത്രെഡിൽ ഒരു `!Send` സർവീസ് ഇൻസ്റ്റൻസ് സൃഷ്ടിക്കുന്നു, `invoke_on` / `invoke_on_all` / `map_reduce` കോർ-ടു-കോർ ഇൻവോക്കേഷൻ നടത്തി ഫലങ്ങൾ കൂട്ടംചേർക്കുന്നു, `stop` ആദ്യം ടാസ്ക്കുകൾ ഡ്രെയ്ൻ ചെയ്ത് തുടർന്ന് ഓരോന്നായി റീക്കോവർ ചെയ്യുന്നു. `invoke_on` ഒരേയൊരു റേക്കപ്പ് മാത്രം പുറപ്പെടുവിക്കുന്നു: ടാസ്ക് ക്യൂയിൽ ചേർത്ത ശേഷം ഷാർഡിന്റെ സ്വന്തം റൂട്ട് റേക്കറർ ലക്ഷ്യ future ന് മാർക്ക് ചെയ്യുകയും ലൂപ്പ് റേക്കപ്പ് ചെയ്യുകയും ചെയ്യുന്നു; ഷാർഡ് ലൂപ്പും സ്റ്റോപ്പ് സിഗ്നലും ഒരേ ലോക്ക്-ഫ്രീ റേക്കപ്പ് സ്ലോട്ട് പങ്കിടുന്നു, പഴയ റേക്കറർ മാറ്റുമ്പോൾ പഴയ ബോക്സ് റിറ്റെയർമെന്റ് ലിസ്റ്റിൽ ഹാങ്ക് ചെയ്യുക മാത്രം ചെയ്യുന്നു, സ്ലോറ്റ് ഡിസ്കോൺട്രാക്റ്റ് ആകുമ്പോൾ മാത്രം റിലീസ് ചെയ്യുന്നു. `start_with_arg` ഓരോ കോറിനും ആർഗ്യുമെന്റ് സ്വീകരിക്കുന്നു, `start_with_enter` ഡ്രൈവർ നിലവിലെത്തിയ ശേഷം വർക്കർ ത്രെഡിന് ജീവിതകാലം മുഴുവൻ നിലനിൽക്കുന്ന എൻടറി-ഗാർഡ് ഇൻസ്റ്റാൾ ചെയ്യുന്നു, `init` ഉം എല്ലാ ഇൻവോക്കേഷനുകളും പൊളിച്ച്; `start_with_enter_tick` ഷാർഡ് എക്സിക്യൂട്ടർ കാളറിന്റെ റൺടൈമിലെ ടൈമർ ടിക്കിക് വാർത്ത തുടരാൻ അനുവദിക്കുന്നു.
-_3rnaEChzgr52IFH4PRqzw സോക്കറ്റ് ഡിസ്പാച്ചിംഗ്: `SockDispatcher::new(core_cnt, ring_cap, wake, policy)` കോർ എണ്ണം, റിംഗ് കപ്പാസിറ്റി, റേക്കപ്പ് മാട്രിക്സ്, സെലക്ഷൻ പോളിസി ഫിക്സ് ചെയ്യുന്നു; `split` ഓരോ കോറിനും ഒരു `SockCorePort`, ഷെയർഡ് `Arc<CoreLoadTable>` ഉം `Arc<WakeMatrix<R>>` ഉം നൽകുന്നു. `CoreLoadTable` ഓരോ കോറിനും ഒരു കാച്ച്-ലൈൻ-ആലൈൻഡ് `AtomicU32`; `SelectPolicy::PowerOfTwo` രണ്ട് ലാക്സ്ഡ് റെഡുകൾ മാത്രം നടത്തി സ്ഥിര സമയത്തിൽ ലക്ഷ്യം തിരഞ്ഞെടുക്കുന്നു, `RoundRobin` പോർട്ട്-പ്രൈവേറ്റ് കർസർ ഉപയോഗിക്കുന്നു, `LeastLoaded` ലീണിയർ സ്കാൻ; റാൻഡം സോഴ്സ് `fastrand::Rng`, സീഡ് കാളർ നൽകുന്നു. ഓരോ ഡിസ്പാച്ചിലും ആദ്യം `OwnedConnGuard::acquire` ലക്ഷ്യ ലോഡ് സ്ലോറ്റ് റിസർവ് ചെയ്യുന്നു; റിംഗ് നിറഞ്ഞിട്ടോ, റദ്ദാക്കിയോ, അടച്ചോ എന്ന സന്ദർഭങ്ങളിൽ എൻവലോപ്പ് ഡിസ്കോൺട്രാക്ഷൻ കൂടെ ഓട്ടോമാറ്റിക് റോൾബാക്ക്. ലക്ഷ്യ കോർ `try_recv_from` അല്ലെങ്കിൽ `drain_inbox` വഴി `AdoptedSock<S>` നേടുന്നു; സോക്കറ്റ് ജീവിതകാലം മുഴുവൻ ലോഡ് കൗണ്ട് നിലനിൽക്കുന്നു, ഗാർഡ് റിലീസ് ചെയ്ത ശേഷം ആ കോറിന്റെ കൗണ്ട് ഒരു ഘട്ടം കുറയ്ക്കുന്നു, മറ്റ് കണക്ഷനുകളൊന്നും ഇല്ലെങ്കിൽ പൂജ്യമാക്കുന്നു.
+cDqBhz_cp6gWLsXGjsiAug വിദൂരമായി `!Send` future നിർവ്വഹിക്കൽ: `SpawnClient::spawn_on`-ന്റെ നിയന്ത്രണങ്ങൾ `F: AsyncFnOnce() -> T + Send + 'static` എന്നും `T: Send + 'static` എന്നുമാണ്, ക്ലോഷറിന്റെ പരിസ്ഥിതിയും ഔട്ട്പുട്ടും ത്രെഡുകൾക്കിടയിൽ കടക്കേണ്ടതുണ്ട്, ലക്ഷ്യ കോറിനുള്ളിൽ ക്ലോഷർ നിർമ്മിക്കുന്ന future `!Send` ആകാം, `Rc`, `Cell`, `RefCell` എന്നിവ കൈവശം വയ്ക്കാം. ലക്ഷ്യ കോറിലെ ത്രെഡ് `CoreContext`-ലേക്ക് പ്രവേശിച്ച ശേഷം ക്ലോഷർ നിർവ്വഹിക്കുന്നു, `try_spawn_local` ഉപയോഗിച്ച് future ഷെഡ്യൂൾ ചെയ്യുന്നു; panic പിടികൂടി `MeshError::TaskPanicked` ആയി പരിവർത്തനം ചെയ്യുന്നു. ഫലം `RemoteJoinHandle<T>` വഴി തിരികെ നൽകുന്നു, ഈ ഹാൻഡിൽ `hio_queue::Oneshot` അടിസ്ഥാനമാക്കിയ ലോക്ക്-രഹിത ഒറ്റമൂല്യ ചാനലാണ്, ലക്ഷ്യ കോർ ഫലം പ്രകാശിപ്പിക്കുമ്പോൾ ലോക്ക് ചെയ്യുന്നില്ല, യഥാർത്ഥ കോറിലോ മൂന്നാം കോറിലോ ബാഹ്യ എക്സിക്യൂട്ടറിലോ കാത്തിരിക്കാം; ഹാൻഡിൽ ഉപേക്ഷിക്കുന്നത് കാത്തിരിപ്പ് മാത്രം അവസാനിപ്പിക്കുന്നു, ടാസ്ക് റദ്ദാക്കുന്നില്ല. ടാസ്ക് ആദ്യം ക്യൂവിൽ ചേർത്ത ശേഷമാണ് ഉണർത്തുന്നത്, അതിനാൽ `spawn_on` `(RemoteJoinHandle<T>, Result<()>)` തിരികെ നൽകുന്നു: പുറം ഭാഗം ക്യൂവിൽ ചേർത്തിട്ടില്ലെന്ന് മാത്രം അർത്ഥമാക്കുന്നു, അകം ഭാഗം ക്യൂവിൽ ചേർത്ത ടാസ്കിന്റെ ഉണർത്തൽ ഫലം റിപ്പോർട്ട് ചെയ്യുന്നു. ഉണർത്തൽ പരാജയപ്പെട്ടാൽ `MeshError::WakeFailed` തിരികെ നൽകുന്നു, ടാസ്ക് ഇപ്പോഴും ഇൻബോക്സിലുണ്ട്, ഹാൻഡിൽ ഇപ്പോഴും സാധുവാണ്, വിളിക്കുന്നയാൾ `SpawnClient::notify` ഉപയോഗിച്ച് വീണ്ടും ഉണർത്തിയ ശേഷം പതിവുപോലെ ഹാൻഡിൽ await ചെയ്ത് ഫലം നേടാം, വീണ്ടും അയയ്ക്കേണ്ടതില്ല, ഫലവും നഷ്ടപ്പെടില്ല.
+yCjqoOBl8wCIco-XXQX_nw സമമായ ഷാർഡഡ് കണ്ടെയ്നർ: `Sharded<T>` ഓരോ കോറിനും സമർപ്പിത ത്രെഡിൽ ഒരു `!Send` സേവന ഇൻസ്റ്റൻസ് നിർമ്മിക്കുന്നു, `invoke_on` / `invoke_on_all` / `map_reduce` കോറുകളിലേക്ക് വിളിക്കുകയും ഫലങ്ങൾ സമാഹരിക്കുകയും ചെയ്യുന്നു, `stop` ആദ്യം ജോലികൾ ഡ്രെയിൻ ചെയ്ത ശേഷം ഓരോന്നായി വീണ്ടെടുക്കുന്നു. `invoke_on` ഒരു ഉണർത്തൽ മാത്രം അയയ്ക്കുന്നു: ജോലി ആ ഷാർഡിന്റെ `SpawnInbox`-ലേക്ക് എഴുതിയ ശേഷം, ഷാർഡിന്റെ സ്വന്തം റൂട്ട് വേക്കണർ ലക്ഷ്യമിട്ട Future-നെ അടയാളപ്പെടുത്തുകയും ലൂപ്പിനെ ഉണർത്തുകയും ചെയ്യുന്നു; ഷാർഡ് ലൂപ്പും സ്റ്റോപ്പ് സിഗ്നലും ഒരേ ആന്തരിക ലോക്ക്-ഫ്രീ വേക്ക് സ്ലോട്ട് `WakeSlot` പങ്കിടുന്നു, പഴയ വേക്കണർ മാറ്റുമ്പോൾ പഴയ ബോക്സ് റിടയർമെന്റ് ലിങ്ക്ഡ് ലിസ്റ്റിൽ തൂക്കി വയ്ക്കുകയും സ്ലോട്ട് ഡിസ്ട്രക്ട് ചെയ്യുമ്പോൾ മാത്രം പുറത്തുവിടുകയും ചെയ്യുന്നു. സ്റ്റാർട്ട് എൻട്രികൾ മൂന്ന് നിലകളിലാണ്: `start_with` യൂണിറ്റ് പാരാമീറ്ററോടെ ആരംഭിക്കുന്നു, `start_with_arg` ഓരോ കോറിനുമുള്ള പാരാമീറ്റർ സ്വീകരിക്കുന്നു, `start_with_enter` ഡ്രൈവർ സ്ഥാപിച്ച ശേഷം വർക്കർ ത്രെഡ് പുറത്തുപോകുന്നതുവരെ നിലനിൽക്കുന്ന എൻട്രി ഗാർഡ് ഇൻസ്റ്റാൾ ചെയ്യുന്നു, അത് `init`-ഉം എല്ലാ വിളികളും ഉൾക്കൊള്ളുന്നു; `start_with_enter_tick` ഷാർഡ് എക്സിക്യൂട്ടർ വിളിക്കുന്നവരുടെ റൺടൈമിന്റെ ടൈമർ ടിക്ക് സ്വീകരിക്കാൻ അനുവദിക്കുന്നു. `core_cnt`, `stop`, `stop_blocking` എന്നിവ യഥാക്രമം ഷാർഡ് എണ്ണവും അസിങ്ക്രണസ് അല്ലെങ്കിൽ സിങ്ക്രണസ് ഷട്ട്ഡൗണും ചോദിക്കുന്നു.
+gipfMiBo08RfPuxYgmGSTg സോക്കറ്റ് ഡിസ്പാച്ചിംഗ്: `SockDispatcher::new(core_cnt, ring_cap, wake, policy)` കോർ എണ്ണം, റിംഗ് കപ്പാസിറ്റി, വേക്ക് മാട്രിക്സ്, തിരഞ്ഞെടുക്കൽ നയം എന്നിവ സ്ഥിരീകരിക്കുന്നു, `split` ഓരോ കോറിനും ഒരു `SockCorePort`, പങ്കിട്ട `Arc<CoreLoadTable>`, `Arc<WakeMatrix<R>>` എന്നിവ നൽകുന്നു. `CoreLoadTable` ഓരോ കോറിനും ഒരു കാഷെ-ലൈൻ അലൈൻ ചെയ്ത `AtomicU32` ഉണ്ട്; `SelectPolicy::PowerOfTwo` രണ്ട് റിലാക്സ്ഡ് റീഡുകൾ മാത്രം നടത്തി സ്ഥിരമായ സമയത്തിൽ ലക്ഷ്യം തിരഞ്ഞെടുക്കുന്നു, `RoundRobin` പോർട്ടിന്റെ സ്വകാര്യ കർസർ ഉപയോഗിക്കുന്നു, `LeastLoaded` രേഖീയമായി സ്കാൻ ചെയ്യുന്നു; റാൻഡം ഉറവിടം `fastrand::Rng`, സീഡ് വിളിക്കുന്നവർ നൽകുന്നു. ഓരോ ഡിസ്പാച്ചിംഗിനും ആദ്യം `OwnedConnGuard::acquire` ലക്ഷ്യ ലോഡ് സ്ലോട്ട് കൈവശപ്പെടുത്തുന്നു, റിംഗ് നിറഞ്ഞോ റദ്ദാക്കപ്പെട്ടോ അടച്ചോ ഇരിക്കുമ്പോൾ എൻവലപ്പിന്റെ ഡിസ്ട്രക്ഷനോടെ സ്വയമേവ റോൾബാക്ക് ചെയ്യുന്നു. ലക്ഷ്യ കോർ `try_recv_from` അല്ലെങ്കിൽ `drain_inbox` വഴി `AdoptedSock<S>` നേടുന്നു, സോക്കറ്റ് ജീവിച്ചിരിക്കുന്ന കാലത്ത് ലോഡ് കൗണ്ട് നിലനിൽക്കുന്നു, ഗാർഡ് പുറത്തുവിട്ട ശേഷം ആ കോറിന്റെ കൗണ്ട് ഒന്ന് കുറയ്ക്കുന്നു, മറ്റ് കണക്ഷനുകൾ ഇല്ലെങ്കിൽ പൂജ്യമാകുന്നു. `dispatch_to` നിർദ്ദിഷ്ട കോറിലേക്ക് നേരിട്ട് അയയ്ക്കുന്നു, `try_recv_envelope_from` ഗാർഡോടുകൂടിയ `SockEnvelope<S>` തിരികെ നേടുന്നു; `new_from_remote_li` ഓരോ കോറിന്റെയും വേക്ക് ഹാൻഡിൽ ഉപയോഗിച്ച് നേരിട്ട് ഡിസ്പാച്ചർ നിർമ്മിക്കുന്നു, `load_table` / `wake_gate` / `has_pending` എന്നിവ വർക്കർ ത്രെഡുകൾക്ക് ക്വയറി ചെയ്യാൻ ലഭ്യമാണ്.
 FUjSdWX5QRplGnSFU0CTbw # ഫൈൽ ലേഔട്ട്
 skV-ZLn_c7OYNwk5xYxI3A `src/lib.rs`: മൊഡ്യൂൾ പ്രഖ്യാപനം, crate റൂട്ട് റീ-എക്സ്പോർട്ട്, crate-ലെവൽ ഡോക്യുമെന്റേഷൻ, ഗ്ലോബൽ ലിന്റ് നിബന്ധന.
 YqX_7kZBLXRr5XzQgzYtwg `src/error.rs`: `MeshError` ന്റെ ഓരോ ഫെയിൽയർ ബ്രാഞ്ചും `Result<T>` അലിയാസും.
@@ -8781,18 +8608,20 @@ CMGQ2D-Gzqw-09Pwyd9vAw `src/spsc.rs`: `MeshSpscMatrix` ഉം കോർ-പ്�
 gm18fBSeaVaB-1C2J51A7A `src/mpsc.rs`: `MpscInbox` ഉം പ്രൊഡ്യൂസർ ഹാൻഡിൽ `MpscPush` ഉം.
 -MFLT7RZmdkfdAXq6D5P4g `src/wake.rs`: `CoreWakeGate` നാല്-സ്റ്റേറ്റ് എഡ്ജും `WakeMatrix`-ഉം.
 5RXBtJHSWaX61nIh3umVwg `src/spawn.rs`: `SpawnHub`, `SpawnClient`, `SpawnWorker` ഉം `hio_queue::Oneshot` അടിസ്ഥാനമാക്കിയ `RemoteJoinHandle`-ഉം.
-PbH6fsBCpq41M5BMLgGpKQ `src/sharded.rs`: `Sharded<T>` സിമെട്രിക് ഷാർഡഡ് കണ്ടെയ്നർ, രണ്ടു-ഘട്ട സ്ടാർട്ടപ്പും എൻടറി-ഗാർഡ് ലൈഫ്-സൈക്കിളും.
+4GtzVfhubrH9AoaxXF623w `src/sharded/`: `Sharded<T>` സമമായ ഷാർഡഡ് കണ്ടെയ്നർ, ഓരോ ഷാർഡിനുമുള്ള ഇൻബോക്സ്, വേക്ക് സ്ലോട്ട്, സ്റ്റാർട്ട് ഹാൻഡ്ഷേക്ക്, സ്റ്റോപ്പ് സിഗ്നൽ, വർക്കർ ത്രെഡ് ലൈഫ്സൈക്കിൾ എന്നിവ ഉൾക്കൊള്ളുന്നു; വർക്കർ ത്രെഡ് സ്റ്റാക്കിന്റെ കുറഞ്ഞ പരിധി റൺടൈമിന് അനുസൃതമാണ്.
 2NoyICZAo2BmWpbuw8K99g `src/dispatch.rs`: `SockDispatcher`, `SockCorePort`, `SockDispatchSplit`, `SockEnvelope`, `AdoptedSock`, `CoreLoadTable`, `OwnedConnGuard`, `CoreSelector` ഉം `SelectPolicy` ഉം.
 if0VOHVmYVPjZMkEKpozRw `examples/spawn_dispatch.rs`: റിമോട്ട് എക്സിക്യൂഷൻ `!Send` future ഉം കോർ-അടിസ്ഥാനത്തിലുള്ള സോക്കറ്റ് ഡിസ്പാച്ചിംഗിന്റെയും പൂർണ്ണ ഡെമോ.
 BXoO_HU2cZBOVow1rNM8zA # ഉപയോഗവും ഇന്റർഫേസും
 SMM9gJxIANzW8UHooxVYrA താഴെ പറയുന്ന പൂർണ്ണമായ റൺ ചെയ്യാവുന്ന ഉദാഹരണം `examples/spawn_dispatch.rs`-നോട് യുഗ്മമാണ്:
 tcViWnnpe7GAcwOmm6dJ8g ```rust
 rBUnxJrwnL2wD2QnZKEe9g //! `!Send` future-കൾ വർക്കിംഗ് കോറുകളിൽ റൺ ചെയ്യുക, mesh-ലെ കോറുകൾക്കിടയിൽ സോക്കറ്റുകൾ ഡിസ്പാച്ച് ചെയ്യുക.
+gbtX8ioJHq-92YaFj7aDFA #![expect(
+3N1IZO8E8rSz3bZdfL22mA clippy::disallowed_methods,
+GVlOhPTwEJtcgJeV29oE1Q reason = "the example dispatches with real threads and a std mpsc channel"
 nSw0a2_7JpcPIFsYnAIvMg use std::{
 iokK0iyZscxufA2rDXofaQ cell::Cell,
 bhkN4EsRb9JqR9wDU_qCyg error::Error,
 PChS3HIjARhm-A9k6gz2ZQ future::Future,
-_YtU8dvlFT6qtuYg1nGsVg io,
 cxot4OzwyasKS0i1BTsfCg net::SocketAddr,
 vdQcJwngJWpCyWX7Exj70Q pin::pin,
 9q9lyw7kcFMj8oaLiN8yyg rc::Rc,
@@ -8804,7 +8633,7 @@ k_C8XPeT2-aIQWCIsXjkYg atomic::{AtomicBool, Ordering},
 HNxYrR34OaywW5ulVv7d2g thread,
 7SBpjBjruEWDsmSHvgN5mg use hio_exec::CoreContext;
 kMJ0uZ1v0RaZ4rUp16xcXA use hio_mesh::{RemoteJoinHandle, SelectPolicy, SockDispatcher, SpawnHub, SpawnWorker, WakeMatrix};
-SoJG6cA3jLFvQCco-cIm9w use hio_trait::RemoteWake;
+Z5d_uXtlbTMaBoBeIEhntA use hio_trait::{IoResult, RemoteWake};
 U4_y5nEZ7IcNy1jq_w5MNQ /// ദൂരദർശനമായി സ്പോൺ ചെയ്ത വർക്കിംഗ് കോർ സ്വീകരിക്കുന്നു.
 nH9EMHDonWsCxo3g4RYpvg const SPAWN_CORE: usize = 0;
 YNwnHH3AXrIU5trBEyJeQg /// ഡിസ്പാച്ചറിലേക്ക് നൽകുന്ന സോക്കറ്റുകളുടെ എണ്ണം.
@@ -8838,7 +8667,7 @@ FhsxOWnh9VGO1VYW2NpWMg (Self { tx }, rx)
 pNuMyFDbbBuLek_pJKNsvA fn detached() -> Self {
 wXR8K5yhjoHuuLMUoL-RJQ Self::new().0
 xnofCITPZOs8TlN1DMWdkw impl RemoteWake for ParkWake {
-gUidfUDVKW3JPHZ_QXjKLA fn wake(&self) -> io::Result<()> {
+LtBYUPX50P70HMdX9GAhUQ fn wake(&self) -> IoResult<()> {
 bN-6AxG17QrmeNM4SREhcQ let _ = self.tx.send(());
 IiaUsE3iirBwE11e74ZaEA Ok(())
 7E04q_V0X_rhHNeXWnO9Yg /// കാത്തിരിക്കുന്ന ത്രെഡിന്റെ സസ്പെൻഡ് നീക്കം ചെയ്യുന്ന ലോക്കൽ ടാസ്ക് റേക്കറർ.
@@ -8867,14 +8696,12 @@ UVuHMU72i__IhPcJS8W0eg let _enter = ctx.enter();
 YBzNQ47BK_4DyhlAKzfKaA while !stop.load(Ordering::Acquire) {
 qGR0DRlLa7UnDTgm88yYYQ // `run_step` ആദ്യം ക്യൂ ചെയ്ത ജോബുകൾ റൺ ചെയ്യുന്നു, താമസിക്കൽ-ഗേറ്റിന്റെ ഫുൾ-ബാരിയറിന് കീഴിൽ
 l2D0U-NEdxQdLKbB0DopFg // ഇൻബോക്സും ലോക്കൽ ക്യൂയും റി-ചെക്ക് ചെയ്യുന്നു, അതിനു ശേഷമേ സസ്പെൻഡ് അനുവദിക്കുന്നു.
-AM6sU9VorNYU0LwjQwS_NQ let may_park = worker
-xMt8Slaoj7p2yVyiP6r09w .run_step(BUDGET, || !ctx.ready().borrow().is_empty())
-j_cFRim2DMCFGPr5jzLYLg .expect("run step");
+ykpMGMw_ry_onN5CkSTcyw let may_park = worker.run_step(BUDGET, || ctx.has_queued());
 NbQE1LcGVrdh38wnioCJSw ctx.drive_budget(BUDGET);
 ttFploF2D8nEUDovqag9Jw if may_park {
-h9Ji3l5J5ATMxF8FgRnSZQ if ctx.ready().borrow().is_empty() {
+MBbxCbfdUYi7RuQJh7uCig if !ctx.has_queued() {
 kZW9WsEVqpeivWh3Z5r1Mw let _ = park_rx.recv();
-Al60okxxGjgWbQLU0kQ9aw worker.finish_sleep().expect("finish sleep");
+biiUWo2H0MivuzM_fH8Kzw worker.finish_sleep();
 V8Il2E_pZjy17HcbeGeU3g /// `SPAWN_CORE`-ൽ `!Send` future റൺ ചെയ്ത് ഫലം കാത്തിരിക്കുക.
 Rc8C9JZGYIPFmR2s-aN8mQ fn spawn_demo() -> Result<(), Box<dyn Error>> {
 sFbikI7kgMsfzwAMrSohKQ let (park, park_rx) = ParkWake::new();
@@ -8885,7 +8712,9 @@ ZhOAJylZH-JZStviCf6piw let worker = worker_li.into_iter().next().expect("one wor
 QIv7H0QLiV5_Ir-8pik2cw let worker_stop = Arc::clone(&stop);
 8FtQ6f3X3Np0WzrYyZ0fvQ let join = thread::spawn(move || run_core(worker, park_rx, worker_stop));
 _akt8E_ui5SVHKIkQZtHpA let caller = thread::current().id();
-yZz5x5Zf5JjS1QiB62DyVg let handle: RemoteJoinHandle<u32> = client.spawn_on(SPAWN_CORE, async move || {
+DrFG0rnxMRMepkwEPBmgeQ // ആന്തരിക ഫലം ഇതിനകം ക്യൂവിലാക്കിയ ജോലിയുടെ ഉണർത്തൽ ഫലം റിപ്പോർട്ട് ചെയ്യുന്നു; വീണ്ടും ഉണർത്തൽ വീണ്ടും ശ്രമിക്കേണ്ടി വന്നാലും ഹാൻഡിൽ സാധുവായി തുടരുന്നു.
+i1JPau9lS964NdVhPlH0-w let (handle, wake): (RemoteJoinHandle<u32>, _) =
+MFszYYIMgJayzYQKfZGxZg client.spawn_on(SPAWN_CORE, async move || {
 YSFCkTWZ2AY6lDIZwRzbaA // രണ്ട് `Rc<Cell>` ലോക്കൽ വേരിയബിളുകൾ ഈ future-നെ `!Send` ആക്കുന്നു; ഇവ രണ്ടും വർക്കിംഗ്
 zsZFJf9oS8ImhgOalBiQ6A // കോറിൽ മാത്രം സൃഷ്ടിക്കുകയും ഉപയോഗിക്കുകയും ചെയ്യുന്നു, കാളിംഗ് ത്രെഡിൽ ഒരിക്കലും അല്ല.
 g__6aV1buu4AyWcOpEMz2g let base = Rc::new(Cell::new(1u32));
@@ -8893,6 +8722,7 @@ KXA0lJEkyHD87fd593V1jA let step = Rc::new(Cell::new(41u32));
 ZYsslPU2G36DBUE841n7gw assert_ne!(thread::current().id(), caller);
 Q9dqWZ7PQYDPEQxBMgJldA base.set(base.get() + step.get());
 LPULD0dVKckdj0VSqyGocQ base.get()
+MTM7aGYCZ3POjQzcgB-yeg wake?;
 _mOWvuHg8BdiUByKhNbIaQ assert_eq!(block_on(handle), Ok(42));
 nl8_4J4W24sLJYob--OC9w // സസ്പെൻഡ് ചെയ്ത വർക്കർ ത്രെഡ് റിലീസ് ചെയ്യുക, അതിന്റെ ലൂപ്പ് സ്റ്റോപ്പ് ഫ്ലാഗ് കാണാൻ അവസരം നൽകുക.
 nVaT4Poi-0P8m6bcEa82WQ stop.store(true, Ordering::Release);
@@ -15025,361 +14855,3 @@ BTc6jBWRQfWHLRPPja6MmA # 設計背景
 LAyjf_nvtFMerB_D6CajHA 跨核心通訊有兩種常見做法：共享一個全域佇列，或者為每對核心建立獨立通道。共享佇列需要全域同步，核心越多爭用越重；獨立通道把爭用限制在一對核心之間，但 `core_cnt²` 條環的槽位記憶體可能遠超實際通訊量。`hio_mesh` 保留獨立通道的無鎖性質，同時把槽位分配延遲到首次寫入：固定成本只有 `core_cnt²` 個環頭部與 `core_cnt` 個喚醒門，實際成本隨活躍定向對增長。閒置核心對既不分配槽位，也不產生快取行爭用。
 Mo3ZpKrb1eLoKfKkTy1jLQ 睡眠邊緣的設計針對兩側成本不對稱。生產者在每條消息上只執行一次 `light_barrier` 與一次狀態讀取，`CORE_RUNNING` 或 `CORE_NOTIFIED` 的目標不觸發系統呼叫；消費者每次掛起只執行一次 `heavy_barrier`，並用進入睡眠態後的佇列重查封住遺失喚起窗口。只有從 `CORE_SLEEPING` 認領到 `CORE_PENDING` 的生產者才調用後端喚起，後端接受後才發布 `CORE_NOTIFIED`；失敗則退回 `CORE_SLEEPING`，後續生產者的通知會重新發起這次喚起。撞上 `CORE_PENDING` 在途認領的生產者會等它落定再決定，因此不會出現「已認領但從未送達」卻被當成已通知的邊緣。門按核心獨立填充快取行，一個生產者的通知不會使相鄰核心的睡眠狀態失效。
 YvLxgZjx4Y1p5769L60kFw 套接字放置採用二次隨機選擇：每次只讀取兩個核心的鬆散計數並選擇較輕者，不需要全域鎖，也不需要所有核心的原子快照。`CoreLoadTable` 的計數器各自獨立，選擇結果只是放置提示而非同步點；真正的正確性由 `OwnedConnGuard` 保證，環滿、取消與關閉都會在信封析構時精確回滾一次佔用。選擇器狀態隨埠留在本核，`PowerOfTwo` 與 `RoundRobin` 為常數時間，`LeastLoaded` 為線性掃描。
-@README.md/ky/VozLQzX-gtC4l9w8mWr6NQ
-VBj9KLkzcbBXEA1sajJXeA # hio_mesh
-l8n7AoliXCY6prisZQFkvw hio иштетүү убактысынын өзөктөр аралык байланыш катмары, жалпы эстутумдуу көп өзөктүү жана жипке байланган иштетүү убактысына арналган. Ал ар бир өзөктүү жуп үчүн багытталган бир өндүрүүчү жана бир керектөөчү каналды, ар бир өзөк үчүн тышкы өндүрүүчүлөр параллель жаза ала турган кирүү кутусун кармайт жана уйку четтери менен өзөктөр аралык ойготууну шайкештештирет.
-HS5JIBkKx9SxToV1X9rVzA Каналдар жана inbox'тун үстүндө үч подсистема сунуштайт: `SockDispatcher` угучу тараптан кабыл алынган байланбаган сокеттерди жүктөм боюнча ядролорго бөлүп жайгаштырат; `SpawnHub` ядро боюнча inbox түзүп, аны worker жана client катары бөлөт, `SpawnClient::spawn_on` `!Send` future'ду белгиленген ядрого жеткирип аткарат; `Sharded<T>` ар бир ядро үчүн арнаалыу калдыкта `!Send` кызмат инстансын карайт жана ядролор аралык чалуу кирүүчүсүн сунуштайт. `Sharded` ар бир бөлмүн ички `SpawnInbox` жана ояткыруу слоту `WakeSlot`'ту түз колдонот, `SpawnHub` же `WakeMatrix` аркылуу өтпөйт. Бул жолдордун баары гана ownership'ду өткөрөт, иш абалын бөлүшпөйт.
-_80e2-l1a72VuFQgP6SQvA # Негизги өзгөчөлөр
-EwhKRzLDl5Ue9omuyekZDA Кеч бөлүүлүү багыттуу SPSC матрицасы: `MeshSpscMatrix::new(core_cnt, ring_cap)` болгону `core_cnt²` `CachePad<LazySpscRing<T>>` баштарын бөлөт, слот массиви биринчи жазууда гана бөлүнөт. Байланышпаган багыттуу жуптар жана колдонулбаган диагоналдар слот эс тутумун ээлебейт. `CachePad` x86_64 жана aarch64'та 128 байт боюнча теңдештирилген, кошуна багыттуу жуптар бири-биринин кэш жолун тартышпайт. Матрица `!Sync`, `split` ядро боюнча бир гана `CoreEndpoint'`ту бөлөт; endpoint `Send` болуп `!Sync`, ар бир каналда бир жөнөтүүчү thread жана бир келтирүүчү thread болушун камсыздайт.
-OQ4xVH6E0LYoLYD57tUNhA Бөлмөлүү, ташталага киргизилбеген MPSC inbox: `MpscInbox<T>` маанилерди түз `hio_queue::MpscSeg<T>` аркылуу сактайт, баштапкы кезекке кошуудан мурун бөлүштүрүү жасалбайт, туруктуу агым 64 слоттук блоктар боюнча кайра колдонулат жана эки запастык блок сакталат, ар бир билдирүү үчүн ташталага киргизүү калтырылды. Кезекке кошууда алгач `pending_cnt.fetch_add(1, Release)` аткарылат, андан кийин маани жазылат, үйкү чек аралында кайра текшерүү жарыялануучу элементти көз иретпейт; `try_pop` алып чыкканда `fetch_sub(1, Release)` аткарылат, орнотулуп бирок жарыяланбаган элементке жеткенде backoff колдонулуп, busy-wait эмес, `trim_spare` запастык блоктарды кайтарып берет. Өндүрүүчү handle'сы `MpscPush<'_, T>` жана `InboxTx<T>` `Sync`'ти ишке ашырып, бир нече өндүрүүчүнүн орток жазуусун колдойт, `InboxRx<T>` жана `MpscInbox` бир байттуу блокировкасыз ояткыруу слоту `InboxWaker` аркылуу нөл кайталоолуу `recv_async` жана `drain_async` сунуштайт.
-uf7mkv3_CsVlonO2HANYLQ Уйку четтери аркылуу ойготуу: `CoreWakeGate<R>` эки тарапты `CORE_RUNNING`, `CORE_SLEEPING`, `CORE_PENDING`, `CORE_NOTIFIED` деген төрт абал менен координациялайт, абал машинасы `hio_queue::SleepGate`ти кайра колдонуп, аткаруучу жана башка hio компоненттери менен бирдей Dekker четинде жабылат. Өндүрүүчү адегенде билдирүүнү жарыялайт, `light_barrier` аткаргандан кийин абалды окуйт; `CORE_SLEEPING -> CORE_PENDING` деген тар чети гана `RemoteWake` чакырып ядрого кирет, арткы тарап кабыл алгандан кийин гана `CORE_NOTIFIED` коюлат. `CORE_PENDING`ке туш болгон өндүрүүчү бул талаптын (claim) чечилишин күтөт, жеткирилбеген талапты билдирилген деп эсептебейт; ойготуу ишке ашпаса, четти `CORE_SLEEPING`ке кайтарат, кийинки өндүрүүчү (же чакыруучу кайталаса) ойготууну кайра баштайт. Керектөөчү `prepare_sleep` адегенде уйку абалына өтөт (бул операция бүтүндөй процесс боюнча жазуу буферин тазалайт), анан кезекти кайра текшерет, чындыгында иш жок болгондо гана илинүүгө уруксат берилет; илинүү кайткандан кийин `finish_sleep` чакырылат. `WakeMatrix<R>` ар бир өзөк үчүн өзүнчө кэш сабына туураланган дарбазаны сактайт, аны `new` менен өзүнчө түзсө болот, же `new_with_state` аркылуу аткаруучунун `CoreState`ин бөлүшүп түзсө болот.
-cDqBhz_cp6gWLsXGjsiAug Алыскы `!Send` future'ду ишкени өткөрүү: `SpawnClient::spawn_on`'дун чектөөлөрү `F: AsyncFnOnce() -> T + Send + 'static` жана `T: Send + 'static`, closure мухити жана чыгышы калдыктар аралык болушу керек, closure максат ядросу ичинде түзүлгөн future `!Send` болушу мүмкүн, `Rc`, `Cell`, `RefCell` ээлөөсү мүмкүн. Максат ядросу калдык `CoreContext`'ке киргенден кийин closure'ду иштетет жана future'ду `try_spawn_local` аркылуу пландаштырат; panic кармалып `MeshError::TaskPanicked`'ке айланат. Натыйжа `RemoteJoinHandle<T>` аркылуу кайтарылат, бул handle `hio_queue::Oneshot` блокировкасыз бир маанили каналга негизделген, максат ядросу натыйжаны жарыялаганда блокировка колдонулбайт, баштапкы ядрода, үчүнчү ядрода же сырткы аткаруучуда күтүүгө болот; handle'ди таштоо гана күтүүнү бошоқтот, ишти жоогобойт. Иш алгач кезекке кошулат, андан кийин ояттырылат, `spawn_on` ошондуктан `(RemoteJoinHandle<T>, Result<()>)` кайтарат: сырткы деңгээл гана кезекке кошулбаганын билдирет, ички деңгээл кезекке кошулган иштин ояттыруу натыйжасын билдирет. Ояттыруу ийгиликсиз болгондо `MeshError::WakeFailed` кайтарылат, иш дагы inbox'то калат, handle дагы эле жарактуу, чалуучу `SpawnClient::notify` аркылуу кайра ояттырууну унап, handle'ду адаттагыдай await кылып натыйжаны алат, кайра жеткирүү талап кылынбайт, натыйжа да жоголбойт.
-yCjqoOBl8wCIco-XXQX_nw Симметриялык шард контейнери: `Sharded<T>` ар бир өзөк үчүн атайын жипте `!Send` кызмат экземплярын түзөт, `invoke_on` / `invoke_on_all` / `map_reduce` өзөктөр аралык чакырып, натыйжаларды чогултат, `stop` адегенде тапшырмаларды түгөтүп, анан бирин-бирин тазалайт. `invoke_on` бир гана жолу ойготуу жөнөтөт: тапшырма ошол шарддын `SpawnInbox` ине жазылгандан кийин, шарддын өз тамыр ойготкучу максаттуу `Future`ти ошол эле учурда белгилеп, циклди ойготот; шард цикли менен токтотуу сигналы бир эле ички кулпулабаган ойготуу уячасын `WakeSlot`ты бөлүшөт, эски ойготкучту алмаштырганда эски кутучаны гана отставкадагы тизмеге илип коёт, уяча жок кылынгандан кийин гана бошотот. Ишке киргизүү кириши үч деңгээлге бөлүнөт: `start_with` бирдик параметри менен ишке киргизет, `start_with_arg` ар бир өзөк үчүн параметр кабыл алат, `start_with_enter` драйвер түзүлгөндөн кийин жумушчу жип менен чыкканга чейин жашаган кирүү сакчысын орнотот, ал `init` жана бардык чакырыктарды камтыйт; `start_with_enter_tick` шард аткаруучусуна чакыруучунун иштөө убакытындагы таймердик тикти колдонууга мүмкүндүк берет. `core_cnt`, `stop` жана `stop_blocking` тиешелүүлүгүнө жараша шарддардын санын сурайт, асинхрондук же синхрондук жабат。
-gipfMiBo08RfPuxYgmGSTg Сокеттерди бөлүштүрүү: `SockDispatcher::new(core_cnt, ring_cap, wake, policy)` өзөктөрдүн санын, шакек сыйымдуулугун, ойготуу матрицасын жана тандоо стратегиясын туруктуу белгилейт; `split` ар бир өзөк үчүн бирден `SockCorePort`, жалпыга бирдей `Arc<CoreLoadTable>` жана `Arc<WakeMatrix<R>>` берет. `CoreLoadTable` ар бир өзөк үчүн кэш сабына тегизделген бирден `AtomicU32` болуп саналат; `SelectPolicy::PowerOfTwo` эки гана бошатуучу окууну аткарып, максаттуу өзөктү туруктуу убакытта тандайт, `RoundRobin` портко таандык жеке курьерди колдонот, ал эми `LeastLoaded` сызыктуу издөө жүргүзөт; кокусунан тандоо булагы — `fastrand::Rng`, анын үрөнүн чакыруучу тарап берет. Ар бир бөлүштүрүүдө адегенде `OwnedConnGuard::acquire` максаттуу жүк слотун ээлеп алат; шакек толсо, операция токтотулса же жабылса, конверт жок болгондо автоматтык түрдө кайтарылат. Максаттуу өзөк `try_recv_from` же `drain_inbox` аркылуу `AdoptedSock<S>` алат; сокет жашап турган убакытта жүк эсеби сакталат, коргоочу босотулгандан кийин ошол өзөктүн эсеби бирге азаят, башка туташуулар болбосо нөлгө түшөт. `dispatch_to` билдирүүнү түздөн-түз көрсөтүлгөн өзөккө жеткирет, `try_recv_envelope_from` коргоочу менен бирге `SockEnvelope<S>` кайтарып алат; `new_from_remote_li` ар бир өзөктүн ойготуу дескрипторун колдонуп, бөлүштүрүүчүнү түздөн-түз түзөт, ал эми `load_table` / `wake_gate` / `has_pending` иштөөчү потокторго маалымат сурап алууга мүмкүндүк берет.
-FUjSdWX5QRplGnSFU0CTbw # Файлдардын жайгашуусу
-skV-ZLn_c7OYNwk5xYxI3A `src/lib.rs`: модул декларациялары, crate тамыр кайра-эксportтору, crate деңгээлдүү документация жана глобалдык lint чектөөлөрү.
-YqX_7kZBLXRr5XzQgzYtwg `src/error.rs`: `MeshError`'дун ар бир ийгиликсиз бөлүгү жана `Result<T>` алиаси.
-CMGQ2D-Gzqw-09Pwyd9vAw `src/spsc.rs`: `MeshSpscMatrix` жана ядро боюнча endpoint `CoreEndpoint`.
-gm18fBSeaVaB-1C2J51A7A `src/mpsc.rs`: `MpscInbox` жана жөнөтүүчү колдоочу `MpscPush`.
--MFLT7RZmdkfdAXq6D5P4g `src/wake.rs`：`CoreWakeGate` төрт абалдуу чет жана `WakeMatrix`.
-5RXBtJHSWaX61nIh3umVwg `src/spawn.rs`：`SpawnHub`, `SpawnClient`, `SpawnWorker` жана `hio_queue::Oneshot` негизиндеги `RemoteJoinHandle`.
-4GtzVfhubrH9AoaxXF623w `src/sharded/`:`Sharded<T>` симметриялуу бөлүктөлгөн контейнер, ар бир бөлүктүн кирүүчү почтасын, оятуу слотун, баштоо кол алышуусун, токтотуу сигналын жана жумушчу ниттин жашоо циклин камтыйт; жумушчу ниттин стегинин төмөнкү чеги runtime менен бирдей.
-2NoyICZAo2BmWpbuw8K99g `src/dispatch.rs`: `SockDispatcher`, `SockCorePort`, `SockDispatchSplit`, `SockEnvelope`, `AdoptedSock`, `CoreLoadTable`, `OwnedConnGuard`, `CoreSelector` жана `SelectPolicy`.
-if0VOHVmYVPjZMkEKpozRw `examples/spawn_dispatch.rs`: алыскы `!Send` future аткаруу жана ядро боюнча сокет бөлүштүрүүнүн толук демонстрациясы.
-BXoO_HU2cZBOVow1rNM8zA # Колдонуу жана интерфейс
-SMM9gJxIANzW8UHooxVYrA Төмөндөгү толук иштеш мисалы `examples/spawn_dispatch.rs`'ке туура келет:
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-rBUnxJrwnL2wD2QnZKEe9g //! Жумушчу өзөктө `!Send` future'ду аткарып, meshтин өзөктөрүнүн ортосунда сокеттерди бөлүштүрүү.
-gbtX8ioJHq-92YaFj7aDFA #![expect(
-3N1IZO8E8rSz3bZdfL22mA clippy::disallowed_methods,
-GVlOhPTwEJtcgJeV29oE1Q reason = "the example dispatches with real threads and a std mpsc channel"
-nSw0a2_7JpcPIFsYnAIvMg use std::{
-iokK0iyZscxufA2rDXofaQ cell::Cell,
-bhkN4EsRb9JqR9wDU_qCyg error::Error,
-PChS3HIjARhm-A9k6gz2ZQ future::Future,
-cxot4OzwyasKS0i1BTsfCg net::SocketAddr,
-vdQcJwngJWpCyWX7Exj70Q pin::pin,
-9q9lyw7kcFMj8oaLiN8yyg rc::Rc,
-As4aEzTxwtI7ZHq98QH0AQ sync::{
-knDuh0YGkK3icFpC3oMMZA Arc,
-k_C8XPeT2-aIQWCIsXjkYg atomic::{AtomicBool, Ordering},
-7mfIgMIZkyGgXJ9ramzgIw mpsc::{Receiver, Sender, channel},
-6kA04s9mH7T-0kh4byaFgg task::{Context, Poll, Wake, Waker},
-HNxYrR34OaywW5ulVv7d2g thread,
-7SBpjBjruEWDsmSHvgN5mg use hio_exec::CoreContext;
-kMJ0uZ1v0RaZ4rUp16xcXA use hio_mesh::{RemoteJoinHandle, SelectPolicy, SockDispatcher, SpawnHub, SpawnWorker, WakeMatrix};
-Z5d_uXtlbTMaBoBeIEhntA use hio_trait::{IoResult, RemoteWake};
-U4_y5nEZ7IcNy1jq_w5MNQ /// Алыстан жаралган жумушчу өзөктү кабыл алуучу.
-nH9EMHDonWsCxo3g4RYpvg const SPAWN_CORE: usize = 0;
-YNwnHH3AXrIU5trBEyJeQg /// Бөлүштүрүүчүгө берилүүчү сокеттердин саны.
-PZSyto8JqtYjfnTaO9IlDA const CONN_CNT: usize = 16;
-i-p11zkW_xQFAzlb5oR0Mg /// Бөлүштүрүүчү камтыган өзөктөрдүн саны.
-ppOo78ofiJz0qiZk4SDusQ const CORE_CNT: usize = 3;
-uZbc_62nxj_KOmdjc-XtkQ /// Шакекче сыйымдуулугу: ар бир бөлүштүрүлгөн сокет бата алат, кезек толгонунан артка кайтарылбайт.
-H-uMR6goxn0MlQDtgXFwqg const RING_CAP: usize = CONN_CNT;
-YerdBsxFtveIK7hh5CPpHQ /// Жумушчу жиптин ар бир айлампасындагы жумуштар жана тапшырмалар бюджети.
-fSN6onUxu-s1thJieNLh0g const BUDGET: usize = 32;
-BRvIEMxGYCTA3fdQ0Erd6w /// Сызыктуу сокетти имитациялайт: `Copy` эмес, ошондуктан бөлүштүрүүдө чыныгы дескриптор сыяктуу жылат.
-eGwAy9acZmvF0AJEMYtpGg struct MockUnboundSock {
-BriXvcErfZm94YpKqtvPQw /// Файл дескрипторунун ордун алмаштыруучу уникалдуу идентификатор.
-hjHyI8RGpDWbGiIr-gLvIg fd_id: usize,
-4bIY41jrWv7k33WB_T6ixA /// Сокеттин идентификаторунан алынган детерминдүү каршы тараптын дареги.
-9C5kx9Bh1iMpJrzy_GbEwA fn addr_for(fd_id: usize) -> SocketAddr {
-t8XUIip8MMru1cJvSpXMWw SocketAddr::from(([127, 0, 0, 1], (fd_id % 60_000 + 1) as u16))
-ILSXw5pbFd1KkloH5kc9hQ /// Чексиз канал тарабынан камсыздалган ойготуу туткасы.
-ISRf8T9QJLPlfv31F8uoQA /// Уйкудагы кайра текшерүү менен илинүүнүн ортосунда жиберилген ойготуу кезекте калат, ошондуктан
-RK395SCKUTtZXOAnjB871Q /// жумушчу жип мурун болуп өткөн эскертүүдө бөгөлүп калбайт.
-ZdYes6FF404lEjFzf4LAJw #[derive(Clone)]
-Li6bAzbNG9LXz80URDlAkg struct ParkWake {
--y_CZlV7i06IxGafUQKJ0g /// Илинип турган жумушчу жипти ойготот.
-lTU6ryzrSHLdobRmGepIOQ tx: Sender<()>,
-Ld_Bem5u6TsiQbi9tpUxig impl ParkWake {
-QnEK2Ndj81o-7NNxZhTF_w /// Жумушчу жип кармай турган кабыл алуучу тарапты жана ага тиешелүү тутканы түзөт.
-q9D5a18nOlHwr98vWwpTtQ fn new() -> (Self, Receiver<()>) {
-cWF354j-3l1whjVMMR9N1Q let (tx, rx) = channel();
-FhsxOWnh9VGO1VYW2NpWMg (Self { tx }, rx)
-6bCrAIVQt1LDLf98fYpUjw /// Эч качан илинбей турган өзөк үчүн тутка түзөт.
-pNuMyFDbbBuLek_pJKNsvA fn detached() -> Self {
-wXR8K5yhjoHuuLMUoL-RJQ Self::new().0
-xnofCITPZOs8TlN1DMWdkw impl RemoteWake for ParkWake {
-LtBYUPX50P70HMdX9GAhUQ fn wake(&self) -> IoResult<()> {
-bN-6AxG17QrmeNM4SREhcQ let _ = self.tx.send(());
-IiaUsE3iirBwE11e74ZaEA Ok(())
-7E04q_V0X_rhHNeXWnO9Yg /// Күтүп жаткан жиптин илинүүсүн чечүүчү жергиликтүү тапшырма ойготкучу.
-22PaOgTuL9FH1AszYp-eFg struct ThreadWake {
-ilavIaTPDis0mQOsRRs4-A /// `block_on` ичинде бөгөлүп турган жип.
-paNCRDvc_vZk3kZDlHhNcg thread: thread::Thread,
-3u5tVzd_Xc3zd-P__XJyvQ impl Wake for ThreadWake {
-bGVM9fJ6XOAtDsqAIBCChA fn wake(self: Arc<Self>) {
-UMfcq1OQq9movt4F7QhKqA self.thread.unpark();
-QmYALOdy8G1YmbbE0esdTA fn wake_by_ref(self: &Arc<Self>) {
-UMfcq1OQq9movt4F7QhKqA self.thread.unpark();
-VMSgqIGIBrlqslpMymyUew /// `fut`'ту чакыруучу жипте аягына чейин аткарат.
-f5ZSWgiLnUHXjTPZagXl-w fn block_on<F: Future>(fut: F) -> F::Output {
-hFrUh5XwRYvagi0staoP8g let waker = Waker::from(Arc::new(ThreadWake {
-X42kB6cSvYcIklmpBRCt1w thread: thread::current(),
-Msk5ZJTWztGiZy0BIhIj3w let mut cx = Context::from_waker(&waker);
-62GnbCG0RfNFzYaRBn3zOw let mut fut = pin!(fut);
-BJx_PDIHhT35WYV1u_-KnQ loop {
-LzI1m5VcveugKVQCNS9B8Q if let Poll::Ready(out) = fut.as_mut().poll(&mut cx) {
-8LJD7QTRCEhPLp3HCyEb6g return out;
-NEY6ZKc1JLJIERzvqPXwEA thread::park();
-uuezGEGzGEKsOUARRpodgw /// Бир өзөк үчүн жаралган жумуштар менен жергиликтүү тапшырмаларды `stop` коюлганга чейин бошотуп чыгарат.
-gZ9szWqHjCxyppjkggKleA fn run_core(worker: SpawnWorker<ParkWake>, park_rx: Receiver<()>, stop: Arc<AtomicBool>) {
-tyt6HDIYwOxTL2CGlfIBsw let ctx = CoreContext::new();
-UVuHMU72i__IhPcJS8W0eg let _enter = ctx.enter();
-YBzNQ47BK_4DyhlAKzfKaA while !stop.load(Ordering::Acquire) {
-qGR0DRlLa7UnDTgm88yYYQ // `run_step` адегенде кезектеги жумуштарды аткарат, анан уйку дарбазасынын толук барьери астында
-l2D0U-NEdxQdLKbB0DopFg // кирүү кутусун жана жергиликтүү кезекти кайра текшерет, ошондон кийин гана илинүүгө уруксат берет.
-ykpMGMw_ry_onN5CkSTcyw let may_park = worker.run_step(BUDGET, || ctx.has_queued());
-NbQE1LcGVrdh38wnioCJSw ctx.drive_budget(BUDGET);
-ttFploF2D8nEUDovqag9Jw if may_park {
-MBbxCbfdUYi7RuQJh7uCig if !ctx.has_queued() {
-kZW9WsEVqpeivWh3Z5r1Mw let _ = park_rx.recv();
-biiUWo2H0MivuzM_fH8Kzw worker.finish_sleep();
-V8Il2E_pZjy17HcbeGeU3g /// `SPAWN_CORE` өзөгүндө `!Send` future'ду аткарат жана натыйжаны күтөт.
-Rc8C9JZGYIPFmR2s-aN8mQ fn spawn_demo() -> Result<(), Box<dyn Error>> {
-sFbikI7kgMsfzwAMrSohKQ let (park, park_rx) = ParkWake::new();
-uO9d0xfi_IHrpi_Lnvsl6Q let wake = WakeMatrix::new(vec![park.clone()])?;
-lkDuxxP2544ZJPi3FV-OTA let (worker_li, client) = SpawnHub::new(wake).split();
-ZhOAJylZH-JZStviCf6piw let worker = worker_li.into_iter().next().expect("one worker");
-0rLOwuEoQUKXrI16vu4w_w let stop = Arc::new(AtomicBool::new(false));
-QIv7H0QLiV5_Ir-8pik2cw let worker_stop = Arc::clone(&stop);
-8FtQ6f3X3Np0WzrYyZ0fvQ let join = thread::spawn(move || run_core(worker, park_rx, worker_stop));
-_akt8E_ui5SVHKIkQZtHpA let caller = thread::current().id();
-DrFG0rnxMRMepkwEPBmgeQ // Ички натыйжа кезекке коюлган тапшырманын оятуу натыйжасын билдирет; оятууну кайталап аракет кылуу керек болсо да, тутка жарактуу бойдон калат.
-i1JPau9lS964NdVhPlH0-w let (handle, wake): (RemoteJoinHandle<u32>, _) =
-MFszYYIMgJayzYQKfZGxZg client.spawn_on(SPAWN_CORE, async move || {
-YSFCkTWZ2AY6lDIZwRzbaA // Эки жергиликтүү `Rc<Cell>` өзгөрмөсү бул future'ду `!Send` кылат; экөө тең бир гана
-zsZFJf9oS8ImhgOalBiQ6A // жумушчу өзөктө түзүлүп жана колдонулат, эч качан чакыруучу жипте эмес.
-g__6aV1buu4AyWcOpEMz2g let base = Rc::new(Cell::new(1u32));
-KXA0lJEkyHD87fd593V1jA let step = Rc::new(Cell::new(41u32));
-ZYsslPU2G36DBUE841n7gw assert_ne!(thread::current().id(), caller);
-Q9dqWZ7PQYDPEQxBMgJldA base.set(base.get() + step.get());
-LPULD0dVKckdj0VSqyGocQ base.get()
-MTM7aGYCZ3POjQzcgB-yeg wake?;
-_mOWvuHg8BdiUByKhNbIaQ assert_eq!(block_on(handle), Ok(42));
-nl8_4J4W24sLJYob--OC9w // Илинип турган жумушчу жипти бошотуп, анын цикли токтотуу белгисин көрүшүнө жол берет.
-nVaT4Poi-0P8m6bcEa82WQ stop.store(true, Ordering::Release);
-17MgL4zFmb6gf7i_6RdG8Q park.wake()?;
-wzsSsaVsnh2ZCfUPzOaupw join.join().expect("worker thread");
-IiaUsE3iirBwE11e74ZaEA Ok(())
-0qrVn4Xqp2jTuIHelTQxog /// Эки тандоолуу кокустан тандоо ыкмасы менен имитацияланган сокеттерди бөлүштүрөт жана жүктүн бошотулушун текшерет.
-6Y0Lm-oVwgx2e-hu2T3VPA fn dispatch_demo() -> Result<(), Box<dyn Error>> {
-Hmge0-gWyFSxk9HJ-n4Vzw let remote_li: Vec<ParkWake> = (0..CORE_CNT).map(|_| ParkWake::detached()).collect();
-9IBtCXHreyykanLRela9XQ let wake = WakeMatrix::new(remote_li)?;
-3rrMBvyFujnlZegGHvdgUQ let dispatcher = SockDispatcher::<MockUnboundSock, ParkWake>::new(
-G1fhudSr2iTsqt0udpEWiQ CORE_CNT,
-9Kb4vO2MzXSGoHo-0b9npA RING_CAP,
-sUHC_4b1cbZXKacP797HCw wake,
-8G1gJQpnV5Euk0Y_72dRaQ SelectPolicy::PowerOfTwo,
-hf1xvqNrDTwTAJevAOeQCw let (mut port_li, load_table, _wake) = dispatcher.split();
-MXb0y2nvvaGp_zmAuK2OCg // 0-өзөк кабыл алуучу катары иштейт: ар бир сокетти эки тандоолуу кокустан
-lGybPUd7sqGKVK7ebu8XDQ // стратегия тандайт жана максаттуу өзөктүн багытталган шакекчеси аркылуу жылат.
-ElyxPUrhxSwEsc-23ETzxQ let acceptor = port_li.first_mut().expect("core 0");
-8ibFjHQxMDdn91NzU2ZsZA for fd_id in 0..CONN_CNT {
-m4LQSvEiQt1HDkIwpxRaRg let target = acceptor.dispatch(MockUnboundSock { fd_id }, addr_for(fd_id))?;
-fVsSufkY9UHKwW1wJHZZ0A assert!(target < CORE_CNT, "target {target} outside the mesh");
-C1tWUXtWrU5fmtmt6N2VUw // Ар бир порт өзүнүн өзөгүнө багытталган сокеттерди бошотуп чыгарат.
-ZfISduRVcy_kv18EPVt3tA let mut held_li = Vec::with_capacity(CONN_CNT);
-x6IUyfXvBwv0oSJV6Z_izQ for port in &mut port_li {
-l6ft1erQwXr76zloW708MQ let core = port.core_id();
-PTPx-pY6UezWqr2bKa4n2g let before = held_li.len();
-9JhBfa72Yz8V2XqFt7DOWA port.drain_inbox(&mut held_li, usize::MAX);
-tePmaLBLKaB97sKuo5U7qg for adopted in &held_li[before..] {
-zfjAQmAl6qVLhb8zvqt6YQ assert_eq!(adopted.core(), core, "a socket landed on the wrong core");
-mjNiZIFm4k_28Ghv-pohFw assert_eq!(adopted.peer_addr, addr_for(adopted.sock.fd_id));
-Yf0vKKGSqURGglfWFWVuRA assert_eq!(held_li.len(), CONN_CNT);
-pgOgwywv8e1l4mRfZMk2UQ assert_eq!(load_table.total(), CONN_CNT as u64);
-i1P6isxlMJtIEoFD5oluNQ // Кабыл алынган сокеттерди таштоо бардык күзөтчүлөрдү бошотот жана жүк таблицасын нөлгө келтирет.
-wef0kI5wx_RTxh9VgR7BnA drop(held_li);
-k78kHIXH6dUim5_zyfN_2g assert_eq!(load_table.total(), 0);
-IiaUsE3iirBwE11e74ZaEA Ok(())
-lDo5Pxod6_q7Sp1uDCwoyw fn main() -> Result<(), Box<dyn Error>> {
-d5eTX2EEHdJ3HwkMR8jXvw spawn_demo()?;
-H_7XRbfqsqjWPu7w9UIhgg dispatch_demo()?;
-IiaUsE3iirBwE11e74ZaEA Ok(())
-j9puHgaNvpb1sY_XsgqlVw ```
-BTc6jBWRQfWHLRPPja6MmA # Дизайн фонун
-LAyjf_nvtFMerB_D6CajHA Өзөктөр аралык байланыштын эки кеңири таралган ыкмасы бар: бир глобалдык кезекти бөлүшүү же ар бир өзөктүү жуп үчүн өзүнчө канал түзүү. Бөлүшүлгөн кезек глобалдык синхрондоштурууну талап кылат, өзөктөр канча көп болсо, талаш ошончолук күчтүү; өзүнчө каналдар талашты бир эле өзөктүү жуптун ортосуна чектейт, бирок `core_cnt²` шакекченин уяча эстутуму реалдуу байланыш көлөмүнөн алда канча ашып кетиши мүмкүн. `hio_mesh` өзүнчө каналдардын кулпуланбаган (lock-free) касиетин сактап, ошол эле учурда уячаларды бөлүштүрүүнү биринчи жазууга чейин кийинкиге жылдырат: туруктуу чыгым `core_cnt²` шакекче баштары жана `core_cnt` ойготуу дарбазасы гана, ал эми реалдуу чыгым активдүү багытталган жуптардын өсүшү менен өсөт. Бош өзөктүү жуптар уячаларды бөлүштүрбөйт жана кэш сабынын талашын жаратпайт.
-Mo3ZpKrb1eLoKfKkTy1jLQ Уйку четтеринин дизайны эки тараптын чыгымдарынын асимметриясына багытталган. Өндүрүүчү ар бир билдирүүдө `light_barrier`ды бир жолу жана абалды бир жолу гана окуйт, `CORE_RUNNING` же `CORE_NOTIFIED` максаттары системалык чакырууну пайда кылбайт; керектөөчү ар бир илинүүдө `heavy_barrier`ды бир жолу гана аткарат жана уйку абалына киргенден кийинки кезекти кайра текшерүү менен жоголгон ойготуу терезесин жабат. `CORE_SLEEPING`тен `CORE_PENDING`ке өткөн өндүрүүчүлөр гана арткы тараптын ойготуусун чакырат, арткы тарап кабыл алгандан кийин гана `CORE_NOTIFIED` жарыялайт; ийгиликсиз болсо `CORE_SLEEPING`ке кайтат, кийинки өндүрүүчүлөрдүн эскертүүлөрү бул ойготууну кайра баштайт. `CORE_PENDING`тин жолдогу талабына (claim) туш болгон өндүрүүчү анын чечилишин күтүп, анан чечим кабыл алат, ошондуктан «талап кылынган, бирок эч качан жеткирилбеген» учур билдирилген чек катары кабыл алынбайт. Дарбазалар өзөктөр боюнча өзүнчө кэш саптарына толтурулат, бир өндүрүүчүнүн эскертүүсү коңшу өзөктүн уйку абалын жараксыз кылбайт.
-YvLxgZjx4Y1p5769L60kFw Сокет жайгаштыруу эки жолу кокустук тандоону колдонот: ар жолу эки ядронуңун бош санагычтарын окуп жеңилириңди тандайт, глобалдык lock талап кылбайт, бардык ядролордун атомдук сүрөтүн да талап кылбайт. `CoreLoadTable`'дун санагычтары бири-бирине көз карандысыз, тандоо натыйжасы жайгаштыруу колдонулушу гана, синхронизация чекити эмес; чыныгы туруктуулук `OwnedConnGuard` менен камсыздалат, канал толгондо, жок кылууда жана жабууда конверт жок кылууда так бир ээлетүү кайтарылат. Тандоочу абалы порт менен оң ядрода калат, `PowerOfTwo` жана `RoundRobin` туруктуу убакытта, `LeastLoaded` сызыктуу сканерлөөдө.
-@README.md/ml/VozLQzX-gtC4l9w8mWr6NQ
-VBj9KLkzcbBXEA1sajJXeA # hio_mesh
-l8n7AoliXCY6prisZQFkvw hio റൺടൈമിന്റെ കോർ-ടു-കോർ കമ്മ്യൂണിക്കേഷൻ പാളി; ഷെയർഡ് മെമോറി മൾട്ടികോറും ത്രെഡ്-ബൈൻഡ്ഡ് റൺടൈമും ലക്ഷ്യമിടുന്നു. ഓരോ കോർ ജോടിക്കും ഒരു ഡയറക്റ്റഡ് സിംഗൽ-പ്രൊഡ്യൂസർ-സിംഗൽ-കൺസ്യൂമർ ചാനൽ പരിപാലിക്കുന്നു, ഓരോ കോറിനും ബാഹ്യ പ്രൊഡ്യൂസർമാർ സമാനസമയത്തിൽ എഴുതാൻ കഴിയുന്ന ഇൻബോക്സ് പരിപാലിക്കുന്നു, ഉറക്കം-എഡ്ജ് ഉപയോഗിച്ച് കോർ-ടു-കോർ റേക്കപ്പ് ഐക്യവൽക്കരിക്കുന്നു.
-HS5JIBkKx9SxToV1X9rVzA ചാനലുകളുടെയും ഇൻബോക്സുകളുടെയും മുകളിൽ മൂന്ന് ഉപസംവിധാനങ്ങൾ നൽകുന്നു: `SockDispatcher` ലിസൺ ഭാഗത്ത് ലഭിക്കുന്ന ബന്ധിക്കപ്പെടാത്ത സോക്കറ്റുകളെ ലോഡ് അനുസരിച്ച് ഓരോ കോറിലേക്കും വിതരണം ചെയ്യുന്നു; `SpawnHub` കോറനുസരിച്ച് ഇൻബോക്സുകൾ നിർമ്മിച്ച് അവയെ worker-ഉം client-ഉം ആയി വിഭജിക്കുന്നു, `SpawnClient::spawn_on` `!Send` future-കളെ നിർദ്ദിഷ്ട കോറിലേക്ക് അയച്ച് നിർവ്വഹിക്കുന്നു; `Sharded<T>` ഓരോ കോറിനും സമർപ്പിത ത്രെഡിൽ ഒരു `!Send` സേവന ഇൻസ്റ്റൻസ് സൂക്ഷിക്കുകയും കോറുകൾക്കിടയിലെ വിളി പ്രവേശനം നൽകുകയും ചെയ്യുന്നു. `Sharded` ഓരോ ഷാർഡിനുള്ളിലെയും `SpawnInbox`-ഉം `WakeSlot` ഉണർത്തൽ സ്ലോട്ടും നേരിട്ട് ഉപയോഗിക്കുന്നു, `SpawnHub`-ഇലൂടെയോ `WakeMatrix`-ഇലൂടെയോ പോകുന്നില്ല. ഈ പാതകളെല്ലാം ഉടമസ്ഥത മാത്രം കൈമാറുന്നു, ടാസ്ക് അവസ്ഥ പങ്കിടുന്നില്ല.
-_80e2-l1a72VuFQgP6SQvA # പ്രധാന സവിശേഷതകൾ
-EwhKRzLDl5Ue9omuyekZDA ലേസി ഹോക്കേറ്റുചെയ്ത ഡയറക്ടഡ് SPSC മാട്രിക്സ്: `MeshSpscMatrix::new(core_cnt, ring_cap)` `core_cnt²` `CachePad<LazySpscRing<T>>` ഹെഡുകൾ മാത്രം ഹോക്കേറ്റ് ചെയ്യുന്നു, സളോട്ട് ഏരേസ് ആദ്യ എഴുതിൽ മാത്രം ഹോക്കേറ്റ് ചെയ്യുന്നു. ആശയവിനിമയം നടത്താത്ത ഡയറക്ടഡ് ജോഡികളും ഉപയോഗിക്കാത്ത ഡയഗണലുകളും സളോട്ട് മെമറി ഉപയോഗിക്കുന്നില്ല. `CachePad` x86_64-ലും aarch64-ലും 128 ബൈറ്റ് അലൈൻമെന്റ് പിന്തുണയ്ക്കുന്നു, അടുത്തുള്ള ഡയറക്ടഡ് ജോഡികൾ കാച്ച്-റോ കൺടെൻഷൻ തമ്മിൽ മുട്ടുകില്ല. മാട്രിക്സ് `!Sync` ആണ്, `split` കോർ-അടിസ്ഥാനത്തിൽ ഒരൊറ്റ `CoreEndpoint` വേർതിരിച്ചുനൽകുന്നു; എൻഡ്പോയിന്റ് `Send` എന്നാൽ `!Sync`, ഓരോ റിംഗിനും ഒരു പ്രൊഡ്യൂസർ ത്രെഡും ഒരു കൺസ്യൂമർ ത്രെഡും മാത്രമേ ഉണ്ടാകുമെന്ന് ഉറപ്പുനൽകുന്നു.
-OQ4xVH6E0LYoLYD57tUNhA സെഗ്മെന്റുചെയ്ത, ബോക്സ് ഇല്ലാത്ത MPSC ഇൻബോക്സ്: `MpscInbox<T>` മൂല്യങ്ങൾ നേരിട്ട് `hio_queue::MpscSeg<T>` ഉപയോഗിച്ച് സൂക്ഷിക്കുന്നു, ആദ്യമായി ക്യൂവിൽ ചേർക്കുന്നതിന് മുമ്പ് അലോക്കേഷൻ നടത്തുന്നില്ല, സ്ഥിരമായ ട്രാഫിക്കിൽ 64 സ്ലോട്ട് ബ്ലോക്കുകൾ പുനരുപയോഗിച്ച് രണ്ട് കരുതൽ ബ്ലോക്കുകൾ സൂക്ഷിക്കുന്നു, ഓരോ സന്ദേശത്തിനും ഇനി ബോക്സ് ചെയ്യുന്നില്ല. ക്യൂവിൽ ചേർക്കുമ്പോൾ ആദ്യം `pending_cnt.fetch_add(1, Release)` ചെയ്ത ശേഷമാണ് മൂല്യം എഴുതുന്നത്, അതിനാൽ ഉറക്കത്തിന്റെ അരികിലെ പുനർപരിശോധന പ്രകാശിപ്പിക്കപ്പെടുന്ന ഘടകങ്ങൾ വിട്ടുകളയില്ല; `try_pop` എടുത്തതിന് ശേഷം `fetch_sub(1, Release)` ചെയ്യുന്നു, സ്ഥാനം പിടിച്ചെങ്കിലും പ്രകാശിപ്പിക്കാത്ത ഘടകങ്ങൾ കണ്ടെത്തുമ്പോൾ വെറുതെ കറങ്ങാതെ പിന്നോട്ട് മാറുന്നു, `trim_spare` കരുതൽ ബ്ലോക്കുകൾ തിരികെ നൽകാം. പ്രൊഡ്യൂസർ ഹാൻഡിലുകളായ `MpscPush<'_, T>`-ഉം `InboxTx<T>`-ഉം `Sync` നടപ്പിലാക്കുന്നതിനാൽ ഒന്നിലധികം പ്രൊഡ്യൂസർമാർക്ക് പങ്കിട്ട് എഴുതാം, `InboxRx<T>`-ഉം `MpscInbox`-ഉം ഒറ്റ ബൈറ്റ് ലോക്ക്-രഹിത ഉണർത്തൽ സ്ലോട്ട് `InboxWaker` വഴി പോളിംഗ് ഇല്ലാത്ത `recv_async`-ഉം `drain_async`-ഉം നൽകുന്നു.
-uf7mkv3_CsVlonO2HANYLQ ഉറക്കം-എഡ്ജ് റേക്കപ്പ്: `CoreWakeGate<R>` `CORE_RUNNING`, `CORE_SLEEPING`, `CORE_PENDING`, `CORE_NOTIFIED` എന്ന നാല് സ്റ്റേറ്റുകൾ ഉപയോഗിച്ച് ഇരുവശവും ഐക്യവൽക്കരിക്കുന്നു; സ്റ്റേറ്റ്-മാഷീൻ `hio_queue::SleepGate` റീയൂസ് ചെയ്യുന്നു, എക്സിക്യൂട്ടറും മറ്റ് hio കോമ്പോണന്റുകളും ഒരേ Dekker എഡ്ജ് ഡിമോയിൽ അടങ്ങിനിൽക്കുന്നു. പ്രൊഡ്യൂസർ ആദ്യം മെസ്സേജ് പ്രൊപഗേറ്റ് ചെയ്യുന്നു, `light_barrier` എക്സിക്യൂട്ട് ചെയ്ത ശേഷം സ്റ്റേറ്റ് റെഡ് ചെയ്യുന്നു; `CORE_SLEEPING -> CORE_PENDING` എന്ന ഇടുങ്ങിയ എഡ്ജ് മാത്രമേ `RemoteWake` കോൾ ചെയ്ത് കേർണലിൽ പ്രവേശിക്കൂ; ബാക്ക്-എൻഡ് അംഗീകരിക്കുന്നതുവരെ `CORE_NOTIFIED` സെറ്റ് ചെയ്യില്ല. `CORE_PENDING`-ൽ തട്ടുന്ന പ്രൊഡ്യൂസർ ഈ ക്ലെയിം സെറ്റിൾ ആകാൻ കാത്തിരിക്കും, ഡെലിവർ ചെയ്യാത്ത ക്ലെയിമിനെ നോട്ടിഫൈഡ് എന്ന് കരുതുകയില്ല; റേക്കപ്പ് ഫെയിൽ ചെയ്താൽ എഡ്ജ് `CORE_SLEEPING`-ലേക്ക് തിരിച്ചടിക്കുന്നു, അടുത്ത പ്രൊഡ്യൂസർ (അല്ലെങ്കിൽ കാളർ റിട്രൈ) റേക്കപ്പ് വീണ്ടും ഹെരിയേറ്റ് ചെയ്യും. കൺസ്യൂമർ `prepare_sleep` ആദ്യം സ്ലീപ്പിംഗ് സ്റ്റേറ്റിലേക്ക് കടക്കുന്നു (ഈ ഓപറേഷൻ സ്വയം പ്രോസസ്-വൈഡ് റൈറ്റ്-ബഫർ ഫ്ലഷ് ഉൾക്കൊള്ളുന്നു), തുടർന്ന് ക്യൂ റി-ചെക്ക് ചെയ്യുന്നു; വർക്കുകളൊന്നും ഇല്ലെന്ന് ഉറപ്പായാൽ മാത്രം സസ്പെൻഡ് അനുവദിക്കുന്നു; സസ്പെൻഡ് നിന്ന് തിരിച്ചുവന്ന ശേഷം `finish_sleep` കോൾ ചെയ്യുന്നു. `WakeMatrix<R>` ഓരോ കോറിനും വ്യക്തമായ കാച്ച്-ലൈൻ-ആലൈൻഡ് ഗേറ്റ് സൂചിപ്പിക്കുന്നു; `new` ഉപയോഗിച്ച് സ്വതന്ത്ര സ്റ്റേറ്റ് സൃഷ്ടിക്കാനും, `new_with_state` ഉപയോഗിച്ച് എക്സിക്യൂട്ടറിന്റെ `CoreState` ഷെയർ ചെയ്യാനും കഴിയും.
-cDqBhz_cp6gWLsXGjsiAug വിദൂരമായി `!Send` future നിർവ്വഹിക്കൽ: `SpawnClient::spawn_on`-ന്റെ നിയന്ത്രണങ്ങൾ `F: AsyncFnOnce() -> T + Send + 'static` എന്നും `T: Send + 'static` എന്നുമാണ്, ക്ലോഷറിന്റെ പരിസ്ഥിതിയും ഔട്ട്പുട്ടും ത്രെഡുകൾക്കിടയിൽ കടക്കേണ്ടതുണ്ട്, ലക്ഷ്യ കോറിനുള്ളിൽ ക്ലോഷർ നിർമ്മിക്കുന്ന future `!Send` ആകാം, `Rc`, `Cell`, `RefCell` എന്നിവ കൈവശം വയ്ക്കാം. ലക്ഷ്യ കോറിലെ ത്രെഡ് `CoreContext`-ലേക്ക് പ്രവേശിച്ച ശേഷം ക്ലോഷർ നിർവ്വഹിക്കുന്നു, `try_spawn_local` ഉപയോഗിച്ച് future ഷെഡ്യൂൾ ചെയ്യുന്നു; panic പിടികൂടി `MeshError::TaskPanicked` ആയി പരിവർത്തനം ചെയ്യുന്നു. ഫലം `RemoteJoinHandle<T>` വഴി തിരികെ നൽകുന്നു, ഈ ഹാൻഡിൽ `hio_queue::Oneshot` അടിസ്ഥാനമാക്കിയ ലോക്ക്-രഹിത ഒറ്റമൂല്യ ചാനലാണ്, ലക്ഷ്യ കോർ ഫലം പ്രകാശിപ്പിക്കുമ്പോൾ ലോക്ക് ചെയ്യുന്നില്ല, യഥാർത്ഥ കോറിലോ മൂന്നാം കോറിലോ ബാഹ്യ എക്സിക്യൂട്ടറിലോ കാത്തിരിക്കാം; ഹാൻഡിൽ ഉപേക്ഷിക്കുന്നത് കാത്തിരിപ്പ് മാത്രം അവസാനിപ്പിക്കുന്നു, ടാസ്ക് റദ്ദാക്കുന്നില്ല. ടാസ്ക് ആദ്യം ക്യൂവിൽ ചേർത്ത ശേഷമാണ് ഉണർത്തുന്നത്, അതിനാൽ `spawn_on` `(RemoteJoinHandle<T>, Result<()>)` തിരികെ നൽകുന്നു: പുറം ഭാഗം ക്യൂവിൽ ചേർത്തിട്ടില്ലെന്ന് മാത്രം അർത്ഥമാക്കുന്നു, അകം ഭാഗം ക്യൂവിൽ ചേർത്ത ടാസ്കിന്റെ ഉണർത്തൽ ഫലം റിപ്പോർട്ട് ചെയ്യുന്നു. ഉണർത്തൽ പരാജയപ്പെട്ടാൽ `MeshError::WakeFailed` തിരികെ നൽകുന്നു, ടാസ്ക് ഇപ്പോഴും ഇൻബോക്സിലുണ്ട്, ഹാൻഡിൽ ഇപ്പോഴും സാധുവാണ്, വിളിക്കുന്നയാൾ `SpawnClient::notify` ഉപയോഗിച്ച് വീണ്ടും ഉണർത്തിയ ശേഷം പതിവുപോലെ ഹാൻഡിൽ await ചെയ്ത് ഫലം നേടാം, വീണ്ടും അയയ്ക്കേണ്ടതില്ല, ഫലവും നഷ്ടപ്പെടില്ല.
-yCjqoOBl8wCIco-XXQX_nw സമമായ ഷാർഡഡ് കണ്ടെയ്നർ: `Sharded<T>` ഓരോ കോറിനും സമർപ്പിത ത്രെഡിൽ ഒരു `!Send` സേവന ഇൻസ്റ്റൻസ് നിർമ്മിക്കുന്നു, `invoke_on` / `invoke_on_all` / `map_reduce` കോറുകളിലേക്ക് വിളിക്കുകയും ഫലങ്ങൾ സമാഹരിക്കുകയും ചെയ്യുന്നു, `stop` ആദ്യം ജോലികൾ ഡ്രെയിൻ ചെയ്ത ശേഷം ഓരോന്നായി വീണ്ടെടുക്കുന്നു. `invoke_on` ഒരു ഉണർത്തൽ മാത്രം അയയ്ക്കുന്നു: ജോലി ആ ഷാർഡിന്റെ `SpawnInbox`-ലേക്ക് എഴുതിയ ശേഷം, ഷാർഡിന്റെ സ്വന്തം റൂട്ട് വേക്കണർ ലക്ഷ്യമിട്ട Future-നെ അടയാളപ്പെടുത്തുകയും ലൂപ്പിനെ ഉണർത്തുകയും ചെയ്യുന്നു; ഷാർഡ് ലൂപ്പും സ്റ്റോപ്പ് സിഗ്നലും ഒരേ ആന്തരിക ലോക്ക്-ഫ്രീ വേക്ക് സ്ലോട്ട് `WakeSlot` പങ്കിടുന്നു, പഴയ വേക്കണർ മാറ്റുമ്പോൾ പഴയ ബോക്സ് റിടയർമെന്റ് ലിങ്ക്ഡ് ലിസ്റ്റിൽ തൂക്കി വയ്ക്കുകയും സ്ലോട്ട് ഡിസ്ട്രക്ട് ചെയ്യുമ്പോൾ മാത്രം പുറത്തുവിടുകയും ചെയ്യുന്നു. സ്റ്റാർട്ട് എൻട്രികൾ മൂന്ന് നിലകളിലാണ്: `start_with` യൂണിറ്റ് പാരാമീറ്ററോടെ ആരംഭിക്കുന്നു, `start_with_arg` ഓരോ കോറിനുമുള്ള പാരാമീറ്റർ സ്വീകരിക്കുന്നു, `start_with_enter` ഡ്രൈവർ സ്ഥാപിച്ച ശേഷം വർക്കർ ത്രെഡ് പുറത്തുപോകുന്നതുവരെ നിലനിൽക്കുന്ന എൻട്രി ഗാർഡ് ഇൻസ്റ്റാൾ ചെയ്യുന്നു, അത് `init`-ഉം എല്ലാ വിളികളും ഉൾക്കൊള്ളുന്നു; `start_with_enter_tick` ഷാർഡ് എക്സിക്യൂട്ടർ വിളിക്കുന്നവരുടെ റൺടൈമിന്റെ ടൈമർ ടിക്ക് സ്വീകരിക്കാൻ അനുവദിക്കുന്നു. `core_cnt`, `stop`, `stop_blocking` എന്നിവ യഥാക്രമം ഷാർഡ് എണ്ണവും അസിങ്ക്രണസ് അല്ലെങ്കിൽ സിങ്ക്രണസ് ഷട്ട്ഡൗണും ചോദിക്കുന്നു.
-gipfMiBo08RfPuxYgmGSTg സോക്കറ്റ് ഡിസ്പാച്ചിംഗ്: `SockDispatcher::new(core_cnt, ring_cap, wake, policy)` കോർ എണ്ണം, റിംഗ് കപ്പാസിറ്റി, വേക്ക് മാട്രിക്സ്, തിരഞ്ഞെടുക്കൽ നയം എന്നിവ സ്ഥിരീകരിക്കുന്നു, `split` ഓരോ കോറിനും ഒരു `SockCorePort`, പങ്കിട്ട `Arc<CoreLoadTable>`, `Arc<WakeMatrix<R>>` എന്നിവ നൽകുന്നു. `CoreLoadTable` ഓരോ കോറിനും ഒരു കാഷെ-ലൈൻ അലൈൻ ചെയ്ത `AtomicU32` ഉണ്ട്; `SelectPolicy::PowerOfTwo` രണ്ട് റിലാക്സ്ഡ് റീഡുകൾ മാത്രം നടത്തി സ്ഥിരമായ സമയത്തിൽ ലക്ഷ്യം തിരഞ്ഞെടുക്കുന്നു, `RoundRobin` പോർട്ടിന്റെ സ്വകാര്യ കർസർ ഉപയോഗിക്കുന്നു, `LeastLoaded` രേഖീയമായി സ്കാൻ ചെയ്യുന്നു; റാൻഡം ഉറവിടം `fastrand::Rng`, സീഡ് വിളിക്കുന്നവർ നൽകുന്നു. ഓരോ ഡിസ്പാച്ചിംഗിനും ആദ്യം `OwnedConnGuard::acquire` ലക്ഷ്യ ലോഡ് സ്ലോട്ട് കൈവശപ്പെടുത്തുന്നു, റിംഗ് നിറഞ്ഞോ റദ്ദാക്കപ്പെട്ടോ അടച്ചോ ഇരിക്കുമ്പോൾ എൻവലപ്പിന്റെ ഡിസ്ട്രക്ഷനോടെ സ്വയമേവ റോൾബാക്ക് ചെയ്യുന്നു. ലക്ഷ്യ കോർ `try_recv_from` അല്ലെങ്കിൽ `drain_inbox` വഴി `AdoptedSock<S>` നേടുന്നു, സോക്കറ്റ് ജീവിച്ചിരിക്കുന്ന കാലത്ത് ലോഡ് കൗണ്ട് നിലനിൽക്കുന്നു, ഗാർഡ് പുറത്തുവിട്ട ശേഷം ആ കോറിന്റെ കൗണ്ട് ഒന്ന് കുറയ്ക്കുന്നു, മറ്റ് കണക്ഷനുകൾ ഇല്ലെങ്കിൽ പൂജ്യമാകുന്നു. `dispatch_to` നിർദ്ദിഷ്ട കോറിലേക്ക് നേരിട്ട് അയയ്ക്കുന്നു, `try_recv_envelope_from` ഗാർഡോടുകൂടിയ `SockEnvelope<S>` തിരികെ നേടുന്നു; `new_from_remote_li` ഓരോ കോറിന്റെയും വേക്ക് ഹാൻഡിൽ ഉപയോഗിച്ച് നേരിട്ട് ഡിസ്പാച്ചർ നിർമ്മിക്കുന്നു, `load_table` / `wake_gate` / `has_pending` എന്നിവ വർക്കർ ത്രെഡുകൾക്ക് ക്വയറി ചെയ്യാൻ ലഭ്യമാണ്.
-FUjSdWX5QRplGnSFU0CTbw # ഫൈൽ ലേഔട്ട്
-skV-ZLn_c7OYNwk5xYxI3A `src/lib.rs`: മൊഡ്യൂൾ പ്രഖ്യാപനം, crate റൂട്ട് റീ-എക്സ്പോർട്ട്, crate-ലെവൽ ഡോക്യുമെന്റേഷൻ, ഗ്ലോബൽ ലിന്റ് നിബന്ധന.
-YqX_7kZBLXRr5XzQgzYtwg `src/error.rs`: `MeshError` ന്റെ ഓരോ ഫെയിൽയർ ബ്രാഞ്ചും `Result<T>` അലിയാസും.
-CMGQ2D-Gzqw-09Pwyd9vAw `src/spsc.rs`: `MeshSpscMatrix` ഉം കോർ-പ്രതി എൻഡ്പോയിന്റ് `CoreEndpoint` ഉം.
-gm18fBSeaVaB-1C2J51A7A `src/mpsc.rs`: `MpscInbox` ഉം പ്രൊഡ്യൂസർ ഹാൻഡിൽ `MpscPush` ഉം.
--MFLT7RZmdkfdAXq6D5P4g `src/wake.rs`: `CoreWakeGate` നാല്-സ്റ്റേറ്റ് എഡ്ജും `WakeMatrix`-ഉം.
-5RXBtJHSWaX61nIh3umVwg `src/spawn.rs`: `SpawnHub`, `SpawnClient`, `SpawnWorker` ഉം `hio_queue::Oneshot` അടിസ്ഥാനമാക്കിയ `RemoteJoinHandle`-ഉം.
-4GtzVfhubrH9AoaxXF623w `src/sharded/`: `Sharded<T>` സമമായ ഷാർഡഡ് കണ്ടെയ്നർ, ഓരോ ഷാർഡിനുമുള്ള ഇൻബോക്സ്, വേക്ക് സ്ലോട്ട്, സ്റ്റാർട്ട് ഹാൻഡ്ഷേക്ക്, സ്റ്റോപ്പ് സിഗ്നൽ, വർക്കർ ത്രെഡ് ലൈഫ്സൈക്കിൾ എന്നിവ ഉൾക്കൊള്ളുന്നു; വർക്കർ ത്രെഡ് സ്റ്റാക്കിന്റെ കുറഞ്ഞ പരിധി റൺടൈമിന് അനുസൃതമാണ്.
-2NoyICZAo2BmWpbuw8K99g `src/dispatch.rs`: `SockDispatcher`, `SockCorePort`, `SockDispatchSplit`, `SockEnvelope`, `AdoptedSock`, `CoreLoadTable`, `OwnedConnGuard`, `CoreSelector` ഉം `SelectPolicy` ഉം.
-if0VOHVmYVPjZMkEKpozRw `examples/spawn_dispatch.rs`: റിമോട്ട് എക്സിക്യൂഷൻ `!Send` future ഉം കോർ-അടിസ്ഥാനത്തിലുള്ള സോക്കറ്റ് ഡിസ്പാച്ചിംഗിന്റെയും പൂർണ്ണ ഡെമോ.
-BXoO_HU2cZBOVow1rNM8zA # ഉപയോഗവും ഇന്റർഫേസും
-SMM9gJxIANzW8UHooxVYrA താഴെ പറയുന്ന പൂർണ്ണമായ റൺ ചെയ്യാവുന്ന ഉദാഹരണം `examples/spawn_dispatch.rs`-നോട് യുഗ്മമാണ്:
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-rBUnxJrwnL2wD2QnZKEe9g //! `!Send` future-കൾ വർക്കിംഗ് കോറുകളിൽ റൺ ചെയ്യുക, mesh-ലെ കോറുകൾക്കിടയിൽ സോക്കറ്റുകൾ ഡിസ്പാച്ച് ചെയ്യുക.
-gbtX8ioJHq-92YaFj7aDFA #![expect(
-3N1IZO8E8rSz3bZdfL22mA clippy::disallowed_methods,
-GVlOhPTwEJtcgJeV29oE1Q reason = "the example dispatches with real threads and a std mpsc channel"
-nSw0a2_7JpcPIFsYnAIvMg use std::{
-iokK0iyZscxufA2rDXofaQ cell::Cell,
-bhkN4EsRb9JqR9wDU_qCyg error::Error,
-PChS3HIjARhm-A9k6gz2ZQ future::Future,
-cxot4OzwyasKS0i1BTsfCg net::SocketAddr,
-vdQcJwngJWpCyWX7Exj70Q pin::pin,
-9q9lyw7kcFMj8oaLiN8yyg rc::Rc,
-As4aEzTxwtI7ZHq98QH0AQ sync::{
-knDuh0YGkK3icFpC3oMMZA Arc,
-k_C8XPeT2-aIQWCIsXjkYg atomic::{AtomicBool, Ordering},
-7mfIgMIZkyGgXJ9ramzgIw mpsc::{Receiver, Sender, channel},
-6kA04s9mH7T-0kh4byaFgg task::{Context, Poll, Wake, Waker},
-HNxYrR34OaywW5ulVv7d2g thread,
-7SBpjBjruEWDsmSHvgN5mg use hio_exec::CoreContext;
-kMJ0uZ1v0RaZ4rUp16xcXA use hio_mesh::{RemoteJoinHandle, SelectPolicy, SockDispatcher, SpawnHub, SpawnWorker, WakeMatrix};
-Z5d_uXtlbTMaBoBeIEhntA use hio_trait::{IoResult, RemoteWake};
-U4_y5nEZ7IcNy1jq_w5MNQ /// ദൂരദർശനമായി സ്പോൺ ചെയ്ത വർക്കിംഗ് കോർ സ്വീകരിക്കുന്നു.
-nH9EMHDonWsCxo3g4RYpvg const SPAWN_CORE: usize = 0;
-YNwnHH3AXrIU5trBEyJeQg /// ഡിസ്പാച്ചറിലേക്ക് നൽകുന്ന സോക്കറ്റുകളുടെ എണ്ണം.
-PZSyto8JqtYjfnTaO9IlDA const CONN_CNT: usize = 16;
-i-p11zkW_xQFAzlb5oR0Mg /// ഡിസ്പാച്ചർ കവർ ചെയ്യുന്ന കോറുകളുടെ എണ്ണം.
-ppOo78ofiJz0qiZk4SDusQ const CORE_CNT: usize = 3;
-uZbc_62nxj_KOmdjc-XtkQ /// റിംഗ് കപ്പാസിറ്റി: ഓരോ ഡിസ്പാച്ച് ചെയ്ത സോക്കറ്റും അടങ്ങുന്നവിധം; ക്യൂ നിറഞ്ഞാൽ റോൾബാക്ക് സംഭവിക്കില്ല.
-H-uMR6goxn0MlQDtgXFwqg const RING_CAP: usize = CONN_CNT;
-YerdBsxFtveIK7hh5CPpHQ /// ഓരോ റൗണ്ടിലും വർക്കർ ത്രെഡ് പ്രോസസ്സ് ചെയ്യുന്ന ജോബുകളും ടാസ്ക്കുകളുടെയും ബജറ്റ്.
-fSN6onUxu-s1thJieNLh0g const BUDGET: usize = 32;
-BRvIEMxGYCTA3fdQ0Erd6w /// ലീനിയർ സോക്കറ്റിന്റെ മോഡൽ: `Copy` അല്ലാത്തതിനാൽ, ഡിസ്പാച്ച് സമയം യഥാർത്ഥ ഡിസ്ക്രിപ്റ്ററിനാൽ പോലെ മൂവ് ചെയ്യുന്നു.
-eGwAy9acZmvF0AJEMYtpGg struct MockUnboundSock {
-BriXvcErfZm94YpKqtvPQw /// ഫൈൽ ഡിസ്ക്രിപ്റ്ററിന്റെ പകരം നിൽക്കുന്ന യുണൈക് ഐഡന്റിഫയർ.
-hjHyI8RGpDWbGiIr-gLvIg fd_id: usize,
-4bIY41jrWv7k33WB_T6ixA /// സോക്കറ്റ് ഐഡന്റിഫയർ അടിസ്ഥാനമാക്കി നിർണയിക്കുന്ന ഡിട്ടർമിനിസ്റ്റിക് പിർ-എൻഡ് ആഡ്രസ്.
-9C5kx9Bh1iMpJrzy_GbEwA fn addr_for(fd_id: usize) -> SocketAddr {
-t8XUIip8MMru1cJvSpXMWw SocketAddr::from(([127, 0, 0, 1], (fd_id % 60_000 + 1) as u16))
-ILSXw5pbFd1KkloH5kc9hQ /// ബൗണ്ട്ലെസ് ചാനൽ പിന്തുണയ്ക്കുന്ന റേക്കപ്പ് ഹാൻഡിൽ.
-ISRf8T9QJLPlfv31F8uoQA /// ഉറക്കം-റി-ചെക്കും സസ്പെൻഡും ഇടയിൽ പുറപ്പെടുവിക്കുന്ന റേക്കപ്പ് ക്യൂയിൽ നിലനിൽക്കും, അതിനാൽ
-RK395SCKUTtZXOAnjB871Q /// വർക്കർ ത്രെഡ് നേരത്തെ കൈമാറിയ നോട്ടിഫിക്കേഷനിൽ ബ്ലോക്ക് ചെയ്യപ്പെടുകയില്ല.
-ZdYes6FF404lEjFzf4LAJw #[derive(Clone)]
-Li6bAzbNG9LXz80URDlAkg struct ParkWake {
--y_CZlV7i06IxGafUQKJ0g /// സസ്പെൻഡ് ചെയ്ത വർക്കർ ത്രെഡ് റേക്കപ്പ് ചെയ്യുക.
-lTU6ryzrSHLdobRmGepIOQ tx: Sender<()>,
-Ld_Bem5u6TsiQbi9tpUxig impl ParkWake {
-QnEK2Ndj81o-7NNxZhTF_w /// വർക്കർ ത്രെഡ് ധരിക്കുന്ന റിസീവർ എൻഡും അതിനുറങ്ങുന്ന ഹാൻഡിലും സൃഷ്ടിക്കുക.
-q9D5a18nOlHwr98vWwpTtQ fn new() -> (Self, Receiver<()>) {
-cWF354j-3l1whjVMMR9N1Q let (tx, rx) = channel();
-FhsxOWnh9VGO1VYW2NpWMg (Self { tx }, rx)
-6bCrAIVQt1LDLf98fYpUjw /// ഒരിക്കലും സസ്പെൻഡ് ചെയ്യാത്ത കോറിന് ഹാൻഡിൽ സൃഷ്ടിക്കുക.
-pNuMyFDbbBuLek_pJKNsvA fn detached() -> Self {
-wXR8K5yhjoHuuLMUoL-RJQ Self::new().0
-xnofCITPZOs8TlN1DMWdkw impl RemoteWake for ParkWake {
-LtBYUPX50P70HMdX9GAhUQ fn wake(&self) -> IoResult<()> {
-bN-6AxG17QrmeNM4SREhcQ let _ = self.tx.send(());
-IiaUsE3iirBwE11e74ZaEA Ok(())
-7E04q_V0X_rhHNeXWnO9Yg /// കാത്തിരിക്കുന്ന ത്രെഡിന്റെ സസ്പെൻഡ് നീക്കം ചെയ്യുന്ന ലോക്കൽ ടാസ്ക് റേക്കറർ.
-22PaOgTuL9FH1AszYp-eFg struct ThreadWake {
-ilavIaTPDis0mQOsRRs4-A /// `block_on`-ൽ ബ്ലോക്ക് ചെയ്യപ്പെട്ട ത്രെഡ്.
-paNCRDvc_vZk3kZDlHhNcg thread: thread::Thread,
-3u5tVzd_Xc3zd-P__XJyvQ impl Wake for ThreadWake {
-bGVM9fJ6XOAtDsqAIBCChA fn wake(self: Arc<Self>) {
-UMfcq1OQq9movt4F7QhKqA self.thread.unpark();
-QmYALOdy8G1YmbbE0esdTA fn wake_by_ref(self: &Arc<Self>) {
-UMfcq1OQq9movt4F7QhKqA self.thread.unpark();
-VMSgqIGIBrlqslpMymyUew /// കാളിംഗ് ത്രെഡിൽ `fut` പൂർത്തിയാകും വരെ ഡ്രൈവ് ചെയ്യുക.
-f5ZSWgiLnUHXjTPZagXl-w fn block_on<F: Future>(fut: F) -> F::Output {
-hFrUh5XwRYvagi0staoP8g let waker = Waker::from(Arc::new(ThreadWake {
-X42kB6cSvYcIklmpBRCt1w thread: thread::current(),
-Msk5ZJTWztGiZy0BIhIj3w let mut cx = Context::from_waker(&waker);
-62GnbCG0RfNFzYaRBn3zOw let mut fut = pin!(fut);
-BJx_PDIHhT35WYV1u_-KnQ loop {
-LzI1m5VcveugKVQCNS9B8Q if let Poll::Ready(out) = fut.as_mut().poll(&mut cx) {
-8LJD7QTRCEhPLp3HCyEb6g return out;
-NEY6ZKc1JLJIERzvqPXwEA thread::park();
-uuezGEGzGEKsOUARRpodgw /// ഏകകോറിന് സ്പോൺ ചെയ്ത ജോബുകളും ലോക്കൽ ടാസ്ക്കുകളും `stop` സെറ്റ് ആകാത്തതുവരെ ഡ്രെയ്ൻ ചെയ്യുക.
-gZ9szWqHjCxyppjkggKleA fn run_core(worker: SpawnWorker<ParkWake>, park_rx: Receiver<()>, stop: Arc<AtomicBool>) {
-tyt6HDIYwOxTL2CGlfIBsw let ctx = CoreContext::new();
-UVuHMU72i__IhPcJS8W0eg let _enter = ctx.enter();
-YBzNQ47BK_4DyhlAKzfKaA while !stop.load(Ordering::Acquire) {
-qGR0DRlLa7UnDTgm88yYYQ // `run_step` ആദ്യം ക്യൂ ചെയ്ത ജോബുകൾ റൺ ചെയ്യുന്നു, താമസിക്കൽ-ഗേറ്റിന്റെ ഫുൾ-ബാരിയറിന് കീഴിൽ
-l2D0U-NEdxQdLKbB0DopFg // ഇൻബോക്സും ലോക്കൽ ക്യൂയും റി-ചെക്ക് ചെയ്യുന്നു, അതിനു ശേഷമേ സസ്പെൻഡ് അനുവദിക്കുന്നു.
-ykpMGMw_ry_onN5CkSTcyw let may_park = worker.run_step(BUDGET, || ctx.has_queued());
-NbQE1LcGVrdh38wnioCJSw ctx.drive_budget(BUDGET);
-ttFploF2D8nEUDovqag9Jw if may_park {
-MBbxCbfdUYi7RuQJh7uCig if !ctx.has_queued() {
-kZW9WsEVqpeivWh3Z5r1Mw let _ = park_rx.recv();
-biiUWo2H0MivuzM_fH8Kzw worker.finish_sleep();
-V8Il2E_pZjy17HcbeGeU3g /// `SPAWN_CORE`-ൽ `!Send` future റൺ ചെയ്ത് ഫലം കാത്തിരിക്കുക.
-Rc8C9JZGYIPFmR2s-aN8mQ fn spawn_demo() -> Result<(), Box<dyn Error>> {
-sFbikI7kgMsfzwAMrSohKQ let (park, park_rx) = ParkWake::new();
-uO9d0xfi_IHrpi_Lnvsl6Q let wake = WakeMatrix::new(vec![park.clone()])?;
-lkDuxxP2544ZJPi3FV-OTA let (worker_li, client) = SpawnHub::new(wake).split();
-ZhOAJylZH-JZStviCf6piw let worker = worker_li.into_iter().next().expect("one worker");
-0rLOwuEoQUKXrI16vu4w_w let stop = Arc::new(AtomicBool::new(false));
-QIv7H0QLiV5_Ir-8pik2cw let worker_stop = Arc::clone(&stop);
-8FtQ6f3X3Np0WzrYyZ0fvQ let join = thread::spawn(move || run_core(worker, park_rx, worker_stop));
-_akt8E_ui5SVHKIkQZtHpA let caller = thread::current().id();
-DrFG0rnxMRMepkwEPBmgeQ // ആന്തരിക ഫലം ഇതിനകം ക്യൂവിലാക്കിയ ജോലിയുടെ ഉണർത്തൽ ഫലം റിപ്പോർട്ട് ചെയ്യുന്നു; വീണ്ടും ഉണർത്തൽ വീണ്ടും ശ്രമിക്കേണ്ടി വന്നാലും ഹാൻഡിൽ സാധുവായി തുടരുന്നു.
-i1JPau9lS964NdVhPlH0-w let (handle, wake): (RemoteJoinHandle<u32>, _) =
-MFszYYIMgJayzYQKfZGxZg client.spawn_on(SPAWN_CORE, async move || {
-YSFCkTWZ2AY6lDIZwRzbaA // രണ്ട് `Rc<Cell>` ലോക്കൽ വേരിയബിളുകൾ ഈ future-നെ `!Send` ആക്കുന്നു; ഇവ രണ്ടും വർക്കിംഗ്
-zsZFJf9oS8ImhgOalBiQ6A // കോറിൽ മാത്രം സൃഷ്ടിക്കുകയും ഉപയോഗിക്കുകയും ചെയ്യുന്നു, കാളിംഗ് ത്രെഡിൽ ഒരിക്കലും അല്ല.
-g__6aV1buu4AyWcOpEMz2g let base = Rc::new(Cell::new(1u32));
-KXA0lJEkyHD87fd593V1jA let step = Rc::new(Cell::new(41u32));
-ZYsslPU2G36DBUE841n7gw assert_ne!(thread::current().id(), caller);
-Q9dqWZ7PQYDPEQxBMgJldA base.set(base.get() + step.get());
-LPULD0dVKckdj0VSqyGocQ base.get()
-MTM7aGYCZ3POjQzcgB-yeg wake?;
-_mOWvuHg8BdiUByKhNbIaQ assert_eq!(block_on(handle), Ok(42));
-nl8_4J4W24sLJYob--OC9w // സസ്പെൻഡ് ചെയ്ത വർക്കർ ത്രെഡ് റിലീസ് ചെയ്യുക, അതിന്റെ ലൂപ്പ് സ്റ്റോപ്പ് ഫ്ലാഗ് കാണാൻ അവസരം നൽകുക.
-nVaT4Poi-0P8m6bcEa82WQ stop.store(true, Ordering::Release);
-17MgL4zFmb6gf7i_6RdG8Q park.wake()?;
-wzsSsaVsnh2ZCfUPzOaupw join.join().expect("worker thread");
-IiaUsE3iirBwE11e74ZaEA Ok(())
-0qrVn4Xqp2jTuIHelTQxog /// സെക്കൻഡറി റാൻഡം സെലക്ഷൻ ഉപയോഗിച്ച് മോഡൽ സോക്കറ്റുകൾ ഡിസ്പാച്ച് ചെയ്യുക, ലോഡ് റിലീസ് പരിശോധിക്കുക.
-6Y0Lm-oVwgx2e-hu2T3VPA fn dispatch_demo() -> Result<(), Box<dyn Error>> {
-Hmge0-gWyFSxk9HJ-n4Vzw let remote_li: Vec<ParkWake> = (0..CORE_CNT).map(|_| ParkWake::detached()).collect();
-9IBtCXHreyykanLRela9XQ let wake = WakeMatrix::new(remote_li)?;
-3rrMBvyFujnlZegGHvdgUQ let dispatcher = SockDispatcher::<MockUnboundSock, ParkWake>::new(
-G1fhudSr2iTsqt0udpEWiQ CORE_CNT,
-9Kb4vO2MzXSGoHo-0b9npA RING_CAP,
-sUHC_4b1cbZXKacP797HCw wake,
-8G1gJQpnV5Euk0Y_72dRaQ SelectPolicy::PowerOfTwo,
-hf1xvqNrDTwTAJevAOeQCw let (mut port_li, load_table, _wake) = dispatcher.split();
-MXb0y2nvvaGp_zmAuK2OCg // കോർ 0 അക്സെപ്റ്റർ ആയി പ്രവർത്തിക്കുന്നു: ഓരോ സോക്കറ്റും സെക്കൻഡറി റാൻഡം
-lGybPUd7sqGKVK7ebu8XDQ // പോളിസിയും വഴി തിരഞ്ഞെടുക്കപ്പെടുകയും, ലക്ഷ്യ കോറിന്റെ ഡയറക്റ്റഡ് റിംഗിലൂടെ മൂവ് ചെയ്യുകയും ചെയ്യുന്നു.
-ElyxPUrhxSwEsc-23ETzxQ let acceptor = port_li.first_mut().expect("core 0");
-8ibFjHQxMDdn91NzU2ZsZA for fd_id in 0..CONN_CNT {
-m4LQSvEiQt1HDkIwpxRaRg let target = acceptor.dispatch(MockUnboundSock { fd_id }, addr_for(fd_id))?;
-fVsSufkY9UHKwW1wJHZZ0A assert!(target < CORE_CNT, "target {target} outside the mesh");
-C1tWUXtWrU5fmtmt6N2VUw // ഓരോ പോർട്ടും അതിന്റെ സ്വന്തം കോറിക്ക് അയച്ച സോക്കറ്റുകൾ ഡ്രെയ്ൻ ചെയ്യുന്നു.
-ZfISduRVcy_kv18EPVt3tA let mut held_li = Vec::with_capacity(CONN_CNT);
-x6IUyfXvBwv0oSJV6Z_izQ for port in &mut port_li {
-l6ft1erQwXr76zloW708MQ let core = port.core_id();
-PTPx-pY6UezWqr2bKa4n2g let before = held_li.len();
-9JhBfa72Yz8V2XqFt7DOWA port.drain_inbox(&mut held_li, usize::MAX);
-tePmaLBLKaB97sKuo5U7qg for adopted in &held_li[before..] {
-zfjAQmAl6qVLhb8zvqt6YQ assert_eq!(adopted.core(), core, "a socket landed on the wrong core");
-mjNiZIFm4k_28Ghv-pohFw assert_eq!(adopted.peer_addr, addr_for(adopted.sock.fd_id));
-Yf0vKKGSqURGglfWFWVuRA assert_eq!(held_li.len(), CONN_CNT);
-pgOgwywv8e1l4mRfZMk2UQ assert_eq!(load_table.total(), CONN_CNT as u64);
-i1P6isxlMJtIEoFD5oluNQ // സ്വീകരിച്ച സോക്കറ്റുകൾ നീക്കം ചെയ്ത് എല്ലാ ഗാർഡുകളും റിലീസ് ചെയ്യുക, ലോഡ് ടേബിൾ പൂജ്യാക്കുക.
-wef0kI5wx_RTxh9VgR7BnA drop(held_li);
-k78kHIXH6dUim5_zyfN_2g assert_eq!(load_table.total(), 0);
-IiaUsE3iirBwE11e74ZaEA Ok(())
-lDo5Pxod6_q7Sp1uDCwoyw fn main() -> Result<(), Box<dyn Error>> {
-d5eTX2EEHdJ3HwkMR8jXvw spawn_demo()?;
-H_7XRbfqsqjWPu7w9UIhgg dispatch_demo()?;
-IiaUsE3iirBwE11e74ZaEA Ok(())
-j9puHgaNvpb1sY_XsgqlVw ```
-BTc6jBWRQfWHLRPPja6MmA # ഡിസൈൻ പശ്ചാത്തലം
-LAyjf_nvtFMerB_D6CajHA കോർ-ടു-കോർ കമ്മ്യൂണിക്കേഷനായി രണ്ട് സാധാരാനടവുകൾ: ഒരൊതു ഗ്ലോബൽ ക്യൂ ഷെയർ ചെയ്യുക, അല്ലെങ്കിൽ ഓരോ കോർ ജോടിക്കും സ്വതന്ത്ര ചാനൽ സൃഷ്ടിക്കുക. ഷെയർഡ് ക്യൂ ഗ്ലോബൽ സിങ്ക്രണൈസേഷൻ ആവശ്യമാണ്; കോറുകൾ കൂടുന്തോറും കോൺടേഷൻ കൂടുന്നു. സ്വതന്ത്ര ചാനലുകൾ കോൺടേഷനെ ഒരു ജോടി കോറുകൾക്കിടയിലേക്ക് പരിധി വയ്ക്കുന്നു, പക്ഷേ `core_cnt²` റിംഗുകളുടെ സ്ലോട്ട് മെമോറി യഥാർത്ഥ കമ്മ്യൂണിക്കേഷൻ വളത്തിനേക്കാൾ കൂടുതലായിരിക്കാം. `hio_mesh` സ്വതന്ത്ര ചാനലിന്റെ ലോക്ക്-ഫ്രീ സ്വഭാവം നിലനിർത്തുന്നതോടൊപ്പം സ്ലോട്ട് അലോക്കേഷൻ ആദ്യ എഴുത്തുവരെ കൈമാറ്റം ചെയ്യുന്നു: ഫിക്സ്ഡ് കോസ്റ്റ് `core_cnt²` റിംഗ് ഹെഡുകളും `core_cnt` റേക്കപ്പ് ഗേറ്റുകളും മാത്രം; യഥാർത്ഥ കോസ്റ്റ് സാക്ടിവ് ഡയറക്റ്റഡ് ജോടികൾക്കനുസരിച്ച് വർദ്ധിക്കുന്നു. ഇഡിൽ കോർ ജോടികൾ സ്ലോട്ടുകൾ അലോക്കുക്കുകയും കാച്ച്-ലൈൻ കോൺടേഷൻ ഉണ്ടാക്കുകയും ചെയ്യില്ല.
-Mo3ZpKrb1eLoKfKkTy1jLQ ഉറക്കം-എഡ്ജിന്റെ ഡിസൈൻ ഇരുവശവുമുള്ള കോസ്റ്റ് അസമത്വത്തിന് അനുയോജ്യമാണ്. പ്രൊഡ്യൂസർ ഓരോ മെസ്സേജിലും ഒരു `light_barrier` ഉം ഒരു സ്റ്റേറ്റ് റെഡും മാത്രം എക്സിക്യൂട്ട് ചെയ്യുന്നു; `CORE_RUNNING` അല്ലെങ്കിൽ `CORE_NOTIFIED` ലക്ഷ്യങ്ങൾ സിസ്റ്റം കോൾ ട്രിഗർ ചെയ്യില്ല. കൺസ്യൂമർ ഓരോ സസ്പെൻഡിലും ഒരു `heavy_barrier` മാത്രം എക്സിക്യൂട്ട് ചെയ്യുന്നു, ഉറക്കം-സ്റ്റേറ്റിൽ കടക്കുന്നതിന് ശേഷമുള്ള ക്യൂ റി-ചെക്കിന് വഴി ലോസ്റ്റ്-വേക്ക്-അപ്പ് വിൻഡോ തടയുന്നു. `CORE_SLEEPING`-ൽ നിന്ന് `CORE_PENDING`-ലേക്ക് ക്ലെയിം ചെയ്ത പ്രൊഡ്യൂസർ മാത്രമേ ബാക്ക്-എൻഡ് റേക്കപ്പ് ഇൻവോക്ക് ചെയ്യാൻ കഴിയൂ; ബാക്ക്-എൻഡ് അംഗീകരിക്കുന്നതുവരെ `CORE_NOTIFIED` പ്രോപഗേറ്റ് ചെയ്യില്ല. ഫെയിൽ ചെയ്താൽ `CORE_SLEEPING`-ലേക്ക് തിരിച്ചടിക്കുന്നു; അടുത്ത പ്രൊഡ്യൂസർമാരുടെ നോട്ടിഫിക്കേഷൻ ഈ റേക്കപ്പ് വീണ്ടും ഹെരിയേറ്റ് ചെയ്യും. `CORE_PENDING`-ൽ റൻ-ഇൻ-ട്രാൻസിറ്റ് ക്ലെയിമിനെ തട്ടിനടിക്കുന്ന പ്രൊഡ്യൂസർ അത് സെറ്റിൾ ആകാൻ കാത്തിരിക്കും, അതിനാൽ "ക്ലെയിം ചെയ്തെങ്കിലും ഒരിക്കലും ഡെലിവർ ചെയ്യാത്ത" എഡ്ജിനെ "നോട്ടിഫൈ ചെയ്ത" എന്ന് തെറ്റിദ്ധരിക്കുന്ന സാഹചര്യം സംഭവിക്കില്ല. ഗേറ്റ് ഓരോ കോറിനും വ്യത്യസ്ത കാച്ച്-ലൈൻ പാഡിംഗിൽ നിറയ്ക്കുന്നു, ഒരു പ്രൊഡ്യൂസറിന്റെ നോട്ടിഫിക്കേഷൻ അരികിലെ കോറുകളുടെ ഉറക്കം-സ്റ്റേറ്റ് ഇൻവാലിഡേറ്റ് ചെയ്യില്ല.
-YvLxgZjx4Y1p5769L60kFw സോക്കറ്റ് പ്ലേസ്മെന്റ് സെക്കൻഡ-റാൻഡം സെലക്ഷൻ ഉപയോഗിക്കുന്നു: ഓരോ തവണ രണ്ട് കോറുകളുടെ ലോക്സ് കൗണ്ടറുകൾ മാത്രം വായിച്ച് പ്രാപ്തത കുറവുള്ളത് തിരഞ്ഞെടുക്കുന്നു, ഗ്ലോബൽ ലോക്ക് വേണ്ടതില്ല, എല്ലാ കോറുകളുടെയും അറ്റോമിക് സ്നാപ്പ്ഷോട്ട് വേണ്ടതില്ല. `CoreLoadTable` ന്റെ കൗണ്ടറുകൾ വേർപെട്ട് പ്രവർത്തിക്കുന്നു, തിരഞ്ഞെടുപ്പ് ഫലം പ്ലേസ്മെന്റ് ഹിന്റ് മാത്രമാണ് സിംഗ്ക്രണൈസേഷൻ പോയിന്റ് അല്ല; യഥാർത്ഥ ശരിയായത് `OwnedConnGuard` ഉറപ്പുനൽകുന്നു, റിംഗ് പൂർണ്ണമാകുമ്പോൾ, റദ്ദാക്കലോ, അടയ്ക്കലോ സംഭവിക്കുമ്പോൾ ഏൻവലോപ്പ് ഡിസ്റ്റ്രക്ഷനോടെ കൃത്യമായി ഒരു ഓക്യൂപേഷൻ റോൾബാക്ക് ചെയ്യുന്നു. സെലക്ടർ സ്ഥിതി പോർട്ടോടൊപ്പം ലോക്കൽ കോറിൽ തുടരുന്നു, `PowerOfTwo` ഉം `RoundRobin` ഉം റൊക്കൽ സമയം, `LeastLoaded` ലീനിയർ സ്കാൻ.

@@ -502,6 +502,174 @@ vTyQ6g7a1sBX45Lcpt3XaQ `update` የሶስ-ገድ ክፈተታ ሲጠፋ ቦታ�
 O1hF7uCgRcqCWN25Fi5x6A `ShmError` `BadMagic`፣ `VersionMismatch`፣ `KindMismatch`፣ `LayoutMismatch`፣ `Unaligned`፣ `BufferTooSmall`፣ `InvalidCap` እና `SlabFull` ያካትታል። `ShmSlabHdr` የተሰጠ የslab ጭዋ ስትረን ነው፤ የቦታ ስትረን ውጭ አይወጣም።
 GNakZMKWONZNsIWmoFjxLQ # የፍጥነት ግምታዊ ዝርዝር
 CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }
+@README.md/ar/zqWTwBjTZOteyampySslxg
+MsZGREEDSnPBqhH4jgd5UQ # hio_queue
+wJrH_SjhhWkLhQih5zFYaw مكوّنات الطابور الخالي من الأقفال والذاكرة المشتركة بين العمليات في وقت تشغيل hio. يوفر حلقة محدودة السعة، وتسليمًا بسعة 1، وطابورًا مجزّأً غير محدود، بالإضافة إلى حلقات وصفائح مُصفّحة (slab) على خرائط الذاكرة المشتركة. يوفّر جانب التنبيه علمًا ثلاثي الحالات، وتجنّبًا مدركًا للطوبولوجيا، وانتظارًا للعناوين داخل العملية، بالإضافة إلى محرّكي futex وwait-on-address عبر العمليات.
+6pnl7WbAOMEy-TpHnv30lQ تعتمد الطوابير نفسها على العمليات الذرّية فقط؛ بينما يمرّ التوقف والتنبيه عبر استدعاءات نظام المنصّة، وعلى الأنظمة التي لا توفّر بدائيّة انتظار العناوين يُرجَع إلى جدول دلاء متغيّرات شرطية داخل العملية. تُوحَّد الحلقات أحادية الخانة والطوابير المجزّأة داخل العملية تحت واجهة `RawQueue`، فلا يحتاج المُحدِّد ومنطق الانتظار إلى التمييز بين أنواع الطوابير المحدّدة.
+hSPAURM6WzjoR7hZLeSyMA # تقييم الأداء
+Gg9tu7ev0fmbvOYk-7djzg ${ ./bench.md }
+_80e2-l1a72VuFQgP6SQvA # الميّز الأساسية
+6GvQUbtKt7PHdgECvqGlIg عزل سطور التخزين المؤقّت: يُحاذاة `CachePad` مع سطر التخزين المؤقّت للبناء المستهدف (128 بايت في x86_64 و aarch64 و arm64ec و powerpc64)، فيُوضَع مؤشرُ المنتج ومؤشّر المستهلك في سطرين مختلفين لتجنّب المشاركة الزائفة.
+LizS6j-hacd4f9g92L4KSA الحلقة المحدودة: تُرتَّب مصفوفات الخانات في `SpscRing` و`MpscRing` و`MpmcRing` وفق السعة المنطقية، وتتخطّى أرقام التذاكر المواضع النهائية غير المستخدَمة في كل دورة، ولا يقرأ المنتج مؤشرَ المستهلك في المسار السريع. يدعم `SpscRing` و`LazySpscRing` الدفعَ والإخراجَ دفعةً واحدة، بينما يدعم `MpscRing` الإخراجَ دفعةً واحدة؛ ولا يخصص `LazySpscRing` ذاكرة الخانات قبل أوّل عمليّة كتابة.
+gduAK2C_L1wLIZwsuDs0SA التسليم أحادي الخانة: يستخدم `OneSpsc` خانةً واحدة وكلمة حالة ذرّية، بينما يستخدم `OneMpsc` و`OneMpmc` خانتين وأرقام تذاكر؛ السعة المنطقية ثابتة عند 1، والتخزين مضمّن (inline)، دون تخصيص ذاكرة من الكومة.
+9p_gWvpjl6-2ayqLjLKUaw الطابور المجزّأ: لا سقف لسعة `SpscSeg` و`MpscSeg` و`MpmcSeg`، وتُنظَّم الرسائل في كتل؛ تدخل الكتل المقروءة إلى مجمّع الاحتياطي، فلا يُستدعى المُخصِّص مرارًا في الحالة المستقرة.
+7JMdCdh97xS5agbB133AKQ تحمل كل خانة داخل الكتلة حالات `WRITE` و`READ` و`DESTROY`، ويتولّى آخر قارئ استعادة الكتلة بأكملها.
+_xaLxRIb4F2Gs_QBCZeMVQ يُحجز المنتج رقمَ التذكرة باستخدام CAS؛ والمنتج الذي يحجز آخر خانة متاحة داخل الكتلة يثبّت الكتلة التالية قبل كتابة القيمة، بحيث لا يتجاوز المستهلك كتلةً مُستعادةً عند بحثه عن الكتلة التالية.
+IDiIK5Q084kP-2xHxHkKYQ يقرأ مستهلك `MpscSeg` الخانات المنشورة فقط؛ أما مستهلك `MpmcSeg` فيحجز رقم التذكرة أولًا، ثم ينتظر حتى يكتب المنتج المقابل القيمة.
+EGOq1nZmYpMXnrGTFaviXA للمتعاملات غير المحدودة من نوع MPMC يوجد أيضًا `MpmcShardSeg` المُقسَّم حسب خيوط المنتج: كل مسار (شريط) هو طابور مجزّأ مستقل يحتفظ ببروتوكول الاستعادة الكامل، فلا يتنافس المنتجون والمستهلكون بعد ذلك على صف أرقام التذاكر ذاته، ويَفحص المستهلك المسارات المستخدمة فقط وفقًا لبِتّات `used`.
+hp8XeLSkowVHhS26Ud95vQ تُثبَّت المسارات عند الحاجة، ولا تحتفظ كلٌّ منها إلّا بعددٍ قليل من الكتل الاحتياطيّة؛ ولا تُخصَّص كتل رسائل للمسارات غير المستخدمة.
+0InxCG5i42U58syONJWf5Q علم التنبيه: يُدير `AwakeFlag` ثلاث حالات هي `IDLE` و`NOTIFIED` و`AWAKE`؛ تُرجع `mark_notified` مباشرةً إن كان الهدف مستيقظًا، فإن اكتشفت أنّ تنبيهًا من جهة أخرى لا يزال قيد التنفيذ تنتظر أولًا حتى يكتمل الحجز، وإن سُلِّخ فيُعاد الحجز وتُطلَق استدعاء النظام، بينما تُرجع `reset_to_idle` التنبيه الذي نافس الدخول إلى السكون، لتفادي فقدان التنبيه.
+JICTkZt9SPXIgsUG1ipkfA بوابة سكون موحَّدة: تجمع `SleepGate` حالة التهيئة وحشو سطر التخزين المؤقّت مع `light_barrier` / `heavy_barrier` في مكان واحد، لتتشاركها المُحدِّدات ونواة وقت التشغيل وحلقة واجهة المستخدم. الحالات هي `IDLE` و`ARMED` و`PENDING` و`SIGNALED`: بعد الحجز يتوقف التنفيذ أولًا عند `PENDING`، ولا يُعيَّن `SIGNALED` إلّا عند نجاح التنبيه، وعند الفشل يُعاد إلى `ARMED`؛ لذا فإنّ الطرف الذي يرى حجزًا قيد التنفيذ ينتظر حتى يستقرّ، بدلًا من اعتبار التنبيه غير المُسلَّم مُشعَرًا به. ويسحب `AwakeFlag` بتّ `NOTIFIED` عند فشل التنبيه، فلا تعيق إعادة المحاولة علامته السابقة.
+ytvN0E1KZZXR-VagEY1jPg التسليم لمرة واحدة: يستخدم `oneshot` عمليّة `fetch_or` واحدة لنشر القيمة وإطلاق التنبيه، فيكفي الطرفَ المستلِم قراءةً واحدةً للحصول عليها؛ تُخزَّن المُنبِّهة غير المتزامنة مُضمَّنةً، ولا تُستنسخ عند الاستطلاع المتكرر، كما يدعم الاستطلاع غير المتزامن والاستلام غير الحاجز والإلغاء من جهة المستلِم والإغلاق المبنيّ على drop.
+FnEyjpFCSnf8gzxhtz4aIw التجنّب والتوقف: يتقدّم `Backoff` و`BackoffCfg` وفق ميزانيتَين: الدوران وإفساح المجال، وتُختار القيم الافتراضية حسب البنية وعدد معالجات CPU المتاحة، ويمكن لـ`set_cfg` تجاوز الإعدادات العامّة. توفّر وحدة `park` داخل العملية `wait` و`wait_timeout` و`wake_one` و`wake_all`، بالإضافة إلى `Doorbell` المُقابِل لحاجزين غير متماثلين.
+qicjRmPPYLBL-LVVzHnsnw واجهة الطابور الخام: يوحّد `RawQueue` عمليات الدفع والإخراج والاستعلام عن الطول والسعة؛ بينما يستخدم `RawSelectQueue` الدالة `try_select` لجلب الرمز، و`read_token` لنقل العناصر، وتخصص تنفيذات MPMC خانةً خلال مرحلة الاختيار.
+aBz8LuzplbZCt8ulPGMjpw يُحسب بصمة تخطيط رأس الذاكرة المشتركة محليًا باستخدام FNV-1a، ولا تستخدم الحلقة المشتركة وslab مكتبة تجزئة؛ ويُستخدم `ihash` فقط لتخزين جدول انتظار الإشارات المسماة مؤقتًا على Windows.
+ItxZlhcBPKX4CTozPR-7PQ الانتظار عبر العمليات: ينفذ `OsSharedPark` الواجهة `SharedPark` من [hio_trait](https://atomgit.com/net3/hio/blob/main/kernel/trait/src/shm.rs)؛ ويستخدم macOS الدالة `os_sync_wait_on_address`، بينما يستخدم Linux `FUTEX_WAIT_BITSET` مع مهلة من الساعة الرتيبة. وتضع `ShmParkTable` و`ShmParkCtx` جدول أعداد الانتظار في مساحة مشتركة مُربَّطة، وتحسب الإزاحات بالنسبة إلى عنوان الربط الأساسي.
+gdDuKwV_2tFm4gM2Xz-0Rw حلقة الذاكرة المشتركة وslab: يمثّل `ShmSpscRing` و`ShmMpscRing` المؤشرات الداخلية كإزاحات بايت بالنسبة إلى عنوان الربط الأساسي، ما يسمح بإلحاقها بعناوين افتراضية مختلفة في عمليات مختلفة؛ ويوفّر `ShmPagedSlab` قراءةً لحظية باستخدام صفحات ثابتة وخرائط بتات وأقفال تسلسلية جيلية.
+CKU7q6XlSFSJfryah5zwWg # التحكم في الميزات
+ddAloCPzd_KEnPgZ-ayTTw `default`: يفعّل `std` و`shm` معًا.
+9gFAqaRuxhaSCJJ0kuPSCg `std`: يفعّل أيضًا `hio_trait/std` و`thiserror?/std` و`libc` و`ihash` (لأهداف Windows فقط). ويضيف انتظار العناوين داخل العملية والجرس (مثل `park` و`Doorbell` و`OsSharedPark`)، والتسليم لمرة واحدة عبر `oneshot`، وتحويل `ShmError` إلى `std::io::Error`، بالإضافة إلى ضبط آلية التراجع وفقًا لعدد وحدات المعالجة المركزية؛ كما يستخدم جدول انتظار الإشارات المسماة على Windows مكتبة `ihash`.
+jPsUC4kTLjaVJoTi_XoeRg `shm`: إدخال `thiserror`. إضافة كلٍّ من `ShmSpscRing` و`ShmMpscRing` و`ShmPagedSlab` و`ShmHandle` و`ShmSlabHdr` إلى جانب `TAG_LIVE` / `TAG_RETIRED` / `SHM_GEN_MAX`.
+nQej4Iv3disnFfW70ZwMPg `spin-stats`: تفعيل `std` تبعًا لذلك. إضافة عدادات تراجع محليّة لكلّ خيط وعدادات قراءات الجارية (inflight) (`spin_stat::Stats` و`take` و`record_*`)، لتتيح لأدوات القياس إسناد زمن الانتظار إلى الخيط المعنيّ؛ وتوجد عدادات المُحدِّد (selector) في `hio_chan::spin_stat`. معطّلة افتراضيًّا، وعند تفعيلها تضيف بضع تعليمات إلى كلّ خطوة تراجع.
+DuexawTK4ab8y_TzbvNg5Q عند تعطيل `std` (`--no-default-features`)، تُجمَّع الحزمة كاملةً باستخدام `#![no_std]` + `alloc`: تظلّ الحلقات داخل العملية، وطوابير الخانة الواحدة، والطوابير المجزّأة، و`Backoff`، و`AwakeFlag`، و`ShmParkTable`/`ShmParkCtx` متاحةً. لكنّ مرحلة التنازل أثناء التراجع تتضاءل إلى `core::hint::spin_loop()`، والحواجز تعتمد على عوائق الأجهزة الصرفة (`fence`)؛ وتُزال `park` و`Doorbell` و`OsSharedPark` وتحويلات `std::io::Error`. وعند تعطيل `shm` أيضًا، تُزال حلقات الذاكرة المشتركة، وشرائح (slab) الذاكرة المشتركة، و`ShmError`، والاعتماد على `thiserror`، بحيث لا تتضمن شجرة الاعتماديات `std` أو `libc` أو `windows-sys`.
+FUjSdWX5QRplGnSFU0CTbw # تخطيط الملفات
+9qapDLgwQi5L5gaqXpZBAQ لا يُحتفظ بـ`pub mod` إلّا للتنفيذات التي يُشار إليها خارجيًّا عبر المسار (`backoff` و`barrier` و`park` و`spin_stat`)؛ أمّا البقيّة من الوحدات فهي خاصّة، وتُصدَّر العناصر العامّة بشكل مسطّح من جذر الكرت.
+sAI4tzB5MoRmZ5UPyAJMuQ `src/lib.rs`: إعلانات الوحدات، وبوابات السمات، والصادرات العامّة.
+r-O4dcTjpfR8zIskSxzIbA `src/raw.rs`: سِمَتا `RawQueue` و`RawSelectQueue`.
+bXdzJFtbRHVEn8pDKMNpVA `src/pad.rs`: تغليف محاذاة سطر الكاش باستخدام `CachePad`.
+oVDhil-tKgDdie4CGFkQnQ `src/lap.rs`: عمليات أرقام التذاكر وتخطيط الخانات للحلقة المحدودة.
+AgLzg8GDVgiVP8d7lcxGxQ `src/heap.rs`: تقليص دفعات استرداد الذاكرة في glibc لتجنّب استدعاء `malloc_trim` مع كلّ عملية تحرير.
+Bq7tTcSmvQJmwOpZ46kj7g `src/shm_util.rs`: أدوات مساعدة لمحاذاة المنطقة المشتركة، وحساب التخطيط، والتحقّق من الحدود.
+tiUaT-7zQW0MoRzNraruaw `src/spsc_ring.rs`: حلقة SPSC محدودة ومتغيّراتها ذات التخصيص الكسول.
+F4ujbQ6FFXBuDuBKc6oS_w `src/mpsc_ring.rs`: حلقة MPSC محدودة.
+lLqu_AdvqsmJv4xacYTAjA `src/mpmc_ring.rs`: حلقة MPMC محدودة.
+dKLyKstG3qw2w4dIO0quAg `src/turn_ring.rs`: حلقة أرقام التذاكر المشتركة بين `MpscRing` و`MpmcRing`؛ نوع داخليّ غير مُصدَّر خارجيًّا.
+JPx93BCxynblCcLk-Edtaw `src/seg_spare.rs`: مجمّع الكتل الاحتياطيّة `SparePool` وبروتوكول الكتل `SpareBlock` للطابور المجزّأ؛ نوعان داخليّان.
+f6Jxdl5pAT8GagpWjVxTAA `src/one.rs`: طوابير SPSC وMPSC وMPMC بسعة 1.
+t80i8Zv7Xo3vbRdIPrU0UA `src/seg_spsc.rs`: طابور SPSC مجزّأ غير محدود.
+OuGPNTLuuSt04iZOaHwH4w `src/seg_mpsc.rs`: طابور مقسّم MPSC غير محدود، سلسلة أرقام تذاكر مفردة، FIFO شامل عبر جميع المنتجين.
+zVrUuyg2qQ_zNehInuGQfg `src/seg_shard.rs`: آلية المسارات المشتركة بين طوابير MPSC وMPMC المقسّمة: ذاكرة المسارات المحلية للخيوط، جدول التثبيت الكسول، تنافس التثبيت الأول، استرجاع الكتل الاحتياطية، مسح الخرائط البتية والتدمير (خاصية `std`).
+ccWnZUitWU7pDqeZstYeOA `src/seg_mpsc_shard.rs`: متغيّر MPSC غير محدود مقسّم حسب خيط المنتج، مع `MpscSeg` مستقل لكل مسار؛ FIFO داخل الخيط نفسه، وترتيب غير منضبط بين الخيوط (خاصية `std`).
+HRiqkGidXzSa7fIYqVuhPA `src/seg_mpmc.rs`: طابور MPMC مقسّم غير محدود، سلسلة أرقام تذاكر مفردة، FIFO شامل عبر جميع المنتجين.
+AI9s08RQRt_DKtVzbwb5hQ `src/seg_mpmc_shard.rs`: متغيّر MPMC غير محدود مقسّم حسب خيط المنتج، مع `MpmcSeg` مستقل لكل مسار؛ يستهلك المستهلكون جميع المسارات؛ FIFO داخل الخيط نفسه، وترتيب غير منضبط بين الخيوط (خاصية `std`).
+rd9ms9uMQpwVxeAOdwggQA `src/awake.rs`: علامة إيقاظ بثلاث حالات.
+MaplDoztGxqdGk32cAfbQQ `src/sleep_gate.rs`: بوابة النوم `SleepGate`، تتضمن حالة الاستلام قيد التنفيذ `PENDING`.
+OLn4W6mv_7HzDN2MSLyaRw `src/oneshot.rs`: تسليم قيمة مفردة لمرة واحدة عبر `OneshotTx` و`OneshotRx` و`oneshot` (خاصية `std`).
+iBRPjZytA2Q8NUcHtKybPQ `src/backoff.rs`: تراجع بالانتظار الدائري والتنازل عن المعالج.
+a7kxPXvZSyYqO-kQnYdFZw `src/park.rs`: انتظار العناوين داخل العملية والإيقاظ والجرس (خاصية `std`).
+ewjRxOaoEtOqDCkFmgFvbA `src/barrier.rs`: حواجز ذاكرة عند حدود الإيقاظ، مقسّمة إلى أربع مجموعات.
+bncP80OWA1FD9oVObh_j1Q ازدواجية غير متماثلة: `light_barrier` و`heavy_barrier` و`light_barrier_free`. عند تسجيل `membarrier` المعجّل في Linux، لا تتضمن المسار الساخن أي حواجز عتادية، بينما يعتمد Windows على `compiler_fence` مع المسار البارد `FlushProcessWriteBuffers`؛ ويبلّغ `light_barrier_free` عما إذا كان النصف الخفيف المحلي خاليًا من الحواجز العتادية، لتمكين المستدعي من اختيار أحد البروتوكولين.
+aKnGYgwjjRvZ8-ykQg4-tA تزامن متماثل SC: `sc_fence` و`sc_edge` و`sc_fence_after_rmw`.
+BqZXAyPV8GtUIXdSff5jGQ أدوات مساعدة للاستكشاف بعد RMW: `light_probe_after_rmw_u8` و`sc_probe_after_rmw_u8` و`light_probe_u8` و`sc_probe_u8`.
+F7NiZQH9vQxFs75rMxQ25A حاجز التوقف: `park_fence`.
+zP6dywHULRoLZ1XqSmqltQ `src/park_shared.rs`：مشغّل `SharedPark` متعدد العمليات（ميزة `std`）وجدول انتظار مشترك لا يتطلب `std`.
+xHYXHFSy4jYQ3B38xcr0Iw `src/shm_ring.rs`：حلقة SPSC وMPSC للذاكرة المشتركة（ميزة `shm`）.
+8EWjIZPMYgCq9F4qD3tNJg `src/shm_slab.rs`：نظام slab مقسّم للذاكرة المشتركة（ميزة `shm`）.
+dwj4dRHhGmd4hR6ZmOvDOg `src/spin_stat.rs`：عدّاد محلي للخيط للتراجع وقراءة العمليات الجارية（ميزة `spin-stats`）.
+0_AngkkOlt5HBIBz8LSznQ `src/error.rs`：`ShmError`（ميزة `shm`）.
+BXoO_HU2cZBOVow1rNM8zA # الاستخدام والواجهات
+C2EF7bimT_YrB1v3zDyDRA تُنفّذ جميع الطوابير الحلقية وطوابير الخانة الواحدة والطوابير المقسّمة داخل العملية الواجهة `hio_queue::RawQueue`. طرق نقاط الدخول والخروج كلها `unsafe`؛ على المستدعي ضمان أن عدد المنتجين والمستهلكين في كل طابور ضمن الحدّ المسموح به: SPSC منتج واحد ومستهلك واحد، MPSC منتجون متعدّدون ومستهلك واحد، MPMC أي عدد. `len` و`cap` و`is_empty` و`is_full` مؤشّرات للقراءة فقط، ويمكن مشاركتها بأمان. تشير `MultiProducer` و`MultiConsumer` إلى أنّ الطابور
+lBoppsNMeME6pA4pZ3dNaA # حلقة محدودة
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+tOg1ypO24BpO2HsjvlaD9w use hio_queue::{RawQueue, SpscRing};
+PhYuP3gua9Ja15AIkdAb-g let ring = SpscRing::new(64);
+0za_DdEyy9Yt8RRrNNKHRA // SAFETY: هذا المثال هو المُنتِج والمستهلك الوحيد.
+72CVfE6gqiaayUMTw8Mrzw unsafe { ring.try_push(1_u32) }.unwrap();
+kOzqjI0d6FG1daaPDZP7HA assert_eq!(unsafe { ring.try_pop() }, Some(1));
+-B-oFfP6_35m_TmULKXZEQ let mut src = vec![2_u32, 3];
+OYVxOQ0CFo_snQT1ShPJFA assert_eq!(unsafe { ring.push_batch(&mut src) }, 2);
+j9puHgaNvpb1sY_XsgqlVw ```
+0_TgtBFYdTBrI7sQ8XU1sQ للإصدار الكامل القابل للتشغيل راجع `examples/queue_basic.rs` (يُوضِّح أيضًا تسليم خانة واحدة والطوابير المقسَّمة).
+G8MU-1RVufHQKzouRdc5Sg تنشئ `SpscRing::new(cap)` و`LazySpscRing::new(cap)` و`MpscRing::new(cap)` و`MpmcRing::new(cap)` طوابير بسعة منطقية تساوي `cap`.
+E2l16pqrjKbtINbAhz2_gg توفِّر `SpscRing` و`LazySpscRing` دالّتي `unsafe push_batch` و`unsafe pop_batch`، وتوفِّر `MpscRing` دالة `unsafe pop_batch` (يجب أن يكون المستدعي المستهلكَ الوحيد). تُقدِّم `unsafe pop_batch_mapped` الخاصة بـ SPSC مؤشر المستهلك حتى عند حدوث panic في الإغلاق المُربَاط، ولا تُقرأ الخانات المَسحوبة مجددًا؛ ولا يجوز للإغلاق المُربَاط أن يستدعي الحلقة نفسها. لا تُخصِّص `LazySpscRing` مصفوفة الخانات قبل أول كتابة، وتُبلِّغ `is_allocated` عن هذه الحالة.
+smuyOcm6t4vvYxI10A8CNA تتشارك `MpscRing` و`MpmcRing` في حلقة التذاكر الداخلية `TurnRing`، وتحدّد مواقع الخانات بناءً على رقم التذكرة، وتُطلق العناصر عبر ختم خانة `Release` مع حواجز غير متناظرة (حاجز خفيف للمنتج، وحاجز أثقل لجانب التوقف)، وتتطابق مع كشف الطابور الفارغ في المُختار؛ أما جانب الاستهلاك في `MpscRing` فيكتفي بكتابة كلمة الكاش الخاصة به دون تنفيذ CAS.
+38qE-9s11wMBSvBSm5lMpw # تسليم الخانة الواحدة والطوابير المقسّمة
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+Z-j60xD3SV7kKYdmp2CIdA use hio_queue::{OneSpsc, RawQueue, SpscSeg};
+VRtO9a-DQYKYDNmPtrNUmg let one = OneSpsc::new();
+sSciejzwLok1WvWzp75l4g one.try_push(1_u32).unwrap();
+kVQF_q6L-kNkJhGfWFG-SA let seg = SpscSeg::new();
+4t7ZB3HGw_72wtLYBO_JlQ // SAFETY: هذا المثال يضمّ منتجًا ومستهلكًا فريدين.
+QW48tyjTuRqxZ3-XC-EXyw unsafe { seg.push(2_u32) };
+a-lfxOKQs3w313Eiz9T92g assert_eq!(unsafe { seg.try_pop() }, Some(2));
+j9puHgaNvpb1sY_XsgqlVw ```
+HJILWfcCEt9ZiiYhG8-y_A لا تستقبل `OneSpsc::new()` و`OneMpsc::new()` و`OneMpmc::new()` سعةً، إذ السعة المنطقية ثابتة عند 1، والحالة والخانة مدمجتان في البنية.
+3LaE05leTjve4RWNAOGpWg تنشئ `SpscSeg::new()` و`MpscSeg::new()` و`MpmcSeg::new()` طوابير غير محدودة. لا تُرجع `push` فشلًا، لكنها `unsafe`، فيجب أن يكون المستدعي هو المنتج الوحيد؛ كما تتطلب `try_pop` مستهلكًا وحيدًا. وتُحرّر `trim_spare` الكتل من المسبح الاحتياطي وتُرجع عددها.
+MsI_JeZW2Oie8ZuprjTV_w # التنبيه والتراجع والتوقف
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+UcWDuW6RGvXCh8cl26ib-A use hio_queue::{AwakeFlag, Backoff, BackoffCfg};
+YaCvDdyPl0K-48G6Qg8TgQ let flag = AwakeFlag::new();
+HIiD7C5B27FxJMZw8iC2Lg // المُرسِل: تُرجع true إذا كان الهدف مستيقظًا فلا حاجة لاستدعاء نظامي؛ أما إذا لم يُستقرّ التنبيه الجاري فَيُبادر هو باستدعاء نظامي
+7W8bwQfYlG7Mb7O_SaOXuw let already_awake = flag.mark_notified();
+pa0-0XRp-D_D0weh9zmbqA // حلقة الهدف: تنشر IDLE، وتُرجع ما إذا كان هناك تنبيه منافس
+FkA_eB-3jL_s0UR038OMGA let raced = flag.reset_to_idle();
+GsCVYN2gg3L8oZOPrbNLVA assert!(already_awake);
+GTjpz7bBBnuZ64RmTXiqZA assert!(raced);
+5nufXmbDljYHkGEozgjgKQ let mut backoff = Backoff::with_cfg(BackoffCfg::new(6, 10));
+j_qyLVF8iReDfcJrhivfcg backoff.spin();
+v9KhaJWIp1HWle5DlN6lsQ backoff.snooze();
+j9puHgaNvpb1sY_XsgqlVw ```
+bGfckuTLGiP9LBiStWeZwg يُرجى الاطلاع على `examples/wake_backoff.rs` للإصدار الكامل القابل للتشغيل.
+w1TAGOzXwnZ_la_mUZp3FQ تُرجع `new` الخاصة بـ`AwakeFlag` حالة `AWAKE`؛ وتُزيل `set_awake` الإشعارات المعلقة، بينما تنشر `reset_to_idle` حالة `IDLE` قبل الدخول في السكون. تسجّل `mark_notified` التنبيه وتُفيد بما إذا كان يتطلب استدعاءً نظاميًا في هذه المرة: تُرجع true إذا كان الهدف مستيقظًا؛ وإذا كانت بتة `NOTIFIED` وحدها مفعّلة فهذا يعني أن استدعاء مُرسِل آخر لا يزال قيد التنفيذ، فيُجرى أولًا دوران محدود مع التنازل عن الوقت انتظارًا لاستقراره، فإن تحوّل الهدف إلى `AWAKE` يُعتبر التنبيه قد سُلِّم، أما إذا سُحبت المطالبة فيُعاد أخذها وتُرجع false ليتولّى المستدعي إطلاق استدعاء نظامي.
+k91EaYxzGl45QqjUAMpEHA تُحدّد `BackoffCfg::new(spin_limit, yield_limit)` المخصص المسموح به؛ وتستخدم `Backoff::new` الإعداد العالمي الحالي، بينما تستخدم `with_cfg` إعدادًا صريحًا، وتستقبل `with_profile` أعماق الدوران والتنازل المستنتجة من `HardwareProfile`، وتُستخدم `for_selector_wait` في انتظار المُختار المحجوب. وتدفع `spin` و`snooze` و`yield_now` التسلسل إلى الأمام، وتُفيد `is_done` باستنفاد المخصص، وتُعيد `reset` البدء من جديد. وتُبدّل `set_cfg` إعدادات مستوى العملية، بينما تُرجع `active_cfg` الإعداد الساري.
+8Gsn-6sdXu7hhCdorRb2ag تعمل دوال `wait` و`wait_timeout` و`wake_one` و`wake_all` في وحدة `hio_queue::park` على متغيّر `AtomicU32`. وتوفّر `Doorbell` دوال `arm` و`ring` و`disarm` و`is_armed` و`wait_if_armed` و`park_until`.
+m1CWwJPyiWOyuMULWaxp5g # واجهة الطابور الخام
+Nw6J2r5cYFpAfXBXCmvsdA يُعرّف `RawQueue` نوع `Item` و`IS_BOUNDED`، ويوفّر الطرق التالية:
+isYM285BJj-r1rKrW_wjiw `unsafe try_push_ptr`: ينقل عنصرًا من المؤشّر، وعند النجاح تنتقل الملكية إلى الطابور.
+PjdzVoGk0iMElR3TGZHXvw `unsafe try_push` و`unsafe try_push_one`: يُدخلان القيمة بالقيمة نفسها، وعند الفشل تُرجَع القيمة الأصلية؛ ويجب أن يكون المستدعي منتجًا مسموحًا به لهذا الطابور. يستكشف `try_push_one` مرة واحدة فقط: عند امتلاء الحلقة يفشل فورًا دون تشغيل دوّار التسامح عند امتلاء الحلقة للجهة المرسلة المحظورة، ليتمكّن الإرسال غير المتزامن و`try_send` من إدارة ميزانية إعادة المحاولة بأنفسهما.
+5I_Msxr6plf1oI0MGk0bUA `unsafe try_pop` و`unsafe try_pop_final`: يُخرجان عنصرًا؛ ويجب أن يكون المستدعي مستهلكًا مسموحًا به لهذا الطابور، ويُستخدم الأخير لإعادة الفحص في مسارات الانتظار والاختيار.
+aZUvjrtkzEi9V72hWSppUQ `len` و`cap` و`is_empty` و`is_full`: تستعلم عن الطول والسعة، وتُرجع `cap` في الطابور غير المقيد قيمة `None`.
+S_azQsyOUcz7MRd_SyTz-A يضيف `RawSelectQueue` نوع `Token` و`CLAIM_ON_SELECT`، ويوفّر:
+kH9j97jOgSNKsJfKL4bSTw `unsafe try_select`: يحاول اختيار العنصر التالي القابل للقراءة وإرجاع الرمز (token)؛ وعندما تكون `CLAIM_ON_SELECT` صحيحة (true)، تُحجز الخانة في آن واحد.
+CjcoCcpRT3VUgqUj5b8Zag `unsafe read_token`: يُخرج العنصر وفقًا للرمز (token).
+lZjtXi79c4ASlRhb35zbcw `unsafe drop_token`：يتخلص من رموز (tokens) شغلت خانات دون أن تُقرأ؛ يجب استدعاؤه عندما تكون قيمة `CLAIM_ON_SELECT` هي `true`.
+2tcS9YbLED8HdEd-OgMLlg قيمة `CLAIM_ON_SELECT` هي `true` في `MpmcRing` و`OneMpmc` و`MpmcSeg` و`MpmcShardSeg`، بينما هي `false` في سائر التطبيقات الأخرى.
+h7vgqnznWmAdoSmjZsXUTA تقوم `CachePad<T>` بمحاذاة القيمة وفق سطر التخزين المؤقت، وتُنشأ عبر `CachePad::new`، بينما تحمل الحقول العامة القيمة الداخلية مباشرةً.
+KAop39cUmpLVmlRreNzxxQ # الانتظار عبر العمليات
+2fgcqSbsOxvEV5hic1R1DA تنفّذ `OsSharedPark` طرق `wait_u32` و`wake_one` و`wake_all` من `hio_trait::SharedPark`. في macOS تُحلَّل الدالة `os_sync_wait_on_address` عبر `dlsym`؛ وفي Linux تُستخدَم `FUTEX_WAIT_BITSET` مع مهلة زمنية من الساعة الرتيبة؛ وفي Miri يُستخدَم جدول داخلي للعملية؛ بينما تُرجِع الأنظمة الأخرى `Unsupported`. يُوزَّع الجدول الداخلي للعملية على دلاء بالتجزئة على العنوان، وتُوقِظ `wake_one` الدلو بأكمله، ثم تعيد بقية الجهات المنتظرة داخل الدلو التحقق من قيمها الخاصة وتعود إلى الانتظار، ولا تُفقَد أيّ إيقاظات بسبب عناوين متعارضة.
+lMxfoKzRu4bzcwABlN79Mw `ShmParkTable<BUCKET>` هو جدول عدّ الانتظار الذي يقع في رأس المنطقة المشتركة، ويتضمن `magic` و`region_hash` و`wait_cnt_li`، وتُكَمِّل `init_in_place(region_hash)` عملية التهيئة. يضع كل عداد في الدلو حقبة الدوران في 16 بتًا عليا وعدّ الانتظار في الحقبة الحالية في 16 بتًا أدنى. في Windows، يتناوب الانتظار عبر العمليات بين 16 إشارة مسماة وفقًا لـ`epoch & 15`، ولا تسرق العناوين المختلفة داخل الدلو نفسه إيقاظ بعضها البعض.
+sj0kfNPg5On381VQTIluag تربط `ShmParkCtx::new(table, base_addr)` جدول الانتظار بعنوان الأساس لمحَاكاة العملية الحالية، ويُحوِّل `rel_offset` العنوان الذري إلى إزاحة داخل المحاكاة. في Windows، يحتفظ هذا السياق بمقابض الإشارات المسماة المفتوحة للانتظار عبر العمليات، ويُغلِقها جميعًا عبر `CloseHandle` عند تدمير السياق، فلا يعود هناك تخزين مؤقت دائم على مستوى العملية.
+_ejFWkbEj8aokYfffx1nAw # حلقات الذاكرة المشتركة وبنية التقسيم إلى صفحات
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+-oZ947kVn3HG0NXES-CXlQ use core::mem::MaybeUninit;
+IGYtdRiWM2Woq3GcImk20A use hio_queue::ShmSpscRing;
+d6ONIr--UJPlj8KeWKLscw #[repr(align(128))]
+wUqUnrKjPaUACakLlwIvSA struct Buf([MaybeUninit<u8>; 4096]);
+eBN8U7sz-aqiShaFZQ1Puw let mut buf = Buf([MaybeUninit::uninit(); 4096]);
+ZU3penm_nELaNF-FCz9O_A let cap = 64;
+M6JuWtjqezFZ8YBy7E-z3w assert!(ShmSpscRing::<u64>::required_byte_len(cap).unwrap() <= buf.0.len());
+5RRaymm7ok98dVosoW0idA let ring = ShmSpscRing::<u64>::init_in_slice(&mut buf.0, cap).unwrap();
+Q0h_9mNPiZrjwUjgROf4NQ ring.try_push(1_u64).unwrap();
+JCF1g_pfI1Y4qUDJV8F7xg assert_eq!(ring.try_pop(), Some(1));
+j9puHgaNvpb1sY_XsgqlVw ```
+rXECy8TXKaOTkHp0BSVojg انظر إلى `examples/shm_ring.rs` لنسخة كاملة قابلة للتشغيل.
+HeWN9t6J1y3b_hojE91EUw يجب أن يكون عنوان الأساس للمنطقة المشتركة في `ShmSpscRing` و`ShmMpscRing` محاذيًا لـ128 بايت على الأقل، وتقع `ShmRingHdr` و`ShmProducerLine` و`ShmConsumerLine` عند الإزاحات 0 و128 و256 على الترتيب. يشترط نوع العنصر في الحلقتين تنفيذ `Copy`؛ أما `ShmPagedSlab` فيشترط `ShmPlain`، أي نوع `Copy` من دون حشو أو مؤشرات وتكون جميع أنماط البتات فيه صالحة؛ وقد نُفِّذ ذلك بالفعل للقيم العددية والمصفوفات. يُستخدَم `usize` و`isize` بنفس عرض الكلمة لدى الطرفين، وعند المشاركة عبر معماريات مختلفة لا بدّ من استخدام أنواع بعرض ثابت.
+i2ZEkSK0BSok3ZsdxsLuGA يمكن للهياكل المخصَّصة المُعلَّمة بـ`#[repr(C)]` أن تُنفَّذ يدويًا طالما لا يوجد حشو بين حقولها:
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+j2DJdyHdB9GT2JUEOjqtdQ use hio_queue::ShmPlain;
+t1YvNjYUIX9sGW8tlyq95w #[repr(C)]
+rMvEhN1QKdisRFCbXTQufA #[derive(Clone, Copy)]
+3x7q9wxtnhaiRLmcsuMVqg struct Row {
+eUEafMMA9-Y_hWf4-T7PcQ seq: u64,
+dhE4ZHVaHulfrW9wHCEiHw value: u32,
+H9P7cr4HxguJjj2VGVoAyg tag: u32,
+s7w0Ur99YWkGsr8ZndypWg // SAFETY: الحقول مرتَّبة بإحكام من دون حشو، وجميع أنماط البتات صحيحة للقيم الصحيحة.
+84ybHPYcxkb9AEflhWFOEA unsafe impl ShmPlain for Row {}
+j9puHgaNvpb1sY_XsgqlVw ```
+j-DKjEHAXrmVCi8GErL3Zg الإنشاء والإلحاق:
+h-cimum3JmhDUOo3_VeCoQ تُرجِع `required_byte_len(cap)` العدد الدقيق للبايتات.
+uQM23OMDUGQonP6dmxnrkw تُجري `init_in_slice` التهيئة داخل شريحة قابلة للكتابة.
+xQ5NUF-uschicP7TOuAjew تُجري `unsafe init_raw` التهيئة على مؤشر محاكاة أولي.
+vHEWWKl7wObythipXETOQg تُجري `unsafe attach_raw` و`unsafe attach_shm` الإلحاق على محاكاة مهيَّأة مسبقًا؛ وتستقبل `attach_shm` قيمة من نوع `hio_trait::ShmRegion`.
+nVrd8WyE5Xvkn91SQ0KPvQ توفِّر `ShmSpscRing` الطرق `try_push` و`push_batch` و`try_pop` و`pop_batch` و`len` و`is_empty` و`is_full` و`cap`. أما `ShmMpscRing` فتوفِّر `try_push` و`try_pop` و`len` و`is_empty` و`cap`.
+MbHZkcpjwoxAMaYX5k32gw تُعزِل حلقة SPSC حالة المُنتِج عن حالة المُستهلك، وهي مناسبة لاستخدام حلقة واحدة لكل عملية عمل حسب معرفها (PID). تفترض حلقة MPSC أن المُنتِجين يثقان ببعضهما: فإذا انهار أحد المُنتِجين بعد استلام `tail` وقبل نشر `slot.turn`، سيتوقف المُستهلك عند تلك الخانة غير المكتملة.
+_rIicyBoud1fgLHltlPvBw تخصِّص `ShmPagedSlab<T: ShmPlain>` خانات ضمن منطقة ثابتة مُحاكاة مسبقًا، وتوفِّر `required_byte_len(page_cnt, slot_per_page)` و`init_in_slice` و`unsafe init_raw` و`unsafe attach_raw` و`capacity` و`alloc` و`update` و`free` و`try_read_snapshot` و`for_each_live`.
+vTyQ6g7a1sBX45Lcpt3XaQ عند حدوث `panic` في الإغلاق الخاص بـ`update`، تُستعاد الخانة إلى حالتها `TAG_LIVE` قبل التحديث، ولا تُعاد كتابة حمولتها، وتظلّ المقابض القديمة صالحة. كما تُصلِح الخانات المخصَّصة بتات خريطة البت التي مسحها `free` متأخر بشكل خاطئ.
+8dQ3on5KVGx4DcyXfd2RDw إذا انهار الطرف الكاتب أثناء `alloc` أو `update`، فستبقى الخانة بشكل دائم في حالة الكتابة: وستفشل فيها جميع عمليات `free` و`update` و`try_read_snapshot`، ولن يُعاد تخصيصها. تُذكر حدود الانهيار على جانب الحلقة في وثائق الوحدة الموجودة في `src/shm_ring.rs`، وهذا البند يتعلّق بجانب الـslab.
+8iFX2qemHvE0eZSJ6RQgqA تُعلَّم حالات الخانات بـ`TAG_FREE` و`TAG_WRITING` و`TAG_LIVE` و`TAG_RETIRED`، وتُحال إلى التقاعد نهائيًا عندما يصل جيلها إلى `SHM_GEN_MAX`. تجمع `ShmHandle` رقم الصفحة ورقم الخانة والجيل، وتوفِّر `new` و`page_idx` و`slot_idx` و`r#gen` و`to_u64` و`from_u64`.
+O1hF7uCgRcqCWN25Fi5x6A تتضمَّن `ShmError` الحالات `BadMagic` و`VersionMismatch` و`KindMismatch` و`LayoutMismatch` و`Unaligned` و`BufferTooSmall` و`InvalidCap` و`SlabFull`. أما `ShmSlabHdr` فهو هيكل رأس الـslab المُصدَّر؛ بينما لا تُصدَّر هياكل الخانات.
+GNakZMKWONZNsIWmoFjxLQ # تفاصيل تقييم الأداء
+CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }
 @README.md/as/zqWTwBjTZOteyampySslxg
 MsZGREEDSnPBqhH4jgd5UQ # hio_queue
 wJrH_SjhhWkLhQih5zFYaw hio ৰাণ্টাইমৰ লক-ৰহিত কুই আৰু প্ৰক্ৰিয়া-উচ্চৰ্চা সম্ভাগীয়া মেমৰী উপাদান। ই সীমিত ৰিং, ধাৰণা 1 হস্তান্তৰ, অসীম খণ্ড-কুই, আৰু সম্ভাগীয়া মেমৰী মেপমঙৰ ওপৰত ৰিং আৰু পেজিং স্ল্যব প্ৰদান কৰে। জাগোৱা দিশত ত্ৰি-অৱস্থা ফ্লগ, টপ'লজি-জাগৰ্কীয় বেকঅফ, প্ৰক্ৰিয়া-ভিতৰকী ঠিকনা অপেক্ষা, আৰু প্ৰক্ৰিয়া-উচ্চৰ্চা futex আৰু wait-on-address ড্ৰাইভাৰ প্ৰদান কৰা হয়।
@@ -4869,6 +5037,174 @@ vTyQ6g7a1sBX45Lcpt3XaQ Ako closure u `update` doživi panic, slot se vraća u st
 8iFX2qemHvE0eZSJ6RQgqA Stanje slotova označeno je pomoću `TAG_FREE`, `TAG_WRITING`, `TAG_LIVE` i `TAG_RETIRED`; nakon što generacija dostigne `SHM_GEN_MAX`, slot se trajno umirovljuje. `ShmHandle` grupira indeks stranice, indeks slota i generaciju, te pruža `new`, `page_idx`, `slot_idx`, `r#gen`, `to_u64` i `from_u64`.
 O1hF7uCgRcqCWN25Fi5x6A `ShmError` sadrži `BadMagic`, `VersionMismatch`, `KindMismatch`, `LayoutMismatch`, `Unaligned`, `BufferTooSmall`, `InvalidCap` i `SlabFull`. `ShmSlabHdr` je izvezena struktura zaglavlja slaba; struktura slotova nije izvezena.
 GNakZMKWONZNsIWmoFjxLQ # Detalji procjene performansi
+CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }
+@README.md/hu/zqWTwBjTZOteyampySslxg
+MsZGREEDSnPBqhH4jgd5UQ # hio_queue
+wJrH_SjhhWkLhQih5zFYaw A hio futtató környezet zárolásmentes sorai és folyamatokon átívelő megosztott memóriakomponensei. Korlátos gyűrűket, 1-es kapacitású átadást, korlátlan szakaszolt sorokat, valamint megosztott memória-leképezésen alapuló gyűrűket és lapozott slabelemeket kínál. Az ébresztési oldal háromállapotú jelzőket, topológiatudó hátráltatást, folyamaton belüli címre várakozást, valamint folyamatokon átívelő futex- és wait-on-address-meghajtókat biztosít.
+6pnl7WbAOMEy-TpHnv30lQ A sorok önmagukban kizárólag atomműveleteket használnak; a leállítást és az ébresztést platformfüggő rendszerhívások végzik, azon rendszereken pedig, amelyek nem rendelkeznek címre várakozási primitívummal, folyamaton belüli kondícióváltozók vödrös táblázatára váltanak. A folyamaton belüli gyűrűs, egysávos és szakaszolt sorok egységesen a `RawQueue` interfészen keresztül jelennek meg, így a kiválasztónak és a várakozási logikának nem kell megkülönböztetnie a konkrét sor típusait.
+hSPAURM6WzjoR7hZLeSyMA # Teljesítményértékelés
+Gg9tu7ev0fmbvOYk-7djzg ${ ./bench.md }
+_80e2-l1a72VuFQgP6SQvA # Alapjellemzők
+6GvQUbtKt7PHdgECvqGlIg Gyorsítótársor-izoláció: a `CachePad` a célarchitektúra gyorsítótársorának megfelelően igazodik (x86_64, aarch64, arm64ec és powerpc64 esetén 128 bájtra), így a termelői és fogyasztói mutatók különböző sorokban helyezkednek el, megelőzve a hamis megosztást.
+LizS6j-hacd4f9g92L4KSA Korlátos gyűrűk: az `SpscRing`, `MpscRing` és `MpmcRing` sávtáblázatai a logikai kapacitás szerint vannak kialakítva; a jegyszámok átugorják az egyes körökben felhasználatlanul maradt utolsó pozíciókat, a termelő pedig a gyors úton nem olvassa le a fogyasztói mutatót. Az `SpscRing` és a `LazySpscRing` támogatja a tömeges betolást és kihúzást, az `MpscRing` pedig a tömeges kihúzást; a `LazySpscRing` az első írás előtt nem foglal le sávmemóriát.
+gduAK2C_L1wLIZwsuDs0SA Egysávos átadás: a `OneSpsc` egyetlen sávot és atom állapotbajtot használ, míg a `OneMpsc` és a `OneMpmc` két sávot és jegyszámokat alkalmaz; a logikai kapacitás rögzítetten 1, a tárolás inline történik, és nem kerül allokálást halommemória.
+9p_gWvpjl6-2ayqLjLKUaw Szakaszolt sorok: az `SpscSeg`, `MpscSeg` és `MpmcSeg` kapacitása korlátlan; az üzenetek blokkokban vannak szervezve, a kiolvasott blokkok pedig tartalék-poolba kerülnek, így stabil állapotban nem kell újra és újra meghívni az allokatort.
+7JMdCdh97xS5agbB133AKQ Minden blokkon belüli sávhoz `WRITE`, `READ` és `DESTROY` állapot tartozik; a teljes blokkot az utolsó olvasó szabadítja fel.
+_xaLxRIb4F2Gs_QBCZeMVQ A termelők CAS segítségével foglalják le a jegyszámokat; az a termelő, amely a blokk utolsó szabad sávját foglalja le, az érték megírása előtt beállítja a következő blokkot, így a fogyasztó a következő blokk keresésekor nem lép át egy már felszabadított blokkon.
+IDiIK5Q084kP-2xHxHkKYQ A `MpscSeg` fogyasztói csak a közzétett sávokat olvassák; az `MpmcSeg` fogyasztói előbb foglalják le a jegyszámot, majd megvárják, amíg a megfelelő termelő beírja az értéket.
+EGOq1nZmYpMXnrGTFaviXA A korlátlan MPMC-hez létezik továbbá a termelői szálak szerint sávokra osztott `MpmcShardSeg` is: minden sáv egy önálló szakaszolt sor, amely a saját teljes felszabadítási protokollját őrzi, így a termelők és fogyasztók már nem versengenek ugyanazon jegyszámsorért, a fogyasztók pedig a `used` bitmező alapján csak az igénybevett sávokat vizsgálják meg.
+hp8XeLSkowVHhS26Ud95vQ A sávok igény szerint kerülnek létrehozásra, és mindegyik csak kis számú tartalékblokkot tart gyorsítótárban; a fel nem használt sávokhoz nem allokálódnak üzenetblokkok.
+0InxCG5i42U58syONJWf5Q Ébresztési jelzők: az `AwakeFlag` három állapotot tart nyilván: `IDLE`, `NOTIFIED` és `AWAKE`; a `mark_notified` közvetlenül visszatér, ha a cél már éber, ha pedig észleli, hogy más ébresztése még folyamatban van, előbb megvárja a lefoglalás véglegesítését; visszavonás esetén újra lefoglal, majd rendszerhívást indít. A `reset_to_idle` visszatér az alvással versengő ébresztéshez, így nem vesznek el ébresztések.
+JICTkZt9SPXIgsUG1ipkfA Egységes alvási kapu: a `SleepGate` egyetlen helyen egyesíti a kapu állapotát, a gyorsítótársor-töltést, valamint a `light_barrier` és `heavy_barrier` párosítását, hogy a kiválasztó, a futtató mag és a UI-ciklus egyaránt használhassa. Az állapotok: `IDLE`, `ARMED`, `PENDING` és `SIGNALED`; a lefoglalás után előbb `PENDING` állapotban marad, és csak sikeres ébresztés esetén állítódik `SIGNALED` állapotba, hiba esetén pedig visszaáll `ARMED` állapotba. Így aki folyamatban lévő lefoglalást lát, megvárja annak véglegesítését, ahelyett, hogy a még át nem adott ébresztést már bejelentettnek tekintené. Az `AwakeFlag` ébresztési hiba esetén visszavonja a `NOTIFIED` bitet, így az újrapróbálkozást már nem akadályozza a saját korábbi jelölése.
+ytvN0E1KZZXR-VagEY1jPg Egyszeri átadás: a `oneshot` egyetlen `fetch_or` művelettel közzéteszi az értéket és elindítja az ébresztést, a fogadó fél pedig egyetlen olvasással átveheti; az aszinkron waker inline tárolódik, is
+FnEyjpFCSnf8gzxhtz4aIw Visszavonulás és parkolás: a `Backoff` és a `BackoffCfg` két szintű (pörgetés, terhelés átkötése) keretrendszerben halad előre, az alapértelmezett értékeket az architektúra és a rendelkezésre álló CPU-k száma alapján választják ki, a `set_cfg` pedig felülírhatja a globális konfigurációt. A `park` modul folyamatbeli `wait`, `wait_timeout`, `wake_one`, `wake_all` műveleteket, valamint a párosított aszimmetrikus gáthoz tartozó `Doorbell` szolgáltatást nyújt.
+qicjRmPPYLBL-LVVzHnsnw Nyers sorinterfészek: a `RawQueue` egységesíti az elemek betolását, kiszedését, valamint a hossz- és kapacitáslekérdezést; a `RawSelectQueue` a `try_select` segítségével tokeneket szerez, a `read_token` pedig elmozdítja az elemeket; az MPMC-megvalósítás a kiválasztási szakaszban foglal helyet.
+aBz8LuzplbZCt8ulPGMjpw A megosztott memória fejlécének elrendezési ujjlenyomatát helyi FNV-1a-val számítják ki; a megosztott gyűrű és a slab nem használ hash-könyvtárat. Az `ihash` kizárólag a Windows nevezett szemaforos várakozási táblázat gyorsítótárazásához használják.
+ItxZlhcBPKX4CTozPR-7PQ Folyamatok közötti várakozás: az `OsSharedPark` a [hio_trait](https://atomgit.com/net3/hio/blob/main/kernel/trait/src/shm.rs) `SharedPark`-ját valósítja meg; macOS esetén az `os_sync_wait_on_address`, Linux esetén a `FUTEX_WAIT_BITSET` és a monotón óra lejárati ideje használatos. A `ShmParkTable` és a `ShmParkCtx` a várakozási számlálók táblázatát megosztott leképezésbe helyezi, és a leképezés alapcíméhez képest számítja ki az eltolásokat.
+gdDuKwV_2tFm4gM2Xz-0Rw Megosztott memóriagyűrűk és slab: az `ShmSpscRing` és az `ShmMpscRing` a belső mutatókat a leképezés alapcíméhez képesti bájt eltolásként képviseli, így különböző folyamatok különböző virtuális címein is csatolhatók. Az `ShmPagedSlab` rögzített lapokat, bitképet és generációs seqlockot használ pillanatképes olvasáshoz.
+CKU7q6XlSFSJfryah5zwWg # Jellemzőkapcsolás
+ddAloCPzd_KEnPgZ-ayTTw `default`: a `std` és a `shm` jellemzőket egyszerre kapcsolja be.
+9gFAqaRuxhaSCJJ0kuPSCg `std`: a `hio_trait/std`, a `thiserror?/std`, a `libc`, valamint (kizárólag Windows-célra) az `ihash` jellemzők bekapcsolásához is kötelezi. Új elemek: folyamatbeli cím szerinti várakozás és doorbell (`park`, `Doorbell`, `OsSharedPark`), `oneshot` egyszeri átadás, `ShmError` és `std::io::Error` közti konvertálás, valamint CPU-számon alapuló visszakozási konfiguráció azonosítása; a Windows nevezett szemaforos várakozási táblázata az `ihash`-t használja.
+jPsUC4kTLjaVJoTi_XoeRg `shm`: Bevezetésre kerül a `thiserror`. Új elemek: `ShmSpscRing`, `ShmMpscRing`, `ShmPagedSlab`, `ShmHandle`, `ShmSlabHdr`, valamint `TAG_LIVE` / `TAG_RETIRED` / `SHM_GEN_MAX`.
+nQej4Iv3disnFfW70ZwMPg `spin-stats`: Egyúttal engedélyezésre kerül a `std`. Új elemek: helyi szálú hátrahúzódás, valamint inflight-olvasási számlálók (`spin_stat::Stats`, `take` és `record_*`), amelyek lehetővé teszik a mérőeszközök számára, hogy a várakozást a szálhoz rendeljék; a választószámlálók a `hio_chan::spin_stat` modulban találhatók. Alapértelmezés szerint ki vannak kapcsolva; bekapcsolásuk után minden hátrahúzódási lépés néhány további utasítást igényel.
+DuexawTK4ab8y_TzbvNg5Q Ha a `std` ki van kapcsolva (`--no-default-features`), a teljes csomag `#![no_std]` és `alloc` mellett kerül kompilálásra: a folyamaton belüli gyűrűk, az egyhelyes sorok, a szakaszos sorok, a `Backoff`, az `AwakeFlag`, valamint a `ShmParkTable`/`ShmParkCtx` továbbra is használhatók; a hátrahúzódás átengedési szakasza `core::hint::spin_loop()`-ra egyszerűsödik, a gátló pedig tiszta hardveres `fence`-et használ; a `park`, a `Doorbell`, az `OsSharedPark` és a `std::io::Error` konverziói eltávolításra kerülnek. Ha emellett a `shm` is ki van kapcsolva, a megosztott memóriagyűrűk, a megosztott memóriás slab-ek, a `ShmError` és a `thiserror` függőség is eltávolításra kerül; ilyenkor a függőségi fában nem szerepel a `std`, a `libc` és a `windows-sys`.
+FUjSdWX5QRplGnSFU0CTbw # Fájlok elrendezése
+9qapDLgwQi5L5gaqXpZBAQ Csak a külsőleg elérési útvonalon hivatkozott implementációk tartják meg a `pub mod` kijelölést (`backoff`, `barrier`, `park`, `spin_stat`); a többi modul privát, a nyilvános elemeket pedig egységesen a crate gyökeréből exportálják laposan.
+sAI4tzB5MoRmZ5UPyAJMuQ `src/lib.rs`: Moduldeklarációk, feature-gátak és nyilvános exportok.
+r-O4dcTjpfR8zIskSxzIbA `src/raw.rs`: A `RawQueue` és a `RawSelectQueue` trait-ek.
+bXdzJFtbRHVEn8pDKMNpVA `src/pad.rs`: A cache-vonalak igazítására szolgáló `CachePad` csomagoló.
+oVDhil-tKgDdie4CGFkQnQ `src/lap.rs`: A korlátos gyűrű jegyszám-kezelése és slot-leképezése.
+AgLzg8GDVgiVP8d7lcxGxQ `src/heap.rs`: A glibc alatti halom visszanyerésének tömörítése, hogy minden felszabadítás ne indítsa el újra a `malloc_trim`-et.
+Bq7tTcSmvQJmwOpZ46kj7g `src/shm_util.rs`: Segédprogramok a megosztott terület igazításához, elrendezésének kiszámításához és a határok ellenőrzéséhez.
+tiUaT-7zQW0MoRzNraruaw `src/spsc_ring.rs`: Korlátos SPSC-gyűrűk és lusta allokációs változatok.
+F4ujbQ6FFXBuDuBKc6oS_w `src/mpsc_ring.rs`: Korlátos MPSC-gyűrűk.
+lLqu_AdvqsmJv4xacYTAjA `src/mpmc_ring.rs`: Korlátos MPMC-gyűrűk.
+dKLyKstG3qw2w4dIO0quAg `src/turn_ring.rs`: Az `MpscRing` és az `MpmcRing` által közösen használt jegyszám-gyűrű; belső típus, nem kerül exportálásra.
+JPx93BCxynblCcLk-Edtaw `src/seg_spare.rs`: A szakaszos sorok tartalékblokk-készlete, a `SparePool`, valamint a blokkprotokoll, a `SpareBlock`; belső típusok.
+f6Jxdl5pAT8GagpWjVxTAA `src/one.rs`: 1-es kapacitású SPSC-, MPSC- és MPMC-sorok.
+t80i8Zv7Xo3vbRdIPrU0UA `src/seg_spsc.rs`: Korlátlan SPSC szakaszos sor.
+OuGPNTLuuSt04iZOaHwH4w `src/seg_mpsc.rs`: Korlátlan MPSC szakaszos sor, egyetlen jegyszámlánccal, a termelők között globális FIFO-val.
+zVrUuyg2qQ_zNehInuGQfg `src/seg_shard.rs`: Az MPSC és az MPMC különvált sorai által közösen használt sávos mechanizmus: szál-specifikus sávtároló, lusta táblabeépítés, első beépítési versengés, tartalékblokk-visszanyerés, bitképernyő-keresés és megsemmisítés (`std` feature).
+ccWnZUitWU7pDqeZstYeOA `src/seg_mpsc_shard.rs`: A korlátlan MPSC termelőszálak szerinti sávokra osztott változata; minden sávhoz tartozik egy külön `MpscSeg`, ugyanazon a szálon belül FIFO, a szálak között rendezetlen (`std` feature).
+HRiqkGidXzSa7fIYqVuhPA `src/seg_mpmc.rs`: Korlátlan MPMC szakaszos sor, egyetlen jegyszámlánccal, a termelők között globális FIFO-val.
+AI9s08RQRt_DKtVzbwb5hQ `src/seg_mpmc_shard.rs`: A korlátlan MPMC termelőszálak szerinti sávokra osztott változata; minden sávhoz tartozik egy külön `MpmcSeg`, a fogyasztók az összes sávot végigvizsgálják; ugyanazon a szálon belül FIFO, a szálak között rendezetlen (`std` feature).
+rd9ms9uMQpwVxeAOdwggQA `src/awake.rs`: Háromállású ébresztési jelző.
+MaplDoztGxqdGk32cAfbQQ `src/sleep_gate.rs`: Alvási kapu, a `SleepGate`, beleértve a folyamatban lévő átvétel állapotát, a `PENDING`-et.
+OLn4W6mv_7HzDN2MSLyaRw `src/oneshot.rs`: Egyszeri, egyetlen érték átadása: `OneshotTx`, `OneshotRx` és `oneshot` (`std` feature).
+iBRPjZytA2Q8NUcHtKybPQ `src/backoff.rs`: Forogva várakozó és átengedő hátrahúzódás.
+a7kxPXvZSyYqO-kQnYdFZw `src/park.rs`: Folyamaton belüli cím szerinti várakozás, ébresztés és csengőhívás (`std` feature).
+ewjRxOaoEtOqDCkFmgFvbA `src/barrier.rs`: Az ébresztési határokat biztosító memóriagátlók, négy csoportba rendezve.
+bncP80OWA1FD9oVObh_j1Q Aszimmetrikus párosítás: `light_barrier`, `heavy_barrier`, `light_barrier_free`. Linuxon az expedited `membarrier` regisztrálásakor a forró úton nincs hardveres gátló, Windowson pedig `compiler_fence` és a hideg úton `FlushProcessWriteBuffers` használata történik; a `light_barrier_free` jelzi, hogy a helyi könnyű félúton van-e szükség hardveres gátlóra, így a hívó fél választhat a két protokoll közül.
+aKnGYgwjjRvZ8-ykQg4-tA Szimmetrikus SC: `sc_fence`, `sc_edge`, `sc_fence_after_rmw`.
+BqZXAyPV8GtUIXdSff5jGQ RMW utáni vizsgálati segédprogramok: `light_probe_after_rmw_u8`, `sc_probe_after_rmw_u8`, `light_probe_u8`, `sc_probe_u8`.
+F7NiZQH9vQxFs75rMxQ25A Parkolási gátló: `park_fence`.
+zP6dywHULRoLZ1XqSmqltQ `src/park_shared.rs`: Folyamatok közötti `SharedPark` meghajtó (`std` feature), valamint a `std` nélkül is használható megosztott várakozási táblázat.
+xHYXHFSy4jYQ3B38xcr0Iw `src/shm_ring.rs`: Megosztott memóriás SPSC- és MPSC-gyűrűk (`shm` feature).
+8EWjIZPMYgCq9F4qD3tNJg `src/shm_slab.rs`: Megosztott memóriás lapozott slab (`shm` feature).
+dwj4dRHhGmd4hR6ZmOvDOg `src/spin_stat.rs`: Helyi szálú hátrahúzódás és inflight-olvasási számlálók (`spin-stats` feature).
+0_AngkkOlt5HBIBz8LSznQ `src/error.rs`: `ShmError` (`shm` feature).
+BXoO_HU2cZBOVow1rNM8zA # Használat és interfészek
+C2EF7bimT_YrB1v3zDyDRA A folyamaton belüli gyűrűk, egysávos és szakaszos sorok egyaránt megvalósítják a `hio_queue::RawQueue` interfészt. A betolási és kivezetési végpontok módszerei `unsafe`: a hívónak garantálnia kell, hogy minden sorhoz csak az engedélyezett számú gyártó és fogyasztó tartozzon – SPSC esetén egy gyártó és egy fogyasztó, MPSC esetén több gyártó és egy fogyasztó, MPMC esetén tetszőleges számú. A `len`, `cap`, `is_empty` és `is_full` csak olvasható kurzorok, amelyek biztonságosan megoszthatók. A `MultiProducer` és a `MultiConsumer` jelölők arra utalnak, hogy a sor több gyártót vagy fogyasztót engedélyez; a magasabb szintű csatornák ezek alapján korlátozzák a végponti kezelők klónozását. A `LazySpscRing` kizárólag a `RawQueue` interfészt valósítja meg; a többi korlátozott gyűrű, egysávos és szakaszos sor a `RawSelectQueue` interfészt is megvalósítja, hogy a kiválasztó kétlépcsős adatlekérdezést végezzen.
+lBoppsNMeME6pA4pZ3dNaA # Korlátozott gyűrű
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+tOg1ypO24BpO2HsjvlaD9w use hio_queue::{RawQueue, SpscRing};
+PhYuP3gua9Ja15AIkdAb-g let ring = SpscRing::new(64);
+0za_DdEyy9Yt8RRrNNKHRA // BIZTONSÁG: Ez a példa egyetlen gyártót és fogyasztót használ.
+72CVfE6gqiaayUMTw8Mrzw unsafe { ring.try_push(1_u32) }.unwrap();
+kOzqjI0d6FG1daaPDZP7HA assert_eq!(unsafe { ring.try_pop() }, Some(1));
+-B-oFfP6_35m_TmULKXZEQ let mut src = vec![2_u32, 3];
+OYVxOQ0CFo_snQT1ShPJFA assert_eq!(unsafe { ring.push_batch(&mut src) }, 2);
+j9puHgaNvpb1sY_XsgqlVw ```
+0_TgtBFYdTBrI7sQ8XU1sQ A teljes, futtatható változat az `examples/queue_basic.rs` fájlban található (az egysávos átadást és a szakaszos sorokat is bemutatja).
+G8MU-1RVufHQKzouRdc5Sg `SpscRing::new(cap)`, `LazySpscRing::new(cap)`, `MpscRing::new(cap)` és `MpmcRing::new(cap)` logikai kapacitású, `cap` értékű sorokat hoz létre.
+E2l16pqrjKbtINbAhz2_gg A `SpscRing` és a `LazySpscRing` biztosít `unsafe push_batch` és `unsafe pop_batch` műveleteket, a `MpscRing` pedig `unsafe pop_batch`-t kínál (a hívónak a sor egyetlen fogyasztójának kell lennie). Az SPSC `unsafe pop_batch_mapped` művelete akkor is előreviszi a fogyasztói kurzort, ha a leképezési zárában panic történik; az így kinyert rekeszeket nem olvassák újra. A leképezési zár nem hívhatja vissza ugyanazt a gyűrűt. A `LazySpscRing` az első írás előtt nem foglal rekeszsort, az `is_allocated` jelzi ezt az állapotot.
+smuyOcm6t4vvYxI10A8CNA A `MpscRing` és a `MpmcRing` közös belső jegygyűrűt, a `TurnRing`-et használ; a jegyszám alapján azonosítják a rekeszeket. Az elemeket `Release` rekeszpecséttel teszik közzé, aszimmetrikus gátakkal (a termelőkön könnyű gát, a várakozókon nehéz gát), amely párosul a kiválasztó üres sor-ellenőrzésével. A `MpscRing` fogyasztói oldala csak a saját gyorsítótár-szavába ír, CAS-t nem végez.
+38qE-9s11wMBSvBSm5lMpw # Egyrekeszes átadás és szegmentált sorok
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+Z-j60xD3SV7kKYdmp2CIdA use hio_queue::{OneSpsc, RawQueue, SpscSeg};
+VRtO9a-DQYKYDNmPtrNUmg let one = OneSpsc::new();
+sSciejzwLok1WvWzp75l4g one.try_push(1_u32).unwrap();
+kVQF_q6L-kNkJhGfWFG-SA let seg = SpscSeg::new();
+4t7ZB3HGw_72wtLYBO_JlQ // BIZTONSÁG: Ez a példa egyetlen termelőt és fogyasztót használ.
+QW48tyjTuRqxZ3-XC-EXyw unsafe { seg.push(2_u32) };
+a-lfxOKQs3w313Eiz9T92g assert_eq!(unsafe { seg.try_pop() }, Some(2));
+j9puHgaNvpb1sY_XsgqlVw ```
+HJILWfcCEt9ZiiYhG8-y_A Az `OneSpsc::new()`, `OneMpsc::new()` és `OneMpmc::new()` nem fogad kapacitást; a logikai kapacitás rögzített, 1, az állapot és a rekesz a struktúrában van beágyazva.
+3LaE05leTjve4RWNAOGpWg Az `SpscSeg::new()`, az `MpscSeg::new()` és az `MpmcSeg::new()` korlátlan sorokat hoz létre. A `push` nem jelez hibát, de `unsafe`; a hívónak az egyetlen producernek kell lennie. A `try_pop` szintén egyetlen fogyasztót követel meg. A `trim_spare` felszabadítja a tartalékpool blokkjait, és visszaadja azok számát.
+MsI_JeZW2Oie8ZuprjTV_w # Ébresztés, hátrahúzódás és leállás
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+UcWDuW6RGvXCh8cl26ib-A use hio_queue::{AwakeFlag, Backoff, BackoffCfg};
+YaCvDdyPl0K-48G6Qg8TgQ let flag = AwakeFlag::new();
+HIiD7C5B27FxJMZw8iC2Lg // Küldő: ha a cél már éber, true-t ad vissza, és nincs szükség rendszerhívásra; ha az útközbeni ébresztés még nem rendeződött, maga kezdeményezi a rendszerhívást.
+7W8bwQfYlG7Mb7O_SaOXuw let already_awake = flag.mark_notified();
+pa0-0XRp-D_D0weh9zmbqA // Célciklus: IDLE-t publikál, és visszaadja, hogy van-e vele versengő ébresztés.
+FkA_eB-3jL_s0UR038OMGA let raced = flag.reset_to_idle();
+GsCVYN2gg3L8oZOPrbNLVA assert!(already_awake);
+GTjpz7bBBnuZ64RmTXiqZA assert!(raced);
+5nufXmbDljYHkGEozgjgKQ let mut backoff = Backoff::with_cfg(BackoffCfg::new(6, 10));
+j_qyLVF8iReDfcJrhivfcg backoff.spin();
+v9KhaJWIp1HWle5DlN6lsQ backoff.snooze();
+j9puHgaNvpb1sY_XsgqlVw ```
+bGfckuTLGiP9LBiStWeZwg A teljes, futtatható verzió az `examples/wake_backoff.rs` fájlban található.
+w1TAGOzXwnZ_la_mUZp3FQ Az `AwakeFlag` `new` metódusa az `AWAKE` állapotot adja vissza; a `set_awake` törli a feldolgozásra váró értesítéseket, a `reset_to_idle` pedig `IDLE`-t publikál lefekvés előtt. A `mark_notified` rögzíti az ébresztést, és jelzi, hogy szükség volt-e rendszerhívásra: ha a cél éber, true-t ad vissza; ha csak a `NOTIFIED` bit áll be, az azt jelenti, hogy egy másik küldő rendszerhívása még útközben van – előbb korlátozott ideig pörög, hogy átengedje a várakozást annak befejezéséig; ha a cél `AWAKE` állapotba kerül, az értesítést kézbesítettnek tekinti; ha pedig visszavonják az igénylést, újra igényli, és false-t ad vissza, így a hívó kezdeményezheti a rendszerhívást.
+k91EaYxzGl45QqjUAMpEHA A `BackoffCfg::new(spin_limit, yield_limit)` meghatározza a keretet; a `Backoff::new` a jelenlegi globális konfigurációt használja, a `with_cfg` egy explicit konfigurációt, a `with_profile` pedig egy `HardwareProfile` alapján meghatározott pörgetési és átengedési mélységet fogad el. A `for_selector_wait` a szelektor blokkoló várakozásához szolgál. A `spin`, a `snooze` és a `yield_now` viszi előre a sorozatot, az `is_done` jelzi a keret kimerülését, a `reset` pedig újraindítja. A `set_cfg` felülírja a folyamatszintű konfigurációt, az `active_cfg` pedig visszaadja az érvényes konfigurációt.
+8Gsn-6sdXu7hhCdorRb2ag A `hio_queue::park` modul `wait`, `wait_timeout`, `wake_one` és `wake_all` műveletei `AtomicU32`-t kezelnek. A `Doorbell` az `arm`, `ring`, `disarm`, `is_armed`, `wait_if_armed` és `park_until` műveleteket biztosítja.
+m1CWwJPyiWOyuMULWaxp5g # Alapvető sorinterfészek
+Nw6J2r5cYFpAfXBXCmvsdA A `RawQueue` definiálja az `Item`-et és az `IS_BOUNDED`-et, valamint a következő metódusokat biztosítja:
+isYM285BJj-r1rKrW_wjiw `unsafe try_push_ptr`: egy elemet mozgat el a pointerből, siker esetén a tulajdonjoga a sornak adódik.
+PjdzVoGk0iMElR3TGZHXvw `unsafe try_push` és `unsafe try_push_one`: értékként betolja egy elemet, kudarc esetén visszaadja az eredeti értéket; a hívónak a sor által engedélyezett producernek kell lennie. A `try_push_one` csak egyszer próbál: ha a gyűrű tele, azonnal kudarcot vall, nem hajtja végre a blokkoló küldő fél teljes gyűrűi türelmi pörgését, így az aszinkron küldés és a `try_send` saját maga kezeli az újrapróbálkozási keretét.
+5I_Msxr6plf1oI0MGk0bUA `unsafe try_pop` és `unsafe try_pop_final`: kivételez egy elemet; a hívónak a sor által engedélyezett fogyasztónak kell lennie, az utóbbi a várakozási és a választási útvonal újbóli ellenőrzésére szolgál.
+aZUvjrtkzEi9V72hWSppUQ `len`, `cap`, `is_empty`, `is_full`: lekérdezi a hosszt és a kapacitást; a korlátlan soroknál a `cap` a `None`-t adja vissza.
+S_azQsyOUcz7MRd_SyTz-A A `RawSelectQueue` hozzáadja a `Token`-t és a `CLAIM_ON_SELECT`-et, valamint a következőket biztosítja:
+kH9j97jOgSNKsJfKL4bSTw `unsafe try_select`: megpróbálja kiválasztani a következő olvasható elemet, és visszaadja annak tokenjét; ha a `CLAIM_ON_SELECT` igaz, egyúttal le is foglalja a helyet.
+CjcoCcpRT3VUgqUj5b8Zag `unsafe read_token`: a token alapján eltávolít egy elemet.
+lZjtXi79c4ASlRhb35zbcw `unsafe drop_token`: eldobja a még be nem olvasott, helyet foglaló tokeneket; akkor kell meghívni, ha a `CLAIM_ON_SELECT` értéke true.
+2tcS9YbLED8HdEd-OgMLlg `MpmcRing`, `OneMpmc`, `MpmcSeg` és `MpmcShardSeg` esetén a `CLAIM_ON_SELECT` értéke true, a többi implementációnál false.
+h7vgqnznWmAdoSmjZsXUTA `CachePad<T>` cache sorra igazítja az értékeket; a `CachePad::new` konstruktorral hozható létre, nyilvános mezői közvetlenül tartalmazzák a belső értéket.
+KAop39cUmpLVmlRreNzxxQ # Folyamatokon átívelő várakozás
+2fgcqSbsOxvEV5hic1R1DA `OsSharedPark` implementálja a `hio_trait::SharedPark` `wait_u32`, `wake_one` és `wake_all` metódusait. macOS esetén a `dlsym` segítségével oldja fel az `os_sync_wait_on_address` szimbólumot; Linuxon a `FUTEX_WAIT_BITSET` opciót és a monotón óra végpontját használja; Miri pedig folyamatbeli táblázatot alkalmaz. A többi rendszer `Unsupported` értéket ad vissza. A folyamatbeli táblázat címek szerint hashelve osztja a kosarakba; a `wake_one` egy egész kosarat ébreszt fel, a benne várakozó többi fél az értékeinek újbóli ellenőrzése után ismét várakozásba vonul; ütköző címeknél sem marad felébresztés figyelmen kívül.
+lMxfoKzRu4bzcwABlN79Mw `ShmParkTable<BUCKET>` a megosztott terület elején található várakozásszámláló-táblázat, amely `magic`, `region_hash` és `wait_cnt_li` mezőket tartalmaz; az `init_in_place(region_hash)` végzi el az inicializálást. Minden kosár szavának felső 16 bitje a váltakozó epochot, alsó 16 bitje az aktuális epoch várakozásszámát tartalmazza. Windowson a folyamatokon átívelő várakozás az `epoch & 15` alapján váltakoztatja a 16 névvel ellátott eseménytárgyat; ugyanabban a kosárban lévő különböző címek nem lopják el egymás felébresztését.
+sj0kfNPg5On381VQTIluag `ShmParkCtx::new(table, base_addr)` a várakozási táblázatot a jelenlegi folyamat leképezési alcíméhez köti; a `rel_offset` az atomi címet a leképezés belső eltolására alakítja át. Windowson a kontextus megőrzi a folyamatokon átívelő várakozáshoz megnyitott névvel ellátott eseménytárgyak kezelőit; a kontextus destruktora egységesen meghívja rajtuk a `CloseHandle` függvényt, így nem létezik folyamat-szintű, tartós gyorsítótárazás.
+_ejFWkbEj8aokYfffx1nAw # Megosztott memóriájú gyűrűk és lapozási struktúrák
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+-oZ947kVn3HG0NXES-CXlQ use core::mem::MaybeUninit;
+IGYtdRiWM2Woq3GcImk20A use hio_queue::ShmSpscRing;
+d6ONIr--UJPlj8KeWKLscw #[repr(align(128))]
+wUqUnrKjPaUACakLlwIvSA struct Buf([MaybeUninit<u8>; 4096]);
+eBN8U7sz-aqiShaFZQ1Puw let mut buf = Buf([MaybeUninit::uninit(); 4096]);
+ZU3penm_nELaNF-FCz9O_A let cap = 64;
+M6JuWtjqezFZ8YBy7E-z3w assert!(ShmSpscRing::<u64>::required_byte_len(cap).unwrap() <= buf.0.len());
+5RRaymm7ok98dVosoW0idA let ring = ShmSpscRing::<u64>::init_in_slice(&mut buf.0, cap).unwrap();
+Q0h_9mNPiZrjwUjgROf4NQ ring.try_push(1_u64).unwrap();
+JCF1g_pfI1Y4qUDJV8F7xg assert_eq!(ring.try_pop(), Some(1));
+j9puHgaNvpb1sY_XsgqlVw ```
+rXECy8TXKaOTkHp0BSVojg A teljes, futtatható verzió a `examples/shm_ring.rs` fájlban található.
+HeWN9t6J1y3b_hojE91EUw A `ShmSpscRing` és `ShmMpscRing` megosztott területeinek alcíme legalább 128 bájtra van igazítva; a `ShmRingHdr`, `ShmProducerLine` és `ShmConsumerLine` rendre 0, 128 és 256 eltolásnál helyezkedik el. Mindkét gyűrű elemtípusának a `Copy` traitet kell megvalósítania; a `ShmPagedSlab` a `ShmPlain` traitet követeli meg, vagyis olyan `Copy` típust, amely nem tartalmaz paddinget vagy mutatót, és amelynek bármely bitmintája érvényes – skalárok és tömbök esetén ez már megvalósult. Az `usize` és `isize` mindkét oldalon azonos szószélességgel használható; architektúrákon átívelő megosztás esetén rögzített szélességű típusra kell váltani.
+i2ZEkSK0BSok3ZsdxsLuGA `#[repr(C)]` attribútummal definiált egyéni struktúrák saját maguk is megvalósíthatják ezt, feltéve, hogy mezőik között nincs padding:
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+j2DJdyHdB9GT2JUEOjqtdQ use hio_queue::ShmPlain;
+t1YvNjYUIX9sGW8tlyq95w #[repr(C)]
+rMvEhN1QKdisRFCbXTQufA #[derive(Clone, Copy)]
+3x7q9wxtnhaiRLmcsuMVqg struct Row {
+eUEafMMA9-Y_hWf4-T7PcQ seq: u64,
+dhE4ZHVaHulfrW9wHCEiHw value: u32,
+H9P7cr4HxguJjj2VGVoAyg tag: u32,
+s7w0Ur99YWkGsr8ZndypWg // SAFETY: A mezők szorosan, padding nélkül helyezkednek el; az egész számok összes bitmintája érvényes.
+84ybHPYcxkb9AEflhWFOEA unsafe impl ShmPlain for Row {}
+j9puHgaNvpb1sY_XsgqlVw ```
+j-DKjEHAXrmVCi8GErL3Zg Létrehozás és csatolás:
+h-cimum3JmhDUOo3_VeCoQ `required_byte_len(cap)` pontosan a szükséges bájtszámot adja vissza.
+uQM23OMDUGQonP6dmxnrkw `init_in_slice` egy írható szeleten belül végzi el az inicializálást.
+xQ5NUF-uschicP7TOuAjew `unsafe init_raw` egy nyers leképezési mutatóon belül végzi el az inicializálást.
+vHEWWKl7wObythipXETOQg `unsafe attach_raw` és `unsafe attach_shm` már inicializált leképezéshez csatol; az `attach_shm` egy `hio_trait::ShmRegion` értéket fogad el.
+nVrd8WyE5Xvkn91SQ0KPvQ A `ShmSpscRing` a következő metódusokat biztosítja: `try_push`, `push_batch`, `try_pop`, `pop_batch`, `len`, `is_empty`, `is_full` és `cap`. A `ShmMpscRing` a következőket biztosítja: `try_push`, `try_pop`, `len`, `is_empty` és `cap`.
+MbHZkcpjwoxAMaYX5k32gw A SPSC-gyűrű elkülöníti a termelő és a fogyasztó állapotát, ezért alkalmas arra, hogy minden munkafolyamat saját PID-je alapján egy-egy gyűrűt használjon. Az MPSC-gyűrű feltételezi, hogy a termelők megbíznak egymásban: ha egy termelő a `tail` elfoglalása után, de a `slot.turn` közzététele előtt összeomlik, a fogyasztó azon a befejezetlen résen torpan meg.
+_rIicyBoud1fgLHltlPvBw A `ShmPagedSlab<T: ShmPlain>` előre leképezett, rögzített területen foglal le részeket; a következő metódusokat biztosítja: `required_byte_len(page_cnt, slot_per_page)`, `init_in_slice`, `unsafe init_raw`, `unsafe attach_raw`, `capacity`, `alloc`, `update`, `free`, `try_read_snapshot` és `for_each_live`.
+vTyQ6g7a1sBX45Lcpt3XaQ Ha az `update` zárlata pánikol, a rész visszaáll a frissítés előtti `TAG_LIVE` állapotára; a terhelés nem módosul, a régi kezelő pedig továbbra is érvényes. A már lefoglalt részeknél a késedelmes `free` által tévesen kitisztított bitmezőket is helyreállítja.
+8dQ3on5KVGx4DcyXfd2RDw Ha az író fél az `alloc` vagy `update` közben összeomlik, az adott rész tartósan írási állapotban marad: a `free`, az `update` és a `try_read_snapshot` egyaránt sikertelenül jár vele, és többé nem foglalható le. A gyűrű oldalának összeomlási határait a `src/shm_ring.rs` moduldokumentációja ismerteti; a slab oldalénál ezt a bekezdés tartalmazza.
+8iFX2qemHvE0eZSJ6RQgqA A részek állapotát a `TAG_FREE`, `TAG_WRITING`, `TAG_LIVE` és `TAG_RETIRED` jelöli; ha az évszám eléri a `SHM_GEN_MAX` értéket, a rész véglegesen visszavonul. A `ShmHandle` oldalszámot, részszámot és évszámot csomagol egybe, és a következő metódusokat biztosítja: `new`, `page_idx`, `slot_idx`, `r#gen`, `to_u64` és `from_u64`.
+O1hF7uCgRcqCWN25Fi5x6A A `ShmError` a következő hibákat tartalmazza: `BadMagic`, `VersionMismatch`, `KindMismatch`, `LayoutMismatch`, `Unaligned`, `BufferTooSmall`, `InvalidCap` és `SlabFull`. A `ShmSlabHdr` a kifelé exportált slab-fej struktúra; a részek struktúrái nincsenek kifelé exportálva.
+GNakZMKWONZNsIWmoFjxLQ # Teljesítményteszt részletei
 CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }
 @README.md/id/zqWTwBjTZOteyampySslxg
 MsZGREEDSnPBqhH4jgd5UQ # hio_queue
@@ -11758,249 +12094,99 @@ vTyQ6g7a1sBX45Lcpt3XaQ หาก closure ของ `update` เกิด panic �
 O1hF7uCgRcqCWN25Fi5x6A `ShmError` ประกอบด้วย `BadMagic`、`VersionMismatch`、`KindMismatch`、`LayoutMismatch`、`Unaligned`、`BufferTooSmall`、`InvalidCap` และ `SlabFull` ส่วน `ShmSlabHdr` คือโครงสร้างส่วนหัวของ slab ที่ส่งออกใช้งาน; โครงสร้างสล็อตไม่ถูกส่งออกใช้งานภายนอก
 GNakZMKWONZNsIWmoFjxLQ # รายละเอียดการประเมินประสิทธิภาพ
 CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }
-$2gpHIc_lixQdDaPe8pUuiw
+@README.md/tl/zqWTwBjTZOteyampySslxg
 MsZGREEDSnPBqhH4jgd5UQ # hio_queue
-_eV1rMYqiQwlw9NXR1fu5A hio 运行时的无锁队列与跨进程共享内存组件。它提供有界环、容量 1 交接、无界分段队列、侵入式链表，以及共享内存映射上的环与分页 slab。唤醒侧提供三态标志、拓扑感知退避、进程内地址等待，以及跨进程 futex 与 wait-on-address 驱动。
--BSGNvFqxLmnCq2YFzvTTA 队列只使用原子操作和平台系统调用，不持有全局锁。进程内的环、单槽与分段队列统一落到 `RawQueue` 接口，选择器与等待逻辑无需区分具体队列类型。
-hSPAURM6WzjoR7hZLeSyMA # 性能评测
-Gg9tu7ev0fmbvOYk-7djzg ${ ./bench.md }
-_80e2-l1a72VuFQgP6SQvA # 核心特点
-6GvQUbtKt7PHdgECvqGlIg 缓存行隔离：`CachePad` 按目标架构的缓存行对齐（x86_64、aarch64、arm64ec、powerpc64 为 128 字节），生产者与消费者游标分处不同行，避免伪共享。
-LizS6j-hacd4f9g92L4KSA 有界环：`SpscRing`、`MpscRing`、`MpmcRing` 的槽数组按逻辑容量布局，票号跳过每圈未使用的尾部位置，生产者在快路径上不读取消费者游标。`SpscRing` 与 `LazySpscRing` 支持批量压入与弹出，`MpscRing` 支持批量弹出；`LazySpscRing` 在首次写入前不分配槽内存。
-gduAK2C_L1wLIZwsuDs0SA 单槽交接：`OneSpsc` 使用单槽与原子状态字，`OneMpsc`、`OneMpmc` 使用双槽与票号；逻辑容量固定为 1，存储内联，不分配堆内存。
-ul0S-96pTLEnp87mueS07w 分段队列：`SpscSeg`、`MpscSeg`、`MpmcSeg` 的容量无上限。SPSC 与 MPSC 的块为 128 槽，MPMC 的块为 63 槽；读完的块进入备用池，稳定状态下不反复调用分配器。MPMC 的每个槽带 `WRITE`、`READ`、`DESTROY` 状态，由最后一个读者回收整块；生产者用 CAS 认领票号，最后一个可用槽的生产者在写值前安装后继块，消费者只取已发布槽，因此慢生产者查找块时不会跨过已被回收的块。无界 MPMC 另有按生产者线程分道的 `MpmcShardSeg`：16 条独立 `MpmcSeg` 车道各自保留整套回收协议，生产者与消费者不再争用同一条票号行；消费者按 `used` 位图只扫描用过的车道。分片车道按需安装、每条只缓存 1 / 2 个备用块，空通道的 `MpscShardSeg` / `MpmcShardSeg` 约 1.2 KB / 0.9 KB（`u64` 载荷），单车道 `SegFifo` 约 2.0 KB / 1.4 KB；未使用车道不分配消息块，每条使用车道在首次发送时才分配车道外壳与第一块（`u64` 下外壳 512 字节、块 2072 / 1024 字节）。
-Z1hlMeQzgEiF0WamDEC9WQ 侵入式 MPSC：`IntrusiveMpsc` 将 `MpscNode` 嵌入业务对象，入队为一次 `swap`，出队返回 `PopRes::Item`、`PopRes::Empty` 或 `PopRes::Busy`，`drain_batch` 按批处理节点。
-0InxCG5i42U58syONJWf5Q 唤醒标志：`AwakeFlag` 维护 `IDLE`、`NOTIFIED`、`AWAKE` 三态；`mark_notified` 在目标已醒时直接返回，发现别人的唤醒仍在途时先等待认领落定，撤回则重新认领并发起系统调用，`reset_to_idle` 返回与入睡竞争的唤醒，避免丢失唤醒。
-JICTkZt9SPXIgsUG1ipkfA 统一睡眠门：`SleepGate` 把门控状态、缓存行填充与 `light_barrier` / `heavy_barrier` 配对收在一处，供选择器、运行时核心与 UI 循环共用。状态为 `IDLE`、`ARMED`、`PENDING`、`SIGNALED`：认领后先停在 `PENDING`，唤醒成功才置 `SIGNALED`，失败退回 `ARMED`，因此看到在途认领的一方会等它落定，而不是把未送达的唤醒当成已通知。`AwakeFlag` 在唤醒失败时撤回 `NOTIFIED` 位，重试才不会被自己上一次的标记挡住。
-7sksLi4D9jHt-Fhu1MPiLA 一次性交接：`oneshot` 用一次 `fetch_or` 发布值与唤醒，接收端单次读取即可取走；支持阻塞、异步、超时与取消。
-FnEyjpFCSnf8gzxhtz4aIw 退避与停车：`Backoff` 与 `BackoffCfg` 按自旋、让出两级预算推进，默认值按架构与可用 CPU 数选择，`set_cfg` 可覆盖全局配置。`park` 模块提供进程内 `wait`、`wait_timeout`、`wake_one`、`wake_all`，以及配对非对称屏障的 `Doorbell`。
-qicjRmPPYLBL-LVVzHnsnw 原始队列接口：`RawQueue` 统一压入、弹出、长度与容量查询；`RawSelectQueue` 用 `try_select` 取 token、`read_token` 移动元素，MPMC 实现在 select 阶段占槽。
-aBz8LuzplbZCt8ulPGMjpw 共享内存头的布局指纹由本地 FNV-1a 计算，共享环与 slab 不使用哈希库；`ihash` 只用于 Windows 命名信号量等待表缓存。
-aW42CbJNd_MBDO3qvr9aLw 跨进程等待：`OsSharedPark` 实现 [hio_trait](https://atomgit.com/net3/hio/blob/main/trait/src/shm.rs) 的 `SharedPark`，macOS 使用 `os_sync_wait_on_address`，Linux 使用 `FUTEX_WAIT_BITSET` 与单调时钟截止时间。`ShmParkTable` 与 `ShmParkCtx` 将等待计数表放入共享映射，并按映射基址换算偏移。
-gdDuKwV_2tFm4gM2Xz-0Rw 共享内存环与 slab：`ShmSpscRing`、`ShmMpscRing` 把内部指针表示为相对映射基址的字节偏移，可在不同进程的不同虚拟地址上附加；`ShmPagedSlab` 用固定页、位图与代际 seqlock 提供快照读。
-CKU7q6XlSFSJfryah5zwWg # 特性门控
-adFzWRQJ8RMu4KWsqiFK0A | 特性名    | 连带开启                          | 新增能力                                                                                                             |
-Sc532Xh-JjwqXnQb7cuNcQ | `default` | `std`、`shm`                      | 同时开启下面两项                                                                                                     |
-X_7OUADH0DcT6NNmOkKh-Q | `std`     | `hio_trait/std`、`thiserror?/std`、`libc`、`ihash`（仅 Windows） | 进程内地址等待与门铃（`park`、`Doorbell`、`OsSharedPark`）、一次性交接 `Oneshot`、`ShmError` 到 `std::io::Error` 的转换，以及按 CPU 数探测退避配置；Windows 目标的命名信号量等待表使用 `ihash` |
-YBHU-avLe0heAShfQX2BCA | `shm`     | 引入 `thiserror` | `ShmSpscRing`、`ShmMpscRing`、`ShmPagedSlab`、`ShmHandle`、`ShmError`、`ShmSlabHdr` 与 `TAG_LIVE` / `TAG_RETIRED` / `GEN_MAX` 常量 |
-yU-QRor7Fdq7BOu4Jokrlw 关闭 `std`（`--no-default-features`）时整包以 `#![no_std]` + `alloc` 编译：进程内环、单槽队列、分段队列、侵入式 MPSC、`Backoff`、`AwakeFlag` 与 `ShmParkTable`/`ShmParkCtx` 仍可用，退避的让出阶段退化为 `core::hint::spin_loop()`，屏障走纯硬件 `fence`；`park`、`Doorbell`、`OsSharedPark` 与 `std::io::Error` 转换被移除。再关闭 `shm` 还会移除共享内存环、共享内存 slab、`ShmError` 与 `thiserror` 依赖，此时依赖树中不含 `std`、`libc` 与 `windows-sys`。
-FUjSdWX5QRplGnSFU0CTbw # 文件布局
-kHram68JqkttiWBQmvb73w 只有外部按路径引用的实现保留 `pub mod`（`backoff`、`barrier`、`park`、`spin_stats`）；其余模块私有，公开项统一从 crate 根扁平导出。
-sAI4tzB5MoRmZ5UPyAJMuQ `src/lib.rs`：模块声明、特性门控与公开导出。
-r-O4dcTjpfR8zIskSxzIbA `src/raw.rs`：`RawQueue` 与 `RawSelectQueue` trait。
-bXdzJFtbRHVEn8pDKMNpVA `src/pad.rs`：缓存行对齐包装 `CachePad`。
-oVDhil-tKgDdie4CGFkQnQ `src/lap.rs`：有界环的票号运算与槽位映射。
-tiUaT-7zQW0MoRzNraruaw `src/spsc_ring.rs`：有界 SPSC 环与懒分配变体。
-F4ujbQ6FFXBuDuBKc6oS_w `src/mpsc_ring.rs`：有界 MPSC 环。
-lLqu_AdvqsmJv4xacYTAjA `src/mpmc_ring.rs`：有界 MPMC 环。
-f6Jxdl5pAT8GagpWjVxTAA `src/one.rs`：容量 1 的 SPSC、MPSC、MPMC 队列。
-t80i8Zv7Xo3vbRdIPrU0UA `src/seg_spsc.rs`：无界 SPSC 分段队列。
-OuGPNTLuuSt04iZOaHwH4w `src/seg_mpsc.rs`：无界 MPSC 分段队列，单一票号链，跨生产者全局 FIFO。
-yhHDBtwEJjE8F3BXH5HbIg `src/seg_shard.rs`：MPSC 与 MPMC 分道队列共用的车道机制：线程车道缓存、16 槽惰性安装表、首次安装竞争、备用块回收、位图扫描与销毁（`std` 特性）。
-tbXfK3vEJfx1TJ1Tvh0sgg `src/seg_mpsc_shard.rs`：无界 MPSC 的按生产者线程分道变体，16 条独立 `MpscSeg` 车道，同一线程内 FIFO、跨线程无序（`std` 特性）。
-HRiqkGidXzSa7fIYqVuhPA `src/seg_mpmc.rs`：无界 MPMC 分段队列，单一票号链，跨生产者全局 FIFO。
-2J5OoAO2Rw0A_9ABG-tpEg `src/seg_mpmc_shard.rs`：无界 MPMC 的按生产者线程分道变体，16 条独立 `MpmcSeg` 车道，消费者扫描全部车道；同一线程内 FIFO、跨线程无序（`std` 特性）。
-Axq-JBcAEgSxw06PpHgDjg `src/intrusive.rs`：侵入式 MPSC 队列与节点。
-rd9ms9uMQpwVxeAOdwggQA `src/awake.rs`：三态唤醒标志。
-MaplDoztGxqdGk32cAfbQQ `src/sleep_gate.rs`：睡眠门 `SleepGate`，含在途认领态 `PENDING`。
-OLn4W6mv_7HzDN2MSLyaRw `src/oneshot.rs`：一次性单值交接 `OneshotTx`、`OneshotRx` 与 `oneshot`（`std` 特性）。
-iBRPjZytA2Q8NUcHtKybPQ `src/backoff.rs`：自旋与让出退避。
-a7kxPXvZSyYqO-kQnYdFZw `src/park.rs`：进程内地址等待、唤醒与门铃（`std` 特性）。
-o022ity5ziQy7YnPw7gnrg `src/barrier.rs`：唤醒边界的内存屏障。`light_barrier` / `heavy_barrier` 构成非对称配对（Linux 注册 expedited `membarrier` 时热路径零硬件栅栏，Windows 走 `compiler_fence` + 冷路径 `FlushProcessWriteBuffers`），`sc_fence` 是对称 SC 协议的单一硬栅栏，`light_barrier_free` 报告本机非对称协议的轻半段是否免硬件栅栏（调用方据此在两种协议间选边）。
-zP6dywHULRoLZ1XqSmqltQ `src/park_shared.rs`：跨进程 `SharedPark` 驱动（`std` 特性）与无 `std` 可用的共享等待表。
-xHYXHFSy4jYQ3B38xcr0Iw `src/shm_ring.rs`：共享内存 SPSC 与 MPSC 环（`shm` 特性）。
-8EWjIZPMYgCq9F4qD3tNJg `src/shm_slab.rs`：共享内存分页 slab（`shm` 特性）。
-0_AngkkOlt5HBIBz8LSznQ `src/error.rs`：`ShmError`（`shm` 特性）。
-BXoO_HU2cZBOVow1rNM8zA # 使用与接口
-ApYZKlrDH6Hw_4UWBS4r6Q 进程内的环、单槽与分段队列都实现 `hio_queue::RawQueue`。导入 trait 后使用 `try_push` 与 `try_pop`。`LazySpscRing` 只实现 `RawQueue`；其余有界环、单槽队列与分段队列同时实现 `RawSelectQueue`，供选择器做两阶段取数。
-lBoppsNMeME6pA4pZ3dNaA # 有界环
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-tOg1ypO24BpO2HsjvlaD9w use hio_queue::{RawQueue, SpscRing};
-PhYuP3gua9Ja15AIkdAb-g let ring = SpscRing::new(64);
-FytDwSV5Cm9n96bube97Zg ring.try_push(1_u32).unwrap();
-JCF1g_pfI1Y4qUDJV8F7xg assert_eq!(ring.try_pop(), Some(1));
--B-oFfP6_35m_TmULKXZEQ let mut src = vec![2_u32, 3];
-IJr6Vs6aElSBA1lMq7zvFQ assert_eq!(ring.push_batch(&mut src), 2);
-j9puHgaNvpb1sY_XsgqlVw ```
-G8MU-1RVufHQKzouRdc5Sg `SpscRing::new(cap)`、`LazySpscRing::new(cap)`、`MpscRing::new(cap)`、`MpmcRing::new(cap)` 创建逻辑容量为 `cap` 的队列。
-3i_dN9HbQWDBeWtgMPsA3Q `SpscRing` 与 `LazySpscRing` 提供 `push_batch` 与 `pop_batch`，`MpscRing` 提供 `pop_batch`。`LazySpscRing` 在第一次写入前不分配槽数组，`is_allocated` 报告该状态。
-D6AJDwDGRnhHKJQnOIDqBw `MpscRing` 与 `MpmcRing` 用 `Release` 槽戳发布元素并配非对称屏障（生产者轻屏障、停驻侧重屏障），与选择器的空队列探测配对；`MpscRing` 的消费端只写自己的缓存字，不做 CAS。
-38qE-9s11wMBSvBSm5lMpw # 单槽交接与分段队列
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-Z-j60xD3SV7kKYdmp2CIdA use hio_queue::{OneSpsc, RawQueue, SpscSeg};
-VRtO9a-DQYKYDNmPtrNUmg let one = OneSpsc::new();
-sSciejzwLok1WvWzp75l4g one.try_push(1_u32).unwrap();
-kVQF_q6L-kNkJhGfWFG-SA let seg = SpscSeg::new();
-ZtZFAMVdCQeGqNWMORNifg seg.push(2_u32);
-MyF_le6ywheLStHXNmw9mQ assert_eq!(seg.try_pop(), Some(2));
-j9puHgaNvpb1sY_XsgqlVw ```
-HJILWfcCEt9ZiiYhG8-y_A `OneSpsc::new()`、`OneMpsc::new()`、`OneMpmc::new()` 不接收容量，逻辑容量固定为 1，状态与槽内联在结构体中。
-0wZVCVKQXS85X4XYveF3gw `SpscSeg::new()`、`MpscSeg::new()`、`MpmcSeg::new()` 创建无界队列。`push` 不返回失败；`trim_spare` 释放备用池中的块并返回数量。三类队列的备用块数分别为 1、8、4。
-Q1KKKKLPEzBlwJzVt2IUdw # 侵入式队列
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-nd2QkNwOz3Cb1wNybymBSg use core::ptr::NonNull;
--C0VEaLiyd8IRbEZLca8bQ use hio_queue::{IntrusiveMpsc, MpscNode, PopRes};
-QpRIgkSkiXWZAV8gjd2d-g let queue = IntrusiveMpsc::new();
-0J_XOs3Zt8uMYCElafQwEw let mut node = MpscNode::new();
-LOLgMh1sE-HacpLCnn5yGQ // SAFETY: node 独占且地址在出队前保持有效
-bzxpScxbroRNcMnT-d8meg unsafe { queue.push(NonNull::from(&mut node)) };
-J9EZrntIf_QMUt4DVD2AEQ match unsafe { queue.try_pop() } {
-UiQ85uABUTvJdsy2sPqIUA PopRes::Item(_) => {}
-u8GKWOELvvZSn8hmAqD2kg PopRes::Empty => {}
-2o5maJib2LTjJEfQ3oCJ4g PopRes::Busy => {}
-j9puHgaNvpb1sY_XsgqlVw ```
-nM0JCnh8XCY9NYdz3k_vFQ `IntrusiveMpsc::new` 在堆上分配一个 stub 节点。`push` 以一次 `swap` 链接节点；`try_pop` 在生产者尚未完成链接时返回 `PopRes::Busy`，`drain_batch(limit, on_item)` 对 `Busy` 自旋，并在单消费者约束下批量出队后返回数量。
-MsI_JeZW2Oie8ZuprjTV_w # 唤醒、退避与停车
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-UcWDuW6RGvXCh8cl26ib-A use hio_queue::{AwakeFlag, Backoff, BackoffCfg};
-YaCvDdyPl0K-48G6Qg8TgQ let flag = AwakeFlag::new();
-HIiD7C5B27FxJMZw8iC2Lg // 发送方：目标已醒时返回 true，无需系统调用；在途唤醒未落定则自己发起系统调用
-7W8bwQfYlG7Mb7O_SaOXuw let already_awake = flag.mark_notified();
-pa0-0XRp-D_D0weh9zmbqA // 目标循环：发布 IDLE，返回是否存在与之竞争的唤醒
-FkA_eB-3jL_s0UR038OMGA let raced = flag.reset_to_idle();
-GsCVYN2gg3L8oZOPrbNLVA assert!(already_awake);
-GTjpz7bBBnuZ64RmTXiqZA assert!(raced);
-5nufXmbDljYHkGEozgjgKQ let mut backoff = Backoff::with_cfg(BackoffCfg::new(6, 10));
-j_qyLVF8iReDfcJrhivfcg backoff.spin();
-v9KhaJWIp1HWle5DlN6lsQ backoff.snooze();
-j9puHgaNvpb1sY_XsgqlVw ```
-w1TAGOzXwnZ_la_mUZp3FQ `AwakeFlag` 的 `new` 返回 `AWAKE` 状态；`set_awake` 清除待处理通知，`reset_to_idle` 在入睡前发布 `IDLE`。`mark_notified` 记录唤醒并报告本次是否需要系统调用：目标清醒时返回真；只有 `NOTIFIED` 位时说明另一发送方的调用仍在途，先有界自旋让出等待它落定，若目标转为 `AWAKE` 则视为已送达，若认领被撤回则重新认领并返回假，由调用方发起系统调用。
-k91EaYxzGl45QqjUAMpEHA `BackoffCfg::new(spin_limit, yield_limit)` 指定预算；`Backoff::new` 使用当前全局配置，`with_cfg` 使用显式配置，`with_profile` 接收 `HardwareProfile` 推导出的自旋与让出深度，`for_selector_wait` 用于选择器阻塞等待。`spin`、`snooze`、`yield_now` 推进序列，`is_done` 报告预算耗尽，`reset` 重新开始。`set_cfg` 覆盖进程级配置，`active_cfg` 返回生效配置。
-8Gsn-6sdXu7hhCdorRb2ag `hio_queue::park` 模块的 `wait`、`wait_timeout`、`wake_one`、`wake_all` 操作 `AtomicU32`。`Doorbell` 提供 `arm`、`ring`、`disarm`、`is_armed`、`wait_if_armed` 与 `park_until`。
-m1CWwJPyiWOyuMULWaxp5g # 原始队列接口
-Nw6J2r5cYFpAfXBXCmvsdA `RawQueue` 定义 `Item` 与 `IS_BOUNDED`，并提供以下方法：
-isYM285BJj-r1rKrW_wjiw `unsafe try_push_ptr`：从指针移动一个元素，成功时所有权转移给队列。
-TxYObgDYSbYkuiqQghbHYA `try_push`、`try_push_one`：按值压入，失败时返回原值。`try_push_one` 只探测一次：满环立即失败，不运行阻塞发送端的满环宽限自旋，供异步发送与 `try_send` 自行掌握重试预算。
-LzS8InVthPeBy3L6S9Y5FQ `try_pop`、`try_pop_final`、`try_pop_cached`：弹出元素；后两者供等待与选择路径复查。
-aZUvjrtkzEi9V72hWSppUQ `len`、`cap`、`is_empty`、`is_full`：查询长度与容量，无界队列的 `cap` 返回 `None`。
-S_azQsyOUcz7MRd_SyTz-A `RawSelectQueue` 增加 `Token` 与 `CLAIM_ON_SELECT`，并提供：
-QbQrpd9GS7D0VQ87lpYSvg `try_select`：尝试选取下一个可读元素并返回 token；`CLAIM_ON_SELECT` 为 true 时同时占槽。
-CjcoCcpRT3VUgqUj5b8Zag `unsafe read_token`：按 token 移出元素。
-lZjtXi79c4ASlRhb35zbcw `unsafe drop_token`：丢弃未读取的占槽 token；`CLAIM_ON_SELECT` 为 true 时需要调用。
-irMKR0ncMBPY3rnYqDNBsA `MpmcRing`、`OneMpmc` 与 `MpmcSeg` 的 `CLAIM_ON_SELECT` 为 true，其余实现为 false。
-E8IpDHumo96zJFQHb4cLGg `CachePad<T>` 将值按缓存行对齐，`CachePad::new` 构造，`into_inner` 取出内值。
-KAop39cUmpLVmlRreNzxxQ # 跨进程等待
-gOauYmQtpC9GdJzQTtJctw `OsSharedPark` 实现 `hio_trait::SharedPark` 的 `wait_u32`、`wake_one` 与 `wake_all`。macOS 通过 `dlsym` 解析 `os_sync_wait_on_address`，Linux 使用 `FUTEX_WAIT_BITSET` 与单调时钟截止时间，Miri 使用进程内表；其他系统返回 `Unsupported`。
-GtUmSMgoGOEdtAck93pusg `ShmParkTable<BUCKET>` 是位于共享区头部的等待计数表，含 `magic`、`region_hash` 与 `wait_cnt_li`，`init_in_place(region_hash)` 完成初始化。每个桶的字把轮转 epoch 放在高 16 位、当前 epoch 的等待计数放在低 16 位，`waiter_epoch` 与 `waiter_count` 分别读取两半，`pack_waiter(epoch, cnt)` 按该布局打包。Windows 的跨进程等待按 `epoch & 15` 轮转 16 个命名信号量，同一桶内不同地址不会互相窃取唤醒。
-JwHDj540VntLoijaK_d3jw `ShmParkCtx { table, base_addr }` 绑定等待表与当前进程的映射基址，`rel_offset` 把原子地址换算为映射内偏移。
-_ejFWkbEj8aokYfffx1nAw # 共享内存环与分页结构
-tcViWnnpe7GAcwOmm6dJ8g ```rust
--oZ947kVn3HG0NXES-CXlQ use core::mem::MaybeUninit;
-IGYtdRiWM2Woq3GcImk20A use hio_queue::ShmSpscRing;
-d6ONIr--UJPlj8KeWKLscw #[repr(align(128))]
-wUqUnrKjPaUACakLlwIvSA struct Buf([MaybeUninit<u8>; 4096]);
-eBN8U7sz-aqiShaFZQ1Puw let mut buf = Buf([MaybeUninit::uninit(); 4096]);
-ZU3penm_nELaNF-FCz9O_A let cap = 64;
-M6JuWtjqezFZ8YBy7E-z3w assert!(ShmSpscRing::<u64>::required_byte_len(cap).unwrap() <= buf.0.len());
-5RRaymm7ok98dVosoW0idA let ring = ShmSpscRing::<u64>::init_in_slice(&mut buf.0, cap).unwrap();
-Q0h_9mNPiZrjwUjgROf4NQ ring.try_push(1_u64).unwrap();
-JCF1g_pfI1Y4qUDJV8F7xg assert_eq!(ring.try_pop(), Some(1));
-j9puHgaNvpb1sY_XsgqlVw ```
-htGjTzBRBS41BdcFsnX3EA `ShmSpscRing` 与 `ShmMpscRing` 的共享区基址至少按 128 字节对齐，`ShmRingHdr`、`ShmProducerLine`、`ShmConsumerLine` 分别位于偏移 0、128、256。两个环与 `ShmPagedSlab` 的元素类型都要求 `Copy`。
-j-DKjEHAXrmVCi8GErL3Zg 构造与附加：
-h-cimum3JmhDUOo3_VeCoQ `required_byte_len(cap)` 返回精确字节数。
-uQM23OMDUGQonP6dmxnrkw `init_in_slice` 在可写切片内初始化。
-xQ5NUF-uschicP7TOuAjew `unsafe init_raw` 在原始映射指针上初始化。
-vHEWWKl7wObythipXETOQg `unsafe attach_raw` 与 `unsafe attach_shm` 在已初始化映射上附加；`attach_shm` 接收 `hio_trait::ShmRegion`。
-nVrd8WyE5Xvkn91SQ0KPvQ `ShmSpscRing` 提供 `try_push`、`push_batch`、`try_pop`、`pop_batch`、`len`、`is_empty`、`is_full`、`cap`。`ShmMpscRing` 提供 `try_push`、`try_pop`、`len`、`is_empty`、`cap`。
-MbHZkcpjwoxAMaYX5k32gw SPSC 环隔离生产者与消费者状态，适合每个工作进程 PID 使用一个环。MPSC 环假定生产者互信：生产者在认领 `tail` 后、发布 `slot.turn` 前崩溃时，消费者会停在该未完成槽。
-TnFP8gJVtn89DjFbij1JNA `ShmPagedSlab` 在固定预映射区内分配槽，提供 `required_byte_len(page_cnt, slot_per_page)`、`init_in_slice`、`unsafe init_raw`、`unsafe attach_raw`、`capacity`、`alloc`、`update`、`free`、`try_read_snapshot` 与 `for_each_live`。
-83I6jRkuDjO8NhQ1G5LffQ 槽状态由 `TAG_FREE`、`TAG_WRITING`、`TAG_LIVE`、`TAG_RETIRED` 标记，代际达到 `GEN_MAX` 后永久退休。`ShmHandle` 打包页号、槽号与代际，提供 `new`、`page_idx`、`slot_idx`、`r#gen`、`to_u64` 与 `from_u64`。
-EjnidtJY5gXprG_a092VBg `ShmError` 包含 `BadMagic`、`VersionMismatch`、`KindMismatch`、`LayoutMismatch`、`Unaligned`、`BufferTooSmall`、`InvalidCap` 与 `SlabFull`。`ShmSlabHdr` 与 `ShmSlabSlot` 是导出的 slab 头与槽结构。
-GNakZMKWONZNsIWmoFjxLQ # 性能评测明细
-CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }
-@README.md/tl/2gpHIc_lixQdDaPe8pUuiw
-MsZGREEDSnPBqhH4jgd5UQ # hio_queue
-_eV1rMYqiQwlw9NXR1fu5A Mga lock-free queue at cross-process shared memory component ng hio runtime. Naglalaman ito ng bounded ring, capacity-1 handoff, unbounded segmented queue, intrusive linked list, at mga ring at paged slab sa shared memory mapping. Sa gilid ng wakeup, mayroong tri-state flag, topology-aware backoff, in-process address wait, at cross-process futex at wait-on-address driver.
--BSGNvFqxLmnCq2YFzvTTA Ginagamit lamang ng mga queue ang atomic operations at platform system calls; walang global lock ang pinipigilan. Ang in-process ring, single-slot, at segmented queue ay pumapatag sa `RawQueue` interface, kaya't hindi kailangan ng selector at wait logic na hiwalayin ang partikular na uri ng queue.
+wJrH_SjhhWkLhQih5zFYaw Ang mga lock-free queue at cross-process shared memory component ng hio sa runtime. Nagbibigay ito ng bounded ring, capacity-1 handoff, unbounded segmented queue, pati na rin ng ring at paged slab sa shared memory mapping. Sa panig ng paggising, nag-aalok ito ng three-state flag, topology-aware backoff, in-process address waiting, at cross-process futex at wait-on-address driver.
+6pnl7WbAOMEy-TpHnv30lQ Ang queue mismo ay gumagamit lamang ng mga atomic operation; ang paghinto at paggising ay dumadaan sa mga system call ng platform, at sa mga sistemang walang address-waiting primitive, bumabalik ito sa isang in-process condition-variable bucket table. Ang mga in-process ring, single-slot, at segmented queue ay pare-parehong pumapasok sa `RawQueue` interface, kaya hindi na kailangang pag-ibahin ng selector at waiting logic ang partikular na uri ng queue.
 hSPAURM6WzjoR7hZLeSyMA # Pagsusukat ng Performance
 Gg9tu7ev0fmbvOYk-7djzg ${ ./bench.md }
 _80e2-l1a72VuFQgP6SQvA # Pangunahing Katangian
 6GvQUbtKt7PHdgECvqGlIg Paghihiwalay ng cache line: Ang `CachePad` ay nakaka-align ayon sa cache line ng target architecture (x86_64, aarch64, arm64ec, powerpc64 ay 128 bytes); ang producer at consumer cursor ay nasa magkaibang line upang maiwasan ang false sharing.
 LizS6j-hacd4f9g92L4KSA Bounded ring: Ang slot array ng `SpscRing`, `MpscRing`, `MpmcRing` ay nakala-ayon sa logical capacity; ang ticket number ay lumalampa sa walang-gamit na tail position sa bawat lapig, at hindi binabasa ng producer ang consumer cursor sa fast path. Ang `SpscRing` at `LazySpscRing` ay nagtataguyod ng batch push at pop; ang `MpscRing` ay nagtataguyod ng batch pop. Ang `LazySpscRing` ay hindi nag-a-allocate ng slot memory bago ang unang pag-write.
 gduAK2C_L1wLIZwsuDs0SA Single-slot handoff: Ang `OneSpsc` ay gumagamit ng isang slot at atomic state word; ang `OneMpsc` at `OneMpmc` ay gumagamit ng dalawang slot at ticket number. Ang logical capacity ay nakatatak sa 1, ang storage ay inline, at walang heap memory allocation.
-ul0S-96pTLEnp87mueS07w Segmented queue: Walang limit sa capacity ng `SpscSeg`, `MpscSeg`, `MpmcSeg`. Ang chunk para sa SPSC at MPSC ay 128 slot; ang chunk para sa MPMC ay 63 slot. Ang nabasang chunk ay pumapasok sa spare pool, at sa steady state ay hindi paulit-ulit na tinatawag ang allocator. Ang bawat slot ng MPMC ay may `WRITE`, `READ`, `DESTROY` status; ang huling reader ang nagre-claim ng buong chunk; ang producer ay gumagamit ng CAS upang mag-claim ng ticket number, at ang producer ng huling available slot ay nag-i-install ng successor chunk bago mag-write ng value. Ang consumer ay tumatanggap lamang ng published slot, kaya't kapag naghahanap ng chunk ang mabagal na producer, hindi ito lalampasin ang na-recycled na chunk. May karagdagang `MpmcShardSeg` na nag-a-shard ng unbounded MPMC base sa producer thread: 16 independent na `MpmcSeg` lane, bawat isa ay may kumpletong reclaim protocol, at hindi na nag-aaway ang producer at consumer sa iisang ticket line. Ang consumer ay susuriin lamang ang ginamit na lane ayon sa `used` bitmap. Ang shard lane ay nag-i-install nang kailangan lamang, at bawat isa ay nag-c-cache lamang ng 1 / 2 spare chunk; ang `MpscShardSeg` / `MpmcShardSeg` na walang aktibong channel ay humihigit sa 1.2 KB / 0.9 KB (`u64` payload), at ang single-lane `SegFifo` ay humihigit sa 2.0 KB / 1.4 KB; ang hindi gamit na lane ay hindi nag-a-allocate ng message chunk, at ang bawat ginagamit na lane ay nag-a-allocate lamang ng lane shell at unang chunk sa unang pagpadala (`u64` shell 512 bytes, chunk 2072 / 1024 bytes).
-Z1hlMeQzgEiF0WamDEC9WQ Intrusive MPSC: Inilalagay ng `IntrusiveMpsc` ang `MpscNode` sa business object; ang enqueue ay isang `swap`; ang dequeue ay nagbabalik ng `PopRes::Item`, `PopRes::Empty`, o `PopRes::Busy`; ang `drain_batch` ay proceks sa batch ang mga node.
+9p_gWvpjl6-2ayqLjLKUaw Segmented queue: Walang limitasyon ang kapasidad ng `SpscSeg`, `MpscSeg`, at `MpmcSeg`. Ang mga mensahe ay nakaayos ayon sa mga block; ang mga nabasa nang buo ay pumapasok sa spare pool, at sa stable state ay hindi paulit-ulit na tinatawag ang allocator.
+7JMdCdh97xS5agbB133AKQ Bawat slot sa loob ng block ay may estado na `WRITE`, `READ`, at `DESTROY`, at ang huling reader ang nagre-recycle ng buong block.
+_xaLxRIb4F2Gs_QBCZeMVQ Gumagamit ang mga producer ng CAS para kunin ang ticket number; ang producer na nakakuha ng huling bakanteng slot sa block ay nag-i-install ng susunod na block bago isulat ang value, kaya hindi lalampasan ng consumer ang mga block na na-recycle na kapag hinahanap nito ang susunod na block.
+IDiIK5Q084kP-2xHxHkKYQ Ang mga consumer ng `MpscSeg` ay nagbabasa lamang ng mga na-publish na slot; ang mga consumer ng `MpmcSeg` ay kumukuha muna ng ticket number, pagkatapos ay naghihintay na isulat ng kaukulang producer ang value.
+EGOq1nZmYpMXnrGTFaviXA Mayroon ding `MpmcShardSeg` para sa unbounded MPMC na hinahati ayon sa producer thread: bawat lane ay isang independiyenteng segmented queue na may sariling buong recycling protocol. Hindi na nag-aagawan ang mga producer at consumer sa iisang ticket-number line; ini-scan ng mga consumer ang mga ginamit na lane lamang batay sa `used` bitmap.
+hp8XeLSkowVHhS26Ud95vQ Ini-install ang mga lane ayon sa pangangailangan, at bawat isa ay nagca-cache lamang ng iilang spare block; hindi nag-a-allocate ng message block ang mga hindi ginagamit na lane.
 0InxCG5i42U58syONJWf5Q Wakeup flag: Pinapag-alagaan ng `AwakeFlag` ang `IDLE`, `NOTIFIED`, `AWAKE` na tri-state. Kapag nakapagpahiwasim na ang target, direktang bumabalik ang `mark_notified`; kapag nakita na may in-transit na wake-up ng ibang, inaalayan muna ang claim upang malinaw; kung na-rollback, mag-claim-ulit at magsisimula ng system call. Ang `reset_to_idle` ay nagbabalik ng wake-up na nagsasabayan sa pagtulog, upang maiwasan ang pagkawala ng wake-up.
 JICTkZt9SPXIgsUG1ipkfA Unified sleep gate: Pinagsasama ng `SleepGate` ang gate state, cache line padding, at `light_barrier` / `heavy_barrier` pairing sa isang lugar, upang magkaroon ng shared access ang selector, runtime core, at UI loop. Ang mga state ay `IDLE`, `ARMED`, `PENDING`, `SIGNALED`: pagkatapos mag-claim, nakatitira muna sa `PENDING`; kapag tagumpay ang wake-up, nilalagay sa `SIGNALED`; kapag nabigo, bumabalik sa `ARMED`. Kaya't ang nakakakita ng in-transit claim ay ahintayan ang pagka-settle nito, hindi naigagawa na ang hindi pa-delivered na wake-up ay na-notified na. Ang `AwakeFlag` ay bumubuksan ng `NOTIFIED` bit kapag nabigo ang wake-up, upang hindi ma-block ng sarili nilang nakaraang mark ang retry.
-7sksLi4D9jHt-Fhu1MPiLA One-shot handoff: Gamit ang isang `fetch_or` ng `oneshot` upang i-publish ang value at wake-up; ang receiver ay isang beses na babasahin upang kunin ito. Suportado ang blocking, async, timeout, at cancellation.
+ytvN0E1KZZXR-VagEY1jPg One-time handoff: Ginagamit ng `oneshot` ang isang `fetch_or` para i-publish ang value at magpukaw; isang beses lang itong babasahin ng receiver para makuha ito. Ang mga asynchronous waker ay naka-inline, at hindi na-uulitang i-clone sa paulit-ulit na polling. Sinusuportahan nito ang asynchronous polling, nonblocking receive, cancellation sa panig ng receiver, at pagsasara batay sa drop.
 FnEyjpFCSnf8gzxhtz4aIw Backoff at parking: Ang `Backoff` at `BackoffCfg` ay nagpupursige sa spin at yield na dalawang-tahang budget; ang default ay base sa architecture at available CPU count; ang `set_cfg` ay maaaring i-override ang global configuration. Ang `park` module ay naglalaman ng in-process `wait`, `wait_timeout`, `wake_one`, `wake_all`, at `Doorbell` na may paired asymmetric barrier.
 qicjRmPPYLBL-LVVzHnsnw Raw queue interface: Ang `RawQueue` ay nagpapayaman ng push, pop, length, at capacity query; ang `RawSelectQueue` ay gumagamit ng `try_select` upang kumuha ng token at `read_token` upang ilipat ang element; ang MPMC implementation ay nag-c-claim ng slot sa select phase.
 aBz8LuzplbZCt8ulPGMjpw Ang layout fingerprint ng shared memory header ay kinokompute ng local FNV-1a; ang shared ring at slab ay hindi gumagamit ng hash library. Ang `ihash` ay ginagamit lamang sa Windows named semaphore wait table cache.
-aW42CbJNd_MBDO3qvr9aLw Cross-process wait: Ang `OsSharedPark` ay inimplement ng `SharedPark` sa [hio_trait](https://atomgit.com/net3/hio/blob/main/trait/src/shm.rs). Ang macOS ay gumagamit ng `os_sync_wait_on_address`; ang Linux ay gumagamit ng `FUTEX_WAIT_BITSET` at monotonic clock deadline. Ang `ShmParkTable` at `ShmParkCtx` ay naglalagay ng wait count table sa shared mapping at nagkaka-translate ng offset base sa mapping base address.
+ItxZlhcBPKX4CTozPR-7PQ Cross-process waiting: Ipinapatupad ng `OsSharedPark` ang `SharedPark` mula sa [hio_trait](https://atomgit.com/net3/hio/blob/main/kernel/trait/src/shm.rs). Gumagamit ang macOS ng `os_sync_wait_on_address`, habang ang Linux naman ay gumagamit ng `FUTEX_WAIT_BITSET` at monotonic clock deadline. Inilalagay ng `ShmParkTable` at `ShmParkCtx` ang waiting-count table sa shared mapping, at kinakalkula ang offset batay sa base address ng mapping.
 gdDuKwV_2tFm4gM2Xz-0Rw Shared memory ring at slab: Ang `ShmSpscRing` at `ShmMpscRing` ay kumakatawan sa internal pointers bilang byte offset base sa mapping base address; maaari itong mag-attach sa iba't ibang virtual address ng iba't ibang process. Ang `ShmPagedSlab` ay nagbibigay ng snapshot read gamit ang fixed pages, bitmap, at generational seqlock.
 CKU7q6XlSFSJfryah5zwWg # Feature Gating
-adFzWRQJ8RMu4KWsqiFK0A | Pangalan ng Feature    | Kasamang Buksan                          | Bagong Kakayahan                                                                                                             |
-Sc532Xh-JjwqXnQb7cuNcQ | `default` | `std`, `shm`                      | Sabay-sabay na binubuksan ang dalawa sa ibaba                                                                                                     |
-X_7OUADH0DcT6NNmOkKh-Q | `std`     | `hio_trait/std`, `thiserror?/std`, `libc`, `ihash` (Windows lamang) | In-process address wait at doorbell (`park`, `Doorbell`, `OsSharedPark`), one-shot handoff `Oneshot`, conversion ng `ShmError` patungo sa `std::io::Error`, at backoff configuration detection base sa CPU count; ang Windows target na named semaphore wait table ay gumagamit ng `ihash` |
-YBHU-avLe0heAShfQX2BCA | `shm`     | Pinalilikha ang `thiserror` | `ShmSpscRing`, `ShmMpscRing`, `ShmPagedSlab`, `ShmHandle`, `ShmError`, `ShmSlabHdr` at mga constant na `TAG_LIVE` / `TAG_RETIRED` / `GEN_MAX` |
-yU-QRor7Fdq7BOu4Jokrlw Kapag sinara ang `std` (`--no-default-features`), binubuo ang buong package sa `#![no_std]` + `alloc`: ang in-process ring, single-slot queue, segmented queue, intrusive MPSC, `Backoff`, `AwakeFlag` at `ShmParkTable`/`ShmParkCtx` ay gamitin pa rin; ang yield phase ng backoff ay naging `core::hint::spin_loop()`, at ang barrier ay gumagamit ng purong hardware `fence`. Inalis ang `park`, `Doorbell`, `OsSharedPark` at `std::io::Error` conversion. Kapag sinara rin ang `shm`, inalis rin ang shared memory ring, shared memory slab, `ShmError` at `thiserror` dependency; sa puntong ito, walang `std`, `libc`, at `windows-sys` sa dependency tree.
+ddAloCPzd_KEnPgZ-ayTTw `default`: Sabay na ina-activate ang `std` at `shm`.
+9gFAqaRuxhaSCJJ0kuPSCg `std`: Kasabay na ina-activate ang `hio_trait/std`, `thiserror?/std`, `libc`, at (para sa Windows target lamang) `ihash`. Idinagdag ang in-process address waiting at doorbell (`park`, `Doorbell`, `OsSharedPark`), one-time handoff ng `oneshot`, conversion mula `ShmError` patungo sa `std::io::Error`, at backoff configuration na nakabase sa bilang ng CPU; gumagamit ang Windows ng `ihash` para sa named semaphore waiting table.
+jPsUC4kTLjaVJoTi_XoeRg `shm`: Ipinakilala ang `thiserror`. Idinagdag ang `ShmSpscRing`, `ShmMpscRing`, `ShmPagedSlab`, `ShmHandle`, `ShmSlabHdr`, at `TAG_LIVE` / `TAG_RETIRED` / `SHM_GEN_MAX`.
+nQej4Iv3disnFfW70ZwMPg `spin-stats`: Kasabay na ina-activate ang `std`. Idinagdag ang thread-local backoff at inflight-read counter (`spin_stat::Stats`, `take`, at `record_*`), para magamit ng mga measurement tool sa pag-ugnay ng paghihintay sa partikular na thread; nasa `hio_chan::spin_stat` ang mga counter ng selector. Naka-off ito bilang default; kapag na-activate, nagdaragdag ito ng ilang instruction sa bawat hakbang ng backoff.
+DuexawTK4ab8y_TzbvNg5Q Kapag naka-off ang `std` (gamit ang `--no-default-features`), ang buong package ay kino-compile gamit ang `#![no_std]` + `alloc`: Magagamit pa rin ang in-process ring, single-slot queue, segmented queue, `Backoff`, `AwakeFlag`, at `ShmParkTable`/`ShmParkCtx`. Ang yield phase ng backoff ay babalik sa `core::hint::spin_loop()`, at ang barrier ay gagamit ng purong hardware `fence`; aalisin ang `park`, `Doorbell`, `OsSharedPark`, at conversion sa `std::io::Error`. Kapag naka-off din ang `shm`, aalisin din ang shared-memory ring, shared-memory slab, `ShmError`, at dependency sa `thiserror`; sa puntong ito, hindi na kasama sa dependency tree ang `std`, `libc`, at `windows-sys`.
 FUjSdWX5QRplGnSFU0CTbw # Pagkakabuo ng Mga File
-kHram68JqkttiWBQmvb73w Ang mga implementation na kinakailangan sa gawaing panlabas ay may `pub mod` (`backoff`, `barrier`, `park`, `spin_stats`); ang iba pang module ay private, at ang mga public item ay pinalalabas nang pantay mula sa crate root.
+9qapDLgwQi5L5gaqXpZBAQ Tanging ang mga implementasyong tinutukoy mula sa labas gamit ang path ang nagpapanatili ng `pub mod` (`backoff`, `barrier`, `park`, `spin_stat`); pribado ang ibang mga module, at ang mga pampublikong item ay pare-parehong inilalabas nang direkta mula sa root ng crate.
 sAI4tzB5MoRmZ5UPyAJMuQ `src/lib.rs`: module declaration, feature gating at public exports.
 r-O4dcTjpfR8zIskSxzIbA `src/raw.rs`: `RawQueue` at `RawSelectQueue` trait.
 bXdzJFtbRHVEn8pDKMNpVA `src/pad.rs`: cache line alignment wrapper `CachePad`.
 oVDhil-tKgDdie4CGFkQnQ `src/lap.rs`: ticket number computation at slot mapping ng bounded ring.
+AgLzg8GDVgiVP8d7lcxGxQ `src/heap.rs`: Binabawasan ang heap-recycling batch sa ilalim ng glibc para maiwasan ang pag-trigger ng `malloc_trim` sa bawat release.
+Bq7tTcSmvQJmwOpZ46kj7g `src/shm_util.rs`: Mga utility para sa alignment, layout calculation, at boundary validation ng shared region.
 tiUaT-7zQW0MoRzNraruaw `src/spsc_ring.rs`: bounded SPSC ring at lazy allocation variant.
 F4ujbQ6FFXBuDuBKc6oS_w `src/mpsc_ring.rs`: bounded MPSC ring.
 lLqu_AdvqsmJv4xacYTAjA `src/mpmc_ring.rs`: bounded MPMC ring.
+dKLyKstG3qw2w4dIO0quAg `src/turn_ring.rs`: Ang ticket-number ring na pinagsasaluhan ng `MpscRing` at `MpmcRing`; internal type ito at hindi inilalabas sa labas.
+JPx93BCxynblCcLk-Edtaw `src/seg_spare.rs`: Ang spare-block pool na `SparePool` at block protocol na `SpareBlock` para sa segmented queue; internal type ito.
 f6Jxdl5pAT8GagpWjVxTAA `src/one.rs`: SPSC, MPSC, MPMC queue na may capacity 1.
 t80i8Zv7Xo3vbRdIPrU0UA `src/seg_spsc.rs`: unbounded SPSC segmented queue.
 OuGPNTLuuSt04iZOaHwH4w `src/seg_mpsc.rs`: unbounded MPSC segmented queue, single ticket chain, cross-producer global FIFO.
-yhHDBtwEJjE8F3BXH5HbIg `src/seg_shard.rs`: shared lane mechanism ng MPSC at MPMC sharded queue: thread lane cache, 16-slot lazy install table, first install contention, spare chunk reclaim, bitmap scanning at destruction (`std` feature).
-tbXfK3vEJfx1TJ1Tvh0sgg `src/seg_mpsc_shard.rs`: unbounded MPSC na per-producer-thread sharded variant, 16 independent na `MpscSeg` lane, FIFO sa loob ng iisang thread, out-of-order sa cross-thread (`std` feature).
+zVrUuyg2qQ_zNehInuGQfg `src/seg_shard.rs`: Ang lane mechanism na pinagsasaluhan ng MPSC at MPMC shard queues: thread-local lane cache, lazy-installation table, first-installation contention, spare-block recycling, bitmap scanning, at destruction (sa ilalim ng `std` feature).
+ccWnZUitWU7pDqeZstYeOA `src/seg_mpsc_shard.rs`: Isang variant ng unbounded MPSC na hinahati ayon sa producer thread; bawat lane ay isang independiyenteng `MpscSeg`. FIFO ito sa loob ng iisang thread, pero unordered sa pagitan ng mga thread (sa ilalim ng `std` feature).
 HRiqkGidXzSa7fIYqVuhPA `src/seg_mpmc.rs`: unbounded MPMC segmented queue, single ticket chain, cross-producer global FIFO.
-2J5OoAO2Rw0A_9ABG-tpEg `src/seg_mpmc_shard.rs`: unbounded MPMC na per-producer-thread sharded variant, 16 independent na `MpmcSeg` lane, ang consumer ay nagscan ng lahat ng lane; FIFO sa loob ng iisang thread, out-of-order sa cross-thread (`std` feature).
-Axq-JBcAEgSxw06PpHgDjg `src/intrusive.rs`: intrusive MPSC queue at node.
+AI9s08RQRt_DKtVzbwb5hQ `src/seg_mpmc_shard.rs`: Isang variant ng unbounded MPMC na hinahati ayon sa producer thread; bawat lane ay isang independiyenteng `MpmcSeg`. Ini-scan ng mga consumer ang lahat ng lane; FIFO ito sa loob ng iisang thread, pero unordered sa pagitan ng mga thread (sa ilalim ng `std` feature).
 rd9ms9uMQpwVxeAOdwggQA `src/awake.rs`: tri-state wakeup flag.
 MaplDoztGxqdGk32cAfbQQ `src/sleep_gate.rs`: sleep gate `SleepGate` na may in-transit claim state na `PENDING`.
 OLn4W6mv_7HzDN2MSLyaRw `src/oneshot.rs`: one-shot single-value handoff na `OneshotTx`, `OneshotRx` at `oneshot` (`std` feature).
 iBRPjZytA2Q8NUcHtKybPQ `src/backoff.rs`: spin at yield backoff.
 a7kxPXvZSyYqO-kQnYdFZw `src/park.rs`: in-process address wait, wakeup at doorbell (`std` feature).
-o022ity5ziQy7YnPw7gnrg `src/barrier.rs`: memory barrier sa wake-up boundary. Ang `light_barrier` / `heavy_barrier` ay asymmetric pairing (kapag na-register ang expedited `membarrier` sa Linux, ang hot path ay zero hardware fence; ang Windows ay gumagamit ng `compiler_fence` + cold path `FlushProcessWriteBuffers`). Ang `sc_fence` ay single hard fence para sa symmetric SC protocol; ang `light_barrier_free` ay nag-uulat kung ang light side ng asymmetric protocol ng makina ay walang hardware fence (ang caller ay pumipili ng protocol base dito).
+ewjRxOaoEtOqDCkFmgFvbA `src/barrier.rs`: Mga memory barrier sa gilid ng paggising, na hinati sa apat na grupo.
+bncP80OWA1FD9oVObh_j1Q Hindi-simetrikong pagpapares: `light_barrier`, `heavy_barrier`, `light_barrier_free`. Kapag narehistro ang Linux ng expedited `membarrier`, zero hardware barrier sa hot path; sa Windows naman, `compiler_fence` kasama ang `FlushProcessWriteBuffers` sa cold path. Iniuulat ng `light_barrier_free` kung ang lokal na light side ay walang hardware barrier, para mapili ng tumatawag kung aling protocol ang gagamitin.
+aKnGYgwjjRvZ8-ykQg4-tA Simetrikong SC: `sc_fence`, `sc_edge`, `sc_fence_after_rmw`.
+BqZXAyPV8GtUIXdSff5jGQ Pantulong sa pag-detect pagkatapos ng RMW: `light_probe_after_rmw_u8`, `sc_probe_after_rmw_u8`, `light_probe_u8`, `sc_probe_u8`.
+F7NiZQH9vQxFs75rMxQ25A Parking barrier: `park_fence`.
 zP6dywHULRoLZ1XqSmqltQ `src/park_shared.rs`: cross-process `SharedPark` driver (`std` feature) at shared wait table na available kahit walang `std`.
 xHYXHFSy4jYQ3B38xcr0Iw `src/shm_ring.rs`: shared memory SPSC at MPSC ring (`shm` feature).
 8EWjIZPMYgCq9F4qD3tNJg `src/shm_slab.rs`: shared memory paged slab (`shm` feature).
+dwj4dRHhGmd4hR6ZmOvDOg `src/spin_stat.rs`: thread-local na backoff at inflight read counter (feature na `spin-stats`).
 0_AngkkOlt5HBIBz8LSznQ `src/error.rs`: `ShmError` (`shm` feature).
 BXoO_HU2cZBOVow1rNM8zA # Paggamit at Interface
-ApYZKlrDH6Hw_4UWBS4r6Q Ang in-process ring, single-slot, at segmented queue ay inimplement ang `hio_queue::RawQueue`. Pagkatapos mag-import ng trait, gamitin ang `try_push` at `try_pop`. Ang `LazySpscRing` ay inimplement lamang ng `RawQueue`; ang iba pang bounded ring, single-slot queue, at segmented queue ay inimplement ang `RawSelectQueue`, upang magawa ng selector ang two-phase fetch.
+C2EF7bimT_YrB1v3zDyDRA Ang mga ring, single-slot, at segmented queue sa loob ng proseso ay lahat nagpapatupad ng `hio_queue::RawQueue`. `unsafe` ang mga method sa push at pop endpoint: kailangang tiyakin ng tumatawag na bawat queue ay may pinahihintulutang bilang lamang ng producer at consumer—isang producer at isang consumer para sa SPSC, maraming producer at isang consumer para sa MPSC, at kahit anuman para sa MPMC. Ang `len`, `cap`, `is_empty`, at `is_full` ay read-only cursor na ligtas ibahagi. Minamarkahan ng `MultiProducer` at `MultiConsumer` ang queue bilang may maraming producer o consumer, at ginagamit ito ng high-level na channel para limitahan ang pag-clone ng mga endpoint handle. Ang `LazySpscRing` ay nagpapatupad lamang ng `RawQueue`; ang iba pang bounded ring, single-slot queue, at segmented queue ay nagpapatupad din ng `RawSelectQueue` para sa two-stage na pagkuha ng data ng selector.
 lBoppsNMeME6pA4pZ3dNaA # Bounded Ring
 tcViWnnpe7GAcwOmm6dJ8g ```rust
 tOg1ypO24BpO2HsjvlaD9w use hio_queue::{RawQueue, SpscRing};
 PhYuP3gua9Ja15AIkdAb-g let ring = SpscRing::new(64);
-FytDwSV5Cm9n96bube97Zg ring.try_push(1_u32).unwrap();
-JCF1g_pfI1Y4qUDJV8F7xg assert_eq!(ring.try_pop(), Some(1));
+0za_DdEyy9Yt8RRrNNKHRA // SAFETY: Ito lamang ang producer at consumer sa halimbawang ito.
+72CVfE6gqiaayUMTw8Mrzw unsafe { ring.try_push(1_u32) }.unwrap();
+kOzqjI0d6FG1daaPDZP7HA assert_eq!(unsafe { ring.try_pop() }, Some(1));
 -B-oFfP6_35m_TmULKXZEQ let mut src = vec![2_u32, 3];
-IJr6Vs6aElSBA1lMq7zvFQ assert_eq!(ring.push_batch(&mut src), 2);
+OYVxOQ0CFo_snQT1ShPJFA assert_eq!(unsafe { ring.push_batch(&mut src) }, 2);
 j9puHgaNvpb1sY_XsgqlVw ```
+0_TgtBFYdTBrI7sQ8XU1sQ Ang kumpleto at tumatakbong bersyon ay nasa `examples/queue_basic.rs` (ipinapakita rin nito ang single-slot handoff at segmented queue).
 G8MU-1RVufHQKzouRdc5Sg `SpscRing::new(cap)`, `LazySpscRing::new(cap)`, `MpscRing::new(cap)`, `MpmcRing::new(cap)` ay lumilikha ng queue na may logical capacity na `cap`.
-3i_dN9HbQWDBeWtgMPsA3Q Ang `SpscRing` at `LazySpscRing` ay may `push_batch` at `pop_batch`; ang `MpscRing` ay may `pop_batch`. Ang `LazySpscRing` ay hindi nag-a-allocate ng slot array bago ang unang pag-write; ang `is_allocated` ay nag-uulat ng status na ito.
-D6AJDwDGRnhHKJQnOIDqBw Ang `MpscRing` at `MpmcRing` ay gumagamit ng `Release` slot stamp upang i-publish ang element at may paired asymmetric barrier (producer ay light barrier, stalling side ay heavy barrier), na nagsasabay sa empty queue detection ng selector. Ang consumer side ng `MpscRing` ay sumusulat lamang ng sarili nilang cache word, walang CAS.
+E2l16pqrjKbtINbAhz2_gg Nagbibigay ang `SpscRing` at `LazySpscRing` ng `unsafe push_batch` at `unsafe pop_batch`; ang `MpscRing` naman ay nagbibigay ng `unsafe pop_batch` (kailangang iisa lang ang consumer ang tumatawag). Sa SPSC, patuloy pa ring inuusad ng `unsafe pop_batch_mapped` ang consumer cursor kahit mag-panic ang mapping closure, at hindi muling babasahin ang mga slot na nakuha na; hindi dapat tawagin ng mapping closure muli ang parehong ring. Hindi naglalaan ng slot array ang `LazySpscRing` hanggang sa unang pagsulat, at iniuulat ng `is_allocated` ang estado nito.
+smuyOcm6t4vvYxI10A8CNA Pinagsasaluhan ng `MpscRing` at `MpmcRing` ang internal na ticket ring na `TurnRing` para matukoy ang slot batay sa ticket. Ginagamit nito ang `Release` slot stamp para i-publish ang mga elemento, kasama ang hindi-simetrikong barrier (light barrier sa producer, heavy barrier sa parking side), na ipinapares sa pag-detect ng selector sa mga walang laman na queue. Isinusulat lang ng consumer side ng `MpscRing` ang sarili nitong cache word at hindi gumagamit ng CAS.
 38qE-9s11wMBSvBSm5lMpw # Single-Slot Handoff at Segmented Queue
 tcViWnnpe7GAcwOmm6dJ8g ```rust
 Z-j60xD3SV7kKYdmp2CIdA use hio_queue::{OneSpsc, RawQueue, SpscSeg};
 VRtO9a-DQYKYDNmPtrNUmg let one = OneSpsc::new();
 sSciejzwLok1WvWzp75l4g one.try_push(1_u32).unwrap();
 kVQF_q6L-kNkJhGfWFG-SA let seg = SpscSeg::new();
-ZtZFAMVdCQeGqNWMORNifg seg.push(2_u32);
-MyF_le6ywheLStHXNmw9mQ assert_eq!(seg.try_pop(), Some(2));
+4t7ZB3HGw_72wtLYBO_JlQ // SAFETY: Ito lamang ang producer at consumer sa halimbawang ito.
+QW48tyjTuRqxZ3-XC-EXyw unsafe { seg.push(2_u32) };
+a-lfxOKQs3w313Eiz9T92g assert_eq!(unsafe { seg.try_pop() }, Some(2));
 j9puHgaNvpb1sY_XsgqlVw ```
 HJILWfcCEt9ZiiYhG8-y_A `OneSpsc::new()`, `OneMpsc::new()`, `OneMpmc::new()` ay hindi tanggap ng capacity; ang logical capacity ay nakatatak sa 1, at ang state at slot ay inline sa struct.
-0wZVCVKQXS85X4XYveF3gw `SpscSeg::new()`, `MpscSeg::new()`, `MpmcSeg::new()` ay lumilikha ng unbounded queue. Ang `push` ay hindi nagbabalik ng failure; ang `trim_spare` ay nagre-release ng mga chunk sa spare pool at nagbabalik ng bilang. Ang bilang ng spare chunks para sa tatlong uri ay 1, 8, 4.
-Q1KKKKLPEzBlwJzVt2IUdw # Intrusive Queue
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-nd2QkNwOz3Cb1wNybymBSg use core::ptr::NonNull;
--C0VEaLiyd8IRbEZLca8bQ use hio_queue::{IntrusiveMpsc, MpscNode, PopRes};
-QpRIgkSkiXWZAV8gjd2d-g let queue = IntrusiveMpsc::new();
-0J_XOs3Zt8uMYCElafQwEw let mut node = MpscNode::new();
-LOLgMh1sE-HacpLCnn5yGQ // SAFETY: ang node ay exclusive at ang address ay valid hanggang bago ang dequeue
-bzxpScxbroRNcMnT-d8meg unsafe { queue.push(NonNull::from(&mut node)) };
-J9EZrntIf_QMUt4DVD2AEQ match unsafe { queue.try_pop() } {
-UiQ85uABUTvJdsy2sPqIUA PopRes::Item(_) => {}
-u8GKWOELvvZSn8hmAqD2kg PopRes::Empty => {}
-2o5maJib2LTjJEfQ3oCJ4g PopRes::Busy => {}
-j9puHgaNvpb1sY_XsgqlVw ```
-nM0JCnh8XCY9NYdz3k_vFQ Ang `IntrusiveMpsc::new` ay nag-a-allocate ng isang stub node sa heap. Ang `push` ay nag-a-link ng node sa isang `swap`; ang `try_pop` ay nagbabalik ng `PopRes::Busy` kapag hindi pa tapos ang producer na mag-link; ang `drain_batch(limit, on_item)` ay nagsasagwa ng `Busy` at sa single-consumer constraint, nagbabalik ng bilang pagkatapos ng batch dequeue.
+3LaE05leTjve4RWNAOGpWg Nililikha ng `SpscSeg::new()`, `MpscSeg::new()`, at `MpmcSeg::new()` ang mga unbounded queue. Hindi nagbabalik ng failure ang `push`, ngunit `unsafe` ito at kailangang iisa lang ang producer ang tumatawag; ganoon din ang `try_pop`—kailangan iisa lang ang consumer. Pinapakawalan ng `trim_spare` ang mga block sa spare pool at ibinabalik ang bilang nito.
 MsI_JeZW2Oie8ZuprjTV_w # Wakeup, Backoff at Parking
 tcViWnnpe7GAcwOmm6dJ8g ```rust
 UcWDuW6RGvXCh8cl26ib-A use hio_queue::{AwakeFlag, Backoff, BackoffCfg};
@@ -12015,25 +12201,26 @@ GTjpz7bBBnuZ64RmTXiqZA assert!(raced);
 j_qyLVF8iReDfcJrhivfcg backoff.spin();
 v9KhaJWIp1HWle5DlN6lsQ backoff.snooze();
 j9puHgaNvpb1sY_XsgqlVw ```
+bGfckuTLGiP9LBiStWeZwg Ang kumpleto at tumatakbong bersyon ay nasa `examples/wake_backoff.rs`.
 w1TAGOzXwnZ_la_mUZp3FQ Ang `new` ng `AwakeFlag` ay nagbabalik ng `AWAKE` state; ang `set_awake` ay naglilinis ng pending notification; ang `reset_to_idle` ay nagpapatupad ng `IDLE` bago sa pagtulog. Ang `mark_notified` ay nare-record ang wake-up at nag-uulat kung kailangan ng system call sa pagkakataong ito: kapag active ang target, bumabalik ng true; kapag `NOTIFIED` bit lamang, ibig sabihin nasa in-transit ang system call ng ibang sender, muna sa bounded spin yield upang hintayin ang pagka-settle; kung naging `AWAKE` ang target, itinuturing na delivered na; kung na-rollback ang claim, mag-claim-ulit at bumalik ng false, at ang caller ang magmumula ng system call.
 k91EaYxzGl45QqjUAMpEHA `BackoffCfg::new(spin_limit, yield_limit)` ay nagtatakda ng budget; `Backoff::new` ay gumagamit ng kasalukuyang global configuration; `with_cfg` ay gumagamit ng explicit configuration; `with_profile` ay tumatanggap ng spin at yield depth na nade-drive mula sa `HardwareProfile`; `for_selector_wait` ay para sa selector blocking wait. Ang `spin`, `snooze`, `yield_now` ay nagpupursige sa sequence; `is_done` ay nag-uulat ng pinahulog na budget; `reset` ay magsisimula-ulit. Ang `set_cfg` ay nagsisilbing process-level configuration; `active_cfg` ay nagbabalik ng effective configuration.
 8Gsn-6sdXu7hhCdorRb2ag Ang `wait`, `wait_timeout`, `wake_one`, `wake_all` ng `hio_queue::park` module ay nagsasa-operasyon sa `AtomicU32`. Ang `Doorbell` ay may `arm`, `ring`, `disarm`, `is_armed`, `wait_if_armed` at `park_until`.
 m1CWwJPyiWOyuMULWaxp5g # Raw Queue Interface
 Nw6J2r5cYFpAfXBXCmvsdA Ang `RawQueue` ay nagdedeklarar ng `Item` at `IS_BOUNDED`, at naglalaman ng mga sumusunod na method:
 isYM285BJj-r1rKrW_wjiw `unsafe try_push_ptr`: nag-iilipat ng isang element mula sa pointer; kapag tagumpay, ang ownership ay nasa queue na.
-TxYObgDYSbYkuiqQghbHYA `try_push`, `try_push_one`: push by value; kapag nabigo, bumabalik ang orihinal na value. Ang `try_push_one` ay isang beses lamang na check: kung puno ang ring, agad na babigo, hindi gagana ang blocking sender na full ring grace spin, para ma-manage ng async send at `try_send` ang sarili nilang retry budget.
-LzS8InVthPeBy3L6S9Y5FQ `try_pop`, `try_pop_final`, `try_pop_cached`: pop ng element; ang huling dalawa ay para sa wait at select path na re-check.
+PjdzVoGk0iMElR3TGZHXvw `unsafe try_push` at `unsafe try_push_one`: nagpupush ng value; kung mabigo, ibinabalik ang orihinal na value. Kailangang producer na pinahihintulutan ng queue ang tumatawag. Isang beses lang magde-detect ang `try_push_one`: agad itong mabibigo kapag puno ang ring at hindi patakbuhin ang full-ring grace spin ng blocking sender, para kontrolin ng async send at `try_send` ang sarili nilang retry budget.
+5I_Msxr6plf1oI0MGk0bUA `unsafe try_pop` at `unsafe try_pop_final`: nagpupop ng elemento; kailangang consumer na pinahihintulutan ng queue ang tumatawag. Ang huli ay para sa muling pagsusuri ng waiting at select path.
 aZUvjrtkzEi9V72hWSppUQ `len`, `cap`, `is_empty`, `is_full`: query ng length at capacity; ang `cap` ng unbounded queue ay nagbabalik ng `None`.
 S_azQsyOUcz7MRd_SyTz-A Ang `RawSelectQueue` ay nagdaragdag ng `Token` at `CLAIM_ON_SELECT`, at naglalaman:
-QbQrpd9GS7D0VQ87lpYSvg `try_select`: subukanang piliin ang next readable element at ibalik ang token; kapag `CLAIM_ON_SELECT` ay true, sabay na i-claim ang slot.
+kH9j97jOgSNKsJfKL4bSTw `unsafe try_select`: sinusubukang piliin ang susunod na mababasang elemento at ibinabalik ang token; kapag true ang `CLAIM_ON_SELECT`, ina-claim din nito ang slot.
 CjcoCcpRT3VUgqUj5b8Zag `unsafe read_token`: ilabas ang element base sa token.
 lZjtXi79c4ASlRhb35zbcw `unsafe drop_token`: ibagot ang hindi pa nabasang claimed token; kailangan i-tawag kapag `CLAIM_ON_SELECT` ay true.
-irMKR0ncMBPY3rnYqDNBsA Ang `CLAIM_ON_SELECT` ng `MpmcRing`, `OneMpmc`, at `MpmcSeg` ay true; ang iba pang implementation ay false.
-E8IpDHumo96zJFQHb4cLGg Ang `CachePad<T>` ay nakaka-align ng value base sa cache line; `CachePad::new` ay constructor; `into_inner` ay nagkuha ng inner value.
+2tcS9YbLED8HdEd-OgMLlg True ang `CLAIM_ON_SELECT` para sa `MpmcRing`, `OneMpmc`, `MpmcSeg`, at `MpmcShardSeg`; false naman ito sa ibang implementasyon.
+h7vgqnznWmAdoSmjZsXUTA Ina-align ng `CachePad<T>` ang value sa cache line; ginagawa ito gamit ang `CachePad::new`, at direktang dala ng mga pampublikong field ang panloob na value.
 KAop39cUmpLVmlRreNzxxQ # Cross-Process Wait
-gOauYmQtpC9GdJzQTtJctw Ang `OsSharedPark` ay inimplement ng `wait_u32`, `wake_one`, at `wake_all` ng `hio_trait::SharedPark`. Ang macOS ay nagsusolve ng `os_sync_wait_on_address` gamit ang `dlsym`; ang Linux ay gumagamit ng `FUTEX_WAIT_BITSET` at monotonic clock deadline; ang Miri ay gumagamit ng in-process table; ang iba pang sistema ay nagbabalik ng `Unsupported`.
-GtUmSMgoGOEdtAck93pusg Ang `ShmParkTable<BUCKET>` ay wait count table na nasa header ng shared region, may `magic`, `region_hash`, at `wait_cnt_li`; ang `init_in_place(region_hash)` ay kumpletuhang init. Bawat bucket word ay nakalagay ang rotating epoch sa upper 16 bits at ang current epoch na wait count sa lower 16 bits; ang `waiter_epoch` at `waiter_count` ay nagbabasahin ng dalawang bahagi; ang `pack_waiter(epoch, cnt)` ay nagsasama ayon sa layout na ito. Ang cross-process wait ng Windows ay nagsasakol sa 16 na named semaphore base sa `epoch & 15`; ang mga ibang address sa iisang bucket ay hindi nagpapakasala sa wake-up.
-JwHDj540VntLoijaK_d3jw Ang `ShmParkCtx { table, base_addr }` ay nagkakonekta ng wait table at mapping base address ng kasalukuyang process; ang `rel_offset` ay nagsasalin ng atomic address bilang offset sa loob ng mapping.
+2fgcqSbsOxvEV5hic1R1DA Ipinatutupad ng `OsSharedPark` ang `wait_u32`, `wake_one`, at `wake_all` ng `hio_trait::SharedPark`. Sa macOS, nire-resolve nito ang `os_sync_wait_on_address` gamit ang `dlsym`; sa Linux, ginagamit nito ang `FUTEX_WAIT_BITSET` at monotonic clock deadline; sa Miri, gumagamit ito ng in-process table. Sa ibang system, nagbabalik ito ng `Unsupported`. Hinahati ng in-process table ang mga bucket gamit ang hash ng address; ginigising ng `wake_one` ang buong bucket, at muling nagpa-park ang ibang naghihintay sa loob nito matapos suriin ang kani-kanilang value, kaya hindi nawawala ang wake para sa mga nagkaka-conflict na address.
+lMxfoKzRu4bzcwABlN79Mw Ang `ShmParkTable<BUCKET>` ay isang waiting count table na nasa unahan ng shared region, na naglalaman ng `magic`, `region_hash`, at `wait_cnt_li`; kinukumpleto ng `init_in_place(region_hash)` ang initialization. Ang bawat word ng bucket ay naglalaman ng rotating epoch sa itaas na 16 bit at waiting count ng kasalukuyang epoch sa ibabang 16 bit. Ang cross-process waiting sa Windows ay gumagamit ng pag-rotate ng 16 na named semaphore batay sa `epoch & 15`; ang magkaibang address sa iisang bucket ay hindi mag-aagaw ng wakeup mula sa isa't isa.
+sj0kfNPg5On381VQTIluag Ang `ShmParkCtx::new(table, base_addr)` ay nag-uugnay ng waiting table at ang mapping base address ng kasalukuyang proseso; kinakalkula ng `rel_offset` ang atomic address bilang offset sa loob ng mapping. Sa Windows, ang context na ito ay nagdadala ng mga handle ng named semaphore na binuksan para sa cross-process waiting; kapag na-destruct ang context, isinasara nang sabay gamit ang `CloseHandle`, kaya wala nang process-level permanenteng cache.
 _ejFWkbEj8aokYfffx1nAw # Shared Memory Ring at Paged Structure
 tcViWnnpe7GAcwOmm6dJ8g ```rust
 -oZ947kVn3HG0NXES-CXlQ use core::mem::MaybeUninit;
@@ -12047,7 +12234,20 @@ M6JuWtjqezFZ8YBy7E-z3w assert!(ShmSpscRing::<u64>::required_byte_len(cap).unwrap
 Q0h_9mNPiZrjwUjgROf4NQ ring.try_push(1_u64).unwrap();
 JCF1g_pfI1Y4qUDJV8F7xg assert_eq!(ring.try_pop(), Some(1));
 j9puHgaNvpb1sY_XsgqlVw ```
-htGjTzBRBS41BdcFsnX3EA Ang shared region base address ng `ShmSpscRing` at `ShmMpscRing` ay nakaka-align na 128 bytes at paakyat; ang `ShmRingHdr`, `ShmProducerLine`, `ShmConsumerLine` ay nasa offset 0, 128, 256. Ang element type ng dalawang ring at `ShmPagedSlab` ay kailangan na `Copy`.
+rXECy8TXKaOTkHp0BSVojg Ang kumpleto at tumatakbong bersyon ay makikita sa `examples/shm_ring.rs`.
+HeWN9t6J1y3b_hojE91EUw Ang base address ng shared area para sa `ShmSpscRing` at `ShmMpscRing` ay naka-align nang hindi bababa sa 128 bytes; ang `ShmRingHdr`, `ShmProducerLine`, at `ShmConsumerLine` ay nasa offset 0, 128, at 256, ayon sa pagkakasunod-sunod. Kailangang mag-implement ng `Copy` ang element type ng dalawang ring; kinakailangan naman ng `ShmPagedSlab` ang `ShmPlain`, ibig sabihin isang `Copy` type na walang padding, walang pointer, at valid ang anumang bit pattern—na-implement na ang mga scalar at array. Ginagamit ang `usize` at `isize` gamit ang parehong word width sa magkabilang panig; kapag ibinabahagi sa pagitan ng iba't ibang arkitektura, kailangan gumamit ng fixed-width types.
+i2ZEkSK0BSok3ZsdxsLuGA Maaaring i-implement nang manu-mano ang isang custom na structure na may `#[repr(C)]` basta't walang padding ang mga field nito:
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+j2DJdyHdB9GT2JUEOjqtdQ use hio_queue::ShmPlain;
+t1YvNjYUIX9sGW8tlyq95w #[repr(C)]
+rMvEhN1QKdisRFCbXTQufA #[derive(Clone, Copy)]
+3x7q9wxtnhaiRLmcsuMVqg struct Row {
+eUEafMMA9-Y_hWf4-T7PcQ seq: u64,
+dhE4ZHVaHulfrW9wHCEiHw value: u32,
+H9P7cr4HxguJjj2VGVoAyg tag: u32,
+s7w0Ur99YWkGsr8ZndypWg // SAFETY: Magkakasundo ang mga field at walang padding; valid ang lahat ng bit pattern para sa mga integer.
+84ybHPYcxkb9AEflhWFOEA unsafe impl ShmPlain for Row {}
+j9puHgaNvpb1sY_XsgqlVw ```
 j-DKjEHAXrmVCi8GErL3Zg Paggawa at pag-attach:
 h-cimum3JmhDUOo3_VeCoQ `required_byte_len(cap)` ay nagbabalik ng exact na bilang ng bytes.
 uQM23OMDUGQonP6dmxnrkw `init_in_slice` ay nag-init sa isang writable slice.
@@ -12055,9 +12255,11 @@ xQ5NUF-uschicP7TOuAjew `unsafe init_raw` ay nag-init sa raw mapping pointer.
 vHEWWKl7wObythipXETOQg `unsafe attach_raw` at `unsafe attach_shm` ay nag-a-attach sa na-initialized na mapping; ang `attach_shm` ay tumatanggap ng `hio_trait::ShmRegion`.
 nVrd8WyE5Xvkn91SQ0KPvQ Ang `ShmSpscRing` ay may `try_push`, `push_batch`, `try_pop`, `pop_batch`, `len`, `is_empty`, `is_full`, `cap`. Ang `ShmMpscRing` ay may `try_push`, `try_pop`, `len`, `is_empty`, `cap`.
 MbHZkcpjwoxAMaYX5k32gw Ang SPSC ring ay naghihiwalay ng producer at consumer state, angkop para sa bawat worker process PID na magkaroon ng isang ring. Ang MPSC ring ay inaaraw na magkakatiwala ang mga producer: kung ma-crash ang producer pagkatapos mag-claim ng `tail` ngunit bago ang pag-publish ng `slot.turn`, ang consumer ay tatigil sa incomplete slot na iyon.
-TnFP8gJVtn89DjFbij1JNA Ang `ShmPagedSlab` ay nag-a-allocate ng slot sa fixed pre-mapped region, at naglalaman ng `required_byte_len(page_cnt, slot_per_page)`, `init_in_slice`, `unsafe init_raw`, `unsafe attach_raw`, `capacity`, `alloc`, `update`, `free`, `try_read_snapshot` at `for_each_live`.
-83I6jRkuDjO8NhQ1G5LffQ Ang slot state ay nakamarka sa `TAG_FREE`, `TAG_WRITING`, `TAG_LIVE`, `TAG_RETIRED`; pag-abot sa `GEN_MAX` ang generation, permanenteng retired. Ang `ShmHandle` ay nagpapakita ng page number, slot number, at generation; naglalaman ng `new`, `page_idx`, `slot_idx`, `r#gen`, `to_u64` at `from_u64`.
-EjnidtJY5gXprG_a092VBg Ang `ShmError` ay may `BadMagic`, `VersionMismatch`, `KindMismatch`, `LayoutMismatch`, `Unaligned`, `BufferTooSmall`, `InvalidCap` at `SlabFull`. Ang `ShmSlabHdr` at `ShmSlabSlot` ay mga exported na slab header at slot structure.
+_rIicyBoud1fgLHltlPvBw Nag-a-allocate ang `ShmPagedSlab<T: ShmPlain>` ng mga slot sa loob ng isang fixed, pre-mapped na area, at naglalaman ng `required_byte_len(page_cnt, slot_per_page)`, `init_in_slice`, `unsafe init_raw`, `unsafe attach_raw`, `capacity`, `alloc`, `update`, `free`, `try_read_snapshot`, at `for_each_live`.
+vTyQ6g7a1sBX45Lcpt3XaQ Kapag nag-panic ang closure sa `update`, ibinabalik ang slot sa `TAG_LIVE` state na nandating bago ang update; hindi nabago ang payload at nananatiling valid ang lumang handle. Ayosin ng mga na-allocate na slot ang mga bit sa bitmap na aksidenteng nilinis ng isang late `free`.
+8dQ3on5KVGx4DcyXfd2RDw Kapag nag-crash ang writer sa gitna ng `alloc` o `update`, mananatili nang permanente ang slot sa writing state: mabibigo ang `free`, `update`, at `try_read_snapshot` kung sa slot na iyan, at hindi na rin ito muling maa-allocate. Ang mga crash boundary sa panig ng ring ay nakasulat sa module documentation ng `src/shm_ring.rs`; ang nasa itaas naman ang crash boundary sa panig ng slab.
+8iFX2qemHvE0eZSJ6RQgqA Minamarkahan ang mga state ng slot ng `TAG_FREE`, `TAG_WRITING`, `TAG_LIVE`, at `TAG_RETIRED`; kapag umabot na sa `SHM_GEN_MAX` ang generation, permanenteng nire-retire ang slot. Pinagsasama ng `ShmHandle` ang page number, slot number, at generation, at naglalaman ng `new`, `page_idx`, `slot_idx`, `r#gen`, `to_u64`, at `from_u64`.
+O1hF7uCgRcqCWN25Fi5x6A Kasama sa `ShmError` ang `BadMagic`, `VersionMismatch`, `KindMismatch`, `LayoutMismatch`, `Unaligned`, `BufferTooSmall`, `InvalidCap`, at `SlabFull`. Ang `ShmSlabHdr` ang in-export na slab header structure; hindi inilalabas sa labas ang structure ng slot.
 GNakZMKWONZNsIWmoFjxLQ # Detalye ng Pagsusukat ng Performance
 CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }
 @README.md/tr/zqWTwBjTZOteyampySslxg
@@ -25439,507 +25641,3 @@ TzlQh3EO_Vvibcqrfl9S_w | queue/spsc_round_b1024 | hio-spsc | 26.6 | rtrb | 34.6 
 7Yqe7a0Hk1RrKxlip8UUpA | queue/spsc_seg_round | hio-spsc-seg | 34.3 | crossbeam-seg | 133 | 3.9 |
 qKbAmVQB0NQArZ4BQ2b_uw | queue/spsc_seg_xthread | hio-spsc-seg | 1,954,900 | crossbeam-seg | 4,973,900 | 2.5 |
 fDTm-epgJVWQsO6dY-8Tjg | queue/spsc_xthread_b1024 | hio-spsc | 1,855,800 | crossbeam | 3,108,100 | 1.7 |
-@README.md/hu/zqWTwBjTZOteyampySslxg
-MsZGREEDSnPBqhH4jgd5UQ # hio_queue
-wJrH_SjhhWkLhQih5zFYaw A hio futtató környezet zárolásmentes sorai és folyamatokon átívelő megosztott memóriakomponensei. Korlátos gyűrűket, 1-es kapacitású átadást, korlátlan szakaszolt sorokat, valamint megosztott memória-leképezésen alapuló gyűrűket és lapozott slabelemeket kínál. Az ébresztési oldal háromállapotú jelzőket, topológiatudó hátráltatást, folyamaton belüli címre várakozást, valamint folyamatokon átívelő futex- és wait-on-address-meghajtókat biztosít.
-6pnl7WbAOMEy-TpHnv30lQ A sorok önmagukban kizárólag atomműveleteket használnak; a leállítást és az ébresztést platformfüggő rendszerhívások végzik, azon rendszereken pedig, amelyek nem rendelkeznek címre várakozási primitívummal, folyamaton belüli kondícióváltozók vödrös táblázatára váltanak. A folyamaton belüli gyűrűs, egysávos és szakaszolt sorok egységesen a `RawQueue` interfészen keresztül jelennek meg, így a kiválasztónak és a várakozási logikának nem kell megkülönböztetnie a konkrét sor típusait.
-hSPAURM6WzjoR7hZLeSyMA # Teljesítményértékelés
-Gg9tu7ev0fmbvOYk-7djzg ${ ./bench.md }
-_80e2-l1a72VuFQgP6SQvA # Alapjellemzők
-6GvQUbtKt7PHdgECvqGlIg Gyorsítótársor-izoláció: a `CachePad` a célarchitektúra gyorsítótársorának megfelelően igazodik (x86_64, aarch64, arm64ec és powerpc64 esetén 128 bájtra), így a termelői és fogyasztói mutatók különböző sorokban helyezkednek el, megelőzve a hamis megosztást.
-LizS6j-hacd4f9g92L4KSA Korlátos gyűrűk: az `SpscRing`, `MpscRing` és `MpmcRing` sávtáblázatai a logikai kapacitás szerint vannak kialakítva; a jegyszámok átugorják az egyes körökben felhasználatlanul maradt utolsó pozíciókat, a termelő pedig a gyors úton nem olvassa le a fogyasztói mutatót. Az `SpscRing` és a `LazySpscRing` támogatja a tömeges betolást és kihúzást, az `MpscRing` pedig a tömeges kihúzást; a `LazySpscRing` az első írás előtt nem foglal le sávmemóriát.
-gduAK2C_L1wLIZwsuDs0SA Egysávos átadás: a `OneSpsc` egyetlen sávot és atom állapotbajtot használ, míg a `OneMpsc` és a `OneMpmc` két sávot és jegyszámokat alkalmaz; a logikai kapacitás rögzítetten 1, a tárolás inline történik, és nem kerül allokálást halommemória.
-9p_gWvpjl6-2ayqLjLKUaw Szakaszolt sorok: az `SpscSeg`, `MpscSeg` és `MpmcSeg` kapacitása korlátlan; az üzenetek blokkokban vannak szervezve, a kiolvasott blokkok pedig tartalék-poolba kerülnek, így stabil állapotban nem kell újra és újra meghívni az allokatort.
-7JMdCdh97xS5agbB133AKQ Minden blokkon belüli sávhoz `WRITE`, `READ` és `DESTROY` állapot tartozik; a teljes blokkot az utolsó olvasó szabadítja fel.
-_xaLxRIb4F2Gs_QBCZeMVQ A termelők CAS segítségével foglalják le a jegyszámokat; az a termelő, amely a blokk utolsó szabad sávját foglalja le, az érték megírása előtt beállítja a következő blokkot, így a fogyasztó a következő blokk keresésekor nem lép át egy már felszabadított blokkon.
-IDiIK5Q084kP-2xHxHkKYQ A `MpscSeg` fogyasztói csak a közzétett sávokat olvassák; az `MpmcSeg` fogyasztói előbb foglalják le a jegyszámot, majd megvárják, amíg a megfelelő termelő beírja az értéket.
-EGOq1nZmYpMXnrGTFaviXA A korlátlan MPMC-hez létezik továbbá a termelői szálak szerint sávokra osztott `MpmcShardSeg` is: minden sáv egy önálló szakaszolt sor, amely a saját teljes felszabadítási protokollját őrzi, így a termelők és fogyasztók már nem versengenek ugyanazon jegyszámsorért, a fogyasztók pedig a `used` bitmező alapján csak az igénybevett sávokat vizsgálják meg.
-hp8XeLSkowVHhS26Ud95vQ A sávok igény szerint kerülnek létrehozásra, és mindegyik csak kis számú tartalékblokkot tart gyorsítótárban; a fel nem használt sávokhoz nem allokálódnak üzenetblokkok.
-0InxCG5i42U58syONJWf5Q Ébresztési jelzők: az `AwakeFlag` három állapotot tart nyilván: `IDLE`, `NOTIFIED` és `AWAKE`; a `mark_notified` közvetlenül visszatér, ha a cél már éber, ha pedig észleli, hogy más ébresztése még folyamatban van, előbb megvárja a lefoglalás véglegesítését; visszavonás esetén újra lefoglal, majd rendszerhívást indít. A `reset_to_idle` visszatér az alvással versengő ébresztéshez, így nem vesznek el ébresztések.
-JICTkZt9SPXIgsUG1ipkfA Egységes alvási kapu: a `SleepGate` egyetlen helyen egyesíti a kapu állapotát, a gyorsítótársor-töltést, valamint a `light_barrier` és `heavy_barrier` párosítását, hogy a kiválasztó, a futtató mag és a UI-ciklus egyaránt használhassa. Az állapotok: `IDLE`, `ARMED`, `PENDING` és `SIGNALED`; a lefoglalás után előbb `PENDING` állapotban marad, és csak sikeres ébresztés esetén állítódik `SIGNALED` állapotba, hiba esetén pedig visszaáll `ARMED` állapotba. Így aki folyamatban lévő lefoglalást lát, megvárja annak véglegesítését, ahelyett, hogy a még át nem adott ébresztést már bejelentettnek tekintené. Az `AwakeFlag` ébresztési hiba esetén visszavonja a `NOTIFIED` bitet, így az újrapróbálkozást már nem akadályozza a saját korábbi jelölése.
-ytvN0E1KZZXR-VagEY1jPg Egyszeri átadás: a `oneshot` egyetlen `fetch_or` művelettel közzéteszi az értéket és elindítja az ébresztést, a fogadó fél pedig egyetlen olvasással átveheti; az aszinkron waker inline tárolódik, is
-FnEyjpFCSnf8gzxhtz4aIw Visszavonulás és parkolás: a `Backoff` és a `BackoffCfg` két szintű (pörgetés, terhelés átkötése) keretrendszerben halad előre, az alapértelmezett értékeket az architektúra és a rendelkezésre álló CPU-k száma alapján választják ki, a `set_cfg` pedig felülírhatja a globális konfigurációt. A `park` modul folyamatbeli `wait`, `wait_timeout`, `wake_one`, `wake_all` műveleteket, valamint a párosított aszimmetrikus gáthoz tartozó `Doorbell` szolgáltatást nyújt.
-qicjRmPPYLBL-LVVzHnsnw Nyers sorinterfészek: a `RawQueue` egységesíti az elemek betolását, kiszedését, valamint a hossz- és kapacitáslekérdezést; a `RawSelectQueue` a `try_select` segítségével tokeneket szerez, a `read_token` pedig elmozdítja az elemeket; az MPMC-megvalósítás a kiválasztási szakaszban foglal helyet.
-aBz8LuzplbZCt8ulPGMjpw A megosztott memória fejlécének elrendezési ujjlenyomatát helyi FNV-1a-val számítják ki; a megosztott gyűrű és a slab nem használ hash-könyvtárat. Az `ihash` kizárólag a Windows nevezett szemaforos várakozási táblázat gyorsítótárazásához használják.
-ItxZlhcBPKX4CTozPR-7PQ Folyamatok közötti várakozás: az `OsSharedPark` a [hio_trait](https://atomgit.com/net3/hio/blob/main/kernel/trait/src/shm.rs) `SharedPark`-ját valósítja meg; macOS esetén az `os_sync_wait_on_address`, Linux esetén a `FUTEX_WAIT_BITSET` és a monotón óra lejárati ideje használatos. A `ShmParkTable` és a `ShmParkCtx` a várakozási számlálók táblázatát megosztott leképezésbe helyezi, és a leképezés alapcíméhez képest számítja ki az eltolásokat.
-gdDuKwV_2tFm4gM2Xz-0Rw Megosztott memóriagyűrűk és slab: az `ShmSpscRing` és az `ShmMpscRing` a belső mutatókat a leképezés alapcíméhez képesti bájt eltolásként képviseli, így különböző folyamatok különböző virtuális címein is csatolhatók. Az `ShmPagedSlab` rögzített lapokat, bitképet és generációs seqlockot használ pillanatképes olvasáshoz.
-CKU7q6XlSFSJfryah5zwWg # Jellemzőkapcsolás
-ddAloCPzd_KEnPgZ-ayTTw `default`: a `std` és a `shm` jellemzőket egyszerre kapcsolja be.
-9gFAqaRuxhaSCJJ0kuPSCg `std`: a `hio_trait/std`, a `thiserror?/std`, a `libc`, valamint (kizárólag Windows-célra) az `ihash` jellemzők bekapcsolásához is kötelezi. Új elemek: folyamatbeli cím szerinti várakozás és doorbell (`park`, `Doorbell`, `OsSharedPark`), `oneshot` egyszeri átadás, `ShmError` és `std::io::Error` közti konvertálás, valamint CPU-számon alapuló visszakozási konfiguráció azonosítása; a Windows nevezett szemaforos várakozási táblázata az `ihash`-t használja.
-jPsUC4kTLjaVJoTi_XoeRg `shm`: Bevezetésre kerül a `thiserror`. Új elemek: `ShmSpscRing`, `ShmMpscRing`, `ShmPagedSlab`, `ShmHandle`, `ShmSlabHdr`, valamint `TAG_LIVE` / `TAG_RETIRED` / `SHM_GEN_MAX`.
-nQej4Iv3disnFfW70ZwMPg `spin-stats`: Egyúttal engedélyezésre kerül a `std`. Új elemek: helyi szálú hátrahúzódás, valamint inflight-olvasási számlálók (`spin_stat::Stats`, `take` és `record_*`), amelyek lehetővé teszik a mérőeszközök számára, hogy a várakozást a szálhoz rendeljék; a választószámlálók a `hio_chan::spin_stat` modulban találhatók. Alapértelmezés szerint ki vannak kapcsolva; bekapcsolásuk után minden hátrahúzódási lépés néhány további utasítást igényel.
-DuexawTK4ab8y_TzbvNg5Q Ha a `std` ki van kapcsolva (`--no-default-features`), a teljes csomag `#![no_std]` és `alloc` mellett kerül kompilálásra: a folyamaton belüli gyűrűk, az egyhelyes sorok, a szakaszos sorok, a `Backoff`, az `AwakeFlag`, valamint a `ShmParkTable`/`ShmParkCtx` továbbra is használhatók; a hátrahúzódás átengedési szakasza `core::hint::spin_loop()`-ra egyszerűsödik, a gátló pedig tiszta hardveres `fence`-et használ; a `park`, a `Doorbell`, az `OsSharedPark` és a `std::io::Error` konverziói eltávolításra kerülnek. Ha emellett a `shm` is ki van kapcsolva, a megosztott memóriagyűrűk, a megosztott memóriás slab-ek, a `ShmError` és a `thiserror` függőség is eltávolításra kerül; ilyenkor a függőségi fában nem szerepel a `std`, a `libc` és a `windows-sys`.
-FUjSdWX5QRplGnSFU0CTbw # Fájlok elrendezése
-9qapDLgwQi5L5gaqXpZBAQ Csak a külsőleg elérési útvonalon hivatkozott implementációk tartják meg a `pub mod` kijelölést (`backoff`, `barrier`, `park`, `spin_stat`); a többi modul privát, a nyilvános elemeket pedig egységesen a crate gyökeréből exportálják laposan.
-sAI4tzB5MoRmZ5UPyAJMuQ `src/lib.rs`: Moduldeklarációk, feature-gátak és nyilvános exportok.
-r-O4dcTjpfR8zIskSxzIbA `src/raw.rs`: A `RawQueue` és a `RawSelectQueue` trait-ek.
-bXdzJFtbRHVEn8pDKMNpVA `src/pad.rs`: A cache-vonalak igazítására szolgáló `CachePad` csomagoló.
-oVDhil-tKgDdie4CGFkQnQ `src/lap.rs`: A korlátos gyűrű jegyszám-kezelése és slot-leképezése.
-AgLzg8GDVgiVP8d7lcxGxQ `src/heap.rs`: A glibc alatti halom visszanyerésének tömörítése, hogy minden felszabadítás ne indítsa el újra a `malloc_trim`-et.
-Bq7tTcSmvQJmwOpZ46kj7g `src/shm_util.rs`: Segédprogramok a megosztott terület igazításához, elrendezésének kiszámításához és a határok ellenőrzéséhez.
-tiUaT-7zQW0MoRzNraruaw `src/spsc_ring.rs`: Korlátos SPSC-gyűrűk és lusta allokációs változatok.
-F4ujbQ6FFXBuDuBKc6oS_w `src/mpsc_ring.rs`: Korlátos MPSC-gyűrűk.
-lLqu_AdvqsmJv4xacYTAjA `src/mpmc_ring.rs`: Korlátos MPMC-gyűrűk.
-dKLyKstG3qw2w4dIO0quAg `src/turn_ring.rs`: Az `MpscRing` és az `MpmcRing` által közösen használt jegyszám-gyűrű; belső típus, nem kerül exportálásra.
-JPx93BCxynblCcLk-Edtaw `src/seg_spare.rs`: A szakaszos sorok tartalékblokk-készlete, a `SparePool`, valamint a blokkprotokoll, a `SpareBlock`; belső típusok.
-f6Jxdl5pAT8GagpWjVxTAA `src/one.rs`: 1-es kapacitású SPSC-, MPSC- és MPMC-sorok.
-t80i8Zv7Xo3vbRdIPrU0UA `src/seg_spsc.rs`: Korlátlan SPSC szakaszos sor.
-OuGPNTLuuSt04iZOaHwH4w `src/seg_mpsc.rs`: Korlátlan MPSC szakaszos sor, egyetlen jegyszámlánccal, a termelők között globális FIFO-val.
-zVrUuyg2qQ_zNehInuGQfg `src/seg_shard.rs`: Az MPSC és az MPMC különvált sorai által közösen használt sávos mechanizmus: szál-specifikus sávtároló, lusta táblabeépítés, első beépítési versengés, tartalékblokk-visszanyerés, bitképernyő-keresés és megsemmisítés (`std` feature).
-ccWnZUitWU7pDqeZstYeOA `src/seg_mpsc_shard.rs`: A korlátlan MPSC termelőszálak szerinti sávokra osztott változata; minden sávhoz tartozik egy külön `MpscSeg`, ugyanazon a szálon belül FIFO, a szálak között rendezetlen (`std` feature).
-HRiqkGidXzSa7fIYqVuhPA `src/seg_mpmc.rs`: Korlátlan MPMC szakaszos sor, egyetlen jegyszámlánccal, a termelők között globális FIFO-val.
-AI9s08RQRt_DKtVzbwb5hQ `src/seg_mpmc_shard.rs`: A korlátlan MPMC termelőszálak szerinti sávokra osztott változata; minden sávhoz tartozik egy külön `MpmcSeg`, a fogyasztók az összes sávot végigvizsgálják; ugyanazon a szálon belül FIFO, a szálak között rendezetlen (`std` feature).
-rd9ms9uMQpwVxeAOdwggQA `src/awake.rs`: Háromállású ébresztési jelző.
-MaplDoztGxqdGk32cAfbQQ `src/sleep_gate.rs`: Alvási kapu, a `SleepGate`, beleértve a folyamatban lévő átvétel állapotát, a `PENDING`-et.
-OLn4W6mv_7HzDN2MSLyaRw `src/oneshot.rs`: Egyszeri, egyetlen érték átadása: `OneshotTx`, `OneshotRx` és `oneshot` (`std` feature).
-iBRPjZytA2Q8NUcHtKybPQ `src/backoff.rs`: Forogva várakozó és átengedő hátrahúzódás.
-a7kxPXvZSyYqO-kQnYdFZw `src/park.rs`: Folyamaton belüli cím szerinti várakozás, ébresztés és csengőhívás (`std` feature).
-ewjRxOaoEtOqDCkFmgFvbA `src/barrier.rs`: Az ébresztési határokat biztosító memóriagátlók, négy csoportba rendezve.
-bncP80OWA1FD9oVObh_j1Q Aszimmetrikus párosítás: `light_barrier`, `heavy_barrier`, `light_barrier_free`. Linuxon az expedited `membarrier` regisztrálásakor a forró úton nincs hardveres gátló, Windowson pedig `compiler_fence` és a hideg úton `FlushProcessWriteBuffers` használata történik; a `light_barrier_free` jelzi, hogy a helyi könnyű félúton van-e szükség hardveres gátlóra, így a hívó fél választhat a két protokoll közül.
-aKnGYgwjjRvZ8-ykQg4-tA Szimmetrikus SC: `sc_fence`, `sc_edge`, `sc_fence_after_rmw`.
-BqZXAyPV8GtUIXdSff5jGQ RMW utáni vizsgálati segédprogramok: `light_probe_after_rmw_u8`, `sc_probe_after_rmw_u8`, `light_probe_u8`, `sc_probe_u8`.
-F7NiZQH9vQxFs75rMxQ25A Parkolási gátló: `park_fence`.
-zP6dywHULRoLZ1XqSmqltQ `src/park_shared.rs`: Folyamatok közötti `SharedPark` meghajtó (`std` feature), valamint a `std` nélkül is használható megosztott várakozási táblázat.
-xHYXHFSy4jYQ3B38xcr0Iw `src/shm_ring.rs`: Megosztott memóriás SPSC- és MPSC-gyűrűk (`shm` feature).
-8EWjIZPMYgCq9F4qD3tNJg `src/shm_slab.rs`: Megosztott memóriás lapozott slab (`shm` feature).
-dwj4dRHhGmd4hR6ZmOvDOg `src/spin_stat.rs`: Helyi szálú hátrahúzódás és inflight-olvasási számlálók (`spin-stats` feature).
-0_AngkkOlt5HBIBz8LSznQ `src/error.rs`: `ShmError` (`shm` feature).
-BXoO_HU2cZBOVow1rNM8zA # Használat és interfészek
-C2EF7bimT_YrB1v3zDyDRA A folyamaton belüli gyűrűk, egysávos és szakaszos sorok egyaránt megvalósítják a `hio_queue::RawQueue` interfészt. A betolási és kivezetési végpontok módszerei `unsafe`: a hívónak garantálnia kell, hogy minden sorhoz csak az engedélyezett számú gyártó és fogyasztó tartozzon – SPSC esetén egy gyártó és egy fogyasztó, MPSC esetén több gyártó és egy fogyasztó, MPMC esetén tetszőleges számú. A `len`, `cap`, `is_empty` és `is_full` csak olvasható kurzorok, amelyek biztonságosan megoszthatók. A `MultiProducer` és a `MultiConsumer` jelölők arra utalnak, hogy a sor több gyártót vagy fogyasztót engedélyez; a magasabb szintű csatornák ezek alapján korlátozzák a végponti kezelők klónozását. A `LazySpscRing` kizárólag a `RawQueue` interfészt valósítja meg; a többi korlátozott gyűrű, egysávos és szakaszos sor a `RawSelectQueue` interfészt is megvalósítja, hogy a kiválasztó kétlépcsős adatlekérdezést végezzen.
-lBoppsNMeME6pA4pZ3dNaA # Korlátozott gyűrű
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-tOg1ypO24BpO2HsjvlaD9w use hio_queue::{RawQueue, SpscRing};
-PhYuP3gua9Ja15AIkdAb-g let ring = SpscRing::new(64);
-0za_DdEyy9Yt8RRrNNKHRA // BIZTONSÁG: Ez a példa egyetlen gyártót és fogyasztót használ.
-72CVfE6gqiaayUMTw8Mrzw unsafe { ring.try_push(1_u32) }.unwrap();
-kOzqjI0d6FG1daaPDZP7HA assert_eq!(unsafe { ring.try_pop() }, Some(1));
--B-oFfP6_35m_TmULKXZEQ let mut src = vec![2_u32, 3];
-OYVxOQ0CFo_snQT1ShPJFA assert_eq!(unsafe { ring.push_batch(&mut src) }, 2);
-j9puHgaNvpb1sY_XsgqlVw ```
-0_TgtBFYdTBrI7sQ8XU1sQ A teljes, futtatható változat az `examples/queue_basic.rs` fájlban található (az egysávos átadást és a szakaszos sorokat is bemutatja).
-G8MU-1RVufHQKzouRdc5Sg `SpscRing::new(cap)`, `LazySpscRing::new(cap)`, `MpscRing::new(cap)` és `MpmcRing::new(cap)` logikai kapacitású, `cap` értékű sorokat hoz létre.
-E2l16pqrjKbtINbAhz2_gg A `SpscRing` és a `LazySpscRing` biztosít `unsafe push_batch` és `unsafe pop_batch` műveleteket, a `MpscRing` pedig `unsafe pop_batch`-t kínál (a hívónak a sor egyetlen fogyasztójának kell lennie). Az SPSC `unsafe pop_batch_mapped` művelete akkor is előreviszi a fogyasztói kurzort, ha a leképezési zárában panic történik; az így kinyert rekeszeket nem olvassák újra. A leképezési zár nem hívhatja vissza ugyanazt a gyűrűt. A `LazySpscRing` az első írás előtt nem foglal rekeszsort, az `is_allocated` jelzi ezt az állapotot.
-smuyOcm6t4vvYxI10A8CNA A `MpscRing` és a `MpmcRing` közös belső jegygyűrűt, a `TurnRing`-et használ; a jegyszám alapján azonosítják a rekeszeket. Az elemeket `Release` rekeszpecséttel teszik közzé, aszimmetrikus gátakkal (a termelőkön könnyű gát, a várakozókon nehéz gát), amely párosul a kiválasztó üres sor-ellenőrzésével. A `MpscRing` fogyasztói oldala csak a saját gyorsítótár-szavába ír, CAS-t nem végez.
-38qE-9s11wMBSvBSm5lMpw # Egyrekeszes átadás és szegmentált sorok
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-Z-j60xD3SV7kKYdmp2CIdA use hio_queue::{OneSpsc, RawQueue, SpscSeg};
-VRtO9a-DQYKYDNmPtrNUmg let one = OneSpsc::new();
-sSciejzwLok1WvWzp75l4g one.try_push(1_u32).unwrap();
-kVQF_q6L-kNkJhGfWFG-SA let seg = SpscSeg::new();
-4t7ZB3HGw_72wtLYBO_JlQ // BIZTONSÁG: Ez a példa egyetlen termelőt és fogyasztót használ.
-QW48tyjTuRqxZ3-XC-EXyw unsafe { seg.push(2_u32) };
-a-lfxOKQs3w313Eiz9T92g assert_eq!(unsafe { seg.try_pop() }, Some(2));
-j9puHgaNvpb1sY_XsgqlVw ```
-HJILWfcCEt9ZiiYhG8-y_A Az `OneSpsc::new()`, `OneMpsc::new()` és `OneMpmc::new()` nem fogad kapacitást; a logikai kapacitás rögzített, 1, az állapot és a rekesz a struktúrában van beágyazva.
-3LaE05leTjve4RWNAOGpWg Az `SpscSeg::new()`, az `MpscSeg::new()` és az `MpmcSeg::new()` korlátlan sorokat hoz létre. A `push` nem jelez hibát, de `unsafe`; a hívónak az egyetlen producernek kell lennie. A `try_pop` szintén egyetlen fogyasztót követel meg. A `trim_spare` felszabadítja a tartalékpool blokkjait, és visszaadja azok számát.
-MsI_JeZW2Oie8ZuprjTV_w # Ébresztés, hátrahúzódás és leállás
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-UcWDuW6RGvXCh8cl26ib-A use hio_queue::{AwakeFlag, Backoff, BackoffCfg};
-YaCvDdyPl0K-48G6Qg8TgQ let flag = AwakeFlag::new();
-HIiD7C5B27FxJMZw8iC2Lg // Küldő: ha a cél már éber, true-t ad vissza, és nincs szükség rendszerhívásra; ha az útközbeni ébresztés még nem rendeződött, maga kezdeményezi a rendszerhívást.
-7W8bwQfYlG7Mb7O_SaOXuw let already_awake = flag.mark_notified();
-pa0-0XRp-D_D0weh9zmbqA // Célciklus: IDLE-t publikál, és visszaadja, hogy van-e vele versengő ébresztés.
-FkA_eB-3jL_s0UR038OMGA let raced = flag.reset_to_idle();
-GsCVYN2gg3L8oZOPrbNLVA assert!(already_awake);
-GTjpz7bBBnuZ64RmTXiqZA assert!(raced);
-5nufXmbDljYHkGEozgjgKQ let mut backoff = Backoff::with_cfg(BackoffCfg::new(6, 10));
-j_qyLVF8iReDfcJrhivfcg backoff.spin();
-v9KhaJWIp1HWle5DlN6lsQ backoff.snooze();
-j9puHgaNvpb1sY_XsgqlVw ```
-bGfckuTLGiP9LBiStWeZwg A teljes, futtatható verzió az `examples/wake_backoff.rs` fájlban található.
-w1TAGOzXwnZ_la_mUZp3FQ Az `AwakeFlag` `new` metódusa az `AWAKE` állapotot adja vissza; a `set_awake` törli a feldolgozásra váró értesítéseket, a `reset_to_idle` pedig `IDLE`-t publikál lefekvés előtt. A `mark_notified` rögzíti az ébresztést, és jelzi, hogy szükség volt-e rendszerhívásra: ha a cél éber, true-t ad vissza; ha csak a `NOTIFIED` bit áll be, az azt jelenti, hogy egy másik küldő rendszerhívása még útközben van – előbb korlátozott ideig pörög, hogy átengedje a várakozást annak befejezéséig; ha a cél `AWAKE` állapotba kerül, az értesítést kézbesítettnek tekinti; ha pedig visszavonják az igénylést, újra igényli, és false-t ad vissza, így a hívó kezdeményezheti a rendszerhívást.
-k91EaYxzGl45QqjUAMpEHA A `BackoffCfg::new(spin_limit, yield_limit)` meghatározza a keretet; a `Backoff::new` a jelenlegi globális konfigurációt használja, a `with_cfg` egy explicit konfigurációt, a `with_profile` pedig egy `HardwareProfile` alapján meghatározott pörgetési és átengedési mélységet fogad el. A `for_selector_wait` a szelektor blokkoló várakozásához szolgál. A `spin`, a `snooze` és a `yield_now` viszi előre a sorozatot, az `is_done` jelzi a keret kimerülését, a `reset` pedig újraindítja. A `set_cfg` felülírja a folyamatszintű konfigurációt, az `active_cfg` pedig visszaadja az érvényes konfigurációt.
-8Gsn-6sdXu7hhCdorRb2ag A `hio_queue::park` modul `wait`, `wait_timeout`, `wake_one` és `wake_all` műveletei `AtomicU32`-t kezelnek. A `Doorbell` az `arm`, `ring`, `disarm`, `is_armed`, `wait_if_armed` és `park_until` műveleteket biztosítja.
-m1CWwJPyiWOyuMULWaxp5g # Alapvető sorinterfészek
-Nw6J2r5cYFpAfXBXCmvsdA A `RawQueue` definiálja az `Item`-et és az `IS_BOUNDED`-et, valamint a következő metódusokat biztosítja:
-isYM285BJj-r1rKrW_wjiw `unsafe try_push_ptr`: egy elemet mozgat el a pointerből, siker esetén a tulajdonjoga a sornak adódik.
-PjdzVoGk0iMElR3TGZHXvw `unsafe try_push` és `unsafe try_push_one`: értékként betolja egy elemet, kudarc esetén visszaadja az eredeti értéket; a hívónak a sor által engedélyezett producernek kell lennie. A `try_push_one` csak egyszer próbál: ha a gyűrű tele, azonnal kudarcot vall, nem hajtja végre a blokkoló küldő fél teljes gyűrűi türelmi pörgését, így az aszinkron küldés és a `try_send` saját maga kezeli az újrapróbálkozási keretét.
-5I_Msxr6plf1oI0MGk0bUA `unsafe try_pop` és `unsafe try_pop_final`: kivételez egy elemet; a hívónak a sor által engedélyezett fogyasztónak kell lennie, az utóbbi a várakozási és a választási útvonal újbóli ellenőrzésére szolgál.
-aZUvjrtkzEi9V72hWSppUQ `len`, `cap`, `is_empty`, `is_full`: lekérdezi a hosszt és a kapacitást; a korlátlan soroknál a `cap` a `None`-t adja vissza.
-S_azQsyOUcz7MRd_SyTz-A A `RawSelectQueue` hozzáadja a `Token`-t és a `CLAIM_ON_SELECT`-et, valamint a következőket biztosítja:
-kH9j97jOgSNKsJfKL4bSTw `unsafe try_select`: megpróbálja kiválasztani a következő olvasható elemet, és visszaadja annak tokenjét; ha a `CLAIM_ON_SELECT` igaz, egyúttal le is foglalja a helyet.
-CjcoCcpRT3VUgqUj5b8Zag `unsafe read_token`: a token alapján eltávolít egy elemet.
-lZjtXi79c4ASlRhb35zbcw `unsafe drop_token`: eldobja a még be nem olvasott, helyet foglaló tokeneket; akkor kell meghívni, ha a `CLAIM_ON_SELECT` értéke true.
-2tcS9YbLED8HdEd-OgMLlg `MpmcRing`, `OneMpmc`, `MpmcSeg` és `MpmcShardSeg` esetén a `CLAIM_ON_SELECT` értéke true, a többi implementációnál false.
-h7vgqnznWmAdoSmjZsXUTA `CachePad<T>` cache sorra igazítja az értékeket; a `CachePad::new` konstruktorral hozható létre, nyilvános mezői közvetlenül tartalmazzák a belső értéket.
-KAop39cUmpLVmlRreNzxxQ # Folyamatokon átívelő várakozás
-2fgcqSbsOxvEV5hic1R1DA `OsSharedPark` implementálja a `hio_trait::SharedPark` `wait_u32`, `wake_one` és `wake_all` metódusait. macOS esetén a `dlsym` segítségével oldja fel az `os_sync_wait_on_address` szimbólumot; Linuxon a `FUTEX_WAIT_BITSET` opciót és a monotón óra végpontját használja; Miri pedig folyamatbeli táblázatot alkalmaz. A többi rendszer `Unsupported` értéket ad vissza. A folyamatbeli táblázat címek szerint hashelve osztja a kosarakba; a `wake_one` egy egész kosarat ébreszt fel, a benne várakozó többi fél az értékeinek újbóli ellenőrzése után ismét várakozásba vonul; ütköző címeknél sem marad felébresztés figyelmen kívül.
-lMxfoKzRu4bzcwABlN79Mw `ShmParkTable<BUCKET>` a megosztott terület elején található várakozásszámláló-táblázat, amely `magic`, `region_hash` és `wait_cnt_li` mezőket tartalmaz; az `init_in_place(region_hash)` végzi el az inicializálást. Minden kosár szavának felső 16 bitje a váltakozó epochot, alsó 16 bitje az aktuális epoch várakozásszámát tartalmazza. Windowson a folyamatokon átívelő várakozás az `epoch & 15` alapján váltakoztatja a 16 névvel ellátott eseménytárgyat; ugyanabban a kosárban lévő különböző címek nem lopják el egymás felébresztését.
-sj0kfNPg5On381VQTIluag `ShmParkCtx::new(table, base_addr)` a várakozási táblázatot a jelenlegi folyamat leképezési alcíméhez köti; a `rel_offset` az atomi címet a leképezés belső eltolására alakítja át. Windowson a kontextus megőrzi a folyamatokon átívelő várakozáshoz megnyitott névvel ellátott eseménytárgyak kezelőit; a kontextus destruktora egységesen meghívja rajtuk a `CloseHandle` függvényt, így nem létezik folyamat-szintű, tartós gyorsítótárazás.
-_ejFWkbEj8aokYfffx1nAw # Megosztott memóriájú gyűrűk és lapozási struktúrák
-tcViWnnpe7GAcwOmm6dJ8g ```rust
--oZ947kVn3HG0NXES-CXlQ use core::mem::MaybeUninit;
-IGYtdRiWM2Woq3GcImk20A use hio_queue::ShmSpscRing;
-d6ONIr--UJPlj8KeWKLscw #[repr(align(128))]
-wUqUnrKjPaUACakLlwIvSA struct Buf([MaybeUninit<u8>; 4096]);
-eBN8U7sz-aqiShaFZQ1Puw let mut buf = Buf([MaybeUninit::uninit(); 4096]);
-ZU3penm_nELaNF-FCz9O_A let cap = 64;
-M6JuWtjqezFZ8YBy7E-z3w assert!(ShmSpscRing::<u64>::required_byte_len(cap).unwrap() <= buf.0.len());
-5RRaymm7ok98dVosoW0idA let ring = ShmSpscRing::<u64>::init_in_slice(&mut buf.0, cap).unwrap();
-Q0h_9mNPiZrjwUjgROf4NQ ring.try_push(1_u64).unwrap();
-JCF1g_pfI1Y4qUDJV8F7xg assert_eq!(ring.try_pop(), Some(1));
-j9puHgaNvpb1sY_XsgqlVw ```
-rXECy8TXKaOTkHp0BSVojg A teljes, futtatható verzió a `examples/shm_ring.rs` fájlban található.
-HeWN9t6J1y3b_hojE91EUw A `ShmSpscRing` és `ShmMpscRing` megosztott területeinek alcíme legalább 128 bájtra van igazítva; a `ShmRingHdr`, `ShmProducerLine` és `ShmConsumerLine` rendre 0, 128 és 256 eltolásnál helyezkedik el. Mindkét gyűrű elemtípusának a `Copy` traitet kell megvalósítania; a `ShmPagedSlab` a `ShmPlain` traitet követeli meg, vagyis olyan `Copy` típust, amely nem tartalmaz paddinget vagy mutatót, és amelynek bármely bitmintája érvényes – skalárok és tömbök esetén ez már megvalósult. Az `usize` és `isize` mindkét oldalon azonos szószélességgel használható; architektúrákon átívelő megosztás esetén rögzített szélességű típusra kell váltani.
-i2ZEkSK0BSok3ZsdxsLuGA `#[repr(C)]` attribútummal definiált egyéni struktúrák saját maguk is megvalósíthatják ezt, feltéve, hogy mezőik között nincs padding:
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-j2DJdyHdB9GT2JUEOjqtdQ use hio_queue::ShmPlain;
-t1YvNjYUIX9sGW8tlyq95w #[repr(C)]
-rMvEhN1QKdisRFCbXTQufA #[derive(Clone, Copy)]
-3x7q9wxtnhaiRLmcsuMVqg struct Row {
-eUEafMMA9-Y_hWf4-T7PcQ seq: u64,
-dhE4ZHVaHulfrW9wHCEiHw value: u32,
-H9P7cr4HxguJjj2VGVoAyg tag: u32,
-s7w0Ur99YWkGsr8ZndypWg // SAFETY: A mezők szorosan, padding nélkül helyezkednek el; az egész számok összes bitmintája érvényes.
-84ybHPYcxkb9AEflhWFOEA unsafe impl ShmPlain for Row {}
-j9puHgaNvpb1sY_XsgqlVw ```
-j-DKjEHAXrmVCi8GErL3Zg Létrehozás és csatolás:
-h-cimum3JmhDUOo3_VeCoQ `required_byte_len(cap)` pontosan a szükséges bájtszámot adja vissza.
-uQM23OMDUGQonP6dmxnrkw `init_in_slice` egy írható szeleten belül végzi el az inicializálást.
-xQ5NUF-uschicP7TOuAjew `unsafe init_raw` egy nyers leképezési mutatóon belül végzi el az inicializálást.
-vHEWWKl7wObythipXETOQg `unsafe attach_raw` és `unsafe attach_shm` már inicializált leképezéshez csatol; az `attach_shm` egy `hio_trait::ShmRegion` értéket fogad el.
-nVrd8WyE5Xvkn91SQ0KPvQ A `ShmSpscRing` a következő metódusokat biztosítja: `try_push`, `push_batch`, `try_pop`, `pop_batch`, `len`, `is_empty`, `is_full` és `cap`. A `ShmMpscRing` a következőket biztosítja: `try_push`, `try_pop`, `len`, `is_empty` és `cap`.
-MbHZkcpjwoxAMaYX5k32gw A SPSC-gyűrű elkülöníti a termelő és a fogyasztó állapotát, ezért alkalmas arra, hogy minden munkafolyamat saját PID-je alapján egy-egy gyűrűt használjon. Az MPSC-gyűrű feltételezi, hogy a termelők megbíznak egymásban: ha egy termelő a `tail` elfoglalása után, de a `slot.turn` közzététele előtt összeomlik, a fogyasztó azon a befejezetlen résen torpan meg.
-_rIicyBoud1fgLHltlPvBw A `ShmPagedSlab<T: ShmPlain>` előre leképezett, rögzített területen foglal le részeket; a következő metódusokat biztosítja: `required_byte_len(page_cnt, slot_per_page)`, `init_in_slice`, `unsafe init_raw`, `unsafe attach_raw`, `capacity`, `alloc`, `update`, `free`, `try_read_snapshot` és `for_each_live`.
-vTyQ6g7a1sBX45Lcpt3XaQ Ha az `update` zárlata pánikol, a rész visszaáll a frissítés előtti `TAG_LIVE` állapotára; a terhelés nem módosul, a régi kezelő pedig továbbra is érvényes. A már lefoglalt részeknél a késedelmes `free` által tévesen kitisztított bitmezőket is helyreállítja.
-8dQ3on5KVGx4DcyXfd2RDw Ha az író fél az `alloc` vagy `update` közben összeomlik, az adott rész tartósan írási állapotban marad: a `free`, az `update` és a `try_read_snapshot` egyaránt sikertelenül jár vele, és többé nem foglalható le. A gyűrű oldalának összeomlási határait a `src/shm_ring.rs` moduldokumentációja ismerteti; a slab oldalénál ezt a bekezdés tartalmazza.
-8iFX2qemHvE0eZSJ6RQgqA A részek állapotát a `TAG_FREE`, `TAG_WRITING`, `TAG_LIVE` és `TAG_RETIRED` jelöli; ha az évszám eléri a `SHM_GEN_MAX` értéket, a rész véglegesen visszavonul. A `ShmHandle` oldalszámot, részszámot és évszámot csomagol egybe, és a következő metódusokat biztosítja: `new`, `page_idx`, `slot_idx`, `r#gen`, `to_u64` és `from_u64`.
-O1hF7uCgRcqCWN25Fi5x6A A `ShmError` a következő hibákat tartalmazza: `BadMagic`, `VersionMismatch`, `KindMismatch`, `LayoutMismatch`, `Unaligned`, `BufferTooSmall`, `InvalidCap` és `SlabFull`. A `ShmSlabHdr` a kifelé exportált slab-fej struktúra; a részek struktúrái nincsenek kifelé exportálva.
-GNakZMKWONZNsIWmoFjxLQ # Teljesítményteszt részletei
-CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }
-@README.md/tl/zqWTwBjTZOteyampySslxg
-MsZGREEDSnPBqhH4jgd5UQ # hio_queue
-wJrH_SjhhWkLhQih5zFYaw Ang mga lock-free queue at cross-process shared memory component ng hio sa runtime. Nagbibigay ito ng bounded ring, capacity-1 handoff, unbounded segmented queue, pati na rin ng ring at paged slab sa shared memory mapping. Sa panig ng paggising, nag-aalok ito ng three-state flag, topology-aware backoff, in-process address waiting, at cross-process futex at wait-on-address driver.
-6pnl7WbAOMEy-TpHnv30lQ Ang queue mismo ay gumagamit lamang ng mga atomic operation; ang paghinto at paggising ay dumadaan sa mga system call ng platform, at sa mga sistemang walang address-waiting primitive, bumabalik ito sa isang in-process condition-variable bucket table. Ang mga in-process ring, single-slot, at segmented queue ay pare-parehong pumapasok sa `RawQueue` interface, kaya hindi na kailangang pag-ibahin ng selector at waiting logic ang partikular na uri ng queue.
-hSPAURM6WzjoR7hZLeSyMA # Pagsusukat ng Performance
-Gg9tu7ev0fmbvOYk-7djzg ${ ./bench.md }
-_80e2-l1a72VuFQgP6SQvA # Pangunahing Katangian
-6GvQUbtKt7PHdgECvqGlIg Paghihiwalay ng cache line: Ang `CachePad` ay nakaka-align ayon sa cache line ng target architecture (x86_64, aarch64, arm64ec, powerpc64 ay 128 bytes); ang producer at consumer cursor ay nasa magkaibang line upang maiwasan ang false sharing.
-LizS6j-hacd4f9g92L4KSA Bounded ring: Ang slot array ng `SpscRing`, `MpscRing`, `MpmcRing` ay nakala-ayon sa logical capacity; ang ticket number ay lumalampa sa walang-gamit na tail position sa bawat lapig, at hindi binabasa ng producer ang consumer cursor sa fast path. Ang `SpscRing` at `LazySpscRing` ay nagtataguyod ng batch push at pop; ang `MpscRing` ay nagtataguyod ng batch pop. Ang `LazySpscRing` ay hindi nag-a-allocate ng slot memory bago ang unang pag-write.
-gduAK2C_L1wLIZwsuDs0SA Single-slot handoff: Ang `OneSpsc` ay gumagamit ng isang slot at atomic state word; ang `OneMpsc` at `OneMpmc` ay gumagamit ng dalawang slot at ticket number. Ang logical capacity ay nakatatak sa 1, ang storage ay inline, at walang heap memory allocation.
-9p_gWvpjl6-2ayqLjLKUaw Segmented queue: Walang limitasyon ang kapasidad ng `SpscSeg`, `MpscSeg`, at `MpmcSeg`. Ang mga mensahe ay nakaayos ayon sa mga block; ang mga nabasa nang buo ay pumapasok sa spare pool, at sa stable state ay hindi paulit-ulit na tinatawag ang allocator.
-7JMdCdh97xS5agbB133AKQ Bawat slot sa loob ng block ay may estado na `WRITE`, `READ`, at `DESTROY`, at ang huling reader ang nagre-recycle ng buong block.
-_xaLxRIb4F2Gs_QBCZeMVQ Gumagamit ang mga producer ng CAS para kunin ang ticket number; ang producer na nakakuha ng huling bakanteng slot sa block ay nag-i-install ng susunod na block bago isulat ang value, kaya hindi lalampasan ng consumer ang mga block na na-recycle na kapag hinahanap nito ang susunod na block.
-IDiIK5Q084kP-2xHxHkKYQ Ang mga consumer ng `MpscSeg` ay nagbabasa lamang ng mga na-publish na slot; ang mga consumer ng `MpmcSeg` ay kumukuha muna ng ticket number, pagkatapos ay naghihintay na isulat ng kaukulang producer ang value.
-EGOq1nZmYpMXnrGTFaviXA Mayroon ding `MpmcShardSeg` para sa unbounded MPMC na hinahati ayon sa producer thread: bawat lane ay isang independiyenteng segmented queue na may sariling buong recycling protocol. Hindi na nag-aagawan ang mga producer at consumer sa iisang ticket-number line; ini-scan ng mga consumer ang mga ginamit na lane lamang batay sa `used` bitmap.
-hp8XeLSkowVHhS26Ud95vQ Ini-install ang mga lane ayon sa pangangailangan, at bawat isa ay nagca-cache lamang ng iilang spare block; hindi nag-a-allocate ng message block ang mga hindi ginagamit na lane.
-0InxCG5i42U58syONJWf5Q Wakeup flag: Pinapag-alagaan ng `AwakeFlag` ang `IDLE`, `NOTIFIED`, `AWAKE` na tri-state. Kapag nakapagpahiwasim na ang target, direktang bumabalik ang `mark_notified`; kapag nakita na may in-transit na wake-up ng ibang, inaalayan muna ang claim upang malinaw; kung na-rollback, mag-claim-ulit at magsisimula ng system call. Ang `reset_to_idle` ay nagbabalik ng wake-up na nagsasabayan sa pagtulog, upang maiwasan ang pagkawala ng wake-up.
-JICTkZt9SPXIgsUG1ipkfA Unified sleep gate: Pinagsasama ng `SleepGate` ang gate state, cache line padding, at `light_barrier` / `heavy_barrier` pairing sa isang lugar, upang magkaroon ng shared access ang selector, runtime core, at UI loop. Ang mga state ay `IDLE`, `ARMED`, `PENDING`, `SIGNALED`: pagkatapos mag-claim, nakatitira muna sa `PENDING`; kapag tagumpay ang wake-up, nilalagay sa `SIGNALED`; kapag nabigo, bumabalik sa `ARMED`. Kaya't ang nakakakita ng in-transit claim ay ahintayan ang pagka-settle nito, hindi naigagawa na ang hindi pa-delivered na wake-up ay na-notified na. Ang `AwakeFlag` ay bumubuksan ng `NOTIFIED` bit kapag nabigo ang wake-up, upang hindi ma-block ng sarili nilang nakaraang mark ang retry.
-ytvN0E1KZZXR-VagEY1jPg One-time handoff: Ginagamit ng `oneshot` ang isang `fetch_or` para i-publish ang value at magpukaw; isang beses lang itong babasahin ng receiver para makuha ito. Ang mga asynchronous waker ay naka-inline, at hindi na-uulitang i-clone sa paulit-ulit na polling. Sinusuportahan nito ang asynchronous polling, nonblocking receive, cancellation sa panig ng receiver, at pagsasara batay sa drop.
-FnEyjpFCSnf8gzxhtz4aIw Backoff at parking: Ang `Backoff` at `BackoffCfg` ay nagpupursige sa spin at yield na dalawang-tahang budget; ang default ay base sa architecture at available CPU count; ang `set_cfg` ay maaaring i-override ang global configuration. Ang `park` module ay naglalaman ng in-process `wait`, `wait_timeout`, `wake_one`, `wake_all`, at `Doorbell` na may paired asymmetric barrier.
-qicjRmPPYLBL-LVVzHnsnw Raw queue interface: Ang `RawQueue` ay nagpapayaman ng push, pop, length, at capacity query; ang `RawSelectQueue` ay gumagamit ng `try_select` upang kumuha ng token at `read_token` upang ilipat ang element; ang MPMC implementation ay nag-c-claim ng slot sa select phase.
-aBz8LuzplbZCt8ulPGMjpw Ang layout fingerprint ng shared memory header ay kinokompute ng local FNV-1a; ang shared ring at slab ay hindi gumagamit ng hash library. Ang `ihash` ay ginagamit lamang sa Windows named semaphore wait table cache.
-ItxZlhcBPKX4CTozPR-7PQ Cross-process waiting: Ipinapatupad ng `OsSharedPark` ang `SharedPark` mula sa [hio_trait](https://atomgit.com/net3/hio/blob/main/kernel/trait/src/shm.rs). Gumagamit ang macOS ng `os_sync_wait_on_address`, habang ang Linux naman ay gumagamit ng `FUTEX_WAIT_BITSET` at monotonic clock deadline. Inilalagay ng `ShmParkTable` at `ShmParkCtx` ang waiting-count table sa shared mapping, at kinakalkula ang offset batay sa base address ng mapping.
-gdDuKwV_2tFm4gM2Xz-0Rw Shared memory ring at slab: Ang `ShmSpscRing` at `ShmMpscRing` ay kumakatawan sa internal pointers bilang byte offset base sa mapping base address; maaari itong mag-attach sa iba't ibang virtual address ng iba't ibang process. Ang `ShmPagedSlab` ay nagbibigay ng snapshot read gamit ang fixed pages, bitmap, at generational seqlock.
-CKU7q6XlSFSJfryah5zwWg # Feature Gating
-ddAloCPzd_KEnPgZ-ayTTw `default`: Sabay na ina-activate ang `std` at `shm`.
-9gFAqaRuxhaSCJJ0kuPSCg `std`: Kasabay na ina-activate ang `hio_trait/std`, `thiserror?/std`, `libc`, at (para sa Windows target lamang) `ihash`. Idinagdag ang in-process address waiting at doorbell (`park`, `Doorbell`, `OsSharedPark`), one-time handoff ng `oneshot`, conversion mula `ShmError` patungo sa `std::io::Error`, at backoff configuration na nakabase sa bilang ng CPU; gumagamit ang Windows ng `ihash` para sa named semaphore waiting table.
-jPsUC4kTLjaVJoTi_XoeRg `shm`: Ipinakilala ang `thiserror`. Idinagdag ang `ShmSpscRing`, `ShmMpscRing`, `ShmPagedSlab`, `ShmHandle`, `ShmSlabHdr`, at `TAG_LIVE` / `TAG_RETIRED` / `SHM_GEN_MAX`.
-nQej4Iv3disnFfW70ZwMPg `spin-stats`: Kasabay na ina-activate ang `std`. Idinagdag ang thread-local backoff at inflight-read counter (`spin_stat::Stats`, `take`, at `record_*`), para magamit ng mga measurement tool sa pag-ugnay ng paghihintay sa partikular na thread; nasa `hio_chan::spin_stat` ang mga counter ng selector. Naka-off ito bilang default; kapag na-activate, nagdaragdag ito ng ilang instruction sa bawat hakbang ng backoff.
-DuexawTK4ab8y_TzbvNg5Q Kapag naka-off ang `std` (gamit ang `--no-default-features`), ang buong package ay kino-compile gamit ang `#![no_std]` + `alloc`: Magagamit pa rin ang in-process ring, single-slot queue, segmented queue, `Backoff`, `AwakeFlag`, at `ShmParkTable`/`ShmParkCtx`. Ang yield phase ng backoff ay babalik sa `core::hint::spin_loop()`, at ang barrier ay gagamit ng purong hardware `fence`; aalisin ang `park`, `Doorbell`, `OsSharedPark`, at conversion sa `std::io::Error`. Kapag naka-off din ang `shm`, aalisin din ang shared-memory ring, shared-memory slab, `ShmError`, at dependency sa `thiserror`; sa puntong ito, hindi na kasama sa dependency tree ang `std`, `libc`, at `windows-sys`.
-FUjSdWX5QRplGnSFU0CTbw # Pagkakabuo ng Mga File
-9qapDLgwQi5L5gaqXpZBAQ Tanging ang mga implementasyong tinutukoy mula sa labas gamit ang path ang nagpapanatili ng `pub mod` (`backoff`, `barrier`, `park`, `spin_stat`); pribado ang ibang mga module, at ang mga pampublikong item ay pare-parehong inilalabas nang direkta mula sa root ng crate.
-sAI4tzB5MoRmZ5UPyAJMuQ `src/lib.rs`: module declaration, feature gating at public exports.
-r-O4dcTjpfR8zIskSxzIbA `src/raw.rs`: `RawQueue` at `RawSelectQueue` trait.
-bXdzJFtbRHVEn8pDKMNpVA `src/pad.rs`: cache line alignment wrapper `CachePad`.
-oVDhil-tKgDdie4CGFkQnQ `src/lap.rs`: ticket number computation at slot mapping ng bounded ring.
-AgLzg8GDVgiVP8d7lcxGxQ `src/heap.rs`: Binabawasan ang heap-recycling batch sa ilalim ng glibc para maiwasan ang pag-trigger ng `malloc_trim` sa bawat release.
-Bq7tTcSmvQJmwOpZ46kj7g `src/shm_util.rs`: Mga utility para sa alignment, layout calculation, at boundary validation ng shared region.
-tiUaT-7zQW0MoRzNraruaw `src/spsc_ring.rs`: bounded SPSC ring at lazy allocation variant.
-F4ujbQ6FFXBuDuBKc6oS_w `src/mpsc_ring.rs`: bounded MPSC ring.
-lLqu_AdvqsmJv4xacYTAjA `src/mpmc_ring.rs`: bounded MPMC ring.
-dKLyKstG3qw2w4dIO0quAg `src/turn_ring.rs`: Ang ticket-number ring na pinagsasaluhan ng `MpscRing` at `MpmcRing`; internal type ito at hindi inilalabas sa labas.
-JPx93BCxynblCcLk-Edtaw `src/seg_spare.rs`: Ang spare-block pool na `SparePool` at block protocol na `SpareBlock` para sa segmented queue; internal type ito.
-f6Jxdl5pAT8GagpWjVxTAA `src/one.rs`: SPSC, MPSC, MPMC queue na may capacity 1.
-t80i8Zv7Xo3vbRdIPrU0UA `src/seg_spsc.rs`: unbounded SPSC segmented queue.
-OuGPNTLuuSt04iZOaHwH4w `src/seg_mpsc.rs`: unbounded MPSC segmented queue, single ticket chain, cross-producer global FIFO.
-zVrUuyg2qQ_zNehInuGQfg `src/seg_shard.rs`: Ang lane mechanism na pinagsasaluhan ng MPSC at MPMC shard queues: thread-local lane cache, lazy-installation table, first-installation contention, spare-block recycling, bitmap scanning, at destruction (sa ilalim ng `std` feature).
-ccWnZUitWU7pDqeZstYeOA `src/seg_mpsc_shard.rs`: Isang variant ng unbounded MPSC na hinahati ayon sa producer thread; bawat lane ay isang independiyenteng `MpscSeg`. FIFO ito sa loob ng iisang thread, pero unordered sa pagitan ng mga thread (sa ilalim ng `std` feature).
-HRiqkGidXzSa7fIYqVuhPA `src/seg_mpmc.rs`: unbounded MPMC segmented queue, single ticket chain, cross-producer global FIFO.
-AI9s08RQRt_DKtVzbwb5hQ `src/seg_mpmc_shard.rs`: Isang variant ng unbounded MPMC na hinahati ayon sa producer thread; bawat lane ay isang independiyenteng `MpmcSeg`. Ini-scan ng mga consumer ang lahat ng lane; FIFO ito sa loob ng iisang thread, pero unordered sa pagitan ng mga thread (sa ilalim ng `std` feature).
-rd9ms9uMQpwVxeAOdwggQA `src/awake.rs`: tri-state wakeup flag.
-MaplDoztGxqdGk32cAfbQQ `src/sleep_gate.rs`: sleep gate `SleepGate` na may in-transit claim state na `PENDING`.
-OLn4W6mv_7HzDN2MSLyaRw `src/oneshot.rs`: one-shot single-value handoff na `OneshotTx`, `OneshotRx` at `oneshot` (`std` feature).
-iBRPjZytA2Q8NUcHtKybPQ `src/backoff.rs`: spin at yield backoff.
-a7kxPXvZSyYqO-kQnYdFZw `src/park.rs`: in-process address wait, wakeup at doorbell (`std` feature).
-ewjRxOaoEtOqDCkFmgFvbA `src/barrier.rs`: Mga memory barrier sa gilid ng paggising, na hinati sa apat na grupo.
-bncP80OWA1FD9oVObh_j1Q Hindi-simetrikong pagpapares: `light_barrier`, `heavy_barrier`, `light_barrier_free`. Kapag narehistro ang Linux ng expedited `membarrier`, zero hardware barrier sa hot path; sa Windows naman, `compiler_fence` kasama ang `FlushProcessWriteBuffers` sa cold path. Iniuulat ng `light_barrier_free` kung ang lokal na light side ay walang hardware barrier, para mapili ng tumatawag kung aling protocol ang gagamitin.
-aKnGYgwjjRvZ8-ykQg4-tA Simetrikong SC: `sc_fence`, `sc_edge`, `sc_fence_after_rmw`.
-BqZXAyPV8GtUIXdSff5jGQ Pantulong sa pag-detect pagkatapos ng RMW: `light_probe_after_rmw_u8`, `sc_probe_after_rmw_u8`, `light_probe_u8`, `sc_probe_u8`.
-F7NiZQH9vQxFs75rMxQ25A Parking barrier: `park_fence`.
-zP6dywHULRoLZ1XqSmqltQ `src/park_shared.rs`: cross-process `SharedPark` driver (`std` feature) at shared wait table na available kahit walang `std`.
-xHYXHFSy4jYQ3B38xcr0Iw `src/shm_ring.rs`: shared memory SPSC at MPSC ring (`shm` feature).
-8EWjIZPMYgCq9F4qD3tNJg `src/shm_slab.rs`: shared memory paged slab (`shm` feature).
-dwj4dRHhGmd4hR6ZmOvDOg `src/spin_stat.rs`: thread-local na backoff at inflight read counter (feature na `spin-stats`).
-0_AngkkOlt5HBIBz8LSznQ `src/error.rs`: `ShmError` (`shm` feature).
-BXoO_HU2cZBOVow1rNM8zA # Paggamit at Interface
-C2EF7bimT_YrB1v3zDyDRA Ang mga ring, single-slot, at segmented queue sa loob ng proseso ay lahat nagpapatupad ng `hio_queue::RawQueue`. `unsafe` ang mga method sa push at pop endpoint: kailangang tiyakin ng tumatawag na bawat queue ay may pinahihintulutang bilang lamang ng producer at consumer—isang producer at isang consumer para sa SPSC, maraming producer at isang consumer para sa MPSC, at kahit anuman para sa MPMC. Ang `len`, `cap`, `is_empty`, at `is_full` ay read-only cursor na ligtas ibahagi. Minamarkahan ng `MultiProducer` at `MultiConsumer` ang queue bilang may maraming producer o consumer, at ginagamit ito ng high-level na channel para limitahan ang pag-clone ng mga endpoint handle. Ang `LazySpscRing` ay nagpapatupad lamang ng `RawQueue`; ang iba pang bounded ring, single-slot queue, at segmented queue ay nagpapatupad din ng `RawSelectQueue` para sa two-stage na pagkuha ng data ng selector.
-lBoppsNMeME6pA4pZ3dNaA # Bounded Ring
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-tOg1ypO24BpO2HsjvlaD9w use hio_queue::{RawQueue, SpscRing};
-PhYuP3gua9Ja15AIkdAb-g let ring = SpscRing::new(64);
-0za_DdEyy9Yt8RRrNNKHRA // SAFETY: Ito lamang ang producer at consumer sa halimbawang ito.
-72CVfE6gqiaayUMTw8Mrzw unsafe { ring.try_push(1_u32) }.unwrap();
-kOzqjI0d6FG1daaPDZP7HA assert_eq!(unsafe { ring.try_pop() }, Some(1));
--B-oFfP6_35m_TmULKXZEQ let mut src = vec![2_u32, 3];
-OYVxOQ0CFo_snQT1ShPJFA assert_eq!(unsafe { ring.push_batch(&mut src) }, 2);
-j9puHgaNvpb1sY_XsgqlVw ```
-0_TgtBFYdTBrI7sQ8XU1sQ Ang kumpleto at tumatakbong bersyon ay nasa `examples/queue_basic.rs` (ipinapakita rin nito ang single-slot handoff at segmented queue).
-G8MU-1RVufHQKzouRdc5Sg `SpscRing::new(cap)`, `LazySpscRing::new(cap)`, `MpscRing::new(cap)`, `MpmcRing::new(cap)` ay lumilikha ng queue na may logical capacity na `cap`.
-E2l16pqrjKbtINbAhz2_gg Nagbibigay ang `SpscRing` at `LazySpscRing` ng `unsafe push_batch` at `unsafe pop_batch`; ang `MpscRing` naman ay nagbibigay ng `unsafe pop_batch` (kailangang iisa lang ang consumer ang tumatawag). Sa SPSC, patuloy pa ring inuusad ng `unsafe pop_batch_mapped` ang consumer cursor kahit mag-panic ang mapping closure, at hindi muling babasahin ang mga slot na nakuha na; hindi dapat tawagin ng mapping closure muli ang parehong ring. Hindi naglalaan ng slot array ang `LazySpscRing` hanggang sa unang pagsulat, at iniuulat ng `is_allocated` ang estado nito.
-smuyOcm6t4vvYxI10A8CNA Pinagsasaluhan ng `MpscRing` at `MpmcRing` ang internal na ticket ring na `TurnRing` para matukoy ang slot batay sa ticket. Ginagamit nito ang `Release` slot stamp para i-publish ang mga elemento, kasama ang hindi-simetrikong barrier (light barrier sa producer, heavy barrier sa parking side), na ipinapares sa pag-detect ng selector sa mga walang laman na queue. Isinusulat lang ng consumer side ng `MpscRing` ang sarili nitong cache word at hindi gumagamit ng CAS.
-38qE-9s11wMBSvBSm5lMpw # Single-Slot Handoff at Segmented Queue
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-Z-j60xD3SV7kKYdmp2CIdA use hio_queue::{OneSpsc, RawQueue, SpscSeg};
-VRtO9a-DQYKYDNmPtrNUmg let one = OneSpsc::new();
-sSciejzwLok1WvWzp75l4g one.try_push(1_u32).unwrap();
-kVQF_q6L-kNkJhGfWFG-SA let seg = SpscSeg::new();
-4t7ZB3HGw_72wtLYBO_JlQ // SAFETY: Ito lamang ang producer at consumer sa halimbawang ito.
-QW48tyjTuRqxZ3-XC-EXyw unsafe { seg.push(2_u32) };
-a-lfxOKQs3w313Eiz9T92g assert_eq!(unsafe { seg.try_pop() }, Some(2));
-j9puHgaNvpb1sY_XsgqlVw ```
-HJILWfcCEt9ZiiYhG8-y_A `OneSpsc::new()`, `OneMpsc::new()`, `OneMpmc::new()` ay hindi tanggap ng capacity; ang logical capacity ay nakatatak sa 1, at ang state at slot ay inline sa struct.
-3LaE05leTjve4RWNAOGpWg Nililikha ng `SpscSeg::new()`, `MpscSeg::new()`, at `MpmcSeg::new()` ang mga unbounded queue. Hindi nagbabalik ng failure ang `push`, ngunit `unsafe` ito at kailangang iisa lang ang producer ang tumatawag; ganoon din ang `try_pop`—kailangan iisa lang ang consumer. Pinapakawalan ng `trim_spare` ang mga block sa spare pool at ibinabalik ang bilang nito.
-MsI_JeZW2Oie8ZuprjTV_w # Wakeup, Backoff at Parking
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-UcWDuW6RGvXCh8cl26ib-A use hio_queue::{AwakeFlag, Backoff, BackoffCfg};
-YaCvDdyPl0K-48G6Qg8TgQ let flag = AwakeFlag::new();
-HIiD7C5B27FxJMZw8iC2Lg // Sender: kapag nakapagpahiwasim na ang target, bumabalik ng true, walang kailangang system call; kapag may in-transit na wake-up na hindi pa settle, magmumula ang sariling system call
-7W8bwQfYlG7Mb7O_SaOXuw let already_awake = flag.mark_notified();
-pa0-0XRp-D_D0weh9zmbqA // Target loop: i-publish ang IDLE, at ibalik kung may nagsasabayan sa iyang wake-up
-FkA_eB-3jL_s0UR038OMGA let raced = flag.reset_to_idle();
-GsCVYN2gg3L8oZOPrbNLVA assert!(already_awake);
-GTjpz7bBBnuZ64RmTXiqZA assert!(raced);
-5nufXmbDljYHkGEozgjgKQ let mut backoff = Backoff::with_cfg(BackoffCfg::new(6, 10));
-j_qyLVF8iReDfcJrhivfcg backoff.spin();
-v9KhaJWIp1HWle5DlN6lsQ backoff.snooze();
-j9puHgaNvpb1sY_XsgqlVw ```
-bGfckuTLGiP9LBiStWeZwg Ang kumpleto at tumatakbong bersyon ay nasa `examples/wake_backoff.rs`.
-w1TAGOzXwnZ_la_mUZp3FQ Ang `new` ng `AwakeFlag` ay nagbabalik ng `AWAKE` state; ang `set_awake` ay naglilinis ng pending notification; ang `reset_to_idle` ay nagpapatupad ng `IDLE` bago sa pagtulog. Ang `mark_notified` ay nare-record ang wake-up at nag-uulat kung kailangan ng system call sa pagkakataong ito: kapag active ang target, bumabalik ng true; kapag `NOTIFIED` bit lamang, ibig sabihin nasa in-transit ang system call ng ibang sender, muna sa bounded spin yield upang hintayin ang pagka-settle; kung naging `AWAKE` ang target, itinuturing na delivered na; kung na-rollback ang claim, mag-claim-ulit at bumalik ng false, at ang caller ang magmumula ng system call.
-k91EaYxzGl45QqjUAMpEHA `BackoffCfg::new(spin_limit, yield_limit)` ay nagtatakda ng budget; `Backoff::new` ay gumagamit ng kasalukuyang global configuration; `with_cfg` ay gumagamit ng explicit configuration; `with_profile` ay tumatanggap ng spin at yield depth na nade-drive mula sa `HardwareProfile`; `for_selector_wait` ay para sa selector blocking wait. Ang `spin`, `snooze`, `yield_now` ay nagpupursige sa sequence; `is_done` ay nag-uulat ng pinahulog na budget; `reset` ay magsisimula-ulit. Ang `set_cfg` ay nagsisilbing process-level configuration; `active_cfg` ay nagbabalik ng effective configuration.
-8Gsn-6sdXu7hhCdorRb2ag Ang `wait`, `wait_timeout`, `wake_one`, `wake_all` ng `hio_queue::park` module ay nagsasa-operasyon sa `AtomicU32`. Ang `Doorbell` ay may `arm`, `ring`, `disarm`, `is_armed`, `wait_if_armed` at `park_until`.
-m1CWwJPyiWOyuMULWaxp5g # Raw Queue Interface
-Nw6J2r5cYFpAfXBXCmvsdA Ang `RawQueue` ay nagdedeklarar ng `Item` at `IS_BOUNDED`, at naglalaman ng mga sumusunod na method:
-isYM285BJj-r1rKrW_wjiw `unsafe try_push_ptr`: nag-iilipat ng isang element mula sa pointer; kapag tagumpay, ang ownership ay nasa queue na.
-PjdzVoGk0iMElR3TGZHXvw `unsafe try_push` at `unsafe try_push_one`: nagpupush ng value; kung mabigo, ibinabalik ang orihinal na value. Kailangang producer na pinahihintulutan ng queue ang tumatawag. Isang beses lang magde-detect ang `try_push_one`: agad itong mabibigo kapag puno ang ring at hindi patakbuhin ang full-ring grace spin ng blocking sender, para kontrolin ng async send at `try_send` ang sarili nilang retry budget.
-5I_Msxr6plf1oI0MGk0bUA `unsafe try_pop` at `unsafe try_pop_final`: nagpupop ng elemento; kailangang consumer na pinahihintulutan ng queue ang tumatawag. Ang huli ay para sa muling pagsusuri ng waiting at select path.
-aZUvjrtkzEi9V72hWSppUQ `len`, `cap`, `is_empty`, `is_full`: query ng length at capacity; ang `cap` ng unbounded queue ay nagbabalik ng `None`.
-S_azQsyOUcz7MRd_SyTz-A Ang `RawSelectQueue` ay nagdaragdag ng `Token` at `CLAIM_ON_SELECT`, at naglalaman:
-kH9j97jOgSNKsJfKL4bSTw `unsafe try_select`: sinusubukang piliin ang susunod na mababasang elemento at ibinabalik ang token; kapag true ang `CLAIM_ON_SELECT`, ina-claim din nito ang slot.
-CjcoCcpRT3VUgqUj5b8Zag `unsafe read_token`: ilabas ang element base sa token.
-lZjtXi79c4ASlRhb35zbcw `unsafe drop_token`: ibagot ang hindi pa nabasang claimed token; kailangan i-tawag kapag `CLAIM_ON_SELECT` ay true.
-2tcS9YbLED8HdEd-OgMLlg True ang `CLAIM_ON_SELECT` para sa `MpmcRing`, `OneMpmc`, `MpmcSeg`, at `MpmcShardSeg`; false naman ito sa ibang implementasyon.
-h7vgqnznWmAdoSmjZsXUTA Ina-align ng `CachePad<T>` ang value sa cache line; ginagawa ito gamit ang `CachePad::new`, at direktang dala ng mga pampublikong field ang panloob na value.
-KAop39cUmpLVmlRreNzxxQ # Cross-Process Wait
-2fgcqSbsOxvEV5hic1R1DA Ipinatutupad ng `OsSharedPark` ang `wait_u32`, `wake_one`, at `wake_all` ng `hio_trait::SharedPark`. Sa macOS, nire-resolve nito ang `os_sync_wait_on_address` gamit ang `dlsym`; sa Linux, ginagamit nito ang `FUTEX_WAIT_BITSET` at monotonic clock deadline; sa Miri, gumagamit ito ng in-process table. Sa ibang system, nagbabalik ito ng `Unsupported`. Hinahati ng in-process table ang mga bucket gamit ang hash ng address; ginigising ng `wake_one` ang buong bucket, at muling nagpa-park ang ibang naghihintay sa loob nito matapos suriin ang kani-kanilang value, kaya hindi nawawala ang wake para sa mga nagkaka-conflict na address.
-lMxfoKzRu4bzcwABlN79Mw Ang `ShmParkTable<BUCKET>` ay isang waiting count table na nasa unahan ng shared region, na naglalaman ng `magic`, `region_hash`, at `wait_cnt_li`; kinukumpleto ng `init_in_place(region_hash)` ang initialization. Ang bawat word ng bucket ay naglalaman ng rotating epoch sa itaas na 16 bit at waiting count ng kasalukuyang epoch sa ibabang 16 bit. Ang cross-process waiting sa Windows ay gumagamit ng pag-rotate ng 16 na named semaphore batay sa `epoch & 15`; ang magkaibang address sa iisang bucket ay hindi mag-aagaw ng wakeup mula sa isa't isa.
-sj0kfNPg5On381VQTIluag Ang `ShmParkCtx::new(table, base_addr)` ay nag-uugnay ng waiting table at ang mapping base address ng kasalukuyang proseso; kinakalkula ng `rel_offset` ang atomic address bilang offset sa loob ng mapping. Sa Windows, ang context na ito ay nagdadala ng mga handle ng named semaphore na binuksan para sa cross-process waiting; kapag na-destruct ang context, isinasara nang sabay gamit ang `CloseHandle`, kaya wala nang process-level permanenteng cache.
-_ejFWkbEj8aokYfffx1nAw # Shared Memory Ring at Paged Structure
-tcViWnnpe7GAcwOmm6dJ8g ```rust
--oZ947kVn3HG0NXES-CXlQ use core::mem::MaybeUninit;
-IGYtdRiWM2Woq3GcImk20A use hio_queue::ShmSpscRing;
-d6ONIr--UJPlj8KeWKLscw #[repr(align(128))]
-wUqUnrKjPaUACakLlwIvSA struct Buf([MaybeUninit<u8>; 4096]);
-eBN8U7sz-aqiShaFZQ1Puw let mut buf = Buf([MaybeUninit::uninit(); 4096]);
-ZU3penm_nELaNF-FCz9O_A let cap = 64;
-M6JuWtjqezFZ8YBy7E-z3w assert!(ShmSpscRing::<u64>::required_byte_len(cap).unwrap() <= buf.0.len());
-5RRaymm7ok98dVosoW0idA let ring = ShmSpscRing::<u64>::init_in_slice(&mut buf.0, cap).unwrap();
-Q0h_9mNPiZrjwUjgROf4NQ ring.try_push(1_u64).unwrap();
-JCF1g_pfI1Y4qUDJV8F7xg assert_eq!(ring.try_pop(), Some(1));
-j9puHgaNvpb1sY_XsgqlVw ```
-rXECy8TXKaOTkHp0BSVojg Ang kumpleto at tumatakbong bersyon ay makikita sa `examples/shm_ring.rs`.
-HeWN9t6J1y3b_hojE91EUw Ang base address ng shared area para sa `ShmSpscRing` at `ShmMpscRing` ay naka-align nang hindi bababa sa 128 bytes; ang `ShmRingHdr`, `ShmProducerLine`, at `ShmConsumerLine` ay nasa offset 0, 128, at 256, ayon sa pagkakasunod-sunod. Kailangang mag-implement ng `Copy` ang element type ng dalawang ring; kinakailangan naman ng `ShmPagedSlab` ang `ShmPlain`, ibig sabihin isang `Copy` type na walang padding, walang pointer, at valid ang anumang bit pattern—na-implement na ang mga scalar at array. Ginagamit ang `usize` at `isize` gamit ang parehong word width sa magkabilang panig; kapag ibinabahagi sa pagitan ng iba't ibang arkitektura, kailangan gumamit ng fixed-width types.
-i2ZEkSK0BSok3ZsdxsLuGA Maaaring i-implement nang manu-mano ang isang custom na structure na may `#[repr(C)]` basta't walang padding ang mga field nito:
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-j2DJdyHdB9GT2JUEOjqtdQ use hio_queue::ShmPlain;
-t1YvNjYUIX9sGW8tlyq95w #[repr(C)]
-rMvEhN1QKdisRFCbXTQufA #[derive(Clone, Copy)]
-3x7q9wxtnhaiRLmcsuMVqg struct Row {
-eUEafMMA9-Y_hWf4-T7PcQ seq: u64,
-dhE4ZHVaHulfrW9wHCEiHw value: u32,
-H9P7cr4HxguJjj2VGVoAyg tag: u32,
-s7w0Ur99YWkGsr8ZndypWg // SAFETY: Magkakasundo ang mga field at walang padding; valid ang lahat ng bit pattern para sa mga integer.
-84ybHPYcxkb9AEflhWFOEA unsafe impl ShmPlain for Row {}
-j9puHgaNvpb1sY_XsgqlVw ```
-j-DKjEHAXrmVCi8GErL3Zg Paggawa at pag-attach:
-h-cimum3JmhDUOo3_VeCoQ `required_byte_len(cap)` ay nagbabalik ng exact na bilang ng bytes.
-uQM23OMDUGQonP6dmxnrkw `init_in_slice` ay nag-init sa isang writable slice.
-xQ5NUF-uschicP7TOuAjew `unsafe init_raw` ay nag-init sa raw mapping pointer.
-vHEWWKl7wObythipXETOQg `unsafe attach_raw` at `unsafe attach_shm` ay nag-a-attach sa na-initialized na mapping; ang `attach_shm` ay tumatanggap ng `hio_trait::ShmRegion`.
-nVrd8WyE5Xvkn91SQ0KPvQ Ang `ShmSpscRing` ay may `try_push`, `push_batch`, `try_pop`, `pop_batch`, `len`, `is_empty`, `is_full`, `cap`. Ang `ShmMpscRing` ay may `try_push`, `try_pop`, `len`, `is_empty`, `cap`.
-MbHZkcpjwoxAMaYX5k32gw Ang SPSC ring ay naghihiwalay ng producer at consumer state, angkop para sa bawat worker process PID na magkaroon ng isang ring. Ang MPSC ring ay inaaraw na magkakatiwala ang mga producer: kung ma-crash ang producer pagkatapos mag-claim ng `tail` ngunit bago ang pag-publish ng `slot.turn`, ang consumer ay tatigil sa incomplete slot na iyon.
-_rIicyBoud1fgLHltlPvBw Nag-a-allocate ang `ShmPagedSlab<T: ShmPlain>` ng mga slot sa loob ng isang fixed, pre-mapped na area, at naglalaman ng `required_byte_len(page_cnt, slot_per_page)`, `init_in_slice`, `unsafe init_raw`, `unsafe attach_raw`, `capacity`, `alloc`, `update`, `free`, `try_read_snapshot`, at `for_each_live`.
-vTyQ6g7a1sBX45Lcpt3XaQ Kapag nag-panic ang closure sa `update`, ibinabalik ang slot sa `TAG_LIVE` state na nandating bago ang update; hindi nabago ang payload at nananatiling valid ang lumang handle. Ayosin ng mga na-allocate na slot ang mga bit sa bitmap na aksidenteng nilinis ng isang late `free`.
-8dQ3on5KVGx4DcyXfd2RDw Kapag nag-crash ang writer sa gitna ng `alloc` o `update`, mananatili nang permanente ang slot sa writing state: mabibigo ang `free`, `update`, at `try_read_snapshot` kung sa slot na iyan, at hindi na rin ito muling maa-allocate. Ang mga crash boundary sa panig ng ring ay nakasulat sa module documentation ng `src/shm_ring.rs`; ang nasa itaas naman ang crash boundary sa panig ng slab.
-8iFX2qemHvE0eZSJ6RQgqA Minamarkahan ang mga state ng slot ng `TAG_FREE`, `TAG_WRITING`, `TAG_LIVE`, at `TAG_RETIRED`; kapag umabot na sa `SHM_GEN_MAX` ang generation, permanenteng nire-retire ang slot. Pinagsasama ng `ShmHandle` ang page number, slot number, at generation, at naglalaman ng `new`, `page_idx`, `slot_idx`, `r#gen`, `to_u64`, at `from_u64`.
-O1hF7uCgRcqCWN25Fi5x6A Kasama sa `ShmError` ang `BadMagic`, `VersionMismatch`, `KindMismatch`, `LayoutMismatch`, `Unaligned`, `BufferTooSmall`, `InvalidCap`, at `SlabFull`. Ang `ShmSlabHdr` ang in-export na slab header structure; hindi inilalabas sa labas ang structure ng slot.
-GNakZMKWONZNsIWmoFjxLQ # Detalye ng Pagsusukat ng Performance
-CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }
-@README.md/ar/zqWTwBjTZOteyampySslxg
-MsZGREEDSnPBqhH4jgd5UQ # hio_queue
-wJrH_SjhhWkLhQih5zFYaw مكوّنات الطابور الخالي من الأقفال والذاكرة المشتركة بين العمليات في وقت تشغيل hio. يوفر حلقة محدودة السعة، وتسليمًا بسعة 1، وطابورًا مجزّأً غير محدود، بالإضافة إلى حلقات وصفائح مُصفّحة (slab) على خرائط الذاكرة المشتركة. يوفّر جانب التنبيه علمًا ثلاثي الحالات، وتجنّبًا مدركًا للطوبولوجيا، وانتظارًا للعناوين داخل العملية، بالإضافة إلى محرّكي futex وwait-on-address عبر العمليات.
-6pnl7WbAOMEy-TpHnv30lQ تعتمد الطوابير نفسها على العمليات الذرّية فقط؛ بينما يمرّ التوقف والتنبيه عبر استدعاءات نظام المنصّة، وعلى الأنظمة التي لا توفّر بدائيّة انتظار العناوين يُرجَع إلى جدول دلاء متغيّرات شرطية داخل العملية. تُوحَّد الحلقات أحادية الخانة والطوابير المجزّأة داخل العملية تحت واجهة `RawQueue`، فلا يحتاج المُحدِّد ومنطق الانتظار إلى التمييز بين أنواع الطوابير المحدّدة.
-hSPAURM6WzjoR7hZLeSyMA # تقييم الأداء
-Gg9tu7ev0fmbvOYk-7djzg ${ ./bench.md }
-_80e2-l1a72VuFQgP6SQvA # الميّز الأساسية
-6GvQUbtKt7PHdgECvqGlIg عزل سطور التخزين المؤقّت: يُحاذاة `CachePad` مع سطر التخزين المؤقّت للبناء المستهدف (128 بايت في x86_64 و aarch64 و arm64ec و powerpc64)، فيُوضَع مؤشرُ المنتج ومؤشّر المستهلك في سطرين مختلفين لتجنّب المشاركة الزائفة.
-LizS6j-hacd4f9g92L4KSA الحلقة المحدودة: تُرتَّب مصفوفات الخانات في `SpscRing` و`MpscRing` و`MpmcRing` وفق السعة المنطقية، وتتخطّى أرقام التذاكر المواضع النهائية غير المستخدَمة في كل دورة، ولا يقرأ المنتج مؤشرَ المستهلك في المسار السريع. يدعم `SpscRing` و`LazySpscRing` الدفعَ والإخراجَ دفعةً واحدة، بينما يدعم `MpscRing` الإخراجَ دفعةً واحدة؛ ولا يخصص `LazySpscRing` ذاكرة الخانات قبل أوّل عمليّة كتابة.
-gduAK2C_L1wLIZwsuDs0SA التسليم أحادي الخانة: يستخدم `OneSpsc` خانةً واحدة وكلمة حالة ذرّية، بينما يستخدم `OneMpsc` و`OneMpmc` خانتين وأرقام تذاكر؛ السعة المنطقية ثابتة عند 1، والتخزين مضمّن (inline)، دون تخصيص ذاكرة من الكومة.
-9p_gWvpjl6-2ayqLjLKUaw الطابور المجزّأ: لا سقف لسعة `SpscSeg` و`MpscSeg` و`MpmcSeg`، وتُنظَّم الرسائل في كتل؛ تدخل الكتل المقروءة إلى مجمّع الاحتياطي، فلا يُستدعى المُخصِّص مرارًا في الحالة المستقرة.
-7JMdCdh97xS5agbB133AKQ تحمل كل خانة داخل الكتلة حالات `WRITE` و`READ` و`DESTROY`، ويتولّى آخر قارئ استعادة الكتلة بأكملها.
-_xaLxRIb4F2Gs_QBCZeMVQ يُحجز المنتج رقمَ التذكرة باستخدام CAS؛ والمنتج الذي يحجز آخر خانة متاحة داخل الكتلة يثبّت الكتلة التالية قبل كتابة القيمة، بحيث لا يتجاوز المستهلك كتلةً مُستعادةً عند بحثه عن الكتلة التالية.
-IDiIK5Q084kP-2xHxHkKYQ يقرأ مستهلك `MpscSeg` الخانات المنشورة فقط؛ أما مستهلك `MpmcSeg` فيحجز رقم التذكرة أولًا، ثم ينتظر حتى يكتب المنتج المقابل القيمة.
-EGOq1nZmYpMXnrGTFaviXA للمتعاملات غير المحدودة من نوع MPMC يوجد أيضًا `MpmcShardSeg` المُقسَّم حسب خيوط المنتج: كل مسار (شريط) هو طابور مجزّأ مستقل يحتفظ ببروتوكول الاستعادة الكامل، فلا يتنافس المنتجون والمستهلكون بعد ذلك على صف أرقام التذاكر ذاته، ويَفحص المستهلك المسارات المستخدمة فقط وفقًا لبِتّات `used`.
-hp8XeLSkowVHhS26Ud95vQ تُثبَّت المسارات عند الحاجة، ولا تحتفظ كلٌّ منها إلّا بعددٍ قليل من الكتل الاحتياطيّة؛ ولا تُخصَّص كتل رسائل للمسارات غير المستخدمة.
-0InxCG5i42U58syONJWf5Q علم التنبيه: يُدير `AwakeFlag` ثلاث حالات هي `IDLE` و`NOTIFIED` و`AWAKE`؛ تُرجع `mark_notified` مباشرةً إن كان الهدف مستيقظًا، فإن اكتشفت أنّ تنبيهًا من جهة أخرى لا يزال قيد التنفيذ تنتظر أولًا حتى يكتمل الحجز، وإن سُلِّخ فيُعاد الحجز وتُطلَق استدعاء النظام، بينما تُرجع `reset_to_idle` التنبيه الذي نافس الدخول إلى السكون، لتفادي فقدان التنبيه.
-JICTkZt9SPXIgsUG1ipkfA بوابة سكون موحَّدة: تجمع `SleepGate` حالة التهيئة وحشو سطر التخزين المؤقّت مع `light_barrier` / `heavy_barrier` في مكان واحد، لتتشاركها المُحدِّدات ونواة وقت التشغيل وحلقة واجهة المستخدم. الحالات هي `IDLE` و`ARMED` و`PENDING` و`SIGNALED`: بعد الحجز يتوقف التنفيذ أولًا عند `PENDING`، ولا يُعيَّن `SIGNALED` إلّا عند نجاح التنبيه، وعند الفشل يُعاد إلى `ARMED`؛ لذا فإنّ الطرف الذي يرى حجزًا قيد التنفيذ ينتظر حتى يستقرّ، بدلًا من اعتبار التنبيه غير المُسلَّم مُشعَرًا به. ويسحب `AwakeFlag` بتّ `NOTIFIED` عند فشل التنبيه، فلا تعيق إعادة المحاولة علامته السابقة.
-ytvN0E1KZZXR-VagEY1jPg التسليم لمرة واحدة: يستخدم `oneshot` عمليّة `fetch_or` واحدة لنشر القيمة وإطلاق التنبيه، فيكفي الطرفَ المستلِم قراءةً واحدةً للحصول عليها؛ تُخزَّن المُنبِّهة غير المتزامنة مُضمَّنةً، ولا تُستنسخ عند الاستطلاع المتكرر، كما يدعم الاستطلاع غير المتزامن والاستلام غير الحاجز والإلغاء من جهة المستلِم والإغلاق المبنيّ على drop.
-FnEyjpFCSnf8gzxhtz4aIw التجنّب والتوقف: يتقدّم `Backoff` و`BackoffCfg` وفق ميزانيتَين: الدوران وإفساح المجال، وتُختار القيم الافتراضية حسب البنية وعدد معالجات CPU المتاحة، ويمكن لـ`set_cfg` تجاوز الإعدادات العامّة. توفّر وحدة `park` داخل العملية `wait` و`wait_timeout` و`wake_one` و`wake_all`، بالإضافة إلى `Doorbell` المُقابِل لحاجزين غير متماثلين.
-qicjRmPPYLBL-LVVzHnsnw واجهة الطابور الخام: يوحّد `RawQueue` عمليات الدفع والإخراج والاستعلام عن الطول والسعة؛ بينما يستخدم `RawSelectQueue` الدالة `try_select` لجلب الرمز، و`read_token` لنقل العناصر، وتخصص تنفيذات MPMC خانةً خلال مرحلة الاختيار.
-aBz8LuzplbZCt8ulPGMjpw يُحسب بصمة تخطيط رأس الذاكرة المشتركة محليًا باستخدام FNV-1a، ولا تستخدم الحلقة المشتركة وslab مكتبة تجزئة؛ ويُستخدم `ihash` فقط لتخزين جدول انتظار الإشارات المسماة مؤقتًا على Windows.
-ItxZlhcBPKX4CTozPR-7PQ الانتظار عبر العمليات: ينفذ `OsSharedPark` الواجهة `SharedPark` من [hio_trait](https://atomgit.com/net3/hio/blob/main/kernel/trait/src/shm.rs)؛ ويستخدم macOS الدالة `os_sync_wait_on_address`، بينما يستخدم Linux `FUTEX_WAIT_BITSET` مع مهلة من الساعة الرتيبة. وتضع `ShmParkTable` و`ShmParkCtx` جدول أعداد الانتظار في مساحة مشتركة مُربَّطة، وتحسب الإزاحات بالنسبة إلى عنوان الربط الأساسي.
-gdDuKwV_2tFm4gM2Xz-0Rw حلقة الذاكرة المشتركة وslab: يمثّل `ShmSpscRing` و`ShmMpscRing` المؤشرات الداخلية كإزاحات بايت بالنسبة إلى عنوان الربط الأساسي، ما يسمح بإلحاقها بعناوين افتراضية مختلفة في عمليات مختلفة؛ ويوفّر `ShmPagedSlab` قراءةً لحظية باستخدام صفحات ثابتة وخرائط بتات وأقفال تسلسلية جيلية.
-CKU7q6XlSFSJfryah5zwWg # التحكم في الميزات
-ddAloCPzd_KEnPgZ-ayTTw `default`: يفعّل `std` و`shm` معًا.
-9gFAqaRuxhaSCJJ0kuPSCg `std`: يفعّل أيضًا `hio_trait/std` و`thiserror?/std` و`libc` و`ihash` (لأهداف Windows فقط). ويضيف انتظار العناوين داخل العملية والجرس (مثل `park` و`Doorbell` و`OsSharedPark`)، والتسليم لمرة واحدة عبر `oneshot`، وتحويل `ShmError` إلى `std::io::Error`، بالإضافة إلى ضبط آلية التراجع وفقًا لعدد وحدات المعالجة المركزية؛ كما يستخدم جدول انتظار الإشارات المسماة على Windows مكتبة `ihash`.
-jPsUC4kTLjaVJoTi_XoeRg `shm`: إدخال `thiserror`. إضافة كلٍّ من `ShmSpscRing` و`ShmMpscRing` و`ShmPagedSlab` و`ShmHandle` و`ShmSlabHdr` إلى جانب `TAG_LIVE` / `TAG_RETIRED` / `SHM_GEN_MAX`.
-nQej4Iv3disnFfW70ZwMPg `spin-stats`: تفعيل `std` تبعًا لذلك. إضافة عدادات تراجع محليّة لكلّ خيط وعدادات قراءات الجارية (inflight) (`spin_stat::Stats` و`take` و`record_*`)، لتتيح لأدوات القياس إسناد زمن الانتظار إلى الخيط المعنيّ؛ وتوجد عدادات المُحدِّد (selector) في `hio_chan::spin_stat`. معطّلة افتراضيًّا، وعند تفعيلها تضيف بضع تعليمات إلى كلّ خطوة تراجع.
-DuexawTK4ab8y_TzbvNg5Q عند تعطيل `std` (`--no-default-features`)، تُجمَّع الحزمة كاملةً باستخدام `#![no_std]` + `alloc`: تظلّ الحلقات داخل العملية، وطوابير الخانة الواحدة، والطوابير المجزّأة، و`Backoff`، و`AwakeFlag`، و`ShmParkTable`/`ShmParkCtx` متاحةً. لكنّ مرحلة التنازل أثناء التراجع تتضاءل إلى `core::hint::spin_loop()`، والحواجز تعتمد على عوائق الأجهزة الصرفة (`fence`)؛ وتُزال `park` و`Doorbell` و`OsSharedPark` وتحويلات `std::io::Error`. وعند تعطيل `shm` أيضًا، تُزال حلقات الذاكرة المشتركة، وشرائح (slab) الذاكرة المشتركة، و`ShmError`، والاعتماد على `thiserror`، بحيث لا تتضمن شجرة الاعتماديات `std` أو `libc` أو `windows-sys`.
-FUjSdWX5QRplGnSFU0CTbw # تخطيط الملفات
-9qapDLgwQi5L5gaqXpZBAQ لا يُحتفظ بـ`pub mod` إلّا للتنفيذات التي يُشار إليها خارجيًّا عبر المسار (`backoff` و`barrier` و`park` و`spin_stat`)؛ أمّا البقيّة من الوحدات فهي خاصّة، وتُصدَّر العناصر العامّة بشكل مسطّح من جذر الكرت.
-sAI4tzB5MoRmZ5UPyAJMuQ `src/lib.rs`: إعلانات الوحدات، وبوابات السمات، والصادرات العامّة.
-r-O4dcTjpfR8zIskSxzIbA `src/raw.rs`: سِمَتا `RawQueue` و`RawSelectQueue`.
-bXdzJFtbRHVEn8pDKMNpVA `src/pad.rs`: تغليف محاذاة سطر الكاش باستخدام `CachePad`.
-oVDhil-tKgDdie4CGFkQnQ `src/lap.rs`: عمليات أرقام التذاكر وتخطيط الخانات للحلقة المحدودة.
-AgLzg8GDVgiVP8d7lcxGxQ `src/heap.rs`: تقليص دفعات استرداد الذاكرة في glibc لتجنّب استدعاء `malloc_trim` مع كلّ عملية تحرير.
-Bq7tTcSmvQJmwOpZ46kj7g `src/shm_util.rs`: أدوات مساعدة لمحاذاة المنطقة المشتركة، وحساب التخطيط، والتحقّق من الحدود.
-tiUaT-7zQW0MoRzNraruaw `src/spsc_ring.rs`: حلقة SPSC محدودة ومتغيّراتها ذات التخصيص الكسول.
-F4ujbQ6FFXBuDuBKc6oS_w `src/mpsc_ring.rs`: حلقة MPSC محدودة.
-lLqu_AdvqsmJv4xacYTAjA `src/mpmc_ring.rs`: حلقة MPMC محدودة.
-dKLyKstG3qw2w4dIO0quAg `src/turn_ring.rs`: حلقة أرقام التذاكر المشتركة بين `MpscRing` و`MpmcRing`؛ نوع داخليّ غير مُصدَّر خارجيًّا.
-JPx93BCxynblCcLk-Edtaw `src/seg_spare.rs`: مجمّع الكتل الاحتياطيّة `SparePool` وبروتوكول الكتل `SpareBlock` للطابور المجزّأ؛ نوعان داخليّان.
-f6Jxdl5pAT8GagpWjVxTAA `src/one.rs`: طوابير SPSC وMPSC وMPMC بسعة 1.
-t80i8Zv7Xo3vbRdIPrU0UA `src/seg_spsc.rs`: طابور SPSC مجزّأ غير محدود.
-OuGPNTLuuSt04iZOaHwH4w `src/seg_mpsc.rs`: طابور مقسّم MPSC غير محدود، سلسلة أرقام تذاكر مفردة، FIFO شامل عبر جميع المنتجين.
-zVrUuyg2qQ_zNehInuGQfg `src/seg_shard.rs`: آلية المسارات المشتركة بين طوابير MPSC وMPMC المقسّمة: ذاكرة المسارات المحلية للخيوط، جدول التثبيت الكسول، تنافس التثبيت الأول، استرجاع الكتل الاحتياطية، مسح الخرائط البتية والتدمير (خاصية `std`).
-ccWnZUitWU7pDqeZstYeOA `src/seg_mpsc_shard.rs`: متغيّر MPSC غير محدود مقسّم حسب خيط المنتج، مع `MpscSeg` مستقل لكل مسار؛ FIFO داخل الخيط نفسه، وترتيب غير منضبط بين الخيوط (خاصية `std`).
-HRiqkGidXzSa7fIYqVuhPA `src/seg_mpmc.rs`: طابور MPMC مقسّم غير محدود، سلسلة أرقام تذاكر مفردة، FIFO شامل عبر جميع المنتجين.
-AI9s08RQRt_DKtVzbwb5hQ `src/seg_mpmc_shard.rs`: متغيّر MPMC غير محدود مقسّم حسب خيط المنتج، مع `MpmcSeg` مستقل لكل مسار؛ يستهلك المستهلكون جميع المسارات؛ FIFO داخل الخيط نفسه، وترتيب غير منضبط بين الخيوط (خاصية `std`).
-rd9ms9uMQpwVxeAOdwggQA `src/awake.rs`: علامة إيقاظ بثلاث حالات.
-MaplDoztGxqdGk32cAfbQQ `src/sleep_gate.rs`: بوابة النوم `SleepGate`، تتضمن حالة الاستلام قيد التنفيذ `PENDING`.
-OLn4W6mv_7HzDN2MSLyaRw `src/oneshot.rs`: تسليم قيمة مفردة لمرة واحدة عبر `OneshotTx` و`OneshotRx` و`oneshot` (خاصية `std`).
-iBRPjZytA2Q8NUcHtKybPQ `src/backoff.rs`: تراجع بالانتظار الدائري والتنازل عن المعالج.
-a7kxPXvZSyYqO-kQnYdFZw `src/park.rs`: انتظار العناوين داخل العملية والإيقاظ والجرس (خاصية `std`).
-ewjRxOaoEtOqDCkFmgFvbA `src/barrier.rs`: حواجز ذاكرة عند حدود الإيقاظ، مقسّمة إلى أربع مجموعات.
-bncP80OWA1FD9oVObh_j1Q ازدواجية غير متماثلة: `light_barrier` و`heavy_barrier` و`light_barrier_free`. عند تسجيل `membarrier` المعجّل في Linux، لا تتضمن المسار الساخن أي حواجز عتادية، بينما يعتمد Windows على `compiler_fence` مع المسار البارد `FlushProcessWriteBuffers`؛ ويبلّغ `light_barrier_free` عما إذا كان النصف الخفيف المحلي خاليًا من الحواجز العتادية، لتمكين المستدعي من اختيار أحد البروتوكولين.
-aKnGYgwjjRvZ8-ykQg4-tA تزامن متماثل SC: `sc_fence` و`sc_edge` و`sc_fence_after_rmw`.
-BqZXAyPV8GtUIXdSff5jGQ أدوات مساعدة للاستكشاف بعد RMW: `light_probe_after_rmw_u8` و`sc_probe_after_rmw_u8` و`light_probe_u8` و`sc_probe_u8`.
-F7NiZQH9vQxFs75rMxQ25A حاجز التوقف: `park_fence`.
-zP6dywHULRoLZ1XqSmqltQ `src/park_shared.rs`：مشغّل `SharedPark` متعدد العمليات（ميزة `std`）وجدول انتظار مشترك لا يتطلب `std`.
-xHYXHFSy4jYQ3B38xcr0Iw `src/shm_ring.rs`：حلقة SPSC وMPSC للذاكرة المشتركة（ميزة `shm`）.
-8EWjIZPMYgCq9F4qD3tNJg `src/shm_slab.rs`：نظام slab مقسّم للذاكرة المشتركة（ميزة `shm`）.
-dwj4dRHhGmd4hR6ZmOvDOg `src/spin_stat.rs`：عدّاد محلي للخيط للتراجع وقراءة العمليات الجارية（ميزة `spin-stats`）.
-0_AngkkOlt5HBIBz8LSznQ `src/error.rs`：`ShmError`（ميزة `shm`）.
-BXoO_HU2cZBOVow1rNM8zA # الاستخدام والواجهات
-C2EF7bimT_YrB1v3zDyDRA تُنفّذ جميع الطوابير الحلقية وطوابير الخانة الواحدة والطوابير المقسّمة داخل العملية الواجهة `hio_queue::RawQueue`. طرق نقاط الدخول والخروج كلها `unsafe`؛ على المستدعي ضمان أن عدد المنتجين والمستهلكين في كل طابور ضمن الحدّ المسموح به: SPSC منتج واحد ومستهلك واحد، MPSC منتجون متعدّدون ومستهلك واحد، MPMC أي عدد. `len` و`cap` و`is_empty` و`is_full` مؤشّرات للقراءة فقط، ويمكن مشاركتها بأمان. تشير `MultiProducer` و`MultiConsumer` إلى أنّ الطابور
-lBoppsNMeME6pA4pZ3dNaA # حلقة محدودة
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-tOg1ypO24BpO2HsjvlaD9w use hio_queue::{RawQueue, SpscRing};
-PhYuP3gua9Ja15AIkdAb-g let ring = SpscRing::new(64);
-0za_DdEyy9Yt8RRrNNKHRA // SAFETY: هذا المثال هو المُنتِج والمستهلك الوحيد.
-72CVfE6gqiaayUMTw8Mrzw unsafe { ring.try_push(1_u32) }.unwrap();
-kOzqjI0d6FG1daaPDZP7HA assert_eq!(unsafe { ring.try_pop() }, Some(1));
--B-oFfP6_35m_TmULKXZEQ let mut src = vec![2_u32, 3];
-OYVxOQ0CFo_snQT1ShPJFA assert_eq!(unsafe { ring.push_batch(&mut src) }, 2);
-j9puHgaNvpb1sY_XsgqlVw ```
-0_TgtBFYdTBrI7sQ8XU1sQ للإصدار الكامل القابل للتشغيل راجع `examples/queue_basic.rs` (يُوضِّح أيضًا تسليم خانة واحدة والطوابير المقسَّمة).
-G8MU-1RVufHQKzouRdc5Sg تنشئ `SpscRing::new(cap)` و`LazySpscRing::new(cap)` و`MpscRing::new(cap)` و`MpmcRing::new(cap)` طوابير بسعة منطقية تساوي `cap`.
-E2l16pqrjKbtINbAhz2_gg توفِّر `SpscRing` و`LazySpscRing` دالّتي `unsafe push_batch` و`unsafe pop_batch`، وتوفِّر `MpscRing` دالة `unsafe pop_batch` (يجب أن يكون المستدعي المستهلكَ الوحيد). تُقدِّم `unsafe pop_batch_mapped` الخاصة بـ SPSC مؤشر المستهلك حتى عند حدوث panic في الإغلاق المُربَاط، ولا تُقرأ الخانات المَسحوبة مجددًا؛ ولا يجوز للإغلاق المُربَاط أن يستدعي الحلقة نفسها. لا تُخصِّص `LazySpscRing` مصفوفة الخانات قبل أول كتابة، وتُبلِّغ `is_allocated` عن هذه الحالة.
-smuyOcm6t4vvYxI10A8CNA تتشارك `MpscRing` و`MpmcRing` في حلقة التذاكر الداخلية `TurnRing`، وتحدّد مواقع الخانات بناءً على رقم التذكرة، وتُطلق العناصر عبر ختم خانة `Release` مع حواجز غير متناظرة (حاجز خفيف للمنتج، وحاجز أثقل لجانب التوقف)، وتتطابق مع كشف الطابور الفارغ في المُختار؛ أما جانب الاستهلاك في `MpscRing` فيكتفي بكتابة كلمة الكاش الخاصة به دون تنفيذ CAS.
-38qE-9s11wMBSvBSm5lMpw # تسليم الخانة الواحدة والطوابير المقسّمة
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-Z-j60xD3SV7kKYdmp2CIdA use hio_queue::{OneSpsc, RawQueue, SpscSeg};
-VRtO9a-DQYKYDNmPtrNUmg let one = OneSpsc::new();
-sSciejzwLok1WvWzp75l4g one.try_push(1_u32).unwrap();
-kVQF_q6L-kNkJhGfWFG-SA let seg = SpscSeg::new();
-4t7ZB3HGw_72wtLYBO_JlQ // SAFETY: هذا المثال يضمّ منتجًا ومستهلكًا فريدين.
-QW48tyjTuRqxZ3-XC-EXyw unsafe { seg.push(2_u32) };
-a-lfxOKQs3w313Eiz9T92g assert_eq!(unsafe { seg.try_pop() }, Some(2));
-j9puHgaNvpb1sY_XsgqlVw ```
-HJILWfcCEt9ZiiYhG8-y_A لا تستقبل `OneSpsc::new()` و`OneMpsc::new()` و`OneMpmc::new()` سعةً، إذ السعة المنطقية ثابتة عند 1، والحالة والخانة مدمجتان في البنية.
-3LaE05leTjve4RWNAOGpWg تنشئ `SpscSeg::new()` و`MpscSeg::new()` و`MpmcSeg::new()` طوابير غير محدودة. لا تُرجع `push` فشلًا، لكنها `unsafe`، فيجب أن يكون المستدعي هو المنتج الوحيد؛ كما تتطلب `try_pop` مستهلكًا وحيدًا. وتُحرّر `trim_spare` الكتل من المسبح الاحتياطي وتُرجع عددها.
-MsI_JeZW2Oie8ZuprjTV_w # التنبيه والتراجع والتوقف
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-UcWDuW6RGvXCh8cl26ib-A use hio_queue::{AwakeFlag, Backoff, BackoffCfg};
-YaCvDdyPl0K-48G6Qg8TgQ let flag = AwakeFlag::new();
-HIiD7C5B27FxJMZw8iC2Lg // المُرسِل: تُرجع true إذا كان الهدف مستيقظًا فلا حاجة لاستدعاء نظامي؛ أما إذا لم يُستقرّ التنبيه الجاري فَيُبادر هو باستدعاء نظامي
-7W8bwQfYlG7Mb7O_SaOXuw let already_awake = flag.mark_notified();
-pa0-0XRp-D_D0weh9zmbqA // حلقة الهدف: تنشر IDLE، وتُرجع ما إذا كان هناك تنبيه منافس
-FkA_eB-3jL_s0UR038OMGA let raced = flag.reset_to_idle();
-GsCVYN2gg3L8oZOPrbNLVA assert!(already_awake);
-GTjpz7bBBnuZ64RmTXiqZA assert!(raced);
-5nufXmbDljYHkGEozgjgKQ let mut backoff = Backoff::with_cfg(BackoffCfg::new(6, 10));
-j_qyLVF8iReDfcJrhivfcg backoff.spin();
-v9KhaJWIp1HWle5DlN6lsQ backoff.snooze();
-j9puHgaNvpb1sY_XsgqlVw ```
-bGfckuTLGiP9LBiStWeZwg يُرجى الاطلاع على `examples/wake_backoff.rs` للإصدار الكامل القابل للتشغيل.
-w1TAGOzXwnZ_la_mUZp3FQ تُرجع `new` الخاصة بـ`AwakeFlag` حالة `AWAKE`؛ وتُزيل `set_awake` الإشعارات المعلقة، بينما تنشر `reset_to_idle` حالة `IDLE` قبل الدخول في السكون. تسجّل `mark_notified` التنبيه وتُفيد بما إذا كان يتطلب استدعاءً نظاميًا في هذه المرة: تُرجع true إذا كان الهدف مستيقظًا؛ وإذا كانت بتة `NOTIFIED` وحدها مفعّلة فهذا يعني أن استدعاء مُرسِل آخر لا يزال قيد التنفيذ، فيُجرى أولًا دوران محدود مع التنازل عن الوقت انتظارًا لاستقراره، فإن تحوّل الهدف إلى `AWAKE` يُعتبر التنبيه قد سُلِّم، أما إذا سُحبت المطالبة فيُعاد أخذها وتُرجع false ليتولّى المستدعي إطلاق استدعاء نظامي.
-k91EaYxzGl45QqjUAMpEHA تُحدّد `BackoffCfg::new(spin_limit, yield_limit)` المخصص المسموح به؛ وتستخدم `Backoff::new` الإعداد العالمي الحالي، بينما تستخدم `with_cfg` إعدادًا صريحًا، وتستقبل `with_profile` أعماق الدوران والتنازل المستنتجة من `HardwareProfile`، وتُستخدم `for_selector_wait` في انتظار المُختار المحجوب. وتدفع `spin` و`snooze` و`yield_now` التسلسل إلى الأمام، وتُفيد `is_done` باستنفاد المخصص، وتُعيد `reset` البدء من جديد. وتُبدّل `set_cfg` إعدادات مستوى العملية، بينما تُرجع `active_cfg` الإعداد الساري.
-8Gsn-6sdXu7hhCdorRb2ag تعمل دوال `wait` و`wait_timeout` و`wake_one` و`wake_all` في وحدة `hio_queue::park` على متغيّر `AtomicU32`. وتوفّر `Doorbell` دوال `arm` و`ring` و`disarm` و`is_armed` و`wait_if_armed` و`park_until`.
-m1CWwJPyiWOyuMULWaxp5g # واجهة الطابور الخام
-Nw6J2r5cYFpAfXBXCmvsdA يُعرّف `RawQueue` نوع `Item` و`IS_BOUNDED`، ويوفّر الطرق التالية:
-isYM285BJj-r1rKrW_wjiw `unsafe try_push_ptr`: ينقل عنصرًا من المؤشّر، وعند النجاح تنتقل الملكية إلى الطابور.
-PjdzVoGk0iMElR3TGZHXvw `unsafe try_push` و`unsafe try_push_one`: يُدخلان القيمة بالقيمة نفسها، وعند الفشل تُرجَع القيمة الأصلية؛ ويجب أن يكون المستدعي منتجًا مسموحًا به لهذا الطابور. يستكشف `try_push_one` مرة واحدة فقط: عند امتلاء الحلقة يفشل فورًا دون تشغيل دوّار التسامح عند امتلاء الحلقة للجهة المرسلة المحظورة، ليتمكّن الإرسال غير المتزامن و`try_send` من إدارة ميزانية إعادة المحاولة بأنفسهما.
-5I_Msxr6plf1oI0MGk0bUA `unsafe try_pop` و`unsafe try_pop_final`: يُخرجان عنصرًا؛ ويجب أن يكون المستدعي مستهلكًا مسموحًا به لهذا الطابور، ويُستخدم الأخير لإعادة الفحص في مسارات الانتظار والاختيار.
-aZUvjrtkzEi9V72hWSppUQ `len` و`cap` و`is_empty` و`is_full`: تستعلم عن الطول والسعة، وتُرجع `cap` في الطابور غير المقيد قيمة `None`.
-S_azQsyOUcz7MRd_SyTz-A يضيف `RawSelectQueue` نوع `Token` و`CLAIM_ON_SELECT`، ويوفّر:
-kH9j97jOgSNKsJfKL4bSTw `unsafe try_select`: يحاول اختيار العنصر التالي القابل للقراءة وإرجاع الرمز (token)؛ وعندما تكون `CLAIM_ON_SELECT` صحيحة (true)، تُحجز الخانة في آن واحد.
-CjcoCcpRT3VUgqUj5b8Zag `unsafe read_token`: يُخرج العنصر وفقًا للرمز (token).
-lZjtXi79c4ASlRhb35zbcw `unsafe drop_token`：يتخلص من رموز (tokens) شغلت خانات دون أن تُقرأ؛ يجب استدعاؤه عندما تكون قيمة `CLAIM_ON_SELECT` هي `true`.
-2tcS9YbLED8HdEd-OgMLlg قيمة `CLAIM_ON_SELECT` هي `true` في `MpmcRing` و`OneMpmc` و`MpmcSeg` و`MpmcShardSeg`، بينما هي `false` في سائر التطبيقات الأخرى.
-h7vgqnznWmAdoSmjZsXUTA تقوم `CachePad<T>` بمحاذاة القيمة وفق سطر التخزين المؤقت، وتُنشأ عبر `CachePad::new`، بينما تحمل الحقول العامة القيمة الداخلية مباشرةً.
-KAop39cUmpLVmlRreNzxxQ # الانتظار عبر العمليات
-2fgcqSbsOxvEV5hic1R1DA تنفّذ `OsSharedPark` طرق `wait_u32` و`wake_one` و`wake_all` من `hio_trait::SharedPark`. في macOS تُحلَّل الدالة `os_sync_wait_on_address` عبر `dlsym`؛ وفي Linux تُستخدَم `FUTEX_WAIT_BITSET` مع مهلة زمنية من الساعة الرتيبة؛ وفي Miri يُستخدَم جدول داخلي للعملية؛ بينما تُرجِع الأنظمة الأخرى `Unsupported`. يُوزَّع الجدول الداخلي للعملية على دلاء بالتجزئة على العنوان، وتُوقِظ `wake_one` الدلو بأكمله، ثم تعيد بقية الجهات المنتظرة داخل الدلو التحقق من قيمها الخاصة وتعود إلى الانتظار، ولا تُفقَد أيّ إيقاظات بسبب عناوين متعارضة.
-lMxfoKzRu4bzcwABlN79Mw `ShmParkTable<BUCKET>` هو جدول عدّ الانتظار الذي يقع في رأس المنطقة المشتركة، ويتضمن `magic` و`region_hash` و`wait_cnt_li`، وتُكَمِّل `init_in_place(region_hash)` عملية التهيئة. يضع كل عداد في الدلو حقبة الدوران في 16 بتًا عليا وعدّ الانتظار في الحقبة الحالية في 16 بتًا أدنى. في Windows، يتناوب الانتظار عبر العمليات بين 16 إشارة مسماة وفقًا لـ`epoch & 15`، ولا تسرق العناوين المختلفة داخل الدلو نفسه إيقاظ بعضها البعض.
-sj0kfNPg5On381VQTIluag تربط `ShmParkCtx::new(table, base_addr)` جدول الانتظار بعنوان الأساس لمحَاكاة العملية الحالية، ويُحوِّل `rel_offset` العنوان الذري إلى إزاحة داخل المحاكاة. في Windows، يحتفظ هذا السياق بمقابض الإشارات المسماة المفتوحة للانتظار عبر العمليات، ويُغلِقها جميعًا عبر `CloseHandle` عند تدمير السياق، فلا يعود هناك تخزين مؤقت دائم على مستوى العملية.
-_ejFWkbEj8aokYfffx1nAw # حلقات الذاكرة المشتركة وبنية التقسيم إلى صفحات
-tcViWnnpe7GAcwOmm6dJ8g ```rust
--oZ947kVn3HG0NXES-CXlQ use core::mem::MaybeUninit;
-IGYtdRiWM2Woq3GcImk20A use hio_queue::ShmSpscRing;
-d6ONIr--UJPlj8KeWKLscw #[repr(align(128))]
-wUqUnrKjPaUACakLlwIvSA struct Buf([MaybeUninit<u8>; 4096]);
-eBN8U7sz-aqiShaFZQ1Puw let mut buf = Buf([MaybeUninit::uninit(); 4096]);
-ZU3penm_nELaNF-FCz9O_A let cap = 64;
-M6JuWtjqezFZ8YBy7E-z3w assert!(ShmSpscRing::<u64>::required_byte_len(cap).unwrap() <= buf.0.len());
-5RRaymm7ok98dVosoW0idA let ring = ShmSpscRing::<u64>::init_in_slice(&mut buf.0, cap).unwrap();
-Q0h_9mNPiZrjwUjgROf4NQ ring.try_push(1_u64).unwrap();
-JCF1g_pfI1Y4qUDJV8F7xg assert_eq!(ring.try_pop(), Some(1));
-j9puHgaNvpb1sY_XsgqlVw ```
-rXECy8TXKaOTkHp0BSVojg انظر إلى `examples/shm_ring.rs` لنسخة كاملة قابلة للتشغيل.
-HeWN9t6J1y3b_hojE91EUw يجب أن يكون عنوان الأساس للمنطقة المشتركة في `ShmSpscRing` و`ShmMpscRing` محاذيًا لـ128 بايت على الأقل، وتقع `ShmRingHdr` و`ShmProducerLine` و`ShmConsumerLine` عند الإزاحات 0 و128 و256 على الترتيب. يشترط نوع العنصر في الحلقتين تنفيذ `Copy`؛ أما `ShmPagedSlab` فيشترط `ShmPlain`، أي نوع `Copy` من دون حشو أو مؤشرات وتكون جميع أنماط البتات فيه صالحة؛ وقد نُفِّذ ذلك بالفعل للقيم العددية والمصفوفات. يُستخدَم `usize` و`isize` بنفس عرض الكلمة لدى الطرفين، وعند المشاركة عبر معماريات مختلفة لا بدّ من استخدام أنواع بعرض ثابت.
-i2ZEkSK0BSok3ZsdxsLuGA يمكن للهياكل المخصَّصة المُعلَّمة بـ`#[repr(C)]` أن تُنفَّذ يدويًا طالما لا يوجد حشو بين حقولها:
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-j2DJdyHdB9GT2JUEOjqtdQ use hio_queue::ShmPlain;
-t1YvNjYUIX9sGW8tlyq95w #[repr(C)]
-rMvEhN1QKdisRFCbXTQufA #[derive(Clone, Copy)]
-3x7q9wxtnhaiRLmcsuMVqg struct Row {
-eUEafMMA9-Y_hWf4-T7PcQ seq: u64,
-dhE4ZHVaHulfrW9wHCEiHw value: u32,
-H9P7cr4HxguJjj2VGVoAyg tag: u32,
-s7w0Ur99YWkGsr8ZndypWg // SAFETY: الحقول مرتَّبة بإحكام من دون حشو، وجميع أنماط البتات صحيحة للقيم الصحيحة.
-84ybHPYcxkb9AEflhWFOEA unsafe impl ShmPlain for Row {}
-j9puHgaNvpb1sY_XsgqlVw ```
-j-DKjEHAXrmVCi8GErL3Zg الإنشاء والإلحاق:
-h-cimum3JmhDUOo3_VeCoQ تُرجِع `required_byte_len(cap)` العدد الدقيق للبايتات.
-uQM23OMDUGQonP6dmxnrkw تُجري `init_in_slice` التهيئة داخل شريحة قابلة للكتابة.
-xQ5NUF-uschicP7TOuAjew تُجري `unsafe init_raw` التهيئة على مؤشر محاكاة أولي.
-vHEWWKl7wObythipXETOQg تُجري `unsafe attach_raw` و`unsafe attach_shm` الإلحاق على محاكاة مهيَّأة مسبقًا؛ وتستقبل `attach_shm` قيمة من نوع `hio_trait::ShmRegion`.
-nVrd8WyE5Xvkn91SQ0KPvQ توفِّر `ShmSpscRing` الطرق `try_push` و`push_batch` و`try_pop` و`pop_batch` و`len` و`is_empty` و`is_full` و`cap`. أما `ShmMpscRing` فتوفِّر `try_push` و`try_pop` و`len` و`is_empty` و`cap`.
-MbHZkcpjwoxAMaYX5k32gw تُعزِل حلقة SPSC حالة المُنتِج عن حالة المُستهلك، وهي مناسبة لاستخدام حلقة واحدة لكل عملية عمل حسب معرفها (PID). تفترض حلقة MPSC أن المُنتِجين يثقان ببعضهما: فإذا انهار أحد المُنتِجين بعد استلام `tail` وقبل نشر `slot.turn`، سيتوقف المُستهلك عند تلك الخانة غير المكتملة.
-_rIicyBoud1fgLHltlPvBw تخصِّص `ShmPagedSlab<T: ShmPlain>` خانات ضمن منطقة ثابتة مُحاكاة مسبقًا، وتوفِّر `required_byte_len(page_cnt, slot_per_page)` و`init_in_slice` و`unsafe init_raw` و`unsafe attach_raw` و`capacity` و`alloc` و`update` و`free` و`try_read_snapshot` و`for_each_live`.
-vTyQ6g7a1sBX45Lcpt3XaQ عند حدوث `panic` في الإغلاق الخاص بـ`update`، تُستعاد الخانة إلى حالتها `TAG_LIVE` قبل التحديث، ولا تُعاد كتابة حمولتها، وتظلّ المقابض القديمة صالحة. كما تُصلِح الخانات المخصَّصة بتات خريطة البت التي مسحها `free` متأخر بشكل خاطئ.
-8dQ3on5KVGx4DcyXfd2RDw إذا انهار الطرف الكاتب أثناء `alloc` أو `update`، فستبقى الخانة بشكل دائم في حالة الكتابة: وستفشل فيها جميع عمليات `free` و`update` و`try_read_snapshot`، ولن يُعاد تخصيصها. تُذكر حدود الانهيار على جانب الحلقة في وثائق الوحدة الموجودة في `src/shm_ring.rs`، وهذا البند يتعلّق بجانب الـslab.
-8iFX2qemHvE0eZSJ6RQgqA تُعلَّم حالات الخانات بـ`TAG_FREE` و`TAG_WRITING` و`TAG_LIVE` و`TAG_RETIRED`، وتُحال إلى التقاعد نهائيًا عندما يصل جيلها إلى `SHM_GEN_MAX`. تجمع `ShmHandle` رقم الصفحة ورقم الخانة والجيل، وتوفِّر `new` و`page_idx` و`slot_idx` و`r#gen` و`to_u64` و`from_u64`.
-O1hF7uCgRcqCWN25Fi5x6A تتضمَّن `ShmError` الحالات `BadMagic` و`VersionMismatch` و`KindMismatch` و`LayoutMismatch` و`Unaligned` و`BufferTooSmall` و`InvalidCap` و`SlabFull`. أما `ShmSlabHdr` فهو هيكل رأس الـslab المُصدَّر؛ بينما لا تُصدَّر هياكل الخانات.
-GNakZMKWONZNsIWmoFjxLQ # تفاصيل تقييم الأداء
-CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }

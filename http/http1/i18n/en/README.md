@@ -54,5 +54,5 @@ while let Some(data) = body.read_body_chunk(&mut io).await? {
 - Framing folding: `Framing`, `FramingErr`, `ContentLenPolicy`.
 - Read window: `Recv`.
 - Header scanning: `HeadScan`, `HeadLine`.
-- Body: `BodyMode`, `BodyReader`, `H1Cfg`, `DEFAULT_MAX_HEAD_LEN`.
+- Body text: `BodyMode`, `BodyReader`, `H1Cfg`, `DEFAULT_MAX_HEAD_LEN`, `parse_chunk_size`.
 - Errors: `FrameErr`, `TXT_BARE_LF`, and the `text` copy shared between client and server.

@@ -21,7 +21,7 @@ ${ ./bench.md }
 
 ## File layout
 
-- `src/codec.rs`: `AddrQType`, `encode_query`, `decode_reply`, `DnsReply`, and compressed-pointer guards.
+- `src/codec.rs`: `AddrQType`, `encode_query`, `encode_txt_query`, `decode_reply`, `decode_txt_li`, `RCODE_NXDOMAIN`, `DnsReply`, and compressed pointer protection.
 - `src/conf.rs`: `DnsCfg`, `parse_resolv_conf`, `parse_host_file`, and `load_system_cfg`.
 - `src/cache.rs`: `DnsCache`, `QueryKey`, the LRU slot table, and in-flight query coalescing.
 - `src/resolver/`: `Resolver`, responsible for the host table, cache, UDP queries, and TCP fallback; `mod.rs` shared state and single query entry point; `future.rs` ready-or-pending return type; `udp.rs` and `tcp.rs` are the two transport paths respectively.

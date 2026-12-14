@@ -1,24 +1,36 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_slab
 
-hio-runtimens lågminnesgrundlager tillhandahåller tre strukturer för en enkelkärnig händelseloop: en intrusiv väntkedja, sidhanterade pågående slots och en tabell som cachar beskrivares ready-tillstånd.
+hio-runtidens minnescirkundande grundlaggande lager, som tillhandahåller en invasiv väntkedja, sidhanterade pågående platser, kantbackend-delade beredskapsnycklar samt signalprenumerationsslot-tabell för en enkel kärnans händelseloop.
 
-Completion-baserade systemanrop håller bufferten och plattformsstrukturerna ända till retur, men uppgiften kan ändå avbrytas först; schemaläggaren måste dessutom tömma wakers i FIFO-ordning och lämna edge-händelser som kärnan rapporterar endast en gång kvar på användarsidan. Alla tre strukturerna tillhör en enda CPU-kärna och delas inte mellan trådar.
+Slutförande systemanrop behåller bufferten och plattformsstrukturen ända fram till retur, men uppgiften kan avbrytas redan innan dess. Schemaläggaren måste dessutom tömma väckare i FIFO-ordning och lämna kant-händelser, som kärnan endast rapporterar en gång, kvar på användarsidan. Dessa strukturer tillhör endast en kärna och delas inte mellan trådar.
+
+## Prestandautvärdering
+
+${ ./bench.md }
 
 ## Huvudfunktioner
 
 - Intrusiv väntkedja: `LinkNode` upptar 16 byte och lokaliseras av framåt-/bakåtpekare och en fast offset; listan äger inga element, `DrainGuard` använder en sentinel för att åstadkomma en reentrant-säker FIFO-tömning, och återanrop kan fortsätta att köas efter sentineln.
 - Pågående slot: `InFlightSlot` är exakt 64 byte, `SlotCtx` ligger vid offset 0, och plattformens överlagringsstruktur kan ge slotadressen direkt till kärnan.
 - Orphan-payload: Vid avbokning lagras payloads med storlek upp till 24 byte och justering upp till 8 byte inline; övriga payloads boxas. Båda frigörs först när completion anländer, och destruktion sker fortfarande på ägarkärnan.
-- Sidhanterad slab: varje sida är 4 KB och rymmer 64 slots; två nivåer av `u64`-bitmappar använder en `trailing_zeros` var för att hitta en tom sida och en tom slot.
-- Adaptiv återvinning: `PagedSlab::reclaim_idle` uppskattar antalet aktiva slots med en heltals-EWMA och frigör endast sidor vars mask är helt fylld.
-- ABA-skydd: den högsta generationen för återvunna sidor höjer den monotona `gen_floor`, nya sidor börjar på högre generationer, och sena completions träffar inte en återanvänd slot.
-- Ready-cache: `ReadySlot` är högst 48 byte och lagrar `ReadyMask`, antalet läsbara byte samt wakers för läs- och skrivsidan; segmentåtervinning kräver på samma sätt att alla slots är tomma.
-- Liveness-kontroll med en enda jämförelse: en slot lägger generationen oförändrad i de låga 32 bitarna av ett 64-bitarsord, och den högsta biten reserveras som ledig markering; nycklar som överstiger `GEN_MAX` avvisas först, och en enda jämförelse avgör om den är levande. Lediga slots, pensionerade slots och tomma katalogposter matchar ingen nyckel, så sena händelser och förfalskade nycklar kan inte komma in.
-- Cache för senaste slot: den senast levererade eller frigjorda sloten finns kvar i tabellen tillsammans med adress och nyckel; dess registrering och avregistrering läser inte katalogen och rör inte bitmappen; när en anslutning stängs träffas exakt den cacherad som värmdes upp när anslutningen accepterades.
-- Inga externa beroenden: använder endast standardbiblioteket och `hio_trait`-layoutassertioner, och inför inga lås, atomics eller typer som delas mellan kärnor.
+- Sidblock: varje sida är 4 KB och rymmer 64 platser; `hio_trait::BitDir` inlinear den första bitmappsordet och använder en `trailing_zeros`-anrop vardera för att hitta lediga sidor och lediga platser.
+- Adaptiv återvinning: `PagedSlab::reclaim_idle` använder `hio_trait::EwmaWatermark` för att uppskatta antalet aktiva platser och frigör endast sidor vars mask är helt satt.
+- Förhindra ABA: vid återvinning av sidor skubbas `gen_floor` fram enligt omvindsregeln; nya sidor börjar från uppdaterad generation, och sena fullföljanden träffar aldrig återanvända fält.
+- Generationsbaserad tät fälttabell: `GenSlab<T>` lagrar värden tätt via `entry_li`; lediga indexer länkas som en kedja i de tomma fälten själva. Vid `u64`-last upptar varje fält bara 16 byte; nyckelbaserad uppslagning i O(1). `iter` / `iter_mut` itererar med nycklar; vid max generation omvinds till 1 och fälten är alltid återanvändbara. `reset` / `drain` bevarar en oberoende nästa generation per index; gamla nycklar blir ogiltiga vid återkapning.
+- Platt fälttabell: `Slab<T>` adresserar med `u32`-index, värden lagras kontinuerligt, lediga indexer länkas i de tomma fälten själva, och insättning återanvänder det närmaste hålet; handtaget bär ingen generation och lämnas åt en ägare som redan skyddas av referensräkning, ingen allokering i jämvikt.
+- Svag hooktabell: `WeakHookList<T>` uppgraderar svaga hooks till återanvända starka handtagsbuffertar, ingen allokering i jämviktsrundor; `take_live` / `give_back` låter callbacker exekveras utanför lånet, och `has_reclaim` låter loopen över lediga resurser avgöra om den fortfarande behöver väcka.
+- Buffertåterställningsvakt: `RawGuard` och de typade vakterna ligger i `hio_trait` och bygger om token vid destruction eller explicit återställning; fälttabellen i sig är oberoende av buffertavtalets implementation.
+- Utsett arbetskö: `DeferQueue<O, T>` lagrar kärnlokala väntande poster i en `RefCell`; om handtaget destrueras medan loopen är lånat, köas frigöringsarbetet till nästa omgång; töjning plockar först ut hela kön, och callbacker kan återinträda i kön.
+- Redonckel: `ReadyKey` packar fältindex och generation i ett 64-bitars ord; `encode` / `decode` är det delade ABI:t för epolls `udata`, kqueues `udata` och fullföljandencklar; `GEN_MAX` och `READY_PER_SEG` fastställer generationsgränsen och fältantalet per segment.
+- Signalfälttabell: `SignalTable` återanvänder fält med 8-bytes `ReadyKey`, underhåller kärnlokala arm-täna per signaltyp, och cachar väntande signaler, fel och väckare; frigörning kräver bara en uppslagning.
+- Portabel grund: kompilerad med `#![no_std]` + `alloc`, introducerar ingen lås, atom eller tvärkärnig delad typ utanför `hio_trait`; endast Unix och Windows använder plattformsspecifik allokering och virtminnescommit, andra OS-mål faller tillbaka på global allokator.
+- Sidat genererad objektfälttabell: `PagedGenSlab<T>` lagrar godtyckliga värden `T` i `[MaybeUninit<T>; 64]`, med 64-bitars okkupationsbitmapp `occ` och hierarkisk bitmapp `hole` (`BitDir`), undviker `Option<T>`-diskriminatorök; `reclaim_idle` delar EWMA-vattenyta med `PagedSlab`, bevarar sidor efter spiklast istället för att omedelbart växla på/av upprepade gånger.
 - Kompileringstidslayout: kritiska strukturer låser byte-storlekar och justering med `assert_size!` och `assert_align!`.
+
+## Funktionportar
+
+- `std` (standard): vidarebefordrar endast `hio_trait/std`, värdbyggnadsbeteendet förblir oförändrat.
+- Med standardfunktioner avstängda kompileras krateen med `#![no_std]` + `alloc`, kan återanvändas på `target_os = "none"`; plattformsspecifik virtminnescommit degenererar till global allokator.
 
 ## Fillayout
 
@@ -26,14 +38,21 @@ Completion-baserade systemanrop håller bufferten och plattformsstrukturerna än
 - `src/list.rs`: `LinkNode`, `IntrusiveList` och `DrainGuard`.
 - `src/slot.rs`: 64-byte `InFlightSlot`, generationsnyckel och orphan-payload-kontext.
 - `src/paged.rs`: 4 KB-sidor, tvånivåbitmapp och sidåtervinning.
-- `src/ready.rs`: ready-slots inom 48 byte, segmentkatalog och ready-cache.
+- `src/paged_gen.rs`: 64 fält `[MaybeUninit<T>; 64]` sidat genererad fälttabell `PagedGenSlab<T>` och `SlabKey`.
+- `src/gen_slab.rs`: Genererad tät fälttabell `GenSlab<T>`.
+- `src/slab.rs`: Platt fälttabell `Slab<T>` med `u32`-indexadressering.
+- `src/defer.rs`: Kärnlokal utsett arbetskö `DeferQueue` och ägaravgörande `DeferOwner`.
+- `src/weak_hook.rs`: Svag hooktabell `WeakHookList` och ledigt kapacitetströskel `IDLE_CAP`.
+- `src/ready_key.rs`: `ReadyKey`, `GEN_MAX` och `READY_PER_SEG`.
+- `src/signal.rs`: Signallansfälttabell `SignalTable` och pollningsresultat `SignalPoll`.
+- `src/waker.rs`: Enkel-slot-väckare `WakerSlot`, med rent säker `Cell<Option<Waker>>` för att låta stäcknoder ersätta och hämta vakare utanför lånet.
+- `src/weak_hook.rs`: `WeakHookList<T>` svag hookregistrering, stöder beskärning, töjning och ledigt kapacitetsåtervinning.
 - `examples/slab_basic.rs`: komplett körbart exempel.
 
 ## Användning och gränssnitt
 
 ```rust
-//! Exercises the three building blocks of `hio_slab`: an intrusive waiter
-//! chain, a paged in-flight slab and an edge-triggered readiness table.
+//! Öva `hio_slab` grundkomponenter: invasiv väntkedja och sidat pågående fält.
 
 use std::{
   cell::{Cell, RefCell},
@@ -41,15 +60,15 @@ use std::{
   pin::{Pin, pin},
   ptr::NonNull,
   rc::Rc,
-  task::{Context, Poll, Waker},
+  task::Waker,
 };
 
 use hio_slab::{
   CompleteAction, DrainGuard, InFlightSlot, IntrusiveList, LinkNode, LinkTarget, PagedSlab,
-  READY_PER_SEG, ReadyMask, ReadyTable, SLOT_PER_PAGE, SlotState,
+  SLOT_PER_PAGE, SlotState,
 };
 
-/// Payload larger than the 24-byte inline orphan cap and `!Send` through `Rc`.
+/// Inlinad orfanövergräns för laster över 24 byte, och gör den `!Send` via `Rc`.
 struct OrphanFrame {
   tag: u64,
   pad: [u8; 24],
@@ -72,7 +91,7 @@ impl Drop for OrphanFrame {
   }
 }
 
-/// One waiter embedding a link node at a fixed offset.
+/// Väntare med inbäddad länknod vid fast offset.
 struct Waiter {
   node: LinkNode,
   id: u32,
@@ -87,31 +106,31 @@ impl Waiter {
   }
 }
 
-// SAFETY: `node` keeps this byte offset for the whole life of a `Waiter`, and
-// every linked waiter is held in a pinned `Box`, so it never moves.
+// SAFETY: `Waiter` bevarar `node` vid den byte-offseten under hela dess livscykel,
+// och varje länkad väntare placeras i ett fast `Box`, rör sig aldrig.
 unsafe impl LinkTarget for Waiter {
   const NODE_OFFSET: usize = offset_of!(Waiter, node);
 }
 
 fn main() {
-  // Intrusive chain: pinned waiters push at the tail, the guard drains them in
-  // FIFO order, and its drop unlinks the sentinel.
+  // Invasiv kedja: fasta väntare köas från änden, vakten töjer i FIFO-ordning,
+  // vid destruction plockas sentinelen ur kedjan.
   let waiter_li: Vec<Pin<Box<Waiter>>> = (0..3).map(|id| Box::pin(Waiter::new(id))).collect();
   let list = RefCell::new(IntrusiveList::new());
   for waiter in &waiter_li {
     let target = NonNull::from(waiter.as_ref().get_ref());
-    // SAFETY: the boxed waiter stays pinned for the whole drain and is linked
-    // into this chain only once.
+    // SAFETY: Boxade väntare förblir fasta under hela töjningen,
+    // och länkas bara en gång in i denna kedja.
     unsafe { list.borrow_mut().push_back(target) };
   }
   let mut sentinel = pin!(LinkNode::new());
-  // SAFETY: the sentinel is pinned for the guard lifetime, starts unlinked, and
-  // the list is never borrowed while the guard drops.
+  // SAFETY: Sentinelen förblir fast under vaktens livtid, initialt olänkad,
+  // och kedjan är inte lånad vid vaktens destruction.
   let mut guard = unsafe { DrainGuard::new(&list, sentinel.as_mut()) };
   let mut order_li = Vec::new();
   while let Some(target) = guard.pop_next() {
-    // SAFETY: the popped waiter is still owned by `waiter_li`, which outlives the
-    // loop and keeps it pinned.
+    // SAFETY: Den utpopade väntaren hålls fortfarande av `waiter_li`, vars livscykel är längre än loopen,
+    // och håller den fast.
     let waiter = unsafe { target.as_ref() };
     order_li.push(waiter.id);
   }
@@ -120,8 +139,8 @@ fn main() {
   assert!(list.borrow().is_empty());
   println!("drained waiter order: {order_li:?}");
 
-  // In-flight slot: the standalone slot shows `arm`; the paged slab hands out a
-  // generation-guarded key and reclaims a fully free page.
+  // Pågående fält: oberoende fält demonstrerar `arm`; sidat fälttabell utfärdar genererad-skyddade nycklar,
+  // och återvinner helt lediga sidor.
   let mut arm_slot = InFlightSlot::new(0);
   arm_slot.arm(7, 3);
   assert_eq!(arm_slot.state(), SlotState::Submitted);
@@ -142,13 +161,15 @@ fn main() {
   assert!(slab.free(key));
   println!("slab slot: idx={} gen={}", key.idx, key.r#gen);
 
-  // A dropped future hands over a payload larger than the inline buffer. The
-  // slot boxes it and releases it only when the kernel completion arrives.
+  // En övergiven future överlämnar en nyttolast som är större än den inbäddade bufferten. Facket kapslar in den,
+  // och frigör den först när kärnans slutförande anländer.
   let orphan_dropped = Rc::new(Cell::new(false));
   let key = slab.alloc(2, 0);
   if let Some(slot) = slab.get_checked_mut(key) {
     let orphan = OrphanFrame::new(orphan_dropped.clone());
-    assert!(!slot.abandon(orphan));
+    let (released, displaced) = slot.abandon(orphan);
+    assert!(!released);
+    drop(displaced);
     assert!(!orphan_dropped.get());
     assert!(slot.has_orphan_ctx());
     assert!(matches!(
@@ -172,7 +193,7 @@ fn main() {
   let reclaimed = slab.reclaim_idle(1_000_000_000);
   assert_eq!(reclaimed, 1);
   assert_eq!(slab.live_page_cnt(), 1);
-  assert_eq!(slab.alloc_byte_cnt(), 4096);
+  assert_eq!(slab.live_page_cnt() * 4096, 4096);
   let key = slab.alloc(5, 0);
   assert!(key.r#gen >= 2);
   assert!(slab.free(key));
@@ -180,43 +201,10 @@ fn main() {
     "slab reclaimed {reclaimed} page, gen floor raised to {}",
     slab.gen_floor(),
   );
-
-  // Readiness table: an edge-triggered backend reports readiness once, so the
-  // slot caches the mask and the readable byte hint until the caller clears it.
-  let mut ready = ReadyTable::new();
-  let key = ready.register();
-  let mut cx = Context::from_waker(waker);
-  assert!(matches!(ready.poll_read(key, &mut cx), Poll::Pending));
-  let (rd_waker, wr_waker) = ready.mark_ready(key, ReadyMask::READ, Some(256));
-  assert!(rd_waker.is_some());
-  assert!(wr_waker.is_none());
-  assert_eq!(ready.take_rd_hint(key), Some(256));
-  assert_eq!(ready.peek_rd_hint(key), Some(0));
-  assert!(matches!(
-    ready.poll_read(key, &mut cx),
-    Poll::Ready(Some(mask)) if mask.has(ReadyMask::READ)
-  ));
-  assert!(ready.clear_ready(key, ReadyMask::READ));
-  assert!(matches!(ready.poll_read(key, &mut cx), Poll::Pending));
-  assert!(ready.unregister(key));
-  assert_eq!(ready.take_rd_hint(key), None);
-  println!("readiness key retired cleanly");
-
-  let mut key_li = Vec::new();
-  for _ in 0..=READY_PER_SEG {
-    key_li.push(ready.register());
-  }
-  assert_eq!(ready.live_seg_cnt(), 2);
-  for key in key_li {
-    assert!(ready.unregister(key));
-  }
-  assert_eq!(ready.reclaim_idle(), 1);
-  assert_eq!(ready.live_seg_cnt(), 1);
-  println!("ready segments live: {}", ready.live_seg_cnt());
 }
 ```
 
-Ett komplett exempel finns i [examples/slab_basic.rs](../../examples/slab_basic.rs).
+Se [examples/slab_basic.rs](https://atomgit.com/net3/hio/blob/main/kernel/slab/examples/slab_basic.rs) för en komplett demonstration.
 
 ## Gränssnitt
 
@@ -228,11 +216,10 @@ Ett komplett exempel finns i [examples/slab_basic.rs](../../examples/slab_basic.
 
 - `new` / `is_empty`: skapar en tom lista och kontrollerar tomhet.
 - `push_back` / `push_front`: lägger in i slutet eller början av listan; anroparen garanterar att målet är fixerat och inte länkat i någon annan lista.
-- `peek_front` / `peek_back`: läser första/sista målet utan att ta bort det från listan.
+- `peek_front`: Läser målet i början av länken utan att ta bort det.
 - `pop_front` / `pop_back`: tar bort från listan och returnerar målet.
 - `remove`: tar bort ett angivet mål i konstant tid; returnerar `false` om det inte finns i listan.
 - `detach_all`: tar loss hela listan i konstant tid och tömmer den ursprungliga listan.
-- `push_sentinel` / `pop_before_sentinel` / `remove_sentinel`: sentineln markerar i listans ände gränsen för den aktuella tömningsomgången, och endast element före sentineln poppas.
 
 `DrainGuard::new` hänger en sentinel i listans ände, och `pop_next` returnerar elementen före sentineln i tur och ordning; när vakten destrueras tas sentineln bort. Under tömningen får återanrop endast göra `push_back` eller `remove`; nya element hamnar efter sentineln och förlänger inte den aktuella omgången.
 
@@ -246,17 +233,14 @@ Ett komplett exempel finns i [examples/slab_basic.rs](../../examples/slab_basic.
 - `arm`: sloten går från ledig till `Submitted` och registrerar operationstyp och aux-markering.
 - `register_waker` / `complete` / `complete_notif`: registrerar en waker och tillämpar completion; tvåstegsoperationer går först till `PendingNotif` och väcker först när andra steget är klart.
 - `take_result`: efter completion hämtas resultatkod och completion-flagga.
-- `abandon`: när en uppgift kastas överlämnas payloaden; payloads med storlek upp till 24 byte och justering upp till 8 byte lagras inline, övriga boxas, och de destrueras först när completion anländer. Returnerar `true` om sloten kan frigöras omedelbart.
-- `abandon_keep_ctx`: när kärnan fortfarande håller kontextens överlagringsstruktur ändras endast status; payloaden skrivs inte.
-- `reset_free`: rensar sloten och avancerar generationen; när generationen är uttömd rapporteras att den inte kan återanvändas.
+- `abandon`: Överlämnar nyttolasten när en uppgift överges; nyttolaster på högst 24 byte med en justering på högst 8 byte lagras inbäddat, medan resten kapslas in och destrueras först när slutförandet anländer. Returnerar `(kan frigöras omedelbart, pausad väckare)`, där väckaren återlämnas till anroparen för destruering utanför utlåningen.
+- `abandon_keep_ctx`: När kärnan fortfarande håller i en kontextöverskrivningsstruktur ändras endast tillståndet, inte nyttolasten; returnerar likaså `(kan frigöras omedelbart, pausad väckare)`.
 - `state` / `kind` / `aux` / `has_orphan_ctx` / `r#gen`: läser status, flaggor och generation.
-- `ctx_raw_ptr` / `raw_ctx_ptr`: hämtar kontextens råadress; `gen_raw` / `is_free_raw` läser generation och ledig status utan att bilda en referens.
+- `ctx_raw_ptr` / `raw_ctx_ptr`: Hämtar kontextens råa adress; `gen_raw` läser ersättningskoden utan att skapa en referens.
 
-`SlotCtx` är en 32-byte union; dess offset 0 sammanfaller med slotens adress.
+`SlotCtx` är en 32-byte union där offset 0 sammanfaller med fackets adress. Skrivning av nyttolast, destruering och plattformens översiktsvy hanteras alla internt av `InFlightSlot`.
 
-- `empty` / `is_inline`: skapar en tom kontext och avgör om payloaden kan lagras inline.
-- `raw_ptr`: en rå 32-byte-vy som lämnas till plattformen.
-- `store_orphan` / `drop_orphan`: skriver en orphan-payload och installerar en destruktor, eller frigör på ägarkärnan.
+- `is_inline`: Avgör om nyttolasten kan lagras inbäddat.
 
 `SlotKey` består av `idx` och `r#gen`; `encode` / `decode` konverterar mellan 64-bitarsord och nycklar. `CompleteAction` är `None`, `Wake` och `ReleaseSlot`.
 
@@ -265,24 +249,81 @@ Ett komplett exempel finns i [examples/slab_basic.rs](../../examples/slab_basic.
 `PagedSlab` hanterar 64 pågående slots i 4 KB-sidor; `SLOT_PER_PAGE` är antalet slots per sida, `Page` är sidlayouttypen, och kompileringstidsassertioner säkerställer 4096 byte samt 4096-byte-justering.
 
 - `new` / `with_min_keep_page`: skapar tabellen och anger minsta antal sidor som ska behållas.
-- `alloc` / `free`: allokerar en inläst slot och returnerar nyckeln, eller frigör via nyckel; slots med uttömd generation pensioneras och återgår inte till den lediga bitmappen.
+- `alloc` / `free` / `free_take_waker`: Allokera ett redan lastat fack och returnera en nyckel, eller frigör baserat på nyckel; för avbrottsvägar används `free_take_waker` för att hämta den pausade väckaren, som sedan destrueras utanför utlåningen. Efter frigöring roterar koden framåt, och facket återgår alltid till den lediga bitkartan.
 - `get_ptr_checked` / `get_checked` / `get_checked_mut`: hämtar råpekare, delad vy eller exklusiv vy via nyckel; en inaktuell nyckel returnerar `None`.
 - `reclaim_idle`: tar emot en monoton nanosekundsklocka, frigör helt tomma sidor enligt EWMA-målet och returnerar antalet sidor.
-- `live_slot_cnt` / `live_page_cnt` / `alloc_byte_cnt` / `gen_floor`: antal aktiva slots, antal aktiva sidor, upptagna byte och startgeneration för nya sidor.
+- `live_slot_cnt` / `live_page_cnt` / `gen_floor`: Antal aktiva fack, antal aktiva sidor och startkoden för nya sidor.
 
-### Ready-tabell
+### Sidindelad generationsbaserad facktabell
 
-`ReadyTable` lagrar beskrivarstatus i segment med 64 slots; `READY_PER_SEG` är antalet slots per segment.
+`PagedGenSlab<T>` hanterar objekt av valfri typ `T` med `[MaybeUninit<T>; 64]` tillsammans med bitkartan `occ`, sidans `Page::drop`-destruktionsvakt och den hierarkiska bitkartan `hole` (`BitDir`), och frigör automatiskt helt tomma sidor vid återvinning på sidnivå.
 
-- `new` / `with_min_keep_seg`: skapar tabellen och anger minsta antal segment som ska behållas.
-- `register` / `unregister`: registrerar en beskrivare och returnerar `ReadyKey`, eller avregistrerar via nyckel och avancerar generationen; den senast frigjorda sloten levereras först, resten tar den lägsta lediga sloten.
-- `mark_ready`: slår samman ready-bitar och hint om läsbara byte och returnerar de wakers som väckts på läs- och skrivsidan.
-- `take_rd_hint` / `peek_rd_hint`: tar bort eller läser hinten om läsbara byte; en inaktuell nyckel returnerar `None`.
-- `poll_read` / `poll_write`: om den redan är ready returneras den cachade masken, annars registreras den aktuella wakern och `Pending` returneras; en inaktuell nyckel returnerar `Ready(None)`.
-- `clear_ready`: tar bort angiven ready-bit; när den läsbara biten rensas kastas även byte-hintet.
-- `reclaim_idle`: frigör helt tomma segment och returnerar antalet segment; segment som innehåller pensionerade slots behålls.
-- `get_ptr_checked` / `live_cnt` / `live_seg_cnt` / `alloc_byte_cnt` / `gen_floor`: råpekare och aktiv statistik.
+- `new`: Skapar en tom tabell.
+- `insert` / `try_insert_with`: Allokera ett fack och generera en generationsbaserad skyddsnyckel `SlabKey`; den senare stöder bindning av externa resurser till en förinställd nyckel under konstruktion och rullar tillbaka utan läckage vid misslyckande.
+- `remove` / `get` / `get_mut`: Verifiera generationen baserat på nyckel och ta sedan bort eller låna värdet; en gammal generationsnyckel returnerar `None`.
+- `reclaim_idle(now_ns)` / `reclaim_idle_with(now_ns, on_free_page)`: Frigör helt tomma sidor som överskrider det utjämnade behovet enligt EWMA-vattenståndet, och flyttar fram `gen_floor` enligt rotationsregeln för att förhindra ABA; den senare meddelar dessutom anroparen om indexen på de sidor som återlämnats.
+- `iter_mut` / `len` / `is_empty` / `capacity` / `page_cnt`: Iterera över aktiva värden samt hämta storlek, kapacitet och antal underliggande sidor.
 
-`ReadyMask` är en sluten 4-bitars mängd (lagrad som `u8`), där `EMPTY`, `READ`, `WRITE`, `EOF` och `ERR` är fasta bitar; `from_raw` kastar okända bitar, `raw`, `is_empty`, `has`, `has_any`, `union` och `without` tillhandahåller bitoperationer, och dessutom implementeras `BitOr`, `BitOrAssign` samt `BitAnd`.
+### Generationsbaserad tät facktabell
 
-`ReadyKey` består av `idx` och `r#gen`; `encode` / `decode` konverterar mellan 64-bitarsord och nycklar. Generationen får inte överstiga `GEN_MAX` (2³¹ − 1); slots som når taket pensioneras och levereras inte längre. `ReadySlot` tillhandahåller `new`, `r#gen`, `rd_hint` och `ready_mask`.
+`GenSlab<T>` lagrar värden tätt enligt index, medan lediga index länkas samman i de tomma facken; sökningen utför endast en kontroll av kodens övre gräns och en jämförelse av tillståndet.
+
+- `new` / `with_gen` / `with_gen_max`: Skapa en tabell med valfri nedre generationsgräns eller övre rotationsgräns för nya fack; om gränsen inte ligger inom `1..=GEN_MAX`, eller om den nedre gränsen är högre än den övre, utlöses en panic vid anropspunkten; vid anrop med konstanter blir det ett fel vid kompilering.
+- `insert` / `remove`: Infoga ett värde och returnera en nyckel, eller hämta värdet baserat på nyckel; om nyckelns kod inte matchar returnerar `remove` `None`.
+- `get` / `get_mut` / `contains`: Lös upp till ett aktivt värde baserat på nyckel; både föråldrade nycklar och index utanför tabellen returnerar `None`.
+- `iter` / `iter_mut`: Iterera över aktiva värden tillsammans med deras nycklar.
+- `len` / `is_empty` / `slot_cnt`: Antal aktiva värden, tomhetskontroll och antal allokerade fack.
+- `reset` / `drain`: Rensa och frigör fackarrayen, samtidigt som en oberoende nästa generation registreras för varje index (används vid åtkomst till indexet, och den oförnyade slutdelen bevaras tills indexet förnyas); nycklar som fortfarande var giltiga före återställning blir ogiltiga när deras index förnyas för första gången.
+
+När koden når `GEN_MAX` roterar den tillbaka till 1, så facken kan alltid återanvändas utan att läckas på grund av uttömda generationer.
+
+### Platt facktabell
+
+`Slab<T>` lagrar värden tätt enligt `u32`-index, medan lediga index länkas samman i de tomma facken; handtag innehåller ingen kod, och säker återanvändning garanteras av ägarens egen referensräkning.
+
+- `new`: Skapar en tom tabell.
+- `insert` / `remove`: Bind ett värde och returnera ett index, eller hämta värdet baserat på index; ogiltiga index returnerar `None`.
+- `get` / `get_mut`: Lös upp till ett aktivt värde baserat på index.
+- `clear`: Frigör alla värden och återför facken till den lediga tabellen.
+- `len` / `is_empty` / `slot_cnt`: Antal aktiva värden, tomhetskontroll och antal allokerade fack.
+
+### Upskjuten arbetskö
+
+`DeferOwner` avgör till vilken ägare en köpost hör: `Weak<T>` blir ogiltigt när det starka räknetalet når noll, `Rc<T>` är alltid giltigt, och `()` betyder att ägaren inte särskiljs; `is_alive` / `same_owner` används för borttagning och tömning.
+
+`DeferQueue<O, T>` lagrar `(ägare, post)` och speglar icke-tomhetsstatus med `Cell<bool>`, så att tomhetskontrollen inte behöver låna kön.
+
+- `new`: Skapar en tom kö utan allokering.
+- `push`: Lägger till en post för en angiven ägare.
+- `is_empty` / `len`: Avgör om kön är tom samt antalet poster.
+- `retain_other`: Slår bort poster för den angivna ägaren men behåller poster från andra loopar på samma tråd, vilket används vid stängning av loopar.
+- `drain_with`: Tar ut hela kön och anropar en callback för varje post som tillhör en giltig ägare; i callbacken kan man anropa `push` igen, och nya poster hamnar i nästa omgång.
+- `take_all`: Tar alla poster, inklusive de vars ägare redan har blivit ogiltig.
+
+### Svag krok-tabell
+
+`WeakHookList<T: ?Sized>` registrerar krokar med `Weak`, stöder `Weak<dyn Trait>` och förlänger inte ägarens livslängd; bufferten för starka handtag återanvänds mellan omgångar och frigörs endast när listan är tom och kapaciteten överstiger `IDLE_CAP` (8).
+
+- `new`: Skapar en tom tabell utan allokering.
+- `register` / `register_rc`: Registrerar från antingen `Weak<T>` eller `&Rc<T>`.
+- `is_empty` / `len`: Antal registrerade poster, inklusive ogiltiga sådana.
+- `take_live` / `give_back`: Uppgradera en aktiv krok till en temporär buffert och återlämna den efter att utlåningen avslutats; callbacken kan säkert återinträda i loopen mellan dessa två steg.
+- `drain_with`: Utför uppgradering, exekvering och återlämning internt; callbacken får inte återinträda under sin exekvering.
+- `has_reclaim` (kräver `T: ReclaimHook`): Anger om någon aktiv krok fortfarande håller återvinningsbart minne, så att tomhetsloopen kan avgöra om ytterligare återvinning ska schemaläggas.
+- `has_idle_capacity` / `reclaim_idle`: Rapportera och frigör överflödig buffert enligt `IDLE_CAP`; `has_idle_capacity_with` och `reclaim_idle_with` accepterar ett anpassat tröskelvärde.
+- `clear`: Kassera alla krokar och buffertar.
+
+### Redo-nycklar
+
+`ReadyKey` består av `idx` och `r#gen`; `encode` / `decode` konverterar mellan 64-bitars ord och nycklar och utgör den ABI som delas av epolls `udata`, kqueues `udata` och färdigställandenöklar.
+
+- `new`: Paketera fackindex och genereringsnummer.
+- `encode` / `decode`: Konvertera mellan `u64` och nycklar, med genereringsnumret i de övre 32 bitarna.
+- `GEN_MAX`: Övre gräns för genereringsnummer (2³¹ − 1); vid uppnådd gräns slås numret om till 1 och leveransen fortsätter, utan att facket tas ur drift.
+- `READY_PER_SEG`: 64 redo-fack per segment, avsett för backendens egen allokering av fackarrayer.
+
+`SignalTable` lagrar fack för signalprenumerationer; `open` / `release` / `poll_next` / `clear_waker` använder enhetligt 8 bytes `ReadyKey`. `release` utför validering och frigöring vid en enda sökning, medan `poll_next` först levererar cachelagrade signaler, sedan fel, och slutligen registrerar en väckare och returnerar `Pending`.
+
+## Detaljerad prestandautvärdering
+
+${ ./bench/detail.md }
