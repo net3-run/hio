@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 
-import { atomicScan } from './disasm.js'
+import { atomicScan, blockParse } from './disasm.js'
 
 test('follows direct tail-call branches on both architectures', () => {
   for (const [arch, branch, atomic] of [
@@ -35,4 +35,36 @@ test('reports an unknown requested symbol', () => {
   const { missing_li, hit_li } = atomicScan(new Map(), ['absent'], 'x86_64', 2)
   expect(missing_li).toEqual(['absent'])
   expect(hit_li).toHaveLength(0)
+})
+
+test('exempts an outlined atomic only on an approved call edge', () => {
+  const block_map = blockParse(`
+0000 <hot_example>:
+  0: bl 0x20 <__aarch64_ldadd8_relax>
+  4: bl 0x30 <__aarch64_ldset8_rel>
+0010 <drop_glue_6rustls>:
+ 10: bl 0x20 <__aarch64_ldadd8_relax>
+0020 <__aarch64_ldadd8_relax>:
+ 20: ldadd x0, x1, [x2]
+ 24: ldxr x1, [x2]
+ 28: stxr w3, x1, [x2]
+0030 <__aarch64_ldset8_rel>:
+ 30: ldsetl x0, x1, [x2]
+`),
+    foreign = 'drop_glue_6rustls',
+    hot = 'hot_example',
+    scan = (root_li) => atomicScan(block_map, root_li, 'aarch64', 2)
+  expect(scan([foreign]).visited_li).toEqual([foreign])
+  for (const root_li of [[hot], [hot, foreign], [foreign, hot]]) {
+    expect(
+      scan(root_li)
+        .hit_li.map((hit) => hit.insn)
+        .sort()
+    ).toEqual([
+      'ldadd x0, x1, [x2]',
+      'ldsetl x0, x1, [x2]',
+      'ldxr x1, [x2]',
+      'stxr w3, x1, [x2]'
+    ])
+  }
 })

@@ -97,8 +97,7 @@ export const objdumpFind = async () => {
   // loop instruction.
   STD_TLS_RE = /3std3sys12thread_local11destructors/,
   // compiler-rt outlines large atomic RMWs into __aarch64_<op>N_<order>
-  // helpers; the body is foreign runtime code reached only from the already
-  // exempted foreign drop glue.
+  // helpers. Only the edge from an exempt caller inherits the exemption.
   RUNTIME_ATOMIC_RE =
     /^__aarch64_(?:ldadd|ldclr|ldeor|ldset|ldsmax|ldsmin|ldumax|ldumin|swp|cas)\d+_(?:acq|rel|relax)$/,
   C_ALLOCATOR_SET = new Set([
@@ -135,27 +134,19 @@ export const atomicScan = (block_map, symbol_li, arch, depth) => {
     const seen = visited_map.get(label)
     if (seen !== undefined && seen <= level) continue
     visited_map.set(label, level)
-    const insn_li = block_map.get(label)
-    // The first visit records every hit once; a later shallower visit only
-    // expands callees that the depth-limited first visit had to skip.
-    if (seen === undefined) {
-      for (const insn of insn_li) {
-        if (
-          atomicHit(insn, arch) &&
-          !FOREIGN_DROP_GLUE_RE.test(label) &&
-          !STD_TLS_RE.test(label) &&
-          !RUNTIME_ATOMIC_RE.test(label) &&
-          !C_ALLOCATOR_SET.has(label)
-        ) {
-          hit_li.push({ symbol: label, insn })
-        }
-      }
-    }
-    if (level >= depth) continue
-    for (const insn of insn_li) {
+    const exempt =
+        FOREIGN_DROP_GLUE_RE.test(label) ||
+        STD_TLS_RE.test(label) ||
+        C_ALLOCATOR_SET.has(label),
+      check = seen === undefined && !exempt
+    // A shallower visit expands callees without reporting duplicate hits.
+    for (const insn of block_map.get(label)) {
+      if (check && atomicHit(insn, arch)) hit_li.push({ symbol: label, insn })
+      if (level >= depth) continue
       const target = CALL_TARGET.exec(insn)?.[1]
       if (
         target !== undefined &&
+        !(exempt && RUNTIME_ATOMIC_RE.test(target)) &&
         block_map.has(target) &&
         (visited_map.get(target) ?? Infinity) > level + 1
       ) {
