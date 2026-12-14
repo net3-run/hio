@@ -7,14 +7,22 @@
 //! [`IdleTcpSet::try_recv`], [`IdleTcpSet::try_send`], and [`IdleTcpSet::rearm`]
 //! without paying unpark/re-park round trips.
 
-use hio_net::NetCore;
-use hio_trait::{ErrorKind, IdleEvent, IdleKey, IdleParkResult, IdlePollDriver, IoError, IoResult};
+use std::rc::Rc;
 
-use crate::stream::TcpStream;
+use hio_net::NetCore;
+use hio_trait::{
+  ErrorKind, IdleEvent, IdleKey, IdleParkResult, IdlePollDriver, IoError, IoResult,
+  TXT_FOREIGN_HANDLE, foreign_handle,
+};
+
+use crate::stream::{RawSockParts, TcpStream};
 
 /// Failure of [`IdleTcpSet::park_with`]: the un-parked stream, caller metadata
 /// and the error, so neither the handle nor the state is lost.
 type ParkErr<D, T> = (TcpStream<D>, T, IoError);
+
+/// Driver-checked stream parts and caller metadata ready to park.
+type SplitResult<D, T> = Result<(RawSockParts<D>, T), ParkErr<D, T>>;
 
 /// Batch watch of idle TCP connections and optional inline caller metadata `T`.
 pub struct IdleTcpSet<D: IdlePollDriver, T = ()> {
@@ -62,6 +70,17 @@ impl<D: IdlePollDriver, T> IdleTcpSet<D, T> {
     D::idle_has_reclaim(&self.set)
   }
 
+  /// Socket identifiers are local to one driver, even across cores of the same type.
+  fn split_stream(&self, stream: TcpStream<D>, meta: T) -> SplitResult<D, T> {
+    if !Rc::ptr_eq(self.core.driver_rc(), stream.net_core().driver_rc()) {
+      return Err((stream, meta, foreign_handle(TXT_FOREIGN_HANDLE)));
+    }
+    match stream.into_raw_sock() {
+      Ok(parts) => Ok((parts, meta)),
+      Err(stream) => Err((stream, meta, IoError::new(ErrorKind::WouldBlock))),
+    }
+  }
+
   /// Parks `stream` alongside `meta`, returning stream, metadata and error on failure.
   ///
   /// A stream whose managed receive window holds unconsumed bytes is rejected
@@ -69,13 +88,10 @@ impl<D: IdlePollDriver, T> IdleTcpSet<D, T> {
   ///
   /// # Errors
   ///
-  /// Returns `(stream, meta, err)` on buffered read windows or backend failures,
-  /// so neither the handle nor the caller state is lost.
+  /// Returns `(stream, meta, err)` for a different driver instance
+  /// ([`ErrorKind::InvalidInput`]), buffered data or backend failures.
   pub fn park_with(&mut self, stream: TcpStream<D>, meta: T) -> Result<IdleKey, ParkErr<D, T>> {
-    let (core, sock) = match stream.into_raw_sock() {
-      Ok((core, sock)) => (core, sock),
-      Err(stream) => return Err((stream, meta, IoError::new(ErrorKind::WouldBlock))),
-    };
+    let ((core, sock), meta) = self.split_stream(stream, meta)?;
     match self.core.driver().idle_park(&mut self.set, sock, meta) {
       Ok(key) => Ok(key),
       Err(((sock, meta), err)) => Err((TcpStream::from_raw_sock(core, sock), meta, err)),
@@ -87,16 +103,13 @@ impl<D: IdlePollDriver, T> IdleTcpSet<D, T> {
   ///
   /// # Errors
   ///
-  /// Returns `(stream, meta, err)` when buffered data remains or backend parking fails.
+  /// Returns the stream and metadata on the same errors as [`Self::park_with`].
   pub async fn park_settled_with(
     &mut self,
     stream: TcpStream<D>,
     meta: T,
   ) -> Result<IdleKey, ParkErr<D, T>> {
-    let (core, sock) = match stream.into_raw_sock() {
-      Ok((core, sock)) => (core, sock),
-      Err(stream) => return Err((stream, meta, IoError::new(ErrorKind::WouldBlock))),
-    };
+    let ((core, sock), meta) = self.split_stream(stream, meta)?;
     match self
       .core
       .driver()

@@ -15,6 +15,7 @@ hio 的 TCP 层。它在 [hio_net](https://docs.rs/hio_net) 的套接字基座�
 - 打洞式重用绑定：`TcpSock` 通过 `hio_trait::SockCfg` 的 `with_reuse_addr`、`with_reuse_port`、`with_nodelay` 配置重用与 Nagle，`bind` 打开并绑定本地地址，`connect` 在已绑定的句柄上直接连接，本地端口在连接前后保持不变。未绑定时，`connect` 按候选地址逐个打开新句柄，失败的那次先同步释放再尝试下一个；`connect_with` 让首个载荷随握手带出，并在所有失败路径上归还缓冲区。
 - 双模监听：`TcpListener::bind_reused` 同时启用地址与端口重用，多个核可以绑定同一地址，由内核把新连接分到各自的队列；`TcpListener::bind` 只启用地址重用，供重启的服务器直接取回原端口。`accept_unbound` 返回尚未注册的句柄，`accept` 在本核接管，`serve` 原地串行处理且处理器失败只关闭自己那条连接，`serve_with` 把每次处理器失败交给回调，`serve_concurrent` 为每条连接派生一个本核任务。启用 `mesh` 特性后，`serve_dispatch` 把未绑定的句柄交给 `SockCorePort`，由放置策略送往负载最轻的工作核。
 - 紧凑流与托管接收：`TcpStream` 在空闲时不持有内核缓冲区，句柄、共享的驱动与池所有者以及一个可选接收窗装进不足 128 字节的状态。`recv_managed` 从驱动池租借块，`AsyncReadManaged::fill_buf` 与 `consume` 直接在该块上读取，窗口读空即归还；实现了 `AsyncReadable`（`has_buffered_read` / `readable`），并提供 `into_raw_sock`、`from_raw_sock` 与 `RawSockParts`，方便 `hio_tcp::idle` 零拷贝拆解并接管空闲描述符。
+- 空闲连接停泊：启用 `idle` 后，`IdleTcpSet` 允许流与集合使用不同的 `NetCore`，两者须共享同一个驱动实例。驱动不同时，`park_with` 和 `park_settled_with` 会原样归还流与元数据，并返回 `InvalidInput`。
 - 自适应零拷贝写：`AsyncWriteRent::write` 按载荷大小选择发送路径，载荷达到 crate 内部阈值时交给驱动的零拷贝发送，较小载荷仍复制进内核，避免为小帧支付注册与完成回调的开销。
 - 零原子双半全双工：`split` 借出 `ReadHalf` 与 `WriteHalf`，不分配也不增加引用计数；`into_split` 交出两个各自持有共享守卫的所有权半部，读与写可以同时进行，句柄在最后一个半部析构时关闭。`OwnedReadHalf::reunite` 把同一流的两个半部合回 `TcpStream`，并带走尚未消费的接收窗；跨流配对返回带两个半部的 `ReuniteError`。借用半部与所有权半部都实现 `AsKtlsFd`，把 `ktls_supported`、`ktls_raw_fd` 与 `install_ktls` 转发到共享句柄。
 

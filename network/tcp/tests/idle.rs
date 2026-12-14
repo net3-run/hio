@@ -70,6 +70,42 @@ mod mock_suite {
   }
 
   #[test]
+  fn mock_park_rejects_a_stream_from_another_driver() {
+    let (a, _wake_a) = MockDriver::new(&DriverCfg::new()).expect("driver A");
+    let (b, _wake_b) = MockDriver::new(&DriverCfg::new()).expect("driver B");
+    // Identical allocation order gives both servers the same endpoint number.
+    let (client_a, server_a) = open_pair(&a);
+    let (client_b, server_b) = open_pair(&b);
+    let mut set = IdleTcpSet::new(NetCore::new(Rc::clone(&b))).expect("idle set");
+    let (server_a, meta, err) = set.park_with(server_a, 7).expect_err("foreign park");
+    assert_eq!(err.kind(), ErrorKind::InvalidInput);
+    assert_eq!(meta, 7);
+    assert!(set.is_empty());
+    let (server_a, meta, err) = block_on_steps(set.park_settled_with(server_a, meta), || {
+      let _ = b.tick();
+    })
+    .expect_err("foreign settled park");
+    assert_eq!(err.kind(), ErrorKind::InvalidInput);
+    assert_eq!(meta, 7);
+    assert!(set.is_empty());
+
+    for (driver, mut client, mut server, msg) in [
+      (a, client_a, server_a, b"AA"),
+      (b, client_b, server_b, b"BB"),
+    ] {
+      let (res, _) = block_on_steps(client.write(msg.as_slice()), || {
+        let _ = driver.tick();
+      });
+      assert_eq!(res.expect("client write"), msg.len());
+      let (res, buf) = block_on_steps(server.read(vec![0; msg.len()]), || {
+        let _ = driver.tick();
+      });
+      assert_eq!(res.expect("server read"), msg.len());
+      assert_eq!(buf, msg);
+    }
+  }
+
+  #[test]
   fn mock_idle_wait_wakes_under_the_executor() {
     let (driver, _wake) = MockDriver::new(&DriverCfg::new()).expect("mock driver");
     let (mut client, server) = open_pair(&driver);
