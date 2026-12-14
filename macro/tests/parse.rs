@@ -251,7 +251,14 @@ fn parse_fn_preserves_signature_and_rejects_sync() {
 
 #[test]
 fn classify_ret_handles_leading_colon_and_parentheses() {
-  assert_eq!(classify_ret(&lex("Result<(), E>")), RetKind::Result);
+  for src in [
+    "Result<(), E>",
+    "Result::<(), E>",
+    "::std::result::Result::<(), E>",
+    "(Result::<Vec<usize>, Result<(), E>>)",
+  ] {
+    assert_eq!(classify_ret(&lex(src)), RetKind::Result, "{src}");
+  }
   assert_eq!(
     classify_ret(&lex("::std::result::Result<(), E>")),
     RetKind::Result
@@ -289,6 +296,8 @@ fn classify_ret_rejects_tuple_and_assoc_projection() {
     "(Result<(), E>,)",
     "(Result<(), E>, ())",
     "Result<A, B>::Assoc",
+    "Result::<A, B>::Assoc",
+    "(Result::<A, B>,)",
     "<Result<A, B> as Trait>::Assoc",
   ] {
     assert_eq!(classify_ret(&lex(src)), RetKind::Other, "{src}");

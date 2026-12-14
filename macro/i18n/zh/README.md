@@ -31,7 +31,7 @@ hio 的过程宏 crate，把 `async fn` 装配成可直接运行的入口或测�
 - `core_cnt = "all"`：使用平台拓扑允许的全部逻辑核心。仅用于 `mode = "each"`，`master` 下直接报错。
 - `core_cnt = "p_core"`：优先使用性能核；没有性能核时退回全部允许核心。`master` 只用它决定绑定核，核心数始终为 1。
 - `mode = "master"`：默认模式。一个协调核心驱动一个 future，原样返回其返回值。
-- `mode = "each"`：每个核心各跑一份 future，返回 0 号核心的值。返回类型为字面 `Result<...>` 时，任一核心返回 `Err` 即整体返回该错误；类型别名不参与识别。
+- `mode = "each"`：每个核心各跑一份 future，全部成功时返回 0 号核心的值。返回类型路径以 `Result` 结尾时，按核心顺序返回首个错误。`Result<T, E>` 与 `Result::<T, E>` 都能识别，宏不解析类型别名。
 - `mock = true` 或裸写 `mock`：仅用于 `#[hio::test]`，改用 `hio_mock::MockDriver`，测试 crate 需直接依赖 [hio_mock](https://docs.rs/hio_mock)。不能与 `mode = "each"` 或 `core_cnt` 同时使用。
 - `mock = false`：显式关闭模拟驱动，使用平台运行时。
 - `crate = <标识符>`：`hio` 门面 crate 以别名导入时，指定实际标识符。

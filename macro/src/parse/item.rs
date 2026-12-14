@@ -242,8 +242,11 @@ pub(crate) fn classify_ret<S: Clone, R: Clone>(ret_ty_li: &[LexTok<S, R>]) -> Re
         };
       }
       _ if !expect_ident && is_path_sep(&flat, idx) => {
-        expect_ident = true;
         idx += 2;
+        // In `Result::<T, E>` the arguments belong to the current segment.
+        expect_ident = !flat
+          .get(idx)
+          .is_some_and(|tok| matches!(tok.kind, TokKind::Punct('<', _)));
       }
       _ => return RetKind::Other,
     }
