@@ -28,8 +28,9 @@
 //! The executor keeps its per-core state in a thread-local `ExecTlsState`, whose
 //! `RefCell<Vec<_>>` registers a std destructor on the first `enter`. That
 //! registration is a one-time cold path, not a per-turn instruction, so the
-//! scanner exempts std's TLS destructor registrar by symbol name
-//! (`STD_TLS_RE`).
+//! scanner exempts std's TLS destructor registrar (`STD_TLS_RE`) and its
+//! Linux call to `LazyKey::lazy_init` that initializes the destructor key.
+//! An independent call to the same initializer remains visible.
 //!
 //! # Residual frees outside the owned crates
 //!
@@ -60,10 +61,13 @@
 //! error branch the measured path never takes, and no hio-side conversion can
 //! remove it while rustls reports failures through `Result<_, Error>`; the
 //! scanner exempts `drop_glue` symbols of foreign crate types for this reason
-//! (`tool/lib/build/disasm.js`). On aarch64 LLVM outlines the large RMW into a
-//! compiler-rt helper such as `__aarch64_ldadd8_rel`, which is reachable only
-//! from that same foreign drop glue; the scanner exempts these helpers by exact
-//! name (`RUNTIME_ATOMIC_RE`). The statically linked musl allocator is the same
+//! (`tool/lib/build/disasm.js`). The audit also recognizes the call from
+//! `rustls::error::Error` drop glue to rustls' `Arc<dyn Error>::drop_slow`.
+//! Outlined AArch64 operations such as `__aarch64_ldadd8_rel` inherit an
+//! exemption only from an approved caller. A direct call to either helper
+//! from a hot path is still scanned.
+//!
+//! The statically linked musl allocator is the same
 //! class of residue: its `free` takes a spin lock whose LL/SC pair lives in the
 //! binary, reached from the two `free` sites documented above, so the scanner
 //! also skips the C allocator symbols by exact name.

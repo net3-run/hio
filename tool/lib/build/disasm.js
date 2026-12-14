@@ -96,6 +96,15 @@ export const objdumpFind = async () => {
   // first entry; the registration is a one-time std-internal path, not a hot
   // loop instruction.
   STD_TLS_RE = /3std3sys12thread_local11destructors/,
+  // Rust may outline the first registration of the DTORS key and the
+  // Arc<dyn Error> release from rustls error teardown. Match both ends of
+  // each cold call, leaving any hot caller of the same helper visible.
+  TLS_REGISTER_RE = /3std3sys12thread_local11destructors10linux_like8register$/,
+  TLS_KEY_INIT_RE =
+    /3std3sys12thread_local3key4racyNtB[0-9a-zA-Z]*_7LazyKey9lazy_init$/,
+  RUSTLS_ERROR_DROP_RE = /9drop_glueNtNtCs[0-9a-zA-Z]*_6rustls5error5ErrorE/,
+  RUSTLS_ARC_DROP_RE =
+    /5alloc3rcs3arcINtB[0-9a-zA-Z]*_3ArcDNtNtCs[0-9a-zA-Z]*_4core5error5Error.*9drop_slowCs[0-9a-zA-Z]*_6rustls$/,
   // compiler-rt outlines large atomic RMWs into __aarch64_<op>N_<order>
   // helpers. Only the edge from an exempt caller inherits the exemption.
   RUNTIME_ATOMIC_RE =
@@ -106,7 +115,11 @@ export const objdumpFind = async () => {
     'realloc',
     'calloc',
     'aligned_alloc'
-  ])
+  ]),
+  exemptEdge = (caller, target) =>
+    RUNTIME_ATOMIC_RE.test(target) ||
+    (TLS_REGISTER_RE.test(caller) && TLS_KEY_INIT_RE.test(target)) ||
+    (RUSTLS_ERROR_DROP_RE.test(caller) && RUSTLS_ARC_DROP_RE.test(target))
 
 // Walk from every block whose label contains a requested symbol name and follow
 // direct calls up to `depth` levels, so a helper reached from a hot path is
@@ -146,7 +159,7 @@ export const atomicScan = (block_map, symbol_li, arch, depth) => {
       const target = CALL_TARGET.exec(insn)?.[1]
       if (
         target !== undefined &&
-        !(exempt && RUNTIME_ATOMIC_RE.test(target)) &&
+        !(exempt && exemptEdge(label, target)) &&
         block_map.has(target) &&
         (visited_map.get(target) ?? Infinity) > level + 1
       ) {

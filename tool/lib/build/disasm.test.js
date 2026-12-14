@@ -96,3 +96,51 @@ test('matches LSE store aliases without ordinary stores', () => {
     'stuminl'
   ])
 })
+
+test('cold TLS and rustls exemptions require the exact caller and callee', () => {
+  // Actual v0 labels from Linux musl and Darwin release builds.
+  for (const [arch, call, caller, callee, atomic] of [
+    [
+      'x86_64',
+      'callq',
+      '_RNvNtNtNtNtCsftn4aW6Ylsi_3std3sys12thread_local11destructors10linux_like8register',
+      '_RNvMNtNtNtNtCsftn4aW6Ylsi_3std3sys12thread_local3key4racyNtB2_7LazyKey9lazy_init',
+      'lock'
+    ],
+    [
+      'aarch64',
+      'b',
+      '__RINvNtCs4l6bmSOeGie_4core3ptr9drop_glueNtNtCsahqanp28iEW_6rustls5error5ErrorECsdpruuSnGNfX_12audit_atomic',
+      '__RNvMsn_NtNtCskcw3O8LTha6_5alloc3rcs3arcINtB5_3ArcDNtNtCs4l6bmSOeGie_4core5error5ErrorNtNtBQ_6marker4SyncNtB1n_4SendEL_E9drop_slowCsahqanp28iEW_6rustls',
+      'ldaddl x9, x8, [x8]'
+    ]
+  ]) {
+    const block_map = blockParse(`
+0000 <hot_setup>:
+  0: ${call} 0x10 <${caller}>
+0010 <${caller}>:
+ 10: ${call} 0x20 <${callee}>
+0020 <${callee}>:
+ 20: ${atomic}
+0030 <hot_direct>:
+ 30: ${call} 0x20 <${callee}>
+0040 <other>:
+ 40: ${atomic}
+0050 <drop_glue_6rustls_other>:
+ 50: ${call} 0x20 <${callee}>
+`),
+      scan = (root_li) => atomicScan(block_map, root_li, arch, 2).hit_li
+    expect(scan(['hot_setup'])).toEqual([])
+    for (const root_li of [
+      ['hot_direct'],
+      ['drop_glue_6rustls_other'],
+      ['hot_setup', 'hot_direct'],
+      ['hot_direct', 'hot_setup']
+    ]) {
+      expect(scan(root_li)).toEqual([{ symbol: callee, insn: atomic }])
+    }
+    // The same registrar or destructor still has its other calls audited.
+    block_map.get(caller).push(call + ' 0x40 <other>')
+    expect(scan(['hot_setup'])).toEqual([{ symbol: 'other', insn: atomic }])
+  }
+})
