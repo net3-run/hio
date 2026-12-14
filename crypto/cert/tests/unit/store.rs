@@ -102,13 +102,6 @@ fn lru_reinsert_drops_the_old_sequence() {
 }
 
 #[test]
-fn norm_host_borrows_a_lowercase_host() {
-  assert!(matches!(norm_host(Some("a.example.com")), Cow::Borrowed(_)));
-  assert!(matches!(norm_host(None), Cow::Borrowed(_)));
-  assert_eq!(norm_host(Some("A.Example.COM")).as_ref(), "a.example.com");
-}
-
-#[test]
 fn an_unrepresentable_negative_ttl_is_not_cached() {
   let cfg = CertStoreCfg::new().with_max_neg_cnt(2);
   let mut state = State::new(&cfg);

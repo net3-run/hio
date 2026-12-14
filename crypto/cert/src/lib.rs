@@ -23,6 +23,7 @@ pub mod bundle;
 pub mod client;
 mod der;
 mod error;
+pub mod host;
 mod static_cert;
 mod store;
 

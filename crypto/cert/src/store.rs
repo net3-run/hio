@@ -6,7 +6,6 @@ use core::{
   time::Duration,
 };
 use std::{
-  borrow::Cow,
   collections::{BTreeMap, VecDeque},
   rc::Rc,
   sync::Arc,
@@ -25,6 +24,7 @@ use rustls::ServerConfig;
 use crate::{
   CertStoreCfg, Clock, EvictPolicy, SharedCfg, SharedQuicServerConfig,
   bundle::{Prepared, prepare},
+  host::{norm_host, wildcard_suffix},
 };
 
 /// Host key of the cache, normalized to lower case; the empty key is the
@@ -718,24 +718,6 @@ fn site_of(key: &Key, scope: Option<CertScope>) -> Site {
     },
     Some(CertScope::Exact) | None => Site::Exact(Rc::clone(key)),
   }
-}
-
-/// Normalizes a request host into its cache key form.
-///
-/// A host that is already lower case is borrowed, so a cache hit allocates
-/// nothing.
-fn norm_host(host: Option<&str>) -> Cow<'_, str> {
-  match host {
-    None => Cow::Borrowed(""),
-    Some(host) if !host.as_bytes().iter().any(u8::is_ascii_uppercase) => Cow::Borrowed(host),
-    Some(host) => Cow::Owned(host.to_ascii_lowercase()),
-  }
-}
-
-/// Wildcard suffix of `host`, when it has a parent domain below the top level.
-fn wildcard_suffix(host: &str) -> Option<&str> {
-  let (_, suffix) = host.split_once('.')?;
-  suffix.contains('.').then_some(suffix)
 }
 
 /// Releases one owned flight when the resolver stops, however it stops.

@@ -23,6 +23,12 @@ TLS 监听器或 QUIC 端点按主机名向缓存索取服务端配置。冷主�
 - 通过 `ExecClock` 直接读取当前 `hio` 执行器缓存的粗粒度墙钟（无运行时则回退系统时钟），避免在握手和扫描路径上频繁系统调用。
 - 公开子模块 `bundle`（`prepare`、`chain_der`、`key_der`、`server_config_builder`、`build_server_config`、`build_ktls_server_cfg`、`build_cfg`）与 `client`（`ClientVerifyMode`、`client_config_builder`、`webpki_root_store`、`load_system_root_store`、`load_pem_root_store`、`NoVerify`、`VerifyChain`、`client_config`、`tls_connector`），供下游复用证书解析、kTLS 服务端配置以及信任校验。
 
+## 与加载器共享主机键
+
+自定义 `CertLoader` 可直接调用 `hio_cert::host::norm_host` 生成与缓存一致的查询键。未发送 SNI 时返回空串，ASCII 大写字母折成小写，输入无需转换时借用原串。
+
+将规范化且没有末尾点号的域名传给 `hio_cert::host::wildcard_suffix`，可得到单级泛域名匹配使用的后缀。例如 `api.example.com` 返回 `Some("example.com")`，`example.com` 返回 `None`。这两个函数只处理缓存键，域名格式与公共后缀检查由调用方负责。
+
 ## 配置
 
 `CertStoreCfg::new` 的初始策略：
