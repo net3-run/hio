@@ -72,7 +72,8 @@ console.log(
       unit: 'msg',
       instr: Number(process.env.INS_FAKE_INSTR ?? '100'),
       cycle: Number(process.env.INS_FAKE_CYCLE ?? '200'),
-      cv_instr: Number(process.env.INS_FAKE_CV_INSTR ?? '1'),
+      cv_instr: scene === process.env.INS_FAKE_NOISY
+        ? 20 : Number(process.env.INS_FAKE_CV_INSTR ?? '1'),
       cv_cycle: Number(process.env.INS_FAKE_CV_CYCLE ?? '2')
     }
   })
@@ -228,4 +229,55 @@ test('a complete update replaces the selected row and keeps the rest', async () 
   expect(mpmc4.cycle).toBe(210)
   expect(spsc.instr).toBe(500)
   expect(spsc.cycle).toBe(1000)
+})
+
+test('a noisy row blocks partial and full updates before any write', async () => {
+  const env = { INS_FAKE_NOISY: MPMC4.scene }
+  for (const filter of [[], ['--only', 'mpmc4']]) {
+    const ctx = await setup([hostEntry()])
+    const arg_li = ['--update', '--cv-max', '10', '--cpu', '20-31', ...filter]
+    for (const exists of [true, false]) {
+      if (!exists) await rm(ctx.baseline.path)
+      const { code, stderr } = await guardRun(ctx, arg_li, env)
+      expect(code).not.toBe(0)
+      expect(stderr).toContain('instr spread 20.00% exceeds 10.00%')
+      if (exists) {
+        expect(await readFile(ctx.baseline.path, 'utf8')).toBe(
+          ctx.baseline.text
+        )
+      } else {
+        expect(await Bun.file(ctx.baseline.path).exists()).toBe(false)
+      }
+    }
+  }
+})
+
+test('instruction spread at the limit allows an update despite cycle noise', async () => {
+  const ctx = await setup([hostEntry()])
+  const { code } = await guardRun(
+    ctx,
+    ['--update', '--only', 'mpmc4', '--cpu', '20-31', '--cv-max', '10'],
+    { INS_FAKE_CV_INSTR: '10', INS_FAKE_CV_CYCLE: '20' }
+  )
+  expect(code).toBe(0)
+  const base = JSON.parse(await readFile(ctx.baseline.path, 'utf8')),
+    row = base.host_li[0].row_li.find((item) => item.scene === MPMC4.scene)
+  expect(row.measured_cv_instr).toBe(10)
+})
+
+test('comparison skips noisy rows but still checks usable rows', async () => {
+  const host = hostEntry()
+  host.row_li.push(
+    rowOf({ scene: 'chan/mpsc4_unbounded', imp: 'hio-chan' }, 100)
+  )
+  const ctx = await setup([host]),
+    env = { INS_FAKE_NOISY: MPMC4.scene }
+  const skipped = await guardRun(ctx, ['--only', 'mpmc4'], env)
+  expect(skipped.code).not.toBe(0)
+  expect(skipped.stdout).toContain('spread FAIL')
+  expect(skipped.stderr).toContain('no protected row was compared')
+
+  const mixed = await guardRun(ctx, ['--only', '4_unbounded'], env)
+  expect(mixed.code).toBe(0)
+  expect(mixed.stderr).toContain('1 row(s) within band, 1 skipped')
 })

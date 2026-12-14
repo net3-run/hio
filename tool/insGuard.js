@@ -15,10 +15,9 @@
 // a regression. A host with no entry is reported and skipped: enrolling it is an
 // explicit `--update`, not a failure caused by the machine being new.
 //
-// An update is written only when every selected row was measured and every row
-// it keeps was recorded with this run's `--sec`, `--repeat` and `--cpu`. A
-// failed measurement therefore exits non-zero and leaves the file untouched
-// instead of recording stale numbers as a fresh baseline.
+// An update requires every selected row to measure within `--cv-max` and
+// every retained row to match this run's `--sec`, `--repeat` and `--cpu`.
+// Otherwise the guard exits non-zero and leaves the file untouched.
 //
 // Cycles are compared with a wider band than instructions, and only when the
 // row's own cycle spread is narrow enough, because a neighbour process moves
@@ -56,7 +55,7 @@ const USAGE =
     '  --sec <s>           seconds one timed sample aims for\n' +
     '  --cpu <list>        pin the benchmark with taskset, e.g. 20-31\n' +
     '  --exe <path>        measure this bench binary instead of building one\n' +
-    '  --cv-max <pct>      spread above which a row is skipped as unattributable\n' +
+    '  --cv-max <pct>      instruction spread limit for comparison and update\n' +
     '  --instr-drift <pct> default instruction band of a new baseline row\n' +
     '  --cycle-drift <pct> default cycle band of a new baseline row',
   BASELINE_DEFAULT = join(ROOT, 'tool', 'insGuard.json'),
@@ -422,11 +421,8 @@ if (!update && old_host === undefined) {
 
 const exe =
     old_host === undefined && !update ? '' : await benchExeEnsure(argv.exe),
-  cur_li = [],
-  measure_skip_li = []
-// Rows that really entered the instr/cycle comparison. `cur_li` counts the rows
-// that were measured, so a row skipped for its spread would still make the run
-// look like it compared something; this counts only the ones compared.
+  cur_li = []
+// A measured row without a baseline entry cannot enter the comparison.
 let cmp_cnt = 0
 
 if (exe !== '') {
@@ -445,19 +441,31 @@ if (exe !== '') {
         '\n'
     )
     const row = await rowMeasure(exe, item)
-    if (row === null) {
-      measure_skip_li.push(item.scene + '/' + item.imp)
+    if (row === null || row.cv_instr > cv_max) {
+      const label = item.scene + '/' + item.imp
+      skip_li.push(label)
+      if (row !== null) {
+        stderr.write(
+          'warning: ' +
+            label +
+            ' instr spread ' +
+            row.cv_instr.toFixed(2) +
+            '% exceeds ' +
+            cv_max.toFixed(2) +
+            '%; skipped\n'
+        )
+      }
       row_li.push([
-        item.scene + '/' + item.imp,
+        label,
         '-',
-        '-',
+        row?.instr.toFixed(2) ?? '-',
         '-',
         '-',
         '-',
         '-',
         '-',
         'SKIP',
-        'measurement FAIL, skipped'
+        row === null ? 'measurement FAIL, skipped' : 'spread FAIL, skipped'
       ])
       continue
     }
@@ -470,10 +478,10 @@ if (update) {
   // selected row measured, and every old row it keeps recorded with this run's
   // sampling parameters. Otherwise the file would mix numbers taken under
   // different settings, or enroll a host whose measurement never succeeded.
-  if (measure_skip_li.length !== 0) {
+  if (skip_li.length !== 0) {
     stderr.write(
-      'error: cannot update the baseline, these rows were not measured: ' +
-        measure_skip_li.join(', ') +
+      'error: cannot update the baseline, no usable measurement for ' +
+        skip_li.join(', ') +
         '\n'
     )
     exit(ERR_EXEC)
@@ -593,33 +601,6 @@ if (exe === '') {
 for (const { item, row } of cur_li) {
   const label = item.scene + '/' + item.imp,
     entry = entryOf(old_host, item)
-  if (row.cv_instr > cv_max) {
-    // A row whose repeats disagree cannot tell a regression from a neighbour,
-    // so it is skipped and named instead of failing the guard on noise.
-    skip_li.push(label)
-    row_li.push([
-      label,
-      '-',
-      row.instr.toFixed(2),
-      '-',
-      '-',
-      '-',
-      '-',
-      '-',
-      'SKIP',
-      'spread FAIL, skipped'
-    ])
-    stderr.write(
-      'warning: ' +
-        label +
-        ' instr spread ' +
-        row.cv_instr.toFixed(2) +
-        '% exceeds ' +
-        cv_max.toFixed(2) +
-        '%; skipped\n'
-    )
-    continue
-  }
   if (entry === undefined) {
     fail_li.push(label + ' is not in the baseline')
     row_li.push([
@@ -709,21 +690,11 @@ tablePrint(
   ],
   row_li
 )
-const skip_all_li = measure_skip_li.concat(skip_li)
-if (skip_li.length !== 0) {
-  stderr.write(
-    'warning: skipped ' +
-      skip_li.length +
-      ' row(s) with spread FAIL: ' +
-      skip_li.join(', ') +
-      '\n'
-  )
-}
 // A run that compared nothing cannot report that the rows are within band.
 // `entry === undefined` rows already fail above, so this only covers the paths
 // that skip: nothing measurable, or every measured row skipped for its spread.
 if (cmp_cnt === 0 && fail_li.length === 0) {
-  fail_li.push('no protected row was compared (' + skip_all_li.join(', ') + ')')
+  fail_li.push('no protected row was compared (' + skip_li.join(', ') + ')')
 }
 if (fail_li.length !== 0) {
   stderr.write(TXT_FAIL + ' ' + fail_li.join('; ') + '\n')
@@ -734,7 +705,7 @@ stderr.write(
     ' ' +
     cmp_cnt +
     ' row(s) within band' +
-    (skip_all_li.length === 0 ? '' : ', ' + skip_all_li.length + ' skipped') +
+    (skip_li.length === 0 ? '' : ', ' + skip_li.length + ' skipped') +
     '\n'
 )
 exit(ST_OK)
