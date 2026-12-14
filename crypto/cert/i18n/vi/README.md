@@ -20,6 +20,8 @@ Bộ đệm không giữ các nguyên thủ liên nhân: trạng thái được 
 - Chứng chỉ tên miền chung bao phủ tất cả tên miền con một cấp, tên miền cấp cao nhất được phân tích riêng; chứng chỉ phạm vi mặc định trả lời cho bất kỳ tên máy chủ nào, kể cả máy khách không gửi SNI.
 - `resolve_tcp` và `resolve_quic` chia sẻ cùng một mục, nhưng trả về cấu hình với danh sách ALPN riêng biệt; trước khi các nhân khác phát hành chứng chỉ gia hạn, có thể dùng `invalidate` để loại bỏ hostname đó, câu trả lời phủ định của nó và mục mặc định được chia sẻ. Mục mặc định phục vụ cho tất cả hostname, do đó các hostname khác phụ thuộc vào nó cũng sẽ tải lại ở lần phân giải tiếp theo.
 - Thời hạn hiệu lực của chứng chỉ lá được phân tích bởi trình đọc DER thuần Rust, hỗ trợ `UTCTime` và `GeneralizedTime` theo RFC 5280; dấu vân tay chứng chỉ lá sử dụng SHA-256 của graviola.
+- Đọc trực tiếp thông qua `ExecClock` giá trị đồng hồ thời gian thực có độ phân giải thô do trình thực thi `hio` hiện tại lưu trong bộ đệm (nếu không có môi trường chạy thì quay lại đồng hồ hệ thống), nhờ đó tránh các lệnh gọi hệ thống thường xuyên trên đường dẫn bắt tay và quét.
+- Công khai các mô-đun con `bundle`（`prepare`、`chain_der`、`key_der`、`server_config_builder`、`build_server_config`、`build_ktls_server_cfg`、`build_cfg`）và `client`（`ClientVerifyMode`、`client_config_builder`、`load_system_root_store`、`load_pem_root_store`、`NoVerify`、`VerifyChain`、`client_config`、`tls_connector`）, để các thành phần hạ nguồn tái sử dụng chức năng phân tích chứng chỉ, cấu hình máy chủ kTLS và xác minh độ tin cậy phía máy khách bằng `SSL_CERT_FILE`/`SSL_CERT_DIR`.
 
 ## Cấu hình
 

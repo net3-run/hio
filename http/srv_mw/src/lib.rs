@@ -13,5 +13,5 @@ pub use self::{
   cors::{Cors, CorsOrigin},
   limit::BodyLimit,
   real_ip::{Ip, RealIp, real_ip_of, real_ip_of_attr, set_real_ip},
-  trace::TraceLog,
+  trace::{DurFmt, TraceLog},
 };

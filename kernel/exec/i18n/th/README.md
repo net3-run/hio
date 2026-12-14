@@ -35,9 +35,15 @@ ${ ./bench.md }
 - `src/portable.rs`: การลดระดับเมื่อเกิดแพนิค การสิ้นสุดเมื่อการนับอ้างอิงล้น และการถอยกลับเมื่อต้องปล่อยทรัพยากร
 - `src/waker.rs`: ตารางปลุกสองเส้นทาง ตัวปลุกแบบยืม และกล่องรับตั๋วข้ามคอร์
 - `src/queue/`: วงแหวนงานที่พร้อม ลิงก์ลิสต์สำหรับกรณีล้น ขอบเขตการใช้งานแบบร่วมมือ และบริบทของคอร์
-- `src/timer/`: วงล้อเวลา พริมิตีฟสำหรับการนอนหลับและหมดเวลา การกำหนดเวลาแบบรอบ และฮุคเพื่อรีไซเคิล
+- `src/sched/`：time-slice การชิงแบบร่วมมือกับ weighted fair queue（`SchedGroup`、`maybe_yield`、`need_preempt`）。
+- `src/timer/`：timer wheel、primitive สำหรับ sleep กับ timeout、การตั้งเวลาแบบ period、`TimerSlot` ที่ reinstall ในตำแหน่งเดิมได้、hook reclamation 1 Hz（`ReclaimSlot`）และ hook หลังตื่น。
 - `src/blocking.rs`: กลุ่มเธรดสำหรับงานบล็อกที่สร้างเมื่อจำเป็นและสลายเมื่อว่าง (เฉพาะ `std`)
+- `src/blocking_job.rs`：หน่วย type-erasure ของ job แบบ block、ผล single-value slot กับ `BlockingHandle`（เฉพาะ `std`）。
+- `src/stack.rs`：การคำนวณ baseline stack ของ worker thread（`worker_stack_byte`，เฉพาะ `std`）。
 - `src/exec/`: วงจรของผู้ดำเนินการ นาฬิการะบบ และลำดับการปิด
+- `src/step.rs`：สะพานขับเคลื่อน single-step แบบ non-blocking สำหรับ event loop ของ host（`Executor::poll_step`、`StepOutcome`）。
+- `src/fast_wake.rs`：edge gating สามสถานะของ core sleep `CoreState` และ wake handle แบบ zero-atomic direct `TaskWakeRef`。
+- `src/ui_wake.rs`：สะพาน wake UI ของ host ที่ merge edge ระหว่าง thread `UiWakeBridge`。
 - `src/join.rs`: แฮนเดิลสำหรับเชื่อมต่องานและการขยายผลลัพธ์
 - `src/comb.rs`: `join`, `try_join`, `select` และ `Either` ที่ไม่มีการจัดสรรหน่วยความจำ
 - `src/error.rs`: สาเหตุความล้มเหลวของงาน
@@ -183,14 +189,17 @@ fn main() -> io::Result<()> {
 
 ### Executor
 
-`Executor<D, C = SystemClock>` เป็น alias ของ `ExecutorWithClock<D, C>` ภายใต้ `std` ผูก core context หนึ่งตัวกับ driver หนึ่งตัว; bare-metal ไม่มี system clock ดังนั้น `Executor<D, C>` ต้องให้ clock type ชัดเจน; generic struct เดียวรองรับทั้งสอง build loop กับ shutdown order เขียนครั้งเดียว
+`Executor<D, C = SystemClock>` ใน `std` จะผูกกับ system clock โดย default、รวม core context เดียวกับ driver เดียวเข้าด้วยกัน；สำหรับ bare-metal `not(feature = "std")` ไม่มี system clock ดังนั้น `Executor<D, C>` ต้องระบุ clock type อย่างชัดเจน。Implementation generic ฉบับเดียวรองรับทั้งสอง build、ลูปและการปิดตามลำดับเขียนเพียงครั้งเดียว。
 
-- `new` `with_driver_clock` `with_clock`: สร้างด้วย system clock driver clock ของตัวมันเอง หรือ clock ใดก็ได้ตามลำดับ; `new` ใช้ได้เฉพาะ `std`
-- `driver`, `ctx`, `local_wake`, `enter`: เรียกคืน driver, core context, handle ปลุกแบบลูป หรือเข้า context
-- `spawn` `spawn_blocking` `set_blocking_cfg`: spawn ภารกิจ ส่ง blocking closure ตั้ง config ก่อน pool สร้าง; สองอย่างหลังมีเฉพาะ `std`
-- `set_poll_budget` `poll_budget`: ติดตั้งหรืออ่าน poll budget; `PollBudget` แบ่งเป็น cooperative task budget กับ user-mode busy poll budget; `from_mode` map `PollMode::BusyPoll` เป็น spin window ไม่เกิน 50 µs; wait strategy อื่นคง interrupt budget
-- `register_reclaim`, `unregister_reclaim`: เพิ่ม/ลบ hook กู้คืน 1 Hz
+- `new`、`with_tick_ns`、`with_driver_clock`、`with_clock`、`with_clock_and_tick_ns`：สร้างด้วย system clock（default หรือ tick ที่กำหนด）、clock ของ driver ตัวเอง หรือ clock ใด ๆ；`new` และ `with_tick_ns` ใช้ได้เฉพาะใน `std` เท่านั้น。
+- `driver`、`ctx`、`local_wake`、`enter`、`core_state`：ดึง driver、core context、handle wake ในลูป、เข้า context、หรืออ่าน edge gating ของ `CoreState` สำหรับ core นั้น。
+- `spawn`、`spawn_in`、`set_group_share`、`group_share`：สร้าง task ใน default group หรือ `SchedGroup` ที่กำหนด、และตั้งค่าหรืออ่าน share ของกลุ่ม。
+- `spawn_blocking`、`set_blocking_cfg`：ส่ง closure แบบ block、ตั้งค่า config ก่อนสร้าง pool；ทั้งสองมีเฉพาะใน `std` เท่านั้น。
+- `set_poll_budget`、`poll_budget`、`set_backoff_from_profile`：ติดตั้งหรืออ่าน poll budget；`PollBudget` แบ่งเป็น budget สำหรับ task แบบร่วมมือกับ budget busy-poll ใน user-space、`from_mode` แมป `PollMode::BusyPoll` เป็น spin window ที่ไม่เกิน `MAX_BUSY_POLL_US`（50 µs）、waiting strategy อื่น ๆ ใช้นิยาม interrupt budget；`set_backoff_from_profile` เขียนค่า spin และ yield depth ของ hardware profile เข้า global backoff config。
+- `register_reclaim`、`unregister_reclaim`、`register_wake_hook`、`unregister_wake_hook`：เพิ่ม/ลบ hook reclamation 1 Hz หรือ callback wake ที่ trigger หลัง block-wait กลับมา。
+- `set_ui_wake`、`clear_ui_wake`：ติดตั้งหรือถอน `UiWakeBridge`、merge trigger event loop ของ host UI เมื่อมี wake จาก remote และ auto-reinstall edge latch ทุกครั้งที่เริ่ม `poll_step`。
 - `block_on`: ขับ root future; แต่ละรอบล้าง cross-core ticket ก่อน เลื่อน time wheel กับ reclaim beat แล้วขับ cooperative budget หนึ่งรอบ; fast path คอร์เดียวเข้ารอบถัดไปทันทีเมื่อ local queue pending ticket หรือ root wake ยังมีงาน; รอเมื่อทั้งสามว่าง; ไม่มี timer และ driver `has_dirty_reclaim()` เป็น false แล้วส่ง `None` รอ block ไม่จำกัด; ไม่อย่างนั้น bounded wait ตาม nearest deadline; เช็ค empty queue ท้องถิ่นอ่าน length count เท่านั้น ไม่สแกน ready ring; รอบที่ time wheel ไม่มี deadline ไม่มี reclaim hook และ driver ไม่ dirty ข้ามการอ่านนาฬิกา ค่าคงที่ตำแหน่งเลื่อนครั้งหลัง; relative deadline กับ periodic beat ที่ติดทีหลัง refresh ค่าเดิมด้วยนาฬิกา ก่อน resolve เป็น absolute time; re-enter ใน future ที่ driver ตัวเองจะ error ทันที
+- `poll_step`：ขับเคลื่อนรอบ local budget แบบ non-blocking、เก็บเกี่ยว I/O ใช้ `Duration::ZERO` อย่างเคร่งครัดโดยไม่ block thread ที่เรียก、คืน `StepOutcome { polled, has_more_work, next_user_deadline_ns, next_reclaim_deadline_ns }` ให้ event loop ของ host UI จัดการ scheduling ครั้งถัดไป。
 - implement `Clock` และ `LocalSpawn`; destructor ปิดสัญญาณ, ยกเลิกงาน, join เทรดคนงาน และปล่อย driver ตามลำดับคงที่
 
 `SystemClock` ใช้ `Instant` เป็น origin ค่าเป็น monotonic นาโนวินาที ตัด system sleep time มีเฉพาะ `std`; bare-metal ผู้เรียกส่ง `Clock` ของตัวเองผ่าน `with_clock`
@@ -200,15 +209,19 @@ fn main() -> io::Result<()> {
 `CoreContext` ครอบครองคิวพร้อมใช้, ตารางงาน active, วงล้อเวลา, inbox ticket ข้าม core และพูลบล็อก
 
 - `new`, `with_now_ns`: สร้างจากศูนย์หรือจากค่าอ่านที่กำหนด
-- `enter`: เข้า context จนกว่า guard จะถูกทำลาย; `spawn` สร้างงาน
+- `enter`：เข้า context จนกว่า `CoreGuard` จะ destruct；`spawn` และ `spawn_in` สร้าง task ใน default group หรือ group ที่กำหนด；`set_group_share` และ `group_share` อ่าน/เขียน share ของกลุ่ม。
 - `drive_budget`, `drive_until_idle`, `drain_remote`: ทำงาน budget หนึ่งรอบ, ทำงานจน idle, หรือจัดการเฉพาะ ticket แบบ remote
-- `advance_time` `now_ns` `next_deadline_ns` `next_wakeup_ns` `set_clock_anchor`: เลื่อนและ query timeline; `next_deadline_ns` อ่าน cache ที่ refresh ทุกครั้ง arm disarm และ advance, query ไม่ borrow time wheel
-- `next_slab_reclaim_ns`: 1 Hz beat ถัดไปของ task slot idle reclaim, คืนเฉพาะเมื่อมี cached block
-- `register_reclaim`, `unregister_reclaim`, `set_remote_wake`, `has_active`, `has_queued`, `wake_sink`, `shutdown_active`; `set_clock_anchor`, `set_blocking_cfg`, `spawn_blocking`, `blocking_worker_cnt`, `has_blocking_pool` มีอยู่เฉพาะภายใต้ `std` เท่านั้น
+- `advance_time`、`now_ns`、`now_ms`、`next_deadline_ns`、`next_wakeup_ns`、`set_clock_anchor`：ขับเคลื่อนและอ่าน timeline；`next_deadline_ns` อ่าน cache ที่ refresh ทุกครั้งที่ mount、unmount และ advance、ตัวอ่านเองไม่ borrow จาก timer wheel。
+- `next_slab_reclaim_ns`：beat 1 Hz ถัดไปสำหรับ reclaim ของ task slot ที่ idle、คืนค่าเฉพาะเมื่อมี cached block；ถ้า reading ถึง `u64::MAX` แล้วเพิ่มอีก beat หนึ่ง overflow คืน `None`。
+- `register_reclaim`、`unregister_reclaim`、`register_wake_hook`、`unregister_wake_hook`、`set_remote_wake`、`has_active`、`has_queued`、`wake_sink`、`shutdown_active`；`wall_clock_us`、`wall_clock_ms`、`set_wall_clock_us`、`set_clock_anchor`、`set_blocking_cfg`、`spawn_blocking`、`blocking_worker_cnt`、`has_blocking_pool` มีเฉพาะใน `std` เท่านั้น。
 
 คิวงานที่พร้อมขับเคลื่อนโดย `CoreContext::drive_budget` และ `has_queued`; `ReadyQueue`, `push_fifo`, `push_lifo`, `pop` และ `clear` เป็นรายละเอียดโครงสร้างภายในของ crate `drive_budget` คืนค่า `DriveStat { polled, has_more }` `COOP_BUDGET` เป็นขอบเขตการใช้งานแบบร่วมมือที่เปิดเผย; ความจุของวงแหวน ขีดจำกัดการดึงแบบ LIFO ต่อเนื่อง และรูปทรงคงที่ล้วนเป็นค่าคงที่โครงสร้างภายในของ crate ไม่ได้ถูกกำหนดชื่อจากภายนอก
 
-`spawn_local` และ `try_spawn_local` spawn ภารกิจเข้า context ปัจจุบัน, `yield_now` yield ครั้งเดียวและส่ง re-schedule ให้ FIFO end; `RawTask` ให้ task-level scheduling cancel wake และ join; `TaskSched` เป็น scheduler contract ที่ภารกิจถือ, `TaskHdr` เป็น task header 56 ไบต์คงที่, `current_owner_id` คืน owner number ของเธรดปัจจุบัน
+- Free entry：`spawn_local`、`try_spawn_local`、`spawn_local_in`、`try_spawn_local_in`、`sched_group`、`set_group_share`、`try_set_group_share`、`group_share`、`try_group_share` สร้าง task และ query/ปรับ group weight สำหรับ context ที่ currently entered。
+- การสละเวลาแบบร่วมมือและการแย่งสิทธิ์: `yield_now` จะคืนค่า `YieldNow` เพื่อสละเวลาหนึ่งครั้งแล้วส่งการจัดลำดับใหม่ให้ฝั่ง FIFO; `maybe_yield` จะคืนค่า `MaybeYield` ซึ่งจะสละเวลาเฉพาะเมื่อช่วงเวลาของเธรดหมดลง; `need_preempt`, `preempt_slice_ns` และ `set_preempt_slice_ns` ใช้อ่านและกำหนดค่าช่วงเวลาแบบร่วมมือของแต่ละคอร์ (ค่าเริ่มต้นคือ `DEFAULT_PREEMPT_SLICE_NS`)
+- กลุ่มการจัดลำดับแบบถ่วงน้ำหนัก: `SchedGroup` (ประกอบด้วย `DEFAULT`, `from_raw`, `as_u8`, `index`) ใช้ระบุหมายเลขกลุ่ม โดยมีขีดจำกัดสูงสุดที่ `MAX_SCHED_GROUP` และมีน้ำหนักเริ่มต้นที่ `DEFAULT_SHARE`
+- ตัวประกอบที่ไม่มีการจัดสรรหน่วยความจำ: `join`, `try_join`, `select` และ `Either` จะทำการโพลล์แบบขนานหรือแข่งขันกันบนสแต็กของฝั่งผู้เรียกใช้ด้วยจำนวนอาร์กิวเมนต์คงที่
+- แฮนเดิลของงาน: `RawTask` ให้บริการจัดลำดับ ยกเลิก ปลุก และเชื่อมต่อในระดับงาน; `TaskSched` คือสัญญาของตัวจัดลำดับที่มาพร้อมกับงาน; `TaskHdr` คือส่วนหัวของงานขนาด 56 ไบต์คงที่; `current_owner_id` จะคืนค่าหมายเลขเจ้าของของเธรดปัจจุบัน
 
 join task ที่รอ `JoinHandle<T>` ถูก schedule ไป FIFO end ไม่ใช่ nearest wake slot: peer tasks ที่เพิ่งเสร็จมักจบใน round เดียวกัน รันท่า join ก่อนทำให้ block อีก; `JoinHandle<T>` implement `Future<Output = ExecResult<T>>`, ใน `std` alias นี้คือ `io::Result<T>`, bare-metal เป็น allocation-agnostic `hio_trait::IoResult<T>`; มี `is_finished` `cancel` `detach` และ `abort`; `JoinResultExt` ให้ `exec_error` `is_cancelled` `is_panicked` และ `unwrap_or_cancel` บน result, แยก cancel กับ panic ได้
 
@@ -216,11 +229,15 @@ join task ที่รอ `JoinHandle<T>` ถูก schedule ไป FIFO end ไ
 
 `TimerWheel` คือวงล้อเวลาแบบบิตแมป 4 ระดับ `new`, `with_tick_ns`, `arm`, `disarm`, `advance_into`, `clear`, `next_deadline_ns` ครอบคลุมการติดตั้ง การยกเลิก การเลื่อนเวลา และการตรวจสอบ; `SLOT_CNT` และ `WHEEL_SPAN` เป็นค่าคงที่โครงสร้างภายในของ crate `NS_PER_TICK` เป็นช่วงเวลาเริ่มต้นที่เปิดเผย ส่วน `NS_PER_TICK_NZ` เป็นรูปแบบ `NonZeroU64` ที่ตัวสร้างช่วงเวลาใช้; `tick_ns` และ `span_ns` รายงานช่วงเวลาที่ทำงานและความยาวสูงสุดที่สามารถแสดงได้ `WHEEL_SPAN` นับเป็นจำนวนช่วงเวลาเสมอ (2²⁴ ติ๊ก) ดังนั้น `span_ns = WHEEL_SPAN × tick_ns`: ค่าเริ่มต้น 1 ms อยู่ที่ประมาณ 4.7 ชั่วโมง, 250 µs ประมาณ 70 นาที, 125 µs ประมาณ 35 นาที
 
-`sleep` และ `sleep_until` คืน `Sleep` ที่มี `TimerNode` ฝัง, ไม่ allocation; node init in-place เมื่อ poll ครั้งแรก, ดังนั้น inner future ที่ ready แล้วและ `Timeout` ที่ไม่มี poll เพียงแค่เขียน deadline desc, ไม่ build node, `node` คืน `None` ก่อน poll ครั้งแรก; `timeout` และ `timeout_at` คืน `Timeout<F>`, timeout รายงาน `Elapsed`; `interval` คืน `Interval`, `tick` เดินตาม period และข้าม backlog beat; `Deadline` รับ `Instant` (เฉพาะ `std`) หรือค่านาโนวินาที
+`sleep` และ `sleep_until` จะคืนค่า `Sleep` ที่มี `TimerNode` ฝังอยู่โดยไม่มีการจัดสรรหน่วยความจำ; โหนดจะถูกกำหนดค่าเริ่มต้น ณ ที่ทันทีเมื่อทำการโพลล์ครั้งแรก ดังนั้น future ชั้นในจึงพร้อมใช้งานแล้ว; `Timeout` ที่ไม่เคยทำการโพลล์จะเขียนเพียงคำอธิบายเวลาหมดอายุเท่านั้นโดยไม่สร้างโหนด; `node` จะคืนค่า `None` ก่อนการโพลล์ครั้งแรก; `timeout` และ `timeout_at` จะคืนค่า `Timeout<F>` และรายงานการหมดเวลาเป็น `Elapsed`; `interval` จะคืนค่า `Interval` ซึ่ง `tick` จะเดินหน้าตามรอบและข้ามช่วงเวลาที่คั่งค้าง; `Deadline` รับค่า `Instant` (เฉพาะ `std`) หรือค่าในหน่วยนาโนวินาที; `TimerSlot` คือช่องจัดเวลาที่นำกลับมาใช้ใหม่ได้ ซึ่งสามารถ `arm`, `arm_after`, `rearm`, `rearm_after`, `disarm` และ `poll_elapsed` ซ้ำๆ ณ ที่ได้เลย และการตั้งค่าใหม่ด้วยเวลาหมดอายุเดิมจะเป็นการดำเนินการที่ไม่มีผลใดๆ
 
-`register_reclaim`, `try_register_reclaim` และ `unregister_reclaim` จัดการฮุคการรีไซเคิล 1 Hz ที่เข้ามาในบริบท โดยมีรอบเป็น `RECLAIM_INTERVAL_NS`; `TimerStat { fired, reclaimed }` รายงานจำนวนโหนดที่ถูกกระตุ้นและจำนวนฮุคที่ดำเนินการในการเลื่อนเวลาหนึ่งครั้ง การลงทะเบียนจะเกิดขึ้นในบริบทที่เข้ามา ณ เวลาเรียกใช้ หรือบริบทที่ชื่อว่า `Executor`/`CoreContext` โดย `ReclaimId` ที่คืนค่าจะบันทึกบริบทเจ้าของและคีย์ช่องพร้อมรุ่น และเป็นประเภท `!Send`: การยกเลิกจะตรวจสอบเฉพาะเจ้าของเท่านั้น โดยไม่เกี่ยวว่าบริบทที่เข้ามาในปัจจุบันคืออะไร และจะคืนค่า `false` หากเจ้าของถูกทำลายไปแล้ว
+`now_ns`, `now_ms`, `try_now_ns` และ `try_now_ms` ใช้อ่านค่านาฬิกาแบบโมโนโทนิกเมื่อเข้าสู่คอนเท็กซ์ปัจจุบัน; `wall_clock_us`, `wall_clock_ms`, `try_wall_clock_us`, `try_wall_clock_ms`, `set_wall_clock_us` และ `try_set_wall_clock_us` (เฉพาะ `std`) ใช้อ่าน-เขียนค่านาฬิกา Unix แบบ wall clock ที่ปรับเทียบแบบ lazy
+
+`register_reclaim`, `try_register_reclaim` และ `unregister_reclaim` ใช้จัดการฮุกการกู้คืนความจุ 1 Hz เมื่อเข้าสู่คอนเท็กซ์ โดยมีรอบการทำงานที่ `RECLAIM_INTERVAL_NS`; `TimerStat { fired, reclaimed }` จะรายงานจำนวนโหนดที่ถูกกระตุ้นและจำนวนฮุกที่ดำเนินการในหนึ่งรอบการเดินหน้า; `ReclaimId` บันทึกคอนเท็กซ์เจ้าของและคีย์ช่องพร้อมรุ่นย่อย และเป็นประเภท `!Send`; `ReclaimSlot` จะจัดการการลงทะเบียนและการยกเลิกที่เป็น idempotent ด้วย RAII ภายในโครงสร้างโฮสต์; `register_wake_hook`, `try_register_wake_hook`, `unregister_wake_hook` และ `WakeHookId` ใช้จัดการคอลแบ็กที่มีค่าใช้จ่ายต่ำซึ่งจะทำงานทันทีหลังจากที่เคอร์เนลกลับคืนจากการบล็อก
 
 `WeakReclaim<T>` ลด `Rc<T>` ลงเป็น weak reference แล้วลงทะเบียน คาBreclaim ไม่ยืดอายุ owner: ทุกคาบพยายาม upgrade เพียงครั้งเดียว เมื่อ owner ถูกปล่อยแล้วจะกลายเป็น no-op ทั้ง `is_alive` และ `has_reclaim` คืนค่า `false` loop ว่างจึง park ไม่จำกัดตามนี้ `new` ครอบ owner, `is_alive` เช็คความเป็นอยู่ตรง ๆ
+
+เมื่อนาฬิกาเดินหน้าไปถึง `u64::MAX` แล้ว จะไม่มีช่วงเวลาถัดไป: การสอบถามเวลาหมดอายุเพื่อกู้คืนจะคืนค่า `None` และการกระตุ้นก็จะถูกจัดการเสมือนว่าไม่มีเวลาหมดอายุ วงจรจะไม่หมุนวนโดยไม่มีการหมดเวลา และฮุกจะไม่ถูกเรียกซ้ำในแต่ละรอบ
 
 ### พูลบล็อก
 
@@ -229,17 +246,17 @@ blocking pool ทั้งหมดอยู่ภายใต้ `std` feature;
 - `new(cfg)`、`with_wake(cfg, wake)`: สร้าง pool ตาม config, หลังมาพร้อม loop wake source
 - `spawn`: ส่ง closure และคืนค่า `BlockingHandle<R>`
 - `worker_cnt`, `idle_cnt`, `pending_cnt`, `shutdown`: ตรวจสอบตัวนับหรือปิดพูล
-- `BlockingCfg { max_thread, idle_timeout, stack_size, worker_init }`: upper limit default `DEFAULT_MAX_THREAD`, idle default `DEFAULT_IDLE_TIMEOUT`; `worker_init` เป็น hook ที่ worker thread แต่ละตัวรันก่อน task แรก, default no-op, platform ใช้ตั้ง energy-efficiency core binding หรือ background QoS
+- `BlockingCfg { max_thread, idle_timeout, stack_size, worker_init }`: ขีดจำกัดเริ่มต้นคือ `DEFAULT_MAX_THREAD` และค่าหมดเวลาขณะว่างเริ่มต้นคือ `DEFAULT_IDLE_TIMEOUT`; `WorkerInit` คือฮุกที่จะทำงานหนึ่งครั้งก่อนงานแรกของแต่ละเธรดทำงาน โดยค่าเริ่มต้นไม่มีการดำเนินการใดๆ แพลตฟอร์มสามารถใช้สิ่งนี้เพื่อกำหนดการจับคู่คอร์ที่ประหยัดพลังงานหรือ QoS เบื้องหลังได้
 - `BlockingHandle` implement `Future<Output = io::Result<R>>` ให้ `is_finished`, `cancel` และ `abort`, การทิ้ง handle เท่ากับยกเลิกงาน
-- `spawn_blocking` และ `try_spawn_blocking`: ส่ง closure เข้า context ที่กำลังเข้าอยู่
+- `spawn_blocking`, `try_spawn_blocking` และ `worker_stack_byte`: ใช้ส่ง closure ไปยังคอนเท็กซ์ที่กำลังดำเนินการอยู่ หรือคำนวณขนาดสแต็กขั้นต่ำของเธรดทำงาน (อย่างน้อย 8 MiB ตามค่า `RUST_MIN_STACK`)
 
 ### การปลุกข้าม core และ Error
 
-`WakeDrainQueue` เป็น inbox ตั๋วฝั่ง owner thread, `set_remote_wake` ติดตั้ง loop wake source; `WakeReturn` เป็น producer handle ที่ส่งให้ remote thread
-
-ตั๋วข้ามคอร์จะถูกส่งตรงไปยังตัวชี้กล่องรับในบันทึกของงาน โดยไม่ผ่านตารางลงทะเบียนใดๆ และไม่ต้องใช้ล็อก; กล่องรับจะถูกนำกลับมาใช้ใหม่ตามรุ่น ตั๋วที่รุ่นไม่ตรงจะถูกส่งกลับไปยังผู้ส่งตามเดิม ดังนั้นตัวปลุกที่มาช้าจะไม่ถูกเขียนลงในบริบทใหม่; เมื่อบริบทถูกทำลาย กล่องรับจะถูกส่งกลับไปยังกลุ่มที่นำกลับมาใช้ใหม่ภายในโปรเซส แทนที่จะถูกยกเลิกการลงทะเบียน
-
-`ExecError` แยก task cancel task panic executor ขาด และ executor ปิดแล้ว; `std` convert เป็น `std::io::Error`, bare-metal convert เป็น `hio_trait::IoError`, และ encode cause ใน raw syscode field; `JoinResultExt` จึงยังแยก cancel กับ panic ได้; `TaskWakeRef` คงที่ 8 ไบต์ zero-atomic handle, `TaskHdr` คงที่ 56 ไบต์, ทั้งสองถูก pin โดย compile-time `assert_size!`
+- `WakeDrainQueue` และ `WakeReturn`: `WakeDrainQueue` คือกล่องรับตั๋วฝั่งเธรดเจ้าของ และ `set_remote_wake` จะติดตั้งแหล่งที่มาของการปลุกแบบวนซ้ำ; `WakeReturn` คือแฮนเดิลผู้ผลิตที่ส่งไปยังเธรดปลายทาง ตั๋วข้ามคอร์จะถูกส่งตรงไปยังพอยน์เตอร์กล่องรับที่บันทึกไว้ในงาน โดยไม่ผ่านตารางลงทะเบียนใดๆ และไม่มีการล็อก; กล่องรับจะถูกนำกลับมาใช้ใหม่ตามรุ่นย่อย ตั๋วที่รุ่นย่อยไม่ตรงกันจะถูกส่งกลับไปยังผู้ส่งตามเดิม และเมื่อคอนเท็กซ์ถูกทำลาย ตั๋วจะกลับไปยังพูลที่นำกลับมาใช้ใหม่ภายในโปรเซส
+- `CoreState` และ `TaskWakeRef`: `CoreState` ห่อหุ้มการควบคุมขอบเขตการนอนข้ามเธรด และให้ค่าคงที่สถานะสี่ค่าคือ `CORE_RUNNING`, `CORE_SLEEPING`, `CORE_NOTIFIED` และ `CORE_PENDING`; `TaskWakeRef` คือแฮนเดิลปลุกแบบเชื่อมต่อตรงขนาด 8 ไบต์ที่ไม่ต้องใช้อะตอมิก ซึ่งการสร้าง การปลุก และการปล่อยทรัพยากรบนเธรดเจ้าของล้วนเป็นการดำเนินการแบบ zero-atomic
+- `UiWakeBridge`: รวมสัญญาณการปลุกข้ามเธรดโดยอาศัย `UiWakeAdapter` ของแพลตฟอร์ม โดยมีฟังก์ชัน `new`, `adapter`, `is_armed` และ `rearm_latch`
+- `BareCoreTlsSlot` และ `register_bare_tls_hook`: มีให้ใช้งานเฉพาะเมื่อ `not(feature = "std")` เท่านั้น ใช้สำหรับเผยแพร่ช่องคงที่และคอลแบ็กของแต่ละคอร์บนแพลตฟอร์มแบบ bare-metal
+- `ExecError`: แยกแยะระหว่างการยกเลิกงาน, การล่มสลายของงาน, การขาดตัวดำเนินการ และการปิดตัวดำเนินการ; ภายใต้ `std` จะแปลงเป็น `std::io::Error` ส่วนในสภาพแวดล้อมแบบ bare-metal จะแปลงเป็น `hio_trait::IoError` พร้อมเข้ารหัสสาเหตุเฉพาะลงในฟิลด์รหัสระบบดั้งเดิม ด้วยเหตุนี้ `JoinResultExt` จึงยังคงสามารถแยกแยะระหว่างการยกเลิกและการล่มสลายได้ `TaskWakeRef` ยังคงใช้แฮนเดิลแบบอะตอมมิกขนาด 8 ไบต์ที่เป็นศูนย์ ส่วน `TaskHdr` ยังคงใช้ขนาด 56 ไบต์ โดยทั้งสองถูกล็อกขนาดไว้ด้วย `assert_size!` ในขั้นตอนคอมไพล์
 
 ## รายละเอียดการประเมินประสิทธิภาพ
 

@@ -55,7 +55,7 @@ Kun `fs` ja `tcp` ovat molemmat käytössä, `EpollDriver` toteuttaa lisäksi `S
 - `src/fs_bulk.rs`: hio_linux_sys:n erähakemistotarkistus ja levytietokysely luovutetaan levyketjulle suoritettavaksi.
 - `src/signal.rs`: `SignalDriver`, yhdistää hio_linux_sys:n prosessin tason signaalirekisterin.
 - `src/watch.rs`: `WatchDriver` ja `GenSlab`-pohjainen token-paikkataulu; hakemistot, prosessien lopputapahtumat ja raakakuvausten odotus.
-- `src/mount.rs`: liitännäiskuituuden kuuntelu `EpollMountWatch` ja `GenSlab`-pohjainen odotuspaikkataulu.
+- `src/mount.rs`: Mount-taulukko kuuntelee `EpollMountWatch`-tapahtumia ja käyttää `GenSlab`-pohjaista mount-lohkotaulukkoa; samalla kuuntelijalla olevat useat monilähetysodotukset rekisteröivät kukin oman `hio_slab::wait::WaitSet`-olionsa. Peruutuksessa vain oma odotus poistetaan, ja tapahtuman saapuessa kaikki elossa olevat odotukset herätetään.
 - `src/proc.rs`: `ProcSpawnDriver`, linkkaa hio_linux_sys:n prosessiluontototeutuksen.
 - `src/shm.rs`: `ShmDriver` ja `EpollShm`.
 - `src/splice.rs`: `SendFileHost`-toteutus; yhden kutsun enimmäismäärä 1 MiB ja yksi `libc::sendfile`-kutsu. `SendFileDriver` siirtää pyynnön jaetulle runkolle `send_file_range`; uudelleenyrittäminen ja backoff hoidetaan `hio_reactor`-moduulissa.
@@ -86,7 +86,7 @@ fn run() -> std::io::Result<()> {
 
 - `EpollPlatform` toteuttaa `Platform`: `probe_topo` palauttaa hio_linux_sys:n `LinuxTopo`:n, `new_driver` luo tämän kierron kiinnitetyksi `Rc<EpollDriver>`:ksi ja kielenvälisesti kloonoitavaksi `EpollWake`:ksi. `EpollDriver::new` on yksityinen, konstruktio kulkee aina tätä kautta.
 - `EpollDriver` toteuttaa `IoDriver`: `flush_submit` (valmiusmallissa ei ole lähetysjonoa, palauttaa tämän kierroksen lukittuna olevat signaalien lähetysluvut), `submit_wait`, `reclaim_idle`, `has_dirty_reclaim`, `raw_poll_handle` (palauttaa `epoll`-kuvausmerkin) ja `local_wake`.
-- `EpollDriver::cfg()` palauttaa konstruktiossa käytetyn `DriverCfg`:n; `register_aux_drain` rekisteröi heikon viittauksen avustavan tyhjennyshuukun; kun `fs` on aktivoitu, `fs_pool_started` ja `fs_pool` raportoi ja käynnistää tämän kierroksen levyketjun.
+- `EpollDriver::cfg()` palauttaa voimaan tulevan `DriverCfg`-asetuksen: ennen luomista parametrit validoidaan, `SqPoll`, `IoPoll` ja `napi` yhdenmukaistetaan keskeytysodotukseksi, sockelettien kiireispyöritysbudjetti ja `setup_tier` säilytetään ennallaan; `register_aux_drain` rekisteröi heikon viittauksen perusteen toimivaan apu-tyhjennyshookiin; kun `fs` otetaan käyttöön, `fs_pool_started` ja `fs_pool` ilmoittavat vastaavasti tämän kierron levyresurssialueen valmiudesta ja käynnistävät sen.
 - `EpollWake` toteuttaa `RemoteWake`, `wake` voidaan kutsua mistä kierrosta tahansa. Käsite luodaan `new_driver`:ssä, kloonit jakavat saman `eventfd`:n; kierroksen sulkemisen jälkeen kutsu on tyhjätoiminto.
 - `hio_posix::aux::AuxDrain::drain` palauttaa tämän kierroksen käsiteltyjen kirjojen lukumäärän. `submit_wait` tyhjentää rekisteröidyt lähteet kerran ennen nukkumista ja kerran paluun jälkeen, kierron kierron kirjoittamat kirjot eivät vaadi ajastinta.
 
@@ -115,7 +115,7 @@ Vaatii `tcp`-ominaisuuden aktivoitumisen.
 - `tcp_recv_managed` hyväksyy vain ytimen toimittaman lukuvalmiuden, jokaiselle soketille 3 bitin itsenäisesti soviteltu kokoluokka (K1/K2/K4/K16/K64, alkuluku K4) vuokranuttiin puskurin lohko: kun lohkot täytetään kokonaan, siirrytään ylemmäs luokkaan, peräkkäisten lyhyiden lukujen jälkeen alaspäin, `EAGAIN` pitää luokan. Kuumapolku ei enää kutsu `FIONREAD`:iä eikä `MSG_PEEK` vanhentuneiden laakerien uudelleentarkistusta; `FIONREAD` säilytetään vain `NetExtDriver::sock_fionread`-julkisena kyvykkyyskyselynä.
 - Vektorivastaukset käyttävät `readv`:tä, vektori-lähetykset `MSG_NOSIGNAL`:iä sisältävää `sendmsg`:ä, enintään 16 `iovec`-alkiota pinoon, ylittyessä siirrettyä varastoon ja `UIO_MAXIOV`:n rajattua. `tcp_send_zc` ei `epoll`:issa ole nollakopiointipolkua, sama kuin `tcp_send`.
 - Kun `fs` ja `tcp` otetaan käyttöön samanaikaisesti, `SendFileDriver::send_file_raw` luovuttaa tiedostoalueen jaetulle runkotoiminnolle `send_file_range`. Tarkistukset, kirjoitettavuusbitin takaisinkytkentä ja virheiden luokittelu tapahtuvat hio_reactorissa; tämä crate suorittaa vain yhden `sendfile`-kutsun. Nollapituus palauttaa `Ok(0)` ennen leikkausta, ja `sendfile` tulkitsee sen tarkoittavan tiedoston loppuun lähettämistä. Pituus rajataan `i64`:n edustaman alueen mukaan, ja siirtymän ylitys aiheuttaa virheen vain, jos pituus on suurempi kuin nolla.
-- Kun `ktls` on käytössä, `EpollSock`in `AsKtlsFd`-toteutus raportoi `probe_kernel_tls`:n välimuistituloksen `ktls_supported`:lla, ja `install_ktls` hylkää ei-virtauskahvat `install_ktls_stream`:iä kautta ja asentaa lähetys- ja vastaanottotunnukset; kun ominaisuutta ei ole käytössä, `AsKtlsFd` on tyhjä toteutus ja ominaisuusbiti on epätosi.
+- Kun `ktls` on käytössä, `EpollSock`-olion `AsKtlsFd`-toteutus ilmoittaa `ktls_supported`-ominaisuuden avulla `probe_kernel_tls`-toiminnon välimuistissa tallennetun tuloksen. `install_ktls` hylkää `install_ktls_stream`-funktion kautta kaikki ei-suoratoimiset tunnukset ja asentaa sen jälkeen lähetys- ja vastaanottoavaimet. `EpollDriver`-olion kykybit `ktls` on `all(tcp, ktls)`; jos `ktls` ei ole käytössä, arvo on false.
 
 ### UDP-lähetys
 

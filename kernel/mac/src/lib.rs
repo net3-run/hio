@@ -87,6 +87,8 @@ pub use topo::{
 };
 #[cfg(all(target_os = "macos", feature = "tty"))]
 pub use tty::MacRawGuard;
+#[cfg(all(target_os = "macos", feature = "udp"))]
+pub use udp::{MsgXFn, RecvX, SendX, msg_x, msg_x_unavailable};
 #[cfg(target_os = "macos")]
 pub use wake::MacWake;
 #[cfg(all(target_os = "macos", feature = "watch"))]

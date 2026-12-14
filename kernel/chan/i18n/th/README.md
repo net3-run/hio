@@ -18,16 +18,14 @@ ${ ./bench.md }
 - กลุ่มรอแบบกะทัดรัด: `WaitGroup` ปั่นอัด bit รอ จำนวน guard และตัวนับผู้ถือรวมเป็นคำ atomic 64 บิตเดียว `guard` และการทำลาย guard แต่ละครั้งทำ atomic update หนึ่งครั้ง; `InlineWaitGroup` ฝังตรงในโครงสร้างได้
 - พรัมิทีการเลือกเส้นทาง: `Select` ใช้บิตแมปลงทะเบียนเหตุการณ์การมาถึงของช่องสัญญาณสูงสุด 64 ช่อง เมื่อเกินจำนวนนี้ให้เชื่อมต่อคำเกินขนาดตามความต้องการ รองรับทั้งการรอแบบบล็อกและแบบอสังโครโนส; เมื่อสล็อตที่ใช้งานอยู่มีชนิดเดียวกัน การสแกนครบรอบจะเสร็จสิ้นภายในฟังก์ชันโมโนมอร์ฟิก `TypedSelect` ยึดล็อกชนิดปลายทางรับในลายเซ็น โดยที่ runtime จะใช้การเลือกเส้นทางแบบหมุนรอบเดียวกันของ `Select` ใช้เพียงพารามิเตอร์ชนิดปฏิเสธปลายทางรับชนิดต่างที่ compile-time; `Multiplex` ระบายช่องสัญญาณแบบมีโครงสร้างเดียวกันตามน้ำหนักต่อช่อง.
 - ช่องภายใน thread เดียว: `*_local_async` คืนค่าจุดต่อ `!Send` คอมไพลเลอร์รับประกันว่าทั้งสองฝั่งอยู่ thread เดียวกัน แกนจึงปิด fence ปลุกข้าม core ทั้งหมด
-- เลือกโปรโตคอลปลุกตามแพลตฟอร์มและขนาด: ตอนสร้างจุดต่ออสังโครนจะตัดสินใจโปรโตคอลจาก `barrier::light_barrier_free()` และ cap บน Linux ที่ลงทะเบียน `membarrier` เร่ง และบน Windows จุดต่อ cap ใหญ่และไร้ขีดจำกัดใช้โปรโตคอลแบบอสมมาตร "hot path ศูนย์ fence ฮาร์ดแวร์ + park side refresh ระดับ process หนึ่งครั้ง"; cap เล็ก (`cap <= 8`) และแพลตฟอร์มอื่นใช้ SC สมมาตร ดู `shared::async_sc_bounded`
+- เลือกโปรโตคอลปลุกตามแพลตฟอร์มและความจุ: ขณะสร้างเอนด์พอยต์ข้ามเธรดจะกำหนดโปรโตคอลจาก `barrier::light_barrier_free()` และความจุ โดย Linux ลงทะเบียน `membarrier` เพื่อเร่งความเร็ว ส่วน Windows ที่เอนด์พอยต์ความจุสูงและแบบไม่จำกัดจะใช้โปรโตคอลแบบไม่สมมาตร "ฮอตพาธไม่มีเฟนซ์ฮาร์ดแวร์ + รีเฟรชระดับโพรเซสครั้งเดียวที่ด้านหยุดนิ่ง" ส่วนความจุน้อย (`cap <= ASYNC_SC_MAX_BOUND` คือ 256) และแพลตฟอร์มอื่นคงใช้ SC แบบสมมาตร ดู `shared::async_sc_bounded`
 - การรวม runtime แบบเลือกได้: เปิด `rt` แล้ว การปลุกภายใน core เดียว enqueue ด้วย LIFO แบบ atomic ศูนย์, timeout ใช้ timer wheel 4KB ซ้ำ, และ hook 1Hz เก็บ block ว่างของคิวแบบ segment
 
 ## Feature gate
 
-| Feature | สถานะ | บทบาท                                                                                                              |
-| -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
-| build เริ่มต้น | feature ว่าง | ช่อง, จุดต่อแบบบล็อกและอสังโครน, routing, wait group, ช่องครั้งเดียว และการแพร่ปิด                                                          |
-| `rt`     | ไม่ใช่ default | นำเข้า [hio_exec](https://docs.rs/hio_exec); เพิ่ม `send_timeout`, `recv_timeout` ของจุดต่ออสังโครน พร้อม `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` และ UI wake gate |
-| `spin-stats` | ไม่ใช่ค่าเริ่มต้น | ตัวนับตัวเลือกเฉพาะเธรด (`spin_stat::Stats`, `take` และ `record_*`) พร้อมส่งต่อ `hio_queue/spin-stats` โดยตัวเลือกเส้นทางจะบันทึกจำนวนครั้งที่ตรวจจับสล็อตตามเธรด; เมื่อปิดเป็นค่าเริ่มต้น ค่าใช้จ่ายในการนับจะเป็นศูนย์ |
+- การคอมไพล์ค่าเริ่มต้น (ไม่มีฟีเจอร์): ช่องทาง, เอนด์พอยต์แบบบล็อกและอะซิงโครนัส, การเลือกเส้นทาง, กลุ่มรอ, ช่องทางแบบใช้ครั้งเดียว และการบรอดแคสต์ตอนปิด
+- `rt` (ไม่ใช่ค่าเริ่มต้น): นำเข้า [hio_exec](https://docs.rs/hio_exec); เพิ่ม `send_timeout` และ `recv_timeout` สำหรับเอนด์พอยต์อะซิงโครนัส รวมถึง `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` และเกตปลุก UI
+- `spin-stats` (ไม่ใช่ค่าเริ่มต้น): ตัวนับตัวเลือกระดับเธรด (`spin_stat::Stats`, `take` และ `record_*`) พร้อมส่งต่อ `hio_queue/spin-stats` โดยตัวเลือกเส้นทางจะบันทึกจำนวนครั้งที่ตรวจจับสล็อตแยกตามเธรด; เมื่อปิดค่าเริ่มต้นค่าใช้จ่ายในการนับเป็นศูนย์
 
 โมดูล `rt` โดยตัวมันเองเป็น `pub(crate)` ไม่เปิดเผยต่อภายนอก; เมื่อเปิดใช้จะส่งออก `TrimSpare` ผ่านรากของ crate เท่านั้น ส่วน UI wake gate ส่งออกผ่านโมดูล `ui_wake` และ `ChanUiGate`
 
@@ -43,8 +41,8 @@ ${ ./bench.md }
 - `src/async_rx.rs`: ฝั่งร้อสังโครน `AsyncRx`, `MAsyncRx` และ future รับแบบไม่ boxing `RecvFut`
 - `src/local.rs`: จุดต่อ thread เดียว `LocalTx`, `LocalRx` และ future `!Send` คือ `LocalSendFut`, `LocalRecvFut`
 - `src/spsc.rs`: คอนสตรักเตอร์ single-producer single-consumer พร้อม alias ชนิด `Ring`, `One`, `Seg`
-- `src/mpsc.rs`: คอนสตรักเตอร์ multi-producer single-consumer พร้อม alias ชนิด `Ring`, `One`, `Seg`, `Null`
-- `src/mpmc.rs`: คอนสตรักเตอร์ multi-producer multi-consumer พร้อม alias ชนิด `Ring`, `One`, `Seg`, `Null`
+- `src/mpsc.rs`: คอนสตรัคเตอร์แบบผู้ผลิตหลายราย-ผู้บริโภคหนึ่งราย พร้อมอักษรย่อประเภท `Ring`, `One`, `Seg`, `SegFifo`, `Null`
+- `src/mpmc.rs`: คอนสตรัคเตอร์แบบผู้ผลิตหลายราย-ผู้บริโภคหลายราย พร้อมอักษรย่อประเภท `Ring`, `One`, `Seg`, `SegFifo`, `Null`
 - `src/flavor.rs`: คำนิยามชนิดสถิต `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi`
 - `src/shared.rs`: แกน `ChanShared` ใช้ cache line 128 ไบต์แยกคิวและ ref count แบบ cold ออกจากกัน
 - `src/wait/`: registry การรอ `WaitReg` โหนดบล็อก `BlockNode` โหนด async ที่ตรึงไว้ในอนาคตได้ `WaitNode` และ `SingleWait` แบบ inline
@@ -59,6 +57,7 @@ ${ ./bench.md }
 - `src/stream.rs`: หมายเหตุสำหรับ timer race และสถานะ poll ที่นำกลับมาใช้ใหม่ของ `AsyncStream`, `AsyncSink`
 - `src/rt.rs`: โมดูล private ภายใต้ feature `rt` ให้ `TrimSpare` และ hook กู้คืนบล็อกว่าง ส่งออก `TrimSpare` ผ่านรากของ crate เท่านั้น
 - `src/ui_wake.rs`: เกตปลุก UI ฝั่งเดียว `ChanUiGate` ภายใต้ฟีเจอร์ `rt` โดยนำ `SleepGate` ของ [hio_queue](https://atomgit.com/net3/hio/blob/main/kernel/queue/src/lib.rs) กลับมาใช้ใหม่。
+- `src/spin_stat.rs`: โมดูลนับตัวเลือกระดับเธรดภายใต้ฟีเจอร์ `spin-stats` (`Stats`, `take` และ `record_*`)
 - `examples/basic.rs`: เดโมครบวงจรของ routing แบบบล็อกและการเปลี่ยนบล็อกเป็นอสังโครน
 - `examples/typed_select.rs`: เดโม routing แบบบล็อกของ `TypedSelect` สำหรับช่องชนิดเดียวกัน
 - `examples/mem_audit.rs`: คำนวณหน่วยความจำค้างของช่องว่าง รายงาน event การจัดสรรสามส่วน: หลังสร้าง, หลังส่งครั้งเดียว, และหลังระบาย
@@ -224,7 +223,7 @@ drop(send_fut);
 
 `state` คืนค่า `sel_state::SelState` ที่ตัวเลือกแชร์กับช่องสัญญาณต่าง ๆ; เธรดอื่นสามารถใช้มันเพื่อสังเกตสถานะการรอ (`is_waiting_sc`) ได้ เนื่องจากตัวเลือกเองไม่ได้ทำงานข้ามเธรด。
 
-เมื่อปลายทางรับหลายตัวมีชนิดเดียวกัน สามารถใช้ `TypedSelect` ได้: มันยึดล็อกชนิดปลายทางรับในลายเซ็น runtime จะใช้ `Select` ของ `SelectMode::Rr` โดยตรง สล็อต บิตแมป การสแกนชนิดเดียวกัน และโปรโตคอลการปลุกมีความสอดคล้องสมบูรณ์; พารามิเตอร์ชนิดทำหน้าที่เพียงปฏิเสธปลายทางรับชนิดต่างที่ compile-time อินเทอร์เฟซเดียวกับ `Select`: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async` ภายใต้ `rt` มี `select_timeout_async` เพิ่มเติม `TypedToken::slot_idx` ระบุสล็อต `recv(&R)` ดึงข้อความออกมา.
+เมื่อประเภทของฝั่งรับหลายตัวเหมือนกัน สามารถใช้ `TypedSelect` ได้: โดยจะกำหนดประเภทของฝั่งรับไว้ตายตัวในซิกเนเจอร์ ขณะรันไทม์จะทำงานเป็น `Select` แบบ `SelectMode::Rr` ซึ่งสロット, บิตแมป, การสแกนประเภทเดียวกัน และโปรโตคอลปลุกจะเหมือนกันทั้งหมด พารามิเตอร์ประเภทมีหน้าที่เพียงปฏิเสธฝั่งรับที่ต่างประเภทตั้งแต่ตอนคอมไพล์เท่านั้น อินเทอร์เฟซเหมือนกับ `Select`: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, `select_with_timer` และเมื่อเปิดใช้ `rt` จะมี `select_timeout_async` เพิ่มเติม `TypedToken::slot_idx` ให้หมายเลขส่วน ขณะที่ `recv(&R)` จะดึงข้อความออกมา
 
 เดโมด้านล่างตรงกับ `examples/typed_select.rs`:
 
@@ -260,7 +259,7 @@ fn main() {
 
 ### ช่องครั้งเดียว
 
-`oneshot::channel()` คืนค่า `(OneshotTx, OneshotRx)` ฝั่งส่ง `send(self, val)` เรียกได้ครั้งเดียว; ฝั่งรับใช้ `try_recv`, `recv`, `recv_timeout` อ่าน
+`oneshot::channel()` คืนค่า `(OneshotTx, OneshotRx)` ฝั่งส่ง `send(self, val)` เรียกได้เพียงครั้งเดียว; ฝั่งรับใช้ `try_recv`, `recv`, `recv_timeout` เพื่ออ่านแบบบล็อก หรือใช้ในฐานะ `Future` โดยตรง หรือเรียก `recv_with_timer` เพื่อรอแบบอะซิงโครนัส; เมื่อเปิด `rt` จะมี `recv_timeout_async` และ `bind_ui_wake` ให้ใช้
 
 `OneshotPool::new(cap)` แคชแกนสูงสุด `cap` ตัว `channel()` หยิบใช้และคืนเมื่อเสร็จคำขอถัดไปใช้แกนในแคชก่อน
 
@@ -272,7 +271,7 @@ fn main() {
 
 ### กลุ่มรอ
 
-`WaitGroup::new`、`with_data`、`with_threshold` ใช้สร้าง wait group; `guard` สร้าง `WaitGuard` และเมื่อ guard ถูก destruct ตัวนับจะลดลงหนึ่ง; `set_threshold` ปรับ threshold การปลุกแบบไดนามิก; `cnt`、`is_ready`、`data`、`wait`、`wait_timeout` ใช้สำหรับ query และ wait。
+`WaitGroup::new`, `with_data`, `with_threshold` ใช้สร้างกลุ่มรอ; `guard` สร้าง `WaitGuard` ซึ่งเมื่อถูกทำลายตัวนับจะลดลงหนึ่ง; `set_threshold` ปรับเกณฑ์ปลุกแบบไดนามิก; `cnt`, `is_ready`, `data`, `wait`, `wait_timeout`, `wait_async` ใช้ตรวจสอบและรอ และเมื่อเปิด `rt` จะมี `bind_ui_wake` เพิ่มเติม
 
 `InlineWaitGroup` กำหนด threshold ด้วย constant generic ให้ `add`、`done`、`done_many`、`cnt`、`is_ready`、`wait`、`wait_timeout` และสามารถ embed อยู่ใน struct ได้。
 

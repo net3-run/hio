@@ -393,7 +393,7 @@ fn main() {
 - `trim_idle_rss`: รับค่าเวลาแบบนาโนวินาทีที่เพิ่มขึ้นต่อเนื่อง ประมาณค่าระดับสูงสุดด้วยค่าเฉลี่ยเคลื่อนที่แบบถ่วงน้ำหนักเลขชี้กำลังแบบจำนวนเต็ม ยกเลิกการแมปบล็อกหน้าที่ว่างหรือทิ้งหน้าที่คงที่ ณ ที่นั้น พร้อมกันนี้ปล่อยส่วนหัวที่ freeze ซึ่งถูกแคชไว้ และคืนค่าจำนวนที่นำกลับมาใช้ใหม่
 - `live_block_cnt` / `total_live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: บล็อกที่ยังใช้งานอยู่ระดับเดียวหรือทั้งหมด พื้นที่บล็อกที่แมปแล้ว และจำนวนไบต์ที่แมปแล้ว
 - Clone เพิ่ม handle count เท่านั้น; เมื่อ handle สุดท้ายถูกปล่อย page-block arena ที่ว่างทั้งหมดจะถูก unmap ทันที, arena ที่ยัง active จะปล่อยเองเมื่อ block สุดท้ายถูกคืน.
-- `PoolInner` implement `ReclaimHook`, `on_reclaim` ของ `BufPool` forward ไปที่ `trim_idle_rss`
+- `PoolInner` ใช้งาน `ReclaimHook`，`on_reclaim` ของ `BufPool` ส่งต่อให้ `trim_idle_rss`；เกณฑ์ของ `has_reclaim` สอดคล้องกับส่วนเกินสภาวะคงที่ของ `trim_idle_rss`，บล็อกเพจที่อยู่ในสภาวะคงที่และได้ทิ้งหน้าประจำไปแล้วไม่เข้าข่ายเรียกคืนได้，ลูปอีดเดิลสามารถหลับลึกได้。
 - `reclaim_weak`: คืนค่า `Weak<dyn ReclaimHook>` ที่ bind กับ shared pool state; hook มี lifetime เท่ากับ page block area, driver ตอน register reclaim hook ไม่ต้องถือ `Rc<BufPool>` ที่ทำมาเพื่อ `Weak` อย่างเดียวอีก
 
 `PooledBuf` คือ writable block ที่ยืมมา, drop, freeze หรือ release token จะคืน block กลับ page-block arena.
@@ -412,6 +412,7 @@ fn main() {
 - `read_exact`: เติมข้อมูลให้เต็มช่วง `0..buf_cap()` ในรอบแรกจะส่งมอบบัฟเฟอร์ให้กับ stream โดยตรง โดยไม่ห่อหุ้มด้วย `Slice` หากเติมเต็มแล้วจะคืนค่าทันที จะมีวงจรอ่านต่อเนื่องก็ต่อเมื่อมีการอ่านเพียงบางส่วนหรือเกิด `Interrupted` เท่านั้น หากความจุเป็นศูนย์จะสำเร็จทันที หากเกิน `u32::MAX` จะถูกปฏิเสธก่อนการส่งมอบ หากแหล่งข้อมูลจบก่อนเวลาอันควรจะรายงาน `UnexpectedEof` หาก stream ปรับลดขนาดบัฟเฟอร์จะรายงาน `InvalidData`
 - `write_all`: เขียนพรีฟิกซ์ที่ได้รับการกำหนดค่าทั้งหมด ในรอบแรกจะส่งมอบบัฟเฟอร์โดยตรงเช่นกัน หากเขียนเสร็จในครั้งเดียวจะคืนค่าทันที หากผู้รับไม่ยอมรับไบต์ใดเลยจะรายงาน `WriteZero`
 - `write_vec_all`: write vector ทั้งหมดตาม `total_len`, หลัง partial write cursor ภายในจะ mask accepted bytes, รอบถัดไปเริ่มจากตำแหน่งที่ถูกต้อง; คืนค่า `(result, accepted bytes, original vector)`, fail ก็ให้ written prefix ด้วย ผู้เรียกใช้ตัดสินใจได้ว่า replay ทั้งหมดได้หรือไม่
+- `write_pair_all`：ส่งบัฟเฟอร์สองส่วนในครั้งเดียวผ่าน `IoPair`；หากเลเยอร์ขนส่งไม่ยอมรับไบต์ใด ๆ และปฏิเสธการเขียนกระจายรวมด้วย `Unsupported`，จะถอยกลับอัตโนมัติเป็น `write_all` แบบลำดับสองครั้ง และส่งคืนบัฟเฟอร์ทั้งสองอย่างเดิม。
 - `read_exact_at`: อ่านแบบ positioned ต่อเนื่องจาก `off` ด้วย `&self`, offset เลื่อนตาม progress; ถ้าผลรวม offset เกิน `u64` report `BufError::OffsetOverflow`.
 - `write_all_at`: เขียนคำนำหน้าที่เริ่มต้นแล้วทั้งหมดโดยระบุตำแหน่งด้วย `&self` อนุญาตให้เขียนช่วงที่ไม่ทับซ้อนกันบนแฮนเดิลเดียวกันพร้อมกันได้
 

@@ -11,8 +11,12 @@
 - គាំទ្រខ្លួនសំណើទទេ ខ្លួនសំណើ `Content-Length` និង `Transfer-Encoding: chunked` ដោយដោះស្រាយទាំងអស់ទៅជា `LocalBuf`។
 - `H1Conn` អាចអានខ្លួនសំណើទៅក្នុង `LocalBuf` មួយ ឬផលិតជាបន្ទះៗក៏បាន។ ផ្លូវរបស់ `Router` នឹងប្រមូលខ្លួនសំណើឱ្យបានពេញលេញមុនការចែកចាយ ដូច្នេះអនុគមន៍ដំណើរការតែងតែទទួលបានខ្លឹមសារពេញលេញ។
 - ការឆ្លើយតបគាំទ្រទាំងការបម្រុងមួយដង និងការផ្ញើតាមលំហូរជាបន្ទះៗ ដោយដៃចាប់ការផ្ញើតាមលំហូរគឺ `ChunkTx`។
+- បើកការបង្រួមទិន្នន័យឆ្លើយតបតាមលំហាត់ (`zstd` > `br` > `gzip`) ដែល HTTP/1.1 HTTP/2 និង HTTP/3 ប្រើសំណូមព្យសម្រេចចិត្តរួមគ្នា ប្រើកូដឈីកវិញតាមខណ្ឌ បន្ថែម `Vary: Accept-Encoding` ដោយស្វ័យប្រវត្តិ បន្ថយ `ETag` ខ្លាំង ហើយការឆ្លើយតបបែបរលត់បញ្ចេញភ្លាមៗ។
+- ដោសារខ្លាចខ្លះសំណាងដែលមាន `Content-Encoding` ដោយស្វ័យប្រវត្តិ ប្រើផ្ទាំង 8 MiB និង `SrvCfg::max_body_len` ជាព្យាករណ៍ទំនាក់ទំនង បើបរាជ័យ ផ្ដល់ `415` `413` ឬ `400` គ្រប់ចម្អាត។
 - `StreamBody::deferred` និង `ChunkTx::write_head` គាំទ្រការពន្យារការបញ្ចេញក្បាលឆ្លើយតប ខណៈ `ChunkTx::release_head` ប្រភេទស៊ីនគ្រូនត្រូវបានផ្តល់ជូន `Drop` guard ដោយប្រើ។ ទាំងពីរអាចអនុវត្តរបាំងការសរសេរក្បាលនៅកម្រិតខាងលើ។
-- នៅពេលការសរសេរទៅកាន់ការតភ្ជាប់បរាជ័យ ឆានែលត្រូវបានបិទភ្លាមៗ ហើយការផ្ញើរបស់ `ChunkTx` នឹងរាយកំហុសភ្លាម ដូច្នេះកូរ៉ូទីនអាជីវកម្មអាចលុបចោលភ្លាមៗ។
+- បើការសរសេរទំនាក់ទំនងបរាជ័យ បិទបំពង់ភ្លាមៗ ការផ្ញើ `ChunkTx` រាយការណ៍ខុសភ្លាម ហើយ `ChunkTx::closed` អាចផ្អាករង់ការជិតបិទខាងសរសេរ ដើម្បីមិនអនុវត្តកិច្ចការឆ្ងាយទាន់ពេល។
+- តាមរយៈ `StreamBody::on_done` និង `Response::on_stream_done` ចុះឈ្មោះកម្មវិធីត្រឡប់ពេលរលត់បញ្ចប់ ទទួលស្ថានភាពចុងក្រោយ ចំនួនបៃបានសរសេរ និង `StreamOutcome` ពេលរលត់បញ្ចប់ត្រឹមត្រូវ ខាងម្ខាងផ្អាក ឬខុសការសរសេរ បើចុះឈ្មោះច្រើនដង អនុវត្តជាខ្សែតាមលំដាប់។
+- ខាងម្ខាងសេវាកម្ម តាមរយៈគោលដៅក្របខ័ណ្ឌ `hio_srv::conn` ចាត់ទុកការដៃកម្រិតទំនាក់ទំនង ការអានខ្នើងកំណត់សម័យ និងខុសក្របមាតិកាបញ្ជា។
 - `Router` ប្រភេទជំនួយគាំទ្រ `route` `get` `post` `put` `delete` `patch` `head` `nest` `merge` និង `layer`។
 - លក្ខណៈពិសេស `tls` ជាជម្រើស ដែលបញ្ចប់ការស្វាគមន៍ភាគីសេវាកម្មដោយផ្អែកលើ `hio_tls`។
 - លក្ខណៈពិសេស `h2` ជាជម្រើស ផ្តល់សេវាកម្ម HTTP/2៖ HPACK លំហូរមេឡូផ្លិក ការគ្រប់គ្រងចរាចរណ៍ ការវិភាគ `PRIORITY` `PING` `RST_STREAM` និង `GOAWAY`។
@@ -50,20 +54,33 @@ crate នេះផ្តល់តែ `Server::on` និង `Server::with_listen
 - `Router`៖ `new` `with_state` `route` `get` `post` `put` `delete` `patch` `head` `nest` `merge` និង `layer`។
 - `Server`៖ `on` `with_listener` `cfg` `with_shutdown_flag` `with_alt_svc` `with_tls` `local_addr` `serve` និង `serve_h3`។
 - `H3Cfg`៖ `new` `with_qpack`។ ប៉ារ៉ាម៉ែត្រ QUIC endpoint និងតារាង QPACK សម្រាប់ `serve_h3` ខណៈដែនកំណត់ការតភ្ជាប់ និងពេលវេលារង់ចាំត្រូវបានយកពី `SrvCfg`។
-- `Response`៖ `new` `ok` `text` `from_vec` `header` `set_cookie` `with_alt_svc` `stream` និង `stream_deferred`។
-- `StreamBody` និង `ChunkTx`៖ `channel` `deferred` `send` `try_send` `write_head` `release_head`។ មុនពេលបញ្ចេញក្បាលដោយពន្យារ នៅតែអាហៅ `header` `set_cookie` និង `set_status` បាន។
+- `Response`៖ `new` `ok` `text` `from_vec` `header` `set_cookie` `with_alt_svc` `stream` `stream_deferred` `no_compress` `on_stream_done`។
+- `CompressCfg`៖ `new` `disabled` `with_enabled` `with_min_len` `with_pref_li` `with_stream_batch_max` `with_req_decompress` `with_zstd` `with_br` `with_gzip` តាមរយៈ `SrvCfg::with_compress` ដំឡើង។
+- `CompressLayer`៖ `new` `with_cfg` `with_stack` ដំណាក់កាលគោលការណ៍បង្រួមកម្រិតផ្លូវ អាចគ្របដណ្តប់ការកំណត់បង្រួមរបស់ដើមរងមួយ ក៏អាចភ្ជាប់ `CodecStack` ថេរដែលមាន `Codec` កំណត់ស្រឡះផង។
+- `StreamBody`、`ChunkTx` និង callback បញ្ចប់៖ `channel`、`deferred`、`on_done`、`send`、`try_send`、`write_head`、`release_head`、`closed`; មុនការផ្ញើ header យឺត អាចហៅ `header`、`set_cookie` និង `set_status` បាននៅដដែល ពេល stream បញ្ចប់ នឹងបញ្ជូន `StreamDone` និង `StreamOutcome` ទៅ callback។
 - `Layer` និង `Service`៖ សញ្ញាសម្គាល់មេដ្យវែរ ដែលវេចខ្ចប់សេវាកម្មខាងក្នុងតាមតម្លៃ។
 - `Ctx`៖ `peer` `method` `path` `query` `body` `header` `state` `param` និង `attr`។
-- `SrvCfg`៖ ដែនកំណត់ក្បាលសំណើ និងខ្លួនសំណើ ការតភ្ជាប់រយៈពេលវែង ពេលវេលារង់ចាំអានមួយដង ថវិកាសរុបសម្រាប់ក្បាលទាំងមូល បង្អួចបញ្ចេញ និង `with_max_stream_limit`។ `with_head_timeout` កំណត់ថវិកាសរុប `head_timeout` សម្រាប់ក្បាលទាំងមូល ដោយដាក់កម្រិតដាច់ដោយឡែកលើការស្វាគមន៍ TLS ការពិនិត្យ HTTP/2 ប្រភេទអត្ថបទសាមញ្ញ preface បន្ទាប់ពីការស្វាគមន៍ ព្រមទាំងពីបាយត្រក្បាលដំបូងរហូតដល់ក្បាលសំណើពេញលេញ។ ក្បាលសំណើមួយរបស់ HTTP/3 ក៏រងការកំណត់ដោយថវិកាដូចគ្នាដែរ។ ការរង់ចាំ idle របស់ keep-alive លើការតភ្ជាប់ដែលបានបង្កើតរួច នៅតែរងការកំណត់ដោយ `read_timeout` តែប៉ុណ្ណោះ។
+- `SrvCfg`៖ ខ្នាតបរិមាណ header ទំនើប និង body ទំនើប, ការតភ្ជាប់បន្ត, timeout អានតែម្តង, budget សរុបនៃ header, ជួរ drain, `with_max_stream_limit` និង `with_compress`; `with_head_timeout` កំណត់ `head_timeout` budget សរុបនៃ header ដែលត្រូវតម្រាបទាំង TLS handshake, ការសង្កេត HTTP/2 ដែលមានពិបាក, ការប្រកាស preface បន្ទាប់ពី handshake, ព្រមទាំងពី byte ទី១ របស់ header ទៅ header ទំនើបទាំងអស់, HTTP/3 មួយ request header ក៏ត្រូវតម្រាបដោយ budget ដូចគ្នា; ការរង់ចាំ keep-alive លើ connection ដែលបានបង្កើតរួចហើយ ត្រូវតម្រាបដោយ `read_timeout` តែមួយគត់។
 ## រចនាសម្ព័ន្ធផ្ទាំង
 
 - `src/server.rs`៖ ការភ្ជាប់ `Server` ការស្តាប់ ការបិទប្រព័ន្ធដោយស្រស់ស្រាយ និងការចែកចាយពិធីការ។
 - `src/router.rs` `src/layer.rs`៖ ការកំណត់ផ្លូវប្រភេទជំនួយ ការត្រូវគ្នាវិធីសាស្ត្រ និងស្រទាប់មេដ្យវែរ។
 - `src/ctx.rs`、`src/body.rs`、`src/http.rs`៖ ប្រភេទរួមដូចជាបរិបទសំណើ ខ្លឹមសារសំណើ និងកំណែ HTTP។
+- `src/compress.rs`、`src/compress_layer.rs`៖ ការសម្រេចចិត្ត compression, មូលដ្ឋាន encoder និង strategy layer កម្រិត route។
 - `src/response.rs`、`src/write.rs`៖ ឆ្លើយតបបម្រុង `StreamBody` `ChunkTx` និងរបាំងសរសេរមេក។
 - `src/h1/`៖ ការតភ្ជាប់ HTTP/1.1 និងទិដ្ឋភាពមេក; វេយ្យាករណ៍បំបែកក្រឡា ការបំបែកវាល និងការស្ទូត chunked មកពី `hio_http1` ខណៈ `scan.rs` រក្សាទុកតែការកែសម្រួលសម្រាប់ភាគីមេធ្មើប៉ុណ្ណោះ។
 - `src/h2/`៖ ការតភ្ជាប់ HTTP/2 និងតារាងស្ទ្រីម `conn/` ត្រូវបានបែងចែកតាមការបំរិត ក្រឡា វដ្តជីវិត ប៉ម និងស្ថានភាព។
 - `src/h3/`៖ ទិដ្ឋភាពមេក HTTP/3 និងកូរ៉ូទីនសរសេរ។
+
+## ការបង្រួម
+
+លក្ខណៈ `compress` បើកដោយលំនាំដើម។ សម្រាប់ជុំនិទានមួយម្តង យកតាម `Accept-Encoding` ដែលជ្រើសរើសដោយលំនាំដើម គឺ `zstd`、`br`、`gzip`; ជុំនិទានតូចជាង `min_len`, មាន encoding រួចហើយ, ជុំនិទាន range, media type ដែលមិនត្រូវការ compression, និងជុំនិទានដែលបញ្ជាក់ `no_compress` រក្សាជា plain text។ បើជុំនិទានចូល content negotiation (មិនបានបិទ, preference table មិនទទេ, ដល់ `min_len`, status និង media type អាច compression) មិនថា request បានប្រកាស coding ដែល server គាំទ្រទេ សុទ្ធតែមាន `Vary: Accept-Encoding`; តូចជាង `min_len`, media type មិនអាច compression, `no_compress` និង `disabled()` មិនសរសេរ field នេះ។ ពេល compression ជាក់ស្តែង strong `ETag` ត្រូវបានរំលង។
+
+`CompressLayer` ផ្លាស់ប្តូរ strategy ឆ្នើង subtree នីមួយៗ៖ `CompressCfg::disabled()` បិទ compression ហើយមិនបញ្ជូន `Vary: Accept-Encoding` ទៀតទេ, `min_len`、`pref_li` និង coding parameters ឯកទេសក្រដាស server កំណត់។ `with_stack` ភ្ជាប់ `CodecStack` ផ្ទាល់ខ្លួន, layer នេះជ្រើសរើស coding ដែលត្រូវគ្នា ហើយ compression buffer និង streaming response ផ្ទាល់ខ្លួន, ព្រមទាំងរំលង strong `ETag` ហើយបញ្ជាក់ response, ពេល write pipeline ឃើញ coding ដែលមានរួចហើយ គឺរំលង មិន compression ទ្វេរៗ; បើ client មិនទទួល coding នេះ និងរក្សា plain text ទេ នៅតែសរសេរ `Vary: Accept-Encoding`។ Header យឺតមុន release អាចកែ status និង headers បាន នោះ coding ផ្ទាល់ខ្លួនដំណើរការដូចដើម៖ មិនសរសេរ `Content-Encoding`, មិនសរសេរ `Vary`, មិនរំលង `ETag`។
+
+Buffered response គឺ compression ជាតំបូរ, បើ compression មិនតូចជាង ដើម មិនប្រើដើមទេ។ Streaming response រាល់ពេលទទួល chunk មួយ កាត់ channel, flush encoder ហើយ write ភ្លាម, small chunks មិនចាំបាច់រង់ចាំ internal block buffer ពេញ; deferred header stream ពេល sender បានបិទទាំងអស់រួចហើយ បញ្ចូលជាតំបូរ, ហើយ write `Content-Length` ត្រឹមត្រូវ។
+
+Request body ដែលមាន `Content-Encoding` ត្រូវបាន decompose មុនចូល `Ctx::body()`។ ទទួលបានរាល់ layer ពីរ, decompose តាមលំដាប់ច្រាស, declared window មិនលើស 8 MiB, decompose output មិនលើស `SrvCfg::max_body_len`។ Coding មិនស្គាល់ឬ layer ច្រើនពេក បង្វិញ `415`, លើស បង្វិញ `413`, frame ខូច បង្វិញ `400`; HTTP/1.1 ពេលមានកំហុស បិទ connection, HTTP/2 និង HTTP/3 ទំនេរ stream បច្ចុប្បន្ន។
 
 ## TLS
 

@@ -73,5 +73,7 @@ if !ready() {
 ## Միջերեսներ
 
 - `frame`՝ `Frame` և `FrameReader`, `read_frame`, `read_frame_bounded`, `body_range`, `read_u32`, `frame_buf`, `head_buf`, `data_head`, `goaway_payload`, `setting_frame`, ինչպես նաև կադրի տեսակների, նշանների, սխալների կոդերի, կարգավորումների նույնականացուցիչների և չափերի հաստատուններ։
+- `head`՝ `PendingHead`, `HeadFragErr` և `MAX_EMPTY_FRAG`՝ բայթերի առավելագույն սահմանաչափի և դատարկ կադրերի բյուջեի համաձայն աստիճանաբար միացնում են `CONTINUATION`-ների տարբեր գլխավոր հատվածները։
 - `hpack`՝ `HpackEncoder`, `HpackDecoder`, `DecodedBlock`, `HpackField`, `HpackError`, `MAX_DYNAMIC_TABLE_SIZE` և `ENTRY_OVERHEAD`, ինչպես նաև հետնամասի ստուգում՝ `trailer_ok`. Huffman-ի կոդավորումն ու ապակոդավորումը վերահրապարակվում են `hio_http_base`-ից՝ `huffman_encode`, `huffman_encode_into`, `huffman_len`, `huffman_decode`։
 - `gate`՝ `Gate::new`, `ver`, `bump` և `wait`։
+- `mux`՝ հաճախորդի և սերվերի համար ընդհանուր կապի մուլտիփլեքսման վիճակային մեքենա (`conn::{Conn, Slot, Role, Fail}`), ընդունման պատուհան և վարկի հաշվարկ (`flow::{ConnFlow, StreamFlow}`), հոսքի նույնականացման տարածք (`id::StreamId`), դուրսգնող կադրերի հերթ (`out::{Out, MAX_PENDING_CTRL}`), խմբային գրման առաջադրանքներ (`pump::{Writer, write_pump}`, աջակցում է `Unsupported`-ի ինքնաբերական հերթական հետընթացին) և հոսքի կառավարման մարմնի ուղարկում (`send::{Env, SendSlot, SendEnd, send_body}`)։

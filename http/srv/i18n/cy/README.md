@@ -11,8 +11,12 @@ Dadansoddir penodau y gofyniad yn eu lle o fewn y ffenestr ddarllen; cyfunir llw
 - Cefnogi corff gofyniad gwag, `Content-Length` a chorff `Transfer-Encoding: chunked`, gan ddehongli’r cyfan i `LocalBuf`.
 - Gall `H1Conn` ddarllen y corff gofyniad i `LocalBuf`, neu’i gynhyrchu fesul bloc; cyn ei ddosbarthu, casglir y corff gofyniad cyfan gan lwybr y `Router`, ac mae’r ffwythiant trin bob amser yn cael y cynnwys cyfan.
 - Mae ymatebion yn cefnogi buffio unwaith a thrawsgludo llifol fesul bloc; y drws anfon llifol yw `ChunkTx`.
+- Mae cywasgu ymatebion wedi'i actifadu'n ddiofyn (`zstd` > `br` > `gzip`); mae HTTP/1.1, HTTP/2 a HTTP/3 yn rhannu'r un set benderfyniadau, mae codwyr yn cael eu hailddefnyddio fesul craidd, caiff `Vary: Accept-Encoding` ei ychwanegu'n awtomatig, mae `ETag` cryf yn cael ei wanhau, ac mae ymatebion llifol yn cael eu hollong ar unwaith.
+- Mae corff y cais sydd â `Content-Encoding` yn cael ei dadgodio'n ddiofyn, dan ddau gyfyngiad: ffenestr 8 MiB a `SrvCfg::max_body_len`; os methu, dychwelir `415`, `413` neu `400` yn y drefn honno.
 - Mae `StreamBody::deferred` a `ChunkTx::write_head` yn cefnogi oedi cyn anfon penodau’r ymateb; defnyddir `ChunkTx::release_head` cydamserol gan warchodwyr `Drop`, ac gall y ddau weithredu rhwystr ysgrifennu penodau ar y lefel uchaf.
-- Pan fydd anfon i’r cysylltiad yn methu, cau’r sianel ar unwaith; mae anfon `ChunkTx` yn rhoi gwall ar unwaith, a gall y corutin busnes ganslo’n syth.
+- Pan fydd ysgrifennu i'r cysylltiad yn methu, caiff y sianel ei chau ar unwaith; mae anfon `ChunkTx` yn achos camgymeriad ar unwaith, ac mae `ChunkTx::closed` yn gallu aros am hysbysiad bod y pen ysgrifennu wedi'i gau er mwyn canslo tasgau uwchlaw'n brydlon.
+- Drwy `StreamBody::on_done` a `Response::on_stream_done`, cofrestrir dychweliadau diwedd llif; pan fydd y llif yn cwblhau'n normal, yn cael ei atal gan y pwynt pell neu'n wynebu camgymeriad ysgrifennu, derbynir y gyflwr ddiwethaf, nifer y beidiau a ysgrifennwyd a `StreamOutcome`; mae sawl cofrestriad yn cael eu gweithredu'n gadwynol yn eu drefn.
+- Mae'r gweinydd yn cofnodi cydweithrediadau lefel cysylltiad, amseroedd terfynol dadansoddi pennau a chamgymeriadau fframio protocol drwy darged log `hio_srv::conn`.
 - Mae’r `Router` generig yn cefnogi `route`, `get`, `post`, `put`, `delete`, `patch`, `head`, `nest`, `merge` a `layer`.
 - Nodwedd `tls` ddewisol, sy’n cwblhau’r cyd-ddealltwriaeth gwasanaeth ar sail `hio_tls`.
 - Nodwedd `h2` ddewisol, sy’n darparu gwasanaeth HTTP/2: HPACK, llifiau aml-ddefnyddio, rheoli llif, dadansoddi `PRIORITY`, `PING`, `RST_STREAM` a `GOAWAY`.
@@ -50,20 +54,33 @@ Nid yw’r crate hwn yn darparu ond `Server::on` a `Server::with_listener` a yrr
 - `Router`: `new`, `with_state`, `route`, `get`, `post`, `put`, `delete`, `patch`, `head`, `nest`, `merge`, `layer`.
 - `Server`: `on`, `with_listener`, `cfg`, `with_shutdown_flag`, `with_alt_svc`, `with_tls`, `local_addr`, `serve`, `serve_h3`.
 - `H3Cfg`: `new`, `with_qpack`; mae pwyntiau terfyn QUIC a pharamedrau tabl QPACK o `serve_h3`, ynghyd â’r terfyn cysylltiadau a’r amseroedd terfyn, i gyd yn cael eu tynnu o `SrvCfg`.
-- `Response`: `new`, `ok`, `text`, `from_vec`, `header`, `set_cookie`, `with_alt_svc`, `stream`, `stream_deferred`.
-- `StreamBody` a `ChunkTx`: `channel`, `deferred`, `send`, `try_send`, `write_head`, `release_head`; cyn oedi anfon y penodau, gellir dal i alw `header`, `set_cookie` a `set_status`.
+- `Response`: `new`, `ok`, `text`, `from_vec`, `header`, `set_cookie`, `with_alt_svc`, `stream`, `stream_deferred`, `no_compress`, `on_stream_done`.
+- `CompressCfg`: `new`, `disabled`, `with_enabled`, `with_min_len`, `with_pref_li`, `with_stream_batch_max`, `with_req_decompress`, `with_zstd`, `with_br`, `with_gzip`; gosodir drwy `SrvCfg::with_compress`.
+- `CompressLayer`: `new`, `with_cfg`, `with_stack`; haen strategaeth cywasgu lefel llwybr, a all gorhau cyfluniad cywasgu coeden is benodol, neu gysylltu `CodecStack` sefydlog a ffurfiwyd o `Codec` arferol.
+- `StreamBody`, `ChunkTx` a'r dychweliad cwblhau: `channel`, `deferred`, `on_done`, `send`, `try_send`, `write_head`, `release_head`, `closed`; cyn anfon y pen oedi, gellir dal i alw `header`, `set_cookie` a `set_status`, ac ar ddiwedd y llif, caiff `StreamDone` a `StreamOutcome` eu trosglwyddo i'r dychweliad.
 - `Layer` a `Service`: contract meddalwedd canolradd, sy’n lapio gwasanaeth mewnol yn ôl gwerth.
 - `Ctx`: `peer`, `method`, `path`, `query`, `body`, `header`, `state`, `param`, `attr`.
-- `SrvCfg`: terfynau penodau a chorff y gofyniad, cysylltiadau hir, amser terfyn darllen unwaith, cyllideb gyfan y penodau, ffenestr adael a `with_max_stream_limit`; mae `with_head_timeout` yn gosod y cyllideb gyfan `head_timeout`, gan gyfyngu ar y cyd-ddealltwriaeth TLS, archwiliad HTTP/2 testun clir, y preface ar ôl y cyd-ddealltwriaeth, a’r amser o’r bait cyntaf i’r penodau gofyniad cyfan; mae un penod gofyniad HTTP/3 hefyd yn cael ei gyfyngu gan yr un gyllideb; mae aros gwag keep-alive ar gysylltiadau sefydledig yn dal i gael ei gyfyngu gan `read_timeout` yn unig.
+- `SrvCfg`: terfynau pennau a chorff y cais, cysylltiadau hir, amser terfynol un darlleniad, cyfanswm cyllideb y pen cyfan, ffenestr adael gwag, `with_max_stream_limit` a `with_compress`; mae `with_head_timeout` yn gosod `head_timeout`, cyllideb cyfan y pen, gan gyfyngu'n unig ar gydweithrediad TLS, chanfod HTTP/2 testun clir, y preface ar ôl y cydweithrediad, a'r cyfnod o'r bait pen cyntaf hyd at y cais pen cyfan; mae un pen cais HTTP/3 hefyd dan yr un gyllideb; ar gysylltiadau wedi'u sefydlu, dim ond `read_timeout` sy'n cyfyngu ar yr arosiad gwag keep-alive.
 ## Trefn ffeiliau
 
 - `src/server.rs`: mewnblaniad `Server`, gwrando, cau’n drefnus a dosbarthu protocolau.
 - `src/router.rs`, `src/layer.rs`: llwybrau generig, cyfatebu dulliau a haenau meddalwedd canolradd.
 - Mathau cyffredin: cyd-destun cais, corff cais a fersiwn HTTP.
+- `src/compress.rs`, `src/compress_layer.rs`: penderfyniadau cywasgu, pwll codwyr ac haen strategaeth lefel llwybr.
 - Atebion byfferedig, `StreamBody`, `ChunkTx` a rhwystr penysgrifennu.
 - Cysylltiadau HTTP/1.1 a ddangosiadau pen; mae gramadeg fframio, rhannu meysydd a ddechodiad chunked yn dod o `hio_http1`, mae `scan.rs` yn cadw'n unig benodolion gweinydd.
 - Cysylltiadau HTTP/2 a thabl lifo, `conn/` wedi'i rhannu yn ôl dosbarthu, fframiau, cylch oes, pwmp a sefyllfa.
 - Dangosiadau pen HTTP/3 a chygorutin ysgrifennu.
+
+## Cywasgu
+
+Mae nodwedd `compress` wedi'i actifadu'n ddiofyn. Ar gyfer pob ymateb, caiff un o `zstd`, `br`, `gzip` — yn ôl blaenoriaeth y gweinydd — ei drafod yn ymateb i `Accept-Encoding`; ni chaiff ymatebion is na `min_len`, ymatebion sydd eisoes â chywasgiad, ymatebion ystyr, mathau cyfryngol sydd eisoes mewn fformat cywasgedig, na ymatebion wedi'u marcio â `no_compress` eu cywasgu. Cyn belled â bod yr ymateb yn mynd i mewn i drafod cynnwys (heb ei ddiffodd, heb fod y rhestr flaenoriaeth yn wag, wedi cyrraedd `min_len`, a'i gyflwr a'i fath cyfryngol yn gyfatebol i gywasgu), caiff `Vary: Accept-Encoding` ei ychwanegu waeth a yw'r cais wedi nodi neu taro cywasgiad a gefnogir gan y gweinydd. Ni chaiff y maes hwn ei ysgrifennu ar gyfer ymatebion is na `min_len`, mathau cyfryngol anghyfatebol i gywasgu, `no_compress` na `disabled()`. Wrth gywasgu mewn gwirionedd, caiff `ETag` cryf ei wanhau.
+
+Mae `CompressLayer` yn newid strategaeth coeden is benodol yn unig: mae `CompressCfg::disabled()` yn diffodd cywasgu ac yn rhoi'r gorau i anfon `Vary: Accept-Encoding`, tra bo `min_len`, `pref_li` a pharamedrau cywasgu yn gorhau cyfluniad y gweinydd. Mae `with_stack` yn cysylltu `CodecStack` arferol, a fydd yn trafod y cywasgiad cyfatebol ac yn codio'r ymatebion storio a'r ymatebion llifol ei hun, gan wanhau `ETag` cryf a marcio'r ymateb ar yr un pryd. Pan fydd y piblinell ysgrifennu'n gweld cywasgiad eisoes, bydd yn ei neilltuo heb ei ail-gywasgu; pan fydd y cleient yn methu derbyn y cywasgiad a'r ymateb yn aros yn destun clir, caiff `Vary: Accept-Encoding` ei ysgrifennu o hyd. Cyn rhyddhau'r pen oedi, gellir dal i newid y cyflwr a'r pennau, felly mae cywasgiadau arferol yn cael eu trosglwyddo heb eu newid: heb ysgrifennu `Content-Encoding`, heb ysgrifennu `Vary`, heb wanhau `ETag`.
+
+Cywasgir ymatebion storio fel bloc cyfan; os nad yw'r fersiwn gywasgedig yn llai na'r gwreiddiol, caiff y testun gwreiddiol ei adfer. Ar gyfer ymatebion llifol, wrth i bob darn ddod i mewn, caiff y sianel ei wagio, y codwr ei ollwng allan a'i ysgrifennu ar unwaith; nid oes angen aros i ffrâm fewnol y bloc bach lenwi. Pan fydd y pen oedi wedi'i gau'n llawn ar y pen anfon, caiff ei uno'n un bloc a chyflwyno `Content-Length` cywir.
+
+Dadcodir corff y cais sydd â `Content-Encoding` cyn iddo fynd i mewn i `Ctx::body()`. Ceiir hyd at ddwy haen, a'u dadcodi yn y drefn wrthdro; ni chaiff y ffenestr ddatgloi fod yn fwy na 8 MiB, ac ni chaiff y gwaith allbwn ddatgloi fod yn fwy na `SrvCfg::max_body_len`. Dychwelir `415` ar gyfer cywasgiadau anhysbys neu ormod o haenau nythol, `413` pan fydd y datgloi'n mynd y tu hwnt i'r terfyn, a `400` ar gyfer ffrâm ddirwydedig. Ar HTTP/1.1, caiff y cysylltiad ei gau ar ôl camgymeriad; ar HTTP/2 a HTTP/3, dim ond y llif cyfredol a ailosodir.
 
 ## TLS
 

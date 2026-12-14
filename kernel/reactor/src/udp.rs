@@ -26,7 +26,7 @@ pub use entry::{
   udp_connect, udp_local_addr, udp_recv_batch, udp_recv_connected, udp_recv_from,
   udp_recv_meta_from, udp_send_batch, udp_send_connected, udp_send_gso, udp_send_to,
 };
-pub use msg::{MsghdrX, recv_msg_loop, send_msg_loop};
+pub use msg::{MsghdrX, empty_msg, recv_msg_loop, send_msg_loop};
 
 /// Message returned when a window made no progress.
 const TXT_ZERO_PROGRESS: &str = "the kernel accepted no datagram";

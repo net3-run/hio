@@ -73,5 +73,7 @@ if !ready() {
 ## インターフェース
 
 - `frame`：`Frame` と `FrameReader`、`read_frame`、`read_frame_bounded`、`body_range`、`read_u32`、`frame_buf`、`head_buf`、`data_head`、`goaway_payload`、`setting_frame`、およびフレームタイプ、フラグ、エラーコード、設定識別子、サイズ定数。
+- `head`：`PendingHead`、`HeadFragErr`、`MAX_EMPTY_FRAG` を用い、バイト上限と空フレームの予算に従って、`CONTINUATION` にまたがるヘッダーブロックを逐次結合する。
 - `hpack`：`HpackEncoder`、`HpackDecoder`、`DecodedBlock`、`HpackField`、`HpackError`、`MAX_DYNAMIC_TABLE_SIZE`、`ENTRY_OVERHEAD`、トレーラー検証の `trailer_ok`。Huffman のエンコード/デコードは `hio_http_base` から再エクスポートされます：`huffman_encode`、`huffman_encode_into`、`huffman_len`、`huffman_decode`。
 - `gate`：`Gate::new`、`ver`、`bump`、`wait`。
+- `mux`：クライアントとサーバーで共有する接続のマルチプレックス状態マシン（`conn::{Conn, Slot, Role, Fail}`）、受信ウィンドウとクレジット計量（`flow::{ConnFlow, StreamFlow}`）、ストリーム識別子空間（`id::StreamId`）、送信フレームキュー（`out::{Out, MAX_PENDING_CTRL}`）、一括書き出しタスク（`pump::{Writer, write_pump}`、`Unsupported` 時の自動順次フォールバックに対応）、およびフロー制御による本文送信（`send::{Env, SendSlot, SendEnd, send_body}`）。

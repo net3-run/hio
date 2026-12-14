@@ -35,9 +35,15 @@ ${ ./bench.md }
 - `src/portable.rs`: panic containment, reference counting overflow termination at yield fallback.
 - `src/waker.rs`: dual-path wake table, borrowed waker at cross-core ticket inbox.
 - `src/queue/`: ready ring, overflow linked list, cooperative budget at core context.
-- `src/timer/`: time wheel, sleep at timeout primitives, periodic timing at reclaim hook.
+- `src/sched/`: kooperatibong time-slice preemption at weighted fair queue (`SchedGroup`, `maybe_yield`, `need_preempt`).
+- `src/timer/`: time wheel, sleep at timeout primitives, periodic timing, in-place reinstallable `TimerSlot`, 1 Hz reclaim hook (`ReclaimSlot`), at post-wake hook.
 - `src/blocking.rs`: on-demand na blocking thread pool na may idle exit (host `std` lang).
+- `src/blocking_job.rs`: type-erased unit para sa blocking tasks, single-value result slot, at `BlockingHandle` (`std` lang).
+- `src/stack.rs`: pagkukuha ng stack floor para sa worker thread (`worker_stack_byte`, `std` lang).
 - `src/exec/`: executor loop, system clock at shutdown ordering.
+- `src/step.rs`: non-blocking single-step driver bridge para sa host event loop (`Executor::poll_step`, `StepOutcome`).
+- `src/fast_wake.rs`: three-state core sleep edge-gated `CoreState` at zero-atomic direct wake handle na `TaskWakeRef`.
+- `src/ui_wake.rs`: cross-thread edge-merged host UI wake bridge na `UiWakeBridge`.
 - `src/join.rs`: task join handle at result extension.
 - `src/comb.rs`: zero-allocation na `join`, `try_join`, `select` at `Either`.
 - `src/error.rs`: task failure reason.
@@ -183,14 +189,17 @@ Ang buong demo ay nasa `examples/exec_loop.rs`, na tumatakbo sa deterministic te
 
 ### Executor
 
-Ang `Executor<D, C = SystemClock>` ay alias ng `ExecutorWithClock<D, C>` sa `std`, na nakakabit ng isang core context sa isang driver; ang bare-metal ay walang system clock, kaya ang `Executor<D, C>` ay kailangang ipakita ang clock type. Isang generic struct ang naglalaman ng magkasinggawang dalawang build; ang loop at close order ay isang beses lamang na sinulat.
+`Executor<D, C = SystemClock>` sa ilalim ng `std`, awtomatikong naka-bind sa system clock at pinagsasama ang isang core context at isang driver; sa bare-metal na `not(feature = "std")`, walang system clock, kaya dapat tahasang ibigay ang clock type sa `Executor<D, C>`. Isang generic implementation lang ang sumusuporta sa parehong build, at isang beses lang isinusulat ang loop at shutdown order.
 
-- `new`, `with_driver_clock`, `with_clock`: bumubuo gamit ang system clock, driver's own clock, o anumang clock; ang `new` ay available sa `std` lamang.
-- `driver`, `ctx`, `local_wake`, `enter`: pagkuha ng driver, core context, loop wake handle, o pagpasok sa context.
-- `spawn`, `spawn_blocking`, `set_blocking_cfg`: paglikha ng task, pagpapasa ng blocking closure, pag-set ng config bago ang creation ng pool; ang huli dalawa ay nasa `std` lamang.
-- `set_poll_budget`, `poll_budget`: pag-install o pagbasa ng poll budget; ang `PollBudget` ay hinahati sa cooperative task budget at user-mode busy poll budget; ang `from_mode` ay nag-mapping ng `PollMode::BusyPoll` sa isang spin window na hindi lalampasin ng 50 µs, at ang ibang waiting strategy ay nananatili sa interrupt budget.
-- `register_reclaim`, `unregister_reclaim`: pagdagdag o pag-alis ng 1 Hz reclaim hook.
+- `new`, `with_tick_ns`, `with_driver_clock`, `with_clock`, `with_clock_and_tick_ns`: gumagawa ng instance gamit ang system clock (default o may tinukoy na tick interval), clock ng driver mismo, o anumang clock; ang `new` at `with_tick_ns` ay available lang sa ilalim ng `std`.
+- `driver`, `ctx`, `local_wake`, `enter`, `core_state`: kinukuha ang driver, core context, loop wake handle, pumapasok sa context, o kinukuha ang `CoreState` sleep edge-gate ng core na iyon.
+- `spawn`, `spawn_in`, `set_group_share`, `group_share`: nag-spawn ng task sa default group o sa tinukoy na `SchedGroup`, at nagtatakda o nagbabasa ng scheduling group share.
+- `spawn_blocking`, `set_blocking_cfg`: nagsusumite ng blocking closure at nagtatakda ng configuration nito bago gawin ang pool; parehong nasa ilalim lang ng `std`.
+- `set_poll_budget`, `poll_budget`, `set_backoff_from_profile`: nag-i-install o nagbabasa ng poll budget; ang `PollBudget` ay nahahati sa cooperative task budget at user-space busy-poll budget. Ina-map ng `from_mode` ang `PollMode::BusyPoll` sa isang spin window na hindi lalampas sa `MAX_BUSY_POLL_US` (50 µs), habang pinapanatili ng ibang wait policy ang interrupt budget; isinusulat naman ng `set_backoff_from_profile` ang spin at yield depth mula sa hardware profile sa global backoff configuration.
+- `register_reclaim`, `unregister_reclaim`, `register_wake_hook`, `unregister_wake_hook`: nagdaragdag o nag-aalis ng 1 Hz reclaim hook o wake callback na pinapatakbo pagbalik mula sa blocking wait.
+- `set_ui_wake`, `clear_ui_wake`: nag-i-install o nag-a-uninstall ng `UiWakeBridge`, nagsasama at nagtatrigger ng host UI event loop sa remote wake, at awtomatikong nag-i-install muli ng edge latch sa simula ng bawat `poll_step`.
 - `block_on`: nagpapatakbo ng root future. Bawat loop, unang linisin ang cross-core ticket, ilipat ang time wheel at reclaim beat, at gawin ang isang cooperative budget na loop; ang single-core fast path ay direktang pumapasok sa susunod na loop kapag may trabaho pa sa local queue, pending ticket, o root wake; lamang kapag walang laman ang tatlo ay naghihintay. Walang timer at ang driver `has_dirty_reclaim()` ay false, ipinasa ang `None` para sa walang hanggan na block; kung hindi, bounded wait ayon sa pinakamalapit na deadline. Ang local empty queue check ay nagbabasa lamang ng length count, hindi nagscan ng ready ring. Kapag walang deadline ang time wheel, walang reclaim hook, at ang driver ay hindi dirty, ang loop ay nalalampasan ang pagbasa ng clock; ang reading ay nakaupo sa huling advance na posisyon; ang nakatagong relative deadline at periodic beat ay unang ginawa ng clock ang refresh ng reading, pagkatapos ay na-resolve sa absolute time. Ang reentrancy sa sariling driven future ay direct error.
+- `poll_step`: nagpapatuloy ng isang round ng lokal na budget nang non-blocking; para sa I/O reaping, mahigpit na gumagamit ng `Duration::ZERO` nang hindi binablock ang calling thread, at nagbabalik ng `StepOutcome { polled, has_more_work, next_user_deadline_ns, next_reclaim_deadline_ns }` para ma-schedule ng host UI event loop ang susunod na dispatch.
 - Kinakatawan ang `Clock` at `LocalSpawn`; ang destructor ay sumusunod sa fixed order ng pag-sara ng signal, pag-cancel ng tasks, pag-join ng worker threads, at pag-release ng driver.
 
 Ang `SystemClock` ay may origin na `Instant`, ang reading ay monotonic nanoseconds na hindi kasama ang system sleep time, available sa `std` lamang. Sa bare-metal, ang caller ang nagpapakita ng sariling `Clock` gamit ang `with_clock`.
@@ -200,15 +209,19 @@ Ang `SystemClock` ay may origin na `Instant`, ang reading ay monotonic nanosecon
 `CoreContext` ang nagbabantay ng ready queue, active task table, timer wheel, cross-core ticket inbox, at blocking pool.
 
 - `new`, `with_now_ns`: galing sa zero o sa given na reading.
-- `enter`: pumasok sa context hanggang sa ang guard ay mawala; `spawn` ang lumilikha ng task.
+- `enter`: pumapasok sa context hanggang sa ma-drop ang `CoreGuard`; ang `spawn` at `spawn_in` ay nagde-derive ng mga task sa default group o sa tinukoy na group; ang `set_group_share` at `group_share` ay nagbabasa at nagsusulat ng share ng group.
 - `drive_budget`, `drive_until_idle`, `drain_remote`: i-execute ang isang cooperative budget, tumakbo hanggang idle, o i-process lamang ang remote tickets.
-- `advance_time`, `now_ns`, `next_deadline_ns`, `next_wakeup_ns`, `set_clock_anchor`: pag-advance at pag-query ng timeline; ang `next_deadline_ns` ay nagbabasa ng cache na na-refresh sa bawat arm, disarm, at advance; ang query mismo ay hindi nagbibili ng time wheel.
-- `next_slab_reclaim_ns`: susunod na 1 Hz na beat ng task slot idle reclaim, ibinalik lamang kapag may cache na bloke.
-- `register_reclaim`, `unregister_reclaim`, `set_remote_wake`, `has_active`, `has_queued`, `wake_sink`, `shutdown_active`; ang `set_clock_anchor`, `set_blocking_cfg`, `spawn_blocking`, `blocking_worker_cnt`, `has_blocking_pool` ay nasa `std` lang.
+- `advance_time`, `now_ns`, `now_ms`, `next_deadline_ns`, `next_wakeup_ns`, `set_clock_anchor`: pagpapaabante at pagtatanong sa timeline; binabasa ng `next_deadline_ns` ang cache na nire-refresh sa bawat pag-mount, pag-revoke, at pag-abante, at hindi naman humihiram ng time wheel ang mismong pagtatanong.
+- `next_slab_reclaim_ns`: ang susunod na 1 Hz na beat para sa pag-reclaim ng mga bakanteng task slot, ibinabalik lamang kapag may mga cached block; kapag umabot na sa `u64::MAX` ang reading at mag-overflow na sa susunod na beat, ibinabalik ang `None`.
+- `register_reclaim`, `unregister_reclaim`, `register_wake_hook`, `unregister_wake_hook`, `set_remote_wake`, `has_active`, `has_queued`, `wake_sink`, `shutdown_active`; ang `wall_clock_us`, `wall_clock_ms`, `set_wall_clock_us`, `set_clock_anchor`, `set_blocking_cfg`, `spawn_blocking`, `blocking_worker_cnt`, `has_blocking_pool` ay umiiral lamang sa ilalim ng `std`.
 
 Ang ready queue ay pinapatawid ng `CoreContext::drive_budget` at `has_queued`; ang `ReadyQueue`, `push_fifo`, `push_lifo`, `pop` at `clear` ay layout details sa loob ng crate. Ang `drive_budget` ay bumabawi ng `DriveStat { polled, has_more }`. Ang `COOP_BUDGET` ay public na cooperative budget; ang ring capacity, LIFO consecutive pop limit at fixed shape ay layout constants sa loob ng crate, hindi named sa labas.
 
-Ang `spawn_local` at `try_spawn_local` ay naglilipat ng task sa kasalukuyang active na context; ang `yield_now` ay nagre-yield isang beses at ipinapasa ang reorder sa FIFO end. Ang `RawTask` ay nag-aalok ng task-level na scheduling, cancel, wake, at join; ang `TaskSched` ay ang scheduler contract na dala ng task; ang `TaskHdr` ay fixed na 56-bayt na task header; ang `current_owner_id` ay bumabalik ng owner id ng kasalukuyang thread.
+- Mga libreng entry point: ang `spawn_local`, `try_spawn_local`, `spawn_local_in`, `try_spawn_local_in`, `sched_group`, `set_group_share`, `try_set_group_share`, `group_share`, `try_group_share` ay para sa pag-distribute ng mga task at pagtatanong o pag-aayos ng bigat ng group sa kasalukuyang context na pinasukan.
+- Pagbibigay-daan at pag-agaw sa pakikipagtulungan: ibinabalik ng `yield_now` ang `YieldNow` para magbigay-daan nang isang beses at ipasa ang muling pagsasaayos sa FIFO end; ibinabalik ng `maybe_yield` ang `MaybeYield`, at magbibigay-daan lamang kapag naubos na ang time slice; binabasa at kinokonfigura ng `need_preempt`, `preempt_slice_ns`, at `set_preempt_slice_ns` ang bawat-core na collaborative time slice (default ay `DEFAULT_PREEMPT_SLICE_NS`).
+- May bigat na scheduling group: tinutukoy ng `SchedGroup` (kabilang ang `DEFAULT`, `from_raw`, `as_u8`, at `index`) ang numero ng grupo, na may limitasyong `MAX_SCHED_GROUP`, at ang default na bigat ay `DEFAULT_SHARE`.
+- Zero-allocation na kompositor: ang `join`, `try_join`, `select`, at `Either` ay nagsasagawa ng concurrent polling o race sa fixed na bilang ng operand sa stack ng tumatawag.
+- Task handle: nagbibigay ang `RawTask` ng task-level scheduling, cancellation, pag-bubuhay-buhay, at connection; ang `TaskSched` ay ang scheduler contract na dala ng task; ang `TaskHdr` ay isang fixed 56-byte task header; ibinabalik ng `current_owner_id` ang owner ID ng kasalukuyang thread.
 
 Ang join task na naghihintay sa `JoinHandle<T>` ay pinapag-una sa FIFO end imbes na sa recent wake slot: ang mga kaklase task na kumawala ay karaniwang matatapos sa iisang loop; ang pagpaunang pagpatakbo ng join side ay magpapatuloy lang sa block. Ang `JoinHandle<T>` ay naka-implement ng `Future<Output = ExecResult<T>>`; sa `std` ang alias ay `io::Result<T>`, sa bare-metal ay allocation-agnostic na `hio_trait::IoResult<T>`; may `is_finished`, `cancel`, `detach`, at `abort`. Ang `JoinResultExt` ay nag-aalok ng `exec_error`, `is_cancelled`, `is_panicked`, at `unwrap_or_cancel` sa result, na nagbibigay-daan sa paghihiwalay ng cancel at panic.
 
@@ -216,11 +229,15 @@ Ang join task na naghihintay sa `JoinHandle<T>` ay pinapag-una sa FIFO end imbes
 
 Ang `TimerWheel` ay apat na antas na bitmap time wheel; ang `new`, `with_tick_ns`, `arm`, `disarm`, `advance_into`, `clear`, `next_deadline_ns` ay saklaw ng arming, cancellation, advancement at query; ang `SLOT_CNT` at `WHEEL_SPAN` ay layout constants sa loob ng crate, ang `NS_PER_TICK` ay public na default tick, at ang `NS_PER_TICK_NZ` ay ang `NonZeroU64` form nito na ginagamit ng tick constructor; ang `tick_ns` at `span_ns` ay nagsasalamin ng current runtime tick at max representable duration. Ang `WHEEL_SPAN` ay palaging in-tick count (2²⁴ ticks), kaya `span_ns = WHEEL_SPAN × tick_ns`: default na 1 ms ay tungkol 4.7 oras, 250 µs ay tungkol 70 minuto, 125 µs ay tungkol 35 minuto.
 
-Ang `sleep` at `sleep_until` ay bumabalik ng `Sleep` na may embedded na `TimerNode`, walang allocation; ang node ay in-place init sa unang poll, kaya ang inner na future na ready at hindi pa naga-poll na `Timeout` ay nakikillang deadline description lamang, walang na-build na node; ang `node` ay bumabalik ng `None` bago ang unang poll. Ang `timeout` at `timeout_at` ay bumabalik ng `Timeout<F>`, ang timeout ay nire-report ng `Elapsed`; ang `interval` ay bumabalik ng `Interval`, ang `tick` ay naga-advance ayon sa period at nalalampasan ang mga nag-accumulate na beat. Ang `Deadline` ay tumatanggap ng `Instant` (`std` lamang) o nanosecond reading.
+Ang `sleep` at `sleep_until` ay nagbabalik ng `Sleep` na may nakapaloob na `TimerNode` nang hindi nag-a-allocate ng memory; ini-inisyal ang node on-site sa unang polling, kaya handa na ang inner future; ang `Timeout` na hindi kailanman nagpo-poll ay nagsusulat lamang ng deadline description at hindi bumubuo ng node; bago ang unang polling, ibinabalik ng `node` ang `None`. Ang `timeout` at `timeout_at` ay nagbabalik ng `Timeout<F>`, at ang timeout report ay `Elapsed`; ang `interval` ay nagbabalik ng `Interval`, at ang `tick` ay umuusad nang periodic at nilalaktawan ang mga naipong tick. Tumatanggap ang `Deadline` ng `Instant` (`std` lamang) o reading sa nanoseconds. Ang `TimerSlot` ay isang reusable timer slot na maaaring paulit-ulit na i-`arm`, `arm_after`, `rearm`, `rearm_after`, `disarm`, at `poll_elapsed` on-site; kapag muling itinakda sa parehong deadline, ito ay isang no-op.
 
-Ang `register_reclaim`, `try_register_reclaim` at `unregister_reclaim` ay namamahala ng 1 Hz na reclaim hook na pumapasok sa context, ang cycle ay `RECLAIM_INTERVAL_NS`; ang `TimerStat { fired, reclaimed }` ay nagsasalamin ng bilang ng mga triggered node sa isang advancement at bilang ng na-eksekutong hook. Ang registration ay pumapasok sa context na tinamaan sa tawag o `Executor`/`CoreContext` na named context, ang na-returned na `ReclaimId` ay nasa record na owner context at generation-bearing slot key, at `!Send`: ang unregister ay nagtatanong lang ng owner, walang kinalabahan kung aling context ang kasalukuyang na-enter, pagkatapos ma-destroy ang owner ay bumabalik ang `false`.
+Binabasa ng `now_ns`, `now_ms`, `try_now_ns`, at `try_now_ms` ang kasalukuyang monotonic clock sa pagpasok sa context; binabasa at isinusulat ng `wall_clock_us`, `wall_clock_ms`, `try_wall_clock_us`, `try_wall_clock_ms`, `set_wall_clock_us`, at `try_set_wall_clock_us` (`std` lamang) ang lazily calibrated na Unix wall clock.
+
+Pinamamahalaan ng `register_reclaim`, `try_register_reclaim`, at `unregister_reclaim` ang 1 Hz reclaim hook sa pagpasok sa context, na may period na `RECLAIM_INTERVAL_NS`; iniuulat ng `TimerStat { fired, reclaimed }` ang bilang ng mga na-trigger na node at naisagawang hook sa isang pag-usad. Itinatala ng `ReclaimId` ang owning context at ang slot key na may generation, at ito ay `!Send`; pinamamahalaan ng `ReclaimSlot` ang idempotent na pagparehistro at pag-de deregister sa host structure gamit ang RAII. Pinamamahalaan ng `register_wake_hook`, `try_register_wake_hook`, `unregister_wake_hook`, at `WakeHookId` ang low-overhead callback na agad na isinasagawa pagkatapos bumalik mula sa kernel blocking.
 
 `WeakReclaim<T>` ay nagbababa ng `Rc<T>` sa weak reference bago irehistro; ang reclaim beat ay hindi papalawak ng buhay ng owner: bawat beat ay isang pagsubok lamang ng upgrade, kapag ang owner ay libre na, nagiging no-op ito, at ang `is_alive` at `has_reclaim` ay parehong nagbabalik ng `false`; ang idle loop naman ay humihinto nang walang hanggan batay dito. `new` ay nagpapalibot ng owner, `is_alive` ay direktang tumitingin sa liveness.
+
+Pagkatapos umabot sa `u64::MAX` ang clock, wala nang susunod na tick: ang pagtatanong sa reclaim deadline ay nagbabalik ng `None`, at ang trigger ay pinoproseso rin bilang walang deadline; hindi mag-i-loop nang walang hanggan ang loop dahil sa zero timeout, at hindi rin uulitin ng hook ang pag-execute sa bawat round.
 
 ### Blocking Pool
 
@@ -229,17 +246,17 @@ Ang buong blocking pool ay nasa `std` feature. Ang `BlockingPool` ay lumilikha n
 - `new(cfg)`, `with_wake(cfg, wake)`: ayon sa configuration ay lumilikha ng pool; ang pangalawa ay may kasamang loop wake source.
 - `spawn`: nag-submit ng closure at nagbabalik ng `BlockingHandle<R>`.
 - `worker_cnt`, `idle_cnt`, `pending_cnt`, `shutdown`: observation ng mga counts o pag-shutdown ng pool.
-- `BlockingCfg { max_thread, idle_timeout, stack_size, worker_init }`: default na limit ay `DEFAULT_MAX_THREAD`, default na idle ay `DEFAULT_IDLE_TIMEOUT`; ang `worker_init` ay isang hook na isang beses lamang na ginagawa ng bawat worker thread bago ang unang task; default ay no-op; maaari gamitin ng platform para sa energy-efficient core binding o background QoS.
+- `BlockingCfg { max_thread, idle_timeout, stack_size, worker_init }`: ang default na limitasyon ay `DEFAULT_MAX_THREAD`, at ang default na idle timeout ay `DEFAULT_IDLE_TIMEOUT`; ang `WorkerInit` ay isang hook na isinasagawa nang isang beses bago ang unang task ng bawat worker thread—walang ginagawa ito sa default, at maaari itong gamitin ng platform para itakda ang affinity sa mga efficiency core o ang background QoS.
 - `BlockingHandle` ay nagtatapos ng `Future<Output = io::Result<R>>` na may `is_finished`, `cancel`, at `abort`; ang pag-ihihan ng handle ay pag-cancel ng task.
-- `spawn_blocking` at `try_spawn_blocking`: nag-submit ng closure sa kasalukuyang entered context.
+- `spawn_blocking`, `try_spawn_blocking`, at `worker_stack_byte`: nagpapasumite ng closure sa kasalukuyang context, o kinakalkula ang stack floor ng worker thread (hindi bababa sa 8 MiB, bilang tugon sa `RUST_MIN_STACK`).
 
 ### Cross-core Wake at Error
 
-`WakeDrainQueue` ay inbox ng ticket sa owner thread side; ang `set_remote_wake` ay nag-i-install ng loop wake source; ang `WakeReturn` ay producer handle na ipinapasa sa remote thread.
-
-Ang cross-core ticket ay diretso lumalagay sa inbox pointer ng task record, walang registry at walang lock; ang inbox ay naka-reuse ayon sa generation, ang ticket na hindi angkop sa generation ay ibinabalik sa sender, kaya ang late waker ay hindi lalabas sa bagong context; kapag ma-destroy ang context ang inbox ay bumabalik sa in-process reuse pool, hindi niregister-out.
-
-Ang `ExecError` ay nagsasaayos ng task cancel, task panic, walang executor, at closed executor; sa `std` ay naibububod sa `std::io::Error`, sa bare-metal ay naibububod sa `hio_trait::IoError`, at ang specific na sanhi ay naka-encode sa raw system code field; kaya ang `JoinResultExt` ay nakakapaghihiwalay pa rin ng cancel at panic. Ang `TaskWakeRef` ay 8-bayt na zero-atomic na handle, ang `TaskHdr` ay 56-bayt; parehong nakapirmi sa compile-time `assert_size!`.
+- `WakeDrainQueue` at `WakeReturn`: ang `WakeDrainQueue` ay isang ticket inbox sa panig ng owning thread, at inilalagay ng `set_remote_wake` ang isang loop wake-up source; ang `WakeReturn` ay isang producer handle na ibinibigay sa remote thread. Ang mga cross-core ticket ay direktang napupunta sa inbox pointer na nakatala sa task record, nang hindi dumadaan sa anumang registry o nagla-lock; muling ginagamit ang inbox ayon sa generation, at ang mga ticket na may maling generation ay ibinabalik nang buo sa nagpadala; kapag sinira ang context, bumabalik ang mga ito sa process-local reuse pool.
+- `CoreState` at `TaskWakeRef`: pinapabalot ng `CoreState` ang cross-thread na sleep edge gating at nag-e-export ng apat na state constant: `CORE_RUNNING`, `CORE_SLEEPING`, `CORE_NOTIFIED`, at `CORE_PENDING`; ang `TaskWakeRef` ay isang 8-byte na zero-atomic direct-wake handle, na zero-atomic ang pagbuo, pag-wake-up, at pag-release sa owning thread.
+- `UiWakeBridge`: pinagsasama ang cross-thread na wake-up signals sa paligid ng platform `UiWakeAdapter` at nagbibigay ng `new`, `adapter`, `is_armed`, at `rearm_latch`.
+- `BareCoreTlsSlot` at `register_bare_tls_hook`: available lamang kapag `not(feature = "std")`, at ginagamit sa bare-metal platform para i-publish ang per-core na static slot at callback.
+- `ExecError`：kailangang matukoy kung kinansela ang task, nag-panic ang task, kulang ang executor, o sarado na ang executor; sa ilalim ng `std`, i-convert ito sa `std::io::Error`, habang sa bare-metal naman ay i-convert sa `hio_trait::IoError`, at i-encode ang partikular na dahilan sa orihinal na system code field, kaya't kayang matukoy pa rin ng `JoinResultExt` ang pagkakaiba ng cancellation at panic. Panatilihin ang `TaskWakeRef` bilang 8-byte zero atomic handle, at ang `TaskHdr` bilang 56 bytes; parehong itinakda ang sukat ng dalawa gamit ang compile-time `assert_size!`.
 
 ## Detalye ng Pagsusuri sa Pagganap
 

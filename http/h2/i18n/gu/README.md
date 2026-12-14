@@ -73,5 +73,7 @@ if !ready() {
 ## ઇન્ટરફેસ
 
 - `frame`: `Frame` અને `FrameReader`, `read_frame`, `read_frame_bounded`, `body_range`, `read_u32`, `frame_buf`, `head_buf`, `data_head`, `goaway_payload`, `setting_frame`, તેમજ ફ્રેમ પ્રકાર, ફ્લેગ્સ, એરર કોડ, સેટિંગ આઇડેન્ટિફાયર અને કદના કોન્સ્ટન્ટ્સ.
+- `head`: `PendingHead`, `HeadFragErr` અને `MAX_EMPTY_FRAG`, બાઇટ મર્યાદા અને ખાલી ફ્રેમ બજેટ પ્રમાણે ઇન્ક્રિમેન્ટલ રીતે `CONTINUATION` માં વિતરિત હેડર બ્લોકોને જોડે છે.
 - `hpack`: `HpackEncoder`, `HpackDecoder`, `DecodedBlock`, `HpackField`, `HpackError`, `MAX_DYNAMIC_TABLE_SIZE` અને `ENTRY_OVERHEAD`; ટ્રેઇલર ચકાસણી માટે `trailer_ok`; Huffman એન્કોડિંગ-ડિકોડિંગ `hio_http_base`માંથી રી-એક્સપોર્ટ થાય છે: `huffman_encode`, `huffman_encode_into`, `huffman_len`, `huffman_decode`.
 - `gate`: `Gate::new`, `ver`, `bump` અને `wait`.
+- `mux`: ક્લાયન્ટ અને સર્વર દ્વારા સહ-વપરાતો કનેક્શન મલ્ટિપ્લેક્સિંગ સ્ટેટ મશીન (`conn::{Conn, Slot, Role, Fail}`), રિસિવિંગ વિંડો અને ક્રેડિટ માપન (`flow::{ConnFlow, StreamFlow}`), સ્ટ્રીમ ઓળખ સ્પેસ (`id::StreamId`), આઉટગોઇંગ ફ્રેમ ક્યૂ (`out::{Out, MAX_PENDING_CTRL}`), બેચ લેખન કાર્યો (`pump::{Writer, write_pump}`, `Unsupported` માટે સ્વચાલિત ક્રમિક રીગ્રેસન સપોર્ટ) અને ફ્લો-કંટ્રોલ બોડી પ્રસરણ (`send::{Env, SendSlot, SendEnd, send_body}`).

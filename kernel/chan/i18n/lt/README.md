@@ -18,16 +18,14 @@ ${ ./bench.md }
 - Kompakti laukimo grupė: `WaitGroup` laukimo bitus, sargų skaičių ir savininkų skaitiklį sugdeda į vieną 64 bitų atominį žodį, `guard` ir sargo destrukcija atitinkamai vykdo po vieną atominių atnaujinimą; `InlineWaitGroup` galima tiesiogiai įterpti.
 - Maršrutavimo pirminis vienetas: `Select` bitų žemėlapiu registruoja iki 64 kanalų atvykimo įvykius, viršijus limitą pagal poreikį prijungia perkėlimo žodžius, palaiko blokuojantį ir asinchroninį laukimą; kai aktyvūs lizdai to paties tipo, visas raundas skenavimas baigiamas monomorfinėje funkcijoje. `TypedSelect` parašyme fiksuoja gavėjo tipą, vykdomojo laiko eigoje eina tuo pačiu `Select` apvaliojo maršrutavimo būdu, tik tipų parametru kompiliavimo etape atmeta kitokio tipo gavėjus; `Multiplex` pagal kiekvieno kanalo svorį ištuština izomorfinius kanalus.
 - To paties gijos kanalai: `*_local_async` grąžina `!Send` baiginius, kompiliatorius užtikrina, kad abi pusės lieka toje pačioje gijoje, todėl branduolis išjungia visus tarpbranduolinius budinimo tvarslus.
-- Budinimo protokolo parinkimas pagal platformą ir talpą: asinchroninių baiginių konstitucijos metu protokolas nustatomas pagal `barrier::light_barrier_free()` ir talpą, Linuxe registruotam pagreitamam `membarrier` bei Windows didesnės talpos ir neriboti baiginiai naudoja asimetrinį protokolą „karštame kelyje nulis aparatinių tvarslių + stabymo pusėje vienas procesų lygio atnaujinimas", mažos talpos (`cap <= 8`) ir kitos platformos išlaiko simetrinį SC, žr. `shared::async_sc_bounded`.
+- Pasirinkite pažadinimo protokolą pagal platformą ir talpą: kuriant tarpgijinius galinius taškus, protokolas nustatomas pagal `barrier::light_barrier_free()` ir talpą. Linux sistemoje registruojamas spartinantis `membarrier`, o Windows sistemoje didelės talpos ir neribotų galinių taškų atvejais taikomas asimetrinis protokolas „karštasis kelias be aparatinės įrangos užtvaros + vienas procesų lygmens atnaujinimas sustabdytoje šoninėje srityje"; mažos talpos (kai `cap <= ASYNC_SC_MAX_BOUND`, 256) ir kitose platformose išlieka simetrinis SC. Žr. `shared::async_sc_bounded`.
 - Pasirenkama runtime integracija: įjungus `rt`, to paties branduolio budinimas su 0 atominių LIFO eilute, laukimo laikas kartotinai naudoja 4KB laiko matą, o 1Hz kabliukas grąžina segmentuotos eilutės laisvus blokus.
 
 ## Savybių vartijimas
 
-| Savybė   | Būsena  | Poveikis                                                                                                        |
-| -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
-| Numatytoji | Tuščia | Kanalai, blokuojantys ir asinchroniniai baiginiai, maršrutų parinkimas, laukimo grupės, vienkartiniai kanalai ir uždarymo skelbimas  |
-| `rt`     | Ne numatyta | Įveda [hio_exec](https://docs.rs/hio_exec); prideda asinchroniniams baiginiams `send_timeout`, `recv_timeout` bei `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` ir UI budinimo vartus |
-| `spin-stats` | Ne numatytasis | Gijos lokalus selektoriaus skaitiklis (`spin_stat::Stats`, `take` ir `record_*`), perduodantis `hio_queue/spin-stats`; maršrutizatorius pagal kiekvieną giją fiksuoja lizdų tyrimų skaičių; kai numatytasis režimas išjungtas, skaičiavimo sąnaudos lygios nuliui |
+- Numatytasis kūrimas (be papildomų funkcijų): kanalai, blokuojamieji ir asinchroniniai galiniai taškai, maršrutų parinkimas, laukimo grupės, vienkartiniai kanalai ir uždarymo transliacija
+- `rt` (nenumatytasis): įtraukiamas [hio_exec](https://docs.rs/hio_exec); asinchroniniams galiniams taškams pridedami `send_timeout` ir `recv_timeout`, taip pat `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` ir UI pažadinimo vartai
+- `spin-stats` (nenumatytasis): gijų lokalūs parinkiklių skaitikliai (`spin_stat::Stats`, `take` ir `record_*`), taip pat perduodami duomenys iš `hio_queue/spin-stats`; maršrutų parinkiklis pagal gijas registruoja lizdų aptikimų skaičių. Kai funkcija numatytuoju būdu išjungta, skaičiavimo sąnaudos yra nulinės
 
 `rt` modulis pats yra `pub(crate)` ir neviešai eksponuojamas; įjungus, per crate šaknį eksportuojamas tik `TrimSpare`, o UI prabudimo vartai – per `ui_wake` modulį ir `ChanUiGate`.
 
@@ -43,8 +41,8 @@ Asinchroniniai baiginiai nepriklauso nuo `rt`: `send` ir `recv` sukuria be pakav
 - `src/async_rx.rs`: asinchroniniai gavimo baiginiai `AsyncRx`, `MAsyncRx` ir be pakavimo gavimo būsimasis `RecvFut`.
 - `src/local.rs`: to paties gijos baiginiai `LocalTx`, `LocalRx` ir `!Send` būsimieji `LocalSendFut`, `LocalRecvFut`.
 - `src/spsc.rs`: vieno gamintojo vieno vartotojo konstitucija, taip pat `Ring`, `One`, `Seg` rūšių sinonimai.
-- `src/mpsc.rs`: daugelio gamintojų vieno vartotojo konstitucija, taip pat `Ring`, `One`, `Seg`, `Null` rūšių sinonimai.
-- `src/mpmc.rs`: daugelio gamintojų daugelio vartotojų konstitucija, taip pat `Ring`, `One`, `Seg`, `Null` rūšių sinonimai.
+- `src/mpsc.rs`: kelių gamintojų ir vieno vartotojo konstruktoriai, taip pat `Ring`, `One`, `Seg`, `SegFifo` ir `Null` tipų sinonimai.
+- `src/mpmc.rs`: kelių gamintojų ir kelių vartotojų konstruktoriai, taip pat `Ring`, `One`, `Seg`, `SegFifo` ir `Null` tipų sinonimai.
 - `src/flavor.rs`: `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi` statinių rūšių apibrėžimai.
 - `src/shared.rs`: `ChanShared` branduolys, 128 baitų kešos eilute atskiriantis eilutę ir šaltą nuorodų skaitiklį.
 - `src/wait/`: laukimo registras `WaitReg`, blokuojantis mazgas `BlockNode`, asinchroninis mazgas `WaitNode`, kuris gali būti pritvirtintas ateityje, ir įterptas `SingleWait`.
@@ -59,6 +57,7 @@ Asinchroniniai baiginiai nepriklauso nuo `rt`: `send` ir `recv` sukuria be pakav
 - `src/stream.rs`: laiko matavimo lenktynių pagalba ir kartotinai naudojami `AsyncStream`, `AsyncSink` apžiūros būsenos.
 - `src/rt.rs`: `rt` savybos privatus modulis, teikiantis `TrimSpare` ir laisvų blokų atstatymo hookus, eksportuojamas tik per crate šaknį kaip `TrimSpare`.
 - `src/ui_wake.rs`: vienkryptis UI žadinimo vartai `ChanUiGate` `rt` funkcionalume, naudojami [hio_queue](https://atomgit.com/net3/hio/blob/main/kernel/queue/src/lib.rs) `SleepGate`.
+- `src/spin_stat.rs`: gijų lokalūs parinkiklių skaičiavimo moduliai, skirti funkcijai `spin-stats` (`Stats`, `take` ir `record_*`).
 - `examples/basic.rs`: pilnas blokuojamo maršrutų parinkimo ir blokuojamo į asinchroninį pervedimo pavyzdys.
 - `examples/typed_select.rs`: vienodo tipo kanalų `TypedSelect` blokuojamo maršrutų parinkimo pavyzdys.
 - `examples/mem_audit.rs`: skaičiuoja neaktyvių kanalų nuolatinę atmintį, atskleidžia tris priskyrimo įvykius: konstitucija, vienkartinis siuntimas ir po ištušinimo išlaikomi rezerviniai blokas.
@@ -224,7 +223,7 @@ Blokuojamas laukimas naudoja `try_select`, `select`, `select_timeout`; asinchron
 
 `state` grąžina selektoriaus ir kiekvieno kanalo bendrinamą `sel_state::SelState`; kitos gijos gali ja stebėti laukimo būseną (`is_waiting_sc`), nes pats selektorius nebūna bendrinamas tarp gijų.
 
-Kai kelių gavėjų tipai sutampa, galima naudoti `TypedSelect`: jis parašyme fiksuoja gavėjo tipą, vykdomojo laiko eiga taiko `SelectMode::Rr` režimo `Select`, lizdai, bitų žemėlapis, to paties tipo apžiūra ir budinimo protokolas yra visiškai identiški; tipų parametras kompiliavimo etape atmeta ne to tipo gavėjus. Sudėtinė dalis identiška kaip `Select`: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, `rt` be to dar `select_timeout_async`. `TypedToken::slot_idx` nurodo lizdą, `recv(&R)` ištraukia žinutę.
+Kai keli priėmėjai yra to paties tipo, galima naudoti `TypedSelect`: jo paraše priėmėjo tipas yra fiksuotas, o vykdymo metu naudojamas `Select` su `SelectMode::Rr`; lizdai, bitų vektoriai, to paties tipo elementų skenavimas ir pažadinimo protokolas visiškai sutampa. Tipų parametras tik kompiliacijos metu neleidžia naudoti skirtingų tipų priėmėjų. Sąsaja tokia pati kaip `Select`: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, `select_with_timer`, o naudojant `rt` taip pat `select_timeout_async`. `TypedToken::slot_idx` nurodo lizdą, o `recv(&R)` išima pranešimą.
 
 Apatinis pavyzdys atitinka `examples/typed_select.rs`:
 
@@ -260,7 +259,7 @@ fn main() {
 
 ### Vienkartiniai kanalai
 
-`oneshot::channel()` grąžina `(OneshotTx, OneshotRx)`. Siuntimo baiginys `send(self, val)` gali būti iškvietiamas tik kartą; gavimo baiginys skaito per `try_recv`, `recv`, `recv_timeout`.
+`oneshot::channel()` grąžina `(OneshotTx, OneshotRx)`. Siuntėjas `send(self, val)` gali būti iškviečiamas tik vieną kartą; priėmėjas gali blokuoti ir skaityti naudodamas `try_recv`, `recv` arba `recv_timeout`, taip pat gali būti naudojamas kaip `Future` arba asinchroniškai laukiamas iškviečiant `recv_with_timer`. Įjungus `rt`, prieinami `recv_timeout_async` ir `bind_ui_wake`.
 
 `OneshotPool::new(cap)` kešo iki `cap` branduolių, `channel()` ima ir po baigimo grąžina, vėlesni prašymai pirmenybė teikiama kešuotam branduoliui.
 
@@ -272,7 +271,7 @@ fn main() {
 
 ### Laukimo grupės
 
-`WaitGroup::new`, `with_data`, `with_threshold` sukuria laukimo grupę; `guard` sukuria `WaitGuard`, sargo destrukcija sumažina skaitiklį; `set_threshold` dinamiškai koreguoja budinimo slenkstį; `cnt`, `is_ready`, `data`, `wait`, `wait_timeout` užklausos ir laukimas.
+`WaitGroup::new`, `with_data` ir `with_threshold` kuria laukimo grupes; `guard` sukuria `WaitGuard`, kurio destruktorius sumažina skaitiklį vienu; `set_threshold` dinamiškai keičia pažadinimo slenkstinę vertę; `cnt`, `is_ready`, `data`, `wait`, `wait_timeout` ir `wait_async` naudojami duomenims tikrinti ir laukti. Įjungus `rt`, taip pat prieinamas `bind_ui_wake`.
 
 `InlineWaitGroup` konstantos bendrinimu nurodo slenkstį, teikia `add`, `done`, `done_many`, `cnt`, `is_ready`, `wait`, `wait_timeout`, pats gali būti įterptas struktūroje.
 

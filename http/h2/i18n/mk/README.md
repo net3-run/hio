@@ -73,5 +73,7 @@ if !ready() {
 ## Интерфејси
 
 - `frame`: `Frame` и `FrameReader`, `read_frame`, `read_frame_bounded`, `body_range`, `read_u32`, `frame_buf`, `head_buf`, `data_head`, `goaway_payload`, `setting_frame`, како и константи за типови на рамки, ознаки, кодови на грешки, ознаки на поставувања и димензии.
+- `head`: `PendingHead`, `HeadFragErr` и `MAX_EMPTY_FRAG`, инкрементално спојување на блокови на заглавја низ `CONTINUATION`, според лимитот на бајти и буџетот за празни рамки.
 - `hpack`: `HpackEncoder`, `HpackDecoder`, `DecodedBlock`, `HpackField`, `HpackError`, `MAX_DYNAMIC_TABLE_SIZE` и `ENTRY_OVERHEAD`, проверка на завршен дел `trailer_ok`; Хафманово кодирање и декодирање се реизвезуваат од `hio_http_base`: `huffman_encode`, `huffman_encode_into`, `huffman_len`, `huffman_decode`.
 - `gate`: `Gate::new`, `ver`, `bump` и `wait`.
+- `mux`: делена меѓу клиент и сервер состојбена машина за мултиплексирање на врски (`conn::{Conn, Slot, Role, Fail}`), прозорец за примачење и мерење на кредит (`flow::{ConnFlow, StreamFlow}`), простор за ID на текови (`id::StreamId`), ред на излезни рамки (`out::{Out, MAX_PENDING_CTRL}`), задачи за групно запишување (`pump::{Writer, write_pump}`, со автоматско последователно враќање за `Unsupported`) и испраќање на содржина под контрола на протокот (`send::{Env, SendSlot, SendEnd, send_body}`).

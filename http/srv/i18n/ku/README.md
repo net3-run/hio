@@ -11,8 +11,12 @@ Sernavên daxwazê di pencereya xwendinê de li cihê xwe tên şîrovekirin; r�
 - Ji laşê daxwazê yê vala, `Content-Length` û laşê daxwazê yê `Transfer-Encoding: chunked` piştgirî dike; hemû bi awayekî yekgirtî ji bo `LocalBuf` tên şîfrekirin.
 - `H1Conn` dikare laşê daxwazê bixwîne û di `LocalBuf` de hilîne, an jî wê bi blokên cuda derxe; rêya `Router` berî belavkirinê laşê daxwazê yê temam berhev dike, ji ber vê yekê fonksiyona pêvajokê her tim naveroka temam distîne.
 - Bersiv hem tamponkirina yekcarî hem jî şandina herikbar a bi blokên cuda piştgirî dike; desteya şandina herikbar `ChunkTx` e.
+- Bi xweberî kompresyona bersivê tê çalak kirin (`zstd` > `br` > `gzip`); HTTP/1.1, HTTP/2 û HTTP/3 heman pergala biryardanê parve dikin, li gorî navokan encoderan ji nû ve bi kar tînin, xweber `Vary: Accept-Encoding` zêde dikin, `ETag`-a bihêz lawaz dikin û bersivên herikbar yekser derdixin.
+- Bi xweberî laşê daxwazê yê xwedî `Content-Encoding` tê şîfrekirin; sînorên duqat ên pencereya 8 MiB û `SrvCfg::max_body_len` tên sepandin, û di serkeftinnebûnê de bi rêzê `415`, `413` an `400` tê vegerandin.
 - `StreamBody::deferred` û `ChunkTx::write_head` destûr didin ku sernavên bersivê bi derengî bên şandin; `ChunkTx::release_head` a hevdem ji bo parastina `Drop` tê bikaranîn, û her du dikarin di qata jorîn de astengiya nivîsandina sernavan pêk bînin.
-- Dema ku nivîsandina li ser girêdanê têk diçe, kanal yekser tê girtin; şandina `ChunkTx` jî di heman demê de xeletiyê dide, ji ber vê yekê korûtîna karê karûbarê dikare yekser were betalkirin.
+- Dema nivîsandina li ser girêdanê têk diçe, kanal yekser tê girtin û şandina `ChunkTx` jî di heman demê de xeletiyê dide; `ChunkTx::closed` dikare li benda ragihandina girtina aliyê nivîsandinê bimîne da ku karên jorîn di wextê xwe de bên betalkirin.
+- Bi `StreamBody::on_done` û `Response::on_stream_done` fonksiyonên paşveçûnê yên dawiya herikê tên qeydkirin; dema herik bi awayekî normal bi dawî dibe, aliyê din têk dibe an di dema nivîsandinê de xeletî çêdibe, rewşa dawî, hejmara byteyên hatine nivîsandin û `StreamOutcome` tên wergirtin. Ger çend qeyd hebin, ew bi rêzê û bi awayê zincîreyî tên bicih anîn.
+- Aliyê xizmetê bi armanca logê ya `hio_srv::conn` destpêkirinên asta girêdanê, derengmayîna analîzkirina serlênan û xeletiyên parçekirina protokolan tomar dike.
 - `Router` a generîk `route`、`get`、`post`、`put`、`delete`、`patch`、`head`、`nest`、`merge` û `layer` piştgirî dike.
 - Taybetmendiya `tls` ya vebijarkî bi bingeha `hio_tls` destpêkirina aliyê serverê temam dike.
 - Taybetmendiya `h2` ya vebijarkî servera HTTP/2 pêşkêş dike: HPACK, herikên pir-riwayetî, kontrola herikînê, şîrovekirina `PRIORITY`, `PING`, `RST_STREAM` û `GOAWAY`.
@@ -50,20 +54,33 @@ Ev crate tenê `Server::on` û `Server::with_listener` yên bi qebûlkirina eşk
 - `Router`：`new`、`with_state`、`route`、`get`、`post`、`put`、`delete`、`patch`、`head`、`nest`、`merge`、`layer`。
 - `Server`：`on`、`with_listener`、`cfg`、`with_shutdown_flag`、`with_alt_svc`、`with_tls`、`local_addr`、`serve`、`serve_h3`。
 - `H3Cfg`：`new`、`with_qpack`； parametreyên qada QUIC û tabloya QPACK ên `serve_h3`; sînorê girêdanan û dema bendê hemû ji `SrvCfg` tên standin.
-- `Response`：`new`、`ok`、`text`、`from_vec`、`header`、`set_cookie`、`with_alt_svc`、`stream`、`stream_deferred`。
-- `StreamBody` û `ChunkTx`：`channel`、`deferred`、`send`、`try_send`、`write_head`、`release_head`; berî ku sernav bi derengî bên şandin, hîn jî dikarin `header`、`set_cookie` û `set_status` bên gazîkirin.
+- `Response`: `new`, `ok`, `text`, `from_vec`, `header`, `set_cookie`, `with_alt_svc`, `stream`, `stream_deferred`, `no_compress`, `on_stream_done`.
+- `CompressCfg`: `new`, `disabled`, `with_enabled`, `with_min_len`, `with_pref_li`, `with_stream_batch_max`, `with_req_decompress`, `with_zstd`, `with_br`, `with_gzip`; bi `SrvCfg::with_compress` tê sazkirin.
+- `CompressLayer`: `new`, `with_cfg`, `with_stack`; qateke stratejiya kompresyonê ya asta rêçê ye ku dikare mîhengên kompresyonê yên binageheke diyarkirî biguhezîne an jî `CodecStack`-eke statîk ji `Codec`-ên kesane pêk were girê bide.
+- `StreamBody`, `ChunkTx` û fonksiyonên paşveçûnê yên temamkirinê: `channel`, `deferred`, `on_done`, `send`, `try_send`, `write_head`, `release_head`, `closed`; berî ku serlênanên derenghatî bên şandin, hîn jî dikare `header`, `set_cookie` û `set_status` bên gazîkirin; di dawiya herikê de `StreamDone` û `StreamOutcome` tên şandina paşveçûnê.
 - `Layer` û `Service`：peymana middlewareyê, ku xizmeta navxweyî li gorî nirxê dipêçin.
 - `Ctx`：`peer`、`method`、`path`、`query`、`body`、`header`、`state`、`param`、`attr`。
-- `SrvCfg`：sînorên sernav û laşê daxwazê, girêdanên dirêj, dema bendê ya her xwendinê, budceya giştî ya sernavê, pencereya valakirinê û `with_max_stream_limit`; `with_head_timeout` budceya giştî ya `head_timeout` diyar dike û bi rêzê sînor li destpêkirina TLS, vedîtina HTTP/2 ya metna sade, preface piştî destpêkirinê û ji byteya yekem a sernavê heta sernava temam datîne; sernavek a HTTP/3 jî di bin heman budceyê de ye; bendana vala ya keep-alive li ser girêdanên avakirî tenê di bin sînorê `read_timeout` de dimîne.
+- `SrvCfg`: sînorên serlênan û laşê daxwazê, girêdanên dirêj, derengmayîna her xwendinê, budceya giştî ya serlênan, pencereya valakirinê, `with_max_stream_limit` û `with_compress`; `with_head_timeout` budceya giştî ya serlênan `head_timeout` diyar dike û bi rêzê destpêkirina TLS, tespîtkirina HTTP/2 ya nivîsa sade, preface piştî destpêkirinê û dema ji byteya yekem a serlênanê heta serlênanên temam sînordar dike; di HTTP/3 de yek serlêdana daxwazê jî di bin heman budceyê de ye; li ser girêdanên avakirî, bendana vala ya keep-alive tenê di bin sînorê `read_timeout` de dimîne.
 ## Rêzkirina pelan
 
 - `src/server.rs`：girêdana `Server`、guhdarkirin, rawestandina nerm û belavkirina protokolê.
 - `src/router.rs`、`src/layer.rs`：rêçkirina generîk, hevahengkirina rêbazan û qata middlewareyê.
 - `src/ctx.rs`, `src/body.rs`, `src/http.rs`: cureyên hevpar ên wekî konteksta daxwazê, laşê daxwazê û guhertoya HTTP.
+- `src/compress.rs`, `src/compress_layer.rs`: biryardana kompresyonê, koma encoderan û qata stratejiya asta rêçê.
 - `src/response.rs`, `src/write.rs`: bersiva bufferkirî, `StreamBody`, `ChunkTx` û astengiya nivîsandina serî.
 - `src/h1/`: girêdana HTTP/1.1 û dîtina serî; gramerê çarçovekirinê, parçekirina qadan û vekodkirina chunked ji `hio_http1` tên, `scan.rs` jî tenê taybetkirina aliyê serverê diparêze.
 - `src/h2/`: girêdana HTTP/2 û tabloya herikan; `conn/` li gorî belavkirin, çarçove, çerxa jiyanê, pomp û rewşan tê parçekirin.
 - `src/h3/`: dîtina serî ya HTTP/3 û korûtînên nivîsandinê.
+
+## Kompresyon
+
+Taybetmendiya `compress` bi xweberî çalak e. Ji bo her bersivê, li gorî `Accept-Encoding` û tercîhên aliyê xizmetê, ji `zstd`, `br` û `gzip` yek şîfrekirin tê hevahengkirin; bersivên ji `min_len` biçûktir, yên jixwe şîfrekirî, bersivên beşî, cureyên medyayê yên jixwe di formateke kompresyonê de û bersivên bi nîşana `no_compress` wek nivîsa sade tên hiştin. Heta ku bersiv bikeve nav hevahengkirina naverokê (nehatibe girtin, lîsteya tercîhan vala nebe, bigihîje `min_len` û rewş û cureya medyayê şîfrebar bin), bêyî ku daxwazê şîfrekirinek ragihandiye an jî bi şîfrekirineke piştgirîkirî ya aliyê xizmetê re li hev hatibe, `Vary: Accept-Encoding` tê zêdekirin; bersivên ji `min_len` biçûktir, cureyên medyayê yên neşîfrebar, `no_compress` û `disabled()` ev qadekê nadin. Di kompresyona rastîn de `ETag`-a bihêz tê lawazkirin.
+
+`CompressLayer` tenê stratejiya binageheke diyarkirî diguhezîne: `CompressCfg::disabled()` kompresyonê radibe û êdî `Vary: Accept-Encoding` nade; `min_len`, `pref_li` û parametreyên şîfrekirinê mîhengên aliyê xizmetê diguherînin. `with_stack` `CodecStack`-eke kesane girê dide; ev qat şîfrekirina têkildar hevaheng dike û bersivên bantî û herikbar bi xwe şîfre dike, herwiha `ETag`-a bihêz lawaz dike û bersivê nîşan dike. Ger di pipelinea derxistinê de şîfrekirineke berê were dîtin, ew tê derbas kirin û kompresyona duyem nayê kirin; ger xerîdar şîfrekirina têkildar qebûl neke û bersiv wek nivîsa sade bimîne, dîsa `Vary: Accept-Encoding` tê nivîsandin. Berî serlênanên derenghatî bên berdan, hîn jî dikare rewş û serlênan bên guhertin; ji ber vê yekê şîfrekirina kesane wan bi heman awayî derbas dike: `Content-Encoding` nade, `Vary` nade û `ETag` lawaz nake.
+
+Bersivên bantî bi tevahî tên kompreskirin; ger encama kompresyonê ne biçûktir be, bersiva orîjînal tê vegerandin. Di bersivên herikbar de, her parçeyek ku tê wergirtin kanalê vala dike, encoderê derdixe û yekser dinivîse; parçeyên biçûk neçar nînin heta tijîbûna bantika hundirîn bisekinin. Di herikên bi serlênanên derenghatî de, dema aliyê şandiner hemû tişt girt, parçe bi hev tên yekkirin û `Content-Length`-eke rast tê nivîsandin.
+
+Laşê daxwazê yê xwedî `Content-Encoding` berî ku bikeve `Ctx::body()` tê şîfrekirin. Herî zêde du qat tên qebûlkirin û bi rêza berevajî tên şîfrekirin; pencereya ragihandî ji 8 MiB zêdetir nabe û derana şîfrekirinê ji `SrvCfg::max_body_len` zêdetir nabe. Şîfrekirinên nenas an jî şîfrekirinên navîn ên zêde `415` vedigerînin, derxistina ji sînor zêdetir `413` vedigerînin û çarçoveyên xerab `400` vedigerînin; di HTTP/1.1 de piştî xeletiyê girêdan tê girtin, lê di HTTP/2 û HTTP/3 de tenê herika heyî tê resetkirin.
 
 ## TLS
 

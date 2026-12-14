@@ -20,6 +20,7 @@ ${ ./bench.md }
 - Middleware đơn thái hóa: `AsyncFn`, `Next`, `pipe` và `Middleware` tạo thành ống pipeline không đóng hộp, retry, timeout và header xác thực đều được nội tuyến ở thời biên dịch.
 - Bảo vệ báo văn nghiêm ngặt: `Content-Length` xung đột, `Transfer-Encoding` và `Content-Length` đồng thời tồn tại, obs-fold và các rủi ro tống tiền yêu cầu đều bị từ chối.
 - JSON tùy chọn: chỉ đưa vào `sonic-rs` khi bật đặc tính `json`, build mặc định không có phụ thuộc JSON.
+- Thỏa thuận nội dung mặc định và giải nén theo luồng: khi bên gọi không khai báo rõ `accept-encoding` và không dùng `Range`/`HEAD`, hệ thống tự động gửi `zstd, br, gzip`; thân phản hồi được giải mã tăng dần trong `chunk_managed`, `into_buf` và `json`; `auto_decompress(false)` giữ nguyên byte nén gốc, giải nén thất bại sẽ làm nhiễm độc kết nối mà không trả về pool. Tính năng `compress` mặc định bật.
 
 ## Sử dụng và giao diện
 
@@ -306,13 +307,13 @@ Các hàm tự do bao gồm `get`, `post`, `put`, `delete`, `head`, `patch`, `op
 
 Kết nối HTTP/1.1 được đặt vào `ConnPool` theo từng trang. Khi thân phản hồi đã xả hết và `keep-alive` còn hiệu lực, đơn vị thuê dùng `mark_reusable` để trả về pool; khi tiêu đề yêu cầu có `Connection: close`, kết nối không được trả về pool dù phản hồi tuyên bố kết nối bền, các kết nối bị loại bỏ sớm, lỗi giao thức hoặc hết thời gian sẽ bị đóng trực tiếp. Móc thu hồi 1 Hz trên bộ thực thi sẽ dọn các kết nối nhàn rỗi đã hết hạn; `Client::idle_conn_cnt()`, `idle_site_cnt()` dùng để quan sát trạng thái pool; `h2_conn_cnt`, `buf_live_block_cnt`, `buf_pool` và `driver` là các điểm quan sát còn lại.
 
-Kết nối HTTP/2 được lưu theo site trong ánh xạ đơn nhân; nhiều yêu cầu trên cùng một kết nối mỗi bên giữ một `H2Stream` độc lập. Sau khi kết nối nhận `GOAWAY`, truyền thất bại hoặc bị đóng, lần tìm kiếm tiếp theo sẽ loại bỏ nó và tạo mới khi cần; ánh xạ có giới hạn số site, khi vượt quá sẽ ưu tiên loại bỏ các kết nối không khả dụng. Số luồng đồng thời được thống kê theo các luồng đang hoạt động trong RFC 9113 §5.1.2: luồng mà phía cục bộ đã gửi `END_STREAM` vẫn được tính là half-closed, chiếm suất của phía đối phương cho đến khi phía phản hồi cũng kết thúc. Phản hồi trung gian `1xx` bị loại bỏ và không tính vào giới hạn đồng thời; `1xx` có `END_STREAM` cũng như số `1xx` vượt quá 8 đều gây reset do lỗi luồng; `te` chỉ được chuyển tiếp khi giá trị là `trailers`, các trường liên quan kết nối khác đều không được đưa lên mạng.
+Kết nối HTTP/2 được lưu theo trang trong ánh xạ đơn nhân; nhiều yêu cầu trên cùng một kết nối mỗi yêu cầu giữ một `H2Stream` độc lập. Sau khi kết nối nhận `GOAWAY`, truyền thất bại hoặc đóng, lần tra cứu kế tiếp sẽ loại bỏ nó và tạo mới khi cần; ánh xạ có giới hạn số trang, vượt quá thì trước tiên loại bỏ kết nối không khả dụng. Số luồng đồng thời được thống kê theo luồng đang theo dõi trong RFC 9113 §5.1.2: luồng phía cục bộ đã gửi `END_STREAM` vẫn tính là half-closed, chiếm hạn mức phía đối phương cho đến khi phía phản hồi cũng kết thúc. Phản hồi trung gian `1xx` bị bỏ và không tính vào giới hạn đồng thời; `1xx` mang `END_STREAM` và số `1xx` vượt 8 đều gây reset lỗi luồng; `te` chỉ chuyển tiếp khi giá trị là `trailers`, các trường liên kết khác không đưa lên mạng. `DATA` đến muộn trên luồng đã đóng vẫn tính vào cửa sổ kết nối, hạn mức của nó được hoàn trả theo lô nửa cửa sổ giống đường nhận thường, không tăng `WINDOW_UPDATE` từng khung.
 
 Khi chọn giao thức:
 
 - Mã rõ kèm `H2PriorKnowledge`: tách trực tiếp `TcpStream`, gửi tri thức trước HTTP/2.
 - Mã rõ kèm chiến lược khác: dùng HTTP/1.1.
-- TLS: sau bắt tay đọc ALPN; hòa đàm ra `h2` thì tách luồng TLS vào HTTP/2, nếu không dùng HTTP/1.1.
+- TLS: sau bắt tay, đọc ALPN; nếu đàm phán được `h2` thì tách luồng TLS để chuyển sang HTTP/2, `H2PriorKnowledge` không đàm phán được `h2` thì trả về lỗi giao thức trực tiếp, các chính sách khác lùi về HTTP/1.1.
 
 Khi host URL là literal IPv4 hoặc IPv6 thì kết nối trực tiếp, không phát DNS query; host khác xử lý theo Happy Eyeballs v2 của RFC 8305: truy vấn song song AAAA và A, sắp xếp xen kẽ theo gia đình, mỗi 250 mili giây phát kết nối tiếp theo, người thành công đầu tiên thắng và hủy các thử còn lại. Truy vấn một gia đình thất bại hay rỗng đều không kéo chậm gia đình kia.
 

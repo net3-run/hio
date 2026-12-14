@@ -146,7 +146,7 @@ fn start() -> hio_trait::IoResult<()> {
 
 - `dir_watch_open` 儲存路徑與過濾位，拒絕空過濾；板子在循環執行緒上取到目錄變化後呼叫 `inject_dir_event`，驅動閂存事件並喚醒對應任務。
 - 監聽句柄解構時清除自己的事件與等待者，未顯式 `dir_watch_close` 也不會殘留。
-- `dir_watch_next` 單次取走該監聽的全部事件；任務取消時只清除等待者，不殘留事件。
+- `dir_watch_next` 單次取走該監聽的全部事件；同一監聽可被多個任務同時等待，每個等待獨立登記，取消只移除自身且不殘留事件。
 - `dir_watch_close` 冪等，關閉後的事件被捨棄，後續等待回傳 `Closed`。
 - `proc_wait_exit` 與 `raw_fd_wait` 走網路完成環，分別解碼退出狀態與就緒旗標；原始描述子監聽句柄為 `BareRawHandle`。子程序退出時由板子向網路環遞交 `PROC_WAIT` 完成，沒有同步查詢分支。
 
@@ -155,10 +155,10 @@ fn start() -> hio_trait::IoResult<()> {
 領域鉤子均以 `&'static dyn` 形式保存在驅動內，用 `set_*_hook` 掛載。未掛載的鉤子讓對應呼叫返回 `Unsupported`，`IoDriver::cap()` 會清掉對應位；`CAP` 常數仍反映編譯期特性。`BareNullHook` 是平台鉤子的全空實作，供測試與尚未接硬體的板級啟動使用。
 
 - `BareBlkVolumeHook`（`fs`/`watch`）：`read_dir_bulk` 與 `volume_info` 支撐 `FsBulkDirDriver`；`mount_list` 為掛載監聽提供初始快照。目錄記錄由板級唯讀卷層直接產出，不走塊描述符。
-- `MountWatchDriver`（`watch`）：`mount_watch_open` 首次開啟時用鉤子播種快照；板子用 `inject_mount_event` 上報熱插拔，驅動更新快照並喚醒等待任務。單個監聽積壓超過 8 條時折疊為一條 `Overflow`，呼叫方應重新讀取 `mount_list`。句柄攜帶屬主標識，交給其他驅動回傳 `InvalidInput`。
+- `MountWatchDriver`（`watch`）：`mount_watch_open` 首次開啟時用掛鉤播種快照；板子用 `inject_mount_event` 上報熱插拔，驅動更新快照並喚醒全部等待任務，同一監聽支援多個並發等待。單一監聽積壓超過 8 條時摺疊為一條 `Overflow`，調用端應重新讀取 `mount_list`。句柄攜帶屬主標識，交給其他驅動返回 `InvalidInput`。
 - `BareShmHook`（`shm`）：`shm_alloc` 從保留實體頁池返回直接映射基址與實體句柄；驅動校驗對齊與長度，`BareShmRegion` 解構時經 `shm_free` 歸還配額。預設對齊 4 KiB（`BARE_SHM_ALIGN`），`shm_create_aligned` 支援到 16 KiB（`BARE_SHM_ALIGN_MAX`）；`shm_from_raw` 經 `shm_adopt` 接管已轉移的區域，預設返回 `Unsupported`。
 - `BareProcHook`（`proc`）：`spawn` 傳回 pid 與標準流管線句柄，`signal` 遞交 `ProcSignal`；子程序退出時板子在網路環遞交 `PROC_WAIT` 完成，由 `proc_wait_exit` 解碼 `ProcExitStatus`。
-- `BareConsoleHook`（`tty`）：`info` 返回 `TtyInfo`，`set_raw` 返回切換前的原始態；`BareRawGuard` 解構時精確恢復該狀態，可安全巢狀。板子用 `inject_tty_event` 上報按鍵、中止鍵或視窗尺寸變化，`tty_next_event` 喚醒等待任務；單次事件上限為 `BARE_TTY_EVENT_MAX`，事件類型為 `BareTtyEvent` / `BareTtyEventKind`。
+- `BareConsoleHook`（`tty`）：`info` 返回 `TtyInfo`，`set_raw` 返回切換前的原始態；`BareRawGuard` 析構時精確恢復該狀態，可安全巢狀。板子用 `inject_tty_event` 上報按鍵、中止鍵或視窗尺寸變化，`tty_next_event` 喚醒全部等待任務，同一控制台支援多個並發等待；單次事件上限為 `BARE_TTY_EVENT_MAX`，事件類型為 `BareTtyEvent` / `BareTtyEventKind`。
 - `BareSignalHook`（`signal`）：中斷處理程序只置位原子位圖，`take_pending` 在循環核上排空；驅動把每種訊號鎖存到請求了它的監聽上並喚醒任務，重複訊號會合併。`inject_signal` 供循環執行緒直接遞交。監聽句柄同樣校驗屬主，外部句柄傳回 `InvalidInput`。
 
 ## 描述符 ABI
@@ -169,4 +169,3 @@ fn start() -> hio_trait::IoResult<()> {
 - `flag` 承載開啟選項、同步級別、存取建議或就緒方向；`handle` 是檔案、套接字、監聽或程序句柄；`off` 與 `arg0`、`arg1` 承載偏移量與附加標量；`addr` 與 `len` 描述輸入，`out_addr` 與 `out_len` 描述定長輸出。
 
 `BareDoneItem` 是 `#[repr(C)]` 的 16 位元組記錄：`slot_key` 回指槽，`res` 為位元組數、句柄或負狀態，`flag` 為就緒或退出旗標。負狀態映射到 `IoError`，原始碼保留。
-

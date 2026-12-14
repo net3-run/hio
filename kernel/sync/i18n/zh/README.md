@@ -30,7 +30,7 @@ ${ ./bench.md }
 - `src/sem.rs`：计数信号量、许可租约与等待 Future。
 - `src/notify.rs`：单次与广播通知。
 - `src/gate.rs`：关闭闸门、进行中计数与排空等待。
-- `src/abort.rs`：取消广播、可克隆令牌与监听 Future。
+- `src/abort.rs`：取消广播、`AbortGuard` 析构中止守卫、可克隆令牌与监听 Future。
 - `src/mpsc.rs`：有界多生产者单消费者通道。
 - `src/watch.rs`：单核最新值广播通道（`Watch`）。
 - `examples/sync_core.rs`：在单核上下文上运行核心原语的演示。

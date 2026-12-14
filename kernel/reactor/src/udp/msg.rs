@@ -42,13 +42,13 @@ pub struct MsghdrX {
   /// Header the kernel reads and writes.
   hdr: msghdr,
   /// Byte length of the data in `msg_iov`.
-  datalen: usize,
+  pub datalen: usize,
 }
 
 #[cfg(not(target_os = "linux"))]
 impl MsghdrX {
   /// Header with a null address, no vectors and no ancillary data.
-  pub(super) const EMPTY: Self = Self {
+  pub const EMPTY: Self = Self {
     // SAFETY: an all-zero `msghdr` is a valid value; helpers assign every field
     // the kernel reads before submission.
     hdr: unsafe { mem::zeroed() },
@@ -82,7 +82,7 @@ impl DerefMut for MsghdrX {
 /// Header with a null address, no vectors and no ancillary data.
 #[cfg(target_os = "linux")]
 #[inline]
-pub(super) fn empty_msg() -> MsghdrX {
+pub fn empty_msg() -> MsghdrX {
   // SAFETY: an all-zero `mmsghdr` is a valid C struct layout; helpers assign
   // every field the kernel reads before submission.
   unsafe { mem::zeroed() }
@@ -91,7 +91,7 @@ pub(super) fn empty_msg() -> MsghdrX {
 /// Header with a null address, no vectors and no ancillary data.
 #[cfg(not(target_os = "linux"))]
 #[inline]
-pub(super) const fn empty_msg() -> MsghdrX {
+pub const fn empty_msg() -> MsghdrX {
   MsghdrX::EMPTY
 }
 

@@ -11,8 +11,12 @@ Kepala permintaan dihurai secara setempat dalam tetingkap bacaan; penghalaan dan
 - Mendukung badan permintaan kosong, `Content-Length`, serta badan `Transfer-Encoding: chunked`, dan menyahkod kesemuanya secara seragam kepada `LocalBuf`.
 - `H1Conn` boleh membaca badan permintaan ke dalam satu `LocalBuf`, atau menghasilkannya secara berketul; laluan `Router` akan mengumpulkan badan permintaan yang lengkap sebelum pengagihan, dan fungsi pemprosesan sentiasa menerima kandungan yang lengkap.
 - Respons menyokong penimunan sekali gus dan penolakan penstriman berketul; pemegang penghantaran penstriman ialah `ChunkTx`.
+- Pemampatan respons diaktifkan secara lalai (`zstd` > `br` > `gzip`). HTTP/1.1, HTTP/2 dan HTTP/3 berkongsi set keputusan yang sama; pengekod dimuat semula mengikut teras; `Vary: Accept-Encoding` ditambah secara automatik, `ETag` yang kuat dilemahkan, dan respons penstriman dikeluarkan serta-merta.
+- Badan permintaan yang disertakan `Content-Encoding` dinyahkod secara lalai, dengan had dwi berdasarkan tetingkap 8 MiB dan `SrvCfg::max_body_len`. Kegagalan masing-masing mengembalikan `415`, `413` atau `400`.
 - `StreamBody::deferred` dan `ChunkTx::write_head` menyokong penangguhan penghantaran kepala respons; `ChunkTx::release_head` yang segerak digunakan oleh pengawal `Drop`, dan kedua-duanya boleh melaksanakan penghadang penulisan kepala pada lapisan atas.
-- Apabila penulisan pada sambungan gagal, saluran ditutup serta-merta; penghantaran `ChunkTx` kemudiannya melaporkan ralat, dan korotin perniagaan boleh dibatalkan dengan segera.
+- Apabila penulisan sambungan gagal, saluran ditutup serta-merta dan penghantaran `ChunkTx` turut melaporkan ralat. `ChunkTx::closed` boleh menangguhkan pelaksanaan sehingga pemberitahuan penutupan hujung penulisan diterima, supaya tugasan huluan dapat dibatalkan dengan tepat pada masanya.
+- Daftar pemanggil balik tamat aliran melalui `StreamBody::on_done` dan `Response::on_stream_done`. Apabila aliran selesai seperti biasa, dibatalkan oleh pihak lawan, atau berlaku ralat penulisan, status akhir, bilangan bait yang telah ditulis dan `StreamOutcome` akan diterima. Jika didaftarkan berbilang kali, ia dilaksanakan secara berantai mengikut urutan.
+- Pelayan merekodkan jabat tangan peringkat sambungan, tamat masa penghuraian pengepala dan ralat pembingkaian protokol melalui sasaran log `hio_srv::conn`.
 - `Router` generik menyokong `route`, `get`, `post`, `put`, `delete`, `patch`, `head`, `nest`, `merge`, dan `layer`.
 - Ciri `tls` adalah pilihan; ia menggunakan `hio_tls` untuk melengkapkan jabat tangan pelayan.
 - Ciri `h2` adalah pilihan; ia menyediakan pelayan HTTP/2: HPACK, penstriman berganda, kawalan aliran, penghuraian `PRIORITY`, `PING`, `RST_STREAM`, dan `GOAWAY`.
@@ -50,20 +54,33 @@ Kotak ini hanya menyediakan `Server::on` dan `Server::with_listener` yang dipacu
 - `Router`: `new`, `with_state`, `route`, `get`, `post`, `put`, `delete`, `patch`, `head`, `nest`, `merge`, `layer`.
 - `Server`: `on`, `with_listener`, `cfg`, `with_shutdown_flag`, `with_alt_svc`, `with_tls`, `local_addr`, `serve`, `serve_h3`.
 - `H3Cfg`: `new`, `with_qpack`; titik akhir QUIC dan jadual QPACK bagi `serve_h3` diambil daripada `SrvCfg`, manakala had sambungan dan masa tamat tempoh juga diambil secara seragam daripada `SrvCfg`.
-- `Response`: `new`, `ok`, `text`, `from_vec`, `header`, `set_cookie`, `with_alt_svc`, `stream`, `stream_deferred`.
-- `StreamBody` dan `ChunkTx`: `channel`, `deferred`, `send`, `try_send`, `write_head`, `release_head`; sebelum menghantar kepala secara tertangguh, `header`, `set_cookie`, dan `set_status` masih boleh dipanggil.
+- `Response`: `new`, `ok`, `text`, `from_vec`, `header`, `set_cookie`, `with_alt_svc`, `stream`, `stream_deferred`, `no_compress`, `on_stream_done`.
+- `CompressCfg`: `new`, `disabled`, `with_enabled`, `with_min_len`, `with_pref_li`, `with_stream_batch_max`, `with_req_decompress`, `with_zstd`, `with_br`, `with_gzip`; dipasang melalui `SrvCfg::with_compress`.
+- `CompressLayer`: `new`, `with_cfg`, `with_stack`; lapisan strategi pemampatan peringkat laluan yang boleh menindih konfigurasi pemampatan bagi subpepohon tertentu, atau dipasang dengan `CodecStack` statik yang terdiri daripada `Codec` tersuai.
+- `StreamBody`, `ChunkTx` dan pemanggil balik tamat: `channel`, `deferred`, `on_done`, `send`, `try_send`, `write_head`, `release_head`, `closed`; sebelum pengepala yang ditangguhkan dihantar, `header`, `set_cookie` dan `set_status` masih boleh dipanggil. Apabila aliran tamat, `StreamDone` dan `StreamOutcome` dihantar kepada pemanggil balik.
 - `Layer` dan `Service`: kontrak perisian tengah yang membungkus perisian lapisan dalam mengikut nilai.
 - `Ctx`: `peer`, `method`, `path`, `query`, `body`, `header`, `state`, `param`, `attr`.
-- `SrvCfg`: had kepala dan badan permintaan, sambungan jangka panjang, masa tamat tempoh bacaan tunggal, bajet keseluruhan kepala, tetingkap penyingkiran, dan `with_max_stream_limit`; `with_head_timeout` menetapkan bajet keseluruhan `head_timeout`, yang masing-masing mengawal jabat tangan TLS, pengesanan HTTP/2 teks biasa, prakata selepas jabat tangan, serta dari bait kepala pertama hingga kepala permintaan lengkap; satu kepala permintaan HTTP/3 juga tertakluk pada bajet yang sama; masa menunggu lengang keep-alive pada sambungan yang telah diwujudkan masih hanya dikawal oleh `read_timeout`.
+- `SrvCfg`: had atas pengepala dan badan permintaan, sambungan jangka panjang, tamat masa bacaan tunggal, bajet keseluruhan pengepala, tetingkap pengosongan, `with_max_stream_limit` dan `with_compress`; `with_head_timeout` menetapkan bajet keseluruhan `head_timeout`, yang masing-masing mengehadkan jabat tangan TLS, pengesanan HTTP/2 teks biasa, preface selepas jabat tangan, serta dari bait pengepala pertama hingga pengepala permintaan lengkap. Satu pengepala permintaan HTTP/3 juga tertakluk pada bajet yang sama. Penantian pegun keep-alive pada sambungan yang telah diwujudkan masih hanya tertakluk pada `read_timeout`.
 ## Susun atur fail
 
 - `src/server.rs`: pengikatan `Server`, pendengaran, penutupan teratur, dan pengagihan protokol.
 - `src/router.rs`, `src/layer.rs`: penghalaan generik, padanan kaedah, dan lapisan perisian tengah.
 - `src/ctx.rs`, `src/body.rs`, `src/http.rs`: jenis umum seperti konteks permintaan, badan permintaan, dan versi HTTP.
+- `src/compress.rs`, `src/compress_layer.rs`: keputusan pemampatan, kumpulan pengekod dan lapisan strategi peringkat laluan.
 - `src/response.rs`, `src/write.rs`: penimbalan respons, `StreamBody`, `ChunkTx`, dan penghadang penulisan pengepala.
 - `src/h1/`: sambungan dan paparan kepala HTTP/1.1; tatabahasa pembingkaian, pemotongan medan, dan penyahkodan chunked diperoleh daripada `hio_http1`, manakala `scan.rs` hanya mengekalkan pengkhususan bahagian pelayan.
 - `src/h2/`: sambungan dan jadual aliran HTTP/2; `conn/` dipecahkan kepada agihan, bingkai, kitaran hayat, pam, dan keadaan.
 - `src/h3/`: paparan kepala dan korut penulisan HTTP/3.
+
+## Pemampatan
+
+Ciri `compress` diaktifkan secara lalai. Setiap respons berunding untuk memilih satu pengekodan daripada keutamaan pelayan `zstd`, `br`, `gzip` berdasarkan `Accept-Encoding`. Respons yang lebih kecil daripada `min_len`, yang sudah membawa pengekodan, respons julat, jenis media yang sedia dalam format termampat, serta respons yang ditandai `no_compress` dikekalkan sebagai teks biasa. Selagi respons memasuki rundingan kandungan (tidak ditutup, jadual keutamaan tidak kosong, mencapai `min_len`, serta status dan jenis media boleh dipampatkan), `Vary: Accept-Encoding` disertakan tanpa mengira sama ada permintaan menyatakannya atau sepadan dengan pengekodan yang disokong pelayan. Respons yang lebih kecil daripada `min_len`, jenis media yang tidak boleh dipampatkan, `no_compress` dan `disabled()` tidak menulis medan tersebut. Semasa pemampatan sebenar, `ETag` yang kuat akan dilemahkan.
+
+`CompressLayer` hanya mengubah strategi bagi subpepohon tertentu: `CompressCfg::disabled()` mematikan pemampatan dan tidak lagi menghantar `Vary: Accept-Encoding`, manakala `min_len`, `pref_li` dan parameter pengekodan menindih konfigurasi pelayan. `with_stack` memasang `CodecStack` tersuai; lapisan ini berunding pengekodan yang sepadan serta mengekodkan respons penimbalan dan penstriman secara sendiri, di samping melemahkan `ETag` yang kuat dan menandakan respons. Saluran penulisan akan melangkau apabila mengesan pengekodan sedia ada dan tidak memampatkan buat kali kedua. Jika klien tidak menerima pengekodan itu dan respons dikekalkan sebagai teks biasa, `Vary: Accept-Encoding` tetap ditulis. Sebelum pengepala yang ditangguhkan dilepaskan, status dan pengepala masih boleh diubah; oleh itu, pengekodan tersuai meneruskannya secara telus: tidak menulis `Content-Encoding`, tidak menulis `Vary`, dan tidak melemahkan `ETag`.
+
+Respons penimbalan dipampatkan sebagai satu blok penuh; jika saiz selepas pemampatan tidak lebih kecil, ia dikembalikan kepada teks asal. Bagi respons penstriman, setiap blok yang diterima akan mengosongkan saluran, mengeluarkan pengekod dan terus menulisnya; blok kecil tidak perlu menunggu sehingga penimbalan blok dalaman penuh. Aliran dengan pengepala yang ditangguhkan akan digabungkan menjadi satu blok penuh apabila hujung penghantaran telah ditutup sepenuhnya, dan `Content-Length` yang tepat ditulis.
+
+Badan permintaan yang disertakan `Content-Encoding` dinyahkod sebelum memasuki `Ctx::body()`. Sehingga dua lapisan diterima dan dinyahkod mengikut urutan terbalik. Tetingkap yang diisytiharkan tidak melebihi 8 MiB dan output nyahkodan tidak melebihi `SrvCfg::max_body_len`. Pengekodan yang tidak diketahui atau bersarang secara berlebihan mengembalikan `415`, pengembangan yang melebihi had mengembalikan `413`, dan bingkai rosak mengembalikan `400`. Bagi HTTP/1.1, ralat akan menutup sambungan; bagi HTTP/2 dan HTTP/3, hanya aliran semasa yang ditetapkan semula.
 
 ## TLS
 

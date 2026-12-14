@@ -55,7 +55,7 @@ Khi bật đồng thời `fs` và `tcp`, `EpollDriver` triển khai thêm `SendF
 - `src/fs_bulk.rs`: giao việc quét thư mục hàng loạt và tra cứu thông tin ổ đĩa của hio_linux_sys cho pool đĩa thực thi.
 - `src/signal.rs`: `SignalDriver`, kết nối sổ đăng ký tín hiệu cấp tiến trình của hio_linux_sys.
 - `src/watch.rs`: `WatchDriver` và bảng ngăn token dựa trên `GenSlab`; theo dõi thư mục, chờ tiến trình kết thúc và chờ mô tả thô.
-- `src/mount.rs`: theo dõi bảng gắn `EpollMountWatch` và bảng ngăn chờ dựa trên `GenSlab`.
+- `src/mount.rs`: Bảng giám sát bảng gắn kết `EpollMountWatch` và bảng khe gắn kết dựa trên `GenSlab`; mỗi luồng chờ đa đường trên cùng một bộ giám sát đều đăng ký một `hio_slab::wait::WaitSet` riêng, khi hủy chỉ xóa bỏ chính nó, sự kiện đến sẽ đánh thức tất cả các luồng chờ còn tồn tại.
 - `src/proc.rs`: `ProcSpawnDriver`, ràng buộc thực thi sinh tiến trình của hio_linux_sys.
 - `src/shm.rs`: `ShmDriver` và `EpollShm`.
 - `src/splice.rs`: triển khai `SendFileHost`, giới hạn mỗi lần 1 MiB và một lần `libc::sendfile`; `SendFileDriver` chuyển tiếp đến khung chia sẻ `send_file_range`, thử lại và lùi được xử lý trong hio_reactor.
@@ -86,7 +86,7 @@ fn run() -> std::io::Result<()> {
 
 - `EpollPlatform` thực thi `Platform`: `probe_topo` trả về `LinuxTopo` của hio_linux_sys, `new_driver` tạo `Rc<EpollDriver>` ràng buộc thread hiện tại và `EpollWake` có thể clone xuyên thread. `EpollDriver::new` là private, xây dựng thống nhất qua lối vào này.
 - `EpollDriver` thực thi `IoDriver`: `flush_submit` (mô hình sẵn sàng không có hàng đợi gửi, trả về số tín hiệu đã khóa của vòng này), `submit_wait`, `reclaim_idle`, `has_dirty_reclaim`, `raw_poll_handle` (trả về mô tả `epoll`) và `local_wake`.
-- `EpollDriver::cfg()` trả về `DriverCfg` lúc xây dựng; `register_aux_drain` đăng ký hook hỗ trợ xả tham chiếu yếu; khi bật `fs`, `fs_pool_started` và `fs_pool` lần lượt báo cáo và khởi động pool đĩa của vòng lặp này.
+- `EpollDriver::cfg()` trả về `DriverCfg` đã có hiệu lực: trước khi khởi tạo sẽ kiểm tra tham số, `SqPoll`, `IoPoll` và `napi` được chuẩn hóa thành chờ ngắt, ngân sách thăm dò bận của socket và `setup_tier` được giữ nguyên; `register_aux_drain` đăng ký hook phụ trợ giải phóng bằng tham chiếu yếu; sau khi bật `fs`, `fs_pool_started` và `fs_pool` lần lượt báo cáo và khởi động cụm đĩa của vòng lặp hiện tại.
 - `EpollWake` thực thi `RemoteWake`, `wake` có thể gọi ở bất kỳ thread nào. Handle được tạo bởi `new_driver`, clone chia sẻ cùng `eventfd`; gọi sau khi vòng lặp đóng là thao tác không có tác dụng.
 - `hio_posix::aux::AuxDrain::drain` trả về số mục đã xử lý trong vòng này. `submit_wait` xả lần lượt một lần trước khi ngủ và sau khi trở về từ các nguồn đã đăng ký, mục được thread lõi đẩy vào không cần chờ bộ đếm.
 
@@ -115,7 +115,7 @@ Cần bật đặc tính `tcp`.
 - `tcp_recv_managed` chỉ chấp nhận sẵn sàng đọc do nhân chuyển, thuê khối pool theo lớp kích thước tự thích ứng 3 bit cho mỗi socket (K1/K2/K4/K16/K64, ban đầu K4): khi đọc đầy dung lượng khối thì tăng một cấp, sau đọc ngắn liên tiếp thì giảm một cấp, `EAGAIN` giữ cấp hiện tại. Đường nóng không còn gọi `FIONREAD`, cũng không cần `MSG_PEEK` kiểm tra lại cạnh cũ; `FIONREAD` chỉ giữ lại làm giao diện truy vấn khả năng công khai của `NetExtDriver::sock_fionread`.
 - Nhận vector dùng `readv`, gửi vector dùng `sendmsg` kèm `MSG_NOSIGNAL`, tối đa 16 `iovec` đặt trên stack, vượt quá thì di chuyển sang heap và bị giới hạn bởi `UIO_MAXIOV`. `tcp_send_zc` trên `epoll` không có đường zero-copy, giống với `tcp_send`.
 - Khi bật đồng thời `fs` và `tcp`, `SendFileDriver::send_file_raw` chuyển khoảng dữ liệu tệp cho khung chung `send_file_range`; việc xác minh, lùi bit ghi được và phân loại lỗi đều ở hio_reactor, crate này chỉ thực hiện một lần `sendfile`. Độ dài bằng 0 được trả về `Ok(0)` trước khi cắt (clamp), `sendfile` sẽ giải thích điều đó là gửi đến cuối tệp; độ dài bị cắt theo khoảng có thể biểu diễn bằng `i64`, lỗi độ lệch vượt giới hạn chỉ được báo khi độ dài lớn hơn 0.
-- Khi bật `ktls`, triển khai `AsKtlsFd` của `EpollSock` dùng `ktls_supported` báo cáo kết quả cache của `probe_kernel_tls`, `install_ktls` từ chối tay cầm không dạng luồng qua `install_ktls_stream` rồi cài đặt khóa nhận/gửi; khi chưa bật tính năng này, `AsKtlsFd` là triển khai rỗng, bit năng lực là giả.
+- Sau khi bật `ktls`, thực thi `AsKtlsFd` của `EpollSock` sử dụng `ktls_supported` để báo cáo kết quả bộ nhớ đệm của `probe_kernel_tls`, `install_ktls` thông qua `install_ktls_stream` từ chối các handle không phải dạng luồng rồi cài đặt khóa gửi và nhận; bit khả năng `ktls` của `EpollDriver` bằng `all(tcp, ktls)`, nếu chưa bật thì là giả.
 
 ### Truyền tải UDP
 

@@ -73,5 +73,7 @@ if !ready() {
 ## 인터페이스
 
 - `frame`: `Frame`과 `FrameReader`, `read_frame`, `read_frame_bounded`, `body_range`, `read_u32`, `frame_buf`, `head_buf`, `data_head`, `goaway_payload`, `setting_frame` 및 프레임 유형, 플래그, 오류 코드, 설정 식별자, 크기 상수입니다.
+- `head`: `PendingHead`, `HeadFragErr` 및 `MAX_EMPTY_FRAG`를 사용하여 바이트 상한과 빈 프레임 할당량에 따라 `CONTINUATION`을 가로지르는 헤더 블록을 점진적으로 연결합니다.
 - `hpack`: `HpackEncoder`, `HpackDecoder`, `DecodedBlock`, `HpackField`, `HpackError`, `MAX_DYNAMIC_TABLE_SIZE` 및 `ENTRY_OVERHEAD`, 트레일러 검증 `trailer_ok`, Huffman 인코딩/디코딩은 `hio_http_base`에서 재내보냄: `huffman_encode`, `huffman_encode_into`, `huffman_len`, `huffman_decode`.
 - `gate`: `Gate::new`, `ver`, `bump` 및 `wait`.
+- `mux`: 클라이언트와 서버가 공유하는 연결 다중화 상태 머신(`conn::{Conn, Slot, Role, Fail}`), 수신 창 및 크레딧 계량(`flow::{ConnFlow, StreamFlow}`), 스트림 식별자 공간(`id::StreamId`), 아웃바운드 프레임 큐(`out::{Out, MAX_PENDING_CTRL}`), 일괄 쓰기 작업(`pump::{Writer, write_pump}`, `Unsupported` 시 자동 순차 폴백 지원) 및 흐름 제어 본문 전송(`send::{Env, SendSlot, SendEnd, send_body}`).

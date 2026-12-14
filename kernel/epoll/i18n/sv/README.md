@@ -55,7 +55,7 @@ När både `fs` och `tcp` är aktiverade implementerar `EpollDriver` dessutom `S
 - `src/fs_bulk.rs`: skickar hio_linux_sys batchkatalogskanning och volyminfofrågor till skivpoolen.
 - `src/signal.rs`: `SignalDriver`, ansluter hio_linux_sys processnivå signalregister.
 - `src/watch.rs`: `WatchDriver` och `GenSlab`-baserad tokenslottabell; katalogbevakning, processavslutavakt och råbeskrivareavakt.
-- `src/mount.rs`: monteringstabellbevakning `EpollMountWatch` och `GenSlab`-baserad avakt slottabell.
+- `src/mount.rs`: Mounttabellen lyssnar på `EpollMountWatch` och den `GenSlab`-baserade tabellen för mount-slots; för varje väntan på samma lyssnare finns en `hio_slab::wait::WaitSet`-registrering, avbrytning tar bort endast den egna posten, och när en händelse anländer väcks alla levande väntor.
 - `src/proc.rs`: `ProcSpawnDriver`, binder hio_linux_sys processavledningsimplementation.
 - `src/shm.rs`: `ShmDriver` och `EpollShm`.
 - `src/splice.rs`: implementering av `SendFileHost` med övre gräns 1 MiB per anrop och ett enda anrop till `libc::sendfile`; `SendFileDriver` vidarebefordrar till den delade stommen `send_file_range`, medan omförsök och backoff hanteras i hio_reactor.
@@ -86,7 +86,7 @@ fn run() -> std::io::Result<()> {
 
 - `EpollPlatform` implementerar `Platform`: `probe_topo` returnerar hio_linux_sys `LinuxTopo`, `new_driver` skapar en trådbunden `Rc<EpollDriver>` och en tvärdelbar `EpollWake`. `EpollDriver::new` är privat, konstruktion sker alltid via denna ingång.
 - `EpollDriver` implementerar `IoDriver`: `flush_submit` (readiness-modellen har ingen skickkö, returnerar antalet låsta signalleveranseringar för det här varvet), `submit_wait`, `reclaim_idle`, `has_dirty_reclaim`, `raw_poll_handle` (returnerar `epoll`-beskrivaren) och `local_wake`.
-- `EpollDriver::cfg()` returnerar konstruktionens `DriverCfg`; `register_aux_drain` registrerar svagreferens hjälptömningshak; med `fs` aktiverat rapporterar `fs_pool_started` och `fs_pool` respektive startar loopens skivpool.
+- `EpollDriver::cfg()` returnerar den aktiva `DriverCfg`: parametrar valideras innan konstruktion, `SqPoll`, `IoPoll` och `napi` normaliseras till avbrottsväntan, budgeten för socket-busy-polling och `setup_tier` behålls oförändrade; `register_aux_drain` registrerar en svag referens som hjälpkrok för tömning; när `fs` aktiveras rapporterar `fs_pool_started` respektive startar `fs_pool`, som är diskpoolen för den aktuella loopen.
 - `EpollWake` implementerar `RemoteWake`, `wake` kan anropas från vilken tråd som helst. Handtaget skapas av `new_driver`, kloner delar samma `eventfd`; anrop efter att loopen stängts blir no-op.
 - `hio_posix::aux::AuxDrain::drain` returnerar antalet bearbetade poster för det här varvet. `submit_wait` tömmer registrerade källor en gång före sova och en gång vid retur, poster som kört in i kärntråden behöver inte vänta på timer.
 
@@ -115,7 +115,7 @@ Kräver `tcp`-funktionsbit.
 - `tcp_recv_managed` accepterar endast kärnlevererad läs- redo, och poolar block per socket 3-bit anpassningsstorleksklass (K1/K2/K4/K16/K64, initialt K4): vid full block kapacitet stiger en klass, vid konsekventa korta läsningar sjunker en klass, `EAGAIN` behåller klassen. Väghårn anropar inte längre `FIONREAD`, och kräver inte `MSG_PEEK` för att verifiera utgångna kanter; `FIONREAD` behålls endast som `NetExtDriver::sock_fionread` publikt förmågafrågan.
 - Vektor-mottagning använder `readv`, vektor-sändning använder `sendmsg` med `MSG_NOSIGNAL`, 16 eller färre `iovec` placeras på stacken, överskridande flyttas till heap och begränsas av `UIO_MAXIOV`. `tcp_send_zc` har ingen zero-copy-sök på `epoll`, är samma som `tcp_send`.
 - När både `fs` och `tcp` är aktiva överlämnar `SendFileDriver::send_file_raw` filintervallet till den delade grundstrukturen `send_file_range`; validering, avhopp vid skrivbara bitar och felklassificering hanteras i hio_reactor – denna crate utför bara ett enda `sendfile`-anrop. Noll längd returnerar `Ok(0)` innan truncering, och `sendfile` tolkar det som skick till filens slut; längden trunkeras till det intervall en `i64` kan representera, och offset utanför gränsen ger fel endast när längden är större än noll.
-- När `ktls` är aktiverat rapporterar `EpollSock` `AsKtlsFd`-implementering `probe_kernel_tls` cachat resultat via `ktls_supported`, `install_ktls` avvisar icke-strömmande handtag via `install_ktls_stream` innan sänd-/mottagningsnycklar installeras; när funktionen inte är aktiverad är `AsKtlsFd` en tom implementering och förmågebiten är falsk.
+- När `ktls` aktiveras rapporterar `AsKtlsFd`-implementationen i `EpollSock` det cachade resultatet från `probe_kernel_tls` via `ktls_supported`; `install_ktls` installerar sändnings- och mottagningsnycklar efter att ha avvisat icke-strömmande handtag via `install_ktls_stream`. Förmågebiten `ktls` i `EpollDriver` är lika med `all(tcp, ktls)` och är falsk när `ktls` inte är aktiverat.
 
 ### UDP-transport
 

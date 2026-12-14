@@ -73,5 +73,7 @@ if !ready() {
 ## इंटरफेस
 
 - `frame`: `Frame` आणि `FrameReader`, `read_frame`, `read_frame_bounded`, `body_range`, `read_u32`, `frame_buf`, `head_buf`, `data_head`, `goaway_payload`, `setting_frame`, तसेच फ्रेम प्रकार, फ्लॅग, एरर कोड, सेटिंग आणि आकारासंबंधी स्थिरांक.
+- `head`:`PendingHead`, `HeadFragErr` आणि `MAX_EMPTY_FRAG` यांचा वापर करून, बाइट मर्यादा आणि रिकाम्या फ्रेम बजेटनुसार `CONTINUATION` हेडर ब्लॉकांचं वाढीव जोडणं.
 - `hpack`: `HpackEncoder`, `HpackDecoder`, `DecodedBlock`, `HpackField`, `HpackError`, `MAX_DYNAMIC_TABLE_SIZE` आणि `ENTRY_OVERHEAD`; ट्रेलरची तपासणी `trailer_ok` द्वारे; Huffman एन्कोडिंग-डिकोडिंग `hio_http_base` मधून पुनर्निर्यात केले जाते: `huffman_encode`, `huffman_encode_into`, `huffman_len`, `huffman_decode`.
 - `gate`: `Gate::new`, `ver`, `bump` आणि `wait`.
+- `mux`: क्लायंट आणि सर्व्हरमध्ये सामायिक कनेक्शन मल्टीप्लेक्सिंग स्टेट मशीन (`conn::{Conn, Slot, Role, Fail}`), रिसीव्ह विंडो आणि क्रेडिट मोजमाप (`flow::{ConnFlow, StreamFlow}`), स्ट्रीम ओळख स्पेस (`id::StreamId`), आउटगोइंग फ्रेम क्यू (`out::{Out, MAX_PENDING_CTRL}`), बॅच राइटिंग कार्ये (`pump::{Writer, write_pump}`, `Unsupported` ची स्वयंचलित अनुक्रमिक माघार समर्थित) आणि फ्लो-कंट्रोल बॉडी पाठवणी (`send::{Env, SendSlot, SendEnd, send_body}`).

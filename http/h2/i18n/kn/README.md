@@ -73,5 +73,7 @@ if !ready() {
 ## ಇಂಟರ್‌ಫೇಸ್‌ಗಳು
 
 - `frame`: `Frame` ಮತ್ತು `FrameReader`, `read_frame`, `read_frame_bounded`, `body_range`, `read_u32`, `frame_buf`, `head_buf`, `data_head`, `goaway_payload`, `setting_frame`, ಹಾಗೆಯೇ ಫ್ರೇಮ್ ವಿಧಗಳು, ಫ್ಲ್ಯಾಗ್‌ಗಳು, ದೋಷ ಕೋಡ್‌ಗಳು, ಸೆಟ್ಟಿಂಗ್ ಗುರುತುಗಳು ಮತ್ತು ಗಾತ್ರದ ಸ್ಥಿರಾಂಕಗಳು.
+- `head`：`PendingHead`、`HeadFragErr` ಮತ್ತು `MAX_EMPTY_FRAG` — ಬೈಟ್ ಮಿತಿ ಮತ್ತು ಖಾಲಿ ಫ್ರೇಮ್ ಬಜೆಟ್ ಪ್ರಕಾರ, `CONTINUATION` ರಾಂಧ್ರವಾಗಿ ಹಬ್ಬಿರುವ ಹೆಡರ್ ಬ್ಲಾಕ್‌ಗಳನ್ನು ಹೆಚ್ಚಳವಾಗಿ ಸಂಯೋಜಿಸುತ್ತದೆ.
 - `hpack`: `HpackEncoder`, `HpackDecoder`, `DecodedBlock`, `HpackField`, `HpackError`, `MAX_DYNAMIC_TABLE_SIZE` ಮತ್ತು `ENTRY_OVERHEAD`, ಟ್ರೇಲರ್ ಪರಿಶೀಲನೆ `trailer_ok`, Huffman ಎನ್‌ಕೋಡಿಂಗ್/ಡಿಕೋಡಿಂಗ್‌ಗಳನ್ನು `hio_http_base` ನಿಂದ ಮರುರಫಾರ್ಡ್ ಮಾಡಲಾಗಿದೆ: `huffman_encode`, `huffman_encode_into`, `huffman_len`, `huffman_decode`.
 - `gate`: `Gate::new`, `ver`, `bump` ಮತ್ತು `wait`.
+- `mux`：ಕ್ಲೈಂಟ್ ಮತ್ತು ಸರ್ವರ್‌ರ ನಡುವೆ ಹಂಚಿಕೊಳ್ಳುವ ಕನೆಕ್ಷನ್ ಮಲ್ಟಿಪ್ಲೆಕ್ಸಿಂಗ್ ಸ್ಟೇಟ್ ಮೆಷಿನ್（`conn::{Conn, Slot, Role, Fail}`）、ಸ್ವೀಕಾರ ವಿಂಡೋ ಮತ್ತು ಕ್ರೆಡಿಟ್ ಮಾಪನ（`flow::{ConnFlow, StreamFlow}`）、ಸ್ಟ್ರೀಮ್ ಗುರುತು ಸ್ಥಳ（`id::StreamId`）、ಹೊರಹರಿವಿನ ಫ್ರೇಮ್ ಕ್ಯೂ（`out::{Out, MAX_PENDING_CTRL}`）、ಸಮೂಹ ಬರಹ ಕಾರ್ಯಗಳು（`pump::{Writer, write_pump}`，`Unsupported` ಗೆ ಸ್ವಯಂಚಾಲಿತ ಕ್ರಮಬದ್ಧ ಹಿಂದಿರಿಸುವಿಕೆ ಬೆಂಬಲಿತ）ಮತ್ತು ಸ್ಟ್ರೀಮ್ ನಿಯಂತ್ರಣದ ಮುಖ್ಯ ಭಾಗ ಕಳುಹಿಕೆ（`send::{Env, SendSlot, SendEnd, send_body}`).

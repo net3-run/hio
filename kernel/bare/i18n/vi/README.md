@@ -146,7 +146,7 @@ Bật `watch` thì thực hiện `WatchDriver`.
 
 - `dir_watch_open` lưu đường dẫn và bit lọc, từ chối lọc rỗng; board trên thread vòng lặp sau khi nhận thay đổi thư mục gọi `inject_dir_event`, driver ghim sự kiện và đánh thức task tương ứng.
 - Handle giám sát khi hủy sẽ xóa sự kiện và người chờ của nó, không `dir_watch_close` cũng không để sót.
-- `dir_watch_next` lấy toàn bộ sự kiện của giám sát đó một lần; khi task bị hủy chỉ xóa người chờ, không để sót sự kiện.
+- `dir_watch_next` lấy toàn bộ sự kiện của watcher đó trong một lần gọi; cùng một watcher có thể được nhiều task chờ đồng thời, mỗi lượt chờ được đăng ký độc lập, hủy chỉ xóa phần của chính nó mà không để sót sự kiện.
 - `dir_watch_close` idempotent, sự kiện sau khi đóng bị vứt, chờ tiếp trả về `Closed`.
 - `proc_wait_exit` và `raw_fd_wait` sử dụng vòng hoàn tất mạng, lần lượt giải mã trạng thái thoát và cờ sẵn sàng; trình xử lý lắng nghe cho descriptor thô là `BareRawHandle`. Khi tiến trình con thoát, bo mạch gửi hoàn tất `PROC_WAIT` vào vòng mạng, không có nhánh truy vấn đồng bộ.
 
@@ -155,10 +155,10 @@ Bật `watch` thì thực hiện `WatchDriver`.
 Các hook miền đều được lưu trong driver dưới dạng `&'static dyn`, gắn bằng `set_*_hook`. Hook chưa gắn khiến lời gọi tương ứng trả về `Unsupported`, `IoDriver::cap()` sẽ xóa bit tương ứng; hằng `CAP` vẫn phản ánh tính năng thời điểm biên dịch. `BareNullHook` là hiện thực rỗng hoàn toàn của hook nền tảng, dùng cho kiểm thử và khởi động cấp bo mạch chưa nối phần cứng.
 
 - `BareBlkVolumeHook` (`fs`/`watch`): `read_dir_bulk` và `volume_info` hỗ trợ `FsBulkDirDriver`; `mount_list` cung cấp snapshot ban đầu cho giám sát mount. Bản ghi thư mục do tầng volume chỉ đọc cấp board sản xuất trực tiếp, không qua trình mô tả khối.
-- `MountWatchDriver` (`watch`): `mount_watch_open` lần mở đầu dùng móc gieo snapshot; board báo nóng tháo cắm bằng `inject_mount_event`, driver cập nhật snapshot và đánh thức task chờ. Khi một giám sát tồn đọng quá 8 mục thì gộp thành một `Overflow`, bên gọi nên đọc lại `mount_list`. Handle mang định danh sở hữu, đưa cho driver khác trả `InvalidInput`.
+- `MountWatchDriver` (`watch`): `mount_watch_open` dùng hook để gieo hạt snapshot khi mở lần đầu; board dùng `inject_mount_event` để báo hotplug, driver cập nhật snapshot và đánh thức toàn bộ task đang chờ, cùng một watcher hỗ trợ nhiều lượt chờ đồng thời. Khi một watcher có quá 8 sự kiện tồn đọng, chúng được gộp thành một `Overflow`, phía gọi nên đọc lại `mount_list`. Handle mang định danh chủ sở hữu, nếu truyền cho driver khác sẽ trả về `InvalidInput`.
 - `BareShmHook` (`shm`): `shm_alloc` trả về địa chỉ gốc ánh xạ trực tiếp và handle vật lý từ pool trang vật lý được giữ lại; driver kiểm tra căn chỉnh và độ dài, khi `BareShmRegion` bị hủy thì trả lại hạn mức qua `shm_free`. Căn chỉnh mặc định 4 KiB (`BARE_SHM_ALIGN`), `shm_create_aligned` hỗ trợ tới 16 KiB (`BARE_SHM_ALIGN_MAX`); `shm_from_raw` tiếp nhận vùng đã chuyển giao qua `shm_adopt`, mặc định trả về `Unsupported`.
 - `BareProcHook` (`proc`): `spawn` trả về pid và trình xử lý đường ống luồng tiêu chuẩn, `signal` gửi `ProcSignal`; khi tiến trình con thoát, bo mạch gửi hoàn tất `PROC_WAIT` vào vòng mạng, để `proc_wait_exit` giải mã `ProcExitStatus`.
-- `BareConsoleHook` (`tty`): `info` trả về `TtyInfo`, `set_raw` trả về trạng thái thô trước khi chuyển; khi `BareRawGuard` bị hủy sẽ khôi phục chính xác trạng thái đó, có thể lồng an toàn. Bo mạch dùng `inject_tty_event` để báo phím nhấn, phím hủy hoặc thay đổi kích thước cửa sổ, `tty_next_event` đánh thức tác vụ chờ; giới hạn mỗi lần sự kiện là `BARE_TTY_EVENT_MAX`, loại sự kiện là `BareTtyEvent` / `BareTtyEventKind`.
+- `BareConsoleHook` (`tty`): `info` trả về `TtyInfo`, `set_raw` trả về trạng thái raw trước khi chuyển; `BareRawGuard` khôi phục chính xác trạng thái đó khi hủy, có thể lồng an toàn. Board dùng `inject_tty_event` để báo phím bấm, phím hủy hoặc thay đổi kích thước cửa sổ, `tty_next_event` đánh thức toàn bộ task đang chờ, cùng một console hỗ trợ nhiều lượt chờ đồng thời; giới hạn sự kiện mỗi lần là `BARE_TTY_EVENT_MAX`, kiểu sự kiện là `BareTtyEvent` / `BareTtyEventKind`.
 - `BareSignalHook` (`signal`): trình xử lý ngắt chỉ đặt vị trí trong bitmap nguyên tử, `take_pending` làm trống trên các nhân lặp lại; driver khóa mỗi loại tín hiệu vào trình lắng nghe đã yêu cầu và đánh thức tác vụ, các tín hiệu lặp lại sẽ được gộp lại. `inject_signal` cho phép luồng lặp gửi trực tiếp. Trình xử lý lắng nghe cũng kiểm tra chủ sở hữu, trình xử lý bên ngoài trả về `InvalidInput`.
 
 ## ABI trình mô tả
@@ -169,4 +169,3 @@ Các hook miền đều được lưu trong driver dưới dạng `&'static dyn`
 - `flag` mang tùy chọn mở, mức đồng bộ, gợi ý truy cập hoặc hướng sẵn sàng; `handle` là handle tệp, socket, giám sát hay tiến trình; `off` cùng `arg0`, `arg1` mang độ lệch và vô hướng thêm; `addr` và `len` mô tả đầu vào, `out_addr` và `out_len` mô tả đầu ra định dài.
 
 `BareDoneItem` là bản ghi 16 byte `#[repr(C)]`: `slot_key` trỏ về slot, `res` là số byte, handle hay trạng thái âm, `flag` là cờ sẵn sàng hay cờ thoát. Trạng thái âm ánh xạ sang `IoError`, mã gốc được giữ.
-

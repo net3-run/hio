@@ -73,5 +73,7 @@ if !ready() {
 ## Интерфейстер
 
 - `frame`: `Frame` және `FrameReader`, `read_frame`, `read_frame_bounded`, `body_range`, `read_u32`, `frame_buf`, `head_buf`, `data_head`, `goaway_payload`, `setting_frame`, сондай-ақ кадр түрлері, белгілері, қате кодтары, баптау идентификаторлары және өлшем тұрақтылары.
+- `head`：`PendingHead`、`HeadFragErr` және `MAX_EMPTY_FRAG` — байт шегі мен бос кадр квотасына сүйеніп, `CONTINUATION` арқылы таралған бас бөліктерді кезең-кезеңімен біріктіреді。
 - `hpack`: `HpackEncoder`, `HpackDecoder`, `DecodedBlock`, `HpackField`, `HpackError`, `MAX_DYNAMIC_TABLE_SIZE` және `ENTRY_OVERHEAD`, соңғы бөліктің тексеруі `trailer_ok`, Huffman кодтау/декодтау функциялары `hio_http_base` арқылы қайта экспортталады: `huffman_encode`, `huffman_encode_into`, `huffman_len`, `huffman_decode`.
 - `gate`: `Gate::new`, `ver`, `bump` және `wait`.
+- `mux`：клиент пен сервер үшін ортақ байланыс мультиплексорының күй машинасы (`conn::{Conn, Slot, Role, Fail}`), қабылдау терезесі мен кредит өлшеуі (`flow::{ConnFlow, StreamFlow}`), ағын идентификатор кеңістігі (`id::StreamId`), шығатын кадрлар кезегі (`out::{Out, MAX_PENDING_CTRL}`), топтап жазу тапсырмалары (`pump::{Writer, write_pump}`, `Unsupported` болған кезде автоматты реттік қайтаруды қолдайды) және ағын реттеу мәтінін жіберу (`send::{Env, SendSlot, SendEnd, send_body}`)۔

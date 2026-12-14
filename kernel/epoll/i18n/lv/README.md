@@ -55,7 +55,7 @@ Vienlaikus aktivizējot `fs` un `tcp`, `EpollDriver` papildus īsteno `SendFileH
 - `src/fs_bulk.rs`: hio_linux_sys sērijas kataloga skenēšanu un datu nesēja informācijas vaicājumus nodod diska baseinam izpildīšanai.
 - `src/signal.rs`: `SignalDriver`, kas savieno ar hio_linux_sys procesa līmeņa signālu reģistru.
 - `src/watch.rs`: `WatchDriver` un uz `GenSlab` balstīta žetona slotu tabula; kataloga monitori, procesa iziešanas gaidīšana un izejošo deskriptoru gaidīšana.
-- `src/mount.rs`: piekļūdes tabulas monitors `EpollMountWatch` un uz `GenSlab` balstīta gaidīšanas slotu tabula.
+- `src/mount.rs`: montāšanas tabulas klausītājs `EpollMountWatch` un uz `GenSlab` balstīta montāšanas slota tabula; katram no vairākiem gaidītājiem vienā klausītājā ir reģistrēts atsevišķs `hio_slab::wait::WaitSet` — atcelšana noņem tikai sevi, notikuma saņemšana modina visus aktīvos gaidītājus.
 - `src/proc.rs`: `ProcSpawnDriver`, saistīts ar hio_linux_sys procesa atvasināšanas implementāciju.
 - `src/shm.rs`: `ShmDriver` un `EpollShm`.
 - `src/splice.rs`: `SendFileHost` implementācija ar 1 MiB vienreizējo augšējo robežu un vienu `libc::sendfile` izsaukumu; `SendFileDriver` pārsūta darbību koplietotajam skeletam `send_file_range`, bet atkārtotie mēģinājumi un atkāpšanās tiek pārvaldīti hio_reactor.
@@ -86,7 +86,7 @@ fn run() -> std::io::Result<()> {
 
 - `EpollPlatform` implementē `Platform`: `probe_topo` atgriež hio_linux_sys `LinuxTopo`, `new_driver` izveido saistojošo šī daļītāja `Rc<EpollDriver>` un starpdaļītāja klonējamo `EpollWake`. `EpollDriver::new` ir privāts, konstruēšana vienmērnotiek caur šo izeju.
 - `EpollDriver` implementē `IoDriver`: `flush_submit` (gatavības modelī nav nosūtīšanas rindas, atgriež šajā kārtā atslēgto signālu piegādes skaitu), `submit_wait`, `reclaim_idle`, `has_dirty_reclaim`, `raw_poll_handle` (atgriež `epoll` deskriptoru) un `local_wake`.
-- `EpollDriver::cfg()` atgriež konstruēšanas laikā lietoto `DriverCfg`; `register_aux_drain` reģistrē vājās atsauces palīgiztukšošanas āķi; ieslēdzot `fs`, `fs_pool_started` un `fs_pool` atbilstoši ziņo par un uzsāk šī cikla diska baseinu.
+- `EpollDriver::cfg()` atgriež spēkā esošo `DriverCfg`: pirms konstrukcijas validē parametrus; `SqPoll`, `IoPoll` un `napi` normalizē uz pārtraukuma gaidīšanu, ligzdas aizņemtās gaidīšanas budžets un `setup_tier` saglabā nemainīti; `register_aux_drain` reģistrē vājas atsauces palīgiztukšošanas āķi; pēc `fs` ieslēgšanas `fs_pool_started` un `fs_pool` attiecīgi ziņo par un palaiž šī cikla diska pulku.
 - `EpollWake` implementē `RemoteWake`, `wake` var izsaukt jebkurā daļītājā. Rokas ģenerē `new_driver`, klonas koplieto vienu un to pašu `eventfd`; cikla aizslēgšanas pēc izsaukums kļūst par tukšu operāciju.
 - `hio_posix::aux::AuxDrain::drain` atgriež šajā kārtā apstrādāto ierakstu skaitu. `submit_wait` pirms miega un pēc atgriešanās katru reizi iztukšo reģistrētos avotus, kodola daļītāja ievadītie ieraksti nav jāgaida no timerim.
 
@@ -115,7 +115,7 @@ Nepieciešams ieslēgt `tcp` īpašību.
 - `tcp_recv_managed` akceptē tikai kodola piegādāto lasīšanas gatavību, katras ligzdas 3 bitu adaptīvo izmēra klasi (K1/K2/K4/K16/K64, sākotnēji K4) rezervē baseina blokus: lasot pilnu bloku kapacitāti, kāpj vienu pakāpi, pēc nepārtrauktām īsām lasīšanasām, krist vienu pakāpi, `EAGAIN` saglabā pakāpi. Karstajā ceļā vairs neizsauc `FIONREAD` un vairs nav nepieciešams `MSG_PEEK`, lai pārbaudītu novecojušas malas; `FIONREAD` paliek tikai kā `NetExtDriver::sock_fionread` publiskais spēju vaicājuma saskarne.
 - Vektoru saņemšanai lieto `readv`, vektoru nosūtīšanai `sendmsg` ar `MSG_NOSIGNAL`, līdz 16 `iovec` tiek novietoti uz kaites, to virsotne pārvietota uz kaudzi un ierobežota ar `UIO_MAXIOV`. `tcp_send_zc` `epoll` nav nulles kopēšanas ceļš, tā ir tāda pati kā `tcp_send`.
 - Vienlaikus ieslēdzot `fs` un `tcp`, `SendFileDriver::send_file_raw` nodoļ faila diapazonu kopīgajam skeletam `send_file_range`; validācija, rakstāmās bita atkāpšanās un kļūdu klasifikācija notiek `hio_reactor`, bet šajā crate tiek izpildīts tikai viens `sendfile`. Nulles garums pirms apgriešanas atgriež `Ok(0)`, un `sendfile` to interpretē kā nosūtīšanu līdz faila beigām; garums tiek apgriezts atbilstoši `i64` reprezentējamajam diapazonam, bet nobīdes pārsniegšana tiek uzskatīta par kļūdu tikai tad, ja garums ir lielāks par nulli.
-- Ieslēdzot `ktls`, `EpollSock` `AsKtlsFd` realizācija ar `ktls_supported` ziņo par `probe_kernel_tls` kešēto rezultātu, `install_ktls` caur `install_ktls_stream` noraidot neplūsmas rokturus, instalē sūtīšanas/saņemšanas atslēgas; neieslēdzot šo īpašību, `AsKtlsFd` ir tukša realizācija, spējas bit ir fals.
+- Pēc `ktls` ieslēgšanas `EpollSock` `AsKtlsFd` īstenojums ar `ktls_supported` paziņo `probe_kernel_tls` kešatmiņas rezultātu; `install_ktls` caur `install_ktls_stream` noraida neplūsmas rokturus un pēc tam instalē sūtīšanas un saņemšanas atslēgas; `EpollDriver` spējas bits `ktls` ir `all(tcp, ktls)`, ja nav ieslēgts — `false`.
 
 ### UDP pārsūtīšana
 

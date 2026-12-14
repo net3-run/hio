@@ -73,5 +73,7 @@ if !ready() {
 ## API
 
 - `frame`：`Frame` ແລະ `FrameReader`，`read_frame`、`read_frame_bounded`、`body_range`、`read_u32`、`frame_buf`、`head_buf`、`data_head`、`goaway_payload`、`setting_frame`，ແລະ ປະເພດ frame、flag、error code、setting identifier ແລະ ສະເປນຕ່າງໆ。
+- `head`：`PendingHead`, `HeadFragErr` ແລະ `MAX_EMPTY_FRAG`, ເຊື່ອມຕໍ່ບລັອກຫົວຂໍ້ຂ້າມ `CONTINUATION` ແບບເພີ່ມລັດ ຕາມຂອບເຂດໄບຕ໌ສູງສຸດ ແລະ ງົບປະມານເຟຣມວ່າງ.
 - `hpack`：`HpackEncoder`、`HpackDecoder`、`DecodedBlock`、`HpackField`、`HpackError`、`MAX_DYNAMIC_TABLE_SIZE` ແລະ `ENTRY_OVERHEAD`，ກວດສອບ trailer segment `trailer_ok`，Huffman ເພີງ/ແກ້ມ ໂດຍ `hio_http_base` ເຮັດ re-export：`huffman_encode`、`huffman_encode_into`、`huffman_len`、`huffman_decode`。
 - `gate`：`Gate::new`、`ver`、`bump` ແລະ `wait`。
+- `mux`：ເມຊີນສະຖານະການແບ່ງຊ່ອງສັນຍານຂອງການເຊື່ອມຕໍ່ທີ່ລູກຄ້າ ແລະ ເຊີບເວີໃຊ້ຮ່ວມກັນ（`conn::{Conn, Slot, Role, Fail}`）, ໜ້າຕ່າງຮັບ ແລະ ການວັດແທກຄະແນນເຊື່ອມໂຍງ（`flow::{ConnFlow, StreamFlow}`）, ພື້ນທີ່ລະບຸສາຍ（`id::StreamId`）, ຄິວເຟຣມສົ່ງອອກ（`out::{Out, MAX_PENDING_CTRL}`）, ງານຂຽນອອກແບບຈຸດ（`pump::{Writer, write_pump}`, ຮອງຮັບການຫຼຸດລຳດັບອັດຕະໂນມັດສຳລັບ `Unsupported`） ແລະ ການສົ່ງບົດເນື້ອຄວບຄຸມໄຫຼ（`send::{Env, SendSlot, SendEnd, send_body}`）.

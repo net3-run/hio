@@ -73,5 +73,7 @@ if !ready() {
 ## Sučelje
 
 - `frame`: `Frame` i `FrameReader`, `read_frame`, `read_frame_bounded`, `body_range`, `read_u32`, `frame_buf`, `head_buf`, `data_head`, `goaway_payload`, `setting_frame`, te tipovi okvira, zastavice, kodovi grešaka, identifikatori postavki i konstante dimenzija.
+- `head`: `PendingHead`, `HeadFragErr` i `MAX_EMPTY_FRAG`; postepeno spaja zaglavljske blokove preko `CONTINUATION` okvira u skladu s gornjom granicom po bajtovima i kvotom praznih okvira.
 - `hpack`: `HpackEncoder`, `HpackDecoder`, `DecodedBlock`, `HpackField`, `HpackError`, `MAX_DYNAMIC_TABLE_SIZE` i `ENTRY_OVERHEAD`, provjera zadnjeg dijela `trailer_ok`, Huffmanovo kodiranje/dekodiranje ponovno izvozeno iz `hio_http_base`: `huffman_encode`, `huffman_encode_into`, `huffman_len`, `huffman_decode`.
 - `gate`: `Gate::new`, `ver`, `bump` i `wait`.
+- `mux`: strojevi stanja za multipleksiranje veza zajednički klijentu i poslužitelju (`conn::{Conn, Slot, Role, Fail}`), prozori primanja i mjerenje kredita (`flow::{ConnFlow, StreamFlow}`), prostor identifikatora tokova (`id::StreamId`), redovi izlaznih okvira (`out::{Out, MAX_PENDING_CTRL}`), zadaci grupnog ispisivanja (`pump::{Writer, write_pump}`, s automatskim redoslijednim povlačenjem za `Unsupported`) te slanje sadržaja uz kontrolu protoka (`send::{Env, SendSlot, SendEnd, send_body}`).

@@ -20,6 +20,7 @@ cargo run --release --example proto_bench -p hio_srv --features h2,h3
 - Seachnaítear go sábháilte cineálacha frámaí anaithnide, cineálacha frámaí GREASE agus eilimintí socraithe anaithnide; diúltaítear d'uimhreacha fráma a choinnítear faoi HTTP/2 le `H3_FRAME_UNEXPECTED`.
 - Tábla statach QPACK, slánuimhreacha réamhfhocail, teaghráin Huffman a roinntear trí [hio_http_base](https://atomgit.com/net3/hio/blob/main/http/http_base/README.md), sruthanna aon-treoracha don chódaitheoir agus don dhíchódaitheoir, ionsáite sa tábla dinimiciúil, cóipeáil, díothú ciorclach, deimhniú codanna, cealú srutha agus méadú ar an gcuntas ionsáite. Tagraíonn ainmneacha réimsí fada agus luachanna réimsí nach bhfuil in Huffman go díreach le buaf fráma `HEADERS` in ionad iad a chóipeáil réimse ar réimse.
 - Nuair nach bhfuil an t-áireamh ionsáite atá riachtanach don tseán réimsí fágtha fós, fanar le sruth an chódaitheora ar an taobh eile; a luaithe a thagann iontrálacha isteach, dichódú láithreach, faoi réir na teorann a shoinseáiltear ar shruthanna bacaithe.
+- Chuireann an códaitheoir ar aghaidh an t-uimhreacha iontrálacha a ghlacadh nuair a dhéantar gach roinn a deimhniú, agus nuair a bheidh an t-uimhreacha sin, in iúl le fuinneog na n-eintreacha sa chláir dinimiciúil, ídithe, ní chuirfidh sé aon iontrálacha dinimiciúla eile isteach; ní léifidh `Required Insert Count` ag an taobh eile mar luach timthriallta.
 - Cuireann cineálacha ceangail an fhreastalaí agus an chliaint ar fáil ceannteidil iarratais, corp iarratais sruthaithe, tráilear, freagraí sruthaithe agus `GOAWAY`.
 - Deighiltear ceannteidil gach sruth iarratais ar leith ag an bhfreastalaí; ní chuireann ceannteidil mall bac ar shruthanna a ghlactar ina dhiaidh sin.
 - Nuair a chaithtear le corp iarratais nó freagarra nach bhfuil léite go hiomlán, seoltar `STOP_SENDING` chuig an gcéilepháirtí agus scaoiltear an sruth agus an t-airde rialaithe srutha ar an gceangal.
@@ -86,5 +87,5 @@ Caithfidh socruithe TLS de chuid QUIC `hio_h3::ALPN_H3` a bheith liostaithe in `
 - `QpackEncoder` agus `QpackDecoder`: `new`, `encode`, `decode`, `feed_encoder`, `feed_decoder`, `take_pending`.
 - `DynTable`, `STATIC_TABLE` agus `static_entry`: an tábla dinimiciúil agus iontrálacha statach de chuid an RFC.
 - `HeaderField`, `RequestHead`, `ResponseHead` agus `validate_field`: cineálacha na gceann díchódaíonta agus bailíochtú sintéise na réimsí.
-- `response_from_field` agus `trailer_from_field`: parsáil ar pháirteanna ceann scríbe freagartha agus ar pháirteanna trailer; ní dhéanann gach réimse ach scanadh gramadaí amháin.
+- `response_from_field` agus `trailer_from_field`: parsáil na gceannteidil fhreagartha agus na m-roinní trailer; ní dhéantar ach scanadh gramadaí amháin ar gach réimse, agus déantar `content-length` a pharsáil le linn an scanadh chéanna.
 - `Error`, `Result`, `code` agus `ALPN_H3`: cineálacha earráide agus tairisigh phrótacail.

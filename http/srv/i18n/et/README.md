@@ -11,8 +11,12 @@ Päringupealkirjad analüüsitakse otse lugemisaknas ning marsruudid ja vahetark
 - Toetab tühje päringukehi, `Content-Length`-iga kehi ning `Transfer-Encoding: chunked` kehi, dekodeerides need ühtselt `LocalBuf`-iks.
 - `H1Conn` võib lugeda päringukeha ühte `LocalBuf`-i või toota selle tükiti; `Router` marsruut kogub enne edastamist täieliku päringukeha ning töötlusfunktsioon saab alati täieliku sisu.
 - Vastused toetavad nii ühekordset puhverdamist kui ka tükeldatud voogedastamist; voogedastamise käepide on `ChunkTx`.
+- Vaikimisi on vastuse kompressioon sisse lülitatud (`zstd` > `br` > `gzip`); HTTP/1.1, HTTP/2 ja HTTP/3 jagavad sama otsustusloogikat, kooderit taandatakse tuuma kohta, `Vary: Accept-Encoding` lisatakse automaatselt, tugev `ETag` nõrgendatakse ning voog-vastused väljutatakse kohe.
+- `Content-Encoding`-ga taotluskeha dekodeeritakse vaikimisi; kehtivad kahepaikne piirang – 8 MiB aken ja `SrvCfg::max_body_len`; ebaõnnestumisel tagastatakse vastavalt `415`, `413` või `400`.
 - `StreamBody::deferred` ja `ChunkTx::write_head` võimaldavad vastusepealkirjade edastamist edasi lükata; sünkroonne `ChunkTx::release_head` on mõeldud `Drop`-kaitsme jaoks ning mõlemad võimaldavad ülemisel tasemel rakendada pealkirjade kirjutamistõket.
-- Ühenduse kirjutamise ebaõnnestumise korral suletakse kanal kohe, `ChunkTx` edastamine annab vea ning ärikooroutine saab selle viivitamata tühistada.
+- Ühenduse kirjutamise ebaõnnestumisel suletakse kanal kohe, `ChunkTx` saatmine annab viga, ja `ChunkTx::closed` võimaldab oodata kirjutuspoolt sulgemise teavitust, et tühistada ülespoole asuvaid ülesandead õigeaegselt.
+- `StreamBody::on_done` ja `Response::on_stream_done` kaudu registreeritav lõpp-tagasihiangu annab lõppoleku, kirjutatud baitide arvu ja `StreamOutcome` siis, kui voog lõpetatakse normaalselt, vastaspool katkestab või esineb kirjutamisviga; mitme registreerimise korral toimuvad need järjekorras ahelana.
+- Server logib `hio_srv::conn` logivahenduse kaudu ühendustasandi käepigistust, peade lahutamise aegumist ning protokoli raamistusvead.
 - Üldistatud `Router` toetab `route`, `get`, `post`, `put`, `delete`, `patch`, `head`, `nest`, `merge` ja `layer`.
 - Valikuline `tls` funktsionaalsus täidab serveri käepilgu `hio_tls` põhjal.
 - Valikuline `h2` funktsionaalsus pakub HTTP/2-serverit: HPACK, mitmevooguline multiplekseerimine, voolukontroll, `PRIORITY` analüüs, `PING`, `RST_STREAM` ja `GOAWAY`.
@@ -50,20 +54,33 @@ See crate pakub ainult selgesõnalisi, vastuvõtuvajundatud `Server::on` ja `Ser
 - `Router`: `new`, `with_state`, `route`, `get`, `post`, `put`, `delete`, `patch`, `head`, `nest`, `merge`, `layer`.
 - `Server`: `on`, `with_listener`, `cfg`, `with_shutdown_flag`, `with_alt_svc`, `with_tls`, `local_addr`, `serve`, `serve_h3`.
 - `H3Cfg`: `new`, `with_qpack`; `serve_h3` QUIC-lõpppunkti ja QPACK-tabeli parameetrid, ühenduste ülempiir ja ajapiirang pärinevad ühtselt `SrvCfg`-st.
-- `Response`: `new`, `ok`, `text`, `from_vec`, `header`, `set_cookie`, `with_alt_svc`, `stream`, `stream_deferred`.
-- `StreamBody` ja `ChunkTx`: `channel`, `deferred`, `send`, `try_send`, `write_head`, `release_head`; enne pealkirjade edasilükatud saatmist saab endiselt kasutada `header`, `set_cookie` ja `set_status`.
+- `Response`: `new`, `ok`, `text`, `from_vec`, `header`, `set_cookie`, `with_alt_svc`, `stream`, `stream_deferred`, `no_compress`, `on_stream_done`.
+- `CompressCfg`: `new`, `disabled`, `with_enabled`, `with_min_len`, `with_pref_li`, `with_stream_batch_max`, `with_req_decompress`, `with_zstd`, `with_br`, `with_gzip`; paigaldatakse `SrvCfg::with_compress` kaudu.
+- `CompressLayer`: `new`, `with_cfg`, `with_stack`; marsruuditasandi kompressioonistrategia kiht, mis suudab ühe alampuu kompressiooniseadet ümber defineerida või kinnitada staatilise `CodecStack`-i, mis on koostatud kohandatud `Codec`-idest.
+- `StreamBody`, `ChunkTx` ja lõpptagasihiangu: `channel`, `deferred`, `on_done`, `send`, `try_send`, `write_head`, `release_head`, `closed`; viivitus-pee saatmisest varem on endiselt võimalik kasutada `header`, `set_cookie` ja `set_status`, ning voogu lõpetamisel antakse tagasihiangunle `StreamDone` ja `StreamOutcome`.
 - `Layer` ja `Service`: vahetarkvara leping, mis pakendab sisemise teenuse väärtuse põhjal.
 - `Ctx`: `peer`, `method`, `path`, `query`, `body`, `header`, `state`, `param`, `attr`.
-- `SrvCfg`: päringupealkirjade ja -kehade ülempiirid, pikaajalised ühendused, ühe lugemise ajapiirang, kogu pealkirja eelarve, tühjendusaken ning `with_max_stream_limit`; `with_head_timeout` seadistab `head_timeout` kogu pealkirja eelarve, piirates eraldi TLS käepilgu, teksti HTTP/2 avastamist, käepilu järgnevat preface'i ning esimesest pealkirjabaidist kuni täieliku päringupealkirjani; HTTP/3 ühe päringupealkirja eelarvet piirab samuti; juba loodud ühenduste keep-alive tühjaintervalli piirab endiselt ainult `read_timeout`.
+- `SrvCfg`: taotluspeade ja taotluskeha ülemmargid, pikk ühendus, üksikloengu aegumine, täieliku pea kogubudžet, tühjenemisaken, `with_max_stream_limit` ja `with_compress`; `with_head_timeout` seab `head_timeout` – täieliku pea kogubudžeti, mis piirab eraldi TLS käepigistust, tasavae HTTP/2 avastamist, käepigistust järgnev preface'i ning esimese peabaadist kogu taotluspea täielikkuseni; HTTP/3 üks taotluspea jääb samasse budžetti piirangutesse; juba asetatud ühendusel on keep-alive aegumine piiratud ainult `read_timeout`-iga.
 ## Failide struktuur
 
 - `src/server.rs`: `Server` sidumine, kuulamine, elegantne väljalülitamine ja protokolli suunamine.
 - `src/router.rs`, `src/layer.rs`: üldistatud marsruutimine, meetodite sobitamine ja vahetarkvara kihid.
 - `src/ctx.rs`, `src/body.rs`, `src/http.rs`: ühised tüübid, nagu taotluskontekst, taotluskeha ja HTTP-versioon.
+- `src/compress.rs`, `src/compress_layer.rs`: kompressiooni otsusloogika, kooderite pool ja marsruuditasandi strateegia kiht.
 - `src/response.rs`, `src/write.rs`: puhurdatud vastus, `StreamBody`, `ChunkTx` ja päise kirjutamiskünnis.
 - `src/h1/`: HTTP/1.1 ühendused ja päiste vaade; raamistuse grammatika, väljade jagamine ja chunked dekodeerimine pärinevad `hio_http1`-st, `scan.rs` sisaldab ainult serveri spetsiifika.
 - `src/h2/`: HTTP/2 ühendused ja voogude tabel, `conn/` on jagatud dispantsiooni, raamide, elutsükli, pumpide ja olekute kaupa.
 - `src/h3/`: HTTP/3 päiste vaade ja kirjutamiskoroutiin.
+
+## Kompressioon
+
+`compress` omadus on vaikimisi sisse lülitatud. Iga vastus sõlmib ühe kodeeringu `Accept-Encoding` ja serveri eelistuste `zstd`, `br`, `gzip` vahel; vastused, mis on väiksemad kui `min_len`, juba kodeeritud, vahemike vastused, endiselt juba kompressioonivormiga meediatüübid ning `no_compress` märgistatud vastused jäävad tasavaeks. Kui vastus siseneb siselepingule (ei ole sulgunud, eelistuste tabel pole tühi, `min_len` on saavutatud, olek ja meediatüüp on kodeeritav), siis isegi kui taotlus ei deklareeri kodeeringut ega see ei sobi serveri toetatute seas, lisatakse `Vary: Accept-Encoding`; `min_len`-ilt väiksemad, kodeerimata meediatüübid, `no_compress` ja `disabled()` ei kirjuta seda väljal. Tegeliku kompressiooni korral nõrgendatakse tugev `ETag`.
+
+`CompressLayer` muudab ainult ühe alampuu strateegiat: `CompressCfg::disabled()` lülitab kompressiooni välja ja ei saada enam `Vary: Accept-Encoding`-i, `min_len`, `pref_li` ja kodeerimisparameetrid kirjutavad üle serveri seadistuste. `with_stack` kinnitab kohandatud `CodecStack`-i, mille järgi see kiht ise sõlmib vastava kodeeringu ja kodeerib puhver- ja voog-vastused, nõrgendades samal ajal tugev `ETag`-i ja märgistades vastust; kirjutamispaadi nähes juba kodeerimist jätab ta vahele – teises kompressiooni ei toimu; kui klient ei aktsepti seda kodeeringut ja jääb tasavaeks, kirjutatakse siiski `Vary: Accept-Encoding`. Viivitatud pead enne vabastamist on endiselt võimalik olekut ja pead muuta, seega kohandatud kodeeringud läbivad need muutmata: `Content-Encoding` ei kirjuta, `Vary` ei kirjuta, `ETag` ei nõrgenda.
+
+Puhverdatud vastused kompressitakse tervikuna; kui kompressiooniga väiksemaks ei lähe, tagastatakse originaal. Voog-vastused väljutatakse iga sissetuleva tüki korral kanali tühjendus, kooderi väljutamine ja kohe kirjutamine; väikesed fragmentid ei pea ootama sisepuhvri täitumist. Viivitus-pee voog, mille saatja on täielikult suletud, liidetakse tervikkujuks ja kirjutatakse täpne `Content-Length`.
+
+`Content-Encoding`-ga taotluskeha dekodeeritakse enne `Ctx::body()` sisenemist. Nõustutakse maksimaalselt kaks kihil, dekodeeritakse vastupidi, deklareeritud aken ei tohi ületada 8 MiB-i, dekodeerimise väljund ei tohi ületada `SrvCfg::max_body_len`-i. Tundmatu või liiga sügavalt nestitud kodeeringud tagastavad `415`, üle piiri laiendamine tagastab `413`, rikutud raamid tagastavad `400`; HTTP/1.1 viga järel ühendus sulgeb, HTTP/2 ja HTTP/3 taastavad ainult praeguse voogu.
 
 ## TLS
 

@@ -73,5 +73,7 @@ if !ready() {
 ## ਇੰਟਰਫੇਸ
 
 - `frame`:`Frame` ਅਤੇ `FrameReader`, `read_frame`, `read_frame_bounded`, `body_range`, `read_u32`, `frame_buf`, `head_buf`, `data_head`, `goaway_payload`, `setting_frame`, ਅਤੇ ਫ੍ਰੇਮ ਕਿਸਮਾਂ, ਫਲੈਗ, ਤਰੁੱਟੀ ਕੋਡ, ਸੈਟਿੰਗ ਆਈਡੈਂਟੀਫਾਇਰ ਅਤੇ ਆਕਾਰ ਸਥਿਰਾਂਕ।
+- `head`：`PendingHead`، `HeadFragErr` ਅਤੇ `MAX_EMPTY_FRAG` — ਬਾਈਟ ਸੀਮਾ ਅਤੇ ਖਾਲੀ ਫਰੇਮ ਬਜਟ ਦੇ ਅਨੁਸਾਰ ਕ੍ਰਮਵਾਰ ਵਧਾਉਂਦੇ ਹੋਏ `CONTINUATION` ਹੈੱਡਰ ਬਲਾਕਾਂ ਨੂੰ ਜੋੜਨਾ।
 - `hpack`:`HpackEncoder`, `HpackDecoder`, `DecodedBlock`, `HpackField`, `HpackError`, `MAX_DYNAMIC_TABLE_SIZE` ਅਤੇ `ENTRY_OVERHEAD`, ਟ੍ਰੇਲਰ ਜਾਂਚ `trailer_ok`, ਅਤੇ Huffman ਐਨਕੋਡਿੰਗ/ਡੀਕੋਡਿੰਗ ਜੋ `hio_http_base` ਰਾਹੀਂ ਰੀ-ਇੰਪੋਰਟ ਹੁੰਦੀਆਂ ਹਨ: `huffman_encode`, `huffman_encode_into`, `huffman_len`, `huffman_decode`।
 - `gate`:`Gate::new`, `ver`, `bump` ਅਤੇ `wait`।
+- `mux`：ਕਲਾਇੰਟ ਅਤੇ ਸਰਵਰ ਦੋਵਾਂ ਵੱਲੋਂ ਸਾਂਝਾ ਕੀਤਾ ਕਨੈਕਸ਼ਨ ਮਲਟੀਪਲੈਕਸਿੰਗ ਸਟੇਟ ਮਸ਼ੀਨ (`conn::{Conn, Slot, Role, Fail}`), ਰਿਸੀਵ ਵਿੰਡੋ ਅਤੇ ਕ੍ਰੈਡਿਟ ਮਾਪ (`flow::{ConnFlow, StreamFlow}`), ਸਟ੍ਰੀਮ ਆਈਡੈਂਟੀਫਾਇਰ ਸਪੇਸ (`id::StreamId`), ਆਉਟਗੋਇੰਗ ਫਰੇਮ ਕਤਾਰ (`out::{Out, MAX_PENDING_CTRL}`), ਬੈਚ ਰਾਈਟ ਕਾਰਜ (`pump::{Writer, write_pump}`, `Unsupported` ਲਈ ਸਵੈਚਾਲਿਤ ਕ੍ਰਮਿਕ ਰੋਲਬੈਕ ਸਮਰਥਿਤ), ਅਤੇ ਫਲੋ-ਕੰਟਰੋਲ ਬਾਡੀ ਭੇਜਣਾ (`send::{Env, SendSlot, SendEnd, send_body}`)।

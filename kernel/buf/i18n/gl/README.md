@@ -393,7 +393,7 @@ O `IoBuf::into_raw` de `LocalBuf` promove primeiro a carga en liña non baleira 
 - `trim_idle_rss`: recibe lecturas monótonas en nanosegundos e estima o nivel alto mediante unha media móbil ponderada exponencial sobre enteiros; desvincula bloques de páxinas inactivos ou descarta no sitio páxinas residentes, libera ao mesmo tempo as cabeceiras conxeladas almacenadas en caché e devolve a cantidade recuperada.
 - `live_block_cnt` / `total_live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: bloques activos dun nivel ou de todos, áreas de páxinas mapeadas e número de bytes mapeados.
 - Clonar só incrementa a contaxe de manexas; cando se libere a última manexa, as zonas de páxina totalmente inactivas desmapeanse de inmediato, e as ocupadas libéranse ao devolverse o último bloque.
-- `PoolInner` implementa `ReclaimHook`; o `on_reclaim` de `BufPool` reenvía a `trim_idle_rss`.
+- `PoolInner` implementa `ReclaimHook`; `on_reclaim` de `BufPool` reenvía a `trim_idle_rss`; o criterio de `has_reclaim` coincide coa marxe de estado estable de `trim_idle_rss`. As zonas de bloques que se conservan no estado estable e xa descartaron páxinas residentes non se consideran recuperables, polo que o bucle de folga pode permanecer inactivo durante períodos prolongados.
 - `reclaim_weak`: devolve un `Weak<dyn ReclaimHook>` ligado ao estado compartido da piscina. O gancho sobrevive coa rexión de blocos de páxina; ao rexistrar o gancho de recollida no conductor, non fai falta retener un `Rc<BufPool>` que só existe polo `Weak`.
 
 `PooledBuf` é un bloque escribíbel prestado; o desmonte, o xeo ou a liberación do token devolven o bloque á zona de páxina.
@@ -412,6 +412,7 @@ O `IoBuf::into_raw` de `LocalBuf` promove primeiro a carga en liña non baleira 
 - `read_exact`: enche `0..buf_cap()`; a primeira pasada entrega o buffer directamente ao fluxo, sen envolver nun `Slice`, cando se enche devolve, só unha lectura parcial ou `Interrupted` entra no bucle de continución; capacidade cero acádese directamente, superar `u32::MAX` recházase antes de entregar; se a fonte remata antes, éronse `UnexpectedEof`, se o fluxo achica o buffer, éronse `InvalidData`.
 - `write_all`: escribe todo o prefijo inicializado; a primeira pasada tamén entrega o buffer directamente, cando se escribiu todo á vez devolve; se o receptor non acepta nin un byte, éronse `WriteZero`.
 - `write_vec_all`: escribe o vector completo segundo `total_len`; tras unha escritura parcial, o cursor interno oculta os bytes aceptados e a seguinte roldada continúa desde a posición correcta; devolve `(resultado, nº de bytes aceptados, vector orixinal)`; nun fallo tamén presenta o prefixo xa escrito, para que o chamador determine se pode reproducir o tramo completo.
+- `write_pair_all`: envía dous búferes dunha soa vez mediante `IoPair`; se a capa de transporte non acepta ningún byte e rexeita as escritas dispersas e agregadas con `Unsupported`, retrocede automaticamente a dúas chamadas secuenciais a `write_all` e devolve os dous búferes tal cal.
 - `read_exact_at`: con `&self`, lectura localizada continua desde `off`; o offset avanza co progreso; se a suma de offsets supera `u64` dá `BufError::OffsetOverflow`.
 - `write_all_at`: con `&self` localiza e escribe todo o prefixo inicializado, permitindo escritas en paralelo sobre segmentos disxuntos no mesmo manexo.
 

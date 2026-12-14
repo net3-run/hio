@@ -73,5 +73,7 @@ if !ready() {
 ## Interfejsy
 
 - `frame`: `Frame` i `FrameReader`, `read_frame`, `read_frame_bounded`, `body_range`, `read_u32`, `frame_buf`, `head_buf`, `data_head`, `goaway_payload`, `setting_frame` oraz stałe określające typy ramek, flagi, kody błędów, identyfikatory ustawień i rozmiary.
+- `head`: `PendingHead`, `HeadFragErr` oraz `MAX_EMPTY_FRAG` — stopniowe składanie bloków nagłówkowych rozciągających się na `CONTINUATION` zgodnie z limitem bajtowym i przydziałem pustych ramek.
 - `hpack`: `HpackEncoder`, `HpackDecoder`, `DecodedBlock`, `HpackField`, `HpackError`, `MAX_DYNAMIC_TABLE_SIZE` i `ENTRY_OVERHEAD`, sprawdzanie segmentu końcowego `trailer_ok` oraz kodowanie i dekodowanie Huffmana eksportowane ponownie z `hio_http_base`: `huffman_encode`, `huffman_encode_into`, `huffman_len`, `huffman_decode`.
 - `gate`: `Gate::new`, `ver`, `bump` i `wait`.
+- `mux`: wspólna dla klienta i serwera maszyna stanów multipleksowania połączeń (`conn::{Conn, Slot, Role, Fail}`), okno odbioru i rozliczanie kredytów (`flow::{ConnFlow, StreamFlow}`), przestrzeń identyfikatorów strumieni (`id::StreamId`), kolejka ramek wychodzących (`out::{Out, MAX_PENDING_CTRL}`), zadania masowego zapisu (`pump::{Writer, write_pump}`, z automatycznym sekwencyjnym cofnięciem przy `Unsupported`) oraz wysyłanie treści z kontrolą przepływu (`send::{Env, SendSlot, SendEnd, send_body}`).

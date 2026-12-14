@@ -20,6 +20,7 @@ ${ ./bench.md }
 - Monomorfiserade mellanskikt: `AsyncFn`, `Next`, `pipe` och `Middleware` utgör en paketeringsfri pipeline; återsökning, tidsgräns och autentiseringshuvuden inlinas alla vid kompileringstid.
 - Strikt meddelandeskydd: konfliktande `Content-Length`, samexisterande `Transfer-Encoding` och `Content-Length`, obs-fold samt andra risker för request smuggling avvisas.
 - Valfritt JSON: `sonic-rs` integreras endast när `json`-funktionen är aktiverad; standardbygget har inga JSON-beroenden.
+- Standardinnehållsval och strömmad dekomprimering: Om anroparen inte uttryckligen anger `accept-encoding` och inte använder `Range`/`HEAD`, skickas automatiskt `zstd, br, gzip`; svarsinnehållet avkodas inkrementellt i `chunk_managed`, `into_buf` och `json`. `auto_decompress(false)` bevarar de komprimerade bytena i sin ursprungliga form; om dekomprimeringen misslyckas förstörs anslutningen istället för att återföras till poolen. Funktionen `compress` är aktiverad som standard.
 
 ## Användning och gränssnitt
 
@@ -306,13 +307,13 @@ Denna bekvämhetssväg kräver typavlägsnande av den specifika drivrutinens typ
 
 HTTP/1.1-anslutningar placeras i `ConnPool` per sajt. När svarskroppen är helt tömd och `keep-alive` gäller, returneras anslutningen till poolen via `mark_reusable`; om begäran har `Connection: close` i huvudet returneras den ej till poolen även om svaret deklarerar en persistent anslutning. Anslutningar som späts, har protokollfel eller överskridit tidslimit stängs direkt. En 1 Hz-återvinningskrok på exekveraren rensar utgående inaktiva anslutningar; `Client::idle_conn_cnt()` och `idle_site_cnt()` ger insyn i poolstatusen; `h2_conn_cnt`, `buf_live_block_cnt`, `buf_pool` och `driver` är de övriga observationsingångarna.
 
-HTTP/2-anslutningar sparas per webbplats i en enkl kärnmappning, och flera anrop på samma anslutning har varsin oberoende `H2Stream`. När anslutningen har mottagit `GOAWAY`, misslyckats med överföringen eller stängts, tas den bort vid nästa uppslag och en ny skapas vid behov. Mappningen har en övre gräns för antalet webbplatser; när gränsen överskrids tas först de oanvändbara anslutningarna bort. Antalet samtidiga flöden räknas enligt RFC 9113 §5.1.2 bland inregistrerade flöden: ett flöde som lokalt skickat `END_STREAM` räknas fortfarande som half-closed och upptar mottagarens platser tills även svarsriktningen är avslutad. Mellanliggande `1xx`-svar kasseras och räknas inte mot gränsen för samtidiga flöden; `1xx`-svar med `END_STREAM` samt fler än 8 `1xx`-svar leder till återställning med flödesfel. `te` vidarebefordras endast när värdet är `trailers`; övriga anslutningsrelaterade fält skickas inte.
+HTTP/2-anslutningar sparas per webbplats i en enkl kärnmappning, och flera anrop på samma anslutning har varsin oberoende `H2Stream`. När anslutningen tar emot `GOAWAY`, misslyckas under överföring eller stängs, tas den bort vid nästa sökning och en ny skapas vid behov; mappningen har en övre gräns för antalet webbplatser, och om gränsen överskrids tas först de oanvändbara anslutningarna bort. Antalet samtidiga strömmar räknas enligt RFC 9113 §5.1.2: lokalt har `END_STREAM` skickats för strömmar som fortfarande räknas som half-closed och upptar mottagarens platser tills även svarsändan avslutas. Mellanliggande `1xx`-svar kasseras och räknas inte mot gränsen för samtidiga anrop; `1xx`-svar med `END_STREAM` samt fler än 8 `1xx`-svar återställs som strömfel. `te` vidarebefordras endast om värdet är `trailers`; övriga anslutningsrelaterade fält tas inte med. Försenade `DATA`-meddelanden på en redan stängd ström räknas fortfarande mot anslutningens fönster, och deras kvot återlämnas i omgångar enligt samma halva fönster som den normala mottagningsvägen, utan att `WINDOW_UPDATE`-meddelandena ökar för varje enskild ram.
 
 Vid protokollval:
 
 - Klartext med `H2PriorKnowledge`: splittar `TcpStream` direkt och skickar HTTP/2-prior knowledge.
 - Klartext med andra policyer: använder HTTP/1.1.
-- TLS: läser ALPN efter handskakning; om `h2` förhandlas fram, splittas TLS-flödet in i HTTP/2, annars används HTTP/1.1.
+- TLS: Efter handskakningen läses ALPN. Om `h2` förhandlas fram delas TLS-strömmen upp och går över till HTTP/2; om `H2PriorKnowledge` inte förhandlar fram `h2` returneras direkt ett protokollfel, och andra policyer faller tillbaka till HTTP/1.1.
 
 När URL-värden är ett IPv4- eller IPv6-literal, ansluts direkt utan DNS-query; övriga värden hanteras enligt RFC 8305s Happy Eyeballs v2: parallella AAAA- och A-queries, växelvis ordnade per familj, nästa anslutning initieras var 250:e millisekund; den första som lyckas vinner och de övriga försöken avbryts. En familjens queryfel eller tomt resultat dröjer inte den andra familjen.
 

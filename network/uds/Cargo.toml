@@ -27,7 +27,7 @@ default = []
 
 [dependencies.hio_trait]
 path = "../../kernel/trait"
-version = "0.1.10"
+version = "0.1.11"
 features = ["std"]
 
 [dependencies.hio_net]

@@ -146,7 +146,7 @@ fn start() -> hio_trait::IoResult<()> {
 
 - `dir_watch_open` บันทึก path และ filter bits ปฏิเสธ filter ว่าง; เมื่อ event loop thread ได้รับ directory change บอร์ดเรียก `inject_dir_event` driver latch เหตุการณ์และ wake task ที่เกี่ยวข้อง
 - เมื่อ watch handle ถูก drop จะล้างเหตุการณ์และ waiter ของตัวเอง แม้ไม่ได้เรียก `dir_watch_close` แสดงออกก็ไม่งอกค้าง
-- `dir_watch_next` ดึงเหตุการณ์ทั้งหมดของ watch นั้นออกในครั้งเดียว; เมื่อ task ถูกยกเลิก จะล้างเฉพาะ waiter ไม่งอกเหตุการณ์ค้าง
+- `dir_watch_next` ดึงเหตุการณ์ทั้งหมดของ listener นี้ทิ้งในครั้งเดียว; listener เดียวกันสามารถมี task หลายตัวรอพร้อมกันได้ แต่ละการรอตسجيلแยกส่วน การยกเลิกจะลบลำดับของตัวเองเท่านั้นและไม่เหลือเหตุการณ์ค้าง
 - `dir_watch_close` เป็น idempotent เหตุการณ์หลังปิดถูกทิ้ง การรอต่อจากนั้นคืน `Closed`
 - `proc_wait_exit` และ `raw_fd_wait` ใช้รีงคอมพลีชันทางเครือข่าย ดีโค้ดสถานะการออกและแฟล็ก ready ตามลำดับ; แฮนเดิลเฝ้าดิสคริปเตอร์ดิบคือ `BareRawHandle` เมื่อ child process ออก บอร์ดจะส่งคอมพลีชัน `PROC_WAIT` ไปยังรีงเครือข่าย ไม่มีสาขา query แบบซิงโครนัส
 
@@ -155,10 +155,10 @@ fn start() -> hio_trait::IoResult<()> {
 hook เฉพาะโดเมนทั้งหมดถูกเก็บไว้ใน driver ในรูป `&'static dyn` และติดตั้งด้วย `set_*_hook` hook ที่ยังไม่ถูกติดตั้งทำให้การเรียกที่เกี่ยวข้องคืนค่า `Unsupported` โดย `IoDriver::cap()` จะล้างบิตที่เกี่ยวข้อง; ค่าคงที่ `CAP` ยังสะท้อนฟีเจอร์ตอนคอมไพล์ `BareNullHook` เป็น implementation ว่างทั้งหมดของ hook แพลตฟอร์ม สำหรับการทดสอบและการบูตระดับบอร์ดที่ยังไม่ต่อฮาร์ดแวร์。
 
 - `BareBlkVolumeHook` (`fs`/`watch`): `read_dir_bulk` และ `volume_info` รองรับ `FsBulkDirDriver`; `mount_list` ให้ snapshot เริ่มต้นสำหรับการติดตาม mount; directory record ถูกผลิตจาก read-only volume layer ระดับบอร์ดโดยตรง ไม่ผ่าน block descriptor
-- `MountWatchDriver`（`watch`）：`mount_watch_open` เมื่อเปิดครั้งแรกจะใช้ hook เพื่อ seed snapshot; บอร์ดใช้ `inject_mount_event` รายงานการ hot-plug, driver จะอัปเดต snapshot และปลุกงานที่รออยู่ เมื่อ backlog ของ listener รายใดเกิน 8 รายการ จะยุบเป็น `Overflow` รายการเดียว ผู้เรียกใช้ควรอ่าน `mount_list` ใหม่ handle ระบุ owner อยู่ หากส่งต่อให้ driver อื่นจะคืนค่า `InvalidInput`
+- `MountWatchDriver` (`watch`): `mount_watch_open` เมื่อเปิดครั้งแรกจะใช้ hook ทำ seed ให้ snapshot; แพลตฟอร์มใช้ `inject_mount_event` รายงานการ hot-plug ไดรเวอร์จะอัปเดต snapshot และปลุก task ที่กำลังรอทั้งหมด listener เดียวกันรองรับการรอแบบ concurrent หลายตัว เมื่อ listener เดียวมีเหตุการณ์ค้างเกิน 8 รายการ จะถูกรวมเป็น `Overflow` 1 รายการ ผู้เรียกควรอ่าน `mount_list` ใหม่; handle มีตัวระบุเจ้าของติดมา ถ้าส่งให้ไดรเวอร์อื่นจะคืนค่า `InvalidInput`
 - `BareShmHook` (`shm`): `shm_alloc` คืนฐานที่แมปโดยตรงและ handle ทางกายภาพจากพูลหน้าทางกายภาพที่สงวนไว้; driver ตรวจสอบการจัดแนวและความยาว, `BareShmRegion` คืนโควตาผ่าน `shm_free` เมื่อถูกทำลาย ค่าเริ่มต้นการจัดแนว 4 KiB (`BARE_SHM_ALIGN`), `shm_create_aligned` รองรับถึง 16 KiB (`BARE_SHM_ALIGN_MAX`); `shm_from_raw` รับช่วงพื้นที่ที่ถูกโอนมาแล้วผ่าน `shm_adopt` โดยค่าเริ่มต้นคืน `Unsupported`。
 - `BareProcHook` (`proc`): `spawn` คืนค่า pid และแฮนเดิลไพป์ของสตรีมมาตรฐาน, `signal` ส่ง `ProcSignal`; เมื่อ child process ออก บอร์ดจะส่งคอมพลีชัน `PROC_WAIT` ไปยังรีงเครือข่าย โดย `proc_wait_exit` จะดีโค้ด `ProcExitStatus`
-- `BareConsoleHook` (`tty`): `info` คืน `TtyInfo`, `set_raw` คืนสถานะ raw ก่อนการสลับ; `BareRawGuard` จะคืนสถานะนั้นอย่างแม่นยำเมื่อถูกทำลาย และซ้อนกันได้อย่างปลอดภัย บอร์ดใช้ `inject_tty_event` เพื่อรายงานการกดปุ่ม、ปุ่มยกเลิก หรือการเปลี่ยนขนาดหน้าต่าง, `tty_next_event` ปลุกงานที่รออยู่; ขีดจำกัดต่อเหตุการณ์คือ `BARE_TTY_EVENT_MAX`, ชนิดเหตุการณ์คือ `BareTtyEvent` / `BareTtyEventKind`。
+- `BareConsoleHook` (`tty`): `info` คืนค่า `TtyInfo`, `set_raw` คืนค่าสถานะ raw ก่อนสลับ; `BareRawGuard` เมื่อ destructor ทำงานจะกู้คืนสถานะดังกล่าวอย่างแม่นยำ ใช้งานแบบ nested ได้อย่างปลอดภัย แพลตฟอร์มใช้ `inject_tty_event` รายงานการกดคีย์ คีย์ abort หรือการเปลี่ยนแปลงขนาดหน้าต่าง, `tty_next_event` ปลุก task ที่กำลังรอทั้งหมด, คอนโซลเดียวกันรองรับการรอแบบ concurrent หลายตัว; ค่าสูงสุดของเหตุการณ์ต่อครั้งคือ `BARE_TTY_EVENT_MAX`, ชนิดเหตุการณ์คือ `BareTtyEvent` / `BareTtyEventKind`
 - `BareSignalHook` (`signal`): ISR ตั้งบิตในอะตอมมิกบิตマップเท่านั้น, `take_pending` จะล้างค่าบนคอร์ลูป; ไดรเวอร์จะ latch แต่ละสัญญาณไว้กับ listener ที่ร้องขอแล้วปลุก task, สัญญาณซ้ำจะถูก merge. `inject_signal` ให้เธรดลูปส่งตรง โดยไม่ต้องผ่าน ISR แฮนเดิล listener จะตรวจสอบความเป็นเจ้าของเช่นกัน แฮนเดิลจากภายนอกคืนค่า `InvalidInput`
 
 ## Descriptor ABI
@@ -169,4 +169,3 @@ hook เฉพาะโดเมนทั้งหมดถูกเก็บไ
 - `flag` รองรับ open options, sync level, access hint หรือ readiness direction; `handle` คือ handle ของไฟล์, socket, watch หรือ proc; `off` กับ `arg0`, `arg1` รองรับ offset และ scalar เพิ่ม; `addr` กับ `len` ระบุ input, `out_addr` กับ `out_len` ระบุ output ความยาวคงที่
 
 `BareDoneItem` เป็น record 16 bytes แบบ `#[repr(C)]`: `slot_key` ชี้กลับ slot, `res` คือจำนวน bytes, handle หรือ status ติดลบ, `flag` คือ readiness หรือ exit flag; status ติดลบ map ไป `IoError` รักษาค่า code ดิบไว้
-

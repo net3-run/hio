@@ -73,5 +73,7 @@ if !ready() {
 ## Comhéagáin
 
 - `frame`: `Frame` agus `FrameReader`, `read_frame`, `read_frame_bounded`, `body_range`, `read_u32`, `frame_buf`, `head_buf`, `data_head`, `goaway_payload`, `setting_frame`, ina leith céideanna frámacha, bratacha, cóid earráide, aicmhí theacsa agus tairisigh mhéide.
+- `head`：`PendingHead`、`HeadFragErr` agus `MAX_EMPTY_FRAG` — comhcheanglaítear bloic cheannais ar fud `CONTINUATION` go treáiteach de réir uasteorainn baithe agus buiséid frámaí folmha.
 - `hpack`: `HpackEncoder`, `HpackDecoder`, `DecodedBlock`, `HpackField`, `HpackError`, `MAX_DYNAMIC_TABLE_SIZE` agus `ENTRY_OVERHEAD`, deimhniú trasna `trailer_ok`, díghabháil Huffman ó `hio_http_base` a athchur: `huffman_encode`, `huffman_encode_into`, `huffman_len`, `huffman_decode`.
 - `gate`: `Gate::new`, `ver`, `bump` agus `wait`.
+- `mux`：meaisín stádais iolraithe nasc a roinntear idir an cliant agus an freastalaí (`conn::{Conn, Slot, Role, Fail}`), fuinneog ghlacaithe agus tomhas creidmheasa (`flow::{ConnFlow, StreamFlow}`), spás aithintithe srutha (`id::StreamId`), cúlra frámaí amach (`out::{Out, MAX_PENDING_CTRL}`), tascanna scríbhneoireachta buaice (`pump::{Writer, write_pump}`, ag tacú le cúlú uathoibríoch ordaithe i gcás `Unsupported`) agus seoladh choirp rialaithe srutha (`send::{Env, SendSlot, SendEnd, send_body}`).

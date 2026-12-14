@@ -20,8 +20,8 @@ use std::rc::Rc;
 
 use hio_exec::{CoreContext, JoinHandle, spawn_local};
 use hio_sync::{
-  AbortSource, AbortedError, Gate, GateClosed, Semaphore, TryAcquireError, acquire_pair,
-  try_acquire_pair,
+  AbortGuard, AbortSource, AbortedError, Gate, GateClosed, Semaphore, TryAcquireError,
+  acquire_pair, try_acquire_pair,
 };
 #[cfg(feature = "hio_exec")]
 use hio_sync::{AcquireTimeoutError, acquire_pair_timeout};
@@ -729,4 +729,25 @@ fn sem_acquire_pair_timeout_refunds_without_waiter() {
   assert_joined(fast);
   assert_eq!(a.available_permit(), 3);
   assert_eq!(b.available_permit(), 2);
+}
+
+#[test]
+fn abort_guard_aborts_on_drop_and_disarm_cancels_drop_abort() {
+  let token = {
+    let guard = AbortGuard::new();
+    let tok = guard.token();
+    assert!(!guard.is_aborted());
+    assert!(!tok.is_aborted());
+    assert!(!guard.source().is_aborted());
+    tok
+  };
+  assert!(token.is_aborted());
+
+  let disarmed = AbortGuard::new();
+  let tok2 = disarmed.token();
+  let src = disarmed.disarm();
+  assert!(!tok2.is_aborted());
+  assert!(!src.is_aborted());
+  src.abort();
+  assert!(tok2.is_aborted());
 }

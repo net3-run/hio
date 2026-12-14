@@ -73,5 +73,7 @@ if !ready() {
 ## ចំណុចប្រទាក់
 
 - `frame`: `Frame` និង `FrameReader`, `read_frame`, `read_frame_bounded`, `body_range`, `read_u32`, `frame_buf`, `head_buf`, `data_head`, `goaway_payload`, `setting_frame`, រួមទាំង frame type, flag, error code, setting identifier និង size constant។
+- `head`：`PendingHead`、`HeadFragErr` និង `MAX_EMPTY_FRAG` ដោយភ្ជាប់បន្តិបន្តប្លុកក្បាលដែលខ្ចប់រាប់តាម `CONTINUATION` តាមកំណត់ឥណ្ឌាតាមបៃ និងថវិការក្រឡាស៊ីទទេ។
 - `hpack`: `HpackEncoder`, `HpackDecoder`, `DecodedBlock`, `HpackField`, `HpackError`, `MAX_DYNAMIC_TABLE_SIZE` និង `ENTRY_OVERHEAD`, ការរក្សាទុក trailer `trailer_ok`, Huffman cod/decode ត្រូវបាន re-export ដោយ `hio_http_base`: `huffman_encode`, `huffman_encode_into`, `huffman_len`, `huffman_decode`។
 - `gate`: `Gate::new`, `ver`, `bump` និង `wait`។
+- `mux`：ម៉ាស៊ីនស្ថានភាពសម្រាប់ការបញ្ជូនតាមច្រកច្រើននៃការតភ្ជាប់ដែលប្រើរួមគ្នាដោយភាគីអតិថិជន និងភាគីមេដំណើរ（`conn::{Conn, Slot, Role, Fail}`）、បង្អួចទទួល និងការវាស់ស្ទង់ឥណទាន（`flow::{ConnFlow, StreamFlow}`）、លំហសម្គាល់ហូរ（`id::StreamId`）、បញ្ជីខ្សែក្រឡាស៊ីចេញ（`out::{Out, MAX_PENDING_CTRL}`）、ភារកិច្ចសរសេរជាសំណុំ（`pump::{Writer, write_pump}` គាំទ្រការថយក្រោយដោយស្វ័យប្រវត្តិតាមលំដាប់សម្រាប់ `Unsupported`）និងការផ្ញើខ្លឹមសារគ្រប់គ្រងហូរ（`send::{Env, SendSlot, SendEnd, send_body}`）。

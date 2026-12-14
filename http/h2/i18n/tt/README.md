@@ -73,5 +73,7 @@ if !ready() {
 ## Интерфейс
 
 - `frame`: `Frame` һәм `FrameReader`, `read_frame`, `read_frame_bounded`, `body_range`, `read_u32`, `frame_buf`, `head_buf`, `data_head`, `goaway_payload`, `setting_frame`, шулай ук кадр төрләре, билгеләре, хата кодлары, көйләү идентификаторлары һәм үлчәм константалары.
+- `head`: `PendingHead`, `HeadFragErr` һәм `MAX_EMPTY_FRAG` — байтлар чиге һәм буш кадрлар бюджеты нигезендә `CONTINUATION` баш блокларын аша инкременталь рәвештә өстәп берләштерә.
 - `hpack`: `HpackEncoder`, `HpackDecoder`, `DecodedBlock`, `HpackField`, `HpackError`, `MAX_DYNAMIC_TABLE_SIZE` һәм `ENTRY_OVERHEAD`, өстәмә өлеш тикшерүе `trailer_ok`, Huffman кодлау-декодлау `hio_http_base` аша яңадан чыгарыла: `huffman_encode`, `huffman_encode_into`, `huffman_len`, `huffman_decode`.
 - `gate`: `Gate::new`, `ver`, `bump` һәм `wait`.
+- `mux`: клиент һәм сервер өчен уртак тоташуның күп юнәлешле куллану халәт машинасы (`conn::{Conn, Slot, Role, Fail}`), кабул итү тәрәзәсе һәм кредитны исәпләү (`flow::{ConnFlow, StreamFlow}`), агым идентификаторлары киңлеге (`id::StreamId`), чыгарыла торган кадрлар чираты (`out::{Out, MAX_PENDING_CTRL}`), күпләп язу бурычы (`pump::{Writer, write_pump}`, `Unsupported` очрагында автоматик рәтле кире кайтуны хуплый) һәм агым контроле белән тән җибәрү (`send::{Env, SendSlot, SendEnd, send_body}`).

@@ -18,16 +18,14 @@ ${ ./bench.md }
 - Compact wait group: `WaitGroup` သည် wait bit၊guard count နှင့် owner count တို့ကို 64-bit atomic word တစ်ခုတည်းထဲတွင် pack လုပ်ထားပြီး၊`guard` နှင့် guard destruction တစ်ခုစီတွင် atomic update တစ်ကြိမ်သာ လုပ်သည်။`InlineWaitGroup` ကို တိုက်ရိုက် embed လုပ်နိုင်သည်။
 - ရွာရင်းအခြေခံ: `Select` သည် bitmap များဖြင့် channel ၆၄ ခုအထိ၏ ရောက်ရှိမှုစဖြစ်မှုများကို မှတ်တမ်းတင်ပြီး၊ ကျော်လွန်လျှင် လိုအပ်သည့် overflow word များကို ဆက်တဲက်ကာ blocking နှင့် async စောင့်ဆိုင်းမှုကို အားပြုသည်။ active slot များ တစ်သားတည်းဖြစ်လျှင် အရုံလုံး scan ကို monomorphized function တစ်ခုတည်းထဲတွင် ပြီးစေသည်။ `TypedSelect` သည် signature တွင် receiver type ကို အတိအကျသတ်မှတ်ပြီး၊ runtime တွင် `Select` ၏ အရိုးလှည့်ရွာရင်း အတူတူအတိုင်း လမ်းကြောင်းလိုက်ကာ၊ type parameter များဖြင့် compile-time တွင် အမျိုးမတူ receiver များကို ပယ်ဖျက်သည်။ `Multiplex` သည် channel တစ်ခုချင်းစီ၏ weight အရ isomorphic channel များကို ချွေတာသည်။
 - Same-thread channel: `*_local_async` သည် `!Send` endpoint များကို return လုပ်ပြီး၊compiler က endpoint နှစ်ဖက်လုံး same thread တင် ထားသေချာစေကာ kernel သည် cross-core wakeup fence အားလုံးကို disable လုပ်သည်။
-- Platform နှင့် capacity အလိုက် wakeup protocol ရွေးချယ်: async endpoint construct ချိန်တွင် `barrier::light_barrier_free()` နှင့် capacity ဖြင့် protocol ကို ဆုံးဖြတ်သည်။Linux တွင် accelerated `membarrier` register လုပ်ထားပြီး Windows တွင် large-capacity နှင့် unbounded endpoint များသည် "hot path တွင် hardware fence သုည + parked side တွင် process-level flush တစ်ကြိမ်" asymmetric protocol ကို သုံးပြီး၊small capacity (`cap <= 8`) နှင့် ကျန် platforms တွင် symmetric SC ကို ရှိတန်တွင်သည်။`shared::async_sc_bounded` ကို ကြည့်ပါ။
+- ပလက်ဖောင်းနှင့် အရွယ်အစားအလိုက် နိုးဆော်ရေးပရိုတိုကောကို ရွေးချယ်ခြင်း- ချိတ်ဆက်မှုကြား အစွန်းအဖျားများ ဖန်တီးရာတွင် `barrier::light_barrier_free()` နှင့် အရွယ်အစားအလိုက် ပရိုတိုကောကို ဆုံးဖြတ်သည်။ Linux တွင် အရှိန်မြှင့်ထားသော `membarrier` ကို မှတ်ပုံတင်ထားပြီး၊ Windows တွင် အရွယ်အစားကြီးမားသော ချိတ်ဆက်မှုအစွန်းအဖျားများနှင့် အကန့်အသတ်မရှိသော ချိတ်ဆက်မှုအစွန်းအဖျားများသည် "အပူလမ်းကြောင်းတွင် ဟာ့ဒ်ဝဲဖန်းစ်မရှိ + ရပ်တည်ဘေးတစ်ဖက်တွင် ပရိုဆက်စ်အဆင့် တစ်ကြိမ်သက်သာ်ဖ်" အဆင်မညီပရိုတိုကောကို အသုံးပြုသည်။ အရွယ်အစားငယ် (`cap <= ASYNC_SC_MAX_BOUND`၊ 256) နှင့် အခြားပလက်ဖောင်းများတွင်မူ အဆင်ညီ SC ကို ဆက်လက်ထိန်းသိမ်းထားသည်။ `shared::async_sc_bounded` ကို ကြည့်ပါ။
 - Optional runtime integration: `rt` ကို enable လုပ်ပါက same-core wakeup ကို 0-atomic LIFO queue တွင် enqueue လုပ်ပြီး၊timeout များကို 4KB timer wheel ဖြင့် reuse လုပ်ကာ 1Hz hook ဖြင့် segmented queue ၏ idle block များကို reclaim လုပ်သည်။
 
 ## Feature Gates
 
-| ဂုဏ်သတ္တိ     | အခြေအနေ   | လုပ်ဆောင်ချက်                                                                                                              |
-| -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
-| Default build | Empty feature | Channel များ၊blocking နှင့် async endpoint များ၊select၊wait group များ၊one-shot channel နှင့် close broadcast                                                          |
-| `rt`     | Non-default | [hio_exec](https://docs.rs/hio_exec) ကို ထည့်သွင်းသည်။Async endpoint အတွက် `send_timeout`၊`recv_timeout` တို့နှင့် `select_timeout_async`၊`recv_timeout_async`၊`bind_ui_wake`၊`register_reclaim`၊`TrimSpare` နှင့် UI wake gate တို့ကို ပိုမို ထည့်သွင်းသည် |
-| `spin-stats` | မူလတန်ဖိုးမဟုတ် | သရီးဒ်အလိုက်ရွေးချယ်သူရေတွက်ချက်မှု (`spin_stat::Stats`၊ `take` နှင့် `record_*`) ကို စုစည်းပြီး `hio_queue/spin-stats` သို့ ပို့ဆောင်သည်။ လမ်းကြောရွေးချယ်သူသည် သရီးဒ်အလိုက် slot စူးစမ်းမှုအကြိမ်ရေကို မှတ်တမ်းတင်သည်။ မူလတန်ဖိုးအရ ပိတ်ထားသောအခါ ရေတွက်ခြင်းဆိုင်ရာ ကုန်ကျစရိတ်သည် သုညဖြစ်သည် |
+- မူလတည်ဆောက်မှု (လက္ခဏာမပါခြင်း)- ချန်နယ်၊ ပိတ်ဆို့ခြင်းနှင့် အဆက်မပြတ် ချိတ်ဆက်မှုအစွန်းအဖျားများ၊ လမ်းကြောင်းရွေးချယ်ခြင်း၊ စောင့်ဆိုင်းရေးအဖွဲ့များ၊ တစ်ကြိမ်သုံး ချန်နယ်များနှင့် ပိတ်သိမ်းရေး ထုတ်လွှင့်ခြင်း
+- `rt` (မူလမဟုတ်သော)- [hio_exec](https://docs.rs/hio_exec) ကို ထည့်သွင်းသည်။ အဆက်မပြတ် ချိတ်ဆက်မှုအစွန်းအဖျားများတွင် `send_timeout`၊ `recv_timeout` နှင့် `select_timeout_async`၊ `recv_timeout_async`၊ `bind_ui_wake`၊ `register_reclaim`၊ `TrimSpare` နှင့် UI နိုးဆော်ရေးတံခါးတို့ကို ထည့်သွင်းသည်
+- `spin-stats` (မူလမဟုတ်သော)- ချိတ်ဆက်မှုအလိုက် ရွေးချယ်သူရေတွက်ကိန်းများ (`spin_stat::Stats`၊ `take` နှင့် `record_*`) နှင့် `hio_queue/spin-stats` ကို ပို့ဆောင်သည်။ လမ်းကြောင်းရွေးချယ်သည်က ချိတ်ဆက်မှုအလိုက် စလော့စစ်ဆေးမှုအကြိမ်ရေကို မှတ်တမ်းတင်သည်။ မူလအခြေအနေတွင် ပိတ်ထားပါက ရေတွက်မှုကုန်ကျစရိတ်သည် သုညဖြစ်သည်
 
 `rt` module မှာ `pub(crate)` ဖြစ်ပြီး ပြင်ပသို့ မဖော်ပြပါ။ အသုံးပြုလုပ်ပြီးသည့်အခါ crate root အားဖြင့် `TrimSpare` ဟောင်းသီးသန့် export လုပ်ပြီး၊ UI wake gate ကို `ui_wake` module နှင့် `ChanUiGate` မှ export လုပ်သည်။
 
@@ -43,8 +41,8 @@ Async endpoint များသည် `rt` ကို မမူတည်ပါ: `s
 - `src/async_rx.rs`: async receiver `AsyncRx`၊`MAsyncRx` နှင့် zero-boxed receive future `RecvFut`။
 - `src/local.rs`: same-thread endpoint များ `LocalTx`၊`LocalRx` နှင့် `!Send` future များ `LocalSendFut`၊`LocalRecvFut`။
 - `src/spsc.rs`: single-producer single-constructor၊နှင့် `Ring`၊`One`၊`Seg` kind alias များ။
-- `src/mpsc.rs`: multi-producer single-constructor၊နှင့် `Ring`၊`One`၊`Seg`၊`Null` kind alias များ။
-- `src/mpmc.rs`: multi-producer multi-constructor၊နှင့် `Ring`၊`One`၊`Seg`၊`Null` kind alias များ။
+- `src/mpsc.rs`- ထုတ်လုပ်သူများစွာ၊ စားသုံးသူတစ်ဦး ဖန်တီးသူ၊ နှင့် `Ring`၊ `One`၊ `Seg`၊ `SegFifo`၊ `Null` အမျိုးအစားအခေါ်အဝေါ်များ။
+- `src/mpmc.rs`- ထုတ်လုပ်သူများစွာ၊ စားသုံးသူများစွာ ဖန်တီးသူ၊ နှင့် `Ring`၊ `One`၊ `Seg`၊ `SegFifo`၊ `Null` အမျိုးအစားအခေါ်အဝေါ်များ။
 - `src/flavor.rs`: `Flavor`၊`FlavorMp`၊`FlavorMc`၊`FlavorSelect`၊`Single`၊`Multi` static kind definition များ။
 - `src/shared.rs`: `ChanShared` kernel၊128-byte cache line ဖြင့် queue နှင့် cold reference count ကို isolate လုပ်ထားသည်။
 - `src/wait/`: wait registry `WaitReg`, blocking node `BlockNode`, future တွင် fixed လုပ်နိုင်သည့် async node `WaitNode` နှင့် inline `SingleWait`။
@@ -59,6 +57,7 @@ Async endpoint များသည် `rt` ကို မမူတည်ပါ: `s
 - `src/stream.rs`: timing race helper နှင့် reusable `AsyncStream`၊`AsyncSink` polling state။
 - `src/rt.rs`: `rt` feature အောက် private module၊ `TrimSpare` နှင့် idle block reclaim hook ပေးသည်၊ crate root မှ `TrimSpare` ဟောင်းသီးသန့် export ပြီး။
 - `src/ui_wake.rs` ခ်က်တွင် `rt` ဂုဏ်သတ္တိအောက်ရှိ UI ဘက်တစ်ဖက်သတ် နိုးဆော်မှု `ChanUiGate` ဖြစ်ပြီး [hio_queue](https://atomgit.com/net3/hio/blob/main/kernel/queue/src/lib.rs) ၏ `SleepGate` ကို ပြန်လည်အသုံးပြုထားသည်။
+- `src/spin_stat.rs`- `spin-stats` လက္ခဏာအောက်ရှိ ချိတ်ဆက်မှုအလိုက် ရွေးချယ်သူရေတွက်မှုမော်ဂျူး (`Stats`၊ `take` နှင့် `record_*`)။
 - `examples/basic.rs`: blocking select နှင့် blocking-to-async ၏ complete demo။
 - `examples/typed_select.rs`：တူညီသောအမျိုးစား channel `TypedSelect` ၏ block select သရုပ်ပြ။
 - `examples/mem_audit.rs`: idle channel များ၏ resident memory ကို count လုပ်ပြီး၊construction ဖြစ်ပြီးနောက်၊single send ဖြစ်ပြီးနောက်၊drain ဖြစ်ပြီးနောက်ဟူ၍ allocation event ၃ မျိုးကို report လုပ်သည်။
@@ -224,7 +223,7 @@ Blocking wait များတွင် `try_select`，`select`，`select_timeout
 
 `state` သည် selector နှင့် channel အသီးသီးက မျှဝေထားသော `sel_state::SelState` ကို ပြန်ပေးသည်။ selector ကိုယ်တိုင်သည် သရီးဒ်များကြား မမျှဝေထားသောကြောင့် အခြားသရီးဒ်များက ၎င်းကို အသုံးပြု၍ စောင့်ဆိုင်းနေသောအခြေအနေ (`is_waiting_sc`) ကို လေ့လာနိုင်သည်။
 
-receiver type များ တူညီလျှင် `TypedSelect` ကို အသုံးပြုနိုင်ပါသည်။ ၎င်းသည် signature တွင် receiver type ကို အတိအကျသတ်မှတ်ပြီး၊ runtime တွင် `SelectMode::Rr` ကို လိုက်လျက်ရှိသော `Select` ဖြစ်ကာ၊ slot, bitmap, တစ်သားတည်း scan နှင့် wakeup protocol များ အပြည့်အစီတူညီသည်။ type parameter များသည် compile-time တွင် အမျိုးမတူ receiver များကို ပယ်ဖျက်ခြင်းသာ တာဝန်ယူသည်။ interface သည် `Select` နှင့် တူညီပါသည်: `add`၊ `remove`၊ `active_cnt`၊ `try_select`၊ `select`၊ `select_timeout`၊ `select_async`၊ `rt` အောက်တွင် ထပ်ဆောင်း `select_timeout_async` ရှိသည်။ `TypedToken::slot_idx` သည် slot ကို ပေးပြီး၊ `recv(&R)` သည် message ကို ထုတ်ယူသည်။
+လက်ခံသူအမျိုးအစားများ တူညီပါက `TypedSelect` ကို အသုံးပြုနိုင်သည်- ၎င်းသည် လက်ဇာတ်တွင် လက်ခံသူအမျိုးအစားကို သတ်မှတ်ထားပြီး၊ အချိန်သွားရာတွင် `SelectMode::Rr` ကို အသုံးပြုသော `Select` ဖြစ်သည်။ စလော့၊ ဘစ်မြေပုံ၊ တူညီသောအမျိုးအစား စစ်ဆေးမှုနှင့် နိုးဆော်ရေးပရိုတိုကောတို့သည် လုံးဝတူညီသည်။ အမျိုးအစားပါရာမီတာသည် ဖွဲ့စည်းချိန်တွင် မတူညီသော လက်ခံသူများကို ပယ်ချရုံသာဖြစ်သည်။ အင်တာဖေ့စ်သည် `Select` နှင့် တူညီသည်- `add`၊ `remove`၊ `active_cnt`၊ `try_select`၊ `select`၊ `select_timeout`၊ `select_async`၊ `select_with_timer`၊ `rt` အောက်တွင် `select_timeout_async` လည်း ရှိသည်။ `TypedToken::slot_idx` သည် စလော့ကို ပေးပြီး `recv(&R)` သည် သတင်းကို ထုတ်ယူသည်။
 
 အောက်ပါ demo သည် `examples/typed_select.rs` နှင့် ကိုက်ညီသည်:
 
@@ -260,7 +259,7 @@ fn main() {
 
 ### တစ်ကြိမ်တည်း channel
 
-`oneshot::channel()` သည် `(OneshotTx, OneshotRx)` ကို return လုပ်သည်။Sender ၏ `send(self, val)` သည် တစ်ကြိမ်သာ call လုပ်နိုင်ပြီး،receiver သည် `try_recv`،`recv`，`recv_timeout` ဖြင့် ဖတ်သည်။
+`oneshot::channel()` သည် `(OneshotTx, OneshotRx)` ကို ပြန်ပေးသည်။ ပို့ဆောင်သူ `send(self, val)` ကို တစ်ကြိမ်သာ ခေါ်ဆိုနိုင်သည်။ လက်ခံသူသည် `try_recv`၊ `recv`၊ `recv_timeout` တို့ဖြင့် ပိတ်ဆို့စောင့်ဆိုင်းကာ ဖတ်ရှုနိုင်သည်။ `Future` အဖြစ် တိုက်ရိုက်အသုံးပြုနိုင်သကဲ့သို့ `recv_with_timer` ကို ခေါ်ဆို၍ အဆက်မပြတ် စောင့်ဆိုင်းနိုင်သည်။ `rt` ကို အသုံးပြုပါက `recv_timeout_async` နှင့် `bind_ui_wake` တို့ကိုလည်း ပံ့ပိုးသည်။
 
 `OneshotPool::new(cap)` သည် kernel အများဆုံး `cap` ခုကို cache လုပ်ပြီး，`channel()` သည် ယူပြီး ပြီးသောအခါ ပြန်လှည့်ပေးကာ，နောက်အစီအမံများသည် cached kernel များကို priority တွင်ထားသည်။
 
@@ -272,7 +271,7 @@ fn main() {
 
 ### Wait Group
 
-`WaitGroup::new`၊`with_data`၊`with_threshold` ဖြင့် wait group ကို ဖန်တီးသည်။`guard` မှ `WaitGuard` ကို derive လုပ်ပြီး၊guard drop ဖြစ်သောအခါ count တစ်ခု လျှော့သည်။`set_threshold` ဖြင့် wake threshold ကို dynamic adjust လုပ်နိုင်သည်။`cnt`၊`is_ready`၊`data`၊`wait`၊`wait_timeout` များဖြင့် query နှင့် wait လုပ်နိုင်သည်။
+`WaitGroup::new`၊ `with_data`၊ `with_threshold` တို့ဖြင့် စောင့်ဆိုင်းရေးအဖွဲ့ကို ဖန်တီးသည်။ `guard` မှ `WaitGuard` ကို ဆင်းသက်ဖန်တီးပြီး၊ ကာကွယ်သူ ပျက်သုဉ်းရာတွင် ရေတွက်ချက်မှုကို တစ်ခုလျှော့သည်။ `set_threshold` ဖြင့် နိုးဆော်ရေးအဆင့်ကို အချိန်နှင့်အမျှ ပြောင်းလဲနိုင်သည်။ `cnt`၊ `is_ready`၊ `data`၊ `wait`၊ `wait_timeout`၊ `wait_async` တို့ဖြင့် စစ်ဆေးမှုနှင့် စောင့်ဆိုင်းမှုများကို ဆောင်ရွက်နိုင်သည်။ `rt` ကို အသုံးပြုပါက `bind_ui_wake` လည်း ရှိသည်။
 
 `InlineWaitGroup` သည် const generic threshold ဖြင့် ပေးထားပြီး၊`add`၊`done`၊`done_many`၊`cnt`၊`is_ready`၊`wait`၊`wait_timeout` များကို ပေးသည်။ထိန်းချုပ်ရန် struct အတွင်း embed လုပ်နိုင်သည်။
 

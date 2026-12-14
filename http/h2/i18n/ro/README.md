@@ -73,5 +73,7 @@ if !ready() {
 ## Interfețe
 
 - `frame`: `Frame` și `FrameReader`, `read_frame`, `read_frame_bounded`, `body_range`, `read_u32`, `frame_buf`, `head_buf`, `data_head`, `goaway_payload`, `setting_frame`, precum și constante pentru tipuri de cadre, flag-uri, coduri de eroare, identificatori de setări și dimensiuni.
+- `head`: `PendingHead`, `HeadFragErr` și `MAX_EMPTY_FRAG` – asamblare incrementală a blocurilor de antet care traversează cadrele `CONTINUATION`, conform limitei de octeți și bugetului de cadre goale.
 - `hpack`: `HpackEncoder`, `HpackDecoder`, `DecodedBlock`, `HpackField`, `HpackError`, `MAX_DYNAMIC_TABLE_SIZE` și `ENTRY_OVERHEAD`, verificarea secțiunii de final `trailer_ok`; codificarea și decodificarea Huffman sunt reexportate din `hio_http_base`: `huffman_encode`, `huffman_encode_into`, `huffman_len`, `huffman_decode`.
 - `gate`: `Gate::new`, `ver`, `bump` și `wait`.
+- `mux`: mașina de stări pentru multiplexarea conexiunilor, partajată între client și server (`conn::{Conn, Slot, Role, Fail}`), fereastra de primire și contorizarea creditelor (`flow::{ConnFlow, StreamFlow}`), spațiul de identificare a fluxurilor (`id::StreamId`), coada de cadre de ieșire (`out::{Out, MAX_PENDING_CTRL}`), sarcinile de scriere în lot (`pump::{Writer, write_pump}`, cu revenire automată secvențială la `Unsupported`) și trimiterea corpului cu control de flux (`send::{Env, SendSlot, SendEnd, send_body}`).

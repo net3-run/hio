@@ -55,7 +55,7 @@ Saat `fs` dan `tcp` diaktifkan bersamaan, `EpollDriver` juga mengimplementasikan
 - `src/fs_bulk.rs`: menyerahkan scan direktori batch dan kueri info volume dari hio_linux_sys untuk dieksekusi oleh disk pool.
 - `src/signal.rs`: `SignalDriver`, terhubung ke registri sinyal level-proses hio_linux_sys.
 - `src/watch.rs`: `WatchDriver` dan tabel slot token berbasis `GenSlab`; tunggu direktori, keluar proses, dan deskriptor mentah.
-- `src/mount.rs`: pendengaran mount table `EpollMountWatch` dan tabel slot tunggu berbasis `GenSlab`.
+- `src/mount.rs`: tabel penempelan memantau `EpollMountWatch` dan tabel slot penempelan berbasis `GenSlab`; setiap penantian multiplex pada pemantauan yang sama memiliki satu entri `hio_slab::wait::WaitSet` yang terdaftar, pembatalan hanya menghapus dirinya sendiri, dan kedatangan peristiwa membangunkan semua penantian yang masih hidup.
 - `src/proc.rs`: `ProcSpawnDriver`, mengikat implementasi spawn proses hio_linux_sys.
 - `src/shm.rs`: `ShmDriver` dan `EpollShm`.
 - `src/splice.rs`: implementasi `SendFileHost`, batas sekali 1 MiB dan satu kali `libc::sendfile`; `SendFileDriver` meneruskan ke kerangka bersama `send_file_range`, pengulangan dan backoff ditangani di hio_reactor.
@@ -86,7 +86,7 @@ fn run() -> std::io::Result<()> {
 
 - `EpollPlatform` mengimplementasikan `Platform`: `probe_topo` mengembalikan `LinuxTopo` dari hio_linux_sys, `new_driver` membuat `Rc<EpollDriver>` yang terikat ke thread saat ini dan `EpollWake` yang dapat di-clone lintas thread. `EpollDriver::new` bersifat privat, konstruksi selalu melalui entri ini.
 - `EpollDriver` mengimplementasikan `IoDriver`: `flush_submit` (model ready tidak memiliki queue submit, mengembalikan jumlah pengiriman sinyal yang sudah terkunci di putaran ini), `submit_wait`, `reclaim_idle`, `has_dirty_reclaim`, `raw_poll_handle` (mengembalikan deskriptor `epoll`), dan `local_wake`.
-- `EpollDriver::cfg()` mengembalikan `DriverCfg` saat konstruksi; `register_aux_drain` mendaftarkan hook drain aux referensi lemah; setelah `fs` diaktifkan, `fs_pool_started` dan `fs_pool` masing-masing melaporkan dan memulai disk pool milik loop ini.
+- `EpollDriver::cfg()` mengembalikan `DriverCfg` yang berlaku: sebelum konstruksi, parameter diverifikasi terlebih dahulu; `SqPoll`, `IoPoll`, dan `napi` dinormalisasi menjadi penantian interupsi, anggaran polling sibuk soket dan `setup_tier` dipertahankan apa adanya; `register_aux_drain` mendaftarkan hook pengosongan bantuan dengan referensi lemah; setelah `fs` diaktifkan, `fs_pool_started` dan `fs_pool` masing-masing melaporkan dan memulai pool disk untuk siklus ini.
 - `EpollWake` mengimplementasikan `RemoteWake`, `wake` dapat dipanggil dari thread mana pun. Handle dihasilkan oleh `new_driver`, clone berbagi `eventfd` yang sama; setelah loop ditutup, panggilan menjadi no-op.
 - `hio_posix::aux::AuxDrain::drain` mengembalikan jumlah entri yang diproses di putaran ini. `submit_wait` mengdrain sumber yang terdaftar sekali sebelum sleep dan sekali setelah return; entri yang didorong oleh thread inti tidak perlu menunggu timer.
 
@@ -115,7 +115,7 @@ Memerlukan fitur `tcp` diaktifkan.
 - `tcp_recv_managed` hanya menerima read-ready yang dikirimkan kernel, menyewa blok pool per kelas ukuran adaptif 3-bit per socket (K1/K2/K4/K16/K64, awal K4): jika baca memenuhi kapasitas blok naik satu tingkat, setelah baca pendek beruntun turun satu tingkat, `EAGAIN` mempertahankan tingkat. Path panas tidak lagi memanggil `FIONREAD`, dan tidak lagi memerlukan `MSG_PEEK` untuk memverifikasi edge usang; `FIONREAD` hanya dipertahankan sebagai antarmuka kueri kemampuan publik `NetExtDriver::sock_fionread`.
 - Receive vektor menggunakan `readv`, kirim vektor menggunakan `sendmsg` dengan `MSG_NOSIGNAL`, `iovec` hingga 16 diletakkan di stack, di atas itu dipindahkan ke heap dan dibatasi `UIO_MAXIOV`. `tcp_send_zc` tidak memiliki path zero-copy di `epoll`, sama dengan `tcp_send`.
 - Saat `fs` dan `tcp` diaktifkan secara bersamaan, `SendFileDriver::send_file_raw` menyerahkan rentang file ke kerangka bersama `send_file_range`; validasi, backoff bit dapat ditulis, dan klasifikasi kesalahan semuanya ditangani di `hio_reactor`, dan crate ini hanya melakukan satu kali `sendfile`. Panjang nol dikembalikan sebagai `Ok(0)` sebelum clamping, dan `sendfile` akan menafsirkannya sebagai pengiriman hingga akhir file; panjang dipangkas ke rentang yang dapat direpresentasikan oleh `i64`, dan offset di luar batas hanya dilaporkan sebagai kesalahan jika panjangnya lebih besar dari nol.
-- Setelah `ktls` diaktifkan, implementasi `AsKtlsFd` pada `EpollSock` melaporkan hasil cache `probe_kernel_tls` melalui `ktls_supported`, `install_ktls` melalui `install_ktls_stream` menolak handler non-streaming sebelum memasang kunci kirim-terima; saat fitur ini tidak diaktifkan, `AsKtlsFd` adalah implementasi kosong dan bit kapabilitas bernilai false.
+- Setelah `ktls` diaktifkan, implementasi `AsKtlsFd` pada `EpollSock` melaporkan hasil cache `probe_kernel_tls` melalui `ktls_supported`; `install_ktls` menolak handle non-streaming melalui `install_ktls_stream` sebelum menginstal kunci pengiriman dan penerimaan; bit kemampuan `ktls` pada `EpollDriver` sama dengan `all(tcp, ktls)`, dan bernilai false jika tidak diaktifkan.
 
 ### Transfer UDP
 

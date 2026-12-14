@@ -20,6 +20,7 @@ cargo run --release --example proto_bench -p hio_srv --features h2,h3
 - မသိသော ဖရိမ်အမျိုးအစားများ၊ GREASE ဖရိမ်အမျိုးအစားများနှင့် မသိသော setting များကို ဘေးကင်းစွာ လျစ်လျူရှုသည်။ HTTP/2 တွင် သတ်မှတ်ထားသော ဖရိမ်နံပါတ်များကို `H3_FRAME_UNEXPECTED` ဖင့် ငြင်းပယ်သည်။
 - QPACK ၏ တည်ငြိမ်သောဇယား၊ prefix ကိန်းပြည့်များ၊ [hio_http_base](https://atomgit.com/net3/hio/blob/main/http/http_base/README.md) ဖင့် အတူတကွအသုံးပြုသော Huffman string များ၊ encoder နှင့် decoder တို့၏ တစ်ဖက်သတ်စီးဆင်းမှုများ၊ ဒိုင်းနမစ်ဇယားထဲသို့ ထည့်သွင်းမှု၊ ကူးယူမှု၊ circular eviction၊ segment confirmation၊ စီးဆင်းမှုဖျက်သိမ်းမှုနှင့် ထည့်သွင်းမှုအရေအတွက် တိုးမြှင့်မှုတို့ကို အကောင်အထည်ဖော်ထားသည်။ Huffman မဟုတ်သော ရှည်လျားသော field name များနှင့် field value များကို HEADERS ဖရိမ် buffer တွင် တိုက်ရိုက်ညွှန်းဆိုအသုံးပြုပြီး field တစ်ခုချင်းစီကို ထပ်မံကူးယူခြင်း မရှိတော့ပေ။
 - field segment အတွက် လိုအပ်သော ထည့်သွင်းမှုအရေအတွက် မပြည့်သေးသည့်အခါ တစ်ဖက်ရှိ encoder စီးဆင်းမှုကို စောင့်ဆိုင်းသည်။ entry ရောက်ရှိလာသည်နှင့်တစ်ပြေးညီ ဖတ်ဖွင့်ပြီး ကြိုတင်ကြေညာထားသော blocked stream အများဆုံးအရေအတွက်၏ ကန့်သတ်ချက်အောက်တွင် ဆောင်ရွက်သည်။
+- အင်ကုဒါသည် section အတည်ပြုချက်များ ရရှိသည်နှင့်အမျှ လက်ခံရရှိထားသည့် insert count ကို ရှေ့တိုးပေးပြီး၊ ထို count ပေါင်း dynamic table entry window ကုန်သွားပြီးနောက် dynamic table ထဲသို့ ထည့်သွင်းတော့မည် မဟုတ်ပါ။ ထို့ကြောင့် Required Insert Count ကို peer ဘက်က ပြန်လည်ပတ်သွားသည့်တန်ဖိုးအဖြစ် ဖတ်ရှုမိမည် မဟုတ်ပါ။
 - ဆာဗာနှင့် ကလိုင်းန့်ဘက် ချိတ်ဆက်မှုအမျိုးအစားများက တောင်းဆိုမှု header၊ stream လုပ်သော request body၊ trailer၊ stream လုပ်သော response နှင့် `GOAWAY` တို့ကို ပံ့ပိုးသည်။
 - ဆာဗာသည် တောင်းဆိုမှုစီးဆင်းမှုတစ်ခုစီအတွက် တောင်းဆိုမှု header ကို သီးခြား parse လုပ်သဖြင့် နှေးကွေးသော header သည် နောက်တွင် လက်ခံရရှိသော စီးဆင်းမှုများကို မတားဆီးပေ။
 - မဖတ်ရသေးသော request body သို့မဟုတ် response body ကို ပစ်ချလိုက်သည့်အခါ တစ်ဖက်သို့ `STOP_SENDING` ပို့၍ စီးဆင်းမှုနှင့် ချိတ်ဆက်မှု၏ flow control quota ကို ပြန်လည်လွတ်ပေးသည်။
@@ -86,5 +87,5 @@ QUIC ၏ TLS configuration တွင် `alpn_protocols` အတွင်း `hio
 - `QpackEncoder` နှင့် `QpackDecoder`: `new`၊ `encode`၊ `decode`၊ `feed_encoder`၊ `feed_decoder`၊ `take_pending`။
 - `DynTable`၊ `STATIC_TABLE` နှင့် `static_entry`: ဒိုင်းနမစ်ဇယားနှင့် RFC တည်ငြိမ်သော entry များ။
 - `HeaderField`、`RequestHead`、`ResponseHead` နှင့် `validate_field`：ဒစ်ကုဒ်ဖြေရှင်းပြီးနောက် header အမျိုးအစားများနှင့် ဖီးလ်ဒ် syntax စစ်ဆေးခြင်း။
-- `response_from_field` နှင့် `trailer_from_field`：response header အပိုင်းနှင့် trailer အပိုင်းကို ဖတ်ရှင်းခြင်း၊ ဖီးလ်ဒ်တစ်ခုစီကို grammar scan တစ်ကြိမ်သာ ပြုလုပ်သည်။
+- `response_from_field` နှင့် `trailer_from_field` — response header section နှင့် trailer section တို့ကို ဖတ်ရှုခွဲခြားပြီး၊ field တစ်ခုချင်းစီအတွက် grammar scanning ကို တစ်ပတ်တည်းသာ လုပ်ဆောင်ကာ `content-length` ကိုလည်း ထို scanning တစ်ပတ်အတွင်းမှာပင် ဖတ်ရှုခွဲခြားသည်။
 - `Error`、`Result`、`code` နှင့် `ALPN_H3`：error အမျိုးအစားများနှင့် protocol ကိန်းသေများ။

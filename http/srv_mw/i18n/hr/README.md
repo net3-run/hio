@@ -4,7 +4,7 @@
 
 # hio_srv_mw
 
-[hio_srv](https://atomgit.com/net3/hio/tree/main/srv) – opći HTTP posrednik: pouzdani IP klijenta, CORS, ograničenje veličine tijela zahtjeva i bilježenje trajanja zahtjeva.
+[hio_srv](https://atomgit.com/net3/hio/tree/main/http/srv) — opći HTTP middleware: pouzdani IP klijenta, CORS, ograničenje veličine tijela zahtjeva i logiranje trajanja zahtjeva.
 
 Posrednik čita isključivo zaglavlja zahtjeva, vršnu točku veze i osobine zahtjeva; ne prepoznaje RPC okvire, kolačiće uređaja niti kodove provjere, pa obični poslužiteljski poslovi i RPC jezgra mogu dijeliti isti skup slojeva.
 
@@ -14,7 +14,7 @@ Posrednik čita isključivo zaglavlja zahtjeva, vršnu točku veze i osobine zah
 - `set_real_ip` upisuje raspačenu `IpAddr` u osobine zahtjeva; `real_ip_of` / `real_ip_of_attr` čitaju i prebacuju se na vršnu točku. `Ip` omotava adresu u vrijednost zahtjeva.
 - `Cors` na prethodni `OPTIONS` s `Access-Control-Request-Method` odgovara s `204` i otkriva dopuštene metode i zaglavlja; obični `OPTIONS` ulazi u usmjeravanje kao i inače. `Cors::new` zadano dopušta bilo koje podrijetlo bez vjerodajnica, pa odgovar sadrži `*` i nema polja vjerodajnica; vjerodajnice se eksplicitno uključuju s `with_credential(true)`, nakon čega wildcard strategija ponavlja podrijetlo zahtjeva umjesto `*`. Strategija ovisna o podrijetlu zahtjeva uvijek šalje `Vary: Origin`, čak i kad zahtjev nema podrijetlo. Dvostruko `Origin` se odbija: ni ne sudjeluje u prethodnom, ni se ne ponavlja. `CorsOrigin` podržava bilo koje podrijetlo, ponavljanje podrijetla i fiksni popis. Zadano zaglavlje dopušta samo `content-type`; ostala zaglavlja se eksplicitno dodaju putem `allow_header`.
 - `BodyLimit` odbija s `413` kad deklarirana duljina ili primljeno tijelo zahtjeva premaši ograničenje.
-- `TraceLog` putem `log` bilježi metodu, staz, status, vršnu točku i trajanje na cilju `hio_srv_mw::trace`. Ako cilj nema uključeno `Info`, ne mjeri se ništa.
+- `TraceLog` putem `log` na cilju `hio_srv_mw::trace` ispisuje metodu, putanju, konačni statusni kod, analiziranu adresu klijenta i trajanje te struktuiranim ključ–vrijednost dodaje broj bajtova odgovora `byte` i ishod nepravilnog toka `outcome`. Kod nestrimingovanih, predbuferiranih odgovora `byte` pri povratku middlewarea uzima vrijednost `Response::body_len`, prije nego što se aktiviraju ugrađena kompresija servera te `CompressLayer::new` / `with_cfg` tijekom faze ispisivanja; ako se koristi prilagođeni stupac `CompressLayer::with_stack` i želi se uračunati duljina predbuferiranog odgovora nakon kodiranja, `CompressLayer::with_stack` treba postaviti unutar `TraceLog`. Kod običnih streamingovanih odgovora i odgovora s odgođenim ispisom zaglavlja log se šalje tek nakon završetka ili prekida toka, a trajanje, statusni kod i `byte` bilježe se prema stvarnom broju bajtova ispisanih na mrežu nakon kompresije; razina loga automatski se određuje prema statusnom kodu i ishodu toka: `Info`, `Warn` (4xx ili `aborted`) ili `Error` (5xx ili `io_err`); ako cilj ne uključuje `Error`, trajanje se ne mjeri.
 
 ## Upotreba
 
@@ -28,7 +28,6 @@ fn main() -> hio::IoResult<()> {
   rt.block_on(async {
     let app = Router::new()
       .get("/", || async { "hello" })
-      .layer(RealIp::new().trusted())
       // Podrijetlo s vjerodajnicama i zaglavlje kodova provjere zahtijevaju eksplicitno dopuštenje
       .layer(
         Cors::new()
@@ -37,7 +36,9 @@ fn main() -> hio::IoResult<()> {
           .allow_header("c"),
       )
       .layer(BodyLimit::new(1024 * 1024))
-      .layer(TraceLog::new());
+      .layer(TraceLog::new())
+      // Slojevi registrirani kasnije nalaze se vanjski; RealIp prvo analizira adresu kako bi TraceLog mogao zabilježiti stvarni IP klijenta
+      .layer(RealIp::new().trusted());
     Server::on(current_net_core(), "127.0.0.1:8080")?
       .serve(app)
       .await
@@ -50,7 +51,7 @@ Ovi slojevi mogu se i izravno priključiti na rutier `hio_srv`.
 `Ip` pristupa RPC jezgri kroz izdvašivač:
 
 ```rust
-use hio_api_core::{Ext, Result};
+use hix::{Ext, Result};
 
 pub async fn who(ip: Ext<hio_srv_mw::Ip>) -> Result<String> {
   Ok(ip.get().to_string())
@@ -61,7 +62,7 @@ pub async fn who(ip: Ext<hio_srv_mw::Ip>) -> Result<String> {
 
 - `RealIp`: `new`, `trusted`, `with_trusted`, `parse_head`; implementira `Layer`.
 - `set_real_ip`, `real_ip_of`, `real_ip_of_attr`: tipizirane funkcije za pisanje i čitanje; ključ osobe je internih konstanta, dopuštena je samo pohrana `IpAddr`.
-- `Ip`: `get` i javna polja adrese; implementira `hio_api_core::Extract`, poslovičke funkcije primaju kao `Ext<Ip>`.
+- `Ip`: `get` te javna polja adrese; implementira `hix::Extract`, poslovne funkcije primaju `Ext<Ip>`.
 - `Cors` i `CorsOrigin`: `new`, `with_origin`, `allow_method`, `allow_header`, `with_credential`, `with_max_age`.
 - `BodyLimit`: `new`.
 - `TraceLog`: `new`.

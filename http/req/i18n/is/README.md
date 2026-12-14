@@ -20,6 +20,7 @@ ${ ./bench.md }
 - Stökkuð miðlari: `AsyncFn`, `Next`, `pipe` og `Middleware` mynda núllpakkunarrás, endurprófun, frek og auðkennsluhorn eru öll stökkuð inn í samsetningartíma.
 - Strangt boðavörn: ósamhæft `Content-Length`, `Transfer-Encoding` með `Content-Length` samtímis, obs-fold og önnur ófrið í beiðni verða hýfð.
 - Valfrjálst JSON: `sonic-rs` er innleidd einungis þegar `json` eiginleikur er virkjaður, sjálfgefin bygging hefur engin JSON-höml.
+- Sjálfgefin efnisviðsamþykki og streymisafþjöppun: Ef kallandinn tilgreinir `accept-encoding` ekki skýrt og notar hvorki `Range` né `HEAD`, er `zstd, br, gzip` sent sjálfkrafa; svarið er afþjappað smám saman í `chunk_managed`, `into_buf` og `json`. `auto_decompress(false)` varðveitir upprunalegu þjappaðu báitana, en ef afþjöppun mistekst er tengingin eyðlögð í stað þess að skila henni aftur í safnið. Eiginleikinn `compress` er virkjaður sjálfgefið.
 
 ## Notkun og viðmót
 
@@ -306,13 +307,13 @@ Frelsuðu fallin eru `get`, `post`, `put`, `delete`, `head`, `patch`, `options` 
 
 HTTP/1.1-tengingar eru safnaðar í `ConnPool` eftir vefsíðu. Þegar svörunarhlutinn er alveg tæmdur og `keep-alive` er virkt er leigutíminn skráð aftur í safnið með `mark_reusable`. Ef beiðnihausinn inniheldur `Connection: close` er tengingin ekki skráð aftur í safnið, jafnvel þótt svörunin lýsi yfir varanlegri tengingu; hún er þá hafnað fyrir fram. Tengingar sem falla vegna samskiptavilla eða biðtímans eru lokaðar beint. 1 Hz endurheimtarfesti á framkvæmdareiningunni hreinsar úreltar, óvirkar tengingar. `Client::idle_conn_cnt()` og `idle_site_cnt()` má nota til að athuga stöðu safnsins; `h2_conn_cnt`, `buf_live_block_cnt`, `buf_pool` og `driver` eru aðrir athugunarpunktar.
 
-HTTP/2-tengingar eru geymdar eftir vefsíðu í einþráðamappa; fleiri beiðnar á sömu tengingu eiga hver fyrir sig sjálfstæða `H2Stream`. Þegar tenging hefur fengið `GOAWAY`, flutningur hefur mistakist eða tenging hefur lokið, er hún fjarlögð við næsta leitarátak og ný tenging stofnuð eftir þörf. Mappinn hefur hámarkstöl vefsíða; þegar takmiðkið er náð er fyrst fjarlægt ónothæfar tengingar. Fjöldi samhliða rása er telldur í samræmi við RFC 9113 §5.1.2: rása sem staðbundin hlið hefur sent `END_STREAM` á teljast half-closed og nema fjárfesting mótlags þar til svarsíða er jafnfrá lokið. `1xx`-millisvar er útfallt og telst ekki við samhliða hámark; `1xx` með `END_STREAM` og fleiri en 8 `1xx` svar eru öll endurstilltar sem rásvilla. `te` er aðeins flutt þegar gildið er `trailers`; aðrar tengingarviðeignir eru ekki sendar yfir.
+HTTP/2-tengingar eru varðveittar eftir vefsæti í mappunni á einum kjarna, og fleiri fyrirspurnir á sömu tengingu bera hver sína óháðu `H2Stream`. Þegar tengingin fær `GOAWAY`, sendslutruflun á sér stað eða tengingin er lokuð, er henni fjarlægð við næstu leit og ný tenging stofnuð að þörfum; mappunni er sett hámarksfjöldi vefsétta og þegar hann er farið yfir eru óaðgengilegar tengingar fjarlægðar fyrst. Fjöldi samhliða streyma er talinn samkvæmt RFC 9113 §5.1.2: streymi sem hafa þegar sent `END_STREAM` teljast enn hálflokuð og taka upp pláss hjá mótaðilanum þar til svarhliðin lýkur einnig. Mílísvar `1xx` eru hafðar til hliðar og teljast ekki inn í hámark samhliða streyma; `1xx` með `END_STREAM` og fleiri en átta `1xx` valda streymisvillum og endurstillingu. `te` er aðeins vísað áfram þegar gildið er `trailers`; aðrir tengingartengdir reitir eru ekki sendir. Seint komin `DATA` á lokuðum streymum teljast enn inn í glugga tengingarinnar og úthlutun þeirra er skilað aftur í hópum á hálfan glugga, rétt eins og við venjulega móttöku, án þess að auka `WINDOW_UPDATE` fyrir hvern ramma.
 
 Samræmda vali:
 
 - Opni með `H2PriorKnowledge`: skilar beint `TcpStream`, sendir HTTP/2 forkunnáttur.
 - Opni með öðrum stefnum: notar HTTP/1.1.
-- TLS: eftir hrenging les ALPN; ef `h2` er samstillt skilar TLS straum og inn á HTTP/2, annars notar HTTP/1.1.
+- TLS: Eftir handahöfðing er ALPN lesið; ef `h2` er samþykkt er TLS-streymið skipt upp og fært yfir í HTTP/2. Ef `H2PriorKnowledge` samþykkir ekki `h2` er samskiptavilla skilað beint, en aðrar stefnur falla aftur á HTTP/1.1.
 
 Ef URL véll er IPv4 eða IPv6 staðfylling er beint tengd, engin DNS leit; aðrar vélar eftir RFC 8305 Happy Eybballs v2: samhliða AAAA og A leit, samstillt eftir ætt, hvert 250 millisekúndum sendur næsta tengi, fyrsta veljandi sigur og hleypur af öðrum tilraunum. Önnur ætt mistekst eða tóm heldur ekki hinni á eftir.
 

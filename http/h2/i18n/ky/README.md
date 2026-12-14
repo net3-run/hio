@@ -73,5 +73,7 @@ if !ready() {
 ## Интерфейстер
 
 - `frame`: `Frame` жана `FrameReader`, `read_frame`, `read_frame_bounded`, `body_range`, `read_u32`, `frame_buf`, `head_buf`, `data_head`, `goaway_payload`, `setting_frame`, ошондой эле кадрдын түрү, белгилери, ката коддору, жөндөө идентификаторлору жана өлчөмдөрү боюнча туруктуулар.
+- `head`：`PendingHead`、`HeadFragErr` жана `MAX_EMPTY_FRAG` — байттык чек жана бош кадрлардын квотасы боюнча `CONTINUATION` аркылуу өтүүчү башкаруу блокторун инкременттүү түрдө бириктирет。
 - `hpack`: `HpackEncoder`, `HpackDecoder`, `DecodedBlock`, `HpackField`, `HpackError`, `MAX_DYNAMIC_TABLE_SIZE` жана `ENTRY_OVERHEAD`, соңку бөлүктүн текшерүүсү `trailer_ok`, Huffman коддоо жана декоддоо `hio_http_base` аркылуу кайра экспорттолот: `huffman_encode`, `huffman_encode_into`, `huffman_len`, `huffman_decode`.
 - `gate`: `Gate::new`, `ver`, `bump` жана `wait`.
+- `mux`：кардар жана сервер үчүн орток байланыш мультиплекстөө абалдык машинасы（`conn::{Conn, Slot, Role, Fail}`）、кабыл алуу терезеси жана кредитти эсептөө（`flow::{ConnFlow, StreamFlow}`）、агым идентификаторлорунун мейкиндиги（`id::StreamId`）、чыгуучу кадрлар кезеги（`out::{Out, MAX_PENDING_CTRL}`）、топтомдук жазуу тапшырмалары（`pump::{Writer, write_pump}`，`Unsupported` учурунда автоматтык кезектүү артка кайтууну колдойт）жана агым башкаруусу боюнча маалымат жөнөтүү（`send::{Env, SendSlot, SendEnd, send_body}`）。

@@ -11,8 +11,12 @@ Petkapoj estas parsataj surloke ene de la legadfenestro; rutado kaj mezprogramoj
 - Subteno de malplena petkorpao, petkorpo per `Content-Length` kaj petkorpo per `Transfer-Encoding: chunked`; ĉiuj estas unuece malkoditaj al `LocalBuf`.
 - `H1Conn` povas legi la petkorpaeon en unu `LocalBuf` aŭ produkti ĝin bloko post bloko; la `Router`-vojo kolektas la tutan petkorpaeon antaŭ distribuo, do la traktadafunkcio ĉiam ricevas kompletan enhavon.
 - Respondoj subtenas unufojan buferadon kaj fragmentan fluigan sendadon; la fluiga senda poigo estas `ChunkTx`.
+- Defaŭlte ŝaltita responda kunpremado (`zstd` > `br` > `gzip`); HTTP/1.1, HTTP/2 kaj HTTP/3 dividas la saman decidan ensemblon, kodiloj estas reuzataj laŭ kerno, aŭtomate aldonita `Vary: Accept-Encoding`, malfortigita forta `ETag`, fluaj respondoj tuj elŝutitaj.
+- Defaŭlte malkodas petkorpojn kun `Content-Encoding`, kun duobla limo de 8 MiB-vindozo kaj `SrvCfg::max_body_len`; fiaskoj redonas respektive `415`, `413` aŭ `400`.
 - `StreamBody::deferred` kaj `ChunkTx::write_head` subtenas prokrastitan sendadon de respondkapoj; la sinkrona `ChunkTx::release_head` estas uzata de `Drop`-gardisto; ambaŭ permesas realigi skrib-baron por kapoj en la supera tavolo.
-- Kiam skribo al la konekto malsukcesas, la kanalo estas tuj fermita; sendado per `ChunkTx` tuj raportas eraron, do la komerca korutino povas tuj esti nuligita.
+- Kiam skribo al konekto malsukcesas, la kanalo estas tuj fermita; sendado per `ChunkTx` tuj raportas eraron; `ChunkTx::closed` povas suspendi atendon je la sciigo de fermo de la skribanto por ĝustatempe nuligi suprajn taskojn.
+- Per `StreamBody::on_done` kaj `Response::on_stream_done` oni registras revenokriojn je fino de fluo; kiam la fluo normale finiĝas, la kontroparto ĝin interrompas, aŭ okazas skriba eraro, oni ricevas la finan staton, la nombron de skribitaj bajtoj kaj `StreamOutcome`; ĉe plurfoja registado ili estas plenumataj sinsekve en ĉeno.
+- La servilo per la logcelo `hio_srv::conn` registras konektajn interkonsentojn, kap-analiziajn trotempojn kaj protokolejn kadro-erarojn.
 - La ĝenerala `Router` subtenas `route`, `get`, `post`, `put`, `delete`, `patch`, `head`, `nest`, `merge` kaj `layer`.
 - Opcia trajto `tls`, kiu per `hio_tls` plenumas la servan manŝakadon.
 - Opcia trajto `h2`, kiu provizas HTTP/2-serveron: HPACK, multŝarĝaj fluoj, trafikkontrolo, `PRIORITY`-parsado, `PING`, `RST_STREAM` kaj `GOAWAY`.
@@ -50,20 +54,33 @@ fn main() -> hio::IoResult<()> {
 - `Router`: `new`, `with_state`, `route`, `get`, `post`, `put`, `delete`, `patch`, `head`, `nest`, `merge`, `layer`.
 - `Server`: `on`, `with_listener`, `cfg`, `with_shutdown_flag`, `with_alt_svc`, `with_tls`, `local_addr`, `serve`, `serve_h3`.
 - `H3Cfg`: `new`, `with_qpack`; la QUIC-finaĵo kaj la QPACK-tabelo por `serve_h3` havas proprajn parametrojn, dum la konekta supro kaj tempolimoj estas unuece prenitaj el `SrvCfg`.
-- `Response`: `new`, `ok`, `text`, `from_vec`, `header`, `set_cookie`, `with_alt_svc`, `stream`, `stream_deferred`.
-- `StreamBody` kaj `ChunkTx`: `channel`, `deferred`, `send`, `try_send`, `write_head`, `release_head`; antaŭ prokrastita kapposendo oni ankoraŭ povas voki `header`, `set_cookie` kaj `set_status`.
+- `Response`: `new`, `ok`, `text`, `from_vec`, `header`, `set_cookie`, `with_alt_svc`, `stream`, `stream_deferred`, `no_compress`, `on_stream_done`.
+- `CompressCfg`: `new`, `disabled`, `with_enabled`, `with_min_len`, `with_pref_li`, `with_stream_batch_max`, `with_req_decompress`, `with_zstd`, `with_br`, `with_gzip`; instaliĝas per `SrvCfg::with_compress`.
+- `CompressLayer`: `new`, `with_cfg`, `with_stack`; kunprema strategiotavolo sur ruta nivelo, kiu povas superregi la kunpreman agordon de subarbo aŭ aldoni statikan `CodecStack` konsistantan el propraj `Codec`-oj.
+- `StreamBody`, `ChunkTx` kaj finrevenokrioj: `channel`, `deferred`, `on_done`, `send`, `try_send`, `write_head`, `release_head`, `closed`; antaŭ ol prokrasti la kapon, oni ankoraŭ povas voki `header`, `set_cookie` kaj `set_status`; je fino de la fluo al la revenokrio estas transdonataj `StreamDone` kaj `StreamOutcome`.
 - `Layer` kaj `Service`: kontrakto de mezprogramoj, kiuj laŭvalore envuŝas la internan servon.
 - `Ctx`: `peer`, `method`, `path`, `query`, `body`, `header`, `state`, `param`, `attr`.
-- `SrvCfg`: suproj por petkapoj kaj petkorpaoj, longdaŭraj konektoj, tempolimo por unu legado, totala buĝeto por la tuta kapo, malpleniga fenestro kaj `with_max_stream_limit`; `with_head_timeout` starigas la totalan kapobuĝeton `head_timeout`, kiu aparte limigas TLS-manŝakadon, senkriptitan HTTP/2-detekton, la antaŭparolon post manŝakado kaj la tempon de la unua kapbajto ĝis la plena petkapo; ankaŭ unu HTTP/3-petkapo estas submetita al la sama buĝeto. La senmova atendado de keep-alive sur jam establita konekto restas limigita nur de `read_timeout`.
+- `SrvCfg`: supraj limoj por petkapoj kaj petkorpoj, longaj konektoj, trotempo por unufoja legado, tuta budĵeto por ĉiuj kapoj, malpleniga vindozo, `with_max_stream_limit` kaj `with_compress`; `with_head_timeout` agordas `head_timeout`, la tutan budĵeton por kapoj, kiu aparte limigas TLS-interkonsenton, klaraĵan HTTP/2-detekton, la preface post interkonsento, kaj la tempon de la unua kap-bajto ĝis la kompleta petkapo; unu petkapo en HTTP/3 ankaŭ estas submetita al la sama budĵeto; senmova atendado de keep-alive sur jam establita konekto restas limigita nur de `read_timeout`.
 ## Dosieraranĝo
 
 - `src/server.rs`: ligado de `Server`, aŭskultado, eleganta haltigo kaj protokola distribuo.
 - `src/router.rs`, `src/layer.rs`: ĝenerala rutado, metoda kongruo kaj mezprogramaj tavoloj.
 - `src/ctx.rs`, `src/body.rs`, `src/http.rs`: komunaj tipoj kiel la petkonteksto, la petkorpo kaj la HTTP-versio.
+- `src/compress.rs`, `src/compress_layer.rs`: kunpremaj decidoj, kodila baseno kaj kunprema strategiotavolo sur ruta nivelo.
 - `src/response.rs`, `src/write.rs`: buferitaj respondoj, `StreamBody`, `ChunkTx` kaj la barilo por skribado de kaponoj.
 - `src/h1/`: HTTP/1.1-konektoj kaj kaponvidoj; la gramatiko de kadrigado, la disdivido de kampoj kaj la chunked-malkodigo devenas de `hio_http1`, dum `scan.rs` konservas nur la servilajn specialaĵojn.
 - `src/h2/`: HTTP/2-konektoj kaj fluotabloj; `conn/` estas dividita laŭ asignado, kadroj, vivociklo, pumpado kaj stato.
 - `src/h3/`: HTTP/3-kaponvidoj kaj skribaj korutinoj.
+
+## Kunpremado
+
+La eco `compress` estas defaŭlte ŝaltita. Por ĉiu respondo, laŭ `Accept-Encoding` oni interkonsentas unu kodon el la servilaj preferoj `zstd`, `br`, `gzip`; respondoj pli malgrandaj ol `min_len`, jam koditaj respondoj, intervalaj respondoj, mediaj tipoj jam en kunpremita formato kaj respondoj markitaj per `no_compress` restas senkodatitaj. Se respondo eniras enhavinterkonsenton (ne estas malŝaltita, la prefera listo ne estas malplena, atingas `min_len`, kaj stato kaj media tipo estas kodigeblaj), ĝi ricevas `Vary: Accept-Encoding` sendepende de tio ĉu la peto deklaris aŭ trafis kodon subtenatan de la servilo; respondoj pli malgrandaj ol `min_len`, nekodigeblaj mediaj tipoj, `no_compress` kaj `disabled()` ne skribas tiun kampon. Dum reala kunpremado fortaj `ETag`-oj estas malfortigitaj.
+
+`CompressLayer` ŝanĝas nur la strategion de certa subarbo: `CompressCfg::disabled()` malŝaltas kunpremadon kaj ne plu sendas `Vary: Accept-Encoding`, dum `min_len`, `pref_li` kaj kodaj parametroj superregas la servilan agordon. `with_stack` aldonas propra `CodecStack`; tiu tavolo interkonsentas la respondan kodon kaj mem kodas buferitajn kaj fluajn respondojn, samtempe malfortigante fortajn `ETag`-ojn kaj markante la respondon; kiam la skriba paŝtejo trovas jam ekzistantan kodon, ĝin preterlasas sen dua kunpremado; se la kliento ne akceptas tiun kodon kaj la respondo restas senkodatita, `Vary: Accept-Encoding` tamen estas skribata. Antaŭ ol liberigi prokrastitan kapon, oni ankoraŭ povas ŝanĝi staton kaj kapojn, tial propraj kodiloj ĝin lasas senŝanĝe: ne skribi `Content-Encoding`, ne skribi `Vary`, ne malfortigi `ETag`.
+
+Buferitaj respondoj estas kunpremitaj kiel unu bloko; se la kunpremita versio ne estas pli malgranda, la originalo estas redonata. Ĉe fluaj respondoj, post ricevo de ĉiu bloko la kanalo estas tuj malplenigita, la kodilo estas elŝutita kaj la rezulto tuj skribata; malgrandaj fragmentoj ne devas atendi ĝis interne plena bloko-bufro. Kiam la sendanta flanko jam tute fermis la fluon de prokrastitaj kapoj, ĉio estas kunigita en unu blokon kaj skribata kun preciza `Content-Length`.
+
+Petkorpoj kun `Content-Encoding` estas malkodatantaj antaŭ ol eniri `Ctx::body()`. Maksimume du tavoloj estas akceptataj kaj malkodatantaj inverse; la deklarita vindozo ne superu 8 MiB, kaj la malkodita eliro ne superu `SrvCfg::max_body_len`. Nekonataj aŭ tro profunde nestitaj kodoj redonas `415`, troa etendo redonas `413`, difektitaj kadroj redonas `400`; ĉe eraro en HTTP/1.1 la konekto estas fermita, dum en HTTP/2 kaj HTTP/3 nur la nuna fluo estas resetata.
 
 ## TLS
 

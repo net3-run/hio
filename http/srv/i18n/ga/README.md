@@ -11,8 +11,12 @@ Déantar parsáil in-suíle ar cheannairc iarratais laistigh na fuinneoige léit
 - Tacaíonn le coirp iarratais folamh, le coirp iarratais `Content-Length` agus le coirp iarratais `Transfer-Encoding: chunked`, agus dhíchódú aontaithe go `LocalBuf`.
 - Is féidir le `H1Conn` coirp iarratais a léamh isteach i `LocalBuf` amháin, nó a chur ar fáil bloc ar bhloc; glanfaidh slí `Router` an coirp iarratais iomlán roimh sheachadadh, agus faigheann an fheidhm chóimhálaithe an ábhar iomlán i gcónaí.
 - Tacaíonn freagairtí le buafarú aonairte agus le sreabhadh chuidithe, agus is é `ChunkTx` lámháis an seachadaithe sreafaigh.
+- Gníomhachtaithe comhbhrú freagartha go réamhshocraithe (`zstd` > `br` > `gzip`); roinneann HTTP/1.1, HTTP/2 agus HTTP/3 an scéim chinntithe chéanna; athúsáidtear comhbhrúiteoirí de réir chroí; cuirtear `Vary: Accept-Encoding` leis go huathoibríoch; laghdaítear `ETag` láidir; scriostaar freagraí sruthaithe láithreach.
+- Díchódaithe go réamhshocraithe corpanna iarratais a bhfuil `Content-Encoding` acu, le teorainneacha dhúbailte: fuinneog 8 MiB agus `SrvCfg::max_body_len`; ar theip, aisghairtear `415`, `413` nó `400` faoi seach.
 - Tacaíonn `StreamBody::deferred` agus `ChunkTx::write_head` le ceannairc fhreagartha a fhreáil go mallaithe, agus úsáideann an ghaire `Drop` an `ChunkTx::release_head` síncrónach; is féidir le dá gcéanna barúscríobh ceannairc a chur chun feidhme ar an leibhéal uachtarach.
-- Nuair a theipeann ar scríobh an naisc, déantar an tsreang a dhúnadh láithreach, agus tagann earráid ar sheachadadh `ChunkTx`, agus is féidir leis an gcomhordáire gnó cealú láithreach.
+- Nuair a theipeann ar scríobh an naisc, díbrítear an cainéal láithreach; earráideann seoladh `ChunkTx`; féadfaidh `ChunkTx::closed` fanacht go dtí fógra díbhearta an deighilte scríobha chun tascanna uachtair a chur ar ceal tráthúil.
+- Cláraítear fónnaí críochnaithe srutha trí `StreamBody::on_done` agus `Response::on_stream_done`; nuair a chríochnaíonn an sruth go gnáth, nuair a chuireann an taobh eile stop leis, nó nuair a theipeann ar scríobh, gheibhtar an staid dheiridh, líon na mbíteanna a scríobhadh, agus `StreamOutcome`; nuair a chláraítear iolrú uaire, rítear iad i n-ord seicheamhach.
+- Tríd sprioc logála `hio_srv::conn`, cláraíonn an freastalaí teagmhais leibhéal-naisc, amachóirí anailíse ceannairí, agus earráidí roinnt prótacail.
 - Tacaíonn `Router` ginearálach le `route`, `get`, `post`, `put`, `delete`, `patch`, `head`, `nest`, `merge` agus `layer`.
 - Carachtar roghnach `tls`, a dhéanann lámhshéin áite seirbhéise bunaithe ar `hio_tls`.
 - Carachtar roghnach `h2`, a sholáthraíonn áit seirbhéise HTTP/2: HPACK, sreangtha iolrúch, rialú sreabha, parsáil `PRIORITY`, `PING`, `RST_STREAM` agus `GOAWAY`.
@@ -50,20 +54,33 @@ Níl an crate seo ach `Server::on` agus `Server::with_listener` a sholáthraíon
 - `Router`: `new`, `with_state`, `route`, `get`, `post`, `put`, `delete`, `patch`, `head`, `nest`, `merge`, `layer`.
 - `Server`: `on`, `with_listener`, `cfg`, `with_shutdown_flag`, `with_alt_svc`, `with_tls`, `local_addr`, `serve`, `serve_h3`.
 - `H3Cfg`: `new`, `with_qpack`; paraiméid phointe deiridh QUIC agus tábla QPACK do `serve_h3`, tóghtar srianta nasc agus amacha ó `SrvCfg` go haonrudach.
-- `Response`: `new`, `ok`, `text`, `from_vec`, `header`, `set_cookie`, `with_alt_svc`, `stream`, `stream_deferred`.
-- `StreamBody` agus `ChunkTx`: `channel`, `deferred`, `send`, `try_send`, `write_head`, `release_head`; is féidir fúinfint `header`, `set_cookie` agus `set_status` sula ndéanfaí an ceann a fhréamhú go mallaithe.
+- `Response`: `new`, `ok`, `text`, `from_vec`, `header`, `set_cookie`, `with_alt_svc`, `stream`, `stream_deferred`, `no_compress`, `on_stream_done`.
+- `CompressCfg`: `new`, `disabled`, `with_enabled`, `with_min_len`, `with_pref_li`, `with_stream_batch_max`, `with_req_decompress`, `with_zstd`, `with_br`, `with_gzip`; suiteáiltear é trí `SrvCfg::with_compress`.
+- `CompressLayer`: `new`, `with_cfg`, `with_stack`; sraith straitéise comhbhrúcháin ar leibhéal bealaigh, ar féidir léi socrú comhbhrúcháin crann fho-thaisce a shárú, nó `CodecStack` statach comhdhéanta de `Codec` saincheaptha a chur i bhfeidhm.
+- `StreamBody`, `ChunkTx` agus fónnaí críochnaithe: `channel`, `deferred`, `on_done`, `send`, `try_send`, `write_head`, `release_head`, `closed`; sula seoltar an ceann mhoillithe, féadfar `header`, `set_cookie` agus `set_status` a ghairm fós; ag deireadh an tsrutha, seoltar `StreamDone` agus `StreamOutcome` chuig an bhfónnaí.
 - `Layer` agus `Service`: conradh mianaire, a bhuaimíonn an t-seirbhís inmheánach ar luach.
 - `Ctx`: `peer`, `method`, `path`, `query`, `body`, `header`, `state`, `param`, `attr`.
-- `SrvCfg`: srianta ar cheannairc agus coirp iarratais, naisc fhada, amach aonamh léite, buiséad iomlán cheannairc, fuinneog folamhaithe agus `with_max_stream_limit`; socraíonn `with_head_timeout` buiséad iomlán `head_timeout`, a chomhdaíonn lámhshéin TLS, tástáil HTTP/2 gan chriptiú, réamhfhocail tar éis na lámhséine, agus ón mbear bán cheannarais go ceannraic iomlán iarratais, agus tá ceannraic amháin HTTP/3 faoin mbuiséad céanna; fanacht folamh keep-alive ar nasc déanta níl ach faoi `read_timeout`.
+- `SrvCfg`: teorainneacha uasta ceannairí agus corph an iarratais, naisc fhada, amachóir léitheoireachta aonair, buiséad iomlán cheannairí, fhuinneog folaithe, `with_max_stream_limit` agus `with_compress`; socraíonn `with_head_timeout` buiséad iomlán `head_timeout`, a chuireann srian ar theagmhais TLS, ar an mbrath HTTP/2 téacsghnóthach, ar an bpreface tar éis an teagmhaigh, agus ón mbí chéad cheannaire go dtí ceannairí iomlána an iarratais; faoi bhuiséad céanna atá ceannairí iarratais aonair HTTP/3 freisin; fanacht folúsaigh keep-alive ar nasc bunaithe, ní thagann sí faoi smacht ach `read_timeout` amháin.
 ## Leaganadh comhaid
 
 - `src/server.rs`: ceangal `Server`, éisteacht, dúnmhú réidh agus deighliú comhráide.
 - `src/router.rs`, `src/layer.rs`: slíodóireacht ginearálach, comhshonrú modhanna agus ciseacha mianaire.
 - `src/ctx.rs`, `src/body.rs`, `src/http.rs`: gnéith poiblíte mar chontaeast iarata, corp iarata agus leagananna HTTP.
+- `src/compress.rs`, `src/compress_layer.rs`: cinntí comhbhrúcháin, luch comhbhrúiteoirí agus sraith straitéise ar leibhéal bealaigh.
 - `src/response.rs`, `src/write.rs`: freagraí buafaithe, `StreamBody`, `ChunkTx` agus barráire scríobh-cinn.
 - `src/h1/`: nascanna HTTP/1.1 agus radharc ceannta; tagrú, roinnt réimsí agus codáil chunked ó `hio_http1`, ní choinníonn `scan.rs` ach speisialtóireachtaí an tseirbhíseora.
 - `src/h2/`: nascanna HTTP/2 agus tábla sruthanna, roinnte `conn/` de réir dáileoidh, frâm, réimse saoil, pumpa agus staid.
 - `src/h3/`: radharc ceannta HTTP/3 agus comhfheidhmí scríofa.
+
+## Comhbhrú
+
+Tá an gné `compress` gníomhachtaithe go réamhshocraithe. I gcás gach freagartha, déanann sé comhaontú ar chódú amháin as `zstd`, `br`, `gzip` de réir roghanna an fhreastalaí bunaithe ar `Accept-Encoding`; fanann freagraí níos lú ná `min_len`, freagraí atá códaithe cheana, freagraí raoin, cineálacha meán atá i bhfoirm chomhbhrúite acu féin, agus freagraí marcáilte le `no_compress` mar theacsghnóthach. Má thagann freagra faoi chomhaontú ábhair (mura bhfuil sé díghníomhaithe, mura bhfuil an liosta roghanna folamh, má shroicheann sé `min_len`, agus má féadfar staid agus cineál meán a chódú), beag beann ar an bhfíor a luaigh an t-iarratas é nó ar chosnaigh sé códú a dtacaíonn an tseirbhéir leis, cuirtear `Vary: Accept-Encoding` leis; ní scríobhtar an réimse seo do chásanna níos lú ná `min_len`, cineálacha meán nach féidir a chódú, `no_compress`, ná `disabled()`. Agus comhbhrú á dhéanamh i ndáiríre, laghdaítear `ETag` láidir.
+
+Ní athraíonn `CompressLayer` ach straitéis crann fho-thaisce amháin: cuireann `CompressCfg::disabled()` stop leis an gcomhbhrú agus ní seoltar `Vary: Accept-Encoding` a thuilleadh; sáraíonn `min_len`, `pref_li` agus paraiméadair chódaithe socrú an fhreastalaí. Cuirtear `CodecStack` saincheaptha i bhfeidhm le `with_stack`; déanann an sraith sin comhaontú ar an gcódú comhfhreagrach agus déanann sí buifreanna agus freagraí sruthaithe a chódú léi féin, agus laghdaíonn sí `ETag` láidir agus marcálann sí an freagra; nuair a fheiceann an píblíne scríofa códú atá ann cheana, léipfidh sí é agus ní dhéanfaidh sí comhbhrú faoi dhó; mura nglacann an t-úsáideoir leis an gcódú agus má fhanann an t-ábhar mar theacsghnóthach, scríobhtar `Vary: Accept-Encoding` fós. Féadfar staid agus ceannairí an cheann mhoillithe a athrú fós sula scaoiltear é, agus mar sin seoltar an códú saincheaptha tríd gan athrú: ní scríobhtar `Content-Encoding`, ní scríobhtar `Vary`, agus ní laghdaítear `ETag`.
+
+Comhbhrúitear buifir freagartha ina hiomláine; mura bhfuil sé níos lú tar éis comhbhrúcháin, filltear ar an mbunathar. I gcás freagraí sruthaithe, a luaithe a fhaightear bloic, baintear an cainéal, scriostaar an comhbhrúiteoir agus scríobhtar é láithreach; ní gá d'fho-bhloic bheaga fanacht go mbeidh an buifrín inmheánach lán. Nuair a bhíonn an taobh seolta ar fad díbrithe i sruth ceann mhoillithe, comhcheanglaítear iad ina bhloc iomlán agus scríobhtar `Content-Length` cruinn.
+
+Díchódaithe corp iarratais a bhfuil `Content-Encoding` aige sula dtagann sé isteach in `Ctx::body()`. Glactar le dhá shraith ar a mhéad, díchódaithe in ord inbhéartach; ní fhéadfaidh an fhuinneog aonordaithe a bheith níos mó ná 8 MiB, agus ní fhéadfaidh an t-aschur díchódaithe a bheith níos mó ná `SrvCfg::max_body_len`. Ar chódú anaithnid nó ró-líonrach, aisghairtear `415`; ar shíneadh thar theorainn, aisghairtear `413`; ar fhhráma damáiste, aisghairtear `400`; i gcás HTTP/1.1, díbrítear an nasc tar éis earráide; i gcás HTTP/2 agus HTTP/3, athshocraítear an sruth reatha amháin.
 
 ## TLS
 

@@ -55,7 +55,7 @@ Linux-undbúnaðarbakendi hio-keyrslutímans. Hann keyrir einnar kjarna atburða
 - `src/fs_bulk.rs`: Senda hio_linux_sys batch skrásköpun og vottavissuleit til diskpól.
 - `src/signal.rs`: `SignalDriver`, tengi hio_linux_sys ferla merkjalist.
 - `src/watch.rs`: `WatchDriver` og `GenSlab` slóðartafla; skrá, ferla úttaka og hrá lýsara bíó.
-- `src/mount.rs`: Mount taflahlust `EpollMountWatch` og `GenSlab` bíóslóðatafla.
+- `src/mount.rs`: Fylgitalbla-hlustun `EpollMountWatch` og fylgislotslisti á `GenSlab`-grunni; hver fjölbið á sama hlustunarpunkti hefur eina skráða `hio_slab::wait::WaitSet`, afbókun fjarlægir aðeins eigin innskráningu, og atburðatjón vekur alla lifandi biðjendur.
 - `src/proc.rs`: `ProcSpawnDriver`, tengi hio_linux_sys ferla frumun.
 - `src/shm.rs`: `ShmDriver` og `EpollShm`.
 - `src/splice.rs`: útfærsla `SendFileHost`, með hámarki 1 MiB fyrir eina köllun og einni `libc::sendfile`; `SendFileDriver` beinir til sameiginlegs grunnkóða `send_file_range`, en endurtilraunir og frestun eru í hio_reactor.
@@ -86,7 +86,7 @@ fn run() -> std::io::Result<()> {
 
 - `EpollPlatform` framkvæmir `Platform`: `probe_topo` skilar `LinuxTopo` frá hio_linux_sys, `new_driver` myndar `Rc<EpollDriver>` bundna við núverandi thræð og `EpollWake` sem er hægt að klóna milli thræða. `EpollDriver::new` er lokað og myntun fer alltaf gegnum þennan inngang.
 - `EpollDriver` framkvæmir `IoDriver`: `flush_submit` (undbúnaðarskipun hefur enga skráðaröð, skilar fjölda merki senda frá þessum hring), `submit_wait`, `reclaim_idle`, `has_dirty_reclaim`, `raw_poll_handle` (skilar `epoll` lýsara) og `local_wake`.
-- `EpollDriver::cfg()` skilar `DriverCfg` frá myntun; `register_aux_drain` skráir veiku-vísun hjálp tæmingar kápa; við `fs` virkt tilkynna `fs_pool_started` og `fs_pool` að skila og ræsa diskpóla þessa hring.
+- `EpollDriver::cfg()` skilar gildandi `DriverCfg`: áður en framleiðsla er framkvæmd eru tilsvarin gild, `SqPoll`, `IoPoll` og `napi` eru samræmd sem afbrotabíð, en fjölbið-áætlan netfletta og `setup_tier` eru haldin óbreytt; `register_aux_drain` skráir veika tilvísun sem hjálparfætur tómtækis; þegar `fs` er virkjað tilkynnar `fs_pool_started` diskasafn þessarar lykkju og `fs_pool` ræsir það.
 - `EpollWake` framkvæmir `RemoteWake`, `wake` hægt að kalla á hvaða thræð. Haldurinn myndaður af `new_driver`, klón deila sama `eventfd`; kalla eftir hringlög verður engin áhrif.
 - `hio_posix::aux::AuxDrain::drain` skilar fjölda auka frá þessum hring. `submit_wait` tæmir skráðir aðgildir einu sinni fyrir og eftir sömn, auka frá kjarna thræð þurfa ekki að bíða frekja.
 
@@ -115,7 +115,7 @@ Kræfur `tcp` eiginleiki.
 - `tcp_recv_managed` tekur aðeins inn kjarnans skilað lestu undbúnað, leigir bústa úr af 3-bita sjálfstillt stærðskópa (K1/K2/K4/K16/K64, upphaflegur K4): fulla blokk stækkar stig, samfelld stutt lestur minnkar stig, `EAGAIN` heldur stigi. Hitastraumur kallar ekki lengur `FIONREAD` og þarf ekki lengur `MSG_PEEK` til að afturathuga gömul skil; `FIONREAD` haldið einungis sem `NetExtDriver::sock_fionread` almenngreind getur skilyrði.
 - Vígur móttaka notar `readv`, vígur senda notar `sendmsg` með `MSG_NOSIGNAL`, 16 eða færri `iovec` á stakki, fleiri fært á hólfinn og takmarkað af `UIO_MAXIOV`. `tcp_send_zc` hefur enga núllfærslu slóð á `epoll`, sama og `tcp_send`.
 - Þegar `fs` og `tcp` eru virkjuð samtímis, sendir `SendFileDriver::send_file_raw` skráarsviðið yfir í sameiginlega grunninn `send_file_range`; staðfesting, afturhald við óritanlega staði og villuflokkun fara öll fram í hio_reactor, en þessi crate framkvæmir aðeins eina `sendfile`. Ef lengdin er núll er `Ok(0)` skilað áður en skorun á sér stað, og `sendfile` túlkar það sem að senda til enda skráarinnar; lengdin er skorin samkvæmt því sviði sem `i64` getur táknað, og færi yfir mörk skráarinnar veldur aðeins villu þegar lengdin er meiri en núll.
-- Þegar `ktls` er opinn útfærsla `AsKtlsFd` í `EpollSock` birtir gögnin úr `probe_kernel_tls` með `ktls_supported`, `install_ktls` hafnar streymislösum höndum og setur inn sendingar- og móttökuskilgreiningar í gegnum `install_ktls_stream`; þegar eiginleikinn er ekki opinn er `AsKtlsFd` tóm útfærsla og getumerkið ósant.
+- Þegar `ktls` er virkjað tilkynnar `AsKtlsFd`-útfærsla `EpollSock` skamma-úrslit `probe_kernel_tls` með `ktls_supported`, og `install_ktls` hafnar, í gegnum `install_ktls_stream`, handföngum sem ekki eru streymisbundin og setur sendi- og móttökulykla; getustafurinn `ktls` í `EpollDriver` jafngildir `all(tcp, ktls)` og er falskt ef ekki virkjað.
 
 ### UDP-útsending
 

@@ -4,7 +4,7 @@
 
 # hio_srv_mw
 
-[hio_srv](https://atomgit.com/net3/hio/tree/main/srv) universalus HTTP tarpinis modulis: patikimas kliento IP, CORS, užklausos kūno dydžio apribojimas ir užklausų trukmės žurnalavimas.
+Bendrieji [hio_srv](https://atomgit.com/net3/hio/tree/main/http/srv) HTTP tarpiniai sluoksniai: patikimi kliento IP adresai, CORS, užklausos kūno dydžio apribojimai ir užklausos trukmės žurnalas.
 
 Tarpinis modulis skaito tik užklausos antraštes, ryšio galinę pusę ir užklausos atributus; jis neatpažįsta RPC kadravimo, įrenginių slapukų ir patvirtinimo kodų, todėl paprastos serverio programos ir RPC branduolys gali naudoti tą pačią sluoksnių grandinę.
 
@@ -14,7 +14,7 @@ Tarpinis modulis skaito tik užklausos antraštes, ryšio galinę pusę ir užkl
 - `set_real_ip` įrašo jau išanalizuotą `IpAddr` į užklausos atributus, o `real_ip_of` / `real_ip_of_attr` juos nuskaito ir, jei reikia, grįžta prie ryšio galinės pusės. `Ip` supakuoja adresą į užklausos reikšmę.
 - `Cors` į `OPTIONS` išankstinės patikros užklausas, turinčias `Access-Control-Request-Method`, atsako kodu `204` ir paskelbia leidžiamus metodus bei užklausos antraštes; paprastos `OPTIONS` užklausos, kaip įprasta, perduodamos maršrutizatoriui. `Cors::new` pagal nutylėjimą leidžia bet kurį šaltinį ir nenaudoja kredencialų, todėl atsakyme nurodomas `*` ir nėra kredencialų laukų. Kredencialai aiškiai įjungiami naudojant `with_credential(true)`; nuo to momento universalioji strategija atkartos užklausos šaltinį, o ne `*`. Strategijos, grindžiamos užklausos šaltiniu, visada siunčia `Vary: Origin`, net jei užklausa šaltinio nenurodo. Pasikartojantys `Origin` yra atmetami: jie nedalyvauja nei išankstinėje patikroje, nei atkartojami. `CorsOrigin` palaiko bet kurį šaltinį, šaltinio atkartojimą ir fiksuotą sąrašą. Pagal nutylėjimą leidžiamos tik `content-type` antraštės; kitos antraštės aiškiai pridedamos naudojant `allow_header`.
 - `BodyLimit` atmeta užklausą kodu `413`, jei deklaruotas dydis arba jau guto užklausos kūno dydis viršija ribą.
-- `TraceLog` per `log` tikslinėje vietoje `hio_srv_mw::trace` registruoja metodą, kelią, būseną, ryšio galinę pusę ir trukmę. Jei tikslinėje vietoje neįjungtas lygis `Info`, niekas nematuojama.
+- `TraceLog` per `log` `hio_srv_mw::trace` taikinyje išveda metodą, kelią, galutinį būsenos kodą, išskirtą kliento adresą ir trukmę, o struktūrizuotais kv raktų poromis prideda atsako baitų skaičių `byte` bei nenormalios srauto baigties reikšmę `outcome`. Kai atsakas nėra srautinis, o buferiuojamas, `byte` tarpinio sluoksnio grąžinus imamas iš `Response::body_len`, dar prieš serverio integruotą suspaudimą ir `CompressLayer::new` / `with_cfg` kodavimą rašymo etape. Jei naudojamas pasirinktinis `CompressLayer::with_stack` krūva ir norima įtraukti buferiuojamo atsako ilgį po kodavimo, `CompressLayer::with_stack` reikia įdėti į vidinį `TraceLog` sluoksnį. Įprastų srautinių atsakų ir atsakų su atidėliotomis antraštėmis atveju žurnalas išrašomas baigiantis srautui arba jį nutraukus; trukmė, būsenos kodas ir `byte` registruojami pagal faktiškai suspaustais ir išsiųstais baitais. Žurnalo lygis automatiškai pasirenkamas pagal būsenos kodą ir srauto baigtį: `Info`, `Warn` (4xx arba `aborted`) arba `Error` (5xx arba `io_err`); jei taikinyje neįjungtas `Error`, trukmė nematuojama.
 
 ## Naudojimas
 
@@ -28,7 +28,6 @@ fn main() -> hio::IoResult<()> {
   rt.block_on(async {
     let app = Router::new()
       .get("/", || async { "hello" })
-      .layer(RealIp::new().trusted())
       // Kredencialus turinčius šaltinius ir patvirtinimo kodų antraštes reikia aiškiai leisti
       .layer(
         Cors::new()
@@ -37,7 +36,9 @@ fn main() -> hio::IoResult<()> {
           .allow_header("c"),
       )
       .layer(BodyLimit::new(1024 * 1024))
-      .layer(TraceLog::new());
+      .layer(TraceLog::new())
+      // Vėliau registruojami sluoksniai yra išoriniame sluoksnyje; RealIp pirmiausia išskiria adresą, kad TraceLog galėtų užregistruoti tikrąjį kliento IP
+      .layer(RealIp::new().trusted());
     Server::on(current_net_core(), "127.0.0.1:8080")?
       .serve(app)
       .await
@@ -50,7 +51,7 @@ fn main() -> hio::IoResult<()> {
 `Ip` integruojamas į RPC branduolį naudojant ištraukiklį:
 
 ```rust
-use hio_api_core::{Ext, Result};
+use hix::{Ext, Result};
 
 pub async fn who(ip: Ext<hio_srv_mw::Ip>) -> Result<String> {
   Ok(ip.get().to_string())
@@ -61,7 +62,7 @@ pub async fn who(ip: Ext<hio_srv_mw::Ip>) -> Result<String> {
 
 - `RealIp`: `new`, `trusted`, `with_trusted`, `parse_head`; įgyvendina `Layer`.
 - `set_real_ip`, `real_ip_of`, `real_ip_of_attr`: tipizuotos įrašymo ir skaitymo funkcijos; atributo raktas yra vidinė konstanta, o į jį galima įrašyti tik `IpAddr`.
-- `Ip`: `get` ir viešas adreso laukas; įgyvendina `hio_api_core::Extract`, o verslo funkcijos jį priima kaip `Ext<Ip>`.
+- `Ip`: `get` bei viešai prieinami adreso laukai; implementuoja `hix::Extract`, todėl verslo funkcijos jį priima kaip `Ext<Ip>`.
 - `Cors` ir `CorsOrigin`: `new`, `with_origin`, `allow_method`, `allow_header`, `with_credential`, `with_max_age`.
 - `BodyLimit`: `new`.
 - `TraceLog`: `new`.

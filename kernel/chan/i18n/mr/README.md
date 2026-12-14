@@ -18,16 +18,14 @@ ${ ./bench.md }
 - Compact wait group: `WaitGroup` wait bit, guard count व owner count एका 64-बिट atomic word मध्ये pack करते, `guard` व guard destructor प्रत्येकी एक atomic update करतात; `InlineWaitGroup` थेट embed करता येते.
 - निवड-मार्गाची प्रिमिटिव्ह्ज: `Select` बिटमॅपद्वारे जास्तीत जास्त 64 चॅनल्सच्या आगमन घटना नोंदवते; मर्यादा ओलांडल्यानंतर गरजेनुसार ओव्हरफ्लो शब्द जोडले जातात. ते ब्लॉकिंग आणि असिंक्रोनस प्रतीक्षा दोन्हींना आधार देते. सक्रिय स्लॉट्स एकाच प्रकाराचे असताना संपूर्ण फेरीचे स्कॅन एकाच मोनोमॉर्फिक फंक्शनमध्ये पूर्ण होते. `TypedSelect` सिग्नेचरमध्ये रिसीव्हरचा प्रकार निश्चित करते, रनटाइमवर `Select` प्रमाणेच राऊंड-रॉबिन निवड-मार्ग वापरते आणि फक्त टाइप पॅरामीटरद्वारे कंपाइल-टाइमला वेगळ्या प्रकारचे रिसीव्हर नाकारते; `Multiplex` प्रत्येक चॅनलच्या वजनानुसार समरूप चॅनल्स ड्रेन करते.
 - Same-thread चॅनल: `*_local_async` `!Send` endpoints परत देते, compiler दोन्ही ends एकाच thread वर राहिल्याची हमी देते, कर्नाल त्यामुळे सर्व cross-core wake fences बंद करते.
-- Platform व capacity नुसार wake protocol निवडा: async endpoint construct करताना `barrier::light_barrier_free()` व capacity नुसार protocol ठरवले जाते, Linux वर accelerated `membarrier` register केलेल्यावर, Windows वर high-capacity व unbounded endpoints «hot path मध्ये zero hardware fence + park side एका process-level flush» असलेला asymmetric protocol वापरतात, low capacity (`cap <= 8`) व इतर platforms symmetric SC राखतात, `shared::async_sc_bounded` पाहा.
+- प्लॅटफॉर्म आणि क्षमतेनुसार जागृती प्रोटोकॉल निवडा: क्रॉस-थ्रेड एंडपॉइंट तयार करताना `barrier::light_barrier_free()` आणि क्षमतेनुसार प्रोटोकॉल ठरवला जातो. Linux मध्ये `membarrier` त्वरण नोंदवलेले आहे; Windows वर मोठ्या क्षमतेचे आणि असीमित एंडपॉइंट्ससाठी "हॉट-पाथ शून्य-हार्डवेअर फेन्स + स्टॉप-अप साइडवरील एकदा प्रक्रिया-स्तरीय रिफ्रेश" असा असममित प्रोटोकॉल वापरला जातो. लहान क्षमता (`cap <= ASYNC_SC_MAX_BOUND`, 256) आणि इतर प्लॅटफॉर्मवर सममित SC कायम राहते; `shared::async_sc_bounded` पाहा.
 - पर्यायी runtime integration: `rt` enable केल्यावर, same-core wake 0-atomic LIFO enqueue करते, timeout 4KB timer wheel reuse करते, व 1Hz hook ने segmented queue च्या free blocks reclaim करतो.
 
 ## Feature gating
 
-| Feature    | स्थिती | कार्य                                                                                                              |
-| -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
-| Default build | Empty features | चॅनल, blocking व async endpoints, select, wait groups, one-shot चॅनल व close broadcast                                                          |
-| `rt`     | Non-default | [hio_exec](https://docs.rs/hio_exec) include करते; async endpoints च्या `send_timeout`, `recv_timeout`, तसेच `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` व UI wake gate जोडते |
-| `spin-stats` | डिफॉल्ट नसलेला | थ्रेड-लोकल सिलेक्टर काउंटर (`spin_stat::Stats`, `take` आणि `record_*`) आणि `hio_queue/spin-stats` पुनर्प्रक्षिप्त करते; सिलेक्टर थ्रेडनुसार स्लॉट प्रोबिंगची संख्या नोंदवते; डिफॉल्टनुसार बंद असताना काउंटिंगचा ओव्हरहेड शून्य असतो |
+- डीफॉल्ट बिल्ड (रिक्त वैशिष्ट्ये): चॅनेल, ब्लॉकिंग आणि अॅसिंक्रोनस एंडपॉइंट्स, रूटिंग, वेट ग्रुप्स, वन-टाइम चॅनेल आणि क्लोज ब्रॉडकास्ट
+- `rt` (डीफॉल्ट नसलेले): [hio_exec](https://docs.rs/hio_exec) समाविष्ट केले; अॅसिंक्रोनस एंडपॉइंट्ससाठी `send_timeout`, `recv_timeout` तसेच `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` आणि UI जागृती गेट जोडले
+- `spin-stats` (डीफॉल्ट नसलेले): थ्रेड-लोकल सिलेक्टर काउंटर्स (`spin_stat::Stats`, `take` आणि `record_*`) आणि `hio_queue/spin-stats` फॉरवर्डिंग; रूटर थ्रेडनुसार स्लॉट-डिटेक्शनची संख्या नोंदवतो; डीफॉल्टनुसार बंद असताना काउंटिंग ओव्हरहेड शून्य असतो
 
 `rt` मोड्यूल स्वतः `pub(crate)` असून बाहेर उघडले जात नाही; सक्षम केल्यान फक्त crate मुळावरून `TrimSpare` निर्यात होते, UI जागारावाटा `ui_wake` मोड्यूल आणि `ChanUiGate` मध्ये निर्यात होते.
 
@@ -43,8 +41,8 @@ Async endpoints `rt` वर अवलंबून नाहीत: `send`, `recv
 - `src/async_rx.rs`: async receiver `AsyncRx`, `MAsyncRx` व zero-boxing receive future `RecvFut`.
 - `src/local.rs`: same-thread endpoints `LocalTx`, `LocalRx` व `!Send` futures `LocalSendFut`, `LocalRecvFut`.
 - `src/spsc.rs`: single-producer single-consumer constructor, तसेच `Ring`, `One`, `Seg` kind aliases.
-- `src/mpsc.rs`: multi-producer single-consumer constructor, तसेच `Ring`, `One`, `Seg`, `Null` kind aliases.
-- `src/mpmc.rs`: multi-producer multi-consumer constructor, तसेच `Ring`, `One`, `Seg`, `Null` kind aliases.
+- `src/mpsc.rs`: मल्टी-प्रोड्यूसर, सिंगल-कंझ्युमर कंस्ट्रक्टर्स तसेच `Ring`, `One`, `Seg`, `SegFifo` आणि `Null` प्रकारांचे अलियासेस.
+- `src/mpmc.rs`: मल्टी-प्रोड्यूसर, मल्टी-कंझ्युमर कंस्ट्रक्टर्स तसेच `Ring`, `One`, `Seg`, `SegFifo` आणि `Null` प्रकारांचे अलियासेस.
 - `src/flavor.rs`: `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi` static प्रकार definitions.
 - `src/shared.rs`: `ChanShared` कर्नाल, 128-बाइट cache line ने queue व cold refcount वेगळे ठेवते.
 - `src/wait/`: प्रतीक्षा नोंदवृत्त `WaitReg`, ब्लाकिंग नोड `BlockNode`, भविष्यात निश्चित करता येणारे सिंकरोनस नोड `WaitNode` आणि इनलाइन `SingleWait`.
@@ -59,6 +57,7 @@ Async endpoints `rt` वर अवलंबून नाहीत: `send`, `recv
 - `src/stream.rs`: timer race helpers व reusable `AsyncStream`, `AsyncSink` poll state.
 - `src/rt.rs`: `rt` विशेषताखालील खाजगी मोड्यूल, जो `TrimSpare` आणि सुचल ब्लॉक वसुली हुक प्रदान करतो; फक्त crate मुळावरून `TrimSpare` निर्यात होते.
 - `src/ui_wake.rs`：`rt` फीचरखाली एकतर्फी UI वेक-अप गेट `ChanUiGate`, जो [hio_queue](https://atomgit.com/net3/hio/blob/main/kernel/queue/src/lib.rs) मधील `SleepGate` पुनर्वापरतो.
+- `src/spin_stat.rs`: `spin-stats` वैशिष्ट्याखालील थ्रेड-लोकल सिलेक्टर काउंटिंग मॉड्यूल (`Stats`, `take` आणि `record_*`).
 - `examples/basic.rs`: blocking select व blocking-to-async चा पूर्ण demo.
 - `examples/typed_select.rs`: सम प्रकाराच्या चॅनल्स साठी `TypedSelect` blocking select demo.
 - `examples/mem_audit.rs`: idle चॅनल resident memory मोजते, construct, single send व drain नंतर अशा तीन भागांत allocation events report करते.
@@ -224,7 +223,7 @@ Blocking wait साठी `try_select`, `select`, `select_timeout`; async wait 
 
 `state` सिलेक्टर आणि प्रत्येक चॅनेलद्वारे शेअर केलेला `sel_state::SelState` परत करते; इतर थ्रेड्स त्याचा वापर प्रतीक्षा स्थिती पाहण्यासाठी (`is_waiting_sc`) करू शकतात, कारण सिलेक्टर स्वतः क्रॉस-थ्रेड नसतो.
 
-एकापेक्षा जास्त स्वीकारकांचे प्रकार समान असल्यास `TypedSelect` वापरता येते: हे ह्याच्या सिग्नेचरमध्ये स्वीकारकचा प्रकार निश्चित करते, रनटाइमवर `SelectMode::Rr` च्या `Select` वापरते, स्लॉट, बिटमॅप, एकाच प्रकाराचा स्कॅन व वेकअप प्रोटोकॉल एकदम समान; टायप पॅरामीटर फक्त कंपाइल टाइमवर विषम प्रकारांचे स्वीकारक नाकारण्याची जबाबदारी बजावतो. इन्टरफेस `Select` सारखेच आहे: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, `rt` खाली `select_timeout_async` आहे. `TypedToken::slot_idx` स्लॉट देते, `recv(&R)` संदेश काढते.
+अनेक रिसीव्हर प्रकार समान असल्यास `TypedSelect` वापरता येतो: तो सिग्नेचरमध्ये रिसीव्हर प्रकार निश्चित करतो आणि रनटाइममध्ये `SelectMode::Rr` वापरणारा `Select`च असतो; स्लॉट, बिटमॅप, समान-प्रकार स्कॅनिंग आणि जागृती प्रोटोकॉल पूर्णपणे समान राहतात. टाइप पॅरामीटर केवळ कंपाइल-टाइमवर विविध प्रकारचे रिसीव्हर नाकारतो. इंटरफेस `Select`सारखेच आहे: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, `select_with_timer`; `rt` खाली `select_timeout_async`ही उपलब्ध आहे. `TypedToken::slot_idx` स्लॉट देतो आणि `recv(&R)` संदेश काढतो.
 
 खालील demo `examples/typed_select.rs` शी संबंधित आहे:
 
@@ -260,7 +259,7 @@ fn main() {
 
 ### One-shot चॅनल
 
-`oneshot::channel()` `(OneshotTx, OneshotRx)` परत देते. Sender चे `send(self, val)` फक्त एकदा call करता येते; receiver `try_recv`, `recv`, `recv_timeout` वापरून read करते.
+`oneshot::channel()` हे `(OneshotTx, OneshotRx)` परत करते. सेंडरवरील `send(self, val)` केवळ एकदा कॉल करता येते; रिसीव्हर `try_recv`, `recv` आणि `recv_timeout` वापरून ब्लॉकिंग रीड करतो, किंवा थेट `Future` म्हणून वापरून `recv_with_timer` कॉल करून अॅसिंक्रोनसपणे वाट पाहू शकतो; `rt` सक्रिय केल्यानंतर `recv_timeout_async` आणि `bind_ui_wake` उपलब्ध होतात.
 
 `OneshotPool::new(cap)` जास्तीत जास्त `cap` kernels cache ठेवते, `channel()` cache मधून घेते व पूर्ण झाल्यावर परत करते, त्यानंतरचे requests cached kernels prefer करते.
 
@@ -272,7 +271,7 @@ fn main() {
 
 ### Wait groups
 
-`WaitGroup::new`, `with_data`, `with_threshold` wait group तयार करते; `guard` `WaitGuard` derive करते, guard drop झाल्यावर count एकाने कमी होते; `set_threshold` dynamic wake threshold adjust करते; `cnt`, `is_ready`, `data`, `wait`, `wait_timeout` query व wait.
+`WaitGroup::new`, `with_data` आणि `with_threshold` वेट ग्रुप तयार करतात; `guard` पासून `WaitGuard` निर्माण होतो आणि त्याच्या डिस्ट्रक्टरमध्ये काउंट एकाने कमी होतो; `set_threshold` जागृतीची थ्रेशोल्ड डायनॅमिकपणे समायोजित करते; `cnt`, `is_ready`, `wait_timeout`, `wait_async` आणि `wait` चौकशी व वाट पाहण्यासाठी वापरले जातात; `rt` सक्रिय केल्यानंतर `bind_ui_wake` देखील उपलब्ध होते.
 
 `InlineWaitGroup` const generic ने threshold देते, `add`, `done`, `done_many`, `cnt`, `is_ready`, `wait`, `wait_timeout` उपलब्ध, स्वतः struct मध्ये embed करता येते.
 

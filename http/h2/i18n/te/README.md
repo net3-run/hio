@@ -73,5 +73,7 @@ if !ready() {
 ## ఇంటర్‌ఫేస్‌లు
 
 - `frame`: `Frame` మరియు `FrameReader`, `read_frame`, `read_frame_bounded`, `body_range`, `read_u32`, `frame_buf`, `head_buf`, `data_head`, `goaway_payload`, `setting_frame`, అలాగే ఫ్రేమ్ రకాలు, ఫ్లాగ్‌లు, ఎరర్ కోడ్‌లు, సెట్టింగ్ ఐడెంటిఫైయర్‌లు మరియు పరిమాణ స్థిరాంకాలు.
+- `head`లో `PendingHead`, `HeadFragErr`, `MAX_EMPTY_FRAG` ఉన్నాయి; బైట్ పరిమితి మరియు ఖాళీ ఫ్రేమ్ బడ్జెట్ ప్రకారం `CONTINUATION` హెడర్ బ్లాక్‌లను క్రమంగా జోడిస్తుంది.
 - `hpack`: `HpackEncoder`, `HpackDecoder`, `DecodedBlock`, `HpackField`, `HpackError`, `MAX_DYNAMIC_TABLE_SIZE` మరియు `ENTRY_OVERHEAD`; ట్రెయిలర్ ధృవీకరణ `trailer_ok`; Huffman ఎన్‌కోడింగ్/డీకోడింగ్‌ను `hio_http_base` నుంచి పునఃఎగుమతి చేస్తారు: `huffman_encode`, `huffman_encode_into`, `huffman_len`, `huffman_decode`.
 - `gate`: `Gate::new`, `ver`, `bump` మరియు `wait`.
+- `mux`లో క్లయింట్, సర్వర్ పంచుకునే కనెక్షన్ మల్టీప్లెక్సింగ్ స్టేట్ మెషిన్ (`conn::{Conn, Slot, Role, Fail}`), రిసీవ్ విండో మరియు క్రెడిట్ లెక్కింపు (`flow::{ConnFlow, StreamFlow}`), స్ట్రీమ్ గుర్తింపు ప్రదేశం (`id::StreamId`), అవుట్‌బౌండ్ ఫ్రేమ్ క్యూ (`out::{Out, MAX_PENDING_CTRL}`), బ్యాచ్ రైట్ కార్యాలు (`pump::{Writer, write_pump}`, `Unsupported` స్వయంచాలక క్రమ వెనకబడటాన్ని మద్దతు ఇస్తుంది), మరియు ఫ్లో-కంట్రోల్ బాడీ పంపిణీ (`send::{Env, SendSlot, SendEnd, send_body}`).

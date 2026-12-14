@@ -261,3 +261,23 @@ fn mpmc_unbounded_fifo_preserves_send_order() {
   // The async FIFO constructor wires the same queue without a runtime.
   let (_atx, _arx) = mpmc::unbounded_async_fifo::<u8>();
 }
+
+/// Cross-flavor unbounded constructors bridge blocking and async ends.
+#[test]
+fn unbounded_cross_flavor_constructors_transfer_items() {
+  let (tx, rx) = mpsc::unbounded_block_async::<u32>();
+  tx.send(11).expect("mpsc block->async send");
+  assert_eq!(rx.try_recv().expect("mpsc async try_recv"), 11);
+
+  let (tx, rx) = mpsc::unbounded_async_block::<u32>();
+  tx.try_send(22).expect("mpsc async->block send");
+  assert_eq!(rx.recv().expect("mpsc block recv"), 22);
+
+  let (tx, rx) = mpmc::unbounded_block_async::<u32>();
+  tx.send(33).expect("mpmc block->async send");
+  assert_eq!(rx.try_recv().expect("mpmc async try_recv"), 33);
+
+  let (tx, rx) = mpmc::unbounded_async_block::<u32>();
+  tx.try_send(44).expect("mpmc async->block send");
+  assert_eq!(rx.recv().expect("mpmc block recv"), 44);
+}

@@ -55,7 +55,7 @@ Kui on lubatud korraga nii `fs` kui `tcp`, rakendab `EpollDriver` lisaks `SendFi
 - `src/fs_bulk.rs`: hio_linux_sys kauste bulk skannimine ja salvestusandmete päringud suunatakse kettapagule.
 - `src/signal.rs`: `SignalDriver`, sidub hio_linux_sys protsessitaseme signaaliregistri.
 - `src/watch.rs`: `WatchDriver` ja `GenSlab`il põhinev token-koha tabel; kauste, protsessi lõppu ja toore deskriptori ootamine.
-- `src/mount.rs`: monteerimise tabeli jälgija `EpollMountWatch` ja `GenSlab`il põhinev ootamiskoha tabel.
+- `src/mount.rs`: Mountitabel jälgib `EpollMountWatch`-i ja `GenSlab`-il põhinevat mountislottiabelit; sama jälgija mitu ootust registreerivad igaüks ühe `hio_slab::wait::WaitSet`-i, tühistamisel eemaldatakse ainult enda oma ning sündmuse saabudes ärkavad kõik allesolevad ootajad.
 - `src/proc.rs`: `ProcSpawnDriver`, sidub hio_linux_sys protsessi tuletamise implementatsiooni.
 - `src/shm.rs`: `ShmDriver` ja `EpollShm`.
 - `src/splice.rs`: `SendFileHost`-i rakendus – ühe kõne ülempiir 1 MiB ja üks `libc::sendfile`-i kõne; `SendFileDriver` suunab jagatud skeleti `send_file_range`-ile, taaskatsed ja taganemine toimuvad hio_reactor'is.
@@ -86,7 +86,7 @@ fn run() -> std::io::Result<()> {
 
 - `EpollPlatform` realiseerib `Platform`: `probe_topo` naaseb hio_linux_sys `LinuxTopo`, `new_driver` loob praegusele lõime sidutud `Rc<EpollDriver>` ja lõimede üle kloonitav `EpollWake`. `EpollDriver::new` on privaatne; konstrueerimine käib ühtlasi selle sissekände kaudu.
 - `EpollDriver` realiseerib `IoDriver`: `flush_submit` (valmisolekumudelid ei omada esitamise järge, naaseb käesolevas voorus lukustatud signaaliedastuste arvu), `submit_wait`, `reclaim_idle`, `has_dirty_reclaim`, `raw_poll_handle` (naaseb `epoll` deskriptori) ja `local_wake`.
-- `EpollDriver::cfg()` naaseb konstrueerimisel kasutatud `DriverCfg`; `register_aux_drain` registreerib nõrga viite abilise tühjendamise hooki; `fs` sisselülitamisel raporteerib `fs_pool_started` ja käivitab `fs_pool` käesoleva looga kettapagule.
+- `EpollDriver::cfg()` tagastab jõustuva `DriverCfg`-u: enne konstrueerimist kontrollitakse parameetreid, `SqPoll`, `IoPoll` ja `napi` ühtlustatakse katkestuseootuseks, pesa pingulootuse eelarve ja `setup_tier` säilitatakse muutmata; `register_aux_drain` registreerib nõrga viitega abistava tühjendushaagi; `fs` aktiveerimisel teatab `fs_pool_started` käesoleva tsükli kettapargi käivitamisest ja `fs_pool` käivitab selle.
 - `EpollWake` realiseerib `RemoteWake`; `wake`i saab kutsuda mistahes lõimes. Käepide loob `new_driver`; koopia jagavad sama `eventfd`. Loo suletud järgnev kutsu on tühi operatsioon.
 - `hio_posix::aux::AuxDrain::drain` naaseb käesolevas voorus töödeldud sissekannete arvu. `submit_wait` tühjendab registreeritud allikad undmisen eel ja naasmisel üks kord; pealõime sisestatud sissekanded ei pea ajastit ootama.
 
@@ -115,7 +115,7 @@ Vajalik `tcp` omaduse sisselülitamine.
 - `tcp_recv_managed` aktsepteerib ainult tuuma poolt edastatud lugemisvalmiduse ning rendib pooliblocki iga soketi 3-bitise kohanduva suurusklassi (K1/K2/K4/K16/K64, algne K4) järgi: kui blokki mahtuvus on täielikult loetud, tõuseb üks tase; pärast järjestikke lühikesi lugemisi langeb üks tase; `EAGAIN` hoiab taset. Kuumal teel ei kutsuta enam `FIONREAD`-i ega vajata enam `MSG_PEEK`-i vananenud servade uuesti kontrollimiseks; `FIONREAD` jääb alles ainult `NetExtDriver::sock_fionread` avaliku võimekuse päringu liidestina.
 - Vektori vastuvõtmine kasutab `readv`i, vektori edastamine kasutab `MSG_NOSIGNAL`iga `sendmsg`i; kuni 16 `iovec`i hoitakse pila, suurema puhul liigutatakse heapile ja piiratud `UIO_MAXIOV`-ga. `tcp_send_zc` ei omada `epoll`il nullkopeerimise teed, on identne `tcp_send`iga.
 - Kui `fs` ja `tcp` on korraga aktiveeritud, annab `SendFileDriver::send_file_raw` failiintervalli jagatud skelettfunktsioonile `send_file_range`; valideerimine, kirjutatavate bitide tagasilükkamine ja vigade klassifitseerimine toimuvad kõik hio_reactor-is, samal ajal kui see crate teeb ainult ühe `sendfile`-kutsu. Nullpikkuse korral tagastatakse enne klemmitamist `Ok(0)` – `sendfile` tõlgendab selle faili lõpuni saatmisena; pikkus kärbitakse `i64`-ga esitatava vahemiku piiresse ning nihke väljumine vahemikust põhjustab vea ainult siis, kui pikkus on suurem kui null.
-- Kui `ktls` on sisse lülitatud, realiseerib `EpollSock` `AsKtlsFd`-i, kus `ktls_supported` teavitab `probe_kernel_tls` vahememori tulemust ning `install_ktls` lükkab `install_ktls_stream` kaudu tagasi mittestoogukäsitlused ja paigaldab saatmis- ja vastuvõtmisavaimed; kui see omadus pole sisse lülitatud, on `AsKtlsFd` tühi realiseeritus ja võimebit on väär.
+- `ktls` aktiveerimisel teatab `EpollSock`-i `AsKtlsFd` rakendus `ktls_supported` abil `probe_kernel_tls` vahemälu tulemusest; `install_ktls` lükkab `install_ktls_stream` kaudu tagasi mittevoolulised käsitlused ja installib seejärel saatmis- ja vastuvõtmevõtmed; `EpollDriver`-i võimebitt `ktls` võrdub `all(tcp, ktls)`-ga ning on aktiveerimata korral false.
 
 ### UDP edastus
 

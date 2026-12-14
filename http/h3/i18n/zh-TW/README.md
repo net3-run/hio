@@ -20,6 +20,7 @@ cargo run --release --example proto_bench -p hio_srv --features h2,h3
 - 未知幀類型、GREASE 幀類型與未知設定項目均安全忽略；HTTP/2 保留的幀編號以 `H3_FRAME_UNEXPECTED` 拒絕。
 - QPACK 靜態表、前綴整數、透過 [hio_http_base](https://atomgit.com/net3/hio/blob/main/http/http_base/README.md) 共用的 Huffman 字串、編碼器與解碼器單向流、動態表插入、複製、環形淘汰、段確認、流取消與插入計數遞增。非 Huffman 的長欄位名稱與欄位值直接引用 HEADERS 幀緩衝，不再逐欄位複製。
 - 欄位段所需的插入計數尚未到達時，等待對端編碼器流；條目到達後立即解碼，並受已宣告的阻塞流上限約束。
+- 編碼器會隨區塊確認推進已接收的插入計數，當該計數加上動態表條目視窗用盡後，便不再插入動態表，Required Insert Count 不會被對端讀取為迴繞值。
 - 伺服器端與客戶端連接類型提供請求標頭、串流請求主體、trailer、串流回應與 `GOAWAY`。
 - 伺服器端為每個請求流單獨解析請求標頭，慢速請求標頭不會阻塞之後接受的流。
 - 未讀完的請求主體或回應主體被丟棄時，向對端發送 `STOP_SENDING`，釋放流與連接流控額度。
@@ -86,5 +87,5 @@ QUIC 的 TLS 設定必須在 `alpn_protocols` 中列出 `hio_h3::ALPN_H3`。
 - `QpackEncoder` 與 `QpackDecoder`：`new`、`encode`、`decode`、`feed_encoder`、`feed_decoder`、`take_pending`。
 - `DynTable`、`STATIC_TABLE` 與 `static_entry`：動態表與 RFC 靜態條目。
 - `HeaderField`、`RequestHead`、`ResponseHead` 與 `validate_field`：解碼後的標頭類型與欄位語法校驗。
-- `response_from_field` 與 `trailer_from_field`：解析回應標頭段與 trailer 段，每個欄位只做一遍文法掃描。
+- `response_from_field` 與 `trailer_from_field`：解析回應標頭區塊與 trailer 區塊，每個欄位只進行一次語法掃描，`content-length` 在同一趟掃描中解析。
 - `Error`、`Result`、`code` 與 `ALPN_H3`：錯誤類型與協定常數。

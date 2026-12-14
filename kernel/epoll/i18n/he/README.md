@@ -55,7 +55,7 @@
 - `src/fs_bulk.rs`: העברת סריקת ספריות ב-bulk ושגילון מידע על כוננים מ-hio_linux_sys לביצוע בבריכת הדיסקים.
 - `src/signal.rs`: `SignalDriver`, מחובר לרישום האותות ברמת-התהליך של hio_linux_sys.
 - `src/watch.rs`: `WatchDriver` וטבלת תאיו-שיוך מבוססת `GenSlab`; ניטור ספריות, המתנה לסיום תהליך והמתנה לתיאורים גולמיים.
-- `src/mount.rs`: ניטור טבלת ריבוי `EpollMountWatch` וטבלת תאיו-המתנה מבוססת `GenSlab`.
+- `src/mount.rs`: מעקב טבלת ההרשאות באמצעות `EpollMountWatch` וטבלת מרווחי הרשאה מבוססת `GenSlab`; לכל אחת מההמתנות המרובות באותו מעקב נרשמת `hio_slab::wait::WaitSet`; ביטול מסיר רק את עצמו, וכאשר אירוע מתקבל, כל ההמתנות החיות מתעוררות.
 - `src/proc.rs`: `ProcSpawnDriver`, מחובר ליישום יצירת התהליכים של hio_linux_sys.
 - `src/shm.rs`: `ShmDriver` ו-`EpollShm`.
 - `src/splice.rs`: יישום `SendFileHost` עם גביל עליון של 1 MiB לכל קריאה וקריאה יחידה ל־`libc::sendfile`; `SendFileDriver` מעביר אל `send_file_range` המשותף, ניסיונות חוזרים ומנגנון התחמקות נמצאים ב־hio_reactor.
@@ -86,7 +86,7 @@ fn run() -> std::io::Result<()> {
 
 - `EpollPlatform` מיישם `Platform`: `probe_topo` מחזיר את `LinuxTopo` מ-hio_linux_sys; `new_driver` יוצר `Rc<EpollDriver>` קשור לחוט הנוכחי ו-`EpollWake` ניתנות להעתקה בין-שרופים. `EpollDriver::new` פרטי; יצירה תמיד דרך שער הכניסה הזה.
 - `EpollDriver` מיישם `IoDriver`: `flush_submit` (במודל רדינות אין תור הגשות; מחזיר את מספר משלוחי האותות שהתחסנו בסיבוב זה), `submit_wait`, `reclaim_idle`, `has_dirty_reclaim`, `raw_poll_handle` (מחזיר את התיאור של `epoll`) ו-`local_wake`.
-- `EpollDriver::cfg()` מחזיר את `DriverCfg` מיצירת הלולאה; `register_aux_drain` מרשם גרף-הפנה חלשה של הפכה עזר; לאחר הפעלת `fs`, `fs_pool_started` מדווח ו-`fs_pool` מפעיל את בריכת הדיסקים של הלולאה הנוכחית.
+- `EpollDriver::cfg()` מחזיר את `DriverCfg` החל: לפני הבנייה נבדקים הפרמטרים; `SqPoll`, `IoPoll` ו-`napi` מוסדרים להמתנה בסימון קטיעה; תקציב הגלילה התפוסה של התקעי הרשת ו-`setup_tier` נשמרים כפי שהם; `register_aux_drain` רושם וו עזר לריקון באמצעות הפניה חלשה; לאחר הפעלת `fs`, `fs_pool_started` ו-`fs_pool` מדווחים ומפעילים בהתאמה את מאגר הדיסקים של המחזור הנוכחי.
 - `EpollWake` מיישם `RemoteWake`; `wake` ניתן לקריאה מכל חוט. הידית נוצרת ע"י `new_driver`, והעתק שותף באותו `eventfd`; קריאה לאחר סגירת הלולאה היא פעולה ריקה.
 - `hio_posix::aux::AuxDrain::drain` מחזיר את מספר הפריטים שהתפרסו בסיבוב זה. `submit_wait` מנקה את המקורות הרשומים פעם אחת לפני שנתנו ופעם אחת לאחר החזרה; פריטים שחוטי ליבה הזניכו אינם דורשים המתנה למסל.
 
@@ -115,7 +115,7 @@ fn run() -> std::io::Result<()> {
 - `tcp_recv_managed` מקבל רק רדינות קריאה שהגרעין העביר, ומשכיר בלוקים מהבריכה לפי מחלקי גודל אדפטיביים של 3-ביט לכל סוקט (K1/K2/K4/K16/K64, התחלתי K4): קריאה שממלאת את נפח הבלוק מעלה רמה, קריאות קצרות רצופות מורידות רמה, ו-`EAGAIN` שומר על הרמה. במסלול החם אין עוד קריאה ל-`FIONREAD`, ואין צורך ב-`MSG_PEEK` לבדיקת שפות פגות; `FIONREAD` נשמר רק כממשק בדיקת-יכולת פומבי דרך `NetExtDriver::sock_fionread`.
 - קליטה וקטורית משתמשת ב-`readv`; שליחה וקטורית משתמשת ב-`sendmsg` עם `MSG_NOSIGNAL`; עד 16 `iovec` נשמרים על ה-stack, מעבר לזה מועברים ל-heap ומגובילים על-ידי `UIO_MAXIOV`. `tcp_send_zc` ב-`epoll` אין מסלול קופיה-אפסית — ההתנהגות זהה ל-`tcp_send`.
 - כאשר `fs` ו-`tcp` מופעלים יחד, `SendFileDriver::send_file_raw` מעביר את טווח הקובץ לשדכן `send_file_range` המשותף; האימות, ההנמכה של סימן הכתיבה והסיווג השגיאות נעשים כולם ב-hio_reactor, וה-crate הזה מבצע `sendfile` יחיד. אורך אפס מחזיר `Ok(0)` לפני החפיפה (clamping), ו-`sendfile` יפרש זאת כשליחה עד סוף הקובץ; האורך נחתך לפי הטווח הניתן לייצוג ב-`i64`, וחריגה מהתזוזה מדווחת כשגיאה רק כאשר האורך גדול מאפס.
-- לאחר הפעלת `ktls`, יישום `AsKtlsFd` של `EpollSock` מדווח דרך `ktls_supported` על תוצאה מטופלת של `probe_kernel_tls`, ו-`install_ktls` דוחה ידיות לא-זרם דרך `install_ktls_stream` לפני התקנת מפתחות שידור/קליטה; כאשר התכונה אינה מופעלת, `AsKtlsFd` הוא יישום ריק וביט היכולה כוזב.
+- לאחר הפעלת `ktls`, יישום `AsKtlsFd` של `EpollSock` מדווח באמצעות `ktls_supported` על תוצאת המטמון של `probe_kernel_tls`; `install_ktls` דוחה באמצעות `install_ktls_stream` ידיות שאינן זרם, ולאחר מכן מתקין את מפתחות השליחה והקבלה; סימן היכולת `ktls` של `EpollDriver` שווה ל-`all(tcp, ktls)`, ואם לא הופעל, ערכו שגוי.
 
 ### העברת UDP
 

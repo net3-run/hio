@@ -73,5 +73,7 @@ if !ready() {
 ## Antara muka
 
 - `frame`: `Frame` dan `FrameReader`, `read_frame`, `read_frame_bounded`, `body_range`, `read_u32`, `frame_buf`, `head_buf`, `data_head`, `goaway_payload`, `setting_frame`, serta pemalar untuk jenis bingkai, tanda, kod ralat, pengecam tetapan, dan saiz.
+- `head`：`PendingHead`、`HeadFragErr` dan `MAX_EMPTY_FRAG`，menggabungkan blok pengepala merentas `CONTINUATION` secara berperingkat mengikut had bait dan bajet bingkai kosong.
 - `hpack`: `HpackEncoder`, `HpackDecoder`, `DecodedBlock`, `HpackField`, `HpackError`, `MAX_DYNAMIC_TABLE_SIZE`, dan `ENTRY_OVERHEAD`; semakan bahagian akhir `trailer_ok`; pengekodan dan penyahkodan Huffman dieksport semula daripada `hio_http_base`: `huffman_encode`, `huffman_encode_into`, `huffman_len`, `huffman_decode`.
 - `gate`: `Gate::new`, `ver`, `bump`, dan `wait`.
+- `mux`：mesin keadaan multipleks sambungan yang dikongsi antara klien dan pelayan（`conn::{Conn, Slot, Role, Fail}`）、tetingkap penerimaan dan pengukuran kredit（`flow::{ConnFlow, StreamFlow}`）、ruang pengenal pasti aliran（`id::StreamId`）、baris gilir bingkai keluar（`out::{Out, MAX_PENDING_CTRL}`）、tugas penulisan berkelompok（`pump::{Writer, write_pump}`，menyokong penurunan balik berurutan automatik untuk `Unsupported`）dan penghantaran kandungan terkawal aliran（`send::{Env, SendSlot, SendEnd, send_body}`）.

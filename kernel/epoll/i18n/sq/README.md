@@ -55,7 +55,7 @@ Kur `fs` dhe `tcp` aktivizohen njëkohësisht, `EpollDriver` zbaton shtesë `Sen
 - `src/fs_bulk.rs`: skanimi masiv i direktorisë dhe pyetjet për informacionin e shtresave të hio_linux_sys përcillen te pishini i diskut.
 - `src/signal.rs`: `SignalDriver`, lidhje me registrin e sinjaleve në nivel procesi të hio_linux_sys.
 - `src/watch.rs`: `WatchDriver` dhe tabela e tokave me bazë `GenSlab`; dëgjim direktorie, mbarim procesi dhe pritje deskriptorësh origjinalë.
-- `src/mount.rs`: dëgjimi i tabelës së montimeve `EpollMountWatch` dhe tabela e pritjes me bazë `GenSlab`.
+- `src/mount.rs`: tabela e monitorimit të montimit `EpollMountWatch` dhe tabela e slotëve të montimit bazuar në `GenSlab`; për pritjet shumëfishe mbi të njëjtin monitor, secila regjistrohet me nga një `hio_slab::wait::WaitSet`; anulimi heq vetëm veten, ndërsa mbërritja e ngjarjes zgjon të gjitha pritjet aktive.
 - `src/proc.rs`: `ProcSpawnDriver`, lidhje me implementimin e përcjelljes së procesit të hio_linux_sys.
 - `src/shm.rs`: `ShmDriver` dhe `EpollShm`.
 - `src/splice.rs`: zbatimi i `SendFileHost`, me kufi maksimal 1 MiB për thirrje dhe një thirrje `libc::sendfile`; `SendFileDriver` e përcjell te skeleta e përbashkët `send_file_range`, ndërsa ripërpjekjet dhe tërheqja e përkohshme kryhen në hio_reactor.
@@ -86,7 +86,7 @@ fn run() -> std::io::Result<()> {
 
 - `EpollPlatform` implementon `Platform`: `probe_topo` kthen `LinuxTopo` të hio_linux_sys, `new_driver` krijon `Rc<EpollDriver>` të lidhur me rrëthin aktual dhe `EpollWake` që mund të kopjohet ndërrrëthore. `EpollDriver::new` është private, konstruksi kalon gjithmonë nga ky hyrës.
 - `EpollDriver` implementon `IoDriver`: `flush_submit` (modeli i gatishmërisë nuk ka radhë dërgimi, kthen numrin e sinjaleve të ndërruara në këtë rrotullim), `submit_wait`, `reclaim_idle`, `has_dirty_reclaim`, `raw_poll_handle` (kthen deskriptorin `epoll`) dhe `local_wake`.
-- `EpollDriver::cfg()` kthen `DriverCfg` të konstruksit; `register_aux_drain` regjistron anën ndihmëse të zbrazjes me referencë të dobët; pas aktivizimit të `fs`, `fs_pool_started` dhe `fs_pool` raportojnë dhe nisin pishinin e diskut të këtij ciki.
+- `EpollDriver::cfg()` kthen `DriverCfg`-në që do të zbatohet: para ndërtimit verifikohen parametrat; `SqPoll`, `IoPoll` dhe `napi` normalizohen në pritje me ndërprerje, ndërsa buxheti i përdorimit të rreptë të soketeve dhe `setup_tier` ruhen siç janë; `register_aux_drain` regjistron një ankorim ndihmës me referencë të dobët për zbrazjen; pas aktivizimit të `fs`, `fs_pool_started` dhe `fs_pool` raportojnë dhe nisin përkatësisht rezervuarin e diskut të këtij cikli.
 - `EpollWake` implementon `RemoteWake`, `wake` mund të thirret nga çdo rrëth. Rrjeta gjenerohet nga `new_driver`, kopjet ndajnë të njëjtin `eventfd`; pas mbylljes së cikit, thirrja bëhet operim bosh.
 - `hio_posix::aux::AuxDrain::drain` kthen numrin e të dhënave të punuara në këtë rrotullim. `submit_wait` zbraz një herë burimet e regjistruara para flakësime dhe pas kthimit; të dhënat e shtura nga rrëthi kryesor nuk presin orarin.
 
@@ -115,7 +115,7 @@ Kërkohet aktivizimi i veçorisë `tcp`.
 - `tcp_recv_managed` pranon vetëm gatishmërinë e leximit të dërguar nga bërthora, dhe merr blloqe nga pishini sipas klasës së madhësisë adaptive me 3 bite për socket (K1/K2/K4/K16/K64, fillestare K4): kur lexohet kapaciteti i plotë i bllokit, ngrihet një nivel; pas leximesh të shkurtra radhazi, bie një nivel; `EAGAIN` mban nivelin. Rruga e ngrohtë nuk thërret më `FIONREAD` dhe nuk ka nevojë për `MSG_PEEK` për ripërvendosje krenash të vjetra; `FIONREAD` mbetet vetëm si ndërfaqe publike e pyetjes së aftësisë te `NetExtDriver::sock_fionread`.
 - Pranimi vektorial përdor `readv`, dërgimi vektorial përdor `sendmsg` me `MSG_NOSIGNAL`; deri në 16 `iovec` vendosen te stack, te mospërmbajtja transferohen te heap dhe kufizohen nga `UIO_MAXIOV`. `tcp_send_zc` te `epoll` nuk ka rrugë zero-copy, është i njëjtë me `tcp_send`.
 - Kur aktivizohen njëkohësisht `fs` dhe `tcp`, `SendFileDriver::send_file_raw` ia kalon intervalin e skedarit skeletit të përbashkët `send_file_range`; verifikimi, shmangia e bitit të shkruajtshëm dhe klasifikimi i gabimeve kryhen të gjitha në hio_reactor, ndërsa ky crate bën vetëm një thirrje `sendfile`. Gjatësia zero kthen `Ok(0)` përpara kapjes, dhe `sendfile` e interpreton atë si dërgim deri në fund të skedarit; gjatësia pritet në intervalin e shprehueshëm me `i64`, ndërsa tejkalimi i zhvendosjes raportohet si gabim vetëm kur gjatësia është më e madhe se zero.
-- Me `ktls` të aktivizuar, zbatimi i `AsKtlsFd` te `EpollSock` raporton rezultatin e keshuar të `probe_kernel_tls` me `ktls_supported`; `install_ktls` refuzon dëllgëza jo-tumbe përmes `install_ktls_stream` dhe pastaj instalon kyçet e transmetimit/receptimit; kur kjo vetimi nuk është e aktivizuar, `AsKtlsFd` është zbatim bosh dhe bitet e aftësisë janë false.
+- Pasi aktivizohet `ktls`, implementimi `AsKtlsFd` i `EpollSock` raporton me `ktls_supported` rezultatin e mbajtur në keshë të `probe_kernel_tls`; `install_ktls`, pas refuzimit nga `install_ktls_stream` të dorezave jo-fluksore, instalon çelësat e dërgimit dhe marrjes; bit-i i aftësive `ktls` i `EpollDriver` është i barabartë me `all(tcp, ktls)` dhe është fals nëse `ktls` nuk është aktivizuar.
 
 ### Transmetim UDP
 

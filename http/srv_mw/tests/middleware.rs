@@ -12,8 +12,10 @@ use hio_exec::{Executor, sleep, spawn_local, yield_now};
 use hio_http_base::vocab::{Method, StatusCode};
 use hio_mock::MockDriver;
 use hio_signal::ShutdownFlag;
-use hio_srv::{Ctx, Layer, Response, Router, Server, Service, SrvCfg, StreamBody};
-use hio_srv_mw::{BodyLimit, Cors, CorsOrigin, RealIp, TraceLog, real_ip_of};
+use hio_srv::{
+  Ctx, HeaderLi, Layer, Response, Router, Server, Service, SrvCfg, StreamBody, Version,
+};
+use hio_srv_mw::{BodyLimit, Cors, CorsOrigin, DurFmt, RealIp, TraceLog, real_ip_of};
 use hio_test_http::{Resp, connect, listen, request, request_once, run_once};
 use hio_trait::DriverCfg;
 use log::{Level, LevelFilter, Log, Metadata, Record, kv::Key};
@@ -1032,4 +1034,8 @@ fn trace_log_maps_4xx_and_5xx_status() {
   assert_eq!(LOG_OUTCOME.with(|cell| cell.borrow().clone()), None);
   let msg = LOG_MSG.with(|msg| msg.borrow().clone());
   assert!(msg.starts_with("GET /err 500 127.0.0.1 "), "msg: {msg}");
+  assert_eq!(DurFmt(Duration::from_micros(42)).to_string(), "42us");
+  assert_eq!(DurFmt(Duration::from_millis(12)).to_string(), "12ms");
+  let _header_li: HeaderLi = Default::default();
+  let _ver = Version::Http11;
 }

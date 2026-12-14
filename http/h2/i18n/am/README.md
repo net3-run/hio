@@ -73,5 +73,7 @@ if !ready() {
 ## መገናኛዎች
 
 - `frame`፦ `Frame` እና `FrameReader`፣ `read_frame`፣ `read_frame_bounded`፣ `body_range`፣ `read_u32`፣ `frame_buf`፣ `head_buf`፣ `data_head`፣ `goaway_payload`፣ `setting_frame`፣ እንዲሁም የፍሬም ዓይነቶች፣ ምልክቶች፣ የስህተት ኮዶች፣ የስታቲንግ መለያዎች እና የመጠን ቋሚዎች።
+- `head`፦ `PendingHead`፣ `HeadFragErr` እና `MAX_EMPTY_FRAG`፤ በባይት ከፍተኛ ወሰን እና በባዶ ፍሬም ባጀት መጨመር መሠረት በ`CONTINUATION` ራስ ክፍሎች መካከል የሚዘረጋ የራስ ብሎክን ይገጣጥማል።
 - `hpack`፦ `HpackEncoder`፣ `HpackDecoder`፣ `DecodedBlock`፣ `HpackField`፣ `HpackError`፣ `MAX_DYNAMIC_TABLE_SIZE` እና `ENTRY_OVERHEAD`፣ የቀሪ ክፍል ማረጋገጫ `trailer_ok`፣ የHuffman ኢንኮዲንግና ዲኮዲንግ ከ `hio_http_base` ይወጣሉ፦ `huffman_encode`፣ `huffman_encode_into`፣ `huffman_len`፣ `huffman_decode`።
 - `gate`፦ `Gate::new`፣ `ver`፣ `bump` እና `wait`።
+- `mux`፦ ለደንበኛውና ለአገልጋዩ የተጋራ የግንኙነት ባለብዙ መንገድ ማክሰር ሁኔታ ማሽን (`conn::{Conn, Slot, Role, Fail}`)፣ የመቀበያ መስኮት እና የክሬዲት መለኪያ (`flow::{ConnFlow, StreamFlow}`)፣ የፍሰት መለያ ቦታ (`id::StreamId`)፣ ወደ ውጭ የሚላኩ ፍሬም ሰንጠረዥ (`out::{Out, MAX_PENDING_CTRL}`)፣ የቡድን ጽሑፍ ማውጫ ተግባር (`pump::{Writer, write_pump}`፣ `Unsupported`ን በራሱ በቅደም-ተከተል እንዲመለስ ይደግፋል) እና የፍሰት ቁጥጥር ይዘት ልኬት (`send::{Env, SendSlot, SendEnd, send_body}`)።

@@ -20,6 +20,7 @@ cargo run --release --example proto_bench -p hio_srv --features h2,h3
 - አልተረገገጡ ፎጣጠራ አይነቶች፣ GREASE ፎጣጠራ አይነቶች እና አልተረገገጡ ሥርዓቶች በአስፈላጊነት ይተዋሉ፤ HTTP/2 ለተያዙ ፎጣጠራ ቁጥሮች በ `H3_FRAME_UNEXPECTED` ይቀረባሉ።
 - QPACK ጠቅላላ ሰንዳት፣ ቅድመ-ሙሉ ቁጥሮች፣ በ [hio_http_base](https://atomgit.com/net3/hio/blob/main/http/http_base/README.md) የሚጋሩ Huffman ጥገኛዎች፣ መጻጫ እና አሳልፊ ነጠላ-አቅጣጫ ፍሰቶች፣ ዶናማዊ ሰንዳት ግባብ፣ ቅጂ፣ ዙርያ-ምክልኻ ጥገና፣ ክፍል አረጋግጥ፣ ፍሰት ማግወዝ እና ግባብ ቁጥር ማሳደግ። ነጠላ Huffman አይደለም የረጅም ርገጽ ስም እና ርገጽ ዋጋ በቀጥታ ወደ HEADERS ፎጣጠራ መግቢያ ይመልከታሉ፣ ወደ ርገጽ-በ-ምደባ ቅጂ አይደለም።
 - ርገጽ ክፍል የሚያስፈልገው ግባብ ቁጥር ገና ሳይደርስ፣ ለግለጋይ መጻጫ ፍሰት እስኪደርስ ድረስ ይጠብቃል፣ አውድ ሲደርስ ወዲያውኑ ይታቸዋል፣ እና በተገለጸው ግድባለ-ፍሰት ገደብ ይገደበዋል።
+- ኢንኮደሩ በክፍል ማረጋገጫ ሂደት ውስጥ የተቀበለውን የእቅጠጥ ቆጣሪ ይገፋል፣ ይህ ቆጣሪ ከዳይናሚክ ሰንጠረዥ የግቤት መስኮት ሲጠናቀቅ ደግሞ ዳይናሚክ ሰንጠረዥ ውስጥ ማስገባት ይቆማል፣ Required Insert Count በተቃራኒው ወገን እንደ ዞሮ-መለስ እሴት አይነበብም።
 - አገልቲክና ክፈተኛ አገናኝ አይነቶች ክፈተኛ ራስ፣ ፍሰታዊ ክፈተኛ ራስ፣ trailer፣ ፍሰታዊ መልስ እና `GOAWAY` ያቀርባሉ።
 - አገልቲኩ ለእያንዳንዱ ክፈተኛ ፍሰት በግራ ራስን ይታቸዋል፣ ቀስተኛ ክፈተኛ ራስ በኋላ የተቀበሉትን ፍሰቶች አይገደብም።
 - ሙሉ በሌቀነው ክፈተኛ ራስ ወይም መልስ ራስ ሲጠፋ፣ ወደ ግለጋይ `STOP_SENDING` ይላካል፣ ፍሰት እና አገናኝ ማቆያ ክፍያ ነፃ ይላል።
@@ -86,5 +87,5 @@ QUIC TLS አደረዮ ባህሪያት በ `alpn_protocols` ውስጥ `hio_h3::AL
 - `QpackEncoder` እና `QpackDecoder`፦ `new`፣ `encode`፣ `decode`፣ `feed_encoder`፣ `feed_decoder`፣ `take_pending`።
 - `DynTable`፣ `STATIC_TABLE` እና `static_entry`፦ ዶናማዊ ሰንዳት እና RFC ጠቅላላ አውዶች።
 - `HeaderField`፣ `RequestHead`፣ `ResponseHead` እና `validate_field`፦ ከዲኮድ በኋላ ያሉ የሄደር ዓይነቶች እና የፊልድ ስንታክስ ማረጋገጫ።
-- `response_from_field` እና `trailer_from_field`፦ የምላሽ ሄደር ክፍልን እና የትሬይለር ክፍልን መተርጎም፤ እያንዳንዱ ፊልድ አንድ ጊዜ ብቻ ስንታክሳዊ ማጣሪያ ያደርጋል።
+- `response_from_field` እና `trailer_from_field`፦ የምላሽ ራስ ክፍሎችንና የትሬይለር ክፍሎችን ይተነትናሉ፤ እያንዳንዱ መስክ አንድ ጊዜ ብቻ የግራማ ስካን ይደረግበታል፣ `content-length` ደግሞ በዚያው ስካን ውስጥ ይተነትናል።
 - `Error`፣ `Result`፣ `code` እና `ALPN_H3`፦ የስህተት ዓይነቶች እና የፕሮቶኮል ቋሚዎች።

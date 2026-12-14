@@ -18,16 +18,14 @@ ${ ./bench.md }
 - Kikundi cha kusubiri chenye uwekani: `WaitGroup` hupakisha biti za kusubiri, idadi ya wlinzi, na hesabu ya mwenyewe ndani ya neno moja la atomiki la bit 64; `guard` na ukandamizaji wa wlinzi kila kimoja inafanya atomiki update mara moja; `InlineWaitGroup` inaweza kuingizwa moja kwa moja.
 - Kizungu cha kuteleza: `Select` hutumia ramani ya biti kumburi tukio la kuja kwa njia hadi 64; pale inapozidiwa, inajiunga na namba za mwilivu kulingana na mahitaji, ikiruhusu kusubiri kwa kuzuisha na kisasa; wakati nafu zilizofanya kazi ni sawa, mzunguko wote wa kutafuta unakamilika ndani ya kazi ya hali-moja. `TypedSelect` inathibitisha aina ya mpokeaji kwenye imeli, wakati wa uendeshaji inatumia njia sawa ya mzunguko wa `Select`, ikitumia tu vigezo vya aina kukataa mpokeaji wa aina tofauti kwenye awamu ya kufunga; `Multiplex` inatoa njia sawa kulingana na uzito wa kila njia.
 - Mchanganyiko wa ganda moja: `*_local_async` inarudisha tamshi za `!Send`, mshakiki huleta masharti ya nchi mbili zikabaki kwenye ganda moja, kiini kwa hivyo hufunga vizuizi vyote vya kuwasisha kati ya vitu vya nucleus.
-- Kuchagua muungano wa kuwasisha kulingana na jukwani na uwezo: wakati tamshi za asynkroni zinaundwa, muungano unatathminiwa kulingana na `barrier::light_barrier_free()` na uwezo; Linux inajiandikisha `membarrier` ya haraka, kwenye Windows tamshi za uwezo mkubwa na zisizo na mipaka zingenda kwa muungano usio sawa wa "njia ya moto sifuri vizuizi vya hardware + upandaji mmoja wa kiwango cha mchakato upande wa kusimama", uwezo mdogo (`cap <= 8`) na majukwani mengine huendelea na SC sawa, angalia `shared::async_sc_bounded`.
+- Chagua protokoli ya kuamsha kulingana na jukwaa na uwezo: wakati wa kuunda viunganishi vya kuvuka thread, protokoli huamuliwa kwa kuzingatia `barrier::light_barrier_free()` na uwezo; Linux imesajili `membarrier` ya kuongeza kasi, kwenye Windows viunganishi vya uwezo mkubwa na visivyo na kikomo hutumia protokoli isiyo sawa ya「nguzo sifuri za vifaa za njia moto + taswira moja ya kiwango cha mchakato ya upande wa kukaa」, uwezo mdogo (`cap <= ASYNC_SC_MAX_BOUND`, 256) na majukwaa mengine huhifadhi SC ya ulinganifu, tazama `shared::async_sc_bounded`.
 - Uunganishaji wa runtime wa chaguo: baada ya kuwasha `rt`, kuwasisha kwa nucleus moja kuingizwa kwenye mfululizo wa LIFO kwa atomiki sifuri, ushikamaji unarudi kutumia mzunguko wa 4KB wa wakati, na kuwa na hook ya 1Hz kujenga mabaka ya mfululizo wa sehemu.
 
 ## Usenyaji wa vipengele
 
-| Kipengele | Hali   | Athari                                                                                                              |
-| -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
-| Uundaji wa chaguo-msingi | Vipengele vidhoofu | Mchanganyiko, tamshi za kublokeshwa na za asynkroni, uchaguzi wa njia, vikundi vya kusubiri, mchanganyiko wa mara moja na uwasilishaji wa kufungwa |
-| `rt` | Si ya chaguo-msingi | Inaleta [hio_exec](https://docs.rs/hio_exec); inongeza `send_timeout`, `recv_timeout` kwa tamshi za asynkroni, pamoja na `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` na mlango wa kuwasisha UI |
-| `spin-stats` | Isiyo ya chaguo-msingi | Hesabishaji wa chaguzi wa kila uti (`spin_stat::Stats`, `take` na `record_*`) na uhamisho wa `hio_queue/spin-stats`; uruta wa chaguzi hurekodi idadi ya uchunguzi wa nafasi kwa kila uti; ikiwa imezimwa kwa chaguo-msingi, gharama ya kuhesabu ni sifuri |
+- Ujenzi wa chanzo (sifa tupu): njia, viunganishi vya kuzuia na vya asinkroni, uchaguzi wa njia, vikundi vya kusubiri, njia za matumizi mara moja na matangizo ya kufunga
+- `rt` (si chanzo): huanzisha [hio_exec](https://docs.rs/hio_exec); huongeza `send_timeout` na `recv_timeout` kwa viunganishi vya asinkroni, pamoja na `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` na mlango wa kuamsha UI
+- `spin-stats` (si chanzo): vigawia vya uchaguzi vinavyohusishwa na thread (`spin_stat::Stats`, `take` na `record_*`) na kuvituma mbele kwa `hio_queue/spin-stats`; chaguzi wa njia hurekodi idadi ya mara slot inapochunguzwa kulingana na thread; wakati imezimwa kwa chanzo, gharama ya kuhesabu ni sifuri
 
 Module ya `rt` yenyewe ni `pub(crate)`, haiwazi kuonekana nje; baada ya kuwashwa, inatoa tu `TrimSpare` kupitia msingi wa crate; mlango wa kutawaza wa UI unatoa kupitia module ya `ui_wake` na `ChanUiGate`.
 
@@ -43,8 +41,8 @@ Tamshi za asynkroni hazitegemei `rt`: `send`, `recv` zinaunda future isiyo na bo
 - `src/async_rx.rs`: upande wa kupokea kwa asynkroni `AsyncRx`, `MAsyncRx` na future ya kupokea isiyo na boxing `RecvFut`.
 - `src/local.rs`: tamshi za ganda moja `LocalTx`, `LocalRx` na future za `!Send` `LocalSendFut`, `LocalRecvFut`.
 - `src/spsc.rs`: muundo wa mzalishi mmoja na mtumizi mmoja, pamoja na majina ya aina `Ring`, `One`, `Seg`.
-- `src/mpsc.rs`: muundo wa wazalishi wengi na mtumizi mmoja, pamoja na majina ya aina `Ring`, `One`, `Seg`, `Null`.
-- `src/mpmc.rs`: muundo wa wazalishi wengi na watumizi wengi, pamoja na majina ya aina `Ring`, `One`, `Seg`, `Null`.
+- `src/mpsc.rs`: kijenzi cha watengenezaji wengi na mtumiaji mmoja, pamoja na majina ya kifupi ya aina za `Ring`, `One`, `Seg`, `SegFifo` na `Null`.
+- `src/mpmc.rs`: kijenzi cha watengenezaji wengi na watumiaji wengi, pamoja na majina ya kifupi ya aina za `Ring`, `One`, `Seg`, `SegFifo` na `Null`.
 - `src/flavor.rs`: mieleko ya aina za static `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi`.
 - `src/shared.rs`: kiini cha `ChanShared`, kinachogawanya mfululizo na hesabu ya marejeleo baridi kwa safu ya cache ya baiti 128.
 - `src/wait/`: rejista ya kusubiri `WaitReg`, node ya kuzuia `BlockNode`, node ya asyn inayoweza kubaki mahali katika wakati ujao `WaitNode`, na `SingleWait` inayotumwa ndani.
@@ -59,6 +57,7 @@ Tamshi za asynkroni hazitegemei `rt`: `send`, `recv` zinaunda future isiyo na bo
 - `src/stream.rs`: msaidizi wa shindano la wakati na hali ya kupiga maswali zinazoweza kurudi kutumwa za `AsyncStream`, `AsyncSink`.
 - `src/rt.rs`: module ya faraja chini ya sifa ya `rt`, inayotoa `TrimSpare` na mchemraba wa kurejesha vifungo vyenye nafasi; inatoa tu `TrimSpare` kupitia msingi wa crate.
 - `src/ui_wake.rs`: `ChanUiGate`, mlango wa kuamsha UI wa upande mmoja wa mpenyo chini ya kipengele cha `rt`, unaorejea kutumia `SleepGate` ya [hio_queue](https://atomgit.com/net3/hio/blob/main/kernel/queue/src/lib.rs).
+- `src/spin_stat.rs`: moduli ya kuhesabu uchaguzi unaohusishwa na thread chini ya sifa ya `spin-stats` (`Stats`, `take` na `record_*`).
 - `examples/basic.rs`: onyesho kamili la uchaguzi wa njia kwa kublokeshwa na mabadiliko kutoka kublokeshwa kwenda asynkroni.
 - `examples/typed_select.rs`: onyesho la uchaguzi wa njia kwa kublokeshwa wa `TypedSelect` ya mchanganyiko wa aina moja.
 - `examples/mem_audit.rs`: kuhesabu kumbukumbu ya mchanganyiko ulio wapiwapi, kutoa ripoti ya matukio ya kutoa kumbukumbu kwa vitu vitatu: baada ya uundaji, baada ya kutuma mara moja, na baada ya kufutwa.
@@ -224,7 +223,7 @@ Kusubiri kwa kublokeshwa kinatumia `try_select`, `select`, `select_timeout`; kus
 
 `state` hurudisha `sel_state::SelState` inayoshirikiwa na chaguzi na njia zote; uti mwingine unaweza kuitumia kuangalia hali ya kusubiri (`is_waiting_sc`), kwa sababu chaguzi yenyewe haihamishwi kati ya uti.
 
-Wakati aina za mpokeaji nyingi zinalingana, `TypedSelect` inaweza kutumika: inathibitisha aina ya mpokeaji kwenye imeli, wakati wa uendeshaji inatumia `Select` inayofuata `SelectMode::Rr`, nafu, ramani ya biti, kutafuta kwa aina sawa, na muahidi wa kufungulia ni sawa kabisa; vigezo vya aina vina jukumu la kukataa mpokeaji wa aina tofauti kwenye awamu ya kufunga tu. Kiungo kulingana na `Select`: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, chini ya `rt` kuna nyingine `select_timeout_async`. `TypedToken::slot_idx` inatoa nafasi, `recv(&R)` inatoa ujumbe.
+Wakati aina kadhaa za upande wa kupokea ni sawa, `TypedSelect` inaweza kutumiwa: huweka aina ya upande wa kupokea katika saini, na wakati wa utekelezaji ni `Select` inayotumia `SelectMode::Rr`; slot, ramani ya biti, uchunguzi wa aina sawa na protokoli ya kuamsha ni sawa kabisa; kigezo cha aina hujizuia kupokea upande wa aina tofauti wakati wa uundaji tu. Kiolesura ni sawa na cha `Select`: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, `select_with_timer`; chini ya `rt` kuna pia `select_timeout_async`. `TypedToken::slot_idx` hutoa slot, na `recv(&R)` huchukua ujumbe.
 
 Onyesho ifuatayo linalingana na `examples/typed_select.rs`:
 
@@ -260,7 +259,7 @@ fn main() {
 
 ### Mchanganyiko wa mara moja
 
-`oneshot::channel()` inarudisha `(OneshotTx, OneshotRx)`. Upande wa kutuma `send(self, val)` unaweza kutumwa mara moja tu; upande wa kupokea unatumia `try_recv`, `recv`, `recv_timeout` kusoma.
+`oneshot::channel()` hurejesha `(OneshotTx, OneshotRx)`. Upande wa kutuma `send(self, val)` unaweza kuitwa mara moja tu; upande wa kupokea hutumia `try_recv`, `recv` na `recv_timeout` kuzuia hadi ujumbe upatikane, au unaweza kutumiwa moja kwa moja kama `Future` au kuita `recv_with_timer` kusubiri kwa asinkroni; baada ya kuwezesha `rt`, `recv_timeout_async` na `bind_ui_wake` zinapatikana.
 
 `OneshotPool::new(cap)` inahifadhi kiini hadi `cap`, `channel()` inatumia na kurudisha baada ya kumaliza, maombi ya baadhi yanapendelea kurudi kutumia kiini kilichohifadhiwa.
 
@@ -272,7 +271,7 @@ fn main() {
 
 ### Vikundi vya kusubiri
 
-`WaitGroup::new`, `with_data`, `with_threshold` vinaunda kundi la kusubiri; `guard` inatoa `WaitGuard`, wakati wlinzi anakandamizwa hesabu inapunguzwa kwa mmoja; `set_threshold` inaiga kigeni cha kuwasisha; `cnt`, `is_ready`, `data`, `wait`, `wait_timeout` utafutaji na kusubiri.
+`WaitGroup::new`, `with_data` na `with_threshold` huunda kikundi cha kusubiri; `guard` huzalisha `WaitGuard`, ambapo wakati wa uharibifu wa muoko hesabu hupunguzwa kwa moja; `set_threshold` hubadilisha kigezo cha kuamsha kwa dinamik; `cnt`, `is_ready`, `data`, `wait`, `wait_timeout` na `wait_async` hutumika kukuangalia na kusubiri; baada ya kuwezesha `rt`, `bind_ui_wake` pia inapatikana.
 
 `InlineWaitGroup` inapatia kiwango cha kigeni kama kizigeu, inatoa `add`, `done`, `done_many`, `cnt`, `is_ready`, `wait`, `wait_timeout`, yenyewe inaweza kuwekwa ndani ya muundo.
 

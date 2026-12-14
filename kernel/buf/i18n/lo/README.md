@@ -393,7 +393,7 @@ fn main() {
 - `trim_idle_rss`: ຮັບຄ່າອ່ານນາໂນວິນາທີແບບເອກະທົດ, ຄາດຄະເນລະດັບນ້ຳສູງສຸດດ້ວຍຄ່າສະເລ່ຍເຄື່ອນທີ່ແບບຖ່ວງນ້ຳໜັກເລກກຳລັງເຕົ້າຈຳນວນເຕັມ, ຍົກເລີກການແຜນທີ່ພື້ນທີ່ບລັອກໜ້າວ່າງ ຫຼື ຖິ້ມໜ້າທີ່ຄ້າງຢູ່ໃນທີ່, ພ້ອມທັງປ່ອຍຫົວຂໍ້ທີ່ແຊ່ແຂງໄວ້ໃນຄາຊ, ແລະ ສົ່ງຄືນຈຳນວນທີ່ເກັບຄືນໄດ້.
 - `live_block_cnt` / `total_live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: ຈຳນວນ block ທີ່ເຮັດວຽກ, arena ຂອງ block ທີ່ມາບ, ແລະ ຈຳນວນ byte ທີ່ມາບ ໃນລະດັບດຽວ ຫຼື ທັງໝົດ.
 - Clone ເພາະແຕ່ increment handle count; ຕົ້ນ handle ທີ່ຫຼັງຖືກ reclaim, fully idle page block arena ຈະ unmap ທັນທີ, active page block arena ຈະ free ດ້ວຍຕົວເມື່ອ last block ກັບມາ.
-- `PoolInner` implement `ReclaimHook`, `BufPool` ຂອງ `on_reclaim` forward ເຖິງ `trim_idle_rss`.
+- `PoolInner` ປະຕິບັດ `ReclaimHook`, `on_reclaim` ຂອງ `BufPool` ສົ່ງຕໍ່ໄປຫາ `trim_idle_rss`; ເກນການຕັດສິນຂອງ `has_reclaim` ສອດຄ່ອງກັບພື້ນທີ່ເກີນໃນສະພາບສະໝ່ຳສະເໝີຂອງ `trim_idle_rss`, ເຂດບລັກໜ້າເຈ້ຍທີ່ຖືກຮັກສາໄວ້ໃນສະພາບສະໝ່ຳສະເໝີ ແລະ ໄດ້ຖິ້ມໜ້າເຈ້ຍຄົງທີ່ໄປແລ້ວ ຈະບໍ່ຖືກນັບເປັນທີ່ກູ້ຄືນໄດ້, ລູບວຽນທີ່ຫວ່າງເປົ່າສາມາດນອນເຊາະໄດ້ຍາວນານ.
 - `reclaim_weak`: ກັບຄືນ `Weak<dyn ReclaimHook>` ທີ່ bind ແລ້ວກັບ shared pool state. Hook ມັ່ງຢູ່ຕາມ page block arena, ເມື່ອ driver ນຳ register reclaim hook ບໍ່ຕ້ອງຮັກສາ `Rc<BufPool>` ທີ່ມີຢູ່ເພື່ອ `Weak` ເທົ່ານັ້ນ.
 
 `PooledBuf` ເປັນ writable block ທີ່ borrow, drop, freeze ຫຼື token release ຈະ reclaim block ກັບ page block arena.
@@ -412,6 +412,7 @@ fn main() {
 - `read_exact`：fill `0..buf_cap()`；first pass ຈະ hand ນຳ buffer ໃຫ້ stream ໂດຍກົງ，ບໍ່ wrap ດ້ວຍ `Slice`，fill ທ້າຍແລ້ວ return，ມີພຽງ partial read ຫຼື `Interrupted` ທີ່ຈະເຂົ້າ retry loop；capacity ເປັນ zero ຈະ success ໂດຍກົງ，ເກີນ `u32::MAX` ຈະ reject ກ່ອນ hand；source ເລີກ early ຈະ report `UnexpectedEof`，stream ຈູ່ buffer ໃຫ້ນ້ອຍລົງຈະ report `InvalidData`。
 - `write_all`：write entire initialized prefix；first pass ຄືກັນ hand buffer ໂດຍກົງ，write ທ້າຍເດັດຖ້າ return；receiver ບໍ່ accept byte ແທັງໜຶ່ງຈະ report `WriteZero`。
 - `write_vec_all`: ຂຽນ vector ທັງໝົດຕາມ `total_len`, ເມື່ອ partial write ກຽນແລ້ວ internal cursor ແກບ accepted bytes, ວົນຕໍ່ໄປຕັ້ງຂໍ້ຕໍ່ຈາກຕຳແໜ່ງທີ່ຖືກຕ້ອງ; ກັບຄືນ `(result, accepted bytes count, original vector)`, ເມື່ອ fail ກໍຍັງໃຫ້ written prefix, ຜູ້ເອີ້ງຕັດສິນຈາກນັ້ນວ່າສາມາດ replay ທັງໝົດໄດ້ບໍ່.
+- `write_pair_all`: ຜ່ານ `IoPair` ສົ່ງບັບເຟີສອງສ່ວນໃນເທື່ອດຽວ; ຖ້າຊັ້ນການສົ່ງຂໍ້ມູນບໍ່ໄດ້ຮັບໄບຕ໌ເລີຍ ແລະ ປະຕິເສດການຂຽນແບບແຍກສ່ວນລວມກັນດ້ວຍ `Unsupported`, ຈະກັບຄືນໄປໃຊ້ `write_all` ສອງເທື່ອຕາມລຳດັບໂດຍອັດຕະໂນມັດ ແລະ ສົ່ງຄືນບັບເຟີທັງສອງກ້ອນເຊັ່ນເດີມ.
 - `read_exact_at`: ດ້ວຍ `&self` ອ່ານ positioned ຕໍ່ເນື່ອງຈາກ `off`, offset ກ້າວຕາມ progress; offset ຜົນບວກເກີນ `u64` ກ່ອນ `BufError::OffsetOverflow`.
 - `write_all_at`: ໃຊ້ `&self` ເພື່ອຊຸກຂຽນ prefix ທີ່ init ເດັດດຽນແລ້ວທັງໝົດ, ໃຫ້ສາມາດຂຽນ segment ທີ່ບໍ່ປະທົບກັນໄດ້ພ້ອມກັນໃນ handle ແດກັນ.
 

@@ -55,7 +55,7 @@ Przy jednoczesnym włączeniu `fs` i `tcp` `EpollDriver` dodatkowo implementuje 
 - `src/fs_bulk.rs`: przekazanie batchowego skanowania katalogów i zapytań o woluminy z hio_linux_sys do puli dyskowej.
 - `src/signal.rs`: `SignalDriver`, połączony z procesową tablicą rejestracji sygnałów z hio_linux_sys.
 - `src/watch.rs`: `WatchDriver` i tabela slotów tokenów oparta o `GenSlab`; oczekiwanie na katalogi, zakończenie procesu i surowe deskryptory.
-- `src/mount.rs`: nasłuchiwanie tabeli montowań `EpollMountWatch` i tabela slotów oczekiwania oparta o `GenSlab`.
+- `src/mount.rs`: nasłuchiwanie tabeli montowania przez `EpollMountWatch` oraz tabela slotów montowania oparta na `GenSlab`; każda ścieżka oczekiwania na tym samym nasłuchu ma zarejestrowaną osobną wpis w `hio_slab::wait::WaitSet`, anulowanie usuwa tylko własne zgłoszenie, a nadejście zdarzenia budzi wszystkie aktywne oczekiwania.
 - `src/proc.rs`: `ProcSpawnDriver`, wiązany z implementacją tworzenia procesów z hio_linux_sys.
 - `src/shm.rs`: `ShmDriver` i `EpollShm`.
 - `src/splice.rs`: implementacja `SendFileHost` – limit 1 MiB na pojedyncze wywołanie i jedno `libc::sendfile`; `SendFileDriver` przekazuje żądania do współdzielonego szkieletu `send_file_range`, a ponawianie i backoff realizowane są w hio_reactor.
@@ -86,7 +86,7 @@ fn run() -> std::io::Result<()> {
 
 - `EpollPlatform` implementuje `Platform`: `probe_topo` zwraca `LinuxTopo` z hio_linux_sys, `new_driver` tworzy `Rc<EpollDriver>` powiązanego z bieżącym wątkiem oraz klonowalny między wątkami `EpollWake`. `EpollDriver::new` jest prywatna — konstrukcja zawsze odbywa się przez ten wejście.
 - `EpollDriver` implementuje `IoDriver`: `flush_submit` (model gotowości nie ma kolejki wysyłek, zwraca liczbę wysłanych w tej rundzie sygnałów), `submit_wait`, `reclaim_idle`, `has_dirty_reclaim`, `raw_poll_handle` (zwraca deskryptor `epoll`) i `local_wake`.
-- `EpollDriver::cfg()` zwraca `DriverCfg` z momentu konstrukcji; `register_aux_drain` rejestruje pomocniczy hak wypompowywania przez referencję słabą; po włączeniu `fs`, `fs_pool_started` i `fs_pool` odpowiednio raportują i uruchamiają pulę dyskową bieżącej pętli.
+- `EpollDriver::cfg()` zwraca obowiązującą konfigurację `DriverCfg`: przed konstruowaniem weryfikowane są parametry, `SqPoll`, `IoPoll` i `napi` są ujednolicane do oczekiwania na przerwanie, budżet busy-waitu gniazd oraz `setup_tier` pozostają bez zmian; `register_aux_drain` rejestruje hak pomocniczy do opróżniania za pomocą słabych referencji; po włączeniu `fs`, `fs_pool_started` i `fs_pool` odpowiednio zgłaszają i uruchamiają pulę dyskową bieżącego cyklu.
 - `EpollWake` implementuje `RemoteWake`, `wake` może być wywoływane w dowolnym wątku. Uchwyt generuje `new_driver`, klon współdzieli ten sam `eventfd`; po zamknięciu pętli wywołanie jest operacją pustą.
 - `hio_posix::aux::AuxDrain::drain` zwraca liczbę przetworzonych w tej rundzie wpisów. `submit_wait` wypompowuje zarejestrowane źródła raz przed uśpieniem i raz po powrocie; wpisy wpychane przez wątki główne nie wymagają czekania na timer.
 
@@ -115,7 +115,7 @@ Wymagana włączona funkcja `tcp`.
 - `tcp_recv_managed` akceptuje wyłącznie gotowość czytania dostarczaną przez jądro i wynajmuje bloki z puli według 3-bitowej adaptacyjnej klasy rozmiaru per gniazdo (K1/K2/K4/K16/K64, początkowo K4): gdy odczyt wypełnia pojemność bloku, klasa rośnie; po kolejnych krótkich odczytach spada; `EAGAIN` utrzymuje bieżącą klasę. Ścieżka krytyczna nie wywołuje już `FIONREAD` i nie wymaga `MSG_PEEK` do weryfikacji przestarzałej krawędzi; `FIONREAD` pozostaje jedynie jako publiczny interfejs zapytania o możliwości `NetExtDriver::sock_fionread`.
 - Wektorowy odbiór używa `readv`, wektorowa wysyłka używa `sendmsg` z `MSG_NOSIGNAL`; do 16 `iovec` trafia na stos, powyżej przenoszona jest na stertę z limitem `UIO_MAXIOV`. `tcp_send_zc` w `epoll` nie ma ścieżki zero-copy — zachowuje się jak `tcp_send`.
 - Gdy jednocześnie włączone są `fs` i `tcp`, `SendFileDriver::send_file_raw` przekazuje zakres pliku do wspólnego szkieletu `send_file_range`; walidacja, wycofywanie bitu pisowalności i klasyfikacja błędów odbywają się w hio_reactor, a ten crate wykonuje tylko jedno wywołanie `sendfile`. Zerowa długość zwraca `Ok(0)` przed ograniczeniem; `sendfile` interpretuje to jako wysłanie do końca pliku. Długość jest obcinana do zakresu możliwego do przedstawienia jako `i64`, a przekroczenie przesunięcia zgłaszane jest jako błąd wyłącznie gdy długość jest większa od zera.
-- Po włączeniu `ktls` implementacja `AsKtlsFd` w `EpollSock` raportuje za pomocą `ktls_supported` buforowany wynik `probe_kernel_tls`, a `install_ktls` za pośrednictwem `install_ktls_stream` odrzuca niestrumieniowe uchwyty, po czym instaluje klucze odbioru i wysyłania; gdy cecha jest wyłączona, `AsKtlsFd` pozostaje pustą implementacją, a bit możliwości jest fałszywy.
+- po włączeniu `ktls` implementacja `AsKtlsFd` w `EpollSock` raportuje za pomocą `ktls_supported` zbuforowany wynik `probe_kernel_tls`, a `install_ktls` po odrzuceniu przez `install_ktls_stream` uchwytów nieprzepływowych instaluje klucze nadawczo-odbiorcze; bit zdolności `ktls` w `EpollDriver` jest równy `all(tcp, ktls)` i przyjmuje wartość fałszywą, gdy funkcja nie jest włączona.
 
 ### Przesyłanie UDP
 

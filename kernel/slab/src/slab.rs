@@ -49,6 +49,16 @@ impl<T> Slab<T> {
     }
   }
 
+  /// Creates an empty table with space reserved for at least `cap` slots.
+  #[inline]
+  pub fn with_capacity(cap: usize) -> Self {
+    Self {
+      slot_li: Vec::with_capacity(cap),
+      free_head: FREE_NONE,
+      live_cnt: 0,
+    }
+  }
+
   /// Binds `val` to a free slot and returns its index.
   ///
   /// # Panics
@@ -141,6 +151,19 @@ impl<T> Slab<T> {
     self.free_head = FREE_NONE;
     self.live_cnt = 0;
     self.slot_li.clear();
+  }
+
+  /// Removes every live value in index order and resets the table.
+  pub fn drain_vec(&mut self) -> Vec<T> {
+    let mut out = Vec::with_capacity(self.live_cnt);
+    self.free_head = FREE_NONE;
+    self.live_cnt = 0;
+    for entry in self.slot_li.drain(..) {
+      if let SlotEntry::Occupied(val) = entry {
+        out.push(val);
+      }
+    }
+    out
   }
 
   /// Values currently bound to a slot.

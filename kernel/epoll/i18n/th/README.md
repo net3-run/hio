@@ -55,7 +55,7 @@ Linux backend แบบ readiness ของ hio runtime ใช้ descriptor เ
 - `src/fs_bulk.rs`: ส่ง batch directory scan และ volume info query ของ hio_linux_sys ให้ disk pool ทำงาน
 - `src/signal.rs`: `SignalDriver`, เชื่อมกับ process-level signal registry ของ hio_linux_sys
 - `src/watch.rs`: `WatchDriver` และ token slot table แบบ `GenSlab`; directory, process exit และ raw descriptor wait
-- `src/mount.rs`: mount table watcher `EpollMountWatch` และ wait slot table แบบ `GenSlab`
+- `src/mount.rs`: ตัวฟังตารางเมานต์ `EpollMountWatch` และตารางช่องเมานต์แบบ `GenSlab`; การรอหลายช่องทางบนตัวฟังเดียวกันจะลงทะเบียน `hio_slab::wait::WaitSet` คนละหนึ่งรายการ การยกเลิกจะลบเฉพาะรายการของตนเอง เมื่อมีเหตุการณ์มาถึงจะปลุกการรอทั้งหมดที่ยังมีชีวิตอยู่
 - `src/proc.rs`: `ProcSpawnDriver`, bind กับ process spawn implementation ของ hio_linux_sys
 - `src/shm.rs`: `ShmDriver` และ `EpollShm`
 - `src/splice.rs`: การใช้งาน `SendFileHost` ขีดจำกัดสูงสุด 1 MiB ต่อครั้งและ `libc::sendfile` ครั้งเดียว; `SendFileDriver` ส่งต่อโครงร่างที่ใช้ร่วมกันคือ `send_file_range` การลองใหม่และถอยกลับอยู่ใน hio_reactor
@@ -86,7 +86,7 @@ fn run() -> std::io::Result<()> {
 
 - `EpollPlatform` implement `Platform`: `probe_topo` return `LinuxTopo` ของ hio_linux_sys, `new_driver` สร้าง `Rc<EpollDriver>` ที่ bind กับ thread ปัจจุบัน และ `EpollWake` ที่ clone คร่อม thread ได้. `EpollDriver::new` เป็น private การสร้างต้องผ่าน entry point นี้เท่านั้น
 - `EpollDriver` implement `IoDriver`: `flush_submit` (readiness model ไม่มี submission queue return จำนวน signal deliveries ที่ถูก latch ในรอบนี้), `submit_wait`, `reclaim_idle`, `has_dirty_reclaim`, `raw_poll_handle` (return `epoll` descriptor) และ `local_wake`
-- `EpollDriver::cfg()` return `DriverCfg` ตอนสร้าง; `register_aux_drain` ลงทะเบียน weak-ref aux drain hook; เมื่อเปิด `fs`, `fs_pool_started` และ `fs_pool` รายงานและเริ่ม disk pool ของ loop นี้
+- `EpollDriver::cfg()` คืนค่า `DriverCfg` ที่มีผลบังคับใช้: ก่อนสร้างจะตรวจสอบพารามิเตอร์ก่อน `SqPoll`, `IoPoll` และ `napi` จะถูกปรับมาตรฐานเป็นการรอแบบอินเทอร์รัปต์ ส่วนงบประมาณการโพลลิ่งแบบ busy ของซ็อกเก็ตและ `setup_tier` จะคงเดิม; `register_aux_drain` ลงทะเบียนฮุกช่วยเหลือการล้างข้อมูลแบบ weak reference; เมื่อเปิดใช้ `fs` แล้ว `fs_pool_started` และ `fs_pool` จะรายงานและเริ่มทำงานพูลดิสก์ของลูปนี้ตามลำดับ
 - `EpollWake` implement `RemoteWake`, `wake` เรียกได้ใน thread ใดก็ได้. Handle สร้างโดย `new_driver` clone แชร์ `eventfd` ตัวเดียวกัน เรียกหลัง loop ปิดจะเป็น no-op
 - `hio_posix::aux::AuxDrain::drain` return จำนวน items ที่ถูกประมวลผลในรอบนี้. `submit_wait` drain แหล่งที่ลงทะเบียนก่อน sleep และหลัง return, items ที่ core thread push เข้ามาไม่ต้องรอ timer
 
@@ -115,7 +115,7 @@ fn run() -> std::io::Result<()> {
 - `tcp_recv_managed` รับเฉพาะ read readiness ที่ kernel ส่งมาเท่านั้น จ้างบล็อกจากพูลตามคลาสขนาดปรับได้ 3 บิตต่อ socket (K1/K2/K4/K16/K64, เริ่มต้น K4): เมื่ออ่านเต็มความจุบล็อกให้เลื่อนขึ้นคลาสหนึ่ง เมื่ออ่านสั้นติดต่อกันให้เลื่อนลงคลาสหนึ่ง `EAGAIN` ให้คงคลาสเดิม; hot path ไม่เรียก `FIONREAD` อีก และไม่จำเป็นต้องตรวจสอบ stale edge ด้วย `MSG_PEEK` แล้ว; `FIONREAD` คงเหลือเฉพาะเป็น public API ของ `NetExtDriver::sock_fionread` สำหรับสอบถามความสามารถ
 - Vector receive ใช้ `readv`, vector send ใช้ `sendmsg` พร้อม `MSG_NOSIGNAL`, `iovec` ไม่เกิน 16 ตัววางบน stack, เกินนั้นย้ายไป heap และถูกจำกัดด้วย `UIO_MAXIOV`. `tcp_send_zc` ใน `epoll` ไม่มี zero-copy path เหมือน `tcp_send`
 - เมื่อเปิดใช้งานทั้ง `fs` และ `tcp` พร้อมกัน `SendFileDriver::send_file_raw` จะส่งช่วงไฟล์ไปให้โครงสร้างกลาง `send_file_range` ส่วนการตรวจสอบ การถอยหลังของบิตเขียนได้ และการจำแนกประเภทข้อผิดพลาดทั้งหมดอยู่ใน hio_reactor โดย crate นี้เรียกใช้ `sendfile` เพียงครั้งเดียว ความยาวศูนย์จะถูกคืนเป็น `Ok(0)` ก่อนการตัดทอน ซึ่ง `sendfile` จะตีความว่าส่งไปจนหมดไฟล์ ความยาวจะถูกตัดทอนให้อยู่ในขอบเขตที่ `i64` แสดงได้ ส่วนออฟเซ็ตเกินขอบเขตจะรายงานข้อผิดพลาดเฉพาะเมื่อความยาวมากกว่าศูนย์เท่านั้น
-- เมื่อเปิดใช้งาน `ktls` แล้ว implementation ของ `AsKtlsFd` ใน `EpollSock` จะรายงานผล cached ของ `probe_kernel_tls` ผ่าน `ktls_supported` และ `install_ktls` จะปฏิเสธ handle ที่ไม่ใช่ stream แล้วติดตั้งคีย์รับ-ส่งผ่าน `install_ktls_stream`; เมื่อไม่เปิดใช้ feature นี้ `AsKtlsFd` เป็น implementation ว่าง และ capability bit เป็น false
+- เมื่อเปิดใช้ `ktls` แล้ว การนำไปใช้ `AsKtlsFd` ของ `EpollSock` จะใช้ `ktls_supported` รายงานผลแคชของ `probe_kernel_tls` ส่วน `install_ktls` จะผ่าน `install_ktls_stream` เพื่อปฏิเสธแฮนเดิลที่ไม่ใช่แบบสตรีมแล้วติดตั้งคีย์รับส่ง; บิตความสามารถ `ktls` ของ `EpollDriver` มีค่าเท่ากับ `all(tcp, ktls)` และจะเป็น false หากยังไม่ได้เปิดใช้
 
 ### UDP Transport
 

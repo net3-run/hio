@@ -18,16 +18,14 @@ ${ ./bench.md }
 - compact wait group: `WaitGroup` wait bit, guard count, owner count ను single 64-bit atomic word లో pack చేస్తుంది, `guard` మరియు guard destructor ఏ ఒక్కరూ atomic update ఒకసారి చేస్తాయి; `InlineWaitGroup` నేరుగా embed చేయవచ్చు.
 - రూటింగ్ ప్రిమిటివ్‌లు：`Select` గరిష్ఠంగా 64 ఛానెళ్ల ఆగమన ఈవెంట్‌లను బిట్‌మ్యాప్‌తో నమోదు చేస్తుంది，పరిమితి దాటితే అవసరాన్నిబట్టి ఓవర్‌ఫ్లో వర్డ్‌లను జతచేస్తుంది，బ్లాకింగ్ మరియు అసింక్రనస్ నిరీక్షణకు మద్దతు ఇస్తుంది；యాక్టివ్ స్లాట్‌లు ఏకరూపంగా ఉన్నప్పుడు మొత్తం రౌండ్ స్కాన్ మోనోమార్ఫిక్ ఫంక్షన్‌లోనే పూర్తవుతుంది。`TypedSelect` సిగ్నేచర్‌లో రిసీవర్ రకాన్ని స్థిరపరుస్తుంది，రన్‌టైమ్‌లో `Select` వాడే అదే రౌండ్-రాబిన్ రూటింగ్ మార్గాన్ని వెళ్తుంది，టైప్ పారామీటర్‌ల సాయంతో కంపైల్ టైమ్‌లో భిన్న రకాల రిసీవర్‌లను మాత్రమే తిరస్కరిస్తుంది；`Multiplex` ప్రతి ఛానెల్ వెయిట్ ప్రకారం ఏకరూప ఛానెళ్లను ఖాళీ చేస్తుంది。
 - same-thread channel: `*_local_async` `!Send` endpoints ను return చేస్తుంది, compiler రెండు ends ఒకే thread లో ఉండేలా ensure చేస్తుంది, kernel అందువల్ల అన్ని cross-core wakeup fences ను disable చేస్తుంది.
-- platform & capacity ప్రకారం wakeup protocol ఎంచుకోవడం: async endpoint construction లో `barrier::light_barrier_free()` మరియు capacity ప్రకారం protocol నిర్ణయించబడుతుంది, Linux లో accelerated `membarrier` register అయింది, Windows పై large capacity & unbounded endpoints "hot path zero hardware fence + parked side one process-level refresh" asymmetric protocol ను వాడతాయి, small capacity (`cap <= 8`) మరియు మిగతా platforms symmetric SC ను maintain చేస్తాయి, `shared::async_sc_bounded` చూడండి.
+- ప్లాట్‌ఫార్మ్ మరియు కెపాసిటీ ఆధారంగా వేక్-అప్ ప్రోటోకాల్‌ను ఎంపిక చేయడం: క్రాస్-త్రెడ్ ఎండ్‌పాయింట్‌ను నిర్మాణం చేసేటప్పుడు `barrier::light_barrier_free()` మరియు కెపాసిటీ ఆధారంగా ప్రోటోకాల్ నిర్ణయించబడుతుంది, Linux లో త్వరిత `membarrier` నమోదైంది, Windows లో పెద్ద కెపాసిటీ మరియు అనంత (బౌండెస్‌ఫ్రీ) ఎండ్‌పాయింట్‌లు "హాట్ పాత్‌లో శూన్య హార్డ్‌వేర్ ఫెన్స్ + స్టాల్‌సైడ్‌లో ఒకసారి ప్రోసెస్-లెవెల్ రిఫ్రెష్" అనే అసౌష్టవ ప్రోటోకాల్‌ను అనుసరిస్తాయి, చిన్న కెపాసిటీ (`cap <= ASYNC_SC_MAX_BOUND`, 256) మరియు మిగతా ప్లాట్‌ఫార్మ్‌లలో సౌష్టవ SC నిలుస్తుంది, `shared::async_sc_bounded` చూడండి.
 - optional runtime integration: `rt` enable చేస్తే, same-core wakeup 0 atomic LIFO queue లో enqueue అవుతుంది, timeout 4KB timer wheel ను reuse చేస్తుంది, మరియు 1Hz hook పై segmented queue యొక్క idle blocks ను reclaim చేస్తుంది.
 
 ## feature gating
 
-| feature     | status   | పని                                                                                                              |
-| -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
-| default build | empty feature | ఛానెల్, blocking & async endpoints, routing, wait group, one-shot channel & close broadcast                                                          |
-| `rt`     | non-default | [hio_exec](https://docs.rs/hio_exec) introduce చేస్తుంది; async endpoints కు `send_timeout`, `recv_timeout`, అలాగే `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` మరియు UI wakeup gate కలపబడ్డాయి |
-| `spin-stats` | డీఫాల్ట్ కాదు | థ్రెడ్-లోకల్ సెలెక్టర్ కౌంటర్లు (`spin_stat::Stats`, `take` మరియు `record_*`), అలాగే `hio_queue/spin-stats`ను ఫార్వర్డ్ చేస్తుంది; సెలెక్టర్ థ్రెడ్-వారీగా స్లాట్ ప్రోబ్ సంఖ్యను నమోదు చేస్తుంది; డీఫాల్ట్‌గా మూసి ఉన్నప్పుడు కౌంటింగ్ ఖర్చు శూన్యం |
+- డిఫాల్ట్ బిల్డ్ (ఖాళీ ఫీచర్‌లు): ఛానెల్‌లు, బ్లాకింగ్ మరియు అసింక్ ఎండ్‌పాయింట్‌లు, రౌటింగ్, వేట్ గ్రూప్‌లు, వన్‌షాట్ ఛానెల్‌లు మరియు క్లోజ్ బ్రాడ్‌కాస్ట్
+- `rt` (డిఫాల్ట్ కాదు): [hio_exec](https://docs.rs/hio_exec) పరిచయం; అసింక్ ఎండ్‌పాయింట్‌లకు `send_timeout`, `recv_timeout`, అలాగే `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` మరియు UI వేక్ గేట్ జోడింపు
+- `spin-stats` (డిఫాల్ట్ కాదు): త్రెడ్-లాకల్ సెలెక్టర్ కౌంటర్లు (`spin_stat::Stats`, `take` మరియు `record_*`) మరియు `hio_queue/spin-stats` ట్రాన్స్‌ఫర్, రౌటర్ త్రెడ్ ఆధారంగా స్లాట్ ప్రోబ్ గణనలను నమోదు చేస్తుంది; డిఫాల్ట్‌గా ఆఫ్ అయినప్పుడు గణన ఖర్చు సున్నా
 
 `rt` మోడ్యులు సామంహులు `pub(crate)`, బాహ్యంగా ప్రదర్శించబడదు; పనిచేయించిన తర్వాత కేవలం crate మూలం ద్వారా `TrimSpare` ను ఎగుమతి చేస్తుంది, UI జాగ్రత్త ద్వారం `ui_wake` మోడ్యులు మరియు `ChanUiGate` ద్వారా ఎగుమతి చేయబడుతుంది.
 
@@ -43,8 +41,8 @@ async endpoints `rt` పై depend చేయవు: `send`, `recv` zero-boxing f
 - `src/async_rx.rs`: async receiver `AsyncRx`, `MAsyncRx` మరియు zero-boxing recv future `RecvFut`.
 - `src/local.rs`: same-thread endpoints `LocalTx`, `LocalRx` మరియు `!Send` futures `LocalSendFut`, `LocalRecvFut`.
 - `src/spsc.rs`: single-producer single-constructor constructor, అలాగే `Ring`, `One`, `Seg` type aliases.
-- `src/mpsc.rs`: multi-producer single-consumer constructor, అలాగే `Ring`, `One`, `Seg`, `Null` type aliases.
-- `src/mpmc.rs`: multi-producer multi-consumer constructor, అలాగే `Ring`, `One`, `Seg`, `Null` type aliases.
+- `src/mpsc.rs`: బహు-ప్రాడ్యూసర్ ఒక-కన్సయూమర్ నిర్మాణకర్త, మరియు `Ring`, `One`, `Seg`, `SegFifo`, `Null` రక అలియాస్‌లు.
+- `src/mpmc.rs`: బహు-ప్రాడ్యూసర్ బహు-కన్సయూమర్ నిర్మాణకర్త, మరియు `Ring`, `One`, `Seg`, `SegFifo`, `Null` రక అలియాస్‌లు.
 - `src/flavor.rs`：`Flavor`、`FlavorMp`、`FlavorMc`、`FlavorSelect`、`Single`、`Multi` స్థిర రక నిర్వచనాలు.
 - `src/shared.rs`: `ChanShared` kernel, 128-byte cache line తో queue & cold refcount విభజన.
 - `src/wait/`: ప్రతీక్షా నమోదుపత్రం `WaitReg`, అడ్డంకి అనుభవం `BlockNode`, భవిష్యత్తులో స్థిరపరచదగిన అసింక్రస్ అనుభవం `WaitNode` మరియు ఇన్‌లైన్ `SingleWait`.
@@ -59,6 +57,7 @@ async endpoints `rt` పై depend చేయవు: `send`, `recv` zero-boxing f
 - `src/stream.rs`: timer race helper మరియు reusable `AsyncStream`, `AsyncSink` polling state.
 - `src/rt.rs`: `rt` లక్షణం క్రింద ప్రైవేట్ మోడ్యులు, `TrimSpare` మరియు ఖాళీ బ్లక్ పునర్వినియోగం హుక్‌లను అందిస్తుంది, కేవలం crate మూలం ద్వారా `TrimSpare` ను ఎగుమతి చేస్తుంది.
 - `src/ui_wake.rs`: `rt` ఫీచర్ కింద ఒకే-ఎడ్జ్ UI వేక్-అప్ గేట్ `ChanUiGate`; [hio_queue](https://atomgit.com/net3/hio/blob/main/kernel/queue/src/lib.rs)లోని `SleepGate`ను పునఃఉపయోగిస్తుంది.
+- `src/spin_stat.rs`: `spin-stats` ఫీచర్‌పై త్రెడ్-లాకల్ సెలెక్టర్ గణన మోడ్యూల్ (`Stats`, `take` మరియు `record_*`).
 - `examples/basic.rs`: blocking routing మరియు blocking-to-async conversion యొక్క complete demo.
 - `examples/typed_select.rs`：సమాన-రక చానెల్ `TypedSelect` యొక్క బ్లాకింగ్ మార్గ-ఎంపిక ప్రదర్శన.
 - `examples/mem_audit.rs`: idle channel resident memory లెక్కించి, construction, single send, మరియు drain తర్వాత అని మూడు విభాగాలలో allocation events ని report చేస్తుంది.
@@ -224,7 +223,7 @@ blocking wait కు `try_select`, `select`, `select_timeout`; async wait కు
 
 `state` సెలెక్టర్ మరియు ప్రతి ఛానెల్ పంచుకునే `sel_state::SelState`ను తిరిగి ఇస్తుంది; ఇతర థ్రెడ్‌లు దాని ద్వారా వెయిటింగ్ స్థితిని పరిశీలించవచ్చు (`is_waiting_sc`), ఎందుకంటే సెలెక్టర్‌నే థ్రెడ్‌ల మధ్య పంచుకోబడదు.
 
-బహుళ రిసీవర్‌ల రకం ఒకేలా ఉన్నప్పుడు `TypedSelect` ఉపయోగించవచ్చు：ఇది సిగ్నేచర్‌లో రిసీవర్ రకాన్ని స్థిరపరుస్తుంది，రన్‌టైమ్‌లో ఇది `SelectMode::Rr` వాడే `Select` అంతే，స్లాట్‌లు、బిట్‌మ్యాప్、ఏకరూప స్కాన్ మరియు వేకప్ ప్రోటోకాల్ పూర్తిగా ఒకేలా ఉంటాయి；టైప్ పారామీటర్‌ల బాధ్యత కంపైల్ టైమ్‌లో భిన్న రకాల రిసీవర్‌లను తిరస్కరించడం మాత్రమే。ఇంటర్‌ఫేస్ `Select`తో ఒకేలా ఉంటుంది：`add`、`remove`、`active_cnt`、`try_select`、`select`、`select_timeout`、`select_async`，`rt` కింద అదనంగా `select_timeout_async` ఉంటుంది。`TypedToken::slot_idx` స్లాట్‌ను ఇస్తుంది，`recv(&R)` సందేశాన్ని తీసుకుంటుంది。
+కొన్ని రసీవర్ రకాలు ఒకేలా ఉన్నప్పుడు `TypedSelect` వాడవచ్చు: ఇది సిగ్నేచర్‌లో రసీవర్ రకాన్ని స్థిరపరుస్తుంది, రన్‌టైమ్‌లో ఇది సరళంగా `SelectMode::Rr` తో పనిచేసే `Select` అవుతుంది, స్లాట్‌లు, బిట్‌మ్యాప్, సమాన రకం స్కానింగ్ మరియు వేక్ ప్రోటోకాల్ పూర్తిగా ఒకేలా ఉంటాయి; రక పరామితులు కంపైల్-టైమ్‌లో వేరూ రకాల రసీవర్‌లను ఖండించడానికి మాత్రమే బాధ్యత. `Select` తో ఇంటర్‌ఫేస్ ఒకేలా ఉంటుంది: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, `select_with_timer`, `rt` పై అదనంగా `select_timeout_async` ఉంది. `TypedToken::slot_idx` స్లాట్‌ను ఇస్తుంది, `recv(&R)` సందేశాన్ని తీసుకుంటుంది.
 
 క్రింద ఉన్న demo `examples/typed_select.rs` కు అనుగుణం:
 
@@ -260,7 +259,7 @@ fn main() {
 
 ### ఒక-సారి చానెల్
 
-`oneshot::channel()` `(OneshotTx, OneshotRx)` return చేస్తుంది. sender `send(self, val)` ఒక్కసారే call చేయవచ్చు; receiver `try_recv`, `recv`, `recv_timeout` తో read చేస్తుంది.
+`oneshot::channel()` `(OneshotTx, OneshotRx)` తిరిగిస్తుంది. సెండర్ `send(self, val)` ఒకసారి మాత్రమే పిలువబడవచ్చు; రసీవర్ `try_recv`, `recv`, `recv_timeout` తో బ్లాకింగ్ పఠనం చేస్తుంది, లేదా ప్రత్యక్షంగా `Future` గా పనిచేస్తుంది లేదా `recv_with_timer` పిలిచి అసింక్‌గా వేచి ఉండవచ్చు; `rt` ఆన్ చేసిన తర్వాత `recv_timeout_async` మరియు `bind_ui_wake` అందుబాటులో ఉంటాయి.
 
 `OneshotPool::new(cap)` maximum `cap` kernels ను cache చేస్తుంది, `channel()` తీసుకుని complete అయిన తర్వాత తిరిగి ఇస్తుంది, subsequent requests cached kernels ను prioritize చేస్తాయి.
 
@@ -272,7 +271,7 @@ fn main() {
 
 ### wait group
 
-`WaitGroup::new`, `with_data`, `with_threshold` wait group ని create చేస్తాయి; `guard` `WaitGuard` derive చేస్తుంది, guard drop అయినప్పుడు count decrement అవుతుంది; `set_threshold` wakeup threshold ని dynamic గా adjust చేస్తుంది; `cnt`, `is_ready`, `data`, `wait`, `wait_timeout` queries & waiting.
+`WaitGroup::new`, `with_data`, `with_threshold` వేట్ గ్రూప్‌ను సృష్టిస్తాయి; `guard` ద్వారా `WaitGuard` ఉద్పన్నమవుతుంది, గార్డ్ డీస్ట్రక్షన్ సమయంలో కౌంట్‌ను ఒకటి తగ్గిస్తుంది; `set_threshold` డైనమిక్‌గా వేక్ త్రెషోల్డ్‌ను సర్దుబాటు చేస్తుంది; `cnt`, `is_ready`, `data`, `wait`, `wait_timeout`, `wait_async` క్వరీ మరియు వేచి ఉండాలు, `rt` ఆన్ చేసిన తర్వాత అదనంగా `bind_ui_wake` ఉంది.
 
 `InlineWaitGroup` const generic తో threshold ని specify చేస్తుంది, `add`, `done`, `done_many`, `cnt`, `is_ready`, `wait`, `wait_timeout` provide చేస్తుంది, నేరుగా struct లో embed చేయవచ్చు.
 

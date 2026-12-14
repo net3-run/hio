@@ -18,16 +18,14 @@ ${ ./bench.md }
 - Kompakt várócsoport: a `WaitGroup` a váróbitet, az őrszámot és a tulajdonosi számlálót egyetlen 64 bites atomi szóba csomagolja; a `guard` és az őr destruálása mindegyike egyetlen atomi frissítést hajt végre; az `InlineWaitGroup` közvetlenül beágyazható.
 - Útválasztási prím: a `Select` bitmapmel legfeljebb 64 csatorna érkezési eseményét regisztrálja, a limit túllépése után igény szerint csatol túlfolyás-szót, blokkoló és aszinkron várakozást is támogat; ha az aktív slotok azonos típusúak, a teljes körös átvizsgálás egyetlen monomorfikus függvényben zajlik le. A `TypedSelect` a függvényjelzésben rögzíti a fogadó típusát, futásidőben a `Select`-tel megegyező körkörös útválasztást követ, a típusparaméterek pedig csak fordítási időben utasítják el az idegen típusú fogadókat; a `Multiplex` csatornánkénti súly szerint üríti ki az izomorf csatornákat.
 - Ugyanazon szál csatornája: a `*_local_async` `!Send` végpontokat ad vissza; a fordító garantálja, hogy mindkét vég ugyanannak a szálnak marad, így a mag kikapcsolja az összes szálközi ébresztő korlátot.
-- Platform- és kapacitásalapú ébresztési protokoll: az aszinkron végpontok konstruálásakor a `barrier::light_barrier_free()` és a kapacitás dönt a protokollról; a Linuxon a gyorsított `membarrier` regisztrálása esetén, valamint a Windowson a nagy kapacitású és határolatlan végpontok aszimmetrikus protokollt használnak: „meleg útvonalon nulla hardveres korlát + parkoló oldalon egyetlen folyamat-szintű frissítés"; a kis kapacitású (`cap <= 8`) és a többi platform szimmetrikus SC-t használ, lásd `shared::async_sc_bounded`.
+- A felébresztési protokoll platform- és kapacitásalapú kiválasztása: a szálok közti végpontok létrehozásakor a protokollt a `barrier::light_barrier_free()` és a kapacitás határozza meg. Linuxon be van regisztrálva a gyorsított `membarrier`, Windowson a nagy kapacitású és korlátlan végpontok aszimmetrikus protokollt használnak („meleg útvonalon nulla hardverkeret + parkolási oldalon egyszeri, folyamat szintű frissítés"), a kis kapacitású (`cap <= ASYNC_SC_MAX_BOUND`, 256) végpontok és a többi platformon szimmetrikus SC marad; lásd `shared::async_sc_bounded`.
 - Opcionális futtatóidejű integráció: az `rt` engedélyezésével az ugyanazon mag ébresztése 0 atomi LIFO sorbaállítást használ, a timeout a 4 KB-os időzítmánykereket újrahasznosítja, 1 Hz-es hookkal távolítja el a szegmentált sorok üres blokkjait.
 
 ## Feature-átkapcsolás
 
-| Feature | Állapot | Működés                                                                                                           |
-| -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
-| Alapértelmezett build | Üres feature | Csatornák, blokkoló és aszinkron végpontok, irányítás, várócsoportok, egyszeri csatornák és lezárási közvetítés |
-| `rt` | Nem alapértelmezett | Bevezeti az [hio_exec](https://docs.rs/hio_exec)-t; az aszinkron végpontokhoz hozzáadja a `send_timeout`-ot, `recv_timeout`-ot, valamint a `select_timeout_async`-t, `recv_timeout_async`-t, `bind_ui_wake`-et, `register_reclaim`-et, `TrimSpare`-t és a UI ébresztési kaput |
-| `spin-stats` | nem alapértelmezett | szál-specifikus választószámlálók (`spin_stat::Stats`, `take` és `record_*`) továbbítása, valamint a `hio_queue/spin-stats` továbbítása; a választó szálanként rögzíti a rés-érzékelések számát; alapértelmezés szerint kikapcsolt állapotban a számlálási költség nulla |
+- Alapértelmezett összeállítás (üres funkciókészlet): csatornák, blokkoló és aszinkron végpontok, útválasztás, várócsoportok, egyszer használatos csatornák és zárási broadcast.
+- `rt` (nem alapértelmezett): bevezeti a [hio_exec](https://docs.rs/hio_exec) könyvtárat; az aszinkron végpontokhoz hozzáadja a `send_timeout` és `recv_timeout` módszereket, valamint a `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` és az UI-felébresztési kaput.
+- `spin-stats` (nem alapértelmezett): szál-szakosú választószámlálók (`spin_stat::Stats`, `take` és `record_*`), továbbá a `hio_queue/spin-stats` továbbítása; az útválasztó szálanként rögzíti a rés-felkeresések számát. Alapértelmezés szerint, kikapcsolva a számlálás terhe nulla.
 
 A `rt` modul `pub(crate)`, tehát nem exportálható kifelé; engedélyezése után a crate gyökéren keresztül csak a `TrimSpare`-t teszi elérhetővé, az UI-ébresztőkaput pedig az `ui_wake` modul és a `ChanUiGate` exporton keresztül.
 
@@ -43,8 +41,8 @@ Az aszinkron végpontok nem függnek az `rt`-től: a `send`, `recv` zero-box fut
 - `src/async_rx.rs`: aszinkron fogadóvégpontok `AsyncRx`, `MAsyncRx` és zero-box fogadó future `RecvFut`.
 - `src/local.rs`: ugyanazon szál végpontok `LocalTx`, `LocalRx` és `!Send` future-ek `LocalSendFut`, `LocalRecvFut`.
 - `src/spsc.rs`: egyetlen termelő egyetlen fogyasztó konstruktora, valamint `Ring`, `One`, `Seg` fajta-aliasok.
-- `src/mpsc.rs`: több termelő egyetlen fogyasztó konstruktora, valamint `Ring`, `One`, `Seg`, `Null` fajta-aliasok.
-- `src/mpmc.rs`: több termelő több fogyasztó konstruktora, valamint `Ring`, `One`, `Seg`, `Null` fajta-aliasok.
+- `src/mpsc.rs`: több gyártós, egy fogyasztós konstruktorok, valamint a `Ring`, `One`, `Seg`, `SegFifo` és `Null` típusaliasok.
+- `src/mpmc.rs`: több gyártós, több fogyasztós konstruktorok, valamint a `Ring`, `One`, `Seg`, `SegFifo` és `Null` típusaliasok.
 - `src/flavor.rs`: `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi` statikus fajta-definíciók.
 - `src/shared.rs`: `ChanShared` mag, 128 bájtos cache-sorral választja el a sort a hideg referenciaszámlálótól.
 - `src/wait/`: váróregiszter (`WaitReg`), blokkoló csomópont (`BlockNode`), a jövőbe rögzíthető aszinkron csomópont (`WaitNode`) és beágyazott `SingleWait`.
@@ -59,6 +57,7 @@ Az aszinkron végpontok nem függnek az `rt`-től: a `send`, `recv` zero-box fut
 - `src/stream.rs`: időzítő verseny segéde és újrahasznosítható `AsyncStream`, `AsyncSink` polling állapot.
 - `src/rt.rs`: a `rt` feature alatti privát modul, amely a `TrimSpare`-t és az inaktív blokkok visszanyerésének hook-ját biztosítja; a crate gyökéren keresztül csak a `TrimSpare`-t exportálja.
 - `src/ui_wake.rs`: az `rt` feature alatti, egyirányú UI-ébresztő kapu, a `ChanUiGate`, amely újrahasználja a [hio_queue](https://atomgit.com/net3/hio/blob/main/kernel/queue/src/lib.rs) `SleepGate`-jét.
+- `src/spin_stat.rs`: a `spin-stats` funkcióhoz tartozó szál-szakosú választószámláló modul (`Stats`, `take` és `record_*`).
 - `examples/basic.rs`: blokkoló irányítás és blokkolóból aszinkronba konvertálás teljes demója.
 - `examples/typed_select.rs`: azonos típusú csatornák `TypedSelect` blokkoló irányítási demója.
 - `examples/mem_audit.rs`: üres csatornák tartós memóriahasználatának statisztikája, három ponton: konstrukció, egyetlen küldés és ürítés utáni allokációs események.
@@ -224,7 +223,7 @@ A `SelectToken::slot_idx` a slot-számot adja, a `recv` a megfelelő fogadó vé
 
 A `state` a választó és az egyes csatornák által megosztott `sel_state::SelState` objektumot adja vissza; más szálak ezzel figyelhetik a várakozási állapotot (`is_waiting_sc`), mivel maga a választó nem szálközi.
 
-Több fogadó típusa azonos esetén a `TypedSelect` használható: a függvényjelzésben rögzíti a fogadó típusát, futásidőben a `SelectMode::Rr` módban működő `Select`-t valósítja meg, a slotok, bitmappok, azonos-típusú átvizsgálás és ébresztési protokoll teljesen megegyezik; a típusparaméterek csak fordítási időben utasítják el az idegen típusú fogadókat. A felület megegyezik a `Select`-ével: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, az `rt` alatt emellett `select_timeout_async` is elérhető. A `TypedToken::slot_idx` a slot indexét adja, a `recv(&R)` kiveszi az üzenetet.
+Több, azonos típusú vevő esetén használható a `TypedSelect`: az aláírásában rögzíti a vevő típusát, futás közben pedig `SelectMode::Rr` módban működő `Select`-ként viselkedik; a rés, a bitmező, az azonos típusú elemek bejárása és a felébresztési protokoll teljesen megegyezik. A típusparaméter kizárólag a fordítás idején utasítja el a különböző típusú vevőket. A felület megegyezik a `Select`-éval: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, `select_with_timer`; `rt` mellett elérhető a `select_timeout_async` is. A `TypedToken::slot_idx` megadja a rést, a `recv(&R)` pedig lekéri az üzenetet.
 
 Az alábbi demó az `examples/typed_select.rs`-hez tartozik:
 
@@ -260,7 +259,7 @@ fn main() {
 
 ### Egyszeri csatornák
 
-`oneshot::channel()` `(OneshotTx, OneshotRx)`-t ad vissza. A küldő végpont `send(self, val)` csak egyszer hívható meg; a fogadó `try_recv`, `recv`, `recv_timeout` segítségével olvashat.
+A `oneshot::channel()` egy `(OneshotTx, OneshotRx)` párost ad vissza. A küldő oldali `send(self, val)` csak egyszer hívható meg; a vevő oldalon a `try_recv`, `recv` és `recv_timeout` blokkolva olvas, közvetlenül `Future`-ként is használható, vagy a `recv_with_timer` segítségével aszinkronan várhat. Az `rt` engedélyezése után a `recv_timeout_async` és a `bind_ui_wake` is elérhető.
 
 `OneshotPool::new(cap)` maximum `cap` magot cache-el; a `channel()` kivesz és a befejezés után visszaad; a következő kérések a cache-elt magokat használják először.
 
@@ -272,7 +271,7 @@ A `CloseHandle` klónozható; a `tx_cnt` visszaadja a fennmaradó kezelők szám
 
 ### Várócsoportok
 
-`WaitGroup::new`, `with_data`, `with_threshold` várócsoportot hoz létre; a `guard` `WaitGuard`-ot ad, destruáláskor a számláló 1-gyel csökken; a `set_threshold` dinamikusan állítja az ébresztési küszöböt; a `cnt`, `is_ready`, `data`, `wait`, `wait_timeout` lekérdezés és várakozás.
+A `WaitGroup::new`, `with_data` és `with_threshold` várócsoportot hoz létre; a `guard` egy `WaitGuard` példányt ad vissza, amely destrukciókor eggyel csökkenti a számlálót; a `set_threshold` dinamikusan módosítja a felébresztési küszöböt; a `cnt`, `is_ready`, `data`, `wait`, `wait_timeout` és `wait_async` lekérdezésre és várakozásra szolgál. Az `rt` engedélyezése után a `bind_ui_wake` is elérhető.
 
 Az `InlineWaitGroup` konstans generikus küszöböt kap; biztosítja az `add`, `done`, `done_many`, `cnt`, `is_ready`, `wait`, `wait_timeout` műveleteket; önmagában beágyazható strukturába.
 

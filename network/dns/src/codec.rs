@@ -60,7 +60,8 @@ const RCODE_MASK: u16 = 0x000F;
 /// Reply code: no error.
 const RCODE_OK: u8 = 0;
 /// Reply code: the name does not exist.
-pub(crate) const RCODE_NXDOMAIN: u8 = 3;
+/// Response code meaning the queried domain does not exist.
+pub const RCODE_NXDOMAIN: u8 = 3;
 /// Bytes a question adds after its final name octet: root, type and class.
 const QTAIL_LEN: usize = 5;
 /// Top two bits of a name octet.
@@ -145,6 +146,20 @@ pub struct TxtReply {
 ///
 /// Returns [`DnsError::InvalidName`] for an empty, oversized or malformed name.
 pub fn encode_query(buf: &mut LocalBufMut, id: u16, host: &str, qtype: AddrQType) -> Result<usize> {
+  encode_query_raw(buf, id, host, qtype.code())
+}
+
+/// Encodes one RFC 1035 `TXT` query packet with EDNS0 OPT record into `buf`.
+///
+/// # Errors
+///
+/// Returns [`DnsError::InvalidName`] for an empty, oversized or malformed name.
+pub fn encode_txt_query(buf: &mut LocalBufMut, id: u16, host: &str) -> Result<usize> {
+  encode_query_raw(buf, id, host, TYPE_TXT)
+}
+
+/// Encodes one DNS query packet for an explicit numeric `QTYPE` into `buf`.
+fn encode_query_raw(buf: &mut LocalBufMut, id: u16, host: &str, qtype_code: u16) -> Result<usize> {
   let name = host.strip_suffix('.').unwrap_or(host);
   // The validated wire form fits the advertised datagram.
   const _: () = assert!(
@@ -174,7 +189,7 @@ pub fn encode_query(buf: &mut LocalBufMut, id: u16, host: &str, qtype: AddrQType
     buf.put_slice(label.as_bytes());
   }
   buf.put_u8(0);
-  buf.put_slice(&qtype.code().to_be_bytes());
+  buf.put_slice(&qtype_code.to_be_bytes());
   buf.put_slice(&CLASS_IN.to_be_bytes());
   // Root name, type OPT, the advertised UDP payload size, a zero extended RCODE
   // and version word, and an empty option list.

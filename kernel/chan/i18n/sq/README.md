@@ -18,16 +18,14 @@ ${ ./bench.md }
 - Grup kompakt pritjeje: `WaitGroup` i mbledh bitet e pritjes, numrin e ruajtësve dhe numëruesin e pronarëve në një fjalë atomike 64-bite; `guard` dhe shkatëllimi i ruajtësit secili kryjnë një përditësim atomik; `InlineWaitGroup` mund të përfshihet direkt brenda strukturës.
 - Primitive të rrugëzimit: `Select` regjistron me bitmap ngjarjet e mbërritjes për deri në 64 kanale; përtej këtij, lidh fjalët e derdhjes sipas kërkesës, duke mbështetur pritjen e bllokuar dhe atë asinkrone; kur slotet aktive janë të njëjta, skanimi i plotë i rrotullimit kryhet brenda një funksioni monomorf. `TypedSelect` fikson tipin e pranuesit në nënshkrim; në kohën e ekzekutimit ndjek të njëjtin rrugëzim me rrotullim të `Select`-it dhe përdor parametrin e tipit vetëm për të refuzuar pranues heterogjenë në kohën e kompilimit; `Multiplex` zbraz kanalet izomorfë sipas peshës për kanal.
 - Kanale në të njëjtin thread: `*_local_async` kthen pika `!Send`; kompilatori garanton se të dyja anët mbeten në të njëjtin thread; bërthama kështu i mbyll të gjitha gardhat e zgjimit midis bërtheve.
-- Protokolli i zgjimit sipas platformës dhe kapacitetit: pikat asinkrone përcaktojnë protokolën në ndërtim bazuar në `barrier::light_barrier_free()` dhe kapacitetin; në Linux kur është regjistruar `membarrier` i shpejtësuar, dhe në Windows për pika me kapacitet të madh dhe pa kufizim, përdoret protokoll asimetrik me «rrugë e nxehtë me zero gardha harduerik + një rifreskim proces-nivellë në anën e parkimit»; kapaciteti i vogël (`cap <= 8`) dhe platformat e tjera ruajnë simetrinë SC; shih `shared::async_sc_bounded`.
+- Zgjidhni protokollin e zgjimit sipas platformës dhe kapacitetit: gjatë ndërtimit të pika fundoreve ndër-fije, protokollin e përcaktojnë `barrier::light_barrier_free()` dhe kapaciteti; Linux regjistron përshpejtimin `membarrier`; në Windows, pika fundore me kapacitet të madh dhe pa kufi përdorin protokollin asimetrik «fence zero-hardware në rrugën e nxehtë + një rifreskim në nivel procesi në anën e ndaluar»; kapacitetet e vogla (`cap <= ASYNC_SC_MAX_BOUND`, 256) dhe platformat e tjera ruajnë SC simetrik, shihni `shared::async_sc_bounded`.
 - Integrim opsional me runtime: kur aktivizohet `rt`, zgjimi në të njëjtën bërthamë futet në radhë LIFO me 0 operacione atomike; kohëzgjatjet ripërdojnë rrotën e kohës 4KB; dhe një hook 1Hz rikthen bllokat e lira të radhës segmentore.
 
 ## E derës së veçorive
 
-| Veçoria    | Gjendja | Funksioni                                                                                                          |
-| -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
-| Ndërtimi parazgjedhje | Veçori bosh | Kanale, pika bllokuese dhe asinkrone, rrugëzim, grupe pritjeje, kanale të njëherëshe dhe dërgesë mbylljeje     |
-| `rt`    | Jo parazgjedhje | Shton [hio_exec](https://docs.rs/hio_exec); shton `send_timeout`, `recv_timeout` për pika asinkrone, si dhe `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` dhe derën e zgjimit UI |
-| `spin-stats` | jo parazgjedhje | numërues selectori lokal në nivel skedash (`spin_stat::Stats`, `take` dhe `record_*`) dhe transmeton `hio_queue/spin-stats`, selectori regjistron numrin e probeve të slotave për skedë; kur është e çaktivizuar parazgjedhjes, kostoja e numërimit është zero |
+- Ndërtimi parazgjedhor (pa veçori): kanale, pika fundore bllokuese dhe asinkrone, zgjedhja e rrugës, grupet e pritjes, kanalet njëpërdorimëshe dhe transmetimi i mbylljes
+- `rt` (jo parazgjedhore): sjell [hio_exec](https://docs.rs/hio_exec); shton `send_timeout`, `recv_timeout` për pikat fundore asinkrone, si dhe `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` dhe portën e zgjimit UI
+- `spin-stats` (jo parazgjedhore): numërues lokalë të fijeve për zgjedhësit (`spin_stat::Stats`, `take` dhe `record_*`) dhe përcjell `hio_queue/spin-stats`; zgjedhësi i rrugës regjistron numrin e zbulimeve të pozicioneve sipas fijeve; kur është çaktivizuar parazgjedhurisht, kostoja e numërimit është zero
 
 Vetë moduli `rt` është `pub(crate)` dhe nuk ekspozohet jashtë; pas aktivizimit, eksportohet vetëm `TrimSpare` nga rrënjë e crate, ndërsa porta e zgjimit UI eksportohet përmes modulit `ui_wake` dhe `ChanUiGate`.
 
@@ -43,8 +41,8 @@ Pikat asinkrone nuk varen nga `rt`: `send`, `recv` gjenerojnë futures pa paketi
 - `src/async_rx.rs`: pika asinkrone të pranimit `AsyncRx`, `MAsyncRx` dhe future i pranimit pa paketim `RecvFut`.
 - `src/local.rs`: pika të njëjta thread `LocalTx`, `LocalRx` dhe futures `!Send` `LocalSendFut`, `LocalRecvFut`.
 - `src/spsc.rs`: ndërtues i një prodhent-i një konsumues-i, si dhe aliaset e llojeve `Ring`, `One`, `Seg`.
-- `src/mpsc.rs`: ndërtues i shumë prodhentësh një konsumues, si dhe aliaset e llojeve `Ring`, `One`, `Seg`, `Null`.
-- `src/mpmc.rs`: ndërtues i shumë prodhentësh shumë konsumues, si dhe aliaset e llojeve `Ring`, `One`, `Seg`, `Null`.
+- `src/mpsc.rs`: konstruktorë për shumë prodhues dhe një konsumator, si dhe aliasë për llojet `Ring`, `One`, `Seg`, `SegFifo` dhe `Null`.
+- `src/mpmc.rs`: konstruktorë për shumë prodhues dhe shumë konsumatorë, si dhe aliasë për llojet `Ring`, `One`, `Seg`, `SegFifo` dhe `Null`.
 - `src/flavor.rs`: përkufizimet e llojeve statike `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi`.
 - `src/shared.rs`: bërthama `ChanShared`, që ndan radhën nga numëruesi i referencave të ftohta me një vijë kashu të 128 byte.
 - `src/wait/`: regjistri i pritjes `WaitReg`, nyja e bllokuar `BlockNode`, nyja asinkrone që mund të fiksohet në të ardhmen `WaitNode` dhe `SingleWait` i mbivendosur.
@@ -59,6 +57,7 @@ Pikat asinkrone nuk varen nga `rt`: `send`, `recv` gjenerojnë futures pa paketi
 - `src/stream.rs`: ndihmësit e garës me koha dhe gjendjet e rrjedhjes së ripërdorshme `AsyncStream`, `AsyncSink` për rrjedhje.
 - `src/rt.rs`: moduli privat nën vetinë `rt`, ofron `TrimSpare` dhe kanca rikthimi të blloqeve të lira, eksportohet vetëm `TrimSpare` nga rrënjë e crate.
 - `src/ui_wake.rs`: porta e zgjimit të UI me kufi të vetëm anësor `ChanUiGate` nën veçorinë `rt`, ripërdor `SleepGate` nga [hio_queue](https://atomgit.com/net3/hio/blob/main/kernel/queue/src/lib.rs).
+- `src/spin_stat.rs`: moduli lokal i fijeve për numërimin e zgjedhësve nën veçorinë `spin-stats` (`Stats`, `take` dhe `record_*`).
 - `examples/basic.rs`: demonstrim i plotë i rrugëzimit bllokues dhe kthimit nga bllokuem në asinkron.
 - `examples/typed_select.rs`: demonstrim i rrugëzimit bllokues me `TypedSelect` për kanale të njëjta tipi.
 - `examples/mem_audit.rs`: numëron memorien e përhershme të kanaleve të lira, raporton ngjarjet e shpërndarjes sipas tre kryesoreve: ndërtim, një dërgim dhe pas zbrazjes.
@@ -224,7 +223,7 @@ Pritja bllokuese përdor `try_select`, `select`, `select_timeout`; pritja asinkr
 
 `state` kthen `sel_state::SelState` të ndarë mes selectorit dhe secilit kanal; skeda tjetër mund ta përdorë për të vërejtur gjendjen e pritjes (`is_waiting_sc`), pasi selectori vetë nuk kalon ndër skeda.
 
-Kur disa pranues kanë tipin e njëjtë, mund të përdoret `TypedSelect`: ai fikson tipin e pranuesit në nënshkrim; në kohën e ekzekutimit është thjesht `Select` që ndjek `SelectMode::Rr`, slotet, bitmapi, skanimi monomorf dhe protokoli i zgjimit janë plotësisht të njëjtë; parametri i tipit përgjigjet vetëm për refuzimin e pranuesve heterogjenë në kohën e kompilimit. Interfasi është i njëjtë me atë të `Select`-it: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, dhe nën `rt` ekziston edhe `select_timeout_async`. `TypedToken::slot_idx` jep slotin, ndërsa `recv(&R)` nxjerr mesazhin.
+Kur disa pika fundore marrëse kanë të njëjtin lloj, mund të përdoret `TypedSelect`: ai fikson llojin e pika fundoreve marrëse në nënshkrim; në kohën e ekzekutimit thjesht përdor `Select` me `SelectMode::Rr`, me pozicione, bitmape, skanimi i llojeve të njëjta dhe protokollin e zgjimit plotësisht të njëjtë; parametri i llojit vetëm refuzon në kohën e kompilimit pikat fundore marrëse të llojeve të ndryshme. Interfacci është i njëjtë me `Select`: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, `select_with_timer`; nën `rt` ofrohet edhe `select_timeout_async`. `TypedToken::slot_idx` jep pozicionin, ndërsa `recv(&R)` nxjerr mesazhin.
 
 Demonstrimi më poshtë korrespondon me `examples/typed_select.rs`:
 
@@ -260,7 +259,7 @@ fn main() {
 
 ### Kanale të njëherëshe
 
-`oneshot::channel()` kthen `(OneshotTx, OneshotRx)`. Ana e dërgimit `send(self, val)` thirret vetëm një herë; ana e pranimit lexon me `try_recv`, `recv`, `recv_timeout`.
+`oneshot::channel()` kthen `(OneshotTx, OneshotRx)`. Pika fundore dërguese `send(self, val)` mund të thirret vetëm një herë; pika fundore marrëse përdor `try_recv`, `recv`, `recv_timeout` për lexim bllokues, ose mund të përdoret drejtpërdrejt si `Future` ose të thërrajë `recv_with_timer` për pritje asinkrone; kur aktivizohet `rt`, ofrohen `recv_timeout_async` dhe `bind_ui_wake`.
 
 `OneshotPool::new(cap)` kashon deri në `cap` bërthama; `channel()` merr dhe i kthen pas përfundimit; kërkesat e mëvonshme ripërdojnë bërthamat e kashuara me prioritet.
 
@@ -272,7 +271,7 @@ fn main() {
 
 ### Grupet e pritjes
 
-`WaitGroup::new`, `with_data`, `with_threshold` krijojnë grup pritjeje; `guard` jep `WaitGuard`, kur ruajtësi shkatëllet numëruesi ulet me një; `set_threshold` rregullon dinamikisht pragun e zgjimit; `cnt`, `is_ready`, `data`, `wait`, `wait_timeout` pyesin dhe presin.
+`WaitGroup::new`, `with_data`, `with_threshold` krijojnë grupe pritjeje; `guard` nxjerr `WaitGuard`, i cili kur shkatërrohet e zvogëlon numërimin me një; `set_threshold` rregullon dinamikisht pragun e zgjimit; `cnt`, `is_ready`, `data`, `wait`, `wait_timeout`, `wait_async` shërbejnë për të kontrolluar dhe pritur; kur aktivizohet `rt`, ofrohet edhe `bind_ui_wake`.
 
 `InlineWaitGroup` merr pragun si gjeneral konstant; ofron `add`, `done`, `done_many`, `cnt`, `is_ready`, `wait`, `wait_timeout`; vetë mund të përfshihet brenda strukturës.
 

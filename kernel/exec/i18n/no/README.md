@@ -35,9 +35,15 @@ ${ ./bench.md }
 - `src/portable.rs`: panikk-konvergens, referanseantall-overflow-terminasjon og yield-tilbakefall.
 - `src/waker.rs`: dobbeltbane vekketabell, lånt vekker og tverrgjennem-kjerner billett mottaksboks.
 - `src/queue/`: klar-ringe, overflow-lenkeliste, kooperativt budsjett og kjerne-tilstand.
-- `src/timer/`: tidsrull, søvn og tidsutløp-primitiver, periodisk tidtaking og gjenvinning hooks.
+- `src/sched/`: Tidsbasert samarbeidspreempjon og vektede rettferdige køer (`SchedGroup`, `maybe_yield`, `need_preempt`).
+- `src/timer/`: Tidsdekk, søvn- og timeout-primitiver, periodisk timing, `TimerSlot` som kan lades om på stedet, 1 Hz-tilbakehentingshake (`ReclaimSlot`) og oppvåkningshake etter vekking.
 - `src/blocking.rs`: blokkerende trådpøl som opprettes ved behov og avslutter ved tomgang (kun `std`).
+- `src/blocking_job.rs`: Typefjerningseenhet for blokkerende oppgaver, enkeltverdicelle for resultat og `BlockingHandle` (bare `std`).
+- `src/stack.rs`: Beregning av bunngrensen for arbeidstrådens stabel (`worker_stack_byte`, bare `std`).
 - `src/exec/`: eksekutor-løkke, systemklokke og stengingsrekkefølge.
+- `src/step.rs`: Blokkeringsfritt trinnvis drivbrygge for vertshendelsessløkken (`Executor::poll_step`, `StepOutcome`).
+- `src/fast_wake.rs`: `CoreState` med kantgating for søvn i tre tilstander og `TaskWakeRef`, et direkte vekkehåndtak uten atomare operasjoner.
+- `src/ui_wake.rs`: `UiWakeBridge`, en vekkebru for vertens UI som slår sammen kanter på tvers av tråder.
 - `src/join.rs`: oppgave-tilknytningshåndtak og resultatutvidelse.
 - `src/comb.rs`: null-allokerende `join`, `try_join`, `select` og `Either`.
 - `src/error.rs`: årsaker til oppgavesvikt.
@@ -183,14 +189,17 @@ Fullstendig demo finnes i `examples/exec_loop.rs`, kjørt på deterministisk tes
 
 ### Eksevering
 
-`Executor<D, C = SystemClock>` er et alias for `ExecutorWithClock<D, C>` under `std`, og binder én kjernekontekst til én driver; baremetal har ingen systemklokke, slik at `Executor<D, C>` må eksplicit oppgi klokketypen. Én generisk struct tjener begge bygg; løkke og nedstengningsrekkefølge skrives kun én gang.
+`Executor<D, C = SystemClock>` er som standard bundet til systemklokken i `std` og kombinerer en kjernekontekst med en driver. I bare metall (`not(feature = "std")`) finnes det ingen systemklokke, så `Executor<D, C>` må uttrykkelig angi klokketypen. En enkelt generisk implementasjon dekker begge byggene; sløyfe- og nedstengningsrekkefølgen skrives bare én gang.
 
-- `new`, `with_driver_clock`, `with_clock`: konstruer henholdsvis med systemklokke, driverens egen klokke eller vilkårlig klokke; `new` er kun tilgjengelig under `std`.
-- `driver`, `ctx`, `local_wake`, `enter`: henter tilbake driver, kjernekontekst, syklisk vekkehåndtak, eller går inn i konteksten.
-- `spawn`, `spawn_blocking`, `set_blocking_cfg`: utled oppgaver, send inn blokkerende closures, og sett deres konfigurering før puljens opprettelse; de to sistnevnte finnes kun under `std`.
-- `set_poll_budget`, `poll_budget`: installer eller les poll-budgett; `PollBudget` deles i et samarbeidende oppgavebudgett og et bruker-modus busy-poll budgett. `from_mode` mapper `PollMode::BusyPoll` til et spinnvindu som ikke overstiger 50 µs; alle andre ventestrategier beholder avbrytingsbudgettet.
-- `register_reclaim`, `unregister_reclaim`: legger til/fjerner 1 Hz-resirkuleringskroken.
+- `new`, `with_tick_ns`, `with_driver_clock`, `with_clock`, `with_clock_and_tick_ns`: Konstruerer henholdsvis med systemklokken (standard eller angitt dekksskala), driverens egen klokke eller en vilkårlig klokke. `new` og `with_tick_ns` er bare tilgjengelige i `std`.
+- `driver`, `ctx`, `local_wake`, `enter`, `core_state`: Henter driveren, kjernekonteksten, vekkehåndtaket for sløyfen, går inn i konteksten eller henter `CoreState`-søvnkantgatingen for kjernen.
+- `spawn`, `spawn_in`, `set_group_share`, `group_share`: Oppretter oppgaver i standardgruppen eller en angitt `SchedGroup`, og setter eller leser andelen til planleggingsgruppen.
+- `spawn_blocking`, `set_blocking_cfg`: Sender inn en blokkerende lukke og setter konfigurasjonen før puljen opprettes; begge finnes bare i `std`.
+- `set_poll_budget`, `poll_budget`, `set_backoff_from_profile`: Installerer eller leser opp pollingsbudsjettet; `PollBudget` deles i budsjett for samarbeidsoppgaver og budsjett for busy polling i brukerstilling. `from_mode` mapper `PollMode::BusyPoll` til et spinnvindue som ikke overskrider `MAX_BUSY_POLL_US` (50 µs), mens de øvrige ventestrategiene beholder avbruddsbudsjettet; `set_backoff_from_profile` skriver spinn- og yielding-dypden fra maskinvareprofilen til den globale tilbakeslagskonfigurasjonen.
+- `register_reclaim`, `unregister_reclaim`, `register_wake_hook`, `unregister_wake_hook`: Legger til eller fjerner 1 Hz-tilbakehentingshooks eller vekke-callbacks som utløses når en blokkerende vent returnerer.
+- `set_ui_wake`, `clear_ui_wake`: Installerer eller fjerner `UiWakeBridge`, som ved fjernvekking slår sammen utløsningen for vertsens UI-hendelsessløyfe, og automatisk gjeninstallerer kantlatchen ved starten av hver `poll_step`.
 - `block_on`: Drev rot-future. Hver runde rydder først tverr-kjernetilskudd, fremmer tidshjul og gjenvinningstakt, og utfører én samarbeidende budgettrunde. Enkelkjern-snakkbane går direkte til neste runde når lokal kø, vedvent tilskudd eller rot-vekking fortsatt har arbeid; kun når alle tre er tomme venter den. Uten tidsur og når driverens `has_dirty_reclaim()` returnerer false, sendes `None` for ubegrenset blokkering; ellers brukes en begrenset ventetid basert på nærmeste frist. Lokal tom-kø-sjekk leser kun lengdetelleren, ikke klar-ringen. En runde uten frister, uten gjenvinningshooks og med ikke-dirty driver hopper over klokklesing; lesningen parkeres på siste fremmede posisjon. Relative frister og periodiske takter montert etterpå oppdaterer først lesningen via kloka før de løses til absolutt tid. Re-inngang i driverens egen future rapporteres som en umiddelbar feil.
+- `poll_step`: Driver en runde med lokalt budsjett på en ikke-blokkerende måte; høsting av I/O bruker utelukkende `Duration::ZERO` uten å blokkere kalletråden, og returnerer `StepOutcome { polled, has_more_work, next_user_deadline_ns, next_reclaim_deadline_ns }` slik at vertsens UI-hendelsessløyfe kan planlegge neste nedkalling.
 - Implementerer `Clock` og `LocalSpawn`; ødeleggelse lukker signaler i fast rekkfølge, kansellerer oppgaver, synkroniserer arbeidstråder og frigjør driver.
 
 `SystemClock` er rotfestet i `Instant`, med lesninger i monotone nanosekunder, eksklusive system-sovetid, og er kun tilgjengelig under `std`. På baremetal leverer kalleren sin egen `Clock` via `with_clock`.
@@ -200,15 +209,19 @@ Fullstendig demo finnes i `examples/exec_loop.rs`, kjørt på deterministisk tes
 `CoreContext` holder klar-kø, aktiv oppgavetabell, timerhjul, kjerne-overskridende billettinngang og blockerende pool.
 
 - `new`, `with_now_ns`: oppretter fra null eller gitt lesning.
-- `enter`: går inn i konteksten inntil vakter ødelegges; `spawn` avleder oppgave.
+- `enter`: Går inn i konteksten inntil `CoreGuard` destrueres; `spawn` og `spawn_in` oppretter oppgaver i standardgruppen eller en angitt gruppe; `set_group_share` og `group_share` leser og skriver gruppeandeler.
 - `drive_budget`, `drive_until_idle`, `drain_remote`: utfører ett sammarbeidsbudsjett, kjører inntil inaktiv, eller behandler kun fjerne billetter.
-- `advance_time`, `now_ns`, `next_deadline_ns`, `next_wakeup_ns`, `set_clock_anchor`: fremme og spørre tidslinja; `next_deadline_ns` leser en cache oppdatert ved hver montering, avbokning og fremming; spørringen selv låner ikke tidshjul.
-- `next_slab_reclaim_ns`: Neste 1 Hz-takt for task-slot ledig gjenvinning; returneres kun når mellomlagrede blokker finnes.
-- `register_reclaim`, `unregister_reclaim`, `set_remote_wake`, `has_active`, `has_queued`, `wake_sink`, `shutdown_active`; `set_clock_anchor`, `set_blocking_cfg`, `spawn_blocking`, `blocking_worker_cnt`, `has_blocking_pool` finnes kun under `std`.
+- `advance_time`, `now_ns`, `now_ms`, `next_deadline_ns`, `next_wakeup_ns`, `set_clock_anchor`: Drar tidslinjen frem og foretar spørringer; `next_deadline_ns` leser den buffrede verdien som oppdateres ved hver påkobling, frakobling og fremdrift, og selve spørringen låner ikke tidshjulet.
+- `next_slab_reclaim_ns`: Neste 1 Hz-takt for tilbakehenting av ledige oppgavetokker, returneres kun når det finnes buffrede blokker; dersom verdien allerede er `u64::MAX` og en ytterligere takt ville føre til overflow, returneres `None`.
+- `register_reclaim`, `unregister_reclaim`, `register_wake_hook`, `unregister_wake_hook`, `set_remote_wake`, `has_active`, `has_queued`, `wake_sink`, `shutdown_active`; `wall_clock_us`, `wall_clock_ms`, `set_wall_clock_us`, `set_clock_anchor`, `set_blocking_cfg`, `spawn_blocking`, `blocking_worker_cnt`, `has_blocking_pool` finnes kun under `std`.
 
 Klar-poen drives av `CoreContext::drive_budget` og `has_queued`; `ReadyQueue`, `push_fifo`, `push_lifo`, `pop` og `clear` er layoutdetaljer i crate. `drive_budget` returnerer `DriveStat { polled, has_more }`. `COOP_BUDGET` er det offentlige kooperative budsjettet; ringkapasitet, LIFO-kontinuerlig-hent-øvre og fast form er alle layoutkonstanter i crate, ikke navngitt eksternt.
 
-`spawn_local` og `try_spawn_local` utleder oppgaver til den gjeldende innførte konteksten. `yield_now` yielder én gang og gir omplanlegging til FIFO-enden. `RawTask` tilbyr oppgavenivå skedulering, avbokning, vekking og joining; `TaskSched` er skeduleringskontrakten bæres av en oppgave; `TaskHdr` er en fast 56-bytes oppgavehod; `current_owner_id` returnerer gjeldende tråd eier-nummer.
+- Frie inngangspunkter: `spawn_local`, `try_spawn_local`, `spawn_local_in`, `try_spawn_local_in`, `sched_group`, `set_group_share`, `try_set_group_share`, `group_share`, `try_group_share` brukes til å distribuere oppgaver i den aktuelle konteksten samt hente eller justere gruppevekter.
+- Samarbeidende avståelse og preempsjon: `yield_now` returnerer `YieldNow`, avstår én gang og overlater omplanleggingen til FIFO-enden; `maybe_yield` returnerer `MaybeYield` og avstår bare når tidskvanteren er oppbrukt; `need_preempt`, `preempt_slice_ns` og `set_preempt_slice_ns` leser og konfigurerer den samarbeidende tidskvanteren per kjerne (standard: `DEFAULT_PREEMPT_SLICE_NS`).
+- Vektet planleggingsgruppe: `SchedGroup` (inkludert `DEFAULT`, `from_raw`, `as_u8` og `index`) identifiserer gruppenummeret, med øvre grense `MAX_SCHED_GROUP`, og standardvekten er `DEFAULT_SHARE`.
+- Nullallokerende kombinatorer: `join`, `try_join`, `select` og `Either` utfører parallell polling eller konkurranse med et fast antall operander på kallerens stabel.
+- Oppgavehåndtak: `RawTask` tilbyr oppgavenivåplanlegging, avbrytelse, vekking og tilkobling; `TaskSched` er planleggerkontrakten som følger med oppgaven, `TaskHdr` er et oppgavehode på faste 56 byte, og `current_owner_id` returnerer eier-ID-en til den aktuelle tråden.
 
 Join-oppgaven som venter på `JoinHandle<T>` skeduleres til FIFO-enden i stedet for den siste vekkeslot: likeferd oppgaver som akkurat fullførte fullfører typisk i samme runde, og å kjøre join-parten først ville kun blokkere den igjen. `JoinHandle<T>` implementerer `Future<Output = ExecResult<T>>`; under `std` er aliasen `io::Result<T>`, på baremetal er den allokering-fri `hio_trait::IoResult<T>`. Tilbyr `is_finished`, `cancel`, `detach` og `abort`. `JoinResultExt` tilbyr `exec_error`, `is_cancelled`, `is_panicked` og `unwrap_or_cancel` på resultatet, slik at avbokning og panikk kan behandles adskilt.
 
@@ -216,11 +229,15 @@ Join-oppgaven som venter på `JoinHandle<T>` skeduleres til FIFO-enden i stedet 
 
 `TimerWheel` er en fire nivåers bitmap tidsrull, `new`, `with_tick_ns`, `arm`, `disarm`, `advance_into`, `clear`, `next_deadline_ns` dekker montering, avvikling, fremrykk og querying; `SLOT_CNT` og `WHEEL_SPAN` er layoutkonstanter i crate, `NS_PER_TICK` er det offentlige standard-skala, `NS_PER_TICK_NZ` er dens `NonZeroU64`-form for skala-konstruktøren; `tick_ns` og `span_ns` rapporterer gjeldende skala og representabel lengste varighet. `WHEEL_SPAN` telles alltid i skala (2²⁴ slår), derfor `span_ns = WHEEL_SPAN × tick_ns`: standard 1 ms ≈ 4,7 timer, 250 µs ≈ 70 minutter, 125 µs ≈ 35 minutter.
 
-`sleep` og `sleep_until` returnerer en `Sleep` med innebygd `TimerNode`, uten å alloke minne; noden initialiseres på plass ved første poll, så en inner future som allerede er klar, eller en `Timeout` som aldri polles, skriver kun fristbeskrivelsen og bygger ikke noden; `node` returnerer `None` før sin første poll. `timeout` og `timeout_at` returnerer `Timeout<F>`, rapporterer `Elapsed` ved timeout. `interval` returnerer `Interval`; `tick` fremmer per periode og hopper over akkumulerte takter. `Deadline` aksepterer `Instant` (kun `std`) eller en nanosekundlesing.
+`sleep` og `sleep_until` returnerer `Sleep` med en innebygd `TimerNode`, uten å allokere minne; noden initialiseres på stedet ved første polling, så den indre fremtiden er allerede klar. `Timeout`, som aldri poller, skriver bare tidsfristen som en beskrivelse og konstruerer ingen node; `node` returnerer `None` før den første polling. `timeout` og `timeout_at` returnerer `Timeout<F>`, og tidsavbruddet rapporteres som `Elapsed`; `interval` returnerer `Interval`, og `tick` skrider frem med perioden og hopper over opphopede takt. `Deadline` godtar `Instant` (bare `std`) eller en nanosekundverdi. `TimerSlot` er en gjenbrukbar timerplass som kan gjentas med `arm`, `arm_after`, `rearm`, `rearm_after`, `disarm` og `poll_elapsed` på stedet; å laste den på nytt med samme tidsfrist er en nulloperasjon.
 
-`register_reclaim`, `try_register_reclaim` og `unregister_reclaim` håndterer 1 Hz gjenvinning hooks som går inn i konteksten, med periode `RECLAIM_INTERVAL_NS`; `TimerStat { fired, reclaimed }` rapporterer antall noder utløst og hooks utført per fremrykk. Registrering legger i konteksten som kalles inn i, eller konteksten navngitt av `Executor`/`CoreContext`, returnert `ReclaimId` registrerer eier-kontekst og slot-tang med generasjon, og er `!Send`: avregistrering sjekker kun eier, uavhengig av hvilken kontekst som er aktiv nå, returnerer `false` etter at eieren er ødelagt.
+`now_ns`, `now_ms`, `try_now_ns` og `try_now_ms` leser den monotone klokken ved inngang til den aktuelle konteksten; `wall_clock_us`, `wall_clock_ms`, `try_wall_clock_us`, `try_wall_clock_ms`, `set_wall_clock_us` og `try_set_wall_clock_us` (bare `std`) leser og skriver den latensjusterte Unix-veggklokken.
+
+`register_reclaim`, `try_register_reclaim` og `unregister_reclaim` administrerer 1 Hz-gjeninnhukningshaker som innsettes i konteksten, med perioden `RECLAIM_INTERVAL_NS`; `TimerStat { fired, reclaimed }` rapporterer antall noder utløst og antall haker utført per fremdriftssteg. `ReclaimId` registrerer eierkonteksten og en generasjonsbasert slotnøkkel, og er `!Send`; `ReclaimSlot` administrerer idempotent registrering og destruktiv avregistrering i vertstrukturen via RAII. `register_wake_hook`, `try_register_wake_hook`, `unregister_wake_hook` og `WakeHookId` administrerer lavkostnadscallbacks som utføres umiddelbart etter at kjernen har returnert fra blokkering.
 
 `WeakReclaim<T>` nedgraderer `Rc<T>` til en svak referanse før registrering, og gjenvinningstikkene forlenger ikke eierens levetid: Ved hvert tikk forsøkes oppgradering bare én gang. Hvis eieren er frigitt, blir det en nulloperasjon, både `is_alive` og `has_reclaim` returnerer `false`, og den ledige sløyfen parkerer dermed på ubestemt tid. `new` pakker inn eieren, og `is_alive` sjekker direkte om den er i live.
+
+Når klokken har rykket frem til `u64::MAX`, finnes det ingen neste takt: forespørsler om gjeninnhukningens tidsfrist returnerer `None`, og utløsninger behandles som om ingen tidsfrist finnes. Løkken spinner ikke med null overskridelse, og hagene utføres ikke på nytt hver runde.
 
 ### Blockerende pool
 
@@ -229,17 +246,17 @@ Blokkeringspuljen som helhet ligger under `std`-funksjonen. `BlockingPool` oppre
 - `new(cfg)`, `with_wake(cfg, wake)`: Oppretter en pool i henhold til konfigurasjonen. Den sistnevnte har også en vekkekilde for sløyfen.
 - `spawn`: leverer lukket funksjon og returnerer `BlockingHandle<R>`.
 - `worker_cnt`, `idle_cnt`, `pending_cnt`, `shutdown`: observerer tellere eller lukker pool.
-- `BlockingCfg { max_thread, idle_timeout, stack_size, worker_init }`: Standardgrense `DEFAULT_MAX_THREAD`, standard tomgang `DEFAULT_IDLE_TIMEOUT`; `worker_init` er en hook som kjøres én gang før første oppgave på hver arbeidertråd; standard er ingen operasjon, og plattformen kan bruke den til å sette energikjernebinding eller bakgrunns-QoS.
+- `BlockingCfg { max_thread, idle_timeout, stack_size, worker_init }`: standardgrense `DEFAULT_MAX_THREAD`, standard inaktivitetstid `DEFAULT_IDLE_TIMEOUT`; `WorkerInit` er en hake som utføres én gang før hver arbeids tråds første oppgave. Standardutførelsen er ingen operasjon, men plattformen kan bruke den til å sette binding til energieffektive kjerner eller bakgrunns-QoS.
 - `BlockingHandle` implementerer `Future<Output = io::Result<R>>`, tilbyr `is_finished`, `cancel` og `abort`; forkastelse av håndtak kansellerer oppgaven.
-- `spawn_blocking` og `try_spawn_blocking`: leverer lukket funksjon til innegressert kontekst.
+- `spawn_blocking`, `try_spawn_blocking` og `worker_stack_byte`: sender en lukket funksjon til den konteksten som er i bruk, eller beregner bunnen av arbeids trådens stabel (minst 8 MiB, som respekterer `RUST_MIN_STACK`).
 
 ### Kjerne-overskridende vekking og feil
 
-`WakeDrainQueue` er en ticket-innboks på eiertrådens side, og `set_remote_wake` installerer en vekkekilde for sløyfen. `WakeReturn` er et produsenthåndtak som overgis til den eksterne tråden.
-
-Tverrgjennem-kjerner billetter lands direkte på oppgave-innholds mottaksbokspeker, uten å gå gjennom noen register eller låse; mottaksboks er gjenbrukt etter generasjon, billetter med feil generasjon returneres uendret til senderen, derfor skriver sent vekker ikke inn i ny kontekst; ved kontekst ødeleggelse returneres mottaksboks til prosess-intern gjenbruks-pøl, i stedet for å bli avregistrert.
-
-`ExecError` skiller mellom oppgave-avbokning, oppgave-panikk, mangle utfører og stengt utfører; under `std` konverteres den til `std::io::Error`, på baremetal til `hio_trait::IoError`, og koder den spesifikke årsak i det rå systemkodesfeltet. `JoinResultExt` kan dermed fortsatt skille avbokning fra panikk. `TaskWakeRef` forblir en 8-bytes null-atomar håndter; `TaskHdr` forblir 56 byte; begge er festet av en kompileringstid `assert_size!`.
+- `WakeDrainQueue` og `WakeReturn`: `WakeDrainQueue` er en innboks for billetter på eiertrådens side, mens `set_remote_wake` installerer en gjentatt vekkekilde; `WakeReturn` er et produsenthåndtak som overleveres til den fjerne tråden. Billetter mellom kjerner plasseres direkte i oppgattens innbokspunkt uten å gå gjennom noe register og uten låsing; innboksene gjenbrukes per generasjon, billetter med uoverensstemmende generasjon returneres uendret til avsenderen, og ved kontekstens sletting går de tilbake til gjenbrukspoolen i prosessen.
+- `CoreState` og `TaskWakeRef`: `CoreState` kapsler grensekontroll for søvn mellom tråder og eksporterer de fire statuskonstantene `CORE_RUNNING`, `CORE_SLEEPING`, `CORE_NOTIFIED` og `CORE_PENDING`; `TaskWakeRef` er et 8-byte vekkehåndtak med null atomar operasjoner, der konstruksjon, vekking og frigjøring på eiertråden alle er atomfrie.
+- `UiWakeBridge`: samler vekkesignaler mellom tråder rundt plattformens `UiWakeAdapter` og tilbyr `new`, `adapter`, `is_armed` og `rearm_latch`.
+- `BareCoreTlsSlot` og `register_bare_tls_hook`: kun tilgjengelig under `not(feature = "std")`, brukt på bare-maskin-plattformer for å publisere statiske TLS-slots per kjerne samt callbacks.
+- `ExecError`：skiller mellom oppgaveavbrudd, oppgavepanikk, manglende eksekutor og lukket eksekutor; under `std` konverteres den til `std::io::Error`, på bare metall til `hio_trait::IoError`, og den konkrete årsaken kodes i feltet for opprinnelig systemkode, slik at `JoinResultExt` fortsatt kan skille mellom avbrudd og panikk. `TaskWakeRef` beholder et 8-byte nullatomisk håndtak, og `TaskHdr` beholder 56 byte; begge er fastlåst med `assert_size!` på kompileringstidspunktet.
 
 ## Prestandavurdering – detaljer
 

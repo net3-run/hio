@@ -4,7 +4,7 @@
 
 # hio_srv_mw
 
-[hio_srv](https://atomgit.com/net3/hio/tree/main/srv) an meánchearnál ginearálta HTTP: IP gléasóra inbhraite, CORS, teorainneacha méid choirp an iarrata agus logáil ama iarrata.
+Meánbhogearra ginearálta HTTP do [hio_srv](https://atomgit.com/net3/hio/tree/main/http/srv): IP an chliaint iontaofa, CORS, teorainn mhéid choirp iarratais agus logáil ama iarratais。
 
 Ní lúnn an meánchearnál ach ceannta iarrata, túsáin an naisc agus airíonna iarrata; ní aithníonn sé fhrámiú RPC, biaicíní gléas ná códanna dearbhaithe, mar sin is féidir le feidhmeacha féadán ginearálta agus croí RPC na céanna sraitheanna a roinnt.
 
@@ -14,7 +14,7 @@ Ní lúnn an meánchearnál ach ceannta iarrata, túsáin an naisc agus airíonn
 - Scríobhann `set_real_ip` `IpAddr` parsaite chun airíonna an iarrata, agus léann `real_ip_of` / `real_ip_of_attr` agus titeann ar an túsáil. Fascann `Ip` an seansuíomh ina luach iarrata.
 - A fhreagraíonn `Cors` le `204` ar `OPTIONS` réamhcheiste a bhaineann le `Access-Control-Request-Method` agus osclaíonn sé na modhanna agus na ceannta ceadaithe; téann `OPTIONS` ginearálta isteach sa rúta de ghaith. De ghnáth, cheadaíonn `Cors::new` aon fhoinse gan creidmheas, mar sin iolraíonn an freagra `*` gan réimse creidmheas; cuireann `with_credential(true)` creidmheas i bhfeidhm go sonraitheach, agus ó shin iolraíonn an polasaic na hfhoinsí iarrata seachas `*`. I gcás polasaic a bhíonn ag brath ar fhoinse an iarrata, sheolann sí `Vary: Origin` i gcónaí fiú má níl foinse ag an n-iarrat. Díbhraítear `Origin` dhúbailte: ní ghlacann sé le réamhcheist ná ní iolraíonn sé. Tacaíonn `CorsOrigin` le aon fhoinse, iolrú foinsí agus liosta seasta. De ghnáth, cheadaíonn an ceann iarrata `content-type` amháin, agus cuitear ceannta eile go sonraitheach trí `allow_header`.
 - Díbhraíonn `BodyLimit` le `413` nuair a sháraíonn fad léirithe nó an coirp iarrata fágtach an teorainn.
-- Tá `TraceLog` ag comharrú modh, slí, stádas, túsáil agus fad trí `log` ar sprioc `hio_srv_mw::trace`. Ní thomhaiseann sé aon rud nuair nach bhfuil `Info` ar siúl ar an sprioc.
+- `TraceLog` scriobhann modh, bealach, cód stádais deiridh, seoladh an chliaint a tionscnaíodh agus an t-am a thóg sé ar sprioc `hio_srv_mw::trace` trí `log`, le méid baitheanna an fhreagartha `byte` agus deireadh neamhghnácha an tsrutha `outcome` mar kv struchtúrtha。I gcás freagraí i mbuffar gan sruthú, tugtar `byte` de réir `Response::body_len` nuair a thugann an meánbhogearra ar ais, roimh chomhbhrú ionsuite an fhreastalaí agus códú `CompressLayer::new` / `with_cfg` sa chéim scríbhneoireachta；má úsáidtear slat saincheaptha `CompressLayer::with_stack` agus más mian fad an fhreagra i mbuffar tar éis códaithe a chur san áireamh, ba chóir `CompressLayer::with_stack` a chur sa tslat istigh de `TraceLog`。I gcás freagraí sruthaithe gnátha agus freagraí le ceannteideal á gscríobh go moill, déantar an logáil a chur siar go dtí deireadh nó stop an tsrutha；taifeadtar an t-am, an cód stádais agus `byte` go léir de réir na mbaitheanna iarbhír a scríobhadh ar líne tar éis comhbhrú；roghnaítear leibhéal an logáil go huathoibríoch de réir an chód stádais agus deireadh an tsrutha：`Info`, `Warn`（4xx nó `aborted`）nó `Error`（5xx nó `io_err`）；mura bhfuil `Error` casta don sprioc, ní thomhaistear an t-am。
 
 ## Úsáid
 
@@ -28,7 +28,6 @@ fn main() -> hio::IoResult<()> {
   rt.block_on(async {
     let app = Router::new()
       .get("/", || async { "hello" })
-      .layer(RealIp::new().trusted())
       // Tá gá le foinsí le creidmheas agus ceannta cód dearbhaithe a chheadú go sonraitheach
       .layer(
         Cors::new()
@@ -37,7 +36,9 @@ fn main() -> hio::IoResult<()> {
           .allow_header("c"),
       )
       .layer(BodyLimit::new(1024 * 1024))
-      .layer(TraceLog::new());
+      .layer(TraceLog::new())
+      // Tá na sraitheanna a chláraítear níos déanaí sa tslat amuigh；déanann RealIp an seoladh a tionscnú ar dtús ionas gur féidir le TraceLog IP fíor an chliaint a thaifeadadh
+      .layer(RealIp::new().trusted());
     Server::on(current_net_core(), "127.0.0.1:8080")?
       .serve(app)
       .await
@@ -50,7 +51,7 @@ Is féidir na sraitheanna seo a chur go díreach ar rúthaí `hio_srv`.
 Téann `Ip` isteach sa chroí RPC trí thógadóra:
 
 ```rust
-use hio_api_core::{Ext, Result};
+use hix::{Ext, Result};
 
 pub async fn who(ip: Ext<hio_srv_mw::Ip>) -> Result<String> {
   Ok(ip.get().to_string())
@@ -61,7 +62,7 @@ pub async fn who(ip: Ext<hio_srv_mw::Ip>) -> Result<String> {
 
 - `RealIp`: `new`, `trusted`, `with_trusted`, `parse_head`, cuimsíonn `Layer`.
 - `set_real_ip`, `real_ip_of`, `real_ip_of_attr`: feidhmeanna scríofa agus léamha cáithéadaithe; is tairisigh inmheánacha iad na heochracha airí, ní féidir ach `IpAddr` a chur isteach.
-- `Ip`: `get`, agus réimsí seansuímh poiblí; cuimsíonn `hio_api_core::Extract`, glacann feidhmeanna gnó le `Ext<Ip>`.
+- `Ip`：`get`, chomh maith leis na réimsí seolta poiblí；feidhmíonn `hix::Extract`, agus ghlacann feidhmeanna gnó leis mar `Ext<Ip>`。
 - `Cors` agus `CorsOrigin`: `new`, `with_origin`, `allow_method`, `allow_header`, `with_credential`, `with_max_age`.
 - `BodyLimit`: `new`.
 - `TraceLog`: `new`.

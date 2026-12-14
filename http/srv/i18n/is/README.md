@@ -11,8 +11,12 @@ Fyrirspurnarhausar eru greindir á staðbundnum lestrarglugga; leiðir og millig
 - Styður tómum líkama fyrirspurnar, líkama með `Content-Length` og líkama með `Transfer-Encoding: chunked`, sem eru allir samræmdir og afkóðaðir sem `LocalBuf`.
 - `H1Conn` getur annaðhvort lesið líkama fyrirspurnarinnar í einn `LocalBuf` eða sent hann út í köflum; leiðin í `Router` safnar heildarlíkamanum áður en sendingu er skipt á milli greiðsluleiða, svo meðhöndlunarfallið fær alltaf heilt efni.
 - Svar styður bæði einu sinni buðruð og kóflað streymt sendingu, en handfangið fyrir streymt sendingu er `ChunkTx`.
+- Sjálfgefið er að þjöppun bregðana sé virk (`zstd` > `br` > `gzip`); HTTP/1.1, HTTP/2 og HTTP/3 deila sömu ákvörðunarreglu, endurnýta kóðara eftir kjarna, bæta sjálfkrafa við `Vary: Accept-Encoding`, veikja sterkan `ETag` og senda streymdar bregðanir samstundis.
+- Sjálfgefið er að afkóða beiðnilykli með `Content-Encoding`, með tvöföldum takmörkunum: 8 MiB gluggi og `SrvCfg::max_body_len`; við mistök skila `415`, `413` eða `400` varðandi hver.
 - `StreamBody::deferred` og `ChunkTx::write_head` styðja seinkaða sendingu svöruhausanna, en samskiptalega `ChunkTx::release_head` er ætlað notkun með `Drop`-varnaraðgerðum; saman geta þau myndað forðun fyrir sendingu hausanna á efra laginu.
-- Ef skrif á tengingu mistekjast er rásinni lokað samstundis, sendingar `ChunkTx` gefa þá frá sér villu og viðskiptaþráðurinn getur hætt samstundis.
+- Þegar skrif í tengingu mistakast er rásin lokuð samstundis og sending `ChunkTx` gefur þá villu; `ChunkTx::closed` getur biðið eftir tilkynningu um lokun skrifaðila svo hægt sé að hætta upstreymisverkefnum í tæka tíð.
+- Skráðu streymislökendaköll með `StreamBody::on_done` og `Response::on_stream_done`; þegar streymi lýkur eðlilega, er stöðvað af mótaðila eða skrif mistakast fæstu lokastaða, fjöldi skrifaðra baita og `StreamOutcome`. Við margar skráningar eru köllin keyrð í röð.
+- Þjónninn skráir samstillingu á tengingareigi, tímatakmark við greiningu hausanna og villur við rammaskiptingu samskiptareglna með `hio_srv::conn`-skráningarskýlinu.
 - Almennt gerðar `Router` styður `route`, `get`, `post`, `put`, `delete`, `patch`, `head`, `nest`, `merge` og `layer`.
 - Valfrjálsur `tls`-eiginleiki sem útfærir handhöggvaþjónann með `hio_tls`.
 - Valfrjálsur `h2`-eiginleiki sem býður upp á HTTP/2-þjón: HPACK, fjölstreyming, flæðistýring, greining `PRIORITY`, `PING`, `RST_STREAM` og `GOAWAY`.
@@ -50,20 +54,33 @@ fn main() -> hio::IoResult<()> {
 - `Router`: `new`, `with_state`, `route`, `get`, `post`, `put`, `delete`, `patch`, `head`, `nest`, `merge`, `layer`.
 - `Server`: `on`, `with_listener`, `cfg`, `with_shutdown_flag`, `with_alt_svc`, `with_tls`, `local_addr`, `serve`, `serve_h3`.
 - `H3Cfg`: `new`, `with_qpack`; QUIC-endapunkturinn og QPACK-skránna fyrir `serve_h3` fá hámarksfjölda tenginga og biðtíma beint úr `SrvCfg`.
-- `Response`: `new`, `ok`, `text`, `from_vec`, `header`, `set_cookie`, `with_alt_svc`, `stream`, `stream_deferred`.
-- `StreamBody` og `ChunkTx`: `channel`, `deferred`, `send`, `try_send`, `write_head`, `release_head`; áður en hausasending er seinkað má enn kalla `header`, `set_cookie` og `set_status`.
+- `Response`: `new`, `ok`, `text`, `from_vec`, `header`, `set_cookie`, `with_alt_svc`, `stream`, `stream_deferred`, `no_compress`, `on_stream_done`.
+- `CompressCfg`: `new`, `disabled`, `with_enabled`, `with_min_len`, `with_pref_li`, `with_stream_batch_max`, `with_req_decompress`, `with_zstd`, `with_br`, `with_gzip`; sett upp með `SrvCfg::with_compress`.
+- `CompressLayer`: `new`, `with_cfg`, `with_stack`; þjöppunarstefnulag á leiðslustigi sem getur yfirskrifað þjöppunarstillingu fyrir tiltekinn undirtré eða fest stöðugan `CodecStack` sem samanstendur af sérsniðnum `Codec`.
+- `StreamBody`, `ChunkTx` og lokiendaköll: `channel`, `deferred`, `on_done`, `send`, `try_send`, `write_head`, `release_head`, `closed`; áður en seinkaðir hausar eru sendir má enn kalla `header`, `set_cookie` og `set_status`; við lok streymis eru `StreamDone` og `StreamOutcome` send til endakallsins.
 - `Layer` og `Service`: samningur milligagnaraða sem umbindur innra þjónustulag með gildi.
 - `Ctx`: `peer`, `method`, `path`, `query`, `body`, `header`, `state`, `param`, `attr`.
-- `SrvCfg`: hámark fyrir fyrirspurnarhaus og líkama fyrirspurnar, varanlegar tengingar, biðtími fyrir einstaka lestur, heildarúrræði fyrir heilan haus, úthleðsluglugga og `with_max_stream_limit`; `with_head_timeout` setur heildarúrræðið `head_timeout` og takmarkar aðskilið TLS-handhöggva, ódulkóðaða h2c-könnun, preface eftir handhöggva og allt frá fyrsta hausbæti til heillar fyrirspurnarhausar; ein fyrirspurnarhaus í HTTP/3 er einnig bundin sama úrræði; keep-alive-bið fyrir stofnaðar tengingar er þó enn aðeins háð `read_timeout`.
+- `SrvCfg`: hámark für beiðnihaus og beiðnilykili, varanlegar tengingar, tímatakmark fyrir eina lestur, heildarfyrirframgreiðsla fyrir alla hausana, tæmingargluggi, `with_max_stream_limit` og `with_compress`; `with_head_timeout` stillir heildarfyrirframgreiðsluna `head_timeout` og takmarkar að skiptum TLS-samstillingu, greiningu á klártexta HTTP/2, preface eftir samstillingu og tímann frá fyrsta hausbaita til fullrar beiðnihausar; ein beiðnihaus í HTTP/3 er einnig bundin sömu fyrirframgreiðslu. Tóma bið keep-alive á stofnuðum tengingum er aðeins bundin `read_timeout`.
 ## Skráruppbygging
 
 - `src/server.rs`: tenging `Server`, lestarvirkjun, fagleg lokun og miðlun samskiptareglna.
 - `src/router.rs`, `src/layer.rs`: almennt gerðar leiðing, aðferðasamsögn og milligagnaraðir.
 - `src/ctx.rs`, `src/body.rs` og `src/http.rs`: almennar gerðir fyrir beiðnirambærslu, beiðnilyfju og HTTP-útgáfu.
+- `src/compress.rs`, `src/compress_layer.rs`: ákvörðun þjöppunar, safn kóðara og stefnulag á leiðslustigi.
 - `src/response.rs` og `src/write.rs`: buffrað svörun, `StreamBody`, `ChunkTx` og forðun við skrifu heðlna.
 - `src/h1/`: HTTP/1.1-tengingar og heðlukort; ramma-grammatík, greining reita og chunked-afkóðun koma úr `hio_http1`, en `scan.rs` varðveitir aðeins þjónarhliðarsérsýni.
 - `src/h2/`: HTTP/2-tengingar og streymistafli; `conn/` er skipt upp í úthlutun, ramma, lífshring, drif og ástand.
 - `src/h3/`: HTTP/3-heðlukort og skrifaþræðing.
+
+## Þjöppun
+
+`compress`-eiginleikinn er virkjaður sjálfgefið. Fyrir hverja bregðun er einn kóðari valinn samkvæmt `Accept-Encoding` eftir forgangsskrá þjónsins: `zstd`, `br` eða `gzip`. Bregðanir sem eru styttri en `min_len`, þegar þjappaðar, sviðsbregðanir, miðlunargerðir sem eru þegar í þjappaðu sniði og bregðanir merktar með `no_compress` eru sendar óþjappaðar. Svo lengi sem bregðun kemst í gegnum efnavalið (ekki er lokuð, forgangsskráin er ekki tóm, stærðin nær `min_len` og staðan og miðlunargerðin leyfa kóðun) er `Vary: Accept-Encoding` sent, óháð því hvort beiðnin tilkynnti um eða samræmdist kóðun sem þjónninn styður. Fyrir bregðanir sem eru styttri en `min_len`, ókóðanlegar miðlunargerðir, `no_compress` og `disabled()` er þetta svið ekki sent. Við raunverulega þjöppun er sterkan `ETag` veikt.
+
+`CompressLayer` breytir aðeins stefnu fyrir tiltekinn undirtré: `CompressCfg::disabled()` slökkvar á þjöppun og sendir ekki lengur `Vary: Accept-Encoding`; `min_len`, `pref_li` og kóðunareiginleikar yfirskrifa stillingar þjónsins. `with_stack` festir sérsniðinn `CodecStack`; þetta lag velur viðeigandi kóðun og kóðar sjálft búðruðar og streymdar bregðanir, veikar jafnframt sterkan `ETag` og merkir bregðanina. Þegar kóðuð gögn sjást í pípulínunni er kóðun sleppt og tvöföld þjöppun kemur í veg; ef viðskiptavinurinn styður ekki kóðunina og bregðunin er send óþjappað er `Vary: Accept-Encoding` samt sent. Áður en seinkaðir hausar eru frjálsaðir má enn breyta stöðu og hausum, þannig að sérsniðin kóðun sendir þá óbreytta: enginn `Content-Encoding` eða `Vary` er sent og `ETag` er ekki veikt.
+
+Búðruðar bregðanir eru þjappaðar í einu stykki; ef þjappaða útgáfan er ekki minni er upprunalegu efninu skipt aftur inn. Við streymdar bregðanir er hvert stykki tæmt um rásina, kóðarinn tæmdur og skrifað samstundis; litlar bitar þurfa ekki að bíða eftir að innri búðra fyllist. Ef seinkaðir hausar eru að fullu lokaðir á sendihliðinni eru þeir sameinaðir í eitt stykki og nákvæm `Content-Length` skrifuð.
+
+Beiðnilykilur með `Content-Encoding` eru afkóðuð áður en þeir komast inn í `Ctx::body()`. Að hámarki má nota tvö lög, og afkóðun fer fram í öfugri röð; tilkynndur gluggi má vera að hámarki 8 MiB og afkóðuð úttak ekki fara yfir `SrvCfg::max_body_len`. Óþekktar eða of fljótrar fléttaðar kóðanir skila `415`, yfirþensla yfir takmörk skilar `413` og skemmdir rammar skila `400`; við villu í HTTP/1.1 er tengingin lokuð, en í HTTP/2 og HTTP/3 er aðeins núverandi streymi endurstillt.
 
 ## TLS
 

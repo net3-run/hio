@@ -11,8 +11,12 @@ Sorğu başlıqları oxu pəncərəsi daxilində yerində parçalanır, marşrut
 - Boş sorğu bədəni, `Content-Length` və `Transfer-Encoding: chunked` sorğu bədənlərini dəstəkləyir və hamısını vahid şəkildə `LocalBuf`-a açır.
 - `H1Conn` sorğu bədənini bir `LocalBuf`-a oxuya və ya blok-blok çıxara bilər; `Router` yolları göndərilməzdən əvvəl sorğu bədənini tam şəkildə toplayır və emal funksiyası həmişə tam məzmunu alır.
 - Cavablar birdəfəlik buferləmə və bloklu axınla göndərməni dəstəkləyir; axınla göndərmə tutacağı `ChunkTx`-dir.
+- Standart olaraq cavab sıxışdırması (`zstd` > `br` > `gzip`) aktivləşdirilir; HTTP/1.1, HTTP/2 və HTTP/3 eyni qərar mexanizmindən istifadə edir, kodlayıcılar nüvə üzrə yenidən istifadə olunur, `Vary: Accept-Encoding` avtomatik əlavə edilir, güclü `ETag` zəiflədilir və axınla cavablar dərhal göndərilir.
+- Standart olaraq `Content-Encoding` başlığı olan sorğu bədənləri deşifr edilir; 8 MiB pəncərəsi və `SrvCfg::max_body_len` üzrə ikiqat limit tətbiq olunur, uğursuzluq halında müvafiq olaraq `415`, `413` və ya `400` qaytarılır.
 - `StreamBody::deferred` və `ChunkTx::write_head` cavab başlıqlarının gecikdirilərək göndərilməsini dəstəkləyir; sinxron `ChunkTx::release_head` `Drop` qoruyucusu üçün nəzərdə tutulub, hər ikisi yuxarı səviyyədə başlıq yazma maneəsini həyata keçirə bilər.
-- Bağlantıya yazma uğursuz olduqda kanal dərhal bağlanır, `ChunkTx`-in göndərməsi dərhal xəta verir və biznes korutini dərhal ləğv edilə bilər.
+- Bağlantıya yazma uğursuz olduqda kanal dərhal bağlanır, `ChunkTx` vasitəsilə göndərmə dərhal xəta verir; `ChunkTx::closed` yazma tərəfinin bağlanma bildirişini gözləməyə imkan verərək yuxarı axındakı tapşırıqların vaxtında ləğv edilməsini təmin edir.
+- `StreamBody::on_done` və `Response::on_stream_done` vasitəsilə axının sona çatması üçün geri çağırışlar qeydə alınır; axın normal başa çatdıqda, qarşı tərəf tərəfindən dayandırıldıqda və ya yazma xətası baş verdikdə son vəziyyət, yazılmış bayt sayı və `StreamOutcome` qəbul edilir; bir neçə geri çağırış qeydə alındıqda onlar ardıcıllıqla zəncirvari icra olunur.
+- Server `hio_srv::conn` loq məqsədi vasitəsilə bağlantı səviyyəli əl sıxışdırmasını, başlıqların parslanmasında gecikmələri və protokolun çərçivələnmə xətalarını qeydə alır.
 - Ümumi `Router` `route`, `get`, `post`, `put`, `delete`, `patch`, `head`, `nest`, `merge` və `layer`-i dəstəkləyir.
 - İstəyə bağlı `tls` xüsusiyyəti, server tərəfli əl sıxışmasını `hio_tls` əsasında həyata keçirir.
 - İstəyə bağlı `h2` xüsusiyyəti HTTP/2 serverini təmin edir: HPACK, çoxlayihəli axınlar, axın nəzarəti, `PRIORITY` parçalanması, `PING`, `RST_STREAM` və `GOAWAY`.
@@ -50,20 +54,33 @@ Bu crate yalnız aşkar qəbul yönümlü `Server::on` və `Server::with_listene
 - `Router`: `new`, `with_state`, `route`, `get`, `post`, `put`, `delete`, `patch`, `head`, `nest`, `merge`, `layer`.
 - `Server`: `on`, `with_listener`, `cfg`, `with_shutdown_flag`, `with_alt_svc`, `with_tls`, `local_addr`, `serve`, `serve_h3`.
 - `H3Cfg`: `new`, `with_qpack`; `serve_h3`-ün QUIC ucu və QPACK cədvəli parametrləri, bağlantı limiti və vaxt aşımı vahid şəkildə `SrvCfg`-dən götürülür.
-- `Response`: `new`, `ok`, `text`, `from_vec`, `header`, `set_cookie`, `with_alt_svc`, `stream`, `stream_deferred`.
-- `StreamBody` və `ChunkTx`: `channel`, `deferred`, `send`, `try_send`, `write_head`, `release_head`; başlıqların gecikdirilərək göndərilməsindən əvvəl `header`, `set_cookie` və `set_status` çağırıla bilər.
+- `Response`: `new`, `ok`, `text`, `from_vec`, `header`, `set_cookie`, `with_alt_svc`, `stream`, `stream_deferred`, `no_compress`, `on_stream_done`.
+- `CompressCfg`: `new`, `disabled`, `with_enabled`, `with_min_len`, `with_pref_li`, `with_stream_batch_max`, `with_req_decompress`, `with_zstd`, `with_br`, `with_gzip`; `SrvCfg::with_compress` vasitəsilə quraşdırılır.
+- `CompressLayer`: `new`, `with_cfg`, `with_stack`; marşrut səviyyəli sıxışdırma strategiyası qatıdır, müəyyən bir alt ağacın sıxışdırma konfiqurasiyasını əvəz edə və ya xüsusi `Codec`-lərdən ibarət statik `CodecStack` qura bilər.
+- `StreamBody`, `ChunkTx` və tamamlama geri çağırışları: `channel`, `deferred`, `on_done`, `send`, `try_send`, `write_head`, `release_head`, `closed`; gecikdirilmiş başlıq göndərilməzdən əvvəl `header`, `set_cookie` və `set_status` çağırıla bilər, axın sona çatdıqda geri çağırışa `StreamDone` və `StreamOutcome` ötürülür.
 - `Layer` və `Service`: vasitəçi modul müqaviləsi; daxili xidməti dəyər əsasında bükür.
 - `Ctx`: `peer`, `method`, `path`, `query`, `body`, `header`, `state`, `param`, `attr`.
-- `SrvCfg`: sorğu başlıqları və sorğu bədəni limitləri, uzun bağlantılar, bir oxuma vaxt aşımı, bütün başlıqlar üçün ümumi büdcə, boşaltma pəncərəsi və `with_max_stream_limit`; `with_head_timeout` `head_timeout` — bütün başlıqlar üçün ümumi büdcəni təyin edir və bu, TLS əl sıxışmasını, açıq mətnli HTTP/2 yoxlamasını, əl sıxışmasından sonrakı prefiksi və ilk başlıq baytından tam sorğu başlığına qədərki müddəti məhdudlaşdırır; HTTP/3-də bir sorğu başlığı da eyni büdcəyə tabedir; qurulmuş bağlantılarda keep-alive boş gözləməsi isə yenə yalnız `read_timeout` ilə məhdudlaşır.
+- `SrvCfg`: sorğu başlıqları və sorğu bədəni limitləri, uzun bağlantılar, bir oxuma gecikmə limiti, bütün başlıqlar üçün ümumi büdcə, boşaltma pəncərəsi, `with_max_stream_limit` və `with_compress`; `with_head_timeout` `head_timeout` ümumi büdcəsini təyin edir və TLS əl sıxışdırmasını, şifrələnməmiş HTTP/2 yoxlamasını, əl sıxışdırmasından sonrakı prefiksi, eləcə də ilk başlıq baytından tam sorğu başlıqlarına qədərki müddəti məhdudlaşdırır; HTTP/3-də bir sorğu başlığı da eyni büdcəyə tabedir; qurulmuş bağlantılarda keep-alive boş gözləməsi yalnız `read_timeout` ilə məhdudlaşır.
 ## Fayl quruluşu
 
 - `src/server.rs`: `Server` bağlanması, dinləmə, nəzakətli söndürmə və protokol paylanması.
 - `src/router.rs`, `src/layer.rs`: ümumi marşrutlaşdırma, metod uyğunlaşdırması və vasitəçi modul qatları.
 - `src/ctx.rs`, `src/body.rs`, `src/http.rs`: sorğu konteksti, sorğu gövdəsi və HTTP versiyası kimi ümumi tiplər.
+- `src/compress.rs`, `src/compress_layer.rs`: sıxışdırma qərarları, kodlayıcı havuzu və marşrut səviyyəli strategiya qatı.
 - `src/response.rs`, `src/write.rs`: tamponlanmış cavab, `StreamBody`, `ChunkTx` və yazma başlığı maneəsi.
 - `src/h1/`: HTTP/1.1 bağlantısı və başlıq görünüşü; çərçivələmə qrammatikası, sahələrin bölünməsi və chunked kodun açılması `hio_http1`-dən götürülüb, `scan.rs` yalnız serverə xas xüsusiyyətləri saxlayır.
 - `src/h2/`: HTTP/2 bağlantısı və axın cədvəli; `conn/` bölməsi paylama, çərçivələr, həyat dövrü, pompa və vəziyyət üzrə bölünür.
 - `src/h3/`: HTTP/3 başlıq görünüşü və yazma korutini.
+
+## Sıxışdırma
+
+`compress` xüsusiyyəti standart olaraq aktivləşdirilmişdir. Hər bir cavab üçün `Accept-Encoding` əsasında server tərəfindən `zstd`, `br` və `gzip` arasında bir kodlaşdırma razılaşdırılır; `min_len`-dən kiçik cavablar, artıq kodlaşdırılmış cavablar, diapazon cavabları, özləri artıq sıxılmış formatda olan media növləri və `no_compress` işarələnmiş cavablar şifrələnməmiş halda saxlanılır. Cavab məzmun razılaşdırmasına daxil olursa (bağlanmayıbsa, üstünlük siyahısı boş deyilsə, `min_len`-ə çatıbsa və vəziyyəti ilə media növü kodlaşdırıla bilirsə), sorğunun kodlaşdırma bildirməsindən və ya serverin dəstəklədiyi kodlaşdırmaya uyğun gəlməsindən asılı olmayaraq `Vary: Accept-Encoding` əlavə edilir; `min_len`-dən kiçik, kodlaşdırıla bilməyən media növləri, `no_compress` və `disabled()` hallarında bu sahə yazılmır. Real sıxışdırma zamanı güclü `ETag` zəiflədilir.
+
+`CompressLayer` yalnız müəyyən bir alt ağacın strategiyasını dəyişir: `CompressCfg::disabled()` sıxışdırmanı bağlayır və `Vary: Accept-Encoding` göndərilməsini dayandırır; `min_len`, `pref_li` və kodlaşdırma parametrləri server konfiqurasiyasını əvəz edir. `with_stack` xüsusi `CodecStack` quraşdırır; bu qat müvafiq kodlaşdırmanı razılaşdırır, buferlənmiş və axınla cavabları özü kodlaşdırır, eyni zamanda güclü `ETag`-ı zəiflədir və cavabı işarələyir; yazma xəttində artıq kodlaşdırma aşkar edildikdə ikinci dəfə sıxışdırma aparılmır; müştəri həmin kodlaşdırmanı qəbul etmədikdə və cavab şifrələnməmiş halda saxlandığında belə `Vary: Accept-Encoding` yazılır. Gecikdirilmiş başlıqlar buraxılmamışdan əvvəl vəziyyət və başlıqlar yenidən dəyişdirilə bilər, buna görə xüsusi kodlaşdırma onları olduğu kimi ötürür: `Content-Encoding` və `Vary` yazılmır, `ETag` zəiflədilmir.
+
+Buferlənmiş cavab bütövlükdə sıxılır; sıxıldıqdan sonra daha kiçik olmasa, orijinal mətnə qayıdılır. Axınla cavablar üçün hər blok alındıqda kanal boşaldılır, kodlayıcı işə salınır və dərhal yazılır; kiçik bloklar daxili blok buferinin dolmasını gözləmir. Gecikdirilmiş başlıqlı axın göndərən tərəfdə tam bağlandıqda bütöv blok halına gətirilir və dəqiq `Content-Length` yazılır.
+
+`Content-Encoding` başlığı olan sorğu bədənləri `Ctx::body()`-yə daxil olmadan əvvəl deşifr edilir. Ən çox iki qat qəbul edilir və tərs sırayla deşifr edilir; elan olunan pəncərə 8 MiB-dən, deşifr edilmiş çıxış isə `SrvCfg::max_body_len`-dən çox olmamalıdır. Məlul olmayan və ya çoxlu səviyyədə iç-içə kodlaşdırmalar `415` qaytarır, limitdən artıq genişlənmə `413`, zədələnmiş çərçivələr isə `400` qaytarır; HTTP/1.1-də xəta baş verdikdə bağlantı bağlanır, HTTP/2 və HTTP/3-də isə yalnız cari axın sıfırlanır.
 
 ## TLS
 

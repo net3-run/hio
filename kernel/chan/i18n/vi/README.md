@@ -18,16 +18,14 @@ ${ ./bench.md }
 - Nhóm chờ gọn: `WaitGroup` đóng gói bit chờ, số lượng guard và bộ đếm người sở hữu vào một từ nguyên tử 64 bit, `guard` và bộ hủy guard mỗi cái thực hiện một cập nhật nguyên tử; `InlineWaitGroup` có thể nhúng trực tiếp.
 - Nguyên thủy định tuyến: `Select` dùng bitmap để đăng ký sự kiện đến của tối đa 64 kênh, vượt mức thì gắn thêm từ tràn theo nhu cầu, hỗ trợ chờ blocking và chờ bất đồng bộ; khi các slot hoạt động cùng kiểu, quét toàn vòng được hoàn tất trong một hàm đơn thái. `TypedSelect` cố định kiểu đầu nhận trong chữ ký, vào runtime thực hiện định tuyến luân chuyển giống `Select`, chỉ dùng tham số kiểu để từ chối đầu nhận khác loại ở thời biên dịch; `Multiplex` xả cạn các kênh đồng cấu theo trọng số từng kênh.
 - Kênh cùng luồng: `*_local_async` trả về điểm cuối `!Send`, trình biên dịch đảm bảo cả hai đầu ở cùng một luồng, lõi vì vậy tắt tất cả hàng rào đánh thức liên lõi.
-- Chọn giao thức đánh thức theo nền tảng và dung lượng: điểm cuối bất đồng bộ quyết định giao thức khi xây dựng dựa trên `barrier::light_barrier_free()` và dung lượng; Linux đã đăng ký `membarrier` tăng tốc, các điểm cuối dung lượng lớn và không chặn trên Windows đi theo giao thức bất đối xứng «đường nóng zero hàng rào phần cứng + một lần làm mới cấp tiến trình phía dừng», dung lượng nhỏ (`cap <= 8`) và các nền tảng khác giữ SC đối xứng, xem `shared::async_sc_bounded`.
+- Chọn giao thức đánh thức theo nền tảng và dung lượng: khi xây dựng điểm cuối đa luồng, giao thức được xác định dựa trên `barrier::light_barrier_free()` và dung lượng. Linux đã đăng ký tăng tốc `membarrier`; trên Windows, các điểm cuối dung lượng lớn và không giới hạn dùng giao thức bất đối xứng "nhiệt đường rào chắn phần cứng bằng không + một lần làm mới cấp tiến trình ở phía dừng"; dung lượng nhỏ (`cap <= ASYNC_SC_MAX_BOUND`, 256) và các nền tảng còn lại giữ SC đối xứng, xem `shared::async_sc_bounded`.
 - Tích hợp thời gian chạy tùy chọn: kích hoạt `rt`, đánh thức cùng lõi vào hàng LIFO với 0 nguyên tử, hết thời gian tái sử dụng bánh răng định thời 4KB, và móc 1Hz thu hồi khối nhàn rỗi của hàng đợi phân đoạn.
 
 ## Cổng đặc trưng
 
-| Đặc trưng     | Trạng thái   | Tác dụng                                                                                                              |
-| -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
-| Build mặc định | Đặc trưng rỗng | Kênh, điểm cuối chặn và bất đồng bộ, định tuyến, nhóm chờ, kênh dùng một lần và phát tin đóng                                                          |
-| `rt`     | Không mặc định | Giới thiệu [hio_exec](https://docs.rs/hio_exec); thêm `send_timeout`, `recv_timeout` cho điểm cuối bất đồng bộ, cùng `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` và cổng đánh thức UI |
-| `spin-stats` | Không mặc định | Bộ đếm bộ chọn cục bộ luồng (`spin_stat::Stats`, `take` và `record_*`) và chuyển tiếp `hio_queue/spin-stats`; bộ chọn đường ghi nhận số lần thăm dò khe cắm theo luồng; khi tắt mặc định, chi phí đếm bằng không |
+- Xây dựng mặc định (trống tính năng): kênh, điểm cuối chặn và bất đồng bộ, chọn đường, nhóm chờ, kênh một lần và phát đóng.
+- `rt` (không mặc định): tích hợp [hio_exec](https://docs.rs/hio_exec); bổ sung cho điểm cuối bất đồng bộ `send_timeout`, `recv_timeout`, cùng `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` và cổng đánh thức UI.
+- `spin-stats` (không mặc định): bộ đếm bộ chọn cục bộ luồng (`spin_stat::Stats`, `take` và `record_*`), đồng thời chuyển tiếp `hio_queue/spin-stats`; bộ chọn đường ghi số lần dò khe theo từng luồng; khi tắt mặc định, chi phí đếm bằng không.
 
 Mô-đun `rt` bản thân có phạm vi `pub(crate)`, không phơi bày ra bên ngoài; khi kích hoạt, chỉ xuất `TrimSpare` qua gốc crate, cổng đánh thức UI được xuất qua mô-đun `ui_wake` và `ChanUiGate`.
 
@@ -43,8 +41,8 @@ Mô-đun `rt` bản thân có phạm vi `pub(crate)`, không phơi bày ra bên 
 - `src/async_rx.rs`: bên nhận bất đồng bộ `AsyncRx`, `MAsyncRx` và future nhận không đóng hộp `RecvFut`.
 - `src/local.rs`: điểm cuối cùng luồng `LocalTx`, `LocalRx` và future `!Send` `LocalSendFut`, `LocalRecvFut`.
 - `src/spsc.rs`: cấu tạo viên một sản xuất một tiêu thụ, cùng biệt danh loại `Ring`, `One`, `Seg`.
-- `src/mpsc.rs`: cấu tạo viên đa sản xuất một tiêu thụ, cùng biệt danh loại `Ring`, `One`, `Seg`, `Null`.
-- `src/mpmc.rs`: cấu tạo viên đa sản xuất đa tiêu thụ, cùng biệt danh loại `Ring`, `One`, `Seg`, `Null`.
+- `src/mpsc.rs`: bộ khởi tạo đa nhà sản xuất – đơn người tiêu dùng, cùng các bí danh loại `Ring`, `One`, `Seg`, `SegFifo`, `Null`.
+- `src/mpmc.rs`: bộ khởi tạo đa nhà sản xuất – đa người tiêu dùng, cùng các bí danh loại `Ring`, `One`, `Seg`, `SegFifo`, `Null`.
 - `src/flavor.rs`: định nghĩa loại tĩnh `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi`.
 - `src/shared.rs`: lõi `ChanShared`, cách ly hàng đợi và bộ đếm tham chiếu lạnh bằng dòng đệm 128 byte.
 - `src/wait/`: bảng đăng ký chờ `WaitReg`, nút chặn `BlockNode`, nút bất đồng bộ có thể ghim vào Future `WaitNode` và `SingleWait` nạp trong.
@@ -59,6 +57,7 @@ Mô-đun `rt` bản thân có phạm vi `pub(crate)`, không phơi bày ra bên 
 - `src/stream.rs`: trợ giúp chạy đua định thời và trạng thái tra vấn tái sử dụng của `AsyncStream`, `AsyncSink`.
 - `src/rt.rs`: mô-đun riêng tư dưới tính năng `rt`, cung cấp `TrimSpare` và móc thu hồi khối nhàn rỗi, chỉ xuất `TrimSpare` qua gốc crate.
 - `src/ui_wake.rs`: `ChanUiGate` — cổng đánh thức UI một chiều dưới đặc tính `rt`, tái sử dụng `SleepGate` của [hio_queue](https://atomgit.com/net3/hio/blob/main/kernel/queue/src/lib.rs).
+- `src/spin_stat.rs`: mô-đun đếm bộ chọn cục bộ luồng dưới tính năng `spin-stats` (`Stats`, `take` và `record_*`).
 - `examples/basic.rs`: demo đầy đủ định tuyến chặn và chuyển chặn sang bất đồng bộ.
 - `examples/typed_select.rs`: demo định tuyến chặn với `TypedSelect` kênh đồng dạng.
 - `examples/mem_audit.rs`: kiểm kê bộ nhớ thường trú của kênh nhàn rỗi, báo cáo sự kiện phân bổ theo ba mục: sau khi xây dựng, sau một lần gửi và sau khi xả trống.
@@ -224,7 +223,7 @@ Chờ chặn dùng `try_select`, `select`, `select_timeout`; chờ bất đồng
 
 `state` trả về `sel_state::SelState` được bộ chọn và các kênh chia sẻ; luồng khác có thể dùng nó để quan sát trạng thái chờ (`is_waiting_sc`), vì bản thân bộ chọn không xuyên luồng.
 
-Khi nhiều đầu nhận cùng kiểu, có thể dùng `TypedSelect`: nó cố định kiểu đầu nhận trong chữ ký, vào runtime chính là `Select` dùng `SelectMode::Rr`, slot, bitmap, quét đồng kiểu và giao thức đánh thức hoàn toàn trùng khớp; tham số kiểu chỉ chịu trách nhiệm từ chối đầu nhận khác loại ở thời biên dịch. Giao diện trùng với `Select`: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, dưới `rt` có thêm `select_timeout_async`. `TypedToken::slot_idx` cho ra slot, `recv(&R)` lấy ra tin nhắn.
+Khi nhiều đầu nhận cùng kiểu, có thể dùng `TypedSelect`: nó cố định kiểu đầu nhận trong chữ ký, lúc chạy chỉ là `Select` theo `SelectMode::Rr`; khe, bitmap, quét cùng kiểu và giao thức đánh thức hoàn toàn trùng khớp; tham số kiểu chỉ đảm nhiệm từ chối đầu nhận khác loại ở thời điểm biên dịch. Giao diện giống `Select`: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, `select_with_timer`; dưới `rt` thêm `select_timeout_async`. `TypedToken::slot_idx` trả về khe, `recv(&R)` lấy tin nhắn.
 
 Demo sau tương ứng với `examples/typed_select.rs`:
 
@@ -260,7 +259,7 @@ fn main() {
 
 ### Kênh dùng một lần
 
-`oneshot::channel()` trả về `(OneshotTx, OneshotRx)`. `send(self, val)` của bên gửi chỉ gọi được một lần; bên nhận dùng `try_recv`, `recv`, `recv_timeout` để đọc.
+`oneshot::channel()` trả về `(OneshotTx, OneshotRx)`. Đầu gửi `send(self, val)` chỉ gọi được một lần; đầu nhận dùng `try_recv`, `recv`, `recv_timeout` để chặn đọc, hoặc dùng trực tiếp làm `Future` hay gọi `recv_with_timer` chờ bất đồng bộ; khi bật `rt` có thêm `recv_timeout_async` và `bind_ui_wake`.
 
 `OneshotPool::new(cap)` đệm tối đa `cap` lõi, `channel()` lấy dùng và trả lại khi hoàn thành, yêu cầu sau ưu tiên tái sử dụng lõi đã đệm.
 
@@ -272,7 +271,7 @@ fn main() {
 
 ### Nhóm chờ
 
-`WaitGroup::new`, `with_data`, `with_threshold` tạo nhóm chờ; `guard` phái sinh `WaitGuard`, bộ đếm giảm một khi guard bị hủy; `set_threshold` điều chỉnh ngưỡng đánh thức động; `cnt`, `is_ready`, `data`, `wait`, `wait_timeout` để truy vấn và chờ.
+`WaitGroup::new`, `with_data`, `with_threshold` tạo nhóm chờ; `guard` sinh ra `WaitGuard`, khi bảo vệ hủy thì bộ đếm giảm một; `set_threshold` điều chỉnh động ngưỡng đánh thức; `cnt`, `is_ready`, `data`, `wait`, `wait_timeout`, `wait_async` dùng truy vấn và chờ; khi bật `rt` thêm `bind_ui_wake`.
 
 `InlineWaitGroup` cho ngưỡng bằng generic hằng, cung cấp `add`, `done`, `done_many`, `cnt`, `is_ready`, `wait`, `wait_timeout`, bản thân có thể nhúng trong struct.
 

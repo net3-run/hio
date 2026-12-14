@@ -822,6 +822,17 @@ mod os {
       "the extended range must read back as zeros"
     );
 
+    let reader = block_on_os(
+      &driver,
+      OpenOpt::new(Rc::clone(&driver)).read(true).open(&path),
+    )
+    .expect("reopen file for stat+read");
+    let (stat, whole) =
+      block_on_os(&driver, reader.read_to_end_with_stat(0, 4096)).expect("read_to_end_with_stat");
+    assert_eq!(stat.size, EXTEND_LEN);
+    assert_eq!(whole, stored);
+    block_on_os(&driver, reader.close()).expect("close reader");
+
     let moved = nested.join("moved.bin");
     block_on_os(&driver, rename(&*driver, &path, &moved)).expect("rename the file");
     let entry_li = block_on_os(&driver, read_dir(&*driver, &nested)).expect("list the directory");

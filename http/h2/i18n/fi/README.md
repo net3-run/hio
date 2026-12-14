@@ -73,5 +73,7 @@ if !ready() {
 ## Rajapinnat
 
 - `frame`：`Frame` ja `FrameReader`, `read_frame`, `read_frame_bounded`, `body_range`, `read_u32`, `frame_buf`, `head_buf`, `data_head`, `goaway_payload`, `setting_frame` sekä kehysten tyypit, liput, virhekoodit, asetustunnisteet ja koon vakiot.
+- `head`: `PendingHead`, `HeadFragErr` ja `MAX_EMPTY_FRAG` yhdistävät asteittain päällysteblokit yli `CONTINUATION`-kehysten bittimääräisen ylärajan ja tyhjien kehysten budjetin mukaisesti.
 - `hpack`：`HpackEncoder`, `HpackDecoder`, `DecodedBlock`, `HpackField`, `HpackError`, `MAX_DYNAMIC_TABLE_SIZE` ja `ENTRY_OVERHEAD`, trailerin tarkistus `trailer_ok`, Huffman-koodaus ja -purku uudelleeneksportoidaan moduulista `hio_http_base`：`huffman_encode`, `huffman_encode_into`, `huffman_len`, `huffman_decode`.
 - `gate`：`Gate::new`, `ver`, `bump` ja `wait`.
+- `mux`: Yhteinen yhteyden monikanavaisuuden tilakone asiakkaalle ja palvelimelle (`conn::{Conn, Slot, Role, Fail}`), vastaanottoikkuna ja luottomäärän seuranta (`flow::{ConnFlow, StreamFlow}`), virtatunnisten tila (`id::StreamId`), lähtevien kehysten jono (`out::{Out, MAX_PENDING_CTRL}`), eräkirjoitustehtävät (`pump::{Writer, write_pump}`, tukee automaattista järjestyspalautusta tilassa `Unsupported`) ja virtakontrollin sisältöviestien lähetys (`send::{Env, SendSlot, SendEnd, send_body}`).

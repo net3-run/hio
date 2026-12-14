@@ -73,5 +73,7 @@ if !ready() {
 ## ഇന്റർഫേസ്
 
 - `frame`: `Frame`, `FrameReader`, `read_frame`, `read_frame_bounded`, `body_range`, `read_u32`, `frame_buf`, `head_buf`, `data_head`, `goaway_payload`, `setting_frame`, കൂടാതെ ഫ്രെയിം തരങ്ങൾ, ഫ്ലാഗുകൾ, എറർ കോഡുകൾ, സെറ്റിങ് ഐഡന്റിഫയറുകൾ, പരിമാണ സ്ഥിരാങ്കങ്ങൾ.
+- `head`：`PendingHead`、`HeadFragErr`、`MAX_EMPTY_FRAG` എന്നിവ ഉപയോഗിച്ച്, ബൈറ്റ് പരമാവധിയും ശൂന്യ ഫ്രെയിം ബജറ്റും അടിസ്ഥാനമാക്കി `CONTINUATION` ഫ്രെയിംകളിലൂടെ വ്യാപിച്ചു നിൽക്കുന്ന ഹെഡർ ബ്ലോക്കുകൾ വർദ്ധിതമായി ചേർത്ത് നിർമിക്കുന്നു.
 - `hpack`: `HpackEncoder`, `HpackDecoder`, `DecodedBlock`, `HpackField`, `HpackError`, `MAX_DYNAMIC_TABLE_SIZE`, `ENTRY_OVERHEAD`, ട്രെയിലർ പരിശോധന `trailer_ok`; Huffman എൻകോഡിങ്/ഡീകോഡിങ്ങുകൾ `hio_http_base`-ൽ നിന്ന് റീ-എക്സ്പോർട്ട് ചെയ്യുന്നു: `huffman_encode`, `huffman_encode_into`, `huffman_len`, `huffman_decode`.
 - `gate`: `Gate::new`, `ver`, `bump`, `wait`.
+- `mux`：ക്ലയന്റും സർവറും പങ്കിടുന്ന കണക്ഷൻ മൾട്ടിപ്ലക്സിങ് സ്റ്റേറ്റ് മെഷീൻ (`conn::{Conn, Slot, Role, Fail}`), റിസീവ് വിൻഡോയും ക്രെഡിറ്റ് കണക്കെടുപ്പും (`flow::{ConnFlow, StreamFlow}`), സ്ട്രീം ഐഡന്റിഫയർ സ്പേസ് (`id::StreamId`), ഔട്ട്‌ബൗണ്ട് ഫ്രെയിം ക്യൂ (`out::{Out, MAX_PENDING_CTRL}`), ബാച്ച് റൈറ്റ് ടാസ്കുകൾ (`pump::{Writer, write_pump}`, `Unsupported`-ന് ഓട്ടോമാറ്റിക് സീക്വൻഷ്യൽ ഫോൾബാക്ക് പിന്തുണ), ഫ്ലോ കൺട്രോൾ ബോഡി അയയ്ക്കൽ (`send::{Env, SendSlot, SendEnd, send_body}`) എന്നിവ.

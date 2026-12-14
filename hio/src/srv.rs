@@ -6,10 +6,9 @@
 //! lookup, so application code keeps the ergonomic `Server::bind` and
 //! `with_ctrl_c` spelling without an upward dependency from `hio_srv`.
 //!
-//! Export boundary: this facade names only the types an application must
-//! spell (constructors, implementations, `Server` method signatures) and the
-//! types appearing in those signatures. Everything else is imported from its
-//! defining crate; no second public path to the same type is provided here.
+//! Export boundary: this facade names the application-facing server types
+//! (`Server`, routing/response vocabulary, middleware and shared response/trace
+//! helpers). Everything else is imported from its defining crate.
 
 use core::net::SocketAddr;
 
@@ -38,13 +37,15 @@ pub use hio_srv::H3Cfg;
 pub use hio_srv::{ALPN_PROTOCOL_H2, ALPN_PROTOCOL_HTTP11};
 pub use hio_srv::{
   ALT_SVC_MAX_AGE, AttrValue, Body, ChunkSendErr, ChunkTx, CompressCfg, CompressLayer, Ctx,
-  DEFAULT_DRAIN_TIMEOUT, DEFAULT_MAX_BODY_LEN, DEFAULT_MAX_STREAM_LIMIT, Handler, HeaderPair,
-  IntoResponse, Layer, Merge, MethodFilter, Nest, NoRoute, PeerAddr, RequestHead, Response, Result,
-  RouteNode, Router, Server as RawServer, Service, ServiceFn, SrvCfg, SrvError, StreamBody,
-  StreamClosed, Version,
+  DEFAULT_DRAIN_TIMEOUT, DEFAULT_MAX_BODY_LEN, DEFAULT_MAX_STREAM_LIMIT, Handler, HeaderLi,
+  HeaderPair, IntoResponse, Layer, Merge, MethodFilter, Nest, NoRoute, PeerAddr, RequestHead,
+  Response, Result, RouteNode, Router, Server as RawServer, Service, ServiceFn, SrvCfg, SrvError,
+  StreamBody, StreamClosed, Version,
 };
 #[cfg(feature = "srv-mw")]
-pub use hio_srv_mw::{BodyLimit, Cors, CorsOrigin, Ip, RealIp, TraceLog, real_ip_of, set_real_ip};
+pub use hio_srv_mw::{
+  BodyLimit, Cors, CorsOrigin, DurFmt, Ip, RealIp, TraceLog, real_ip_of, set_real_ip,
+};
 use hio_trait::IoResult;
 
 #[cfg(feature = "srv-tls")]

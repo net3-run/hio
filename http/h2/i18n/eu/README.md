@@ -73,5 +73,7 @@ if !ready() {
 ## Interfazeak
 
 - `frame`: `Frame` eta `FrameReader`, `read_frame`, `read_frame_bounded`, `body_range`, `read_u32`, `frame_buf`, `head_buf`, `data_head`, `goaway_payload`, `setting_frame`, baita marko moten, ikurraldeen, akats-kodeen, ezarpen-identifikatzaileen eta tamaina-konstanteen definizioak ere.
+- `head`: `PendingHead`, `HeadFragErr` eta `MAX_EMPTY_FRAG`; byte-muga eta marko hutsen aurrekontuaren arabera, `CONTINUATION`-ek zehar buru-blokeak gehikuntzaz osatzen dira.
 - `hpack`: `HpackEncoder`, `HpackDecoder`, `DecodedBlock`, `HpackField`, `HpackError`, `MAX_DYNAMIC_TABLE_SIZE` eta `ENTRY_OVERHEAD`; amaierako atalaren egiaztapena `trailer_ok` bidez egiten da. Huffman kodetzea eta deskodetzea `hio_http_base`-tik birkaleratzen dira: `huffman_encode`, `huffman_encode_into`, `huffman_len` eta `huffman_decode`.
 - `gate`: `Gate::new`, `ver`, `bump` eta `wait`.
+- `mux`: bezeroaren eta zerbitzariaren artean partekatutako konexioaren multiplexazio-egoera-makina (`conn::{Conn, Slot, Role, Fail}`), jasotze-leihoak eta kreditu-neurgaia (`flow::{ConnFlow, StreamFlow}`), fluxu-identifikatzaileen espazioa (`id::StreamId`), irteerako marko-ilarak (`out::{Out, MAX_PENDING_CTRL}`), idazketa-bulketako zereginak (`pump::{Writer, write_pump}`, `Unsupported`-ek automatikoki segida-atzeraegitea onartuz) eta fluxu-kontrolaren gorputz-bidaketa (`send::{Env, SendSlot, SendEnd, send_body}`).

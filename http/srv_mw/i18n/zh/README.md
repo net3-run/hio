@@ -65,4 +65,4 @@ pub async fn who(ip: Ext<hio_srv_mw::Ip>) -> Result<String> {
 - `Ip`：`get`，以及公开的地址字段；实现 `hix::Extract`，业务函数以 `Ext<Ip>` 接收。
 - `Cors` 与 `CorsOrigin`：`new`、`with_origin`、`allow_method`、`allow_header`、`with_credential`、`with_max_age`。
 - `BodyLimit`：`new`。
-- `TraceLog`：`new`。
+- `TraceLog`：`new`；`DurFmt` 提供简洁耗时格式化（`us` / `ms` / `s`）。

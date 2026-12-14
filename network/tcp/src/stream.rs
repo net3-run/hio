@@ -28,7 +28,7 @@ use hio_trait::{
   AsDriverSock, AsKtlsFd, AsyncReadManaged, AsyncReadRent, AsyncReadRentVec, AsyncReadable,
   AsyncWriteRent, AsyncWriteRentVec, BufResult, Domain, ErrorKind, IoBuf, IoBufMut, IoError,
   IoResult, IoVecBuf, IoVecBufMut, KtlsKey, NetDriver, NetExtDriver, NetStdDriver, Shutdown,
-  SockCfg, SockType, TcpDriver,
+  SockCfg, SockKeepAlive, SockType, TcpDriver,
 };
 
 use crate::{
@@ -531,6 +531,18 @@ impl<D: TcpDriver> TcpStream<D> {
       .core()
       .driver()
       .set_tcp_user_timeout(self.sock.sock(), dur)
+  }
+
+  /// Updates keep-alive configuration on this stream.
+  pub fn set_keepalive(&self, cfg: SockKeepAlive) -> IoResult<()>
+  where
+    D: NetExtDriver,
+  {
+    self
+      .sock
+      .core()
+      .driver()
+      .set_keepalive(self.sock.sock(), cfg)
   }
 
   /// Unwraps the owning core and driver socket when no read window holds

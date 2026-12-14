@@ -33,7 +33,7 @@ ${ ./bench.md }
 
 - `src/error.rs`：`FsError` 的 `Io`、`InvalidSectorSize`、`DriverMismatch` 分支，`Result` 别名与到 `std::io::Error` 的转换。
 - `src/opt.rs`：`OpenOpt` 链式构建器，覆盖读写、创建、排他创建、截断、追加、直写、免缓存与权限位。
-- `src/file.rs`：`File` 的打开、定点传输、填充读与排空写、同步、截断、预留、提示、元数据与关闭。
+- `src/file.rs`：`File` 的打开、定点传输、填充读（含一次取出元数据与全部内容的 `read_to_end_with_stat`）与排空写、同步、截断、预留、提示、元数据与关闭。
 - `src/op.rs`：整文件读写与目录管理自由函数，接收驱动与路径。
 - `src/sched.rs`：`IoSched`、`IoPermit`、`IoPermitFut` 与 `DEFAULT_MAX_INFLIGHT_COST`，按 I/O 类别限制在途字节。
 - `src/buf_io/`：`DirectBufWriter`、`FlushMode`、`FileBufReader` 与 `FileBufWriter`，共享的中断重试与暂存循环。

@@ -146,7 +146,7 @@ fn start() -> hio_trait::IoResult<()> {
 
 - `dir_watch_open`은 경로와 필터 비트를 저장하고, 빈 필터를 거부합니다; 보드가 루프 스레드에서 디렉터리 변경을 가져온 후 `inject_dir_event`를 호출하면, 드라이버가 이벤트를 래치하고 해당 태스크를 웨이크업합니다.
 - 모니터링 핸들 소멸 시 자체 이벤트와 웨이터를 제거하며, 명시적 `dir_watch_close` 없이도 잔존하지 않습니다.
-- `dir_watch_next`은 해당 모니터링의 모든 이벤트를 한 번에 가져옵니다; 태스크 취소 시 웨이터만 제거하고 이벤트는 잔존하지 않습니다.
+- `dir_watch_next`는 해당 워치의 모든 이벤트를 한 번에 가져간다; 동일한 워치는 여러 태스크가 동시에 대기할 수 있고, 각 대기는 독립적으로 등록되며, 취소는 자기 자신만 제거하여 잔존 이벤트를 남기지 않는다.
 - `dir_watch_close`은 멱등하며, 닫힌 후의 이벤트는 폐기되고 후속 대기는 `Closed`를 반환합니다.
 - `proc_wait_exit`와 `raw_fd_wait`는 NIC 완료 링을 통해 각각 종료 상태와 준비 플래그를 디코딩합니다. 원시 디스크립터 리스닝 핸들은 `BareRawHandle`입니다. 자식 프로세스가 종료되면 보드가 NIC 링에 `PROC_WAIT` 완료 항목을 전달하며, 동기 쿼리 분기는 없습니다.
 
@@ -155,10 +155,10 @@ fn start() -> hio_trait::IoResult<()> {
 도메인 훅은 모두 `&'static dyn` 형태로 드라이버 내부에 보관되고, `set_*_hook`으로 장착한다. 장착되지 않은 훅이 있으면 해당 호출은 `Unsupported`를 반환하며, `IoDriver::cap()`은 해당 비트를 지운다. `CAP` 상수는 여전히 컴파일 타임 기능을 반영한다. `BareNullHook`은 플랫폼 훅의 완전한 빈 구현으로, 테스트와 아직 하드웨어에 연결되지 않은 보드 수준 부팅에 사용된다.
 
 - `BareBlkVolumeHook`(`fs`/`watch`): `read_dir_bulk`와 `volume_info`가 `FsBulkDirDriver`를 지원합니다; `mount_list`는 마운트 모니터링에 초기 스냅샷을 제공합니다. 디렉터리 레코드는 보드 레벨 읽기 전용 볼륨 레이어에서 직접 생성되며, 블록 디스크립터를 거치지 않습니다.
-- `MountWatchDriver`(`watch`): `mount_watch_open` 최초 개방 시 훅으로 스냅샷 시딩; 보드가 `inject_mount_event`로 핫플러그를 보고하면, 드라이버가 스냅샷을 갱신하고 대기 태스크를 웨이크업합니다. 단일 모니터링 적체가 8건을 초과하면 하나의 `Overflow`로 폴드되며, 호출자는 `mount_list`를 재읽어야 합니다. 핸들은 소유자 식별자를 포함하며, 다른 드라이버에 전달하면 `InvalidInput`을 반환합니다.
+- `MountWatchDriver`(`watch`): `mount_watch_open`이 최초 열림 시 훅으로 스냅샷을 시드한다. 보드는 `inject_mount_event`로 핫플러그를 보고하고, 드라이버는 스냅샷을 업데이트하여 모든 대기 태스크를 깨운다. 동일한 워치는 여러 동시 대기를 지원한다. 단일 워치의 적체가 8건을 초과하면 하나로 축소되어 `Overflow`가 되고, 호출 측은 `mount_list`를 다시 읽어야 한다. 핸들은 소유자 식별자를 포함하며, 다른 드라이버로 전달하면 `InvalidInput`을 반환한다.
 - `BareShmHook`(`shm`): `shm_alloc`은 예약된 물리 페이지 풀에서 직접 매핑 기저 주소와 물리 핸들을 반환한다. 드라이버는 정렬과 길이를 검증하고, `BareShmRegion`은 소멸 시 `shm_free`를 통해 할당량을 반환한다. 기본 정렬은 4 KiB(`BARE_SHM_ALIGN`)이고, `shm_create_aligned`는 16 KiB(`BARE_SHM_ALIGN_MAX`)까지 지원한다. `shm_from_raw`는 `shm_adopt`를 통해 이미 이전된 영역을 인수하며, 기본적으로 `Unsupported`를 반환한다.
 - `BareProcHook`（`proc`）: `spawn`는 pid와 표준 스트림 파이프 핸들을 반환하고, `signal`은 `ProcSignal`을 전달합니다. 자식 프로세스가 종료되면 보드가 NIC 링에 `PROC_WAIT` 완료 항목을 전달하며, `proc_wait_exit`가 `ProcExitStatus`를 디코딩합니다.
-- `BareConsoleHook`(`tty`): `info`는 `TtyInfo`를 반환하고, `set_raw`는 전환 전의 원시 상태를 반환한다. `BareRawGuard`는 소멸 시 해당 상태를 정확히 복원하며, 안전하게 중첩할 수 있다. 보드는 `inject_tty_event`로 키 입력, 중단 키 또는 창 크기 변경을 보고하고, `tty_next_event`는 대기 중인 태스크를 깨운다. 단일 이벤트 상한은 `BARE_TTY_EVENT_MAX`이며, 이벤트 타입은 `BareTtyEvent` / `BareTtyEventKind`이다.
+- `BareConsoleHook`(`tty`): `info`는 `TtyInfo`를 반환하고, `set_raw`는 전환 이전의 원시 상태를 반환한다. `BareRawGuard`는 소멸 시 해당 상태를 정확히 복원하며, 안전하게 중첩할 수 있다. 보드는 `inject_tty_event`로 키 입력, 중단 키 또는 창 크기 변경을 보고하고, `tty_next_event`는 모든 대기 태스크를 깨운다. 동일한 콘솔은 여러 동시 대기를 지원하며, 이벤트당 상한은 `BARE_TTY_EVENT_MAX`이고, 이벤트 타입은 `BareTtyEvent` / `BareTtyEventKind`이다.
 - `BareSignalHook`（`signal`）: 인터럽트 핸들러는 원자 비트맵의 비트만 설정하며, `take_pending`은 루프 코어에서 이를 비웁니다. 드라이버는 각 시그널을 해당 시그널을 요청한 리스너에 래칭하고 태스크를 웨이크업하며, 중복 시그널은 병합됩니다. `inject_signal`은 루프 스레드가 직접 전달하는 데 사용됩니다. 리스닝 핸들도 소유자를 검증하며, 외부 핸들은 `InvalidInput`을 반환합니다.
 
 ## 디스크립터 ABI
@@ -169,4 +169,3 @@ fn start() -> hio_trait::IoResult<()> {
 - `flag`는 열기 옵션, 동기화 레벨, 접근 제안 또는 레디 방향을 담고; `handle`은 파일, 소켓, 모니터링 또는 프로세스 핸들이며; `off`와 `arg0`, `arg1`은 오프셋 및 부가 스칼라를, `addr`과 `len`은 입력을, `out_addr`과 `out_len`은 고정 길이 출력을 서술합니다.
 
 `BareDoneItem`은 `#[repr(C)]`의 16바이트 레코드입니다: `slot_key`가 슬롯을 가리키고, `res`는 바이트 수, 핸들 또는 음수 상태이며, `flag`는 레디 또는 종료 플래그입니다. 음수 상태는 `IoError`로 매핑되고, 원시 코드는 보존됩니다.
-

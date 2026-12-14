@@ -73,5 +73,7 @@ if !ready() {
 ## Schnittstellen
 
 - `frame`: `Frame` und `FrameReader`, `read_frame`, `read_frame_bounded`, `body_range`, `read_u32`, `frame_buf`, `head_buf`, `data_head`, `goaway_payload`, `setting_frame` sowie Konstanten für Frametypen, Flags, Fehlercodes, Setting-Identifikatoren und Größen.
+- `head`: `PendingHead`, `HeadFragErr` und `MAX_EMPTY_FRAG` – inkrementelles Zusammenfügen von Header-Blöcken über `CONTINUATION`-Frames hinweg gemäß Byte-Limit und Budget für leere Frames.
 - `hpack`: `HpackEncoder`, `HpackDecoder`, `DecodedBlock`, `HpackField`, `HpackError`, `MAX_DYNAMIC_TABLE_SIZE` und `ENTRY_OVERHEAD`; die Nachlaufsegment-Prüfung `trailer_ok` sowie Huffman-Encoding und -Decoding werden von `hio_http_base` erneut exportiert: `huffman_encode`, `huffman_encode_into`, `huffman_len`, `huffman_decode`.
 - `gate`: `Gate::new`, `ver`, `bump` und `wait`.
+- `mux`: Die für Client und Server gemeinsame Zustandsmaschine für Verbindungsmultiplexing (`conn::{Conn, Slot, Role, Fail}`), das Empfangsfenster und die Flow-Control-Credits (`flow::{ConnFlow, StreamFlow}`), der Raum für Stream-Identifikatoren (`id::StreamId`), die Warteschlange für ausgehende Frames (`out::{Out, MAX_PENDING_CTRL}`), Batch-Schreib-Aufgaben (`pump::{Writer, write_pump}`, mit automatischem sequenziellen Fallback bei `Unsupported`) sowie der flowkontrollierte Nutzdatentransfer (`send::{Env, SendSlot, SendEnd, send_body}`).

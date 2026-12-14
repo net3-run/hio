@@ -84,3 +84,24 @@ fn set_real_ip_writes_what_the_reader_returns() -> hio::IoResult<()> {
     Ok(())
   })
 }
+
+#[test]
+fn ctx_without_state_preserves_metadata_and_ip() -> hio::IoResult<()> {
+  let rt = Runtime::new()?;
+  rt.block_on(async {
+    let app = Router::with_state(42u32).get("/ip", |ctx: Ctx<u32>| async move {
+      let stripped: Ctx<()> = ctx.without_state();
+      format!("{}:{}", ctx.state(), real_ip_of(&stripped))
+    });
+    let listener = tcp::listen((Ipv4Addr::LOCALHOST, 0))?;
+    let addr = listener.local_addr()?;
+    let flag = ShutdownFlag::new();
+    let srv = Server::with_listener(listener).with_shutdown_flag(flag.clone());
+    let task = hio::spawn_local(async move { srv.serve(app).await });
+    let body = body_of(addr, "203.0.113.9").await;
+    flag.set();
+    task.await.expect("server task")?;
+    assert_eq!(body, "42:127.0.0.1");
+    Ok(())
+  })
+}

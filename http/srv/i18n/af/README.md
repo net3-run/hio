@@ -11,8 +11,12 @@ Versoekkoppe word binne die leesvenster ter plekke ontleed; roetes en middelware
 - Ondersteun leë versoekliggame, `Content-Length`- en `Transfer-Encoding: chunked`-versoekliggame, en dekoder hulle almal eenvormig na `LocalBuf`.
 - `H1Conn` kan die versoekliggaam in 'n `LocalBuf` lees of dit blok vir blok lewer; die `Router`-pad versamel die volledige versoekliggaam voor verspreiding, sodat die verwerkingsfunksie altyd die volledige inhoud ontvang.
 - Antwoorde ondersteun eenmalige buffering en geblokkeerde stromende stuur; die stromende stuurhandhawer is `ChunkTx`.
+- Antwoordkompressie is standaard ingeskakel (`zstd` > `br` > `gzip`); HTTP/1.1, HTTP/2 en HTTP/3 deel dieselfde besluitnemingsstel, hergebruik kodeerders per kern, voeg outomaties `Vary: Accept-Encoding` by, verswak sterk `ETag` en stroom antwoorde onmiddellik uit.
+- Die liggaam van versoeke met `Content-Encoding` word standaard ontkompresseer, met dubbele beperkings van 'n 8 MiB-venster en `SrvCfg::max_body_len`; mislukkings lewer onderskeidelik `415`, `413` of `400` terug.
 - `StreamBody::deferred` en `ChunkTx::write_head` ondersteun uitgestelde uitspoeling van antwoordkoppe; die sinchroniese `ChunkTx::release_head` is vir `Drop`-wagters bedoel, en albei kan op 'n hoër vlak 'n skryfkopsperringspunt implementeer.
-- Wanneer skryf na die verbinding misluk, word die kanaal onmiddellik gesluit; `ChunkTx` se stuur gee dan 'n fout terug, sodat die sakekorutine dit dadelik kan kanselleer.
+- Wanneer skryfwerk aan die verbinding misluk, word die kanaal onmiddellik gesluit; `ChunkTx` se versendings lewer dan 'n fout, en `ChunkTx::closed` kan op die sluitingskennisgewing van die skryfkant wag om opstroomtake betyds te kanselleer.
+- Registreer terugroeie vir die einde van 'n stroom met `StreamBody::on_done` en `Response::on_stream_done`; wanneer die stroom normaal voltooi word, deur die teenkant gestaak word of 'n skryffout voorkom, ontvang jy die finale status, die aantal reeds geskrewe grepe en `StreamOutcome`. By meervoudige registrasies word die terugroeie in volgorde gekoppel en uitgevoer.
+- Die bediener gebruik die `hio_srv::conn`-logdoelwit om verbindingvlak-handskakeling, oortyds by kop-ontleding en protokolfoute by raamdeling aan te teken.
 - Die generiese `Router` ondersteun `route`, `get`, `post`, `put`, `delete`, `patch`, `head`, `nest`, `merge` en `layer`.
 - Die opsionele `tls`-kenmerk voltooi die bedienerhanddruk met `hio_tls`.
 - Die opsionele `h2`-kenmerk bied 'n HTTP/2-bediener: HPACK, veelvuldige hergebruikte strome, vloebestuuring, `PRIORITY`-ontleding, `PING`, `RST_STREAM` en `GOAWAY`.
@@ -50,20 +54,33 @@ Hierdie crate verskaf slegs die uitdruklike ontvangsgedrewe `Server::on` en `Ser
 - `Router`: `new`, `with_state`, `route`, `get`, `post`, `put`, `delete`, `patch`, `head`, `nest`, `merge`, `layer`.
 - `Server`: `on`, `with_listener`, `cfg`, `with_shutdown_flag`, `with_alt_svc`, `with_tls`, `local_addr`, `serve`, `serve_h3`.
 - `H3Cfg`: `new`, `with_qpack`; die QUIC-eindepunt en QPACK-tabelparameters van `serve_h3`, verbindingsskoppunt en uittye word unifiek van `SrvCfg` geneem.
-- `Response`: `new`, `ok`, `text`, `from_vec`, `header`, `set_cookie`, `with_alt_svc`, `stream`, `stream_deferred`.
-- `StreamBody` en `ChunkTx`: `channel`, `deferred`, `send`, `try_send`, `write_head`, `release_head`; voor vertraagde kop-oordrag kan `header`, `set_cookie` en `set_status` steeds aangeroop word.
+- `Response`: `new`, `ok`, `text`, `from_vec`, `header`, `set_cookie`, `with_alt_svc`, `stream`, `stream_deferred`, `no_compress`, `on_stream_done`.
+- `CompressCfg`: `new`, `disabled`, `with_enabled`, `with_min_len`, `with_pref_li`, `with_stream_batch_max`, `with_req_decompress`, `with_zstd`, `with_br`, `with_gzip`; word deur `SrvCfg::with_compress` geïnstalleer.
+- `CompressLayer`: `new`, `with_cfg`, `with_stack`; 'n kompressiestrategievlak op roetenvlak wat die kompressiekonfigurasie van 'n bepaalde subboom kan oorskry, of 'n statiese `CodecStack` wat uit pasgemaakte `Codec`-eenhede bestaan, daaraan kan koppel.
+- `StreamBody`, `ChunkTx` en voltooiingsterugroeie: `channel`, `deferred`, `on_done`, `send`, `try_send`, `write_head`, `release_head`, `closed`; voordat die kop vertraag gestuur word, kan `header`, `set_cookie` en `set_status` steeds aangeroep word; wanneer die stroom eindig, word `StreamDone` en `StreamOutcome` aan die terugroeie oorgedra.
 - `Layer` en `Service`: middleware-kontrak, per-waarde omwikkeling van die binnerste diens.
 - `Ctx`: `peer`, `method`, `path`, `query`, `body`, `header`, `state`, `param`, `attr`.
-- `SrvCfg`: aanvraagkop- en aanvraagliggaam-lande, langverbinding, enkel-lees-uittye, totale kopbegroting, dreineringvenster en `with_max_stream_limit`; `with_head_timeout` stel die `head_timeout`-totale kopbegroting, wat afsonderlik die TLS-handdruk, helder HTTP/2-ondersoek, pos-handdruk-prefaans, en van die eerste kopbyte tot volledige aanvraagkop beperk; HTTP/3 se aanvraagkop word ook deur dieselfde begroting beperk; hold-aktiewe wag op gevestigde verbindinge word steeds slegs deur `read_timeout` beperk.
+- `SrvCfg`: boonste limiete vir versoekkoppe en -liggame, langdurige verbindings, oortyd vir 'n enkele leesoperasie, totale begroting vir koppe, leegmaakvenster, `with_max_stream_limit` en `with_compress`; `with_head_timeout` stel die totale begroting `head_timeout` in en beperk onderskeidelik TLS-handskakeling, klaringstekst-HTTP/2-opsporing, die preface ná handskakeling, asook die tyd vanaf die eerste kopgreep tot die volledige versoekkop; onder HTTP/3 word selfs 'n enkele versoekkop deur dieselfde begroting beperk. Keep-alive-wagtyd op reeds gevestigde verbindings word steeds slegs deur `read_timeout` beperk.
 ## Leginligs
 
 - `src/server.rs`: `Server`-binding, luistering, elegante afsluiting en protokolbedeling.
 - `src/router.rs`, `src/layer.rs`: generiese roetering, metode-ooreenkoms en middleware-laes.
 - `src/ctx.rs`, `src/body.rs` en `src/http.rs`: algemene tipes soos versoekkonteks, versoekliggaam en HTTP-weergawes.
+- `src/compress.rs`, `src/compress_layer.rs`: kompressiebesluitneming, kodeerderpoel en roetenvlak-strategievlak.
 - `src/response.rs` en `src/write.rs`: gebufferde antwoorde, `StreamBody`, `ChunkTx` en die skryfhoofde-barrière.
 - `src/h1/`: HTTP/1.1-verbindinge en kopbeskouings; die raamgrammatika, veldopsplitsing en chunked-ontleding kom van `hio_http1`, terwyl `scan.rs` slegs die bedienerspesialisering behou.
 - `src/h2/`: HTTP/2-verbindinge en stroomtabelle; `conn/` word volgens toewysing, rame, lewensiklus, pomp en status opgesplits.
 - `src/h3/`: HTTP/3-kopbeskouings en skryfkoroutines.
+
+## Kompressie
+
+Die `compress`-kenmerk is standaard ingeskakel. Vir elke antwoord word een kodeerdersoort uit die bediener se voorkeure `zstd`, `br` en `gzip` onderhandel volgens `Accept-Encoding`; antwoorde kleiner as `min_len`, reeds gekodeerde antwoorde, bereikantwoorde, mediatipes wat reeds gekompresseerde formate is, en antwoorde met die merker `no_compress` bly ongekompresseer. Solank 'n antwoord aan inhoudsonderhandeling deelneem (nie afgeskakel nie, die voorkeurlys nie leeg is nie, `min_len` bereik is, en die status en mediatype kodeerbaar is), word `Vary: Accept-Encoding` bygevoeg, ongeag of die versoek 'n ondersteunde kodeerder aangekondig of getref het. Antwoorde kleiner as `min_len`, onkodeerbare mediatipes, `no_compress` en `disabled()` voeg hierdie veld nie by nie. Tydens werklike kompressie word sterk `ETag`-waardes verswak.
+
+`CompressLayer` verander slegs die strategie van 'n bepaalde subboom: `CompressCfg::disabled()` skakel kompressie af en stuur nie meer `Vary: Accept-Encoding` nie, terwyl `min_len`, `pref_li` en kodeerparameters die bedienerkonfigurasie oorskry. `with_stack` koppel 'n pasgemaakte `CodecStack` daaraan; dié laag onderhandel die ooreenstemmende kodeerdersoort en kodeer self die gebufferde en gestroomde antwoorde, terwyl sterk `ETag`-waardes verswak en die antwoord gemerk word. Wanneer die skryfpypleiding reeds 'n kodeerdersoort bespeur, word die proses oorgeslaan en word nie 'n tweede kompressie uitgevoer nie. As die kliënt die kodeerdersoort nie aanvaar nie en die antwoord ongekompresseer bly, word `Vary: Accept-Encoding` steeds geskryf. Voordat vertraagde koppe vrygestel word, kan die status en koppe steeds gewysig word; pasgemaakte kodeerders dra hulle dus ongewysig deur: `Content-Encoding` word nie geskryf nie, `Vary` word nie geskryf nie, en `ETag` word nie verswak nie.
+
+Die hele antwoord word in 'n buffer gekompresseer; indien die gekompresseerde weergawe nie kleiner is nie, word die oorspronklike data teruggeplaas. By gestroomde antwoorde word die kanaal ná elke ontvangste blok uitgeleeg, die kodeerder uitgevoer en die data onmiddellik geskryf; klein blokkies hoef nie te wag totdat die interne blokbuffer vol is nie. Wanneer die stroom met vertraagde koppe aan die senderkant volledig gesluit is, word die data saamgevoeg tot 'n enkele blok en die presiese `Content-Length` geskryf.
+
+Versoekliggame met `Content-Encoding` word ontkompresseer voordat hulle `Ctx::body()` bereik. Hoogstens twee vlakke word aanvaar en in omgekeerde volgorde ontkompresseer; die aangekondigde venster mag nie 8 MiB oorskry nie, en die ontkompresseerde uitvoer mag nie `SrvCfg::max_body_len` oorskry nie. Onbekende of oormatig geneste kodeerders lewer `415` terug; oorskryding van die limiet lewer `413` terug, en beskadigde rame lewer `400` terug. By HTTP/1.1 word die verbinding ná 'n fout gesluit, terwyl HTTP/2 en HTTP/3 slegs die huidige stroom herstel.
 
 ## TLS
 

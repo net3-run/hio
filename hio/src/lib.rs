@@ -79,8 +79,9 @@ pub mod http {
   /// HTTP/1.1 framing and connection read state.
   pub mod h1 {
     pub use hio_http1::{
-      BodyMode, BodyReader, DEFAULT_MAX_HEAD_LEN, Field, FrameErr, H1Cfg, HeaderSpan, Span,
-      check_trailer, field_split, find_colon, find_lf,
+      BodyMode, BodyReader, ContentLenPolicy, DEFAULT_MAX_HEAD_LEN, Field, FrameErr, Framing,
+      FramingErr, H1Cfg, HeadLine, HeadScan, HeaderSpan, HeaderView, Recv, Span, TXT_BARE_LF,
+      check_trailer, field_split, find_colon, find_lf, parse_chunk_size, text,
     };
   }
 
@@ -190,12 +191,12 @@ pub mod r#trait {
 /// Single-core zero-allocation synchronization primitives.
 pub mod sync {
   pub use hio_sync::{
-    AbortFut, AbortSource, AbortToken, AbortedError, AcquireFut, AcquireTimeoutError, ClosedError,
-    Gate, GateCloseFut, GateClosed, GateGuard, GateGuardOwned, MAX_PERMIT, Mutex, MutexGuard,
-    MutexLockFut, Notified, Notify, OwnedSemaphorePermit, RwLock, RwLockReadFut, RwLockReadGuard,
-    RwLockWriteFut, RwLockWriteGuard, Semaphore, SemaphorePermit, SendError, TryAcquireError,
-    TryLockError, TryRecvError, TrySendError, Watch, WatchChangedFut, WatchClosed, WatchRef,
-    WatchRx, WatchTx, acquire_pair, acquire_pair_timeout, mpsc, try_acquire_pair, watch,
+    AbortFut, AbortGuard, AbortSource, AbortToken, AbortedError, AcquireFut, AcquireTimeoutError,
+    ClosedError, Gate, GateCloseFut, GateClosed, GateGuard, GateGuardOwned, MAX_PERMIT, Mutex,
+    MutexGuard, MutexLockFut, Notified, Notify, OwnedSemaphorePermit, RwLock, RwLockReadFut,
+    RwLockReadGuard, RwLockWriteFut, RwLockWriteGuard, Semaphore, SemaphorePermit, SendError,
+    TryAcquireError, TryLockError, TryRecvError, TrySendError, Watch, WatchChangedFut, WatchClosed,
+    WatchRef, WatchRx, WatchTx, acquire_pair, acquire_pair_timeout, mpsc, try_acquire_pair, watch,
   };
 }
 #[cfg(feature = "tcp")]
@@ -217,7 +218,7 @@ pub mod time {
 pub mod cert {
   pub use hio_cert::{
     CertError, CertStore, CertStoreCfg, Clock, EvictPolicy, SharedCfg, SharedQuicServerConfig,
-    StaticCert, SweepHandle, SystemClock,
+    StaticCert, SweepHandle, SystemClock, client,
   };
   pub use hio_cert_trait::{CertBundle, CertChain, CertLoader, CertScope, ExpiredCert, PrivateKey};
 }

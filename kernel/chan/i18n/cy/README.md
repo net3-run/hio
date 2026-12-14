@@ -18,16 +18,14 @@ ${ ./bench.md }
 - Grŵp aros cynhwys: mae `WaitGroup` yn pacio bit aros, nifer gwarchodwyr, a chyfrif perchnogion mewn un gair atomig 64-bit; mae `guard` a difa gwarchodwr yn gwneud un diweddariad atomig bob un; gellir mewnosod `InlineWaitGroup` yn uniongyrchol.
 - Prifeg rhuthrwydd: cofnodir digwyddiadau cyrraedd ar hyd hyd at 64 sianel gan `Select` drwy ddefnyddio map bit, ac mae'n ychwanegu geiriau gorymsybori ar ofalmid pan dros y terfyn, gan gefnogi aros blociol a hynol; prysgwn sleo actif yn homogedig, cau'r sgan cylch cyfan o fewn ffwythiant monomorffig. Mae `TypedSelect` yn sefydlu math y derfnydd yn y llofn, yn dilyn yr un ffordd rhuthro cylch-gilch o `Select` ar amser rhedeg, ac yn defnyddio paramedrau math yn unig i wrthod derfnyddion anhomogedig ar amser cyflwyno; mae `Multiplex` yn gwadloi sianelau isomorphig yn ôl pwysau fesul sianel.
 - Sianelau yr un ffwyth: mae `*_local_async` yn dychwelyd terfynau `!Send`; mae'r codwr yn sicrhau bod y ddau derfyn yn aros ar yr un ffwyth; felly mae'r craidd yn cau pob garw deffro traws-caen.
-- Dewis cyd-destun deffro yn ôl platfform a maint: wrth adeiladu terfynau asyncron, mae'r cyd-destun yn cael ei bennu gan `barrier::light_barrier_free()` a maint; ar Linux, pan fo `membarrier` wedi'i gofrestru, ac ar Windows ar gyfer terfynau maint mawr a diffiniedig, mae'r cyd-destun anghymesur "llwybr poeth garwau caledwedd sero + adnewyddu unwaith lefel broses ar y ochr parhau" yn cael ei ddilyn; mae maint byw (`cap <= 8`) a platfformau eraill yn cadw SC cymesur; gweler `shared::async_sc_bounded`.
+- Dewiswch y protocol ysgytwu yn ôl platfform a chynhwysedd: wrth adeiladu terfyneddau traws-ddannedd, penderfynir y protocol yn ôl `barrier::light_barrier_free()` a'r gynhwysedd. Mae Linux wedi cofrestru `membarrier` cyflymiadol; ar Windows, mae terfyneddau cynhwysedd uchel a di-ffin yn defnyddio protocol anghymesur o "ffensyll hardwariaidd sero ar y llwybr poeth + ddiweddariad lefel-proses unwaith ar yr ochr aros", tra bod cynhwysedd bach (`cap <= ASYNC_SC_MAX_BOUND`, 256) a phlatfformau eraill yn cadw SC cymesur; gweler `shared::async_sc_bounded`.
 - Cyd-destun gweithredol dewisol: ar ôl galluogio `rt`, mae deffro cynnil cyfun yn cael ei ychwanegu at y ciaw fel LIFO gyda 0 atomig; mae amserter yn aildddefnyddio olwyn amser 4KB; ac mae pich 1Hz yn adfer bloci gwag y ciaw segment.
 
 ## Cywara nodwedd
 
-| Nodwedd  | Statws | Gweithred                                                                                                         |
-| -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
-| Adeiladu ddiffer | Nodwedd wag | Sianelau, terfynau blocyddol ac asyncron, dewis llwybr, grŵp aros, sianelau unwaith ac rhaddelu cau          |
-| `rt`     | Naill ai | Denu [hio_exec](https://docs.rs/hio_exec); ychwanegu `send_timeout` a `recv_timeout` ar gyfer terfynau asyncron, yn ogystal â `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` a phorth deffro UI |
-| `spin-stats` | Nid ymlaen yn rhagosodedig | Cyfrifwyr dewiswyr lleol-dedl (`spin_stat::Stats`, `take` a `record_*`) sy'n anfon ymlaen `hio_queue/spin-stats`; mae'r dewiswr yn cofnodi nifer yr archwiliadau slot fesul dedl; pan fydd wedi'i ddiffodd yn rhagosodedig, mae cost y cyfrif yn sero |
+- Adeiladu rhagosodedig (nodweddion gwag): sianelau, terfyneddau blocio ac asyncronaidd, dewis llwybr, grwpiau aros, sianel unwaith a darllediad cau
+- `rt` (nad yw'n rhagosodedig): mewnbynnir [hio_exec](https://docs.rs/hio_exec); ychwanegir `send_timeout` a `recv_timeout` i derfyneddau asyncronaidd, yn ogystal â `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` a phorth ysgytwu UI
+- `spin-stats` (nad yw'n rhagosodedig): cyfrifwyr dewisydd lleol i ddannedd (`spin_stat::Stats`, `take` a `record_*`), gan anfon ymlaen `hio_queue/spin-stats`; cofnodir nifer yr ymchiliadau slot gan y dewisydd ar sail dannedd; pan fo cau'n rhagosodedig, dim cost yw'r cyfrif
 
 Mae'r moddwl `rt` ei hun yn `pub(crate)`, heb ei arganfod yn allanol; ar ôl ei chymhwyso, dim ond `TrimSpare` a arganfyd trwy rhen wchod y crate, ac mae'r porth wach UI yn cael ei arganfod trwy'r moddwl `ui_wake` a `ChanUiGate`.
 
@@ -43,8 +41,8 @@ Nid yw terfynau asyncron yn dibynnu ar `rt`: mae `send` a `recv` yn creu dyfodol
 - `src/async_rx.rs`: terfynau derbyn asyncron `AsyncRx`, `MAsyncRx` a dyfodol derbyn heb bacio `RecvFut`.
 - `src/local.rs`: terfynau yr un ffwyth `LocalTx`, `LocalRx` a dyfodolaeth `!Send` `LocalSendFut`, `LocalRecvFut`.
 - `src/spsc.rs`: creuwyr cynhyrchydd-sengl-defnyddiwr-sengl, yn ogystal â aliases math `Ring`, `One`, `Seg`.
-- `src/mpsc.rs`: creuwyr cynhyrchwyr-lluosog-defnyddiwr-sengl, yn ogystal â aliases math `Ring`, `One`, `Seg`, `Null`.
-- `src/mpmc.rs`: creuwyr cynhyrchwyr-lluosog-difnyddwyr-lluosog, yn ogystal â aliases math `Ring`, `One`, `Seg`, `Null`.
+- `src/mpsc.rs`: creawyr lluosog-gynhyrchydd un-cynhwyrtydd, yn ogystal ag enwau arall ar gyfer y mathau `Ring`, `One`, `Seg`, `SegFifo` a `Null`.
+- `src/mpmc.rs`: creawyr lluosog-gynhyrchydd lluosog-cynhwyrtydd, yn ogystal ag enwau arall ar gyfer y mathau `Ring`, `One`, `Seg`, `SegFifo` a `Null`.
 - `src/flavor.rs`: diffiniadau mathau statig `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi`.
 - `src/shared.rs`: craidd `ChanShared`, yn gwahaniaethu'r ciaw a chyfrif referiad oer gan ddefnyddio llinell cyflwr 128 byted.
 - `src/wait/`: rhestr gofnodi aros `WaitReg`, nŵd blocio `BlockNode`, nŵd anghynhwysol y gellir ei seilio yn y dyfodol `WaitNode` a `SingleWait` mewnol.
@@ -59,6 +57,7 @@ Nid yw terfynau asyncron yn dibynnu ar `rt`: mae `send` a `recv` yn creu dyfodol
 - `src/stream.rs`: help rhasio amseru a chyflwr pollinio aildddefnyddadwy `AsyncStream` a `AsyncSink`.
 - `src/rt.rs`: moddwl preifat o dan nodwedd `rt`, sy'n darparu `TrimSpare` a chrochell adennill bloc tawdd, dim ond `TrimSpare` a arganfyd trwy rhen wchod y crate.
 - `src/ui_wake.rs`: y porth ysgogi rhyngwyneb defnyddiwr gylch un-ochr `ChanUiGate` o dan nodwedd `rt`, sy'n ail-ddefnyddio `SleepGate` o [hio_queue](https://atomgit.com/net3/hio/blob/main/kernel/queue/src/lib.rs).
+- `src/spin_stat.rs`: modiwl cyfrif dewisydd lleol i ddannedd o dan nodwedd `spin-stats` (`Stats`, `take` a `record_*`).
 - `examples/basic.rs`: arddangosiad cyflawn o ddewis llwybr blocyddol a newid o blocyddol i asyncron.
 - `examples/typed_select.rs`: arddangosiad dewis llwybr blocyddol ar gyfer `TypedSelect` sianelau yr un fath.
 - `examples/mem_audit.rs`: cyfrif cof preswyl sianelau gwag, gan adrodd digwyddiadau dosbarthu yn ôl tri elfen: ar ôl adeiladu, ar ôl anfon unwaith, ac ar ôl gwaedu.
@@ -224,7 +223,7 @@ Mae `SelectToken::slot_idx` yn darllen rhif y slot; mae `recv` yn tynnu'r neges 
 
 Mae `state` yn dychwelyd `sel_state::SelState` a rannir rhwng y dewiswr a phob sianel; gall dedlau eraill ei ddefnyddio i arsylwi cyflwr aros (`is_waiting_sc`), gan nad yw'r dewiswr ei hun yn croesi dedlau.
 
-Pan fo mathau niferus o dderfnyddion yn cyfateb, gellir defnyddio `TypedSelect`: mae'n sefydlu math y derfnydd yn y llofn, ac ar amser rhedeg mae'n `Select` sy'n dilyn `SelectMode::Rr` yn union; mae sleo, map bit, sgan homogedig a phrotocol gwyfoediad yn union yr un fath; paramedrau math yn gweithredu yn unig i wrthod derfnyddion anhomogedig ar amser cyflwyno. Mae'r rhyngwyneb yr un fath â `Select`: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, ac yn `rt` mae `select_timeout_async` hefyd. Mae `TypedToken::slot_idx` yn rhoi'r sleod, ac mae `recv(&R)` yn cymryd y neges.
+Pan fo terfynau derbyn sawl o'r un math, gellir defnyddio `TypedSelect`: mae'n sefydlu math y terfyn derbyn yn y llofnod; ar adeg rhedeg, mae'n `Select` sy'n dilyn `SelectMode::Rr`, gyda slotiau, map bit, sgan unmath a phrotocoli gwakesio'n union yr un fath; dim ond wrth gyfansoddi y mae'r paramedr math yn gwrthod derbynnwyr o fathau gwahanol. Mae'r rhyngwyneb yr un fath â `Select`: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, `select_with_timer`; o dan `rt`, ceir hefyd `select_timeout_async`. Mae `TypedToken::slot_idx` yn rhoi'r slot, ac mae `recv(&R)` yn tynnu'r neges.
 
 Mae'r arddangosiad canlynol yn cyfateb i `examples/typed_select.rs`:
 
@@ -260,7 +259,7 @@ Mae `Multiplex::new()` yn creu lluosogydd llif lluosog isotropig; mae `bounded_t
 
 ### Sianelau unwaith
 
-Mae `oneshot::channel()` yn dychwelyd `(OneshotTx, OneshotRx)`. Nid yw terfyn anfon `send(self, val)` yn gallu cael ei alw ond unwaith; mae terfyn derbyn yn defnyddio `try_recv`, `recv`, `recv_timeout` i darllen.
+Mae `oneshot::channel()` yn dychwelyd `(OneshotTx, OneshotRx)`. Dim ond unwaith y gellir galw `send(self, val)` ar y sendwr; mae'r derbynnydd yn defnyddio `try_recv`, `recv` a `recv_timeout` i ddarllen yn rhwystredig, neu gall hefyd gael ei ddefnyddio'n uniongyrchol fel `Future` neu alw `recv_with_timer` i aros yn anghydfeithiol; pan fo `rt` wedi'i alluogi, ceir `recv_timeout_async` a `bind_ui_wake`.
 
 Mae `OneshotPool::new(cap)` yn clymu hyd at `cap` o gerrnnau craidd; mae `channel()` yn eu hynychu ac yn eu dychwelyd ar gwblhau, gan roi hwyrder i gerrnnau craidd wedi'u clymu ar gais dilynol.
 
@@ -272,7 +271,7 @@ Mae `CloseHandle` yn gelladwy; mae `tx_cnt` yn dychwelyd nifer y ddelweddau sy'n
 
 ### Grŵp aros
 
-Mae `WaitGroup::new`, `with_data`, `with_threshold` yn creu grŵp aros; mae `guard` yn deillio `WaitGuard`, ac mae'r cyfrif yn gostwng ag un wrth ddiraddio'r gwarchodwr; mae `set_threshold` yn addasu'r trostal deffro'n ddinamig; mae `cnt`, `is_ready`, `data`, `wait`, `wait_timeout` yn gwestiynau ac aros.
+Mae `WaitGroup::new`, `with_data` a `with_threshold` yn creu grŵp aros; mae `guard` yn deillio `WaitGuard`, sy'n lleihau'r cyfrif un wrth i'r gwarchod gael ei ddadfeilio; mae `set_threshold` yn addasu'r trothwy gwakesio'n ddeinamig; mae `cnt`, `is_ready`, `data`, `wait`, `wait_timeout` a `wait_async` yn holi ac yn aros; pan fo `rt` wedi'i alluogi, ceir hefyd `bind_ui_wake`.
 
 Mae `InlineWaitGroup` yn dewis trostal drwy fanerig cyson, yn darparu `add`, `done`, `done_many`, `cnt`, `is_ready`, `wait`, `wait_timeout`, ac ellir ei fewnosod yn uniongyrchol mewn strwythur.
 

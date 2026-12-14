@@ -73,5 +73,7 @@ if !ready() {
 ## इंटरफ़ेस
 
 - `frame`: `Frame` और `FrameReader`, `read_frame`, `read_frame_bounded`, `body_range`, `read_u32`, `frame_buf`, `head_buf`, `data_head`, `goaway_payload`, `setting_frame`, साथ ही फ़्रेम प्रकार, फ़्लैग, त्रुटि कोड, सेटिंग आईडेंटिफ़ायर और साइज़ कॉन्स्टेंट।
+- `head`：`PendingHead`、`HeadFragErr` और `MAX_EMPTY_FRAG` — बाइट सीमा और खाली फ्रेम बजट के अनुसार `CONTINUATION` पर फैले हेडर ब्लॉक को बढ़तवार जोड़ा जाता है।
 - `hpack`: `HpackEncoder`, `HpackDecoder`, `DecodedBlock`, `HpackField`, `HpackError`, `MAX_DYNAMIC_TABLE_SIZE` और `ENTRY_OVERHEAD`, ट्रेलर सेक्शन सत्यापन `trailer_ok`, Huffman एन्कोडिंग-डिकोडिंग `hio_http_base` से री-एक्सपोर्ट की जाती है: `huffman_encode`, `huffman_encode_into`, `huffman_len`, `huffman_decode`।
 - `gate`: `Gate::new`, `ver`, `bump` और `wait`।
+- `mux`：क्लाइंट और सर्वर के साझा कनेक्शन मल्टीप्लेक्सिंग स्टेट मशीन (`conn::{Conn, Slot, Role, Fail}`), रिसीव विंडो और क्रेडिट मापन (`flow::{ConnFlow, StreamFlow}`), स्ट्रीम पहचान स्थान (`id::StreamId`), आउटबाउंड फ्रेम कतार (`out::{Out, MAX_PENDING_CTRL}`), बैच राइट टास्क (`pump::{Writer, write_pump}`, `Unsupported` के लिए स्वचालित क्रमिक रोलबैक सपोर्ट) और फ्लो-कंट्रोल्ड बॉडी सेंडिंग (`send::{Env, SendSlot, SendEnd, send_body}`)।

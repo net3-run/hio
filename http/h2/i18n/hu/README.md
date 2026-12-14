@@ -73,5 +73,7 @@ if !ready() {
 ## Interfészek
 
 - `frame`: `Frame` és `FrameReader`, valamint `read_frame`, `read_frame_bounded`, `body_range`, `read_u32`, `frame_buf`, `head_buf`, `data_head`, `goaway_payload`, `setting_frame`, továbbá a kerettípusok, jelzők, hibakódok, beállítási azonosítók és méretállandók.
+- `head`: a `PendingHead`, a `HeadFragErr` és a `MAX_EMPTY_FRAG` – a bájtkorlát és az üres keret-keret alapján fokozatosan összekapcsolt, `CONTINUATION`-okon átterjedő fejlécblokkok.
 - `hpack`: `HpackEncoder`, `HpackDecoder`, `DecodedBlock`, `HpackField`, `HpackError`, `MAX_DYNAMIC_TABLE_SIZE` és `ENTRY_OVERHEAD`; a zárószakasz ellenőrzése: `trailer_ok`; a Huffman-kódolást és -dekódolást a `hio_http_base` exportálja újra: `huffman_encode`, `huffman_encode_into`, `huffman_len`, `huffman_decode`.
 - `gate`: `Gate::new`, `ver`, `bump` és `wait`.
+- `mux`: az ügyfél és a szerver által közösen használt kapcsolati multiplexáló állapotgép (`conn::{Conn, Slot, Role, Fail}`), a fogadóablak és a kreditmérés (`flow::{ConnFlow, StreamFlow}`), az áramazonosító-terület (`id::StreamId`), a kimeneti keretsor (`out::{Out, MAX_PENDING_CTRL}`), a tömeges írófeladatok (`pump::{Writer, write_pump}`, az `Unsupported` automatikus sorozatos visszalépésének támogatásával), valamint az áramirányítású törzsküldés (`send::{Env, SendSlot, SendEnd, send_body}`).

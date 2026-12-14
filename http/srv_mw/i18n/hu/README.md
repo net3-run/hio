@@ -4,7 +4,7 @@
 
 # hio_srv_mw
 
-A [hio_srv](https://atomgit.com/net3/hio/tree/main/srv) általános HTTP-közvetítőprogramja: megbízható ügyfél-IP-címek, CORS, kérésbelyegtartalom-nagyság-korlátozás és a kérések időtartamának naplózása.
+A [hio_srv](https://atomgit.com/net3/hio/tree/main/http/srv) általános célú HTTP-közvetítőprogramja: megbízható ügyfél-IP, CORS, kérés-testméret-korlátozás és a kérés időtartamának naplózása.
 
 A közvetítőprogram csak a kérésfejléceket, a csatlakozás másik végét és a kérésattribútumokat olvassa; nem ismeri fel az RPC-csomagolást, az eszközökhöz tartozó sütiket és az ellenőrző kódokat, ezért a hagyományos szerveralkalmazások és az RPC-mag ugyanazt a réteget használhatják.
 
@@ -14,7 +14,7 @@ A közvetítőprogram csak a kérésfejléceket, a csatlakozás másik végét �
 - A `set_real_ip` a már elemzett `IpAddr` értéket a kérésattribútumokba írja; a `real_ip_of` / `real_ip_of_attr` leolvassa, és szükség esetén a csatlakozás másik végére tér vissza. Az `Ip` a címet kérésértékké csomagolja.
 - A `Cors` `204`-es kóddal válaszol az `Access-Control-Request-Method` fejlécet tartalmazó előzetes `OPTIONS`-kérésre, és közzéteszi az engedélyezett módszereket és fejléceket; a hagyományos `OPTIONS`-kérések továbbra is az útvonalba kerülnek. A `Cors::new` alapértelmezés szerint minden forrást engedélyez hitelesítés nélkül, ezért a válasz `*` értéket tartalmaz és nincs hitelesítési mező. A hitelesítést a `with_credential(true)` hívással kell kifejezetten engedélyezni; ezután a wildcardszabály a kérés forrását tükrözi vissza, nem pedig a `*` értéket. A forrástól függő szabályok akkor is mindig elküldik a `Vary: Origin` fejlécet, ha a kérés nem tartalmaz forrást. Az ismétlődő `Origin` értékeket elutasítja: sem az előzetes ellenőrzésben nem vesznek részt, sem vissza nem tükröződnek. A `CorsOrigin` támogatja a minden forrás engedélyezését, a forrás visszaadását és a rögzített listát. Alapértelmezésben csak a `content-type` fejléc engedélyezett; a többi fejlécet az `allow_header` segítségével kell kifejezetten hozzáadni.
 - A `BodyLimit` `413`-as kóddal elutasítja a kérést, ha a megadott hosszúság vagy a már fogadott kérésbelyegtartalom meghaladja a korlátot.
-- A `TraceLog` a `log` segítségével a `hio_srv_mw::trace` célon naplózza a módszert, az útvonalat, az állapotot, a másik végét és az időtartamot. Ha a cél nem engedélyezi az `Info` szintet, semmit sem mér.
+- A `TraceLog` a `log` könyvtáron keresztül a `hio_srv_mw::trace` célon naplózza a módszert, az elérési utat, a végső státuszkódot, az elemzett ügyfél-címet és az időtartamot, strukturált kv-párokkal kiegészítve a válasz bájtszámát (`byte`) és a nem szabályos lefolyás végét (`outcome`). Nem folyamatos, pufferelt válaszok esetén a `byte` értéket a közvetítőprogram visszatérésekor a `Response::body_len`-ből veszi, ami megelőzi a szerverbe ágyazott tömörítést és a `CompressLayer::new` / `with_cfg` kódolását a kiírási szakaszban; ha a `CompressLayer::with_stack` egyéni veremét használja, és a pufferelt válasz kódolt hosszát is figyelembe szeretné venni, akkor a `CompressLayer::with_stack` réteget a `TraceLog` belső rétegébe kell helyezni. Normál folyamatos, illetve késleltetett fejlécírási válaszok esetén a naplóbejegyzést a folyamat befejezése vagy megszakítása után adja ki; az időtartamot, a státuszkódot és a `byte` értéket a tömörítés utáni, ténylegesen a hálózatra írt bájtszám alapján rögzíti. A naplózási szintet automatikusan a státuszkód és a lefolyás vége alapján állítja: `Info`, `Warn` (4xx vagy `aborted`) vagy `Error` (5xx vagy `io_err`); ha a cél nem engedélyezi az `Error` szintet, az időtartamot nem méri.
 
 ## Használat
 
@@ -28,7 +28,6 @@ fn main() -> hio::IoResult<()> {
   rt.block_on(async {
     let app = Router::new()
       .get("/", || async { "hello" })
-      .layer(RealIp::new().trusted())
       // A hitelesítéssel járó forrásokat és az ellenőrző kód fejléceit kifejezetten engedélyezni kell
       .layer(
         Cors::new()
@@ -37,7 +36,9 @@ fn main() -> hio::IoResult<()> {
           .allow_header("c"),
       )
       .layer(BodyLimit::new(1024 * 1024))
-      .layer(TraceLog::new());
+      .layer(TraceLog::new())
+      // A később regisztrált rétegek kívül helyezkednek el: előbb a RealIp elemzi a címet, így a TraceLog rögzítheti a valódi ügyfél-IP-t
+      .layer(RealIp::new().trusted());
     Server::on(current_net_core(), "127.0.0.1:8080")?
       .serve(app)
       .await
@@ -50,7 +51,7 @@ Ezeket a rétegeket közvetlenül a `hio_srv` útvonalazójához is csatolhatjá
 Az `Ip` kinyerőn keresztül kapcsolódik az RPC-maghoz:
 
 ```rust
-use hio_api_core::{Ext, Result};
+use hix::{Ext, Result};
 
 pub async fn who(ip: Ext<hio_srv_mw::Ip>) -> Result<String> {
   Ok(ip.get().to_string())
@@ -61,7 +62,7 @@ pub async fn who(ip: Ext<hio_srv_mw::Ip>) -> Result<String> {
 
 - `RealIp`: `new`, `trusted`, `with_trusted`, `parse_head`; megvalósítja a `Layer` interfészt.
 - `set_real_ip`, `real_ip_of`, `real_ip_of_attr`: típusos írási és olvasási függvények; az attribútumkulcs belső konstans, és csak `IpAddr` értéket tárolhat.
-- `Ip`: `get`, valamint a nyilvános címező mezők; megvalósítja a `hio_api_core::Extract` interfészt, az üzleti függvények pedig `Ext<Ip>` formájában fogadják.
+- `Ip`: a `get` metódus, valamint a nyilvános címezési mezők; megvalósítja a `hix::Extract` traitet, az üzleti függvények `Ext<Ip>` formájában veszik át.
 - `Cors` és `CorsOrigin`: `new`, `with_origin`, `allow_method`, `allow_header`, `with_credential`, `with_max_age`.
 - `BodyLimit`: `new`.
 - `TraceLog`: `new`.

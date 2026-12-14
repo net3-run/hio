@@ -55,7 +55,7 @@ Ha egyszerre engedélyezik a `fs`-t és a `tcp`-t, az `EpollDriver` emellett a `
 - `src/fs_bulk.rs`: a hio_linux_sys tömbkönyvtár-olvasását és kötetinformatot a lemezpoolra bízza.
 - `src/signal.rs`: `SignalDriver`, hio_linux_sys processzus-szintű szignálregisztráció kapcsolata.
 - `src/watch.rs`: `WatchDriver` és `GenSlab`-alapú token-slot-tábla; könyvtár, folyamat leállás és nyers leíró várakozás.
-- `src/mount.rs`: mount tábla figyelés `EpollMountWatch` és `GenSlab`-alapú várakozási slot-tábla.
+- `src/mount.rs`: a csatolási táblázat figyelése `EpollMountWatch` és `GenSlab` alapú csatolási réstáblázat; ugyanazon a figyelőn lévő több várakozás mindegyikéhez egy `hio_slab::wait::WaitSet` bejegyzés tartozik, a törléskor csak a saját kerül eltávolításra, az esemény érkezése pedig felébreszti az összes élő várakozást.
 - `src/proc.rs`: `ProcSpawnDriver`, hio_linux_sys folyamat-szülemítési megvalósítás kötye.
 - `src/shm.rs`: `ShmDriver` és `EpollShm`.
 - `src/splice.rs`: a `SendFileHost` megvalósítása, egy lépésben legfeljebb 1 MiB-ben, egyetlen `libc::sendfile` hívással; a `SendFileDriver` a megosztott `send_file_range` vázra irányítja tovább a kérést, az újrapróbálkozást és a visszakozást pedig a hio_reactor kezeli.
@@ -86,7 +86,7 @@ fn run() -> std::io::Result<()> {
 
 - Az `EpollPlatform` implementálja a `Platform`-t: `probe_topo` a hio_linux_sys `LinuxTopo`-ját adja vissza, `new_driver` az aktuális szálhoz kötött `Rc<EpollDriver>`-t és processzenkeresztüli klónozható `EpollWake`-et hoz létre. `EpollDriver::new` privát, a konstrukció mindig ezen a bejáraton keresztül történik.
 - Az `EpollDriver` implementálja az `IoDriver`-t: `flush_submit` (készenlét-alapú modellnél nincs beküldési sor, a jelenlegi körben zárolt szignál-kiutalások számát adja vissza), `submit_wait`, `reclaim_idle`, `has_dirty_reclaim`, `raw_poll_handle` (`epoll` leírást ad vissza) és `local_wake`.
-- `EpollDriver::cfg()` a konstrukció idején keletkezett `DriverCfg`-t adja vissza; `register_aux_drain` gyenge utalású segédkiürítés hook-ot regisztrál; `fs` bekapcsolása után `fs_pool_started` és `fs_pool` a jelenlegi kör lemezpooljának jelentését és indítását végzi.
+- `EpollDriver::cfg()` visszaadja az érvényes `DriverCfg`-et: a konstrukció előtt ellenőrzi a paramétereket, a `SqPoll`, `IoPoll` és `napi` megszakításos várakozássá normalizálódik, a socket elfoglaltság-vizsgálati keret és a `setup_tier` változatlanul megmarad; a `register_aux_drain` gyenge referenciás segéd ürítéshorogot regisztrál; az `fs` bekapcsolása után a `fs_pool_started` és az `fs_pool` rendre jelent és indít el az adott ciklus lemezcsomagját.
 - Az `EpollWake` implementálja a `RemoteWake`-et, `wake` bármely szálból hívható. A fogantyút a `new_driver` generálja, a klónok ugyanazt az `eventfd`-ot osztják; a kör bezárása utáni hívás üres művelet.
 - A `hio_posix::aux::AuxDrain::drain` a jelenlegi körben feldolgozott elemek számát adja vissza. A `submit_wait` elalvás előtt és visszatérés után is leüriti a regisztrált forrásokat, a mag-szálba tolva elemeknek nem kell időzítőre várni.
 
@@ -115,7 +115,7 @@ A `tcp` funkció bekapcsolása szükséges.
 - `tcp_recv_managed` csak a mag által áthelyezett olvasási készenlétet fogad, socketonként 3 bites adaptív méretosztály (K1/K2/K4/K16/K64, kezdeti K4) szerint bérel pool-csomagokat: ha a csomag kapacitásának teljesét kiolvasa, egy osztállyal felfelé lépcsőz, folyamatos rövid olvasások után egy osztállyal lefelé, `EAGAIN`-nél az osztályt megtartja. A forró úton már nem hívja `FIONREAD`-t, és nem szükséges `MSG_PEEK`-lel átvizsgálni elavult él-kioldásokat; a `FIONREAD` csak a `NetExtDriver::sock_fionread` nyilvános képességi lekérdező interfészként maradt meg.
 - Vektoros fogadás `readv`, vektoros küldés `MSG_NOSIGNAL`-los `sendmsg`, 16 darabnál kevesebb `iovec`-t a stacken tart, többet a heapre helyez és `UIO_MAXIOV` korlátra támaszkodik. `tcp_send_zc` az `epoll`-on nincs nulla-átmásolási úton, megegyezik a `tcp_send`-dal.
 - Amikor az `fs` és a `tcp` egyszerre van engedélyezve, a `SendFileDriver::send_file_raw` a fájltartományt átadja a megosztott `send_file_range` váznak; az érvényesítés, az írható bit visszahúzódása és a hibakategóriák mind az hio_reactorban történnek, ez a crate csupán egyetlen `sendfile` hívást hajt végre. A nulla hossz a vágás előtt `Ok(0)`-t ad vissza; a `sendfile` ezt úgy értelmezi, hogy a fájl végéig kell küldeni. A hosszt az `i64` által reprezentálható tartományra csonkítják; az eltolás túllépése csak akkor eredményez hibát, ha a hossz nagyobb, mint nulla.
-- A `ktls` engedélyezése esetén az `EpollSock` `AsKtlsFd` megvalósítása a `ktls_supported`-tel jelenti a `probe_kernel_tls` gyorsítótárazott eredményét, az `install_ktls` az `install_ktls_stream` révén elutasítja a nem stream-alapú leírókat, majd telepíti az adás-vétel kulcsokat; a feature nélkül az `AsKtlsFd` üres megvalósítás, a képességbitt hamis.
+- A `ktls` bekapcsolása után az `EpollSock` `AsKtlsFd` megvalósítása a `ktls_supported` segítségével jelenti a `probe_kernel_tls` gyorsítótárazott eredményét, az `install_ktls` pedig az `install_ktls_stream` révén, miután elutasítja a nem stream-alapú fogantyúkat, telepíti a fogadási és küldési kulcsokat; az `EpollDriver` `ktls` képességbitje megegyezik az `all(tcp, ktls)` értékével, bekapcsolás nélkül hamis.
 
 ### UDP átvitel
 

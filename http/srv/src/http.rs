@@ -19,7 +19,7 @@ pub(crate) const TXT_EMPTY_HOST: &str = "empty host field";
 pub type HeaderPair = (Cow<'static, str>, Cow<'static, str>);
 
 /// Response header list with inline storage for the common few fields.
-pub(crate) type HeaderLi = SmallVec<[HeaderPair; 8]>;
+pub type HeaderLi = SmallVec<[HeaderPair; 8]>;
 
 /// Lower-cases a field name only when it contains uppercase bytes.
 #[cfg(any(test, feature = "h2", feature = "h3"))]

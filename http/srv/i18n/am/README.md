@@ -11,8 +11,12 @@ hio የ HTTP ሰርቨር፣ በነባሪ HTTP/1.1ን ይሰጣል፣ በባህ�
 - ባዶ የጥያቄ አካልን፣ `Content-Length`ን እና `Transfer-Encoding: chunked` የጥያቄ አካልን ይደግፋል፤ ሁሉም በአንድ ዓይነት ወደ `LocalBuf` ይዲኮዳሉ።
 - `H1Conn` የጥያቄ አካሉን ወደ `LocalBuf` ማንበብ ወይም በቁርጥራጭ ማውጣት ይችላል፤ `Router` መንገድ ከመከፋፈሉ በፊት ሙሉውን የጥያቄ አካል ይሰበስባል፤ መቆጣጠሪያ ፋንክሽንም ሁልጊዜ ሙሉ ይዘት ያገኛል።
 - ምላሾች በአንድ ጊዜ ቡፈርንና በቁርጥራጭ ስትሪም ማስተላለፍን ይደግፋሉ፤ የስትሪም ልኬት ቁርጥ `ChunkTx` ነው።
+- በደጋፊነት ግብዓት ማቀናጫ ይነቃል (`zstd` > `br` > `gzip`)፣ HTTP/1.1፣ HTTP/2 እና HTTP/3 ተመሳሳይ ውሳኔ ስርዓትን ይጋራሉ፣ በሐሳብ ተግላቢያዎች ይተገበራሉ፣ `Vary: Accept-Encoding` በራስ-ሰር ይጨመራል፣ የጠንካራ `ETag` ብርዅንት ይቀንሳል፣ ረግጋህ ግብዓቶች ወዲያውኑ ይቀስቀሳሉ።
+- በደጋፊነት `Content-Encoding` ያለውን የጠይቅ አካል ይበሰሰዋል፣ በ 8 MiB መስክ እና `SrvCfg::max_body_len` ሁለት-ጊዜ ገደብ ይገደባል፣ ሲከላከል በቀጥታ `415`፣ `413` ወይም `400` ይመለሳል።
 - `StreamBody::deferred` እና `ChunkTx::write_head` የምላሽ ራስን በዘግይቶ ማብሰያቸውን ይደግፋሉ፤ ሲንክሮኖዝ የሆነው `ChunkTx::release_head` ግን `Drop` ጋርድ ለመጠቀም ነው፤ ሁለቱም በከፍተኛ ሽፋን ላይ የራስ ጻግያ መሰናክልን ሊገነቡ ይችላሉ።
-- በግንኙነት ላይ ሲጻፍ ሲከሸፍ ቻናሉ ወዲያው ይዘጋል፤ የ`ChunkTx` ልኬትም ወዲያው ስህተት ይሰጣል፣ የንግድ ጥቕላት ወዲያው ሊሰረዝ ይችላል።
+- የሚገናኝ ግቤት ሲከላከል መስመሩ በአስቸኳይ ይዘጋል፣ የ`ChunkTx` ማስላቀቅ ለፈጥኖ ጫጭቢ ይሳተጋል፣ `ChunkTx::closed` የግቤት ጫጭቢ መዘጋት ማሳወቂያ እስኪደርስ ድረስ ማገድ ይችላል ለላይኛው ሥራ በግቡ ማሰረዝ።
+- በ`StreamBody::on_done` እና `Response::on_stream_done` የግቤት መጨረሻ መመለሻ ይመዝገባል፤ ግቤቱ በተፈጥሯዊ መንገድ ሲጠናቅቅ፣ ግጉር ጎን ሲያቆም ወይም የግቤት ጫጭቢ ሲኖር የመጨረሻ ሁኔታ፣ የተጻፉ ባይቶች ብዛት እና `StreamOutcome` ይቀበላል፤ በብዙ ጊዜ ተመዝግቦ ሲገኝ በቅደም ተከተል ተከታታይ ይከናወናል።
+- የአገልግሎት ወገን በ`hio_srv::conn` የመግለጫ ግራት የተገናኛ ደረጃ ግፊት፣ የራስ ማብራሪያ ጊዜ መጠል እና የፕሮቶኮል መክፈፈያ ጫጭቢ ይመዝግባል።
 - ጀነሪክ `Router`፦ `route`፣ `get`፣ `post`፣ `put`፣ `delete`፣ `patch`፣ `head`፣ `nest`፣ `merge` እና `layer`ን ይደግፋል።
 - አማራጭ `tls` ባህሪ፣ በ `hio_tls` ላይ በመመሥረት የሰርቨርን ሃንድሸክ ያጠናቅቃል።
 - አማራጭ `h2` ባህሪ፣ የHTTP/2 ሰርቨርን ይሰጣል፦ HPACK፣ የብዙ-ስትሪም ማመሳሰል፣ የፍሰት ቁጥጥር፣ `PRIORITY` ትንታኔ፣ `PING`፣ `RST_STREAM` እና `GOAWAY`።
@@ -50,20 +54,33 @@ fn main() -> hio::IoResult<()> {
 - `Router`፦ `new`፣ `with_state`፣ `route`፣ `get`፣ `post`፣ `put`፣ `delete`፣ `patch`፣ `head`፣ `nest`፣ `merge`፣ `layer`።
 - `Server`፦ `on`፣ `with_listener`፣ `cfg`፣ `with_shutdown_flag`፣ `with_alt_svc`፣ `with_tls`፣ `local_addr`፣ `serve`፣ `serve_h3`።
 - `H3Cfg`፦ `new`፣ `with_qpack`፤ የ`serve_h3` QUIC ኤንድፖይንት እና QPACK ሰንጠረዥ መለኪያዎች፤ የግንኙነት ዋጋ እና ጊዜ ገደቦች ሁሉ ከ `SrvCfg` ይወሰዳሉ።
-- `Response`፦ `new`፣ `ok`፣ `text`፣ `from_vec`፣ `header`፣ `set_cookie`፣ `with_alt_svc`፣ `stream`፣ `stream_deferred`።
-- `StreamBody` እና `ChunkTx`፦ `channel`፣ `deferred`፣ `send`፣ `try_send`፣ `write_head`፣ `release_head`፤ ራስን በዘገየ ለመልቀቅ ከመጀመሩ በፊትም `header`፣ `set_cookie` እና `set_status`ን መጠቀም ይቻላል።
+- `Response`፦ `new`፣ `ok`፣ `text`፣ `from_vec`፣ `header`፣ `set_cookie`፣ `with_alt_svc`፣ `stream`፣ `stream_deferred`፣ `no_compress`፣ `on_stream_done`።
+- `CompressCfg`፦ `new`፣ `disabled`፣ `with_enabled`፣ `with_min_len`፣ `with_pref_li`፣ `with_stream_batch_max`፣ `with_req_decompress`፣ `with_zstd`፣ `with_br`፣ `with_gzip`፤ በ`SrvCfg::with_compress` ይገጥማል።
+- `CompressLayer`፦ `new`፣ `with_cfg`፣ `with_stack`፤ የግቤት-ምዝ ደረጃ ማቀናጫ ፕላና ሥርዓት፣ የአንድ ጫካ-ቅጣት ማቀናጫ አማራጭ ይሸኔላል፣ ወይም በቀላል `Codec` የተገደፈ ጫጭቢ `CodecStack` ይገጥማል።
+- `StreamBody`፣ `ChunkTx` እና የማጠናቀቅ ተመላሽ ጥሪ፡ `channel`፣ `deferred`፣ `on_done`፣ `send`፣ `try_send`፣ `write_head`፣ `release_head`፣ `closed`፤ የተዘጋጀ ክፍል ከመላክ ቅድሚያ `header`፣ `set_cookie` እና `set_status` ጠገን ሊጠሩ ይችላሉ፣ ፍሰቱ ሲጠናቀቅ `StreamDone` እና `StreamOutcome` ወደ ተመላሽ ጥሪ ይላካሉ።
 - `Layer` እና `Service`፦ የሚዲያዌር ውሎች፤ ውስጣዊውን አገልግሎት በእሴት ይሸፍናሉ።
 - `Ctx`፦ `peer`፣ `method`፣ `path`፣ `query`፣ `body`፣ `header`፣ `state`፣ `param`፣ `attr`።
-- `SrvCfg`፦ የጥያቄ ራስና የጥያቄ አካል ዋጋዎች፣ ረዘም-ጊዜ ግንኙነት፣ የአንድ ጊዜ ማንበቢያ ጊዜ ገደብ፣ ለመላው ራስ ጠቅላላ ባጀት፣ የማስወገጃ መስኮት እና `with_max_stream_limit`፤ `with_head_timeout` የ`head_timeout`ን ጠቅላላ ባጀት ያዘጋጃል፤ ይህም TLS ሃንድሸክን፣ ግልጽ-ጽሑፍ የHTTP/2 መመርመርን፣ ከሃንድሸኩ በኋላ ያለውን preface፣ እንዲሁም ከመጀመሪያው የራስ ባይት እስከ ሙሉው የጥያቄ ራስ ያለውን ጊዜ ይገድባል፤ የHTTP/3 አንድ የጥያቄ ራስም በዚሁ ባጀት ይገደባል፤ በተቋቁሞ ግንኙነት ላይ ያለው የkeep-alive ባዶ ጊዜ ግን በ`read_timeout` ብቻ ይገደባል።
+- `SrvCfg`፡ የጠያቂ ክፍል እና የግስጋሽ ላኪያ ቅጥያ፣ ትዕዛዝ አቆጣጠሪ፣ አንድ ጊዜ የመነሻ ክፍል፣ ሙሉ ክፍል ጠቀሳ ጠቀሳ፣ የመብሰብ ጊዜ፣ `with_max_stream_limit` ከ `with_compress` ጋር፤ `with_head_timeout` የ `head_timeout` ሙሉ ክፍል ጠቀሳ ጠቀሳ ይገባል፣ የTLS ምንጩ፣ ጥሩ HTTP/2 ጠያቂ፣ ከምንጩ በኋላ preface፣ ከመጀመሪያ ክፍል ቅንጅት እስከ ሙሉ የጠያቂ ክፍል ድረስ፣ HTTP/3 ለአንድ ጠያቂ ክፍል ከተመሳሳይ ጠቀሳ ጠቀሳ የተገደበ ነው፤ በተገናኘ ትዕዛዝ ላይ keep-alive የመገናኛ ጊዜ ከ `read_timeout` ብቻ የተገደበ ነው።
 ## የፋይል አደራደር
 
 - `src/server.rs`፦ የ`Server` ታስሮ፣ ማዳመጥ፣ በሰላም መዝጋት እና ፕሮቶኮል መከፋፈል።
 - `src/router.rs`፣ `src/layer.rs`፦ ጀነሪክ ሮውቲንግ፣ የሜቶድ ማዛመድ እና የሚዲያዌር ሽፋኖች።
 - `src/ctx.rs`፣ `src/body.rs`፣ `src/http.rs`፦ የጥያቄ ዐውድ፣ የጥያቄ አካል እና የHTTP ስሪት ያሉ የጋራ ዓይነቶች።
+- `src/compress.rs`፣ `src/compress_layer.rs`፡ የጥቀስ ፍርድ፣ የጠቀሳ ማጠቃሎች እና የመንገድ-ደረጃ ስትራቴጂ ንድፍ።
 - `src/response.rs`፣ `src/write.rs`፦ የቡፈር ምላሽ፣ `StreamBody`፣ `ChunkTx` እና የራስጌ መጻፍ ማገጃ።
 - `src/h1/`፦ የHTTP/1.1 ግንኙነት እና የራስጌ እይታ፤ የፍሬም ግራማር፣ የመስክ ማከፋፈል እና የchunked ዲኮዲንግ ከ`hio_http1` የተወሰዱ ሲሆን፣ `scan.rs` የአገልጋይን ልዩ ማሻሻያ ብቻ ይይዛል።
 - `src/h2/`፦ የHTTP/2 ግንኙነት እና የፍሰት ሰንጠረዥ፤ `conn/` በማከፋፈያ፣ በፍሬም፣ በሕይወት ዑደት፣ በፓም እና በሁኔታ ተከፋልሏል።
 - `src/h3/`፦ የHTTP/3 የራስጌ እይታ እና የመጻፊያ ኮሪቲኖች።
+
+## ጥቀስ
+
+`compress` ባህሪ በመጀመሪያ ጊዜ ይታሰባል። በእያንዳንዱ መልስ ለ `Accept-Encoding` በሰርቬር ትዕይይር `zstd`፣ `br`፣ `gzip` ከነ ሁሉ አንድ ጥቀስ ይተርጋናል፤ ከ `min_len` ትንሽ መልስ፣ ጥቀስ ያለበት፣ የRange መልስ፣ ጥቀስ-ፎርማት ማዕከል እና `no_compress` ተመዝግቦ የታቀፈ መልስ በጥሩ ይቆያል። ሁለጊዜ ተገናኝ ወደ ንድፍ መግባት (ከተጠፊ፣ ትዕይይር ሰንጠረዥ ካልቆዘበ፣ `min_len` በደረሰ፣ ሁኔታ እና ማዕከል ጥቀስ ሊከናወን)፣ በጠያቂ ያረጋገጠ ወይም በሰርቬር የተደገፈ ጥቀስ መያዝ ያለ፣ `Vary: Accept-Encoding` ይሳጣል፤ ከ `min_len` ትንሽ፣ ጥቀስ ሊከናወን ያልቻለ ማዕከል፣ `no_compress` ከ `disabled()` ይሆናል ይህን ይጻፍ። በጥቀስ ሳለ ጠንካራ `ETag` ይቀሌል።
+
+`CompressLayer` የትኛውንም ዝርጊት ንድፍ ይቀይራል፡ `CompressCfg::disabled()` ጥቀስ ይጣፋል እና `Vary: Accept-Encoding` አይላክም፣ `min_len`፣ `pref_li` ከጥቀስ መስኮች ሰርቬር ቅንብሮችን ይቀይራሉ። `with_stack` የቁሳቸ `CodecStack` ያጠፋል፣ ይህ ንድፍ ተመጣጣኝ ጥቀስ ይተርጋናል እና ብሎ-ሰድፍ እና ፍሰት መልሶችን ይጠቀሳል፣ በተመሳሳይ ጠንካራ `ETag` ይቀሌል እና መልስን ይመዘግባል፣ ጽህ ሂደት ቀድሞ ያለውን ጥቀስ ሲያዩ ይሳጣል፣ ሁለተኛ ጥቀስ አይከናወንም፤ ተጠቃሚው ያንን ጥቀስ ሲረጋግጥ ጥሩ ይቆያል፣ `Vary: Accept-Encoding` አሁን ይጻፋል። ዘገባ ክፍል ከመልቀቅ ቅድሞ ሁኔታ እና ክፍሎችን ማስተካከል ስለሚቻል፣ የቁሳቸ ጥቀስ በጥሩ ይሸላል፡ `Content-Encoding` አይጻፍ፣ `Vary` አይጻፍ፣ `ETag` አይቀላ።
+
+ብሎ-ሰድፍ መልሶች በሙሉ ይጠቀሳሉ፣ ከጥቀስ በኋላ አነስተኛ ከሆነ ወደ መጀመሪያ ይመለሳል። ፍሰት መልሶች እያንዳንዱ ክፍል ሲደርስ ክናል ይጠጣል፣ ጥቀሳ ይቆጥራል እና ወዲያውኑ ይጻፋል፣ ትንሽ ክፍሎች ውስጥ አቅጣጫዊ ክፍል ማሟላት አያሳልፍም፤ ዘገባ ክፍል ፍሰት በገናኛ በሙሉ ሲዘጋ ወደ ሙሉ ክፍል ይገባል፣ እና ትክክለኛውን `Content-Length` ይጻፋል።
+
+`Content-Encoding` ያለበት የጠያቂ ግስጋሽ ከ `Ctx::body()` ወደ ግቤት ቅድሚያ ይተርጋል። ከሁለት ደረጃ በልጥ ይቀበላል፣ በተገላባጭ ቅደም ተከትል ይተርጋል፣ የተገልጸ ዘገባ ከ8 MiB አይቆጥርም፣ የተተርጎመ አውጭ ከ `SrvCfg::max_body_len` አይቆጥርም። ጠቀሳ ወይም ማዕከል ብዙ የተገላባጭ ጥቀስ `415` ይመልሳል፣ ከገደብ ያለ ማስፋፋት `413` ይመልሳል፣ ጠፍቶ ፍሬም `400` ይመልሳል፤ HTTP/1.1 ግርምት ከከጣ ትዕዛዝ ይዘጋ፣ HTTP/2 ከ HTTP/3 ቅድመ ፍሰት ብቻ ይቀናጥጣል።
 
 ## TLS
 

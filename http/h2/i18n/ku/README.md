@@ -73,5 +73,7 @@ if !ready() {
 ## Navber
 
 - `frame`: `Frame` û `FrameReader`, `read_frame`, `read_frame_bounded`, `body_range`, `read_u32`, `frame_buf`, `head_buf`, `data_head`, `goaway_payload`, `setting_frame`, her wiha cureyên çarçoveyê, nîşan, kodên xeletiyê, nîşanên mîhengê û sabîtên pîvanê.
+- `head`: `PendingHead`, `HeadFragErr` û `MAX_EMPTY_FRAG`, li gorî sînorê byteyan û budceya çarçoveyên vala, blokkên serî yên derbasbûyî yên `CONTINUATION` bi zêdekirinê têne girêdan.
 - `hpack`: `HpackEncoder`, `HpackDecoder`, `DecodedBlock`, `HpackField`, `HpackError`, `MAX_DYNAMIC_TABLE_SIZE` û `ENTRY_OVERHEAD`; kontrolkirina paşperê bi `trailer_ok`; kodkirin û vekodkirina Huffman ji `hio_http_base` ji nû ve tên derxistin: `huffman_encode`, `huffman_encode_into`, `huffman_len`, `huffman_decode`.
 - `gate`: `Gate::new`, `ver`, `bump` û `wait`.
+- `mux`: makîneya rewşa mulîpleksîna girêdanê ya hevpar a xerîdar û serverê (`conn::{Conn, Slot, Role, Fail}`), pencereya wergirtinê û pîvandina krediyê (`flow::{ConnFlow, StreamFlow}`), cihê nîşanderên herikînê (`id::StreamId`), safiya çarçoveyên derketinê (`out::{Out, MAX_PENDING_CTRL}`), erkên nivîsandina komî (`pump::{Writer, write_pump}`, ku paşveçûna xweber û rêzî ya `Unsupported` piştgirî dike) û şandina naveroka kontrola herikînê (`send::{Env, SendSlot, SendEnd, send_body}`).

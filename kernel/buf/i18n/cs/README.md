@@ -393,7 +393,7 @@ Po rozboru prvního bufferu strážce nejdřív přijme token; pokud druhý rozb
 - `trim_idle_rss`: přijímá monotónní čas v nanosekundách a pomocí celočíselného exponenciálně váženého klouzavého průměru odhaduje vysokou úroveň vytížení; odmapuje nebo přímo zahodí nečinné oblasti stránkových bloků a uvolní také uložené zmrazené hlavičky; vrátí počet získaných prostředků.
 - `live_block_cnt` / `total_live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: počet aktivních bloků v jedné velikostní třídě nebo celkový počet aktivních bloků, počet arén bloků mapovaných stránek a počet mapovaných bajtů.
 - Klonování pouze inkrementuje počet úchytů; když se uvolní poslední úchyt, úplně volné arény stránkových bloků se okamžitě odmapují, zaběhované se samy uvolní při vrácení posledního bloku.
-- `PoolInner` implementuje `ReclaimHook`, `on_reclaim` v `BufPool` forwarduje na `trim_idle_rss`.
+- `PoolInner` implementuje `ReclaimHook`; callback `on_reclaim` u `BufPool` přeposílá do `trim_idle_rss`. Kritérium pro `has_reclaim` odpovídá stabilní rezervě v `trim_idle_rss` – oblasti bloků stránek, které jsou ve stabilním stavu a obsahují zahozené rezidentní stránky, se nepovažují za obnovitelné, takže cyklus uvolňování může dlouhodobě spát.
 - `reclaim_weak`: vrací `Weak<dyn ReclaimHook>` vázané na sdílený stav poolu. Hook žije spolu s oblastí stránkových bloků; driver registrující recyklační hook nemusí držet `Rc<BufPool>` existující jen pro `Weak`.
 
 `PooledBuf` je vypůjčený zapisovatelný blok, destrukce, zamrznutí i uvolnění tokenu vracejí blok zpět do arény.
@@ -412,6 +412,7 @@ Po rozboru prvního bufferu strážce nejdřív přijme token; pokud druhý rozb
 - `read_exact`: vyplní `0..buf_cap()`; v prvním průchodu se buffer předá přímo proudu bez obalení do `Slice`, při vyplnění se rovnou vrátí, do cyklu pokračování se vstoupí jen při částečném čtení nebo `Interrupted`; nulová kapacita se uspěšně vrátí, přes `u32::MAX` se odmítne ještě před odevzdáním; předčasné ukončení zdroje hlásí `UnexpectedEof`, zmenšení bufferu proudem hlásí `InvalidData`.
 - `write_all`: zapíše celý inicializovaný prefix; v prvním průchodu se buffer opět předává přímo, při úplném zapsání se rovnou vrátí; příjemce, který neakceptuje žádný bajt, hlásí `WriteZero`.
 - `write_vec_all`: dokončí zápis celého vektoru podle `total_len`; po částečném zápisu interní kurzor skryje přijaté bajty a další kolo pokračuje od správné pozice; vrací `(výsledek, počet přijatých bajtů, původní vektor)` – i při selhání vrací zapsanou předložku, podle které volající určí, zda lze celý úsek přehrát.
+- `write_pair_all`: prostřednictvím `IoPair` odešle najednou dvě oblasti vyrovnávací paměti; pokud transportní vrstva nepřijme žádný bajt a odmítne scatter-gather zápisy jako `Unsupported`, automaticky přejde na dva sekvenční zápisy `write_all` a obě vyrovnávací paměti vrátí beze změn.
 - `read_exact_at`: s `&self` provádí po sobě jdoucí pozicované čtení od `off`, posun se posouvá s pokrokem; sčítání posunů přesahující `u64` hlásí `BufError::OffsetOverflow`.
 - `write_all_at`: přes `&self` zapíše celý inicializovaný prefix na zadanou pozici a umožňuje souběžně zapisovat do nepřekrývajících se úseků přes stejný popisovač.
 

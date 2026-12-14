@@ -276,6 +276,38 @@ impl<S> Ctx<S> {
     )
   }
 
+  /// Clones the request metadata with router state replaced by `()`.
+  #[must_use]
+  #[inline]
+  pub fn without_state(&self) -> Ctx<()> {
+    Ctx {
+      peer: self.peer,
+      head: self.head.clone(),
+      body: self.body.clone(),
+      state: unit_state(),
+      strip: self.strip,
+      param_li: self.param_li.clone(),
+      attr_li: self.attr_li.clone(),
+      matched: self.matched.as_ref().map(Rc::clone),
+    }
+  }
+
+  /// Replaces router state with `()` without cloning request metadata.
+  #[must_use]
+  #[inline]
+  pub fn into_without_state(self) -> Ctx<()> {
+    Ctx {
+      peer: self.peer,
+      head: self.head,
+      body: self.body,
+      state: unit_state(),
+      strip: self.strip,
+      param_li: self.param_li,
+      attr_li: self.attr_li,
+      matched: self.matched,
+    }
+  }
+
   /// Records that a route handled the request.
   #[inline]
   pub(crate) fn mark_matched(&mut self) {
@@ -298,4 +330,13 @@ impl<S> Clone for Ctx<S> {
       matched: self.matched.as_ref().map(Rc::clone),
     }
   }
+}
+
+/// Returns a unit state handle cached per thread to avoid per-call allocations.
+#[inline]
+fn unit_state() -> Rc<()> {
+  thread_local! {
+    static UNIT_STATE: Rc<()> = Rc::new(());
+  }
+  UNIT_STATE.with(Rc::clone)
 }

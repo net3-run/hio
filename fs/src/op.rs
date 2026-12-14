@@ -226,7 +226,8 @@ unsafe impl IoBufMut for SpareWindow {
   }
 }
 
-/// Reads from `off` to the end of `file` into a fresh byte vector.
+/// Reads from `off` to the end of `file` into a fresh byte vector, returning
+/// both the fetched file metadata and the read bytes.
 ///
 /// The recorded size is only a capacity hint, bounded by `prealloc_max`: a file
 /// reporting a huge or unreliable size never reserves that much before the first
@@ -240,13 +241,13 @@ unsafe impl IoBufMut for SpareWindow {
 /// Returns the metadata or read failure unchanged, `ErrorKind::InvalidData`
 /// when the size hint or the next chunk would exceed the vector limit, and
 /// `ErrorKind::OutOfMemory` when the buffer cannot be reserved.
-pub(crate) async fn read_to_end<D: FsDriver>(
+pub(crate) async fn read_to_end_with_stat<D: FsDriver>(
   file: &File<D>,
   off: u64,
   prealloc_max: u64,
-) -> IoResult<Vec<u8>> {
-  let size = file.stat().await?.size;
-  let hint = usize::try_from(size.saturating_sub(off).min(prealloc_max))
+) -> IoResult<(FileStat, Vec<u8>)> {
+  let stat = file.stat().await?;
+  let hint = usize::try_from(stat.size.saturating_sub(off).min(prealloc_max))
     .map_err(|_| IoError::new(ErrorKind::InvalidData))?;
   // The recorded size plus one window: every read below finds spare capacity to
   // land in, so the file is filled in place instead of being copied twice. The
@@ -261,7 +262,7 @@ pub(crate) async fn read_to_end<D: FsDriver>(
       if out.len() == VEC_MAX {
         let (read, _probe) = file.read_at(Vec::with_capacity(1), off).await;
         return match read {
-          Ok(0) => Ok(out),
+          Ok(0) => Ok((stat, out)),
           Ok(_) => Err(IoError::new(ErrorKind::InvalidData)),
           Err(err) if err.kind() == ErrorKind::Interrupted => continue,
           Err(err) => Err(err),
@@ -283,11 +284,21 @@ pub(crate) async fn read_to_end<D: FsDriver>(
     .await;
     out = back.into_vec();
     match step {
-      Ok(0) => return Ok(out),
+      Ok(0) => return Ok((stat, out)),
       Ok(cnt) => off += cnt as u64,
       Err(err) => return Err(err),
     }
   }
+}
+
+/// Reads from `off` through EOF using one bounded capacity hint.
+pub(crate) async fn read_to_end<D: FsDriver>(
+  file: &File<D>,
+  off: u64,
+  prealloc_max: u64,
+) -> IoResult<Vec<u8>> {
+  let (_, out) = read_to_end_with_stat(file, off, prealloc_max).await?;
+  Ok(out)
 }
 
 /// Reads the whole file at `path` into a fresh byte vector.

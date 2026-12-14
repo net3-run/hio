@@ -20,6 +20,7 @@ use rustls::{
   server::ParsedCertificate,
 };
 use rustls_graviola_quic::default_provider;
+use webpki_roots::TLS_SERVER_ROOTS;
 
 use crate::error::CertError;
 
@@ -86,6 +87,14 @@ pub fn client_config_builder_with(
     ClientConfig::builder_with_provider(share_provider(provider))
       .with_safe_default_protocol_versions()?,
   )
+}
+
+/// Builds a [`RootCertStore`] preloaded with Mozilla's WebPKI server roots.
+#[must_use]
+pub fn webpki_root_store() -> RootCertStore {
+  let mut store = RootCertStore::empty();
+  store.extend(TLS_SERVER_ROOTS.iter().cloned());
+  store
 }
 
 /// Loads trust anchors from `SSL_CERT_FILE`, `SSL_CERT_DIR`, then the default

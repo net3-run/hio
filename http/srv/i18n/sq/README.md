@@ -11,8 +11,12 @@ Kokat e kërkesave analizohen në vend brenda dritares së leximit, rrugëtimi d
 - Mbështet trupa bosh të kërkesave, si edhe trupa me `Content-Length` ose `Transfer-Encoding: chunked`, të cilët dekodohen në mënyrë të unifikuar në `LocalBuf`.
 - `H1Conn` mund ta lexojë trupin e kërkesës në një `LocalBuf` ose ta nxjerrë bllok pas blloku; rruga e `Router` e merr të gjithë trupin e kërkesës përpara shpërndarjes, kështu që funksioni i përpunimit merr gjithmonë përmbajtjen e plotë.
 - Përgjigjet mbështetin tamponimin njëherësh si dhe dërgimin rrjedhës me blloqe; doreza për dërgimin rrjedhës është `ChunkTx`.
+- Si parazgjedhje aktivizohet kompresimi i përgjigjeve (`zstd` > `br` > `gzip`); HTTP/1.1, HTTP/2 dhe HTTP/3 përdorin të njëjtin mekanizëm vendimmarrjeje, ripërdorin koduesit sipas bërthamave, plotësojnë automatikisht `Vary: Accept-Encoding`, dobësojnë `ETag`-et e forta dhe i dërgojnë menjëherë përgjigjet në rrjedhë.
+- Si parazgjedhje dekodohet trupi i kërkesës me `Content-Encoding`, sipas një dritareje prej 8 MiB dhe kufirit të dyfishtë `SrvCfg::max_body_len`; në rast dështimi kthehen përkatësisht `415`, `413` ose `400`.
 - `StreamBody::deferred` dhe `ChunkTx::write_head` mbështetin shtyrjen e dërgimit të kokave të përgjigjes; `ChunkTx::release_head` sinkron përdoret nga rregulluesi `Drop`, dhe të dyja mund të përdoren në nivelin e sipërm për të implementuar një barrierë shkruimi të kokave.
-- Nëse shkruimi në lidhje dështon, kanali mbyllet menjëherë, dërgimi me `ChunkTx` raporton gabim menjëherë dhe korutina e biznesit mund të anulohet menjëherë.
+- Kur shkrimi në lidhje dështon, kanali mbyllet menjëherë dhe dërgimi me `ChunkTx` raporton menjëherë gabim; `ChunkTx::closed` mund të pezullohet në pritje të njoftimit për mbylljen e anës së shkrimit, për të anuluar në kohë detyrimet e rrjedhës së sipërme.
+- Regjistrohen funksione kthimi për përfundimin e rrjedhës përmes `StreamBody::on_done` dhe `Response::on_stream_done`; kur rrjedha përfundon normalisht, ndërpritet nga ana tjetër ose ndodh një gabim shkrimi, pranohet gjendja përfundimtare, numri i byte-eve të shkruara dhe `StreamOutcome`; kur regjistrohen disa funksione, ato ekzekutohen zinxhirësisht sipas radhës.
+- Shërbimi regjistron nëpërmjet objektivit `hio_srv::conn` në log përshëndetjet në nivel lidhjeje, skadencat e analizës së kokave dhe gabimet e fragmentimit të protokollit.
 - `Router`-i i përgjithshëm mbështet `route`, `get`, `post`, `put`, `delete`, `patch`, `head`, `nest`, `merge` dhe `layer`.
 - Veçoria opsionale `tls` përdor `hio_tls` për përfundimin e dorëzimit në anën e serverit.
 - Veçoria opsionale `h2` ofron serverin HTTP/2: HPACK, rrjedha të multipleksuara, kontrolli i rrjedhës, analiza e `PRIORITY`, `PING`, `RST_STREAM` dhe `GOAWAY`.
@@ -50,20 +54,33 @@ Ky crate ofron vetëm `Server::on` dhe `Server::with_listener` të drejtuara nga
 - `Router`: `new`, `with_state`, `route`, `get`, `post`, `put`, `delete`, `patch`, `head`, `nest`, `merge`, `layer`.
 - `Server`: `on`, `with_listener`, `cfg`, `with_shutdown_flag`, `with_alt_svc`, `with_tls`, `local_addr`, `serve`, `serve_h3`.
 - `H3Cfg`: `new`, `with_qpack`; parametrat e pikës përfundimtare QUIC dhe të tabelës QPACK për `serve_h3`, kufiri maksimal i lidhjeve dhe kohëzgjatjet e skadimit merren të gjitha nga `SrvCfg`.
-- `Response`: `new`, `ok`, `text`, `from_vec`, `header`, `set_cookie`, `with_alt_svc`, `stream`, `stream_deferred`.
-- `StreamBody` dhe `ChunkTx`: `channel`, `deferred`, `send`, `try_send`, `write_head`, `release_head`; para dërgimit të shtyrë të kokave, ende mund të thirren `header`, `set_cookie` dhe `set_status`.
+- `Response`: `new`, `ok`, `text`, `from_vec`, `header`, `set_cookie`, `with_alt_svc`, `stream`, `stream_deferred`, `no_compress`, `on_stream_done`.
+- `CompressCfg`: `new`, `disabled`, `with_enabled`, `with_min_len`, `with_pref_li`, `with_stream_batch_max`, `with_req_decompress`, `with_zstd`, `with_br`, `with_gzip`; instalohet përmes `SrvCfg::with_compress`.
+- `CompressLayer`: `new`, `with_cfg`, `with_stack`; shtresë e strategjisë së kompresimit në nivel rute, që mund të mbivendosë konfigurimin e kompresimit për një nën-pemër ose të lidhet me një `CodecStack` statik të përbërë nga `Codec`-e të përshtatura.
+- `StreamBody`, `ChunkTx` dhe funksionet e kthimit për përfundimin: `channel`, `deferred`, `on_done`, `send`, `try_send`, `write_head`, `release_head`, `closed`; para se të dërgohet koka e shtyrë, ende mund të thirren `header`, `set_cookie` dhe `set_status`; në përfundim të rrjedhës, funksionit të kthimit i përcillen `StreamDone` dhe `StreamOutcome`.
 - `Layer` dhe `Service`: kontrata e middleware-t, e cila mbështjell shërbimin e brendshëm sipas vlerës.
 - `Ctx`: `peer`, `method`, `path`, `query`, `body`, `header`, `state`, `param`, `attr`.
-- `SrvCfg`: kufijtë e kokave dhe trupit të kërkesave, lidhjet e qëndrueshme, koha e skadimit për çdo lexim, buxheti i përgjithshëm i kokave, dritarja e zbrazjes dhe `with_max_stream_limit`; `with_head_timeout` vendos buxhetin e përgjithshëm `head_timeout`, duke kufizuar veçmas dorëzimin TLS, zbulimin HTTP/2 në tekst të thjeshtë, parafjalën pas dorëzimit dhe kohën nga bajti i parë i kokës deri në kokën e plotë të kërkesës; edhe një kokë e vetme kërkesë HTTP/3 i nënshtrohet të njëjtit buxhet; pritja e paaktivitetit për keep-alive në lidhjet e krijuara mbetet e kufizuar vetëm nga `read_timeout`.
+- `SrvCfg`: kufijtë e kokës dhe trupit të kërkesës, lidhjet e qëndrueshme, skadenca e leximit të vetëm, buxheti i përgjithshëm i kokës, dritarja e zbrazjes, `with_max_stream_limit` dhe `with_compress`; `with_head_timeout` cakton buxhetin e përgjithshëm `head_timeout`, duke kufizuar përkatërisht përshëndetjen TLS, zbulimin e HTTP/2 në tekst të thjeshtë, prefacen pas përshëndetjes dhe kohën nga biti i parë i kokës deri në kokën e plotë të kërkesës; edhe një kokë e vetme HTTP/3 i nënshtrohet të njëjtit buxhet; pritja e pushimit keep-alive në lidhjet e krijuara vazhdon të kufizohet vetëm nga `read_timeout`.
 ## Organizimi i skedarëve
 
 - `src/server.rs`: lidhja e `Server`, dëgjimi, ndalimi elegant dhe shpërndarja e protokolleve.
 - `src/router.rs`, `src/layer.rs`: rrugëtimi i përgjithshëm, përputhja e metodave dhe shtresat e middleware-t.
 - `src/ctx.rs`, `src/body.rs`, `src/http.rs`: konteksti i kërkesës, trupi i kërkesës dhe llojet e përbashkëta, siç është versioni HTTP.
+- `src/compress.rs`, `src/compress_layer.rs`: vendimmarrja e kompresimit, grupi i koduesve dhe shtresa e strategjisë në nivel rute.
 - `src/response.rs`, `src/write.rs`: përgjigjet e tamponuara, `StreamBody`, `ChunkTx` dhe pengesa e shkrimit të kryeve.
 - `src/h1/`: lidhjet HTTP/1.1 dhe pamjet e kryeve; gramatika e kuadrove, ndarja e fushave dhe dekodimi i chunked vijnë nga `hio_http1`, ndërsa `scan.rs` ruan vetëm specializimin për serverin.
 - `src/h2/`: lidhjet HTTP/2 dhe tabelat e rrjedhave; `conn/` ndahet sipas shpërndarjes, kuadrove, ciklit jetësor, pompës dhe gjendjes.
 - `src/h3/`: pamjet e kryeve HTTP/3 dhe korutinat e shkrimit.
+
+## Kompresimi
+
+Tipari `compress` aktivizohet si parazgjedhje. Për çdo përgjigje, sipas `Accept-Encoding`, në shërbim negocohet një kodim nga preferencat `zstd`, `br`, `gzip`; përgjigjet më të vogla se `min_len`, ato tashmë të koduara, përgjigjet me diapazon, llojet e medias që janë tashmë në format të kompresuar dhe përgjigjet me shenjën `no_compress` mbeten në tekst të thjeshtë. Për sa kohë që përgjigja hyn në negociatën e përmbajtjes (nuk është çaktivizuar, tabela e preferencave nuk është e zbrazët, arrin `min_len` dhe statusi e lloji i medias mund të kodohen), ajo merr `Vary: Accept-Encoding`, pavarësisht nëse kërkesa e deklaron apo përputhet me ndonjë kodim të mbështetur nga shërbimi; përgjigjet më të vogla se `min_len`, llojet e medias të pakoduara, `no_compress` dhe `disabled()` nuk e shkruajnë këtë fushë. Gjatë kompresimit real, `ETag`-et e forta dobësohen.
+
+`CompressLayer` ndryshon vetëm strategjinë e një nën-pemëre: `CompressCfg::disabled()` çaktivizon kompresimin dhe nuk dërgon më `Vary: Accept-Encoding`, ndërsa `min_len`, `pref_li` dhe parametrat e kodimit mbivendosen mbi konfigurimin e shërbimit. `with_stack` lidh një `CodecStack` të përshtatur, i cili negocion kodimin përkatës dhe e kodon vetë përgjigjet e tamponuara dhe në rrjedhë; njëkohësisht dobëson `ETag`-et e forta dhe i shenjon përgjigjet. Kur linja e shkrimit has tashmë një kodim, e anashkalon dhe nuk bën kompresim të dytë; nëse klienti nuk e pranon atë kodim dhe përgjigja mbetet në tekst të thjeshtë, prapë shkruhet `Vary: Accept-Encoding`. Kokat e shtyra mund të modifikojnë ende statusin dhe kokat përpara çlirimit, prandaj kodimi i përshtatur i transmeton ato pa ndryshim: nuk shkruhet `Content-Encoding`, nuk shkruhet `Vary` dhe `ETag`-et nuk dobësohen.
+
+Përgjigjet e tamponuara kompresohen si bllok i plotë; nëse pas kompresimit nuk bëhen më të vogla, kthehet versioni origjinal. Përgjigjet në rrjedhë, me çdo bllok të marrë, zbrazin kanalin, nxjerrin koduesin dhe e shkruajnë menjëherë; fragmentet e vogla nuk duhet të presin plotësimin e tamponit të brendshëm; rrjedha me koka të shtyra kur ana e dërgimit e ka mbyllur plotësisht bashkohet në një bllok të vetëm dhe shkruhet `Content-Length` i saktë.
+
+Trupi i kërkesës me `Content-Encoding` dekodohet përpara se të hyjë në `Ctx::body()`. Pranohen deri në dy shtresa dhe dekodohen në rend të përmbysur; dritarja e deklaruar nuk duhet të tejkalojë 8 MiB, ndërsa dalja e dekodimit nuk duhet të tejkalojë `SrvCfg::max_body_len`. Kodimet e panjohura ose me mbështjellje të tepërt kthejnë `415`, zgjerimi mbi kufirin kthen `413` dhe framat e dëmtuara kthejnë `400`; pas një gabimi në HTTP/1.1 lidhja mbyllet, ndërsa në HTTP/2 dhe HTTP/3 vetëm rrjedha aktuale resetting-ohet.
 
 ## TLS
 

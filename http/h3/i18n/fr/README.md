@@ -20,6 +20,7 @@ cargo run --release --example proto_bench -p hio_srv --features h2,h3
 - Les types de trames inconnus, les types de trames GREASE et les paramètres inconnus sont ignorés en toute sécurité ; les numéros de trame réservés par HTTP/2 sont refusés avec `H3_FRAME_UNEXPECTED`.
 - Table statique QPACK, entiers de préfixe, chaînes Huffman partagées via [hio_http_base](https://atomgit.com/net3/hio/blob/main/http/http_base/README.md), flux unidirectionnels d'encodeur et de décodeur, insertion dans la table dynamique, copie, élimination circulaire, confirmation de segment, annulation de flux et incrémentation du compteur d'insertion. Les noms et valeurs de champs longs non Huffman sont directement référencés dans le tampon de la trame HEADERS, sans copie champ par champ.
 - Lorsque le compteur d'insertion requis pour les segments de champ n'est pas encore atteint, le système attend le flux d'encodeur distant ; dès que les entrées arrivent, elles sont immédiatement décodées, sous réserve de la limite déclarée de flux bloqués.
+- L'encodeur fait progresser le compteur d'insertions reçues à chaque segment confirmé ; une fois ce compteur additionné à la fenêtre d'entrées de la table dynamique épuisé, il cesse d'insérer dans la table dynamique. `Required Insert Count` ne sera pas interprété par le pair comme une valeur de rebouclage.
 - Les types de connexion serveur et client prennent en charge les en-têtes de requête, le corps de requête en flux, les en-têtes de fin, la réponse en flux et `GOAWAY`.
 - Le serveur analyse séparément les en-têtes de chaque flux de requête ; un en-tête lent ne bloque pas les flux acceptés ultérieurement.
 - Lorsqu'un corps de requête ou de réponse non entièrement lu est abandonné, un `STOP_SENDING` est envoyé à la contrepartie, libérant ainsi le flux et le quota de contrôle de flux de la connexion.
@@ -86,5 +87,5 @@ La configuration TLS de QUIC doit inclure `hio_h3::ALPN_H3` dans `alpn_protocols
 - `QpackEncoder` et `QpackDecoder` : `new`, `encode`, `decode`, `feed_encoder`, `feed_decoder`, `take_pending`.
 - `DynTable`, `STATIC_TABLE` et `static_entry` : table dynamique et entrées statiques de la RFC.
 - `HeaderField`, `RequestHead`, `ResponseHead` et `validate_field` : types d'en-têtes décodés et validation syntaxique des champs.
-- `response_from_field` et `trailer_from_field` : analyse des segments d'en-tête de réponse et de trailer, chaque champ ne subissant qu'un seul balayage grammatical.
+- `response_from_field` et `trailer_from_field` : analyse des segments d'en-têtes de réponse et de segments trailer ; chaque champ ne fait l'objet que d'un seul balayage syntaxique, et `content-length` est analysé au cours de ce même balayage.
 - `Error`, `Result`, `code` et `ALPN_H3` : types d'erreurs et constantes de protocole.

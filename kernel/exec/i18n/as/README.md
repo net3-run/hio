@@ -35,9 +35,15 @@ ${ ./bench.md }
 - `src/portable.rs`: পেনিক কনভাৰ্জেন্স, ৰেফাৰেন্স-কাউণ্ট অভিযৱায়ৰ ফলত পৰিচালনা বন্ধ আৰু য়িল্ড কৰি পিছুৱাই যোৱা।
 - `src/waker.rs`: দুই-পাথ ৱেকাৰ টেবুল, ঋণ লোৱা ৱেকাৰ আৰু কোৰ-পাৰ হোৱা টিকট ইনবক্স।
 - `src/queue/`: ৰেডি ৰিং, অভিযৱা লিংকড-লিষ্ট, সহযোগী বাজেট আৰু কোৰ কন্টেক্স্ট।
-- `src/timer/`: টাইম-হুইল, স্লিপ আৰু টাইমআউট প্ৰিমিটিভ, পৰ্যায়ক্ৰমিক টাইমাৰ আৰু পুনৰুদ্ধাৰ হুক।
+- `src/sched/`：টাইম-স্লাইচ সহযোগী প্ৰিএম্পচন আৰু ভাৰিত ন্যায্য কিউ（`SchedGroup`、`maybe_yield`、`need_preempt`）。
+- `src/timer/`：টাইম-হুইল, নিদ্ৰা আৰু টাইমআউট প্ৰিমিটিভ, আৱৰ্তী টাইমিং, স্থানতে পুনৰ ইনষ্টল কৰিব পৰা `TimerSlot`, 1 Hz পুনৰুদ্ধাৰ হুক（`ReclaimSlot`）আৰু জাগোৱাৰ পিছৰ হুক।
 - `src/blocking.rs`: প্ৰয়োজন অনুসৰি সৃষ্টি আৰু আইডল হ’লে বন্ধ হোৱা ব্লকিং থ্ৰেড পুল (কেৱল `std`-ত)।
+- `src/blocking_job.rs`：ব্লকিং টাস্ক টাইপ-এৰেজাৰ ইউনিট, ফলাফলৰ একক-মূল্য স্লট আৰু `BlockingHandle`（কেৱল `std`）。
+- `src/stack.rs`：কৰ্মী-থ্ৰেড ষ্টেকৰ তলৰ সীমা গণনা（`worker_stack_byte`，কেৱল `std`）。
 - `src/exec/`: ইজেকিউটৰ লুপ, ছিষ্টেম ঘড়ী আৰু বন্ধকৰণৰ ক্ৰম।
+- `src/step.rs`：হোষ্ট ইভেণ্ট লুপৰ বাবে নন-ব্লকিং এক-ধাপীয়া ড্ৰাইভ ব্ৰিজ（`Executor::poll_step`、`StepOutcome`）。
+- `src/fast_wake.rs`：তিনি-অৱস্থা কোৰ নিদ্ৰা এজ-গেটেড `CoreState` আৰু শূন্য-এটমিক প্ৰত্যক্ষ সংযোগ জাগোৱা হেণ্ডল `TaskWakeRef`।
+- `src/ui_wake.rs`：থ্ৰেড-পাৰ এজ মৰ্জ কৰা হোষ্ট UI জাগোৱা ব্ৰিজ `UiWakeBridge`।
 - `src/join.rs`: টাস্ক জয়েন হেণ্ডল আৰু ফলাফলৰ সম্প্ৰসাৰণ।
 - `src/comb.rs`: শূন্য-আৱণ্টনৰ `join`, `try_join`, `select` আৰু `Either`।
 - `src/error.rs`: টাস্ক বিফল হোৱাৰ কাৰণ।
@@ -183,14 +189,17 @@ fn main() -> io::Result<()> {
 
 ### এক্সেকিউচাৰ
 
-`Executor<D, C = SystemClock>` — `std`-ত `ExecutorWithClock<D, C>`-ৰ alias; একটাকৈ core context-ক একটাকৈ driver-ৰ সৈতে একত্ৰিত কৰে; bare-metal-ত system clock নাই, সেয়েহে `Executor<D, C>`-ত clock type দৰ্শন কৰিব লাগিব। single generic struct-ই দুয়োটা build ধৰি ৰাখে, loop আৰু shutdown order — এয়ােটাে প্ৰতিলিপি কৰা হয়।
+`Executor<D, C = SystemClock>`-এ `std`-ৰ অধীনত ডিফল্টভাৱে ছিষ্টেম ক্লকৰ সৈতে বান্ডল হয় আৰু এটা কোৰ কন্টেক্স্টক এটা ড্ৰাইভাৰৰ সৈতে একত্ৰিত কৰে; বেয়াৰ-মেটল `not(feature = "std")` অৱস্থাত ছিষ্টেম ক্লক নথকা বাবে `Executor<D, C>`-এ ক্লকৰ টাইপ স্পষ্টভাৱে দিব লাগিব। একেটা জেনেৰিক কাৰ্যান্বয়নে দুয়োটা বিল্ড একেলগে সমৰ্থন কৰে, আৰু লুপ আৰু বন্ধ কৰাৰ ক্ৰম কেৱল এবাৰেই লিখিব লাগে।
 
-- `new`, `with_driver_clock`, `with_clock`: প্ৰতিয়েন system clock, driver-ৰ নিজৰ clock, বা arbitrary clock-ত build কৰা; `new` `std`-ৰ মাত্ৰ।
-- `driver`, `ctx`, `local_wake`, `enter`: ড্ৰাইভৰ, কোৰ কনটেক্স্ট, লু'প ৱেকিং হেণ্ডল পাই লওক, বা কনটেক্স্টত প্ৰৱেশ কৰক।
-- `spawn`, `spawn_blocking`, `set_blocking_cfg`: task derive, blocking closure submit, pool creation-ৰ আগত config setup; পিছতকৈ দুটা `std`-ৰ মাত্ৰ।
-- `set_poll_budget`, `poll_budget`: polling budget install বা পঢ়া; `PollBudget`-ত cooperative task budget আৰু user-space busy-poll budget আছে, `from_mode`-ই `PollMode::BusyPoll`-ক 50 µs-তকৈ কমি spin window-লৈ map কৰে, বাকী wait strategy-ত interrupt budget ধৰি ৰাখে।
-- `register_reclaim`, `unregister_reclaim`: ১ Hz পুনৰুদ্ধাৰ হুক' যোগ বা মুচি কৰক।
+- `new`、`with_tick_ns`、`with_driver_clock`、`with_clock`、`with_clock_and_tick_ns`：ক্ৰমে ছিষ্টেম ক্লক（ডিফল্ট বা নিৰ্দিষ্ট টিক-ইণ্টাৰভেল）, ড্ৰাইভাৰৰ নিজস্ব ক্লক বা যিকোনো ক্লক ব্যৱহাৰ কৰি নিৰ্মাণ কৰে; `new` আৰু `with_tick_ns` কেৱল `std`-ৰ অধীনত উপলব্ধ।
+- `driver`、`ctx`、`local_wake`、`enter`、`core_state`：ড্ৰাইভাৰ, কোৰ কন্টেক্স্ট, লুপ জাগোৱা হেণ্ডল লোৱা, কন্টেক্স্টত প্ৰৱেশ কৰা, অথবা সংশ্লিষ্ট কোৰৰ `CoreState` নিদ্ৰা এজ-গেট লাভ কৰা।
+- `spawn`、`spawn_in`、`set_group_share`、`group_share`：ডিফল্ট গ্ৰুপ বা নিৰ্দিষ্ট `SchedGroup`-ত টাস্ক স্পন কৰা, আৰু শিডিউলিং গ্ৰুপৰ শ্বেয়াৰ সেট বা পঢ়া।
+- `spawn_blocking`、`set_blocking_cfg`：ব্লকিং ক্লোজাৰ জমা দিয়া আৰু পুল সৃষ্টিৰ আগতে তাৰ কনফিগাৰেচন সেট কৰা; দুয়োটা কেৱল `std`-ৰ অধীনত থাকে।
+- `set_poll_budget`、`poll_budget`、`set_backoff_from_profile`：পলিং বাজেট ইনষ্টল বা পঢ়া; `PollBudget`-ক সহযোগী টাস্ক বাজেট আৰু ইউজাৰ-মোড বিজি পলিং বাজেটত ভাগ কৰা হৈছে, `from_mode`-এ `PollMode::BusyPoll`-ক `MAX_BUSY_POLL_US`（50 µs）-ৰ অধিক নহ'ব পৰা স্পিনিং ৱিণ্ড'ত মেপ কৰে, আনহাতে বাকী অপেক্ষা-নীতিসমূহে ইণ্টাৰপ্ট বাজেট অক্ষুণ্ণ ৰাখে; `set_backoff_from_profile`-এ হাৰ্ডৱেৰ প্ৰ'ফাইলৰ স্পিনিং আৰু য়ীল্ডিং গভীৰতা গ্ল'বেল বেকঅফ কনফিগাৰেচনত লিখে।
+- `register_reclaim`、`unregister_reclaim`、`register_wake_hook`、`unregister_wake_hook`：1 Hz পুনৰুদ্ধাৰ হুক বা ব্লকিং অপেক্ষা সমাপ্ত হোৱাৰ পিছত ট্ৰিগাৰ হোৱা জাগোৱা কলবেক ইন/আনৰেজিষ্টাৰ কৰা।
+- `set_ui_wake`、`clear_ui_wake`：`UiWakeBridge` ইনষ্টল বা আনইনষ্টল কৰা; দূৰৱৰ্তী জাগোৱাৰ সময়ত হোষ্ট UI ইভেণ্ট লুপ ট্ৰিগাৰ মৰ্জ কৰা, আৰু প্ৰতিটো `poll_step` আৰম্ভ হোৱাৰ সময়ত এজ লেচ স্বয়ংক্ৰিয়ভাৱে পুনৰ ইনষ্টল কৰা।
 - `block_on`: ৰুট future চালনা। প্ৰতি-round-ত আগতে cross-core ticket clear, timer wheel আৰু reclaim beat advance, এক round cooperative budget চালনা; single-core fast path-ত local queue, pending ticket, বা ৰুট wake-ত কাৰ্য থাকিলে পোনপটীয়াকৈ next round-লৈ যায়, তিনিওটা empty হ'লেহে wait কৰে। Timer নথাকৈ আৰু driver-ৰ `has_dirty_reclaim()` false হ'লে `None`-ই infinite block, নহ'লে nearest deadline-ত bounded wait। Local empty queue check-ত length count পঢ়ে, ready ring scan নকৰে। Timer wheel-ত deadline নাই, reclaim hook নাই, driver clean — এই round-ত clock পঢ়া skip, reading আগৰ advance-ৰ সৈতে থাকে; তাৰ পিছত mount কৰা relative deadline আৰু periodic beat-এ clock-ৰে reading refresh কৰি, absolute time-লৈ resolve কৰে। নিজৰ driver-ৰ future-ৰ ভিতৰত re-entry-ত direct error।
+- `poll_step`：নন-ব্লকিংভাৱে এটা লোকেল বাজেট পৰ্যায় আগবঢ়োৱা; I/O গ্ৰহণ কৰাৰ সময়ত কেৱল `Duration::ZERO` ব্যৱহাৰ কৰি কলিং থ্ৰেডক ব্লক নকৰে, আৰু হোষ্ট UI ইভেণ্ট লুপে পৰৱৰ্তী শিডিউলিং নিৰ্ধাৰণ কৰিবলৈ `StepOutcome { polled, has_more_work, next_user_deadline_ns, next_reclaim_deadline_ns }` ঘূৰাই দিয়ে।
 - `Clock` আৰু `LocalSpawn` আৱাসন কৰে; ধ্বংস কৰণত স্থিৰ ক্ৰমে ছিগনেল বন্ধ, টাছক বাতিল, ৱৰ্কাৰ থ্ৰেড মিলি যায়, আৰু ড্ৰাইভৰ মুক্ত কৰে।
 
 `SystemClock`-ই `Instant`-ক origin কৰি, reading-ত monotonic nanosecond, system suspend time exclude কৰি, `std`-ৰ মাত্ৰ। Bare-metal-ত caller-ই `with_clock`-ৰে নিজৰ `Clock` দি কৰে।
@@ -200,15 +209,19 @@ fn main() -> io::Result<()> {
 `CoreContext` ৰেডি চেডি, সক্ৰিয় টাছক টেবল, টাইম হুইল, ক্ৰছ-কোৰ টিকেট ইনবক্স আৰু ব্লকিং পুল ৰাখে।
 
 - `new`, `with_now_ns`: শূন্যৰ পৰা বা দিয়া পঢ়নিৰ পৰা সৃষ্টি কৰে।
-- `enter`: গাৰ্ড ধ্বংস নকৰা লৈ কনটেক্স্টত থাকে; `spawn`-এ টাছক উৎপন্ন কৰে।
+- `enter`：`CoreGuard` ডিষ্ট্ৰাক্ট হোৱালৈকে কন্টেক্স্টত প্ৰৱেশ কৰা; `spawn` আৰু `spawn_in`-এ ডিফল্ট গ্ৰুপ বা নিৰ্দিষ্ট গ্ৰুপত টাস্ক স্পন কৰে; `set_group_share` আৰু `group_share`-এ গ্ৰুপ শ্বেয়াৰ পঢ়ে বা সেট কৰে।
 - `drive_budget`, `drive_until_idle`, `drain_remote`: এটা ক'অ'পাৰেটিভ বাজেট পাক চলাওক, খালীলৈকে চলাওক, বা কেৱল ৰিম'ট টিকেট প্ৰসিদ্ধ কৰক।
-- `advance_time`, `now_ns`, `next_deadline_ns`, `next_wakeup_ns`, `set_clock_anchor`: timeline advance আৰু query; `next_deadline_ns`-ই প্ৰতি-mount, cancel, advance-ত refresh হ'ল cache পঢ়ে, query-ই timer wheel borrow নকৰে।
-- `next_slab_reclaim_ns`: task slot idle reclaim-ৰ next 1 Hz beat, ক্যাচ ব্লক থাকিলেহে return কৰে।
-- `register_reclaim`, `unregister_reclaim`, `set_remote_wake`, `has_active`, `has_queued`, `wake_sink`, `shutdown_active`; `set_clock_anchor`, `set_blocking_cfg`, `spawn_blocking`, `blocking_worker_cnt`, `has_blocking_pool` কেৱল `std`-ৰ অধীনতে উপলব্ধ।
+- `advance_time`、`now_ns`、`now_ms`、`next_deadline_ns`、`next_wakeup_ns`、`set_clock_anchor`：টাইমলাইন আগবঢ়োৱা আৰু কুৱেৰী কৰা; `next_deadline_ns`-এ প্ৰতিটো মাউণ্ট, আনৰেজিষ্ট্ৰেচন আৰু এডভান্সৰ সময়ত আপডেট হোৱা কেচ পঢ়ে, আৰু কুৱেৰী কৰাটোৱে টাইম-হুইলক ব'ৰ' নকৰে।
+- `next_slab_reclaim_ns`：টাস্ক-স্লট খালী হোৱাৰ পুনৰুদ্ধাৰৰ পৰৱৰ্তী 1 Hz টিক; কেৱল কেচ কৰা ব্লক থাকিলেহে ফলাফল ঘূৰায়; পঢ়াৰ মূল্য ইতিমধ্যে `u64::MAX` হৈ পৰৱৰ্তী টিকত ওভাৰফ্ল' হ'লে `None` ঘূৰায়।
+- `register_reclaim`、`unregister_reclaim`、`register_wake_hook`、`unregister_wake_hook`、`set_remote_wake`、`has_active`、`has_queued`、`wake_sink`、`shutdown_active`；`wall_clock_us`、`wall_clock_ms`、`set_wall_clock_us`、`set_clock_anchor`、`set_blocking_cfg`、`spawn_blocking`、`blocking_worker_cnt`、`has_blocking_pool` কেৱল `std`-ৰ অধীনত থাকে।
 
 ৰেডি কিউ `CoreContext::drive_budget` আৰু `has_queued`-ৰ দ্বাৰা চালিত হয়; `ReadyQueue`, `push_fifo`, `push_lifo`, `pop` আৰু `clear` হৈছে ক্ৰেটৰ ভিতৰৰ বিন্যাস-বিৱৰণ। `drive_budget`-এ `DriveStat { polled, has_more }` ঘূৰাই দিয়ে। `COOP_BUDGET` হৈছে প্ৰকাশিত সহযোগী বাজেট; ৰিংৰ ধাৰণক্ষমতা, LIFO-ৰ ক্ৰমাগত টানি উলিওৱাৰ সীমা আৰু স্থিৰ আকাৰসমূহ ক্ৰেটৰ ভিতৰৰ বিন্যাস-কনষ্টেণ্ট, বাহ্যিকভাৱে নাম নিদিয়া হয়।
 
-`spawn_local` আৰু `try_spawn_local` — current entered context-লৈ task derive, `yield_now` — একটা yield, FIFO end-লৈ re-schedule দি; `RawTask`-ই task-level scheduling, cancellation, wakeup, join প্ৰদান কৰে; `TaskSched` — task-ৰ carried scheduler contract, `TaskHdr` — fixed 56-বাইট task header, `current_owner_id` — current thread-ৰ owner number return কৰে।
+- মুক্ত এণ্ট্ৰিপইণ্টসমূহ: `spawn_local`、`try_spawn_local`、`spawn_local_in`、`try_spawn_local_in`、`sched_group`、`set_group_share`、`try_set_group_share`、`group_share`、`try_group_share`-এ বৰ্তমান প্ৰৱেশ কৰা কন্টেক্স্টৰ বাবে টাস্ক ডেলিভাৰি কৰে আৰু গ্ৰুপৰ ওজন কুৱেৰী বা সমন্বয় কৰে।
+- সহযোগী সময়-ত্যাগ আৰু প্ৰিএম্পচন: `yield_now`-এ `YieldNow` ঘূৰাই দি এবাৰ সময় ত্যাগ কৰে আৰু পুনৰ্বিন্যাসৰ নিয়ন্ত্ৰণ FIFO প্ৰান্তলৈ দিয়ে; `maybe_yield`-এ `MaybeYield` ঘূৰাই দিয়ে আৰু কেৱল সময়-খণ্ড শেষ হ'লেহে সময় ত্যাগ কৰে; `need_preempt`, `preempt_slice_ns` আৰু `set_preempt_slice_ns`-এ প্ৰতিটো কোৰৰ সহযোগী সময়-খণ্ড পঢ়ে আৰু কনফিগাৰ কৰে (ডিফ'ল্ট `DEFAULT_PREEMPT_SLICE_NS`)।
+- ভাৰিত সেডিউলিং গ্ৰুপ: `SchedGroup`-এ (`DEFAULT`, `from_raw`, `as_u8`, `index` সহ) গ্ৰুপৰ নম্বৰ নিৰ্দেশ কৰে; ইয়াৰ সৰ্বাধিক মান `MAX_SCHED_GROUP` আৰু ডিফ'ল্ট ভাৰ `DEFAULT_SHARE`।
+- শূন্য-আৱণ্টন কম্বিনেটৰ: `join`, `try_join`, `select` আৰু `Either`-এ আহ্বানকাৰীৰ ষ্টেকত স্থিৰ সংখ্যক অপাৰেণ্ড লৈ সমান্তৰালভাৱে প'লিং কৰে বা প্ৰতিযোগিতা কৰে।
+- টাস্ক হেণ্ডল: `RawTask`-এ টাস্ক-স্তৰৰ সেডিউলিং, বাতিলকৰণ, জগনি আৰু সংযোগ প্ৰদান কৰে; `TaskSched` হৈছে টাস্কৰ সৈতে থকা সেডিউলাৰ চুক্তি; `TaskHdr` হৈছে স্থিৰ 56 বাইটৰ টাস্ক হেডাৰ; `current_owner_id`-এ বৰ্তমান থ্ৰেডটোৰ মালিকৰ নম্বৰ ঘূৰাই দিয়ে।
 
 `JoinHandle<T>`-ৰ join task completion notification-ৰে FIFO end-ত queue কৰা হয়, nearest wake slot-ত নকৰা হয়: just-completed task-ৰ same-level tasks সাধাৰণতে same round-ত শেষ হয়, join-ৰ পক্ষ-ক আগতে চলালে পুনৰ block কৰিব। `JoinHandle<T>`-ই `Future<Output = ExecResult<T>>` implement কৰে; `std`-ত এই alias `io::Result<T>`, bare-metal-ত allocation-নিৰপেক্ষ `hio_trait::IoResult<T>`; `is_finished`, `cancel`, `detach` আৰু `abort` প্ৰদান কৰে। `JoinResultExt`-ই result-ত `exec_error`, `is_cancelled`, `is_panicked` আৰু `unwrap_or_cancel` প্ৰদান কৰে, cancellation আৰু panic — দুটা পৃথক কৰি handle কৰিব পাৰি।
 
@@ -216,11 +229,15 @@ fn main() -> io::Result<()> {
 
 `TimerWheel` হৈছে চাৰি-স্তৰীয় বিটমেপ টাইম-হুইল; `new`, `with_tick_ns`, `arm`, `disarm`, `advance_into`, `clear`, `next_deadline_ns`-এ মাউণ্ট, বাতিল, আগবঢ়া আৰু পৰীক্ষাৰ কাৰ্যকলাপ কভাৰ কৰে; `SLOT_CNT` আৰু `WHEEL_SPAN` হৈছে ক্ৰেটৰ ভিতৰৰ বিন্যাস-কনষ্টেণ্ট, `NS_PER_TICK` হৈছে প্ৰকাশিত ডিফল্ট স্কেল, আৰু `NS_PER_TICK_NZ` হৈছে স্কেল-কনষ্ট্ৰাক্টৰে ব্যৱহাৰ কৰা ইয়াৰ `NonZeroU64` ৰূপ; `tick_ns` আৰু `span_ns`-এ চলি থকা স্কেল আৰু প্ৰকাশ কৰিব পৰা সৰ্বাধিক সময় জানায়। `WHEEL_SPAN` সদায় স্কেলৰ সংখ্যা অনুসৰি গণনা কৰা হয় (2²⁴ টিক), সেয়েহে `span_ns = WHEEL_SPAN × tick_ns`: ডিফল্টত 1 ms প্ৰায় 4.7 ঘণ্টা, 250 µs প্ৰায় 70 মিনিট, আৰু 125 µs প্ৰায় 35 মিনিট।
 
-`sleep` আৰু `sleep_until` — embedded `TimerNode`-যুক্ত `Sleep` return কৰে, allocation নকৰে; node-ই first poll-ত in-place init কৰে, সেয়েহে inner future ready-হ'লে, unpoll-কৰা `Timeout`-ই deadline desc লিখে মাত্ৰ, node build নকৰে, `node`-ই first poll-ৰ আগত `None` return কৰে। `timeout` আৰু `timeout_at` — `Timeout<F>` return কৰে, timeout-ত `Elapsed` report কৰে; `interval` — `Interval` return কৰে, `tick` period-ত advance কৰি backlog beat skip কৰে। `Deadline`-ই `Instant` (`std`-ৰ মাত্ৰ) বা nanosecond reading গ্ৰহণ কৰে।
+`sleep` আৰু `sleep_until`-এ মেমৰি আৱণ্টন নকৰাকৈ অন্তৰ্নিহিত `TimerNode`-যুক্ত `Sleep` ঘূৰাই দিয়ে; ন'ডটো প্ৰথমবাৰ প'লিং হোৱাৰ সময়তে স্থানীয়ভাৱে আৰম্ভ হয়। সেয়েহে অন্তৰ্নিহিত ফিউচাৰ ইতিমধ্যে সাজু থাকে; কেৱল সময়সীমা লিখি ন'ড নিৰ্মাণ নকৰা `Timeout`-এ কেৱল সমাপ্তি-সময়ৰ বিৱৰণ লিখে, আৰু `node`-এ প্ৰথমবাৰ প'লিং হোৱাৰ আগতে `None` ঘূৰাই দিয়ে। `timeout` আৰু `timeout_at`-এ `Timeout<F>` ঘূৰাই দিয়ে, আৰু টাইমআউট হ'লে `Elapsed` ৰিপ'ৰ্ট কৰে; `interval`-এ `Interval` ঘূৰাই দিয়ে, আৰু `tick`-এ নিয়মিত ব্যৱধানে আগবাঢ়ি আগতে জমা হোৱা টিকবোৰ বাদ দিয়ে। `Deadline`-এ `Instant` (কেৱল `std`) বা নেন'ছেকেণ্ডৰ মান গ্ৰহণ কৰে। `TimerSlot` হৈছে পুনৰ ব্যৱহাৰযোগ্য টাইমাৰ স্লট, যাক স্থানীয়ভাৱে বাৰে বাৰে `arm`, `arm_after`, `rearm`, `rearm_after`, `disarm` আৰু `poll_elapsed` কৰিব পাৰি; একে সমাপ্তি-সময়ত পুনৰ স্থাপন কৰিলে ইয়াৰ অপাৰেচন শূন্য হয়।
 
-`register_reclaim`, `try_register_reclaim` আৰু `unregister_reclaim`-এ প্ৰৱেশ কৰা কনটেক্সটৰ 1 Hz ৰিক্লেইম হুকসমূহ পৰিচালনা কৰে, চক্ৰ `RECLAIM_INTERVAL_NS`; `TimerStat { fired, reclaimed }`-এ এটা অগ্ৰসৰত ট্ৰিগাৰ হোৱা ন’ডৰ সংখ্যা আৰু নিৰ্বাহিত হোৱা হুকৰ সংখ্যা প্ৰতিবেদন কৰে। ৰেজিষ্ট্ৰেচন কলৰ সময়ত প্ৰৱেশ কৰা কনটেক্সটত, অথবা `Executor`/`CoreContext` নামৰ কনটেক্সটত থাকে; ঘূৰাই পোৱা `ReclaimId`-এ মালিক কনটেক্সট আৰু জেনাৰেচনসহ স্লট কী ৰেকৰ্ড কৰে, আৰু ই `!Send`: আনৰেজিষ্ট্ৰেচনত কেৱল মালিক কনটেক্সট পৰীক্ষা কৰা হয়, বৰ্তমান কোনটো কনটেক্সটত প্ৰৱেশ কৰা হৈছে তাৰ সৈতে ইয়াৰ সম্পৰ্ক নাই; মালিক ধ্বংস হোৱাৰ পিছত `false` ঘূৰাই দিয়ে।
+`now_ns`, `now_ms`, `try_now_ns` আৰু `try_now_ms`-এ বৰ্তমান কনটেক্সটত প্ৰৱেশ কৰাৰ সময়ৰ মন'টনিক ঘড়ী পঢ়ে; `wall_clock_us`, `wall_clock_ms`, `try_wall_clock_us`, `try_wall_clock_ms`, `set_wall_clock_us` আৰু `try_set_wall_clock_us` (কেৱল `std`)-এ ইনাৰ্শিয়েলভাৱে কেলিব্ৰেট কৰা Unix ৱাল-ক্লক পঢ়ে-লিখে।
+
+`register_reclaim`, `try_register_reclaim` আৰু `unregister_reclaim`-এ কনটেক্সটত প্ৰৱেশ কৰা 1 Hz ৰিক্লেইম হুকবোৰ পৰিচালনা কৰে; ইয়াৰ ব্যৱধান `RECLAIM_INTERVAL_NS`। `TimerStat { fired, reclaimed }`-এ এটা প্ৰগ্ৰেছৰ ভিতৰত সক্ৰিয় হোৱা ন'ডৰ সংখ্যা আৰু নিৰ্বাহিত হুকৰ সংখ্যা ৰিপ'ৰ্ট কৰে। `ReclaimId`-এ মালিক কনটেক্স্ট আৰু প্ৰজন্ম-সহ স্লট কী ৰেকৰ্ড কৰে, আৰু ই `!Send`। `ReclaimSlot`-এ হোষ্ট ষ্ট্ৰাকচাৰৰ ভিতৰত RAII-ৰ সহায়ত আইডেম্পটেণ্ট ৰেজিষ্ট্ৰেচন আৰু ডিষ্ট্ৰাকচনৰ সময়ত আন-ৰেজিষ্ট্ৰেচন পৰিচালনা কৰে। `register_wake_hook`, `try_register_wake_hook`, `unregister_wake_hook` আৰু `WakeHookId`-এ কাৰ্নেলৰ ব্লকিং অপাৰেচন সমাপ্ত হোৱাৰ পিছত তৎক্ষণাৎ নিৰ্বাহ হোৱা কম-খৰচীয়া কলবেকবোৰ পৰিচালনা কৰে।
 
 `WeakReclaim<T>` ৰে `Rc<T>` ক দুৰ্বল পৰামৰ্শলৈ ৰূপান্তৰ কৰি নিবন্ধন কৰে, পুনৰ্প্ৰাপ্তি প্ৰভাৱে মালিকৰ জীৱনকাল বৃদ্ধি নকৰে: প্ৰতি প্ৰভাৱত এবাৰ উন্নীত কৰাৰ চেষ্টা কৰা হয়, মালিক মুক্ত হ'লে শূন্য ক্ৰিয়া হৈ পৰে, `is_alive` আৰু `has_reclaim` দুয়ো `false` ঘূৰাই দিয়ে, খালী চক্ৰ ইয়াৰ ভিত্তিত অসীমকাললৈ থিয়াই ৰাখে। `new` ৰে মালিকক পেকে, `is_alive` ৰে প্ৰত্যক্ষভাৱে সঁচা পৰীক্ষা কৰে।
+
+ঘড়ী `u64::MAX`-লৈ আগবাঢ়ি যোৱাৰ পিছত পৰৱৰ্তী টিক নাথাকে: ৰিক্লেইম সমাপ্তি-সময়ৰ প্ৰশ্নে `None` ঘূৰাই দিয়ে, আৰু ট্ৰিগাৰকৰণকো সমাপ্তি-সময় নথকা হিচাপে গণনা কৰা হয়। ফলত চক্ৰটো শূন্য-টাইমআউটৰ ক্ষেত্ৰত ঘূৰি নাফুৰে আৰু হুকবোৰো প্ৰতিটো ৰাউণ্ডত পুনৰ নিৰ্বাহ নহয়।
 
 ### ব্লকিং পুল
 
@@ -229,17 +246,17 @@ blocking pool `std` feature-ৰ ভিতৰত। `BlockingPool`-ই first `spa
 - `new(cfg)` আৰু `with_wake(cfg, wake)`: কনফিগাৰেশ্যন অনুসৰি প'ল সৃষ্টি কৰে, পিছটোৱে চক্ৰ উপজাগৰ উৎস লগালে।
 - `spawn`: ক্ল'জাৰ প্ৰেচাই কৰি `BlockingHandle<R>` ঘূৰাই দিয়ে।
 - `worker_cnt`, `idle_cnt`, `pending_cnt`, `shutdown`: পৰিমাণ চাওক বা পুল বন্ধ কৰক।
-- `BlockingCfg { max_thread, idle_timeout, stack_size, worker_init }`: default limit `DEFAULT_MAX_THREAD`, default idle `DEFAULT_IDLE_TIMEOUT`; `worker_init` — প্ৰতি-থ'ৰ্কেৰ প্ৰথম task-ৰ আগত এয়াোটা পৰিচালিত হ'বলৈ hook, default no-op; platform-ই energy-efficiency core binding বা background QoS set কৰিব পাৰে।
+- `BlockingCfg { max_thread, idle_timeout, stack_size, worker_init }`: ডিফ'ল্ট সৰ্বাধিক সীমা `DEFAULT_MAX_THREAD` আৰু ডিফ'ল্ট নিষ্ক্ৰিয়তা-সময়সীমা `DEFAULT_IDLE_TIMEOUT`। `WorkerInit` হৈছে প্ৰতিটো ৱৰ্কাৰ থ্ৰেডে প্ৰথম টাস্কৰ আগতে এবাৰ নিৰ্বাহ কৰা হুক; ডিফ'ল্টত ইয়াৰ কোনো অপাৰেচন নাই, কিন্তু প্লেটফৰ্মে ইয়াৰ সহায়ত শক্তি-দক্ষ কোৰবোৰৰ বেণ্ডিং বা বেকগ্ৰাউণ্ড QoS সেট কৰিব পাৰে।
 - `BlockingHandle`-এ `Future<Output = io::Result<R>>` আৱাসন কৰে, `is_finished`, `cancel` আৰু `abort` প্ৰদান কৰে, হেণ্ডল পেলি দিলে টাছক বাতিল হয়।
-- `spawn_blocking` আৰু `try_spawn_blocking`: বৰ্তমান প্ৰৱেশ কৰা কনটেক্স্টত ক্ল'জাৰ প্ৰেচাই কৰে।
+- `spawn_blocking`, `try_spawn_blocking` আৰু `worker_stack_byte`: বৰ্তমান কনটেক্সটলৈ ক্ল'জ জমা দিয়ে, অথবা ৱৰ্কাৰ থ্ৰেডৰ ষ্টেকৰ নিম্নসীমা গণনা কৰে (অন্ততঃ 8 MiB, `RUST_MIN_STACK` অনুসৰি)।
 
 ### ক্ৰছ-কোৰ ৱেকিং আৰু ত্ৰুটী
 
-`WakeDrainQueue` হৈছে মালিক থ্ৰেডৰ পক্ষত টিকিট বক্স, `set_remote_wake` ৰে চক্ৰ উপজাগৰ উৎস স্থাপন কৰে; `WakeReturn` হৈছে দূৰৱৰ্তী থ্ৰেডক হেৰাওৱা উৎপাদক হেণ্ডেল।
-
-ক্ৰছ-কোৰ টিকটবোৰ পোনপটীয়াকৈ টাস্ক ৰেকৰ্ডৰ ইনবক্স পইণ্টাৰত পৰে, কোনো ৰেজিষ্ট্ৰীৰ মাজেৰে নাযায় আৰু কোনো লকো নলগোৱা হয়; ইনবক্সবোৰ জেনাৰেচন অনুসৰি পুনঃব্যৱহাৰ কৰা হয়, জেনাৰেচন নিমিলা টিকটবোৰ মূল প্ৰেৰকলৈ যেনেকৈ তেনেকৈ ঘূৰাই দিয়া হয়, সেয়েহে পলমকৈ অহা ৱেকেনাৰে নতুন কনটেক্সটত লিখিব নোৱাৰে; কনটেক্সট ধ্বংস হোৱাৰ সময়ত ইনবক্সবোৰ আনৰেজিষ্টাৰ কৰাৰ পৰিৱৰ্তে প্ৰচেছ-ইণ্টাৰনাল ৰিইউছ পুললৈ ঘূৰি যায়।
-
-`ExecError` — task cancellation, task panic, executor missing, executor closed — প্ৰকৃতি পৃথক কৰে; `std`-ত `std::io::Error`-লৈ convert, bare-metal-ত `hio_trait::IoError`-লৈ, concrete cause raw system code field-ত encodes, `JoinResultExt`-ই cancellation আৰু panic — দুটা পৃথক কৰি handle কৰিব পাৰে। `TaskWakeRef` — 8-বাইট zero-atomic handle, `TaskHdr` — 56-বাইট; দুটোই compile-time `assert_size!`-ত pin কৰা।
+- `WakeDrainQueue` আৰু `WakeReturn`: `WakeDrainQueue` হৈছে মালিক থ্ৰেডৰ ফালৰ টিকেট গ্ৰহণকাৰী ইনবক্স; `set_remote_wake`-এ চক্ৰাকাৰ জগনি উৎস ইনষ্টল কৰে। `WakeReturn` হৈছে দূৰৱৰ্তী থ্ৰেডলৈ দিয়া প্ৰডিউচাৰ হেণ্ডল। ক্ৰছ-কোৰ টিকেট পোনপটীয়ে টাস্কৰ ৰেকৰ্ড কৰা ইনবক্স পইণ্টাৰত পৰে; কোনো ৰেজিষ্ট্ৰি বা লকৰ মাজেৰে নাযায়। ইনবক্সবোৰ প্ৰজন্ম অনুসৰি পুনৰ ব্যৱহাৰ কৰা হয়; প্ৰজন্ম নিমিলা টিকেট মূল প্ৰেৰকলৈ যেনেকৈ আছে সেইকৈ ঘূৰাই দিয়া হয়, আৰু কনটেক্সট ধ্বংস হ'লে সেইবোৰ প্ৰক্ৰিয়াৰ আভ্যন্তৰীণ পুনৰ্ব্যৱহাৰ পুললৈ উভতি যায়।
+- `CoreState` আৰু `TaskWakeRef`: `CoreState`-এ ক্ৰছ-থ্ৰেড স্লিপিং এজ-গেটিং সংকুচিত কৰে আৰু `CORE_RUNNING`, `CORE_SLEEPING`, `CORE_NOTIFIED` তথা `CORE_PENDING`—এই চাৰিটা স্থিতি-কনষ্টেণ্ট ৰপ্তানি কৰে। `TaskWakeRef` হৈছে 8 বাইটৰ শূন্য-এটমিক প্ৰত্যক্ষ জগনি হেণ্ডল; মালিক থ্ৰেডত ইয়াৰ নিৰ্মাণ, জগনি আৰু মুক্তি—সকলো শূন্য-এটমিক।
+- `UiWakeBridge`: প্লেটফৰ্মৰ `UiWakeAdapter`-ক কেন্দ্ৰ কৰি ক্ৰছ-থ্ৰেড জগনি সংকেতবোৰ একত্ৰিত কৰে আৰু `new`, `adapter`, `is_armed` তথা `rearm_latch` প্ৰদান কৰে।
+- `BareCoreTlsSlot` আৰু `register_bare_tls_hook`: কেৱল `not(feature = "std")` হ'লে উপলব্ধ; বেয়াৰ-মেটেল প্লেটফৰ্মত প্ৰতিটো কোৰৰ স্থিৰ স্লট আৰু কলবেক প্ৰকাশ কৰিবলৈ ব্যৱহাৰ কৰা হয়।
+- `ExecError`：কাৰ্য বাতিল, কাৰ্য পেইনিক, এক্সিকিউটৰৰ অভাৱ আৰু এক্সিকিউটৰ বন্ধ হৈ যোৱাৰ ক্ষেত্ৰ পৃথক কৰে; `std`-ৰ অধীনত ইয়াক `std::io::Error`-লৈ ৰূপান্তৰ কৰা হয়, বেয়াৰ-মেটেলত `hio_trait::IoError`-লৈ ৰূপান্তৰ কৰা হয় আৰু নিৰ্দিষ্ট কাৰণটো মূল ছিষ্টেম ক’ড ফিল্ডত এনক’ড কৰা হয়, ফলত `JoinResultExt`-এ এতিয়াও বাতিল আৰু পেইনিক পৃথক কৰিব পাৰে। `TaskWakeRef`-এ 8 বাইটৰ শূন্য-এটমিক হেণ্ডল বজাই ৰাখে, `TaskHdr`-এ 56 বাইট বজাই ৰাখে; দুয়োটাৰ আকাৰ কম্পাইল-সময়ৰ `assert_size!`-এ নিশ্চিত কৰি ৰাখে।
 
 ## প্ৰাৱণতা মূল্যায়ন বিতং
 

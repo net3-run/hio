@@ -1,6 +1,6 @@
 //! Shared framing-field fold used by the HTTP/1.1 client and server.
 
-use hio_http1::{ContentLenPolicy, Framing, FramingErr};
+use hio_http1::{ContentLenPolicy, Framing, FramingErr, parse_chunk_size};
 
 #[test]
 fn content_length_merge_accepts_equal_and_rejects_conflict() {
@@ -109,4 +109,10 @@ fn content_length_and_transfer_encoding_conflict() {
     .unwrap();
   framing.fold_transfer_encoding(b"chunked", false).unwrap();
   assert!(framing.has_cl_te_conflict());
+}
+
+#[test]
+fn chunk_size_parses_hex_and_optional_ext() {
+  assert_eq!(parse_chunk_size(b"1a;ext=1").ok(), Some(0x1a));
+  assert!(parse_chunk_size(b"").is_err());
 }

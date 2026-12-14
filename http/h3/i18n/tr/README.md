@@ -20,6 +20,7 @@ cargo run --release --example proto_bench -p hio_srv --features h2,h3
 - Bilinmeyen çerçeve türleri, GREASE çerçeve türleri ve bilinmeyen ayar öğeleri güvenli bir şekilde göz ardı edilir; HTTP/2'de ayrılmış olan çerçeve numaraları `H3_FRAME_UNEXPECTED` ile reddedilir.
 - QPACK statik tablosu, önek tamsayıları, [hio_http_base](https://atomgit.com/net3/hio/blob/main/http/http_base/README.md) aracılığıyla paylaşılan Huffman dizgileri, kodlayıcı ve kod çözücünün tek yönlü akışları, dinamik tabloya ekleme, kopyalama, döngüsel yer değiştirme, bölüm onayı, akış iptali ve ekleme sayacının artırılması. Huffman olmayan uzun alan adları ve alan değerleri doğrudan HEADERS çerçeve arabelleğine referans verilir ve artık alan bazında kopyalanmaz.
 - Alan bölümleri için gereken ekleme sayacına henüz ulaşılmadığında karşı tarafın kodlayıcı akışı beklenir; girdiler ulaştığı anda derhal çözümlenir ve önceden bildirilmiş engelleme akışı üst sınırı ile sınırlı kalır.
+- Kodlayıcı, segment onayı üzerine alınan ekleme sayısını ilerletir; bu sayıya dinamik tablo giriş penceresi eklendiğinde kapasite dolduğunda dinamik tabloya ekleme yapmayı durdurur. Required Insert Count, karşı taraf tarafından sarmalanma değeri olarak okunmaz.
 - Sunucu ve istemci bağlantı türleri istek başlıkları, akışlı istek gövdeleri, trailer'lar, akışlı yanıtlar ve `GOAWAY` sağlar.
 - Sunucu, her istek akışı için istek başlıklarını ayrı ayrı ayrıştırır; yavaş istek başlıkları daha sonra kabul edilen akışları engellemez.
 - Okunmamış istek veya yanıt gövdeleri atıldığında karşı tarafa `STOP_SENDING` gönderilir ve akış ile bağlantı akış kontrol kotası serbest bırakılır.
@@ -86,5 +87,5 @@ QUIC'in TLS yapılandırması `alpn_protocols` içinde `hio_h3::ALPN_H3` değeri
 - `QpackEncoder` ve `QpackDecoder`: `new`, `encode`, `decode`, `feed_encoder`, `feed_decoder`, `take_pending`.
 - `DynTable`, `STATIC_TABLE` ve `static_entry`: Dinamik tablo ve RFC statik girdileri.
 - `HeaderField`, `RequestHead`, `ResponseHead` ve `validate_field`: Çözülen başlık türleri ve alan sözdizimi doğrulaması.
-- `response_from_field` ve `trailer_from_field`: Yanıt başlık bölümü ile trailer bölümünü ayrıştırır; her alan yalnızca bir kez sözdizimsel olarak taranır.
+- `response_from_field` ve `trailer_from_field`: Yanıt başlık segmenti ile trailer segmenti ayrıştırılır; her alan yalnızca bir kez sözdizimi taramasından geçirilir ve `content-length` de aynı tarama sırasında ayrıştırılır.
 - `Error`, `Result`, `code` ve `ALPN_H3`: Hata türleri ve protokol sabitleri.

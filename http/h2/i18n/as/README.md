@@ -73,5 +73,7 @@ if !ready() {
 ## ইণ্টাৰফেচ
 
 - `frame`: `Frame` আৰু `FrameReader`, `read_frame`, `read_frame_bounded`, `body_range`, `read_u32`, `frame_buf`, `head_buf`, `data_head`, `goaway_payload`, `setting_frame`, লগতে ফ্ৰেমৰ প্ৰকাৰ, ফ্লেগ, ত্ৰুটি কোড, ছেটিংগ চিনাক্তকাৰী আৰু আকাৰৰ ধ্ৰুৱকসমূহ।
+- `head`:`PendingHead`, `HeadFragErr` আৰু `MAX_EMPTY_FRAG`, বাইট সীমা আৰু খালী ফ্ৰেম পৰিমাণ অনুসৰি `CONTINUATION` ৰ মাজেৰে হেডাৰ ব্লক ক্ৰমীয়ভাৱে সংযোগ কৰে।
 - `hpack`: `HpackEncoder`, `HpackDecoder`, `DecodedBlock`, `HpackField`, `HpackError`, `MAX_DYNAMIC_TABLE_SIZE` আৰু `ENTRY_OVERHEAD`; ট্ৰেইলাৰ পৰীক্ষা `trailer_ok`; Huffman এনকোডিং-ডিকোডিং `hio_http_base`-ৰ পৰা পুনঃৰপ্তানি কৰা হৈছে: `huffman_encode`, `huffman_encode_into`, `huffman_len`, `huffman_decode`।
 - `gate`: `Gate::new`, `ver`, `bump` আৰু `wait`।
+- `mux`：ক্লায়েণ্ট আৰু ছাৰ্ভাৰ উভয়ে সাধাৰণকৈ ব্যৱহাৰ কৰা সংযোগ মাল্টিপ্লেক্সিং স্টেট মেছাইন (`conn::{Conn, Slot, Role, Fail}`), প্ৰাপ্তি উইণ্ড' আৰু ক্ৰেডিট গণনা (`flow::{ConnFlow, StreamFlow}`), স্ট্ৰিম চিহ্ন স্থান (`id::StreamId`), নিৰ্গম ফ্ৰেম কুই (`out::{Out, MAX_PENDING_CTRL}`), ব্যাচ লিখন কাম (`pump::{Writer, write_pump}`, `Unsupported` স্বতঃস্ফূৰ্ত ক্ৰমিক পিছলৈ যোৱা সমৰ্থিত) আৰু প্ৰৱাহ নিয়ন্ত্ৰিত মূল-দেহ পঠিওৱা (`send::{Env, SendSlot, SendEnd, send_body}`)।

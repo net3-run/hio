@@ -177,6 +177,22 @@ pub fn unbounded_async<T: Send>() -> AsyncPair<Seg<T>> {
   build_sc(Seg::new(0), sc, sc)
 }
 
+/// Unbounded hybrid MPSC channel (blocking `MTx`, async `AsyncRx`).
+///
+/// Same per-thread ordering contract as [`unbounded_block`].
+#[inline]
+pub fn unbounded_block_async<T: Send>() -> BlockAsyncPair<Seg<T>> {
+  build_sc(Seg::new(0), async_sc(), false)
+}
+
+/// Unbounded hybrid MPSC channel (async `MAsyncTx`, blocking `Rx`).
+///
+/// Same per-thread ordering contract as [`unbounded_block`].
+#[inline]
+pub fn unbounded_async_block<T: Send>() -> AsyncBlockPair<Seg<T>> {
+  build_sc(Seg::new(0), false, async_sc())
+}
+
 /// Unbounded same-thread async MPSC segmented channel (`LocalTx`, `LocalRx`).
 ///
 /// Both ends are `!Send`, so one thread owns both and per-thread FIFO is the

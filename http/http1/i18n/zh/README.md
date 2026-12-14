@@ -54,5 +54,5 @@ while let Some(data) = body.read_body_chunk(&mut io).await? {
 - 分帧折叠：`Framing`、`FramingErr`、`ContentLenPolicy`。
 - 读取窗口：`Recv`。
 - 头部扫描：`HeadScan`、`HeadLine`。
-- 正文：`BodyMode`、`BodyReader`、`H1Cfg`、`DEFAULT_MAX_HEAD_LEN`。
+- 正文：`BodyMode`、`BodyReader`、`H1Cfg`、`DEFAULT_MAX_HEAD_LEN`、`parse_chunk_size`。
 - 错误：`FrameErr`、`TXT_BARE_LF`，以及客户端与服务端共用的 `text` 文案。

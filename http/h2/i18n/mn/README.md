@@ -73,5 +73,7 @@ if !ready() {
 ## Интерфейс
 
 - `frame`: `Frame` болон `FrameReader`, `read_frame`, `read_frame_bounded`, `body_range`, `read_u32`, `frame_buf`, `head_buf`, `data_head`, `goaway_payload`, `setting_frame`, мөн фреймийн төрөл, тэмдэг, алдааны код, тохиргооны таних тэмдэг болон хэмжээний тогтмолууд.
+- `head`：`PendingHead`、`HeadFragErr` болон `MAX_EMPTY_FRAG`-ыг ашиглан, байтын дээд хязгаар болон хоосон фреймийн квотын нэмэгдэлд тулгуурлан `CONTINUATION` дунд түрэлцэн туулсан толгойн блокуудыг нэмэгдлээр холбон нийлүүлнэ.
 - `hpack`: `HpackEncoder`, `HpackDecoder`, `DecodedBlock`, `HpackField`, `HpackError`, `MAX_DYNAMIC_TABLE_SIZE` болон `ENTRY_OVERHEAD`, мөн хойд хэсгийн шалгалт `trailer_ok`; Huffman-ийн кодчлол ба декодчлолыг `hio_http_base`-аас дахин гаргана: `huffman_encode`, `huffman_encode_into`, `huffman_len`, `huffman_decode`.
 - `gate`: `Gate::new`, `ver`, `bump` болон `wait`.
+- `mux`：харилцагч болон серверийн хамтран ашигладаг холбооны мультиплексийн төлөвийн автоматын машин（`conn::{Conn, Slot, Role, Fail}`）、хүлээн авах цонх болон кредитийн хэмжилт（`flow::{ConnFlow, StreamFlow}`）、урсгалын таних талбар（`id::StreamId`）、гарах фреймийн дараалал（`out::{Out, MAX_PENDING_CTRL}`）、багцлан бичих даалгавар（`pump::{Writer, write_pump}`, `Unsupported`-ыг автоматаар дарааллаар буцаан оролдохыг дэмжинэ）, мөн урсгалын удирдлагын биеийг илгээх（`send::{Env, SendSlot, SendEnd, send_body}`）。

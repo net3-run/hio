@@ -73,5 +73,7 @@ if !ready() {
 ## Sąsaja
 
 - `frame`: `Frame` ir `FrameReader`, `read_frame`, `read_frame_bounded`, `body_range`, `read_u32`, `frame_buf`, `head_buf`, `data_head`, `goaway_payload`, `setting_frame`, taip pat kadrų tipai, vėliavos, klaidos kodai, nustatymų identifikatoriai ir dydžio konstantos.
+- `head`: `PendingHead`, `HeadFragErr` ir `MAX_EMPTY_FRAG`, inkrementalviai sujungti per `CONTINUATION` antraščių blokus pagal baitų ribą ir tuščių kadrų biudžetą.
 - `hpack`: `HpackEncoder`, `HpackDecoder`, `DecodedBlock`, `HpackField`, `HpackError`, `MAX_DYNAMIC_TABLE_SIZE` ir `ENTRY_OVERHEAD`, trailerio segmento patikra `trailer_ok`, Huffman kodavimas ir dekodavimas perkeliami iš `hio_http_base`: `huffman_encode`, `huffman_encode_into`, `huffman_len`, `huffman_decode`.
 - `gate`: `Gate::new`, `ver`, `bump` ir `wait`.
+- `mux`: kliento ir serverio bendras ryšio multipleksavimo būsenų automatas (`conn::{Conn, Slot, Role, Fail}`), priėmimo langas ir kredito skaičiavimas (`flow::{ConnFlow, StreamFlow}`), srautų identifikatorių erdvė (`id::StreamId`), išeinančių kadrų eilė (`out::{Out, MAX_PENDING_CTRL}`), masinio rašymo užduotys (`pump::{Writer, write_pump}`, palaikantys automatinį `Unsupported` grįžimą prie sekos) ir srauto valdymo kūno siuntimas (`send::{Env, SendSlot, SendEnd, send_body}`).

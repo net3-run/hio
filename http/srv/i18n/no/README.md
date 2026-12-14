@@ -11,8 +11,12 @@ Forespørselshoder analyseres på stedet innenfor lesevinduet, ruting og mellomv
 - Støtter tomme forespørselslegemer samt legemer med `Content-Length` og `Transfer-Encoding: chunked`, alle dekodet til `LocalBuf`.
 - `H1Conn` kan lese forespørselslegemet inn i en `LocalBuf` eller levere det blokkvis. `Router`-stien samler hele forespørselslegemet før distribusjon, slik at behandlingsfunksjonen alltid mottar komplett innhold.
 - Svar støtter engangsbuffering og blokkvis strømsending. Håndtaket for strømsending er `ChunkTx`.
+- Som standard er responskomprimering aktivert (`zstd` > `br` > `gzip`). HTTP/1.1, HTTP/2 og HTTP/3 deler samme beslutningslogikk, gjenbruker kodere per kjerne, legger automatisk til `Vary: Accept-Encoding`, svekker sterke `ETag`-verdier og skriver ut strømmede responser umiddelbart.
+- Som standard dekodes forespørselslegemer med `Content-Encoding` med dobbel begrensning: et vindu på 8 MiB og `SrvCfg::max_body_len`. Feil returnerer henholdsvis `415`, `413` eller `400`.
 - `StreamBody::deferred` og `ChunkTx::write_head` støtter forsinket utskrivning av svarhoder. Den synkrone `ChunkTx::release_head` er til for `Drop`-vaktens bruk, og begge kan implementere en hodskrivesperre i det overordnede laget.
-- Ved skrivefeil på forbindelsen lukkes kanalen umiddelbart. `ChunkTx`-sendingen feiler deretter, og forretningskorutinen kan avbrytes med én gang.
+- Ved skrivefeil til forbindelsen lukkes kanalen umiddelbart, og sendingen via `ChunkTx` feiler straks. `ChunkTx::closed` kan henge og vente på melding om at skriveenden er lukket, slik at oppstrømsoppgaver kan avbrytes i tide.
+- Register strømsluttkallbacker med `StreamBody::on_done` og `Response::on_stream_done` for å motta sluttilstand, antall skrevne byte og `StreamOutcome` når strømmen avsluttes normalt, avbrytes av motparten eller opplever en skrivefeil. Ved flere registreringer utføres de kjedefølgende i rekkefølge.
+- Tjeneren logger forbindelsesnivåets håndtrykk, timeout ved hodeanalyse og protokollrammefeil via loggmålet `hio_srv::conn`.
 - Den generiske `Router` støtter `route`, `get`, `post`, `put`, `delete`, `patch`, `head`, `nest`, `merge` og `layer`.
 - Valgfri `tls`-funksjon som utfører serverhåndtrykk basert på `hio_tls`.
 - Valgfri `h2`-funksjon som tilbyr HTTP/2-tjener: HPACK, flerpolling av strømmer, flytstyring, `PRIORITY`-analyse, `PING`, `RST_STREAM` og `GOAWAY`.
@@ -50,20 +54,33 @@ Dette crate-et tilbyr kun de eksplisitte, mottaksdrivne metodene `Server::on` og
 - `Router`: `new`, `with_state`, `route`, `get`, `post`, `put`, `delete`, `patch`, `head`, `nest`, `merge`, `layer`.
 - `Server`: `on`, `with_listener`, `cfg`, `with_shutdown_flag`, `with_alt_svc`, `with_tls`, `local_addr`, `serve`, `serve_h3`.
 - `H3Cfg`: `new`, `with_qpack`. QUIC-endepunkt og QPACK-tabellparametrer for `serve_h3`. Forbindelsesgrense og tidsavbrudd hentes samlet fra `SrvCfg`.
-- `Response`: `new`, `ok`, `text`, `from_vec`, `header`, `set_cookie`, `with_alt_svc`, `stream`, `stream_deferred`.
-- `StreamBody` og `ChunkTx`: `channel`, `deferred`, `send`, `try_send`, `write_head`, `release_head`. Før forsinket hodesending kan man fortsatt kalle `header`, `set_cookie` og `set_status`.
+- `Response`: `new`, `ok`, `text`, `from_vec`, `header`, `set_cookie`, `with_alt_svc`, `stream`, `stream_deferred`, `no_compress`, `on_stream_done`.
+- `CompressCfg`: `new`, `disabled`, `with_enabled`, `with_min_len`, `with_pref_li`, `with_stream_batch_max`, `with_req_decompress`, `with_zstd`, `with_br`, `with_gzip`; installeres med `SrvCfg::with_compress`.
+- `CompressLayer`: `new`, `with_cfg`, `with_stack`; et komprimeringsstrategilag på rutenivå som kan overskrive komprimeringskonfigurasjonen for et gitt deltre eller kobles til en statisk `CodecStack` bestående av tilpassede `Codec`-implementasjoner.
+- `StreamBody`, `ChunkTx` og sluttkallbacker: `channel`, `deferred`, `on_done`, `send`, `try_send`, `write_head`, `release_head`, `closed`; før hoder sendes med forsinkelse kan `header`, `set_cookie` og `set_status` fortsatt kalles. Ved strømslutt overføres `StreamDone` og `StreamOutcome` til kallbacken.
 - `Layer` og `Service`: mellomvarekontrakter som pakker inn den indre tjenesten som verdi.
 - `Ctx`: `peer`, `method`, `path`, `query`, `body`, `header`, `state`, `param`, `attr`.
-- `SrvCfg`: grenser for forespørselshoder og forespørselslegemer, langsiktige forbindelser, timeout for enkeltlesing, samlet budsjett for hele hoder, tømmingsvindu og `with_max_stream_limit`. `with_head_timeout` setter det samlede budsjettet `head_timeout` som begrenser TLS-håndtrykket, klartekstdeteksjon av HTTP/2, preface etter håndtrykket og tiden fra første hodebyte til komplett forespørselshode. Ett forespørselshode i HTTP/3 omfattes av samme budsjett. Keep-alive-idletiden på etablerte forbindelser begrenses fortsatt kun av `read_timeout`.
+- `SrvCfg`: øvre grenser for forespørselshoder og -legemer, langvarige forbindelser, timeout for enkeltlesing, samlet budsjett for hele hodet, uttømmingsvindue, `with_max_stream_limit` og `with_compress`; `with_head_timeout` setter `head_timeout`, det samlede budsjettet for hele hodet, og begrenser henholdsvis TLS-håndtrykk, klarspråklig HTTP/2-sondering, prefikset etter håndtrykket, samt tiden fra første hodebyte til et komplett forespørselshode. Ett forespørselshode i HTTP/3 omfattes også av samme budsjett. Keep-alive-idleventer på etablerte forbindelser begrenses fortsatt bare av `read_timeout`.
 ## Filstruktur
 
 - `src/server.rs`: `Server`-binding, lytting, elegant avslutning og protokollfordeling.
 - `src/router.rs`, `src/layer.rs`: generisk ruting, metodekobling og mellomvarelag.
 - `src/ctx.rs`, `src/body.rs` og `src/http.rs`: felles typer for forespørselskontekst, forespørselsinnhold, HTTP-versjon osv.
+- `src/compress.rs`, `src/compress_layer.rs`: komprimeringsbeslutninger, koderpulje og strategilag på rutenivå.
 - `src/response.rs` og `src/write.rs`: buffering av svar, `StreamBody`, `ChunkTx` og sperre for skriving av overskrifter.
 - `src/h1/`: HTTP/1.1-tilkoblinger og overskriftsvisninger; syntaks for rammer, feltinndeling og chunked-dekoding kommer fra `hio_http1`, mens `scan.rs` bare beholder serverespesifikke tilpasninger.
 - `src/h2/`: HTTP/2-tilkoblinger og strømtabeller; `conn/` er delt inn i dispatching, rammer, livssyklus, pumpe og tilstand.
 - `src/h3/`: HTTP/3-overskriftsvisninger og skriverutiner.
+
+## Komprimering
+
+Funksjonen `compress` er aktivert som standard. For hver respons forhandles det frem ett av komprimeringsformatene `zstd`, `br` eller `gzip` basert på `Accept-Encoding` og tjenerens preferanser. Responser kortere enn `min_len`, allerede komprimerte responser, omfangsresponser, mediatyper som allerede er i komprimert format, og responser merket med `no_compress` sendes som klarspråk. Så lenge responsen inngår i innholdsforhandlingen (ikke deaktivert, preferanselisten er ikke tom, lengden når `min_len`, og både status og mediatype kan komprimeres), legges `Vary: Accept-Encoding` til uavhengig av om forespørselen angir eller treffer en komprimering tjeneren støtter. Responser kortere enn `min_len`, ukomprimerbare mediatyper, `no_compress` og `disabled()` får ikke dette feltet. Ved faktisk komprimering svekkes sterke `ETag`-verdier.
+
+`CompressLayer` endrer bare strategien for et gitt deltre: `CompressCfg::disabled()` deaktiverer komprimering og sender ikke lenger `Vary: Accept-Encoding`, mens `min_len`, `pref_li` og komprimeringsparametre overskriver tjenerkonfigurasjonen. `with_stack` kobler til en tilpasset `CodecStack` som forhandler tilsvarende komprimering og koder både buffer- og strømmede responser selv. Samtidig svekkes sterke `ETag`-verdier og responsen merkes. Hvis skrivepipelinen oppdager at responsen allerede er komprimert, hoppes den over og komprimeres ikke på nytt. Hvis klienten ikke godtar komprimeringsformatet og responsen sendes som klarspråk, legges likevel `Vary: Accept-Encoding` til. Forsinkede hoder kan fortsatt endre status og hoder før de frigis, og tilpasset komprimering sendes derfor uendret: ingen `Content-Encoding` skrives, ingen `Vary` skrives, og ingen `ETag` svekkes.
+
+Bufferede responser komprimeres som én hel blokk. Hvis den komprimerte versjonen ikke er mindre, tilbakestilles til originalen. For strømmede responser tømmes kanalen, koderen skrives ut og dataene skrives umiddelbart for hver mottatt blokk, slik at små delblokker ikke trenger å vente på at den interne bufferen fylles. For strømmer med forsinkede hoder slås blokkene sammen til én hel blokk når senderenden er fullstendig lukket, og en nøyaktig `Content-Length` skrives.
+
+Forespørselslegemer med `Content-Encoding` dekodes før de når `Ctx::body()`. Høyst to lag godtas og dekodes i omvendt rekkefølge. Det deklarerte vinduet kan maksimalt være 8 MiB, og dekodet utdata kan ikke overstige `SrvCfg::max_body_len`. Ukjente eller for dypt nestede komprimeringsformater returnerer `415`, utpakking som overskrider grensen returnerer `413`, og skadede rammer returnerer `400`. Ved feil i HTTP/1.1 lukkes forbindelsen, mens HTTP/2 og HTTP/3 bare tilbakestiller den aktuelle strømmen.
 
 ## TLS
 

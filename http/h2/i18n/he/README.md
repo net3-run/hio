@@ -73,5 +73,7 @@ if !ready() {
 ## ממשק
 
 - `frame`: `Frame` ו־`FrameReader`, `read_frame`, `read_frame_bounded`, `body_range`, `read_u32`, `frame_buf`, `head_buf`, `data_head`, `goaway_payload`, `setting_frame`, וכן סוגי פריים, דגלים, קודי שגיאה, מזהי הגדרות וקבועי גודל.
+- `head`：`PendingHead`、`HeadFragErr` ו־`MAX_EMPTY_FRAG` – צירוף גובר של גושי ראש חוצי `CONTINUATION` לפי גבול הבתים ותקציב המסגרות הריקות。
 - `hpack`: `HpackEncoder`, `HpackDecoder`, `DecodedBlock`, `HpackField`, `HpackError`, `MAX_DYNAMIC_TABLE_SIZE` ו־`ENTRY_OVERHEAD`, אימות חלקי trailer: `trailer_ok`, קידוד ופיענוח Huffman מועברים מחדש מ־`hio_http_base`: `huffman_encode`, `huffman_encode_into`, `huffman_len`, `huffman_decode`.
 - `gate`: `Gate::new`, `ver`, `bump` ו־`wait`.
+- `mux`：מכונת מצבים משותפת לרב־ערוץ חיבורים של הלקוח והשרת (`conn::{Conn, Slot, Role, Fail}`), חלון קליטה וחשבון אשראי (`flow::{ConnFlow, StreamFlow}`), מרחב מזהות זרמים (`id::StreamId`), תור מסגרות יוצאות (`out::{Out, MAX_PENDING_CTRL}`), משימות כתיבה גושניות (`pump::{Writer, write_pump}`, עם חזרה אוטומטית לסדר עבור `Unsupported`) ושליחת גוף בשליטת זרימה (`send::{Env, SendSlot, SendEnd, send_body}`).

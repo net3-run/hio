@@ -18,16 +18,14 @@ ${ ./bench.md }
 - Compact wait group፡ `WaitGroup` wait bit፣ guard count እና owner countን በአንድ 64-bit atomic word ውስጥ ይጫንባል፣ `guard` ከguard destructor ሁለቱም ሁን atomic update ያካሂዳሉ፤ `InlineWaitGroup` በቀጥታ embed ሊደረግ ይችላል።
 - የመንገድ ምርጫ ፕሪሚቲቮች፡ `Select` እስከ 64 ቻናሎች ድረስ የሚደርሱ ክስተቶችን በቢትማፕ ይመዘግባል፤ ከዚያ በላይ ሲሆኑ እንደ አስፈላጊነቱ ተጨማሪ ቃላትን ያያይዛል፤ የሚያግድና የአሲንክሮነስ መጠባበቅንም ይደግፋል። ንቁ ቦታዎች አንድ አይነት ሲሆኑ፣ የሙሉው ዙር ምርመራ በሞኖሞርፊክ ተግባር ውስጥ ይፈጸማል። `TypedSelect` በፊርማው ውስጥ የተቀባዩን አይነት ይקבዛል፤ ሲሠራ የ`Select`ን ተመሳሳይ የዙር መንገድ ምርጫ ይጠቀማል፤ የአይነት መለኪያዎችን የሚጠቀመው የተለያዩ አይነት ተቀባያዎችን በኮምፓይል ጊዜ ለመከላከል ብቻ ነው፤ `Multiplex` ደግሞ በእያንዳንዱ ቻናል ክብደት መሠረት ተመሳሳይ አይነት ያላቸውን ቻናሎች መልዕክቶቻቸውን እስኪያልቁ ድረስ ያስወግዳል።
 - Same-thread channel፡ `*_local_async` `!Send` endpoint ይመልሳል፣ compiler ሁለቱም ጫፎች በተመሳሳይ thread ውስጥ እንዲቆዩ ያረጋግጣል፣ ኒከል ስለዚህ cross-core wakeup fences ሁሉን ያዝጋል።
-- በplatform ከcapacity ጋር wakeup protocol መምረጥ፡ async endpoint ሲገነባ `barrier::light_barrier_free()` ከcapacity ጋር protocol ይወሰናል፣ Linux ላይ accelerated `membarrier` ተመዝግቦታል፣ Windows ላይ large-capacity ከunbounded endpoints "hot-path zero hardware fence + park-side አንድ process-level flush" asymmetric protocol ይጠቀማሉ፣ small-capacity (`cap <= 8`) ከሌሎቹ platforms ጋር symmetric SC ይጠብቃሉ፣ `shared::async_sc_bounded` ይመልከቱ።
+- በመድረክና በአቅም መሠረት የማንቃት ፕሮቶኮልን ይምረጡ፦ ባለብዙ-ቀለበት ኤንድፖይንት ሲገነባ፣ ፕሮቶኮሉ በ`barrier::light_barrier_free()` እና በአቅም ይወሰናል፤ Linux ላይ የተፋጠነውን `membarrier` ይመዘግባል፤ Windows ላይ ከፍተኛ አቅምና ወሰን የሌላቸው ኤንድፖይንቶች «ሙቅ መንገድ ዜሮ-ሃርድዌር ፋንስ + በቆይታ ጎን ላይ አንድ ጊዜ የፕሮሰስ ደረጃ ማሻሻያ» የሚለውን አሻማዊ ፕሮቶኮል ይጠቀማሉ፤ አነስተኛ አቅም (`cap <= ASYNC_SC_MAX_BOUND`፣ 256)ና ሌሎች መድረኮች ሲሜትሪያዊ SCን ይጠብቃሉ፤ `shared::async_sc_bounded`ን ይመልከቱ።
 - Optional runtime integration፡ `rt` ሲጠመድ፣ same-core wakeup በ0-atomic LIFO enqueue ይገባል፣ timeout 4KB timer wheelን ይጠቀማል፣ 1Hz hook በመጠቀም segmented queue idle blocksን ይመልሳል።
 
 ## Feature gates
 
-| Feature | ሁኔታ | ተግባር |
-| -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
-| Default build | ባዶ features | Channels፣ blocking ከasync endpoints፣ routing፣ wait group፣ oneshot channel ከclose broadcast |
-| `rt` | ያል default | [hio_exec](https://docs.rs/hio_exec) ያስገባል፤ async endpoints ላይ `send_timeout`፣ `recv_timeout` ያክላል፣ እንዲሁም `select_timeout_async`፣ `recv_timeout_async`፣ `bind_ui_wake`፣ `register_reclaim`፣ `TrimSpare` ከUI wake gate |
-| `spin-stats` | ከመደበኛው ውጭ | የቅርጫት-አካል ምርጫ ቆጣሪዎችን (`spin_stat::Stats`፣ `take` እና `record_*`) ይከታተላል እና `hio_queue/spin-stats`ን ያስተላልፋል፤ ምርጫው በቅርጫት መሠረት የስሎት ምርመራዎችን ይመዘግባል፤ በመደበኛነት ሲዘጋ የቆጠራው ወጪ ዜሮ ነው |
+- የነባሪ ግንባታ (ባዶ ባህሪያት)፦ ቻናሎች፣ የሚያግዱና አሲንክሮኒስ ኤንድፖይንቶች፣ የመንገድ ምርጫ፣ የመጠበቂያ ቡድኖች፣ አንድ ጊዜ የሚሠሩ ቻናሎች እና የመዝጊያ ብሮድካስት
+- `rt` (የነባሪ ያልሆነ)፦ [hio_exec](https://docs.rs/hio_exec)ን ያስገባል፤ ለአሲንክሮኒስ ኤንድፖይንቶች `send_timeout`፣ `recv_timeout`፣ እንዲሁም `select_timeout_async`፣ `recv_timeout_async`፣ `bind_ui_wake`፣ `register_reclaim`፣ `TrimSpare` እና የUI ማንቃት በር ይጨምራል።
+- `spin-stats` (የነባሪ ያልሆነ)፦ ለቀለበት የተለየ የምርጫ ቆጣሪዎችን (`spin_stat::Stats`፣ `take` እና `record_*`) ይጨምራል እና `hio_queue/spin-stats`ን ያስተላልፋል፤ የመንገድ ምርጫው በቀለበት መሠረት የስሎት ምርመራዎችን ይመዘግባል። በነባሪ ሲዘጋ የቆጠራው ተጨማሪ ወጪ ዜሮ ነው።
 
 `rt` ሞዲዩሉ በራሱ `pub(crate)` ስለሆነ ከውጭ አይገለጥም፤ ተስማሪ ሲሆን በ crate መሠረት ብቻ `TrimSpare` ይሰጣል፤ UI ጭማሪ በር ግን በ `ui_wake` ሞዲዩል እና `ChanUiGate` ይሰጣል።
 
@@ -43,8 +41,8 @@ Async endpoints `rt` ላይ አይመሰረቱም፡ `send`፣ `recv` zero-boxin
 - `src/async_rx.rs`፡ async receive endpoints `AsyncRx`፣ `MAsyncRx` ከzero-boxing receive future `RecvFut`።
 - `src/local.rs`፡ same-thread endpoints `LocalTx`፣ `LocalRx` ከ`!Send` futures `LocalSendFut`፣ `LocalRecvFut`።
 - `src/spsc.rs`፡ single-producer single-consumer constructors፣ እንዲሁም `Ring`፣ `One`፣ `Seg` flavor aliases።
-- `src/mpsc.rs`፡ multi-producer single-consumer constructors፣ እንዲሁም `Ring`፣ `One`፣ `Seg`፣ `Null` flavor aliases።
-- `src/mpmc.rs`፡ multi-producer multi-consumer constructors፣ እንዲሁም `Ring`፣ `One`፣ `Seg`፣ `Null` flavor aliases።
+- `src/mpsc.rs`፦ ብዙ አምራችና አንድ ተቀባይ የሚኖረውን ገንቢ፣ እንዲሁም የ`Ring`፣ `One`፣ `Seg`፣ `SegFifo` እና `Null` ዓይነት አማራጭ ስሞችን ይይዛል።
+- `src/mpmc.rs`፦ ብዙ አምራችና ብዙ ተቀባይ የሚኖረውን ገንቢ፣ እንዲሁም የ`Ring`፣ `One`፣ `Seg`፣ `SegFifo` እና `Null` ዓይነት አማራጭ ስሞችን ይይዛል።
 - `src/flavor.rs`：`Flavor`、`FlavorMp`、`FlavorMc`、`FlavorSelect`、`Single`、`Multi` የስታቲክ አይነት ገልጻዎች።
 - `src/shared.rs`፡ `ChanShared` kernel፣ 128-byte cache line queueን ከcold reference countን ያነጻጸራል።
 - `src/wait/`፡ የመጠባበቅ ምዝገባ `WaitReg`፣ ማጭቀጫ ዳቦ `BlockNode`፣ በፋየር ውስጥ ሊቀመጥ የሚችል አሲንክሮናዝ ዳቦ `WaitNode` እና ውስጣዊ `SingleWait`።
@@ -59,6 +57,7 @@ Async endpoints `rt` ላይ አይመሰረቱም፡ `send`፣ `recv` zero-boxin
 - `src/stream.rs`፡ timer race helpers ከreusable `AsyncStream`፣ `AsyncSink` polling state።
 - `src/rt.rs`፡ በ `rt` ባህሪ ዝርገት ውስጥ ሲኖር የውስጥ ሞዲዩል፣ `TrimSpare` እና የባዶ ቦታ ተመላሽ መገጣጥሪያ ይሰጣል፤ በ crate መሠረት ብቻ `TrimSpare` ይሰጣል።
 - `src/ui_wake.rs`፦ በ`rt` ባህሪ ሥር ያለው የUI አንድ-ወገን ድግግሞሽ ማንቂያ በር `ChanUiGate`፣ የ[hio_queue](https://atomgit.com/net3/hio/blob/main/kernel/queue/src/lib.rs)ን `SleepGate` ዳግም ይጠቀማል።
+- `src/spin_stat.rs`፦ በ`spin-stats` ባህሪ ሥር የሚሠራው፣ ለቀለበት የተለየ የምርጫ ቆጠራ ሞዱል (`Stats`፣ `take` እና `record_*`)።
 - `examples/basic.rs`፡ blocking routing ከblocking-to-async ሙሉ demo።
 - `examples/typed_select.rs`፡ ለmonomorphic channels `TypedSelect` blocking routing demo።
 - `examples/mem_audit.rs`፡ idle channel resident memoryን ይቆጣጠራል፣ በconstruction፣ single send ከdrain በኋላ ሶስት allocation eventsን ይገልጻል።
@@ -224,7 +223,7 @@ Blocking wait `try_select`፣ `select`፣ `select_timeout` ይጠቀማል፤ as
 
 `state` ምርጫ አዳሪውና እያንዳንዱ ቻናል የሚካፈሉትን `sel_state::SelState` ይመልሳል፤ ሌሎች ትሬዶች የመጠበቅ ሁኔታን ለመመልከት (`is_waiting_sc`) ሊጠቀሙበት ይችላሉ፤ ምርጫ አዳሪው ራሱ ከትሬድ ወደ ትሬድ አይሻገርም ስለሆነ።
 
-ብዙ ተቀባያዎች አንድ አይነት ሲኖራቸው `TypedSelect` መጠቀም ይቻላል፡ እሱ በፊርማው ውስጥ የተቀባዩን አይነት ይקבዛል፤ ሲሠራ ደግሞ `SelectMode::Rr` የሚጠቀም `Select` ነው፤ ቦታዎቹ፣ ቢትማፑ፣ አንድ-አይነት ምርመራው እና የዌክአፕ ፕሮቶኮሉ ሙሉ በሙሉ ተመሳሳይ ናቸው፤ የአይነት መለኪያዎቹ የተለያዩ አይነት ተቀባያዎችን በኮምፓይል ጊዜ ከመከላከል በቀር ሌላ ሚና የላቸውም። በይነገጹ ከ`Select` ጋር ተመሳሳይ ነው፡ `add`፣ `remove`፣ `active_cnt`፣ `try_select`፣ `select`፣ `select_timeout`፣ `select_async`፤ `rt` ሲነቃ ደግሞ `select_timeout_async` አለ። `TypedToken::slot_idx` የቦታውን ጠቋሚ ይሰጣል፣ `recv(&R)` ደግሞ መልዕክቱን ያመጣል።
+ብዙ የተቀባይ ዓይነቶች ተመሳሳይ ሲሆኑ `TypedSelect`ን መጠቀም ይቻላል፦ በፊርማው ውስጥ የተቀባይ ዓይነትን ያስጠበቃል፤ በሥራ ጊዜ ግን `SelectMode::Rr`ን የሚጠቀም `Select` ነው። ስሎቶች፣ ቢትማፕ፣ ተመሳሳይ ዓይነት ምርመራ እና የማንቃት ፕሮቶኮል ሙሉ በሙሉ አንድ ናቸው፤ የዓይነት መለኪያው በቅጽበት ማሰራት ጊዜ የተለያዩ የተቀባይ ዓይነቶችን መከለክል ብቻ ነው የሚሠራው። መገናኛው ከ`Select` ጋር ተመሳሳይ ነው፦ `add`፣ `remove`፣ `active_cnt`፣ `try_select`፣ `select`፣ `select_timeout`፣ `select_async`፣ `select_with_timer`፤ `rt` ሥር ደግሞ `select_timeout_async` አለ። `TypedToken::slot_idx` ስሎቱን ይሰጣል፣ `recv(&R)` ደግሞ መልእክቱን ይወስዳል።
 
 የሚከተለው demo `examples/typed_select.rs` ይዛመዳል፡
 
@@ -260,7 +259,7 @@ fn main() {
 
 ### አንድ ጊዜ መተላለፊያ
 
-`oneshot::channel()` `(OneshotTx, OneshotRx)` ይመልሳል። Send endpoint `send(self, val)` ሁን ብቻ ሊጠራ ይችላል፤ receive endpoint `try_recv`፣ `recv`፣ `recv_timeout` በመጠቀም ይክበትዋል።
+`oneshot::channel()` `(OneshotTx, OneshotRx)`ን ይመልሳል። የላኪው `send(self, val)` አንድ ጊዜ ብቻ ሊጠራ ይችላል፤ የተቀባዩ ግን `try_recv`፣ `recv` እና `recv_timeout` በመጠቀም በመጠበቅ ሊያነበው ይችላል፤ በቀጥታ እንደ `Future` ሲጠቀም ወይም `recv_with_timer`ን በመጠቀም በአሲንክሮኒስ ሊጠብቅ ይችላል፤ `rt` ሲነቃ `recv_timeout_async` እና `bind_ui_wake` ይገኛሉ።
 
 `OneshotPool::new(cap)` እስከ `cap` kernels ይጠብቃል፣ `channel()` ከpool ይውሰዳል እና ሲጠናቀቅ ይመልሳል፣ ቀጣይ requests cached kernelsን በቅድም ይጠቀማሉ።
 
@@ -272,7 +271,7 @@ fn main() {
 
 ### Wait groups
 
-`WaitGroup::new`፣ `with_data`፣ `with_threshold` wait groupን ይፈጥራሉ፤ `guard` `WaitGuard` ይፈጥራል፣ guard destructor ሲሆን count ይቀንሳል፤ `set_threshold` wakeup thresholdን በdynamic ይስተካል፤ `cnt`፣ `is_ready`፣ `data`፣ `wait`፣ `wait_timeout` query ከwait።
+`WaitGroup::new`፣ `with_data` እና `with_threshold` የመጠበቂያ ቡድኖችን ይፈጥራሉ፤ `guard` ከ`WaitGuard` ይወረዳል፣ የጠባቂው ሲጠናቀቅም ቆጠራውን በአንድ ይቀንሳል፤ `set_threshold` የማንቃትን ደረጃ በዳይናሚክ ሁኔታ ይስተካክላል፤ `cnt`፣ `is_ready`፣ `data`፣ `wait`፣ `wait_timeout` እና `wait_async` ለመመርመርና ለመጠበቅ ያገለግላሉ። `rt` ሲነቃ `bind_ui_wake`ም ይገኛል።
 
 `InlineWaitGroup` constant generic threshold በመጠቀም ይገልጻል፣ `add`፣ `done`፣ `done_many`፣ `cnt`፣ `is_ready`፣ `wait`፣ `wait_timeout` ይሰጣል፣ ራሱ በstruct ውስጥ embed ሊደረግ ይችላል።
 

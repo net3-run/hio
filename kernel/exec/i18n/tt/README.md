@@ -35,9 +35,15 @@ ${ ./bench.md }
 - `src/portable.rs`: паниканы туктату, сылтамалар саны ташып чыгуын туктату һәм контрольне кайтару.
 - `src/waker.rs`: ике юллы уяту таблицасы, вәкаләтле уятучылар һәм процессорлар арасындагы билет почта тартмалары.
 - `src/queue/`: әзерлек боҗрасы, ташып чыккан биремнәр исемлеге, хезмәттәшлекле бюджет һәм процессор контексты.
-- `src/timer/`: вакыт тәгәрмәче, йоклау һәм вакыт тәмамлану примитивлары, периодик таймерлар һәм кире кайтару элмәкләре.
+- `src/sched/`: вакыт кисемтәләре нигезендәге хезмәттәшлекле алдан өстеңкеләү һәм авыртулы гадел чиратлар (`SchedGroup`, `maybe_yield`, `need_preempt`).
+- `src/timer/`: вакыт тәгәрмәче, йоклау һәм вакыт чиге примитивлары, периодик таймерлар, урынында яңадан урнаштырыла торган `TimerSlot`, 1 Hz кире алу ыргакы (`ReclaimSlot`) һәм уянгач эшләүче ыргак.
 - `src/blocking.rs`: ихтыяҗ буенча булдырылган һәм буш торганда чыгарылган блоклану потогы пулы (бары тик `std` өчен).
+- `src/blocking_job.rs`: тоткарланучы биремнәрнең типны бетереп берләштерелгән берәмлеге, нәтиҗә өчен бер кыйммәтле урын һәм `BlockingHandle` (нәкъ `std` гына).
+- `src/stack.rs`: эшче поток стегының аскы чиген исәпләү (`worker_stack_byte`, нәкъ `std` гына).
 - `src/exec/`: башкаручы циклы, системалы сәгать һәм ябылу тәртибе.
+- `src/step.rs`: хост вакыйгалар циклы өчен тоткарланмыйча бер адымлы этәргеч күпере (`Executor::poll_step`, `StepOutcome`).
+- `src/fast_wake.rs`: өч халәтле төп йоклау очындагы гейтлы `CoreState` һәм атомар операцияләрсез туры уяту дескрипторы `TaskWakeRef`.
+- `src/ui_wake.rs`: потоклар арасында очларны берләштерүче хост UI уяту күпере `UiWakeBridge`.
 - `src/join.rs`: биремнәрне берләштерү тоткычлары һәм нәтиҗәләрне киңәйтү.
 - `src/comb.rs`: бүленешсез `join`, `try_join`, `select` һәм `Either`.
 - `src/error.rs`: бирем уңышсыз булу сәбәпләре.
@@ -183,14 +189,17 @@ fn main() -> io::Result<()> {
 
 ### Башкаручы
 
-`Executor<D, C = SystemClock>` — `ExecutorWithClock<D, C>` `std` astındağı psevdonımı, ber bäyetämä kontekstın häm ber draivery berläşterä; çirek-metal sistem wäqıtı yuq, şuna `Executor<D, C>` wäqıt tiynı açaq kürsätergä tiyeş. Ber genä generic struktura ike tözleşnen dä taşığay, sıqlı häm yağılış tärtebe ber tapqır yazıla.
+`Executor<D, C = SystemClock>` `std` шартларында дефолт рәвештә системалы сәгатькә бәйләнә һәм бер төп контексты бер этәргеч белән берләштерә; ялангач җиһаз режимында (`not(feature = "std")`) системалы сәгать юк, шуңа күрә `Executor<D, C>` сәгать типын ачыктан-ачык күрсәтергә тиеш. Бер генә генерик гамәл ике төрле җыены да хезмәт итә, ә цикл һәм ябу тәртибе бер тапкыр гына языла.
 
-- `new`, `with_driver_clock`, `with_clock`: täw sistem wäqıt, draivery üz wäqıtı yäki başqa wäqıt belän tözü; `new` barı tik `std` astında bar.
-- `driver`, `ctx`, `local_wake`, `enter`: драйверне, төп контекстын, цикл уяту колланылмасын алу яки контекстка керү.
-- `spawn`, `spawn_blocking`, `set_blocking_cfg`: täşläk torşerü, blok closure taqşerü, pool tözelä alda añğıñ qorfitsiyanın quyu; soñğı ikese barı tik `std` astında.
-- `set_poll_budget`, `poll_budget`: poll büdçetin urnaştıru yäki oqu; `PollBudget` cooperation täşläk büdçeti häm user-space tup-räš poll büdçetiña bölänä, `from_mode` `PollMode::BusyPoll` 50 µs tan artıq bulmağan spin täräzenä küçerä, qalğan kötew strategiäläre interrupt büdçetin saqlay.
-- `register_reclaim`, `unregister_reclaim`: 1 Hz кире алу хәкләрен өстәү/алып ташлау.
+- `new`, `with_tick_ns`, `with_driver_clock`, `with_clock`, `with_clock_and_tick_ns`: тиешенчә системалы сәгать белән (дефолт яки билгеләнгән тәгәрмәч адымы), этәргечнең үз сәгатен яки теләсә нинди сәгать белән төзелә; `new` һәм `with_tick_ns` нәкъ `std` гына кулланыла.
+- `driver`, `ctx`, `local_wake`, `enter`, `core_state`: этәргечне, төп контексты, цикл уяту дескрипторын алу, контекстка керү яки әлеге төпнең `CoreState` йоклау очындагы гейтын алу.
+- `spawn`, `spawn_in`, `set_group_share`, `group_share`: дефолт төркемдә яки билгеләнгән `SchedGroup` эчендә биремнәр чыгару, шулай ук чиратлану төркеме өлешен билгеләү яки уку.
+- `spawn_blocking`, `set_blocking_cfg`: тоткарланучы замыкание тапшыру һәм пул булдырылганчы аның көйләнешен билгеләү; икесе дә нәкъ `std` гына бар.
+- `set_poll_budget`, `poll_budget`, `set_backoff_from_profile`: сораштыру бюджетын урнаштыру яки уку; `PollBudget` хезмәттәшлекле биремнәр бюджетына һәм кулланучы режимындагы актив сораштыру бюджетына бүленә, `from_mode` исә `PollMode::BusyPoll`ны `MAX_BUSY_POLL_US` (50 µs) чигеннән артмаган әйләнү тәрәзәсенә туры китерә, калган көтү стратегияләре өзелеш бюджетын саклый; `set_backoff_from_profile` җиһаз профилендәге әйләнү һәм урын бирү тирәнлеген глобаль читләштерү көйләнешенә яза.
+- `register_reclaim`, `unregister_reclaim`, `register_wake_hook`, `unregister_wake_hook`: 1 Hz кире алу ыргакларын яки тоткарлану тәмамланып кайткач эшкә китәрелә торган уяту коллбэкларын өстәү һәм бетерү.
+- `set_ui_wake`, `clear_ui_wake`: `UiWakeBridge` күперен урнаштыру яки бетерү; ерактан уяту вакытында хост UI вакыйгалар циклын берләштереп эшкә китерү һәм һәр `poll_step` башында оч ядросын автоматик яңадан урнаштыру.
 - `block_on`: tamır future çitäkläw. Här tüñgeretä irä bäyetämälär aña biletlärnı başta ala, wäqıt tupı häm çağarış taktların algä süyerä, ber cooperation büdçetin bärkärä; ber bäyetämä tiç yul şırlı çiratqa, kötelä torğan bilet yäki tamır uñatışta eş bulğanda igençe tüñgerik turı kirä, öçtegä dä buş bulğanda qına kötä. Taimer yuq häm draivery `has_dirty_reclaim()` yalan bulğanda `None` çeksez blok, illä kiläse çik wäqıt çiklängän kötew. Şırlı buş çirat tikşerew barı tik ozyñlıq sanın oqığay, äzer çılpirnı tikşerme. Wäqıt tupında çik, çağarış hook yäki draivery kilmeğän tüñgerik wäqıt oquşnı satıp çibärä, oquşa kilgän çikkä tota; soñra totaştırylğan çagyştırmaçä çik wäqıtlar häm döri taktları bu oquşnı baştan wäqıt belän yañartıllar, annara absolut wäqıtqa tarkatıllar. Üz draiveryndäge future içendä rekurssiya turı xata birä.
+- `poll_step`: локаль бюджет чикләрендә бер раундны тоткарланмыйча алга этәрү; I/O җыю өчен `Duration::ZERO` кулланыла һәм чакыру потогы тоткарланмый, нәтиҗәдә `StepOutcome { polled, has_more_work, next_user_deadline_ns, next_reclaim_deadline_ns }` хост UI вакыйгалар циклы киләсе чиратлануды планлаштыру өчен кайтарыла.
 - `Clock` һәм `LocalSpawn` кабуллый; җимерү төп тәртип белән сигналны япа, бурычларны кире ала, эшчән потокларны туплый һәм драйверне бүлә.
 
 `SystemClock` `Instant` kilip çığa, oquşa monoton nänosekund, sistem uñku wäqıtın alıp taşağay, barı tik `std` astında birälä. Çirek-metalda çaqrüçı üz `Clock`ın `with_clock` aña kiritä.
@@ -200,15 +209,19 @@ fn main() -> io::Result<()> {
 `CoreContext` әзерлек тизмәсен, актив бурычлар таблицасын, вакыт тәгәрмәчнәрен, төп аша билет килгәнләр сандыгын һәм туктау өлешен тотып тора.
 
 - `new`, `with_now_ns`: нульдән яки бирелгән укырудан ясау.
-- `enter`: контекстка саклаучы җимерелгәнче керү; `spawn` бурыч тулу.
+- `enter`: `CoreGuard` юк ителгәнче контекстка керү; `spawn` һәм `spawn_in` дефолт яки билгеләнгән төркемдә биремнәр чыгара; `set_group_share` һәм `group_share` төркем өлешен уку һәм язу.
 - `drive_budget`, `drive_until_idle`, `drain_remote`: бер җәмәгать бюджетын үтәү, бушланчыга кадәр эшләү, яки бары тик ерак билетларны эшкәртү.
-- `advance_time`, `now_ns`, `next_deadline_ns`, `next_wakeup_ns`, `set_clock_anchor`: wäqıt sıñın algä süyerü häm sorau; `next_deadline_ns` här totaştıru, buşartıw häm algä baruda yañartılğan kägeñ oqığay, sorau üse wäqıt tupın añlaştparmay.
-- `next_slab_reclaim_ns`: täşläk slot buş çağarışnıñ kiläse 1 Hz taktsı, bar käge blok'ları bulğanda qına qire qaytıla.
-- `register_reclaim`, `unregister_reclaim`, `set_remote_wake`, `has_active`, `has_queued`, `wake_sink`, `shutdown_active`; `set_clock_anchor`, `set_blocking_cfg`, `spawn_blocking`, `blocking_worker_cnt`, `has_blocking_pool` бары тик `std` өчен генә бар.
+- `advance_time`, `now_ns`, `now_ms`, `next_deadline_ns`, `next_wakeup_ns`, `set_clock_anchor`: вакыт сызыгын алга этәрү һәм сорау; `next_deadline_ns` һәр тапкыр беркетү, аерып салу һәм алга этәрү вакытында яңартыла торган кэштан укый, ә сорау үзе вакыт тәгәрмәч ресурсларын алмый.
+- `next_slab_reclaim_ns`: бирем урыннары бушалгач кире алуның киләсе 1 Hz импульсы; кэшланган блоклар булганда гына кайтарыла; сан `u64::MAX`ка җиткәннән соң тагын бер импульс өстәлсә, `None` кайтарыла.
+- `register_reclaim`, `unregister_reclaim`, `register_wake_hook`, `unregister_wake_hook`, `set_remote_wake`, `has_active`, `has_queued`, `wake_sink`, `shutdown_active`; `wall_clock_us`, `wall_clock_ms`, `set_wall_clock_us`, `set_clock_anchor`, `set_blocking_cfg`, `spawn_blocking`, `blocking_worker_cnt`, `has_blocking_pool` нәкъ `std` гына бар.
 
 Әзерлек чираты `CoreContext::drive_budget` һәм `has_queued` белән идарә ителә; `ReadyQueue`, `push_fifo`, `push_lifo`, `pop` һәм `clear` — crate эчендәге урнаштыру нечкәлекләре. `drive_budget` `DriveStat { polled, has_more }` кайтара. `COOP_BUDGET` — ачык хезмәттәшлекле бюджет; боҗра сыйдырышлыгы, LIFO буенча эзлекле алу чиге һәм даими формалар crate эчендәге урнаштыру константалары булып тора һәм тыштан исемләнергә тиеш түгел.
 
-`spawn_local` häm `try_spawn_local` häzerge kergän kontekstğa täşläk torşerälär, `yield_now` ber tapqır yield yasap häm yäñäñ bölewne FIFO taraña taqşerä. `RawTask` täşläk däräçäsen sälätätü, qımçartıw, uñatış häm totaştıru birä; `TaskSched` täşläk taşığän sälätätü şartı, `TaskHdr` totorak 56 bayt täşläk başı, `current_owner_id` häzerge eşçe potnı iya nömerin qire qaytıla.
+- Ирекле керү нокталары: `spawn_local`, `try_spawn_local`, `spawn_local_in`, `try_spawn_local_in`, `sched_group`, `set_group_share`, `try_set_group_share`, `group_share`, `try_group_share` — хәзерге кергән контекст буенча биремнәр тарату һәм төркем авырлыгын сорау яки үзгәртү.
+- Хезмәттәшлекле бирү һәм алдан алу: `yield_now` `YieldNow` кайтарып, бер тапкыр бирә һәм яңадан тәртипкә килтерүне FIFO ягына тапшыра; `maybe_yield` `MaybeYield` кайтарып, вакыт кисәге беткәндә генә бирә; `need_preempt`, `preempt_slice_ns` һәм `set_preempt_slice_ns` һәр үзәкнең хезмәттәшлекле вакыт кисәген укый һәм көйли (килешенгәнчә `DEFAULT_PREEMPT_SLICE_NS`).
+- Вазнлы оештыру төркеме: `SchedGroup` (`DEFAULT`, `from_raw`, `as_u8`, `index` белән бергә) төркем номерын билгели, аның югары чиге — `MAX_SCHED_GROUP`, ә килешенгән вазны — `DEFAULT_SHARE`.
+- Нуль бүленешле комбинаторлар: `join`, `try_join`, `select` һәм `Either` чакыручының стекында фиксацияләнгән операндлар белән параллель сорашу яки ярыш башкара.
+- Вазифа тоткасы: `RawTask` вазифа дәрәҗәсендә оештыруны, юкка чыгаруны, уятуны һәм тоташуны тәэмин итә; `TaskSched` — вазифа белән йөрүче оештыручы килешүе, `TaskHdr` — күләме 56 байтка беркетелгән вазифа башы, ә `current_owner_id` хәзерге потоқның хуҗа номерын кайтара.
 
 `JoinHandle<T>` kötew täşläge tämamlanu xəbärenä FIFO tарафына qarağay iñ yakın uñatış slotına tügel: tämamlanğän täşläkneñ tigez täşläkläre ğadättä ber tüñgeretä tämamana, bärençe tapqır taqşeruçıñ qıpışu aña tağın bloklauır. `JoinHandle<T>` `Future<Output = ExecResult<T>>` añlata, `std` astında bu psevdonim `io::Result<T>` tigez, çirek-metalda bölep-aluğa bäyle bulmağan `hio_trait::IoResult<T>`; `is_finished`, `cancel`, `detach` häm `abort` birälä. `JoinResultExt` näticä östenдә `exec_error`, `is_cancelled`, `is_panicked` häm `unwrap_or_cancel` birä, qımçartıw häm paniknı ayrma itep eşlärgä mömkinlek birä.
 
@@ -216,11 +229,15 @@ fn main() -> io::Result<()> {
 
 `TimerWheel` — дүрт дәрәҗәле, бит карталы вакыт тәгәрмәче; `new`, `with_tick_ns`, `arm`, `disarm`, `advance_into`, `clear`, `next_deadline_ns` аны урнаштыруны, кире алуны, алга этәрүне һәм тикшерүне колачлый; `SLOT_CNT` һәм `WHEEL_SPAN` — crate эчендәге урнаштыру константалары, `NS_PER_TICK` — ачык стандарт масштаб, ә `NS_PER_TICK_NZ` — масштаб конструкторлары куллана торган аның `NonZeroU64` формасы; `tick_ns` һәм `span_ns` эш вакытындагы масштабны һәм күрсәтелә алган иң озын вакытны хәбәр итә. `WHEEL_SPAN` һәрвакыт масштаб берәмлекләре белән исәпләнә (2²⁴ тибеш), шуңа күрә `span_ns = WHEEL_SPAN × tick_ns`: стандарт очракта 1 ms якынча 4,7 сәгать, 250 µs — якынча 70 минут, 125 µs — якынча 35 минут.
 
-`sleep` häm `sleep_until` eşnәk `TimerNode` `Sleep` qire qaytıla, häter bölep-almağay; tirälek berençe poll wäqıtında җerenдә başyala, şuna içküç future äzer, berkait poll itelmeğän `Timeout` barı tik çik wäqıt tasvirın yazığay, tirälek tözümeğay, `node` añañ berençe poll'ınñan alda `None` qaytıla. `timeout` häm `timeout_at` `Timeout<F>` qaytıla, taimer `Elapsed` xəbär itä; `interval` `Interval` qaytıla, `tick` döri beñ algä bara häm kilmeğän taktlarnı ütkärä. `Deadline` `Instant` (barı tik `std`) yäki nänosekund oquşın qabul itä.
+`sleep` һәм `sleep_until` хәтер бүлешмичә, эченә `TimerNode` урнаштырылган `Sleep` кайтара; төен беренче сорашуда ук урынында җайлана, шуңа күрә эчке future әзер була. Беркайчан да сорашылмаган `Timeout` вакыт чиген генә яза, төен төземиле; `node` беренче сорашуга кадәр `None` кайтара. `timeout` һәм `timeout_at` `Timeout<F>` кайтара, вакыт чиге узуы `Elapsed` белән хәбәр ителә; `interval` `Interval` кайтара, ә `tick` период буенча алга бара һәм тупланган тибешләрне үткәреп җибәрә. `Deadline` `Instant` (`std` очрагында гына) яки наносекунд кыйммәтен кабул итә. `TimerSlot` — урынында кабат-кабат `arm`, `arm_after`, `rearm`, `rearm_after`, `disarm` һәм `poll_elapsed` белән идарә итәргә мөмкин булган кабат кулланыла торган таймер урыны; шул ук вакыт чигенә яңадан урнаштыру буш гамәл булып кала.
 
-`register_reclaim`, `try_register_reclaim` һәм `unregister_reclaim` контекстка кергәндә 1 Hz ешлыгындагы кире кайтару элмәкләрен идарә итә, аларның периоды `RECLAIM_INTERVAL_NS`; `TimerStat { fired, reclaimed }` бер этәрү вакытында эшләтелгән төеннәр санын һәм башкарылган элмәкләр санын хәбәр итә. Теркәү чакыру вакытында кергән контекстка яки `Executor`/`CoreContext` исеме белән аталган контекстка эләгә; кайтарылган `ReclaimId` иясе булган контекстны һәм чор белән бергә урын ачкычын терки, шулай ук `!Send` булып тора: теркәүдән чыгару бары тик иясе булган контекстны тикшерә һәм хәзер нинди контекстка керүегезгә бәйле түгел; иясе юк ителгәннән соң `false` кайтара.
+`now_ns`, `now_ms`, `try_now_ns` һәм `try_now_ms` контекстка кергән мизгелдәге монотон сәгатьне укый; `wall_clock_us`, `wall_clock_ms`, `try_wall_clock_us`, `try_wall_clock_ms`, `set_wall_clock_us` һәм `try_set_wall_clock_us` (`std` очрагында гына) инерцияле калибрланган Unix дивар сәгатен укый һәм яза.
+
+`register_reclaim`, `try_register_reclaim` һәм `unregister_reclaim` контекстка кергәндә эшләүче 1 Hz кире алу ыргакларын идарә итә, аларның периоды — `RECLAIM_INTERVAL_NS`; `TimerStat { fired, reclaimed }` бер адым эчендә активлаштырылган төеннәр һәм башкарылган ыргаклар санын хәбәр итә. `ReclaimId` хуҗа контекстны һәм буын санлы урын ачкычын теркәй, шуңа күрә ул `!Send`; `ReclaimSlot` хуҗа структурасында RAII ярдәмендә идентик теркәүне һәм деактивацияне идарә итә. `register_wake_hook`, `try_register_wake_hook`, `unregister_wake_hook` һәм `WakeHookId` ядро тарафыннан блокланудан кайткач шунда ук башкарыла торган аз ресурслы коллбэкларны идарә итә.
 
 `WeakReclaim<T>` `Rc<T>`-ны зәгъыйфь референска төшереп теркә; кире алу тактысы иянең гомерен озынрак итми: һәр такытта бер тапкыр гына югарырак дәрәҗәгә күчерүне сынап карый, ия азат ителгәндә буш гамәлгә әйләнә, `is_alive` һәм `has_reclaim` икесе дә `false` кайтара, буш кавык нәкъ шуңа таянып чиркә туктап тора. `new` ияне кыера, `is_alive` турыдан-туры тормышлылыкне тикшерә.
+
+Сәгать `u64::MAX` кыйммәтенә җиткәч, киләсе тибеш калмый: кире алу вакыт чиген сорашу `None` кайтара, активлаштыру да вакыт чиге юк дип санала; цикл нуль вакыт чиге белән буш әйләнеш ясамый, ә ыргаклар һәр раундта кабатланмый.
 
 ### Туктау өлеше
 
@@ -229,17 +246,17 @@ Blok pool tuğlısıñan `std` feature astında. `BlockingPool` berençe `spawn`
 - `new(cfg)`, `with_wake(cfg, wake)`: конфигурация буенча күпер яса, икенчесе кавык яңарту чыганагы белән килә.
 - `spawn`: аңламаны тапшыра һәм `BlockingHandle<R>` кире кайтара.
 - `worker_cnt`, `idle_cnt`, `pending_cnt`, `shutdown`: саннарыны күзәтү яки өлешне ябу.
-- `BlockingCfg { max_thread, idle_timeout, stack_size, worker_init }`: başlanğıç çik `DEFAULT_MAX_THREAD`, başlanğıç buş `DEFAULT_IDLE_TIMEOUT`; `worker_init` här eşçe eşçän berençe täşläkkän alda ber tapqır ütkerelä torğan hook, başlanğıç buş, platforma aña enerji bäyetämäläre bäyläw yäki fon QoS quyr öçen kuşlana alä.
+- `BlockingCfg { max_thread, idle_timeout, stack_size, worker_init }`: килешенгән югары чик — `DEFAULT_MAX_THREAD`, килешенгән буш тору вакыты — `DEFAULT_IDLE_TIMEOUT`; `WorkerInit` — һәр эшче потоқ беренче вазифасын башлар алдыннан бер тапкыр башкара торган ыргак, килешенгәнчә буш гамәл; платформа аны энергиягә нәтиҗәле үзәкләрне бәйләү яки фон QoSын көйләү өчен куллана ала.
 - `BlockingHandle` `Future<Output = io::Result<R>>` кабуллый, `is_finished`, `cancel` һәм `abort` бирә, колланылманы ташлау бурычны кире ала.
-- `spawn_blocking` һәм `try_spawn_blocking`: хәзерге керелгән контексткә аңламаны тапшыру.
+- `spawn_blocking`, `try_spawn_blocking` һәм `worker_stack_byte`: хәзерге контекстка замкы җибәрә яки эшче потоқның стек аскы чиген исәпли (кимендә 8 MiB, `RUST_MIN_STACK` кыйммәтенә җавап бирә).
 
 ### Төп аша уяту һәм хаталар
 
-`WakeDrainQueue` — ия трены ягындагы билетләр почтасы, `set_remote_wake` кавык яңарту чыганагын урнаштыра; `WakeReturn` — ерак тренга тапшырылган җитештерүче кулы.
-
-Процессорлар арасындагы билетлар бернинди теркәү таблицасы аша да үтмичә һәм бернинди көлпә кулланмыйча турыдан-туры бирем язмасындагы кабул итү почта тартмасы күрсәткеченә эләгә; почта тартмалары чорлар буенча кабат кулланыла, чоры туры килмәгән билетлар җибәрүчегә үз кыяфәтендә кире кайтарыла, шуңа күрә соңлап килгән уятучылар яңа контекстка язма ясый алмый; контекст юк ителгәндә почта тартмасы теркәүдән чыгарылмый, ә процесс эчендәге кабат куллану пулына кайтарыла.
-
-`ExecError` täşläk qımçartıw, täşläk panik, igläç iä yuq häm igläç iä yağılğän ayrım itä; `std` astında `std::io::Error` itep, çirek-metalda `hio_trait::IoError` itep aylana, häm konkret säbebe başlanğıci sistem kod feldä kodlanә, şuna `JoinResultExt` tağın qımçartıw häm paniknı ayrap tota. `TaskWakeRef` 8 bayt nöl atomik qulnı saqlıy, `TaskHdr` 56 baytnı saqlıy, ikeñe compile-time `assert_size!` belän totaştpıla.
+- `WakeDrainQueue` һәм `WakeReturn`: `WakeDrainQueue` — хуҗа потоқ ягындагы билет кабул итү почта тартмасы, ә `set_remote_wake` цикллы уяту чыганагын урнаштыра; `WakeReturn` — ерак потоқка тапшырыла торган җитештерүче тоткасы. Үзәкләр арасындагы билетлар бернинди реестр аша үтмичә һәм бикләүсез турыдан-туры вазифада теркәлгән кабул итү почта тартмасы адресына төшә; почта тартмасы буыннар буенча кабат кулланыла, буыны туры килмәгән билетлар җибәрүчегә кире кайтарыла, ә контекст юкка чыккач, алар процесс эчендәге кабат кулланыу пулына кайта.
+- `CoreState` һәм `TaskWakeRef`: `CoreState` потоқлар арасындагы йоклау кырыйларын контрольдә тотуны эченә ала һәм `CORE_RUNNING`, `CORE_SLEEPING`, `CORE_NOTIFIED` белән `CORE_PENDING` дигән дүрт халәт константасын чыгара; `TaskWakeRef` — 8 байтлы, атомар гамәлләр таләп итмәгән турыдан-туры уяту тоткасы, аны хуҗа потоқта төзү, уяту һәм азат итү барысы да атомар булмаган.
+- `UiWakeBridge`: платформадагы `UiWakeAdapter` тирәли потоқлар арасындагы уяту сигналларын берләштерә һәм `new`, `adapter`, `is_armed` белән `rearm_latch` тәэмин итә.
+- `BareCoreTlsSlot` һәм `register_bare_tls_hook`: `not(feature = "std")` очрагында гына тәкъдим ителә һәм ялангач җиһаз платформаларында һәр үзәк өчен статик урыннар белән коллбэкларны чыгару өчен кулланыла.
+- `ExecError`：эшләү бөтерелүен, эшләү коточкыч хәлен, башкаручының җитмәвен һәм башкаручының ябылганын аера; `std` шартларында `std::io::Error`-ка, ә ялангай җиһазда `hio_trait::IoError`-ка әверелә, конкрет сәбәп исә төп система коды кырында кодлана, шуңа күрә `JoinResultExt` бөтерелү белән коточкыч хәлне һаман да аера ала. `TaskWakeRef` 8 байтлы нульле атомар дескрипторны, ә `TaskHdr` 56 байтлы күләмне саклый; икесенең дә зурлыгы компиляция вакытындагы `assert_size!` ярдәмендә ныгытылган.
 
 ## Перформанс бәяләве җентекле мәгълүматлары
 

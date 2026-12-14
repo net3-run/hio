@@ -20,6 +20,7 @@ cargo run --release --example proto_bench -p hio_srv --features h2,h3
 - I tipi di frame sconosciuti, i tipi GREASE e le impostazioni non note vengono ignorati in modo sicuro; i numeri di frame riservati da HTTP/2 vengono rifiutati con `H3_FRAME_UNEXPECTED`.
 - Tabella statica QPACK, interi di prefisso, stringhe Huffman condivise tramite [hio_http_base](https://atomgit.com/net3/hio/blob/main/http/http_base/README.md), flussi unidirezionali di codificatore e decodificatore, inserimento nella tabella dinamica, copia, eliminazione circolare, conferma dei segmenti, annullamento del flusso e incremento del conteggio degli inserimenti. I nomi e i valori di campo lunghi non Huffman vengono referenziati direttamente dal buffer del frame `HEADERS`, senza più copia campo per campo.
 - Quando il conteggio degli inserimenti richiesto per i segmenti dei campi non è ancora stato raggiunto, si attende il flusso del codificatore del peer; non appena le voci arrivano vengono decodificate immediatamente, nel rispetto del limite massimo dichiarato per i flussi bloccati.
+- L'encoder avanza il conteggio delle inserzioni ricevute a ogni conferma di segmento; una volta esaurita la finestra di voci della tabella dinamica corrispondente a tale conteggio, non vengono più effettuate inserzioni nella tabella dinamica. Il Required Insert Count non verrà interpretato dalla controparte come un valore in wrap-around.
 - I tipi di connessione per server e client supportano intestazioni di richiesta, corpo della richiesta in streaming, trailer, risposta in streaming e `GOAWAY`.
 - Il server analizza separatamente le intestazioni per ogni flusso di richiesta; le intestazioni lente non bloccano i flussi accettati successivamente.
 - Quando un corpo della richiesta o della risposta non completamente letto viene scartato, viene inviato `STOP_SENDING` al peer, liberando il flusso e la quota di controllo del flusso della connessione.
@@ -86,5 +87,5 @@ La configurazione TLS di QUIC deve elencare `hio_h3::ALPN_H3` in `alpn_protocols
 - `QpackEncoder` e `QpackDecoder`: `new`, `encode`, `decode`, `feed_encoder`, `feed_decoder`, `take_pending`.
 - `DynTable`, `STATIC_TABLE` e `static_entry`: tabella dinamica e voci statiche dell'RFC.
 - `HeaderField`, `RequestHead`, `ResponseHead` e `validate_field`: tipi di intestazione decodificati e validazione sintattica dei campi.
-- `response_from_field` e `trailer_from_field`: analisi della sezione di intestazione di risposta e della sezione trailer; ogni campo viene scansionato sintatticamente una sola volta.
+- `response_from_field` e `trailer_from_field`: analizzano rispettivamente il segmento di intestazione di risposta e il segmento trailer; per ogni campo viene eseguita una sola scansione sintattica, e `content-length` viene analizzato nella stessa scansione.
 - `Error`, `Result`, `code` e `ALPN_H3`: tipi di errore e costanti del protocollo.

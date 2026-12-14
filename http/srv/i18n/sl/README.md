@@ -11,8 +11,12 @@ Zaglavlja zahtevkov se razčlenjujejo na mestu znotraj okna za branje, potovanje
 - Podprti so prazno telo zahtevka, telo z `Content-Length` in telo z `Transfer-Encoding: chunked`; vse se enotno dekodira v `LocalBuf`.
 - `H1Conn` lahko telo zahtevka prebere v `LocalBuf` ali pa ga posreduje po blokih; pot `Router` pred razpošiljanjem zbere celotno telo, zato funkcija za obdelavo vedno prejme polno vsebino.
 - Odzivi podpirajo enkratno shranjevanje v predpomnilnik in bločno pretočno pošiljanje; ro
+- Privzeto je omogočena kompresija odzivov (`zstd` > `br` > `gzip`); HTTP/1.1, HTTP/2 in HTTP/3 uporabljajo isti sistem odločanja, kodiralnike pa ponovno uporabljajo po jedrih. Samodejno se doda `Vary: Accept-Encoding`, oslabi se močan `ETag`, pretočni odzivi pa se nemudoma izpišejo.
+- Privzeto se dekodira telo zahtevka z `Content-Encoding`; veljajo dvojne omejitvi — okno 8 MiB in `SrvCfg::max_body_len`. Ob neuspehu se vrnejo `415`, `413` oziroma `400`.
 - `StreamBody::deferred` in `ChunkTx::write_head` podpirata odloženo pošiljanje glavic odgovorov; sinhronizirani `ChunkTx::release_head` je namenjen varovalkam `Drop`, oba pa omogočata izvedbo pregrade za pisanje glavic na višji ravni.
-- Ob neuspelem zapisovanju v povezavo se kanal takoj zapre, pošiljanje prek `ChunkTx` takoj vrne napako, poslovni tok pa se lahko takoj prekine.
+- Ob neuspehu pisanja v povezavo se kanal takoj zapre, pošiljanje prek `ChunkTx` pa povzroči napako. `ChunkTx::closed` omogoča zaustavitev in čakanje na obvestilo o zaprtju pisalne strani, da se naloge v zgornji plasti pravočasno prekinejo.
+- S `StreamBody::on_done` in `Response::on_stream_done` se registrirajo povratni klici ob koncu toka; ob normalnem zaključku toka, prekinitvi s strani nasprotne strani ali napaki pri pisanju prejmemo končno stanje, število izpisanih bajtov in `StreamOutcome`. Če je registriranih več, se izvedejo zaporedno v verigi.
+- Strežnik prek cilja dnevnika `hio_srv::conn` beleži ročice na ravni povezave, časovne omejitve pri razčlenjevanju glav in napake pri razčlenjevanju protokolnih okvirjev.
 - Generični `Router` podpira `route`, `get`, `post`, `put`, `delete`, `patch`, `head`, `nest`, `merge` in `layer`.
 - Izbirna značilnost `tls`, ki s pomočjo `hio_tls` izvede strežniški handshake.
 - Izbirna značilnost `h2`, ki zagotavlja strežnik HTTP/2: HPACK, multipleksirane tokove, nadzor pretoka, razlago `PRIORITY`, `PING`, `RST_STREAM` in `GOAWAY`.
@@ -50,20 +54,33 @@ Ta crate ponuja samo eksplicitno sprejemno poganjanje prek `Server::on` in `Serv
 - `Router`: `new`, `with_state`, `route`, `get`, `post`, `put`, `delete`, `patch`, `head`, `nest`, `merge`, `layer`.
 - `Server`: `on`, `with_listener`, `cfg`, `with_shutdown_flag`, `with_alt_svc`, `with_tls`, `local_addr`, `serve`, `serve_h3`.
 - `H3Cfg`: `new`, `with_qpack`; parametri QUIC končne točke in QPACK tabele za `serve_h3`, omejitev števila povezav ter časovne omejitve se enotno prevzemajo iz `SrvCfg`.
-- `Response`: `new`, `ok`, `text`, `from_vec`, `header`, `set_cookie`, `with_alt_svc`, `stream`, `stream_deferred`.
-- `StreamBody` in `ChunkTx`: `channel`, `deferred`, `send`, `try_send`, `write_head`, `release_head`; pred odloženim pošiljanjem glavic je še vedno mogoče klicati `header`, `set_cookie` in `set_status`.
+- `Response`: `new`, `ok`, `text`, `from_vec`, `header`, `set_cookie`, `with_alt_svc`, `stream`, `stream_deferred`, `no_compress`, `on_stream_done`.
+- `CompressCfg`: `new`, `disabled`, `with_enabled`, `with_min_len`, `with_pref_li`, `with_stream_batch_max`, `with_req_decompress`, `with_zstd`, `with_br`, `with_gzip`; namesti se s `SrvCfg::with_compress`.
+- `CompressLayer`: `new`, `with_cfg`, `with_stack`; plast strategije kompresije na ravni poti, ki lahko prekrije konfiguracijo kompresije za določeno poddrevo ali pa nanjo pritrdi statični `CodecStack` iz lastnih `Codec`.
+- `StreamBody`, `ChunkTx` in povratni klici ob zaključku: `channel`, `deferred`, `on_done`, `send`, `try_send`, `write_head`, `release_head`, `closed`; pred izpisom odloženih glav je še vedno mogoče klicati `header`, `set_cookie` in `set_status`, ob koncu toka pa se povratnemu klicu posredujeta `StreamDone` in `StreamOutcome`.
 - `Layer` in `Service`: pogodba vmesnega programa, ki notranjo storitev ovije po vrednosti.
 - `Ctx`: `peer`, `method`, `path`, `query`, `body`, `header`, `state`, `param`, `attr`.
-- `SrvCfg`: omejitve za zahtevne glavice in telo zahteve, dolgoročne povezave, enkratna časovna omejitev branja, skupni proračun glavic, okno za izpraznjenje in `with_max_stream_limit`; `with_head_timeout` nastavi skupni proračun `head_timeout`, ki ločeno omejuje handshake TLS, zaznavanje nešifriranega HTTP/2, predgovor po handshaku ter čas od prvega bajta glavice do celotne zahtevne glavice; ena sama zahtevna glavica v HTTP/3 je prav tako predmet istega proračuna; neaktivno čakanje keep-alive na vzpostavljenih povezavah pa je še vedno omejeno samo s `read_timeout`.
+- `SrvCfg`: zgornji meji za glave in telo zahtevka, dolgotrajne povezave, časovna omejitev za eno branje, skupna kvota za celotne glave, okno za praznjenje, `with_max_stream_limit` in `with_compress`; `with_head_timeout` nastavlja `head_timeout`, skupno kvoto za glave, ki omejuje ročico TLS, odkrivanje nešifriranega HTTP/2, prefiks po ročici ter čas od prvega bajta glave do celotne zahtevke; ena sama glava zahtevka v HTTP/3 je podvržena isti kvoti. Čakanje na neaktivnost pri ohranjanju povezave po vzpostavitvi pa še vedno omejuje le `read_timeout`.
 ## Razporeditev datotek
 
 - `src/server.rs`: vezanje, poslušanje, elegantno ustavljanje in razdeljevanje protokolov za `Server`.
 - `src/router.rs`, `src/layer.rs`: generično usmerjanje, ujemanje metod in plasti vmesnega programa.
 - `src/ctx.rs`, `src/body.rs`, `src/http.rs`: skupne vrste, kot so kontekst zahtevka, telo zahtevka in različice HTTP.
+- `src/compress.rs`, `src/compress_layer.rs`: odločanje o kompresiji, sklad kodiralk in plast strategije na ravni poti.
 - `src/response.rs`, `src/write.rs`: buferiranje odzivov, `StreamBody`, `ChunkTx` in ovira za pisanje glavic.
 - `src/h1/`: povezave HTTP/1.1 in pregled glavic; gramatika razčlenjevanja na okvire, razdeljevanje polj in dekodiranje chunked izhajajo iz `hio_http1`, `scan.rs` pa ohranja le strežniške posebnosti.
 - `src/h2/`: povezave HTTP/2 in tabela tokov; `conn/` je razdeljen na razdeljevanje, okvire, življenjski cikel, črpalko in stanja.
 - `src/h3/`: pregled glavic HTTP/3 in korutina za pisanje.
+
+## Kompresija
+
+Značka `compress` je privzeto omogočena. Za vsak odziv se glede na `Accept-Encoding` in strežnikove preference izbere ena od kodiranj `zstd`, `br` ali `gzip`; odzivi, manjši od `min_len`, že kodirani odzivi, odzivi z obsegom, medijski tipi, ki so že v stisnjeni obliki, ter odzivi z oznako `no_compress` ostanejo nekomprimirani. Če odziv vstopi v postopek izbire vsebine (ni onemogočen, seznam preferenc ni prazen, dosegel je `min_len`, sta stanje in medijski tip kodirljiva), se doda `Vary: Accept-Encoding`, ne glede na to ali zahtevka navede ali ujame kodiranje, podprto na strežniku; pri odzivih, manjših od `min_len`, nekodirljivih medijskih tipih, `no_compress` in `disabled()`, se to polje ne izpiše. Med dejansko kompresijo se močan `ETag` oslabi.
+
+`CompressLayer` spreminja strategijo le za določeno poddrevo: `CompressCfg::disabled()` onemogoči kompresijo in ne pošlje več `Vary: Accept-Encoding`, `min_len`, `pref_li` in parametri kodiranja pa prekrijejo strežnikovo konfiguracijo. `with_stack` pritrdi lasten `CodecStack`; ta plast sama izbere ustrezno kodiranje in samostojno kodira predpomnjene ter pretočne odzive, obenem pa oslabi močan `ETag` in označi odziv. Izpisna cevovodna veriga ob zaznavi že obstoječega kodiranja postopek preskoči, zato ne pride do dvojne kompresije; če odjemalec ne podpira izbrane kodiranja in odziv ostane nekomprimiran, se `Vary: Accept-Encoding` še vedno izpiše. Pred sprostitvijo odloženih glav je še vedno mogoče spremeniti stanje in glave, zato lastno kodiranje te prosojno prenaša: ne izpiše `Content-Encoding`, ne izpiše `Vary` in ne oslabi `ETag`.
+
+Predpomnjeni odzivi se stisnejo kot celota; če stisnjen odziv ni manjši, se uporabi izvirnik. Pri pretočnih odzivih se ob prejemu vsakega bloka kanal izprazni, kodiralka sprosti podatke in jih nemudoma izpiše, zato manjši deli ne morajo čakati, da se notranje predpomnilniško okno napolni. Pri toku z odloženimi glavami se podatki združijo v eno celoto, ko je pošiljajoča stran že v celoti zaprla povezavo, in izpiše se natančna vrednost `Content-Length`.
+
+Telo zahtevka z `Content-Encoding` se dekodira, preden pride v `Ctx::body()`. Dovoljeni sta največ dve zaporedni kodiranji, ki se dekodirata v obratnem vrstnem redu; deklarirano okno ne sme presegati 8 MiB, rezultat dekodiranja pa ne sme presegati `SrvCfg::max_body_len`. Neznana ali preveč gnezdena kodiranja povzročijo `415`, prekoračitev meje med razgnetanjem `413`, poškodovani okvirji pa `400`; pri HTTP/1.1 se ob napaki povezava zapre, pri HTTP/2 in HTTP/3 pa se ponastavi le tekoči tok.
 
 ## TLS
 

@@ -73,5 +73,7 @@ if !ready() {
 ## இடைமுகங்கள்
 
 - `frame`: `Frame` மற்றும் `FrameReader`, `read_frame`, `read_frame_bounded`, `body_range`, `read_u32`, `frame_buf`, `head_buf`, `data_head`, `goaway_payload`, `setting_frame` மற்றும் ஃபிரேம் வகைகள், குறிப்புகள், பிழைக் குறியீடுகள், அமைப்பு அடையாளங்கள், அளவு மாறிலிகள்.
+- `head`：`PendingHead`、`HeadFragErr` மற்றும் `MAX_EMPTY_FRAG` மூலம், பைட் மேல்வரம்பு மற்றும் காலி ஃப்ரேம் பட்ஜெட்டின் அடிப்படையில், `CONTINUATION` ஃப்ரேம்களில் பரவிய ஹெடர் துண்டுகளைப் படிப்படியாக இணைக்கிறது.
 - `hpack`: `HpackEncoder`, `HpackDecoder`, `DecodedBlock`, `HpackField`, `HpackError`, `MAX_DYNAMIC_TABLE_SIZE` மற்றும் `ENTRY_OVERHEAD`; தொடர்ச்சிப் பகுதிச் சரிபார்ப்பு `trailer_ok`; Huffman குறியாக்கமும் விலக்குறியாக்கமும் `hio_http_base` மூலம் மறுவெளியிடப்படுகின்றன: `huffman_encode`, `huffman_encode_into`, `huffman_len`, `huffman_decode`.
 - `gate`: `Gate::new`, `ver`, `bump` மற்றும் `wait`.
+- `mux`：வாடிக்கையாளர் மற்றும் சர்வர் இரண்டிற்கும் பகிரப்பட்ட இணைப்பு மல்டிப்ளெக்ஸிங் நிலை இயந்திரம் (`conn::{Conn, Slot, Role, Fail}`), பெறும் ஜன்னல் மற்றும் கிரெடிட் அளவீடு (`flow::{ConnFlow, StreamFlow}`), ஸ்ட்ரீம் அடையாள வெளி (`id::StreamId`), வெளியேறும் ஃப்ரேம் வரிசை (`out::{Out, MAX_PENDING_CTRL}`), தொகுப்பு எழுதப் பணிகள் (`pump::{Writer, write_pump}`, `Unsupported` தானியங்கி வரிசை பின்னோக்கி மாறுதலை ஆதரிக்கும்), மற்றும் ஸ்ட்ரீம் கட்டுப்பாட்டு உள்ளடக்க அனுப்புதல் (`send::{Env, SendSlot, SendEnd, send_body}`).

@@ -30,6 +30,7 @@ pub mod text;
 
 pub use self::{
   body::{BodyMode, BodyReader, DEFAULT_MAX_HEAD_LEN, H1Cfg},
+  chunk::parse_chunk_size,
   error::FrameErr,
   framing::{ContentLenPolicy, Framing, FramingErr},
   grammar::{

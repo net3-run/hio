@@ -18,16 +18,14 @@ ${ ./bench.md }
 - 컴팩트 웨이트그룹: `WaitGroup`은 대기 비트, 가드 수, 소유자 카운트를 단일 64비트 원자 워드에 묶어 넣으며, `guard`와 가드 소각 시 각각 원자 업데이트를 한 번씩 수행합니다. `InlineWaitGroup`은 구조체에 직접 내장할 수 있습니다.
 - 선택 프리미티브: `Select`는 비트맵을 사용해 최대 64개 채널의 도착 이벤트를 등록하고, 이를 초과하면 필요에 따라 오버플로 워드를 연결하며, 블로킹 및 비동기 대기를 지원한다. 활성 슬롯의 타입이 같으면 전체 라운드 스캔을 단형 함수 내에서 수행한다. `TypedSelect`는 시그니처에서 수신기 타입을 고정하고, 런타임에는 `Select`와 동일한 라운드 로빈 선택을 수행하며, 타입 매개변수만으로 컴파일 타임에 타입이 다른 수신기를 거부한다. `Multiplex`는 채널별 가중치에 따라 동형 채널을 비운다.
 - 동일 스레드 채널: `*_local_async`는 `!Send` 엔드포인트를 반환하며, 컴파일러가 양쪽이 같은 스레드에 머무르도록 보장하고, 코어는 이에 따라 모든 코어 간 웨이크업 페인스를 비활성화합니다.
-- 플랫폼·용량별 웨이크업 프로토콜 선택: 비동기 엔드포인트 생성 시 `barrier::light_barrier_free()`와 용량으로 프로토콜을 결정합니다. Linux에서 가속 `membarrier`가 등록되어 있고 Windows에서 대용량 및 무한정 엔드포인트는 "핫패스 제로 하드웨어 페인스 + 파킹 측 일회 프로세스 레벨 플러시" 비대칭 프로토콜을 사용하며, 소용량(`cap <= 8`)과 그 외 플랫폼은 대칭 SC를 유지합니다. `shared::async_sc_bounded` 참조.
+- 플랫폼 및 용량에 따라 웨이크업 프로토콜 선택: 스레드 간 엔드포인트 생성 시 `barrier::light_barrier_free()`와 용량에 따라 프로토콜을 결정합니다. Linux에서는 가속용 `membarrier`를 등록하고, Windows에서는 대용량 및 무제한 엔드포인트가 '핫패스 제로 하드웨어 배리어 + 정지 측 단일 프로세스 레벨 리프레시' 비대칭 프로토콜을 사용합니다. 소용량(`cap <= ASYNC_SC_MAX_BOUND`, 256) 및 기타 플랫폼은 대칭 SC를 유지합니다. `shared::async_sc_bounded` 참조.
 - 선택적 런타임 통합: `rt`를 활성화하면 동일 코어 웨이크업이 원자 연산 0으로 LIFO 큐에 진입하고, 타임아웃은 4KB 타이머 휠을 재사용하며, 1Hz 훅으로 분할 큐의 유휴 블록을 회수합니다.
 
 ## 기능 게이트
 
-| 기능     | 상태   | 역할                                                                                                              |
-| -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
-| 기본 빌드 | 빈 기능 | 채널, 블로킹·비동기 엔드포인트, 라우팅, 웨이트그룹, 원샷 채널 및 종결 브로드캐스트                                                          |
-| `rt`     | 기본 아님 | [hio_exec](https://docs.rs/hio_exec) 도입; 비동기 엔드포인트의 `send_timeout`, `recv_timeout` 및 `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare`와 UI 웨이크업 게이트 추가 |
-| `spin-stats` | 기본 아님 | 스레드 로컬 선택기 카운터(`spin_stat::Stats`, `take` 및 `record_*`)로 `hio_queue/spin-stats`를 전달하며, 라우터가 스레드별 슬롯 탐지 횟수를 기록합니다. 기본값으로 비활성화 시 카운팅 오버헤드는 0입니다 |
+- 기본 빌드(특성 없음): 채널, 블로킹 및 비동기 엔드포인트, 라우팅, 웨이트 그룹, 원타임 채널 및 종료 브로드캐스트
+- `rt`(기본값 아님): [hio_exec](https://docs.rs/hio_exec)를 도입하고, 비동기 엔드포인트에 `send_timeout`·`recv_timeout`을 추가하며 `select_timeout_async`·`recv_timeout_async`·`bind_ui_wake`·`register_reclaim`·`TrimSpare`와 UI 웨이크업 게이트를 제공합니다
+- `spin-stats`(기본값 아님): 스레드 로컬 셀렉터 카운터(`spin_stat::Stats`, `take` 및 `record_*`)를 제공하며 `hio_queue/spin-stats`를 전달합니다. 라우터는 스레드별로 슬롯 프로빙 횟수를 기록하며, 기본적으로 비활성화 시 카운팅 오버헤드는 0입니다
 
 `rt` 모듈 자체가 `pub(crate)`이며 대외적으로 노출되지 않습니다. 활성화 후에는 crate 루트를 통해 `TrimSpare`만 내보내고, UI 웨이크 게이트는 `ui_wake` 모듈과 `ChanUiGate`를 통해 내보냅니다.
 
@@ -43,8 +41,8 @@ ${ ./bench.md }
 - `src/async_rx.rs`: 비동기 수신 엔드 `AsyncRx`, `MAsyncRx` 및 제로박싱 수신 Future `RecvFut`.
 - `src/local.rs`: 동일 스레드 엔드포인트 `LocalTx`, `LocalRx` 및 `!Send` Future `LocalSendFut`, `LocalRecvFut`.
 - `src/spsc.rs`: 단일 생산자-단일 소비자 컨스트럭터 및 `Ring`, `One`, `Seg` 플레버 별칭.
-- `src/mpsc.rs`: 다중 생산자-단일 소비자 컨스트럭터 및 `Ring`, `One`, `Seg`, `Null` 플레버 별칭.
-- `src/mpmc.rs`: 다중 생산자-다중 소비자 컨스트럭터 및 `Ring`, `One`, `Seg`, `Null` 플레버 별칭.
+- `src/mpsc.rs`: 다중 프로듀서 단일 컨슈머 생성자 및 `Ring`·`One`·`Seg`·`SegFifo`·`Null` 유형 별칭.
+- `src/mpmc.rs`: 다중 프로듀서 다중 컨슈머 생성자 및 `Ring`·`One`·`Seg`·`SegFifo`·`Null` 유형 별칭.
 - `src/flavor.rs`: `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi` 정적 플레버 정의.
 - `src/shared.rs`: `ChanShared` 코어, 128바이트 캐시 라인으로 큐와 콜드 참조 카운트를 격리.
 - `src/wait/`: 대기 레지스트리 `WaitReg`, 차단 노드 `BlockNode`, 미래에 고정 가능한 비동기 노드 `WaitNode` 및 인라인 `SingleWait`.
@@ -59,6 +57,7 @@ ${ ./bench.md }
 - `src/stream.rs`: 타이머 레이스 보조 및 재사용 가능한 `AsyncStream`, `AsyncSink` 폴링 상태.
 - `src/rt.rs`: `rt` 기능의 프라이빗 모듈로, `TrimSpare`와 유휴 블록 회수 후크를 제공하며 crate 루트를 통해 `TrimSpare`만 내보냅니다.
 - `src/ui_wake.rs`: `rt` 기능 하의 단변연 UI 웨이크업 게이트 `ChanUiGate`로, [hio_queue](https://atomgit.com/net3/hio/blob/main/kernel/queue/src/lib.rs)의 `SleepGate`를 재사용합니다.
+- `src/spin_stat.rs`: `spin-stats` 특성 하의 스레드 로컬 셀렉터 카운팅 모듈(`Stats`, `take` 및 `record_*`).
 - `examples/basic.rs`: 블로킹 라우팅 및 블로킹→비동기 전환의 완전한 데모.
 - `examples/typed_select.rs`: 동형 채널 `TypedSelect`의 블로킹 라우팅 데모.
 - `examples/mem_audit.rs`: 유휴 채널의 상주 메모리를 통계하고, 생성/단일 송신/드레인 후 세 항목으로 할당 이벤트를 보고합니다.
@@ -224,7 +223,7 @@ drop(send_fut);
 
 `state`는 선택기와 각 채널이 공유하는 `sel_state::SelState`를 반환합니다. 선택기 자체는 스레드 간에 공유되지 않으므로 다른 스레드에서 이를 통해 대기 상태(`is_waiting_sc`)를 관찰할 수 있습니다.
 
-여러 수신기의 타입이 같을 때는 `TypedSelect`를 사용할 수 있다. 이는 시그니처에서 수신기 타입을 고정하며, 런타임에는 `SelectMode::Rr`로 동작하는 `Select`를 그대로 거치고, 슬롯, 비트맵, 동형 스캔 및 wake-up 프로토콜이 완전히 동일하다. 타입 매개변수는 컴파일 타임에 타입이 다른 수신기를 거부하는 역할만 한다. 인터페이스는 `Select`와 동일하다: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`이며, `rt`에서는 `select_timeout_async`도 추가로 제공한다. `TypedToken::slot_idx`는 슬롯을 반환하고, `recv(&R)`은 메시지를 꺼낸다.
+수신 엔드포인트 유형이 모두 동일할 경우 `TypedSelect`를 사용할 수 있습니다: 시그니처에서 수신 엔드포인트 유형을 고정하며, 런타임에는 `SelectMode::Rr`을 사용하는 `Select`와 동일하게 동작합니다. 슬롯, 비트맵, 동일 유형 스캔 및 웨이크업 프로토콜이 완전히 일치합니다. 타입 매개변수는 컴파일 시점에 이질 수신 엔드포인트를 거부하는 역할만 합니다. 인터페이스는 `Select`와 동일합니다: `add`·`remove`·`active_cnt`·`try_select`·`select`·`select_timeout`·`select_async`·`select_with_timer`. `rt` 하에서는 `select_timeout_async`도 제공합니다. `TypedToken::slot_idx`로 슬롯 인덱스를 조회하고, `recv(&R)`으로 메시지를 가져옵니다.
 
 아래 데모는 `examples/typed_select.rs`에 해당합니다:
 
@@ -260,7 +259,7 @@ fn main() {
 
 ### 원샷 채널
 
-`oneshot::channel()`은 `(OneshotTx, OneshotRx)`를 반환합니다. 송신 엔드의 `send(self, val)`는 한 번만 호출할 수 있으며; 수신 엔드는 `try_recv`, `recv`, `recv_timeout`으로 읽습니다.
+`oneshot::channel()`은 `(OneshotTx, OneshotRx)`를 반환합니다. 송신 측 `send(self, val)`은 한 번만 호출할 수 있으며, 수신 측은 `try_recv`·`recv`·`recv_timeout`으로 블로킹 읽기를 하거나 직접 `Future`로 사용하거나 `recv_with_timer`를 호출해 비동기 대기할 수 있습니다. `rt`를 활성화하면 `recv_timeout_async`와 `bind_ui_wake`를 제공합니다.
 
 `OneshotPool::new(cap)`는 최대 `cap`개 코어를 캐시하며, `channel()`로 차용하고 완료 후 반환합니다. 후속 요청은 캐시된 코어를 우선 재사용합니다.
 
@@ -272,7 +271,7 @@ fn main() {
 
 ### 웨이트그룹
 
-`WaitGroup::new`, `with_data`, `with_threshold`로 웨이트그룹 생성; `guard`로 `WaitGuard` 파생, 가드 소각 시 카운트 1 감소; `set_threshold`로 웨이크업 임계값 동적 조정; `cnt`, `is_ready`, `data`, `wait`, `wait_timeout`으로 쿼리 및 대기.
+`WaitGroup::new`·`with_data`·`with_threshold`로 웨이트 그룹을 생성합니다. `guard`는 `WaitGuard`를 파생하며, 가드 소멸 시 카운트가 1 감소합니다. `set_threshold`로 웨이크업 임계값을 동적으로 조정합니다. `cnt`·`is_ready`·`data`·`wait`·`wait_timeout`·`wait_async`로 조회 및 대기를 수행하며, `rt`를 활성화하면 `bind_ui_wake`도 제공합니다.
 
 `InlineWaitGroup`은 상수 제네릭으로 임계값을 지정하고, `add`, `done`, `done_many`, `cnt`, `is_ready`, `wait`, `wait_timeout`를 제공하며, 구조체에 직접 임베드할 수 있습니다.
 

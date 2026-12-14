@@ -86,7 +86,8 @@ impl<S, Inner: Service<S>> Service<S> for TraceLogSvc<Inner> {
 }
 
 /// Concise human-readable duration (`us` / `ms` / `s`).
-struct DurFmt(Duration);
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DurFmt(pub Duration);
 
 impl Display for DurFmt {
   fn fmt(&self, f: &mut Formatter<'_>) -> FmtResult {

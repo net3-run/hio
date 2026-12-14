@@ -20,6 +20,7 @@ ${ ./bench.md }
 - Navbera monamîz: `AsyncFn`, `Next`, `pipe` û `Middleware` lûleyek bê-qutiyê (zero-boxing) çêdikin; weşandina dîsa, derbasbûna demê û sernavên îstîmarê hemû di dema kompasînê de tên navxwekirin.
 - Parastina peyaman a hişk: rîska kirîna daxwazê wek `Content-Length` li hember hev, `Transfer-Encoding` û `Content-Length` bi hev re, obs-fold û hwd. hemû tên redkirin.
 - JSON-a bijîn: tenê dema taybetmendiya `json` vebehatibe `sonic-rs` tê têandin; avahiya bijîn bê girêdana JSON e.
+- Hevpeyivîna naverê ya standard û vekirina herikbar a kompresyonê: dema aliyê bangker bi awayekî eşkere `accept-encoding` nedaye diyarkirin û `Range`/`HEAD` jî bi kar neyêne, bi xweber `zstd, br, gzip` tê şandin; laşê bersivê di `chunk_managed`, `into_buf` û `json` de bi awayê zêde-zêde tê şîfreberî; `auto_decompress(false)` baytên kompresyonê yên orîjînal diparêze, têkçûna vekirinê jî girêdanê xirab dike û wê na vegerîne kolanê. Taybetmendiya `compress` bi standard veçirandî ye.
 
 ## Bikaranîn û navgîn
 
@@ -306,13 +307,13 @@ Ev rêya hêsan hewcedariya jêbirina tîpa ajerê ya taybet e, lewma her bixwî
 
 Têkiliyên HTTP/1.1 li gorî malperê di `ConnPool` de tên bicihkirin. Dema laşê bersivê bi tevahî tê valakirin û `keep-alive` derbasdar be, kirê bi `mark_reusable` vedigere kolanê; heke sernavê daxwazê `Connection: close` hebe, heta heke bersiv têkiliyeke domdar ragihîne jî têkiliyê vedigere kolanê na, lê zû tê avêtin. Têkiliyên ji ber avêtina zû, xeletiya protokolê an dema derbasbûyî rasterast tên girtin. Qonaxa paqijkirinê ya 1 Hz li ser ajokerê têkiliyên vala yên kevn paqij dike; `Client::idle_conn_cnt()` û `idle_site_cnt()` dikarin rewşa kolanê bibînin. `h2_conn_cnt`, `buf_live_block_cnt`, `buf_pool` û `driver` jî rêyên din ên çavdêriyê ne.
 
-Girêdanên HTTP/2 li gorî saîtê di nexşeya yek-krû de tên parastin; her daxwazeke li ser girêdaneke heman xwediyê `H2Stream`-ekeke serbixwe ye. Piştî girêdan `GOAWAY` werbigire, veguhertin têk çûye an veqetiye, lêgerîna jêrîn wê jê dike û bi hewl nûye; nexşe sînorekî saîtê heye, dema zêdetir bibe pêşî girêdanên nekar tên derxistin. Hejmara herikên hevcar li gorî RFC 9113 §5.1.2 li ser herikên tomarkirî tê hejmartin: herika ku `END_STREAM` ji aliyê herêmî hate şandin hîn jî wek nîv-girtî tê hesibandin û cihxala aliyê hember digire heta ku aliyê bersivê jî biqede. Bersivên navberayî yên `1xx` tên avêtin û nabe ku di sînorê hevcar de bên hejmartin; `1xx`-ê bi `END_STREAM` û zêdetirî 8 `1xx` her du wek xebata herikê tên vegerandin; `te` tenê dema nîşana wê `trailers` be tê guhertin, qadên din ên girêdayî girêdanê nabin ku li ser xeta werin.
+Girêdanên HTTP/2 li gorî malperê di nexşandina yek-navendî de tên parastin; daxwazên çendal ên li ser heman girêdanê her yek `H2Stream`-eke serbixwe digire. Piştî ku girêdan `GOAWAY` werdigire, veguhastin têk diçe an tê girtin, lêgerîna careke din wê ji nexşandinê derdixe û li gorî pêdiviyê girêdaneke nû diafirîne; nexşandin sînorê malperan heye, dema ku tê derbaskirin pêşî girêdanên neberdest tên derxistin. Hejmara herikên hevdem li gorî RFC 9113 §5.1.2 wekî herikên tomarbûyî tê hesabkirin: herikên ku ji aliyê me ve `END_STREAM` hatine şandin hîn jî wekî nîv-girtî tên hesibandin û cihê xwe li aliyê din digire heta ku aliyê bersivê jî biqede. Bersivên navberî yên `1xx` tên avêtin û di sînorê herikên hevdem de nayên hesabkirin; `1xx`-ên bi `END_STREAM` û herikên `1xx` ên ji 8 zêdetir her du jî wekî xeletiya herikê tên resetkirin; `te` tenê dema nirxa wê `trailers` be tê veguhastin, qadên din ên têkildarî girêdanê nayên şandin. `DATA`-yên dereng ên li ser herikên girtî hîn jî di pencereya girêdanê de tên hesabkirin; sînorê wan wekî rêça wergirtina normal bi awayê komî bi nîv-pencerê tê vegerandin, `WINDOW_UPDATE`-an çarçove bi çarçove mezin nake.
 
 Dema protokol tê hilbijartin:
 
 - Guherbar bi `H2PriorKnowledge`: `TcpStream` rasterast parçe dike, agahdariya pêşîn a HTTP/2 dişîne.
 - Guherbar bi polîtîka din: HTTP/1.1 bikar tîne.
-- TLS: piştî destdanê ALPN dixwîne; dema `h2` tê gotûbêjkirin, rêya TLS parçe dike û diçe HTTP/2, ji na HTTP/1.1 bikar tîne.
+- TLS: piştî destdanê ALPN tê xwendin; heke `h2` were hevahengkirin, herika TLS tê parçekirin û têxistin HTTP/2; heke `H2PriorKnowledge` `h2` hevaheng neke, rasterast xeletiya protokolê tê vegerandin, stratejiyên din jî vedigerin HTTP/1.1.
 
 Dema lîsteya xwêna URL-ê navê IPv4 an IPv6 ye, rasterast girê dayê, lûtneya DNS nayê destpêkirin; lîsteyên din li gorî Happy Eyeballs v2 ya RFC 8305 tên berçawgirtin: lûtneyên AAAA û A bi hev re tên xwestin, li gorî malbatê bi rêzê tên rêzkirin, her 250 ms girêdana din tê destpêkirin, yekem serkeftî wê tê birîn û hewlên mayî tên betal kirin. Xebla lûtneya malbatekê an valabûna wê malbata din nagelê.
 

@@ -393,7 +393,7 @@ Boş dəyər ünvansız `ALIGN_4K` asılı imlec istifadə edir, sıfır uzunluq
 - `trim_idle_rss`: monoton nanosaniyə ölçüsünü qəbul edir, tam ədəd eksponentli çəkili hərəkətli orta hesabı əsasında yüksək su səviyyəsini təxmin edir, boş səhifə blok bölgələrinin xəritələnməsini ləğv edir və ya daimi səhifələri yerində atır, eyni zamanda keşlənmiş dondurulmuş başlıqları sərbəst buraxaraq geri qaytarılan miqdarı qaytarır.
 - `live_block_cnt` / `total_live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: tək səviyyəli və ya bütün aktiv bloklar, xəritələnmiş səhifə blokları və xəritələnmiş baytlar sayı.
 - Kopyalama yalnız növbəti sayğacları artırır; son növbəti azad olunduqda, tam boş səhifə blok arены birbaşa əlaqəsi həll olunur, məşğul olanlar son blok qaytarıldıqda öz azad olurlar.
-- `PoolInner` `ReclaimHook`-u həyata keçirir, `BufPool`-un `on_reclaim` `trim_idle_rss`-ə yönləndirir.
+- `PoolInner` `ReclaimHook`-i həyata keçirir, `BufPool`-un `on_reclaim` metodu `trim_idle_rss`-ə yönləndirilir; `has_reclaim` meyarı `trim_idle_rss`-in sabit rejimdəki artıq faizi ilə uyğun gəlir, sabit rejimdə saxlanılan və əsas səhifələri artıq atılmış səhifə bloqu blokları qaytarıla bilən kimi sayılmır, boş dövrlər uzun müddət yuxuya gedə bilər.
 - `reclaim_weak`: bağlı paylaşılan hovuz vəziyyətini əks edən `Weak<dyn ReclaimHook>` qaytarır. Hük söhifə bloku zonası ilə birgə yaşayır, qaytarış hökümləməsini qeydiyyat zamanı yalnız `Weak` üçün mövcud olan `Rc<BufPool>` saxlanmasına ehtiyac qalmır.
 
 `PooledBuf` qirayə edilən yazıla bilən blokdur, ləğv, dondurma və ya token azad edilməsi blok aranya qaytarır.
@@ -412,6 +412,7 @@ Boş dəyər ünvansız `ALIGN_4K` asılı imlec istifadə edir, sıfır uzunluq
 - `read_exact`: `0..buf_cap()` müddətini doldurur; ilk mərhələdə bufer birbaşa axına verilir, `Slice` əlavə olunmur, doldurulanda qaytarılır, yalnız qismən oxuma və ya `Interrupted` halında davam döngəsinə keçilir; qabiliyyət sıfırsa birbaşa uğur, `u32::MAX`-ı aşdıqda təhvil verməzdən əvvəl rədd edilir; mənbə əvvəl bitirsə `UnexpectedEof`, axın buferi kiçildirsə `InvalidData` qeyd olunur.
 - `write_all`: bütün təchiz edilmiş ön qısmı yazır; ilk mərhələ eyni şəkildə birbaşa buferi təhvil verir, bir dəfə yazılanda qaytarılır; qəbuledici heç bir bayt qəbul etmirsə `WriteZero` qeyd olunur.
 - `write_vec_all`: `total_len` üzrə bütün vektoru yazır, qismən yazmadan sonra daxili imlec qəbul edilmiş baytları gizlədir, növbəti tur düzgün mövqedə davam edir; `(nəticə, qəbul edilmiş bayt sayı, orijinal vektor)` qaytarır, uğursuzluqda da yazılmış prefiksi verir, çağırıcı buna görə tam yenidən oynadıla biləcəyini müəyyən edir.
+- `write_pair_all`: `IoPair` vasitəsilə iki bufer segmentini bir cəhddə təqdim edir; ötürmə qatı heç bir bayt qəbul etmədiyi və dağılma-toplama yazmasını `Unsupported` səbəbi ilə rədd etdiyi təqdirdə, avtomatik olaraq iki ardıcıl `write_all` çağırışına geri dönür və hər iki buferi dəyişməz şəkildə qaytarır.
 - `read_exact_at`: `&self` ilə `off`-dan ardıcıl müəyyən oxuma, ofset irəliləyişlə qaldırılır; ofsetlərin cəmi `u64`-dan kənara çıxarsa `BufError::OffsetOverflow`.
 - `write_all_at`: `&self` vasitəsilə təşkil olunmuş bütün prefiksi yazmaq, eyni əməliyyat əvvəlcəsinə kəsişməyən hissələrə paralel yazmağa imkan verir.
 

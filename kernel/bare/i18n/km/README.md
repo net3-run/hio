@@ -146,7 +146,7 @@ fn start() -> hio_trait::IoResult<()> {
 
 - `dir_watch_open` កាន់ path និង filter bit, reject empty filter; board ពេល loop thread បាន directory change ត្រូវ call `inject_dir_event`, driver កាន់ event និង wake task ដែលត្រូវគ្នា។
 - Watch handle drop ពេល clear ខ្លួនឯងនិង waiters, មិនមាន `dir_watch_close` ក៏មិន remaining ទេ។
-- `dir_watch_next` single take យក event ទាំងអស់នៃ monitor នេះ; ពេល task cancel គ្រាន់ clear waiters, មិន remaining event។
+- `dir_watch_next` យកព្រឹត្តិការណ៍ទាំងអស់របស់ការសម្លឹងមើលនេះចេញក្នុងម្តង; ការសម្លឹងមើលតែមួយអាចត្រូវបានរង់ចាំដោយ task ច្រើនព្រមគ្នា, ការរង់ចាំនីមួយៗត្រូវបានចុះកំណត់ឯករាជ្យ, ការលែងចុះកំណត់គ្រាន់តែយកខ្លួនឯងចេញ ហើយមិនទុកព្រឹត្តិការណ៍នៅសារ។
 - `dir_watch_close` idempotent, កាលបិទរួច event ត្រូវ discard, ការរង់ចាំបន្ទាប់ return `Closed`។
 - `proc_wait_exit` និង `raw_fd_wait` ប្រើរង្វិលជុំបញ្ជាក់ការបញ្ចប់តាមបណ្តាញ ដើម្បីវិភាគស្ថានភាពចាកចេញ និងសញ្ញាសម្គាល់ថាត្រៀមរួចរាល់រៀងៗខ្លួន។ ដៃចាប់សម្រាប់តាមដានឌិសគ្រីបទ័រដើមគឺ `BareRawHandle`។ នៅពេលដែលប្រព័ន្ធធំនាក់ចេញ បន្ទះនឹងបញ្ជូនការបញ្ចប់ `PROC_WAIT` ទៅក្នុងរង្វិលជុំបណ្តាញ ដោយគ្មានសាខាស្វែងរកដោយសមកាលកម្ម។
 
@@ -155,10 +155,10 @@ fn start() -> hio_trait::IoResult<()> {
 ហុកដែនទាំងអស់ត្រូវបានរក្សាទុកក្នុងកម្មវិធីបញ្ជាក្នុងទម្រង់ `&'static dyn` ហើយភ្ជាប់ដោយ `set_*_hook`។ ហុកដែលមិនបានភ្ជាប់ធ្វើឱ្យការហៅដែលពាក់ព័ន្ធត្រឡប់ `Unsupported` `IoDriver::cap()` នឹងសម្អាតប៊ីតដែលពាក់ព័ន្ធ；ថេរ `CAP` នៅតែឆ្លុះបញ្ចាំងលក្ខណៈពិសេសនៅពេលចងក្រង។ `BareNullHook` គឺជាការអនុវត្តទទេទាំងស្រុងនៃហុកវេទិកា សម្រាប់ការធ្វើតេស្ត និងការចាប់ផ្តើមកម្រិតបន្ទះដែលមិនទាន់ភ្ជាប់ផ្នែករឹង。
 
 - `BareBlkVolumeHook` (`fs`/`watch`): `read_dir_bulk` និង `volume_info` support `FsBulkDirDriver`; `mount_list` ផ្តល់ initial snapshot សម្រាប់ mount watch។ Directory record ត្រូវ board-level read-only volume layer ផ្តល់ផ្ទាល់, មិន go តាម block descriptor។
-- `MountWatchDriver` (`watch`): `mount_watch_open` ពេល open ដំបូង ប្រើ hook seed snapshot; board ប្រើ `inject_mount_event` report hotplug, driver update snapshot និង wake waiting task។ បើ backlog នៃ monitor តែមួយ លើស 8 ពេល ត្រូវ fold ជារាល់តែមួយ `Overflow`, caller គួរ read `mount_list` ម្តងទៀត។ Handle កាន់ owning identity, ផ្តល់ទៅ driver ផ្សេង return `InvalidInput`។
+- `MountWatchDriver` (`watch`): `mount_watch_open` នៅពេលបើកដំបូងប្រើ hook ដើម្បីបង្កើត snapshot; board ប្រើ `inject_mount_event` ដើម្បីរបាយ hot-swap, driver ធ្វើទំនើប snapshot ហើយភ្ញាក់ task រង់ចាំទាំងអស់, ការសម្លឹងមើលតែមួយគាំទ្រការរង់ចាំក្រុមច្រើនព្រមគ្នា។ នៅពេលការសម្លឹងមើលតែមួយមានករណីរង់ចាំលើសពី 8 វាត្រូវបានរំបង់ជាករណី `Overflow` តែមួយ, អ្នកប្រើគួរអាន `mount_list` ម្តងទៀត។ handle មាន owner identifier, បើបញ្ជូនទៅ driver ផ្សេង វាត្រឡប់ `InvalidInput`។
 - `BareShmHook`（`shm`）៖ `shm_alloc` ត្រឡប់មូលដ្ឋានផែនទីផ្ទាល់ និងហេនដលរូបវន្តពីអាងទំព័ររូបវន្តបម្រុង；កម្មវិធីបញ្ជាផ្ទៀងផ្ទាត់ការតម្រឹម និងប្រវែង ពេល `BareShmRegion` ត្រូវបំផ្លាញ វាត្រឡប់កូតាតាមរយៈ `shm_free`។ ការតម្រឹមលំនាំដើម 4 KiB（`BARE_SHM_ALIGN`） `shm_create_aligned` គាំទ្ររហូតដល់ 16 KiB（`BARE_SHM_ALIGN_MAX`）；`shm_from_raw` កាន់កាប់តំបន់ដែលបានផ្ទេររួចតាមរយៈ `shm_adopt` លំនាំដើមត្រឡប់ `Unsupported`。
 - `BareProcHook`（`proc`）៖ `spawn` ត្រឡប់ pid និងដៃចាប់បំពង់ស្ទ្រីមស្តង់ដារ ខណៈ `signal` បញ្ជូន `ProcSignal`។ នៅពេលដែលប្រព័ន្ធធំនាក់ចេញ បន្ទះនឹងបញ្ជូនការបញ្ចប់ `PROC_WAIT` ទៅក្នុងរង្វិលជុំបណ្តាញ ហើយ `proc_wait_exit` វិភាគ `ProcExitStatus`។
-- `BareConsoleHook`（`tty`）៖ `info` ត្រឡប់ `TtyInfo` `set_raw` ត្រឡប់ស្ថានភាពដើមមុនពេលប្តូរ；ពេល `BareRawGuard` ត្រូវបំផ្លាញ វាស្តារស្ថានភាពនោះឡើងវិញយ៉ាងជាក់លាក់ ហើយអាចដាក់ជាន់គ្នាដោយសុវត្ថិភាព។ បន្ទះប្រើ `inject_tty_event` ដើម្បីរាយការណ៍ការចុចគ្រាប់ចុច គ្រាប់ចុចផ្អាក ឬការផ្លាស់ប្តូរទំហំបង្អួច `tty_next_event` ដាស់ភារកិច្ចដែលកំពុងរង់ចាំ；ដែនកំណត់ព្រឹត្តិការណ៍ក្នុងមួយដងគឺ `BARE_TTY_EVENT_MAX` ប្រភេទព្រឹត្តិការណ៍គឺ `BareTtyEvent` / `BareTtyEventKind`。
+- `BareConsoleHook` (`tty`): `info` ត្រឡប់ `TtyInfo`, `set_raw` ត្រឡប់រូបភាព raw មុនពេលប្តូរ; នៅពេល `BareRawGuard` ត្រូវបាន destruct វានឹងស្តាររូបភាពនេះទៅវិញដោយត្រឹមត្រូវ, អាចដាក់ nested បានដោយសុវត្ថិភាព។ board ប្រើ `inject_tty_event` ដើម្បីរបាយ key press, ចុច abort, ឬការប្តូរទំហំ window, `tty_next_event` ភ្ញាក់ task រង់ចាំទាំងអស់, ការ control តែមួយគាំទ្រការរង់ចាំក្រុមច្រើនព្រមគ្នា; កំណត់លើសឡើងសម្រាប់ព្រឹត្តិការណ៍តែមួយគឺ `BARE_TTY_EVENT_MAX`, ប្រភេទព្រឹត្តិការណ៍គឺ `BareTtyEvent` / `BareTtyEventKind`។
 - `BareSignalHook`（`signal`）៖ កម្មវិធីដោះស្រាយការផ្តាច់កណ្តាលត្រឹមតែកំណត់ប៊ីតក្នុង bitmap អាតូមិក ហើយ `take_pending` ទំនេរវានៅលើកូររង្វិលជុំ។ ឌ្រាយវើរកំណត់សញ្ញាប្រភេទនីមួយៗទៅកាន់ដៃចាប់តាមដានដែលបានស្នើសុំ ហើយปลุกភារកិច្ច។ សញ្ញាដែលកើតឡើងដដែលនឹងត្រូវបានរួមបញ្ចូល។ `inject_signal` ត្រូវបានប្រើដោយថ្នេររង្វិលជុំដើម្បីបញ្ជូនដោយផ្ទាល់។ ដៃចាប់តាមដានក៏ផ្ទៀងផ្ទាត់ម្ចាស់ដែរ ហើយដៃចាប់ខាងក្រៅនឹងត្រឡប់ `InvalidInput`។
 
 ## Descriptor ABI
@@ -169,4 +169,3 @@ fn start() -> hio_trait::IoResult<()> {
 - `flag` កាន់ open option, sync ក្នុងកម្រិត, access hint ឬ readiness direction; `handle` ជា file, socket, watch ឬ process handle; `off` និង `arg0`, `arg1` កាន់ offset និង additional scalar; `addr` និង `len` ពិពណ៌នា input, `out_addr` និង `out_len` ពិពណ៌នា fixed-length output។
 
 `BareDoneItem` ជា `#[repr(C)]` 16 បាយតូច record: `slot_key` ចង្អុលត្រឡប់ slot, `res` ជា byte ចំនួន, handle ឬ negative status, `flag` ជា readiness ឬ exit flag។ Negative status ត្រូវ map ទៅ `IoError`, រក្សា original code។
-

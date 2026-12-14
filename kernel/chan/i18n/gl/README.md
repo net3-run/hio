@@ -18,16 +18,14 @@ ${ ./bench.md }
 - Grupos de espera compactos: `WaitGroup` empaqueta os bits de espera, a cantidade de gardas e a contaxe de propietarios nun único valor atómico de 64 bits; `guard` e a destrución do garda executan unha soa actualización atómica cada un; `InlineWaitGroup` pode incrustarse directamente.
 - Primitivas de roteo: `Select` rexistra ata 64 eventos de chegada de canles cun mapa de bits; ao superalo, engádanse palabras de desbordamento baixo demanda, e admítense esperas bloqueantes e asíncronas; cando os slots activos son homogéneos, o varrido completo dun turno efectúase dentro dunha función de estado único. `TypedSelect` fixa o tipo do receptor na sinatura; en tempo de execución segue o mesmo roteo por rotación de `Select`, e os parámetros de tipo só se usan para rechazar en compilación receptores heteroxéneos; `Multiplex` esgota as canles isomorfas segundo o peso por canle.
 - Canles de mesma liña de execución: `*_local_async` devolve endapontos `!Send`; o compilador garante que ambos os extremos queden na mesma liña de execución, polo que o núcleo desactiva todas as cercas de activación inter-núcleo.
-- Selección do protocolo de activación segundo a plataforma e a capacidade: ao construír endapontos asíncronos, o protocolo determínase mediante `barrier::light_barrier_free()` e a capacidade. En Linux rexistrase `membarrier` acelerado; en Windows, os endapontos de gran capacidade e sen límite seguen o protocolo asimétrico «camiño quente sen cercas hardware + un refresco de nivel de proceso no lado parado». As pequenas capacidades (`cap <= 8`) e as demais plataformas manteñen o SC simétrico; véxase `shared::async_sc_bounded`.
+- Seleccione o protocolo de activación segundo a plataforma e a capacidade: ao construír endpoints entre fíos, o protocolo determínase segundo `barrier::light_barrier_free()` e a capacidade. Linux rexistra a aceleración `membarrier`; en Windows, os endpoints de gran capacidade e sen límite seguen o protocolo asimétrico de «cero barreiras de hardware en ruta quente + unha actualización a nivel de proceso no lado de repouso». Para capacidades pequenas (`cap <= ASYNC_SC_MAX_BOUND`, 256) e as demais plataformas mantense o SC simétrico; véxase `shared::async_sc_bounded`.
 - Integración opcional en tempo de execución: ao activar `rt`, a activación intra-núcleo encolónase en LIFO sen operacións atómicas, a temporización reutiliza a roda de temporización de 4 KB, e un gabo a 1 Hz recupera os bloques libres das colas segmentadas.
 
 ## Control por características
 
-| Característica | Estado | Función                                                                                                              |
-| -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
-| Construción predeterminada | Característica baleira | Canles, endapontos bloqueantes e asíncronos, conmutación, grupos de espera, canles dun só uso e difusión de peche                                                          |
-| `rt`     | Non predeterminada | Introduce [hio_exec](https://docs.rs/hio_exec); engade `send_timeout` e `recv_timeout` aos endapontos asíncronos, así como `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` e a porta de activación de IU |
-| `spin-stats` | Non predeterminado | Contador do selector local por fío (`spin_stat::Stats`, `take` e `record_*`) que tamén reenvía `hio_queue/spin-stats`; o selector rexistra por fío o número de sondaxes de ranura; cando está desactivado por defecto, o custo de contaxe é cero |
+- Compilación por defecto (sen características): canles, endpoints bloqueantes e asíncronos, selección de rutas, grupos de espera, canles dunha soa vez e difusión de peche
+- `rt` (non por defecto): incorpora [hio_exec](https://docs.rs/hio_exec); engade `send_timeout` e `recv_timeout` aos endpoints asíncronos, así como `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` e a porta de activación da UI
+- `spin-stats` (non por defecto): contadores locais por fío para o selector (`spin_stat::Stats`, `take` e `record_*`) e reenvío de `hio_queue/spin-stats`; o selector rexistra por fío o número de sondaxes de ranuras; cando está desactivado por defecto, o custo de contaxe é cero
 
 O módulo `rt` é `pub(crate)` por si mesmo e non se expón externamente; unha vez activado, só se exporta `TrimSpare` a través da raíz do crate, e o portón de despertar da UI exportase a través do módulo `ui_wake` e de `ChanUiGate`.
 
@@ -43,8 +41,8 @@ Os endapontos asíncronos non dependen de `rt`: `send` e `recv` xeran futuros se
 - `src/async_rx.rs`: receptores asíncronos `AsyncRx`, `MAsyncRx` e futuro de recepción sen empaxelar `RecvFut`.
 - `src/local.rs`: endapontos de mesma liña `LocalTx`, `LocalRx` e futuros `!Send` `LocalSendFut`, `LocalRecvFut`.
 - `src/spsc.rs`: construtores de un produtor e un consumidor, e alias de especie `Ring`, `One`, `Seg`.
-- `src/mpsc.rs`: construtores de varios produtores e un consumidor, e alias de especie `Ring`, `One`, `Seg`, `Null`.
-- `src/mpmc.rs`: construtores de varios produtores e varios consumidores, e alias de especie `Ring`, `One`, `Seg`, `Null`.
+- `src/mpsc.rs`: construtor para múltiples produtores e un único consumidor, así como alias dos tipos `Ring`, `One`, `Seg`, `SegFifo` e `Null`.
+- `src/mpmc.rs`: construtor para múltiples produtores e múltiples consumidores, así como alias dos tipos `Ring`, `One`, `Seg`, `SegFifo` e `Null`.
 - `src/flavor.rs`: definicións de especies estáticas `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi`.
 - `src/shared.rs`: núcleo `ChanShared` que illa a cola e a contaxe de referencia en frío nunha liña de caché de 128 bytes.
 - `src/wait/`: rexistro de espera `WaitReg`, nodo de bloque `BlockNode`, nodo asíncrono fixable nun futuro `WaitNode` e `SingleWait` integrado.
@@ -59,6 +57,7 @@ Os endapontos asíncronos non dependen de `rt`: `send` e `recv` xeran futuros se
 - `src/stream.rs`: axuíllas de carreira con temporización e estados de sondeo reutilizables de `AsyncStream`, `AsyncSink`.
 - `src/rt.rs`: módulo privado baixo a característica `rt`, que proporciona `TrimSpare` e ganchos de recollida de blocos libres; só se exporta `TrimSpare` a través da raíz do crate.
 - `src/ui_wake.rs`: `ChanUiGate`, a porta de activación unilateral desde a UI baixo a característica `rt`, reutiliza o `SleepGate` de [hio_queue](https://atomgit.com/net3/hio/blob/main/kernel/queue/src/lib.rs).
+- `src/spin_stat.rs`: módulo de contaxe local por fío para o selector baixo a característica `spin-stats` (`Stats`, `take` e `record_*`).
 - `examples/basic.rs`: demostración completa de conmutación bloqueante e conversión de bloqueante a asíncrono.
 - `examples/typed_select.rs`: demostración de conmutación bloqueante de `TypedSelect` para canles homoxéneas.
 - `examples/mem_audit.rs`: contabiliza a memoria permanente de canles libres e informa de eventos de asignación en tres categorías: construción, envío único e despois de baleirar.
@@ -224,7 +223,7 @@ A espera bloqueante usa `try_select`, `select`, `select_timeout`; a espera asín
 
 `state` devolve o `sel_state::SelState` compartido polo selector e os distintos canles; outros fíos poden usalo para observar o estado de espera (`is_waiting_sc`), xa que o selector en si non se comparte entre fíos.
 
-Cando varios receptores teñen o mesmo tipo, pode empregarse `TypedSelect`: fixa o tipo do receptor na sinatura; en tempo de execución é simplemente `Select` con `SelectMode::Rr`, e slots, mapa de bits, varrido homogéneo e protocolo de despertamento son totalmente idénticos; os parámetros de tipo só se encargan de rechazar en compilación receptores heteroxéneos. A interface é a mesma que `Select`: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, e baixo `rt` hai ademais `select_timeout_async`. `TypedToken::slot_idx` dá o slot, e `recv(&R)` retira a mensaxe.
+Cando varios receptores son do mesmo tipo, pódese usar `TypedSelect`: fixa o tipo de receptor na sinatura e, en tempo de execución, é simplemente un `Select` que segue `SelectMode::Rr`; as ranuras, o mapa de bits, a escanea do mesmo tipo e o protocolo de activación son exactamente iguais. O parámetro de tipo só serve para rexeitar en tempo de compilación receptores de tipos distintos. A interface é idéntica á de `Select`: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, `select_with_timer` e, con `rt`, tamén `select_timeout_async`. `TypedToken::slot_idx` indica a ranura e `recv(&R)` obtén a mensaxe.
 
 A seguinte demostración corresponde a `examples/typed_select.rs`:
 
@@ -260,7 +259,7 @@ fn main() {
 
 ### Canles dun só uso
 
-`oneshot::channel()` devolve `(OneshotTx, OneshotRx)`. O `send(self, val)` do emisor só se pode chamar unha vez; o receptor le con `try_recv`, `recv`, `recv_timeout`.
+`oneshot::channel()` devolve `(OneshotTx, OneshotRx)`. O emisor só pode chamar unha vez a `send(self, val)`; o receptor pode ler bloqueando con `try_recv`, `recv` ou `recv_timeout`, ou ben actuar directamente como `Future` ou chamar a `recv_with_timer` para esperar de forma asíncrona. Cando `rt` está activado, tamén se ofrecen `recv_timeout_async` e `bind_ui_wake`.
 
 `OneshotPool::new(cap)` garda en caché ata `cap` núcleos; `channel()` tira un e devólveo ao completarse; as seguintes peticións reutilizan preferentemente os núcleos en caché.
 
@@ -272,7 +271,7 @@ fn main() {
 
 ### Grupos de espera
 
-`WaitGroup::new`, `with_data`, `with_threshold` crean grupos de espera; `guard` xera un `WaitGuard`, e ao destruírse o garda a contaxe diminúe un; `set_threshold` axusta dinamicamente o limiar de activación; `cnt`, `is_ready`, `data`, `wait`, `wait_timeout` son consultas e esperas.
+`WaitGroup::new`, `with_data` e `with_threshold` crean grupos de espera; `guard` deriva `WaitGuard` e reduce a contaxe ao destruír o gardián; `set_threshold` axusta dinamicamente o limiar de activación; `cnt`, `is_ready`, `data`, `wait`, `wait_timeout` e `wait_async` permiten consultar e esperar. Cando `rt` está activado, tamén se ofrece `bind_ui_wake`.
 
 `InlineWaitGroup` dá o limiar como xenérico de constante e ofrece `add`, `done`, `done_many`, `cnt`, `is_ready`, `wait`, `wait_timeout`; pode incrustarse directamente nunha estrutura.
 

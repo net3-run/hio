@@ -73,5 +73,7 @@ if !ready() {
 ## Arayüz
 
 - `frame`: `Frame` ve `FrameReader`; `read_frame`, `read_frame_bounded`, `body_range`, `read_u32`, `frame_buf`, `head_buf`, `data_head`, `goaway_payload`, `setting_frame` ile çerçeve türleri, bayraklar, hata kodları, ayar tanımlayıcıları ve boyut sabitleri.
+- `head`: `PendingHead`, `HeadFragErr` ve `MAX_EMPTY_FRAG`; bayt üst sınırı ve boş çerçeve tahsisine göre `CONTINUATION` boyunca uzanan başlık bloklarını kademeli olarak birleştirir.
 - `hpack`: `HpackEncoder`, `HpackDecoder`, `DecodedBlock`, `HpackField`, `HpackError`, `MAX_DYNAMIC_TABLE_SIZE` ve `ENTRY_OVERHEAD`; sonda doğrulama için `trailer_ok`; Huffman kodlama/çözme işlemleri `hio_http_base` modülünden yeniden dışa aktarılır: `huffman_encode`, `huffman_encode_into`, `huffman_len`, `huffman_decode`.
 - `gate`: `Gate::new`, `ver`, `bump` ve `wait`.
+- `mux`: istemci ve sunucu tarafından ortak kullanılan bağlantı çoklama durum makinesi (`conn::{Conn, Slot, Role, Fail}`), alım penceresi ve kredi ölçümü (`flow::{ConnFlow, StreamFlow}`), akış tanımlayıcı uzayı (`id::StreamId`), giden çerçeve kuyruğu (`out::{Out, MAX_PENDING_CTRL}`), toplu yazma görevi (`pump::{Writer, write_pump}`, `Unsupported` durumunda otomatik sıralı geri dönüş destekler) ve akış kontrollü gövde gönderimi (`send::{Env, SendSlot, SendEnd, send_body}`).

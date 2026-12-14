@@ -11,8 +11,12 @@ Prašymo antraštės analizuojamos vietoje, skaitymo lange; maršrutai ir tarpin
 - Palaikomi tuščiai prašymo kūnai, taip pat prašymų kūnai su `Content-Length` arba `Transfer-Encoding: chunked`; visi jie vienodai atkoduojami į `LocalBuf`.
 - `H1Conn` gali perskaityti prašymo kūną į vieną `LocalBuf` arba pateikti jį po gabalus; `Router` prieš paskirstydamas prašymą surinks visą prašymo kūną, todėl apdorojimo funkcija visada gaus visą turinį.
 - Atsakymai palaiko vienkartinį buferavimą ir gabalinį srautinį siuntimą; srautinio siuntimo rankena yra `ChunkTx`.
+- Numatytasis elgesys – atsakymų suspaudimas įjungtas (`zstd` > `br` > `gzip`). HTTP/1.1, HTTP/2 ir HTTP/3 naudoja tą pačią sprendimų sistemą, koduokliai pernaudojami pagal branduolius, automatiškai pridedamas `Vary: Accept-Encoding`, silpninamas stiprusis `ETag`, o srautiniai atsakymai iškart išsiunčiami.
+- Numatytasis elgesys – dekoduojami užklausų kūnai su `Content-Encoding`, taikant dvigubą apribojimą: 8 MiB langą ir `SrvCfg::max_body_len`. Nepavykus grąžinami atitinkamai `415`, `413` arba `400`.
 - `StreamBody::deferred` ir `ChunkTx::write_head` leidžia atidėti atsakymo antraščių išsiuntimą, o sinchroninė `ChunkTx::release_head` skirta `Drop` apsaugininkams; abu mechanizmai aukštesniame lygmenyje leidžia įgyvendinti antraščių rašymo barjerą.
-- Kai ryšio rašymas nepavyksta, kanalas nedelsiant uždaromas, o `ChunkTx` siuntimas sugeneruoja klaidą, todėl verslo korutina gali iškart nutraukti veiksmus.
+- Nepavykus užrašyti į jungtį kanalas iškart uždaromas, `ChunkTx` siuntimas nedelsiant sugeneruoja klaidą, o `ChunkTx::closed` leidžia sustabdyti veiksmus ir laukti pranešimo apie rašymo pusės uždarymą, kad būtų galima laiku nutraukti aukštesnio lygio užduotis.
+- Srauto pabaigos grįžtamuosius skambučius galima registruoti per `StreamBody::on_done` ir `Response::on_stream_done`. Kai srautas normaliai baigiamas, nutraukiamas kitos pusės arba įvyksta užrašymo klaida, gaunama galutinė būsena, jau įrašytų baitų skaičius ir `StreamOutcome`. Jei registruojama kelis kartus, grįžtamieji skambučiai vykdomi nuosekliai grandine.
+- Serveris per `hio_srv::conn` žurnalo paskirtį registruoja jungties lygio derinimo, galvutės analizavimo peržengimo ir protokolo kadravimo klaidas.
 - Generinis `Router` palaiko `route`, `get`, `post`, `put`, `delete`, `patch`, `head`, `nest`, `merge` ir `layer`.
 - Pasirenkama `tls` funkcionalumo parinktis, pagrįsta `hio_tls`, serverio rankos pasveikinimui atlikti.
 - Pasirenkama `h2` funkcionalumo parinktis, suteikianti HTTP/2 serverį: HPACK, daugiakanalių srautų multipleksavimą, srauto valdymą, `PRIORITY` analizavimą, `PING`, `RST_STREAM` ir `GOAWAY`.
@@ -50,20 +54,33 @@ fn main() -> hio::IoResult<()> {
 - `Router`: `new`, `with_state`, `route`, `get`, `post`, `put`, `delete`, `patch`, `head`, `nest`, `merge`, `layer`.
 - `Server`: `on`, `with_listener`, `cfg`, `with_shutdown_flag`, `with_alt_svc`, `with_tls`, `local_addr`, `serve`, `serve_h3`.
 - `H3Cfg`: `new`, `with_qpack`; `serve_h3` QUIC galinio taško ir QPACK lentelės parametrai, o ryšių limitas bei laukimo laikas perimami iš `SrvCfg`.
-- `Response`: `new`, `ok`, `text`, `from_vec`, `header`, `set_cookie`, `with_alt_svc`, `stream`, `stream_deferred`.
-- `StreamBody` ir `ChunkTx`: `channel`, `deferred`, `send`, `try_send`, `write_head`, `release_head`; prieš atidėliojant antraščių išsiuntimą vis dar galima kviesti `header`, `set_cookie` ir `set_status`.
+- `Response`: `new`, `ok`, `text`, `from_vec`, `header`, `set_cookie`, `with_alt_svc`, `stream`, `stream_deferred`, `no_compress`, `on_stream_done`.
+- `CompressCfg`: `new`, `disabled`, `with_enabled`, `with_min_len`, `with_pref_li`, `with_stream_batch_max`, `with_req_decompress`, `with_zstd`, `with_br`, `with_gzip`; įdiegiamas per `SrvCfg::with_compress`.
+- `CompressLayer`: `new`, `with_cfg`, `with_stack`; maršrutų lygio suspaudimo strategijos sluoksnis, galintis pakeisti konkretaus medžio dalies suspaudimo konfigūraciją arba prijungti statinį `CodecStack`, sudarytą iš pasirinktinių `Codec`.
+- `StreamBody`, `ChunkTx` ir pabaigos grįžtamieji skambučiai: `channel`, `deferred`, `on_done`, `send`, `try_send`, `write_head`, `release_head`, `closed`; prieš atidėliojant galvutės išsiuntimą vis dar galima naudoti `header`, `set_cookie` ir `set_status`, o srautui pasibaigus grįžtamajam skambučiams perduodami `StreamDone` ir `StreamOutcome`.
 - `Layer` ir `Service`: tarpinės programinės įrangos sutartys, apgaubiančios vidinę paslaugą pagal vertę.
 - `Ctx`: `peer`, `method`, `path`, `query`, `body`, `header`, `state`, `param`, `attr`.
-- `SrvCfg`: prašymo antraščių ir prašymo kūnų apribojimai, ilgalaikiai ryšiai, vieno skaitymo laukimo laikas, bendras antraščių biudžetas, ištuštinimo langas ir `with_max_stream_limit`; `with_head_timeout` nustato `head_timeout` bendrą antraščių biudžetą, kuris atskirai riboja TLS rankos pasveikinimą, nešifruoto HTTP/2 pradžios žodžio aptikimą, po rankos pasveikinimo einantį pradžios žodį ir laiką nuo pirmojo antraštų baito iki visos prašymo antraštės; HTTP/3 viena prašymo antraštė taip pat apsiriboja tuo pačiu biudžetu; jau užmegzto ryšio keep-alive tuščiąją laukimo trukmę vis dar riboja tik `read_timeout`.
+- `SrvCfg`: užklausos galvutės ir kūno viršutinės ribos, ilgalaikės jungtys, vieno skaitymo peržengimo laikas, bendra galvutės biudžeto riba, ištuštinimo langas, `with_max_stream_limit` ir `with_compress`; `with_head_timeout` nustato `head_timeout` – bendrą galvutės biudžetą, ribojantį TLS derinimą, nešifruoto HTTP/2 aptikimą, po derinimo einantį preface bei laikotarpį nuo pirmojo galvutės baito iki visos užklausos galvutės. HTTP/3 viena užklausos galvutė taip pat apsiriboja tuo pačiu biudžetu. Naudotojo neveiklumo laukimas palaikant aktyvią jungtį tebėra ribojamas tik `read_timeout`.
 ## Failų struktūra
 
 - `src/server.rs`: `Server` susiejimas, klausymasis, elegantiškas sustabdymas ir protokolų paskirstymas.
 - `src/router.rs`, `src/layer.rs`: generinis maršrutizavimas, metodų atitikimas ir tarpinės programinės įrangos sluoksniai.
 - `src/ctx.rs`, `src/body.rs`, `src/http.rs`: bendrieji tipai – užklausos kontekstas, užklausos kūnas ir HTTP versija.
+- `src/compress.rs`, `src/compress_layer.rs`: suspaudimo sprendimai, koduoklių baseinas ir maršrutų lygio strategijos sluoksnis.
 - `src/response.rs`, `src/write.rs`: buferizuoti atsakymai, `StreamBody`, `ChunkTx` ir antraščių rašymo barjeras.
 - `src/h1/`: HTTP/1.1 ryšys ir antraščių vaizdas; kadravimo gramatika, laukų skaidymas ir chunked kodavimas perimti iš `hio_http1`, o `scan.rs` palieka tik serveriui pritaikytą dalį.
 - `src/h2/`: HTTP/2 ryšys ir srautų lentelė; `conn/` suskaidyta pagal paskirstymą, kadrus, gyvavimo ciklą, siurblį ir būseną.
 - `src/h3/`: HTTP/3 antraščių vaizdas ir rašymo korutina.
+
+## Suspaudimas
+
+Funkcionalumas `compress` numatytasis yra įjungtas. Kiekvienam atsakymui serveris pagal `Accept-Encoding` derina vieną iš savo pageidaujamų kodavimų: `zstd`, `br` arba `gzip`. Atsakymai, mažesni už `min_len`, jau suspausti, apimties atsakymai, turintys medijos tipą, kuris pats yra suspaustos formos, ir atsakymai su žyma `no_compress` lieka nešifruoti. Jei atsakymas patenka į turinio derinimo procesą (nėra išjungtas, pageidavimų sąrašas nėra tuščias, pasiekta `min_len`, o būsena ir medijos tipas leidžia koduoti), `Vary: Accept-Encoding` pridedamas nepriklausomai nuo to, ar užklausa deklaravo ar pasirinko serverio palaikomą kodavimą. Šis laukas nepridedamas, jei atsakymas mažesnis už `min_len`, turi nekodeguojamą medijos tipą, pažymėtas `no_compress` arba naudojamas `disabled()`. Atliekant faktinį suspaudimą stiprusis `ETag` silpninamas.
+
+`CompressLayer` keičia tik konkretaus medžio dalies strategiją: `CompressCfg::disabled()` išjungia suspaudimą ir nebesiunčia `Vary: Accept-Encoding`, o `min_len`, `pref_li` ir kodavimo parametrai pakeičia serverio konfigūraciją. `with_stack` prijungia pasirinktinį `CodecStack`; šis sluoksnis derina atitinkamą kodavimą ir pats koduoja buferiuojamus bei srautinius atsakymus, kartu silpnindamas stiprųjį `ETag` ir pažymėdamas atsakymą. Jei rašymo eilutėje aptinkamas jau esamas kodavimas, antrinis suspaudimas praleidžiamas. Jei klientas nepriima šio kodavimo ir atsakymas lieka nešifruotas, `Vary: Accept-Encoding` vis tiek įrašomas. Atidėliojamas galvutes prieš jas išleidžiant vis dar galima keisti, todėl pasirinktinis kodavimas jas perduoda nepakeistas: neprideda `Content-Encoding`, neprideda `Vary` ir nesilpnina `ETag`.
+
+Buferiuojami atsakymai suspaudžiami kaip vientisi gabalai; jei suspaustas variantas nėra mažesnis, grąžinamas originalus tekstas. Srautiniams atsakymams gavus kiekvieną gabalą kanalas ištuštinamas, koduoklis išskiriamas ir iškart įrašomas, todėl mažų gabalų nereikia laukti, kol užsipildys vidinis buferis. Atidėliojamų galvučių srautai, kai siuntimo pusė jau visiškai uždaryta, sujungiami į vientisą gabalą ir įrašoma tiksli `Content-Length` reikšmė.
+
+Užklausos kūnai su `Content-Encoding` dekoduojami prieš pateikiant juos `Ctx::body()`. Priimami ne daugiau kaip du sluoksniai, dekoduojami atvirkštine tvarka; deklaravimo langas negali viršyti 8 MiB, o dekoduoto išvesties dydis – `SrvCfg::max_body_len`. Nežinomi arba pernelyg įdėti kodavimai grąžina `415`, peržengus ribą – `413`, o sugadinti kadrai – `400`. Įvykus klaidai HTTP/1.1 jungtis uždaroma, o HTTP/2 ir HTTP/3 atveju tik atnaujinamas einamasis srautas.
 
 ## TLS
 

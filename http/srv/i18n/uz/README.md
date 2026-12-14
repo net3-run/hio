@@ -11,8 +11,12 @@ So'rov sarlavhalari o'qish oynasi ichida joyida tahlil qilinadi, marshrut va vos
 - Bo'sq so'rov tanasini, `Content-Length` va `Transfer-Encoding: chunked` orqali ko'rsatilgan so'rov tanasini qo'llab-quvvatlaydi hamda ularni yagona tarzda `LocalBuf` ga dekodlaydi.
 - `H1Conn` so'rov tanasini `LocalBuf` ga o'qiydi yoki blok-blok chiqaradi; `Router` yo'li taqsimlashdan oldin to'liq so'rov tanasini to'playdi, shu sababli ishlov beruvchi funksiya doimo to'liq mazmunni oladi.
 - Javob bir martalik buferlashni va blok-blok oqimli yuborishni qo'llab-quvvatlaydi; oqimli yuborish uchun desktor `ChunkTx` hisoblanadi.
+- Илк бозорда жавобни сиқиш (`zstd` > `br` > `gzip`) ёқилган бўлиб, HTTP/1.1, HTTP/2 ва HTTP/3 бир хил қарор механизми ва ядрода қайта ишлатиладиган кодловчилардан фойдаланади; `Vary: Accept-Encoding` автоматик қўшилади, кучли `ETag` заифлаштирилади ва оқимли жавоблар дарҳол чиқарилади.
+- Илк бозорда `Content-Encoding` бошловчисига эга сўров танаси декодланади; 8 MiB ойнаси ва `SrvCfg::max_body_len` бўйича икки карра чеклов қўлланади, хато юз берганда мос равишда `415`, `413` ёки `400` қайтарилади.
 - `StreamBody::deferred` va `ChunkTx::write_head` javob boshliqlarini kechiktirib yuborishni qo'llab-quvvatlaydi; sinxron `ChunkTx::release_head` esa `Drop` himoyachisi uchun mo'ljallangan. Ikkalasi yuqori qatlamda boshliq yozish to'sig'ini amalga oshirishi mumkin.
-- Ulanishda yozish muvaffaqiyatsiz bo'lsa, kanal darhol yopiladi, `ChunkTx` orqali yuborish xatoga duch keladi va biznes korutini darhol bekor qilinishi mumkin.
+- Боғланишга ёзиш муваффақиятсиз бўлса, канал дарҳол ёпилади ва `ChunkTx` орқали юбориш хатога учрайди; `ChunkTx::closed` ёзувчи томон ёпилиши ҳақидаги хабарни кутиб туриб, юқори оқимдаги вазифани ўз вақтида бекор қилиш имконини беради.
+- `StreamBody::on_done` ва `Response::on_stream_done` орқали оқим тугашига қайтарувчи функцияларни рўйхатдан ўтказиш мумкин; оқим муваффақиятли тугаганда, қарши томон тўхтатганда ёки ёзиш хатоси юз берганда якуний ҳолат, ёзилган байтлар сони ва `StreamOutcome` қабул қилинади; бир нечта функция рўйхатдан ўтказилса, улар навбатма-навбат занжирлаб ижро этилади.
+- Сервер `hio_srv::conn` лог мақсади орқали боғланиш даражасидаги қўл сиқиш, бошловчиларни таҳлил қилиш муддати ўтиши ва протокол кадрларини ажратиш хатоларини қайд этади.
 - Umumiy `Router` `route`, `get`, `post`, `put`, `delete`, `patch`, `head`, `nest`, `merge` va `layer` funksiyalarini qo'llab-quvvatlaydi.
 - Ixtiyoriy `tls` xususiyati `hio_tls` asosida server tomonidagi qo'l siquvni amalga oshiradi.
 - Ixtiyoriy `h2` xususiyati HTTP/2 serverini taqdim etadi: HPACK, ko'p yo'nalishli oqimlar, oqimni boshqarish, `PRIORITY` tahlili, `PING`, `RST_STREAM` va `GOAWAY`.
@@ -50,20 +54,33 @@ Ushbu crate faqat aniq qabul qilish asosida ishlaydigan `Server::on` va `Server:
 - `Router`: `new`, `with_state`, `route`, `get`, `post`, `put`, `delete`, `patch`, `head`, `nest`, `merge`, `layer`.
 - `Server`: `on`, `with_listener`, `cfg`, `with_shutdown_flag`, `with_alt_svc`, `with_tls`, `local_addr`, `serve`, `serve_h3`.
 - `H3Cfg`: `new`, `with_qpack`; `serve_h3` ning QUIC uchi va QPACK jadvali parametrlari, ulanishlar maksimal soni va kutish muddati `SrvCfg` dan olinadi.
-- `Response`: `new`, `ok`, `text`, `from_vec`, `header`, `set_cookie`, `with_alt_svc`, `stream`, `stream_deferred`.
-- `StreamBody` va `ChunkTx`: `channel`, `deferred`, `send`, `try_send`, `write_head`, `release_head`; boshliqni kechiktirib yuborishdan oldin ham `header`, `set_cookie` va `set_status` funksiyalarini chaqirish mumkin.
+- `Response`: `new`, `ok`, `text`, `from_vec`, `header`, `set_cookie`, `with_alt_svc`, `stream`, `stream_deferred`, `no_compress`, `on_stream_done`.
+- `CompressCfg`: `new`, `disabled`, `with_enabled`, `with_min_len`, `with_pref_li`, `with_stream_batch_max`, `with_req_decompress`, `with_zstd`, `with_br`, `with_gzip`; `SrvCfg::with_compress` орқали ўрнатилади.
+- `CompressLayer`: `new`, `with_cfg`, `with_stack`; йўналиш даражасидаги сиқиш стратегияси қатлами бўлиб, муайян тармоқ қисмининг сиқиш созламаларини ўзгартириши ёки фойдаланувчи белгилаган `Codec`лардан ташкил топган статик `CodecStack`ни улаши мумкин.
+- `StreamBody`, `ChunkTx` ва тугашига қайтарувчи функциялар: `channel`, `deferred`, `on_done`, `send`, `try_send`, `write_head`, `release_head`, `closed`; бошловчини кечиктириб юборишдан олдин ҳам `header`, `set_cookie` ва `set_status`ни чақириш мумкин, оқим тугаганда эса қайтарувчи функцияга `StreamDone` ва `StreamOutcome` узатилади.
 - `Layer` va `Service`: middleware shartnomasi bo'lib, ichki xizmatni qiymat asosida o'rab oladi.
 - `Ctx`: `peer`, `method`, `path`, `query`, `body`, `header`, `state`, `param`, `attr`.
-- `SrvCfg`: so'rov boshlig'i va so'rov tanasining maksimal hajmi, uzoq muddatli ulanishlar, har bir o'qishning kutish muddati, boshliq uchun umumiy budjet, bo'shatish oralig'i hamda `with_max_stream_limit`; `with_head_timeout` orqali belgilanadigan `head_timeout` — boshliq uchun umumiy budjet — TLS qo'l siquvi, shifrlanmagan HTTP/2 tekshiruvi, qo'l siquvidan keyingi preface va birinchi boshliq baytidan to'liq so'rov boshlig'igacha bo'lgan vaqtni cheklaydi; HTTP/3 dagi bitta so'rov boshlig'i ham ayni budjetga bo'ysunadi; barqaror ulanishdagi keep-alive bo'sh turish vaqti esa faqat `read_timeout` bilan cheklanadi.
+- `SrvCfg`: сўров бошловчилари ва танаси учун юқори чегаралар, узоқ муддатли боғланиш, бир марталик ўқиш муддати, бутун бошлович учун умумий лимит, бўшатиш ойнаси, `with_max_stream_limit` ва `with_compress`; `with_head_timeout` `head_timeout` орқали бутун бошлович учун умумий лимитни белгилайди ва TLS қўл сиқиши, очиқ матнли HTTP/2 аниқлаши, қўл сиқишдан кейинги preface ҳамда биринчи бошлович байтидан тўлиқ сўров бошловичигача бўлган вақтни чеклайди; HTTP/3даги битта сўров бошловичи ҳам шу лимитга бўйсунади; барпо этилган боғланишда keep-alive бўш кутиш вақти эса фақат `read_timeout` билан чекланади.
 ## Fayl tuzilishi
 
 - `src/server.rs`: `Server` bog'lanishi, tinglash, xushmuomala tarzda to'xtatish va protokollarni taqsimlash.
 - `src/router.rs`, `src/layer.rs`: umumiy yo'naltirish, metodlarni moslashtirish va middleware qatlamlari.
 - `src/ctx.rs`, `src/body.rs`, `src/http.rs`: so'rov konteksti, so'rov tanasi va HTTP versiyasi kabi umumiy turlar.
+- `src/compress.rs`, `src/compress_layer.rs`: сиқиш қарорлари, кодловчилар пули ва йўналиш даражасидаги стратегия қатлами.
 - `src/response.rs`, `src/write.rs`: buferlangan javob, `StreamBody`, `ChunkTx` va yozish boshliq to'sig'i.
 - `src/h1/`: HTTP/1.1 ulanishi va boshliq ko'rinishi; ramkalash grammatikasi, maydonlarni ajratish va chunked kodini ochish `hio_http1` dan olingan, `scan.rs` esa faqat serverga xos maxsuslashtirishni saqlab qoladi.
 - `src/h2/`: HTTP/2 ulanishi va oqimlar jadvali; `conn/` taqsimot, ramkalar, hayot sikli, nasos va holat bo'yicha qismlarga ajratilgan.
 - `src/h3/`: HTTP/3 boshliq ko'rinishi va yozish korutinalari.
+
+## Сиқиш
+
+`compress` хусусияти илк бозорда ёқилган бўлиб, ҳар бир жавоб учун `Accept-Encoding` асосида сервернинг `zstd`, `br` ва `gzip` устуворликлари орасидан битта кодлаш усули келишиб олинади; `min_len`дан кичик жавоблар, аллақачон кодланган жавоблар, диапазонли жавоблар, ўзи сиқилган форматдаги медиа турлари ҳамда `no_compress` белгиси қўйилган жавоблар очиқ матнли ҳолда қолдирилади. Жавоб контент келишуви жараёнига кирса (ўчирилмаган, устуворликлар жадвали бўш эмас, `min_len`га етган, ҳолати ва медиа тури кодланадиган бўлса), сўров сиқувчи сервер қўллаб-қувватлайдиган кодлашни кўрсатган-кўрсатмагани ёки унга мос келган-келмаганидан қатъи назар, `Vary: Accept-Encoding` қўшилади; `min_len`дан кичик жавоблар, кодланмайдиган медиа турлари, `no_compress` ва `disabled()` ҳолатларида бу майдон ёзилмайди. Амалда сиқиш пайтида кучли `ETag` заифлаштирилади.
+
+`CompressLayer` фақат муайян тармоқ қисмининг стратегиясини ўзгартиради: `CompressCfg::disabled()` сиқишни ўчиради ва `Vary: Accept-Encoding`ни ҳам юбормайди; `min_len`, `pref_li` ва кодлаш параметрлари сервер созламаларини ўзгартиради. `with_stack` фойдаланувчи белгилаган `CodecStack`ни улаб, ушбу қатлам тегишли кодлашни келишиб олиши, буферланган ва оқимли жавобларни мустақил кодлаши, шунингдек, кучли `ETag`ни заифлаштириши ва жавобни белгилаши мумкин; ёзиш қувурида аввалдан кодланган маълумот учраганда, иккинчи марта сиқиш ўтказилмайди; мижоз ушбу кодлашни қабул қилмаса ва очиқ матнли ҳолда қолдирилса ҳам, `Vary: Accept-Encoding` барибир ёзилади. Кечиктирилган бошловичларни бўшатишдан олдин ҳолат ва бошловичларни ўзгартириш мумкин, шунинг учун фойдаланувчи кодловчилари уларни ўзгаришсиз ўтказади: `Content-Encoding` ёки `Vary` ёзилмайди, `ETag` заифлаштирилмайди.
+
+Буферланган жавоб бутунлай сиқилади; сиқилган ҳолати аслидан кичикроқ бўлмаса, асл матн қайтарилади. Оқимли жавобда ҳар бир блок келиши билан канал бўшатилади, кодловчи ишга туширилади ва блок дарҳол ёзилади; кичик блоклар ички блоклар буфери тўлишини кутиши шарт эмас. Кечиктирилган бошловичли оқим юборувчи томонда тўлиқ ёпилганда, улар бир бутун блокка бирлаштирилади ва аниқ `Content-Length` ёзилади.
+
+`Content-Encoding` бошловчисига эга сўров танаси `Ctx::body()`га киритишдан олдин декодланади. Кўпи билан икки қатлам қабул қилинади ва тескари тартибда декодланади; белгиланган ойна ҳажми 8 MiBдан ошмаслиги, декодланган чиқиш эса `SrvCfg::max_body_len`дан ошмаслиги керак. Номуайян ёки ҳаддан ташқари кўп қатламга ич ичга жойлашган кодлашлар учун `415`, чегарадан ошган кенгайтириш учун `413`, бузилган кадрлар учун эса `400` қайтарилади; HTTP/1.1да хато юз бергандан кейин боғланиш ёпилади, HTTP/2 ва HTTP/3да эса фақат жорий оқим қайта ўрнатилади.
 
 ## TLS
 

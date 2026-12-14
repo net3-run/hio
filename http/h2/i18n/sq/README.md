@@ -73,5 +73,7 @@ if !ready() {
 ## Interfaçat
 
 - `frame`: `Frame` dhe `FrameReader`, `read_frame`, `read_frame_bounded`, `body_range`, `read_u32`, `frame_buf`, `head_buf`, `data_head`, `goaway_payload`, `setting_frame`, si dhe konstantet për llojin e kuadrit, shenjat, kodet e gabimit, identifikuesit e cilësimeve dhe madhësitë.
+- `head`: `PendingHead`, `HeadFragErr` dhe `MAX_EMPTY_FRAG`, bashkon inkremental blloqet e kokave të zbarkuara nëpër `CONTINUATION`, sipas kufirit të biteve dhe buxhetit të kuadrove bosh.
 - `hpack`: `HpackEncoder`, `HpackDecoder`, `DecodedBlock`, `HpackField`, `HpackError`, `MAX_DYNAMIC_TABLE_SIZE` dhe `ENTRY_OVERHEAD`; verifikimi i pjesës së fundit `trailer_ok`; kodimi dhe dekodimi Huffman ri-eksportohen nga `hio_http_base`: `huffman_encode`, `huffman_encode_into`, `huffman_len`, `huffman_decode`.
 - `gate`: `Gate::new`, `ver`, `bump` dhe `wait`.
+- `mux`: makina e gjendjes së multipleksimit të lidhjeve, e përbashkët nga klienti dhe serveri (`conn::{Conn, Slot, Role, Fail}`), dritarja e marrjes dhe matja e kredive (`flow::{ConnFlow, StreamFlow}`), hapësira e identifikuesve të rrjedhave (`id::StreamId`), radha e kuadrove dalëse (`out::{Out, MAX_PENDING_CTRL}`), detyrat e shkrimit në grupe (`pump::{Writer, write_pump}`, me kthim automatik në rendi për `Unsupported`) dhe dërgimi i trupit të dhënave me kontroll rrjedhe (`send::{Env, SendSlot, SendEnd, send_body}`).

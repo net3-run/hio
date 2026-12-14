@@ -20,6 +20,7 @@ ${ ./bench.md }
 - Monomorfismaj meziprocesoj: `AsyncFn`, `Next`, `pipe` kaj `Middleware` formas nul-ksigan tubon; ripeto, tempo-transiro kaj aŭtentikigaj ŝovoj ĉiuj estas enliniigitaj en kompil-epoko.
 - Rigoraj mesaĝaj protektoj: konfliktaj `Content-Length`, konkure ekzistantaj `Transfer-Encoding` kaj `Content-Length`, obs-fold kaj aliaj peto-ŝmugadaj riskoj estas rifitaj.
 - Elektata JSON: `sonic-rs` estas enkondukata nur kiam la `json` trajto estas aktivigita; la implicita konstruado ne havas JSON-dependecon.
+- Defaŭlta enhava interkonsento kaj fluiga malkomprimado: kiam la alvokanto ne eksplicite deklaras `accept-encoding` kaj ne uzas `Range`/`HEAD`, aŭtomate estas sendata `zstd, br, gzip`; la responda korpo estas pliaĝe malkodata en `chunk_managed`, `into_buf` kaj `json`; `auto_decompress(false)` konservas la originalajn komprimajn bajtojn, kaj malkomprim-malsukceso venenas la konekton sen redoni ĝin al la poŝo. La trajto `compress` estas defaŭlte ŝaltita.
 
 ## Uzo kaj interfaĉo
 
@@ -306,13 +307,13 @@ Liberaj funkcioj inkludas `get`, `post`, `put`, `delete`, `head`, `patch`, `opti
 
 HTTP/1.1-konektoj estas metataj en `ConnPool` laŭ stacio. Kiam la respondkorpo estas tute malplenigita kaj `keep-alive` valida, la leaso uzas `mark_reusable` por reveni al la poŝo; se la petchavo portas `Connection: close`, eĉ se la respondo deklaras daŭran konekton, ĝi ne revenas al la poŝo; konektoj frue forigitaj, protokoleraroj aŭ tempolimoj estas rekte fermitaj. La 1 Hz-rekuperada kancro sur la ekzekutanto purigas expirantajn senaktivajn konektojn; `Client::idle_conn_cnt()` kaj `idle_site_cnt()` permesas observi la poŝostaton; `h2_conn_cnt`, `buf_live_block_cnt`, `buf_pool` kaj `driver` estas la aliaj observaj enirejoj.
 
-HTTP/2-konektoj estas konservataj laŭ retejo en unukerna mapado; pluraj petoj sur la sama konekto ĉiu posedas sendependan `H2Stream`. Post kiam konekto ricevas `GOAWAY`, post transsenda malsukceso aŭ post fermito, la sekva serĉo forigas ĝin kaj laŭbezone kreos novan; la mapado havas retejan supran limon, kaj ĉe superado unue forigas neuzendajn konektojn. La nombro de samtempaj fluoj kalkuliĝas laŭ la registritaj fluoj en RFC 9113 §5.1.2: fluoj, kies loka flanko jam sendis `END_STREAM`, ankoraŭ kalkuliĝas duonfermitaj kaj okupas la kontraŭflankan kvoton ĝis ankaŭ la responda direkto finiĝas. Mezaj `1xx`-respondoj estas forĵetitaj kaj ne kalkuliĝas en la samtempa limo; `1xx` kun `END_STREAM` kaj pli ol 8 `1xx`-respondoj ambaŭ kaŭzas reseton pro fluo-eraro; `te` antaŭenigiĝas nur kiam ĝia valoro estas `trailers`, kaj ceteraj konektorelataj kampoj ne estas sendataj.
+HTTP/2-konektoj estas konservataj laŭ retejo en unukora mapo; pluraj petoj sur la sama konekto ĉiu posedas sendependan `H2Stream`. Post kiam la konekto ricevas `GOAWAY`, transsenda malsukceso aŭ fermiĝo, la sekva serĉo forigas ĝin kaj kreos novan laŭbezone; la mapo havas limon por la nombro de retejoj, kaj super tiu limo unue forpelataj estas nehaveblaj konektoj. La nombro da samtempaj fluoj estas kalkulata laŭ RFC 9113 §5.1.2 por registritaj fluoj: fluoj, por kiuj la loka flanko jam sendis `END_STREAM`, ankoraŭ estas konsiderataj half-closed kaj okupas kvotojn ĉe la alia flanko ĝis ankaŭ la responda direkcio finas. Interaj `1xx`-respondoj estas forĵetitaj kaj ne kalkuliĝas al la samtempa limo; `1xx` kun `END_STREAM` kaj pli ol 8 `1xx`-respondoj ambaŭ kaŭzas reseton pro fluo-eraro; `te` estas antaŭenigata nur kiam ĝia valoro estas `trailers`, dum ceteraj konektorilataj kampoj ne estas sendataj. Malfruaj `DATA` sur jam fermitaj fluoj ankoraŭ kalkuliĝas al la konekta fenestro; ilia kvoto estas reprenata en amasoj de duona fenestro, same kiel en la normala ricevvojo, sen pligrandigi `WINDOW_UPDATE` po kadro.
 
 Ĉe protokola elektado:
 
 - Klara tekstuo kun `H2PriorKnowledge`: rekte disdividas `TcpStream` kaj sendas HTTP/2 antaŭscion.
 - Klara tekstuo kun aliaj strategioj: uzas HTTP/1.1.
-- TLS: post mansakoj, legas ALPN; se interkonsentita `h2`, disdividas la TLS-fluong kaj eniras HTTP/2, alie uzas HTTP/1.1.
+- TLS: post la manŝakado, ALPN estas legata; se `h2` estas interkonsentita, la TLS-fluo estas dividita kaj eniras HTTP/2; se `H2PriorKnowledge` ne interkonsentis `h2`, protokola eraro estas rekte retournita, kaj ceteraj strategioj retiriĝas al HTTP/1.1.
 
 Kiam la URL-gasto estas IPv4- aŭ IPv6-literalo, konektas rekte, sen DNS-demando; aliaj gastoj estas traktataj laŭ RFC 8305 Happy Eyeballs v2: paralela demando de AAAA kaj A, intermiksa ordigo laŭ familio, ĉiu 250 ms komencas la sekvan konekton; la unua sukceso venkas kaj nuligas la restajn. Fiasko aŭ malpleneco de demando de unu familio ne malakcelas la alian.
 

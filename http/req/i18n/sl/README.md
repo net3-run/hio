@@ -20,6 +20,7 @@ ${ ./bench.md }
 - Monomorfizirani posredniki: `AsyncFn`, `Next`, `pipe` in `Middleware` sestavljajo cev brez pakiranja v škatlo; ponovni poskusi, časovne omejitve in avtorizacijske glave se v fazi prevajanja vgradijo.
 - Strogo varovanje sporocil: konfliktne `Content-Length`, soobstoječi `Transfer-Encoding` in `Content-Length`, obs-fold ter druga tveganja za ugrabitev zahtev se zavrnejo.
 - Izbirni JSON: `sonic-rs` se uvede samo ob vklopljenosti funkcije `json`; privzeta gradnja nima odvisnosti do JSON.
+- Privzeto soglasje o vsebini in pretočno razšifriranje: ko klicatelj ne eksplicitno navede `accept-encoding` in ne uporabi `Range`/`HEAD`, se samodejno pošlje `zstd, br, gzip`; vsebina odziva se postopno dekodira v `chunk_managed`, `into_buf` in `json`. `auto_decompress(false)` ohrani izvorne komprimirane bajte, neuspešno razšifriranje pa onesposobi povezavo, namesto da bi jo vrnila v pulj. Značilnost `compress` je privzeto omogočena.
 
 ## Uporaba in vmesniki
 
@@ -306,13 +307,13 @@ Ta hitra pot mora izbrisati specifično vrsto gonilnika, zato vsak klic zapakoti
 
 Povezave HTTP/1.1 se glede na gostitelja shranjujejo v `ConnPool`. Ko je odzivno telo popolnoma izpraznjeno in je `keep-alive` še veljaven, se najem z `mark_reusable` vrne v pulj. Če glava zahteve vsebuje `Connection: close`, povezava ne vstopi v pulj niti, če odziv navaja trajno povezavo; vnaprej zavrnjene, protokolsko neveljavne ali časovno pretekle povezave se neposredno zaprejo. Kavelj za čiščenje z 1 Hz na izvajalcu odstrani zastarele proste povezave. Stanje pulja lahko spremljate z `Client::idle_conn_cnt()` in `idle_site_cnt()`, preostale opazovalne točke pa so `h2_conn_cnt`, `buf_live_block_cnt`, `buf_pool` in `driver`.
 
-HTTP/2 povezave se po gostiteljih shranjujejo v preslikavi, vezani na eno jedro; več zahtevkov na isti povezavi vsak obvladuje neodvisen `H2Stream`. Ko povezava prejme `GOAWAY`, ko se prenos ni uspešno izvedel ali ko se zapre, se jo pri naslednjem iskanju odstrani in po potrebi ustvari novo; preslikava ima zgornjo mejo po gostiteljih, ob prekoračitvi pa se najprej izloči nedelovanje povezave. Število sočasnih tokov se po RFC 9113 §5.1.2 šteje med registrirane tokove: lokalno poslani tokovi z `END_STREAM` se še vedno štejejo kot polzaprti in zasedajo nasprotnikovo kvoto, dokler se tudi smer odgovora ne konča. Vmesni odgovori `1xx` se zavrnejo in se ne upoštevajo pri zgornji meji sočasnosti; odgovori `1xx` z `END_STREAM` ter tisti, ki jih skupaj presegajo 8, se ponastavijo kot napaka toka; `te` se posreduje le, če je vrednost `trailers`, ostala povezovna polja pa se ne pošiljajo.
+Povezave HTTP/2 se glede na domeno shranjujejo v preslikavi na eno jedro; več zahtevkov na isti povezavi vsak obdrži svoj neodvisen `H2Stream`. Ko povezava prejme `GOAWAY`, se prenos ne uspešno konča ali se zapre, jo bo naslednje iskanje odstranilo in po potrebi ustvarilo novo; preslikava ima zgornjo mejo števila domen, ob prekoračitvi pa se najprej odstranijo neuporabne povezave. Število sočasnih tokov se šteje v skladu s specifikacijo RFC 9113 §5.1.2: lokalno že poslani tokovi z `END_STREAM` se še vedno štejejo kot polzaprti in zasedajo nasprotnikova mesta, dokler se tudi smer odziva ne konča. Vmesni odzivi `1xx` se zavrnejo in se ne upoštevajo pri zgornji meji sočasnosti; `1xx` z `END_STREAM` in več kot osem odzivov `1xx` povzročijo ponastavitev zaradi napake v toku. `te` se posreduje le, če je njegova vrednost `trailers`; ostala polja, povezana s povezavo, se ne oddajajo. Pozni `DATA` na že zaprtih tokovih se še vedno upoštevajo v oknu povezave, njihova kvota pa se, podobno kot na običajni poti sprejemanja, vrača v skupinah po pol okna, ne da bi se s posameznimi okvirji povečeval `WINDOW_UPDATE`.
 
 Ob izbiri protokola:
 
 - Nesifrirano z `H2PriorKnowledge`: neposredno razdeli `TcpStream` in pošlje HTTP/2 predznanje.
 - Nesifrirano z drugo politiko: uporabi HTTP/1.1.
-- TLS: po roki preberi ALPN; če se pogajanje izide v `h2`, razdeli TLS potok v HTTP/2, sicer uporabi HTTP/1.1.
+- TLS: po ročnem stisku se prebere ALPN; če se uskladi `h2`, se TLS tok razdeli in preide v HTTP/2. Če `H2PriorKnowledge` ne uskladi `h2`, se neposredno vrne napaka protokola, druge strategije pa se vrnejo k HTTP/1.1.
 
 Če je gostitelj URL IPv4 ali IPv6 besedilo, se neposredno poveže brez DNS iskanja; drugi gostitelji se obdelujejo po RFC 8305 Happy Eyeballs v2: vzporedno iskanje AAAA in A, vrstno razporejanje po družini, vsakih 250 milisekund poskusi naslednjo povezavo, prvi uspešen zmaga in prekine ostale poskuse. Neuspeh ali prazno iskanje ene družine ne zadrži druge.
 

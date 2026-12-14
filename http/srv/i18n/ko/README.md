@@ -11,8 +11,12 @@ hio의 HTTP 서버는 기본적으로 HTTP/1.1을 제공하며, feature를 통�
 - 빈 요청 본문, `Content-Length` 및 `Transfer-Encoding: chunked` 요청 본문을 지원하며, 모두 `LocalBuf`로 통일하여 디코딩합니다.
 - `H1Conn`은 요청 본문을 하나의 `LocalBuf`에 읽어들이거나 청크별로 생성할 수 있습니다. `Router` 경로는 분배 전에 요청 본문을 전체로 수집하므로 처리 함수가 받는 내용은 항상 완전한 것입니다.
 - 응답은 일괄 버퍼링과 청크 단위 스트리밍 푸시를 지원하며, 스트리밍 전송 핸들은 `ChunkTx`입니다.
+- 기본적으로 응답 압축(`zstd` > `br` > `gzip`)이 활성화되며, HTTP/1.1, HTTP/2, HTTP/3가 동일한 결정 로직을 공유하고, 코어당 인코더를 재사용하며, `Vary: Accept-Encoding`을 자동으로 보강하고 강한 `ETag`를 완화하며, 스트리밍 응답을 즉시 플러시합니다.
+- 기본적으로 `Content-Encoding`이 지정된 요청 본문을 디코딩하며, 8 MiB 윈도우와 `SrvCfg::max_body_len`의 이중 제한을 적용합니다. 실패 시 각각 `415`, `413` 또는 `400`을 반환합니다.
 - `StreamBody::deferred`와 `ChunkTx::write_head`는 응답 헤더의 지연 플러시를 지원하며, 동기식 `ChunkTx::release_head`는 `Drop` 가드에서 사용됩니다. 이 둘로 상위 계층에서 헤더 쓰기 배리어를 구현할 수 있습니다.
-- 연결 쓰기 실패 시 채널을 즉시 닫고 `ChunkTx`의 전송이 곧바로 오류를 반환하므로 비즈니스 코루틴은 즉시 취소할 수 있습니다.
+- 연결 쓰기 실패 시 채널을 즉시 닫고, `ChunkTx`의 send가 즉시 오류를 반환하며, `ChunkTx::closed`는 쓰기 측의 닫힘 알림을 기다리기 위해 대기 상태로 전환되어 업스트림 작업을 적시에 취소할 수 있습니다.
+- `StreamBody::on_done`과 `Response::on_stream_done`으로 스트림 종료 콜백을 등록하며, 스트림이 정상 완료된 경우, 상대방이 중단한 경우, 쓰기 오류가 발생한 경우 최종 상태, 쓴 바이트 수와 `StreamOutcome`을 수신합니다. 다중 등록 시 순서대로 체이닝되어 실행됩니다.
+- 서버는 `hio_srv::conn` 로그 대상에 연결 수준 핸드셰이크, 헤더 파싱 타임아웃, 프로토콜 프레임 분할 오류를 기록합니다.
 - 제네릭 `Router`는 `route`, `get`, `post`, `put`, `delete`, `patch`, `head`, `nest`, `merge`, `layer`를 지원합니다.
 - 선택적 `tls` feature로 `hio_tls` 기반 서버 측 핸드셰이크를 완료합니다.
 - 선택적 `h2` feature로 HTTP/2 서버를 제공합니다: HPACK, 다중화 스트림, 흐름 제어, `PRIORITY` 파싱, `PING`, `RST_STREAM` 및 `GOAWAY`.
@@ -50,20 +54,33 @@ fn main() -> hio::IoResult<()> {
 - `Router`: `new`, `with_state`, `route`, `get`, `post`, `put`, `delete`, `patch`, `head`, `nest`, `merge`, `layer`.
 - `Server`: `on`, `with_listener`, `cfg`, `with_shutdown_flag`, `with_alt_svc`, `with_tls`, `local_addr`, `serve`, `serve_h3`.
 - `H3Cfg`: `new`, `with_qpack`; `serve_h3`의 QUIC 엔드포인트와 QPACK 테이블 파라미터이며, 연결 상한과 타임아웃은 모두 `SrvCfg`에서 가져옵니다.
-- `Response`: `new`, `ok`, `text`, `from_vec`, `header`, `set_cookie`, `with_alt_svc`, `stream`, `stream_deferred`.
-- `StreamBody`와 `ChunkTx`: `channel`, `deferred`, `send`, `try_send`, `write_head`, `release_head`; 헤더 지연 전송 전에도 `header`, `set_cookie`, `set_status`를 호출할 수 있습니다.
+- `Response`: `new`, `ok`, `text`, `from_vec`, `header`, `set_cookie`, `with_alt_svc`, `stream`, `stream_deferred`, `no_compress`, `on_stream_done`.
+- `CompressCfg`: `new`, `disabled`, `with_enabled`, `with_min_len`, `with_pref_li`, `with_stream_batch_max`, `with_req_decompress`, `with_zstd`, `with_br`, `with_gzip`; `SrvCfg::with_compress`를 통해 설치합니다.
+- `CompressLayer`: `new`, `with_cfg`, `with_stack`; 라우트 수준 압축 정책 레이어로, 특정 하위 트리의 압축 구성을 덮어쓰거나 사용자 정의 `Codec`으로 구성된 정적 `CodecStack`을 마운트할 수 있습니다.
+- `StreamBody`, `ChunkTx` 및 완료 콜백: `channel`, `deferred`, `on_done`, `send`, `try_send`, `write_head`, `release_head`, `closed`; 지연 헤더 전송 전에도 `header`, `set_cookie`, `set_status`를 호출할 수 있으며, 스트림 종료 시 콜백에 `StreamDone`과 `StreamOutcome`을 전달합니다.
 - `Layer`와 `Service`: 미들웨어 계약으로, 값을 기준으로 내층 서비스를 래핑합니다.
 - `Ctx`: `peer`, `method`, `path`, `query`, `body`, `header`, `state`, `param`, `attr`.
-- `SrvCfg`: 요청 헤더 및 요청 본문 상한, 긴 연결, 단일 읽기 타임아웃, 전체 헤더 총 예산, 드레인 윈도우 및 `with_max_stream_limit`; `with_head_timeout`은 `head_timeout` 전체 헤더 총 예산을 설정하며, TLS 핸드셰이크, 평문 HTTP/2 탐지, 핸드셰이크 후 preface, 그리고 첫 헤더 바이트부터 완전한 요청 헤더까지를 각각 제약합니다. HTTP/3의 요청 헤더 한 개도 동일한 예산 제약을 받습니다. 이미 수립된 연결의 keep-alive 유휴 대기 시간은 여전히 `read_timeout` 제약만 받습니다.
+- `SrvCfg`: 요청 헤더 및 요청 본문 상한, 지속 연결, 단일 읽기 타임아웃, 전체 헤더 총 예산, 배수 윈도우, `with_max_stream_limit` 및 `with_compress`; `with_head_timeout`은 `head_timeout` 전체 헤더 총 예산을 설정하여 TLS 핸드셰이크, 평문 HTTP/2 탐지, 핸드셰이크 후 preface, 그리고 첫 헤더 바이트부터 전체 요청 헤더까지를 각각 제한하며, HTTP/3의 단일 요청 헤더도 동일한 예산 제약을 받습니다. 이미 수립된 연결의 keep-alive 유휴 대기 시간은 여전히 `read_timeout`의 제약만 적용됩니다.
 ## 파일 구성
 
 - `src/server.rs`: `Server` 바인딩, 리스닝, 우아한 종료 및 프로토콜 분배.
 - `src/router.rs`, `src/layer.rs`: 제네릭 라우팅, 메서드 매칭 및 미들웨어 계층.
 - `src/ctx.rs`, `src/body.rs`, `src/http.rs`: 요청 컨텍스트, 요청 본문 및 HTTP 버전 등 공용 타입.
+- `src/compress.rs`, `src/compress_layer.rs`: 압축 결정, 인코더 풀 및 라우트 수준 정책 레이어.
 - `src/response.rs`, `src/write.rs`: 버퍼링된 응답, `StreamBody`, `ChunkTx` 및 헤더 쓰기 배리어.
 - `src/h1/`: HTTP/1.1 연결 및 헤더 뷰. 프레임 구문, 필드 분할 및 청크 디코딩은 `hio_http1`에서 가져오며, `scan.rs`는 서버 측 특화 부분만 유지합니다.
 - `src/h2/`: HTTP/2 연결 및 스트림 테이블. `conn/`은 분배, 프레임, 생명 주기, 펌프 및 상태로 분리됩니다.
 - `src/h3/`: HTTP/3 헤더 뷰 및 쓰기 코루틴.
+
+## 압축
+
+`compress` 특성은 기본적으로 활성화되어 있습니다. 각 응답은 `Accept-Encoding`에 따라 서버 측 선호도(`zstd`, `br`, `gzip`) 중 하나의 인코딩을 협상합니다. `min_len` 미만의 응답, 이미 인코딩된 응답, 범위 응답, 자체가 압축 형식의 미디어 유형, `no_compress`로 표시된 응답은 평문으로 유지됩니다. 응답이 콘텐츠 협상 대상에 포함되는 한(비활성화되지 않았고, 선호도 표가 비어 있지 않으며, `min_len`에 도달했고, 상태와 미디어 유형이 인코딩 가능), 요청이 해당 인코딩을 명시했거나 서버가 지원하는 인코딩에 매칭되는지와 무관하게 `Vary: Accept-Encoding`을 포함합니다. `min_len` 미만, 인코딩 불가능한 미디어 유형, `no_compress`, `disabled()`인 경우 해당 필드를 쓰지 않습니다. 실제 압축 수행 시 강한 `ETag`는 완화됩니다.
+
+`CompressLayer`는 특정 하위 트리의 정책만 변경합니다. `CompressCfg::disabled()`는 압축을 비활성화하고 `Vary: Accept-Encoding`을 더 이상 보내지 않으며, `min_len`, `pref_li`, 인코딩 매개변수가 서버 측 구성을 덮어씁니다. `with_stack`은 사용자 정의 `CodecStack`을 마운트하여 해당 레이어가 대응 인코딩을 협상하고 자체적으로 버퍼 및 스트리밍 응답을 인코딩하며, 동시에 강한 `ETag`를 완화하고 응답에 표시합니다. 쓰기 파이프라인에서 기존 인코딩을 발견하면 건너뛰어 2차 압축을 방지합니다. 클라이언트가 해당 인코딩을 받아들이지 않아 평문으로 유지하는 경우에도 여전히 `Vary: Accept-Encoding`을 기록합니다. 지연 헤더는 방출 전까지 상태와 헤더를 수정할 수 있으므로, 사용자 정의 인코더는 이를 그대로 통과시킵니다: `Content-Encoding`을 쓰지 않고, `Vary`를 쓰지 않으며, `ETag`를 완화하지 않습니다.
+
+버퍼링 응답은 전체 블록으로 압축하며, 압축 후 크기가 더 작지 않으면 원문으로 되돌립니다. 스트리밍 응답은 각 블록 수신 시 채널을 배수하고 인코더를 플러시하여 즉시 쓰므로, 작은 분할 블록은 내부 블록 버퍼가 채워질 때까지 대기할 필요가 없습니다. 지연 헤더 스트림은 송신 측이 모두 닫힌 경우 전체 블록으로 병합되어 정확한 `Content-Length`를 기록합니다.
+
+`Content-Encoding`이 지정된 요청 본문은 `Ctx::body()` 진입 전에 디코딩됩니다. 최대 2개 레이어까지 허용되며, 역순으로 디코딩합니다. 선언된 윈도우 크기는 8 MiB를 초과할 수 없고, 디코딩 출력은 `SrvCfg::max_body_len`을 초과할 수 없습니다. 알 수 없거나 중첩이 과도한 인코딩은 `415`를, 제한을 초과하여 팽창한 경우 `413`을, 손상된 프레임은 `400`을 반환합니다. HTTP/1.1에서는 오류 발생 후 연결을 닫고, HTTP/2와 HTTP/3에서는 현재 스트림만 리셋합니다.
 
 ## TLS
 

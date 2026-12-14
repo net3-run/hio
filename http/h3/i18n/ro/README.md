@@ -20,6 +20,7 @@ cargo run --release --example proto_bench -p hio_srv --features h2,h3
 - Tipurile de cadre necunoscute, tipurile GREASE și elementele de setare necunoscute sunt ignorate în siguranță; numerele de cadre rezervate de HTTP/2 sunt respinse cu `H3_FRAME_UNEXPECTED`.
 - Tabelul static QPACK, întregii prefix, șirurile Huffman partajate prin [hio_http_base](https://atomgit.com/net3/hio/blob/main/http/http_base/README.md), fluxurile unice ale codificatorului și decodificatorului, inserarea în tabelul dinamic, copierea, eliminarea circulară, confirmarea pe segmente, anularea fluxului și incrementarea contorului de inserare. Numele și valorile câmpurilor lungi, ne-Huffman, sunt referite direct din bufferul cadrului HEADERS, fără copiere câmp cu câmp.
 - Când contorul de inserare necesar segmentului de câmpuri nu a fost atins, se așteaptă fluxul codificator al celeilalte părți; odată ce intrările sosesc, sunt decodificate imediat, sub rezerva limitei declarate a fluxurilor blocate.
+- Codificatorul avansează numărul de inserări primite odată cu confirmarea segmentului și, după ce fereastra de intrări din tabelul dinamic pentru acest număr este epuizată, nu mai inserează în tabelul dinamic; Required Insert Count nu va fi citit de celălât capăt ca o valoare de derulare.
 - Tipurile de conexiune pentru server și client oferă antete de cerere, corpuri de cerere în flux, trailer-e, răspunsuri în flux și `GOAWAY`.
 - Serverul analizează antetele de cerere independent pentru fiecare flux de cerere; antetele lente nu blochează fluxurile acceptate ulterior.
 - Când un corp de cerere sau de răspuns necitit integral este abandonat, se trimite `STOP_SENDING` celeilalte părți, eliberând fluxul și cota de control al fluxului a conexiunii.
@@ -86,5 +87,5 @@ Configurația TLS a QUIC trebuie să includă `hio_h3::ALPN_H3` în `alpn_protoc
 - `QpackEncoder` și `QpackDecoder`: `new`, `encode`, `decode`, `feed_encoder`, `feed_decoder`, `take_pending`.
 - `DynTable`, `STATIC_TABLE` și `static_entry`: tabelul dinamic și intrările statice din RFC.
 - `HeaderField`, `RequestHead`, `ResponseHead` și `validate_field`: tipurile de anteturi decodate și validarea sintaxei câmpurilor.
-- `response_from_field` și `trailer_from_field`: parsarea secțiunilor de anteturi de răspuns și a secțiunilor trailer; fiecare câmp este scanat gramatical o singură dată.
+- `response_from_field` și `trailer_from_field`: analizează segmentul antetului de răspuns și segmentul trailer; fiecare câmp este supus unei singure scaneări gramaticale, iar `content-length` este analizat în cadrul aceleiași scaneări.
 - `Error`, `Result`, `code` și `ALPN_H3`: tipuri de erori și constante de protocol.

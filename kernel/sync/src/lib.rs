@@ -51,7 +51,7 @@ mod sem;
 mod waiter;
 pub mod watch;
 
-pub use abort::{AbortFut, AbortSource, AbortToken};
+pub use abort::{AbortFut, AbortGuard, AbortSource, AbortToken};
 #[cfg(feature = "hio_exec")]
 pub use error::AcquireTimeoutError;
 pub use error::{

@@ -11,8 +11,12 @@ hio の HTTP サーバーは、デフォルトで HTTP/1.1 を提供し、フィ
 - 空のリクエストボディ、`Content-Length` 指定のリクエストボディ、`Transfer-Encoding: chunked` のリクエストボディをサポートし、すべて `LocalBuf` に統一してデコードします。
 - `H1Conn` はリクエストボディを `LocalBuf` に一括読み込むことも、チャンク単位で逐次出力することもできます。`Router` のパスはディスパッチ前にリクエストボディ全体を収集するため、ハンドラ関数が受け取るのは常に完全な内容です。
 - レスポンスはバッファリングとチャンク単位のストリーミングプッシュをサポートし、ストリーミング送信ハンドルは `ChunkTx` です。
+- デフォルトでレスポンス圧縮（`zstd` > `br` > `gzip`）が有効です。HTTP/1.1、HTTP/2、HTTP/3 は同一の決定ロジックを共有し、コアごとにエンコーダを再利用します。`Vary: Accept-Encoding` は自動で補完され、強力な `ETag` は弱体化され、ストリーミングレスポンスは即時フラッシュされます。
+- デフォルトで `Content-Encoding` 付きのリクエストボディをデコードします。8 MiB ウィンドウと `SrvCfg::max_body_len` の二重制限を適用し、失敗時はそれぞれ `415`、`413`、`400` を返します。
 - `StreamBody::deferred` と `ChunkTx::write_head` によりレスポンスヘッダーの遅延フラッシュをサポートします。同期の `ChunkTx::release_head` は `Drop` ガードで利用され、両者で上位レイヤーにヘッダー書き込みバリアを実装できます。
-- 接続への書き込みに失敗すると即座にチャネルを閉じ、`ChunkTx` の送信も同時にエラーとなり、業務コルーチンは即時キャンセルできます。
+- 接続への書き込みに失敗した場合はチャネルを即座にクローズし、`ChunkTx` の送信も直ちにエラーになります。`ChunkTx::closed` はスレスuspendして書き込み側のクローズ通知を待機でき、上流タスクを速やかにキャンセルできます。
+- `StreamBody::on_done` と `Response::on_stream_done` によりストリーム終了コールバックを登録し、ストリームが正常に完了した、対向側が中断した、または書き込みエラーが発生した際に最終状態・書き込み済みバイト数・`StreamOutcome` を受け取ります。複数回登録した場合は登録順に連鎖的に実行されます。
+- サーバーは `hio_srv::conn` ログターゲットに、接続レベルのハンドシェイク、ヘッダー解析のタイムアウト、プロトコルのフレーム分割エラーを記録します。
 - ジェネリック `Router` は `route`、`get`、`post`、`put`、`delete`、`patch`、`head`、`nest`、`merge`、`layer` をサポートします。
 - オプションの `tls` フィーチャーにより、`hio_tls` をベースにサーバー側のハンドシェイクを完了できます。
 - オプションの `h2` フィーチャーにより、HTTP/2 サーバーを提供します：HPACK、マルチプレックスされたストリーム、フロー制御、`PRIORITY` 解析、`PING`、`RST_STREAM`、`GOAWAY`。
@@ -50,20 +54,33 @@ fn main() -> hio::IoResult<()> {
 - `Router`：`new`、`with_state`、`route`、`get`、`post`、`put`、`delete`、`patch`、`head`、`nest`、`merge`、`layer`。
 - `Server`：`on`、`with_listener`、`cfg`、`with_shutdown_flag`、`with_alt_svc`、`with_tls`、`local_addr`、`serve`、`serve_h3`。
 - `H3Cfg`：`new`、`with_qpack`；`serve_h3` の QUIC エンドポイントと QPACK テーブルのパラメータ、接続上限とタイムアウトはすべて `SrvCfg` から取得します。
-- `Response`：`new`、`ok`、`text`、`from_vec`、`header`、`set_cookie`、`with_alt_svc`、`stream`、`stream_deferred`。
-- `StreamBody` と `ChunkTx`：`channel`、`deferred`、`send`、`try_send`、`write_head`、`release_head`；ヘッダーの遅延送信前でも `header`、`set_cookie`、`set_status` を呼び出せます。
+- `Response`：`new`、`ok`、`text`、`from_vec`、`header`、`set_cookie`、`with_alt_svc`、`stream`、`stream_deferred`、`no_compress`、`on_stream_done`。
+- `CompressCfg`：`new`、`disabled`、`with_enabled`、`with_min_len`、`with_pref_li`、`with_stream_batch_max`、`with_req_decompress`、`with_zstd`、`with_br`、`with_gzip`。`SrvCfg::with_compress` 経由でインストールします。
+- `CompressLayer`：`new`、`with_cfg`、`with_stack`。ルーティングレベルの圧縮戦略層で、特定の子ツリーの圧縮設定を上書きしたり、カスタム `Codec` で構成された静的 `CodecStack` をマウントしたりできます。
+- `StreamBody`、`ChunkTx` と完了コールバック：`channel`、`deferred`、`on_done`、`send`、`try_send`、`write_head`、`release_head`、`closed`。ヘッダー送信を遅延していても `header`、`set_cookie`、`set_status` は呼び出せます。ストリーム終了時には `StreamDone` と `StreamOutcome` をコールバックに渡しします。
 - `Layer` と `Service`：ミドルウェアの契約。値渡しで内層サービスをラップします。
 - `Ctx`：`peer`、`method`、`path`、`query`、`body`、`header`、`state`、`param`、`attr`。
-- `SrvCfg`：リクエストヘッダーとリクエストボディの上限、コネクション維持、1 回の読み取りタイムアウト、ヘッダー全体の合計予算、排空ウィンドウ、`with_max_stream_limit`；`with_head_timeout` は `head_timeout`（ヘッダー全体の合計予算）を設定し、TLS ハンドシェイク、プレーンテキストの HTTP/2 検出、ハンドシェイク後の preface、最初のヘッダーバイトから完全なリクエストヘッダーまでの各フェーズをそれぞれ制約します。HTTP/3 の 1 件のリクエストヘッダーも同一の予算制約を受けます。確立済み接続上の keep-alive アイドル待機は引き続き `read_timeout` のみで制約されます。
+- `SrvCfg`：リクエストヘッダーとリクエストボディの上限、コネクション維持、単一読み込みタイムアウト、ヘッダー全体予算、ドレインウィンドウ、`with_max_stream_limit`、`with_compress`。`with_head_timeout` が `head_timeout`（ヘッダー全体予算）を設定し、TLS ハンドシェイク、プレーン HTTP/2 プロブ、ハンドシェイク後の preface、最初のヘッダーバイトから完全なリクエストヘッダーまでの時間をそれぞれ制約します。HTTP/3 の 1 つのリクエストヘッダーも同一予算の制約を受けます。確立済み接続上の keep-aliveアイドル待機は引き続き `read_timeout` のみによって制約されます。
 ## ファイル構成
 
 - `src/server.rs`：`Server` のバインド、リッスン、優雅なシャットダウン、プロトコル振り分け。
 - `src/router.rs`、`src/layer.rs`：ジェネリックルーティング、メソッドマッチング、ミドルウェア層。
 - `src/ctx.rs`、`src/body.rs`、`src/http.rs`：リクエストコンテキスト、リクエストボディ、HTTP バージョンなどの共通型。
+- `src/compress.rs`、`src/compress_layer.rs`：圧縮の決定ロジック、エンコーダプール、ルーティングレベルの戦略層。
 - `src/response.rs`、`src/write.rs`：バッファリングされたレスポンス、`StreamBody`、`ChunkTx`、およびヘッダー書き込みバリア。
 - `src/h1/`：HTTP/1.1 接続とヘッダービュー。フレーム化の文法、フィールドの分割、チャンク化デコードは `hio_http1` に由来し、`scan.rs` はサーバー側の特化部分のみを保持する。
 - `src/h2/`：HTTP/2 接続とストリームテーブル。`conn/` は割り当て、フレーム、ライフサイクル、ポンプ、状態に基づいて分割される。
 - `src/h3/`：HTTP/3 のヘッダービューと書き込みコルーチン。
+
+## 圧縮
+
+`compress` 機能はデフォルトで有効です。各レスポンスは `Accept-Encoding` に基づき、サーバーの優先順 `zstd`・`br`・`gzip` から 1 つのエンコーディングを交渉します。`min_len` 未満のレスポンス、既にエンコード済みのレスポンス、範囲レスポンス、もともと圧縮形式のメディアタイプ、`no_compress` が付いたレスポンスはプレーンテキストのまま保持されます。レスポンスがコンテンツ交渉の対象となる場合（無効化されておらず、優先リストが空でなく、`min_len` に達し、ステータスとメディアタイプがエンコード可能な限り）、リクエスト側がエンコーディングを宣言・一致させたか否かに関わらず `Vary: Accept-Encoding` が付与されます。`min_len` 未満、エンコード不可能なメディアタイプ、`no_compress`、`disabled()` の場合はこのフィールドを書きません。実際圧縮実行時に強力な `ETag` は弱体化されます。
+
+`CompressLayer` は特定の子ツリーの戦略のみを変更します。`CompressCfg::disabled()` は圧縮を無効にし `Vary: Accept-Encoding` も送信しません。`min_len`、`pref_li`、エンコーディングパラメータはサーバー設定を上書きします。`with_stack` でカスタム `CodecStack` をマウントすると、この層が対応エンコーディングを交渉し、バッファリングとストリーミングレスポンスを独自にエンコードすると同時に強力な `ETag` を弱体化してレスポンスにマークを付けます。書き込みパイプラインは既存エンコーディングを検出するとスキップし、二重圧縮は行いません。クライアントがそのエンコーディングを受容せずプレーンテキストのままの場合は、依然として `Vary: Accept-Encoding` を書き込みます。遅延ヘッダーは解放前にステータスとヘッダーを修正できるため、カスタムエンコーディングはそれをそのまま透過します。`Content-Encoding` は書かず、`Vary` も書かず、`ETag` も弱体化しません。
+
+バッファリングされたレスポンスは 1 ブロックとしてまとめて圧縮し、圧縮後が元より小さくない場合は原文にフォールバックします。ストリーミングレスポンスは各チャンクを受信するたびにチャネルを空にしてエンコーダをフラッシュし即座に書き込みます。小さなチャンクは内部ブロックバッファが埋まるまで待つ必要がありません。遅延ヘッダーストリームは送信側が完全にクローズした時点で 1 ブロックに統合され、正確な `Content-Length` が書き込まれます。
+
+`Content-Encoding` 付きのリクエストボディは `Ctx::body()` に入る前にデコードされます。最大 2 層まで受け入れ、逆順にデコードします。宣言ウィンドウは 8 MiB を超えず、デコード出力は `SrvCfg::max_body_len` を超えません。未知のエンコーディングまたはネスト過多は `415`、上限超過の展開は `413`、破損フレームは `400` を返します。HTTP/1.1 はエラー後接続をクローズし、HTTP/2 と HTTP/3 は現在のストリームのみリセットします。
 
 ## TLS
 

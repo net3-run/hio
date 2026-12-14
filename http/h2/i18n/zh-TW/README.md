@@ -73,5 +73,7 @@ if !ready() {
 ## 介面
 
 - `frame`：`Frame` 與 `FrameReader`、`read_frame`、`read_frame_bounded`、`body_range`、`read_u32`、`frame_buf`、`head_buf`、`data_head`、`goaway_payload`、`setting_frame`，以及幀類型、標誌、錯誤碼、設定標識與尺寸常量。
+- `head`：`PendingHead`、`HeadFragErr` 與 `MAX_EMPTY_FRAG`，按位元組上限與空幀預算增量拼接跨 `CONTINUATION` 標頭區塊。
 - `hpack`：`HpackEncoder`、`HpackDecoder`、`DecodedBlock`、`HpackField`、`HpackError`、`MAX_DYNAMIC_TABLE_SIZE` 與 `ENTRY_OVERHEAD`，拖尾段校驗 `trailer_ok`，Huffman 編解碼由 `hio_http_base` 重新匯出：`huffman_encode`、`huffman_encode_into`、`huffman_len`、`huffman_decode`。
 - `gate`：`Gate::new`、`ver`、`bump` 與 `wait`。
+- `mux`：客戶端與伺服器端共用的連線多路複用狀態機（`conn::{Conn, Slot, Role, Fail}`）、接收視窗與信用計量（`flow::{ConnFlow, StreamFlow}`）、流識別空間（`id::StreamId`）、出站幀佇列（`out::{Out, MAX_PENDING_CTRL}`）、批次寫出任務（`pump::{Writer, write_pump}`，支援 `Unsupported` 自動順序回退）與流控正文傳送（`send::{Env, SendSlot, SendEnd, send_body}`）。

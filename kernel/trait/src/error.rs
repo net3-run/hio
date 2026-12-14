@@ -73,6 +73,10 @@ pub enum ErrorKind {
   NetworkUnreachable,
   /// A datagram or message exceeded the transport's maximum size.
   MessageTooLong,
+  /// The backing filesystem is mounted read-only.
+  ReadOnlyFilesystem,
+  /// A path component or target is not a directory.
+  NotADirectory,
 }
 
 impl ErrorKind {
@@ -103,6 +107,8 @@ impl ErrorKind {
       Self::HostUnreachable => "host unreachable",
       Self::NetworkUnreachable => "network unreachable",
       Self::MessageTooLong => "message too long",
+      Self::ReadOnlyFilesystem => "read-only filesystem",
+      Self::NotADirectory => "not a directory",
     }
   }
 
@@ -133,6 +139,8 @@ impl ErrorKind {
       K::DirectoryNotEmpty => Self::DirectoryNotEmpty,
       K::HostUnreachable => Self::HostUnreachable,
       K::NetworkUnreachable => Self::NetworkUnreachable,
+      K::ReadOnlyFilesystem => Self::ReadOnlyFilesystem,
+      K::NotADirectory => Self::NotADirectory,
       _ => Self::Other,
     }
   }
@@ -166,6 +174,8 @@ impl ErrorKind {
       Self::HostUnreachable => K::HostUnreachable,
       Self::NetworkUnreachable => K::NetworkUnreachable,
       Self::MessageTooLong => K::InvalidInput,
+      Self::ReadOnlyFilesystem => K::ReadOnlyFilesystem,
+      Self::NotADirectory => K::NotADirectory,
     }
   }
 }

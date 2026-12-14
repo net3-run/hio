@@ -20,6 +20,7 @@ cargo run --release --example proto_bench -p hio_srv --features h2,h3
 - Nieznane typy ramek, typy ramek GREASE i nieznane ustawienia są bezpiecznie ignorowane; numery ramek zarezerwowane przez HTTP/2 są odrzucane z kodem `H3_FRAME_UNEXPECTED`.
 - Tabela statyczna QPACK, liczby prefiksowe, ciągi Huffmana współdzielone przez [hio_http_base](https://atomgit.com/net3/hio/blob/main/http/http_base/README.md), jednokierunkowe strumienie kodera i dekodera, wstawianie do tabeli dynamicznej, kopiowanie, cykliczne usuwanie, potwierdzanie segmentów, anulowanie strumieni i zwiększanie licznika wstawień. Długie nazwy pól i wartości pól niekodowane metodą Huffmana odwołują się bezpośrednio do bufora ramki HEADERS, bez ponownego kopiowania każdego pola.
 - Gdy wymagany dla segmentu pól licznik wstawień nie został jeszcze osiągnięty, oczekuje się na strumień kodera po drugiej stronie; po dotarciu wpisu jest on natychmiast dekodowany, z uwzględnieniem zadeklarowanego limitu zablokowanych strumieni.
+- Enkoder postępuje zgodnie z potwierdzeniem segmentu, zwiększając licznik przyjętych wstawek; po wyczerpaniu okna wpisów w tabeli dynamicznej (licznik + okno) przestaje wstawiać wpisy do tabeli dynamicznej, dzięki czemu wartość Required Insert Count nie zostanie odczytana przez stronę przeciwną jako wartość z przepełnienia.
 - Typy połączeń serwerowych i klienckich zapewniają nagłówki żądania, strumieniowe ciała żądań, trailery, strumieniowe odpowiedzi oraz `GOAWAY`.
 - Serwer parsuje nagłówki żądania niezależnie dla każdego strumienia żądania; powolne nagłówki nie blokują później przyjmowanych strumieni.
 - Przy odrzuceniu nieprzeczytanego w całości ciała żądania lub odpowiedzi wysyłane jest `STOP_SENDING` do strony przeciwnej, zwalniając zasoby strumienia i limity kontroli przepływu połączenia.
@@ -86,5 +87,5 @@ Konfiguracja TLS dla QUIC musi zawierać `hio_h3::ALPN_H3` w `alpn_protocols`.
 - `QpackEncoder` i `QpackDecoder`: `new`, `encode`, `decode`, `feed_encoder`, `feed_decoder`, `take_pending`.
 - `DynTable`, `STATIC_TABLE` i `static_entry`: tabela dynamiczna oraz wpisy statyczne z RFC.
 - `HeaderField`, `RequestHead`, `ResponseHead` oraz `validate_field`: typy nagłówków po dekodowaniu i walidacja składni pól.
-- `response_from_field` oraz `trailer_from_field`: parsowanie segmentów nagłówków odpowiedzi i trailerów; każde pole jest skanowane gramatycznie tylko raz.
+- `response_from_field` i `trailer_from_field`: analizują nagłówek odpowiedzi oraz segment trailer; każde pole jest skanowane gramatycznie tylko raz, a `content-length` jest analizowane w ramach tego samego skanowania.
 - `Error`, `Result`, `code` oraz `ALPN_H3`: typy błędów i stałe protokołu.

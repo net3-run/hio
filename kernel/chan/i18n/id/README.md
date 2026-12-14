@@ -18,16 +18,14 @@ ${ ./bench.md }
 - Grup tunggu ringkas: `WaitGroup` mem-paket bit tunggu, jumlah guard, dan penghitung pemilik ke dalam satu kata atomik 64 bit; `guard` dan destruksi guard masing-masing melakukan satu pembaruan atomik; `InlineWaitGroup` dapat di-embed langsung.
 - Primitif perutean: `Select` menggunakan bitmap untuk mencatat peristiwa kedatangan hingga 64 kanal; setelah batas itu terlampaui, kata overflow dipasang sesuai kebutuhan, dengan dukungan penantian blocking dan asinkron. Saat slot aktif bertipe sama, pemindaian satu putaran penuh diselesaikan dalam fungsi termonomorfisasi. `TypedSelect` mematok tipe ujung penerima dalam tanda tangan, saat runtime menggunakan perutean round-robin yang sama dengan `Select`, dan hanya memakai parameter tipe untuk menolak ujung penerima heterogen pada waktu kompilasi; `Multiplex` menguras kanal homogen sesuai bobot setiap kanal.
 - Kanal sama-thread: `*_local_async` mengembalikan endpoint `!Send`; kompilator menjamin kedua ujung tetap di thread yang sama; inti karenanya mematikan seluruh pagar wake-up lintas-cores.
-- Pilih protokol wake-up berdasarkan platform dan kapasitas: saat konstruksi endpoint asinkron, protokol ditentukan oleh `barrier::light_barrier_free()` dan kapasitas; di Linux yang mendaftarkan `membarrier` berakselerasi dan di Windows, endpoint berkapasitas besar dan tak-berbatas menggunakan protokol asimetris "jalur panas nol pagar hardware + satu refresh tingkat proses di sisi park"; kapasitas kecil (`cap <= 8`) dan platform lainnya mempertahankan SC simetris, lihat `shared::async_sc_bounded`.
+- Pilih protokol wake-up berdasarkan platform dan kapasitas: saat membangun endpoint lintas thread, protokol ditentukan oleh `barrier::light_barrier_free()` dan kapasitas. Linux mendaftarkan `membarrier` untuk akselerasi; di Windows, endpoint berkapasitas besar dan tanpa batas menggunakan protokol asimetris "hot path zero hardware fence + satu kali refresh tingkat proses saat idle". Kapasitas kecil (`cap <= ASYNC_SC_MAX_BOUND`, 256) dan platform lainnya tetap menggunakan SC simetris, lihat `shared::async_sc_bounded`.
 - Integrasi runtime opsional: setelah `rt` diaktifkan, wake-up sama-core menggunakan antrean LIFO nol-atomik; timeout memuat ulang roda penjadwal 4KB; hook 1Hz mengumpulkan kembali blok idle dari antrean bersegmen.
 
 ## Gerbang Fitur
 
-| Fitur | Status | Fungsi |
-| -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
-| Build default | Fitur kosong | Kanal, endpoint pemblokir dan asinkron, pemilihan jalur, grup tunggu, kanal sekali-pakai, dan broadcast penutupan |
-| `rt` | Non-default | Memperkenalkan [hio_exec](https://docs.rs/hio_exec); menambah `send_timeout`, `recv_timeout` untuk endpoint asinkron, serta `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` dan gerbang wake-up UI |
-| `spin-stats` | Bukan default | Penghitung pemilih per-thread (`spin_stat::Stats`, `take` dan `record_*`) serta meneruskan `hio_queue/spin-stats`; pemilih mencatat jumlah deteksi slot per thread; saat default (nonaktif), overhead penghitungan nol |
+- Konfigurasi default (tanpa fitur): channel, endpoint blocking dan asynchronous, router, wait group, channel one-shot, dan broadcast penutupan.
+- `rt` (bukan default): memperkenalkan [hio_exec](https://docs.rs/hio_exec); menambahkan `send_timeout` dan `recv_timeout` pada endpoint asynchronous, serta `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare`, dan gerbang wake-up UI.
+- `spin-stats` (bukan default): penghitung selector per-thread (`spin_stat::Stats`, `take`, dan `record_*`) serta meneruskan `hio_queue/spin-stats`; router mencatat jumlah deteksi slot per-thread; saat dinonaktifkan, overhead penghitungan menjadi nol.
 
 Modul `rt` itu sendiri berstatus `pub(crate)` dan tidak diekspos ke luar; setelah diaktifkan, hanya `TrimSpare` yang dieksport melalui akar crate, sedangkan UI wake gate dieksport melalui modul `ui_wake` dan `ChanUiGate`.
 
@@ -43,8 +41,8 @@ Endpoint asinkron tidak bergantung pada `rt`: `send`, `recv` menghasilkan future
 - `src/async_rx.rs`: ujung terima asinkron `AsyncRx`, `MAsyncRx` dan future terima tanpa boxing `RecvFut`.
 - `src/local.rs`: endpoint sama-thread `LocalTx`, `LocalRx` dan future `!Send` `LocalSendFut`, `LocalRecvFut`.
 - `src/spsc.rs`: konstruktor single-producer single-consumer, serta alias jenis `Ring`, `One`, `Seg`.
-- `src/mpsc.rs`: konstruktor multi-producer single-consumer, serta alias jenis `Ring`, `One`, `Seg`, `Null`.
-- `src/mpmc.rs`: konstruktor multi-producer multi-consumer, serta alias jenis `Ring`, `One`, `Seg`, `Null`.
+- `src/mpsc.rs`: konstruktor multiproducer-single-consumer, serta alias tipe untuk `Ring`, `One`, `Seg`, `SegFifo`, dan `Null`.
+- `src/mpmc.rs`: konstruktor multiproducer-multiconsumer, serta alias tipe untuk `Ring`, `One`, `Seg`, `SegFifo`, dan `Null`.
 - `src/flavor.rs`: definisi jenis statis `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi`.
 - `src/shared.rs`: inti `ChanShared`, mengisolasi antrean dan penghitung referensi dingin dengan baris cache 128 byte.
 - Di `src/wait/`: wait registry `WaitReg`, blocking node `BlockNode`, node asinkron `WaitNode` yang dapat dipin di future, serta `SingleWait` inline.
@@ -59,6 +57,7 @@ Endpoint asinkron tidak bergantung pada `rt`: `send`, `recv` menghasilkan future
 - `src/stream.rs`: bantuan race penjadwal dan keadaan polling `AsyncStream`, `AsyncSink` yang dapat dipakai ulang.
 - Di `src/rt.rs`: modul privat di bawah fitur `rt`, menyediakan `TrimSpare` dan hook reiklaim blok idle; hanya `TrimSpare` yang dieksport melalui akar crate.
 - `src/ui_wake.rs`: `ChanUiGate`, gerbang pembangkitan UI tepi satu arah di bawah fitur `rt`, menggunakan kembali `SleepGate` dari [hio_queue](https://atomgit.com/net3/hio/blob/main/kernel/queue/src/lib.rs).
+- `src/spin_stat.rs`: modul penghitungan selector per-thread untuk fitur `spin-stats` (`Stats`, `take`, dan `record_*`).
 - `examples/basic.rs`: demonstrasi lengkap pemilihan jalur pemblokir dan konversi pemblokir ke asinkron.
 - `examples/typed_select.rs`: demonstrasi pemilihan jalur pemblokir `TypedSelect` untuk kanal bertipe sama.
 - `examples/mem_audit.rs`: menghitung memori tetap kanal idle, melaporkan tiga item event alokasi berdasarkan pasca-konstruksi, kirim tunggal, dan pasca-drain.
@@ -224,7 +223,7 @@ Tunggu pemblokir menggunakan `try_select`, `select`, `select_timeout`; tunggu as
 
 `state` mengembalikan `sel_state::SelState` yang dibagikan antara pemilih dan setiap saluran; thread lain dapat menggunakannya untuk mengamati status penantian (`is_waiting_sc`), karena pemilih itu sendiri tidak lintas-thread.
 
-Jika beberapa ujung penerima memiliki tipe yang sama, `TypedSelect` dapat digunakan: tipe ujung penerima dipatok dalam tanda tangan, dan saat runtime ia pada dasarnya adalah `Select` yang berjalan dengan `SelectMode::Rr`; slot, bitmap, pemindaian tipe yang sama, dan protokol wakeup benar-benar identik. Parameter tipe hanya bertugas menolak ujung penerima heterogen pada waktu kompilasi. Antarmukanya sama dengan `Select`: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`; di bawah `rt` juga tersedia `select_timeout_async`. `TypedToken::slot_idx` memberikan indeks slot, sedangkan `recv(&R)` mengambil pesan.
+Saat beberapa tipe penerima sama, gunakan `TypedSelect`: ia mengunci tipe penerima dalam signature, dan saat runtime berjalan sebagai `Select` dengan `SelectMode::Rr`; slot, bitmap, pemindaian tipe sama, dan protokol wake-up sepenuhnya identik. Parameter tipe hanya berfungsi menolak penerima berbeda tipe pada saat kompilasi. Antarmukanya sama dengan `Select`: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, `select_with_timer`; saat `rt` aktif, tersedia pula `select_timeout_async`. `TypedToken::slot_idx` memberikan slot, dan `recv(&R)` mengambil pesan.
 
 Demonstrasi berikut sesuai dengan `examples/typed_select.rs`:
 
@@ -260,7 +259,7 @@ fn main() {
 
 ### Kanal Sekali-Pakai
 
-`oneshot::channel()` mengembalikan `(OneshotTx, OneshotRx)`. Ujung kirim `send(self, val)` hanya dapat dipanggil sekali; ujung terima menggunakan `try_recv`, `recv`, `recv_timeout` untuk membaca.
+`oneshot::channel()` mengembalikan `(OneshotTx, OneshotRx)`. Pengirim `send(self, val)` hanya dapat dipanggil sekali; penerima membaca secara blocking dengan `try_recv`, `recv`, atau `recv_timeout`, atau dapat langsung digunakan sebagai `Future` atau memanggil `recv_with_timer` untuk menunggu secara asynchronous; saat `rt` diaktifkan, tersedia `recv_timeout_async` dan `bind_ui_wake`.
 
 `OneshotPool::new(cap)` meng-cache hingga `cap` inti; `channel()` mengambil dan mengembalikan setelah selesai; permintaan berikutnya prioritas memakai ulang inti cache.
 
@@ -272,7 +271,7 @@ fn main() {
 
 ### Grup Tunggu
 
-`WaitGroup::new`, `with_data`, `with_threshold` membuat grup tunggu; `guard` menghasilkan `WaitGuard`; destruksi guard mengurangi penghitung; `set_threshold` menyesuaikan threshold wake-up secara dinamis; `cnt`, `is_ready`, `data`, `wait`, `wait_timeout` untuk kueri dan tunggu.
+`WaitGroup::new`, `with_data`, dan `with_threshold` membuat wait group; `guard` menghasilkan `WaitGuard`, yang mengurangi penghitungan saat destructor dipanggil; `set_threshold` menyesuaikan threshold wake-up secara dinamis; `cnt`, `is_ready`, `data`, `wait`, `wait_timeout`, dan `wait_async` digunakan untuk memeriksa dan menunggu; saat `rt` aktif, tersedia pula `bind_ui_wake`.
 
 `InlineWaitGroup` memberikan threshold via generic konstanta, menyediakan `add`, `done`, `done_many`, `cnt`, `is_ready`, `wait`, `wait_timeout`; dapat di-embed dalam struct.
 

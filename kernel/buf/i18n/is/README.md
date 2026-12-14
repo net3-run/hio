@@ -393,7 +393,7 @@ Að sundurteygjast fyrri buffer heldur varnirin lettir, ef seinni sundurteygja h
 - `trim_idle_rss`: tekur við einlægu nanósekúndumælingu, metur hámarksstöðu með heildartölusýkið vegaðri færandi meðaltali, losar kortlagningu tómra síðublokkasvæða eða fjarlægir staðbundnar síður á staðnum, losar einnig geymda frosna hausana og skilar fjölda endurheimtra.
 - `live_block_cnt` / `total_live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: ein eða allir virkir blokkir, kortaðir blásýnusvæði og fjöldi kortaðra byrða.
 - Klón skiptir einungis um handfangatala; þegar síðasti handfangi frjást, auðskráð svæði fjarlægjir kortun beint, upptekinn svæði frjást sjálfkraft þegar síðasta blokk skilað.
-- `PoolInner` framkvæmir `ReclaimHook`, `on_reclaim` í `BufPool` er endurgreint í `trim_idle_rss`.
+- `PoolInner` útfærir `ReclaimHook`; `on_reclaim` í `BufPool` miðlar til `trim_idle_rss`; skilyrðið fyrir `has_reclaim` er samræmt stöðugum afgangi `trim_idle_rss`, síðublokkasvæði sem haldast stöðugt og hafa fargað eiginleysis teljast ekki endurheimtanleg, frjáls hringrás getur sofið lengi.
 - `reclaim_weak`: skilar `Weak<dyn ReclaimHook>` tengdum sameiginlegri pottastöðu. Hokin lifir með síðublokksvæði, stýrir skráningu endurúthlutunshokka krefst ekki að ganga á `Rc<BufPool>` sem er til einvörðungu fyrir `Weak`.
 
 `PooledBuf` er lánin skrifanleg blokk, niðurbrot, frjósa eða lettur frjálsun skila blokk til baka í síðublokkasvæði.
@@ -412,6 +412,7 @@ Að sundurteygjast fyrri buffer heldur varnirin lettir, ef seinni sundurteygja h
 - `read_exact`: Fyllir `0..buf_cap()`; fyrsta umferðin afhendir straumnum buffer beint án `Slice`, fullt þýðir skil, aðeils hlutalestur eða `Interrupted` fer í endurköllunarslúðu; rými sem er núll skilar beint, yfir `u32::MAX` er hikið undan áður en afhent; uppruni sem endar snemma skilar `UnexpectedEof`, straumur sem minnkar buffer skilar `InvalidData`.
 - `write_all`: Skrifar heilan forseta; fyrsta umferðin afhendir buffer beint, ef alls er skrifuð í einu er skilað; ef móttakandi tekur ekki einn bága skilar `WriteZero`.
 - `write_vec_all`: skrifa allan vektor þar til `total_len`, eftir hlutskrift fela innri vísir viðtekna bíta, næsti hringur heldur áfram frá réttri stöðu; skilar `(niðurstöður, viðtekna bita fjöldi, upprunalegur vektor)`, við mistak skilar líka skrifuðum frumleiðingu, kallar ákvarðar hvort allt sé endurtekið.
+- `write_pair_all`: sendir tveimur búffuhlutum í gegnum `IoPair` í einu; ef flutningslagið tekur ekki við neinum bætum og hafnar dreifð-safnaðri skráningu með `Unsupported`, er sjálfkrafa farið aftur í tvær samfelldar `write_all`-skráningar og báðir búffahlutarnir skilaðir óbreyttir.
 - `read_exact_at`: með `&self` frá `off` samfelld staðsetning les, frávika fer fram með árangri; frávika samsetning of `u64` skilar `BufError::OffsetOverflow`.
 - `write_all_at`: skrifum allri upphafshlutann sem er kominn að, staðsett með `&self`, leyfir samstíga skrif á ómunandi svæði á sama handföng.
 

@@ -74,8 +74,8 @@ rt.block_on(async {
 ```
 
 - `ShutdownFlag::new` / `hit` / `kind` / `set` / `set_kind` / `reset`：创建闩锁、轮询、读取信号种类、手工置位与复位。
-- `watch_ctrl_c` / `watch_ctrl_c_shutdown`：在当前运行时上分别监听 Ctrl+C 与关闭信号，把投递记入已有闩锁并返回后端 `SignalWatch`；运行外调用返回错误。
-- `watch_ctrl_c_with` / `watch_ctrl_c_shutdown_with`：首次投递时执行一次回调，任务仍归属当前运行时。
+- `watch_ctrl_c` / `watch_ctrl_c_shutdown` / `watch_shutdown_all`：在当前运行时上分别监听 Ctrl+C、`SIGTERM` 与 `SIGHUP` 关闭信号，把投递记入已有闩锁并返回后端 `SignalWatch`；运行外调用返回错误。
+- `watch_ctrl_c_with` / `watch_ctrl_c_shutdown_with` / `watch_ctrl_c_shutdown_all_with`：首次投递时执行一次回调，任务仍归属当前运行时。
 
 `SignalWatch` 被丢弃时只解除句柄，监听任务仍随运行时存活；需要取消时调用它的 `abort`。
 
@@ -143,7 +143,7 @@ fn main() -> hio::IoResult<()> {
 
 ### 模块重导出
 
-`hio::buf`、`hio::sync`、`hio::mesh`、`hio::chan`、`hio::signal`、`hio::net`、`hio::tcp`、`hio::idle`、`hio::udp`、`hio::uds`、`hio::fs`、`hio::dns`、`hio::tls`、`hio::cert`、`hio::req`、`hio::srv`、`hio::time`、`hio::topo`、`hio::watch`、`hio::shm`、`hio::proc` 与 `hio::tty` 按特性暴露对应 crate 的类型。`hio::rt` 提供 `Runtime`、`CoreCtx`、`run_each` 与静态平台别名（含 `PlatWake`），其 `tuning` 子模块暴露调度组、抢占与核状态调优；`hio::r#trait` 提供 `DriverCfg`、`PollMode` 与 `SetupTier` 等后端契约。`hio::time` 提供 `sleep`、`timeout`、`interval`、`TimerSlot` 与墙钟读取；`hio::slab` 补充重导出侵入式链表、`WakerSlot`、`WeakHookList` 与延后队列；`hio::buf` 补充重导出 `ManagedBuf` 与池化拷贝原语；`hio::sync` 包含 `watch` 广播通道；`hio::topo` 提供拓扑探测、可用核列表与绑核。`hio::tcp` 另提供 `listen`、`listen_reused`、`connect` 与 `connect_host`；`hio::idle` 在 `idle` 特性下提供 `IdleTcpSet`、`IdleEvent`、`IdleKey`、`idle_set`、`idle_set_with` 与 `idle_set_on`；`hio::dns` 在 `tcp` 特性下重导出 `connect_happy` 与 `connect_happy_with`；`hio::tls` 重导出 `TlsSplit`、`TlsReadHalf`、`TlsReadIo`、`TlsWriteHalf` 与 `ktls_compiled`；`hio::cert` 在 `cert` 特性下聚合重导出 `hio_cert` 与 `hio_cert_trait`；`hio::signal` 另提供 `ShutdownFlag`、`ReloadFlag`、`PlatSignal`、`PlatControl`、`open_signal`、`open_control`、`watch_reload` 与 `watch_ctrl_c*`。线程上下文访问器与唤醒后钩子统一从 crate 根取用：`current_driver`、`current_net_core`、`current_resolver`（及其 `try_` 形式）与 `register_wake_hook` / `unregister_wake_hook`。
+`hio::buf`、`hio::sync`、`hio::mesh`、`hio::chan`、`hio::signal`、`hio::net`、`hio::tcp`、`hio::idle`、`hio::udp`、`hio::uds`、`hio::fs`、`hio::dns`、`hio::tls`、`hio::cert`、`hio::req`、`hio::srv`、`hio::time`、`hio::topo`、`hio::watch`、`hio::shm`、`hio::proc` 与 `hio::tty` 按特性暴露对应 crate 的类型。`hio::rt` 提供 `Runtime`、`CoreCtx`、`run_each` 与静态平台别名（含 `PlatWake`），其 `tuning` 子模块暴露调度组、抢占与核状态调优；`hio::r#trait` 提供 `DriverCfg`、`PollMode` 与 `SetupTier` 等后端契约。`hio::time` 提供 `sleep`、`timeout`、`interval`、`TimerSlot` 与墙钟读取；`hio::slab` 补充重导出侵入式链表、`WakerSlot`、`WeakHookList` 与延后队列；`hio::buf` 补充重导出 `ManagedBuf` 与池化拷贝原语；`hio::sync` 包含 `AbortGuard` 与 `watch` 广播通道；`hio::topo` 提供拓扑探测、可用核列表与绑核。`hio::tcp` 另提供 `listen`、`listen_reused`、`connect` 与 `connect_host`；`hio::idle` 在 `idle` 特性下提供 `IdleTcpSet`、`IdleEvent`、`IdleKey`、`idle_set`、`idle_set_with` 与 `idle_set_on`；`hio::dns` 暴露解析编解码（含 `encode_txt_query`、`RCODE_NXDOMAIN`）、系统配置读取与竞速辅助，并在 `tcp` 特性下重导出 `connect_happy` 与 `connect_happy_with`；`hio::tls` 重导出 `TlsSplit`、`TlsReadHalf`、`TlsReadIo`、`TlsWriteHalf` 与 `ktls_compiled`；`hio::cert` 在 `cert` 特性下聚合重导出 `hio_cert`（含 `client`）与 `hio_cert_trait`；`hio::http::h1` 另暴露 `HeadScan`、`HeadLine`、`Framing`、`Recv` 与 `parse_chunk_size`；`hio::srv` 在 `srv` 与 `srv-mw` 特性下导出 `HeaderLi` 与 `DurFmt`；`hio::signal` 另提供 `ShutdownFlag`、`ReloadFlag`、`PlatSignal`、`PlatControl`、`open_signal`、`open_control`、`watch_reload`、`watch_shutdown_all` 与 `watch_ctrl_c*`。线程上下文访问器与唤醒后钩子统一从 crate 根取用：`current_driver`、`current_net_core`、`current_resolver`（及其 `try_` 形式）与 `register_wake_hook` / `unregister_wake_hook`。
 
 ## 特性门控
 

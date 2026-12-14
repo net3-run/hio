@@ -146,7 +146,7 @@ fn start() -> hio_trait::IoResult<()> {
 
 - `dir_watch_open` がパスとフィルタビットを保存、空フィルタを拒否；板がループスレッドでディレクトリ変更を取得後に `inject_dir_event` を呼び、ドライバがイベントをラッチして対応タスクをウェイクアップ。
 - 監視ハンドルのデストラクタで自身のイベントと待機者をクリアし、明示的な `dir_watch_close` なしでも残留しない。
-- `dir_watch_next` がその監視の全イベントを一括取得；タスクキャンセル時は待機者のみクリア、イベントは残留しない。
+- `dir_watch_next` は一度にそのリスナーの全イベントを取得する；同一リスナーは複数のタスクが同時に待機可能であり、各待機は独立に登録され、キャンセル時は自身のみが削除されてイベントは残留しない。
 - `dir_watch_close` は幂等、クローズ後のイベントは破棄、以降の待機は `Closed` を返す。
 - `proc_wait_exit` と `raw_fd_wait` はネットワーク完了リングを介して動作し、それぞれ終了ステータスとレディフラグをデコードする。生ディスクリプタの監視ハンドルは `BareRawHandle` である。子プロセスの終了時、ボードがネットワークリングに `PROC_WAIT` の完了を投入する。同期クエリの分岐は存在しない。
 
@@ -155,10 +155,10 @@ fn start() -> hio_trait::IoResult<()> {
 ドメインフックはすべて `&'static dyn` 形式でドライバ内に保存され、`set_*_hook` で設定される。未設定のフックは対応する呼び出しに `Unsupported` を返させ、`IoDriver::cap()` は対応するビットをクリアする；`CAP` 定数は依然としてコンパイル時フィーチャーを反映する。`BareNullHook` はプラットフォームフックのすべて空の実装であり、テストおよびまだハードウェアに接続していないボードレベルの起動に使用される。
 
 - `BareBlkVolumeHook`（`fs`/`watch`）：`read_dir_bulk` と `volume_info` が `FsBulkDirDriver` を支え；`mount_list` がマウント監視の初期スナップショットを提供。ディレクトリエントリは板レベルリードオンリ・ボリューム層が直接生成し、ブロックディスクリプタを介さない。
-- `MountWatchDriver`（`watch`）：`mount_watch_open` の初回オープンでフックからスナップショットをシード；板が `inject_mount_event` でホットスワップを上報し、ドライバがスナップショットを更新して待機タスクをウェイクアップ。単一監視のバックログが 8 件を超えると 1 件の `Overflow` に折り畳み、呼び出し側は `mount_list` を再読み取りすべき。ハンドルはオーナー識別子を持ち、別ドライバに渡すと `InvalidInput`。
+- `MountWatchDriver`（`watch`）：`mount_watch_open` は初回オープン時にフックでスナップショットを初期化する；ボード側は `inject_mount_event` でホットプラグを報告し、ドライバーはスナップショットを更新して全待機タスクをウェイクアップする。同一リスナーは複数同時待機に対応する。1リスナーのバックログが 8 件を超えると 1 つの `Overflow` に折り畳まれ、呼び出し側は `mount_list` を再読み込みすべきである。ハンドルは所有者識別子を保持し、他のドライバーに渡されると `InvalidInput` が返される。
 - `BareShmHook`（`shm`）：`shm_alloc` は予約済み物理ページプールから直接マップのベースアドレスと物理ハンドルを返す；ドライバはアラインメントと長さを検証し、`BareShmRegion` の破棄時に `shm_free` を介してクォータを返却する。デフォルトのアラインメントは 4 KiB（`BARE_SHM_ALIGN`）、`shm_create_aligned` は 16 KiB（`BARE_SHM_ALIGN_MAX`）までサポートする；`shm_from_raw` は `shm_adopt` を介して移転済みの領域を引き継ぎ、デフォルトでは `Unsupported` を返す。
 - `BareProcHook`（`proc`）：`spawn` は pid と標準ストリームのパイプハンドルを返し、`signal` は `ProcSignal` を投入する。子プロセスの終了時、ボードがネットワークリングに `PROC_WAIT` の完了を投入し、`proc_wait_exit` が `ProcExitStatus` をデコードする。
-- `BareConsoleHook`（`tty`）：`info` は `TtyInfo` を返し、`set_raw` は切り替え前の生の状態を返す；`BareRawGuard` は破棄時にその状態を正確に復元し、安全にネストできる。ボードは `inject_tty_event` でキー押下、中断キー、またはウィンドウサイズ変更を通知し、`tty_next_event` は待機中のタスクを起床させる；1回のイベント上限は `BARE_TTY_EVENT_MAX`、イベント型は `BareTtyEvent` / `BareTtyEventKind` である。
+- `BareConsoleHook`（`tty`）：`info` は `TtyInfo` を返し、`set_raw` は切替前の元の状態を返す；`BareRawGuard` は破棄時にその状態を正確に復元し、安全にネスト可能である。ボード側は `inject_tty_event` でキー入力、中止キー、またはウィンドウサイズ変更を報告し、`tty_next_event` は全待機タスクをウェイクアップする。同一コンソールは複数同時待機に対応する；1回あたりのイベント上限は `BARE_TTY_EVENT_MAX`、イベント型は `BareTtyEvent` / `BareTtyEventKind` である。
 - `BareSignalHook`（`signal`）：割り込みハンドラはアトミックなビットマップにビットを立てるだけで、`take_pending` がループコア上でそれを空にする。ドライバは各シグナルをそれ要求したリスナーにラッチしタスクをウェイクアップする。重複シグナルはマージされる。`inject_signal` はループスレッドが直接シグナルを投入するためのものだ。リスナーハンドルも同様に所有者を検証し、外部ハンドルには `InvalidInput` を返す。
 
 ## ディスクリプタ ABI
@@ -169,4 +169,3 @@ fn start() -> hio_trait::IoResult<()> {
 - `flag` がオープンオプション、同期レベル、アクセスヒントまたはレディ方向を保持；`handle` がファイル、ソケット、監視またはプロセスハンドル；`off` と `arg0`、`arg1` がオフセットと追加スカラーを保持；`addr` と `len` が入力を記述、`out_addr` と `out_len` が固定長出力を記述。
 
 `BareDoneItem` は `#[repr(C)]` の 16 バイトレコード：`slot_key` がスロットを参照、`res` がバイト数・ハンドル・負の状態、`flag` がレディまたは終了フラグ。負の状態は `IoError` にマップし、生コードを保持。
-

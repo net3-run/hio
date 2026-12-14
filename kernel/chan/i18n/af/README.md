@@ -18,16 +18,14 @@ ${ ./bench.md }
 - Kompakte waggruppe: `WaitGroup` pak wagbit, wagtergetal en eienaarsgetal in 'n enkele 64-bit atoom-woord; `guard` en wagterontbinding voer elkeen een atoom-opdatering uit; `InlineWaitGroup` kan direk ingebed word.
 - Verkeersprimitiewe: `Select` registreer aankomstevenemente vir tot 64 kanale met 'n bitkaart en heg oorloopwoorde aan soos nodig; ondersteun blokkerende en asinkrone wagte; wanneer aktiewe slotte gelyktipe is, word die volledige ronde-skandering in 'n monomorfiese funksie voltooi. `TypedSelect` fikseer die ontvanger-tipe in die handtekening en loop tydens uitvoering dieselfde ronde-roetekaalsel as `Select` en gebruik slegs tipeparameters om onpassende ontvangers te verwerp by die kompilasietyd; `Multiplex` leeg gelykvormige kanale volgens per-kanal geweegte.
 - Gelyk-draad kanale: `*_local_async` keer `!Send` eindes terug; die kompilieraar verseker dat beide eindes op dieselfde draad bly, en die kern sluit dus alle inter-kern wakker-hindernisse af.
-- Wakkerprotokole word per platform en kapasiteit gekies: by asinchronie-einde-opbou word die protokol bepaal deur `barrier::light_barrier_free()` en kapasiteit; waar Linux 'n versnelde `membarrier` registreer, of op Windows, volg groot-kapasiteit en oneindige eindes die asimetrie-protokol van "warm pad nul hardeware-hindernisse + een proses-vernuwing aan die stopkant"; klein kapasiteit (`cap <= 8`) en oorblywende platforms behou simmetrie-se SC, sien `shared::async_sc_bounded`.
+- Kies die ontwaakprotokol volgens platform en kapasiteit: by konstruksie van eindpunte oor draadjies word die protokol bepaal deur `barrier::light_barrier_free()` en die kapasiteit. Linux registreer versnelde `membarrier`; op Windows gebruik grootkapasiteit- en onbeperkte eindpunte die asimmetriese protokol "nul hardwarerelings op die warmpad + een prosesvlakververversing aan die stilstaansy", terwyl klein kapasiteit (`cap <= ASYNC_SC_MAX_BOUND`, 256) en die oorblywende platforms simmetriese SC behou; sien `shared::async_sc_bounded`.
 - Opsionele uitvoertyd-integrasie: nadat `rt` geaktiveer is, word gelyk-kern wakker met 0 atoom LIFO in die reeks ingesorteer; timeout hergebruik 'n 4KB getyd-wiel; 'n 1Hz haak herwin vrye blokke in segmenteerde kwoue.
 
 ## Kenmerk-pore
 
-| Kenmerk  | Status | Doel                                                                                                              |
-| -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
-| Verstrokkopbou | Leë kenmerk | Kanale, blokkeer- en asinchronie-eindes, rutering, waggruppe, eenmalige kanale en sluit-broadcasting                                                          |
-| `rt`     | Nie-verstrokk | Voer [hio_exec](https://docs.rs/hio_exec) in; voeg by asinchronie-eindes: `send_timeout`, `recv_timeout`, asook `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` en die UI-wakker-por |
-| `spin-stats` | Nie-standaard | Draadlokale selektor-tellers (`spin_stat::Stats`, `take` en `record_*`) en stuur `hio_queue/spin-stats` deur; die selektor registreer per draad die aantal gleufopsporings; wanneer dit standaard af is, is die tellingkoste nul |
+- Standaardbou (leë funksie): kanale, geblokkeerde en asynchrone eindpunte, routekiesing, waggroepering, eenmalige kanale en afsluituitsending
+- `rt` (nie-standaard): voer [hio_exec](https://docs.rs/hio_exec) in; voeg `send_timeout` en `recv_timeout` vir asynchrone eindpunte by, asook `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` en die UI-ontwaakpoort
+- `spin-stats` (nie-standaard): draadjie-lokale keusertellers (`spin_stat::Stats`, `take` en `record_*`) en stuur `hio_queue/spin-stats` deur; die roeteskepper registreer die aantal slotondersoeke per draadjie; wanneer dit standaard afgeskakel is, is die tellingsoorkoste nul
 
 Die `rt`-module is self `pub(crate)` en word nie buite-aan blootgestel nie; nadat dit geaktiveer is, word slegs `TrimSpare` via die crate-wortel geëksporteer; die UI-opwekpoort word via die `ui_wake`-module en `ChanUiGate` geëksporteer.
 
@@ -43,8 +41,8 @@ Asinchronie-eindes is nie van `rt` afhanklik nie: `send` en `recv` genereer nul-
 - `src/async_rx.rs`: asinchronie-ontvang-eindes `AsyncRx`, `MAsyncRx` en nul-verpakkende ontvang-future `RecvFut`.
 - `src/local.rs`: gelyk-draad eindes `LocalTx`, `LocalRx` en `!Send` futures `LocalSendFut`, `LocalRecvFut`.
 - `src/spsc.rs`: enkel-produkter-enkels-verbruiker opbou, asook `Ring`, `One`, `Seg` soorte-aliasse.
-- `src/mpsc.rs`: multi-produkter-enkels-verbruiker opbou, asook `Ring`, `One`, `Seg`, `Null` soorte-aliasse.
-- `src/mpmc.rs`: multi-produkter-multi-verbruiker opbou, asook `Ring`, `One`, `Seg`, `Null` soorte-aliasse.
+- `src/mpsc.rs`: konstruktore vir meervoudige produsente en 'n enkele verbruiker, asook `Ring`, `One`, `Seg`, `SegFifo` en `Null` as tipealiasse.
+- `src/mpmc.rs`: konstruktore vir meervoudige produsente en meervoudige verbruikers, asook `Ring`, `One`, `Seg`, `SegFifo` en `Null` as tipealiasse.
 - `src/flavor.rs`: `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi` statiese soorte-definisies.
 - `src/shared.rs`: `ChanShared` kern, wat met 'n 128-bite kassery die kwou en koue verwysingsgetal isoleer.
 - `src/wait/`: wagregistrasie `WaitReg`, blokkernode `BlockNode`, asinkroniese node wat in die toekoms vasgestel kan word `WaitNode` en inlyn `SingleWait`.
@@ -59,6 +57,7 @@ Asinchronie-eindes is nie van `rt` afhanklik nie: `send` en `recv` genereer nul-
 - `src/stream.rs`: getyde wedloop-hulp en hergebruikbare `AsyncStream`, `AsyncSink` polstoestand.
 - `src/rt.rs`: privaat module onder die `rt`-kenmerk; verskaf `TrimSpare` en 'n leë-blok-herwinningshok, en word slegs via die crate-wortel geëksporteer as `TrimSpare`.
 - `src/ui_wake.rs`: `ChanUiGate`, die eenrigting UI-opwekkingspoort onder die `rt`-kenmerk, hergebruik `SleepGate` uit [hio_queue](https://atomgit.com/net3/hio/blob/main/kernel/queue/src/lib.rs).
+- `src/spin_stat.rs`: die draadjie-lokale keusertellingsmodule onder die `spin-stats`-funksie (`Stats`, `take` en `record_*`).
 - `examples/basic.rs`: volledige demonstrasie van blokkeer-rutering en blokkeer-na-asinchronie omskakeling.
 - `examples/typed_select.rs`: blokkeer-rutering-demonstrasie van gelyksoortige kanaal `TypedSelect`.
 - `examples/mem_audit.rs`: meet vrye kanaal se permanente geheue; verslaan allokasie-gebeure oor drie items: opbou, enkele stuur, en onlaai-nag.
@@ -224,7 +223,7 @@ Blokkeerwag gebruik `try_select`, `select`, `select_timeout`; asinchroniewag geb
 
 `state` gee die `sel_state::SelState` terug wat die selektor met elke kanaal deel; ander drade kan dit gebruik om die wagtoestand waar te neem (`is_waiting_sc`), aangesien die selektor self nie tussen drade gedeel word nie.
 
-Wanneer verskeie ontvanger-tipes gelyk is, kan `TypedSelect` gebruik word: dit fikseer die ontvanger-tipe in die handtekening en loop tydens uitvoering `Select` met `SelectMode::Rr`; slotte, bitkaarte, gelyktipe-skandering en wekkingsprotokolle is heeltemal identies; tipeparameters is slegs verantwoordelik vir die verwerping van onpassende ontvangers by die kompilasietyd. Die koppelvlak is dieselfde as `Select`: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, en onder `rt` daarbenewens `select_timeout_async`. `TypedToken::slot_idx` gee die slot, en `recv(&R)` haal die boodskap op.
+Wanneer verskeie ontvanger se tipes identies is, kan `TypedSelect` gebruik word: dit vaslê die ontvanger se tipe in die handtekening en is tydens uitvoering bloot `Select` met `SelectMode::Rr`; sleuwe, bitkaarte, skandering van dieselfde tipe en die ontwaakprotokol bly heeltemal ooreenstemmend; die tipeparameter dien slegs om ontvangers van vreemde tipes op kompileringstyd te weier. Die koppelvlak is dieselfde soos `Select`: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, `select_with_timer`; onder `rt` is daar ook `select_timeout_async`. `TypedToken::slot_idx` gee die sleuf, en `recv(&R)` haal die boodskap uit.
 
 Die volgende demonstrasie kom ooreen met `examples/typed_select.rs`:
 
@@ -260,7 +259,7 @@ fn main() {
 
 ### Eenmalige kanale
 
-`oneshot::channel()` keer `(OneshotTx, OneshotRx)` terug. Die stureinde `send(self, val)` kan slegs een keer aangeroop word; die ontvang-einde lees met `try_recv`, `recv`, `recv_timeout`.
+`oneshot::channel()` gee `(OneshotTx, OneshotRx)` terug. Die skeep se `send(self, val)` kan slegs een keer aangeroep word; die ontvangsy gebruik `try_recv`, `recv` en `recv_timeout` vir geblokkeerde lees, of kan direk as `Future` gebruik word of `recv_with_timer` aanroep om asinkron te wag; wanneer `rt` geaktiveer is, word `recv_timeout_async` en `bind_ui_wake` verskaf.
 
 `OneshotPool::new(cap)` kassif hoogstens `cap` kernes; `channel()` haal een op en staan dit terug nadat voltooiing; navolgende versoekings hergebruik kas-kernes met voorkeur.
 
@@ -272,7 +271,7 @@ fn main() {
 
 ### Waggruppe
 
-`WaitGroup::new`, `with_data`, `with_threshold` skep waggruppe; `guard` aflei `WaitGuard`; by wagterontbinding daal die telling met een; `set_threshold` pas die wakkerdrempel dinamies aan; `cnt`, `is_ready`, `data`, `wait`, `wait_timeout` query en wag.
+`WaitGroup::new`, `with_data` en `with_threshold` skep waggroepering; `guard` lei `WaitGuard` af, wat by dekonstruksie die teller met een verminder; `set_threshold` pas die ontwaakdrempel dinamies aan; `cnt`, `is_ready`, `data`, `wait`, `wait_timeout` en `wait_async` word vir navrae en wagting gebruik; wanneer `rt` geaktiveer is, is daar ook `bind_ui_wake`.
 
 `InlineWaitGroup` gee 'n konstante generiese drempel en verskaf `add`, `done`, `done_many`, `cnt`, `is_ready`, `wait`, `wait_timeout`; dit kan self ingebed word in strukture.
 

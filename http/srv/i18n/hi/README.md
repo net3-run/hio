@@ -11,8 +11,12 @@ hio का HTTP सर्वर, डिफ़ॉल्ट रूप से HTTP/
 - खाली अनुरोध बॉडी, `Content-Length` तथा `Transfer-Encoding: chunked` अनुरोध बॉडी का समर्थन है, सभी को एक साथ `LocalBuf` में decode किया जाता है।
 - `H1Conn` अनुरोध बॉडी को एक `LocalBuf` में read कर सकता है या chunk-by-chunk yield कर सकता है; `Router` पाथ dispatch से पहले पूरी अनुरोध बॉडी collect करता है, इसलिए handler को हमेशा complete content मिलती है।
 - प्रतिक्रियाएँ one-shot बफ़रिंग और chunked स्ट्रीमिंग पुश दोनों का समर्थन करती हैं; स्ट्रीमिंग send handle `ChunkTx` है।
+- डिफ़ॉल्ट रूप से रिस्पॉन्स कंप्रेशन सक्षम है (`zstd` > `br` > `gzip`), HTTP/1.1, HTTP/2 और HTTP/3 एक ही निर्णय प्रणाली साझा करते हैं, कोर-आधारित कोडर पुनः-उपयोग करते हैं, स्वतः `Vary: Accept-Encoding` जोड़ते हैं, मज़बूत `ETag` को कमज़ोर करते हैं, और स्ट्रीमिंग रिस्पॉन्स तुरंत फ़्लश होते हैं।
+- डिफ़ॉल्ट रूप से `Content-Encoding` वाले रिक्वेस्ट बॉडी का डिकोडिंग की जाती है, 8 MiB विंडो और `SrvCfg::max_body_len` की दोगुनी सीमा लागू होती है; विफलता पर क्रमशः `415`, `413` या `400` लौटाया जाता है।
 - `StreamBody::deferred` और `ChunkTx::write_head` response header को defer करके flush करने का समर्थन करते हैं; sync `ChunkTx::release_head` का उपयोग `Drop` guard करता है, दोनों मिलकर upper layer पर head-write barrier implement कर सकते हैं।
-- कनेक्शन पर write fail होने पर channel तुरंत close हो जाता है, `ChunkTx` का send तुरंत error देता है, और business coroutine तुरंत cancel कर सकते हैं।
+- कनेक्शन पर राइट विफल होने पर चैनल तुरंत बंद कर दिया जाता है, `ChunkTx` का सेंड तुरंत त्रुटि देता है; `ChunkTx::closed` को राइट-एंड के बंद होने की सूचना का इंतज़ार के लिए पेंडिंग रखा जा सकता है ताकि अपस्ट्रीम टास्क को समय पर रद्द किया जा सके।
+- `StreamBody::on_done` और `Response::on_stream_done` के ज़रिए स्ट्रीम-समाप्ति कॉलबैक रजिस्टर किए जाते हैं; स्ट्रीम के सामान्य रूप से पूरा होने, पीयर द्वारा रद्द किए जाने या राइट त्रुटि पर अंतिम स्थिति, लिखे गए बाइट्स की संख्या और `StreamOutcome` प्राप्त होते हैं; कई बार रजिस्टर करने पर वे क्रमशः चेन में निष्पादित होते हैं।
+- सर्वर `hio_srv::conn` लॉग लक्ष्य के ज़रिए कनेक्शन-स्तरीय हैंडशेक, हेडर पार्सिंग टाइमआउट और प्रोटोकॉल फ़्रेमिंग त्रुटियों को रिकॉर्ड करता है।
 - जेनेरिक `Router` में `route`, `get`, `post`, `put`, `delete`, `patch`, `head`, `nest`, `merge` और `layer` का समर्थन है।
 - वैकल्पिक `tls` feature, `hio_tls` पर आधारित server-side handshake पूरा करता है।
 - वैकल्पिक `h2` feature, HTTP/2 सर्वर प्रदान करता है: HPACK, मल्टीप्लेक्स्ड स्ट्रीम, flow control, `PRIORITY` parsing, `PING`, `RST_STREAM` और `GOAWAY`।
@@ -50,20 +54,33 @@ fn main() -> hio::IoResult<()> {
 - `Router`: `new`, `with_state`, `route`, `get`, `post`, `put`, `delete`, `patch`, `head`, `nest`, `merge`, `layer`।
 - `Server`: `on`, `with_listener`, `cfg`, `with_shutdown_flag`, `with_alt_svc`, `with_tls`, `local_addr`, `serve`, `serve_h3`।
 - `H3Cfg`: `new`, `with_qpack`; `serve_h3` का QUIC endpoint और QPACK table पैरामीटर, connection limit और timeout दोनों `SrvCfg` से लिए जाते हैं।
-- `Response`: `new`, `ok`, `text`, `from_vec`, `header`, `set_cookie`, `with_alt_svc`, `stream`, `stream_deferred`।
-- `StreamBody` और `ChunkTx`: `channel`, `deferred`, `send`, `try_send`, `write_head`, `release_head`; deferred head send से पहले भी `header`, `set_cookie` और `set_status` को call किया जा सकता है।
+- `Response`: `new`, `ok`, `text`, `from_vec`, `header`, `set_cookie`, `with_alt_svc`, `stream`, `stream_deferred`, `no_compress`, `on_stream_done`।
+- `CompressCfg`: `new`, `disabled`, `with_enabled`, `with_min_len`, `with_pref_li`, `with_stream_batch_max`, `with_req_decompress`, `with_zstd`, `with_br`, `with_gzip`; `SrvCfg::with_compress` के ज़रिए इंस्टॉल किया जाता है।
+- `CompressLayer`: `new`, `with_cfg`, `with_stack`; रूटिंग-स्तरीय कंप्रेशन स्ट्रैटेजी लेयर, जो किसी सबट्री का कंप्रेशन कॉन्फ़िगरेशन ओवरराइड कर सकती है या कस्टम `Codec` से बने स्टैटिक `CodecStack` को माउंट कर सकती है।
+- `StreamBody`, `ChunkTx` और समाप्ति कॉलबैक: `channel`, `deferred`, `on_done`, `send`, `try_send`, `write_head`, `release_head`, `closed`; हेडर विलंबित भेजने से पहले भी `header`, `set_cookie` और `set_status` कॉल किए जा सकते हैं; स्ट्रीम समाप्त होने पर कॉलबैक को `StreamDone` और `StreamOutcome` पास किए जाते हैं।
 - `Layer` और `Service`: मिडलवेयर अनुबंध, जो मान के आधार पर अंदरूनी सेवा को लपेटते हैं।
 - `Ctx`: `peer`, `method`, `path`, `query`, `body`, `header`, `state`, `param`, `attr`।
-- `SrvCfg`: हेडर और बॉडी limit, keep-alive, single read timeout, whole-head budget, drain window और `with_max_stream_limit`; `with_head_timeout` `head_timeout` whole-head budget सेट करता है, जो क्रमशः TLS handshake, plaintext HTTP/2 probing, handshake के बाद की preface, और first head byte से complete request head तक को bound करता है; HTTP/3 का एक request head भी इसी budget के अधीन होता है; established कनेक्शन पर keep-alive idle wait अभी भी केवल `read_timeout` से bound रहता है।
+- `SrvCfg`: रिक्वेस्ट हेडर और रिक्वेस्ट बॉडी की ऊपरी सीमाएँ, लंबे कनेक्शन, एकल रीड टाइमआउट, पूरे हेडर का कुल बजट, ड्रेन विंडो, `with_max_stream_limit` और `with_compress`; `with_head_timeout` `head_timeout` का पूरा हेडर बजट सेट करता है, जो TLS हैंडशेक, प्लेन-टेक्स्ट HTTP/2 प्रोबिंग, हैंडशेक के बाद के preface, और पहले हेडर बाइट से लेकर पूरे रिक्वेस्ट हेडर तक की अवधि को सीमित करता है; HTTP/3 का एक रिक्वेस्ट हेडर भी इसी बजट के अधीन होता है; स्थापित कनेक्शन पर keep-alive की निष्क्रिय प्रतीक्षा अभी भी केवल `read_timeout` से सीमित रहती है।
 ## फ़ाइल लेआउट
 
 - `src/server.rs`: `Server` binding, listening, graceful shutdown और protocol dispatch।
 - `src/router.rs`, `src/layer.rs`: जेनेरिक राउटिंग, method matching और मिडलवेयर layer।
 - `src/ctx.rs`, `src/body.rs`, `src/http.rs`: अनुरोध संदर्भ, अनुरोध निकाय और HTTP संस्करण जैसे सामान्य प्रकार।
+- `src/compress.rs`, `src/compress_layer.rs`: कंप्रेशन निर्णय, कोडर पूल और रूटिंग-स्तरीय स्ट्रैटेजी लेयर।
 - `src/response.rs`, `src/write.rs`: बफ़र्ड प्रतिक्रिया, `StreamBody`, `ChunkTx` और लिखने-के-हेडर बैरियर।
 - `src/h1/`: HTTP/1.1 कनेक्शन और हेडर व्यू; फ़्रेमिंग व्याकरण, फ़ील्ड विभाजन और chunked डिकोडिंग `hio_http1` से ली गई हैं, जबकि `scan.rs` में केवल सर्वर-विशिष्ट अनुकूलन रखा गया है।
 - `src/h2/`: HTTP/2 कनेक्शन और स्ट्रीम तालिका; `conn/` को वितरण, फ़्रेम, जीवनचक्र, पंप और स्थिति के आधार पर विभाजित किया गया है।
 - `src/h3/`: HTTP/3 हेडर व्यू और लिखने वाले कोरूटीन।
+
+## कंप्रेशन
+
+`compress` फ़ीचर डिफ़ॉल्ट रूप से सक्षम है। प्रत्येक रिस्पॉन्स के लिए सर्वर `Accept-Encoding` के आधार पर अपनी प्राथमिकता `zstd`, `br`, `gzip` में से एक एन्कोडिंग नेगोशिएट करता है; `min_len` से छोटे रिस्पॉन्स, पहले से एन्कोडेड रिस्पॉन्स, रेंज रिस्पॉन्स, पहले से कंप्रेस्ड फ़ॉर्मेट के मीडिया टाइप और `no_compress` मार्क वाले रिस्पॉन्स प्लेन-टेक्स्ट में रहते हैं। जब तक रिस्पॉन्स कंटेंट नेगोशिएशन में आता है (बंद नहीं, प्राथमिकता सूची खाली नहीं, `min_len` तक पहुँचा, और स्टेटस व मीडिया टाइप एन्कोड करने योग्य हैं), तब तक रिक्वेस्ट में इसका उल्लेख हो या सर्वर सपोर्ट की एन्कोडिंग मिले या नहीं, `Vary: Accept-Encoding` जोड़ा जाता है; `min_len` से छोटे, एन्कोड न किए जा सकने वाले मीडिया टाइप, `no_compress` और `disabled()` वाले रिस्पॉन्स इस फ़ील्ड को नहीं लिखते। वास्तविक कंप्रेशन के दौरान मज़बूत `ETag` को कमज़ोर कर दिया जाता है।
+
+`CompressLayer` केवल किसी सबट्री की स्ट्रैटेजी बदलती है: `CompressCfg::disabled()` कंप्रेशन बंद कर देता है और `Vary: Accept-Encoding` भी नहीं भेजता; `min_len`, `pref_li` और एन्कोडिंग पैरामीटर सर्वर कॉन्फ़िगरेशन को ओवरराइड करते हैं। `with_stack` एक कस्टम `CodecStack` माउंट करता है, जो संबंधित एन्कोडिंग का नेगोशिएशन करता है और बफ़र्ड तथा स्ट्रीमिंग रिस्पॉन्स को स्वयं एन्कोड करता है; साथ ही मज़बूत `ETag` को कमज़ोर करता है और रिस्पॉन्स को मार्क करता है। लिखनाई पाइपलाइन में पहले से मौजूद एन्कोडिंग मिलने पर यह दोबारा कंप्रेशन नहीं करता; यदि क्लाइंट उस एन्कोडिंग को स्वीकार नहीं करता और रिस्पॉन्स प्लेन-टेक्स्ट में रहता है, तब भी `Vary: Accept-Encoding` लिखा जाता है। विलंबित हेडर को रिलीज़ से पहले स्टेटस और हेडर बदले जा सकते हैं, इसलिए कस्टम एन्कोडिंग उन्हें ज्यों का त्यों पार करती है: `Content-Encoding` नहीं लिखती, `Vary` नहीं लिखती और `ETag` को कमज़ोर नहीं करती।
+
+बफ़र्ड रिस्पॉन्स को पूरा ब्लॉक कंप्रेस किया जाता है; कंप्रेशन के बाद आकार कम न होने पर मूल डेटा वापस ले लिया जाता है। स्ट्रीमिंग रिस्पॉन्स में हर ब्लॉक मिलते ही चैनल खाली करके कोडर को फ़्लश किया जाता है और तुरंत लिखा जाता है; छोटे चंक्स को आंतरिक ब्लॉक बफ़र भरने का इंतज़ार नहीं करना पड़ता। विलंबित-हेडर स्ट्रीम का सेंड-एंड पूरी तरह बंद होने पर उसे एक ब्लॉक में मर्ज़ किया जाता है और सटीक `Content-Length` लिखा जाता है।
+
+`Content-Encoding` वाले रिक्वेस्ट बॉडी को `Ctx::body()` में आने से पहले डिकोड किया जाता है। अधिकतम दो लेयर की अनुमति है और उन्हें उल्टे क्रम में डिकोड किया जाता है; घोषित विंडो 8 MiB से अधिक नहीं हो सकती और डिकोडेड आउटपुट `SrvCfg::max_body_len` से अधिक नहीं हो सकता। अज्ञात या अत्यधिक नेस्टेड एन्कोडिंग पर `415` लौटाया जाता है, सीमा पार होने पर `413` और दूषित फ़्रेम पर `400` लौटाया जाता है; HTTP/1.1 में त्रुटि के बाद कनेक्शन बंद कर दिया जाता है, जबकि HTTP/2 और HTTP/3 में केवल वर्तमान स्ट्रीम को रीसेट किया जाता है।
 
 ## TLS
 

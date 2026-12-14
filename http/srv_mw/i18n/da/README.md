@@ -4,7 +4,7 @@
 
 # hio_srv_mw
 
-Den generelle HTTP-middleware til [hio_srv](https://atomgit.com/net3/hio/tree/main/srv): pålidelig klient-IP, CORS, begrænsning af forespørgselens indholdsstørrelse og logning af forespørgselstid.
+Generisk HTTP-middleware i [hio_srv](https://atomgit.com/net3/hio/tree/main/http/srv): pålidelig klient-IP, CORS, begrænsning af requestbody-størrelse og logning af request-varighed.
 
 Middleware-laget læser kun forespørgselsoverskrifter, forbindelsens modpart og forespørgselsattributter. Det kender ikke til RPC-fragmentering, enhedscookies eller bekræftelseskoder, så almindelige serverapplikationer og RPC-kernen kan dele det samme lag.
 
@@ -14,7 +14,7 @@ Middleware-laget læser kun forespørgselsoverskrifter, forbindelsens modpart og
 - `set_real_ip` skriver den analyserede `IpAddr` til forespørgselsattributterne, mens `real_ip_of` / `real_ip_of_attr` læser den og falder tilbage på modparten. `Ip` indhyller adressen som en forespørgselsværdi.
 - `Cors` besvarer forudgående `OPTIONS`-forespørgsler med `Access-Control-Request-Method` med statuskode `204` og oplyser de tilladte metoder og forespørgselsoverskrifter. Almindelige `OPTIONS`-forespørgsler sendes som normalt videre til routingen. `Cors::new` tillader som standard alle oprindelser uden legitimationsoplysninger, hvorfor svaret indeholder `*` og ingen legitimationsfelter. Legitimationsoplysninger aktiveres eksplicit med `with_credential(true)`. Derefter gengiver den globale strategi forespørgslens oprindelse i stedet for `*`. Strategier, der afhænger af forespørgslens oprindelse, sender altid `Vary: Origin`, selv når forespørgslen ikke indeholder nogen oprindelse. Gentagne `Origin`-værdier afvises: De medvirker hverken i forudgående kontrol eller gengives. `CorsOrigin` understøtter enhver oprindelse, gengivelse af oprindelsen og en fast liste. Som standard tillades kun `content-type` blandt forespørgselsoverskrifter; andre overskrifter føjes eksplicit til med `allow_header`.
 - `BodyLimit` afviser forespørgslen med `413`, hvis den deklarerede længde eller det modtagne forespørgselsindhold overskrider grænsen.
-- `TraceLog` registrerer metode, sti, status, modpart og tid ved hjælp af `log` på målet `hio_srv_mw::trace`. Hvis `Info` ikke er aktiveret på målet, måles intet.
+- `TraceLog` bruger `log` til at skrive metoden, stien, den endelige statuskode, den oprettede klientadresse og den brugte tid ud på målet `hio_srv_mw::trace`, samt strukturerede kv-felter med antallet af svarbyte `byte` og afslutningsårsagen for unormale strømme `outcome`. For ikke-strømmende, buffrede svar hentes `byte` fra `Response::body_len`, når middleware'en returnerer – altså før serverens indbyggede komprimering og `CompressLayer::new` / `with_cfg` kodning under udskrivningsfasen. Hvis en brugerdefineret stak `CompressLayer::with_stack` anvendes, og den kodede længde efter buffring skal medregnes, skal `CompressLayer::with_stack` placeres som inner layer i `TraceLog`. For almindelige strømmende svar og svar med forsinket headerudskrivning udsendes loggen først efter strømmens afslutning eller afbrydelse; tid, statuskode og `byte` registreres da ud fra de faktisk komprimerede byte, der blev skrevet til netværket. Logniveauet vælges automatisk ud fra statuskoden og afslutningsårsagen: `Info`, `Warn` (4xx eller `aborted`) eller `Error` (5xx eller `io_err`). Hvis målet ikke har `Error` aktiveret, måles ikke den brugte tid.
 
 ## Brug
 
@@ -28,7 +28,6 @@ fn main() -> hio::IoResult<()> {
   rt.block_on(async {
     let app = Router::new()
       .get("/", || async { "hello" })
-      .layer(RealIp::new().trusted())
       // Oprindelser med legitimationsoplysninger og bekræftelseskodeoverskrifter skal eksplicit tillades
       .layer(
         Cors::new()
@@ -37,7 +36,9 @@ fn main() -> hio::IoResult<()> {
           .allow_header("c"),
       )
       .layer(BodyLimit::new(1024 * 1024))
-      .layer(TraceLog::new());
+      .layer(TraceLog::new())
+      // Lag, der registreres senere, placeres yderst. RealIp skal først oprette adressen, før TraceLog kan logge den faktiske klient-IP
+      .layer(RealIp::new().trusted());
     Server::on(current_net_core(), "127.0.0.1:8080")?
       .serve(app)
       .await
@@ -50,7 +51,7 @@ Disse lag kan også knyttes direkte til routeren i `hio_srv`.
 `Ip` kobles til RPC-kernen via en ekstraktor:
 
 ```rust
-use hio_api_core::{Ext, Result};
+use hix::{Ext, Result};
 
 pub async fn who(ip: Ext<hio_srv_mw::Ip>) -> Result<String> {
   Ok(ip.get().to_string())
@@ -61,7 +62,7 @@ pub async fn who(ip: Ext<hio_srv_mw::Ip>) -> Result<String> {
 
 - `RealIp`: `new`, `trusted`, `with_trusted`, `parse_head` og implementerer `Layer`.
 - `set_real_ip`, `real_ip_of` og `real_ip_of_attr`: typede funktioner til skrivning og læsning; attributnøglen er en intern konstant, og der kan kun gemmes `IpAddr` i den.
-- `Ip`: `get` samt det offentlige adressedelement; implementerer `hio_api_core::Extract`, og forretningsfunktioner modtager den som `Ext<Ip>`.
+- `Ip`: `get` samt de offentlige adressefelter; implementerer `hix::Extract`, så forretningsfunktioner kan modtage den som `Ext<Ip>`.
 - `Cors` og `CorsOrigin`: `new`, `with_origin`, `allow_method`, `allow_header`, `with_credential` og `with_max_age`.
 - `BodyLimit`: `new`.
 - `TraceLog`: `new`.

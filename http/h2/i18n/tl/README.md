@@ -73,5 +73,7 @@ if !ready() {
 ## Mga interface
 
 - `frame`: `Frame` at `FrameReader`, `read_frame`, `read_frame_bounded`, `body_range`, `read_u32`, `frame_buf`, `head_buf`, `data_head`, `goaway_payload`, `setting_frame`, pati na rin ang mga constant para sa uri ng frame, flag, error code, setting identifier, at sukat.
+- `head`: `PendingHead`, `HeadFragErr`, at `MAX_EMPTY_FRAG` — incremental na pagsasama ng mga `CONTINUATION` header block ayon sa byte limit at budget ng mga empty frame.
 - `hpack`: `HpackEncoder`, `HpackDecoder`, `DecodedBlock`, `HpackField`, `HpackError`, `MAX_DYNAMIC_TABLE_SIZE`, at `ENTRY_OVERHEAD`; ang pagsusuri sa trailer ay `trailer_ok`; ang Huffman encoding at decoding ay muling inilalabas mula sa `hio_http_base`: `huffman_encode`, `huffman_encode_into`, `huffman_len`, `huffman_decode`.
 - `gate`: `Gate::new`, `ver`, `bump`, at `wait`.
+- `mux`: state machine para sa connection multiplexing na ginagamit ng client at server (`conn::{Conn, Slot, Role, Fail}`), receive window at credit metering (`flow::{ConnFlow, StreamFlow}`), stream identifier space (`id::StreamId`), outbound frame queue (`out::{Out, MAX_PENDING_CTRL}`), batch write task (`pump::{Writer, write_pump}`, na may awtomatikong sequential fallback para sa `Unsupported`), at pagpapadala ng body sa ilalim ng stream flow control (`send::{Env, SendSlot, SendEnd, send_body}`).

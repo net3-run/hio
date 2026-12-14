@@ -55,7 +55,7 @@ Dema `fs` û `tcp` herdu jî tên vekirin, `EpollDriver` herwiha `SendFileHost` 
 - `src/fs_bulk.rs`: Scan a kûp ji pellan û xweşnasîya agahiyên cildan a hio_linux_sys li havza dîskê tê danîn da ku were kirin.
 - `src/signal.rs`: `SignalDriver`, girêdana qeydnameya sînyalê ya asta pêvajoyî a hio_linux_sys.
 - `src/watch.rs`: `WatchDriver` û tabloya nifşî ya cihan a li ser `GenSlab`; çava pellan, derketina pêvajoyî û nîşanderên xwecihî.
-- `src/mount.rs`: Guhdariya tabloya montkirinê `EpollMountWatch` û tabloya nifşî ya cihan a çavê li ser `GenSlab`.
+- `src/mount.rs`: Tabloya montajê guhdarîya `EpollMountWatch` û tabloya şiyên montajê ya li ser bingeha `GenSlab` dike; her yek ji berdêvanên pir-kanalî li ser heman guhdarîyê bi `hio_slab::wait::WaitSet` tomar bûne; betalkirin tenê xwe radike, û gava bûyer digihîje, hemû berdêvanên sax tên hişyarkirin.
 - `src/proc.rs`: `ProcSpawnDriver`, girêdana sepandina çêkirina pêvajoyî a hio_linux_sys.
 - `src/shm.rs`: `ShmDriver` û `EpollShm`.
 - `src/splice.rs`: pêkanîna `SendFileHost`, bi sînorê 1 MiB yê her carê û yek `libc::sendfile`; `SendFileDriver` daxuyanî dişîne bo `send_file_range` ya skeleta parvekirî, û dubarekirin û paşveçûn di hio_reactor de tên kirin.
@@ -86,7 +86,7 @@ fn run() -> std::io::Result<()> {
 
 - `EpollPlatform` `Platform` di sepinde: `probe_topo` `LinuxTopo` a hio_linux_sys vedigere, `new_driver` `Rc<EpollDriver>` a girêdayî hêlka niha û `EpollWake` a ku dikare di nav hêlkanan de were clone çêdike. `EpollDriver::new` xweş e, avakirin hemû ji vê deriyê diçe.
 - `EpollDriver` `IoDriver` di sepinde: `flush_submit` (modela amadebûnê rêza şandinê tune ye, hejmara sînyalên di vê giraşê de qelibandî vedigere), `submit_wait`, `reclaim_idle`, `has_dirty_reclaim`, `raw_poll_handle` (nîşanderê `epoll` vedigere) û `local_wake`.
-- `EpollDriver::cfg()` `DriverCfg` a dema avakirinê vedigere; `register_aux_drain` kûça tofandîna alîkar a referansa lawaz qeyd dike; piştî vekirina `fs`, `fs_pool_started` û `fs_pool` bi rêz agahdariya û destpêka havza dîskê ya vê xulavê rapor dikin.
+- `EpollDriver::cfg()` `DriverCfg` ya derbasdar vedigire: berî avakirinê parametran piştrast dike; `SqPoll`, `IoPoll` û `napi` wekî bendana qutkirinê têne normalîzekirin; budçeya pollkirina mijûl a soketê û `setup_tier` bê guhertin dimînin; `register_aux_drain` hooka alîkar a valakirinê bi referansa lawaz tomark dike; piştî vekirina `fs`, `fs_pool_started` û `fs_pool` bi rêzê raporê didin û koma dîskê ya vê çerxê dest pê dikin.
 - `EpollWake` `RemoteWake` di sepinde, `wake` dikare li ser hêlka her çend were xwepêjandin. Dest ji hêla `new_driver` ve tê çêkirin, clone heman `eventfd` parve dike; piştî girtina xulavê bixwehî wekî bê-kirî diguhere.
 - `hio_posix::aux::AuxDrain::drain` hejmara termên di vê giraşê de tên kirin vedigere. `submit_wait` pêşîn û paşî vegertinê carekê çavkaniyên qeydkirî tofan dike, termên ku hêlka navê dide nav de hewce nabe ku binişê demjimêrê.
 
@@ -115,7 +115,7 @@ Hewceye ku taybetmendiya `tcp` were vekirin.
 - `tcp_recv_managed` tenê amadebûna xwînê ya ji kernalê hildiber digire, li gorî her sokeretê 3 bîtên pîvana xwe-veguherbar (K1/K2/K4/K16/K64, destpêk K4) blokek ji havzê kirî: dema xwîna temam qada blokê be yek qat berê diçe, piştî xwînên bi domdarî kurt yek qat paş de diçe, `EAGAIN` qatê di cihê xwe de bihêlê. Rêya germ nika `FIONREAD` naxwepêje, nika jî `MSG_PEEK` ji bo kontrolkirina serê qelsbûyî hewce nabe; `FIONREAD` tenê wekî deriyê xweşnasiyê ya alîkar a `NetExtDriver::sock_fionread` tên paşdekirin.
 - Werandina vektora `readv` bikar tîne, şandina vektora `sendmsg` bi `MSG_NOSIGNAL` bikar tîne, 16 `iovec` an kêmtir li ser navxê ve tên danîn, zêdetir ji wê li heap tê veguhestin û bi `UIO_MAXIOV` ve tête sînirkirin. `tcp_send_zc` li `epoll` rêya zero-copy nîne, wekî `tcp_send` e.
 - Dema ku `fs` û `tcp` bi hev re tên çalakkirin, `SendFileDriver::send_file_raw` navbera pelê dide skeleta hevpar `send_file_range`; kontrolkirin, dûrxistina bita binivîsandinê û dabeşkirina xeletiyan hemû di hio_reactor de tên kirin, û ev crate tenê carekê `sendfile` dike. Dema dirêjahî sifir be, berî kurtkirinê `Ok(0)` vedigere; `sendfile` vê wekî şandin heta dawiya pelê şîrove dike. Dirêjahî li gorî navbera ku `i64` dikare temsîl bike tê kurtkirin, û derbasbûna sînorê ofsetê tenê dema ku dirêjahî ji sifirê mezintir be tê ragihandin.
-- Dema `ktls` hatî vekirin, împlemantasyona `AsKtlsFd` ya `EpollSock` bi `ktls_supported` encama depoya `probe_kernel_tls` rapore dike, `install_ktls` bi rêya `install_ktls_stream` karta ne-çemxî red dike paşê kîlîdên şandin û ragirtinê saz dike; dema ev taybetmendî nayê vekirin `AsKtlsFd` xalî ye, bita karûbare ne-rast e.
+- Piştî vekirina `ktls`, implementasyona `AsKtlsFd` ya `EpollSock` encama kêşbûyî ya `probe_kernel_tls` bi `ktls_supported` ragihîne; `install_ktls` piştî ku bi `install_ktls_stream` handle-ên ne-herikbarî red dike, mifteyên şandin û wergirtinê saz dike; bita kapasîteyê ya `ktls` di `EpollDriver` de wekî `all(tcp, ktls)` e, gava nehatibe vekirin, false ye.
 
 ### Veguhastina UDP
 

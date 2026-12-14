@@ -18,16 +18,14 @@ ${ ./bench.md }
 - Grup de așteptare compact: `WaitGroup` împachetează biții de așteptare, numărul de paze și contorul proprietar într-un singur cuvânt atomic de 64 de biți; `guard` și distrugerea pazei execută câte o actualizare atomică; `InlineWaitGroup` poate fi încorporat direct.
 - Primitivă de rutare: `Select` înregistrează cu un bitmap evenimentele de sosire pentru cel mult 64 de canale; la depășirea acestei limite, atașează cuvinte de depășire pe măsură ce este necesar, suportând atât așteptare blocantă, cât și asincronă; când sloturile active sunt de același tip, scanarea completă a unei runde se realizează într-o funcție monomorfă. `TypedSelect` fixează tipurile receptorului în semnătură, iar la runtime parcurge aceeași rutare round-robin ca `Select`, utilizând parametrii de tip doar pentru a respinge la compilare receptoarele de tipuri incompatibile; `Multiplex` golește canalele izomorfe conform ponderii fiecărui canal.
 - Canale în același fir: `*_local_async` returnează puncte finale `!Send`; compilatorul garantează că ambele capete rămân în același fir, iar nucleul dezactivează astfel toate gardurile de activare inter-nucleară.
-- Protocolul de activare este ales în funcție de platformă și capacitate: la construirea punctelor finale asincrone, protocolul este determinat de `barrier::light_barrier_free()` și capacitate; pe Linux cu `membarrier` accelerat înregistrat, pe Windows, punctele finale de mare capacitate și fără limită folosesc protocolul asimetric „zero garduri hardware pe calea fierbinte + o singură reîmprospătare la nivel de proces pe partea de așteptare"; capacitățile mici (`cap <= 8`) și celelalte platforme păstrează SC simetric, vezi `shared::async_sc_bounded`.
+- Protocolul de trezire este ales în funcție de platformă și capacitate: la construirea endpoint-urilor inter-thread, protocolul este determinat de `barrier::light_barrier_free()` și de capacitate; Linux înregistrează `membarrier` pentru accelerare, pe Windows endpoint-urile de mare capacitate și fără limită folosesc un protocol asimetric de tip „cale fierbinte cu zero bariere hardware + o singură reîmprospătare la nivel de proces pe partea de repaus", capacitățile mici (`cap <= ASYNC_SC_MAX_BOUND`, 256) și celelalte platforme păstrează SC simetric, a se vedea `shared::async_sc_bounded`.
 - Integrare opțională în runtime: cu `rt` activat, activarea în același nucleu se face prin inserare LIFO cu 0 atomice, expirările reutilizează roata de timer de 4 KB, iar un cârlig la 1 Hz recuperează blocurile libere ale cozilor segmentate.
 
 ## Poarte de funcții
 
-| Funcție  | Stare  | Rol                                                                                                             |
-| -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
-| Construcție implicită | Fără funcții | Canale, puncte finale de blocare și asincrone, selecție, grupuri de așteptare, canale de unică utilizare și difuzare de închidere |
-| `rt`     | Neimplicit | Introduce [hio_exec](https://docs.rs/hio_exec); adaugă pentru punctele finale asincrone `send_timeout`, `recv_timeout`, precum și `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` și poarta de activare UI |
-| `spin-stats` | Nu este implicit | Contor de selector local pe fir (`spin_stat::Stats`, `take` și `record_*`), care redirecționează `hio_queue/spin-stats`; selectorul înregistrează per fir numărul de sondări pe sloturi; când este dezactivat implicit, overhead-ul de numărare este zero |
+- Construire implicită (fără funcționalități): canale, endpoint-uri de blocare și asincrone, rutare, grupuri de așteptare, canale de o singură utilizare și broadcast la închidere
+- `rt` (neimplicit): introduce [hio_exec](https://docs.rs/hio_exec); adaugă `send_timeout` și `recv_timeout` pentru endpoint-urile asincrone, precum și `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` și poarta de trezire UI
+- `spin-stats` (neimplicit): contor local pe thread pentru selector (`spin_stat::Stats`, `take` și `record_*`), cu redirecționare către `hio_queue/spin-stats`; rutatorul înregistrează pe thread numărul de sonde de slot; când este dezactivat implicit, overhead-ul de contorizare este zero
 
 Modulul `rt` în sine este `pub(crate)`, nefiind expus extern; după activare, doar `TrimSpare` este exportat prin rădăcina crate-ului, iar poarta de trezire UI este exportată prin modulul `ui_wake` și `ChanUiGate`.
 
@@ -43,8 +41,8 @@ Punctele finale asincrone nu depind de `rt`: `send` și `recv` produc viitoare f
 - `src/async_rx.rs`: puncte finale de primire asincronă `AsyncRx`, `MAsyncRx` și viitorul de primire fără empașare `RecvFut`.
 - `src/local.rs`: puncte finale în același fir `LocalTx`, `LocalRx` și viitoare `!Send` `LocalSendFut`, `LocalRecvFut`.
 - `src/spsc.rs`: constructor pentru un singur producător și un singur consumator, precum și aliazele de tip `Ring`, `One`, `Seg`.
-- `src/mpsc.rs`: constructor pentru mai mulți producători și un singur consumator, precum și aliazele de tip `Ring`, `One`, `Seg`, `Null`.
-- `src/mpmc.rs`: constructor pentru mai mulți producători și mai mulți consumatori, precum și aliazele de tip `Ring`, `One`, `Seg`, `Null`.
+- `src/mpsc.rs`: constructor pentru multi-producător, consumator unic, precum și aliasuri pentru tipurile `Ring`, `One`, `Seg`, `SegFifo`, `Null`.
+- `src/mpmc.rs`: constructor pentru multi-producător, multi-consumator, precum și aliasuri pentru tipurile `Ring`, `One`, `Seg`, `SegFifo`, `Null`.
 - `src/flavor.rs`: definițiile statice de tip `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi`.
 - `src/shared.rs`: nucleul `ChanShared`, izolează coada de contorul de referințe rece printr-o linie de memorie-cash de 128 de octeți.
 - `src/wait/`: registrul de așteptare `WaitReg`, nodul de blocare `BlockNode`, nodul asincron `WaitNode` care poate fi fixat în viitor și `SingleWait` inline.
@@ -59,6 +57,7 @@ Punctele finale asincrone nu depind de `rt`: `send` și `recv` produc viitoare f
 - `src/stream.rs`: utilitare de curse cronometrate și stări de pollare reutilizabile `AsyncStream`, `AsyncSink`.
 - `src/rt.rs`: modul privat sub trăsătura `rt`, oferă `TrimSpare` și cârlige de recuperare a blocurilor libere; doar `TrimSpare` este exportat prin rădăcina crate-ului.
 - `src/ui_wake.rs`: `ChanUiGate`, poarta unidirecțională de trezire a interfeței utilizator sub caracteristica `rt`, reutilizează `SleepGate` din [hio_queue](https://atomgit.com/net3/hio/blob/main/kernel/queue/src/lib.rs).
+- `src/spin_stat.rs`: modul de contorizare locală pe thread pentru selector în cadrul funcționalității `spin-stats` (`Stats`, `take` și `record_*`).
 - `examples/basic.rs`: demonstrație completă de selecție blocantă și conversie din blocant în asincron.
 - `examples/typed_select.rs`: demonstrație de selecție blocantă cu `TypedSelect` pentru canale de același tip.
 - `examples/mem_audit.rs`: statistică a memoriei rezidente pentru canalele în repaus, raportând evenimente de alocare în trei categorii: după construcție, după o singură trimitere și după golire.
@@ -224,7 +223,7 @@ Așteptarea blocantă folosește `try_select`, `select`, `select_timeout`; aște
 
 `state` returnează `sel_state::SelState` partajat între selector și fiecare canal; alte fire îl pot folosi pentru a observa starea de așteptare (`is_waiting_sc`), deoarece selectorul în sine nu este cross-thread.
 
-Atunci când mai multe receptoare au același tip, se poate folosi `TypedSelect`: fixează tipul receptorului în semnătură, iar la runtime parcurge `Select` cu `SelectMode::Rr`; sloturile, bitmapul, scanarea izomorfă și protocolul de trezire sunt complet identice; parametrii de tip răspund doar pentru respingerea la compilare a receptoarelor de tipuri incompatibile. Interfața este identică cu `Select`: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, iar sub `rt` există în plus `select_timeout_async`. `TypedToken::slot_idx` indică slotul, iar `recv(&R)` extrage mesajul.
+Când mai multe tipuri de receptoare sunt identice, se poate folosi `TypedSelect`: acesta fixează tipul receptorului în semnătură, iar la rulare este un `Select` care folosește `SelectMode::Rr`; sloturile, bitmap-ul, scanarea pe tipuri identice și protocolul de trezire sunt complet identice; parametrul de tip servește doar la respingerea la compilare a receptorilor de tipuri diferite. Interfața este aceeași cu `Select`: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, `select_with_timer`, iar în modul `rt` este disponibil și `select_timeout_async`. `TypedToken::slot_idx` returnează slotul, iar `recv(&R)` extrage mesajul.
 
 Demonstrația de mai jos corespunde `examples/typed_select.rs`:
 
@@ -260,7 +259,7 @@ fn main() {
 
 ### Canal de unică utilizare
 
-`oneshot::channel()` returnează `(OneshotTx, OneshotRx)`. Punctul final de trimitere `send(self, val)` poate fi apelat o singură dată; punctul final de primire citește cu `try_recv`, `recv`, `recv_timeout`.
+`oneshot::channel()` returnează `(OneshotTx, OneshotRx)`. Metoda `send(self, val)` a emițătorului poate fi apelată o singură dată; receptorul poate citi în bloc prin `try_recv`, `recv` și `recv_timeout`, sau poate fi folosit direct ca `Future` ori poate apela `recv_with_timer` pentru așteptare asincronă; după activarea `rt` sunt disponibile `recv_timeout_async` și `bind_ui_wake`.
 
 `OneshotPool::new(cap)` cache-uiază cel mult `cap` nuclee; `channel()` preia un nucleu și îl restituie la finalizare, cererile ulterioare reutilizând preferential nucleele din cache.
 
@@ -272,7 +271,7 @@ fn main() {
 
 ### Grup de așteptare
 
-`WaitGroup::new`, `with_data`, `with_threshold` creează grupul de așteptare; `guard` derivă `WaitGuard`, iar la distrugerea pazei contorul scade cu unu; `set_threshold` ajustează dinamic pragul de activare; `cnt`, `is_ready`, `data`, `wait`, `wait_timeout` permit interogare și așteptare.
+`WaitGroup::new`, `with_data` și `with_threshold` creează un grup de așteptare; `guard` derivă `WaitGuard`, care decrementează contorul la distrugere; `set_threshold` ajustează dinamic pragul de trezire; `cnt`, `is_ready`, `data`, `wait`, `wait_timeout` și `wait_async` permit interogarea și așteptarea; după activarea `rt` este disponibil și `bind_ui_wake`.
 
 `InlineWaitGroup` specifică pragul printr-un tip generic constant, oferă `add`, `done`, `done_many`, `cnt`, `is_ready`, `wait`, `wait_timeout` și poate fi încorporat direct într-o structură.
 

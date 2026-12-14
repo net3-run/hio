@@ -20,6 +20,7 @@ ${ ./bench.md }
 - Monomorfisert mellomvare: `AsyncFn`, `Next`, `pipe` og `Middleware` danner en boksingsfri kanal; nyprøving, tidsfrister og autentiseringsheaders blir alle inlinet ved kompilerings tid.
 - Streng meldingsbeskyttelse: konflikt mellom `Content-Length`, samtilstedeværelse av `Transfer-Encoding` og `Content-Length`, obs-fold og andre risikoer for forespørselslurking blir alle avvist.
 - Valgfri JSON: `sonic-rs` introduseres bare når `json`-funksjonen er aktivert; standardbygget inneholder ingen JSON-avhengighet.
+- Standardinnholdsforhandling og strømavpakking: Dersom kalleren ikke uttrykkelig angir `accept-encoding` og ikke bruker `Range`/`HEAD`, sendes `zstd, br, gzip` automatisk. Svarinnholdet dekodes inkrementelt i `chunk_managed`, `into_buf` og `json`. `auto_decompress(false)` bevarer de originale komprimerte byteene, og ved mislykket avpakking forgiftes forbindelsen uten at den returneres til puljen. `compress`-featuren er aktivert som standard.
 
 ## Bruk og grensesnitt
 
@@ -306,13 +307,13 @@ Denne hjelpeveien krever at den konkrete drivertypen er utmatt; derfor pakkes et
 
 HTTP/1.1-tilkoblinger plasseres i `ConnPool` per nettsted. Når responslegemet er fullstendig tom og `keep-alive` er gyldig, returneres leietilgangen med `mark_reusable` til poolen; når forespørselshodet inneholder `Connection: close` returneres tilkoblingen ikke til poolen selv om responsen deklarerer vedvarende tilkobling, tilkoblinger som forkastes i forkant, har protokollfeil eller tidsutløp lukkes direkte. En 1 Hz-ryddehook på kjøreren renser utgåtte inaktive tilkoblinger; `Client::idle_conn_cnt()` og `idle_site_cnt()` kan benyttes til å observere poolstatus; `h2_conn_cnt`, `buf_live_block_cnt`, `buf_pool` og `driver` er øvrige observasjonspunkter.
 
-HTTP/2-tilkoblinger lagres per nettsted i en enkelkjernemappe. Flere forespørsler på samme tilkobling holder hver sin uavhengige `H2Stream`. Når en tilkobling mottar `GOAWAY`, en overføringsfeil eller stenging, fjernes den ved neste oppslag og en ny opprettes etter behov. Mappen har en øvre grense per nettsted; når den overskrides, fjernes utilgjengelige tilkoblinger først. Antall samtidige strømer telles i tråd med RFC 9113 §5.1.2: strømer der lokalparten har sendt `END_STREAM` regnes som half-closed og opptar motpartens kvote til responsretningen også er avsluttet. Mellembesvarelse på `1xx` kastes og regnes ikke inn i samtidsgrensen; `1xx` med `END_STREAM` og mer enn 8 `1xx`-besvarelser gir strømfeil og reset. `te` videresendes kun når verdien er `trailers`; andre tilkoblingsrelaterte felt sendes ikke.
+HTTP/2-forbindelser lagres per nettsted i en enkeltkernede avbildning. Flere forespørsler over samme forbindelse har hver sin uavhengige `H2Stream`. Når forbindelsen mottar `GOAWAY`, overføringen mislykkes, eller forbindelsen lukkes, fjernes den ved neste oppslag og opprettes på nytt ved behov. Avbildningen har en øvre grense for antall nettsteder; overskrides denne, fjernes først utilgjengelige forbindelser. Antallet samtidige strømmer telles i samsvar med RFC 9113 §5.1.2: Strømmer der lokal side allerede har sendt `END_STREAM` regnes fortsatt som half-closed og opptar en plass på motpartens side inntil svarretningen også avsluttes. Mellomliggende `1xx`-svar forkastes og teller ikke med i grensen for samtidige strømmer. `1xx`-svar med `END_STREAM` og mer enn 8 `1xx`-svar fører begge til at strømmen tilbakestilles pga. strømfeil. `te` videresendes bare når verdien er `trailers`; øvrige forbindelsesrelaterte felt sendes ikke. Sen `DATA` på lukkede strømmer regnes fortsatt inn i forbindelsens vindu, og kvoten deres frigis i partier på halv vindusstørrelse på samme måte som ved normal mottakssti, uten at `WINDOW_UPDATE`-meldingene økes ramme for ramme.
 
 Ved protokollvalg:
 
 - Klartekst med `H2PriorKnowledge`: deler direkte `TcpStream`, sender HTTP/2 for-kunnskap.
 - Klartekst med andre strategier: bruker HTTP/1.1.
-- TLS: leser ALPN etter håndtrykk; forhandles `h2` ut deles TLS-strømmen og HTTP/2 brukes, ellers HTTP/1.1.
+- TLS: Etter håndtrykket leses ALPN. Dersom `h2` avtales, deles TLS-strømmen opp og overgår til HTTP/2. Dersom `H2PriorKnowledge` ikke avtaler `h2`, returneres en protokollfeil direkte; andre strategier går tilbake til HTTP/1.1.
 
 Når URL-verten er et IPv4- eller IPv6-literal koples direkte uten DNS-oppslag; andre vertene behandles med RFC 8305 Happy Eyeballs v2: parallelle AAAA- og A-oppslag, familievekslingsortering, nytt tilkoblingsforsøk hver 250. millisekund, første suksess vinner og resten avbruttes. En familiens oppslagssvikt eller tomme resultater holder ikke opp den andre familien.
 

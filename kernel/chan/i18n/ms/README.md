@@ -18,16 +18,14 @@ ${ ./bench.md }
 - Kumpulan menunggu padat: `WaitGroup` mengemas bit menunggu, bilangan penjaga, dan kiraan pemilik ke dalam satu perkataan atomik 64 bit; `guard` dan kemusnahan penjaga masing-masing melaksanakan satu kemas kini atomik; `InlineWaitGroup` boleh ditanam secara langsung.
 - Primitif pemilihan laluan: `Select` menggunakan peta bit untuk mendaftarkan peristiwa ketibaan bagi sehingga 64 saluran, apabila melebihi had tersebut, perkataan luapan diikat mengikut keperluan, menyokong tunggukan dan menunggu asinkron; apabila slot aktif sejenis, pengimbasan pusingan penuh selesai dalam fungsi monomorfik. `TypedSelect` menetapkan jenis hujung penerima dalam tanda tangan, pada waktu berjalan melalui laluan pemilihan pusingan yang sama seperti `Select`, hanya menggunakan parameter jenis untuk menolak hujung penerima berbeza jenis pada waktu kompilasi; `Multiplex` mengosongkan saluran sestruktur mengikut berat bagi setiap saluran.
 - Saluran huraian-sama: `*_local_async` mengembalikan hujung `!Send`, pengumpul menjamin kedua-dua hujung kekal dalam huraian yang sama, teras tersebut mematikan semua pagar pengaktifan antara teras.
-- Pilih protokol pengaktifan mengikut platform dan keupayaan: semasa kontruksi hujung asinkron, protokol ditentukan berdasarkan `barrier::light_barrier_free()` dan keupayaan; pada Linux yang mendaftarkan `membarrier` laju, dan pada Windows, hujung berkeupayaan besar dan tanpa had menggunakan protokol tidak simetri (laluan panas tanpa pagar perkakasan + satu penyegaran tahap proses di sisi parkir); keupayaan kecil (`cap <= 8`) dan platform lain kekal SC simetri, lihat `shared::async_sc_bounded`.
+- Pilih protokol kebangkitan mengikut platform dan kapasiti: semasa membina titik akhir rentas bebenang, protokol ditentukan oleh `barrier::light_barrier_free()` dan kapasiti. Linux mendaftar `membarrier` untuk pengpecutan; pada Windows, titik akhir berkapasiti besar dan tanpa had menggunakan protokol asimetri "pagar perkakasan sifar laluan panas + satu penyegaran peringkat proses di pihak yang berhenti". Kapasiti kecil (`cap <= ASYNC_SC_MAX_BOUND`, 256) dan platform lain mengekalkan SC simetri; lihat `shared::async_sc_bounded`.
 - Integrasi waktu laksana pilihan: setelah `rt` didayakan, pengaktifan teras-sama masuk barisan LIFO 0-atomik, tamat masa menggunakan semula roda penjadwalan 4KB, dan hook 1Hz mengutip blok bebas antrean bersegmen.
 
 ## Pintu kawalan ciri
 
-| Ciri     | Status | Fungsi                                                                                                            |
-| -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
-| Binaan lalai | Ciri kosong | Saluran, hujung bersangkut dan asinkron, penentuan laluan, kumpulan menunggu, saluran sekali-guna dan siaran penutupan |
-| `rt`     | Bukan lalai | Memperkenalkan [hio_exec](https://docs.rs/hio_exec); menambah `send_timeout` dan `recv_timeout` untuk hujung asinkron, serta `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` dan pintu pengaktifan UI |
-| `spin-stats` | Bukan lalai | Pemilih pengira setempat bebenang (`spin_stat::Stats`, `take` dan `record_*`) serta meneruskan `hio_queue/spin-stats`; pemilih laluan merekod bilangan pengesanan slot mengikut bebenang; apabila dimatikan secara lalai, kos pengiraan ialah sifar |
+- Binaan lalai (ciri kosong): saluran, titik akhir sekat dan asinkron, pemilihan laluan, kumpulan penantian, saluran sekali guna dan siaran penutupan.
+- `rt` (bukan lalai): memperkenalkan [hio_exec](https://docs.rs/hio_exec); menambah `send_timeout` dan `recv_timeout` untuk titik akhir asinkron, serta `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` dan pintu kebangkitan UI.
+- `spin-stats` (bukan lalai): pengira pemilih setempat bebenang (`spin_stat::Stats`, `take` dan `record_*`) dan memajukan `hio_queue/spin-stats`; pemilih laluan merekod bilangan pengesanan slot mengikut bebenang. Apabila dimatikan secara lalai, kos pengiraan adalah sifar.
 
 Modul `rt` pada asasnya berstatus `pub(crate)`, tidak didedahkan kepada pihak luar; apabila diaktifkan, hanya dieksportkan melalui akar crate iaitu `TrimSpare`, manakala pintu pembangkit UI dieksportkan melalui modul `ui_wake` dan `ChanUiGate`.
 
@@ -43,8 +41,8 @@ Hujung asinkron tidak bergantung pada `rt`: `send` dan `recv` menghasilkan futur
 - `src/async_rx.rs`: hujung penerimaan asinkron `AsyncRx`, `MAsyncRx` dan future penerimaan tanpa pembungkusan `RecvFut`.
 - `src/local.rs`: hujung huraian-sama `LocalTx`, `LocalRx` dan future `!Send` `LocalSendFut`, `LocalRecvFut`.
 - `src/spsc.rs`: konstruktor satu pengeluar satu pengguna, serta alias jenis `Ring`, `One`, `Seg`.
-- `src/mpsc.rs`: konstruktor banyak pengeluar satu pengguna, serta alias jenis `Ring`, `One`, `Seg`, `Null`.
-- `src/mpmc.rs`: konstruktor banyak pengeluar banyak pengguna, serta alias jenis `Ring`, `One`, `Seg`, `Null`.
+- `src/mpsc.rs`: pembina untuk berbilang pengeluar dan satu pengguna, serta alias jenis `Ring`, `One`, `Seg`, `SegFifo` dan `Null`.
+- `src/mpmc.rs`: pembina untuk berbilang pengeluar dan berbilang pengguna, serta alias jenis `Ring`, `One`, `Seg`, `SegFifo` dan `Null`.
 - `src/flavor.rs`: definisi jenis statik `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi`.
 - `src/shared.rs`: teras `ChanShared`, mengasingkan antrean dan kiraan rujukan sejuk dengan baris cache 128 bait.
 - `src/wait/`: daftar tunggu `WaitReg`, nod pemblokan `BlockNode`, nod asinkron yang boleh ditetapkan pada masa hadapan `WaitNode`, dan `SingleWait` dalam talian.
@@ -59,6 +57,7 @@ Hujung asinkron tidak bergantung pada `rt`: `send` dan `recv` menghasilkan futur
 - `src/stream.rs`: bantuan lumba pengiraan masa dan keadaan soal boleh guna semula `AsyncStream`, `AsyncSink`.
 - `src/rt.rs`: modul persendirian di bawah ciri `rt`, menyediakan `TrimSpare` dan hook pemulihan blok lapang, hanya dieksportkan melalui akar crate sebagai `TrimSpare`.
 - `src/ui_wake.rs`: Pintu pencucuhan UI sisi tunggal `ChanUiGate` di bawah ciri `rt`, menggunakan semula `SleepGate` daripada [hio_queue](https://atomgit.com/net3/hio/blob/main/kernel/queue/src/lib.rs).
+- `src/spin_stat.rs`: modul pengiraan pemilih setempat bebenang di bawah ciri `spin-stats` (`Stats`, `take` dan `record_*`).
 - `examples/basic.rs`: demonstrasi lengkap penentuan laluan bersangkut dan penukaran bersangkut ke asinkron.
 - `examples/typed_select.rs`: demonstrasi penentuan laluan bersangkut `TypedSelect` untuk saluran sejenis.
 - `examples/mem_audit.rs`: mengira memori tetap saluran bebas, melaporkan tiga peristiwa pengagihan mengikut konstruktor, penghantaran sekali, dan selepas pengosongan.
@@ -224,7 +223,7 @@ Menunggu bersangkut menggunakan `try_select`, `select`, `select_timeout`; menung
 
 `state` mengembalikan `sel_state::SelState` yang dikongsi antara pemilih dan setiap saluran; bebenang lain boleh menggunakannya untuk memerhatikan status menunggu (`is_waiting_sc`), kerana pemilih itu sendiri tidak merentasi bebenang.
 
-Apabila beberapa hujung penerima mempunyai jenis yang sama, `TypedSelect` boleh digunakan: ia menetapkan jenis hujung penerima dalam tanda tangan, pada waktu berjalan ia mengikuti laluan `Select` dengan `SelectMode::Rr`, slot, peta bit, pengimbasan sejenis dan protokol pembangungan semuanya sepadan; parameter jenis hanya bertanggungjawab untuk menolak hujung penerima berbeza jenis pada waktu kompilasi. Antara muka sama seperti `Select`: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, di bawah `rt` ada tambahan `select_timeout_async`. `TypedToken::slot_idx` memberikan indeks slot, `recv(&R)` mengambil mesej.
+Apabila beberapa jenis penerima adalah sama, `TypedSelect` boleh digunakan: ia menetapkan jenis penerima dalam tandatangan, dan pada masa jalan ia menjadi `Select` yang menggunakan `SelectMode::Rr`; slot, peta bit, imbasan jenis sama dan protokol kebangkitan adalah sepenuhnya konsisten. Parameter jenis hanya berfungsi untuk menolak penerima berlainan jenis pada masa kompilasi. Antaramukanya sama seperti `Select`: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, `select_with_timer`; di bawah `rt`, terdapat juga `select_timeout_async`. `TypedToken::slot_idx` memberikan slot, manakala `recv(&R)` mengambil mesej.
 
 Demonstrasi di bawah sepadan dengan `examples/typed_select.rs`:
 
@@ -260,7 +259,7 @@ fn main() {
 
 ### Saluran sekali-guna
 
-`oneshot::channel()` mengembalikan `(OneshotTx, OneshotRx)`. `send(self, val)` di hujung penghantaran hanya boleh dipanggil sekali; hujung penerimaan membaca menggunakan `try_recv`, `recv`, `recv_timeout`.
+`oneshot::channel()` mengembalikan `(OneshotTx, OneshotRx)`. Penghantar `send(self, val)` hanya boleh dipanggil sekali; penerima menggunakan `try_recv`, `recv` dan `recv_timeout` untuk membaca secara sekat, atau boleh digunakan terus sebagai `Future` atau memanggil `recv_with_timer` untuk menunggu secara asinkron. Selepas `rt` diaktifkan, `recv_timeout_async` dan `bind_ui_wake` turut disediakan.
 
 `OneshotPool::new(cap)` menimbal sehingga `cap` teras, `channel()` mengambil dan memulangkan selepas selesai; permintaan seterusnya mengutamakan penggunaan semula teras timbalan.
 
@@ -272,7 +271,7 @@ fn main() {
 
 ### Kumpulan menunggu
 
-`WaitGroup::new`, `with_data`, `with_threshold` membuat kumpulan menunggu; `guard` terbit `WaitGuard`, kiraan berkurang satu semasa kemusnahan penjaga; `set_threshold` melaraskan ambang pengaktifan secara dinamik; `cnt`, `is_ready`, `data`, `wait`, `wait_timeout` untuk pertanyaan dan menunggu.
+`WaitGroup::new`, `with_data` dan `with_threshold` mencipta kumpulan penantian; `guard` menghasilkan `WaitGuard` yang mengurangkan kiraan semasa pemusnahannya; `set_threshold` melaraskan ambang kebangkitan secara dinamik; `cnt`, `is_ready`, `data`, `wait`, `wait_timeout` dan `wait_async` digunakan untuk menyemak dan menunggu. Selepas `rt` diaktifkan, `bind_ui_wake` turut tersedia.
 
 `InlineWaitGroup` menetapkan ambang dengan generic pemalar, menyediakan `add`, `done`, `done_many`, `cnt`, `is_ready`, `wait`, `wait_timeout`, boleh ditanam dalam struktur.
 

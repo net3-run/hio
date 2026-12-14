@@ -18,7 +18,7 @@ use hio::{
   ErrorKind, MaybeYield, PlatDriver,
   buf::AsyncReadManaged,
   http::{
-    h1::{find_colon, find_lf},
+    h1::{HeadScan, find_colon, find_lf, parse_chunk_size},
     h2::{
       frame::PREFACE,
       hpack::{HpackDecoder, HpackEncoder, HpackField},
@@ -29,6 +29,7 @@ use hio::{
   need_preempt,
   req::H1Conn,
   slab::{GenSlab, PagedSlab, ReadyKey, Slab},
+  sync::AbortGuard,
   tcp::TcpStream,
   r#trait::TcpDriver,
 };
@@ -48,6 +49,9 @@ fn facade_paths_name_the_consumer_surface() {
   let _: fn() -> bool = need_preempt;
   let _ = maybe_yield;
   let _: &[u8] = PREFACE;
+  let _ = parse_chunk_size;
+  name::<AbortGuard>();
+  name::<HeadScan<()>>();
   name::<HpackField>();
   name::<H1Conn<()>>();
   name::<MaybeYield>();

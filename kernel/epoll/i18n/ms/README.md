@@ -55,7 +55,7 @@ Apabila `fs` dan `tcp` diaktifkan serentak, `EpollDriver` turut melaksanakan `Se
 - `src/fs_bulk.rs`: menyerahkan pengimbasan direktori beramai-ramai dan maklumat kisi hio_linux_sys kepada kolam cakera untuk dilaksanakan.
 - `src/signal.rs`: `SignalDriver`, sambungan daftar isyarat peringkat proses hio_linux_sys.
 - `src/watch.rs`: `WatchDriver` dan meja slot token berasaskan `GenSlab`; pengawasan direktori, tamat proses dan penungguan pendaftar mentah.
-- `src/mount.rs`: pengawasan meja pendakian `EpollMountWatch` dan meja slot penungguan berasaskan `GenSlab`.
+- `src/mount.rs`: Pemantauan jadual pemasangan menggunakan `EpollMountWatch` dan jadual slot pemasangan berasaskan `GenSlab`; setiap penantian berbilang laluan pada pemantauan yang sama mendaftarkan satu `hio_slab::wait::WaitSet`, pembatalan hanya membuang entri sendiri, dan apabila peristiwa tiba, semua penantian yang masih hidup akan dibangkitkan.
 - `src/proc.rs`: `ProcSpawnDriver`, pengikatan pelaksanaan terbitan proses hio_linux_sys.
 - `src/shm.rs`: `ShmDriver` dan `EpollShm`.
 - `src/splice.rs`: pelaksanaan `SendFileHost` dengan had maksimum 1 MiB bagi setiap panggilan dan satu `libc::sendfile`; `SendFileDriver` memajukan panggilan kepada rangka kerja kongsi `send_file_range`, manakala percubaan semula dan penangguhan dikendalikan dalam hio_reactor.
@@ -86,7 +86,7 @@ fn run() -> std::io::Result<()> {
 
 - `EpollPlatform` melaksanakan `Platform`: `probe_topo` mengembalikan `LinuxTopo` hio_linux_sys, `new_driver` mencipta `Rc<EpollDriver>` terikat thread semasa dan `EpollWake` yang boleh disalin rentas thread. `EpollDriver::new` adalah privat, pembinaan secara seragam melalui pintu masuk ini.
 - `EpollDriver` melaksanakan `IoDriver`: `flush_submit` (model kesiapan tiada antrean hantar, kembalikan bilangan penghantaran isyarat terkunci pusingan ini), `submit_wait`, `reclaim_idle`, `has_dirty_reclaim`, `raw_poll_handle` (kembalikan pendaftar `epoll`) dan `local_wake`.
-- `EpollDriver::cfg()` mengembalikan `DriverCfg` semasa pembinaan; `register_aux_drain` mendaftarkan hook pembuangaan bantuan rujukan lemah; selepas `fs` dibuka, `fs_pool_started` dan `fs_pool` masing-masing melaporkan dan mula kolam cakera kitaran ini.
+- `EpollDriver::cfg()` mengembalikan `DriverCfg` yang berkuat kuasa: sebelum pembinaan, parameter disahkan dahulu; `SqPoll`, `IoPoll` dan `napi` diseragamkan kepada penantian gangguan, bajet penepisan sibuk soket dan `setup_tier` dikekalkan seperti asal; `register_aux_drain` mendaftar cangkuk pengosongan bantuan rujukan lemah; selepas `fs` diaktifkan, `fs_pool_started` dan `fs_pool` masing-masing melaporkan dan memulakan kumpulan cakera bagi gelung semasa.
 - `EpollWake` melaksanakan `RemoteWake`, `wake` boleh dipanggil di thread mana-mana. Pemegang dijana oleh `new_driver`, salinan berkongsi `eventfd` yang sama; panggilan selepas kitaran ditutup menjadi operasi kosong.
 - `hio_posix::aux::AuxDrain::drain` mengembalikan bilangan item diproses pusingan ini. `submit_wait` membuang sumber berdaftar sekali sebelum tidur dan selepas kembali, item yang ditolak thread teras tidak perlu menunggu pemacu.
 
@@ -115,7 +115,7 @@ Perlu membuka ciri `tcp`.
 - `tcp_recv_managed` hanya menerima kesiapan baca yang dihantar teras, sewa blok kolam mengikut kelas saiz adaptif 3-bit setiap soket (K1/K2/K4/K16/K64, awal K4): baca penuh keupayaan blok naik satu tahap, baca pendek berturut-turut turun satu tahap, `EAGAIN` kekalkan tahap. Laluan panas tidak lagi panggil `FIONREAD`, dan tidak lagi perlu `MSG_PEEK` untuk mengesahkan tepi usang; `FIONREAD` hanya kekal sebagai antara muka pertanyaan keupayaan awam `NetExtDriver::sock_fionread`.
 - Penerimaan vektor menggunakan `readv`, penghantaran vektor menggunakan `sendmsg` dengan `MSG_NOSIGNAL`, sehingga 16 `iovec` diletakkan pada tumpukan, melebihi itu dipindahkan ke timbunan dan tertakluk `UIO_MAXIOV`. `tcp_send_zc` di `epoll` tiada laluan salinan sifar, sama dengan `tcp_send`.
 - Apabila `fs` dan `tcp` diaktifkan serentak, `SendFileDriver::send_file_raw` menyerahkan julat fail kepada rangka kongsi `send_file_range`; pengesahan, pengelakan bit boleh tulis, dan pengelasan ralat semua dilakukan dalam `hio_reactor`, dan crate ini hanya melaksanakan satu `sendfile`. Panjang sifar akan mengembalikan `Ok(0)` sebelum dikepit; `sendfile` akan menafsirkannya sebagai penghantaran ke hujung fail; panjang dipotong mengikut julat yang boleh diwakili oleh `i64`, dan anjakan di luar sempadan hanya dilaporkan sebagai ralat apabila panjang lebih besar daripada sifar.
-- Apabila `ktls` diaktifkan, implementasi `AsKtlsFd` pada `EpollSock` melaporkan hasil cache `probe_kernel_tls` melalui `ktls_supported`, `install_ktls` menolak pemegang bukan aliran sebelum memasang kunci penerimaan dan penghantaran melalui `install_ktls_stream`; apabila ciri ini tidak diaktifkan, `AsKtlsFd` adalah implementasi kosong dan bit keupayaan set kepada palsu.
+- Setelah `ktls` diaktifkan, pelaksanaan `AsKtlsFd` pada `EpollSock` melaporkan hasil cache `probe_kernel_tls` melalui `ktls_supported`; `install_ktls` menolak pemegang bukan penstriman melalui `install_ktls_stream` sebelum memasang kunci penghantaran dan penerimaan; bit keupayaan `ktls` bagi `EpollDriver` sama dengan `all(tcp, ktls)`, dan bernilai palsu jika tidak diaktifkan.
 
 ### Pemindahan UDP
 

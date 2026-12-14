@@ -73,5 +73,7 @@ if !ready() {
 ## انٹرفیس
 
 - `frame`: `Frame` اور `FrameReader`، `read_frame`، `read_frame_bounded`، `body_range`، `read_u32`، `frame_buf`، `head_buf`، `data_head`، `goaway_payload`، `setting_frame`، نیز فریم ٹائپس، فلیگز، ایرر کوڈز، سیٹنگ آئیڈینٹیفائرز اور سائز کے مستقلات۔
+- `head`：`PendingHead`، `HeadFragErr` اور `MAX_EMPTY_FRAG`، بائٹس کی حد اور خالی فریمز کے بجٹ کی بنیاد پر `CONTINUATION` فریمز پر پھیلے ہیڈر بلاکس کو اضافی طور پر جوڑتے ہیں۔
 - `hpack`: `HpackEncoder`، `HpackDecoder`، `DecodedBlock`، `HpackField`، `HpackError`، `MAX_DYNAMIC_TABLE_SIZE` اور `ENTRY_OVERHEAD`؛ ٹرلر سیکشن کی جانچ `trailer_ok`؛ Huffman انکوڈنگ اور ڈیکوڈنگ `hio_http_base` سے دوبارہ ایکسپورٹ کی جاتی ہیں: `huffman_encode`، `huffman_encode_into`، `huffman_len`، `huffman_decode`۔
 - `gate`: `Gate::new`، `ver`، `bump` اور `wait`۔
+- `mux`：کلائنٹ اور سرور کے درمیان مشترکہ کنکشن ملٹی پلیکسنگ اسٹیٹ مشین (`conn::{Conn, Slot, Role, Fail}`)، وصولی ونڈو اور کریڈٹ کی پیمائش (`flow::{ConnFlow, StreamFlow}`)، اسٹریم شناختی فضا (`id::StreamId`)، آؤٹ باؤنڈ فریم قطار (`out::{Out, MAX_PENDING_CTRL}`)، بچّے میں لکھنے کے کام (`pump::{Writer, write_pump}`، جو `Unsupported` کی خودکار ترتیبی واپسی کی حمایت کرتے ہیں) اور فلو کنٹرول باڈی کی ارسال (`send::{Env, SendSlot, SendEnd, send_body}`)۔

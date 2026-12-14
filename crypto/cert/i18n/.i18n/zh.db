@@ -9777,3 +9777,125 @@ l-pXBj_yHw0XSe-6zx3MYw "tcp ALPN {:?}, quic ALPN {:?}",
 wigD2YWXYTvXyOwD0STUmQ tcp.alpn_protocols, quic.alpn_protocols
 IiaUsE3iirBwE11e74ZaEA Ok(())
 j9puHgaNvpb1sY_XsgqlVw ```
+@README.md/km/nqbjiG1wKxaXE4GV2MWV9g
+Gx3_Svpiz_YIVErkQGisvA [![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
+V1ftQmcY5tKYmmeEPwQQdA [![English](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/en.svg)](https://atomgit.com/net3/hio/blob/main/crypto/cert/README.md) [![ចិនសាមញ្ញ](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/zh.svg)](https://atomgit.com/net3/hio/blob/main/crypto/cert/i18n/zh/README.md)
+8V-7usBqNzi3N6Sx7_FjCA # hio_cert
+KmpodJwEbIdX9szjbZVwPg ស្តុកវិស័យស្តាមមួយនុកស្តាមរបស់ hio។
+1_UxqsaW2-mgc-mcsdXf0w ឧបករណ៍ស្តាប់ TLS ឬចុង QUIC ស្នើការកំណត់រចនាសម្ព័ន្ធសេវាករតាមឈ្មោះម៉ាស៊ីនមកពីស្តុក។ ឈ្មោះម៉ាស៊ីនត្រជាក់បង្កើតការផ្ទុកតែម្តង ការផ្ទុកត្រូវបានដំណើរការតាមរយៈ [hio_cert_trait](https://atomgit.com/net3/hio/blob/main/crypto/cert_trait/i18n/zh/README.md) របស់ `CertLoader` ៖ ការស្នើសុំទាក់ទាត់សម្រាប់ឈ្មោះម៉ាស៊ីនតែមួយចែករំលែកការផ្ទុកម្តងនេះ ហើយវិស័យដែនទូទាត់គ្របដណ្តប់លើសុបដែនកម្រិតទីមួយទាំងអស់ដោយចម្លងតែមួយ។
+9imTUSYiEQKK_nBP8yT3jA ស្តុកមិនរក្សាគតិសម្បត្តិស្ថិតុរវាងនុកទេ៖ ស្ថានភាពដាក់ក្នុង `Rc` ឬ `RefCell` និង `Cell`។ តែការកំណត់រចនាសម្ព័ន្តចែករំលែកដែល constructor របស់ rustls ទាមទារប៉ុណ្ណោះទើបប្រើ `Arc`។
+_80e2-l1a72VuFQgP6SQvA # លក្ខណៈសម្បូរសំខាន់
+tdCfXipjw94h45_HyR6BjA ការផ្ទុក SNI តាមតម្រូវការ៖ ផ្ទុកតាមរយៈព្រមព្រៀង `CertLoader` មិនប្រព្រឹត្តរបស់ `hio_cert_trait`។ វិស័យត្រូវបានវិភាគតែម្តង ព័ត៌មានសម្ងាត់ត្រូវបានដាក់ឱ្យស៊ីមឋានជាមួយវិស័យក្បាច់ដោយកម្មវិធីផ្គតផ្គង graviola ព្រមទាំងធាតុប្រតិទេសនីមួយៗរក្សាទុកការកំណត់រចនាសម្ព័ន្ធសេវាករ TCP និង QUIC ពីរចំនួន។
+0vRgk9M78t6Xp2tZXzVbEw ការការពារការបំបែកដោយសារការស្នើសុំច្រើនក្នុងពេលតែមួយ៖ សម្រាប់ការស្នើសុំ cache miss ច្រើនក្នុងពេលតែមួយសម្រាប់ឈ្មោះម៉ាស៊ីនដូចគ្នា ការផ្ទុកត្រូវបានអនុវត្តតែមួយដងប៉ុណ្ណោះ។ ម៉ាស៊ីននីមួយៗមាន `Notify` មួយដើម្បីជូនដំណឹងអ្នករង់ចាំទាំងអស់ តារាងផ្ទុកកំពុងដំណើរការមានកម្រិតអតិបរមា នៅពេលដោះលែងទីតាំងវានឹងជូនដំណឹងស្នើសុំទាំងអស់ដែលកំពុងចាំជួរ ហើយការផ្ទុកនីមួយៗមានពេលវេលាដើរត្រឡប់។
+-E5KznbC3tMuklVQVmPphw ស្តុកអវិជ្ជមានដាច់ដោយឡែក៖ គ្មានវិស័យ និង «ផ្ទុកហើយហួសរយៈពេលរួច» ស្តុកមួយនាទី កំហុសបណ្តាញរបស់អ្នកផ្ទុកប្រើរយៈពេលរង់ចាំខ្លីជាង ហើយមិនប្រើ `remove` ទេ។
+kMmkMgC-J75HkUhAVz1QJA ការចម្រោះ S3-FIFO តាមលំនាំដើម៖ ធាតុថ្មីចូលជួរតូច ធាតុដែលប្រើឡើងវិញត្រូវបានលើកទៅជួរធំ ការស្កេរសុទ្ធតែមិនបំព្រាតជួរធំទេ អាចជ្រើសរើស LRU ផងដែរ `max_cert_cnt` កំណត់ចំនួនធាតុម៉ាស៊ីន។
+_QVehRKOEhDxgFKN6mfzBA ការហួសរយៈពេលមានផ្លូវពីរ៖ ពេលប្រើធាតុដែលហួស `not_after` រួច ដកចេញ រាយការណ៍ដល់អ្នកផ្ទុក ហើយផ្ទុកឡើងវិញម្តង បើផ្ទុកឡើងវិញនៅជាវិស័យហួសរយៈពេល នោះរាយការណ៍ម្តងទៀត ហើយសរសេរចូលស្តុកអវិជ្ជមាន។ កូរ៉ូទីនស្កេរមួយសម្រាប់នុកនីមួយៗ គួរឱ្យចេញធាតុដែលនឹងហួសរយៈពេលក្នុងមួយថ្ងៃ រាយការណ៍វិស័យដែលហួសរយៈពេលរួច ហើយសម្អាតធាតុអមើលម៉ាស និងស្តុកអវិជ្ជាន។
+QaP0m5gbpnD7weqvUilCwQ វិស័យដែនទូទាត់គ្របដណ្តប់លើសុបដែនកម្រិតទីមួយទាំងអស់ ដែនកម្រិតខ្ពស់វិភាគដាច់ដោយឡែក វិស័យចម្ងាយបរិមាណតាមលំនាំដើមឆ្លើយតបម៉ាស៊ីនណាមួយ រួមទាំងកម្មវិធីក្រាស់ដែលមិនបញ្ជូន SNI។
+q_Ui2qG2R9ctOxiVeIpnXg `resolve_tcp` និង `resolve_quic` ចែករំលែកឯកតាដូចគ្នា ប៉ុន្តែត្រឡប់ការកំណត់ដែលមានបញ្ជី ALPN របស់ខ្លួនឯង។ មុនពេលកណ្តាលផ្សេងទៀតប្រកាសវិញញាណសញ្ញាសុំសុំដែលបានធ្វើសារឡើងវិញ អាចប្រើ `invalidate` ដើម្បីបោះបង់ឈ្មោះម៉ាស៊ីននោះ ចម្លើយបដិសេធរបស់វា និងឯកតាស្តង់ដារដែលចែករំលែករួម។ ឯកតាស្តង់ដារបម្រើឈ្មោះម៉ាស៊ីនទាំងអស់ ដូច្នេះឈ្មោះម៉ាស៊ីនផ្សេងទៀតដែលពឹងផ្អែកលើវានឹងផ្ទុកឡើងវិញនៅពេលស្វែងរកលើកក្រោយ។
+ckGnLtoLFCK9ORZYkwiSFg រយៈពេលប្រើវិស័យក្បាច់ត្រូវបានអានដោយអ្នកអាន DER របស់ Rust សុទ្ធ គាំទ្រ `UTCTime` និង `GeneralizedTime` របស់ RFC 5280 បំណិចសញ្ញាវិស័យក្បាច់ប្រើ SHA-256 របស់ graviola។
+ikmUHFrO_6gUQAmjQJIyDw តាមរយៈ `ExecClock` អានដោយផ្ទាល់នូវនាឡិកាពេលវេលាជាក់ស្តែងកម្រិតស្រួលដែលអ្នកប្រតិបត្តិ `hio` បច្ចុប្បន្នបានរក្សាទុកក្នុង cache (បើគ្មាន runtime នឹងប្តូរទៅប្រើនាឡិកាប្រព័ន្ធវិញ) ដើម្បីជៀសវាងការហៅប្រព័ន្ធញឹកញាប់នៅលើផ្លូវ handshake និង scan។
+F3Wxd6iLdS5va3-ZsLAB_A បើកជាសាធារណៈនូវម៉ូឌុលរង `bundle` (`prepare`, `chain_der`, `key_der`, `server_config_builder`, `build_server_config`, `build_ktls_server_cfg`, `build_cfg`) និង `client` (`ClientVerifyMode`, `client_config_builder`, `load_system_root_store`, `load_pem_root_store`, `NoVerify`, `VerifyChain`, `client_config`, `tls_connector`) ដើម្បីឱ្យផ្នែកខាងក្រោយអាចប្រើឡើងវិញនូវការញែកវិញ្ញាបនបត្រ ការកំណត់រចនាសម្ព័ន្ធម៉ាស៊ីនមេ kTLS និងការផ្ទៀងផ្ទាត់ទំនុកចិត្តផ្នែកម៉ាស៊ីនភ្ញៀវតាម `SSL_CERT_FILE`/`SSL_CERT_DIR`។
+vyjSnSC8i1xdfdFCjG8LtA # ការកំណត់រចនាសម្ព័ន្ធ
+-dXag-ndJjKlrTGv-tt-Bw យុទ្ធសាស្ត្រដើមរបស់ `CertStoreCfg::new`៖
+XWQ5BCDGqkqF4O8Q_0bfFg ប្រើ `EvictPolicy::S3Fifo` តាមលំនាំដើម។
+xrsDEXo0docOtE8S3o8CKQ ធាតុដែនជាក់លាក់ និងដែនទូទាត់មានកម្រិតចំនួន តាមលំនាំដើមមិនបើកប្រើរយៈពេលអមើលម៉ាស។
+_D7sDhQmoyfbikBerkJjAw ការផ្ទុកកំពុងដំណើរការមានកម្រិតចំនួន ការផ្ទុកម្តងមានរយៈពេលហួស។
+TLIxtSzP3usxj3iwtiypUQ ចម្លើយអវិជ្ជមានមានរយៈពេល ការបរាជ័យបណ្តាញប្រើរយៈពេលខ្លីជាង ទាំងពីរមានកម្រិតចំនួនមុខរាង។
+CpHZ8DhPZNRxQG5JG9DrFg ការស្កេរដកធាតុចេញមុនពេលហួសរយៈពេលកំណត់ ហើយចម្ងាយរវាងការស្កេររង្វាន់។
+zoQriV_UQepGHNzj79H8zA បញ្ជី ALPN សម្រាប់ TCP និង QUIC តាមលំនាំដើមទទេ ត្រូវការកំណត់ច្បាស់លាស់។
+BToVobQvOJ2eIicmbQg8UA # ការប្រើប្រាស់
+OfR4PNTfIJ7xhnZhw2UHbg ឧទាហរណ៍ខាងក្រោមត្រូវនឹង `examples/static_cert.rs`។
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+p4mBDyLc-baxRL9BBBCPrg //! ផ្តល់វិស័យ fixture ដូចគ្នាមួយសម្រាប់ TCP និង QUIC តាមរយៈស្តុក។
+TQEW99tRAC7h5zqB-8K96g //! ចម្ងាយបរិមាណតាមលំនាំដើមឆ្លើយតបទាំងម៉ាស៊ីនមានឈ្មោះ និងកម្មវិធីក្រាស់ដែលមិនបញ្ជូន SNI ក៏ដោយ ៖
+Nb08Zw9oYwkSRaLFw6hPZg //! ស្តុកប្រើការផ្ទុកម្តងសាងសង់ការកំណត់រចនាសម្ព័ន្ធសេវាករ TCP និង QUIC ជាមួយបញ្ជី ALPN រៀងៗខ្លួន។
+gbtX8ioJHq-92YaFj7aDFA #![expect(
+k08DNAkmRo7iVl4ga7mmSg clippy::disallowed_macros,
+G6o4_fQidf8QrIogeC603w reason = "the example prints its result to stdout"
+KuLg04Zv-RwwN4ZlGr1ahA use std::error::Error;
+ZxjVmdsvOA5DogQcbEQmLw use hio::rt::Runtime;
+IonoUxVtqcMzKnYnzhm5xw use hio_cert::{CertStore, CertStoreCfg, StaticCert, SystemClock};
+tSvnN2asXfmU-_Q1uFcMKA use hio_cert_trait::{CertBundle, CertScope};
+lDo5Pxod6_q7Sp1uDCwoyw fn main() -> Result<(), Box<dyn Error>> {
+t48GbFh60adrNBuZzrSbWA let bundle = CertBundle::der(
+xIwN39gz21Z7BaoReigbEQ vec![hio_fixture::LOCALHOST_CERT_DER.to_vec().into_boxed_slice()],
+NmdcDNhEJTeh-eraADgVJQ hio_fixture::KEY_DER.to_vec().into_boxed_slice(),
+jBM-4_QuPKgiKSJFgwP8cw .with_scope(CertScope::Default);
+tk8qs1begdEkOSi87LARZg let store = CertStore::new(
+z5Mka6mAQzi5gOLgocYQRQ StaticCert::new(bundle),
+5HamUHMNUutVt3E5k99Ctg SystemClock,
+2xoQxpUm5bVUGqRP0ylp4g CertStoreCfg::new()
+rNVDRnT1lvBZGq5gSZ20zA .with_alpn_tcp(vec![b"h2".to_vec(), b"http/1.1".to_vec()])
+qBFqSLhqbsp7aXrhpcbD3A .with_alpn_quic(vec![b"h3".to_vec()]),
+GbudWtmMsKQZOLoPlq0v0g Runtime::new()?.block_on(async {
+TSHNFx7FAWrcIM1UEi665A let tcp = store
+LIUMHdPwl09IvIzL6lFk6g .resolve_tcp(Some("localhost"))
+H0k-4hG7ND0b8E19Bdb10Q .await
+O4GLsflSvy4jHN6KVzQ57w .expect("tcp configuration");
+i69lA-6-VzTu58JpASGvMA let quic = store.resolve_quic(None).await.expect("quic configuration");
+w6GTIAScVXgOIf5wn_ui1Q println!(
+l-pXBj_yHw0XSe-6zx3MYw "tcp ALPN {:?}, quic ALPN {:?}",
+wigD2YWXYTvXyOwD0STUmQ tcp.alpn_protocols, quic.alpn_protocols
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+@README.md/vi/nqbjiG1wKxaXE4GV2MWV9g
+Gx3_Svpiz_YIVErkQGisvA [![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
+V1ftQmcY5tKYmmeEPwQQdA [![Tiếng Anh](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/en.svg)](https://atomgit.com/net3/hio/blob/main/crypto/cert/README.md) [![Tiếng Trung giản thể](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/zh.svg)](https://atomgit.com/net3/hio/blob/main/crypto/cert/i18n/zh/README.md)
+8V-7usBqNzi3N6Sx7_FjCA # hio_cert
+KmpodJwEbIdX9szjbZVwPg Bộ đệm chứng chỉ động đơn nhân của hio.
+1_UxqsaW2-mgc-mcsdXf0w Trình lắng nghe TLS hoặc điểm cuối QUIC yêu cầu cấu hình máy chủ từ bộ đệm theo tên máy chủ. Tên máy chủ chưa có trong bộ đệm chỉ kích hoạt một lần tải, được thực hiện thông qua `CertLoader` của [hio_cert_trait](https://atomgit.com/net3/hio/blob/main/crypto/cert_trait/i18n/zh/README.md); các yêu cầu đồng thời cho cùng một tên máy chủ sẽ chia sẻ lần tải đó, còn chứng chỉ tên miền chung sẽ dùng một bản sao để áp dụng cho tất cả các tên miền con một cấp của nó.
+9imTUSYiEQKK_nBP8yT3jA Bộ đệm không giữ các nguyên thủ liên nhân: trạng thái được lưu trong `Rc`, `RefCell` và `Cell`. Chỉ cấu hình chia sẻ do trình khởi tạo rustls yêu cầu mới sử dụng `Arc`.
+_80e2-l1a72VuFQgP6SQvA # Các tính năng cốt lõi
+tdCfXipjw94h45_HyR6BjA Tải SNI theo yêu cầu: tải thông qua hợp đồng `CertLoader` bất đồng bộ của `hio_cert_trait`. Chứng chỉ chỉ được phân tích cú pháp một lần, khóa riêng do nhà cung cấp graviola khớp với chứng chỉ lá, mỗi mục đồng thời giữ hai cấu hình máy chủ cho TCP và QUIC.
+0vRgk9M78t6Xp2tZXzVbEw Bảo vệ chống vỡ đồng thời: cùng một hostname khi có nhiều yêu cầu chưa có kết quả đồng thời thì chỉ thực hiện một lần tải. Mỗi hostname có một `Notify` để đánh thức toàn bộ tiến trình đang chờ, bảng tải đang thực hiện có giới hạn, khi giải phóng slot sẽ đánh thức toàn bộ yêu cầu đang xếp hàng, mỗi lần tải có thời gian chờ tối đa.
+-E5KznbC3tMuklVQVmPphw Bộ đệm phủ định độc lập: các mục "không có chứng chỉ" và "vừa tải đã hết hạn" được lưu trong một phút; lỗi tức thời của trình tải dùng thời gian lùi ngắn hơn và không bao giờ gọi `remove`.
+kMmkMgC-J75HkUhAVz1QJA Loại bỏ S3-FIFO mặc định: mục mới vào hàng đợi nhỏ, mục được tái sử dụng được thăng lên hàng đợi chính, quét thuần không làm nhiễm bẩn hàng đợi chính; cũng có thể chọn LRU, `max_cert_cnt` giới hạn số lượng mục theo tên máy chủ.
+_QVehRKOEhDxgFKN6mfzBA Có hai đường dẫn cho hết hạn: khi truy trúng mục đã qua `not_after`, xóa mục, báo cho trình tải và tải lại một lần; nếu bản tải lại vẫn là chứng chỉ hết hạn thì báo lại và ghi vào bộ đệm phủ định. Mỗi nhân có một luồng con quét chịu trách nhiệm loại các mục sắp hết hạn trong vòng một ngày, báo các chứng chỉ đã hết hạn, và dọn các mục nhàn rỗi cùng bộ đệm phủ định.
+QaP0m5gbpnD7weqvUilCwQ Chứng chỉ tên miền chung bao phủ tất cả tên miền con một cấp, tên miền cấp cao nhất được phân tích riêng; chứng chỉ phạm vi mặc định trả lời cho bất kỳ tên máy chủ nào, kể cả máy khách không gửi SNI.
+q_Ui2qG2R9ctOxiVeIpnXg `resolve_tcp` và `resolve_quic` chia sẻ cùng một mục, nhưng trả về cấu hình với danh sách ALPN riêng biệt; trước khi các nhân khác phát hành chứng chỉ gia hạn, có thể dùng `invalidate` để loại bỏ hostname đó, câu trả lời phủ định của nó và mục mặc định được chia sẻ. Mục mặc định phục vụ cho tất cả hostname, do đó các hostname khác phụ thuộc vào nó cũng sẽ tải lại ở lần phân giải tiếp theo.
+ckGnLtoLFCK9ORZYkwiSFg Thời hạn hiệu lực của chứng chỉ lá được phân tích bởi trình đọc DER thuần Rust, hỗ trợ `UTCTime` và `GeneralizedTime` theo RFC 5280; dấu vân tay chứng chỉ lá sử dụng SHA-256 của graviola.
+ikmUHFrO_6gUQAmjQJIyDw Đọc trực tiếp thông qua `ExecClock` giá trị đồng hồ thời gian thực có độ phân giải thô do trình thực thi `hio` hiện tại lưu trong bộ đệm (nếu không có môi trường chạy thì quay lại đồng hồ hệ thống), nhờ đó tránh các lệnh gọi hệ thống thường xuyên trên đường dẫn bắt tay và quét.
+F3Wxd6iLdS5va3-ZsLAB_A Công khai các mô-đun con `bundle`（`prepare`、`chain_der`、`key_der`、`server_config_builder`、`build_server_config`、`build_ktls_server_cfg`、`build_cfg`）và `client`（`ClientVerifyMode`、`client_config_builder`、`load_system_root_store`、`load_pem_root_store`、`NoVerify`、`VerifyChain`、`client_config`、`tls_connector`）, để các thành phần hạ nguồn tái sử dụng chức năng phân tích chứng chỉ, cấu hình máy chủ kTLS và xác minh độ tin cậy phía máy khách bằng `SSL_CERT_FILE`/`SSL_CERT_DIR`.
+vyjSnSC8i1xdfdFCjG8LtA # Cấu hình
+-dXag-ndJjKlrTGv-tt-Bw Chiến lược khởi tạo của `CertStoreCfg::new`:
+XWQ5BCDGqkqF4O8Q_0bfFg Mặc định sử dụng `EvictPolicy::S3Fifo`.
+xrsDEXo0docOtE8S3o8CKQ Mục tên miền chính xác và tên miền chung có giới hạn số lượng, mặc định không kích hoạt thời hạn nhàn rỗi.
+_D7sDhQmoyfbikBerkJjAw Tải đang thực hiện có giới hạn số lượng, mỗi lần tải có thời gian hết hạn.
+TLIxtSzP3usxj3iwtiypUQ Câu trả lời phủ định có thời hạn, lỗi tức thời dùng thời hạn ngắn hơn, cả hai đều có giới hạn
+CpHZ8DhPZNRxQG5JG9DrFg Chu kỳ quét loại bỏ mục trước khi hết hạn bao lâu, và khoảng thời gian quét nền.
+zoQriV_UQepGHNzj79H8zA Danh sách ALPN của TCP và QUIC mặc định là rỗng, cần thiết lập rõ.
+BToVobQvOJ2eIicmbQg8UA # Sử dụng
+OfR4PNTfIJ7xhnZhw2UHbg Ví dụ dưới đây tương ứng với `examples/static_cert.rs`.
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+p4mBDyLc-baxRL9BBBCPrg //! Cung cấp cùng một chứng chỉ fixture cho TCP và QUIC thông qua bộ nhớ đệm.
+TQEW99tRAC7h5zqB-8K96g //! Phạm vi mặc định đồng thời phản hồi cho máy chủ có tên và các máy khách không gửi SNI,
+Nb08Zw9oYwkSRaLFw6hPZg //! Bộ nhớ đệm dùng một lần tải để xây dựng cấu hình máy chủ TCP và QUIC với danh sách ALPN riêng tương ứng.
+gbtX8ioJHq-92YaFj7aDFA #![expect(
+k08DNAkmRo7iVl4ga7mmSg clippy::disallowed_macros,
+G6o4_fQidf8QrIogeC603w reason = "the example prints its result to stdout"
+KuLg04Zv-RwwN4ZlGr1ahA use std::error::Error;
+ZxjVmdsvOA5DogQcbEQmLw use hio::rt::Runtime;
+IonoUxVtqcMzKnYnzhm5xw use hio_cert::{CertStore, CertStoreCfg, StaticCert, SystemClock};
+tSvnN2asXfmU-_Q1uFcMKA use hio_cert_trait::{CertBundle, CertScope};
+lDo5Pxod6_q7Sp1uDCwoyw fn main() -> Result<(), Box<dyn Error>> {
+t48GbFh60adrNBuZzrSbWA let bundle = CertBundle::der(
+xIwN39gz21Z7BaoReigbEQ vec![hio_fixture::LOCALHOST_CERT_DER.to_vec().into_boxed_slice()],
+NmdcDNhEJTeh-eraADgVJQ hio_fixture::KEY_DER.to_vec().into_boxed_slice(),
+jBM-4_QuPKgiKSJFgwP8cw .with_scope(CertScope::Default);
+tk8qs1begdEkOSi87LARZg let store = CertStore::new(
+z5Mka6mAQzi5gOLgocYQRQ StaticCert::new(bundle),
+5HamUHMNUutVt3E5k99Ctg SystemClock,
+2xoQxpUm5bVUGqRP0ylp4g CertStoreCfg::new()
+rNVDRnT1lvBZGq5gSZ20zA .with_alpn_tcp(vec![b"h2".to_vec(), b"http/1.1".to_vec()])
+qBFqSLhqbsp7aXrhpcbD3A .with_alpn_quic(vec![b"h3".to_vec()]),
+GbudWtmMsKQZOLoPlq0v0g Runtime::new()?.block_on(async {
+TSHNFx7FAWrcIM1UEi665A let tcp = store
+LIUMHdPwl09IvIzL6lFk6g .resolve_tcp(Some("localhost"))
+H0k-4hG7ND0b8E19Bdb10Q .await
+O4GLsflSvy4jHN6KVzQ57w .expect("tcp configuration");
+i69lA-6-VzTu58JpASGvMA let quic = store.resolve_quic(None).await.expect("quic configuration");
+w6GTIAScVXgOIf5wn_ui1Q println!(
+l-pXBj_yHw0XSe-6zx3MYw "tcp ALPN {:?}, quic ALPN {:?}",
+wigD2YWXYTvXyOwD0STUmQ tcp.alpn_protocols, quic.alpn_protocols
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```

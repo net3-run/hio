@@ -18,16 +18,14 @@ ${ ./bench.md }
 - Compact wait group: ang `WaitGroup` ay pinakamaliit na 64-bit atomic word ang wait bit, guard count, at owner count, ang `guard` at ang destructor ng guard ay bawat isa ay isang atomic update; ang `InlineWaitGroup` ay direktang mai-embed.
 - Mga routing primitive: Ginagamit ng `Select` ang bitmap upang i-register ang mga arrival event ng hanggang 64 channel; kapag nalampanan, ididikit ang mga overflow word ayon sa kinakailangan; suportado ang blocking at async na paghihintay. Kapag same-type ang mga active slot, ang buong round scan ay natutapos sa loob ng iisang single-state function. Itinakda ng `TypedSelect` ang type ng receiver sa signature; sa runtime ay sumusunod sa iisang round-robin routing ng `Select`, at ginagamit lamang ang mga type parameter upang i-reject sa compile-time ang mga magkakaibang type ng receiver; ididrain ng `Multiplex` ang mga isomorphic channel ayon sa per-channel weight.
 - Same-thread channels: ang `*_local_async` ay nagbabalik ng `!Send` endpoints, ginagamitan ng compiler na manatili ang parehong dulo sa iisang thread, kaya pinapara ng kernel ang lahat ng cross-core wakeup fences.
-- Pagpili ng wakeup protocol base sa platform at capacity: sa pagkukumpila ng async endpoints, tinutukoy ang protocol base sa `barrier::light_barrier_free()` at capacity; sa Linux na may registered accelerated `membarrier`, at sa Windows, ang high-capacity at unbounded endpoints ay gumagamit ng asymmetric protocol na "zero hardware fences sa hot path + isang process-level flush sa park side", ang low-capacity (`cap <= 8`) at ibang mga platform ay nananatiling symmetric SC, tingnan ang `shared::async_sc_bounded`.
+- Piliin ang wake-up protocol ayon sa platform at kapasidad: kapag binubuo ang cross-thread endpoint, tinutukoy ang protocol batay sa `barrier::light_barrier_free()` at kapasidad. Sa Linux, nakarehistro ang pinabilis na `membarrier`; sa Windows, ang malalaking kapasidad at unbounded na endpoint ay gumagamit ng asymmetric protocol na "zero hardware fence sa hot path + isang process-level refresh sa panahon ng pagtigil", habang ang maliliit na kapasidad (`cap <= ASYNC_SC_MAX_BOUND`, 256) at iba pang platform ay nananatili sa symmetric SC. Tingnan ang `shared::async_sc_bounded`.
 - Opiksyonal na runtime integration: pag-nag-enable ng `rt`, ang same-core wakeup ay 0-atomic LIFO enqueue, ang timeouts ay nagsasama ng 4KB timer wheel, at may 1Hz hook upang ma-reclaim ang idle blocks ng segmented queue.
 
 ## Mga Feature Gate
 
-| Katangian     | Estado   | Layunin                                                                                                              |
-| -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
-| Default build | Walang feature | Mga channel, blocking at async endpoints, routing, wait groups, one-shot channels at close broadcast                                                          |
-| `rt`     | Hindi default | Nagpapakilala ng [hio_exec](https://docs.rs/hio_exec); nagdarami ng `send_timeout`, `recv_timeout` ng async endpoints, at `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` at UI wakeup gate |
-| `spin-stats` | Hindi default | Mga thread-local na counter para sa selector (`spin_stat::Stats`, `take`, at `record_*`) at ipinapasa rin ang `hio_queue/spin-stats`; itinatala ng selector ang bilang ng slot probe bawat thread; kapag naka-off ang default, zero ang overhead ng pagbibilang |
+- Default na build (walang feature): mga channel, blocking at asynchronous na endpoint, routing, wait group, one-time channel, at close broadcast
+- `rt` (hindi default): nagpapasok ng [hio_exec](https://docs.rs/hio_exec); nagdaragdag ng `send_timeout` at `recv_timeout` para sa mga asynchronous na endpoint, pati na rin `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare`, at UI wake-up gate
+- `spin-stats` (hindi default): thread-local na selector counter (`spin_stat::Stats`, `take`, at `record_*`) at ipinapasa ang `hio_queue/spin-stats`; itinatala ng router ang bilang ng slot probe bawat thread; kapag naka-off bilang default, zero ang overhead ng pagbibilang
 
 Ang `rt` module mismo ay `pub(crate)` at hindi iina-expose pataas; pagkatapos i-enable, inii-export lamang ang `TrimSpare` sa pamamagitan ng crate root, samantalang ang UI wake gate ay inii-export sa pamamagitan ng `ui_wake` module at `ChanUiGate`.
 
@@ -43,8 +41,8 @@ Hindi nagdepende ang async endpoints sa `rt`: ang `send`, `recv` ay gumagawa ng 
 - `src/async_rx.rs`: async receiver na `AsyncRx`, `MAsyncRx` at zero-boxing receive future `RecvFut`.
 - `src/local.rs`: same-thread endpoints na `LocalTx`, `LocalRx` at `!Send` futures na `LocalSendFut`, `LocalRecvFut`.
 - `src/spsc.rs`: single-producer single-consumer constructors, at `Ring`, `One`, `Seg` flavor aliases.
-- `src/mpsc.rs`: multi-producer single-consumer constructors, at `Ring`, `One`, `Seg`, `Null` flavor aliases.
-- `src/mpmc.rs`: multi-producer multi-consumer constructors, at `Ring`, `One`, `Seg`, `Null` flavor aliases.
+- `src/mpsc.rs`: constructor para sa multi-producer single-consumer, pati na rin ang mga type alias na `Ring`, `One`, `Seg`, `SegFifo`, at `Null`.
+- `src/mpmc.rs`: constructor para sa multi-producer multi-consumer, pati na rin ang mga type alias na `Ring`, `One`, `Seg`, `SegFifo`, at `Null`.
 - `src/flavor.rs`: `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi` na static flavor definitions.
 - `src/shared.rs`: `ChanShared` kernel, 128-byte cache-line separation ng queue at cold reference count.
 - `src/wait/`: wait registry `WaitReg`, blocking node `BlockNode`, asynchronous node `WaitNode` na maaaring ipakulong sa isang future, at inline `SingleWait`.
@@ -59,6 +57,7 @@ Hindi nagdepende ang async endpoints sa `rt`: ang `send`, `recv` ay gumagawa ng 
 - `src/stream.rs`: timer race helper at reusable `AsyncStream`, `AsyncSink` poll state.
 - `src/rt.rs`: private module sa ilalim ng `rt` feature; nagbibigay ng `TrimSpare` at idle block reclaim hook, inii-export lamang ang `TrimSpare` sa pamamagitan ng crate root.
 - `src/ui_wake.rs`: Sa ilalim ng `rt` feature, ang `ChanUiGate` ay isang single-edge na UI wake-up gate, na gumagamit muli ng `SleepGate` mula sa [hio_queue](https://atomgit.com/net3/hio/blob/main/kernel/queue/src/lib.rs).
+- `src/spin_stat.rs`: thread-local na selector counting module sa ilalim ng `spin-stats` feature (`Stats`, `take`, at `record_*`).
 - `examples/basic.rs`: buong demo ng blocking routing at blocking-to-async conversion.
 - `examples/typed_select.rs`: blocking routing demo ng `TypedSelect` sa same-type channels.
 - `examples/mem_audit.rs`: nagkukuwenta ng resident memory ng idle channels, nagsasalaysay ng allocation events sa tatlong item: pagkukumpila, isang send, at pag-drain.
@@ -224,7 +223,7 @@ Ang blocking wait ay gumagamit ng `try_select`, `select`, `select_timeout`; ang 
 
 Ibinabalik ng `state` ang `sel_state::SelState` na shared ng selector at ng bawat channel; maaaring gamitin ng ibang thread ito para i-observe ang waiting state (`is_waiting_sc`), dahil hindi cross-thread ang selector mismo.
 
-Kapag pare-parehong type ang mga receiver, maaaring gumamit ng `TypedSelect`: itinataglay nito ang type ng receiver sa signature, at sa runtime ay iyon ang `Select` na gumagamit ng `SelectMode::Rr` — ang mga slot, bitmap, same-type scanning, at wakeup protocol ay kasing-eksakto; ang type parameter ay responsable lamang sa pag-reject ng magkakaibang type ng receiver sa compile-time. Ang interface ay magkapareho sa `Select`: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, at sa ilalim ng `rt` ay may `select_timeout_async` pa. Ipinapakita ng `TypedToken::slot_idx` ang slot, at hihinto ng `recv(&R)` ang mensahe.
+Kapag magkakapareho ang uri ng maraming receiver, maaaring gamitin ang `TypedSelect`: itinakda nito ang uri ng receiver sa signature, at sa runtime ay `Select` lang ito na gumagamit ng `SelectMode::Rr`; pareho ang slot, bitmap, type-homogeneous scan, at wake-up protocol. Ang type parameter ay nagsisilbi lamang para tanggihan ang iba't ibang uri ng receiver sa compile time. Pareho ang interface nito sa `Select`: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, `select_with_timer`; sa ilalim ng `rt`, mayroon ding `select_timeout_async`. Ibinibigay ng `TypedToken::slot_idx` ang slot, at kinukuha ng `recv(&R)` ang mensahe.
 
 Ang sumusunod na demo ay kumakatawan sa `examples/typed_select.rs`:
 
@@ -260,7 +259,7 @@ fn main() {
 
 ### Mga One-shot Channel
 
-`oneshot::channel()` ay nagbabalik ng `(OneshotTx, OneshotRx)`. Ang sender `send(self, val)` ay iisang beses lang; ang receiver ay gumagamit ng `try_recv`, `recv`, `recv_timeout` upang magbasa.
+Ang `oneshot::channel()` ay nagbabalik ng `(OneshotTx, OneshotRx)`. Ang sender na `send(self, val)` ay maaari lamang tawagin nang isang beses; ang receiver ay gumagamit ng `try_recv`, `recv`, at `recv_timeout` para sa blocking read, o maaari ring direktang gamitin bilang `Future` o tumawag ng `recv_with_timer` para sa asynchronous wait; kapag naka-enable ang `rt`, mayroon ding `recv_timeout_async` at `bind_ui_wake`.
 
 `OneshotPool::new(cap)` ay nag-cache ng hanggang `cap` kernels, ang `channel()` ay humihila at binubutihan pagkatapos ma-complete, ang mga susunod na request ay pinaprioridad ang cached kernels.
 
@@ -272,7 +271,7 @@ Maaaring i-clone ang `CloseHandle`; ibinabalik ng `tx_cnt` ang natitirang bilang
 
 ### Mga Wait Group
 
-`WaitGroup::new`, `with_data`, `with_threshold` ay lumilikha ng wait group; ang `guard` ay nag-derive ng `WaitGuard`, ang destructor ng guard ay bumabawas ng count; ang `set_threshold` ay nagbabago ng wakeup threshold; ang `cnt`, `is_ready`, `data`, `wait`, `wait_timeout` ay query at wait.
+Ang `WaitGroup::new`, `with_data`, at `with_threshold` ay lumilikha ng wait group; ang `guard` ay nagde-derive ng `WaitGuard`, at binabawasan nito ang count sa pag-destructure; ang `set_threshold` ay dinamikong nag-a-adjust ng wake-up threshold; ang `cnt`, `is_ready`, `data`, `wait`, `wait_timeout`, at `wait_async` ay para sa pag-query at paghihintay; kapag naka-enable ang `rt`, mayroon ding `bind_ui_wake`.
 
 `InlineWaitGroup` ay may const generic threshold, may `add`, `done`, `done_many`, `cnt`, `is_ready`, `wait`, `wait_timeout`, maaaring direktang i-embed sa loob ng struct.
 

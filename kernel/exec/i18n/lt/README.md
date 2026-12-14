@@ -35,9 +35,15 @@ ${ ./bench.md }
 - `src/portable.rs`: panikos suvedimas į taiką, nuorodų skaičiaus perpildymo nutraukimas ir pasitraukimo grąžinimas.
 - `src/waker.rs`: dviejų kelių pažadinimo lentelė, pasiskolinti pažadintojai ir tarpbranduoliniai bilietų pašto dėžutės.
 - `src/queue/`: paruoštų eilės ratas, perpildymo sąrašas, bendradarbiavimo biudžetas ir branduolio kontekstas.
-- `src/timer/`: laikas ratas, miego ir laukimo termino primityvai, periodinis laikmatis ir atkūrimo kabliukai.
+- `src/sched/`: laiko juostos bendradarbiavimas, prievartinis perjungimas ir svertinės sąžiningos eilutės (`SchedGroup`, `maybe_yield`, `need_preempt`).
+- `src/timer/`: laiko ratas, miego ir laukimo pranešimo primityvai, periodinis laikmatis, vietoje perinstaliuojamas `TimerSlot`, 1 Hz atgavimo kabliukas (`ReclaimSlot`) ir pažadinimo po pabudimo kabliukas.
 - `src/blocking.rs`: pagal poreikį kuriamas, tuščios būsenos išeinantis blokuojamų gijų baseinas (tik `std`).
+- `src/blocking_job.rs`: blokuojamų užduočių tipų ištrynimo vienetas, rezultato vienos vertės lizdas ir `BlockingHandle` (tik `std`).
+- `src/stack.rs`: darbinio gijos steko apatinės ribos apskaičiavimas (`worker_stack_byte`, tik `std`).
 - `src/exec/`: vykdytojo ciklas, sistemos laikrodis ir uždarymo tvarka.
+- `src/step.rs`: negblokuojamas vieno žingsnio variklio tiltas, skirtas priimančiosios sistemos įvykių ciklui (`Executor::poll_step`, `StepOutcome`).
+- `src/fast_wake.rs`: trijų būsenų branduolio miego briaunos valdymas `CoreState` ir tiesioginė pažadinimo rankena be atominių operacijų `TaskWakeRef`.
+- `src/ui_wake.rs`: tarp gijų briaunų sujungiantis priimančiosios sistemos UI pažadinimo tiltas `UiWakeBridge`.
 - `src/join.rs`: užduočių prijungimo rankenos ir rezultatų plėtra.
 - `src/comb.rs`: nulinio paskirstymo `join`, `try_join`, `select` ir `Either`.
 - `src/error.rs`: užduočių nesėkmės priežastys.
@@ -183,14 +189,17 @@ Išsamią demonstraciją, vykdomą deterministiniame testavimo posistemyje, žr.
 
 ### Vykdytojas
 
-„Executor<D, C = SystemClock>" yra „ExecutorWithClock<D, C>" alias „std" aplinkoje, sujungiantis branduolio kontekstą su pavaža; švariame platformoje sistemos laikrodžio nėra, todėl „Executor<D, C>" turi explicitai nurodyti laikrodžio tipą. Viena bendroji struktūra vienu metu aptveria abu tipus, ciklas ir uždarymo tvarka rašomi tik kartą.
+`Executor<D, C = SystemClock>` pagal nutylėjimą, naudojant `std`, susieja sistemos laikmatį su vieno branduolio kontekstu ir vienu varikliu; be sistemos `not(feature = "std")` sistemos laikmatis nėra, todėl `Executor<D, C>` privalo aiškiai nurodyti laikmatį. Viena generinė implementacija palaiko abu konfigūravimus, o ciklo ir užvėrimo seką reikia parašyti tik vieną kartą.
 
-- „new", „with_driver_clock", „with_clock": sukuriamos atitinkamai su sistemos laikrodžiu, pavaros savuoju laikrodžiu arba bet kuriuo laikrodžiu; „new" prieinama tik „std" aplinkoje.
-- `driver`, `ctx`, `local_wake`, `enter`: atitinkamai grąžina tvarkyklę, branduolio kontekstą, ciklo pažadinimo rankenėlę arba įžengia į kontekstą.
-- „spawn", „spawn_blocking", „set_blocking_cfg": derivuoti užduotį, pateikti blokavimo uždarą, prieš baseino sukūrimui nustatyti jo konfigūraciją; paskutiniai du egzistuoja tik „std" aplinkoje.
-- „set_poll_budget", „poll_budget": įdiegti arba perskaityti apžiūros biudžetą; „PollBudget" skirstoma į bendradarbiškų užduočių biudžetą ir vartotojo režimo besilaikančio apžiūros biudžetą, „from_mode" atvaizduoja „PollMode::BusyPoll" į ne daugiau kaip 50 µs sukinio langą, kitos laukimo strategijos išlaiko nutraukimo biudžetą.
-- `register_reclaim`, `unregister_reclaim`: prideda arba pašalina 1 Hz atgavimo kabliukus.
+- `new`, `with_tick_ns`, `with_driver_clock`, `with_clock`, `with_clock_and_tick_ns`: atitinkamai kuria instanciją su sistemos laikmatiu (pagal nutylėjimą arba nurodytu ratavimo intervalu), pačiu variklio laikmatiu arba bet kuriuo laikmatiu; `new` ir `with_tick_ns` prieinami tik naudojant `std`.
+- `driver`, `ctx`, `local_wake`, `enter`, `core_state`: grąžina variklį, branduolio kontekstą, ciklo pažadinimo rankeną, patenka į kontekstą arba gauna šio branduolio `CoreState` miego briaunos valdymą.
+- `spawn`, `spawn_in`, `set_group_share`, `group_share`: sukuria užduotį numatytojoje grupėje arba nurodytoje `SchedGroup` ir nustato arba perskaito planavimo grupės dalį.
+- `spawn_blocking`, `set_blocking_cfg`: pateikia blokuojamą uždarąją funkciją ir prieš kuriant baseiną nustato jo konfigūraciją; abu egzistuoja tik naudojant `std`.
+- `set_poll_budget`, `poll_budget`, `set_backoff_from_profile`: įdiegia arba perskaito apklausos biudžetą; `PollBudget` skirstomas į bendradarbiaujančių užduočių biudžetą ir naudotojo režimo užimtų apklausų biudžetą, `from_mode` susieja `PollMode::BusyPoll` su saviukos langu, neviršijančiu `MAX_BUSY_POLL_US` (50 µs), o kitos laukimo strategijos išlaiko pertraukimų biudžetą; `set_backoff_from_profile` įrašo aparatinės įrangos profilio saviukos ir pasidavimo gylį į pasaulinę pasitraukimo konfigūraciją.
+- `register_reclaim`, `unregister_reclaim`, `register_wake_hook`, `unregister_wake_hook`: prideda arba pašalina 1 Hz atgavimo kabliuką arba pažadinimo grąžinimo skambutį, suveikiantį pasibaigus blokuojamajam laukimui.
+- `set_ui_wake`, `clear_ui_wake`: įdiegia arba pašalina `UiWakeBridge`, kad nuotolinis pažadinimas suaktyvintų priimančiosios sistemos UI įvykių ciklą, ir automatiškai perinstaliuoja briaunos fiksatorius kiekvieno `poll_step` pradžioje.
 - „block_on": varomas šaknies „future". Kiekviename rate pirmiausia išvalomi tarpu-branduoliniai čekiai, stumiamas laiko ratas ir surinkimo žingsnis, atliekamas vienas bendradarbiškumo biudžetas; vieno branduolio greitas kelias, kai vietinė eilė, laukiantys čekiai arba šaknies žadinimas dar turi darbo, tiesiog perkelia į kitą ratą, tik visoms trim buvus tuščias – laukia. Be laiko ir kai pavaros „has_dirty_reclaim()" yra „false", perduodama „None" neišeinančiai blokavimui, kitaip laukiama ribotai pagal artimiausią terminą. Vietinės tuščios eilės patikra skaito tik ilgio skaičių, paruoštojo žiedo neskenuoja. Laiko rato rate be terminų, be surinkimo kabliuko ir kai pavaža nešvari – praleidžiamas laiko skaitymas, skaitymas lieka paskutinio stūmimo vietoje; vėliau prijungti santykiniai terminai ir cikliniai žingsniai pirmiausia per laikrodį atnaujina tą skaitymą, tada išverčia į absoliutų laiką. Savos pavaros „future" viduje reentrantinis kvietimas baigiamas tiesiogine klaida.
+- `poll_step`: negblokuojamai atlieka vietinio biudžeto ciklą ir surenka I/O rezultatus; griežtai naudoja `Duration::ZERO`, neužblokuodamas kviečiančiosios gijos, ir grąžina `StepOutcome { polled, has_more_work, next_user_deadline_ns, next_reclaim_deadline_ns }`, kad priimančiosios sistemos UI įvykių ciklas suplanuotų kitą planavimą.
 - Įgyvendina `Clock` ir `LocalSpawn`; naikinimo metu fiksuota tvarka uždaromas signalas, atšaukiamos užduotys, laukiama darbo gijų užbaigimo ir atlaisvinama tvarkyklė.
 
 „SystemClock" su „Instant" kaip pradžia, skaitymas vieningais nanosekundėmis, neįskaičiuojant sistemos miego laiko, teikiamas tik „std" aplinkoje. Švariame platformoje kvietėjas per „with_clock" perduoda savo „Clock".
@@ -200,15 +209,19 @@ Išsamią demonstraciją, vykdomą deterministiniame testavimo posistemyje, žr.
 `CoreContext` valdo pasiruošusiųjų eilę, aktyvių užduočių lentelę, laiko ratą, tarpbranduolinių kvitų gautųjų dėžutę ir blokavimo telkinį.
 
 - `new`, `with_now_ns`: sukuria kontekstą su nuliniu arba nurodytu laiko rodmeniu.
-- `enter`: įžengia į kontekstą ir lieka jame, kol sunaikinamas sargybinis objektas; `spawn` sukuria užduotį.
+- `enter`: patenka į kontekstą iki `CoreGuard` destrukcijos; `spawn` ir `spawn_in` sukuria užduotį numatytojoje arba nurodytoje grupėje; `set_group_share` ir `group_share` skaito arba rašo grupės dalį.
 - `drive_budget`, `drive_until_idle`, `drain_remote`: vykdo vieną kooperatyvinio biudžeto ratą, dirba iki neveiklumo arba apdoroja tik nuotolinius kvitus.
-- „advance_time", „now_ns", „next_deadline_ns", „next_wakeup_ns", „set_clock_anchor": laiko linijos stūmimas ir užklausos; „next_deadline_ns" skaitymas atnaujinto kašo, kiekvieną kartą prijungus, atšaukus ar stūmiant; pati užklausa laiko rato nenuskolinėja.
-- „next_slab_reclaim_ns": kitas 1 Hz žingsnis užduočių laido laisvumo surinkimui, grąžinamas tik kai yra kašo segmentų.
-- `register_reclaim`, `unregister_reclaim`, `set_remote_wake`, `has_active`, `has_queued`, `wake_sink`, `shutdown_active`; `set_clock_anchor`, `set_blocking_cfg`, `spawn_blocking`, `blocking_worker_cnt`, `has_blocking_pool` egzistuoja tik naudojant `std`.
+- `advance_time`, `now_ns`, `now_ms`, `next_deadline_ns`, `next_wakeup_ns`, `set_clock_anchor`: perkelia ir peržiūri laiko juostą; `next_deadline_ns` perskaito talpykloje laikomą vertę, atnaujinamą kiekvieną kartą prijungus, atšaukus arba perkeliant laiką, o pats skaitymas nepriskolina laiko rato.
+- `next_slab_reclaim_ns`: kitas 1 Hz intervalas, kai tuščios užduočių lizdo vietos atgaunamos; grąžinamas tik esant talpykloje esančių blokų; kai vertė jau pasiekė `u64::MAX` ir pridėjus dar vieną intervalą įvyksta perpildymas, grąžinama `None`.
+- `register_reclaim`, `unregister_reclaim`, `register_wake_hook`, `unregister_wake_hook`, `set_remote_wake`, `has_active`, `has_queued`, `wake_sink`, `shutdown_active`; `wall_clock_us`, `wall_clock_ms`, `set_wall_clock_us`, `set_clock_anchor`, `set_blocking_cfg`, `spawn_blocking`, `blocking_worker_cnt`, `has_blocking_pool` egzistuoja tik naudojant `std`.
 
 Paruoštų eilę valdo `CoreContext::drive_budget` ir `has_queued`; `ReadyQueue`, `push_fifo`, `push_lifo`, `pop` ir `clear` yra kodo rinkinio vidinės išdėstymo detalės. `drive_budget` grąžina `DriveStat { polled, has_more }`. `COOP_BUDGET` yra viešas bendradarbiavimo biudžetas; žiedo talpa, LIFO nuoseklių paėmimų riba ir fiksuota forma yra kodo rinkinio vidiniai išdėstymo konstantai, kurie nėra pavadinami iš išorės.
 
-„spawn_local" ir „try_spawn_local" derivuoja užduotį į dabartinį įėjimo kontekstą, „yield_now" praleidžia kartą ir perkėlimą perduoda FIFO gale. „RawTask" teikia užduoties planavimą, anulavimą, žadinimą ir sujungimą; „TaskSched" yra su užduotimi nešamas planuotojo kontraktas, „TaskHdr" yra fiksuotas 56 baitų užduoties antraštė, „current_owner_id" grąžina dabartinės gyvos savininko numerį.
+- laisvieji įėjimai: `spawn_local`, `try_spawn_local`, `spawn_local_in`, `try_spawn_local_in`, `sched_group`, `set_group_share`, `try_set_group_share`, `group_share`, `try_group_share` skirti užduotims paleisti einamajame kontekste ir grupės svoriui peržiūrėti arba koreguoti.
+- Bendradarbiavimo atidavimas ir preempcija: `yield_now` grąžina `YieldNow`, atiduodant valdymą vieną kartą ir perduodant pertvarkymą FIFO pusei; `maybe_yield` grąžina `MaybeYield`, atiduodant valdymą tik pasibaigus laiko juostai; `need_preempt`, `preempt_slice_ns` ir `set_preempt_slice_ns` skaito bei konfigūruoja kiekvieno branduolio bendradarbiavimo laiko juostą (numatytoji – `DEFAULT_PREEMPT_SLICE_NS`).
+- Sverbiniai eiliavimo grupės: `SchedGroup` (apimanti `DEFAULT`, `from_raw`, `as_u8` ir `index`) žymi grupės numerį, viršutinė riba – `MAX_SCHED_GROUP`, numatytoji svoriai – `DEFAULT_SHARE`.
+- Nulinio paskirstymo kombinatoriai: `join`, `try_join`, `select` ir `Either` kviečiančiojo krūvoje su fiksuotu operandų skaičiumi vykdo lygiagretų apklausimą arba lenktynes.
+- Užduočių rankenos: `RawTask` suteikia užduočių lygmens eiliavimą, atšaukimą, pažadinimą ir prijungimą; `TaskSched` yra užduoties nešamas eiliuotojo susitarimas, `TaskHdr` – fiksuoto 56 baitų dydžio užduoties antraštis, o `current_owner_id` grąžina dabartinės gijos savininko numerį.
 
 Laukiančią „JoinHandle<T>" sujungimo užduotį baigimo pranešimas išdėsto į FIFO galą, o ne į artimiausią žadinimo vietą: tik ką baigtos užduoties vieningojo lygio užduotys paprastai baigiasi tame pat rate, pirmiau paleidus sujungimo pusę tik dar kartą ją blokavo. „JoinHandle<T>" įgyvendina „Future<Output = ExecResult<T>>"; „std" aplinkoje šis alias yra „io::Result<T>", švariame platformoje – nesusijęs su priskirtimis „hio_trait::IoResult<T>"; teikia „is_finished", „cancel", „detach" ir „abort". „JoinResultExt" rezultate teikia „exec_error", „is_cancelled", „is_panicked" ir „unwrap_or_cancel", leidžiant anulavimą ir paniką atskirti.
 
@@ -216,11 +229,15 @@ Laukiančią „JoinHandle<T>" sujungimo užduotį baigimo pranešimas išdėsto
 
 `TimerWheel` yra keturių lygių bitų vaizdinio rato laikmatis; `new`, `with_tick_ns`, `arm`, `disarm`, `advance_into`, `clear`, `next_deadline_ns` apima prijungimą, atšaukimą, pažengimą ir užklausas; `SLOT_CNT` ir `WHEEL_SPAN` yra kodo rinkinio vidiniai išdėstymo konstantai, `NS_PER_TICK` yra viešas numatytasis intervalas, o `NS_PER_TICK_NZ` — jo `NonZeroU64` forma, naudojama intervalo konstruktoriui; `tick_ns` ir `span_ns` praneša apie veikimo momento intervalą ir ilgiausią galimą laikotarpį. `WHEEL_SPAN` visada skaičiuojamas intervalais (2²⁴ kartų), todėl `span_ns = WHEEL_SPAN × tick_ns`: numatytasis 1 ms atitinka maždaug 4,7 valandos, 250 µs — maždaug 70 minučių, o 125 µs — maždaug 35 minutes.
 
-„sleep" ir „sleep_until" grąžina „Sleep" su integruotu „TimerNode", atminties neskirsto; mazgas pirmos apžiūros metu inicializuojamas vietoje, todėl, kai vidinis „future" jau paruoštas ir niekada neapžiūrimas „Timeout" rašo tik galiojimo laiko aprašymą, mazgo nesukuria, „node" prieš pirmą apžiūrą grąžina „None". „timeout" ir „timeout_at" grąžina „Timeout<F>", viršijimas pranešamas „Elapsed"; „interval" grąžina „Interval", „tick" stumia pagal ciklą ir peršoka kauptus žingsnius. „Deadline" priima „Instant" (tik „std") arba nanosekundžių skaitymą.
+`sleep` ir `sleep_until` grąžina `Sleep`, kuriame įterptas `TimerNode`, neskirdami atminties; mazgas inicializuojamas vietoje per pirmąją apklausą, todėl vidinis future yra paruoštas, o niekada neapklausiamas `Timeout` tik įrašo galiojimo pabaigos aprašymą ir nemato mazgo, `node` prieš pirmąją apklausą grąžina `None`. `timeout` ir `timeout_at` grąžina `Timeout<F>`, o pasibaigus laikui praneša `Elapsed`; `interval` grąžina `Interval`, kurio `tick` žengia periodiniu intervalu ir praleidžia susikaupusius žingsnius. `Deadline` priima `Instant` (tik `std`) arba nanosekundžių reikšmę. `TimerSlot` – tai pakartotinai naudojamas laikmačio lizdas, kurį galima vietoje pakartotinai `arm`, `arm_after`, `rearm`, `rearm_after`, `disarm` ir `poll_elapsed`, o pakartotinai nustatant tą pačią galiojimo pabaigą atliekama tuščia operacija.
 
-`register_reclaim`, `try_register_reclaim` ir `unregister_reclaim` valdo 1 Hz atkūrimo kabliukus, patenkančius į kontekstą, kurių periodas yra `RECLAIM_INTERVAL_NS`; `TimerStat { fired, reclaimed }` praneša apie vieno pažengimo metu suaktyvintų mazgų ir atliktų kabliukų skaičių. Registracija atliekama kontekste, kuriame vyksta kvietimas, arba `Executor`/`CoreContext` pavadinamame kontekste; grąžinamas `ReclaimId` fiksuoja priklausomą kontekstą ir su kartotine reikšme susietą lizdo raktą, be to, jis yra `!Send`: atšaukimas tikrina tik priklausomą kontekstą ir nepriklauso nuo to, kuris kontekstas šiuo metu aktyvus; sunaikinus priklausomą kontekstą, grąžinama `false`.
+`now_ns`, `now_ms`, `try_now_ns` ir `try_now_ms` nuskaito einamojo konteksto monotoniškąjį laikrodį; `wall_clock_us`, `wall_clock_ms`, `try_wall_clock_us`, `try_wall_clock_ms`, `set_wall_clock_us` ir `try_set_wall_clock_us` (tik `std`) skaito bei rašo į tingiai kalibruojamą Unix sieninį laikrodį.
+
+`register_reclaim`, `try_register_reclaim` ir `unregister_reclaim` valdo einamojo konteksto 1 Hz atgavimo kabliukus, kurių periodas yra `RECLAIM_INTERVAL_NS`; `TimerStat { fired, reclaimed }` praneša vieno žingsnio metu suaktyvintų mazgų ir atliktų kabliukų skaičių. `ReclaimId` fiksuoja savininko kontekstą bei lizdo raktą su karta ir yra `!Send`; `ReclaimSlot` priimančiojoje struktūroje per RAII valdo idempotentinį registravimą ir destrukcinį atšaukimą. `register_wake_hook`, `try_register_wake_hook`, `unregister_wake_hook` ir `WakeHookId` valdo mažos sąnaudų grįžimus, vykdomus iškart grįžus iš branduolio blokavimo.
 
 `WeakReclaim<T>` registruoja nusileidus `Rc<T>` į silpną nurodymą; atkūrimo taktas nepratęsia savininko gyvavimo: kiekviename takte bandomas atlikti tik vienas atnaujinimas, kai savininkas jau paleistas, tai tampa tuščiu veiksmu, `is_alive` ir `has_reclaim` abu grąžina `false`, o tuščio ciklo laukimas pagal tai sustingsta amžinai. `new` apsupina savininką, `is_alive` tiesiogiai tikrina gyvybingumą.
+
+Laikrodžiui pasiekus `u64::MAX`, kito žingsnio nebėra: atgavimo galiojimo pabaigos užklausa grąžina `None`, suaktyvinimas taip pat apdorojamas kaip be galiojimo pabaigos, todėl ciklas neperjungia tuščio laiko į nulį, o kabliukai nevykdomi kiekviename cikle.
 
 ### Blokavimo telkinys
 
@@ -229,17 +246,17 @@ Blokavimo baseinas bendruoju yra „std" savybės po. „BlockingPool" pirmą da
 - `new(cfg)`, `with_wake(cfg, wake)`: pagal konfigūraciją sukuriamas baseinas, antrasis įtraukia ciklo pabudinimo šaltinį.
 - `spawn`: pateikia uždarymą ir grąžina `BlockingHandle<R>`.
 - `worker_cnt`, `idle_cnt`, `pending_cnt`, `shutdown`: leidžia stebėti skaitiklius arba išjungti telkinį.
-- „BlockingCfg { max_thread, idle_timeout, stack_size, worker_init }": numatyta riba „DEFAULT_MAX_THREAD", numatyta laisva „DEFAULT_IDLE_TIMEOUT"; „worker_init" yra kabliukas, kurią kiekviena darbo gyva vykdo kartą prieš pirmą užduotį, numatyta – be veiksmų, platforma gali ja nustatyti energijos efektyvumo branduolio prisijungimą ar foninį QoS.
+- `BlockingCfg { max_thread, idle_timeout, stack_size, worker_init }`: numatytasis gijų skaičiaus ribojimas – `DEFAULT_MAX_THREAD`, numatytasis neaktyvumo laikas – `DEFAULT_IDLE_TIMEOUT`; `WorkerInit` yra kabliukas, vykdomas kiekvienoje darbo gijoje prieš pirmąją užduotį, pagal numatymą atliekantis tuščią operaciją, o platforma jį gali naudoti efektyvumo branduolių pririšimui arba foninės QoS nustatymui.
 - `BlockingHandle` įgyvendina `Future<Output = io::Result<R>>`, teikia `is_finished`, `cancel` ir `abort`; sunaikinus rankenėlę užduotis atšaukiama.
-- `spawn_blocking` ir `try_spawn_blocking`: pateikia uždarymą kontekste, į kurį šiuo metu įžengta.
+- `spawn_blocking`, `try_spawn_blocking` ir `worker_stack_byte`: pateikia uždarą funkciją einamajam kontekstui arba apskaičiuoja darbo gijų krūvos apatinę ribą (mažiausiai 8 MiB, atsižvelgiant į `RUST_MIN_STACK`).
 
 ### Tarpbranduoliniai pažadinimai ir klaidos
 
-`WakeDrainQueue` yra savininko greno pusėje esanti bilietų pašto dėžutė; `set_remote_wake` įdiegia ciklo pabudinimo šaltinį; `WakeReturn` yra gamintojo lauselė, perduodama nuotolinei grenei.
-
-Tarpbranduoliniai bilietai patenka tiesiai į užduočių įrašų pašto dėžutės rodyklę, nepraeidami per jokį registrą ir nenaudodami spynų; pašto dėžutės naudojamos pakartotinai pagal kartotines reikšmes, todėl bilietai, kurių kartotinė reikšmė nesutampa, grąžinami siuntėjui nepakeisti, o pavėluoti pažadintojai neįrašomi į naują kontekstą; sunaikinus kontekstą, pašto dėžutė grąžinama į proceso vidinį pakartotinio naudojimo baseiną, o ne atšaukiama.
-
-„ExecError" atskiria užduoties anulavimą, užduoties paniką, vykdytojo trūkumą ir uždarą vykdytoją; „std" aplinkoje konvertuojama į „std::io::Error", švariame platformoje – į „hio_trait::IoError", konkreti priežastis kodinama pirmtakinio sistemos kodo lauke, „JoinResultExt" todėl vis tiek gali atskirti anulavimą nuo panikos. „TaskWakeRef" išlaiko 8 baitų nulio atominių rankenėlę, „TaskHdr" išlaiko 56 baitus, abi kompiliavimo metu „assert_size!" įtvirtintos.
+- `WakeDrainQueue` ir `WakeReturn`: `WakeDrainQueue` – savininko gijos pusėje esanti bilietų pašto dėžutė, o `set_remote_wake` – ciklinio pažadinimo šaltinio įrengimas; `WakeReturn` – nuotolinei gijai perduodama gamintojo rankena. Tarp branduolių bilietai tiesiogiai patenka į užduoties įrašo pašto dėžutės rodyklę – be jokių registrų ir spynų; pašto dėžutė pernaudojama pagal kartą, kartai nesutampantys bilietai grąžinami siuntėjui, o kontekstui sunaikinus – grįžta į proceso vidinę pernaudos baseiną.
+- `CoreState` ir `TaskWakeRef`: `CoreState` – tarp gijų miego pakopos vartų valdymo apvalkalas, eksportuojantis keturias būsenos konstantas: `CORE_RUNNING`, `CORE_SLEEPING`, `CORE_NOTIFIED` ir `CORE_PENDING`; `TaskWakeRef` – 8 baitų, nulinio atominio, tiesioginio pažadinimo rankena; savininko gijoje konstruojama, pažadinama ir atlaisvinama – visos operacijos nulinio atominio.
+- `UiWakeBridge`: aplink platformos `UiWakeAdapter` sujungia tarp gijų pažadinimo signalus ir teikia `new`, `adapter`, `is_armed` bei `rearm_latch`.
+- `BareCoreTlsSlot` ir `register_bare_tls_hook`: teikiami tik esant `not(feature = "std")`; skirti plikos sistemos platformoje paskelbti kiekvienam branduoliui priskirtą statinį lizdą ir grįžtamąjį skambutį.
+- `ExecError`：skiriama užduoties nutraukimui, užduoties sutrikimui, vykdytojo trūkumui ir vykdytojo uždarymui; naudojant `std` konvertuojama į `std::io::Error`, o tiesiogiai valdomoje aparatinėje įrangoje – į `hio_trait::IoError`, be to, konkreti priežastis koduojama pradinio sistemos klaidos kodo lauke, todėl `JoinResultExt` vis dar gali atskirti nutraukimą nuo sutrikimo. `TaskWakeRef` išlaiko 8 baitų nulinį atominį rankeną, o `TaskHdr` – 56 baitus; abiejų dydžius užtikrina kompiliacijos metu vykdomas `assert_size!`.
 
 ## Našumo vertinimo detalės
 

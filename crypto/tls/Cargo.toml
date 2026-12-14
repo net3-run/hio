@@ -40,17 +40,17 @@ default-features = false
 features = ["std", "tls12"]
 
 [dependencies.hio_sync]
-version = "0.1.9"
+version = "0.1.10"
 path = "../../kernel/sync"
 
 [dependencies.hio_trait]
 path = "../../kernel/trait"
-version = "0.1.10"
+version = "0.1.11"
 features = ["std"]
 
 [dependencies.hio_buf]
 path = "../../kernel/buf"
-version = "0.1.11"
+version = "0.1.12"
 
 [lints]
 workspace = true

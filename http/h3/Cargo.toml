@@ -39,7 +39,7 @@ version = "0.1.2"
 path = "../../transport/quic"
 
 [dependencies.hio_buf]
-version = "0.1.11"
+version = "0.1.12"
 path = "../../kernel/buf"
 
 [dependencies.hio_http_base]
@@ -51,7 +51,7 @@ version = "0.1.9"
 path = "../../kernel/exec"
 
 [dependencies.hio_sync]
-version = "0.1.9"
+version = "0.1.10"
 path = "../../kernel/sync"
 
 [dev-dependencies]

@@ -18,16 +18,14 @@ ${ ./bench.md }
 - 緊湊等待組：`WaitGroup` 把等待位、守護數與擁有者計數打包進單個 64 位原子字，`guard` 與守護解構各執行一次原子更新；`InlineWaitGroup` 可直接內嵌。
 - 選路原語：`Select` 用位圖登記最多 64 個通道的到達事件，超出後按需掛接溢位字，支援阻塞與非同步等待；活動槽同型時整輪掃描在單態函數內完成。`TypedSelect` 在簽名中固定接收端型別，執行時走 `Select` 的同一輪轉選路，只用型別參數在編譯期拒絕異類接收端；`Multiplex` 按每通道權重排空同構通道。
 - 同執行緒通道：`*_local_async` 回傳 `!Send` 端點，編譯器保證兩端留在同一執行緒，內核因此關掉全部跨核心喚醒柵欄。
-- 按平台與容量選喚醒協議：非同步端點建構時按 `barrier::light_barrier_free()` 與容量決定協議，Linux 註冊了加速 `membarrier`、Windows 上大容量與無界端點走「熱路徑零硬體柵欄 + 停駐側一次程序層級刷新」的非對稱協議，小容量（`cap <= 8`）與其餘平台保持對稱 SC，見 `shared::async_sc_bounded`。
+- 依平台與容量選擇喚醒協議：建立跨執行緒端點時，會根據 `barrier::light_barrier_free()` 與容量決定協議。Linux 註冊了加速用的 `membarrier`；Windows 上大容量與無界端點會採用「熱路徑零硬體柵欄＋停駐側一次進程級刷新」的非對稱協議；小容量（`cap <= ASYNC_SC_MAX_BOUND`，256）與其餘平台則維持對稱 SC，詳見 `shared::async_sc_bounded`。
 - 可選執行時整合：啟用 `rt` 後，同核心喚醒以 0 原子 LIFO 入佇列，逾時重用 4KB 定時輪，並以 1Hz 鉤子回收分段佇列的閒置塊。
 
 ## 特性門控
 
-| 特性     | 狀態   | 作用                                                                                                              |
-| -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
-| 預設建構 | 空特性 | 通道、阻塞與非同步端點、選路、等待組、一次性通道與關閉廣播                                                          |
-| `rt`     | 非預設 | 引入 [hio_exec](https://docs.rs/hio_exec)；增加非同步端點的 `send_timeout`、`recv_timeout`，以及 `select_timeout_async`、`recv_timeout_async`、`bind_ui_wake`、`register_reclaim`、`TrimSpare` 與 UI 喚醒閘 |
-| `spin-stats` | 非預設 | 執行緒局部選擇器計數器（`spin_stat::Stats`、`take` 與 `record_*`），並轉發 `hio_queue/spin-stats`，選路器依執行緒記錄槽位偵測次數；預設關閉時計數開銷為零 |
+- 預設組建（無特性）：通道、阻塞與非同步端點、選路、等待組、一次性通道與關閉廣播
+- `rt`（非預設）：引入 [hio_exec](https://docs.rs/hio_exec)；為非同步端點新增 `send_timeout`、`recv_timeout`，以及 `select_timeout_async`、`recv_timeout_async`、`bind_ui_wake`、`register_reclaim`、`TrimSpare` 與 UI 喚醒閘
+- `spin-stats`（非預設）：執行緒本機選擇器計數器（`spin_stat::Stats`、`take` 與 `record_*`），並轉發 `hio_queue/spin-stats`；選路器會依執行緒記錄槽位偵測次數；預設關閉時計數開銷為零
 
 `rt` 模組本身為 `pub(crate)`，不對外暴露；啟用後僅經 crate 根匯出 `TrimSpare`，UI 喚醒門經 `ui_wake` 模組與 `ChanUiGate` 匯出。
 
@@ -43,8 +41,8 @@ ${ ./bench.md }
 - `src/async_rx.rs`：非同步接收端 `AsyncRx`、`MAsyncRx` 與零裝箱接收 future `RecvFut`。
 - `src/local.rs`：同執行緒端點 `LocalTx`、`LocalRx` 與 `!Send` future `LocalSendFut`、`LocalRecvFut`。
 - `src/spsc.rs`：單生產者單消費者建構器，以及 `Ring`、`One`、`Seg` 種類別名。
-- `src/mpsc.rs`：多生產者單消費者建構器，以及 `Ring`、`One`、`Seg`、`Null` 種類別名。
-- `src/mpmc.rs`：多生產者多消費者建構器，以及 `Ring`、`One`、`Seg`、`Null` 種類別名。
+- `src/mpsc.rs`：多生產者單消費者建構器，以及 `Ring`、`One`、`Seg`、`SegFifo`、`Null` 等類型別名。
+- `src/mpmc.rs`：多生產者多消費者建構器，以及 `Ring`、`One`、`Seg`、`SegFifo`、`Null` 等類型別名。
 - `src/flavor.rs`：`Flavor`、`FlavorMp`、`FlavorMc`、`FlavorSelect`、`Single`、`Multi` 靜態種類定義。
 - `src/shared.rs`：`ChanShared` 內核，以 128 位元組快取行隔離佇列與冷引用計數。
 - `src/wait/`：等待註冊表 `WaitReg`、阻塞節點 `BlockNode`、可固定於未來中的非同步節點 `WaitNode` 與行內 `SingleWait`。
@@ -59,6 +57,7 @@ ${ ./bench.md }
 - `src/stream.rs`：計時競賽輔助與可重用的 `AsyncStream`、`AsyncSink` 輪詢狀態。
 - `src/rt.rs`：`rt` 特性下的私有模組，提供 `TrimSpare` 與閒置區塊回收掛鉤，僅經 crate 根匯出 `TrimSpare`。
 - `src/ui_wake.rs`：`rt` 特性下的單邊沿 UI 喚醒閘 `ChanUiGate`，複用 [hio_queue](https://atomgit.com/net3/hio/blob/main/kernel/queue/src/lib.rs) 的 `SleepGate`。
+- `src/spin_stat.rs`：`spin-stats` 特性下的執行緒本機選擇器計數模組（`Stats`、`take` 與 `record_*`）。
 - `examples/basic.rs`：阻塞選路與阻塞轉非同步的完整示範。
 - `examples/typed_select.rs`：同型通道 `TypedSelect` 的阻塞選路示範。
 - `examples/mem_audit.rs`：統計閒置通道常駐記憶體，按建構、單次發送與排空後三項報告分配事件。
@@ -224,7 +223,7 @@ drop(send_fut);
 
 `state` 回傳選擇器與各通道共用的 `sel_state::SelState`；其他執行緒可用它觀察等待狀態（`is_waiting_sc`），因為選擇器本身不跨執行緒。
 
-多個接收端型別相同時可用 `TypedSelect`：它在簽名中固定接收端型別，執行時就是走 `SelectMode::Rr` 的 `Select`，槽位、位圖、同型掃描與喚醒協定完全一致；型別參數只負責在編譯期拒絕異類接收端。介面與 `Select` 相同：`add`、`remove`、`active_cnt`、`try_select`、`select`、`select_timeout`、`select_async`，`rt` 下另有 `select_timeout_async`。`TypedToken::slot_idx` 給出槽位，`recv(&R)` 取出消息。
+多個接收端類型相同時，可使用 `TypedSelect`：它會在簽名中固定接收端類型，執行時實際上就是採用 `SelectMode::Rr` 的 `Select`，槽位、位圖、同型掃描與喚醒協議都完全一致；類型參數只在編譯期拒絕異類接收端。其介面與 `Select` 相同：`add`、`remove`、`active_cnt`、`try_select`、`select`、`select_timeout`、`select_async`、`select_with_timer`；啟用 `rt` 後另提供 `select_timeout_async`。`TypedToken::slot_idx` 會提供槽位，`recv(&R)` 則取出訊息。
 
 以下示範對應 `examples/typed_select.rs`：
 
@@ -260,7 +259,7 @@ fn main() {
 
 ### 一次性通道
 
-`oneshot::channel()` 回傳 `(OneshotTx, OneshotRx)`。發送端 `send(self, val)` 只能調用一次；接收端用 `try_recv`、`recv`、`recv_timeout` 讀取。
+`oneshot::channel()` 傳回 `(OneshotTx, OneshotRx)`。發送端 `send(self, val)` 只能呼叫一次；接收端可使用 `try_recv`、`recv`、`recv_timeout` 阻塞讀取，也可直接當成 `Future` 使用，或呼叫 `recv_with_timer` 進行非同步等待；啟用 `rt` 後會提供 `recv_timeout_async` 與 `bind_ui_wake`。
 
 `OneshotPool::new(cap)` 快取至多 `cap` 個內核，`channel()` 取用並在完成後歸還，後續請求優先重用快取內核。
 
@@ -272,7 +271,7 @@ fn main() {
 
 ### 等待組
 
-`WaitGroup::new`、`with_data`、`with_threshold` 建立等待組；`guard` 派生 `WaitGuard`，守護解構時計數減一；`set_threshold` 動態調整喚醒閾值；`cnt`、`is_ready`、`data`、`wait`、`wait_timeout` 查詢與等待。
+`WaitGroup::new`、`with_data`、`with_threshold` 可用來建立等待組；`guard` 會衍生出 `WaitGuard`，其析構時會將計數減一；`set_threshold` 可動態調整喚醒閾值；`cnt`、`is_ready`、`data`、`wait`、`wait_timeout`、`wait_async` 可用來查詢與等待；啟用 `rt` 後另提供 `bind_ui_wake`。
 
 `InlineWaitGroup` 以常數泛型給定閾值，提供 `add`、`done`、`done_many`、`cnt`、`is_ready`、`wait`、`wait_timeout`，自身可內嵌在結構體中。
 

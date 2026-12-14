@@ -156,6 +156,18 @@ pub fn unbounded_async<T: Send>() -> AsyncPair<Seg<T>> {
   build_sc(Seg::new(0), sc, sc)
 }
 
+/// Unbounded hybrid MPMC channel (blocking `MTx`, async `MAsyncRx`).
+#[inline]
+pub fn unbounded_block_async<T: Send>() -> BlockAsyncPair<Seg<T>> {
+  build_sc(Seg::new(0), async_sc(), false)
+}
+
+/// Unbounded hybrid MPMC channel (async `MAsyncTx`, blocking `MRx`).
+#[inline]
+pub fn unbounded_async_block<T: Send>() -> AsyncBlockPair<Seg<T>> {
+  build_sc(Seg::new(0), false, async_sc())
+}
+
 /// Unbounded blocking MPMC channel with global ticket-order FIFO (`MTx`, `MRx`).
 ///
 /// Use it when receivers need one global send order, or when a sender handle

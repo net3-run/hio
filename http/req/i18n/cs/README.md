@@ -20,6 +20,7 @@ ${ ./bench.md }
 - Monomorfizované middleware: `AsyncFn`, `Next`, `pipe` a `Middleware` tvoří zero-boxing potrubí; retry, timeout i auth hlavičky se inlineují v době komp
 - Přísná ochrana zpráv: rizika request smugglingu, jako konfliktové `Content-Length`, soužití `Transfer-Encoding` a `Content-Length`, obs-fold aj., se veškerá zamítnou.
 - Volitelné JSON: `sonic-rs` se tahne pouze při zapnutí feature `json`; výchozí build nemá žádnou JSON závislost.
+- Výchozí dohoda o obsahu a streamovací dekomprese: pokud volající výslovně neuvedl `accept-encoding` a nepoužil `Range`/`HEAD`, automaticky odešle `zstd, br, gzip`; tělo odpovědi se postupně dekóduje v `chunk_managed`, `into_buf` a `json`; `auto_decompress(false)` zachovává původní komprimovaná data a selhání dekomprese poškodí spojení, které se nevrátí do fondu. Funkcionalita `compress` je výchoze povolena.
 
 ## Použití a rozhraní
 
@@ -306,13 +307,13 @@ Tato pohodlná cesta vyžaduje odstranění konkrétního typu ovladače, takže
 
 Spojení HTTP/1.1 se ukládají do `ConnPool` podle webu. Když je tělo odpovědi zcela vyprázdněno a `keep-alive` je platné, pronájem se pomocí `mark_reusable` vrací do poolu; pokud hlavička požadavku obsahuje `Connection: close`, spojení se do poolu nevrací, i když odpověď deklaruje trvalé spojení, a spojení předčasně zahozená, spojení s chybou protokolu nebo vypršeným časovým limitem se rovnou zavírají. Recyklační háček s frekvencí 1 Hz na exekutoru čistí prošlá nečinná spojení; stav poolu lze sledovat pomocí `Client::idle_conn_cnt()` a `idle_site_cnt()`; `h2_conn_cnt`, `buf_live_block_cnt`, `buf_pool` a `driver` jsou další vstupy pro sledování.
 
-Spojení HTTP/2 se ukládají podle webu v mapě pro jedno jádro; více požadavků na témže spojení si každý drží samostatný `H2Stream`. Poté, co spojení obdrží `GOAWAY`, selže přenos nebo se spojení zavře, příští vyhledání je odstraní a v případě potřeby vytvoří nové; mapa má horní limit počtu webů a při jeho překročení nejprve vyřadí nepoužitelná spojení. Počet souběžných toků se podle RFC 9113 §5.1.2 počítá jako registrované toky: toky, u nichž místně již bylo odesláno `END_STREAM`, se stále počítají jako half-closed a zabírají místo u protější strany, dokud neskončí i směr odpovědi. Mezilehlé odpovědi `1xx` se zahazují a nezapočítávají se do limitu souběžnosti; `1xx` s `END_STREAM` i více než 8 odpovědí `1xx` se resetují jako chyba toku; `te` se předává dál pouze tehdy, když má hodnotu `trailers`; ostatní pole související se spojením se neodesílají.
+Spojení HTTP/2 se ukládají podle hostitele v mapování vázaném na jedno jádro a jednotlivé požadavky na témže spojení mají nezávislé `H2Stream`. Po přijetí `GOAWAY`, selhání přenosu nebo uzavření spojení se při příštím vyhledání odstraní a v případě potřeby vytvoří nové; mapování má stanovený limit počtu hostitelů a po jeho překročení se nejprve odstraní nepoužitelná spojení. Počet souběžných toků se podle RFC 9113 §5.1.2 počítá mezi registrované toky: lokálně již odeslané toky s `END_STREAM` se stále považují za half-closed a zabírají sloty na protější straně, dokud se tok neukončí i v odpovědi. Meziodezvy `1xx` se zahazují a nezapočítávají se do limitu souběžnosti; `1xx` s `END_STREAM` i více než 8 odezev `1xx` způsobí reset kvůli chybě toku; hlavička `te` se přeposílá pouze tehdy, má-li hodnotu `trailers`, ostatní pole související se spojením se nepřenášejí. Opozdělá data `DATA` na již uzavřeném toku se stále započítávají do okna spojení, jejich limit se stejně jako u běžné příjemní cesty vrací hromadně podle polovičního okna, aby se `WINDOW_UPDATE` nezesiloval snímek po snímku.
 
 Při výběru protokolu:
 
 - Plaintext s `H2PriorKnowledge`: Přímo rozdělit `TcpStream` a odeslat HTTP/2 prior knowledge.
 - Plaintext s ostatními politikami: Použít HTTP/1.1.
-- TLS: Po handshaku přečíst ALPN; pokud se vyjedná `h2`, rozdělit TLS stream do HTTP/2, jinak použít HTTP/1.1.
+- TLS: po navázání spojení se přečte ALPN; pokud se dohodne `h2`, TLS tok se rozdělí a přejde do HTTP/2; pokud `H2PriorKnowledge` nedohodne `h2`, vrátí se přímo chyba protokolu, zatímco ostatní strategie přecházejí na HTTP/1.1.
 
 Pokud je host v URL IPv4 nebo IPv6 literál, spojí se přímo bez DNS dotazu; ostatní hosty se zpracovávají dle Happy Eyeballs v2 z RFC 8305: paral
 

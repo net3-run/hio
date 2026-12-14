@@ -73,5 +73,7 @@ if !ready() {
 ## Eadar-aghaidh
 
 - `frame`: `Frame` agus `FrameReader`, `read_frame`, `read_frame_bounded`, `body_range`, `read_u32`, `frame_buf`, `head_buf`, `data_head`, `goaway_payload`, `setting_frame`, a-rìs cunbhalain airson seòrsa frèim, comharran, còd-eagal, comharran socair agus meudan.
+- `head`: `PendingHead`, `HeadFragErr` agus `MAX_EMPTY_FRAG`, a' cur blocaichean ceannais thar `CONTINUATION` ri chèile ann an tuiteam a rèir uachdar bhait agus buidseit fhrèam fhalamh.
 - `hpack`: `HpackEncoder`, `HpackDecoder`, `DecodedBlock`, `HpackField`, `HpackError`, `MAX_DYNAMIC_TABLE_SIZE` agus `ENTRY_OVERHEAD`, sgrùdadh ceartachaidh a' phàirt thar-chur `trailer_ok`, còdachadh is dì-chòdachadh Huffman air an ath-ao-chur le `hio_http_base`: `huffman_encode`, `huffman_encode_into`, `huffman_len`, `huffman_decode`.
 - `gate`: `Gate::new`, `ver`, `bump` agus `wait`.
+- `mux`: meata-mhacine staid ioma-ghabhail ceangail a cho-roinneas an neach-dèiligidh agus an frithealaiche (`conn::{Conn, Slot, Role, Fail}`), fuaraidh ghabhail agus tomhas creideis (`flow::{ConnFlow, StreamFlow}`), spàs comharrachaidh sruth (`id::StreamId`), sreath fhrèam a-mach (`out::{Out, MAX_PENDING_CTRL}`), obair-sgrìobhaidh bhuidhneach (`pump::{Writer, write_pump}`, a' toirt taic do ais-tharraing òrdail fèin-obrachail airson `Unsupported`) agus cur a-mach susbaint smachd-sruth (`send::{Env, SendSlot, SendEnd, send_body}`).

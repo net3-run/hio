@@ -59,6 +59,8 @@ fn error_kind_discriminants_stay_stable() {
   assert_eq!(ErrorKind::HostUnreachable as u8, 20);
   assert_eq!(ErrorKind::NetworkUnreachable as u8, 21);
   assert_eq!(ErrorKind::MessageTooLong as u8, 22);
+  assert_eq!(ErrorKind::ReadOnlyFilesystem as u8, 23);
+  assert_eq!(ErrorKind::NotADirectory as u8, 24);
 }
 
 /// Checks both standard conversions and the display text of one kind.
@@ -92,6 +94,16 @@ fn unreachable_kind_round_trip() {
     ErrorKind::NetworkUnreachable,
     IoKind::NetworkUnreachable,
     "network unreachable",
+  );
+  assert_kind_round_trip(
+    ErrorKind::ReadOnlyFilesystem,
+    IoKind::ReadOnlyFilesystem,
+    "read-only filesystem",
+  );
+  assert_kind_round_trip(
+    ErrorKind::NotADirectory,
+    IoKind::NotADirectory,
+    "not a directory",
   );
 }
 

@@ -73,5 +73,7 @@ if !ready() {
 ## Vmesniki
 
 - `frame`: `Frame` in `FrameReader`, `read_frame`, `read_frame_bounded`, `body_range`, `read_u32`, `frame_buf`, `head_buf`, `data_head`, `goaway_payload`, `setting_frame` ter konstante za vrste okvirjev, zastavice, kode napak, oznake nastavitev in velikosti.
+- `head`：`PendingHead`, `HeadFragErr` in `MAX_EMPTY_FRAG`, postopno sestavljanje blokov glavnic, ki presegajo okvire `CONTINUATION`, po omejitvi v bajtih in proračunu praznih okvirjev.
 - `hpack`: `HpackEncoder`, `HpackDecoder`, `DecodedBlock`, `HpackField`, `HpackError`, `MAX_DYNAMIC_TABLE_SIZE` in `ENTRY_OVERHEAD`; preverjanje končnega dela `trailer_ok`, kodiranje in dekodiranje Huffman pa sta ponovno izvožena iz `hio_http_base`: `huffman_encode`, `huffman_encode_into`, `huffman_len`, `huffman_decode`.
 - `gate`: `Gate::new`, `ver`, `bump` in `wait`.
+- `mux`：stanje multipleksiranja povezav, skupno za odjemalca in strežnika (`conn::{Conn, Slot, Role, Fail}`), sprejemno okno in merjenje kredita (`flow::{ConnFlow, StreamFlow}`), prostor identifikatorjev tokov (`id::StreamId`), čakalna vrsta izhodnih okvirjev (`out::{Out, MAX_PENDING_CTRL}`), opravila množičnega pisanja (`pump::{Writer, write_pump}`, samodejni zaporedni povratek pri `Unsupported`) ter pošiljanje vsebine s kontrolo pretoka (`send::{Env, SendSlot, SendEnd, send_body}`).

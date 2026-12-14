@@ -1,5 +1,5 @@
 [package]
-version = "0.1.9"
+version = "0.1.10"
 readme = "README.md"
 name = "hio"
 description = "Thread-per-core async runtime facade for hio: one dependency, one kernel driver per OS, and feature-gated net, fs, signal, sync, mesh and channel layers"
@@ -169,7 +169,7 @@ full = [
 ]
 
 [dependencies.hio_slab]
-version = "0.1.11"
+version = "0.1.12"
 path = "../kernel/slab"
 default-features = false
 
@@ -181,7 +181,7 @@ version = "0.1.4"
 [dependencies.hio_tcp]
 path = "../network/tcp"
 optional = true
-version = "0.1.7"
+version = "0.1.8"
 
 [dependencies.hio_udp]
 path = "../network/udp"
@@ -204,7 +204,7 @@ libc = "0.2.191"
 [target."cfg(target_os = \"macos\")".dependencies.hio_mac]
 path = "../kernel/mac"
 default-features = false
-version = "0.1.9"
+version = "0.1.10"
 
 [target."cfg(target_os = \"macos\")".dev-dependencies]
 libc = "0.2.191"
@@ -216,12 +216,12 @@ version = "0.1.8"
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_trait]
 path = "../kernel/trait"
-version = "0.1.10"
+version = "0.1.11"
 features = ["std"]
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_buf]
 path = "../kernel/buf"
-version = "0.1.11"
+version = "0.1.12"
 features = ["std"]
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_exec]
@@ -250,7 +250,7 @@ default-features = false
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_http1]
 path = "../http/http1"
-version = "0.1.1"
+version = "0.1.2"
 optional = true
 default-features = false
 
@@ -273,25 +273,25 @@ default-features = false
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_srv]
 path = "../http/srv"
-version = "0.1.1"
+version = "0.1.2"
 optional = true
 default-features = false
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_compress]
 path = "../http/compress"
-version = "0.1.0"
+version = "0.1.1"
 optional = true
 default-features = false
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_srv_mw]
 path = "../http/srv_mw"
-version = "0.1.1"
+version = "0.1.2"
 optional = true
 default-features = false
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_cert]
 path = "../crypto/cert"
-version = "0.1.2"
+version = "0.1.3"
 optional = true
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_cert_trait]
@@ -317,18 +317,18 @@ version = "0.1.9"
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_chan]
 path = "../kernel/chan"
 optional = true
-version = "0.1.11"
+version = "0.1.12"
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_sync]
 path = "../kernel/sync"
 optional = true
-version = "0.1.9"
+version = "0.1.10"
 features = ["hio_exec"]
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_dns]
 path = "../network/dns"
 optional = true
-version = "0.1.10"
+version = "0.1.11"
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_tls]
 path = "../crypto/tls"
@@ -342,7 +342,7 @@ version = "0.1.12"
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_fs]
 path = "../fs"
-version = "0.1.9"
+version = "0.1.10"
 optional = true
 features = ["std"]
 
@@ -354,12 +354,12 @@ default-features = false
 
 [target."cfg(target_os = \"none\")".dependencies.hio_trait]
 path = "../kernel/trait"
-version = "0.1.10"
+version = "0.1.11"
 default-features = false
 
 [target."cfg(target_os = \"none\")".dependencies.hio_buf]
 path = "../kernel/buf"
-version = "0.1.11"
+version = "0.1.12"
 default-features = false
 
 [target."cfg(target_os = \"none\")".dependencies.hio_exec]
@@ -381,7 +381,7 @@ default-features = false
 
 [target."cfg(target_os = \"none\")".dependencies.hio_fs]
 path = "../fs"
-version = "0.1.9"
+version = "0.1.10"
 optional = true
 default-features = false
 

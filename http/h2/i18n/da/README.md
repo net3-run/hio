@@ -73,5 +73,7 @@ if !ready() {
 ## Grænseflader
 
 - `frame`: `Frame` og `FrameReader`, `read_frame`, `read_frame_bounded`, `body_range`, `read_u32`, `frame_buf`, `head_buf`, `data_head`, `goaway_payload`, `setting_frame` samt konstanter for rammetyper, flag, fejlkoder, indstillingsidentifikatorer og størrelser.
+- `head`: `PendingHead`, `HeadFragErr` og `MAX_EMPTY_FRAG` – inkrementel sammensætning af hovedblokke på tværs af `CONTINUATION`-rammer efter bytegrænse og budget for tomme rammer.
 - `hpack`: `HpackEncoder`, `HpackDecoder`, `DecodedBlock`, `HpackField`, `HpackError`, `MAX_DYNAMIC_TABLE_SIZE` og `ENTRY_OVERHEAD`, trailervalidering `trailer_ok`, Huffman-kodning og -afkodning geneksporteret fra `hio_http_base`: `huffman_encode`, `huffman_encode_into`, `huffman_len`, `huffman_decode`.
 - `gate`: `Gate::new`, `ver`, `bump` og `wait`.
+- `mux`: Tilstandsmaskine til forbindelsesmultipleksering, fælles for klient og server (`conn::{Conn, Slot, Role, Fail}`), modtagevindue og kreditmåling (`flow::{ConnFlow, StreamFlow}`), strømsidentifikationsrum (`id::StreamId`), kø for udgående rammer (`out::{Out, MAX_PENDING_CTRL}`), batchudskriveopgaver (`pump::{Writer, write_pump}`, med automatisk sekventiel nedgradering ved `Unsupported`) samt afsendelse af brøntekst med strømkontrol (`send::{Env, SendSlot, SendEnd, send_body}`).

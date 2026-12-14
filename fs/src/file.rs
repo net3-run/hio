@@ -16,7 +16,7 @@ use hio_trait::{
 };
 
 use crate::{
-  op::{PathArg, read_to_end},
+  op::{PathArg, read_to_end, read_to_end_with_stat},
   opt::OpenOpt,
 };
 
@@ -135,6 +135,20 @@ impl<D: FsDriver> File<D> {
   /// `ErrorKind::OutOfMemory` when the buffer cannot be reserved.
   pub async fn read_to_end(&self, off: u64, prealloc_max: u64) -> IoResult<Vec<u8>> {
     read_to_end(self, off, prealloc_max).await
+  }
+
+  /// Reads from byte offset `off` to end-of-file and returns the file stat with
+  /// the bytes read.
+  ///
+  /// Uses the same stat call for both preallocation and return metadata so
+  /// callers inspecting `mtime`/`size` alongside content avoid an extra stat.
+  #[inline]
+  pub async fn read_to_end_with_stat(
+    &self,
+    off: u64,
+    prealloc_max: u64,
+  ) -> IoResult<(FileStat, Vec<u8>)> {
+    read_to_end_with_stat(self, off, prealloc_max).await
   }
 
   /// Flushes file content without promising that metadata reached the device.

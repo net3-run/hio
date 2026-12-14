@@ -5,8 +5,8 @@
 use hio::{
   Runtime,
   signal::{
-    ShutdownFlag, watch_ctrl_c, watch_ctrl_c_shutdown, watch_ctrl_c_shutdown_with,
-    watch_ctrl_c_with,
+    ShutdownFlag, watch_ctrl_c, watch_ctrl_c_shutdown, watch_ctrl_c_shutdown_all_with,
+    watch_ctrl_c_shutdown_with, watch_ctrl_c_with, watch_shutdown_all,
   },
 };
 
@@ -27,8 +27,10 @@ fn clones_share_the_latch() {
 fn watch_without_runtime_is_err() {
   assert!(watch_ctrl_c(&ShutdownFlag::new()).is_err());
   assert!(watch_ctrl_c_shutdown(&ShutdownFlag::new()).is_err());
+  assert!(watch_shutdown_all(&ShutdownFlag::new()).is_err());
   assert!(watch_ctrl_c_with(|| {}).is_err());
   assert!(watch_ctrl_c_shutdown_with(|| {}).is_err());
+  assert!(watch_ctrl_c_shutdown_all_with(|| {}).is_err());
 }
 
 /// Inside a runtime both the latch methods and the free functions arm without
@@ -40,8 +42,10 @@ fn watch_arms_inside_runtime() {
     let sig = ShutdownFlag::new();
     assert!(watch_ctrl_c(&sig).is_ok());
     assert!(watch_ctrl_c_shutdown(&sig).is_ok());
+    assert!(watch_shutdown_all(&sig).is_ok());
     assert!(!sig.hit());
     assert!(watch_ctrl_c_with(|| {}).is_ok());
     assert!(watch_ctrl_c_shutdown_with(|| {}).is_ok());
+    assert!(watch_ctrl_c_shutdown_all_with(|| {}).is_ok());
   });
 }

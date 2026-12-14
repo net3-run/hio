@@ -55,7 +55,7 @@ hio በrun time ላይ Linux-ready backend ነው። ነጠላ `epoll` descripto
 - `src/fs_bulk.rs`፦ የhio_linux_sys batch directory scanና volume-information queries ለdisk pool ይሰጣል።
 - `src/signal.rs`፦ `SignalDriver`፤ ከhio_linux_sys process-level signal registry ጋር ያገናኛል።
 - `src/watch.rs`፦ `WatchDriver`ና በ`GenSlab` ላይ የተመሠረተ token slot table፤ directory፣ process exitና raw-descriptor waits።
-- `src/mount.rs`፦ የmount-table watch `EpollMountWatch`ና በ`GenSlab` ላይ የተመሠረተ wait slot table።
+- `src/mount.rs`፦ የማውጣት ሰንጠረዡን የሚከታተለው `EpollMountWatch` እና በ`GenSlab` ላይ የተመሠረተ የማውጣት ስሎት ሰንጠረዥ፤ በአንድ የክትትል ላይ ሚኖሩ ብዙ ማታረፊያዎች እያንዳንዱ በ`hio_slab::wait::WaitSet` ይመዘገባል፤ ማሰናበት የራሱን ግቤት ብቻ ያስወግዳል፣ ክስተቱ ሲደርስ ደግሞ ሁሉም በሕይወት ያሉ ማታረፊያዎች ይነቃሉ።
 - `src/proc.rs`፦ `ProcSpawnDriver`፤ ከhio_linux_sys process-spawning implementation ጋር ይታሰራል።
 - `src/shm.rs`፦ `ShmDriver`ና `EpollShm`።
 - `src/splice.rs`፦ `SendFileHost` አሳካ፣ በአንድ ጊዜ ከ1 MiB አይበልጥም ከአንድ `libc::sendfile` ጋር፤ `SendFileDriver` ወደ የጋራ መሠረታዊ ኮድ `send_file_range` ይላካል፣ እንደገና ሙከራና መግለጫ በ hio_reactor ውስጥ ይከናወናሉ።
@@ -86,7 +86,7 @@ fn run() -> std::io::Result<()> {
 
 - `EpollPlatform` `Platform`ን ይተገብራል፦ `probe_topo` የhio_linux_sys `LinuxTopo` ይመልሳል፤ `new_driver` ከአሁኑ ክር ጋር የተታሰረ `Rc<EpollDriver>`ና በክሮች መካከል clone ሊደረግ የሚችል `EpollWake` ይፈጥራል። `EpollDriver::new` private ነው፤ ግንባታ ሁሉ በዚህ በር ያልፋል።
 - `EpollDriver` `IoDriver`ን ይተገብራል፦ `flush_submit` (readiness model submission queue የለውም፤ በዚህ ዙር የተlocked የsignal delivery ብዛት ይመልሳል)፣ `submit_wait`፣ `reclaim_idle`፣ `has_dirty_reclaim`፣ `raw_poll_handle` (`epoll` descriptor ይመልሳል)ና `local_wake`።
-- `EpollDriver::cfg()` በግንባታ ጊዜ ያለውን `DriverCfg` ይመልሳል፤ `register_aux_drain` weak-reference auxiliary drain hook ይመዘገባል፤ `fs` ከተከፈተ `fs_pool_started`ና `fs_pool` የዚህን loop disk pool በቅደም ተከተል ያሳውቃሉና ያስጀምራሉ።
+- `EpollDriver::cfg()` የሚመልሰው በኃይል የሚገባውን `DriverCfg` ነው፦ ከመገንባት በፊት መለኪያዎቹን ይፈትሻል፤ `SqPoll`፣ `IoPoll` እና `napi` ሁሉ ወደ መቋረጥ ማታረፊያ ይወሰናሉ፣ የሶኬት የጥባት ማሟያ ጥረት መጠን እና `setup_tier` ግን እንደነበሩ ይቆያሉ፤ `register_aux_drain` ደካማ ማጣቀሻ ያለውን የረዳት ማስወገጃ ማጣፈጫ ይመዘግባል፤ `fs` ከተከፈተ በኋላ `fs_pool_started` እና `fs_pool` በቅደም ተከተል የዚህን ዑደት የዲስክ ስብስብ ይገልጻሉ እና ይጀምሩታል።
 - `EpollWake` `RemoteWake`ን ይተገብራል፤ `wake` በማንኛውም ክር መጠራት ይችላል። Handle በ`new_driver` ይፈጠራል፤ clones ተመሳሳዩን `eventfd` ያጋራሉ፤ loop ከተዘጋ በኋላ ጥሪው ምንም አያደርግም።
 - `hio_posix::aux::AuxDrain::drain` በዚህ ዙር የተprocessed የentries ብዛት ይመልሳል። `submit_wait` ከsleep በፊትና ከተመለሰ በኋላ የተመዘገቡ ምንጮችን አንድ ጊዜ ያዝራል፤ core ክሮች ያስገቧቸው entries timer መጠበቅ አያስፈልጋቸውም።
 
@@ -115,7 +115,7 @@ fn run() -> std::io::Result<()> {
 - `tcp_recv_managed` kernel ባደረሰው read readiness ብቻ ይተማመናል፤ በእያንዳንዱ ሶኬት 3-bit adaptive size class (K1/K2/K4/K16/K64፤ መነሻ K4) pool block ይከራያል፦ block አቅሙ ሙሉ ሲነበብ አንደ ደረጃ ያደጋል፤ ተከታታይ አጫጭር reads ከተከሰቱ አንድ ደረጃ ይወርዳል፤ `EAGAIN` ደረጃውን ያቆያል። Hot path ከእንግዲህ `FIONREAD` አይጠራም፤ አሮጌ ጠርዞችን በ`MSG_PEEK` እንደገና ማረጋገጥም አያስፈልግም፤ `FIONREAD` እንደ`NetExtDriver::sock_fionread` public capability-query interface ብቻ ቀርቷል።
 - Vector receive `readv`ን ይጠቀማል፤ vector send ደግሞ `MSG_NOSIGNAL` ያለው `sendmsg` ይጠቀማል፤ እስከ 16 `iovec` በstack ላይ ይቀመጣሉ፤ ከዚያ በላይ ወደheap ይዛወራሉና በ`UIO_MAXIOV` ይገደባሉ። `tcp_send_zc` በ`epoll` ላይ zero-copy path የለውም፤ ከ`tcp_send` ጋር ተመሳሳይ ነው።
 - `fs` እና `tcp` በአንድ ጊዜ ሲከፈቱ፣ `SendFileDriver::send_file_raw` የፋይል ክልሉን ለጋራው መሠረታዊ ሪፕሩቲን `send_file_range` ያስገኛል፤ ማረጋገጥ፣ ለጽሑፍ የሚሆኑ ቢቶችን መገልበጥ እና የስህተት ምደባ ሁሉ በhio_reactor ውስጥ ይከናወናሉ፤ ይህ crate ደግሞ `sendfile`ን አንድ ጊዜ ብቻ ይጠቀማል። ርዝመቱ ዜሮ ከሆነ ከመቆጣጠሩ በፊት `Ok(0)` ይመለሳል፤ `sendfile` ይህንን ፋይሉን እስከ መጨረሻው ማስተላለፍ ማለት ይረዳል፤ ርዝመቱ በ`i64` ሊወከል የሚችለውን ክልል መሠረት ተደርጎ ይቀርጻል፣ የኦፍስት ገደብን መገባበል ደግሞ ርዝመቱ ከዜሮ በላይ ሲሆን ብቻ ስህተት ይፈጠራል።
-- `ktls` ሲከገፍ፣ `EpollSock` `AsKtlsFd` ገንባው `ktls_supported` በ `probe_kernel_tls` የተቀመጠ ውጤት ይገልጻል፣ `install_ktls` በ `install_ktls_stream` ልክ በትሪ እጆችን ከጠፋ በኋላ ማስገኛ/ማቅረቢያ ቁልፎችን ያስገባል፤ ይህ ፋቸራ ካልተከፈተ `AsKtlsFd` ባዶ ገንባው ሲሆን አቅም ትርም ክፍት ይሆናል።
+- `ktls` ከተከፈተ በኋላ፣ የ`EpollSock` `AsKtlsFd` እውነተኛነት `ktls_supported`ን በመጠቀም የ`probe_kernel_tls`ን የካሽ ውጤት ይገልጻል፤ `install_ktls` ደግሞ በ`install_ktls_stream` አማካይነት ስትሪም ያልሆኑ ሃንድልዎችን ከመከለል በኋላ የመልእክት ማስተላለፊያና የመቀበያ ቁልፎችን ይጫናል፤ የ`EpollDriver` የችሎታ ቢት `ktls` እኩል ለ`all(tcp, ktls)` ነው፤ ሳይከፈት ከቀረ ደግሞ false ነው።
 
 ### UDP transport
 

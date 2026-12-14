@@ -393,7 +393,7 @@ Ved dekonstruktion af den første buffer holder guard token; hvis anden dekonstr
 - `trim_idle_rss`: modtager en monoton nanosekundmåling, estimerer højvandet med et heltalseksponentielt vægtet glidende gennemsnit, ophæver kortlægningen af inaktive sideblokke-områder eller kasserer residente sider på stedet, frigiver desuden cachelagrede frosne hoveder og returnerer genindvundet mængde.
 - `live_block_cnt` / `total_live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: antal aktive blokke i én størrelsesklasse eller alle, mappede sideblokområder og antal mappede byte.
 - Clone inkrementerer kun handle-tælleren; når den sidste handle frigives, afmappes fuldt inaktive sideblok-områder med det samme, aktive sideblok-områder frigives når den sidste blok returneres.
-- `PoolInner` implementerer `ReclaimHook`, og `BufPool`'s `on_reclaim` videresender til `trim_idle_rss`.
+- `PoolInner` implementerer `ReclaimHook`, og `BufPool`'s `on_reclaim` videresender til `trim_idle_rss`; kriteriet for `has_reclaim` stemmer overens med `trim_idle_rss`'s stabile margin, sideblokamråder hvor stabile sider er reserveret og permanente sider er kasseret regnes ikke som genindvindelige, og den inaktive cyklus kan sove ubestemt.
 - `reclaim_weak`: Returnerer en `Weak<dyn ReclaimHook>` bundet til den fælles pools tilstand. Krogen lever i sidebrik-området, så driveren ved registrering af genvindingskrogen ikke behøver at beholde en `Rc<BufPool>`, der kun eksisterer for `Weak`'s skyld.
 
 `PooledBuf` er en lånt skrivebar blok; destruktør, frysning eller token-fragivelse returnerer blokken til sideblok-området.
@@ -412,6 +412,7 @@ Ved dekonstruktion af den første buffer holder guard token; hvis anden dekonstr
 - `read_exact`: Udfyld `0..buf_cap()`; første gang overgives bufferen direkte til streamen uden at wrap i `Slice`, ved fuldt fyldt returneres, kun ved delvis læsning eller `Interrupted` gås ind i genoptagningsloop; nul kapacitet returneres direkte som succes, over `u32::MAX` afvises før overgivelse; hvis kilde slutter for tidligt rapporteres `UnexpectedEof`, hvis stream formindrer bufferen rapporteres `InvalidData`.
 - `write_all`: Skriv hele den initialiserede prefix; første gang overgives bufferen ligeledes direkte, ved fuldt skrevet returneres; hvis modtager ikke accepterer et eneste byte rapporteres `WriteZero`.
 - `write_vec_all`: Skriver hele vektoren ifølge `total_len`; efter en delvis skrivning skjuler en intern cursor de modtagne byte, og næste runde fortsætter fra den korrekte position. Returnerer `(resultat, antal modtagne byte, oprindelig vektor)`; ved fejl gives den skrevne præfiks ligeså, så kalleren kan vurdere om hele segmentet kan spilles igen.
+- `write_pair_all`: Afleverer to buffere på én gang via `IoPair`; hvis transportlaget ikke har accepteret nogen bytes og afviser spredte og samlede skriv med `Unsupported`, sker der automatisk fallback til to sekventielle `write_all`-kald, og de to buffere returneres uændrede.
 - `read_exact_at`: Med `&self` fra `off` continuous positioneret læsning, offset flyttes med fremskridt; hvis offset-addition overskrider `u64` giver `BufError::OffsetOverflow`.
 - `write_all_at`: positioneret skrivning af hele det initialiserede præfiks med `&self`, hvilket muliggør samtidige skrivninger til ikke-overlappende områder på samme håndtag.
 

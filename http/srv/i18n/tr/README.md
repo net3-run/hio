@@ -11,8 +11,12 @@ hio'nun HTTP sunucusu; varsayılan olarak HTTP/1.1 sunar ve özellikler aracıl�
 - Boş istek gövdesi, `Content-Length` ve `Transfer-Encoding: chunked` istek gövdelerini destekler; hepsini standart biçimde `LocalBuf`'a kod çözer.
 - `H1Conn`, istek gövdesini tek bir `LocalBuf`'a okuyabilir ya da parça parça üretebilir; `Router` yolu dağıtımdan önce istek gövdesini tamamen toplar ve işleme fonksiyonuna aktarılan içerik her zaman tamamdır.
 - Yanıtlar tek seferlik tamponlama ve parçalı akışlı gönderimi destekler; akışlı gönderim tutamacı `ChunkTx`'tir.
+- Yanıt sıkıştırması varsayılan olarak etkinleştirilmiştir (`zstd` > `br` > `gzip`); HTTP/1.1, HTTP/2 ve HTTP/3 aynı karar mekanizmasını paylaşır, kodlayıcılar çekirdek düzeyinde yeniden kullanılır, `Vary: Accept-Encoding` otomatik olarak eklenir, güçlü `ETag` zayıflatılır ve akışlı yanıtlar anında gönderilir.
+- `Content-Encoding` içeren istek gövdeleri varsayılan olarak çözümlenir; 8 MiB pencere ve `SrvCfg::max_body_len` olmak üzere çift sınırlama uygulanır ve başarısızlık durumunda sırasıyla `415`, `413` veya `400` döndürülür.
 - `StreamBody::deferred` ve `ChunkTx::write_head`, yanıt başlıklarının geciktirilerek gönderilmesini destekler; senkronize `ChunkTx::release_head` ise `Drop` koruyucuları için kullanılır ve her ikisi de üst katmanda başlık yazma bariyeri uygulamasına olanak tanır.
-- Bağlantıya yazma başarısız olduğunda kanal derhal kapatılır; `ChunkTx`'in gönderimi anında hata verir ve iş birliği programı hemen iptal edilebilir.
+- Bağlantıya yazma başarısız olduğunda kanal derhal kapatılır ve `ChunkTx` gönderimi hemen hata verir; `ChunkTx::closed`, üst akış görevlerini zamanında iptal etmek için yazma tarafının kapatılma bildirimini bekleme amacıyla askıya alınabilir.
+- `StreamBody::on_done` ve `Response::on_stream_done` ile akış sonu geri çağırmaları kaydedilir; akış normal şekilde tamamlandığında, karşı taraf tarafından kesildiğinde veya yazma hatası oluştuğunda nihai durum, yazılan bayt sayısı ve `StreamOutcome` alınır; birden fazla geri çağrıma kaydedildiğinde sırayla zincirleme olarak yürütülür.
+- Sunucu, `hio_srv::conn` günlükleme hedefi aracılığıyla bağlantı düzeyindeki el sıkışma, başlık ayrıştırma zaman aşımı ve protokol çerçeveleme hatalarını kaydeder.
 - Genetik `Router`; `route`, `get`, `post`, `put`, `delete`, `patch`, `head`, `nest`, `merge` ve `layer` işlemlerini destekler.
 - İsteğe bağlı `tls` özelliği; sunucu el sıkışmasını `hio_tls` temelinde gerçekleştirir.
 - İsteğe bağlı `h2` özelliği; HTTP/2 sunucusu sunar: HPACK, çoklu akış, akış kontrolü, `PRIORITY` ayrıştırma, `PING`, `RST_STREAM` ve `GOAWAY`.
@@ -50,20 +54,33 @@ Bu crate yalnızca açık olarak alıcı güdümlü `Server::on` ve `Server::wit
 - `Router`: `new`, `with_state`, `route`, `get`, `post`, `put`, `delete`, `patch`, `head`, `nest`, `merge`, `layer`.
 - `Server`: `on`, `with_listener`, `cfg`, `with_shutdown_flag`, `with_alt_svc`, `with_tls`, `local_addr`, `serve`, `serve_h3`.
 - `H3Cfg`: `new`, `with_qpack`; `serve_h3`'ün QUIC uç noktası ve QPACK tablosu parametreleri, bağlantı üst sınırı ve zaman aşımları `SrvCfg`'den alınır.
-- `Response`: `new`, `ok`, `text`, `from_vec`, `header`, `set_cookie`, `with_alt_svc`, `stream`, `stream_deferred`.
-- `StreamBody` ve `ChunkTx`: `channel`, `deferred`, `send`, `try_send`, `write_head`, `release_head`; başlıklar geciktirilerek gönderilmeden önce `header`, `set_cookie` ve `set_status` çağrılabilecektir.
+- `Response`: `new`, `ok`, `text`, `from_vec`, `header`, `set_cookie`, `with_alt_svc`, `stream`, `stream_deferred`, `no_compress`, `on_stream_done`.
+- `CompressCfg`: `new`, `disabled`, `with_enabled`, `with_min_len`, `with_pref_li`, `with_stream_batch_max`, `with_req_decompress`, `with_zstd`, `with_br`, `with_gzip`; `SrvCfg::with_compress` aracılığıyla yüklenir.
+- `CompressLayer`: `new`, `with_cfg`, `with_stack`; yönlendirme düzeyinde bir sıkıştırma politikası katmanıdır. Belirli bir alt ağacın sıkıştırma yapılandırmasını geçersiz kılabilir veya özel `Codec`'lerden oluşan statik bir `CodecStack` bağlayabilir.
+- `StreamBody`, `ChunkTx` ve tamamlama geri çağırmaları: `channel`, `deferred`, `on_done`, `send`, `try_send`, `write_head`, `release_head`, `closed`; başlıkların gecikmeli gönderimi öncesinde `header`, `set_cookie` ve `set_status` çağrılabilmeye devam edilir; akış sona erdiğinde geri çağırmaya `StreamDone` ve `StreamOutcome` iletilir.
 - `Layer` ve `Service`: Ara katman sözleşmesi; iç katman hizmetini değer bazında sarmalar.
 - `Ctx`: `peer`, `method`, `path`, `query`, `body`, `header`, `state`, `param`, `attr`.
-- `SrvCfg`: İstek başlığı ve istek gövdesi üst sınırları, kalıcı bağlantılar, tek okuma zaman aşımı, tam başlık toplam bütçesi, boşaltma penceresi ve `with_max_stream_limit`; `with_head_timeout`, `head_timeout` tam başlık toplam bütçesini ayarlar ve sırasıyla TLS el sıkışmasını, düz metin HTTP/2 algılamasını, el sıkışma sonrası preface'i ile ilk başlık baytından tam istek başlığına kadar olan süreci sınırlar; HTTP/3'te bir istek başlığı da aynı bütçe kısıtlamasına tabidir; kurulmuş bağlantılardaki keep-alive boş bekleme süresi yalnızca `read_timeout` ile sınırlıdır.
+- `SrvCfg`: İstek başlığı ve istek gövdesi üst sınırları, kalıcı bağlantılar, tek okuma zaman aşımı, tüm başlıklar için toplam bütçe, boşaltma penceresi, `with_max_stream_limit` ve `with_compress`; `with_head_timeout`, `head_timeout` tüm başlık bütçesini belirler ve TLS el sıkışmasını, düz metin HTTP/2 keşfini, el sıkışma sonrası prefiksini ve ilk başlık baytından tam isteğe kadar olan süreci sınırlar; HTTP/3'te bir istek başlığı da aynı bütçe kısıtlamasına tabidir; kurulmuş bağlantılardaki keep-alive boşta bekleme süresi yalnızca `read_timeout` ile sınırlıdır.
 ## Dosya düzeni
 
 - `src/server.rs`: `Server` bağlama, dinleme, zarif durdurma ve protokol dağıtımı.
 - `src/router.rs`, `src/layer.rs`: Genetik yönlendirme, yöntem eşleştirme ve ara katmanlar.
 - `src/ctx.rs`, `src/body.rs` ve `src/http.rs`: istek bağlamı, istek gövdesi ve HTTP sürümü gibi ortak türler.
+- `src/compress.rs`, `src/compress_layer.rs`: Sıkıştırma kararları, kodlayıcı havuzu ve yönlendirme düzeyindeki politika katmanı.
 - `src/response.rs` ve `src/write.rs`: tamponlanmış yanıtlar, `StreamBody`, `ChunkTx` ve başlık yazma bariyeri.
 - `src/h1/`: HTTP/1.1 bağlantıları ve başlık görünümleri; çerçeveleme grameri, alan ayrıştırma ve chunked kod çözme `hio_http1`'den alınmıştır, `scan.rs` yalnızca sunucu tarafına özgü kısımları korur.
 - `src/h2/`: HTTP/2 bağlantıları ve akış tabloları; `conn/` bölümü dağıtım, çerçeve, yaşam döngüsü, pompa ve duruma göre ayrılmıştır.
 - `src/h3/`: HTTP/3 başlık görünümleri ve yazma korojinleri.
+
+## Sıkıştırma
+
+`compress` özelliği varsayılan olarak etkindir. Her yanıt, `Accept-Encoding` aracılığıyla sunucu tercihlerine göre `zstd`, `br` veya `gzip` kodlamalarından biri üzerinde müzakere edilir; `min_len` değerinden küçük yanıtlar, zaten kodlanmış olanlar, aralık yanıtları, kendisi zaten sıkıştırılmış bir formatta olan medya türleri ve `no_compress` olarak işaretlenmiş yanıtlar düz metin olarak bırakılır. Yanıt içerik müzakeresine girirse (devre dışı değilse, tercih listesi boş değilse, `min_len` değerine ulaştıysa ve durumu ile medya türü kodlanabilirse), istek bu kodlamayı belirtmiş olsun ya da sunucunun desteklediği bir kodlamaya denk gelmiş olsun, `Vary: Accept-Encoding` başlığı eklenir; `min_len` değerinden küçük yanıtlar, kodlanamayan medya türleri, `no_compress` ve `disabled()` durumunda bu başlık yazılmaz. Gerçek sıkıştırma sırasında güçlü `ETag` değerleri zayıflatılır.
+
+`CompressLayer` yalnızca belirli bir alt ağacın politikasını değiştirir: `CompressCfg::disabled()` sıkıştırmayı devre dışı bırakır ve artık `Vary: Accept-Encoding` göndermez; `min_len`, `pref_li` ve kodlama parametreleri sunucu yapılandırmasını geçersiz kılar. `with_stack`, özel bir `CodecStack` bağlar; bu katman ilgili kodlamayı müzakere eder, tamponlanmış ve akışlı yanıtları kendi başına kodlar, güçlü `ETag` değerlerini zayıflatır ve yanıtı işaretler; yazma hattında mevcut bir kodlama tespit edilirse atlanır ve ikinci kez sıkıştırma yapılmaz. İstemci bu kodlamayı kabul etmediğinde ve yanıt düz metin olarak bırakıldığında yine de `Vary: Accept-Encoding` yazılır. Gecikmeli başlıklar serbest bırakılmadan önce durum ve başlıklar açısından değiştirilebildiğinden, özel kodlayıcılar bunları olduğu gibi geçirir: `Content-Encoding` yazılmaz, `Vary` yazılmaz ve `ETag` zayıflatılmaz.
+
+Tamponlanmış yanıtlar bütün olarak sıkıştırılır; sıkıştırılmış hali orijinalinden küçük değilse orijinal metne geri dönülür. Akışlı yanıtlarda her bir parça alındığında kanal boşaltılır, kodlayıcı çalıştırılır ve anında yazılır; küçük parçalar dahili tamponun dolmasını beklemez. Gecikmeli başlık akışları, gönderen tarafın tamamını kapattığında tek bir bloğa birleştirilir ve kesin `Content-Length` değeri yazılır.
+
+`Content-Encoding` içeren istek gövdeleri, `Ctx::body()`'e girmeden önce çözümlenir. En fazla iki katman kabul edilir ve ters sırada çözümlenir; belirtilen pencere 8 MiB'i geçemez ve çözülerek elde edilen çıktı `SrvCfg::max_body_len` değerini aşamaz. Bilinmeyen veya çok iç içe geçmiş kodlamalar `415` döndürür, sınırları aşan genişletmeler `413` döndürür ve bozuk çerçeveler `400` döndürür; HTTP/1.1'de hata oluştuğunda bağlantı kapatılırken, HTTP/2 ve HTTP/3'te yalnızca mevcut akış sıfırlanır.
 
 ## TLS
 

@@ -11,8 +11,12 @@ hio 的 HTTP 伺服器，預設提供 HTTP/1.1，並可透過特性啟用 HTTP/2
 - 支援空請求體、`Content-Length` 與 `Transfer-Encoding: chunked` 請求體，統一解碼為 `LocalBuf`。
 - `H1Conn` 可把請求體讀入一個 `LocalBuf`，也可逐區塊產出；`Router` 路徑會在分發前收集完整請求體，處理函數拿到的總是完整內容。
 - 回應支援一次性緩衝與分塊串流推送，串流發送句柄為 `ChunkTx`。
+- 預設啟用回應壓縮（`zstd` > `br` > `gzip`），HTTP/1.1、HTTP/2 與 HTTP/3 共用同一套決策，按核複用編碼器，自動補上 `Vary: Accept-Encoding`、弱化強 `ETag`，串流回應即時刷出。
+- 預設解碼帶有 `Content-Encoding` 的請求主體，依 8 MiB 視窗與 `SrvCfg::max_body_len` 雙重限制，失敗時分別回傳 `415`、`413` 或 `400`。
 - `StreamBody::deferred` 與 `ChunkTx::write_head` 支援延遲刷出回應標頭，同步的 `ChunkTx::release_head` 供 `Drop` 守護程式使用，兩者可在上層實作寫入標頭屏障。
-- 連線寫入失敗時立即關閉通道，`ChunkTx` 的發送隨即報錯，業務協程可以馬上取消。
+- 連線寫入失敗時立即關閉通道，`ChunkTx` 的傳送隨即報錯，`ChunkTx::closed` 可掛起並等待寫端關閉通知，以便及時取消上游任務。
+- 透過 `StreamBody::on_done` 與 `Response::on_stream_done` 註冊串流結束回調，在串流正常完成、對端中止或寫入錯誤時接收最終狀態、已寫入位元組數與 `StreamOutcome`；多次註冊時依序鏈式執行。
+- 伺服器透過 `hio_srv::conn` 日誌目標記錄連線級握手、標頭解析超時與協定分幀錯誤。
 - 泛型 `Router` 支援 `route`、`get`、`post`、`put`、`delete`、`patch`、`head`、`nest`、`merge` 與 `layer`。
 - 可選 `tls` 特性，基於 `hio_tls` 完成伺服器端握手。
 - 可選 `h2` 特性，提供 HTTP/2 伺服器端：HPACK、多路複用流、流量控制、`PRIORITY` 解析、`PING`、`RST_STREAM` 與 `GOAWAY`。
@@ -50,20 +54,33 @@ fn main() -> hio::IoResult<()> {
 - `Router`：`new`、`with_state`、`route`、`get`、`post`、`put`、`delete`、`patch`、`head`、`nest`、`merge`、`layer`。
 - `Server`：`on`、`with_listener`、`cfg`、`with_shutdown_flag`、`with_alt_svc`、`with_tls`、`local_addr`、`serve`、`serve_h3`。
 - `H3Cfg`：`new`、`with_qpack`；`serve_h3` 的 QUIC 端點與 QPACK 表參數，連線上限與逾時統一取自 `SrvCfg`。
-- `Response`：`new`、`ok`、`text`、`from_vec`、`header`、`set_cookie`、`with_alt_svc`、`stream`、`stream_deferred`。
-- `StreamBody` 與 `ChunkTx`：`channel`、`deferred`、`send`、`try_send`、`write_head`、`release_head`；延遲發標頭前仍可呼叫 `header`、`set_cookie` 與 `set_status`。
+- `Response`：`new`、`ok`、`text`、`from_vec`、`header`、`set_cookie`、`with_alt_svc`、`stream`、`stream_deferred`、`no_compress`、`on_stream_done`。
+- `CompressCfg`：`new`、`disabled`、`with_enabled`、`with_min_len`、`with_pref_li`、`with_stream_batch_max`、`with_req_decompress`、`with_zstd`、`with_br`、`with_gzip`；透過 `SrvCfg::with_compress` 安裝。
+- `CompressLayer`：`new`、`with_cfg`、`with_stack`；路由級壓縮策略層，可覆蓋某一子樹的壓縮設定，也可掛載由自訂 `Codec` 組成的靜態 `CodecStack`。
+- `StreamBody`、`ChunkTx` 與完成回調：`channel`、`deferred`、`on_done`、`send`、`try_send`、`write_head`、`release_head`、`closed`；延遲發標頭前仍可呼叫 `header`、`set_cookie` 與 `set_status`，串流結束時向回調傳遞 `StreamDone` 與 `StreamOutcome`。
 - `Layer` 與 `Service`：中間件合約，按值包裝內層服務。
 - `Ctx`：`peer`、`method`、`path`、`query`、`body`、`header`、`state`、`param`、`attr`。
-- `SrvCfg`：請求標頭與請求體上限、長連線、單次讀取逾時、整標頭總預算、排空視窗與 `with_max_stream_limit`；`with_head_timeout` 設定 `head_timeout` 整標頭總預算，分別約束 TLS 握手、明文 HTTP/2 探測、握手後的 preface，以及從首個標頭位元組到完整請求標頭，HTTP/3 的一條請求標頭也受同一預算約束；已建立連線上的 keep-alive 閒置等待仍只受 `read_timeout` 約束。
+- `SrvCfg`：請求標頭與請求主體上限、長連線、單次讀取超時、完整標頭總預算、排空視窗、`with_max_stream_limit` 與 `with_compress`；`with_head_timeout` 設定 `head_timeout` 完整標頭總預算，分別約束 TLS 握手、純文字 HTTP/2 探測、握手後的 preface，以及從首個標頭位元組到完整請求標頭；HTTP/3 的一條請求標頭也受同一預算約束；已建立連線上的 keep-alive 閒置等待仍只受 `read_timeout` 約束。
 ## 檔案佈局
 
 - `src/server.rs`：`Server` 綁定、監聽、優雅停機與協議分派。
 - `src/router.rs`、`src/layer.rs`：泛型路由、方法比對與中間件層。
 - `src/ctx.rs`、`src/body.rs`、`src/http.rs`：請求上下文、請求主體與 HTTP 版本等共用類型。
+- `src/compress.rs`、`src/compress_layer.rs`：壓縮決策、編碼器池與路由級策略層。
 - `src/response.rs`、`src/write.rs`：緩衝回應、`StreamBody`、`ChunkTx` 與寫入標頭屏障。
 - `src/h1/`：HTTP/1.1 連線與標頭檢視；分幀語法、欄位切分與 chunked 解碼來自 `hio_http1`，`scan.rs` 只保留服務端專用部分。
 - `src/h2/`：HTTP/2 連線與流表，`conn/` 按分派、幀、生命週期、泵與狀態拆分。
 - `src/h3/`：HTTP/3 標頭檢視與寫入協程。
+
+## 壓縮
+
+`compress` 特性預設啟用。每個回應依 `Accept-Encoding` 在伺服器偏好 `zstd`、`br`、`gzip` 中協商一種編碼；小於 `min_len` 的回應、已帶編碼、範圍回應、本身已是壓縮格式的媒體類型以及標記 `no_compress` 的回應維持純文字。只要回應進入內容協商（未關閉、偏好表非空、達到 `min_len`、狀態與媒體類型可編碼），無論請求是否有聲明或命中伺服器支援的編碼，都會附上 `Vary: Accept-Encoding`；小於 `min_len`、無法編碼的媒體類型、`no_compress` 與 `disabled()` 則不寫入該欄位。實際壓縮時強 `ETag` 會被弱化。
+
+`CompressLayer` 只改變某一子樹的策略：`CompressCfg::disabled()` 關閉壓縮且不再傳送 `Vary: Accept-Encoding`，`min_len`、`pref_li` 與編碼參數覆蓋伺服器設定。`with_stack` 掛載自訂 `CodecStack`，由該層協商對應編碼並自行編碼緩衝與串流回應，同時弱化強 `ETag` 並標記回應；寫出管線見到已有編碼即跳過，不會二次壓縮；客戶端不接受該編碼而維持純文字時，仍寫入 `Vary: Accept-Encoding`。延遲標頭在釋放前仍可修改狀態與標頭，因此自訂編碼對其原樣透傳：不寫 `Content-Encoding`、不寫 `Vary`、不弱化 `ETag`。
+
+緩衝回應整塊壓縮，壓縮後未變小則回退原文。串流回應每收到一塊就抽空通道、刷出編碼器並立即寫出，小區塊無需等待內部區塊緩衝填滿；延遲標頭串流在發送端已全部關閉時合併為整塊，並寫出精確的 `Content-Length`。
+
+帶有 `Content-Encoding` 的請求主體，在進入 `Ctx::body()` 前解碼。最多接受兩層，依逆序解碼，聲明視窗不超過 8 MiB，解碼輸出不超過 `SrvCfg::max_body_len`。未知或巢狀過多的編碼回傳 `415`，展開超限回傳 `413`，損壞的幀回傳 `400`；HTTP/1.1 出錯後關閉連線，HTTP/2 與 HTTP/3 只重設目前串流。
 
 ## TLS
 

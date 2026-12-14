@@ -66,9 +66,7 @@ pub(crate) fn compress_finish<const GZIP: bool>(
       }
       return Err(CompressError::Backend);
     }
-    if !rest.is_empty() || status != Status::StreamEnd {
-      dst.reserve(FLATE_RESERVE_BYTE);
-    }
+    dst.reserve(FLATE_RESERVE_BYTE);
   }
 }
 
@@ -90,7 +88,7 @@ impl FlateStream {
   pub(crate) fn push(&mut self, src: &[u8], dst: &mut Vec<u8>) -> Result<(), CompressError> {
     let mut rest = src;
     while !rest.is_empty() {
-      if dst.capacity() == dst.len() {
+      if dst.capacity() - dst.len() < 256 {
         dst.reserve(FLATE_RESERVE_BYTE);
       }
       let before_in = self.enc.total_in();

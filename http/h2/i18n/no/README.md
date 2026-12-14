@@ -73,5 +73,7 @@ if !ready() {
 ## Grensesnitt
 
 - `frame`: `Frame` og `FrameReader`, `read_frame`, `read_frame_bounded`, `body_range`, `read_u32`, `frame_buf`, `head_buf`, `data_head`, `goaway_payload`, `setting_frame`, samt konstanter for rammetyper, flagg, feilkoder, innstillingsidentifikatorer og størrelser.
+- `head`: `PendingHead`, `HeadFragErr` og `MAX_EMPTY_FRAG` – inkrementell sammenføyning av tverrgående `CONTINUATION`-hodeblokker basert på bytegrense og budsjett for tomme rammer.
 - `hpack`: `HpackEncoder`, `HpackDecoder`, `DecodedBlock`, `HpackField`, `HpackError`, `MAX_DYNAMIC_TABLE_SIZE` og `ENTRY_OVERHEAD`, validering av trailer-seksjonen `trailer_ok`, Huffman-koding og -dekoding re-eksporteres fra `hio_http_base`: `huffman_encode`, `huffman_encode_into`, `huffman_len`, `huffman_decode`.
 - `gate`: `Gate::new`, `ver`, `bump` og `wait`.
+- `mux`: Tilstandsmaskin for koblingsmultipleksing felles for klient og server (`conn::{Conn, Slot, Role, Fail}`), mottaksvinduer og kredittmåling (`flow::{ConnFlow, StreamFlow}`), identifikasjonsrom for strømmer (`id::StreamId`), kø for utgående rammer (`out::{Out, MAX_PENDING_CTRL}`), oppgaver for massevising (`pump::{Writer, write_pump}`, med automatisk sekvensiell tilbakesparing ved `Unsupported`) og sending av strømstyringstekst (`send::{Env, SendSlot, SendEnd, send_body}`).

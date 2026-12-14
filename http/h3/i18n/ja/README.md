@@ -20,6 +20,7 @@ cargo run --release --example proto_bench -p hio_srv --features h2,h3
 - 未知のフレームタイプ・GREASE フレームタイプ・未知の設定項目は安全に無視する。HTTP/2 で予約されたフレーム番号は `H3_FRAME_UNEXPECTED` で拒否する。
 - QPACK 静的テーブル・接頭辞整数・[hio_http_base](https://atomgit.com/net3/hio/blob/main/http/http_base/README.md) で共有される Huffman 文字列・エンコーダー/デコーダー単方向フロー・動的テーブルへの挿入・複製・リング淘汰・セグメント確認・フローキャンセル・挿入カウント増加。Huffman 以外の長いフィールド名とフィールド値は HEADERS フレームバッファを直接参照し、フィールドごとにコピーしない。
 - フィールドセグメントに必要な挿入カウントが未達の場合、相手方のエンコーダーフローを待ち、エントリ到着時点で即座にデコードする。宣言済みブロッキングフロー上限に制約される。
+- エンコーダはセグメントの ACK に従って受信済み挿入カウントを進め、そのカウントが動的テーブルエントリウィンドウを使い切った後は動的テーブルへの挿入を停止します。Required Insert Count が相手側によってラップアラウンド値として読み取られることはありません。
 - サーバーとクライアントの接続タイプは、リクエストヘッダー・ストリーミングリクエストボディ・トレーラー・ストリーミングレスポンス・`GOAWAY` を提供する。
 - サーバーはリクエストフローごとにリクエストヘッダーを個別解析するため、遅延ヘッダーがその後 accept されたフローをブロックしない。
 - 読み込み完了前のリクエストボディまたはレスポンスボディが破棄された場合、相手方に `STOP_SENDING` を送信し、フローと接続フロー制御の割当を解放する。
@@ -86,5 +87,5 @@ QUIC の TLS 設定では `alpn_protocols` に `hio_h3::ALPN_H3` を記載必須
 - `QpackEncoder` と `QpackDecoder`：`new`、`encode`、`decode`、`feed_encoder`、`feed_decoder`、`take_pending`。
 - `DynTable`、`STATIC_TABLE`、`static_entry`：動的テーブルと RFC 静的エントリ。
 - `HeaderField`、`RequestHead`、`ResponseHead` と `validate_field`：デコード後のヘッダー型とフィールド構文の検証。
-- `response_from_field` と `trailer_from_field`：レスポンスヘッダー部分とトレーラー部分を解析し、各フィールドは文法スキャンを1回のみ実行。
+- `response_from_field` と `trailer_from_field`：応答ヘッダーセグメントとトレーラーセグメントを解析し、各フィールドは文法スキャンを1回だけ実行します。`content-length` も同じスキャン内で解析されます。
 - `Error`、`Result`、`code` と `ALPN_H3`：エラー型とプロトコル定数。

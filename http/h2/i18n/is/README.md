@@ -73,5 +73,7 @@ if !ready() {
 ## Gengi
 
 - `frame`: `Frame` og `FrameReader`, `read_frame`, `read_frame_bounded`, `body_range`, `read_u32`, `frame_buf`, `head_buf`, `data_head`, `goaway_payload`, `setting_frame`, auk rammategunda, boða, villukóta, stillingsauða og stærðfastmál.
+- `head`: `PendingHead`, `HeadFragErr` og `MAX_EMPTY_FRAG`, skrunandi samþætting hausahluta yfir `CONTINUATION` samkvæmt byltamörkum og auðlögum tóma ramma.
 - `hpack`: `HpackEncoder`, `HpackDecoder`, `DecodedBlock`, `HpackField`, `HpackError`, `MAX_DYNAMIC_TABLE_SIZE` og `ENTRY_OVERHEAD`, eftirlýsingsstaðfesting `trailer_ok`, Huffman forritun og skjalning endurgögnun frá `hio_http_base`: `huffman_encode`, `huffman_encode_into`, `huffman_len`, `huffman_decode`.
 - `gate`: `Gate::new`, `ver`, `bump` og `wait`.
+- `mux`: tengismargföldunarástandsvél sem notandi og þjónn deila (`conn::{Conn, Slot, Role, Fail}`), móttökugluggi og lánamæling (`flow::{ConnFlow, StreamFlow}`), sviðsauðkennisrúm (`id::StreamId`), útgangsröð ramma (`out::{Out, MAX_PENDING_CTRL}`), hóppritunartaskar (`pump::{Writer, write_pump}`, styður sjálfvirka röðunarafturköllun við `Unsupported`) og sending hlutdeils með flæðisstjórnun (`send::{Env, SendSlot, SendEnd, send_body}`).

@@ -55,7 +55,7 @@ hio റണ്ണൈമിന്റെ ലിനക്സ് റെഡിനസ�
 - `src/fs_bulk.rs`: hio_linux_sys-ന്റെ batch directory scan & volume info-നെ disk pool-ലേക്ക് commit ചെയ്യുന്നു.
 - `src/signal.rs`: `SignalDriver`, hio_linux_sys-ന്റെ process-level signal registry-ലേക്ക് connect ചെയ്യുന്നു.
 - `src/watch.rs`: `WatchDriver` ഉം `GenSlab`-അടിസ്ഥാനമാക്കിയ ടോക്കൺ സ്ലോട്ട് ടേബിളും; ഡയറക്ടറി, പ്രോസസ് ഔട്ട്, റോ ഡിസ്ക്രിപ്റ്റർ വെയ്റ്റുകൾ。
-- `src/mount.rs`: മൗണ്ടിംഗ് ടേബിൾ `EpollMountWatch` നിരീക്ഷണം ഉം `GenSlab`-അടിസ്ഥാനമാക്കിയ വെയ്റ്റ് സ്ലോട്ട് ടേബിളും。
+- `src/mount.rs`-ൽ: മൗണ്ട് ടേബിൾ `EpollMountWatch`-നും `GenSlab` അധിഷ്ഠിത മൗണ്ട് സ്ലോട്ട് ടേബിളിനും ലിസൺ ചെയ്യുന്നു; ഒരേ ലിസണിലെ പല മൾട്ടിപ്ലക്സ് വെയ്റ്റുകൾക്കും ഓരോ `hio_slab::wait::WaitSet` രജിസ്റ്റർ ചെയ്യുന്നു; റീസെറ്റ് ചെയ്യുമ്പോൾ സ്വന്തം എന്ട്രി മാത്രം നീക്കം ചെയ്യുകയും, ഇവന്റ് എത്തുമ്പോൾ ജീവനുള്ള എല്ലാ വെയ്റ്റുകളെയും ഉണർത്തുകയും ചെയ്യുന്നു.
 - `src/proc.rs`: `ProcSpawnDriver`, hio_linux_sys-ന്റെ process spawning implementation-ൽ bind ചെയ്യുന്നു.
 - `src/shm.rs`: `ShmDriver` & `EpollShm`.
 - `src/splice.rs`: `SendFileHost` നടപ്പിലാക്കൽ, ഒറ്റ തവണയിലെ പരമാവധി 1 MiB, ഒരൊറ്റ `libc::sendfile`; `SendFileDriver` പങ്കിട്ട സ്കെലിറ്റൺ `send_file_range`-ലേക്ക് ഫോർവേഡ് ചെയ്യുന്നു; റിട്രൈയും ബാക്ക്ഓഫറും hio_reactor-ൽ.
@@ -86,7 +86,7 @@ fn run() -> std::io::Result<()> {
 
 - `EpollPlatform` `Platform` implement ചെയ്യുന്നു: `probe_topo` hio_linux_sys-ന്റെ `LinuxTopo` return ചെയ്യുന്നു, `new_driver` current thread-ലേക്ക് bind ചെയ്ത `Rc<EpollDriver>` & cross-thread clone-able `EpollWake` സൃഷ്ടിക്കുന്നു. `EpollDriver::new` private-യാണ്, construction unified-ൽ ഈ entry-ലൂടെയാണ്.
 - `EpollDriver` `IoDriver` implement ചെയ്യുന്നു: `flush_submit` (ready model-ൽ commit queue ഇല്ല, ഈ round-ൽ locked signal delivery count-ൽ return), `submit_wait`, `reclaim_idle`, `has_dirty_reclaim`, `raw_poll_handle` (`epoll` descriptor-ൽ return) & `local_wake`.
-- `EpollDriver::cfg()` construction-ലെ `DriverCfg` return ചെയ്യുന്നു; `register_aux_drain` weak reference auxiliary drain hook register ചെയ്യുന്നു; `fs` enable ചെയ്താൽ, `fs_pool_started` & `fs_pool` ഈ loop-ന്റെ disk pool-ൽ report-യും start-യും ചെയ്യുന്നു.
+- `EpollDriver::cfg()` പ്രാബല്യത്തിലുള്ള `DriverCfg` തിരികെ നൽകുന്നു: നിർമിക്കുന്നതിന് മുമ്പ് പാരാമീറ്ററുകൾ പരിശോധിക്കുന്നു; `SqPoll`, `IoPoll`, `napi` എന്നിവ ഇന്റർപ്റ്റ്-വെയ്റ്റായി ഒരേകീട്ടിലാക്കുന്നു; സോക്കറ്റ് ബസി-പോളിങ് ബജറ്റും `setup_tier`-ഉം മാറ്റമില്ലാതെ സൂക്ഷിക്കുന്നു; `register_aux_drain` ദുർബല റഫറൻസുള്ള സഹായക ഡ്രെയിൻ ഹുക്ക് രജിസ്റ്റർ ചെയ്യുന്നു; `fs` പ്രവർത്തനക്ഷമമാക്കിയ ശേഷം, `fs_pool_started`-ഉം `fs_pool`-ഉം യഥാക്രമം ഈ ലൂപ്പിലെ ഡിസ്ക് പൂൾ റിപ്പോർട്ട് ചെയ്യുകയും ആരംഭിക്കുകയും ചെയ്യുന്നു.
 - `EpollWake` `RemoteWake` implement ചെയ്യുന്നു, `wake` ഏത് thread-ലും call ചെയ്യാം. Handle-ൽ `new_driver` generate ചെയ്യുന്നു, clones- ഒരേ `eventfd` share ചെയ്യുന്നു; loop close-ന് ശേഷം call-ൽ no-op.
 - `hio_posix::aux::AuxDrain::drain` ഈ round-ൽ processed entry count-ൽ return ചെയ്യുന്നു. `submit_wait` sleep-ന് മുമ്പും return-ന് ശേഷും registered sources-ൽ drain ചെയ്യുന്നു, core thread-ൽ push ചെയ്ത entries- timer-ന് await ചെയ്യില്ല.
 
@@ -115,7 +115,7 @@ fn run() -> std::io::Result<()> {
 - `tcp_recv_managed` kernel-ൽ delivered read readiness-ൽ മാത്രം accept ചെയ്യുന്നു, ഓരോ socket-ന് 3-bit adaptive size class (K1/K2/K4/K16/K64, initial K4) വെച്ച് pool blocks reserve ചെയ്യുന്നു: full block capacity read-ൽ next level-ലേക്ക് upgrade, consecutive short reads-ൽ downgrade, `EAGAIN`-ൽ level maintain. Hot path-ൽ `FIONREAD` call ചെയ്യില്ല, `MSG_PEEK` stale edge verify-ക്കും ആവശ്യമില്ല; `FIONREAD`-ൽ only `NetExtDriver::sock_fionread` public capability query interface-മായി preserve ചെയ്യുന്നു.
 - Vector receive-ൽ `readv`, vector send-ൽ `MSG_NOSIGNAL`-ഉളള `sendmsg` ഉപയോഗിക്കുന്നു, 16 `iovec`-ൽ താഴെ-ൽ stack-ൽ, അതുകൂടിയെങ്കിൽ heap-ലേക്ക് move ചെയ്ത് `UIO_MAXIOV`-ൽ limit ചെയ്യുന്നു. `tcp_send_zc` `epoll`-ൽ zero-copy path ഇല്ല, `tcp_send`-നോട് equivalent-യാണ്.
 - `fs`-ഉം `tcp`-ഉം ഒരേസമയം പ്രവർത്തനക്ഷമമാക്കുമ്പോൾ, `SendFileDriver::send_file_raw` ഫയൽ റേഞ്ച് പങ്കിട്ട സ്കെലിറ്റൺ `send_file_range`-ന് ഏൽപ്പിക്കുന്നു; സാധുതാപരിശോധന, റൈറ്റബിൾ-ബിറ്റ് ബാക്ക്‌ഓഫ്, പിശകുകളുടെ വർഗ്ഗീകരണം എന്നിവയെല്ലാം hio_reactor-ലാണ് നടക്കുന്നത്, ഈ crate ഒരു `sendfile` മാത്രം നടത്തുന്നു. ക്ലാമ്പിംഗിന് മുമ്പ് പൂജ്യദൈർഘ്യം `Ok(0)` മടക്കുന്നു; `sendfile` അതിനെ ഫയലിന്റെ അവസാനം വരെ അയയ്‌ക്കുന്നതായി വ്യാഖ്യാനിക്കും. ദൈർഘ്യം `i64`-ന് പ്രതിനിധീകരിക്കാനാവുന്ന പരിധിയിലേക്ക് വെട്ടിചെറുക്കുന്നു; ഓഫ്‌സെറ്റ് പരിധിക്ക് പുറത്തുപോകുന്നത് ദൈർഘ്യം പൂജ്യത്തേക്കാൾ വലുതായിരിക്കുമ്പോൾ മാത്രമേ പിശകായി റിപ്പോർട്ട് ചെയ്യപ്പെടൂ.
-- `ktls` ഓണാക്കുമ്പോൾ, `EpollSock`-ന്റെ `AsKtlsFd` നടപ്പാക്കൽ `ktls_supported` വഴി `probe_kernel_tls`-ന്റെ കഷ്ഠ ഫലം റിപ്പോർട്ട് ചെയ്യുന്നു, `install_ktls` `install_ktls_stream` വഴി നോൺ-സ്ട്രീമിംഗ് ഹാൻഡിളുകൾ റജക്ട് ചെയ്ത ശേഷം അയയ്ക്കൽ/സ്വീകരണം കീകൾ ഇൻസ്റ്റാൾ ചെയ്യുന്നു; ഫീച്ചർ ഓൺ ചെയ്യാതിരിക്കുമ്പോൾ `AsKtlsFd` ഒരു ശൂന്യ നടപ്പാക്കലാണ്, ക്യാപ്പബിലിറ്റി ബിറ്റുകൾ false.
+- `ktls` പ്രവർത്തനക്ഷമമാക്കിയ ശേഷം, `EpollSock`-ന്റെ `AsKtlsFd` ഇംപ്ലിമെന്റേഷൻ `ktls_supported` ഉപയോഗിച്ച് `probe_kernel_tls`-ന്റെ കാഷ് ഫലം റിപ്പോർട്ട് ചെയ്യുന്നു; `install_ktls`, `install_ktls_stream` വഴി സ്ട്രീമല്ലാത്ത ഹാൻഡിലുകൾ നിരസിച്ച ശേഷം റീഡ്-റൈറ്റ് കീകൾ ഇൻസ്റ്റാൾ ചെയ്യുന്നു; `EpollDriver`-ന്റെ കഴിവ് ബിറ്റായ `ktls`, `all(tcp, ktls)`-ന് തുല്യമാണ്; പ്രവർത്തനക്ഷമമല്ലെങ്കിൽ അത് ഫാൾസ് ആയിരിക്കും.
 
 ### UDP ട്രാൻസ്മിഷൻ
 

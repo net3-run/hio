@@ -55,7 +55,7 @@ hio exekutatzailearen Linux prestutasun-backenda. `epoll` deskriptore bakarrak m
 - `src/fs_bulk.rs`: hio_linux_sys zuzeneko eskaneatzea eta bolumen-info kudeaketa disko-piloiarekin exekutatzen du.
 - `src/signal.rs`: `SignalDriver`, hio_linux_sys prozesu-mailako seinale-erregistroa konektatzen du.
 - `src/watch.rs`: `WatchDriver` eta `GenSlab`-etan oinarritutako token-slot taula; zuzenean, prozesu-aiteratze eta deskriptore-zurruneako zain.
-- `src/mount.rs`: muntazio-taularen misalaketa `EpollMountWatch` eta `GenSlab`-etan oinarritutako zain-slot taula.
+- `src/mount.rs`-en: muntatze-taularen entzuleak `EpollMountWatch` baliatzen du eta `GenSlab`-an oinarritutako muntatze-zuloen taula; entzule berean itxaron bakoitzak `hio_slab::wait::WaitSet` erregistratura bana du, bertan behera uzteak berea bakarrik kentzen du, eta gertaera iristean bizirik dauden itxaron guztiak esnatzen dira.
 - `src/proc.rs`: `ProcSpawnDriver`, hio_linux_sys prozesu-jaio exekuzioarekin lotuta.
 - `src/shm.rs`: `ShmDriver` eta `EpollShm`.
 - `src/splice.rs`: `SendFileHost` inplementazioa, deialdi bakoitzeko 1 MiB-ko gehiengo-mugarekin eta `libc::sendfile` deialdi bakarrarekin; `SendFileDriver`-ek `send_file_range` hezurre partekaturari bideratzen dio, eta saiakera-berrikuntzak eta atzerapenak hio_reactor-k kudeatzen ditu.
@@ -86,7 +86,7 @@ fn run() -> std::io::Result<()> {
 
 - `EpollPlatform` `Platform` exekutatzen du: `probe_topo` hio_linux_sys `LinuxTopo` itzultzen du, `new_driver` hileko lotutako `Rc<EpollDriver>` eta hilo artean klonatuko den `EpollWake` sortzen du. `EpollDriver::new` pribatua da, eraikuntza sarrera bera dabil.
 - `EpollDriver` `IoDriver` exekutatzen du: `flush_submit` (prestutasun modeloak ez du bidalketa ilara, ziklo honetan blokeatutako seinale-kopurua itzultzen du), `submit_wait`, `reclaim_idle`, `has_dirty_reclaim`, `raw_poll_handle` (`epoll` deskriptorea itzultzen du) eta `local_wake`.
-- `EpollDriver::cfg()` eraikuntzako `DriverCfg` itzultzen du; `register_aux_drain` mailekatutako huts-erregela hooka erregistratzen du; `fs` piztuta, `fs_pool_started` eta `fs_pool` ziklo honen disko-piloa txertatzen eta abiarazten dute.
+- `EpollDriver::cfg()`-k indarrean dagoen `DriverCfg` itzultzen du: eraiki aurretik parametroak egiaztatzen dira; `SqPoll`, `IoPoll` eta `napi` etenean itxarotera normalizatzen dira, soketeen ahozko itxaropen-bizikletaren aurrekontua eta `setup_tier` jatorrizko moduan gordetzen dira; `register_aux_drain`-ek erreferentzia ahuleko laguntzaile-hustutze-ankra erregistratzen du; `fs` aktibatzean, `fs_pool_started`-ek eta `fs_pool`-ek, hurrenez hurren, ziklo honetako disko-pila jakinarazten eta abiarazten dute.
 - `EpollWake` `RemoteWake` exekutatzen du, `wake` edozein hiletan deitu daiteke. Euskarriak `new_driver` sortzen ditu, klonak `eventfd` berea partekatzen du; zikloa itxita deialdia ez-eginda bihurtzen da.
 - `hio_posix::aux::AuxDrain::drain` ziklo honetan prozesatutako sarrera-kopurua itzultzen du. `submit_wait` lo-begian eta itzulera ondoren erregistro-iturriak huts egiten du, hileko nukleak sartutako sarrerak ez zaiten denbora-markak.
 
@@ -115,7 +115,7 @@ fn run() -> std::io::Result<()> {
 - `tcp_recv_managed` nukleak emandako irakurketa-prestutasunak soilik onartzen ditu, socket bakoitzeko 3 bit auto-tamaina klasea (K1/K2/K4/K16/K64, lehenengoa K4) izotza blokeak lortzeko: bloke-tamaina betean igo, jarraian labur irakurketan jeitsi, `EAGAIN` maila mantentzen du. Bide berroan `FIONREAD` ez da deitzen, ez `MSG_PEEK` ertz zaharrak berresteko; `FIONREAD` `NetExtDriver::sock_fionread` gaitasun-eskura publikoa mantentzen da.
 - Bektore irakurketa `readv` erabiltzen du, bektore bidalketa `MSG_NOSIGNAL`-dun `sendmsg`, 16 `iovec` baino gutxiago stackean, gehiago heapera eta `UIO_MAXIOV` mugatuta. `tcp_send_zc` `epoll`-en ez du kopia-gabe biderik, `tcp_send`-ekin bera da.
 - `fs` eta `tcp` aldi berean gaituta daudenean, `SendFileDriver::send_file_raw`-ek fitxategi-tartea `send_file_range` hezur partekatuari pasatzen dio; balidatzea, idazgarritasun-bitaren atzerarazpena eta erroreen sailkapena `hio_reactor`-en egiten dira, eta crate honek `sendfile` dei bakarra egiten du. Zero luzerak `Ok(0)` itzultzen du mozketa egin aurretik, eta `sendfile`-k fitxategiaren amaieraraino bidaltze gisa interpretatzen du hori; luzera `i64`-k adieraz dezakeen tartera mozten da, eta desplazamenduak muga gainditzeak errorea ematen du luzera zero baino handiagoa denean soilik.
-- `ktls` gaituta, `EpollSock`-en `AsKtlsFd` inplementazioak `ktls_supported` bidez `probe_kernel_tls`-en cache-eko emaitza eman egiten du, `install_ktls` `install_ktls_stream` bidez ez-fluxu errailuak baztertuta bidalketa eta jasoko gak instalatzen ditu; ezaugarria ez gaitzean `AsKtlsFd` inplementazio hutsa da, gaitasun-bitak faltsua.
+- `ktls` aktibatzean, `EpollSock`-eko `AsKtlsFd` implementazioak `ktls_supported` bidez `probe_kernel_tls`-en cacheko emaitza jakinarazten du; `install_ktls`-k, `install_ktls_stream` bidez, ez-fluxuko deskribatzaileak baztertuta, bidalketa- eta jasotze-gakoa instalatzen du; `EpollDriver`-ren `ktls` gaitasun-bitak `all(tcp, ktls)`-en berdina da, eta aktibatuta ez badago, faltsua da.
 
 ### UDP transmisioa
 

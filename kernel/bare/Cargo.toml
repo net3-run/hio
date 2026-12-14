@@ -39,13 +39,13 @@ signal = ["dep:hio_slab"]
 # graph.
 [dependencies.hio_slab]
 path = "../slab"
-version = "0.1.11"
+version = "0.1.12"
 default-features = false
 optional = true
 
 [dependencies.hio_trait]
 path = "../trait"
-version = "0.1.10"
+version = "0.1.11"
 default-features = false
 
 [lints]

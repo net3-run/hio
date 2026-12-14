@@ -73,5 +73,7 @@ if !ready() {
 ## Vizio
 
 - `frame`: `Frame` na `FrameReader`, `read_frame`, `read_frame_bounded`, `body_range`, `read_u32`, `frame_buf`, `head_buf`, `data_head`, `goaway_payload`, `setting_frame`, pamoja na aina za fremu, alama, msimbo wa makosa, vitambulisho vya mipangilio na vigezo vya ukubwa.
+- `head`: `PendingHead`, `HeadFragErr` na `MAX_EMPTY_FRAG`; upakiaji kwa hatua za kubadilisha bloki za kichwa zinazopita `CONTINUATION` kulingana na mipaka ya baite na bajeti ya fremu tupu.
 - `hpack`: `HpackEncoder`, `HpackDecoder`, `DecodedBlock`, `HpackField`, `HpackError`, `MAX_DYNAMIC_TABLE_SIZE` na `ENTRY_OVERHEAD`, pamoja na ukaguzi wa sehemu ya mwisho `trailer_ok`; ufasili na ufasili wa Huffman hutopelekwa upya kutoka `hio_http_base`: `huffman_encode`, `huffman_encode_into`, `huffman_len`, `huffman_decode`.
 - `gate`: `Gate::new`, `ver`, `bump` na `wait`.
+- `mux`: mashine ya hali ya kugawanya muunganisho inayoshirikiwa kati ya kiyanga na seva (`conn::{Conn, Slot, Role, Fail}`), dirisha la kupokea na kipimo cha mkopo (`flow::{ConnFlow, StreamFlow}`), nafasi ya utambulisho wa mtiririko (`id::StreamId`), foleni ya fremu zinazotumwa (`out::{Out, MAX_PENDING_CTRL}`), kazi za kuandika kwa wingi (`pump::{Writer, write_pump}`, ikiwa na kurudi nyuma kwa mpangilio kiotomatiki kwa `Unsupported`), na utumaji wa maudhui ya udhibiti wa mtiririko (`send::{Env, SendSlot, SendEnd, send_body}`).

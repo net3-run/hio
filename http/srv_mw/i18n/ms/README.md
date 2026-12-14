@@ -4,7 +4,7 @@
 
 # hio_srv_mw
 
-Middleware HTTP umum untuk [hio_srv](https://atomgit.com/net3/hio/tree/main/srv): IP klien dipercayai, CORS, had saiz badan permintaan dan log tempoh permintaan.
+Middleware HTTP umum untuk [hio_srv](https://atomgit.com/net3/hio/tree/main/http/srv): IP klien yang dipercayai, CORS, had saiz badan permintaan dan log tempoh masa permintaan.
 
 Middleware hanya membaca pengepala permintaan, rakan sebaya sambungan dan atribut permintaan; ia tidak mengenali pembingkaian RPC, kuki peranti atau kod pengesahan, jadi aplikasi pelayan biasa dan teras RPC boleh berkongsi set lapisan yang sama.
 
@@ -14,7 +14,7 @@ Middleware hanya membaca pengepala permintaan, rakan sebaya sambungan dan atribu
 - `set_real_ip` menulis `IpAddr` yang telah dianalisis ke dalam atribut permintaan, manakala `real_ip_of` / `real_ip_of_attr` membacanya dan beralih kepada rakan sebaya jika tiada. `Ip` membungkus alamat sebagai nilai permintaan.
 - `Cors` membalas `OPTIONS` pra-pemeriksaan yang mengandungi `Access-Control-Request-Method` dengan `204` dan mengumumkan kaedah serta pengepala permintaan yang dibenarkan; `OPTIONS` biasa diteruskan ke penghalaan seperti biasa. `Cors::new` secara lalai membenarkan sebarang sumber tanpa kredensial, jadi respons membawa `*` dan tiada medan kredensial; kredensial diaktifkan secara eksplisit melalui `with_credential(true)`, dan selepas itu strategi wildcard akan memaparkan semula sumber permintaan dan bukannya `*`. Strategi yang bergantung pada sumber permintaan akan sentiasa menghantar `Vary: Origin` walaupun permintaan tidak mengandungi sumber. `Origin` yang berulang akan ditolak: ia tidak terlibat dalam pra-pemeriksaan mahupun dipaparkan semula. `CorsOrigin` menyokong sebarang sumber, paparan semula sumber dan senarai tetap. Secara lalai, hanya `content-type` dibenarkan dalam pengepala permintaan; pengepala lain perlu ditambah secara eksplisit melalui `allow_header`.
 - `BodyLimit` menolak permintaan dengan `413` apabila panjang yang diisytiharkan atau badan permintaan yang telah diterima melebihi had.
-- `TraceLog` merekodkan kaedah, laluan, status, rakan sebaya dan tempoh melalui `log` pada sasaran `hio_srv_mw::trace`. Jika sasaran tidak mengaktifkan `Info`, tiada ukuran akan dilakukan.
+- `TraceLog` menggunakan `log` untuk mengeluarkan kaedah, laluan, kod status akhir, alamat klien yang telah dihurai dan tempoh masa pada sasaran `hio_srv_mw::trace`, serta melampirkan bilangan bait respons `byte` dan hasil akhir aliran tidak normal `outcome` dalam bentuk kv berstruktur. Untuk respons penimbalan bukan penstriman, `byte` mengambil nilai `Response::body_len` apabila middleware kembali, iaitu sebelum pemampatan terbina dalam pelayan dan pengekodan `CompressLayer::new` / `with_cfg` pada peringkat penulisan; jika menggunakan tindanan tersuai `CompressLayer::with_stack` dan ingin memasukkan panjang respons penimbalan selepas pengekodan, `CompressLayer::with_stack` hendaklah diletakkan di lapisan dalam `TraceLog`. Untuk respons penstriman biasa dan respons pengepala tertunda, log ditangguhkan sehingga aliran berakhir atau dibatalkan, dan tempoh masa, kod status serta `byte` semuanya direkodkan berdasarkan bait sebenar yang ditulis dalam talian selepas pemampatan; tahap log secara automatik ditetapkan kepada `Info`, `Warn` (4xx atau `aborted`) atau `Error` (5xx atau `io_err`) berdasarkan kod status dan hasil akhir aliran, dan tempoh masa tidak diukur jika sasaran tidak mengaktifkan `Error`.
 
 ## Penggunaan
 
@@ -28,7 +28,6 @@ fn main() -> hio::IoResult<()> {
   rt.block_on(async {
     let app = Router::new()
       .get("/", || async { "hello" })
-      .layer(RealIp::new().trusted())
       // Sumber dengan kredensial dan pengepala kod pengesahan perlu dibenarkan secara eksplisit
       .layer(
         Cors::new()
@@ -37,7 +36,9 @@ fn main() -> hio::IoResult<()> {
           .allow_header("c"),
       )
       .layer(BodyLimit::new(1024 * 1024))
-      .layer(TraceLog::new());
+      .layer(TraceLog::new())
+      // Lapisan yang didaftarkan kemudian terletak di lapisan luar; RealIp menghurai alamat terlebih dahulu supaya TraceLog dapat merekodkan IP klien sebenar.
+      .layer(RealIp::new().trusted());
     Server::on(current_net_core(), "127.0.0.1:8080")?
       .serve(app)
       .await
@@ -50,7 +51,7 @@ Lapisan-lapisan ini juga boleh dipasang terus pada penghala `hio_srv`.
 `Ip` disepadukan ke dalam teras RPC melalui pengekstrak:
 
 ```rust
-use hio_api_core::{Ext, Result};
+use hix::{Ext, Result};
 
 pub async fn who(ip: Ext<hio_srv_mw::Ip>) -> Result<String> {
   Ok(ip.get().to_string())
@@ -61,7 +62,7 @@ pub async fn who(ip: Ext<hio_srv_mw::Ip>) -> Result<String> {
 
 - `RealIp`: `new`, `trusted`, `with_trusted`, `parse_head`, dan melaksanakan `Layer`.
 - `set_real_ip`, `real_ip_of`, `real_ip_of_attr`: fungsi penulisan dan pembacaan bertipe; kunci atribut ialah pemalar dalaman dan hanya boleh menyimpan `IpAddr`.
-- `Ip`: `get`, serta medan alamat yang didedahkan; melaksanakan `hio_api_core::Extract`, dan fungsi perniagaan menerimanya sebagai `Ext<Ip>`.
+- `Ip`: `get`, serta medan alamat yang didedahkan; melaksanakan `hix::Extract`, fungsi perniagaan menerimanya sebagai `Ext<Ip>`.
 - `Cors` dan `CorsOrigin`: `new`, `with_origin`, `allow_method`, `allow_header`, `with_credential`, `with_max_age`.
 - `BodyLimit`: `new`.
 - `TraceLog`: `new`.

@@ -18,16 +18,14 @@ ${ ./bench.md }
 - Groupe d'attente compact : `WaitGroup` pack le bit d'attente, le nombre de gardes et le compteur de propriétaires dans un mot atomique 64 bits unique ; `guard` et la destruction d'une garde effectuent chacun une mise à jour atomique ; `InlineWaitGroup` peut être imbriqué directement.
 - Primitif de routage : `Select` enregistre les événements d'arrivée sur au plus 64 canaux au moyen d'un bitmap ; au-delà, des mots de débordement sont branchés à la demande. Il prend en charge l'attente bloquante et asynchrone. Lorsque les slots actifs sont de même type, le balayage complet du tour s'effectue au sein d'une fonction monomorphique. `TypedSelect` fixe le type du récepteur dans sa signature ; à l'exécution, il suit le même routage à tour de rôle que `Select` et n'emploie les paramètres de type qu'au niveau de la compilation pour rejeter les récepteurs hétérogènes. `Multiplex` draine les canaux isomorphes selon le poids de chaque canal.
 - Canaux mono-thread : `*_local_async` renvoie des endpoints `!Send` ; le compilateur garantit que les deux extrémités restent dans le même thread, le noyau désactive alors toutes les barrières de réveil inter-cœurs.
-- Protocole de réveil choisi selon la plateforme et la capacité : à la construction des endpoints asynchrones, le protocole est déterminé par `barrier::light_barrier_free()` et la capacité ; sur Linux avec `membarrier` accéléré ou sur Windows, les endpoints de grande capacité et non bornés utilisent le protocole asymétrique « zéro barrière matérielle sur le chemin chaud + un seul rafraîchissement de niveau processus côté stationnement » ; les petites capacités (`cap <= 8`) et les autres plateformes conservent le SC symétrique, cf. `shared::async_sc_bounded`.
+- Sélection du protocole de réveil selon la plateforme et la capacité : lors de la construction d'un point de terminaison inter-threads, le protocole est déterminé par `barrier::light_barrier_free()` et la capacité. Linux enregistre l'accélération `membarrier` ; sur Windows, les capacités élevées et les points de terminaison sans limite utilisent le protocole asymétrique « barrière matérielle nulle sur le chemin chaud + rafraîchissement au niveau du processus unique depuis le côté en attente ». Les petites capacités (`cap <= ASYNC_SC_MAX_BOUND`, soit 256) et les autres plateformes conservent un SC symétrique, voir `shared::async_sc_bounded`.
 - Intégration runtime optionnelle : avec `rt` activé, le réveil mono-cœur s'enfile en LIFO avec zéro opération atomique, les dépassements de délai réutilisent une roue de temporisation de 4 Ko, et un hook 1 Hz recycle les blocs libres des files segmentées.
 
 ## Gating des fonctionnalités
 
-| Fonctionnalité | État | Rôle |
-| -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
-| Construction par défaut | Fonctionnalité vide | Canaux, endpoints bloquants et asynchrones, commutation, groupes d'attente, canaux one-shot et diffusion de fermeture |
-| `rt` | Non par défaut | Introduit [hio_exec](https://docs.rs/hio_exec) ; ajoute `send_timeout`, `recv_timeout` aux endpoints asynchrones, ainsi que `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` et le gate de réveil UI |
-| `spin-stats` | Non par défaut | Compteur de sélecteur local au thread (`spin_stat::Stats`, `take` et `record_*`) et retransmission de `hio_queue/spin-stats` ; le routeur enregistre le nombre de sondages de créneaux par thread ; lorsque la fonctionnalité est désactivée par défaut, le surcoût de comptage est nul |
+- Construction par défaut (aucune fonctionnalité) : canaux, points de terminaison bloquants et asynchrones, routage, groupes d'attente, canaux à usage unique et diffusion de fermeture
+- `rt` (non par défaut) : introduit [hio_exec](https://docs.rs/hio_exec) ; ajoute `send_timeout` et `recv_timeout` aux points de terminaison asynchrones, ainsi que `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` et le seuil de réveil UI
+- `spin-stats` (non par défaut) : compteurs locaux par thread pour le sélecteur (`spin_stat::Stats`, `take` et `record_*`), avec transfert vers `hio_queue/spin-stats` ; le routeur enregistre le nombre de sondages de créneaux par thread. Lorsque cette fonctionnalité est désactivée par défaut, le surcoût de comptage est nul
 
 Le module `rt` est lui-même `pub(crate)` et n'est pas exposé à l'extérieur ; une fois activé, seul `TrimSpare` est exporté via la racine du crate, la porte de réveil UI étant exportée par le module `ui_wake` et `ChanUiGate`.
 
@@ -43,8 +41,8 @@ Les endpoints asynchrones ne dépendent pas de `rt` : `send` et `recv` génèren
 - `src/async_rx.rs` : récepteurs asynchrones `AsyncRx`, `MAsyncRx` et future de réception sans boîting `RecvFut`.
 - `src/local.rs` : endpoints mono-thread `LocalTx`, `LocalRx` et futures `!Send` `LocalSendFut`, `LocalRecvFut`.
 - `src/spsc.rs` : constructeur monoproducteur / monocousommateur, ainsi que les alias de types `Ring`, `One`, `Seg`.
-- `src/mpsc.rs` : constructeur multiproducteur / monocousommateur, ainsi que les alias de types `Ring`, `One`, `Seg`, `Null`.
-- `src/mpmc.rs` : constructeur multiproducteur / multiples-cousommateurs, ainsi que les alias de types `Ring`, `One`, `Seg`, `Null`.
+- `src/mpsc.rs` : constructeur pour producteurs multiples et consommateur unique, ainsi que des alias de types pour `Ring`, `One`, `Seg`, `SegFifo` et `Null`.
+- `src/mpmc.rs` : constructeur pour producteurs multiples et consommateurs multiples, ainsi que des alias de types pour `Ring`, `One`, `Seg`, `SegFifo` et `Null`.
 - `src/flavor.rs` : définitions des types statiques `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi`.
 - `src/shared.rs` : noyau `ChanShared`, séparant file et compteur de référence froid par une ligne de cache de 128 octets.
 - `src/wait/` : registre d'attente `WaitReg`, nœud de blocage `BlockNode`, nœud asynchrone `WaitNode` pouvant être ancré dans un `Future`, et `SingleWait` en ligne.
@@ -59,6 +57,7 @@ Les endpoints asynchrones ne dépendent pas de `rt` : `send` et `recv` génèren
 - `src/stream.rs` : aides de course à la temporisation et états de poll réutilisables pour `AsyncStream` et `AsyncSink`.
 - `src/rt.rs` : module privé sous la fonctionnalité `rt`, fournissant `TrimSpare` et un crochet de récupération de blocs libres ; seul `TrimSpare` est exporté via la racine du crate.
 - `src/ui_wake.rs` : sous la fonctionnalité `rt`, porte d'éveil UI à front unique `ChanUiGate`, réutilisant le `SleepGate` de [hio_queue](https://atomgit.com/net3/hio/blob/main/kernel/queue/src/lib.rs).
+- `src/spin_stat.rs` : module de comptage local par thread pour le sélecteur sous la fonctionnalité `spin-stats` (`Stats`, `take` et `record_*`).
 - `examples/basic.rs` : démonstration complète de commutation bloquante et de conversion bloquant-vers-asynchrone.
 - `examples/typed_select.rs` : démonstration de commutation bloquante avec `TypedSelect` pour canaux de même type.
 - `examples/mem_audit.rs` : mesure de la mémoire résidente des canaux au repos, rapportant les événements d'allocation en trois phases : construction, envoi unique et après vidage.
@@ -224,7 +223,7 @@ L'attente bloquante utilise `try_select`, `select`, `select_timeout` ; l'attente
 
 `state` renvoie le `sel_state::SelState` partagé entre le sélecteur et les canaux ; d'autres threads peuvent s'en servir pour observer l'état d'attente (`is_waiting_sc`), car le sélecteur lui-même n'est pas partagé entre threads.
 
-Lorsque plusieurs récepteurs partagent le même type, on peut recourir à `TypedSelect` : il fixe le type du récepteur dans sa signature et, à l'exécution, c'est tout simplement `Select` en mode `SelectMode::Rr`, slots, bitmap, balayage de même type et protocole de réveil étant parfaitement identiques. Les paramètres de type ne font qu'interdire les récepteurs hétérogènes au niveau de la compilation. L'interface est la même que pour `Select` : `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async` ; sous `rt`, on y ajoute `select_timeout_async`. `TypedToken::slot_idx` fournit l'index du slot et `recv(&R)` extrait le message.
+Lorsque plusieurs récepteurs sont de même type, on peut utiliser `TypedSelect` : il fixe le type de récepteur dans sa signature et, à l'exécution, se comporte comme un `Select` utilisant `SelectMode::Rr` ; les créneaux, le bitmap, le balayage entre types identiques et le protocole de réveil sont exactement les mêmes. Le paramètre de type sert uniquement à refuser les récepteurs de types différents au moment de la compilation. L'interface est identique à celle de `Select` : `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, `select_with_timer` ; sous `rt`, on dispose en outre de `select_timeout_async`. `TypedToken::slot_idx` indique le créneau, et `recv(&R)` permet d'extraire le message.
 
 La démonstration ci-dessous correspond à `examples/typed_select.rs` :
 
@@ -260,7 +259,7 @@ fn main() {
 
 ### Canaux one-shot
 
-`oneshot::channel()` renvoie `(OneshotTx, OneshotRx)`. L'émetteur `send(self, val)` n'appelle qu'une seule fois ; le récepteur lit via `try_recv`, `recv`, `recv_timeout`.
+`oneshot::channel()` renvoie `(OneshotTx, OneshotRx)`. L'expéditeur ne peut appeler `send(self, val)` qu'une seule fois ; le récepteur lit en bloquant via `try_recv`, `recv` ou `recv_timeout`, ou peut être utilisé directement comme `Future` ou attendre de manière asynchrone via `recv_with_timer`. Lorsque `rt` est activé, `recv_timeout_async` et `bind_ui_wake` sont également fournis.
 
 `OneshotPool::new(cap)` met en cache jusqu'à `cap` noyaux ; `channel()` en emprunte un et le rend après usage ; les requêtes suivantes réutilisent en priorité les noyaux en cache.
 
@@ -272,7 +271,7 @@ fn main() {
 
 ### Groupes d'attente
 
-`WaitGroup::new`, `with_data`, `with_threshold` créent un groupe d'attente ; `guard` dérive un `WaitGuard` ; la destruction de la garde décrémente le compteur ; `set_threshold` ajuste dynamiquement le seuil de réveil ; `cnt`, `is_ready`, `data`, `wait`, `wait_timeout` interrogent et attendent.
+`WaitGroup::new`, `with_data` et `with_threshold` créent un groupe d'attente ; `guard` génère un `WaitGuard` qui décrémente le compteur lors de sa destruction ; `set_threshold` ajuste dynamiquement le seuil de réveil ; `cnt`, `is_ready`, `data`, `wait`, `wait_timeout` et `wait_async` permettent d'interroger l'état et d'attendre. Lorsque `rt` est activé, `bind_ui_wake` est également disponible.
 
 `InlineWaitGroup` définit le seuil par générique constant et propose `add`, `done`, `done_many`, `cnt`, `is_ready`, `wait`, `wait_timeout` ; il peut être imbriqué directement dans une structure.
 

@@ -4,7 +4,7 @@
 
 # hio_srv_mw
 
-Ĝenerala HTTP-mezfaco de [hio_srv](https://atomgit.com/net3/hio/tree/main/srv): fidindebla klienta IP-adreso, CORS, limigo de la grandeco de la petokorpo kaj logado de la daŭro de petoj.
+[hio_srv](https://atomgit.com/net3/hio/tree/main/http/srv): ĝeneraj HTTP-mezelementoj: fidindaj klientaj IP-adresoj, CORS, limigo de la grandeco de la petokorpo kaj taglibro de la daŭro de petoj.
 
 La mezfaco nur legas petkapojn, la kontraŭan finon de la konekto kaj petajn ecojn; ĝi ne rekonas RPC-fragmentadon, aparatajn kuketojn nek kontrolkodojn, do ordinaraj servilaj aplikoj kaj la RPC-kerno povas kune uzi la saman aron da mezfacoj.
 
@@ -14,7 +14,7 @@ La mezfaco nur legas petkapojn, la kontraŭan finon de la konekto kaj petajn eco
 - `set_real_ip` skribas la jam analizitan `IpAddr` en la petajn ecojn; `real_ip_of` / `real_ip_of_attr` legas ĝin kaj revenas al la kontraŭa fino. `Ip` envolvas la adreson en petan valoron.
 - `Cors` respondas per `204` al antaŭaj `OPTIONS`-petoj enhavantaj `Access-Control-Request-Method` kaj anoncas la permesitajn metodojn kaj petkapojn; ordinaraj `OPTIONS`-petoj normale iras al la rutado. `Cors::new` defaŭlte permesas ĉiun fonton sen kredencialoj, tial la respondo enhavas `*` kaj neniun kredencialan kampon; kredencialoj estas eksplicite aktivigitaj per `with_credential(true)`, post kio la ĝenerala politiko reprenas la petfonton anstataŭ `*`. Politiko dependanta de la petfonto ĉiam sendas `Vary: Origin`, eĉ se la peto ne enhavas fonton. Ripetaj `Origin`-valoroj estas rifuzataj: ili nek partoprenas en antaŭaj kontroloj nek estas reprenataj. `CorsOrigin` subtenas ĉiun fonton, reprenadon de la fonto kaj fiksan liston. Defaŭlte nur `content-type` estas permesita inter petkapoj; aliaj kapoj devas esti eksplicite aldonitaj per `allow_header`.
 - `BodyLimit` rifuzas per `413`, se la deklarita longo aŭ la jam ricevita petokorpo superas la limon.
-- `TraceLog` per `log` registras la metodon, vojon, staton, kontraŭan finon kaj daŭron ĉe la celo `hio_srv_mw::trace`. Se la celo ne havas `Info` aktivigitan, nenio estas mezurata.
+- `TraceLog` per `log` sur la celo `hio_srv_mw::trace` elmontras la metodon, vojon, finan statuskodon, analizitan klientan adreson kaj daŭron, kaj aldonas per strukturita kv-aro la nombron de respondaj baitoj `byte` kaj la ne-normale finan staton `outcome`. Por nepadisaj, buferitaj respondoj, `byte` ĉe la reveno de la mezelemento prenas la valoron de `Response::body_len`, antaŭ ol la enkonstruita kunpremado de la servilo kaj la kodado de `CompressLayer::new` / `with_cfg` dum la elskriba fazo; se oni uzas propran stakon per `CompressLayer::with_stack` kaj volas inkluzivi la longon post kodado de la buferita respondo, oni devus meti `CompressLayer::with_stack` interne de `TraceLog`. Por ordinara padisaj kaj respondoj kun prokrastita skribo de la kapo, la taglibro estas prokrastita ĝis la fino aŭ interrompo de la pado; la daŭro, statuskodo kaj `byte` estas registritaj laŭ la efektive sur la drato skribitaj baitoj post kunpremado; la taglibro-nivelo estas aŭtomate elektata laŭ la statuskodo kaj la fina stato de la pado: `Info`, `Warn` (4xx aŭ `aborted`) aŭ `Error` (5xx aŭ `io_err`); se la celo ne aktivigis `Error`, la daŭro ne estas mezurata.
 
 ## Uzo
 
@@ -28,7 +28,6 @@ fn main() -> hio::IoResult<()> {
   rt.block_on(async {
     let app = Router::new()
       .get("/", || async { "hello" })
-      .layer(RealIp::new().trusted())
       // Fontoj kun kredencialoj kaj kontrolkodaj kapoj devas esti eksplicite permesataj
       .layer(
         Cors::new()
@@ -37,7 +36,9 @@ fn main() -> hio::IoResult<()> {
           .allow_header("c"),
       )
       .layer(BodyLimit::new(1024 * 1024))
-      .layer(TraceLog::new());
+      .layer(TraceLog::new())
+      // Tato registritaj tavoloj troviĝas ekstere; RealIp unue analizas la adreson, por ke TraceLog povu registri la veran klientan IP-adreson
+      .layer(RealIp::new().trusted());
     Server::on(current_net_core(), "127.0.0.1:8080")?
       .serve(app)
       .await
@@ -50,7 +51,7 @@ fn main() -> hio::IoResult<()> {
 `Ip` konektiĝas al la RPC-kerno per eltirilo:
 
 ```rust
-use hio_api_core::{Ext, Result};
+use hix::{Ext, Result};
 
 pub async fn who(ip: Ext<hio_srv_mw::Ip>) -> Result<String> {
   Ok(ip.get().to_string())
@@ -61,7 +62,7 @@ pub async fn who(ip: Ext<hio_srv_mw::Ip>) -> Result<String> {
 
 - `RealIp`: `new`, `trusted`, `with_trusted`, `parse_head`; efektivigas `Layer`.
 - `set_real_ip`, `real_ip_of`, `real_ip_of_attr`: tipecigitaj funkcioj por skribado kaj legado; la ecoŝlosilo estas interna konstanto kaj povas enhavi nur `IpAddr`.
-- `Ip`: `get` kaj publikaj kampoj pri la adreso; efektivigas `hio_api_core::Extract`, kaj aplikaj funkcioj ricevas ĝin per `Ext<Ip>`.
+- `Ip`: `get`, kaj la publikaj adresaj kampoj; efektivigas `hix::Extract`, kaj komercaj funkcioj ricevas ĝin per `Ext<Ip>`.
 - `Cors` kaj `CorsOrigin`: `new`, `with_origin`, `allow_method`, `allow_header`, `with_credential`, `with_max_age`.
 - `BodyLimit`: `new`.
 - `TraceLog`: `new`.

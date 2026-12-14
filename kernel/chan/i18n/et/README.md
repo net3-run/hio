@@ -18,16 +18,14 @@ ${ ./bench.md }
 - Tihendatud ootegrupp: `WaitGroup` pakkib ootemärgi, kaitsearvu ja omanikuarvu ühe 64-bitsi atomseks sõnaks; `guard` ja kaitsehävitus teevad igaüks ühe atomse uuenduse; `InlineWaitGroup` saab otseselt sisse ehitada.
 - Marsruutimisprimitiivid: `Select` registreerib bitmapiga kuni 64 kanali saabumissündmusi, ületades piiri liidab vajadusel ülevoolusõnu, toetades blokeerivat ja asünkroonset ootamist; kui aktiivsed slott on sama tüüpi, toimub kogu ringi skaneerimine ühe monomorfse funktsiooni sees. `TypedSelect` fikseerib signatuuri vastuvõtja tüübi, ajajooksul kasutab sama ringmarsruutimist nagu `Select`, kasutades tüüpiparameetreid ainult koompileerimisel heterogeensete vastuvõtjate tagasilükkamiseks; `Multiplex` tühjendab isomorfseid kanaleid iga kanali kaalu järgi.
 - Sama-threadi kanalid: `*_local_async` tagastab `!Send` lõppepunktid; koodur tagab, et mõlemad pooled jäävad samasse threadi, tuum seega sulgeb kõik tuumaülekaud ärkamise kindlused.
-- Ärarkumisleping platvormi ja mahutavuse järgi: asünkroonseid lõppepunkte loomisel määratakse protokoll vastavalt `barrier::light_barrier_free()` ja mahutavusele; Linuxil, kus on registreeritud kiirendatud `membarrier`, ning Windowsil kasutavad suured mahutavused ja piiramata lõppepunktid asümmeetrilist lepingut ("kuumal teel null riistvaralisi kindlusi + parkimise poolt üks kord protsessitasemel värskendus"); väikesed mahutavused (`cap <= 8`) ja teised platvormid hoiavad sümmeetrilise SC, vt `shared::async_sc_bounded`.
+- Äratamisprotokoll valitakse platvormi ja mahuti järgi: ristniidulistepunktide loomisel määratakse protokoll vastavalt `barrier::light_barrier_free()`-le ja mahutile; Linuxis on registreeritud kiirendus `membarrier`, Windowsis kasutavad suured mahutid ja piiramatud punktid asümmeetrilist protokolli „kuum tee nulli riistvaraliste barjääriga + seisma jääval pool ühe protsessitasandi värskendusega“, väikesed mahutid (`cap <= ASYNC_SC_MAX_BOUND`, 256) ja ülejäänud platvormid säilitavad sümmeetrilise SC, vt `shared::async_sc_bounded`.
 - Valikuline ajajõu (runtime) integratsioon: `rt` lubamisel liidetakse sama-tuum ärkamine null-atomse LIFO jaotisse, aegumine taaskasutab 4 KB ajatüüri ning 1 Hz haak korda segmenteeritud järjekordade vabad blokid.
 
 ## Omaduste juhe
 
-| Omadus     | Olek   | Toim                                                                                                              |
-| -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
-| Vaikimisi ehitus | Tühj omadus | Kanalid, blokeerivad ja asünkroonsed lõppepunktid, suunamine, ootegrupid, ühekordsed kanalid ja suletuste hääletus                                                          |
-| `rt`     | Mittetua | Toob sisse [hio_exec](https://docs.rs/hio_exec); lisab asünkroonsete lõppepunktide `send_timeout` ja `recv_timeout` ning `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` ja UI ärkamisukse |
-| `spin-stats` | mitte vaikimisi | voogule kohalik valija loendur (`spin_stat::Stats`, `take` ja `record_*`), mis edastab ka `hio_queue/spin-stats`; marsruuter loendab voogude kaupa pesa tuvastamiste arvu; vaikimisi väljalülitatuna on loendamise kulu null |
+- Vaikimisi koost (tühi omadus): kanalid, blokeerivad ja asünkroonsed punktid, teevalik, ootegrupid, ühekordsed kanalid ja sulgemisside
+- `rt` (mitte vaikimisi): toob sisse [hio_exec](https://docs.rs/hio_exec); lisab asünkroonsetele punktidele `send_timeout` ja `recv_timeout` ning ka `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` ja UI äratamisvärava
+- `spin-stats` (mitte vaikimisi): niidilokaalne valiku loendur (`spin_stat::Stats`, `take` ja `record_*`), mis edastab ka `hio_queue/spin-stats`; teevalik registreerib niidi kaupa pesaotsingute arvu; kui omadus on vaikimisi välja lülitatud, on loendurkulu null
 
 `rt` moodul on ise `pub(crate)` ja ei avaldata väljapoole; lubamisel eksportida ainult `TrimSpare` crate juure kaudu, UI ärkamisvaht eksportida `ui_wake` mooduli ja `ChanUiGate` kaudu.
 
@@ -43,8 +41,8 @@ Asünkroonsed lõppepunktid ei sõltu `rt`-st: `send` ja `recv` loovad null-pake
 - `src/async_rx.rs`: asünkroonsed vastuvõtjapooled `AsyncRx`, `MAsyncRx` ja null-pakendiga vastuvõtja future `RecvFut`.
 - `src/local.rs`: sama-threadi lõppepunktid `LocalTx`, `LocalRx` ja `!Send` future `LocalSendFut`, `LocalRecvFut`.
 - `src/spsc.rs`: ühe tootja ja ühe tarbija konstruktorid ning `Ring`, `One`, `Seg` liikide sünonüümid.
-- `src/mpsc.rs`: mitme tootja ja ühe tarbija konstruktorid ning `Ring`, `One`, `Seg`, `Null` liikide sünonüümid.
-- `src/mpmc.rs`: mitme tootja ja mitme tarbija konstruktorid ning `Ring`, `One`, `Seg`, `Null` liikide sünonüümid.
+- `src/mpsc.rs`: mitme tootja ja ühe tarbija konstruktorid ning liigid `Ring`, `One`, `Seg`, `SegFifo` ja `Null` aliasitena.
+- `src/mpmc.rs`: mitme tootja ja mitme tarbija konstruktorid ning liigid `Ring`, `One`, `Seg`, `SegFifo` ja `Null` aliasitena.
 - `src/flavor.rs`: `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi` staatsete liikide määramised.
 - `src/shared.rs`: `ChanShared` tuum, mis eraldab 128-bajti kahe puhvrirea abil järjekorda ja külmaks viidatud-arvu.
 - `src/wait/`: oote register `WaitReg`, blokeeriv sõlm `BlockNode`, asünkroonne sõlm `WaitNode`, mida saab fikseerida Future'isse, ja sissesõritud `SingleWait`.
@@ -59,6 +57,7 @@ Asünkroonsed lõppepunktid ei sõltu `rt`-st: `send` ja `recv` loovad null-pake
 - `src/stream.rs`: aegumise võiduabiabi ning taaskasutatavad `AsyncStream`, `AsyncSink` ringiküsimise olekud.
 - `src/rt.rs`: privaatne moodul `rt` funktsionaalsuse all; pakub `TrimSpare` ja vabade plokkide taastamishaake, eksportida ainult `TrimSpare` crate juure kaudu.
 - `src/ui_wake.rs`: `rt` funktsionaalsuse all asuv ühepoolse tõusuvarega UI-äratuse värav `ChanUiGate`, mis taaskasutab [hio_queue](https://atomgit.com/net3/hio/blob/main/kernel/queue/src/lib.rs) `SleepGate`-i.
+- `src/spin_stat.rs`: `spin-stats` omaduse all niidilokaalne valiku loendurimoodul (`Stats`, `take` ja `record_*`).
 - `examples/basic.rs`: täisdemo blokeerivast suunamisest ja blokeeriva üleminekust asünkroonseks.
 - `examples/typed_select.rs`: samatüübi kanalite `TypedSelect`-i blokeeriva suunamise demo.
 - `examples/mem_audit.rs`: loeb vaba kanali alaline mälu ja esitab kolm eralduse sündmust: pärast konksutamist, pärast ühe sõnumi saatmist ning pärast tühjendamist allesjäänud varublokid.
@@ -224,7 +223,7 @@ Blokeeriv ootamine kasutab `try_select`, `select`, `select_timeout`; asünkroonn
 
 `state` tagastab valija ja kanalite vahel jagatava `sel_state::SelState`; teised voogud saavad selle abil jälgida ooteolekut (`is_waiting_sc`), sest valija ise ei ole voogudevaheline.
 
-Kui mitme vastuvõtja tüüp on sama, saab kasutada `TypedSelect`-i: see fikseerib signatuuri vastuvõtja tüübi, ajajooksul on see lihtsalt `SelectMode::Rr`-ga `Select`, paigad, bitmapped, homogeense tüübi skaneerimine ja äratamise protokoll on täiesti identsed; tüüpiparameetrid tagasilükkavad ainult koompileerimisel heterogeenseid vastuvõtjaid. Liides on sama kui `Select`il: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, `rt`-l on ka `select_timeout_async`. `TypedToken::slot_idx` annab slotti, `recv(&R)` hõigab sõnumi.
+Kui mitu vastuvõtjat on sama tüüpi, saab kasutada `TypedSelect`: see fikseerib allkirjas vastuvõtja tüübi ning tööajal kasutab see `SelectMode::Rr`-ga `Select`-i; pesad, bitikaardid, sama tüübi skaneerimine ja äratamisprotokoll on täiesti samad; tüüpiparameeter tagab ainult selle, et erinevat tüüpi vastuvõtjad tagatakse kompilatsiooniajal. Liides on sama mis `Select`: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, `select_with_timer`; `rt` all on lisaks `select_timeout_async`. `TypedToken::slot_idx` annab pesa numbri ning `recv(&R)` võtab sõnumi välja.
 
 Järgnev demo vastab `examples/typed_select.rs`-ile:
 
@@ -260,7 +259,7 @@ fn main() {
 
 ### Ühekordsed kanalid
 
-`oneshot::channel()` tagastab `(OneshotTx, OneshotRx)`. Saatjapool `send(self, val)` saab kutsuda ainult korra; vastuvõtjapool kasutab lugemiseks `try_recv`, `recv`, `recv_timeout`.
+`oneshot::channel()` tagastab `(OneshotTx, OneshotRx)`. Saatja `send(self, val)` võib kutsuda ainult üks kord; vastuvõtja kasutab blokeerivaks lugemiseks `try_recv`, `recv` ja `recv_timeout` või võib toimida otse `Future`-ina või kutsuda `recv_with_timer` asünkroonseks ootamiseks; kui `rt` on lubatud, on saadaval ka `recv_timeout_async` ja `bind_ui_wake`.
 
 `OneshotPool::new(cap)` puhverdatab maksimaalselt `cap` tuuma; `channel()` võtab kasutusele ja tagastab lõpetamisel; järgmised taotlused eelistavad puhvris olevat tuuma.
 
@@ -272,7 +271,7 @@ fn main() {
 
 ### Ootegrupid
 
-`WaitGroup::new`, `with_data`, `with_threshold` loovad ootegrupi; `guard` tuletab `WaitGuard`-i, kaitse hävitamisel arvuti väheneb ühe võrra; `set_threshold` reguleerib dinamiliselt ärkamise künnist; `cnt`, `is_ready`, `data`, `wait`, `wait_timeout` küsivad ja ootavad.
+`WaitGroup::new`, `with_data` ja `with_threshold` loovad ootegrupi; `guard` genereerib `WaitGuard`-i, mille destruktor vähendab loendurit ühe võrra; `set_threshold` muudab äratamisläve dünaamiliselt; `cnt`, `is_ready`, `data`, `wait`, `wait_timeout` ja `wait_async` võimaldavad andmeid pärida ja oodata; kui `rt` on lubatud, on saadaval ka `bind_ui_wake`.
 
 `InlineWaitGroup` annab konstandiga üldistatud künnise; pakub `add`, `done`, `done_many`, `cnt`, `is_ready`, `wait`, `wait_timeout`; ise saab sisse ehitada struktuuri.
 

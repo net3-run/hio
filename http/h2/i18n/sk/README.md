@@ -73,5 +73,7 @@ if !ready() {
 ## Rozhranie
 
 - `frame`: `Frame` a `FrameReader`, `read_frame`, `read_frame_bounded`, `body_range`, `read_u32`, `frame_buf`, `head_buf`, `data_head`, `goaway_payload`, `setting_frame`, ako aj konštanty typov rámikov, príznakov, kódov chýb, identifikátorov nastavení a veľkostí.
+- `head`：`PendingHead`, `HeadFragErr` a `MAX_EMPTY_FRAG`, podľa limitu v bajtoch a rozpočtu na prázdne rámce postupne spájajú bloky hlavičiek cez `CONTINUATION`.
 - `hpack`: `HpackEncoder`, `HpackDecoder`, `DecodedBlock`, `HpackField`, `HpackError`, `MAX_DYNAMIC_TABLE_SIZE` a `ENTRY_OVERHEAD`; overovanie koncového segmentu `trailer_ok`. Huffmanovo kódovanie a dekódovanie sa reexportujú z `hio_http_base`: `huffman_encode`, `huffman_encode_into`, `huffman_len`, `huffman_decode`.
 - `gate`: `Gate::new`, `ver`, `bump` a `wait`.
+- `mux`：spoločný pre klienta a servera stavový automat multipleksovania pripojenia (`conn::{Conn, Slot, Role, Fail}`), príjmové okno a meranie kreditov (`flow::{ConnFlow, StreamFlow}`), priestor identifikátorov tokov (`id::StreamId`), front odchozích rámcov (`out::{Out, MAX_PENDING_CTRL}`), úlohy hromadného zápisu (`pump::{Writer, write_pump}`, s automatickým postupným prechodom na `Unsupported`) a odosielanie obsahu s riadením toku (`send::{Env, SendSlot, SendEnd, send_body}`).

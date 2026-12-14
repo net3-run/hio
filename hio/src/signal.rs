@@ -87,6 +87,15 @@ pub fn watch_ctrl_c_shutdown(flag: &ShutdownFlag) -> IoResult<SignalWatch> {
   arm(flag, SignalSet::TERM)
 }
 
+/// Arms `SIGINT`, Unix `SIGTERM` and `SIGHUP` shutdown listeners on the current
+/// runtime.
+///
+/// On Windows only Ctrl+C is armed. Returns [`SignalError::NoRuntime`] when
+/// called outside a runtime.
+pub fn watch_shutdown_all(flag: &ShutdownFlag) -> IoResult<SignalWatch> {
+  arm(flag, SignalSet::SHUTDOWN)
+}
+
 /// Arms the process Ctrl+C handler and runs `on_signal` once on delivery.
 ///
 /// The watcher task belongs to the current hio runtime, so this must run inside
@@ -108,6 +117,22 @@ where
   F: FnOnce() + 'static,
 {
   arm_once(SignalSet::TERM, on_signal)
+}
+
+/// Arms `SIGINT`, Unix `SIGTERM` and `SIGHUP` shutdown listeners and runs
+/// `on_signal` once on delivery.
+///
+/// Named `watch_ctrl_c_shutdown_all_with` to stay symmetric with
+/// [`watch_ctrl_c_shutdown_with`] while leaving driver-explicit
+/// [`watch_shutdown_all_with`] distinct.
+///
+/// On Windows only Ctrl+C is armed. Returns [`SignalError::NoRuntime`] when
+/// called outside a runtime.
+pub fn watch_ctrl_c_shutdown_all_with<F>(on_signal: F) -> IoResult<SignalWatch>
+where
+  F: FnOnce() + 'static,
+{
+  arm_once(SignalSet::SHUTDOWN, on_signal)
 }
 
 /// Arms `set` on the current runtime and calls `on_signal` for the first

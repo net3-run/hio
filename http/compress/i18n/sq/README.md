@@ -16,8 +16,8 @@ Ky paket përgjigjet vetëm për tri gjëra që i nevojiten çdo pike përfundim
 - `Codec`, `OneShotEncoder`, `StreamEncoder` dhe `StreamDecoder` shpërndahen të gjithë statikisht. `CodecChain` bashkon çdo numër shtresash duke përdorur `NoCodec` si njësi përfundimtare, pa nevojë për `Box<dyn ...>`.
 - `DecodeLimit` kufizon dritaren rrëshqitëse, dalje të akumuluar dhe numrin e shtresave të ngulmuara përpara se të dhënat e pabesa të hyjnë në kodues/dekodues.
 - Zstandard përdor `mzstd` dhe shënon shprehimisht `window_log <= 23` (kufiri 8 MiB i RFC 9659, i detyrueshëm në Chrome 123+ dhe Firefox 126+), dhe përdor `ZSTD_e_flush` për pastrim sinkron.
-- Brotli përdor `brotli`, me diapazon cilësie `0..=11` dhe `lgwin <= 22`; gzip përdor backend-in e pastër Rust `zlib-rs` të `flate2`, mbështet gzip me shumë anëtarë dhe i lejon të gjithë anëtarët të ndajnë të njëjtën buxhet dalëse.
-- `default-features = false` nuk lidh asnjë backend kompresimi. `zstd` dhe `br` mund të ndërtohen pa `std`; `gzip` kërkon `std`, sepse `flate2` nuk ka modalitet `no_std`.
+- Brotli përdor `brotli`, me diapazonin e cilësisë `0..=11` dhe `lgwin <= 22`; gzip dhe RFC 1950 zlib (`deflate`) përdorin së bashku backendin e pastër Rust `zlib-rs` të `flate2`, duke shkruar kodimin dhe dekodimin drejtpërdrejt në kapacitetin e synuar për të shmangur kopjimet e panevojshme; ku gzip mbështet shumë anëtarë dhe lejon të gjithë anëtarët të ndajnë të njëjtën buxhet të daljes.
+- `default-features = false` nuk lidh asnjë backend kompresimi. `zstd` dhe `br` mund të ndërtohen pa `std`; `gzip` dhe `deflate` përfshijnë `std`, sepse `flate2` nuk ka modalitet `no_std`.
 
 ## Përdorimi
 
@@ -50,5 +50,5 @@ assert_eq!(plain, b"hello");
 - Trait-e të kodimit/dekodimit: `Codec`, `OneShotEncoder`, `StreamEncoder`, `StreamDecoder`, `DecodeStep`.
 - Bashkimet statike: `CodecStack`, `CodecChain`, `NoCodec`, `ChainEncoder`, `ChainDecoder`, `PassEncoder`, `PassDecoder`.
 - Kufizimet: `DecodeLimit`, `DEFAULT_MAX_WINDOW_BYTE`, `DEFAULT_MAX_OUTPUT_BYTE`, `DEFAULT_MAX_LAYER_CNT`.
-- Algoritmet e integruara (sipas veçorave): `BuiltinCodec`, `BuiltinOneShot`, `BuiltinStream`, `BuiltinDecoder`, `DEFAULT_PREF_LI`, `zstd::{ZstdCfg, ZstdCodec, HTTP_ZSTD_MAX_WINDOW_LOG}`, `br::{BrCfg, BrCodec}`, `gzip::{GzipCfg, GzipCodec}`.
+- Algoritmet e integruara (sipas ndërprerësve të veçorive): `BuiltinCodec`, `BuiltinOneShot`, `BuiltinStream`, `BuiltinDecoder`, `DEFAULT_PREF_LI`, `zstd::{ZstdCfg, ZstdCodec, HTTP_ZSTD_MAX_WINDOW_LOG}`, `br::{BrCfg, BrCodec}`, `gzip::{GzipCfg, GzipCodec, GzipOneShot, GzipStream, GzipDecoder}`, `deflate::{DeflateCfg, DeflateCodec, DeflateOneShot, DeflateStream, DeflateDecoder}` (kërkon aktivizimin e veçorisë `deflate`; nuk përfshihet në listën e negociatave parazgjedhëse).
 - Gabimet: `CompressError`.

@@ -73,5 +73,7 @@ if !ready() {
 ## İnterfeyslər
 
 - `frame`: `Frame` və `FrameReader`, `read_frame`, `read_frame_bounded`, `body_range`, `read_u32`, `frame_buf`, `head_buf`, `data_head`, `goaway_payload`, `setting_frame`, həmçinin çərçivə növləri, bayraqlar, xəta kodları, ayar identifikatorları və ölçü sabitləri.
+- `head`: `PendingHead`, `HeadFragErr` və `MAX_EMPTY_FRAG` — bayt limiti və boş çərçivə büdcəsi əsasında `CONTINUATION`-lar arasında başlıq bloklarını artımlı şəkildə birləşdirir.
 - `hpack`: `HpackEncoder`, `HpackDecoder`, `DecodedBlock`, `HpackField`, `HpackError`, `MAX_DYNAMIC_TABLE_SIZE` və `ENTRY_OVERHEAD`; sonlama seqmentinin yoxlanılması üçün `trailer_ok`; Huffman kodlaşdırma və kodu açma `hio_http_base` vasitəsilə yenidən ixrac olunur: `huffman_encode`, `huffman_encode_into`, `huffman_len`, `huffman_decode`.
 - `gate`: `Gate::new`, `ver`, `bump` və `wait`.
+- `mux`: müştəri və server tərəfindən ortaq istifadə olunan bağlantı multipleksinqi vəziyyət maşını (`conn::{Conn, Slot, Role, Fail}`), qəbuletmə pəncərəsi və kredit ölçüsü (`flow::{ConnFlow, StreamFlow}`), axın identifikator məkanı (`id::StreamId`), çıxış çərçivələri növbəsi (`out::{Out, MAX_PENDING_CTRL}`), toplu yazma tapşırıqları (`pump::{Writer, write_pump}`, `Unsupported` üçün avtomatik ardıcıllıq ilə geri qayıtma) və axın idarəetməsi üzrə gövdə göndərilməsi (`send::{Env, SendSlot, SendEnd, send_body}`).

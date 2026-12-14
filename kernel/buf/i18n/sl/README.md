@@ -393,7 +393,7 @@ Po razredu prvega medpomnika žeton najprej drži stražar, če panika razredu d
 - `trim_idle_rss`: sprejme monotono odčitano vrednost v ns in z celoštevilsko eksponentno uteženo premikajočo se povprečnico oceni visoko raven; razveže preslikave praznih območij strani ali lokalno zavrže stalne strani, obenem sprosti predpomnjene zamrznjene glave in vrne število obnovljenih enot.
 - `live_block_cnt` / `total_live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: število aktivnih blokov ene ali vseh ravni, dodeljena polja za strani in število dodeljenih bajtov.
 - Kloniranje samo poveča število ročnic; ob sprostitvi zadnje ročnice se povsem neaktivni predeli takoj sprostijo iz preslikave, zasedeni predeli pa se sprostijo ob vrnitvi zadnjega bloka.
-- `PoolInner` implementira `ReclaimHook`, `on_reclaim` v `BufPool` usmeri v `trim_idle_rss`.
+- `PoolInner` implementira `ReclaimHook`, `on_reclaim` v `BufPool` posreduje klic v `trim_idle_rss`; kriterij za `has_reclaim` se ujema s statično rezervo `trim_idle_rss` – statično zadržani in že odvrženi rezidentni bloki strani se ne štejejo za povrnljive, zato prosti krog lahko dolgo spi.
 - `reclaim_weak`: vrne `Weak<dyn ReclaimHook>`, vezanega na skupno stanje bazena. Kljukica živi skupaj s straničnim blokom, pri registraciji kljuke za prevzem v gonilniku ni treba ohranjati `Rc<BufPool>` le zato, da bi podprl `Weak`.
 
 `PooledBuf` je izposojen zapisljiv blok, uničenje, zamrznitev ali sprostitev žetona vrne blok v predel.
@@ -412,6 +412,7 @@ Po razredu prvega medpomnika žeton najprej drži stražar, če panika razredu d
 - `read_exact`: napolni obseg `0..buf_cap()`; v prvi začetni krog neposredno preda pufer toku, brez ovija `Slice`, napolnjenega se takoj vrne, le delno branje ali `Interrupted` vstopi v krog nadaljevanja; kapaciteta nič se takoj uspešno vrne, nad `u32::MAX` pa se zavrže pred predajo; če vir predčasno konča, se vrne `UnexpectedEof`, če tok pufer zmanjša, pa `InvalidData`.
 - `write_all`: izpiše celoten inicializiran glavi del; v prvi začetni krog se pufer prav tako neposredno preda, enkratno zapisovanje se takoj vrne; če prejemnik ne sprejme nobenega bajta, se vrne `WriteZero`.
 - `write_vec_all`: zapiše celoten vektor po `total_len`, po delnem zapisu notranji kazalec skrije sprejete bajte, naslednji krog se nadaljuje s pravilne točke; vrne `(rezultat, število sprejetih bajtov, izvirni vektor)`, ob neuspehu prav tako vrne že napisano prednost, klicatelj pa na podlagi tega odloči, ali je mogoče ponoviti celoten odsek.
+- `write_pair_all`: prek `IoPair` v eni operaciji odda dva odseka medpomnilnika; če transportni sloj ni sprejel nobenih bytov in zavrne razpršeno-zbirno pisanje z `Unsupported`, se samodejno preide na dva zaporedna klica `write_all`, obe medpomnilniški plošči pa se vrneta nespremenjeni.
 - `read_exact_at`: s `&self` neprekinjeno branje na določeni lokaciji od `off`, odmik se s postopkom pomika naprej; če seštevek odmikov preseže `u64`, poroča `BufError::OffsetOverflow`.
 - `write_all_at`: s `&self` zapiše celotno inicializirano predpono na določenem položaju; omogoča hkratno pisanje v odseke, ki se med seboj ne prekrivajo, na istem kazalniki.
 

@@ -20,6 +20,7 @@ ${ ./bench.md }
 - Monomorfizirani posrednici: `AsyncFn`, `Next`, `pipe` i `Middleware` čine pipeline bez kutija (zero-boxing); ponavljanje, istek i autentikacijska zaglavlja ugrađena su u vrijeme kompilacije.
 - Stroga zaštita poruka: sukobljeni `Content-Length`, koegzistencija `Transfer-Encoding` i `Content-Length`, obs-fold te slični rizici od request smugglinga svi se odbijaju.
 - Opcionalni JSON: `sonic-rs` uvodi se tek pri uključivanju značajke `json`; zadana izgradnja nema ovisnosti o JSON-u.
+- Podrazumijevana negocija sadržaja i stremsko dekomprimiranje: kada pozivatelj izričito ne navede `accept-encoding` niti koristi `Range`/`HEAD`, automatski se šalje `zstd, br, gzip`, a tijelo odgovora inkrementalno se dekodira u `chunk_managed`, `into_buf` i `json`; `auto_decompress(false)` zadržava izvorne komprimirane bajtove, a neuspjeh dekomprimiranja otrovava vezu i ne vraća je u bazen. Značajka `compress` uključena je zadano.
 
 ## Upotreba i sučelje
 
@@ -306,13 +307,13 @@ Ova pomoćna staza zahtijeva brisanje konkretnog tipa drajvera, pa se pri svakom
 
 HTTP/1.1 veze pohranjuju se u `ConnPool` prema domeni. Nakon što se tijelo odgovora potpuno isprazni i `keep-alive` ostane valjan, zakup se vraća u bazen putem `mark_reusable`; ako zaglavlje zahtjeva sadrži `Connection: close`, veza se ne vraća u bazen čak ni ako odgovor navodi trajnu vezu, nego se unaprijed odbacuje, dok se veze koje dožive protokolnu pogrešku ili istek vremena izravno zatvaraju. Povratna funkcija koja se izvršava jednom u sekundi na izvršavaču čisti zastarjele neaktivne veze, a stanje bazena moguće je pratiti putem `Client::idle_conn_cnt()` i `idle_site_cnt()`; `h2_conn_cnt`, `buf_live_block_cnt`, `buf_pool` i `driver` dodatni su izvori za praćenje.
 
-HTTP/2 veze pohranjuju se po domeni u preslikavanju vezanom uz jednu jezgru, a svaki zahtjev na istoj vezi zadržava zaseban `H2Stream`. Nakon primanja `GOAWAY`, neuspjeha prijenosa ili zatvaranja veze, sljedeće pretraživanje uklonit će je i po potrebi izraditi novu; preslikavanje ima ograničenje domena, a pri prekoračenju prvo se uklanjaju nedostupne veze. Broj istodobnih tokova vodi se prema registriranim tokovima iz RFC 9113 §5.1.2: tokovi na kojima je lokalno poslan `END_STREAM` i dalje se smatraju polu-zatvorenima i zauzimaju mjesta na suprotnom kraju sve dok se i smjer odgovora ne završi. Privremeni odgovori `1xx` odbacuju se i ne računaju se u ograničenje istodobnosti, a `1xx` s `END_STREAM` te više od 8 `1xx` odgovora sve se tretiraju kao pogreške tokova s ponovnim pokretanjem; `te` se proslijeđuje samo kada je vrijednost `trailers`, a ostala polja povezana s vezom se ne prenose po vezi.
+HTTP/2 veze pohranjuju se po lokaciji u preslikavanju vezanom za jednu jezgru, a svaki zahtjev na istoj vezi ima zaseban `H2Stream`. Nakon što veza primi `GOAWAY`, dođe do pogreške prijenosa ili se zatvori, sljedeće potraženje uklonit će je i po potrebi izraditi novu; preslikavanje ima gornju granicu broja lokacija, a pri prekoračenju prvo se eliminiraju nedostupne veze. Broj istodobnih streamova utvrđuje se prema RFC 9113 §5.1.2 za streamove u evidenciji: stream na kojem je lokalno već poslan `END_STREAM` smatra se half-closed i zauzima mjesto na suprotnoj strani sve dok se i smjer odgovora ne završi. Intermedijarni odgovori `1xx` odbacuju se i ne računaju se u gornju granicu istodobnosti; `1xx` s `END_STREAM` te više od 8 `1xx` uzrokuju reset streama zbog pogreške; `te` se proslijeđuje samo kada mu je vrijednost `trailers`, ostala polja vezana s vezom ne se šalju. Kasni `DATA` na zatvorenom streamu i dalje se uključuje u prozor veze, a njegova se kvota, jednako kao u uobičajenom putu primanja, vraća u blokovima od pola prozora, bez po okvira uvećavanja `WINDOW_UPDATE`.
 
 Prilikom odabira protokola:
 
 - Otvoreni + `H2PriorKnowledge`: izravno se razdvoji `TcpStream` i pošalje se HTTP/2 prior knowledge.
 - Otvoreni + ostale strategije: koristi se HTTP/1.1.
-- TLS: nakon ručeca čita se ALPN; ako se dogodi `h2`, TLS tok se razdvoji i ulazi se u HTTP/2, inače se koristi HTTP/1.1.
+- TLS: nakon handshakea čita se ALPN; ako se dogovori `h2`, TLS stream se razdvaja i prelazi se u HTTP/2; ako `H2PriorKnowledge` ne dogovori `h2`, izravno se vraća pogreška protokola, za ostale strategije vraća se na HTTP/1.1.
 
 Ako je URL domaćin IPv4 ili IPv6 literala, veza se uspostavlja izravno bez DNS upita; ostali domaćini obrađuju se prema RFC 8305 Happy Eyeballs v2: paralelni upiti AAAA i A, naizmjenično po obitelji, svake 250 ms otvara se sljedeća veza; prvi uspješni pobjeđuje i otkaže ostale pokušaje. Neuspjeli ili prazan upit jedne obitelji ne usporava drugu.
 

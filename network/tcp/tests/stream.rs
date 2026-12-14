@@ -19,7 +19,8 @@ const SEND_ZC_THRESHOLD: usize = 4096;
 use hio_trait::{
   AsDriverSock, AsKtlsFd, AsyncReadManaged, AsyncReadRent, AsyncReadRentVec, AsyncWriteRent,
   AsyncWriteRentVec, BufResult, Domain, DriverCfg, IoBuf, IoBufMut, IoDriver, IoResult, IoVecBuf,
-  IoVecBufMut, KtlsKey, NetDriver, RemoteWake, Shutdown, SockCfg, SockType, TcpDriver,
+  IoVecBufMut, KtlsKey, NetDriver, RemoteWake, Shutdown, SockCfg, SockKeepAlive, SockType,
+  TcpDriver,
 };
 
 /// Listener backlog used by every mock listener.
@@ -1391,4 +1392,17 @@ fn tcp_stream_forwards_ktls_supported() {
   let stream =
     TcpStream::from_unbound(core, Unbound::from_raw(())).expect("stub driver adopts the handle");
   assert!(AsKtlsFd::ktls_supported(&stream));
+}
+
+#[test]
+fn tcp_stream_sets_keepalive_via_driver_ext() {
+  let (driver, _wake) = MockDriver::new(&DriverCfg::new()).expect("mock driver starts");
+  let (client, _server) = open_pair(&driver);
+  let cfg = SockKeepAlive {
+    enabled: true,
+    idle_sec: 10,
+    interval_sec: 5,
+    probe_cnt: Some(3),
+  };
+  client.set_keepalive(cfg).expect("set keepalive on mock");
 }

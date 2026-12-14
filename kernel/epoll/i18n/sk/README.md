@@ -55,7 +55,7 @@ Pri súčasnom zapnutí `fs` a `tcp` implementuje `EpollDriver` navyše `SendFil
 - `src/fs_bulk.rs`: odovzdá hromadné skenovanie adresárov a dotazovanie na informácie o zvitkoch z hio_linux_sys na diskový pool.
 - `src/signal.rs`: `SignalDriver`, napojenie procesovej úrovňovej signálovej registračnej tabuľky z hio_linux_sys.
 - `src/watch.rs`: `WatchDriver` a token slot tabuľka založená na `GenSlab`; čakanie na adresár, ukončenie procesu a raw popisovač.
-- `src/mount.rs`: monitorovanie mount tabuľky `EpollMountWatch` a čakací slot tabuľka založená na `GenSlab`.
+- `src/mount.rs`: Tabuľa monitorovania pripojení `EpollMountWatch` a tabuľa slotov pripojení založená na `GenSlab`; každé z viacerých čakaní na tom istom monitore má jednu zaregistrovanú inštanciu `hio_slab::wait::WaitSet`, zrušenie odstráni iba vlastnú registráciu a príchod udalosti prebudí všetky aktívne čakania.
 - `src/proc.rs`: `ProcSpawnDriver`, viazanie implementácie spúšťania procesov z hio_linux_sys.
 - `src/shm.rs`: `ShmDriver` a `EpollShm`.
 - `src/splice.rs`: implementácia `SendFileHost` s hornou hranicou 1 MiB na jedno volanie a jedným volaním `libc::sendfile`; `SendFileDriver` presmeruje volanie na zdieľaný kostrbový kód `send_file_range`, opakovanie a odďaľovanie realizuje hio_reactor.
@@ -86,7 +86,7 @@ fn run() -> std::io::Result<()> {
 
 - `EpollPlatform` implementuje `Platform`: `probe_topo` vráti `LinuxTopo` z hio_linux_sys, `new_driver` vytvorí `Rc<EpollDriver>` viazaný na aktuálne vlákno a `EpollWake`, ktorý sa dá sklonovať naprieč vláknami. `EpollDriver::new` je privátne, konštrukcia prechádza vždy touto bránou.
 - `EpollDriver` implementuje `IoDriver`: `flush_submit` (ready-state model nemá odosielači front, vráti počet signálov doručených v tomto cykle), `submit_wait`, `reclaim_idle`, `has_dirty_reclaim`, `raw_poll_handle` (vráti popisovač `epoll`) a `local_wake`.
-- `EpollDriver::cfg()` vráti `DriverCfg` z čias konštrukcie; `register_aux_drain` zaregistruje weak-reference hook pre pomocné vyprázdňovanie; po zapnutí `fs`, `fs_pool_started` a `fs_pool` postupne reportujú a spúšťajú diskový pool tejto slučky.
+- `EpollDriver::cfg()` vráti platnú hodnotu `DriverCfg`: pred vytvorením sa overia parametre, `SqPoll`, `IoPoll` a `napi` sa normalizujú na čakanie na prerušenie, rozpočet pre aktívne vyhovovanie soketu a `setup_tier` sa ponechajú nezmenené; `register_aux_drain` zaregistruje háčik na pomocné vyprázdňovanie so slabou referenciou; po aktivácii `fs` `fs_pool_started` a `fs_pool` resp. hlásia a spúšťajú diskový pool daného cyklu.
 - `EpollWake` implementuje `RemoteWake`, `wake` sa dá zavolať z ľubovoľného vlákna. Handle generuje `new_driver`, kópie zdieľajú rovnaký `eventfd`; po uzatvorení slučky sa volanie stane no-op.
 - `hio_posix::aux::AuxDrain::drain` vráti počet položiek spracovaných v tomto cykle. `submit_wait` pred spánkom aj po návrate vyprázdni registrované zdroje, položky vtlačované jadrými vláknami nečakajú na časovač.
 
@@ -115,7 +115,7 @@ Vyžaduje zapnutý feature `tcp`.
 - `tcp_recv_managed` prijíma len jadrovo odoslané čitateľné hotovosti, pre každý soket 3-bitovú adaptívnu veľkostnú triedu (K1/K2/K4/K16/K64, počiatočne K4) si požičiava bloky z poolu: prečítanie celého bloku zvýši stupeň, séria krátkych čítaní zníži stupeň, `EAGAIN` zachová stupeň. Horúca cesta už nezavolá `FIONREAD` ani nepotrebuje `MSG_PEEK` na kontrolu zastaraného okraja; `FIONREAD` zostáva len ako verejné dotazovacie rozhranie `NetExtDriver::sock_fionread`.
 - Vektorové prijímanie používa `readv`, vektorové odosielanie `sendmsg` s `MSG_NOSIGNAL`; do 16 `iovec` položiek sa umiestni na stack, nad limit sa presunie na heap a obmedzuje `UIO_MAXIOV`. `tcp_send_zc` na `epoll` nemá zero-copy cestu, funguje rovnako ako `tcp_send`.
 - Pri súčasnom zapnutí `fs` a `tcp` odovzdá `SendFileDriver::send_file_raw` rozsah súboru zdieľanej kostrici `send_file_range`. Overovanie, presun bitu zapisovateľnosti a triedenie chýb prebiehajú v hio_reactor; tento crate vykoná iba jediný `sendfile`. Nultú dĺžku vráti `Ok(0)` ešte pred jej ostrihnutím a `sendfile` ju vyhodnotí ako odoslanie až po koniec súboru. Dĺžka sa osekne na rozsah, ktorý možno reprezentovať ako `i64`, pričom prekročenie posunu nahlási chybu iba vtedy, ak je dĺžka väčšia než nula.
-- Po zapnutí `ktls` implementácia `AsKtlsFd` pre `EpollSock` hlási kešovaný výsledok `probe_kernel_tls` cez `ktls_supported`, `install_ktls` cez `install_ktls_stream` odmieta nestreamovacie rukoväte a potom nainštaluje kľúče pre odosielanie a prijímanie; ak nie je tento feature zapnutý, `AsKtlsFd` je prázdna implementácia a bit schopnosti je nepravdivý.
+- Po aktivácii `ktls` implementácia `AsKtlsFd` v `EpollSock` hlási pomocou `ktls_supported` výsledok z vyrovnávacej pamäte `probe_kernel_tls`; `install_ktls` po zamietnutí neprotokových popisovačov cez `install_ktls_stream` nainštaluje kľúče na odoslanie a prijímanie; schopnostný bit `ktls` v `EpollDriver` sa rovná `all(tcp, ktls)`, pri deaktivácii je false.
 
 ### UDP prenos
 

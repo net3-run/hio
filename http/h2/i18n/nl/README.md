@@ -73,5 +73,7 @@ if !ready() {
 ## Interfaces
 
 - `frame`: `Frame` en `FrameReader`, `read_frame`, `read_frame_bounded`, `body_range`, `read_u32`, `frame_buf`, `head_buf`, `data_head`, `goaway_payload`, `setting_frame`, en constanten voor frametypen, vlaggen, foutcodes, instellingsidentificatoren en afmetingen.
+- `head`：`PendingHead`, `HeadFragErr` en `MAX_EMPTY_FRAG`; incrementeel samenstellen van `CONTINUATION`-headerblokken op basis van de byte-limiet en het budget voor lege frames.
 - `hpack`: `HpackEncoder`, `HpackDecoder`, `DecodedBlock`, `HpackField`, `HpackError`, `MAX_DYNAMIC_TABLE_SIZE` en `ENTRY_OVERHEAD`; de validatie van het nasleepsegment `trailer_ok`; Huffman-codering en -decodering worden opnieuw geëxporteerd door `hio_http_base`: `huffman_encode`, `huffman_encode_into`, `huffman_len`, `huffman_decode`.
 - `gate`: `Gate::new`, `ver`, `bump` en `wait`.
+- `mux`：de gedeelde connection-multiplexing-statemachine voor client en server (`conn::{Conn, Slot, Role, Fail}`), ontvangstvenster en kredietmeting (`flow::{ConnFlow, StreamFlow}`), identificatieruimte voor streams (`id::StreamId`), wachtrij voor uitgaande frames (`out::{Out, MAX_PENDING_CTRL}`), batch-schrijftaken (`pump::{Writer, write_pump}`, met automatische sequentiële fallback bij `Unsupported`) en body-zending met flow control (`send::{Env, SendSlot, SendEnd, send_body}`).

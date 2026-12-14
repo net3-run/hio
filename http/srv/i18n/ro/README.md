@@ -11,8 +11,12 @@ Antetele de cerere sunt analizate pe loc în fereastra de citire; rutarea și mi
 - Se suportă corpuri de cerere goale, `Content-Length` și `Transfer-Encoding: chunked`, toate fiind decodate uniform în `LocalBuf`.
 - `H1Conn` poate citi corpul cererii într-un `LocalBuf` sau îl poate produce bloc cu bloc; rutarea din `Router` colectează întregul corp al cererii înainte de distribuire, astfel încât funcția de procesare primește întotdeauna conținutul complet.
 - Răspunsurile suportă atât bufferizarea într-o singură trecere, cât și trimiterea în flux prin chunk-uri; handle-ul de trimitere în flux este `ChunkTx`.
+- În mod implicit, este activată compresia răspunsurilor (`zstd` > `br` > `gzip`); HTTP/1.1, HTTP/2 și HTTP/3 partajează același mecanism de decizie, reutilizează codificatoarele pe nucleu, adaugă automat `Vary: Accept-Encoding`, atenuează `ETag`-urile puternice și transmit imediat răspunsurile în flux.
+- În mod implicit, corpul cererilor cu `Content-Encoding` este decodat, sub dubla limită a unei ferestre de 8 MiB și a `SrvCfg::max_body_len`; în caz de eșec, se returnează respectiv `415`, `413` sau `400`.
 - `StreamBody::deferred` și `ChunkTx::write_head` permit amânarea emiterii antetelor de răspuns; `ChunkTx::release_head` sincron este destinat pazei `Drop`, iar ambele permit implementarea unei bariere de scriere a antetelor la nivel superior.
-- La eșecul scrierii pe conexiune, canalul este închis imediat, trimiterea prin `ChunkTx` returnează o eroare, iar co-routinele de business pot fi anulate pe loc.
+- Când scrierea pe conexiune eșuează, canalul este închis imediat, iar transmiterea prin `ChunkTx` generează o eroare; `ChunkTx::closed` poate suspenda execuția în așteptarea notificării de închidere a capătului de scriere, pentru a anula la timp sarcinile din amonte.
+- Prin `StreamBody::on_done` și `Response::on_stream_done` se înregistrează callback-uri la finalul fluxului; la finalizarea normală, la întreruperea de către cealaltă parte sau la o eroare de scriere, se primesc starea finală, numărul de octeți scriși și `StreamOutcome`; în cazul mai multor înregistrări, acestea se execută în lanț, în ordine.
+- Serverul înregistrează la nivel de conexiune negocierile, depășirile de timp la parsarea antetelor și erorile de segmentare a protocolului prin intermediul țintei de logare `hio_srv::conn`.
 - `Router` generic suportă `route`, `get`, `post`, `put`, `delete`, `patch`, `head`, `nest`, `merge` și `layer`.
 - Caracteristica opțională `tls` realizează handshake-ul de server pe baza `hio_tls`.
 - Caracteristica opțională `h2` oferă un server HTTP/2: HPACK, multiplexarea fluxurilor, controlul fluxului, analiza `PRIORITY`, `PING`, `RST_STREAM` și `GOAWAY`.
@@ -50,20 +54,33 @@ Acest crate oferă doar metodele explicite, bazate pe primire, `Server::on` și 
 - `Router`: `new`, `with_state`, `route`, `get`, `post`, `put`, `delete`, `patch`, `head`, `nest`, `merge`, `layer`.
 - `Server`: `on`, `with_listener`, `cfg`, `with_shutdown_flag`, `with_alt_svc`, `with_tls`, `local_addr`, `serve`, `serve_h3`.
 - `H3Cfg`: `new`, `with_qpack`; parametrii endpoint-ului QUIC și a tabelului QPACK pentru `serve_h3`, limita de conexiuni și timeout-urile sunt preluați în totalitate din `SrvCfg`.
-- `Response`: `new`, `ok`, `text`, `from_vec`, `header`, `set_cookie`, `with_alt_svc`, `stream`, `stream_deferred`.
-- `StreamBody` și `ChunkTx`: `channel`, `deferred`, `send`, `try_send`, `write_head`, `release_head`; înainte de a amâna emiterea antetelor se pot apela în continuare `header`, `set_cookie` și `set_status`.
+- `Response`: `new`, `ok`, `text`, `from_vec`, `header`, `set_cookie`, `with_alt_svc`, `stream`, `stream_deferred`, `no_compress`, `on_stream_done`.
+- `CompressCfg`: `new`, `disabled`, `with_enabled`, `with_min_len`, `with_pref_li`, `with_stream_batch_max`, `with_req_decompress`, `with_zstd`, `with_br`, `with_gzip`; se instalează prin `SrvCfg::with_compress`.
+- `CompressLayer`: `new`, `with_cfg`, `with_stack`; este un strat de politici de compresie la nivel de rutare, care poate suprascrie configurația de compresie pentru un subarbore sau poate monta un `CodecStack` static format din `Codec`-uri personalizate.
+- `StreamBody`, `ChunkTx` și callback-urile de finalizare: `channel`, `deferred`, `on_done`, `send`, `try_send`, `write_head`, `release_head`, `closed`; înainte de transmiterea întârziată a antetului, se pot apela încă `header`, `set_cookie` și `set_status`; la finalul fluxului, callback-ului i se transmit `StreamDone` și `StreamOutcome`.
 - `Layer` și `Service`: contractul pentru middleware, care încapsulează serviciul interior prin valoare.
 - `Ctx`: `peer`, `method`, `path`, `query`, `body`, `header`, `state`, `param`, `attr`.
-- `SrvCfg`: limitele pentru antetele și corpurile cererilor, conexiunile persistente, timeout-ul de citire pentru o singură operație, bugetul total pentru antete, fereastra de golire și `with_max_stream_limit`; `with_head_timeout` setează bugetul total `head_timeout`, care constrânge separat handshake-ul TLS, detectarea HTTP/2 în clar, prefața de după handshake și intervalul de la primul octet de antet până la antetul complet; un antet de cerere HTTP/3 este, de asemenea, supus aceluiași buget; așteptarea inactivă keep-alive pe conexiunile deja stabilite rămâne supusă doar lui `read_timeout`.
+- `SrvCfg`: limitele pentru antetele și corpul cererilor, conexiunile persistente, timpul de așteptare pentru o singură citire, bugetul total pentru antete, fereastra de golire, `with_max_stream_limit` și `with_compress`; `with_head_timeout` setează bugetul total `head_timeout`, care constrânge negocierea TLS, detectarea HTTP/2 în clar, preface-ul de după negociere și intervalul de la primul octet de antet până la antetul complet al cererii; o singură antetă de cerere HTTP/3 este, de asemenea, supusă aceluiași buget; așteptarea inactivă pentru keep-alive pe o conexiune deja stabilită rămâne supusă doar constrângerii `read_timeout`.
 ## Structura fișierelor
 
 - `src/server.rs`: legarea `Server`, ascultarea, oprirea elegantă și distribuirea protocoalelor.
 - `src/router.rs`, `src/layer.rs`: rutare generică, potrivirea metodelor și straturi de middleware.
 - `src/ctx.rs`, `src/body.rs`, `src/http.rs`: tipuri comune precum contextul cererii, corpul cererii și versiunea HTTP.
+- `src/compress.rs`, `src/compress_layer.rs`: deciziile de compresie, pool-ul de codificatoare și stratul de politici la nivel de rutare.
 - `src/response.rs`, `src/write.rs`: bufferizarea răspunsului, `StreamBody`, `ChunkTx` și bariera de scriere a antetelor.
 - `src/h1/`: conexiunea HTTP/1.1 și vizualizarea antetelor; gramatica de segmentare a cadrelor, divizarea câmpurilor și decodarea chunked provin din `hio_http1`, iar `scan.rs` păstrează doar specializările pentru server.
 - `src/h2/`: conexiunea HTTP/2 și tabelul de fluxuri; `conn/` este împărțit pe componente de distribuire, cadre, ciclu de viață, pompare și stare.
 - `src/h3/`: vizualizarea antetelor HTTP/3 și corutina de scriere.
+
+## Compresie
+
+Funcționalitatea `compress` este activată în mod implicit. Pentru fiecare răspuns, pe baza `Accept-Encoding`, se negociază o codificare din preferințele serverului `zstd`, `br`, `gzip`; răspunsurile mai mici decât `min_len`, cele deja codificate, răspunsurile parțiale, tipurile de medii care sunt deja în format comprimat și răspunsurile marcate cu `no_compress` rămân în clar. Atâta timp cât un răspuns intră în negocierea de conținut (nu este dezactivat, tabelul de preferințe nu este gol, atinge `min_len`, iar statusul și tipul de mediu pot fi codificate), indiferent dacă cererea a specificat sau a corespuns unei codificări suportate de server, se adaugă `Vary: Accept-Encoding`; pentru răspunsurile mai mici decât `min_len`, tipurile de medii necodificabile, `no_compress` și `disabled()` acest câmp nu este scris. În timpul compresiei efective, `ETag`-urile puternice sunt atenuate.
+
+`CompressLayer` modifică politica doar pentru un subarbore: `CompressCfg::disabled()` dezactivează compresia și nu mai trimite `Vary: Accept-Encoding`, iar `min_len`, `pref_li` și parametrii de codificare suprascriu configurația serverului. `with_stack` montează un `CodecStack` personalizat; stratul negociază codificarea corespunzătoare și codifică singur buffer-ele și răspunsurile în flux, atenuează totodată `ETag`-urile puternice și marchează răspunsul; atunci când pipeline-ul de scriere detectează o codificare existentă, o sare și nu efectuează o a doua compresie; dacă clientul nu acceptă codificarea respectivă și se păstrează textul clar, `Vary: Accept-Encoding` este totuși scris. Antetele întârziate pot fi încă modificate înainte de eliberare, prin urmare codificarea personalizată le transmite transparent: nu scrie `Content-Encoding`, nu scrie `Vary` și nu atenuează `ETag`.
+
+Răspunsurile bufferizate sunt comprimate integral; dacă rezultatul comprimat nu este mai mic, se revine la textul original. Pentru răspunsurile în flux, la primirea fiecărui bloc, canalul este golit, codificatorul este descărcat și blocul este scris imediat; fragmentele mici nu trebuie să aștepte umplerea buffer-ului intern de blocuri. Pentru fluxurile cu antete întârziate, după ce capătul de transmitere a fost complet închis, acestea sunt unite într-un singur bloc și se scrie valoarea exactă a `Content-Length`.
+
+Corpul cererilor cu `Content-Encoding` este decodat înainte de a intra în `Ctx::body()`. Se acceptă maximum două niveluri, decodate în ordine inversă; fereastra declarată nu depășește 8 MiB, iar ieșirea decodată nu depășește `SrvCfg::max_body_len`. Codificările necunoscute sau cele imbricate în exces returnează `415`, depășirea limitei de decompresie returnează `413`, iar cadrele corupte returnează `400`; în cazul HTTP/1.1, o eroare închide conexiunea, în timp ce HTTP/2 și HTTP/3 resetează doar fluxul curent.
 
 ## TLS
 

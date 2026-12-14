@@ -18,16 +18,14 @@ ${ ./bench.md }
 - コンパクトなウェイトグループ：`WaitGroup` は待機ビット、ガード数、所有カウントを単一の 64 ビットアトミックワードにパックする。`guard` とガードの破棄は各 1 回ずつアトミック更新を実行する。`InlineWaitGroup` はそのまま埋め込める。
 - ルーティングプリミティブ：`Select` はビットマップで最大 64 チャネルの到着イベントを登記し、超過時は必要に応じてオーバーフローワードを連結する。ブロッキングおよび非同期の待機をサポートする。活動スロットが同型の場合は、1ラウンドのスキャンがモノモルフィックな関数内で完了する。`TypedSelect` はシグネチャで受信側タイプを固定し、実行時には `Select` と同一のラウンドロビンルーティングを踏むが、型パラメータのみでコンパイル時に異種の受信側を拒否する。`Multiplex` はチャネルごとの重みで同型チャネルを排空する。
 - 同一スレッドチャネル：`*_local_async` は `!Send` 端点を返し、コンパイラが両端が同一スレッドに留まることを保証する。カーネルはこれにより全クロスコアウェイクフェンスを無効化する。
-- プラットフォームと容量でウェイクプロトコルを選択：非同期端点は構築時に `barrier::light_barrier_free()` と容量でプロトコルを決定する。Linux で高速 `membarrier` が登録されている場合、Windows での大容量・無界端点は「ホットパスゼロハードウェアフェンス＋パーク側で一度のプロセスレベルリフレッシュ」の非対称プロトコルを採用し、小容量（`cap <= 8`）と残りのプラットフォームは対称 SC を維持する（`shared::async_sc_bounded` を参照）。
+- プラットフォームと容量に応じてウェイクアッププロトコルを選択：スレッドをまたぐエンドポイントを構築する際は `barrier::light_barrier_free()` と容量に基づいてプロトコルを決定します。Linux では高速化用の `membarrier` を登録し、Windows では大容量および無界エンドポイントが「ホットパス・ハードウェアバリアゼロ＋停止サイドで1回だけプロセスレベルのリフレッシュ」という非対称プロトコルを採用します。小容量（`cap <= ASYNC_SC_MAX_BOUND`、256）およびその他のプラットフォームでは対称 SC を維持します（`shared::async_sc_bounded` 参照）。
 - オプションのランタイム統合：`rt` を有効にすると、同一コアウェイクは 0 アトミック LIFO でキューに入れられ、タイムアウトは 4KB タイマーラウンドを再利用し、1Hz フックでセグメントキューの空きブロックを回収する。
 
 ## フィーチャートゲル
 
-| フィーチャー | ステータス | 機能                                                                                                              |
-| -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
-| デフォルトビルド | 空フィーチャー | チャネル、ブロッキング・非同期端点、ルーティング、ウェイトグループ、ワンショットチャネル、クローズブロードキャスト                                                          |
-| `rt`     | デフォルト無 | [hio_exec](https://docs.rs/hio_exec) を導入。非同期端点に `send_timeout`、`recv_timeout`、および `select_timeout_async`、`recv_timeout_async`、`bind_ui_wake`、`register_reclaim`、`TrimSpare`、UI ウェイクゲートを追加 |
-| `spin-stats` | デフォルト以外 | スレッドローカルなセレクタカウンタ（`spin_stat::Stats`、`take` および `record_*`）を転送し `hio_queue/spin-stats` にフォワードする。ルーティングはスレッドごとにスロットのプローブ回数を記録する。デフォルトで無効な場合、計測オーバーヘッドはゼロ |
+- デフォルトビルド（機能なし）：チャネル、ブロッキングおよび非同期エンドポイント、ルーティング、ウェイトグループ、ワンタイムチャネル、クローズブロードキャスト
+- `rt`（デフォルト外）：[hio_exec](https://docs.rs/hio_exec) を導入。非同期エンドポイントに `send_timeout`、`recv_timeout`、および `select_timeout_async`、`recv_timeout_async`、`bind_ui_wake`、`register_reclaim`、`TrimSpare`、UI ウェイクアップゲートを追加
+- `spin-stats`（デフォルト外）：スレッドローカルなセレクタカウンタ（`spin_stat::Stats`、`take`、`record_*`）を追加し `hio_queue/spin-stats` を転送。ルーターはスレッドごとにスロットのプローブ回数を記録。デフォルトで無効な場合、計測オーバーヘッドはゼロ
 
 `rt` モジュール自体は `pub(crate)` であり、対外に公開しない；有効化後は crate ルート経由で `TrimSpare` のみをエクスポート、UI ウェークゲートは `ui_wake` モジュールと `ChanUiGate` 経由でエクスポート。
 
@@ -43,8 +41,8 @@ ${ ./bench.md }
 - `src/async_rx.rs`：非同期受信端 `AsyncRx`、`MAsyncRx` とゼロボックス受信 future `RecvFut`。
 - `src/local.rs`：同一スレッド端点 `LocalTx`、`LocalRx` と `!Send` future `LocalSendFut`、`LocalRecvFut`。
 - `src/spsc.rs`：単一生産者・単一消費者コンストラクタ、および `Ring`、`One`、`Seg` の種別エイリアス。
-- `src/mpsc.rs`：複数生産者・単一消費者コンストラクタ、および `Ring`、`One`、`Seg`、`Null` の種別エイリアス。
-- `src/mpmc.rs`：複数生産者・複数消費者コンストラクタ、および `Ring`、`One`、`Seg`、`Null` の種別エイリアス。
+- `src/mpsc.rs`：マルチプロデューサー・シングルコンシューマーのコンストラクタ、および `Ring`、`One`、`Seg`、`SegFifo`、`Null` の種別エイリアス。
+- `src/mpmc.rs`：マルチプロデューサー・マルチコンシューマーのコンストラクタ、および `Ring`、`One`、`Seg`、`SegFifo`、`Null` の種別エイリアス。
 - `src/flavor.rs`：`Flavor`、`FlavorMp`、`FlavorMc`、`FlavorSelect`、`Single`、`Multi` の静的種別定義。
 - `src/shared.rs`：`ChanShared` カーネル。128 バイトキャッシュラインでキューとコールド参照カウントを分離。
 - `src/wait/`：待機レジストリ `WaitReg`、ブロックノード `BlockNode`、将来に固定可能な非同期ノード `WaitNode` とインライン `SingleWait`。
@@ -59,6 +57,7 @@ ${ ./bench.md }
 - `src/stream.rs`：タイミングレースの補助機能と再利用可能な `AsyncStream`、`AsyncSink` のポーリング状態。
 - `src/rt.rs`：`rt` フィーチャー下のプライベートモジュール、`TrimSpare` と空きブロック回収フックを提供、crate ルート経由で `TrimSpare` のみをエクスポート。
 - `src/ui_wake.rs`：`rt` 機能下におけるエッジトリガの UI ウェイクアップゲート `ChanUiGate`。[hio_queue](https://atomgit.com/net3/hio/blob/main/kernel/queue/src/lib.rs) の `SleepGate` を再利用する。
+- `src/spin_stat.rs`：`spin-stats` 機能におけるスレッドローカルなセレクタ計測モジュール（`Stats`、`take`、`record_*`）。
 - `examples/basic.rs`：ブロッキングルーティングとブロッキング→非同期変換の完全デモ。
 - `examples/typed_select.rs`：同型チャネル `TypedSelect` のブロッキングルーティングデモ。
 - `examples/mem_audit.rs`：アイドルチャネルの常駐メモリを統計し、構築・単発送信・排空後の 3 項目で割り当てイベントをレポートする。
@@ -224,7 +223,7 @@ drop(send_fut);
 
 `state` は、セレクタと各チャネルで共有される `sel_state::SelState` を返す。セレクタ自体はスレッド間をまたがないため、他のスレッドからこれを使って待機状態（`is_waiting_sc`）を観測できる。
 
-受信側タイプが複数一致する場合、`TypedSelect` を使用できる。シグネチャで受信側タイプを固定し、実行時には `SelectMode::Rr` の `Select` と同一である。スロット、ビットマップ、同型スキャン、およびウェークアッププロトコルは完全に一致する。型パラメータはコンパイル時に異種の受信側を拒否するのみ。インターフェースは `Select` と同一：`add`、`remove`、`active_cnt`、`try_select`、`select`、`select_timeout`、`select_async`、`rt` 配下にはさらに `select_timeout_async`。`TypedToken::slot_idx` がスロットを返し、`recv(&R)` でメッセージを取得する。
+受信側タイプがすべて同じ場合は `TypedSelect` を利用できます。シグネチャで受信側タイプを固定し、実行時は `SelectMode::Rr` を用いた `Select` として動作します。スロット、ビットマップ、同型スキャン、ウェイクアッププロトコルは完全に一致します。型パラメータの役割はコンパイル時に異種受信側を拒否することのみです。インターフェースは `Select` と同じ：`add`、`remove`、`active_cnt`、`try_select`、`select`、`select_timeout`、`select_async`、`select_with_timer`。`rt` 有効時には `select_timeout_async` も提供されます。`TypedToken::slot_idx` でスロットを取得し、`recv(&R)` でメッセージを取り出します。
 
 以下は `examples/typed_select.rs` に対応するデモ：
 
@@ -260,7 +259,7 @@ fn main() {
 
 ### ワンショットチャネル
 
-`oneshot::channel()` が `(OneshotTx, OneshotRx)` を返す。送信端 `send(self, val)` は 1 回のみ呼び出可能。受信端は `try_recv`、`recv`、`recv_timeout` で読み出す。
+`oneshot::channel()` は `(OneshotTx, OneshotRx)` を返します。送信側の `send(self, val)` は1回のみ呼び出せます。受信側は `try_recv`、`recv`、`recv_timeout` でブロッキング読み取りを行い、`Future` として直接使用するか `recv_with_timer` を呼び出して非同期待機することもできます。`rt` を有効にすると `recv_timeout_async` と `bind_ui_wake` が提供されます。
 
 `OneshotPool::new(cap)` が最大 `cap` 個のカーネルをキャッシュ、`channel()` が取得し完了後に返却、次回のリクエストはキャッシュカーネルを優先的に再利用。
 
@@ -272,7 +271,7 @@ fn main() {
 
 ### ウェイトグループ
 
-`WaitGroup::new`、`with_data`、`with_threshold` でウェイトグループを作成。`guard` が `WaitGuard` を導出、ガード破棄時にカウントを減算。`set_threshold` がウェイクしきい値を動的調整。`cnt`、`is_ready`、`data`、`wait`、`wait_timeout` で照会と待機。
+`WaitGroup::new`、`with_data`、`with_threshold` でウェイトグループを作成。`guard` は `WaitGuard` を派生し、ガードが破棄される際にカウントを1減らします。`set_threshold` でウェイクアップ閾値を動的に調整。`cnt`、`is_ready`、`data`、`wait`、`wait_timeout`、`wait_async` でクエリおよび待機。`rt` を有効にすると `bind_ui_wake` も提供されます。
 
 `InlineWaitGroup` は定数ジェネリクでしきい値を指定、`add`、`done`、`done_many`、`cnt`、`is_ready`、`wait`、`wait_timeout` を提供。自身を構造体に埋め込める。
 

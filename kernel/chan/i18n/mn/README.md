@@ -18,16 +18,14 @@ ${ ./bench.md }
 - Хамааралтай wait group: `WaitGroup` нь wait bit, guard count болон owner count-ыг нэг 64-бит atomic word-д хамта хуваасан, `guard` болон guard-ийн destructor нь тус бүр нэг удаа atomic update хийнэ; `InlineWaitGroup` шууд embed-лэх боломжтой.
 - Маршрут сонгох примитив: `Select` нь битмаапаар хамгийн ихдээ 64 каналын ирэлт үйл явдлыг бүртгэдэг, хэтэрсэн үед шаардлагаар overflow үгийг нэмж холбоно, блок болон асинхрон хүлээлтийг дэмждэг; идэвхтэй слодууд ижил төрөл байхад бүтэн эргийн сканыг мономорф функцинд гүйцэтгэнэ. `TypedSelect` нь signature-д хүлээн авагчийн төрлийг тогтоосон байдаг, runtime-д `Select`-ийн ижил round-robin маршрут сонголтыг хэрэглэнэ, зөвхөн төрлийн параметрээр компилацийн үед өөр төрлийн хүлээн авагчийг үл зөвшөөрнө; `Multiplex` нь канал бүрийн жин ёсоор ижил бүтэцтэй каналыг drain хийнэ.
 - Нэг thread-ийн канал: `*_local_async` нь `!Send` endpoint буцаах ба compiler нь хоёр тал нь нэг thread дээр хэвээр байхыг баталгаажуулна, цөм нь үүний дагуу бүх cross-core wake fence-ийг хаана.
-- Platform болон capacity-аар wake protocol сонгох: Async endpoint үүсгэхэд `barrier::light_barrier_free()` ба capacity-аар protocol тодорхойлох, Linux дээр хурдасгасан `membarrier` бүртгэгдсэн, Windows дээр өндөр capacity болон unbounded endpoint-үүд "hot path-д hardware fence-гүй + park талд нэг удаа process-level refresh" гэсэн asymmetric protocol-д, жижиг capacity (`cap <= 8`) болон бусад platform нь symmetric SC хэвээр, `shared::async_sc_bounded`-ийг харна.
+- Платформ болон багтаамжаар сэрээлэлтийн протоколыг сонгоно: сүлжээ хоорондын эцсийн цэгийг байгуулахдаа `barrier::light_barrier_free()` болон багтаамжаас шалтгаалан протоколыг тодорхойлно; Linux дээр хурдасгасан `membarrier`-ыг бүртгэсэн, Windows дээр их багтаамжтай болон хязгааргүй эцсийн цэгүүд «халуун замаар тэг хатуу эд ангийн хашаа + зогсоолын талд нэг удаагийн процессын түвшний шинэчлэлт» хэмээх тэгш бус протоколыг хэрэглэнэ; бага багтаамжтай (`cap <= ASYNC_SC_MAX_BOUND`, 256) болон бусад платформууд дээр тэгш хэлбэрлэгдсэн SC-г хэвээр хадгална, `shared::async_sc_bounded`-ыг харна уу.
 - Өгөгдмөл runtime integration: `rt` идэвхжүүлэхэд, same-core wake нь 0 atomic LIFO queue-д орох, timeout нь 4KB timer wheel-ыг дахин ашиглах, 1Hz hook-оор segmented queue-ийн idle block-ыг хураах.
 
 ## Feature gate
 
-| Өгөгдөл     | Төлөв   | Нөлөө                                                                                                              |
-| -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
-| Default build | Холбоогүй feature | Канал, blocking болон async endpoint, routing, wait group, oneshot канал болон close broadcast                                                          |
-| `rt`     | Default биш | [hio_exec](https://docs.rs/hio_exec) нийлбэрлэх; async endpoint-д `send_timeout`, `recv_timeout`, мөн `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` болон UI wake gate нэмэх |
-| `spin-stats` | Өгөгдөлгүй | Урсгалын байдлын сонгогчийн тоолуудыг (`spin_stat::Stats`, `take` болон `record_*`) хадгалж, `hio_queue/spin-stats`-ыг дамжуулна; замын сонгогч урсгал тус бүрийн слотын шалгалтын тоог бүртгэнэ; Өгөгдөлгүй хэвээр байхад тоолох зардал тэг байна |
+- Харьцангуй байгуулалт (шинж чанаргүй): сувг, хаалттай болон асинхрон эцсийн цэг, замын сонголт, хүлээлтийн бүлэг, нэг удаагийн сувг болон хаалтын дэлгэрэнгүй мэдээлэл
+- `rt` (харьцангуй биш): [hio_exec](https://docs.rs/hio_exec)-ийг оруулна; асинхрон эцсийн цэгүүдэд `send_timeout`, `recv_timeout`, мөн `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` болон UI сэрээлэлтийн хаалгыг нэмнэ
+- `spin-stats` (харьцангуй биш): сүлжээний локал сонгогчийн тоологч (`spin_stat::Stats`, `take` болон `record_*`) болон `hio_queue/spin-stats`-ыг дамжуулна; замын сонгогч сүлжээний дагуу слотын илрүүлэлтийн тоог бүртгэнэ; харьцангуй байдлаар унтраасан үед тооллогын зардал тэг байна
 
 `rt` модуль нь өөрөө `pub(crate)` бөгөөд гадагш ил гаргахгүй; идэвхжүүлэхэд crate-ийн суургаас зөвхөн `TrimSpare`-г экспортлоно, UI босголтын хаалга нь `ui_wake` модуль ба `ChanUiGate`-ээр экспортлогдоно.
 
@@ -43,8 +41,8 @@ Async endpoint нь `rt`-д хамааралгүй: `send`, `recv` нь zero-box
 - `src/async_rx.rs`: Async авагч `AsyncRx`, `MAsyncRx` болон zero-boxing recv future `RecvFut`.
 - `src/local.rs`: Same-thread endpoint `LocalTx`, `LocalRx` болон `!Send` future `LocalSendFut`, `LocalRecvFut`.
 - `src/spsc.rs`: SPSC constructor, мөн `Ring`, `One`, `Seg` төрлийн alias.
-- `src/mpsc.rs`: MPSC constructor, мөн `Ring`, `One`, `Seg`, `Null` төрлийн alias.
-- `src/mpmc.rs`: MPMC constructor, мөн `Ring`, `One`, `Seg`, `Null` төрлийн alias.
+- `src/mpsc.rs`: олон үйлдвэрлэгч, нэг хэрэглэгчийн байгуулагч, мөн `Ring`, `One`, `Seg`, `SegFifo`, `Null` төрлүүдийн нэрний хувилбарууд.
+- `src/mpmc.rs`: олон үйлдвэрлэгч, олон хэрэглэгчийн байгуулагч, мөн `Ring`, `One`, `Seg`, `SegFifo`, `Null` төрлүүдийн нэрний хувилбарууд.
 - `src/flavor.rs`: `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi` статик төрлийн definition.
 - `src/shared.rs`: `ChanShared` цөм, 128 byte cache line-ээр queue болон cold ref count-ийг тусдаа тусгаарлах.
 - `src/wait/`: хүлээлтийн бүртгэл `WaitReg`, блок болгогч нөөт `BlockNode`, ирээдүйд тогтмол болгох боломжтой async нөөт `WaitNode` болон инлайн `SingleWait`.
@@ -59,6 +57,7 @@ Async endpoint нь `rt`-д хамааралгүй: `send`, `recv` нь zero-box
 - `src/stream.rs`: Timer race helper болон дахин ашиглах `AsyncStream`, `AsyncSink` poll state.
 - `src/rt.rs`: `rt` онцлог дорх хувийн модуль, `TrimSpare` ба хоосон блок буцаалтын хөрхөөлийг өгнө, crate-ийн суургаас зөвхөн `TrimSpare`-г экспортлно.
 - `src/ui_wake.rs`: `rt` онцлогийн хүрээнд нэг талт UI сэрээлтийн хаалга болох `ChanUiGate`, [hio_queue](https://atomgit.com/net3/hio/blob/main/kernel/queue/src/lib.rs)-ийн `SleepGate`-ыг дахин ашиглана.
+- `src/spin_stat.rs`: `spin-stats` шинж чанарын үеийн сүлжээний локал сонгогчийн тооллын модуль (`Stats`, `take` болон `record_*`).
 - `examples/basic.rs`: Blocking routing болон blocking-ээс async шилжих бүтэн demo.
 - `examples/typed_select.rs`: Нэг төрлийн каналын `TypedSelect` blocking routing demo.
 - `examples/mem_audit.rs`: Idle каналын resident memory-г тоолох, constructor, нэг илгээлт ба drain хийсний дараа гурван тал дээр allocation event илэрхийлэх.
@@ -224,7 +223,7 @@ Blocking wait нь `try_select`, `select`, `select_timeout` хэрэглэх; as
 
 `state` нь сонгогч болон сувгууд хамтран ашигладаг `sel_state::SelState`-ыг буцаана; бусад урсгал энэ байдлаар хүлээлтийн төлөвийг (`is_waiting_sc`) ажиглаж болно, учир нь сонгогч өөрөө урсгал хооронд ашиглагддаггүй.
 
-Хэд хувь хүлээн авагчийн төрөл ижил байх үед `TypedSelect`-ийг хэрэглэж болно: энэ нь signature-д хүлээн авагчийн төрлийг тогтоосон байдаг, runtime-д бол `SelectMode::Rr`-ийг ашигласан `Select` юм — слод, битMAP, ижил төрлийн сканеek болон сэрэх (wake) протокол бүр ижилхан; төрлийн параметр нь зөвхөн компилацийн үед өөр төрлийн хүлээн авагчийг үл зөвшөөрдөг. Интерфейс `Select`-тэй ижил: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, `rt`-д нэмүүд `select_timeout_async` байна. `TypedToken::slot_idx` нь слодыг харуулна, `recv(&R)` нь мессежийг гаргаж авна.
+Хэд хэдэн хүлээн авагчийн төрөл ижил байвал `TypedSelect`-ийг ашиглаж болно: түүний гаралтын тэмдэглэгээнд хүлээн авагчийн төрлийг тогтоон барина; ажиллагааны үед `SelectMode::Rr`-ийг ашигладаг `Select` болно, слот, битийн зураг, ижил төрлийн скан болон сэрээлэлтийн протокол бүрэн адил байна; төрлийн параметр нь зөвхөн компиляцийн үед өөр төрлийн хүлээн авагчийг хориглоно. Интерфейс нь `Select`-тэй адил: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, `select_with_timer`; `rt`-ийн үед нэмж `select_timeout_async` бий. `TypedToken::slot_idx` нь слотын индексийг өгнө, `recv(&R)` нь мессежийг гарган авна.
 
 Дараах demo нь `examples/typed_select.rs`-тэй тохирно:
 
@@ -260,7 +259,7 @@ fn main() {
 
 ### Oneshot канал
 
-`oneshot::channel()` нь `(OneshotTx, OneshotRx)` буцаах. Илгээгч `send(self, val)` нь зөвхөн нэг удаа дуудагдана; авагч нь `try_recv`, `recv`, `recv_timeout`-оор унших.
+`oneshot::channel()` нь `(OneshotTx, OneshotRx)` буцаана. Илгээгч `send(self, val)`-ыг зөвхөн нэг удаа дуудаж болно; хүлээн авагч `try_recv`, `recv`, `recv_timeout` ашиглан хаалттай уншина, мөн шууд `Future` болгон ашиглах эсвэл `recv_with_timer` дуудаж асинхрон хүлээж болно; `rt`-ийг идэвхжүүлсний дараа `recv_timeout_async` болон `bind_ui_wake` өгнө.
 
 `OneshotPool::new(cap)` нь хамгийн ихдээ `cap` kernel cache хийх, `channel()` нь авах болон дуусахад буцаах, дараах request нь cache kernel-ыг урьдчилсан ашиглах.
 
@@ -272,7 +271,7 @@ fn main() {
 
 ### Wait group
 
-`WaitGroup::new`, `with_data`, `with_threshold` нь wait group үүсгэх; `guard` нь `WaitGuard` нийлбэрлэх, guard destructor-д count нэгээр буурах; `set_threshold` нь dynamic wake threshold-ыг тохируулах; `cnt`, `is_ready`, `data`, `wait`, `wait_timeout` нь query болон wait.
+`WaitGroup::new`, `with_data`, `with_threshold` нь хүлээлтийн бүлэг үүсгэнэ; `guard` нь `WaitGuard`-ыг гарган авч, хамгаалагчийн сүйрлийн үед тоог нэгээр бууруулна; `set_threshold` нь сэрээлэлтийн босгыг динамик тохируулна; `cnt`, `is_ready`, `data`, `wait`, `wait_timeout`, `wait_async` нь мэдээлэл шалгах болон хүлээх үйлдлүүд юм; `rt`-ийг идэвхжүүлсний дараа нэмж `bind_ui_wake` бий.
 
 `InlineWaitGroup` нь generic constant-аар threshold өгөх, `add`, `done`, `done_many`, `cnt`, `is_ready`, `wait`, `wait_timeout` хангадаг, өөрийнх нь struct-д embed болох.
 

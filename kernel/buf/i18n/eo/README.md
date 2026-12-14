@@ -393,7 +393,7 @@ La `IoBuf::into_raw` de `LocalBuf` unue antaŭtigas ne-vakan enlinian ŝarĝon a
 - `trim_idle_rss`: ricevas monotona nanosekundajn mezurojn, taksas la altan limon per enta-eksponenta peza glitanta mezvaloro, malmapigas senokupajn paĝeblokojn aŭ ĉu-loke forĵetas rezidajn paĝojn, samtempe liberigas kaŝmemitajn frostitajn kapojn, kaj rezultas la rekuperitan kvanton.
 - `live_block_cnt` / `total_live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: unuopa aŭ ĉiuj aktivaj blokoj, mapitaj paĝ-blokojaroj kaj mapitaj bajtoj.
 - Klado nur pliiĝas la manĝilo-komputilon; kiam la lasta manĝilo estas liberigita, tute libera paĝblos-areo estas rekte demapiigita; okupata paĝblos-areo sinliberiĝas kiam la lasta bloko estas redonita.
-- `PoolInner` realigas `ReclaimHook`; `on_reclaim` de `BufPool` transdonas al `trim_idle_rss`.
+- `PoolInner` implementas `ReclaimHook`; la `on_reclaim` de `BufPool` transdonas al `trim_idle_rss`; la kriterio de `has_reclaim` kongruas kun la stabila marĝeno de `trim_idle_rss`: paĝblokzonoj, kiujn oni konservas en stabila stato kaj kiuj jam forĵetis konstantajn paĝojn, ne estas reakireblaj; la libera ciklo povas longe dormi.
 - `reclaim_weak`: donas `Weak<dyn ReclaimHook>`-on ligitan al la komuna pulo-stato. La hakilo vivas kun la paĝbloka areo; dum registri rekuperejan hakilon, ne plu bezonas teni `Rc<BufPool>`-on, kiu ekzistas nur por `Weak`.
 
 `PooledBuf` estas pruntita skribebla bloko; disfaro, frostigo aŭ tokeno-liberigo redonas la blokon al la paĝblos-areo.
@@ -412,6 +412,7 @@ La `IoBuf::into_raw` de `LocalBuf` unue antaŭtigas ne-vakan enlinian ŝarĝon a
 - `read_exact`: plenigas `0..buf_cap()`; la unua tramo rekte donas la buferon al la fluo, sen enkapsuli per `Slice`, plenigante tuj reite; nur parta lego aŭ `Interrupted` enigas en la daŭriga ciklo; nula kapaco rekte sukcesas, super `u32::MAX` estas rifuzata antaŭ la donado; fonto antaŭtempe finanta raportas `UnexpectedEof`, fluo malgrandiganta la buferon raportas `InvalidData`.
 - `write_all`: skribas la tutan initacitan antaŭsufiĝon; la unua tramo samtempe rekte donas la buferon, skribante en unu fojo tuj reite; ricevinto ne akceptanta iun ajn bajton raportas `WriteZero`.
 - `write_vec_all`: skribas la tutan vektoron laŭ `total_len`; post parta skribo, la interna kursoro kaŝas la akceptitajn bajtojn, la sekva raŭndo daŭras de la ĝusta pozicio; donas `(rezulto, akceptitaj bajtoj, origina vektoro)`; eĉ ĉe malsukceso donas la skribitan antaŭparton, por ke la vokanto povu juĝi ĉu tuta repliko eblas.
+- `write_pair_all`: per `IoPair` unufoje submetas du buferojn; se la transmeta tavolo ne akceptis iujn ajn bajtojn kaj per `Unsupported` rifuzas disigitan-kunigitan skribadon, ĝi aŭtomate revenas al du sinsekvaj `write_all` kaj senŝanĝe redonas ambaŭ buferojn.
 - `read_exact_at`: per `&self`, daŭra lokiza legado komenciĝante de `off`; la ofseto antaŭmilitas laŭ progreso; ofseta sumo super `u64` donas `BufError::OffsetOverflow`.
 - `write_all_at`: per `&self` skribi la tutan inicializitan antaŭfikson, permesante konkurencajn skribojn al ne-intersekciantaj sekcioj sur la sama manĝilo.
 

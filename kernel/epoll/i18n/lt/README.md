@@ -55,7 +55,7 @@ Kartu įjungus `fs` ir `tcp`, `EpollDriver` papildomai realizuoja `SendFileHost`
 - `src/fs_bulk.rs`: hio_linux_sys masinį katalogų skenavimą ir disko informacijos užklausas perduoda disko baseinui vykdyti.
 - `src/signal.rs`: `SignalDriver`, prijungtas prie hio_linux_sys proceso lygio signalų registro.
 - `src/watch.rs`: `WatchDriver` ir `GenSlab` pagrindu grindta žetonų slotų lentelė; katalogai, proceso baigimas ir žemos deskryptoriaus laukimas.
-- `src/mount.rs`: mount lentelės stebėjimas `EpollMountWatch` ir `GenSlab` pagrindu grindta laukimo slotų lentelė.
+- `src/mount.rs`: montavimo lentelė stebi `EpollMountWatch` ir `GenSlab` pagrįstą montavimo lizdų lentelę; kiekvienas iš kelių viename stebėjime laukiančiųjų turi po vieną `hio_slab::wait::WaitSet` registracijos įrašą, atšaukimas pašalina tik save, o įvykio pasiekimas pažadina visus išlikusius laukiančius.
 - `src/proc.rs`: `ProcSpawnDriver`, prijungtas prie hio_linux_sys proceso atsimainymo realizacijos.
 - `src/shm.rs`: `ShmDriver` ir `EpollShm`.
 - `src/splice.rs`: `SendFileHost` realizacija, vieno kvietimo viršutinė riba 1 MiB ir vienas `libc::sendfile` kvietimas; `SendFileDriver` perduoda darbą bendram skeletui `send_file_range`, o pakartojimai ir atšilimas vykdomi hio_reactor.
@@ -86,7 +86,7 @@ fn run() -> std::io::Result<()> {
 
 - `EpollPlatform` realizuoja `Platform`: `probe_topo` grąžina hio_linux_sys `LinuxTopo`, `new_driver` sukuria prie dabartinės gijos prisiuntą `Rc<EpollDriver>` ir tarp gijų kopijuojamą `EpollWake`. `EpollDriver::new` – privataus, kūrimas vykdomas tik per šį įėjimą.
 - `EpollDriver` realizuoja `IoDriver`: `flush_submit` (paruoštumo modelyje nėra pateikimo eilės, grąžina šiame rate užrakintų signalų pateikimų skaičių), `submit_wait`, `reclaim_idle`, `has_dirty_reclaim`, `raw_poll_handle` (grąžina `epoll` deskryptorių) ir `local_wake`.
-- `EpollDriver::cfg()` grąžina kūrimo metu nustatytą `DriverCfg`; `register_aux_drain` registruoja silpnos nuorodos pagalbinį ištuštinimo kabliuką; įjungus `fs`, `fs_pool_started` ir `fs_pool` atitinkamai praneša apie ir paleidžia šio ciklo disko baseiną.
+- `EpollDriver::cfg()` grąžina galiojantį `DriverCfg`: prieš konstruojant patikrinami parametrai, `SqPoll`, `IoPoll` ir `napi` suvienodinami į pertraukų laukimą, lizdo aktyvaus polinkavimo biudžetas ir `setup_tier` paliekami nepakitę; `register_aux_drain` registruoja silpnos nuorodos pagalbinį ištuštinimo kabliuką; įjungus `fs`, `fs_pool_started` ir `fs_pool` atitinkamai praneša apie šio ciklo disko baseiną ir jį paleidžia.
 - `EpollWake` realizuoja `RemoteWake`, `wake` galima paskambinti iš bet kurios gijos. Rankeną sukuria `new_driver`, kopijuoja dalinasi tuo pačiu `eventfd`; po ciklo uždarymo paskambinimas tampa tuščiu veiksmu.
 - `hio_posix::aux::AuxDrain::drain` grąžina šiame rate apdorotų įrašų skaičių. `submit_wait` prieš miegą ir po grįžimo vieną kartą ištuština registruotas šaltinius, branduolinės gijos įrašyti įrašai laukti laiko valdiklio nepadeda.
 
@@ -115,7 +115,7 @@ Reikia įjungti `tcp` savybę.
 - `tcp_recv_managed` priima tik branduolio perduotą skaitymo paruoštumą, pagal kiekvieno skabinio 3 bitų adaptatyvų dydžio klasę (K1/K2/K4/K16/K64, pradinė K4) nuomoja baseino blokelius: perskaityti visą bloką – pakelti klasę, iš eilės trumpi skaitymai – sumažinti, `EAGAIN` – išlaikyti klasę. Karštas kelias nebekvietė `FIONREAD` ir nebelemia patikrinti senų kraštinių `MSG_PEEK`; `FIONREAD` palikta tik kaip viešas `NetExtDriver::sock_fionread` galimybių užklausos sąsajas.
 - Vektorius gavimas naudoja `readv`, vektorius siuntimas – `sendmsg` su `MSG_NOSIGNAL`, iki 16 `iovec` paliekama ant stakano, daugiau perkeliamą ant krūvos ir ribojama `UIO_MAXIOV`. `tcp_send_zc` `epoll` neturi nulio kopijavimo kelio, veikia kaip `tcp_send`.
 - Kaik įjungus `fs` ir `tcp` kartu, `SendFileDriver::send_file_raw` perduoda failo intervalą bendram pagrindui `send_file_range`, o patikrą, rašymo bito atidėjimą ir klaidų klasifikavimą atlieka `hio_reactor`; šis kraitas atlieka tik vieną `sendfile` iškvietimą. Nulinis ilgis, prieš apkarpyjant, grąžina `Ok(0)`, o `sendfile` tai interpretuoja kaip siuntimą iki failo pabaigos; ilgis apkarpyjamas pagal `i64` galimą intervalą, o poslinkio peržengimas pranešamas tik tada, kai ilgis didesnis už nulį.
-- Atidarius `ktls`, `EpollSock` `AsKtlsFd` įgyvendinimas per `ktls_supported` praneša `probe_kernel_tls` kešo rezultatą, `install_ktls` per `install_ktls_stream` atmetus ne srautines raskenas įrengia siuntimo/gavimo raktus; neatidarius šios funkcijos `AsKtlsFd` yra tuščias įgyvendinimas, gebėjimo bitas – neteisingas.
+- Įjungus `ktls`, `EpollSock` `AsKtlsFd` įgyvendinimas per `ktls_supported` praneša apie `probe_kernel_tls` kešinio rezultatą, o `install_ktls` per `install_ktls_stream` atmetus nestrutinius ranktius įdiegia siuntimo ir gavimo raktus; `EpollDriver` gebėjimo bitas `ktls` lygus `all(tcp, ktls)`, neįjungus – klaidingas.
 
 ### UDP perdavimas
 

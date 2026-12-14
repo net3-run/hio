@@ -20,6 +20,7 @@ ${ ./bench.md }
 - Monomorfizované middleware: `AsyncFn`, `Next`, `pipe` a `Middleware` tvoria pipeline bez boxovania; retry, timeout a auth hlavičky sa inlinujú v čase kompilácie.
 - Prísna ochrana správ: konflikt medzi `Content-Length` a `Transfer-Encoding`, ich súbežné vyskytovanie, obs-fold a iné riziká request smuggling sa odmietnu.
 - Voliteľné JSON: `sonic-rs` sa zahrnie iba pri zapnutom feature `json`, výchozí build nemá žiadnu JSON závislosť.
+- Predvolené dohadovanie obsahu a streamovacia dekompresia: ak volajúca strana explicitne nešpecifikuje `accept-encoding` a nepoužíva `Range`/`HEAD`, automaticky sa odošle `zstd, br, gzip`; telo odpovede sa postupne dekóduje v `chunk_managed`, `into_buf` a `json`. `auto_decompress(false)` zachováva pôvodné komprimované bajty, zlyhanie dekompresie zneští spojenie a nevráti ho do fondu. Funkcia `compress` je predvolene povolená.
 
 ## Použitie a rozhranie
 
@@ -306,13 +307,13 @@ Táto convenience cesta musí smažať konkrétny typ drivera, preto sa pri kaž
 
 Pripojenia HTTP/1.1 sa umiestňujú do `ConnPool` podľa lokality. Ak sa telo odpovede úplne vyprázdní a `keep-alive` je platné, nájom sa vráti do poolu cez `mark_reusable`; ak hlavička požiadavky obsahuje `Connection: close`, pripojenie sa do poolu nevráti ani keď odpoveď deklaruje perzistentné pripojenie, pripojenia predčasne zahodnuté, s chybou protokolu alebo s prekráčením časového limitu sa priamo uzavrie. 1 Hz hák úberu na executori vyčistí expirované nečinné pripojenia, `Client::idle_conn_cnt()`, `idle_site_cnt()` slúžia na sledovanie stavu poolu; `h2_conn_cnt`, `buf_live_block_cnt`, `buf_pool` a `driver` sú ďalšie pozorovacie vstupy.
 
-Spojenia HTTP/2 sa podľa hostiteľa ukladajú do mapovania na jednom jadre, pričom viaceré požiadavky na rovnakom spojení majú každý svoj samostatný `H2Stream`. Po prijatí `GOAWAY`, zlyhaní prenosu alebo uzavretí spojenia sa pri ďalšom vyhľadávaní odstráni a podľa potreby vytvorí nové; mapovanie má hornú hranicu počtu hostiteľov, po jej prekročení sa najprv odstránia nepoužiteľné spojenia. Počet súbežných tokov sa podľa RFC 9113 §5.1.2 počíta medzi aktívnymi tokmi: toky, na ktorých lokálne bolo odoslané `END_STREAM`, sa stále považujú za half-closed a zaberajú sloty na strane odoberateľa, kým sa neukončí aj smer odpovede. Medziľahlé odpovede `1xx` sa zahadzujú a nezapočítavajú sa do horného limitu súbežnosti; `1xx` s `END_STREAM` aj viac ako 8 odpovedí `1xx` spôsobujú reset toku ako chybu toku; `te` sa prenáša len vtedy, keď má hodnotu `trailers`, ostatné polia súvisiace so spojením sa neposielajú.
+Spojenia HTTP/2 sa podľa hostiteľa ukladajú v mapovaní viazanom na jedno jadro; viaceré požiadavky na rovnakom spojení majú každý svoj samostatný `H2Stream`. Keď spojenie prijme `GOAWAY`, zlyhá pri prenose alebo sa zavrie, pri ďalšom vyhľadaní sa odstráni a v prípade potreby sa vytvorí nové; mapovanie má stanovený horný limit počtu hostiteľov, po jeho prekročení sa najprv odstránia nepoužiteľné spojenia. Počet súbežných tokov sa podľa RFC 9113 §5.1.2 počíta vrátane registrovaných tokov: toky, na ktorých sa lokálne odosla `END_STREAM`, sa stále považujú za polozatvorené (half-closed) a zaberajú sloty na protistrane, kým sa tok neukončí aj v smere odpovede. Medziľahlé odpovede `1xx` sa odhadzujú a nezapočítavajú sa do limitu súbežnosti; odpoveď `1xx` s `END_STREAM` aj viac ako 8 odpovedí `1xx` spôsobia reset toku ako chybu toku; `te` sa prenáša iba vtedy, keď má hodnotu `trailers`, ostatné polia súvisiace so spojením sa neposielajú na linku. Meškané správy `DATA` na už zatvorených tokoch sa stále započítavajú do okna spojenia; ich kapacita sa, rovnako ako pri bežnom prijímaní, vracia hromadne v polovičných oknách, takže `WINDOW_UPDATE` sa nezväčšuje po každom rámci.
 
 Pri výbere protokolu:
 
 - Plain + `H2PriorKnowledge`: priamo sa rozdelí `TcpStream`, odosle sa HTTP/2 predznanie.
 - Plain + iná policy: použije sa HTTP/1.1.
-- TLS: po handshake sa prečíta ALPN; ak sa vyjedná `h2`, rozdelí sa TLS stream do HTTP/2, inak sa použije HTTP/1.1.
+- TLS: po naviazaní spojenia sa prečíta ALPN; ak sa dohodne `h2`, tok TLS sa rozdelí a prejde na HTTP/2. Pri `H2PriorKnowledge`, ak sa `h2` nedohodne, priamo sa vráti chyba protokolu; pri iných stratégiách sa prejde na HTTP/1.1.
 
 Ak je URL host IPv4 alebo IPv6 literal, pripojenie sa vykoná priamo bez DNS dotazu; ostatné hosty sa spracujú podľa RFC 8305 Happy Eyeballs v2: paralelný dotaz AAAA a A, prekrížené zoradenie podľa famílie, každých 250 ms sa spustí ďalšie pripojenie, prvý úspech vyhrá a zruší zvyšné pokusy. Zlyhanie alebo prázdna odpoveď jednej famílie nebrzdí druhú.
 

@@ -18,16 +18,14 @@ ${ ./bench.md }
 - Kompakt ventegruppe: `WaitGroup` pakker venterbit, vagt-antall og eierteller inn i et enkelt 64-biters atomar ord; `guard` og vagtdestruksjon utfører hver én atomar oppdatering; `InlineWaitGroup` kan bygges inn direkte.
 - Rutingsprimitivet: `Select` registrerer ankomsthendelser for opptil 64 kanaler i et bitkart og kobler ved behov på overflow-ord når dette overskrides; det støtter blokkerende og asynkron venting. Når aktive slotter er av samme type, utføres hele skannerunden i en monomorf funksjon. `TypedSelect` fester mottakertypen i signaturen, bruker samme round-robin-utvelgelse som `Select` under kjøring og bruker bare typeparametere til å avvise mottakere av ulik type ved kompilering; `Multiplex` tømmer homogene kanaler etter vekten for hver kanal.
 - Samme-tråd-kanaler: `*_local_async` returnerer `!Send`-endepunkter; kompilleren garanterer at begge ender forblir i samme tråd, og kjernen skruer da av alle tværkjernedemmerbarrierer for vekking.
-- Vekkingprotokoll velges etter plattform og kapasitet: ved konstruksjon av asynkrone endepunkter avgjøres protokollen ut fra `barrier::light_barrier_free()` og kapasitet; der Linux har registrert akselerert `membarrier` og på Windows bruker store og uavgrensede endepunkter den asymmetriske protokollen «null hardvarebarriere på varmpath + én prosessnivå-opprydding på park-siden»; lav kapasitet (`cap <= 8`) og andre plattformer holder symmetrisk SC, se `shared::async_sc_bounded`.
+- Velg oppvåkingsprotokoll etter plattform og kapasitet: Når trådoverskridende endepunkter konstrueres, bestemmes protokollen ut fra `barrier::light_barrier_free()` og kapasiteten. Linux registrerer den akselererte `membarrier`, mens Windows bruker en asymmetrisk protokoll med «varmsti-null-maskinvaregjerde + én prosessnivåoppdatering ved opphold» for endepunkter med stor kapasitet og ubegrenset kapasitet. For små kapasiteter (`cap <= ASYNC_SC_MAX_BOUND`, 256) og andre plattformer beholdes symmetrisk SC; se `shared::async_sc_bounded`.
 - Valgfri runtime-integrering: med `rt` aktivert parkes vekking på samme kjerne i LIFO-kø med 0 atomare operasjoner, tidstøming gjenbruker 4 KB timer-hjul, og en 1 Hz-krok gjenopptar tomme blokker i segmenterte køer.
 
 ## Funksjonsport
 
-| Funksjon | Tilstand | Formål                                                                                                           |
-| -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
-| Standardbygging | Tom | Kanaler, blokkerende og asynkrone endepunkter, rutingsvalg, ventegrupper, en-gang-kanaler og lukke-broadcast |
-| `rt` | Ikke-standard | Introducerer [hio_exec](https://docs.rs/hio_exec); legger til `send_timeout` og `recv_timeout` for asynkrone endepunkter, samt `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` og UI-vekkingsport |
-| `spin-stats` | Ikke standard | Treadlokale tellere for velgeren (`spin_stat::Stats`, `take` og `record_*`) som også videresender `hio_queue/spin-stats`; velgeren registrerer antall sonderinger per tråd og spor; når standardinnstillingen er deaktivert, er kostnaden for tellingen null |
+- Standardbygg (ingen funksjoner): Kanaler, blokkerende og asynkrone endepunkter, veivalg, ventegrupper, engangskanaler og lukkebroadcast
+- `rt` (ikke standard): Innfører [hio_exec](https://docs.rs/hio_exec); legger til `send_timeout` og `recv_timeout` for asynkrone endepunkter, samt `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` og UI-oppvåkingsdøren
+- `spin-stats` (ikke standard): Trådlokale tellere for velgeren (`spin_stat::Stats`, `take` og `record_*`) videresender også `hio_queue/spin-stats`; velgeren registrerer antallet slot-undersøkelser per tråd. Når funksjonen er deaktivert som standard, er regneoverheaden null
 
 `rt`-modulen er per seg `pub(crate)` og eksponeres ikke eksternt; når aktivert eksporteres kun `TrimSpare` via rot i crate, mens UI-våkporten eksporteres via `ui_wake`-modulen og `ChanUiGate`.
 
@@ -43,8 +41,8 @@ Asynkrone endepunkter avhenger ikke av `rt`: `send` og `recv` genererer null-box
 - `src/async_rx.rs`: asynkrone mottakere `AsyncRx`, `MAsyncRx` og null-boxing mottaksfutur `RecvFut`.
 - `src/local.rs`: samme-tråd-endepunkter `LocalTx`, `LocalRx` og `!Send` futurer `LocalSendFut`, `LocalRecvFut`.
 - `src/spsc.rs`: enkel-produkter-enkelt-forbruker-konstruktør, samt `Ring`, `One`, `Seg` variantaliaser.
-- `src/mpsc.rs`: flere-produsere-enkelt-forbruker-konstruktør, samt `Ring`, `One`, `Seg`, `Null` variantaliaser.
-- `src/mpmc.rs`: flere-produsere-flere-forbrukere-konstruktør, samt `Ring`, `One`, `Seg`, `Null` variantaliaser.
+- `src/mpsc.rs`: Konstruktører for flere produsenter og én forbruker, samt aliaser for typene `Ring`, `One`, `Seg`, `SegFifo` og `Null`.
+- `src/mpmc.rs`: Konstruktører for flere produsenter og flere forbrukere, samt aliaser for typene `Ring`, `One`, `Seg`, `SegFifo` og `Null`.
 - `src/flavor.rs`: statisk variantdefinisjoner for `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi`.
 - `src/shared.rs`: `ChanShared` kjernen, med 128 bytes cache-line isolasjon av kø og kalde referansetellere.
 - `src/wait/`: ventingsregister `WaitReg`, blokkerende noder `BlockNode`, asynkrone noder som kan forankres i fremtiden `WaitNode` og inlinjet `SingleWait`.
@@ -59,6 +57,7 @@ Asynkrone endepunkter avhenger ikke av `rt`: `send` og `recv` genererer null-box
 - `src/stream.rs`: tidssprint-hjelpemiddel og gjenbrukbare `AsyncStream`, `AsyncSink` polling-tilstander.
 - `src/rt.rs`: privat modul under `rt`-egenskapen; tilbyr `TrimSpare` og hake for gjenvinning av ubrukte blokker, eksporterer kun `TrimSpare` via rot i crate.
 - `src/ui_wake.rs`: `ChanUiGate`, en ensidig UI-vekkelsesport under `rt`-egenskapen, gjenbruker `SleepGate` fra [hio_queue](https://atomgit.com/net3/hio/blob/main/kernel/queue/src/lib.rs).
+- `src/spin_stat.rs`: Trådlokal tellermodul for velgeren under funksjonen `spin-stats` (`Stats`, `take` og `record_*`).
 - `examples/basic.rs`: full demonstrasjon av blokkerende rutingsvalg og blokkerende-til-asynkron konvertering.
 - `examples/typed_select.rs`: blokkerende rutingsvalgdemostrasjon for monotype kanaler med `TypedSelect`.
 - `examples/mem_audit.rs`: teller idle-kanalers vedvarende minne og rapporterer allokeringshendelser i tre deler: etter konstruksjon, etter enkelt sending og etter tømme.
@@ -224,7 +223,7 @@ Blokkerende venting bruker `try_select`, `select`, `select_timeout`; asynkron ve
 
 `state` returnerer `sel_state::SelState`, som velgeren deler med kanalene; andre tråder kan bruke den til å observere ventetilstanden (`is_waiting_sc`), siden velgeren i seg selv ikke deles mellom tråder.
 
-Når flere mottakere har samme type, kan `TypedSelect` brukes: den fester mottakertypen i signaturen, og under kjøring er den rett og slett en `Select` som bruker `SelectMode::Rr`; slotter, bitkart, homogen skanning og oppvåkningsprotokoll er helt identiske. Typeparameterne har kun til oppgave å avvise mottakere av ulik type ved kompilering. Grensesnittet er det samme som for `Select`: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, og under `rt` finnes også `select_timeout_async`. `TypedToken::slot_idx` gir slot-indeksen, og `recv(&R)` henter ut meldingen.
+Når flere mottakere er av samme type, kan `TypedSelect` brukes: Den fikserer mottakertypen i signaturer, men kjører i praksis en `Select` med `SelectMode::Rr`. Slot, bitkart, skanning innen samme type og oppvåkingsprotokoll er helt identiske; typeparameteren hindrer bare mottakere av ulike typer ved kompilering. Grensesnittet er det samme som for `Select`: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, `select_with_timer`. Med `rt` er det dessuten `select_timeout_async`. `TypedToken::slot_idx` oppgir slottet, og `recv(&R)` henter meldingen.
 
 Følgende demonstrasjon tilsvarer `examples/typed_select.rs`:
 
@@ -260,7 +259,7 @@ fn main() {
 
 ### En-gang-kanaler
 
-`oneshot::channel()` returnerer `(OneshotTx, OneshotRx)`. Senderen `send(self, val)` kan kun kales én gang; mottakeren leser via `try_recv`, `recv`, `recv_timeout`.
+`oneshot::channel()` returnerer `(OneshotTx, OneshotRx)`. Avsenderens `send(self, val)` kan bare kalles én gang. Mottakeren bruker `try_recv`, `recv` og `recv_timeout` til blokkerende lesing, eller kan behandles direkte som en `Future` eller vente asynkront med `recv_with_timer`. Når `rt` er aktivert, tilbys også `recv_timeout_async` og `bind_ui_wake`.
 
 `OneshotPool::new(cap)` bufferer opptil `cap` kjerner. `channel()` henter en kjerne og leverer den tilbake ved fullføring; etterfølgende forespørsler gjenbruker prioritert bufferede kjerner.
 
@@ -272,7 +271,7 @@ fn main() {
 
 ### Ventegrupper
 
-`WaitGroup::new`, `with_data`, `with_threshold` oppretter ventegrupper; `guard` avleder `WaitGuard`, vagtdestruksjon reduserer teller med én; `set_threshold` justerer vekketerskel dynamisk; `cnt`, `is_ready`, `data`, `wait`, `wait_timeout` for spørsmål og venting.
+`WaitGroup::new`, `with_data` og `with_threshold` oppretter ventegrupper; `guard` avleder `WaitGuard`, som reduserer telleren når den destrueres; `set_threshold` justerer oppvåkningsterselen dynamisk; `cnt`, `is_ready`, `data`, `wait`, `wait_timeout` og `wait_async` brukes til å undersøke status og vente. Når `rt` er aktivert, tilbys dessuten `bind_ui_wake`.
 
 `InlineWaitGroup` spesifiserer terskel via konstantgenerisk, tilbyr `add`, `done`, `done_many`, `cnt`, `is_ready`, `wait`, `wait_timeout`; kan bygges inn i strukturer.
 

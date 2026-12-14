@@ -73,5 +73,7 @@ if !ready() {
 ## Интерфейсҳо
 
 - `frame`: `Frame` ва `FrameReader`, `read_frame`, `read_frame_bounded`, `body_range`, `read_u32`, `frame_buf`, `head_buf`, `data_head`, `goaway_payload`, `setting_frame`, инчунин константаҳои навъи кадр, аломатҳо, кодҳои хато, шиносаҳои танзимот ва андозаҳо.
+- `head`: `PendingHead`, `HeadFragErr` ва `MAX_EMPTY_FRAG` — блокҳои сарлавҳаи мунтакири `CONTINUATION`-ро вобаста ба ҳадди максималии байтҳо ва буҷаи кадрҳои холӣ ба таври афзоянда мепайвандад.
 - `hpack`: `HpackEncoder`, `HpackDecoder`, `DecodedBlock`, `HpackField`, `HpackError`, `MAX_DYNAMIC_TABLE_SIZE` ва `ENTRY_OVERHEAD`; санҷиши қисми поёнӣ бо `trailer_ok`, рамзгузорӣ ва рамзкушоии Huffman аз `hio_http_base` дубора бароварда мешаванд: `huffman_encode`, `huffman_encode_into`, `huffman_len`, `huffman_decode`.
 - `gate`: `Gate::new`, `ver`, `bump` ва `wait`.
+- `mux`: машинаи ҳолати мультиплексии пайвастшавӣ, ки муштарику сервер якҷоя истифода мекунанд (`conn::{Conn, Slot, Role, Fail}`), тирезаи қабул ва ченаки кредит (`flow::{ConnFlow, StreamFlow}`), фазои рамзҳои ҷараён (`id::StreamId`), навбати кадрҳои баромада (`out::{Out, MAX_PENDING_CTRL}`), вазифаҳои навиштани дастаҷамъона (`pump::{Writer, write_pump}`, бо дастгирии баргардонии худкори пайдарпай барои `Unsupported`) ва фиристодани матни асосӣ бо идоракунии ҷараён (`send::{Env, SendSlot, SendEnd, send_body}`).

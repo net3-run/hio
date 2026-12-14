@@ -16,8 +16,8 @@
 - `Codec`, `OneShotEncoder`, `StreamEncoder` и `StreamDecoder` сите користат статичка диспачија. `CodecChain` комбинира произволен број слоеви со `NoCodec` како краен елемент, без потреба од `Box<dyn ...>`.
 - `DecodeLimit` ги ограничува лизгачкиот прозорец, акумулираниот излез и бројот на вгнездени слоеви пред неповерливи бајти да влезат во кодирачот/декодирачот.
 - Zstandard користи `mzstd`, со експлицитно зададено `window_log <= 23` (горна граница од 8 MiB според RFC 9659, задолжителна во Chrome 123+ и Firefox 126+), а синхроното освежување се поттикнува со `ZSTD_e_flush`.
-- Brotli користи `brotli`, со опсег на квалитет `0..=11` и `lgwin <= 22`; gzip користи чист Rust-бекенд `zlib-rs` од `flate2`, поддржува повеќечлен gzip и им овозможува на сите членови да го делат истиот буџет за излез.
-- `default-features = false` не поврзува ниту еден бекенд за компресија. `zstd` и `br` може да се градат без `std`; `gzip` го бара `std`, бидејќи `flate2` нема режим `no_std`.
+- Brotli користи `brotli`, со опсег на квалитет `0..=11` и `lgwin <= 22`; gzip и RFC 1950 zlib (`deflate`) го делат чистото Rust позадинско решение `zlib-rs` на `flate2`; кодирањето и декодирањето директно пишуваат во целната капацитетност за да се избегнат непотребни копирања, при што gzip поддржува повеќе членови и им дозволува на сите членови да ја делат истата буџетска рамка за излезот.
+- `default-features = false` не поврзува ниту едно позадинско решение за компресија. `zstd` и `br` може да се изградат без `std`; `gzip` и `deflate` подразбираат `std`, бидејќи `flate2` нема режим `no_std`.
 
 ## Употреба
 
@@ -50,5 +50,5 @@ assert_eq!(plain, b"hello");
 - Traits за кодирање/декодирање: `Codec`, `OneShotEncoder`, `StreamEncoder`, `StreamDecoder`, `DecodeStep`.
 - Статички комбинации: `CodecStack`, `CodecChain`, `NoCodec`, `ChainEncoder`, `ChainDecoder`, `PassEncoder`, `PassDecoder`.
 - Ограничувања: `DecodeLimit`, `DEFAULT_MAX_WINDOW_BYTE`, `DEFAULT_MAX_OUTPUT_BYTE`, `DEFAULT_MAX_LAYER_CNT`.
-- Вградени алгоритми (во зависност од вклучените карактеристики): `BuiltinCodec`, `BuiltinOneShot`, `BuiltinStream`, `BuiltinDecoder`, `DEFAULT_PREF_LI`, `zstd::{ZstdCfg, ZstdCodec, HTTP_ZSTD_MAX_WINDOW_LOG}`, `br::{BrCfg, BrCodec}`, `gzip::{GzipCfg, GzipCodec}`.
+- Вградени алгоритми (според прекинувачите на карактеристиките): `BuiltinCodec`, `BuiltinOneShot`, `BuiltinStream`, `BuiltinDecoder`, `DEFAULT_PREF_LI`, `zstd::{ZstdCfg, ZstdCodec, HTTP_ZSTD_MAX_WINDOW_LOG}`, `br::{BrCfg, BrCodec}`, `gzip::{GzipCfg, GzipCodec, GzipOneShot, GzipStream, GzipDecoder}`, `deflate::{DeflateCfg, DeflateCodec, DeflateOneShot, DeflateStream, DeflateDecoder}` (е потребно да се овозможи карактеристиката `deflate`, не се додаваат во списокот за стандардно договарање).
 - Грешки: `CompressError`.

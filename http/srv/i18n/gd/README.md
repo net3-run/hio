@@ -11,8 +11,12 @@ Tha cinn-fiosrachaidh air an parsachd in-situ san uinneag-lèigh; tha ruis agus 
 - A' cur taic ri corp-falan iarrtais, `Content-Length` is `Transfer-Encoding: chunked`, uile air an dà-chodadh gu `LocalBuf`.
 - Faodaidh `H1Conn` an corp iarrtais a lèigh a-steach do `LocalBuf` aon, no a thoirt a-mach muga air muga; bidh slighe `Router` a' cruinneachadh a' choirp gu lèir mus tèid a sgaoileadh, agus bidh an gnìomh-taice a' faighinn an t-susbaint gu lèir aon-uair 's a-rithist.
 - A' cur taic ri buafar aon-uair is sruthadh muga air muga, leis an làimh-sgrìobha sruthaidh `ChunkTx`.
+- Tha teannachadh freagairt air a chur an comas gu sìora (`zstd` > `br` > `gzip`); bidh HTTP/1.1, HTTP/2 is HTTP/3 a' cleachdadh a' aon chùis-roinnte, thèid an còdair a leantainn le cèit, thèid `Vary: Accept-Encoding` a chur gu fèin-ghluasadach, thèid `ETag` làidir a lagachadh, is thèid freagairtean-srutha a phutadh a-mach sa bhad.
+- Tha fuasglachd an corp a' chur aig `Content-Encoding` air a dhèanamh gu sìora, le dà uachd as motha – uinneag 8 MiB is `SrvCfg::max_body_len`; air neo-thàthachas, thèid `415`, `413` no `400` a thoirt air ais fa leth.
 - A' cur taic ri cinn-fiosrachaidh gu diofar le `StreamBody::deferred` is `ChunkTx::write_head`; `ChunkTx::release_head` co-thaobh airson dìon `Drop`; faodar cèis-sgrìobh cheann a chur an gnìomh aig ìre nas àirde le an dà.
-- Nuair a thilleas sgrìobhadh ceangail, bidh an raon air a chur as dùn sa bhad, bidh sgaoileadh `ChunkTx` a' cur a-mach mearachd, agus faodaidh an co-ghnìomhaiche gnìomhachais cur as aghaidh sa bhad.
+- Nuair a dh'fhailligicheas sgrìobhadh a cheangail, thèid a' mheasnach a dhùnadh sa bhad; bidh sgaoileadh `ChunkTx` a' cur a-mach mearachd sa bhad, agus faodar `ChunkTx::closed` a chur an cèill gus feitheamh air brath aig an taobh-sgrìobh gu bheil e air a dhùnadh, gus tasgaidhean suas-ri a chur gu deireadh sa cheàrr.
+- Le `StreamBody::on_done` is `Response::on_stream_done`, thèid cluich-thille mu dheireadh an t-srutha a chur a-steach; gheibhear staid dheireannach, àireamh bhiotean air an sgrìobhadh is `StreamOutcome` nuair a bheir an t-sruth deireadh gu àbhaisteach, nuair a chuireas an taobh eile gu deireadh no nuair a bheir sgrìobhadh mearachd; nuair a thathar a' cur a-steach iomadh uair, thèid an t-slabhraidh a chur an gnìomh ann an òrdugh.
+- Le `hio_srv::conn` mar tharsgair loids, bidh an seirbheis a' clàradh a' cheàrnachaidh aig ìre ceangail, àm thuar tuingneachaidh a' phàirt-chinn is mearachdan frèamadh a' phròtasail.
 - A' cur taic le `Router` ginearaicheach airson `route`, `get`, `post`, `put`, `delete`, `patch`, `head`, `nest`, `merge` is `layer`.
 - Feart roghainneil `tls` stèidhichte air `hio_tls` airson aghaidh-làimh seirbheiseach a chrìochnachadh.
 - Feart roghainneil `h2` a' toirt seirbheiseach HTTP/2: HPACK, sruthan ioma-multiplex, smachd-loisgid, parsachd `PRIORITY`, `PING`, `RST_STREAM` is `GOAWAY`.
@@ -50,20 +54,33 @@ A' toirt seachad `Server::on` is `Server::with_listener` fa leth, le gabhail gu 
 - `Router`: `new`, `with_state`, `route`, `get`, `post`, `put`, `delete`, `patch`, `head`, `nest`, `merge`, `layer`.
 - `Server`: `on`, `with_listener`, `cfg`, `with_shutdown_flag`, `with_alt_svc`, `with_tls`, `local_addr`, `serve`, `serve_h3`.
 - `H3Cfg`: `new`, `with_qpack`; paramadairean puing-dùthais QUIC is clàr QPACK airson `serve_h3`, agus crìoch ceangail is ùine-mach a' tighinn a-mach à `SrvCfg` aon-uair.
-- `Response`: `new`, `ok`, `text`, `from_vec`, `header`, `set_cookie`, `with_alt_svc`, `stream`, `stream_deferred`.
-- `StreamBody` is `ChunkTx`: `channel`, `deferred`, `send`, `try_send`, `write_head`, `release_head`; faodar `header`, `set_cookie` is `set_status` a ghairm fhathast mus tèid a' cheann a sgaoileadh gu diofar.
+- `Response`: `new`, `ok`, `text`, `from_vec`, `header`, `set_cookie`, `with_alt_svc`, `stream`, `stream_deferred`, `no_compress`, `on_stream_done`.
+- `CompressCfg`: `new`, `disabled`, `with_enabled`, `with_min_len`, `with_pref_li`, `with_stream_batch_max`, `with_req_decompress`, `with_zstd`, `with_br`, `with_gzip`; thèid a chur an sàs tro `SrvCfg::with_compress`.
+- `CompressLayer`: `new`, `with_cfg`, `with_stack`; slìote-phoileasaidh teannachaidh aig ìre slighe, faodaidh e cruth-riatan teannachaidh aon fhiodha-sgòth a chur thar, no slìote stèidhichte `CodecStack` air a dhèanamh de `Codec` pearsaichte a chur an sàs.
+- `StreamBody`, `ChunkTx` is gairm-chairt crìochnaidh: `channel`, `deferred`, `on_done`, `send`, `try_send`, `write_head`, `release_head`, `closed`; mus tèid ceann dà-mhoill a chur, faodar `header`, `set_cookie` is `set_status` fhathast a ghairm; nuair a bheir an sruth crìoch, cuirtear `StreamDone` is `StreamOutcome` ris a' ghairm-chairt.
 - `Layer` is `Service`: conrachadh eadar-mheadhain, a' pacadh an t-seirbheis-in aghaidh le luach.
 - `Ctx`: `peer`, `method`, `path`, `query`, `body`, `header`, `state`, `param`, `attr`.
-- `SrvCfg`: crìochan cinn-fiosrachaidh is coirp iarrtais, ceangal-fada, ùine-mach lèigh aon, buileachd-chomharrach cinn, uinneag fhalamhachaidh is `with_max_stream_limit`; tha `with_head_timeout` a' cur `head_timeout` mar bhuaileachd-chomharrach cinn, a' cumail a-steach aghaidh-làimh TLS, sgrùdadh HTTP/2 soilleir, preface an dèidh an aghaidh-làimh, is bho a' chiad bhìotag cheann gu ceann-fiosrachaidh gu lèir, tha ceann-fiosrachaidh HTTP/3 fo an aon bhuaileachd-chomharrach; tha feitheamh gun ghnìomh keep-alive air ceangal air a thoghal fhathast fo `read_timeout` a-mhàin.
+- `SrvCfg`: cunnrtas ceann iarrtais is corp iarrtais, ceangal fada, ùine-amais lèithreadh aon, buidseit ceann iomlan, uinneag falamhachaidh, `with_max_stream_limit` is `with_compress`; tha `with_head_timeout` a' stèidheachadh `head_timeout` mar bhuidseit ceann iomlan, a' cur cuingeachadh air clàmh TLS, sgrùdadh HTTP/2 geal, preface às deidh a' chlàimh, is bhon chiad bhith de sheòladh gu ceann iarrtais slàn - tha aon cheann iarrtais HTTP/3 fo an aon bhuidseit cuingichte cuideachd; tha feitheamh saor air keep-alive air ceangal a chaidh a stèidheadh fhathast fo `read_timeout` a-mhàin.
 ## Cruinneachadh faidhle
 
 - `src/server.rs`: ceangal, faighneachd, stad mhisgeil is sgaoileadh protocal airson `Server`.
 - `src/router.rs`, `src/layer.rs`: ruis ginearaicheach, co-fhreagairt modh is ìrean eadar-mheadhain.
 - `src/ctx.rs`, `src/body.rs`, `src/http.rs`: seòrsaichean coitcheann airson co-theacsa iarrtais, corp iarrtais agus dreachan HTTP.
+- `src/compress.rs`, `src/compress_layer.rs`: co-dhùnadh comas, taigh nan codairean is sreath poileasaidh slighe.
 - `src/response.rs`, `src/write.rs`: freagairtean buafraichte, `StreamBody`, `ChunkTx` agus bac-sgrìobhaidh ceann.
 - `src/h1/`: ceanglaichean HTTP/1.1 agus seallaidhean ceann; tha gramadach frèamachaidh, sgaradh raointean agus de-chòdachadh chunked bho `hio_http1`, agus chan eil `scan.rs` a' cumail ach an sònraicheadh airson an fhrithealaiche.
 - `src/h2/`: ceanglaichean HTTP/2 agus clàran sruth; tha `conn/` air a sgaradh a rèir sgaoilidh, frèaman, cearcall-beatha, pumpa agus staid.
 - `src/h3/`: seallaidhean ceann HTTP/3 agus co-rutain sgrìobhaidh.
+
+## Comas
+
+Tha feart `compress` fosgailte gu dìreach. Airson gach freagairt, thathar a' dèanamh dàibhead a-mach aon chòd bho na roghainnean searbhais `zstd`, `br`, `gzip` a rèir `Accept-Encoding`; freagairtean nas lugha na `min_len`, còdan a tha ann mu thràth, freagairtean raon, seòrsaichean meidhe a tha ann mu thràth ann an cruth comas, is freagairtean le comharra `no_compress` - cumaidh iad teacsa geal. Fad 's a nì freagairt pàirt ann an dàibhead susbaint (gun a bhith dùinte, liosta roghainnean neo-fhalamh, `min_len` air a ruighinn, innsre geamha is seòrsa meidhe), ge b' e an iarrtas a chlàraich no bhuail còd a thathar a' taic aig a' t-searbhas, bheir e `Vary: Accept-Encoding`; gun `min_len`, seòrsaichean meidhe nach urrainn an comas, `no_compress` is `disabled()` - cha sgrìobhar an raon sin. Nuair a nì comas e fhìn, thathar a' lagachadh `ETag` làidir.
+
+Tha `CompressLayer` a' atharrachadh poileasaidh fo-bhall sònraichte a-mhàin: bidh `CompressCfg::disabled()` a' dùnadh comas is chan eil `Vary: Accept-Encoding` a' còrdadh tuilleadh, tha `min_len`, `pref_li` is paramadairean còd a' cur dhaingean searbhais thar. Tha `with_stack` a' ceangal `CodecStack` dhat, le an t-sreath sin a' dèanamh dàibhead còd freagarrach is a' codachadh fhèin freagairtean cunntais is sruthaidh, a' lagachadh `ETag` làidir aig an aon àm is a' comharrachadh a' fheachd; nuair a chì an loidhne sgrìobhadh còd ann mu thràth, leumaidh e seachad, gun an dàrna comas; ma cha ghabh an neach-cleachdaidh an còd sin is cumaidh e teacsa geal, sgrìobhar `Vary: Accept-Encoding` fhathast. Mus tèid ceann dà-mhoill a leigeil ma sgaoil, faodar staid is ceann a mheudachadh, mar sin tha còd dath a' cur troimh gu ruige: chan eil `Content-Encoding` air a sgrìobhadh, chan eil `Vary` air a sgrìobhadh, chan eil `ETag` air a lagachadh.
+
+Tha freagairt cunntais air a comas slàn bhlòc; ma chan eil e nas lugha às dèidh comas, thilleair an teacsa bun. Airson freagairt sruthaidh, gach uair a gheibhear blòc, thathar a' fàgail an t-slighe falamh, a' slànachadh an codaire is a' sgrìobhadh sa bhad; chan fheum mearainn beaga feitheamh ris an cunntas a-staigh a bhith làn; nuair a tha a h-uile cur air adhart air an taobh-sèirbheiseach dùinte, thathar a' cur còmhla sruth ceann dà-mhoill gu slàn bhlòc, is a' sgrìobhadh `Content-Length` mion-chruinn.
+
+Tha corp iarrtais le `Content-Encoding` air a dhì-chodachadh mus tèid e a-steach do `Ctx::body()`. Gabhaidh e suas ri dà shreath a-mhàin, dhì-chodachadh ann an ùire cheàrr, uinneag chlàraichte gun a bhith os 8 MiB, toradh dhì-chodachaidh gun a bhith os `SrvCfg::max_body_len`. Còd ana-aithnichte no ro-ghalaird - `415`, sgaoileadh thairis air cunnrtas - `413`, frèam briste - `400`; aig HTTP/1.1, nuair a gheibhear mearachd, thathar a' dùnadh an t-seisean, aig HTTP/2 is HTTP/3 thathar a' cur air ais an sruth is a-mhàin.
 
 ## TLS
 

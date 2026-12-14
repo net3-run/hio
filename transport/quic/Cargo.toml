@@ -36,7 +36,7 @@ rustls-graviola-quic = "0.4.9"
 thiserror = "2.0.21"
 
 [dependencies.hio_buf]
-version = "0.1.11"
+version = "0.1.12"
 path = "../../kernel/buf"
 
 [dependencies.hio_quic_dcid]
@@ -57,7 +57,7 @@ version = "0.1.7"
 path = "../../signal"
 
 [dependencies.hio_trait]
-version = "0.1.10"
+version = "0.1.11"
 path = "../../kernel/trait"
 features = ["std"]
 

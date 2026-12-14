@@ -393,7 +393,7 @@ Etter at det første bufferet er brote ned, held ein guard på tokenet; om nedbr
 - `trim_idle_rss`: tek imot monotone nanosekund-målingar, estimerer høgaste vassmerke med heiltalet eksponentiell vektet glidande gjennomsnitt, opphevar mapping av inaktive sideblokkområde eller forkastar residente sider på staden, samstundes som den frigjer kachete frøsa hovud, og returnerer mengda av gjenvunne ressursar.
 - `live_block_cnt` / `total_live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: aktive blokkar i éin eller alle arenaar, arenaar med kartlagde sider og antal kartlagde byte.
 - Kloning aukar berre handtaksteljaren; når det siste handtaket blir frigjeve, blir heilt ledige arenaer avmappa med det same, medan opptekne arenaer frigjer seg sjølve når den siste blokka kjem tilbake.
-- `PoolInner` implementerar `ReclaimHook`, `on_reclaim` i `BufPool` videresend til `trim_idle_rss`.
+- `PoolInner` implementerer `ReclaimHook`; `on_reclaim` i `BufPool` videresender til `trim_idle_rss`; kriteriet for `has_reclaim` samsvarer med restmarginen i stabiltilstand for `trim_idle_rss`; blokkområde som er beholdne i stabiltilstand og der faste sider allereie er kasta, tel ikkje som gjenvinnbare, og den inaktive syklusen kan sove lenge.
 - `reclaim_weak`: gjev att `Weak<dyn ReclaimHook>` bunde til delt poolstate. Haken lev med sideblokkarenaen; ved registrerjing av reikningshake krevst ikkje eit ekstra `Rc<BufPool>` halde berre for `Weak`-si skuld.
 
 `PooledBuf` er ei utlånt skrivbar blokk; destruksjon, frysing eller frigjering av tokenet gjev alle blokka tilbake til arenaen.
@@ -412,6 +412,7 @@ Etter at det første bufferet er brote ned, held ein guard på tokenet; om nedbr
 - `read_exact`: fyller `0..buf_cap()`; første runde leverer buffertet direkte til straumen utan `Slice`, og returnerer når det er fullt; berre delvis lesing eller `Interrupted` går inn i fortsetjingssløypa; kapasitet null vellykkast direkte, over `u32::MAX` avvisast før levering; at kjelda sluttar tidleg gir `UnexpectedEof`, og at straumen krympar buffertet gir `InvalidData`.
 - `write_all`: skriv heile det initialiserte prefikset; første runde leverer buffertet direkte og returnerer når det er fullt skrive; mottaker som ikkje accepterer eitt einaste byte gir `WriteZero`.
 - `write_vec_all`: skriv heile vekten til `total_len`, delvis skriving skuler accepterte byte ved ein indre kurser, neste runde held fram frå rett posisjon; gjev att `(resultat, accepterte byte, opphavleg vekt)`, ved feil gjevst også den skrivne prefiksen slik at kallar kan avgjera om heil omgrein er mogleg.
+- `write_pair_all`: sender to buffersegment i éin operasjon via `IoPair`; dersom overføringslaget ikkje har teke imot nokon byte og avslår spredde og samla skriving med `Unsupported`, går det automatisk tilbake til to påfølgjande `write_all`-kall og leverer begge buffera tilbake uendra.
 - `read_exact_at`: med `&self` blir det lese posisjonert frå `off` i ein samanhengande sekvens, og offsetet flyttast fram med framdrifta; når summen av offset overstig `u64`, blir `BufError::OffsetOverflow` rapportert.
 - `write_all_at`: skriv heile den initialiserte forstykket ved hjelp av `&self`, og gjer det mogleg å skrive samstundes til disjunkte delar på same handtering.
 

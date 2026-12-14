@@ -73,5 +73,7 @@ if !ready() {
 ## Gränssnitt
 
 - `frame`: `Frame` och `FrameReader`, `read_frame`, `read_frame_bounded`, `body_range`, `read_u32`, `frame_buf`, `head_buf`, `data_head`, `goaway_payload`, `setting_frame` samt konstanter för ramtyper, flaggor, felkoder, inställningsidentifierare och storlekar.
+- `head`: `PendingHead`, `HeadFragErr` och `MAX_EMPTY_FRAG`, inkrementell sammansättning av huvudblock över `CONTINUATION` enligt bytegräns och budget för tomma ramar.
 - `hpack`: `HpackEncoder`, `HpackDecoder`, `DecodedBlock`, `HpackField`, `HpackError`, `MAX_DYNAMIC_TABLE_SIZE` och `ENTRY_OVERHEAD`. Kontroll av efterföljande segment via `trailer_ok`. Huffman-kodning och -avkodning exporteras om från `hio_http_base`: `huffman_encode`, `huffman_encode_into`, `huffman_len`, `huffman_decode`.
 - `gate`: `Gate::new`, `ver`, `bump` och `wait`.
+- `mux`: anslutningsmultiplexerings tillståndsmaskin gemensam för klient och server (`conn::{Conn, Slot, Role, Fail}`), mottagningsfönster och kreditmätning (`flow::{ConnFlow, StreamFlow}`), strömidentifieringsutrymme (`id::StreamId`), utgående ramkö (`out::{Out, MAX_PENDING_CTRL}`), uppgifter för bulkutskrift (`pump::{Writer, write_pump}`, med automatisk sekventiell nedgradering vid `Unsupported`) och flödeskontrollerad kroppssändning (`send::{Env, SendSlot, SendEnd, send_body}`).

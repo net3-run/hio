@@ -73,5 +73,7 @@ if !ready() {
 ## ڕووکارەکان
 
 - `frame`: `Frame` و `FrameReader`، `read_frame`، `read_frame_bounded`، `body_range`، `read_u32`، `frame_buf`، `head_buf`، `data_head`، `goaway_payload`، `setting_frame`، هەروەها جۆری فریم، ئاماژەکان، کۆدەکانی هەڵە، ناساندنەکانی ڕێکخستن و نرخی جێگیر بۆ قەبارە.
+- `head`：`PendingHead`، `HeadFragErr` و `MAX_EMPTY_FRAG`، بەپێی سنووری بایت و بودجەی فریمی بەتاڵ، بلۆکە سەرەتاییەکانی سەر `CONTINUATION` بە شێوەی زیادەکراو لە یەکەوە دەبەستنەوە.
 - `hpack`: `HpackEncoder`، `HpackDecoder`، `DecodedBlock`، `HpackField`، `HpackError`، `MAX_DYNAMIC_TABLE_SIZE` و `ENTRY_OVERHEAD`، پشکنینی بەشی کۆتایی بە `trailer_ok`، کۆدکردن و کۆدشکاندنی Huffman لەلایەن `hio_http_base`ەوە دووبارە دەردەخرێن: `huffman_encode`، `huffman_encode_into`، `huffman_len`، `huffman_decode`.
 - `gate`: `Gate::new`، `ver`، `bump` و `wait`.
+- `mux`：ماشینی دۆخی چەندڕێکخستنەوەی پەیوەندیی هاوبەشی کڕیار و سێرڤەر (`conn::{Conn, Slot, Role, Fail}`)، پەنجەرەی وەرگرتن و پێوانەکردنی بەڵگە (`flow::{ConnFlow, StreamFlow}`)، بۆشایی ناسنامەی ڕەوت (`id::StreamId`)، ڕیزەی فریمی دەرچوو (`out::{Out, MAX_PENDING_CTRL}`)، ئەرکی نووسینی کۆمەڵەیی (`pump::{Writer, write_pump}`، بە پشتگیری لە گەڕانەوەی خۆکار و ڕیزبەندیی `Unsupported`) و ناردنی ناوەڕۆک بە ڕێکخستنی ڕەوت (`send::{Env, SendSlot, SendEnd, send_body}`).

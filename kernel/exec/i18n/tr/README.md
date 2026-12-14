@@ -35,9 +35,15 @@ ${ ./bench.md }
 - `src/portable.rs`: Panik yakınsaması, referans sayımı taşması sonlandırması ve devretme geri çekilmesi.
 - `src/waker.rs`: Çift yollu uyandırma tablosu, ödünç alınan uyandırıcılar ve çekirdekler arası bilet gelen kutuları.
 - `src/queue/`: Hazır halkası, taşma bağlı listesi, iş birliği bütçesi ve çekirdek bağlamı.
-- `src/timer/`: Zaman çarkı, uyku ve zaman aşımı ilkel işlemleri, periyodik zamanlama ve geri kazanım kancaları.
+- `src/sched/`：Zaman dilimi iş birliğine dayalı önalım ve ağırlıklı adil kuyruklar (`SchedGroup`, `maybe_yield`, `need_preempt`).
+- `src/timer/`：Zaman çarkı, uyku ve zaman aşımı ilkelleri, periyodik zamanlayıcı, yerinde yeniden yüklenebilen `TimerSlot`, 1 Hz geri kazanım kancası (`ReclaimSlot`) ve uyandırma sonrası kanca.
 - `src/blocking.rs`: İsteğe bağlı oluşturma ve boşta kalınca çıkış yapan blokaj iş parçacığı havuzu (yalnızca `std`).
+- `src/blocking_job.rs`：Engelleyici görevler için tür silme birimi, tek değerli sonuç yuvası ve `BlockingHandle` (yalnızca `std`).
+- `src/stack.rs`：Çalışan iş parçacığı yığın alt sınırı hesabı (`worker_stack_byte`, yalnızca `std`).
 - `src/exec/`: Yürütücü döngüsü, sistem saati ve kapatma sırası.
+- `src/step.rs`：Ana makine olay döngüsüne yönelik engellemesiz tek adımlı sürücü köprüsü (`Executor::poll_step`, `StepOutcome`).
+- `src/fast_wake.rs`：Üç durumlu çekirdek uykusu kenar geçidi `CoreState` ve sıfır atomik doğrudan uyandırma tutamacı `TaskWakeRef`.
+- `src/ui_wake.rs`：İş parçacıkları arası kenar birleştirmeli ana makine UI uyandırma köprüsü `UiWakeBridge`.
 - `src/join.rs`: Görev birleştirme tutamacıları ve sonuç genişletmeleri.
 - `src/comb.rs`: Sıfır tahsisli `join`, `try_join`, `select` ve `Either`.
 - `src/error.rs`: Görev başarısızlık nedenleri.
@@ -183,14 +189,17 @@ Tam demo `examples/exec_loop.rs` dosyasındadır; deterministik test arka ucunda
 
 ### Yürütücü
 
-`Executor<D, C = SystemClock>`, `std` altında `ExecutorWithClock<D, C>`'nin takma adıdır; bir çekirdek bağlamını bir sürücüyle birleştirir; çıplak metalde sistem saati olmadığından `Executor<D, C>` saat tipini açıkça belirtmek zorundadır. Tek generic yapı hem iki yapılandırmayı taşır, döngü ve kapatma sırası yalnızca bir kez yazılır.
+`Executor<D, C = SystemClock>`, `std` altında varsayılan olarak sistem saatine bağlanır ve bir çekirdek bağlamını bir sürücüyle bir araya getirir; çıplak donanımda `not(feature = "std")` sistem saati bulunmadığından `Executor<D, C>` için saat türü açıkça belirtilmelidir. Tek bir genel uygulama her iki derlemeyi de taşır; döngü ve kapatma sırası yalnızca bir kez yazılır.
 
-- `new`, `with_driver_clock`, `with_clock`: sırasıyla sistem saati, sürücünün kendi saati veya herhangi bir saatle oluşturur; `new` yalnızca `std` altında kullanılabilir.
-- `driver`, `ctx`, `local_wake`, `enter`: sürücü, çekirdek bağlamı, döngü uyandırma tutamacı geri alınır veya bağlama girilir.
-- `spawn`, `spawn_blocking`, `set_blocking_cfg`: görev türetme, engellenmiş kapatma gönderme, havuz oluşturulmadan önce yapılandırmasını ayarlama; son ikisi yalnızca `std` altında mevcuttur.
-- `set_poll_budget`, `poll_budget`: anket bütçesini kurma veya okuma; `PollBudget` işbirlikçi görev bütçesi ve kullanıcı modu meşgul anket bütçesini ayrır, `from_mode` `PollMode::BusyPoll`'u en fazla 50 µs dönüş penceresine eşler, diğer bekleme stratejileri kesinti bütcesini korur.
-- `register_reclaim`, `unregister_reclaim`: 1 Hz geri kazanım kancası ekler veya kaldırır.
+- `new`, `with_tick_ns`, `with_driver_clock`, `with_clock`, `with_clock_and_tick_ns`: Sırasıyla sistem saatiyle (varsayılan veya belirtilen çark tik aralığıyla), sürücünün kendi saatiyle veya herhangi bir saatle oluşturur; `new` ve `with_tick_ns` yalnızca `std` altında kullanılabilir.
+- `driver`, `ctx`, `local_wake`, `enter`, `core_state`: Sürücüyü, çekirdek bağlamını, döngü uyandırma tutamacını geri alır, bağlama girer veya bu çekirdeğin `CoreState` uyku kenar geçidini alır.
+- `spawn`, `spawn_in`, `set_group_share`, `group_share`: Varsayılan grupta veya belirtilen `SchedGroup` içinde görev türetir ve zamanlama grubu payını ayarlar veya okur.
+- `spawn_blocking`, `set_blocking_cfg`: Engelleyici kapanışı gönderir ve havuz oluşturulmadan önce yapılandırmasını ayarlar; her ikisi de yalnızca `std` altında bulunur.
+- `set_poll_budget`, `poll_budget`, `set_backoff_from_profile`: Yoklama bütçesini kurar veya okur; `PollBudget` iş birliğine dayalı görev bütçesi ile kullanıcı alanı meşgul yoklama bütçesi olarak ayrılır, `from_mode` `PollMode::BusyPoll` değerini `MAX_BUSY_POLL_US` (50 µs) değerini aşmayan bir dönme penceresine eşler, diğer bekleme stratejileri kesme bütçesini korur; `set_backoff_from_profile` donanım profilinin dönme ve bırakma derinliğini genel geri çekilme yapılandırmasına yazar.
+- `register_reclaim`, `unregister_reclaim`, `register_wake_hook`, `unregister_wake_hook`: 1 Hz geri kazanım kancasını veya engelleyici bekleme döndükten sonra tetiklenen uyandırma geri çağrısını ekler veya kaldırır.
+- `set_ui_wake`, `clear_ui_wake`: `UiWakeBridge` kurar veya kaldırır, uzak uyandırma sırasında ana makine UI olay döngüsünü birleştirerek tetikler ve her `poll_step` başlangıcında kenar mandalını otomatik olarak yeniden yükler.
 - `block_on`: Kök future'u sürer. Her turda önce çekirdekler arası biletleri boşaltır, zaman tekerleğini ve geri alma atımını ilerletir, bir tur işbirlikçi bütçe çalıştırır; tek çekirdek hızlı yolu, yerel kuyruk, bekleyen bilet veya kök uyandırma hâlâ iş varsa doğrudan bir sonraki tura geçer, yalnızca üçü de boşken bekleme yapar. Zamanlayıcı yok ve sürücü `has_dirty_reclaim()` sahteysse `None` sınırsız engelleme için geçirilir, değilse en yakın son tarihe göre sınırlı bekleme yapılır. Yerel boş kuyruk kararı yalnızca uzunluk sayacını okur, hazırlık halkasını taramaz. Zaman tekerleğinin son tarihi yok, geri alma kancası yok ve sürücü temizse saat okuması atlanır, okuma son ileri kaydırma konumunda kalır; ardından eklenen göreli son tarihler ve periyodik atımlar önce saati bu okumayla tazeleyip mutlak zamana çevirir. Kendi sürdüğü future içinde yeniden giriş doğrudan hata döner.
+- `poll_step`: Yerel bütçeyi engellemesiz biçimde bir tur ilerletir, G/Ç hasadı kesinlikle `Duration::ZERO` kullanır ve çağıran iş parçacığını engellemez, ana makine UI olay döngüsünün bir sonraki zamanlamayı planlaması için `StepOutcome { polled, has_more_work, next_user_deadline_ns, next_reclaim_deadline_ns }` döndürür.
 - `Clock` ve `LocalSpawn` uygular; bozunma işlemi sabit sırada sinyali kapatır, görevleri iptal eder, çalışma thread'lerini birleştirir ve sürücüyü serbest bırakır.
 
 `SystemClock` `Instant`'ı başlangıç olarak alır, okuması tek artan nanosaniyedir, sistem uyku süresini hariç tutar, yalnızca `std` altında sunulur. Çıplak metalde çağırı, `with_clock` üzerinden kendi `Clock`'unu verir.
@@ -200,15 +209,19 @@ Tam demo `examples/exec_loop.rs` dosyasındadır; deterministik test arka ucunda
 `CoreContext`, hazır kuyruğu, aktif görev tablosu, zaman çarkı, çekirdekler arası bilet gelen kutusu ve bloklu havuzu tutar.
 
 - `new`, `with_now_ns`: sıfırdan veya verilmiş okumayla oluşturur.
-- `enter`: gardiyan bozunana kadar bağlama girer; `spawn` görev türetir.
+- `enter`: `CoreGuard` yıkılana kadar bağlama girer; `spawn` ve `spawn_in` varsayılan grupta veya belirtilen grupta görev türetir; `set_group_share` ve `group_share` grup payını okur ve yazar.
 - `drive_budget`, `drive_until_idle`, `drain_remote`: bir tur işbirlikçi bütçe çalıştırır, boşta kalana kadar sürer veya yalnızca uzak biletleri işler.
-- `advance_time`, `now_ns`, `next_deadline_ns`, `next_wakeup_ns`, `set_clock_anchor`: zaman çizgisini ilerletme ve sorgulama; `next_deadline_ns` her kurulum, kaldırma ve ileri kaydırmada tazelenen önbelleği okur, sorgu zaman tekerleğini ödünç almaz.
-- `next_slab_reclaim_ns`: Görev yuvası boş geri almanın bir sonraki 1 Hz atımı, yalnızca önbelleklendirilmiş blok varsa döner.
-- `register_reclaim`, `unregister_reclaim`, `set_remote_wake`, `has_active`, `has_queued`, `wake_sink`, `shutdown_active`; `set_clock_anchor`, `set_blocking_cfg`, `spawn_blocking`, `blocking_worker_cnt`, `has_blocking_pool` yalnızca `std` altında mevcuttur.
+- `advance_time`, `now_ns`, `now_ms`, `next_deadline_ns`, `next_wakeup_ns`, `set_clock_anchor`: Zaman çizelgesini ilerletir ve sorgular; `next_deadline_ns` her ekleme, kaldırma ve ilerletme sırasında yenilenen önbelleği okur, sorgunun kendisi zaman çarkını ödünç almaz.
+- `next_slab_reclaim_ns`: Görev yuvası boşta geri kazanımı için bir sonraki 1 Hz tik; yalnızca önbelleklenmiş blok varsa döndürür; okuma değeri zaten `u64::MAX` ise ve bir sonraki tik taşacaksa `None` döndürür.
+- `register_reclaim`, `unregister_reclaim`, `register_wake_hook`, `unregister_wake_hook`, `set_remote_wake`, `has_active`, `has_queued`, `wake_sink`, `shutdown_active`; `wall_clock_us`, `wall_clock_ms`, `set_wall_clock_us`, `set_clock_anchor`, `set_blocking_cfg`, `spawn_blocking`, `blocking_worker_cnt`, `has_blocking_pool` yalnızca `std` altında bulunur.
 
 Hazır kuyruğu, `CoreContext::drive_budget` ve `has_queued` tarafından yönlendirilir; `ReadyQueue`, `push_fifo`, `push_lifo`, `pop` ve `clear` crate içi düzen ayrıntılarıdır. `drive_budget`, `DriveStat { polled, has_more }` döndürür. `COOP_BUDGET`, halka açık iş birliği bütçesidir; halka kapasitesi, LIFO ardışık alma sınırı ve sabit şekil gibi değerler crate içi düzen sabitleridir ve dışarıdan adlandırılmazlar.
 
-`spawn_local` ve `try_spawn_local` geçerli girdi bağlamına görev türetir, `yield_now` bir kez kredisyon eder ve yeniden sıralamayı FIFO ucuna bırakır. `RawTask` görev düzeyi zamanlama, iptal, uyandırma ve bağlantı sağlar; `TaskSched` görevin taşıdığı zamanlayıcı sözleşmesidir, `TaskHdr` sabit 56 baytlık görev başlığıdır, `current_owner_id` geçerli iş parçacığının sahip numarasını döndürür.
+- Serbest giriş noktaları: `spawn_local`, `try_spawn_local`, `spawn_local_in`, `try_spawn_local_in`, `sched_group`, `set_group_share`, `try_set_group_share`, `group_share`, `try_group_share` mevcut girilen bağlama görev dağıtır ve grup ağırlığını sorgular veya ayarlar.
+- İş birliğine dayalı devir ve öncelik kapma: `yield_now` bir `YieldNow` döndürerek tek seferlik devir yapar ve yeniden sıralamayı FIFO tarafına bırakır; `maybe_yield` bir `MaybeYield` döndürerek yalnızca zaman dilimi tükendiğinde devir yapar; `need_preempt`, `preempt_slice_ns` ve `set_preempt_slice_ns` her çekirdeğin iş birliğine dayalı zaman dilimini okur ve yapılandırır (varsayılan `DEFAULT_PREEMPT_SLICE_NS`).
+- Ağırlıklı zamanlama grupları: `SchedGroup` (`DEFAULT`, `from_raw`, `as_u8` ve `index` üyeleriyle) grup numarasını belirtir; üst sınırı `MAX_SCHED_GROUP`, varsayılan ağırlığı `DEFAULT_SHARE`'dir.
+- Sıfır bellek tahsisli birleştiriciler: `join`, `try_join`, `select` ve `Either`, çağıran yığını üzerinde sabit sayıda operanla eşzamanlı olarak anket yapar veya yarışır.
+- Görev tutamacı: `RawTask`, görev düzeyinde zamanlama, iptal, uyandırma ve bağlama işlemleri sunar; `TaskSched`, görevle birlikte taşınan zamanlayıcı sözleşmesidir; `TaskHdr`, sabit 56 baytlık görev başlığıdır ve `current_owner_id` mevcut iş parçacığının sahip numarasını döndürür.
 
 `JoinHandle<T>` bekleyen birleşme görevi, tamamlanma bildirimiyle FIFO ucuna değil son uyandırma yuvasına sıralanır: Tamamlanan bir görevin aynı seviyedeki kardeşleri genellikle aynı turda biter, önce birleşen tarafı çalıştırmak onu tekrar engeller. `JoinHandle<T>` `Future<Output = ExecResult<T>>` uygular, `std` altında bu takma ad `io::Result<T>`'dür, çıplak metalde dağıtımsız `hio_trait::IoResult<T>`; `is_finished`, `cancel`, `detach` ve `abort` sağlar. `JoinResultExt` sonuç üzerinde `exec_error`, `is_cancelled`, `is_panicked` ve `unwrap_or_cancel` sunarak iptal ile panik ayrımını hâlâ korur.
 
@@ -216,11 +229,15 @@ Hazır kuyruğu, `CoreContext::drive_budget` ve `has_queued` tarafından yönlen
 
 `TimerWheel`, dört seviyeli bitmap bir zaman çarkıdır; `new`, `with_tick_ns`, `arm`, `disarm`, `advance_into`, `clear` ve `next_deadline_ns` bağlama, iptal etme, ilerletme ve sorgulama işlemlerini kapsar. `SLOT_CNT` ve `WHEEL_SPAN` crate içi düzen sabitleridir; `NS_PER_TICK` halka açık varsayılan zaman dilimidir, `NS_PER_TICK_NZ` ise zaman dilimi oluşturucuları tarafından kullanılan `NonZeroU64` biçimidir. `tick_ns` ve `span_ns`, çalışma anındaki zaman dilimini ve temsil edilebilen en uzun süreyi bildirir. `WHEEL_SPAN` her zaman zaman dilimi biriminden sayılır (2²⁴ pikosaniye), bu nedenle `span_ns = WHEEL_SPAN × tick_ns`: varsayılan 1 ms yaklaşık 4,7 saat, 250 µs yaklaşık 70 dakika, 125 µs ise yaklaşık 35 dakikaya karşılık gelir.
 
-`sleep` ve `sleep_until` gömülü `TimerNode` içeren `Sleep` döndürür, bellek dağıtmaz; düğüm ilk anketle yerinde başlatılır, bu nedenle iç future zaten hazırsa ve hiç anket edilmeyen `Timeout` yalnızca son tarih betimini yazar, düğüm oluşturmaz, `node` ilk anketinden önce `None` döner. `timeout` ve `timeout_at` `Timeout<F>` döndürür, zaman aşımı `Elapsed` raporlar; `interval` `Interval` döndürür, `tick` periyotla ilerler ve biriken atımları atlar. `Deadline` `Instant` (yalnızca `std`) veya nanosaniye okuması kabul eder.
+`sleep` ve `sleep_until`, bellek tahsis etmeden gömülü bir `TimerNode` içeren `Sleep` döndürür; düğüm ilk anket anında yerinde başlatılır, bu nedenle iç katmandaki future hazır durumdadır. Hiç anket yapılmayan `Timeout` yalnızca bitiş süresini yazarak düğüm oluşturmaz ve `node` ilk anketinden önce `None` döndürür. `timeout` ve `timeout_at` bir `Timeout<F>` döndürür ve zaman aşımını `Elapsed` olarak raporlar; `interval` bir `Interval` döndürür ve `tick` periyodik olarak ilerleyerek biriken zaman dilimlerini atlar. `Deadline`, bir `Instant` (yalnızca `std`) veya nanosaniye değeri kabul eder. `TimerSlot`, yerinde olarak tekrar tekrar `arm`, `arm_after`, `rearm`, `rearm_after`, `disarm` ve `poll_elapsed` işlemleri uygulanabilen, yeniden kullanılabilir bir zamanlayıcı yuvasıdır; aynı bitiş süresine yeniden bağlandığında boş bir işlem olarak kalır.
 
-`register_reclaim`, `try_register_reclaim` ve `unregister_reclaim`, bağlama giren 1 Hz'lik geri kazanım kancalarını yönetir; periyot `RECLAIM_INTERVAL_NS`'dir. `TimerStat { fired, reclaimed }`, bir ilerletme sırasında tetiklenen düğüm sayısını ve yürütülen kancaların sayısını bildirir. Kayıt, çağırma anında girilen bağlama veya `Executor`/`CoreContext` tarafından adlandırılan bağlama yapılır. Dönen `ReclaimId`, sahip olduğu bağlamı ve nesil tabanlı yuva anahtarını kaydeder ve `!Send`'dir: iptal işlemi yalnızca sahibini kontrol eder ve o an girilen bağlamdan bağımsızdır; sahip silindiğinde `false` döndürülür.
+`now_ns`, `now_ms`, `try_now_ns` ve `try_now_ms`, mevcut bağlama girildiğindeki monoton saati okur; `wall_clock_us`, `wall_clock_ms`, `try_wall_clock_us`, `try_wall_clock_ms`, `set_wall_clock_us` ve `try_set_wall_clock_us` (yalnızca `std`) ise tembelce kalibre edilen Unix duvar saatini okur ve yazar.
+
+`register_reclaim`, `try_register_reclaim` ve `unregister_reclaim`, bağlama girildiğinde 1 Hz'lik geri kazanım kancalarını yönetir; periyot `RECLAIM_INTERVAL_NS`'dir. `TimerStat { fired, reclaimed }`, bir ilerlemede tetiklenen düğüm sayısını ve yürütülen kanca sayısını bildirir. `ReclaimId`, sahip bağlamı ve kuşak bilgisi içeren yuva anahtarını kaydeder ve `!Send`'dir; `ReclaimSlot`, barındırıcı yapıda RAII aracılığıyla idempotent kaydı ve ayrıştırma sırasında iptali yönetir. `register_wake_hook`, `try_register_wake_hook`, `unregister_wake_hook` ve `WakeHookId`, çekirdek blokajı sona erdikten hemen sonra yürütülen düşük maliyetli geri çağırmaları yönetir.
 
 `WeakReclaim<T>`, `Rc<T>`'yi zayıf referansa düşürdükten sonra kaydeder; geri kazanım ritmi sahibin ömrünü uzatmaz: her ritimde yalnızca bir kez yükseltme denemesi yapılır, sahibi serbest bırakılmışsa işlem boşuna gider, `is_alive` ve `has_reclaim` ikisi de `false` döner, boşta döngü buna dayanarak sonsuza dek duraklar. `new` sahibini sarmalar, `is_alive` canlılığı doğrudan sorgular.
+
+Saat `u64::MAX` değerine ulaştıktan sonra bir sonraki zaman dilimi bulunmaz: geri kazanım bitiş süresi sorgusu `None` döndürür, tetikleme de bitiş süresi yokmuş gibi işlenir; döngü sıfır zaman aşımıyla boşta dönmez ve kancalar her turda tekrarlanmaz.
 
 ### Bloklu Havuz
 
@@ -229,17 +246,17 @@ Engelleme havuzu tamamen `std` özelliği altındadır. `BlockingPool` ilk `spaw
 - `new(cfg)`, `with_wake(cfg, wake)`: yapılandırmaya göre havuz oluşturur; ikincisi döngü uyarı kaynağıyla birlikte gelir.
 - `spawn`: kapatma fonksiyonu gönderir ve `BlockingHandle<R>` döndürür.
 - `worker_cnt`, `idle_cnt`, `pending_cnt`, `shutdown`: sayacı gözlemleyin veya havuzu kapatın.
-- `BlockingCfg { max_thread, idle_timeout, stack_size, worker_init }`: varsayılan üst sınır `DEFAULT_MAX_THREAD`, varsayılan boşta `DEFAULT_IDLE_TIMEOUT`; `worker_init` her iş parçacığının ilk görevden önce bir kez çalıştığı kancadır, varsayılan hiçbir şey yapmaz, platform bununla enerji verimliliği çekirdekine bağlama veya arka plan QoS ayarlayabilir.
+- `BlockingCfg { max_thread, idle_timeout, stack_size, worker_init }`: varsayılan üst sınır `DEFAULT_MAX_THREAD`, varsayılan boşta kalma süresi ise `DEFAULT_IDLE_TIMEOUT`'dir. `WorkerInit`, her iş parçacığının ilk görevinden önce bir kez yürüttüğü bir kanca olup varsayılan olarak boş bir işlemdir; platform, bunu enerji verimli çekirdek bağlaması veya arka plan QoS ayarı için kullanabilir.
 - `BlockingHandle`, `Future<Output = io::Result<R>>` uygular; `is_finished`, `cancel` ve `abort` sağlar, tutamacı atmak görevi iptal eder.
-- `spawn_blocking` ve `try_spawn_blocking`: geçerli bağlama kapatma fonksiyonu gönderir.
+- `spawn_blocking`, `try_spawn_blocking` ve `worker_stack_byte`: mevcut bağlama bir kapalı ifade gönderir veya iş parçacığı yığınının alt sınırını (en az 8 MiB, `RUST_MIN_STACK` değerine yanıt olarak) hesaplar.
 
 ### Çekirdekler Arası Uyandırma ve Hatalar
 
-`WakeDrainQueue`, sahiplik iş parçacığı tarafındaki bilet gelen kutusudur; `set_remote_wake`, döngü uyarı kaynağını kurar; `WakeReturn`, uzak iş parçacığına devredilen üretici kancasıdır.
-
-Çekirdekler arası biletler, herhangi bir kayıt defterinden geçmeden veya kilitlenmeden doğrudan görev kaydındaki gelen kutusu işaretçisine düşer. Gelen kutuları nesil bazında yeniden kullanılır; nesli uyuşmayan biletler olduğu gibi göndericiye geri döndürülür, bu nedenle gecikmiş uyandırıcılar yeni bağlama yazılmaz. Bağlam silindiğinde gelen kutusu, iptal edilmek yerine süreç içi yeniden kullanım havuzuna geri döner.
-
-`ExecError` görev iptali, görev paniği, yürütücü yok ve yürütücü kapatılmış durumlarını ayırt eder; `std` altında `std::io::Error`'a, çıplak metalde `hio_trait::IoError`'a dönüştürülür ve belirli neden ham sistem kodu alanında kodlanır, böylece `JoinResultExt` iptal ile panik ayrımını hâlâ korur. `TaskWakeRef` 8 baytlık sıfır atomik sap olarak kalır, `TaskHdr` 56 baytlık kalır, ikisi derleme zamanı `assert_size!` ile sabitlenir.
+- `WakeDrainQueue` ve `WakeReturn`: `WakeDrainQueue`, sahip iş parçacığı tarafındaki bilet alıcı kutusudur ve `set_remote_wake` döngüsel uyandırma kaynağını yükler; `WakeReturn` ise uzak iş parçacığına verilen üretici tutamacıdır. Çekirdekler arası biletler, herhangi bir kayıt defterinden geçmeden veya kilitlenmeden doğrudan görev kaydındaki alıcı kutusu işaretçisine düşer. Alıcı kutusu kuşak bazında yeniden kullanılır; kuşak uyuşmayan biletler göndericiye olduğu gibi iade edilir ve bağlam yok edildiğinde süreç içi yeniden kullanım havuzuna geri döner.
+- `CoreState` ve `TaskWakeRef`: `CoreState`, iş parçacıkları arası uyku kenar geçişlerini kapsar ve `CORE_RUNNING`, `CORE_SLEEPING`, `CORE_NOTIFIED` ile `CORE_PENDING` olmak üzere dört durum sabiti sunar; `TaskWakeRef`, 8 baytlık sıfır atomik doğrudan uyandırma tutamacıdır ve sahip iş parçacığında oluşturma, uyandırma ve serbest bırakma işlemlerinin tümü sıfır atomiktir.
+- `UiWakeBridge`: platformun `UiWakeAdapter` etrafında iş parçacıkları arası uyandırma sinyallerini birleştirir ve `new`, `adapter`, `is_armed` ile `rearm_latch` sağlar.
+- `BareCoreTlsSlot` ve `register_bare_tls_hook`: yalnızca `not(feature = "std")` durumunda sunulur ve donanım üstü platformlarda her çekirdek için statik yuvalar ile geri çağırmaları yayınlamak amacıyla kullanılır.
+- `ExecError`：görevin iptal edilmesi, görev panikleri, yürütücünün eksikliği ve yürütücünün kapatılmış olması durumlarını ayırt eder; `std` altında `std::io::Error`'a, bare-metal altında ise `hio_trait::IoError`'a dönüştürülür ve özel neden, orijinal sistem kodu alanına kodlanır. Bu sayede `JoinResultExt` iptal ile panik durumlarını hâlâ ayırt edebilir. `TaskWakeRef` 8 baytlık sıfır atomik tutamacı olarak kalır, `TaskHdr` ise 56 bayt olarak korunur; her ikisi de derleme zamanı `assert_size!` ile sabitlenmiştir.
 
 ## Performans Değerlendirmesi Ayrıntıları
 

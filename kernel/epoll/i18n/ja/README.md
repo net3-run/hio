@@ -55,7 +55,7 @@ hio ランタイムの Linux 向けのレディ駆動型バックエンド。単
 - `src/fs_bulk.rs`：hio_linux_sys の一括ディレクトリスキャンとボリューム情報照会をディスクプールで実行する。
 - `src/signal.rs`：`SignalDriver`、hio_linux_sys のプロセスレベルシグナルレジストリを接続。
 - `src/watch.rs`：`WatchDriver` と `GenSlab` ベースのトークンスロットテーブル；ディレクトリ、プロセス終了と生ディスクリプタの待機。
-- `src/mount.rs`：マウントテーブル監視 `EpollMountWatch` と `GenSlab` ベースの待機スロットテーブル。
+- `src/mount.rs`：マウントテーブルは `EpollMountWatch` と `GenSlab` ベースのマウントスロットテーブルを監視します；同一監視上の複数ウェイティングはそれぞれ `hio_slab::wait::WaitSet` を1つずつ登録しており、キャンセル時は自身のみを削除し、イベント到達時は存続中の全ウェイティングをウェイクします。
 - `src/proc.rs`：`ProcSpawnDriver`、hio_linux_sys のプロセス派生実装をバインド。
 - `src/shm.rs`：`ShmDriver` と `EpollShm`。
 - `src/splice.rs`：`SendFileHost` の実装。1 回の上限は 1 MiB で、`libc::sendfile` を 1 回呼び出します。`SendFileDriver` は共有の骨格 `send_file_range` に転送し、再試行とバックオフは hio_reactor で処理します。
@@ -86,7 +86,7 @@ fn run() -> std::io::Result<()> {
 
 - `EpollPlatform` は `Platform` を実装：`probe_topo` は hio_linux_sys の `LinuxTopo` を返し、`new_driver` は現在のスレッドにバインドされた `Rc<EpollDriver>` とスレッド間でクローン可能な `EpollWake` を作成する。`EpollDriver::new` はプライベートであり、構築は常にこの入口経由。
 - `EpollDriver` は `IoDriver` を実装：`flush_submit`（レディモデルには送信キューがないため、本ラウンドでロックされたシグナル送信数を返す）、`submit_wait`、`reclaim_idle`、`has_dirty_reclaim`、`raw_poll_handle`（`epoll` ディスクリプタを返す）、`local_wake`。
-- `EpollDriver::cfg()` は構築時の `DriverCfg` を返す。`register_aux_drain` は弱参照の補助排空フックを登録する。`fs` を有効にすると、`fs_pool_started` と `fs_pool` がそれぞれ本ループのディスクプールの報告と起動を行う。
+- `EpollDriver::cfg()` は有効な `DriverCfg` を返します；構築前にパラメータを検証し、`SqPoll`、`IoPoll`、`napi` を割り込み待機に正規化し、ソケットのビジーポーリング予算と `setup_tier` をそのまま保持します；`register_aux_drain` は弱参照の補助ドレインフックを登録します；`fs` を有効にすると、`fs_pool_started` と `fs_pool` がそれぞれ本ループのディスクプールを報告・起動します。
 - `EpollWake` は `RemoteWake` を実装し、`wake` は任意のスレッドから呼び出せる。ハンドルは `new_driver` が生成し、クローンは同一の `eventfd` を共有する。ループ閉止後の呼び出しは空操作となる。
 - `hio_posix::aux::AuxDrain::drain` は本ラウンドで処理したエントリ数を返す。`submit_wait` はスリープ前に 1 回、返却後に 1 回、登録済みソースを排空し、コアスレッドがプッシュしたエントリはタイマーを待たない。
 
@@ -115,7 +115,7 @@ fn run() -> std::io::Result<()> {
 - `tcp_recv_managed` はカーネルが投入した読み取りレディのみを受け入れ、ソケットごとに 3 ビットの適応サイズクラス（K1/K2/K4/K16/K64、初期 K4）でプールブロックを租用する：ブロック容量を読み取り尽くすと 1 段階上げ、連続した短い読み取り後は 1 段階下げ、`EAGAIN` では段階を保持する。ホットパスでは `FIONREAD` を呼び出さず、`MSG_PEEK` による陳腐端縁の再確認も不要。`FIONREAD` は `NetExtDriver::sock_fionread` の公開能力照会インターフェースのみとして残す。
 - ベクター受信は `readv`、ベクター送信は `MSG_NOSIGNAL` 付き `sendmsg` を使用し、16 個以下の `iovec` はスタックに配置、超過時はヒープへ移動し `UIO_MAXIOV` に制限される。`tcp_send_zc` は `epoll` 上にはゼロコピーパスがなく、`tcp_send` と同一である。
 - `fs` と `tcp` を同時に有効にした場合、`SendFileDriver::send_file_raw` はファイル区間を共有スケルトン `send_file_range` に委ね、検証・可写ビットのバックオフ・エラー分類はすべて hio_reactor 側で行われ、本 crate は `sendfile` を1回だけ呼び出します。長さがゼロの場合はクリップ前に `Ok(0)` を返し、`sendfile` はこれをファイル末尾まで送信と解釈します。長さは `i64` で表現可能な範囲に切り詰められ、オフセットの範囲超過は長さ > 0 のときのみエラーとなります。
-- `ktls` を有効化後、`EpollSock` の `AsKtlsFd` 実装は `ktls_supported` によって `probe_kernel_tls` のキャッシュ結果を報告し、`install_ktls` は `install_ktls_stream` 経由で非ストリーミングハンドルを拒否した上で送受信鍵をインストールする；当該機能を無効の場合、`AsKtlsFd` は空実装となり、能力ビットは偽。
+- `ktls` を有効にすると、`EpollSock` の `AsKtlsFd` 実装は `ktls_supported` 経由で `probe_kernel_tls` のキャッシュ結果を報告し、`install_ktls` は `install_ktls_stream` 経由で非ストリームハンドルを拒否した後、送受信キーをインストールします；`EpollDriver` の能力ビット `ktls` は `all(tcp, ktls)` に等しく、無効時は偽です。
 
 ### UDP 転送
 

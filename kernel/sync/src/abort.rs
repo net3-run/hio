@@ -10,6 +10,8 @@ use core::{
   cell::{Cell, RefCell},
   fmt::{Debug, Formatter, Result as FmtResult},
   future::Future,
+  mem::ManuallyDrop,
+  ops::Deref,
   pin::Pin,
   ptr::NonNull,
   task::{Context, Poll},
@@ -98,6 +100,12 @@ impl AbortSource {
     }
   }
 
+  /// Closes this cancellation source and consumes it into an RAII drop guard.
+  #[inline]
+  pub fn into_guard(self) -> AbortGuard {
+    AbortGuard::from_source(self)
+  }
+
   /// Waits until [`Self::abort`] is invoked.
   #[inline]
   pub fn aborted(&self) -> AbortFut<'_> {
@@ -120,6 +128,77 @@ impl Debug for AbortSource {
     f.debug_struct("AbortSource")
       .field("aborted", &self.is_aborted())
       .finish()
+  }
+}
+
+/// Guard that calls [`AbortSource::abort`] when dropped unless disarmed.
+pub struct AbortGuard {
+  source: ManuallyDrop<AbortSource>,
+}
+
+impl AbortGuard {
+  /// Creates a guard backed by a fresh [`AbortSource`].
+  #[inline]
+  pub fn new() -> Self {
+    Self::from_source(AbortSource::new())
+  }
+
+  /// Wraps an existing [`AbortSource`].
+  #[inline]
+  pub const fn from_source(source: AbortSource) -> Self {
+    Self {
+      source: ManuallyDrop::new(source),
+    }
+  }
+
+  /// Borrows the underlying [`AbortSource`].
+  #[inline]
+  pub fn source(&self) -> &AbortSource {
+    &self.source
+  }
+
+  /// Releases the underlying [`AbortSource`] without triggering abort.
+  #[inline]
+  pub fn disarm(self) -> AbortSource {
+    let mut this = ManuallyDrop::new(self);
+    // SAFETY: `this` is suppressed from running `Drop`, so taking `source` moves
+    // it out exactly once.
+    unsafe { ManuallyDrop::take(&mut this.source) }
+  }
+}
+
+impl Default for AbortGuard {
+  #[inline]
+  fn default() -> Self {
+    Self::new()
+  }
+}
+
+impl Deref for AbortGuard {
+  type Target = AbortSource;
+
+  #[inline]
+  fn deref(&self) -> &Self::Target {
+    &self.source
+  }
+}
+
+impl Debug for AbortGuard {
+  fn fmt(&self, f: &mut Formatter<'_>) -> FmtResult {
+    f.debug_struct("AbortGuard")
+      .field("aborted", &self.is_aborted())
+      .finish()
+  }
+}
+
+impl Drop for AbortGuard {
+  #[inline]
+  fn drop(&mut self) {
+    // Move `source` out before triggering wakers so an unwinding wake still
+    // decrements the `Rc<AbortInner>` refcount.
+    // SAFETY: `Drop` runs at most once and nothing accesses `self.source` afterwards.
+    let source = unsafe { ManuallyDrop::take(&mut self.source) };
+    source.abort();
   }
 }
 

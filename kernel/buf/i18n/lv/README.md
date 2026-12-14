@@ -393,7 +393,7 @@ Sadalot pirmo buferi, sargs vispirms tur žetonu, ja otra sadalīšana panikā, 
 - `trim_idle_rss`: saņem monotono nanosekunžu rādījumu un, izmantojot veselu skaitļu eksponenciāli svērtu kustīgo vidējo, novērtē augsto ūdens līmeni; atceļ tukšo lapu bloku apgabalu kartējumu vai lokāli izmet pastāvīgās lapas, vienlaikus atbrīvojot kešoto iesaldēto galviņu, un atgriež atgūto vienību skaitu.
 - `live_block_cnt` / `total_live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: aktīvo bloku, kartēto lapu apgabalu un kartēto baitu skaits vienā līmenī vai kopumā.
 - Klonēšana tikai pievieno roktāvu skaitītāju; pēdējā roktāva atbrīvošanas laikā pilnīgi tukšas arenas tiek nekavējoties attēlošanas atceltas, aizņemtās arenas tiek atbrīvotas, kad atgriež pēdējo bloku.
-- `PoolInner` ievieš `ReclaimHook`, `BufPool` `on_reclaim` pārsūta uz `trim_idle_rss`.
+- `PoolInner` implementē `ReclaimHook`, `BufPool` `on_reclaim` pārsūta uz `trim_idle_rss`; `has_reclaim` kritērijs atbilst `trim_idle_rss` pastāvīgā režimā saglabātajam rezervē; pastāvīgajā režimā saglabātie un jau atceltie rezidento lapu bloku apgabali netiek uzskatīti par atgūstamiem, tukšgaitas cikls var ilgu laiku gulēt.
 - `reclaim_weak`: atgriež koplietoša rezerves stāvoklim saistošu `Weak<dyn ReclaimHook>`. Hook pastāv līdz lappušu bloku apgabalam, reģistrējot atgūšanas hooku, nav nepieciešams turēt `Rc<BufPool>`, kas eksistē tikai `Weak` dēļ.
 
 `PooledBuf` ir izmantots rakstāmais bloks, dekonstruēšana, sasaldēšana vai žetona atbrīvošana atgriež bloku atpakaļ arenā.
@@ -412,6 +412,7 @@ Sadalot pirmo buferi, sargs vispirms tur žetonu, ja otra sadalīšana panikā, 
 - `read_exact`: aizpilda `0..buf_cap()`; pirmajā kārā buferi tieši nodod plūksmai, neieviež `Slice`, pilnīgi aizpildītu gadījumā tieši atgriežas, tikai daļēja lasīšana vai `Interrupted` ieiet turpinājuma ciklā; kapacitāte nulle tieši ir veiksmīga, pārsniedzot `u32::MAX` tiek noraidīts pirms nodošanas; avota priekšlaicīga beiga ziņo `UnexpectedEof`, plūksma, kas samazina buferi, ziņo `InvalidData`.
 - `write_all`: raksta visu inicializēto prefiksu; pirmajā kārā tāpat tieši nodod buferi, pilnībā uzrakstīts gadījumā tieši atgriežas; saņēmējs, kas neuzņem nevienu baitu, ziņo `WriteZero`.
 - `write_vec_all`: pēc `total_len` uzraksta visu vektoru; daļējas rakstīšanas gadījumā iekšējais kursors slēp pieņemtos baitus, nākamajā ritā turpina no pareizās pozīcijas; atgriež `(rezultāts, pieņemto baitu skaits, oriģinālais vektors)`, kļūdu gadījumā dod rakstīto priekšpusi, izsaukējs ar to nosaka, vai var atkārtoti nospēlēt visu.
+- `write_pair_all`: ar `IoPair` vienā reģistrā iesniedz divu bufera segmentu; ja pārraides kārta neuzņem nevienu bīti un ar `Unsupported` noraida izkliedēt-savākt rakstīšanu, automātiski pāriet uz divām secīgām `write_all`, un abas buferu atgriež nemainītas.
 - `read_exact_at`: ar `&self` no `off` sekojoši adresēta lasīšana, nobīde pārvietojas ar progresu; nobīžu summa, kas pārsniedz `u64`, raksta `BufError::OffsetOverflow`.
 - `write_all_at`: ar `&self` norādot pozīciju un rakstot visu inicializēto prefiksu, atļaujot paralēlu rakstīšanu nepārklājošos segmentos uz viena un tā paša roktura.
 

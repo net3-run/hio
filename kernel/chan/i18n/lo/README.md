@@ -18,16 +18,14 @@ ${ ./bench.md }
 - ກຸ່ມໄລ້ແຄບ: `WaitGroup` ປັດໄວ້ນອດ, ຂະໜາດເອັດ (guard count) ແລະ ຈຳນວນເຈົ້າຂອງ ເຂົ້າໃນຄຳ atomic 64-ບິດດຽວ, `guard` ແລະ ເອັດ drop ແຕ່ລະເທື່ອຈະເຮັດ atomic update ລາຍການຄັ້ງດຽວ; `InlineWaitGroup` ສາມາດເຊີນນູ້ກົງໄດ້.
 - primitive ດ້ານການເລືອກທາງ: `Select` ໃຊ້ bitmaps ບັນທຶກເຫດການການເຖິງຂອງແຖບທາງຫຼາຍສຸດ 64 ແຖບ, ເມື່ອເກີນຈຳນວນຈະເຊື່ອມຕໍ່ຄູ່ overflow ຕາມຄວາມຕ້ອງການ, ຮອງຮັບການລໍຖ້າແບບ blocking ແລະ async; ເມື່ອ slot ທີ່ກຳລັງພ້ອມເຮັດວຽກມີປະເພດດຽວກັນ ການສະແກນທັງໝົດຈະສຳເລັດໃນຟັງຊັນ monomorphic ດຽວ. `TypedSelect` ຕັ້ງປະເພດຜູ້ຮັບໃນ signature, ໃນ runtime ໃຊ້ການເລືອກທາງ round-robin ດຽວກັບ `Select`, ໃຊ້ປາລາມິເຕີປະເພດຕອບເສຍຜູ້ຮັບປະເພດແຍກໃນ compile time ເທົ່ານັ້ນ; `Multiplex` ແຕກຄ່ອນແຖບທາງ isomorphic ຕາມນຳໜັກຂອງແຕ່ລະແຖບ.
 - ເຊັນເຄື່ອນໃນເທັດດຽວກັນ: `*_local_async` ກັບຄືນເທີບບໍລິເວນ `!Send`, ຊີມພາຣ໌ (compiler) ຮັບປະກັນວ່າທັງສອງຂ້າງຢູ່ໃນເທັດດຽວກັນ, ສະຖາບັນຈຶ່ງປິດ fence ຊຸກສະບາຍຂ້າມຄິນ (cross-core) ທັງໝົດ.
-- ເລືອກປະຕິບັດການຊຸກສະບາຍຕາມພລະຕຟອມ ແລະ ຂະໜາດ: ເທື່ອສ້າງເທີບບໍລິເວນບໍ່ປິດລົກ ຈະເລືອກປະຕິບັດຕາມ `barrier::light_barrier_free()` ແລະ ຂະໜາດ, Linux ທີ່ດາງທະບຽນ `membarrier` ເພີ່ມຄວາມໄວ ແລະ Windows ທີ່ຂະໜາດໃຫຍ່ ແລະ ເຊັນເຄື່ອນບໍ່ມີຂີດ ຈະໃຊ້ປະຕິບັດບໍ່ສົມມາດ "ເສັ້ນເຮັດວຽກດຽວ zero hardware fence + ຕາເນີ່ງຢືນ ເຮັດ process-level flush ລາຍການຄັ້ງດຽວ", ຂະໜາດນ້ອຍ (`cap <= 8`) ແລະ ພລະຕຟອມອື່ນ ຈະເກີນໃຊ້ symmetric SC, ເບິ່ງ `shared::async_sc_bounded`.
+- ເລືອກໂປໂຕຄອລການປຸກຕາມແພລດຟອມ ແລະ ຂະໜາດ: ເວລາສ້າງຈຸດຈົບຂ້າມເທຣດ ຈະກຳນົດໂປໂຕຄອລຕາມ `barrier::light_barrier_free()` ແລະ ຂະໜາດ, Linux ລົງທະບຽນ `membarrier` ເພື່ອເລັ່ງລັດ, Windows ສຳລັບຈຸດຈົບຂະໜາດໃຫຍ່ ແລະ ແບບບໍ່ຈຳກັດ ໃຊ້ໂປໂຕຄອລແບບບໍ່ສົມມາດ «ເສັ້ນທາງຫູ່ງບໍ່ມີຮາກເຟນຊຳ + ຕ້ານຂ້າງຢຸດອັບເດດລະດັບໂປຣເຊສພຽງຄັ້ງດຽວ», ຂະໜາດນ້ອຍ (`cap <= ASYNC_SC_MAX_BOUND`, 256) ແລະ ແພລດຟອມອື່ນໆ ຄຸ້ມຄຸມ SC ແບບສົມມາດ, ເບິ່ງ `shared::async_sc_bounded`
 - ການເຊື່ອມຕໍ່ runtime ທີ່ເລືອກໄດ້: ເມື່ອເປີດ `rt`, ການຊຸກສະບາຍໃນຄິນດຽວ ເຂົ້າແຖວແບບ LIFO ໂດຍບໍ່ໃຊ້ atomic, timeout ໃຊ້ timer wheel 4KB ຟັງ, ແລະ ໃຊ້ hook 1Hz ເພື່ອຮັກສາສະຖານທີ່ທີ່ຫວ່າງຂອງແຖວ segment.
 
 ## ເລືອກຕາມ feature gate
 
-| Feature     | ສະຖານະ   | ໜ້າທຳ                                                                                                              |
-| -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
-| ສ້າງດ້ວຍຄ່າເດີ | ບໍ່ມີ feature | ເຊັນເຄື່ອນ, ເທີບບໍລິເວນປິດລົກ ແລະ ບໍ່ປິດລົກ, ຊ່ວງເລືອກ, ກຸ່ມໄລ້, ເຊັນເຄື່ອນຂໍ້ມູນດຽວ ແລະ ສຳເລັດປິດ                                                          |
-| `rt`     | ບໍ່ເປັນ default | ນຳໃສ່ [hio_exec](https://docs.rs/hio_exec); ເພີ່ມ `send_timeout`, `recv_timeout` ໃຫ້ເທີບບໍລິເວນບໍ່ປິດລົກ, ລວມທັງ `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` ແລະ ເປ້ງຊຸກສະບາຍ UI |
-| `spin-stats` | ບໍ່ແມ່ນຄ່າເລີ່ມຕົ້ນ | ເຄົ້າໄນເຕີເລືອກແບບສະເພາະເທຣດ ສຳລັບ `spin_stat::Stats`, `take` ແລະ `record_*` ພ້ອມທັງສົ່ງຕໍ່ `hio_queue/spin-stats`; ເຄົ້າໄນເຕີຈະບັນທຶກຈຳນວນຄັ້ງກວດກາຊ່ອງສະເພາະເທຣດ; ເມື່ອປິດໂດຍຄ່າເລີ່ມຕົ້ນ ຄ່າໃຊ້ຈ່າຍໃນການນັບເປັນສູນ |
+- ການສ້າງແບບປົກກະຕິ (ບໍ່ມີຟີເຈີເພີ່ມ): ຊ່ອງທາງ, ຈຸດຈົບແບບບລັອກ ແລະ ແບບອາຊິງ, ການເລືອກເສັ້ນທາງ, ກຸ່ມລໍຖ້າ, ຊ່ອງທາງແບບໃຊ້ເທື່ອດຽວ ແລະ ການໂຄສະນາເມື່ອປິດ
+- `rt` (ບໍ່ແມ່ນຄ່າເລີ່ມຕົ້ນ): ນຳເຂົ້າ [hio_exec](https://docs.rs/hio_exec); ເພີ່ມ `send_timeout`, `recv_timeout` ສຳລັບຈຸດຈົບແບບອາຊິງ, ພ້ອມທັງ `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` ແລະ ປະຕູປຸກ UI
+- `spin-stats` (ບໍ່ແມ່ນຄ່າເລີ່ມຕົ້ນ): ເຄົ້າໄນເອີ່ມເລືອກແບບສະເພາະເທຣດ (`spin_stat::Stats`, `take` ແລະ `record_*`) ແລະ ສົ່ງຕໍ່ `hio_queue/spin-stats`; ຜູ້ເລືອກເສັ້ນທາງຈະບັນທຶກຈຳນວນຄັ້ງທີ່ກວດຫາຊ່ອງຕາມເທຣດ; ເມື່ອປິດໂດຍປົກກະຕິ ຄ່າໃຊ້ຈ່າຍໃນການນັບຈະເປັນສູນ
 
 ໂມດຽວ `rt` ເອງແມ່ນ `pub(crate)`, ບໍ່ເປີດໃຫ້ພາຍນອກ; ຫຼັງຈາກເປີດໃຊ້, ຈະສົ່ງອອກພຽງ `TrimSpare` ຜ່ານ crate root, ເຕືອນ UI gate ສົ່ງອອກຜ່ານໂມດຽວ `ui_wake` ແລະ `ChanUiGate`.
 
@@ -43,8 +41,8 @@ ${ ./bench.md }
 - `src/async_rx.rs`: ເທີບບໍລິເວນຮັບບໍ່ປິດລົກ `AsyncRx`, `MAsyncRx` ແລະ ເຄື່ອງໃກ້ຈອມຮັບທີ່ບໍ່ໄດ້ boxing `RecvFut`.
 - `src/local.rs`: ເທີບບໍລິເວນເທັດດຽວກັນ `LocalTx`, `LocalRx` ແລະ ເຄື່ອງໃກ້ຈອມ `!Send` ແບບ `LocalSendFut`, `LocalRecvFut`.
 - `src/spsc.rs`: ຕົວສ້າງຜູ້ຜະລິດດຽວ-ຜູ້ບໍລິໂພກດຽວ, ລວມທັງ alias ລັກສະໜາ `Ring`, `One`, `Seg`.
-- `src/mpsc.rs`: ຕົວສ້າງຜູ້ຜະລິດຫຼາຍ-ຜູ້ບໍລິໂພກດຽວ, ລວມທັງ alias ລັກສະໜາ `Ring`, `One`, `Seg`, `Null`.
-- `src/mpmc.rs`: ຕົວສ້າງຜູ້ຜະລິດຫຼາຍ-ຜູ້ບໍລິໂພກຫຼາຍ, ລວມທັງ alias ລັກສະໜາ `Ring`, `One`, `Seg`, `Null`.
+- `src/mpsc.rs`: ຜູ້ສ້າງແບບຜູ້ຜະລິດຫຼາຍ-ຜູ້ບໍລິໂພກໜຶ່ງ, ພ້ອມທັງຊື່ເອກະນາມຂອງປະເພດ `Ring`, `One`, `Seg`, `SegFifo`, `Null`
+- `src/mpmc.rs`: ຜູ້ສ້າງແບບຜູ້ຜະລິດຫຼາຍ-ຜູ້ບໍລິໂພກຫຼາຍ, ພ້ອມທັງຊື່ເອກະນາມຂອງປະເພດ `Ring`, `One`, `Seg`, `SegFifo`, `Null`
 - `src/flavor.rs`: ການກຳນົດລັກສະໜາທາງຄອມພ `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi`.
 - `src/shared.rs`: ສະຖາບັນ `ChanShared`, ໃຊ້ cache line 128 ໄບ ເພື່ອແຍກແຖວ ແລະ ຈຳນວນອ້າງອີງເຟັ່ງ (cold refcount).
 - `src/wait/`: ລາຍການຄັດບັນທຶກການລໍຖ້າ `WaitReg`, ໂນດ blocking `BlockNode`, ໂນດ asynchronous `WaitNode` ທີ່ສາມາດແຕະຕິດໄວ້ໃນອະນາຄົດ ແລະ inline `SingleWait`.
@@ -59,6 +57,7 @@ ${ ./bench.md }
 - `src/stream.rs`: ເຄື່ອງມືເພື່ອຊ່ວຍ timing race ແລະ ສະຖານະການເກີນ (poll) ທີ່ສາມາດໃຊ້ຟັງຂອງ `AsyncStream`, `AsyncSink`.
 - `src/rt.rs`: ໂມດຽວເອກະຜະລິດຕາມ feature ຂອງ `rt`, ບໍລິການ `TrimSpare` ແລະ hook ເກັບຄືນ block ທີ່ຫວ່າງ, ສົ່ງອອກພຽງ `TrimSpare` ຜ່ານ crate root ເທົ່ານັ້ນ.
 - `src/ui_wake.rs`: `ChanUiGate` ເປັນປະຕູປຸກ UI ແບບທາງດຽວພາຍໃຕ້ຄຸນສົມບັດ `rt`, ໂດຍນຳໃຊ້ `SleepGate` ຈາກ [hio_queue](https://atomgit.com/net3/hio/blob/main/kernel/queue/src/lib.rs) ຄືນໃໝ່.
+- `src/spin_stat.rs`: ໜ່ວຍນັບຜູ້ເລືອກແບບສະເພາະເທຣດພາຍໃຕ້ຟີເຈີ `spin-stats` (`Stats`, `take` ແລະ `record_*`)
 - `examples/basic.rs`: ວາລະພາບໂດຍສົມບູນ ການຊ່ວງເລືອກປິດລົກ ແລະ ປ່ຽນຈາກປິດລົກເປັນບໍ່ປິດລົກ.
 - `examples/typed_select.rs`: ວາລະພາບການຊ່ວງເລືອກປິດລົກຂອງ `TypedSelect` ສຳລັບເຊັນເຄື່ອນລັກສະໜາດຽວ.
 - `examples/mem_audit.rs`: ຈັດຢຶດສະຖານທີ່ແນ່ນອນຂອງເຊັນເຄື່ອນທີ່ຫວ່າງ, ລາຍງານເຫດການ allocation ໃນ 3 ກໍລະນີ: ຫຼັງສ້າງ, ຫຼັງສົ່ງຂໍ້ມູນດຽວ ແລະ ຫຼັງລ້າງ (drain).
@@ -224,7 +223,7 @@ drop(send_fut);
 
 `state` ສົ່ງຄືນ `sel_state::SelState` ທີ່ເຄົ້າໄນເຕີ ແລະ ຊ່ອງຕ່າງໆແບ່ງປັນກັນ; ເທຣດອື່ນສາມາດໃຊ້ມັນເພື່ອກວດສອບສະຖານະການລໍຖ້າ (`is_waiting_sc`), ເນື່ອງຈາກເຄົ້າໄນເຕີເອງບໍ່ໄດ້ຂ້າມເທຣດ.
 
-ເມື່ອປະເພດຂອງຜູ້ຮັບຫຼາຍໆຕົວດຽວກັນ ສາມາດໃຊ້ `TypedSelect`: ນີ້ຕັ້ງປະເພດຜູ້ຮັບໃນ signature, ໃນ runtime ແມ່ນເລືອກທາງ `Select` ເລື່ອນໄປຕາມ `SelectMode::Rr`, ຕຳແໜ່ງ, bitmaps, ການສະແກນປະເພດດຽວ ແລະ ຫຼັກການການຕື່ນມາເຮັດວຽກທັງໝົດສອດຄ່ອງກັນ; ປາລາມິເຕີປະເພດບັງຄັບຕອບເສຍຜູ້ຮັບປະເພດແຍກໃນ compile time ເທົ່ານັ້ນ. ການໃຊ້ແມ່ນເຊັ່ນກັນກັບ `Select`: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, ໃນ `rt` ມີ `select_timeout_async` ອີກ. `TypedToken::slot_idx` ສະແດງເລກຕຳແໜ່ງ, `recv(&R)` ຖາມເອົາຂໍ້ຄວາມ.
+ເມື່ອຈຸດຈົບຮັບຂໍ້ຄວາມຫຼາຍອັນມີປະເພດດຽວກັນ, ສາມາດໃຊ້ `TypedSelect` ໄດ້: ມັນຈະກຳນົດປະເພດຈຸດຈົບຮັບຂໍ້ຄວາມໃນລາຍການເຊັນ, ໃນເວລາເຮັດວຽກແມ່ນ `Select` ທີ່ໃຊ້ `SelectMode::Rr`, ຊ່ອງເກັບຂໍ້ມູນ, ມາດຕາສ່ວນບິດ, ການສະແກນປະເພດດຽວກັນ ແລະ ພຶດຕິກຳການປຸກແມ່ນຄືກັນທັງໝົດ; ພາລາມິເຕີປະເພດມີໜ້າທີ່ພຽງແຕ່ປະຕິເສດຈຸດຈົບຮັບຂໍ້ຄວາມທີ່ບໍ່ຄືກັນໃນເວລາສ້າງໂປຣແກຣມ. ອິນເຕີເຟດຄືກັນກັບ `Select`: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, `select_with_timer`, ແລະ ໃນ `rt` ຈະມີ `select_timeout_async` ເພີ່ມເຕີມ. `TypedToken::slot_idx` ຈະໃຫ້ຊ່ອງເກັບຂໍ້ມູນ, ສ່ວນ `recv(&R)` ໃຊ້ເອົາຂໍ້ຄວາມອອກມາ.
 
 ວາລະພາບລຸ່ມນີ້ ຕົ້າຕັ້ງກັບ `examples/typed_select.rs`:
 
@@ -260,7 +259,7 @@ fn main() {
 
 ### ເຊັນເຄື່ອນໃຊ້ຕັ້ງໃຈ
 
-`oneshot::channel()` ກັບຄືນ `(OneshotTx, OneshotRx)`. ເທີບບໍລິເວນສົ່ງ `send(self, val)` ໃຊ້ໄດ້ພຽງເທື່ອດຽວ; ເທີບບໍລິເວນຮັບ ໃຊ້ `try_recv`, `recv`, `recv_timeout` ອ່ານ.
+`oneshot::channel()` ສົ່ງຄືນ `(OneshotTx, OneshotRx)`. ຝ່າຍສົ່ງ `send(self, val)` ສາມາດເອີ້ນໄດ້ພຽງຄັ້ງດຽວ; ຝ່າຍຮັບໃຊ້ `try_recv`, `recv`, `recv_timeout` ເພື່ອອ່ານແບບຂັດຂວາງ, ຫຼື ສາມາດໃຊ້ເປັນ `Future` ໂດຍກົງ ຫຼື ເອີ້ນ `recv_with_timer` ເພື່ອລໍຖ້າແບບອາຊິງ; ເມື່ອເປີດໃຊ້ `rt` ຈະມີ `recv_timeout_async` ແລະ `bind_ui_wake` ເພີ່ມເຕີມ.
 
 `OneshotPool::new(cap)` cache ສະຖາບັນຈົນເຖິງ `cap`, `channel()` ນຳໃຊ້ ແລະ ກັບຄືນເມື່ອສຳເລັດ, ການຮ້ອງຂໍຕໍ່ມາ ໃຊ້ສະຖາບັນທີ່ cache ໄວ້ກ່ອນ.
 
@@ -272,7 +271,7 @@ fn main() {
 
 ### ກຸ່ມໄລ້
 
-`WaitGroup::new`, `with_data`, `with_threshold` ສ້າງກຸ່ມໄລ້; `guard` ສ້າງ `WaitGuard`, ເມື່ອ guard ຖືກ drop ຈຳນວນຈະຫຼຸດ 1; `set_threshold` ປັບຄ່າກຳນົດການຊຸກສະບາຍໄດ້ໃນ runtime; `cnt`, `is_ready`, `data`, `wait`, `wait_timeout` ສຳລັບກວດສອບ ແລະ ໄລ້.
+`WaitGroup::new`, `with_data`, `with_threshold` ໃຊ້ສ້າງກຸ່ມລໍຖ້າ; `guard` ສ້າງ `WaitGuard` ຂຶ້ນ, ເຊິ່ງຈະຫຼຸດຄ່ານັບໜຶ່ງເມື່ອຕົວປ້ອງກັນຖືກທຳລາຍ; `set_threshold` ປັບຄ່າຂີດເລີ່ມຂອງການປຸກແບບໄດນາມິກ; `cnt`, `is_ready`, `data`, `wait`, `wait_timeout`, `wait_async` ໃຊ້ສຳຫຼວດ ແລະ ລໍຖ້າ; ເມື່ອເປີດໃຊ້ `rt` ຈະມີ `bind_ui_wake` ເພີ່ມເຕີມ.
 
 `InlineWaitGroup` ກຳນົດ threshold ດ້ວຍ const generic, ສະໜອງ `add`, `done`, `done_many`, `cnt`, `is_ready`, `wait`, `wait_timeout`, ເອີ່ມຕົນເອງສາມາດເຊີນນູ້ໃນ struct ໄດ້.
 

@@ -55,7 +55,7 @@ hio icra zamanının Linux hazırlıq tipli arxa planı. Tək `epoll` tsviri il�
 - `src/fs_bulk.rs`: hio_linux_sys-in qələmli qatalog axtarışı və həcm məlumatı sorğusu disk havuzuna həyata keçirilir.
 - `src/signal.rs`: `SignalDriver`, hio_linux_sys-in proses səviyyəli siqnal qeydiyyatına bağlanır.
 - `src/watch.rs`: `WatchDriver` və `GenSlab` əsaslı token yer cədvəli; qatalog, proses bitməsi və xam tsvir gözləməsi.
-- `src/mount.rs`: Quraşdırma cədvəli dinləmə `EpollMountWatch` və `GenSlab` əsaslı gözləmə yer cədvəli.
+- `src/mount.rs`: montaj cədvəli `EpollMountWatch`-ı və `GenSlab` əsaslı montaj yuvası cədvəlini dinləyir; eyni dinləmə üzrə çoxkanallı gözləmələrin hər biri üçün ayrı `hio_slab::wait::WaitSet` qeydiyyatı mövcuddur, ləğv zamanı yalnız öz qeydi silinir, hadisə gəldikdə isə bütün sağ qalan gözləmələr oyadılır.
 - `src/proc.rs`: `ProcSpawnDriver`, hio_linux_sys-in proses törəməsi tətbiqinə bağlanır.
 - `src/shm.rs`: `ShmDriver` və `EpollShm`.
 - `src/splice.rs`: `SendFileHost` həyata keçirilməsi — bir dəfədə maksimum 1 MiB və bir `libc::sendfile` çağırışı; `SendFileDriver` paylaşılan skelet `send_file_range`-a ötürmə aparır, təkrar cəhd və geri çəkilmə isə hio_reactor-da həyata keçirilir.
@@ -86,7 +86,7 @@ fn run() -> std::io::Result<()> {
 
 - `EpollPlatform` `Platform`-ı tətbiq edir: `probe_topo` hio_linux_sys-in `LinuxTopo`-sunu qaytarır, `new_driver` cari xəttə bağlı `Rc<EpollDriver>` və ümud xəttli klonlanıla bilən `EpollWake` yaradır. `EpollDriver::new` şəxsidir, quruluş vahid olaraq bu girişdən keçir.
 - `EpollDriver` `IoDriver`-ı tətbiq edir: `flush_submit` (hazırlıq modelində təqdimat növbəsi yoxdur, bu dövrün kilidlənmiş siqnal çatdırma sayını qaytarır), `submit_wait`, `reclaim_idle`, `has_dirty_reclaim`, `raw_poll_handle` (`epoll` tsvirini qaytarır) və `local_wake`.
-- `EpollDriver::cfg()` quruluşdakı `DriverCfg`-ı qaytarır; `register_aux_drain` zəif istinad köməkçi boşaltma qançonu qeydiyyatdan keçirir; `fs` qurulduqda, `fs_pool_started` və `fs_pool` müvafiq olaraq bu dövrün disk havuzunun məlumatını verir və başlatır.
+- `EpollDriver::cfg()` işə düşən `DriverCfg` obyektini qaytarır: quruluştan əvvəl parametrlər yoxlanılır, `SqPoll`, `IoPoll` və `napi` kəsilmə gözləməsinə standartlaşdırılır, soketlərin məşğul dövrə proqnozlaşdırılması və `setup_tier` isə olduğu kimi saxlanılır; `register_aux_drain` zəif istinadlı köməkçi boşaltma qarmaqlarını qeydiyyatdan keçirir; `fs` aktivləşdirildikdən sonra `fs_pool_started` və `fs_pool` müvafiq olaraq bu dövrəyə aid disk hovuzunu bildirir və işə salır.
 - `EpollWake` `RemoteWake`-ı tətbiq edir, `wake` istənilən xəttədən çağırıla bilər. Müəyyən edən `new_driver` tərəfindən yaradılır, klonlar eyni `eventfd`-i paylaşır; dövr bağlandıqdan sonra çağırış boş əməliyyata çevrilir.
 - `hio_posix::aux::AuxDrain::drain` bu dövrü işlənən məqam sayını qaytarır. `submit_wait` yuxuya düşməzdən əvvəl və qayıtdıqdan sonra qeydə alınmış mənbələri bir dəfədən boşaldır, mərkəzi xətt daxil etdiyi məqamlar zaman sayğacı gözləmir.
 
@@ -115,7 +115,7 @@ fn run() -> std::io::Result<()> {
 - `tcp_recv_managed` yalnız kernelin çatdırdığı oxuma hazırlığını qəbul edir, hər soket üçün 3 bit uyğunlaşdırıcı ölçü sinfi (K1/K2/K4/K16/K64, başlanğıc K4) ilə havuz bloku icarə alır: blok tutumunu dolduran oxuma bir sinf artırır, ardıcaldı qısa oxuma bir sinf azaldır, `EAGAIN` sinfi saxlayır. İsti yol `FIONREAD` çağırmaır, `MSG_PEEK` ilə qədim kənar yoxlanışı da lazım deyil; `FIONREAD` yalnız `NetExtDriver::sock_fionread` ictimai qabiliyyət sorğu interfeysi kimi saxlanılır.
 - Vektor qəb `readv`, vektor göndəriş `MSG_NOSIGNAL` ilə `sendmsg` istifadə edir, 16-dan az `iovec` stekdə saxlanılır, üstü halda yığa köçürülür və `UIO_MAXIOV` məhdudiyyətinə tabi olur. `tcp_send_zc` `epoll`-da sıfır kopya yolu yoxdur, `tcp_send` ilə eynidir.
 - `fs` və `tcp` eyni vaxtda aktiv olduqda, `SendFileDriver::send_file_raw` fayl diapazonunu ümumi skelet `send_file_range`-ə ötürür; yoxlama, yazıla bilən bitin geri çəkilməsi və xəta təsnifatı hio_reactor-da həyata keçirilir, bu crate isə yalnız bir dəfə `sendfile` çağırır. Sıfır uzunluq kısılmasından əvvəl `Ok(0)` qaytarılır; `sendfile` bunu faylın sonuna qədər göndərmə kimi başa düşür; uzunluq `i64` ifadə oluna bilən diapazona görə kəsilir; ofset sərhədlərdən kənarda yalnız uzunluq sıfırdan böyük olduqda xəta verir.
-- `ktls` açıldıqdan sonra `EpollSock`-in `AsKtlsFd` həyata keçirilməsi `ktls_supported` ilə `probe_kernel_tls`-in keşdə saxlanılan nəticələrini hesabatlaşdırır, `install_ktls` `install_ktls_stream` vasitəsilə axın-olmayan tutucuları rədd etdikdən sonra göndəriş/qəbuz açarlarını quraşdırır; bu xüsusiyyət açılmadıqda `AsKtlsFd` boş həyata keçirilmədir, qabiliyyət biti tərkdir.
+- `ktls` aktivləşdirildikdən sonra `EpollSock`-un `AsKtlsFd` implementasiyası `ktls_supported` vasitəsilə `probe_kernel_tls`-in keş nəticəsini bildirir, `install_ktls` isə `install_ktls_stream` vasitəsilə axın tipli olmayan tutacaqları rədd etdikdən sonra göndərmə və qəbul açarlarını quraşdırır; `EpollDriver`-in `ktls` imkan bayrağı `all(tcp, ktls)` ifadəsinə bərabərdir və `ktls` aktivləşdirilmədikdə false qiymətini alır.
 
 ### UDP ötürmə
 

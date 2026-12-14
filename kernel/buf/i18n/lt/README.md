@@ -393,7 +393,7 @@ Išskaidžius pirmąjį buferį, žetoną pirmiausia laiko sargas; kai antrasis 
 - `trim_idle_rss`: priima monotonišką nanosekundes skaitymą, per visai skaitmeninį eksponentinį svorintą slenkamąjį vidurkį įvertina aukštąjį vandens lygį, atmapuoja laisvas puslapio blokų sritis arba vietoje meta rezidentinius puslapius, tuo pa metu atleidžia kešuotas sulaužtas antraštes, grąžina atgaivinimo kiekį.
 - `live_block_cnt` / `total_live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: vieno ar visų lygių veikiantys blokai, ženklinami puslapių arenai bei ženklinamų baitų skaičius.
 - Kopijavimas tik didina rankovių skaičių; atlaisvinus paskutinę rankovę, visiškai laisvos puslapių blokų zonos nedelsiant atžemėlapiojamos, užimtos zonos atlaisvinamos, kai grąžinamas paskutinis blokas.
-- `PoolInner` įgyvendina `ReclaimHook`, `BufPool` `on_reclaim` nukreipia į `trim_idle_rss`.
+- `PoolInner` implementuoja `ReclaimHook`, `BufPool` `on_reclaim` perveda į `trim_idle_rss`; `has_reclaim` kriterijus atitinka `trim_idle_rss` stabiliosios būsenos maržą, blokelio sritys, kuriose išlaikoma stabilioji būsena ir atmesti rezidentiniai lapai, nelaikomos atgaivinamomis, todėl laukiantis ciklas gali ilgai miegoti.
 - `reclaim_weak`: grąžina su bendru baseino būseną susietą `Weak<dyn ReclaimHook>`. Kablys gyvuoja kartu su puslapio blokų sritimi, variklio atkūrimo kablio registravimui nereikia išlaikyti papildomo `Rc<BufPool>`, egzistuojančio vien dėl `Weak`.
 
 `PooledBuf` yra paskolintas rašomas blokas, naikinimas, užšaldymas arba žetono atlaisvinimas bloką grąžina į puslapių blokų zoną.
@@ -412,6 +412,7 @@ Išskaidžius pirmąjį buferį, žetoną pirmiausia laiko sargas; kai antrasis 
 - `read_exact`: užpildo `0..buf_cap()`; pirmas takas tiesiogiai perduoda buferį sraui, be `Slice` apvartymo, užpildžius grąžina, tik dalinis skaitymas arba `Interrupted` eina į tęstinimo ciklą; nulinė talpa tiesiog sėkminga, didesnę nei `u32::MAX` atmetama prieš perduodant; jei šaltinis ankstesne pabaigoje – `UnexpectedEof`, srautas buferį sumažina – `InvalidData`.
 - `write_all`: išrašo visą inicijuotą prefiksą; pirmas takas taip pat tiesiogiai perduoda buferį, vienu traukimu užrašius grąžina; gavėjas nei vieno baito nepriėmus – `WriteZero`.
 - `write_vec_all`: pagal `total_len` užrašo visą vektorius, dalinį rašymą vidinis kursorius slėpia priimtus baitus, kitas ciklas tęsia nuo teisingos vietos; grąžina `(rezultatas, priimti baitai, pirminis vektorius)`, pralaimėjimo atveju taip pat pateikia parašytą prefiksą, kad kviečiantysis galėtų nuspręsti, ar galima visą atkarpką atlikti iš naujo.
+- `write_pair_all`: per `IoPair` vienu metu pateikia du buferio segmentus; jei perdavimo sluoksnis nepriima nė vieno baito ir atmeta sklidinio-surinkimo rašymą `Unsupported`, automatiškai pereina prie dviejų seiklinių `write_all` ir abu buferius grąžina nepakitusius.
 - `read_exact_at`: su `&self` sekliai skaityti nurodytoje `off` vietoje, poslinkis su progresu perkeliamas; poslinkių sumai, viršijusiai `u64`, – `BufError::OffsetOverflow`.
 - `write_all_at`: su `&self` nurodo vietą ir parašo visą suinitializuotą prefiksą, leidžiant konkurencinį rašymą į nesikertančius segmentus toje pačioje rankenėje.
 

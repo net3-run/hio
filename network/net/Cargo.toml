@@ -32,12 +32,12 @@ default-features = false
 
 [dependencies.hio_trait]
 path = "../../kernel/trait"
-version = "0.1.10"
+version = "0.1.11"
 default-features = false
 
 [dependencies.hio_buf]
 path = "../../kernel/buf"
-version = "0.1.11"
+version = "0.1.12"
 default-features = false
 
 [dependencies.hio_exec]

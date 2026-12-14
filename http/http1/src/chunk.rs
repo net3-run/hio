@@ -236,8 +236,8 @@ async fn ensure_line<S: AsyncReadRent>(
 }
 
 /// Parses a chunk-size line with an optional chunk extension.
-fn parse_chunk_size(line: &[u8]) -> Result<u64, FrameErr> {
-  let (hex, ext) = match line.iter().position(|&byte| byte == b';') {
+pub fn parse_chunk_size(line: &[u8]) -> Result<u64, FrameErr> {
+  let (hex, ext) = match crate::find_byte(line, b';') {
     Some(idx) => (&line[..idx], Some(&line[idx + 1..])),
     None => (line, None),
   };

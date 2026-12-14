@@ -73,5 +73,7 @@ if !ready() {
 ## ئارايۈزلىرى
 
 - `frame`: `Frame` ۋە `FrameReader`، `read_frame`، `read_frame_bounded`، `body_range`، `read_u32`، `frame_buf`، `head_buf`، `data_head`، `goaway_payload`، `setting_frame`، شۇنداقلا رامكا تىپى، بەلگە، خاتالىق كودى، تەڭشەك سىنبېتى ۋە ئۆلچەم تۇراقلىقلىرى.
+- `head`：`PendingHead`، `HeadFragErr` ۋە `MAX_EMPTY_FRAG`، بايت ئۈستى چەكلىمىسى ۋە بوش رامكا بۇدژىتىگە ئاساسەن `CONTINUATION` رامكىلىرى ئارىسىدىكى باش بۆلەكلىرىنى تەدرىجىي بىرلەشتۈرىدۇ.
 - `hpack`: `HpackEncoder`، `HpackDecoder`، `DecodedBlock`، `HpackField`، `HpackError`، `MAX_DYNAMIC_TABLE_SIZE` ۋە `ENTRY_OVERHEAD`، قالدۇق بۆلەك تەكشۈرۈشى `trailer_ok`؛ Huffman كودلاش-كودىدىن ئايرىش `hio_http_base` ئارقىلىق قايتا ئېكسپورت قىلىنىدۇ: `huffman_encode`، `huffman_encode_into`، `huffman_len`، `huffman_decode`.
 - `gate`: `Gate::new`، `ver`، `bump` ۋە `wait`.
+- `mux`：مىشقا ۋە مۇلازىمېتەر تەرەپتە ئورتاق ئىشلىتىلىدىغان ئۇلىنىش كۆپ يوللۇق ھالەت ماشىنىسى (`conn::{Conn, Slot, Role, Fail}`)، قوبۇل قىلىش تېزىكى ۋە كىرېدىت ھېسابلىشى (`flow::{ConnFlow, StreamFlow}`)، ئېقىم كىملىكى بوشلۇقى (`id::StreamId`)، سىرتقا چىقىش رامكا نۆۋەت تىزىملىكى (`out::{Out, MAX_PENDING_CTRL}`)، توپلاملىق يېزىش ۋەزىپىسى (`pump::{Writer, write_pump}`، `Unsupported` ئۈچۈن ئاپتوماتىك تەرتىپ بويىچە قايتۇرۇشنى قوللايدۇ) ۋە ئېقىم كونتروللىنىدىغان تېكىست ئەۋەتىش (`send::{Env, SendSlot, SendEnd, send_body}`).

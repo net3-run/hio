@@ -73,5 +73,7 @@ if !ready() {
 ## Interfaces
 
 - `frame` : `Frame` et `FrameReader`, `read_frame`, `read_frame_bounded`, `body_range`, `read_u32`, `frame_buf`, `head_buf`, `data_head`, `goaway_payload`, `setting_frame`, ainsi que les constantes relatives aux types de trames, aux indicateurs, aux codes d'erreur, aux identifiants de paramètres et aux tailles.
+- `head` : `PendingHead`, `HeadFragErr` et `MAX_EMPTY_FRAG`, assemblage incrémental des blocs d'en-tête sur `CONTINUATION` selon la limite en octets et le budget de trames vides.
 - `hpack` : `HpackEncoder`, `HpackDecoder`, `DecodedBlock`, `HpackField`, `HpackError`, `MAX_DYNAMIC_TABLE_SIZE` et `ENTRY_OVERHEAD` ; vérification de la section de traînée via `trailer_ok` ; le codage/décodage Huffman est réexporté par `hio_http_base` : `huffman_encode`, `huffman_encode_into`, `huffman_len`, `huffman_decode`.
 - `gate` : `Gate::new`, `ver`, `bump` et `wait`.
+- `mux` : machine à états de multiplexage de connexion commune au client et au serveur (`conn::{Conn, Slot, Role, Fail}`), fenêtre de réception et comptage de crédit (`flow::{ConnFlow, StreamFlow}`), espace d'identification des flux (`id::StreamId`), file d'attente des trames sortantes (`out::{Out, MAX_PENDING_CTRL}`), tâches d'écriture par lots (`pump::{Writer, write_pump}`, avec rétrogradation séquentielle automatique en cas de `Unsupported`) et envoi du corps sous contrôle de flux (`send::{Env, SendSlot, SendEnd, send_body}`).

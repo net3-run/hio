@@ -11,8 +11,12 @@ Anfragekopfzeilen werden in-place im Lesebereich analysiert; Routing und Middlew
 - Unterstützung leerrer Request-Bodies sowie `Content-Length`- und `Transfer-Encoding: chunked`-Request-Bodies; einheitliche Dekodierung in `LocalBuf`.
 - `H1Conn` kann den Anfragekörper in ein `LocalBuf` laden oder ihn blockweise ausgeben; `Router`-Pfade sammeln den vollständigen Anfragekörper vor der Weitergabe zusammen, sodass die Handler immer den vollständigen Inhalt erhalten.
 - Antworten unterstützen sowohl Puffern in einem Zug als auch blockweises Streaming; der Streaming-Sende-Handle ist `ChunkTx`.
+- Standardmäßig ist die Antwortkomprimierung aktiviert (`zstd` > `br` > `gzip`). HTTP/1.1, HTTP/2 und HTTP/3 verwenden dieselbe Entscheidungslogik, teilen sich den Encoder pro Kern, fügen automatisch `Vary: Accept-Encoding` hinzu, schwächen starke `ETag`-Werte ab und geben gestreamte Antworten sofort aus.
+- Standardmäßig werden Anforderungstexte mit `Content-Encoding` dekodiert. Dabei gelten sowohl ein Fenster von 8 MiB als auch `SrvCfg::max_body_len` als doppelte Obergrenze. Bei Fehlern werden entsprechend `415`, `413` oder `400` zurückgegeben.
 - `StreamBody::deferred` und `ChunkTx::write_head` unterstützen das verzögerte Schreiben der Antwortköpfe; das synchrone `ChunkTx::release_head` dient `Drop`-Guardien, und beide ermöglichen auf höherer Ebene eine Header-Schreibbarriere.
-- Bei einem Schreibfehler der Verbindung wird der Kanal sofort geschlossen, `ChunkTx` meldet umgehend einen Fehler, und die Geschäftskoroutine kann sofort abgebrochen werden.
+- Schlägt das Schreiben in eine Verbindung fehl, wird der Kanal sofort geschlossen. Der Versand über `ChunkTx` schlägt dann ebenfalls fehl. `ChunkTx::closed` kann darauf warten, dass die schreibende Seite die Schließung meldet, damit anfragende Aufgaben rechtzeitig abgebrochen werden können.
+- Über `StreamBody::on_done` und `Response::on_stream_done` können Callbacks für das Ende eines Streams registriert werden. Bei normalem Abschluss, Abbruch durch die Gegenseite oder Schreibfehlern erhalten sie den Endzustand, die bereits geschriebene Byteanzahl sowie `StreamOutcome`. Bei mehreren Registrierungen werden die Callbacks der Reihe nach verkettet ausgeführt.
+- Der Server protokolliert über das Logziel `hio_srv::conn` Handshakes auf Verbindungsebene, Timeouts bei der Kopfzeilenanalyse sowie Protokoll-Frame-Fehler.
 - Der generische `Router` unterstützt `route`, `get`, `post`, `put`, `delete`, `patch`, `head`, `nest`, `merge` und `layer`.
 - Optionales `tls`-Feature, das den Server-Handshake auf Basis von `hio_tls` durchführt.
 - Optionales `h2`-Feature, das einen HTTP/2-Server bereitstellt: HPACK, Multiplexing-Ströme, Flusskontrolle, `PRIORITY`-Parsing, `PING`, `RST_STREAM` und `GOAWAY`.
@@ -50,20 +54,33 @@ Dieses Crate stellt ausschließlich die explizit auf Empfang gesteuerten `Server
 - `Router`: `new`, `with_state`, `route`, `get`, `post`, `put`, `delete`, `patch`, `head`, `nest`, `merge`, `layer`.
 - `Server`: `on`, `with_listener`, `cfg`, `with_shutdown_flag`, `with_alt_svc`, `with_tls`, `local_addr`, `serve`, `serve_h3`.
 - `H3Cfg`: `new`, `with_qpack`; QUIC-Endpunkt- und QPACK-Tabelle-Parameter für `serve_h3`; Verbindungsgrenzen und Timeouts werden einheitlich aus `SrvCfg` übernommen.
-- `Response`: `new`, `ok`, `text`, `from_vec`, `header`, `set_cookie`, `with_alt_svc`, `stream`, `stream_deferred`.
-- `StreamBody` und `ChunkTx`: `channel`, `deferred`, `send`, `try_send`, `write_head`, `release_head`; vor dem verzögerten Header-Schreiben können weiterhin `header`, `set_cookie` und `set_status` aufgerufen werden.
+- `Response`: `new`, `ok`, `text`, `from_vec`, `header`, `set_cookie`, `with_alt_svc`, `stream`, `stream_deferred`, `no_compress`, `on_stream_done`.
+- `CompressCfg`: `new`, `disabled`, `with_enabled`, `with_min_len`, `with_pref_li`, `with_stream_batch_max`, `with_req_decompress`, `with_zstd`, `with_br`, `with_gzip`; wird über `SrvCfg::with_compress` installiert.
+- `CompressLayer`: `new`, `with_cfg`, `with_stack`; eine Komprimierungsstratenschicht auf Routenebene, die die Komprimierungskonfiguration für einen Teilbaum überschreiben oder einen statischen `CodecStack` aus benutzerdefinierten `Codec`-Instanzen anhängen kann.
+- `StreamBody`, `ChunkTx` und Abschluss-Callbacks: `channel`, `deferred`, `on_done`, `send`, `try_send`, `write_head`, `release_head`, `closed`; vor dem verzögerten Senden der Kopfzeilen können weiterhin `header`, `set_cookie` und `set_status` aufgerufen werden. Am Ende des Streams werden `StreamDone` und `StreamOutcome` an den Callback übergeben.
 - `Layer` und `Service`: Middleware-Vertrag, der den inneren Service per Wert umschließt.
 - `Ctx`: `peer`, `method`, `path`, `query`, `body`, `header`, `state`, `param`, `attr`.
-- `SrvCfg`: Obergrenzen für Anfragekopf und -körper, Keep-Alive, Einzel-Lesetimeout, Gesamtbudget für den Kopf, Drain-Fenster und `with_max_stream_limit`; `with_head_timeout` setzt das `head_timeout`-Gesamtbudget für den Kopf, das den TLS-Handshake, die Klartext-HTTP/2-Erkundung, die Preface nach dem Handshake sowie von der ersten Kopfbyte bis zum vollständigen Anfragekopf begrenzt; HTTP/3-Anfrageköpfe unterliegen demselben Budget; die Keep-Alive-Idle-Wartezeit auf etablierten Verbindungen wird weiterhin ausschließlich durch `read_timeout` begrenzt.
+- `SrvCfg`: Obergrenzen für Anforderungskopfzeilen und -körper, Keep-Alive, Lese-Timeout pro Vorgang, Gesamtbudget für Kopfzeilen, Entleerungsfenster, `with_max_stream_limit` und `with_compress`; `with_head_timeout` legt das Gesamtbudget `head_timeout` fest, das TLS-Handshakes, die Klartext-Erkennung von HTTP/2, das Preface nach dem Handshake sowie die Zeit vom ersten Kopfzeilenbyte bis zur vollständigen Anforderungskopfzeile begrenzt. Auch eine einzelne Anforderungskopfzeile bei HTTP/3 unterliegt diesem Budget. Bei bereits etablierten Verbindungen wird die Leerlaufzeit für Keep-Alive weiterhin nur durch `read_timeout` begrenzt.
 ## Dateistruktur
 
 - `src/server.rs`: `Server`-Bindung, Listen, geordnetes Herunterfahren und Protokollverteilung.
 - `src/router.rs`, `src/layer.rs`: Generisches Routing, Methodeneinordnung und Middleware-Schichten.
 - Gemeinsame Typen wie Request-Kontext, Request-Body und HTTP-Versionen.
+- `src/compress.rs`, `src/compress_layer.rs`: Komprimierungsentscheidungen, Encoder-Pool und Stratenschicht auf Routenebene.
 - Gebufferte Antworten, `StreamBody`, `ChunkTx` und die Header-Schreib-Barriere.
 - HTTP/1.1-Verbindungen und Header-Ansichten; Frame-Grammatik, Feldaufteilung und chunked-Decoding stammen aus `hio_http1`, `scan.rs` behält nur die serverseitige Spezialisierung bei.
 - HTTP/2-Verbindungen und Stream-Tabellen; `conn/` ist nach_dispatch, Frames, Lebenszyklus, Pump und Zustand aufgeteilt.
 - HTTP/3-Header-Ansichten und Write-Coroutinen.
+
+## Komprimierung
+
+Das Feature `compress` ist standardmäßig aktiviert. Für jede Antwort wird anhand von `Accept-Encoding` eine der vom Server bevorzugten Kodierungen `zstd`, `br` oder `gzip` ausgehandelt. Antworten unterhalb von `min_len`, bereits kodierte Antworten, Bereichsanforderungen, Medienformate, die selbst bereits komprimiert sind, sowie Antworten mit dem Markierer `no_compress` bleiben unkomprimiert. Sobald eine Antwort in die Inhaltsverhandlung einbezogen wird – also nicht deaktiviert ist, die Präferenzliste nicht leer ist, `min_len` erreicht ist und Status sowie Medienformat kodierbar sind –, wird `Vary: Accept-Encoding` hinzugefügt, unabhängig davon, ob die Anfrage eine unterstützte Kodierung angegeben hat oder ob diese tatsächlich zum Einsatz kommt. Antworten unterhalb von `min_len`, nicht kodierbare Medienformate, `no_compress` und `disabled()` setzen dieses Feld nicht. Bei der tatsächlichen Komprimierung werden starke `ETag`-Werte abgeschwächt.
+
+`CompressLayer` ändert nur die Strategie eines Teilbaums: `CompressCfg::disabled()` deaktiviert die Komprimierung und unterdrückt zudem `Vary: Accept-Encoding`. `min_len`, `pref_li` und die Kodierungsparameter überschreiben die Serverkonfiguration. `with_stack` hängt einen benutzerdefinierten `CodecStack` an, der die entsprechende Kodierung aushandelt und sowohl gepufferte als auch gestreamte Antworten selbst kodiert. Gleichzeitig werden starke `ETag`-Werte abgeschwächt und die Antwort entsprechend markiert. Erkennt die Ausgabepipeline bereits eine Kodierung, wird eine erneute Komprimierung übersprungen. Akzeptiert der Client die Kodierung nicht und bleibt die Antwort unkomprimiert, wird dennoch `Vary: Accept-Encoding` gesetzt. Verzögerte Kopfzeilen können vor ihrer Freigabe weiterhin modifiziert werden; daher werden sie von benutzerdefinierten Kodierungen transparent weitergeleitet: Es werden weder `Content-Encoding` noch `Vary` gesetzt und auch `ETag` wird nicht abgeschwächt.
+
+Gepufferte Antworten werden als ganzer Block komprimiert. Ist die komprimierte Version nicht kleiner, wird der Originalinhalt wiederhergestellt. Bei gestreamten Antworten wird nach jedem empfangenen Block der Kanal geleert, der Encoder entleert und die Daten sofort ausgegeben; kleine Teilblöcke müssen nicht warten, bis der interne Puffer gefüllt ist. Bei Streams mit verzögerten Kopfzeilen werden alle Daten zusammengefasst, sobald die sendende Seite vollständig geschlossen ist, und ein präziser `Content-Length`-Wert wird ausgegeben.
+
+Anforderungstexte mit `Content-Encoding` werden vor dem Aufruf von `Ctx::body()` dekodiert. Es werden höchstens zwei Kodierungsschichten akzeptiert und in umgekehrter Reihenfolge dekodiert. Das deklarierte Fenster darf 8 MiB nicht überschreiten, und die Dekodierungsausgabe darf `SrvCfg::max_body_len` nicht überschreiten. Unbekannte oder zu stark verschachtelte Kodierungen führen zu `415`, eine Überschreitung der Obergrenze beim Entfalten zu `413` und beschädigte Frames zu `400`. Bei HTTP/1.1 wird die Verbindung nach einem Fehler geschlossen; bei HTTP/2 und HTTP/3 wird nur der aktuelle Stream zurückgesetzt.
 
 ## TLS
 

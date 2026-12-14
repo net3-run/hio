@@ -38,18 +38,18 @@ use crate::{kqueue::MacDriver, net::MacSock};
 const ENV_NO_MSG_X: &str = "HIO_MAC_UDP_NO_MSG_X";
 
 /// Signature of XNU `recvmsg_x`.
-type RecvX = unsafe extern "C" fn(c_int, *mut MsghdrX, c_uint, c_int) -> isize;
+pub type RecvX = unsafe extern "C" fn(c_int, *mut MsghdrX, c_uint, c_int) -> isize;
 
 /// Signature of XNU `sendmsg_x`.
-type SendX = unsafe extern "C" fn(c_int, *const MsghdrX, c_uint, c_int) -> isize;
+pub type SendX = unsafe extern "C" fn(c_int, *const MsghdrX, c_uint, c_int) -> isize;
 
 /// Batched-call symbols resolved for this process.
 #[derive(Clone, Copy)]
-struct MsgXFn {
+pub struct MsgXFn {
   /// `recvmsg_x`, or `None` when the sandbox hides it.
-  recv: Option<RecvX>,
+  pub recv: Option<RecvX>,
   /// `sendmsg_x`, or `None` when the sandbox hides it.
-  send: Option<SendX>,
+  pub send: Option<SendX>,
 }
 
 thread_local! {
@@ -85,11 +85,11 @@ fn probe_fn<T: Copy>(name: &CStr) -> Option<T> {
 
 /// Returns the batched-call symbols, resolving them on first use.
 ///
-/// A debug build honours [`ENV_NO_MSG_X`] so the integration tests can drive the
+/// A debug build honours `HIO_MAC_UDP_NO_MSG_X` so the integration tests can drive the
 /// per-message fallback; the variable is read once per loop thread together with
 /// the symbols, so no batch entry pays for it. Release builds always probe.
 #[inline]
-fn msg_x() -> MsgXFn {
+pub fn msg_x() -> MsgXFn {
   MSG_X.with(|cell| {
     if let Some(resolved) = cell.get() {
       return resolved;
@@ -116,7 +116,7 @@ fn msg_x() -> MsgXFn {
 
 /// Whether a batched call is absent from this kernel instead of failing.
 #[inline]
-fn msg_x_unavailable(err: &IoError) -> bool {
+pub fn msg_x_unavailable(err: &IoError) -> bool {
   matches!(err.raw_os_error(), Some(ENOSYS | ENOTSUP | EOPNOTSUPP))
 }
 

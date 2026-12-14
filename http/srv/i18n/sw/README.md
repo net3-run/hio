@@ -11,8 +11,12 @@ Maheadeka ya ombi huchanganuliwa mahali pamoja ndani ya dirisha la usomaji; uend
 - Inaunga mkono mwili wa ombi usiokuwapo, `Content-Length` na mwili wa `Transfer-Encoding: chunked`, kisha kuyatafsiri yote kuwa `LocalBuf`.
 - `H1Conn` inaweza kusoma mwili wa ombi na kuuhifadhi katika `LocalBuf` moja, au kuutoa kando kando; njia ya `Router` hukusanya mwili wote wa ombi kabla ya kuutuma, hivyo kazi ya utendaji hupata yote daima.
 - Majibu yanaweza kutumia uhifadhi wa mara moja au utoaji wa kando kwa mtiririko; kifaa cha utoaji wa mtiririko ni `ChunkTx`.
+- Kwa utegemezi, ukandamizaji wa majibu huwashwa (`zstd` > `br` > `gzip`); HTTP/1.1, HTTP/2 na HTTP/3 wanautumia mofiti mmoja wa maamuzi, vikandamizaji hurududiwa kwa kila kiini, `Vary: Accept-Encoding` hupunguzwa kiotomatiki, `ETag` kali hudhoofishwa, na majibu ya mtiririko hutolewa mara moja.
+- Kwa utegemezi, mwili wa ombi wenye `Content-Encoding` huchongwa; mipaka miwili inatumika — dirisha la MiB 8 na `SrvCfg::max_body_len` — na kushindwa kunarudisha `415`, `413` au `400` tofauti.
 - `StreamBody::deferred` na `ChunkTx::write_head` zinaendeleza utoaji wa maheadeka ya jibu; `ChunkTx::release_head` ya ulinganifu hutumiwa na kinga ya `Drop`, na zote mbili zinaweza kutekeleza kizuizi cha uandikaji wa maheadeka katika tabaka la juu.
-- Ukandikaji kwenye muunganisho ukishindwa, njia hufungwa mara moja; utoaji wa `ChunkTx` hutoa hitilafu mara moja, na coroutine ya biashara inaweza kuitiwa mara moja.
+- Uandikisho wa kiungo unaposhindwa, njia hufungwa mara moja; `ChunkTx` ya kutuma kisha hutoa hitilafu; `ChunkTx::closed` inaweza kusimama ikisubiri taarifa ya kufungwa kwa upande wa kuandika ili kutaifuta kazi za juu kwa wakati.
+- Kwa kutumia `StreamBody::on_done` na `Response::on_stream_done`, vigeuzo vya kumalizia mtiririko husajilishwa; mtiririko unapokamilika kwa kawaida, upande mwingine unapokatiza, au uandikisho unapokosa, hupokea hali ya mwisho, idadi ya baiti zilizowekwa na `StreamOutcome`; usajilisho mara kadiri hufanyika kwa mfuatano.
+- Seva hurekodi mikutano ya kiungo, muda uliopita wa uchanganuzi wa vichwa, na makosa ya usambazaji wa protokoli kupitia lishe la `hio_srv::conn`.
 - `Router` ya jumla inaunga mkono `route`, `get`, `post`, `put`, `delete`, `patch`, `head`, `nest`, `merge` na `layer`.
 - Vipengele vya hiari vya `tls` vinakamilisha mkutano wa seva kwa kutumia `hio_tls`.
 - Vipengele vya hiari vya `h2` hutoa seva ya HTTP/2: HPACK, mitiririko ya uunganishaji wa pamoja, udhibiti wa mtiririko, uchanganuzi wa `PRIORITY`, `PING`, `RST_STREAM` na `GOAWAY`.
@@ -50,20 +54,33 @@ Crate hii hutoa tu `Server::on` na `Server::with_listener` zinazoendeshwa kwa uk
 - `Router`: `new`, `with_state`, `route`, `get`, `post`, `put`, `delete`, `patch`, `head`, `nest`, `merge`, `layer`.
 - `Server`: `on`, `with_listener`, `cfg`, `with_shutdown_flag`, `with_alt_svc`, `with_tls`, `local_addr`, `serve`, `serve_h3`.
 - `H3Cfg`: `new`, `with_qpack`; vigezo vya ncha ya QUIC na jedwali la QPACK vya `serve_h3`, pamoja na kikomo cha juu cha muunganisho na muda wa kusubiri, vinachukuliwa vyote kutoka `SrvCfg`.
-- `Response`: `new`, `ok`, `text`, `from_vec`, `header`, `set_cookie`, `with_alt_svc`, `stream`, `stream_deferred`.
-- `StreamBody` na `ChunkTx`: `channel`, `deferred`, `send`, `try_send`, `write_head`, `release_head`; kabla ya kuchelewa utoaji wa maheadeka, bado unaweza kuita `header`, `set_cookie` na `set_status`.
+- `Response`: `new`, `ok`, `text`, `from_vec`, `header`, `set_cookie`, `with_alt_svc`, `stream`, `stream_deferred`, `no_compress`, `on_stream_done`.
+- `CompressCfg`: `new`, `disabled`, `with_enabled`, `with_min_len`, `with_pref_li`, `with_stream_batch_max`, `with_req_decompress`, `with_zstd`, `with_br`, `with_gzip`; huwekwa kwa `SrvCfg::with_compress`.
+- `CompressLayer`: `new`, `with_cfg`, `with_stack`; tabaka la mikakati ya ukandamizaji la kiwango cha njia, linaloweza kufunika usanidi wa ukandamizaji wa mti fulani wa chini, au kung'ang'ania `CodecStack` thabiti iliyo na `Codec` zilizobuniwa na mtumiaji.
+- `StreamBody`, `ChunkTx` na vigeuzo vya kukamilika: `channel`, `deferred`, `on_done`, `send`, `try_send`, `write_head`, `release_head`, `closed`; kabla ya kutuma vichwa vilivyosubiri, bado inawezekana kuita `header`, `set_cookie` na `set_status`; mtiririko unapokamilika, `StreamDone` na `StreamOutcome` hupelekwa kwa vigeuzo.
 - `Layer` na `Service`: mkataba wa middleware, unaozungusha huduma ya ndani kwa kutumia thamani.
 - `Ctx`: `peer`, `method`, `path`, `query`, `body`, `header`, `state`, `param`, `attr`.
-- `SrvCfg`: vikomo vya maheadeka na mwili wa ombi, muunganisho wa muda mrefu, muda wa kusubiri kwa usomaji mmoja, bajeti ya jumla ya maheadeka yote, dirisha la utoaji na `with_max_stream_limit`; `with_head_timeout` huweka bajeti ya jumla ya `head_timeout`, ikizuia mtawanyiko wa TLS, ukaguzi wa HTTP/2 wa maandishi ya wazi, awali baada ya mkutano, na kutoka byte ya kwanza ya maheadeka hadi maheadeka yote ya ombi; ombi moja la maheadeka la HTTP/3 pia linazingatiwa na bajeti hiyo hiyo; kusubiri kwa muda bure kwa keep-alive kwenye muunganisho ulioanzishwa bado kunazingatiwa na `read_timeout` pekee.
+- `SrvCfg`: mipaka ya vichwa na mwili wa ombi, viungo vya muda mrefu, muda wa kusubiri wa usomaji mmoja, bajeti ya jumla ya vichwa, dirisha la kutosha, `with_max_stream_limit` na `with_compress`; `with_head_timeout` huweka bajeti ya jumla ya vichwa kwa `head_timeout`, ikizuia tofauti: mkutano wa TLS, utambuzi wa HTTP/2 ya maandishi ya kawaida, preface baada ya mkutano, na muda kutoka baiti ya kwanza ya kichwa hadi vichwa vyote vya ombi; ombi moja la vichwa la HTTP/3 pia linazingatiwa na bajeti ile ile; muda wa kusubiri bila shughuli wa keep-alive kwenye kiungo kilichoundwa tayari bado unazingatiwa na `read_timeout` pekee.
 ## Mpangilio wa faili
 
 - `src/server.rs`: uunganishaji wa `Server`, kusikiliza, kuzima kwa utulivu na ugawaji wa protokoli.
 - `src/router.rs`, `src/layer.rs`: uendeshaji wa jumla, ulinganishaji wa mbinu na tabaka za middleware.
 - `src/ctx.rs`, `src/body.rs`, `src/http.rs`: aina za pamoja kama muktadha wa ombi, mwili wa ombi na toleo la HTTP.
+- `src/compress.rs`, `src/compress_layer.rs`: maamuzi ya ukandamizaji, hazina ya vikandamizaji na tabaka la mikakati la kiwango cha njia.
 - `src/response.rs`, `src/write.rs`: majibu yaliyokaririwa, `StreamBody`, `ChunkTx` na kizuizi cha kuandika vichwa.
 - `src/h1/`: muunganisho wa HTTP/1.1 na maoni ya vichwa; muundo wa fremu, ugawaji wa viambajengo na uchambuzi wa chunked hutokana na `hio_http1`, huku `scan.rs` ikihifadhi ubora maalumu wa seva.
 - `src/h2/`: muunganisho wa HTTP/2 na jedwali la mitiririko; `conn/` imegawanywa kulingana na ugawaji, fremu, mzunguko wa maisha, pampu na hali.
 - `src/h3/`: maoni ya vichwa vya HTTP/3 na korutini za uandishi.
+
+## Ukandamizaji
+
+Sifa ya `compress` huwashwa kwa utegemezi. Kila jibu, kwa kutumia `Accept-Encoding`, huchagua ukandamizaji mmoja kutoka kwenye upendeleo wa seva wa `zstd`, `br`, `gzip`; majibu yaliyo chini ya `min_len`, yaliyokandamizwa tayari, majibu ya masafa, aina za media zilizo tayari katika umbo lililokandamizwa, na majibu yaliyowekewa alama ya `no_compress` hubaki katika maandishi ya kawaida. Kila jibu linapoingia katika usuluhishaji wa maudhui (halijafungwa, orodha ya upendeleo si tupu, limefikia `min_len`, hali na aina ya media zinaweza kukandamizwa), `Vary: Accept-Encoding` huongezwa bila kujali kama ombi lilitangaza au lilikubaliana na ukandamizaji unaotolewa na seva; chini ya `min_len`, aina za media zisizoweza kukandamizwa, `no_compress` na `disabled()` haziiandiki sehemu hiyo. Ukandamizaji halisi unapotokea, `ETag` kali hudhoofishwa.
+
+`CompressLayer` hubadilisha mikakati ya mti fulani wa chini tu: `CompressCfg::disabled()` hufunga ukandamizaji na kuzuia `Vary: Accept-Encoding` kutumwa tena; `min_len`, `pref_li` na vigezo vya ukandamizaji vinafunika usanidi wa seva. `with_stack` huung'ang'ania `CodecStack` iliyobuniwa na mtumiaji; tabaka hilo huchagua ukandamizaji unaolingana na kukandamiza kumbukumbu na majibu ya mtiririko, pia kidhoofisha `ETag` kali na kuweka alama kwenye jibu. Ukanda wa uandikisho unapogundua ukandamizaji uliopo, huuacha bila kuukandamiza mara ya pili; kama mteja anakataa ukandamizaji huo na jibu linabaki katika maandishi ya kawaida, `Vary: Accept-Encoding` bado huandikwa. Vichwa vilivyosubiri kabla ya kuleta bado vinaweza kubadilisha hali na vichwa; kwa hiyo, ukandamizaji uliobuniwa na mtumiaji huvihamisha bila kubadilisha: hakiandiki `Content-Encoding`, hakiandiki `Vary`, wala hakidhoofishi `ETag`.
+
+Majibu ya kumbukumbu hukandamizwa kama kizima; ikiwa baada ya ukandamizaji hayakuwa madogo zaidi, yanarudishwa katika umbo la awali. Kwa majibu ya mtiririko, kila kipande kinapopokelewa, njia hutolewa kabisa, kikandamizaji hutolewa na kuandikwa mara moja; vipande vidogo havihitaji kusubiri hadi kumbukumbu ya ndani ijaze. Mtiririko wenye vichwa vilivyosubiri baada ya upande wa kutuma kufungwa kabisa hujumuishwa kuwa kizima na `Content-Length` sahihi huandikwa.
+
+Mwili wa ombi wenye `Content-Encoding` huchongwa kabla ya kuingia katika `Ctx::body()`. Tabaka zaidi ya mbili hazikubaliwi; uchunguzaji hufanywa kwa mpangilio uliopinduliwa, dirisha lililotangazwa halizidi MiB 8, na matokeo ya uchunguzaji hayazidi `SrvCfg::max_body_len`. Ukandamizaji usiojulikana au wenye vifungu vingi vya ndani hukurudisha `415`; kupindua mpaka hukurudisha `413`, na fremu iliyoharibika hukurudisha `400`; HTTP/1.1 hitilafu hufunga kiungo, HTTP/2 na HTTP/3 huwasilisha upya mtiririko wa sasa tu.
 
 ## TLS
 

@@ -18,16 +18,14 @@ ${ ./bench.md }
 - Itxaroten talde trinkoa: `WaitGroup` itxaroten bita, gordiak kopurua eta jabeen kontatzailea 64 bit atomiko bakarrean paketean sartzen ditu, `guard` eta gordien desegitea eragiketa atomiko bat bider egiten du; `InlineWaitGroup` zuzenean barruan ezar daiteke.
 - Bide-hartze primatibak: `Select`-ek bitmap bidez gehienez 64 kanaleren iristeko gertakariak erregistratzen ditu; muga gainditzean, behar duenean gainezkara-hitzak gehitzen ditu; blokeo- eta asinkrono-itxaroten onartzen ditu; aktibo-hutsleak mota berberak direnean, eskaneatze osokoa funtziore monodiko batean burutzen da. `TypedSelect`-ek sinatuan jaso-lekuaren mota finkatzen du; exekuzio-garaidian `Select`-en biraketa-hartze bera erabiltzen du, mota-argumentuek konpilazio-garaidian mota desberdineko jaso-lekuak ukatzen dituztelarik; `Multiplex`-ek kanal bakoitzaren pisuaren arabera egitura-berdinoko kanalak hutsatzen ditu.
 - Thread bereko kanala: `*_local_async` `!Send` muturrak ematen ditu, konpiladoreak bi muturrak thread berean mantentzen dituela ziurtatzen du, nukleak horrela nukleo arteko abiarazte harresi guztiak ixten ditu.
-- Plataformaren eta kapasitatearen arabera abiarazte protokoloa aukeratu: asinkrono muturra eraikitzean `barrier::light_barrier_free()` eta kapasitateak protokoloa erabakitzen du, Linux-en azeleratutako `membarrier` erregistratuta dagoenean, Windows-en kapasitate handiko eta mugagabeko muturrak «bide hotzean zero hardware harresi + geldiarazitze-aldean behin prozesu-mailako freskatzea» ez-simetria protokoloa erabiltzen du, kapasitate txikia (`cap <= 8`) eta gainerako plataformak simetria SC mantentzen dute, ikus `shared::async_sc_bounded`.
+- Hautatu esnatze-protokoloa plataformaren eta kapazitatearen arabera: harian arteko muturrak eraikitzerakoan, protokoloa `barrier::light_barrier_free()`-ren eta kapazitatearen arabera zehazten da; Linuxen `membarrier` azelerazioa erregistratzen da; Windowsen, kapazitate handiko eta mugagabeko muturretarako, «bide hotilean hardware-feksa gabe + geldialdiko alboko prozesu-mailako freskatze bakarra» protokolo asimetrikoa erabiltzen da; kapazitate txikietarako (`cap <= ASYNC_SC_MAX_BOUND`, 256) eta gainerako plataformetarako, SC simetrikoa mantentzen da, ikus `shared::async_sc_bounded`.
 - Aukeran denboran integratzea: `rt` gaituta, nukleo bereko abiaraztea 0 atomiko LIFO ilaran sartzen da, denbora-muga 4KB denbora-borondatea berrerabiltzen du, eta 1Hz harrapila ilara segmentatuaren bloke askeak berreskitzen ditu.
 
 ## Ezaugarri kontrola
 
-| Ezaugarria | Egoera | Zeregina |
-| -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
-| Eraikuntza lehenetsia | Ezaugarri hutsak | Kanalak, blokeante eta asinkrono muturrak, bide-hautaketa, itxaroten taldeak, kanal bakarrekoa eta itxita zabalkundea |
-| `rt` | Ez lehenetsia | [hio_exec](https://docs.rs/hio_exec) sartzen du; asinkrono muturrei `send_timeout`, `recv_timeout` eta `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` eta UI abiarazte matxinoa gehitzen ditu |
-| `spin-stats` | Ez da lehenetsia | Hari bakoitzeko hautatzaile-zenbaketzaileak (`spin_stat::Stats`, `take` eta `record_*`) eta `hio_queue/spin-stats` aurreratzen ditu; hautatzaileak zulo-detekzio kopuruak erregistratzen ditu hari bakoitzeko; lehenetsiz desgaituta dagoenean, zenbaketa-kostua zero da |
+- Berezko eraikuntza (ezaugarririk gabe): kanalak, blokeatu- eta mutur asinkronoak, bide-hautaketa, itxarote-taldeak, behin erabiltzeko kanalak eta itxierako irratiak
+- `rt` (ez da berezkoa): [hio_exec](https://docs.rs/hio_exec) sartzen du; mutur asinkronoetarako `send_timeout` eta `recv_timeout` gehitzen ditu, baita `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` eta UIaren esnatze-atariak ere.
+- `spin-stats` (ez da berezkoa): haria bakoitzeko hautatzailearen kontagailuak (`spin_stat::Stats`, `take` eta `record_*`) eskaintzen ditu, eta `hio_queue/spin-stats` aurrera bidaltzen du; bide-hautatzaileak haria bakoitzeko zuloen detekzio-kontuak erregistratzen ditu. Berezzita dagoenean, kontabilizazioaren kostua zero da.
 
 `rt` modulua bera `pub(crate)` da, kanpora ez du esportatzen; gaituta soilik crate-aren erro bidez `TrimSpare` esportatzen du, UI esnaren atea `ui_wake` modulua eta `ChanUiGate` bidez esportatzen da.
 
@@ -43,8 +41,8 @@ Asinkrono muturrak ez du `rt`-ren mende: `send` eta `recv` zero-kaxa futureak so
 - `src/async_rx.rs`: asinkrono jasotzale `AsyncRx`, `MAsyncRx` eta zero-kaxa jaso future `RecvFut`.
 - `src/local.rs`: thread bereko muturrak `LocalTx`, `LocalRx` eta `!Send` futureak `LocalSendFut`, `LocalRecvFut`.
 - `src/spsc.rs`: ekoizle bakarreko kontsumatze bakarreko eraikitzailea, eta `Ring`, `One`, `Seg` mota aliasak.
-- `src/mpsc.rs`: ekoizle anitzeko kontsumatze bakarreko eraikitzailea, eta `Ring`, `One`, `Seg`, `Null` mota aliasak.
-- `src/mpmc.rs`: ekoizle anitzeko kontsumatze anitzeko eraikitzailea, eta `Ring`, `One`, `Seg`, `Null` mota aliasak.
+- `src/mpsc.rs`: ekoizle anitzeko eta kontsumitzaile bakarreko eraikitzailea, baita `Ring`, `One`, `Seg`, `SegFifo` eta `Null` moten aliasak ere.
+- `src/mpmc.rs`: ekoizle anitzeko eta kontsumitzaile anitzeko eraikitzailea, baita `Ring`, `One`, `Seg`, `SegFifo` eta `Null` moten aliasak ere.
 - `src/flavor.rs`: `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi` mota estatikoak definitzen.
 - `src/shared.rs`: `ChanShared` nuklea, 128 byte cache lerroa ilara eta hotza erreferentzia kontea bereizteko.
 - `src/wait/`: itxaronen erregistroa `WaitReg`, blokeo nodoa `BlockNode`, etorkizunean finkatu daitekeen asinkro nodoa `WaitNode` eta barruko `SingleWait`.
@@ -59,6 +57,7 @@ Asinkrono muturrak ez du `rt`-ren mende: `send` eta `recv` zero-kaxa futureak so
 - `src/stream.rs`: denbora lasterketa laguntzak eta berrerabili daitezkeen `AsyncStream`, `AsyncSink` polling egoera.
 - `src/rt.rs`: `rt` ezaugarriaren azpiko modulu pribatua, `TrimSpare` eta bloke liburu berreskura hook-a eskaintzen ditu, soilik crate-aren erro bidez `TrimSpare` esportatzen du.
 - `src/ui_wake.rs`: `rt` ezaugarriaren pean, albe-ertzeko UI esnatze-gatea den `ChanUiGate` da; [hio_queue](https://atomgit.com/net3/hio/blob/main/kernel/queue/src/lib.rs) liburutegiko `SleepGate` berrerabiltzen du.
+- `src/spin_stat.rs`: `spin-stats` ezaugarriaren pean, haria bakoitzeko hautatzailearen kontabilizazio-modulua (`Stats`, `take` eta `record_*`).
 - `examples/basic.rs`: blokeante bide-hautaketa eta blokeantetik asinkronora biraketaren demo osatua.
 - `examples/typed_select.rs`: mota berdin kanaleko `TypedSelect` bide-hautaketa blokeante demoa.
 - `examples/mem_audit.rs`: kanale askeen memoria iraunkorra zenbatzen du, eraikuntza, bidatze bakarra eta baleatze ondoko hiru gertaera eskuraketa jakinarazten ditu.
@@ -224,7 +223,7 @@ Blokeante itxarotzean `try_select`, `select`, `select_timeout` erabiltzen dira; 
 
 `state` funtzioak hautatzaileak eta kanal bakoitzak partekatzen duten `sel_state::SelState` itzultzen du; beste hariek itxarote-egoera ikus dezakete (`is_waiting_sc`), hautatzailea bera hari artean partekatzen ez delako.
 
-Jaso-leku mota berberak direnean `TypedSelect` erabil daiteke: sinatuan jaso-lekuaren mota finkatzen du, exekuzio-garaidian `SelectMode::Rr`-ren `Select`-da; hutsleak, bitmapak, mota-berdineko eskaneatzea eta esnatzeko protokoloa guztiz berdinak dira; mota-argumentuek konpilazio-garaidian mota desberdineko jaso-lekuak ukatzen dituzte soilik. Interfazea `Select`-ena bera da: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, `rt` pean `select_timeout_async` ere badago. `TypedToken::slot_idx`-k hutslea ematen du, `recv(&R)`-k mezuak ateratzen du.
+Hartzaile-mota batzuk berdinak direnean, `TypedSelect` erabil daiteke: sinaduran hartzailearen mota finkatzen du, eta exekuzioan `SelectMode::Rr` erabiltzen duen `Select` bat da; zuloak, bit-mapak, mota bereko eskaneatzea eta esnatze-protokoloa guztiz berdinak dira. Motaren parametroak konpilazioan mota desberdineko hartzaileak baztertzeaz baino ez da arduratzen. Interfazea `Select`-en berdina da: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, `select_with_timer`; `rt`-pean `select_timeout_async` ere badago. `TypedToken::slot_idx`-ek zuloaren indizea ematen du, eta `recv(&R)`-ek mezuak ateratzen ditu.
 
 Adibidea honakoa dagokio `examples/typed_select.rs`:
 
@@ -260,7 +259,7 @@ fn main() {
 
 ### Kanal bakarrekoa
 
-`oneshot::channel()` `(OneshotTx, OneshotRx)` ematen du. Bidaltzaleak `send(self, val)` behin bakarrik deitu daiteke; jasotzaileak `try_recv`, `recv`, `recv_timeout` irakurtzen ditu.
+`oneshot::channel()`-ek `(OneshotTx, OneshotRx)` itzultzen du. Bidaltzaileak `send(self, val)` behin bakarrik deitu dezake; hartzaileak `try_recv`, `recv` eta `recv_timeout` bidez blokeatuta irakur dezake, edo zuzenean `Future` gisa erabil dezake, nahiz eta `recv_with_timer` deitu asinkronoki itxaronaz. `rt` aktibatuta dagoenean, `recv_timeout_async` eta `bind_ui_wake` eskaintzen dira.
 
 `OneshotPool::new(cap)` gehienez `cap` nukleo kaxetan gordetzen ditu, `channel()` hartzen du eta osatzean itzultzen du, geroago eskaeren aurrezka kaxetan nukleoa berrerabiltzen du.
 
@@ -272,7 +271,7 @@ fn main() {
 
 ### Itxaroten taldeak
 
-`WaitGroup::new`, `with_data`, `with_threshold` itxaroten taldeak sortzen dituzte; `guard` `WaitGuard` sortzen du, gordien desegitean kontatzailea gutxiago; `set_threshold` abiarazte muga dinamikoki aldatzen du; `cnt`, `is_ready`, `data`, `wait`, `wait_timeout` kontsulta eta itxaroten.
+`WaitGroup::new`, `with_data` eta `with_threshold`-ek itxarote-taldeak sortzen dituzte; `guard`-ek `WaitGuard` eratzen du, eta zaintzailearen deskonstrukzioan kontagailua bat txikitzen da; `set_threshold`-ek esnatze-atalasea dinamikoki doitu dezake; `cnt`, `is_ready`, `data`, `wait`, `wait_timeout` eta `wait_async` bidez kontsultatu eta itxaron daiteke. `rt` aktibatuta dagoenean, `bind_ui_wake` ere badago.
 
 `InlineWaitGroup` malko generikoen muga ematen du, `add`, `done`, `done_many`, `cnt`, `is_ready`, `wait`, `wait_timeout` eskaintzen ditu, berak egituraren barruan barneratu daiteke.
 

@@ -73,5 +73,7 @@ if !ready() {
 ## အင်တာဖေ့စ်များ
 
 - `frame`—`Frame` နှင့် `FrameReader`၊ `read_frame`၊ `read_frame_bounded`၊ `body_range`၊ `read_u32`၊ `frame_buf`၊ `head_buf`၊ `data_head`၊ `goaway_payload`၊ `setting_frame` နှင့် ဖရိမ်အမျိုးအစား၊ အလံများ၊ အမှားကုဒ်များ၊ သတ်မှတ်ချက်မှတ်ဉာဏ်နှင့် အရွယ်အစားကိန်းသေများ။
+- `head`：`PendingHead`、`HeadFragErr` နှင့် `MAX_EMPTY_FRAG`၊ ဘိုက်အများဆုံးခန့်မှန်းချက်နှင့် အလွတ်ဖရိမ် ခွင့်ပြုထားသည့် အရေအတွက်အလိုက် တိုးမြှင့်ပေါင်းစပ်၍ `CONTINUATION` ခေါင်းစဉ်ဘလောက်များကို ချိတ်ဆက်သည်။
 - `hpack`—`HpackEncoder`၊ `HpackDecoder`၊ `DecodedBlock`၊ `HpackField`၊ `HpackError`၊ `MAX_DYNAMIC_TABLE_SIZE` နှင့် `ENTRY_OVERHEAD`၊ နောက်ဆက်တွဲအပိုင်းစစ်ဆေးမှု `trailer_ok`၊ Huffman ကုဒ်ပေါင်း/ကုဒ်ခွဲခြင်းကို `hio_http_base` မှ ပြန်လည်တင်ပြထားသည်—`huffman_encode`၊ `huffman_encode_into`၊ `huffman_len`၊ `huffman_decode`။
 - `gate`—`Gate::new`၊ `ver`၊ `bump` နှင့် `wait`။
+- `mux`：ကလိုင်းန့်နှင့် ဆာဗာတို့ အတူတကွအသုံးပြုသော ချိတ်ဆက်မှု မလ်တီပလက်စ်စ် အခြေအနေစက်（`conn::{Conn, Slot, Role, Fail}`）、လက်ခံဝင်းဒိုနှင့် ကရက်ဒစ်တိုင်းတာမှု（`flow::{ConnFlow, StreamFlow}`）、စထရင်းအမှတ်အသားနယ်ပယ်（`id::StreamId`）、ပြင်ပသွာ့ဖရိမ်စတင်（`out::{Out, MAX_PENDING_CTRL}`）、အစုလိုက်ရေးလွှတ်လုပ်ငန်း（`pump::{Writer, write_pump}`၊ `Unsupported` အတွက် အလိုအလျောက်အစဉ်လိုက် ပြန်လည်ကြိုးစားမှု ပံ့ပိုးသည်）နှင့် စထရင်းထိန်းချုပ်မှုအကြောင်းအရာပို့လွှတ်（`send::{Env, SendSlot, SendEnd, send_body}`）တို့ဖြစ်သည်။

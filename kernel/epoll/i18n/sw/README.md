@@ -55,7 +55,7 @@ Wakati `fs` na `tcp` zimefunguliwa kwa pamoja, `EpollDriver` pia hutekeleza `Sen
 - `src/fs_bulk.rs`: kutolea kwa kundi la faili ya hio_linux_sys na utafutaji wa habari ya volu kwa kanda ya diski.
 - `src/signal.rs`: `SignalDriver`, inayoingiza rejista ya ishara za kiinsha ya hio_linux_sys.
 - `src/watch.rs`: `WatchDriver` na jedwali la nafasi la jeni la `GenSlab`; faili, kuzidi mchakato na kukosa kwa maelezo ya asili.
-- `src/mount.rs`: kufuati jedwali la kuingiza `EpollMountWatch` na nafasi za kukosa za `GenSlab`.
+- `src/mount.rs`: jedwali la uunganishaji linasikiliza `EpollMountWatch` na jedwali la nafasi za uunganishaji linalotegemea `GenSlab`; kila msubiri mwingine kati ya wasubiri wengi kwenye usikilizaji mmoja ana `hio_slab::wait::WaitSet` moja iliyosajiliwa, ughairi huondoa yake mwenyewe tu, na tukio lilitokea linawaamsha wasubiri wote waliohai.
 - `src/proc.rs`: `ProcSpawnDriver`, inayoingiza operesheni za kutengeneza mchakato za hio_linux_sys.
 - `src/shm.rs`: `ShmDriver` na `EpollShm`.
 - `src/splice.rs`: Utekelezaji wa `SendFileHost`, wenye kikomo cha 1 MiB kwa mara moja na `libc::sendfile` moja; `SendFileDriver` huendesha ombi kwenye mfumo wa pamoja wa `send_file_range`, huku kujaribu tena na kupunguza kasi vikishughulikiwa na hio_reactor.
@@ -86,7 +86,7 @@ fn run() -> std::io::Result<()> {
 
 - `EpollPlatform` imeunda `Platform`: `probe_topo` inarudi `LinuxTopo` ya hio_linux_sys, `new_driver` huelea `Rc<EpollDriver>` inayoingiza kanda ya sasa na `EpollWake` inayoweza kufupya krossi-kanda. `EpollDriver::new` ni ya siri, kuanzisha hufuata mwelekeo mmoja.
 - `EpollDriver` imeunda `IoDriver`: `flush_submit` (mazingira ya uhakika haina jira la kutuma, inarudi idadi ya ishara zilizohifadhiwa kwa mzunguko huu), `submit_wait`, `reclaim_idle`, `has_dirty_reclaim`, `raw_poll_handle` (inarudi maelezo ya `epoll`) na `local_wake`.
-- `EpollDriver::cfg()` inarudi `DriverCfg` iliyotengenezwa wakati wa kuanzisha; `register_aux_drain` hurejisitra kanda ya msaada ya kupumua ya kufupya; `fs` ikikuweshwa, `fs_pool_started` na `fs_pool` hujadili na kuanzisha mazingira ya diski ya mzunguko huu.
+- `EpollDriver::cfg()` hurudisha `DriverCfg` inayotumika: kabla ya uundaji, vigezo havitathminiwa; `SqPoll`, `IoPoll`, na `napi` hujengelezwa kuwa kusubiri kwa kukatizwa, huku bajeti ya kuzunguka shughuli ya soketi na `setup_tier` zikihifadhiwa kama zilivyo; `register_aux_drain` husajili vifundo vya msaada wa kupata matone kwa rejea dhaifu; baada ya kuwasha `fs`, `fs_pool_started` na `fs_pool` kwa mtiririko hutabia na kuanzisha hifadhidata ya diski ya mzunguko huu.
 - `EpollWake` imeunda `RemoteWake`, `wake` inaweza kutumika kanda yoyote. Shati inatolewa na `new_driver`, kufupya hushiriki `eventfd` ileile; simulizi baada ya mzunguko kufungwa inakuwa tupu.
 - `hio_posix::aux::AuxDrain::drain` inarudi idadi ya vitu vilivyofanyika kwa mzunguko huu. `submit_wait` hufuta mara mbili zilizorejisitwa kabla ya kulala na baada ya kurudi, vitu vilivyotumwa na kanda ya msingi havihitaji kusubiri saa.
 
@@ -115,7 +115,7 @@ Hitaji la kuwasha sifa ya `tcp`.
 - `tcp_recv_managed` inakubali tu uhakika wa kusoma ulioundwa na kiinsha, inafungua vipande vya hifadhi kwa kundi la ukubwa linalobadilika kwa soketi kila (K1/K2/K4/K16/K64, mwanzoni K4): kufungua kinachozalisha uwezo kamili wa kipande kinaweka ngazi moja, kukosa kwa mfululizo hushusha ngazi moja, `EAGAIN` hahifadhi ngazi. Njia ya joto tena haitumii `FIONREAD`, na `MSG_PEEK` haishikili tena ukingo wa zamani; `FIONREAD` inabaki tu kwa `NetExtDriver::sock_fionread` kwa kichwa cha kuangalia uwezo.
 - Kukosa kwa kundi hutumia `readv`, kufungua kwa kundi hutumia `sendmsg` yenye `MSG_NOSIGNAL`, `iovec` hadi 16 zinabaki kwenye stack, zikiita kushikwa kwenye heap na kuwazuwa na `UIO_MAXIOV`. `tcp_send_zc` kwenye `epoll` haina njia ya bila-kunakili, ni sawa na `tcp_send`.
 - Wakati `fs` na `tcp` zinapoangaziwa pamoja, `SendFileDriver::send_file_raw` hupitisha kipindi cha faili kwa mfumo wa pamoja `send_file_range`; uthibitishaji, ukururaji wa biti ya uandikivu na uainishaji wa makosa zote zimefanyika katika hio_reactor, crate hii hufanya `sendfile` mara moja tu. Urefu sifuri hurejesha `Ok(0)` kabla ya kuchepeshwa; `sendfile` huuona hiyo kama kutuma hadi mwisho wa faili. Urefu hupunguzwa kulingana na mipaka inayoweza kuwakilishwa na `i64`, na ukiukaji wa ofseti huripotiwa kama hitilafu tu ikiwa urefu ni zaidi ya sifuri.
-- Baada ya kufungua `ktls`，uteuzo wa `AsKtlsFd` wa `EpollSock` unapiga taarifa ya matokeo ya hifadhi ya `probe_kernel_tls` kwa `ktls_supported`，`install_ktls` kupitia `install_ktls_stream` ikikataa mshikaji wa si mtiririko kabla ya kuingiza vidakuzi vya kumtoa na kukandiza；ikiwa sifa hii haijafunguliwa `AsKtlsFd` ni uteuzo tupu，bit ya uwezo ni si kweli。
+- Baada ya kuwasha `ktls`, uteuzi wa `AsKtlsFd` wa `EpollSock` hutoa taarifa ya matokeo ya kumbukumbu ya `probe_kernel_tls` kupitia `ktls_supported`; `install_ktls`, baada ya `install_ktls_stream` kukataa vinywele visivyo vya mtiririko, husakinisha funguo za kutuma na kupokea; biti ya uwezo `ktls` ya `EpollDriver` ni sawa na `all(tcp, ktls)`, ikidhibitishwa kuwa uongo pale haijawashwi.
 
 ### Usafirishaji wa UDP
 

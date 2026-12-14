@@ -73,5 +73,7 @@ if !ready() {
 ## Interfeyslar
 
 - `frame`: `Frame` va `FrameReader`, `read_frame`, `read_frame_bounded`, `body_range`, `read_u32`, `frame_buf`, `head_buf`, `data_head`, `goaway_payload`, `setting_frame`, shuningdek, kadr turlari, belgilari, xato kodlari, sozlamalar identifikatorlari va o'lcham doimiy'lari.
+- `head`：`PendingHead`、`HeadFragErr` va `MAX_EMPTY_FRAG` — bayt chegarasi va bo'sh ramka byudjeti asosida `CONTINUATION` orqali bosqichma-bosqich bosh bloklarini yig'adi.
 - `hpack`: `HpackEncoder`, `HpackDecoder`, `DecodedBlock`, `HpackField`, `HpackError`, `MAX_DYNAMIC_TABLE_SIZE` va `ENTRY_OVERHEAD`, traq qismi tekshiruvi `trailer_ok`, Huffman kodlash va dekodlash `hio_http_base` orqali qayta eksport qilinadi: `huffman_encode`, `huffman_encode_into`, `huffman_len`, `huffman_decode`.
 - `gate`: `Gate::new`, `ver`, `bump` va `wait`.
+- `mux`：mijoz va server uchun umumiy ulanish ko'p kanalli sozlamasi holat mashinasi (`conn::{Conn, Slot, Role, Fail}`), qabul oynasi va kredit hisobi (`flow::{ConnFlow, StreamFlow}`), oqim identifikatorlar makoni (`id::StreamId`), chiqish ramkalar navbati (`out::{Out, MAX_PENDING_CTRL}`), ommaviy yozish vazifalari (`pump::{Writer, write_pump}`, `Unsupported` holatida avtomatik ketma-ketlikka qaytishni qo'llaydi) va oqimni boshqarish orqali matn yuborish (`send::{Env, SendSlot, SendEnd, send_body}`).

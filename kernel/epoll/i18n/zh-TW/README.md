@@ -55,7 +55,7 @@ hio 執行時的 Linux 就緒型後端。它以單個 `epoll` 描述元承載單
 - `src/fs_bulk.rs`：把 hio_linux_sys 的批次目錄掃描與卷資訊查詢交給磁碟池執行。
 - `src/signal.rs`：`SignalDriver`，連接 hio_linux_sys 的程序級訊號註冊表。
 - `src/watch.rs`：`WatchDriver` 與基於 `GenSlab` 的令牌槽表；目錄、程序結束與原始描述元等待。
-- `src/mount.rs`：掛載表監聽 `EpollMountWatch` 與基於 `GenSlab` 的等待槽表。
+- `src/mount.rs`：掛載表監聽 `EpollMountWatch` 與基於 `GenSlab` 的掛載槽表；同一監聽上的多路等待各有一條 `hio_slab::wait::WaitSet` 登記，取消時只移除自身，事件到達時喚醒全部存活等待。
 - `src/proc.rs`：`ProcSpawnDriver`，綁定 hio_linux_sys 的程序派生實作。
 - `src/shm.rs`：`ShmDriver` 與 `EpollShm`。
 - `src/splice.rs`：`SendFileHost` 實作，單次上限 1 MiB 與一次 `libc::sendfile`；`SendFileDriver` 轉發至共享骨架 `send_file_range`，重試與退避在 hio_reactor。
@@ -86,7 +86,7 @@ fn run() -> std::io::Result<()> {
 
 - `EpollPlatform` 實作 `Platform`：`probe_topo` 回傳 hio_linux_sys 的 `LinuxTopo`，`new_driver` 建立綁定當前執行緒的 `Rc<EpollDriver>` 與可跨執行緒複製的 `EpollWake`。`EpollDriver::new` 為私有，建構統一走該入口。
 - `EpollDriver` 實作 `IoDriver`：`flush_submit`（就緒模型沒有提交佇列，回傳本輪已鎖存的訊號投遞數）、`submit_wait`、`reclaim_idle`、`has_dirty_reclaim`、`raw_poll_handle`（回傳 `epoll` 描述元）與 `local_wake`。
-- `EpollDriver::cfg()` 回傳建構時的 `DriverCfg`；`register_aux_drain` 註冊弱參考輔助排空鉤子；開啟 `fs` 後，`fs_pool_started` 與 `fs_pool` 分別報告與啟動本迴圈的磁碟池。
+- `EpollDriver::cfg()` 傳回生效的 `DriverCfg`：建構前先校驗參數，`SqPoll`、`IoPoll` 與 `napi` 歸一化為中斷等待，套接字忙輪詢預算與 `setup_tier` 原樣保留；`register_aux_drain` 註冊弱引用輔助排空鉤子；開啟 `fs` 後，`fs_pool_started` 與 `fs_pool` 分別報告並啟動本循環的磁碟池。
 - `EpollWake` 實作 `RemoteWake`，`wake` 可在任意執行緒呼叫。句柄由 `new_driver` 產生，複製共用同一 `eventfd`；迴圈關閉後呼叫變為空操作。
 - `hio_posix::aux::AuxDrain::drain` 回傳本輪處理的項目數。`submit_wait` 在休眠前與回傳後各排空一次已註冊來源，核心執行緒推入的項目無需等待定時器。
 
@@ -115,7 +115,7 @@ fn run() -> std::io::Result<()> {
 - `tcp_recv_managed` 只接受核心投遞的讀就緒，按每套接字 3 位自適應尺寸類（K1/K2/K4/K16/K64，初始 K4）租用池塊：讀滿塊容量時升一檔，連續短讀後降一檔，`EAGAIN` 保持檔位。熱路徑不再呼叫 `FIONREAD`，也不再需要 `MSG_PEEK` 覆核陳舊邊沿；`FIONREAD` 僅保留為 `NetExtDriver::sock_fionread` 公開能力查詢介面。
 - 向量接收使用 `readv`、向量發送使用帶 `MSG_NOSIGNAL` 的 `sendmsg`，16 個以內 `iovec` 放在棧上，超出後移到堆並受 `UIO_MAXIOV` 限制。`tcp_send_zc` 在 `epoll` 上沒有零拷貝路徑，與 `tcp_send` 相同。
 - 同時開啟 `fs` 與 `tcp` 時，`SendFileDriver::send_file_raw` 會把檔案區間交給共用骨架 `send_file_range`，校驗、可寫位階避與錯誤分類都在 hio_reactor，本 crate 只做一次 `sendfile`。零長度會在截取前回傳 `Ok(0)`，`sendfile` 會把它解釋成傳送到檔案結尾；長度依 `i64` 可表示區間截斷，偏移越界只在長度大於零時回報錯誤。
-- 開啟 `ktls` 後，`EpollSock` 的 `AsKtlsFd` 實作以 `ktls_supported` 回報 `probe_kernel_tls` 的快取結果，`install_ktls` 經 `install_ktls_stream` 拒絕非串流句柄後安裝收發密鑰；未開啟該特性時 `AsKtlsFd` 為空實作，能力位為假。
+- 開啟 `ktls` 後，`EpollSock` 的 `AsKtlsFd` 實作以 `ktls_supported` 報告 `probe_kernel_tls` 的快取結果，`install_ktls` 經 `install_ktls_stream` 拒絕非串流式句柄後安裝收發金鑰；`EpollDriver` 的能力位 `ktls` 等於 `all(tcp, ktls)`，未開啟時為假。
 
 ### UDP 傳輸
 

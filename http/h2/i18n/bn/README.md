@@ -73,5 +73,7 @@ if !ready() {
 ## ইন্টারফেস
 
 - `frame`: `Frame` এবং `FrameReader`, `read_frame`, `read_frame_bounded`, `body_range`, `read_u32`, `frame_buf`, `head_buf`, `data_head`, `goaway_payload`, `setting_frame`, এবং ফ্রেমের ধরন, ফ্ল্যাগ, এরর কোড, সেটিং আইডেন্টিফায়ার ও সাইজ ধ্রুবক।
+- `head`：`PendingHead`、`HeadFragErr` ও `MAX_EMPTY_FRAG`—বাইট সীমা ও খালি ফ্রেম বাজেট অনুযায়ী ধাপে ধাপে `CONTINUATION`-এর মাধ্যমে হেডার ব্লক সংযুক্ত করা হয়।
 - `hpack`: `HpackEncoder`, `HpackDecoder`, `DecodedBlock`, `HpackField`, `HpackError`, `MAX_DYNAMIC_TABLE_SIZE` এবং `ENTRY_OVERHEAD`, ট্রেইলার ভ্যালিডেশন `trailer_ok`, Huffman এনকোডিং/ডিকোডিং `hio_http_base` থেকে রি-এক্সপোর্ট: `huffman_encode`, `huffman_encode_into`, `huffman_len`, `huffman_decode`।
 - `gate`: `Gate::new`, `ver`, `bump` এবং `wait`।
+- `mux`：ক্লায়েন্ট ও সার্ভার উভয়ের জন্য সাধারণ সংযোগ মাল্টিপ্লেক্সিং স্টেট মেশিন (`conn::{Conn, Slot, Role, Fail}`), রিসিভ উইন্ডো ও ক্রেডিট মিটারিং (`flow::{ConnFlow, StreamFlow}`), স্ট্রিম আইডেন্টিফায়ার স্পেস (`id::StreamId`), আউটগোয়িং ফ্রেম কিউ (`out::{Out, MAX_PENDING_CTRL}`), ব্যাচ রাইট টাস্ক (`pump::{Writer, write_pump}`, `Unsupported`-এর ক্ষেত্রে স্বয়ংক্রিয় ক্রমিক ফলব্যাক সমর্থন করে) এবং ফ্লো-কন্ট্রোল বডি প্রেরণ (`send::{Env, SendSlot, SendEnd, send_body}`)।

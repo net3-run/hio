@@ -73,5 +73,7 @@ if !ready() {
 ## අතුරුමුහුණත්
 
 - `frame`: `Frame` සහ `FrameReader`, `read_frame`, `read_frame_bounded`, `body_range`, `read_u32`, `frame_buf`, `head_buf`, `data_head`, `goaway_payload`, `setting_frame` සහ ෆ්‍රේම් වර්ග, සංඥා, දෝෂ කේත, සැකසුම් හැඳුනුම් සහ ප්‍රමාණ නියත.
+- `head`：`PendingHead`、`HeadFragErr` සහ `MAX_EMPTY_FRAG` — බයිට් උපරිම සහ හිස් ෆ්‍රේම් බජට් අනුව `CONTINUATION` හරහා හෙඩර් බ්ලොක් පරිමාණයෙන් එකතු කරයි.
 - `hpack`: `HpackEncoder`, `HpackDecoder`, `DecodedBlock`, `HpackField`, `HpackError`, `MAX_DYNAMIC_TABLE_SIZE` සහ `ENTRY_OVERHEAD`, පසුකොටස් පරීක්ෂාව `trailer_ok`, සහ `hio_http_base` වෙතින් නැවත ආනයනය කරන Huffman කේතනය/විකේතනය: `huffman_encode`, `huffman_encode_into`, `huffman_len`, `huffman_decode`.
 - `gate`: `Gate::new`, `ver`, `bump` සහ `wait`.
+- `mux`：පාරිභෝගික සහ සේවාදායක දෙපැත්තටම පොදු සම්බන්ධතා බහුපථකරණ තත්ත්ව යන්ත්‍රය (`conn::{Conn, Slot, Role, Fail}`), පිළිගැනීමේ ජනේලය සහ ක්‍රෙඩිට් මිනුම (`flow::{ConnFlow, StreamFlow}`), ප්‍රවාහ හැඳුනුම් අවකාශය (`id::StreamId`), පිටපත් ෆ්‍රේම් පෝලිම (`out::{Out, MAX_PENDING_CTRL}`), සමූහ ලිවීමේ කාර්යයන් (`pump::{Writer, write_pump}`, `Unsupported` ස්වයංක්‍රීය වර්තාවාහිත පසුබැසීමට සහායයි) සහ ප්‍රවාහ පාලන ශරීර යැවීම (`send::{Env, SendSlot, SendEnd, send_body}`).

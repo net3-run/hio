@@ -393,7 +393,7 @@ Piştî jihevveqetandina buffer-a yekem tokenê pêşî li girtinê digire, dema
 - `trim_idle_rss`: xwendineke nanosekondî ya monoton distîne û bi navgîniya tevgerî ya bi giraniya eksponansiyel a hejmarên tam asta bilind texmîn dike; nexşandina herêma blokên vala betal dike an jî pelên mayî li cihê xwe bavêje, di heman demê de serên cemidandî yên depokirî berdide û hejmara tiştên vegerandî vedigere.
 - `live_block_cnt` / `total_live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: hejmara beşên çalak bi tena an ji hemû beşên çalak, qadên beşên rûnkirî û hejmara byteên rûnkirî.
 - Klonekirin tenê hejmarandina destkêşiyê zêde dike; dema destkêşiya dawî tê azadkirin, warên bloka-pelanê yên bi tevahî valakirî rasterast ji naverkê veqetin, warên şûştî dema blok-a dawî tê vegerandin bi xwe têne azadkirin.
-- `PoolInner` `ReclaimHook` temsîl dike, `on_reclaim` ya `BufPool` berhevbar ji `trim_idle_rss` ve dipejirîne.
+- `PoolInner` `ReclaimHook` pêk tîne; `on_reclaim` a `BufPool` daxûyanî dişîne `trim_idle_rss`; pîvana `has_reclaim` bi mîqdara mayî ya rewşa aram a `trim_idle_rss` re yek e; qadên rûpelan ku di rewşa aram de tên qewandîn û rûpelên domdar ji wan berê hatine avêtin wek vegerandinbar nayên hesibandin, çerxa valahiyê dikare bi dirêjî razê.
 - `reclaim_weak`: `Weak<dyn ReclaimHook>` ya girêdayî rewşa hewza parvekirî vedigerîne. Hek li ser qada blokên rûpelî zindî dimîne, dema ajotinê heka baskirinê dikeve nav xebatê wateye li ber xebata `Weak`-ê tena `Rc<BufPool>` bihêlin ne.
 
 `PooledBuf` bloka veqetandî ya veqetandî ye, çatkirin, donandin an azadkirina tokenê blokê dîsa vedigerîne li warê bloka-pelanê.
@@ -412,6 +412,7 @@ Piştî jihevveqetandina buffer-a yekem tokenê pêşî li girtinê digire, dema
 - `read_exact`: `0..buf_cap()` diparê; bira yekem rasterast buferê dide berhevokê, bi `Slice` ve nake, piştî pûrbûnê dîvêrte, tenê dema xwendina qismî an `Interrupted` dikeve xelekî domandina; kapasîteya sifir rasterast serkeftî ye, zêdetirî `u32::MAX` berî destpêkirinê tê redkirin; çavkaniya berê dawîbûnê `UnexpectedEof` dide, dema berhevok buferê biçûk dike `InvalidData` dide.
 - `write_all`: hemû pêşîya destpêkirî dinivîse; bira yekem wekî berê rasterast buferê dide ber hev, piştî nivîsandina yekcar dîvêrte; dema wergirtûyî tu byte nagire `WriteZero` dide.
 - `write_vec_all`: li gorî `total_len` vektorê temam diqede, piştî şîrandina beşî ji hêla kursera navxweyî ve baytên qebûlkirî veşartî ne, gava ba ji cihê rastê dest pê dike; `(encame, hejmara baytên qebûlkirî, vektorê orjînal)` vedigerîne, dema serkeftinê jî pêş-şîrandinê dide, alîkar li gorî wî diyar dike ku çawa dikare bi tevahî careke din bişopîne.
+- `write_pair_all`: bi `IoPair` her du parçeyên bafêrê di yek daxûyanî de pêşkêş dike; heke qata veguhastinê tu byte qebûl nekiribe û bi `Unsupported` nivîsandina belavî-komkirî red bike, bi xweber vedigere du `write_all`-ên li pey hev û her du bafêr bi heman awayî vedigerîne.
 - `read_exact_at`: bi `&self` ji `off` ve xwendina rasterast dike, offset bi pêşveçûnê ve tê bilindkirin; komkirina offset-ê ji `u64` derke `BufError::OffsetOverflow` tê raporkirin.
 - `write_all_at`: bi `&self` tevahî pêşbenda avakirî li cihê wê dinivîse, nivîsandina hevpar a parçeyên ji-veber li ser heman destikê dihêle.
 

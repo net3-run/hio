@@ -393,7 +393,7 @@ Birinci bölüntü çözüldüğünde belirteç önce koruyucu (guard) tarafınd
 - `trim_idle_rss`: Monoton nanosaniye okumasını kabul eder, tam sayı üssel ağırlıklı hareketli ortalama ile yüksek su seviyesini tahmin eder; boşta sayfa bloğu bölgesi eşlemesini kaldırır veya sürekli sayfayı yerinde atar; aynı zamanda önbelleğe alınmış dondurulmuş başlığı serbest bırakır ve geri kazanılan adedi döndürür.
 - `live_block_cnt` / `total_live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: Tek kademe veya tümü için canlı bloklar, eşlenmiş sayfa bloğu alanı ve eşlenmiş bayt sayısı.
 - Klonlama yalnızca işaretçi sayacını artırır; son işaretc
-- `PoolInner`, `ReclaimHook` uygulamasını gerçekleştirir; `BufPool`'un `on_reclaim`'i `trim_idle_rss`'e yönlendirir.
+- `PoolInner`, `ReclaimHook`'u uygular; `BufPool`'ün `on_reclaim` metodu `trim_idle_rss`'e yönlendirilir. `has_reclaim`'in kriteri, `trim_idle_rss`'in kararlı durum artığıyla tutarlıdır; kararlı durumda korunmuş ve kalıcı sayfaları atılmış sayfa bloğu bölgeleri geri kazanılabilir sayılmaz, boşta döngü uzun süre uyuyabilir.
 - `reclaim_weak`: Paylaşılan havuz durumuna bağlı `Weak<dyn ReclaimHook>` döndürür. Kancalar sayfa bloğu alanıyla birlikte yaşar; sürücü geri kazanım kancasını tescil ederken yalnızca `Weak` için var olan bir `Rc<BufPool>` tutmak gerekmez.
 
 `PooledBuf`, ödünç verilen yazılabilir bloktur; ayrıştırma, dondurma veya belirteç serbest bırakma bloğu sayfa bloğu arenasına geri döndürür.
@@ -412,6 +412,7 @@ Birinci bölüntü çözüldüğünde belirteç önce koruyucu (guard) tarafınd
 - `read_exact`: `0..buf_cap()` aralığını doldurur; ilk geçişte tamponu doğrudan akışa verir, `Slice` ile sarmalamaz, dolduğunda döner; yalnızca kısmi okuma veya `Interrupted` durumunda devam döngüsüne girilir; kapasite sıfır doğrudan başarılı olur, `u32::MAX`'i aşan istek teslimat öncesi reddedilir; kaynak erken biterse `UnexpectedEof`, akış tamponu küçültürse `InvalidData` raporlanır.
 - `write_all`: Tamamı başlatılmış öneği yazar; ilk geçişte de tampon doğrudan teslim edilir, tek seferde yazılıp biterse döner; alıcı tek bayt kabul etmezse `WriteZero` raporlanır.
 - `write_vec_all`: `total_len`'a göre vektörün tamamını yazar; kısmi yazımdan sonra iç imleç kabul edilen baytları gizler, sonraki tur doğru konumdan devam eder. `(sonuç, kabul edilen bayt sayısı, orijinal vektör)` döndürür; hata durumunda da yazılmış önekiyi sunar, çağrıcı tüm parçayı yeniden oynatıp oynatamayacağına buna göre karar verir.
+- `write_pair_all`: `IoPair` ile iki arabellek bölümü tek seferde gönderilir; aktarım katmanı hiçbir bayt kabul etmemişse ve dağınık-birleşik yazmayı `Unsupported` ile reddediyorsa, otomatik olarak iki ardışık `write_all` işlemine geri düşülür ve iki arabellek olduğu gibi iade edilir.
 - `read_exact_at`: `&self` ile `off` konumundan itibaren ardışık konumlandırılmış okuma yapar, ofset ilerledikçe ileri kayar; ofset toplami `u64`'ü aşarsa `BufError::OffsetOverflow` döndürür.
 - `write_all_at`: `&self` ile konumlandırarak başlatılmış önekin tamamına yazar, aynı tanıtıcı üzerinde çakışmayan bölgelere eşzamanlı yazmaya izin verir.
 

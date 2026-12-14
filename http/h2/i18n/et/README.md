@@ -73,5 +73,7 @@ if !ready() {
 ## Liidesed
 
 - `frame`: `Frame` ja `FrameReader`, `read_frame`, `read_frame_bounded`, `body_range`, `read_u32`, `frame_buf`, `head_buf`, `data_head`, `goaway_payload`, `setting_frame` ning kadriliigi, märguande, veakoodi, seadistusidentifikaatori ja suuruse konstandid.
+- `head`: `PendingHead`, `HeadFragErr` ja `MAX_EMPTY_FRAG` ühendavad baitide ülempiiri ja tühjade raamide kvoodi järgi lisaksidastatavalt `CONTINUATION` üle levivaid päiseblokeid.
 - `hpack`: `HpackEncoder`, `HpackDecoder`, `DecodedBlock`, `HpackField`, `HpackError`, `MAX_DYNAMIC_TABLE_SIZE` ja `ENTRY_OVERHEAD`; järelosa kontroll `trailer_ok`; Huffmani kodeerimine ja dekodeerimine on moodulist `hio_http_base` taasesitatud: `huffman_encode`, `huffman_encode_into`, `huffman_len`, `huffman_decode`.
 - `gate`: `Gate::new`, `ver`, `bump` ja `wait`.
+- `mux`: kliendi ja serveri ühine ühenduse multipleksimise olekumasin (`conn::{Conn, Slot, Role, Fail}`), vastuvõtusaknad ja krediidiarvestus (`flow::{ConnFlow, StreamFlow}`), voogude identifikatsiooniruum (`id::StreamId`), väljuvate raamide järjekord (`out::{Out, MAX_PENDING_CTRL}`), partii-põhised kirjutamistehted (`pump::{Writer, write_pump}`, toetades `Unsupported` automaatset järjestikust tagasivõtmist) ja voogude kontrolli alusel sisu saatmine (`send::{Env, SendSlot, SendEnd, send_body}`).

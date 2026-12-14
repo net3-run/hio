@@ -73,5 +73,7 @@ if !ready() {
 ## Giao diện
 
 - `frame`: `Frame` và `FrameReader`, `read_frame`, `read_frame_bounded`, `body_range`, `read_u32`, `frame_buf`, `head_buf`, `data_head`, `goaway_payload`, `setting_frame`, cùng các hằng số về loại khung, cờ, mã lỗi, định danh thiết lập và kích thước.
+- `head`: `PendingHead`, `HeadFragErr` và `MAX_EMPTY_FRAG`, ghép tăng dần các khối đầu vượt `CONTINUATION` theo giới hạn byte và ngân sách khung rỗng.
 - `hpack`: `HpackEncoder`, `HpackDecoder`, `DecodedBlock`, `HpackField`, `HpackError`, `MAX_DYNAMIC_TABLE_SIZE` và `ENTRY_OVERHEAD`, kiểm tra phần đuôi bằng `trailer_ok`, mã hóa/giải mã Huffman được tái xuất từ `hio_http_base`: `huffman_encode`, `huffman_encode_into`, `huffman_len`, `huffman_decode`.
 - `gate`: `Gate::new`, `ver`, `bump` và `wait`.
+- `mux`: máy trạng thái đa hợp kết nối dùng chung giữa máy khách và máy chủ (`conn::{Conn, Slot, Role, Fail}`), cửa sổ nhận và đo lường tín dụng (`flow::{ConnFlow, StreamFlow}`), không gian định danh luồng (`id::StreamId`), hàng đợi khung xuất (`out::{Out, MAX_PENDING_CTRL}`), tác vụ ghi hàng loạt (`pump::{Writer, write_pump}`, hỗ trợ tự động lùi tuần tự khi gặp `Unsupported`) và gửi thân điều khiển luồng (`send::{Env, SendSlot, SendEnd, send_body}`).

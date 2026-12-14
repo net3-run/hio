@@ -4,7 +4,7 @@
 
 # hio_srv_mw
 
-Middleware HTTP generic pentru [hio_srv](https://atomgit.com/net3/hio/tree/main/srv): IP de client de încredere, CORS, limitarea dimensiunii corpului cererii și logarea duratei de execuție a cererilor.
+Middleware HTTP generic pentru [hio_srv](https://atomgit.com/net3/hio/tree/main/http/srv): IP client de încredere, CORS, limitarea dimensiunii corpului cererii și jurnalizarea duratei cererilor.
 
 Middleware-ul citește doar antetele cererii, adresa de la capătul conexiunii și atributele cererii; nu recunoaște cadrele RPC, cookie-urile de dispozitiv sau codurile de verificare, astfel încât aplicațiile server obișnuite și nucleul RPC pot partaja același set de straturi.
 
@@ -14,7 +14,7 @@ Middleware-ul citește doar antetele cererii, adresa de la capătul conexiunii �
 - `set_real_ip` scrie `IpAddr`-ul deja analizat în atributele cererii, iar `real_ip_of` / `real_ip_of_attr` îl citesc și revin la adresa de la capătul conexiunii. `Ip` încapsulează adresa ca valoare a cererii.
 - `Cors` răspunde cu `204` la cererile preflight `OPTIONS` care conțin `Access-Control-Request-Method` și publică metodele și antetele permise; cererile `OPTIONS` obișnuite intră în rutare conform normalității. `Cors::new` permite implicit orice sursă și fără acreditări, motiv pentru care răspunsul conține `*` și nu are câmpuri de acreditare; acreditările sunt activate explicit prin `with_credential(true)`, după care politica wildcard va reflecta sursa cererii în loc de `*`. Politicile care depind de sursa cererii trimit întotdeauna `Vary: Origin`, chiar dacă cererea nu include o sursă. `Origin`-urile duplicate sunt respinse: nu participă la preflight și nici nu sunt reflectate. `CorsOrigin` acceptă orice sursă, reflectarea sursei și o listă fixă. Antetul implicit al cererii permite doar `content-type`; alte antete trebuie adăugate explicit prin `allow_header`.
 - `BodyLimit` respinge cererea cu `413` dacă lungimea declarată sau corpul cererii deja primit depășește limita.
-- `TraceLog` înregistrează metoda, calea, starea, adresa de la capătul conexiunii și durata de execuție prin `log` pe ținta `hio_srv_mw::trace`. Dacă ținta nu are `Info` activat, nu se măsoară nimic.
+- Pe ținta `hio_srv_mw::trace`, `TraceLog` emite prin `log` metoda, calea, codul de stare final, adresa clientului rezolvată și durata, atașând ca perechi structurate cheie-valoare numărul de octeți ai răspunsului `byte` și rezultatul neobișnuit al fluxului `outcome`. Pentru răspunsuri tamponate, ne-streamate, `byte` preia valoarea `Response::body_len` la returnarea middleware-ului, anterior compresiei integrate a serverului și codificării de etapă de scriere realizate de `CompressLayer::new` / `with_cfg`; dacă se utilizează stiva personalizată `CompressLayer::with_stack` și se dorește includerea lungimii post-codificare a răspunsului tamponat, `CompressLayer::with_stack` trebuie plasat în stratul interior al `TraceLog`. Pentru răspunsurile streamate obișnuite și cele cu antet scris întârziat, jurnalizarea este amânată până la finalizarea sau întreruperea fluxului, iar durata, codul de stare și `byte` sunt înregistrate pe baza numărului real de octeți emiși pe rețea după compresie; nivelul de jurnalizare este selectat automat în funcție de codul de stare și rezultatul fluxului: `Info`, `Warn` (4xx sau `aborted`) sau `Error` (5xx sau `io_err`); dacă pe țintă nu este activat nivelul `Error`, durata nu este măsurată.
 
 ## Utilizare
 
@@ -28,7 +28,6 @@ fn main() -> hio::IoResult<()> {
   rt.block_on(async {
     let app = Router::new()
       .get("/", || async { "hello" })
-      .layer(RealIp::new().trusted())
       // Sursele cu acreditări și antetele cu coduri de verificare trebuie permise explicit
       .layer(
         Cors::new()
@@ -37,7 +36,9 @@ fn main() -> hio::IoResult<()> {
           .allow_header("c"),
       )
       .layer(BodyLimit::new(1024 * 1024))
-      .layer(TraceLog::new());
+      .layer(TraceLog::new())
+      // Straturile înregistrate ulterior se află la exterior; RealIp rezolvă mai întâi adresa, astfel încât TraceLog să poată înregistra IP-ul real al clientului
+      .layer(RealIp::new().trusted());
     Server::on(current_net_core(), "127.0.0.1:8080")?
       .serve(app)
       .await
@@ -50,7 +51,7 @@ Aceste straturi pot fi, de asemenea, atașate direct routerului `hio_srv`.
 `Ip` se conectează la nucleul RPC prin intermediul unui extractor:
 
 ```rust
-use hio_api_core::{Ext, Result};
+use hix::{Ext, Result};
 
 pub async fn who(ip: Ext<hio_srv_mw::Ip>) -> Result<String> {
   Ok(ip.get().to_string())
@@ -61,7 +62,7 @@ pub async fn who(ip: Ext<hio_srv_mw::Ip>) -> Result<String> {
 
 - `RealIp`: `new`, `trusted`, `with_trusted`, `parse_head`, implementează `Layer`.
 - `set_real_ip`, `real_ip_of`, `real_ip_of_attr`: funcții de scriere și citire tipizate; cheia atributei este o constantă internă și poate stoca doar `IpAddr`.
-- `Ip`：`get`，câmpul public de adresă；implementează `hio_api_core::Extract`，funcția de business primește `Ext<Ip>`.
+- `Ip`: `get`, precum și câmpul public al adresei; implementează `hix::Extract`, iar funcțiile de afaceri îl primesc sub forma `Ext<Ip>`.
 - `Cors` și `CorsOrigin`：`new`、`with_origin`、`allow_method`、`allow_header`、`with_credential`、`with_max_age`。
 - `BodyLimit`：`new`。
 - `TraceLog`：`new`。

@@ -393,7 +393,7 @@ Esimese puhvri kokku panekust peab esmalt kaitsja hoidma sümbooli, kui teise ko
 - `trim_idle_rss`: võtab vastu monotoonse nanosekundite lugemise, hindab täisarvulise eksponentsiaalse kaalutud liikuva keskmisega kõrget taset, eemaldab tühjade lehtplokkide piirkondade kaardistuse või viskab püsivad lehed kohapeal ära, vabastades samal ajal puhvritud külmutatud päise, tagastab taaskasutusse võetud hulga.
 - `live_block_cnt` / `total_live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: üksik või kõik aktiivsed kotid, kaardestatud lehekoti alad ja kaardestatud baitude arv.
 - Kloonimine suurendab ainult käepide loendurit; viimase käepide vabastamisel tühistatakse täielikult vaba leheküljeblokkide maping koheselt, hõivatud leheküljeblokid vabastavad ise viimase bloki tagastamisel.
-- `PoolInner` teostab `ReclaimHook`-i, `BufPool` `on_reclaim` edastab `trim_idle_rss`-ile.
+- `PoolInner` rakendab `ReclaimHook`-i, `BufPool`-i `on_reclaim` suunab edasi `trim_idle_rss`-ile; `has_reclaim`-i kriteerium vastab `trim_idle_rss`-i stabiilse oleku varule, leheplokkide alad, mis on stabiilses olekus säilitatud ja millest on püsilehked juba ära heidetud, ei loeta taastuvaks, tühjenduslats võib pikka aega puhata.
 - `reclaim_weak`: tagastab jagatud pooli olekule seotud `Weak<dyn ReclaimHook>`-i. Konks elab leheblokkude alaga; draiveri registreerides taastamiskonksi ei pea hoidma `Rc<BufPool>`-i, mis eksisteerib ainult `Weak`-i jaoks.
 
 `PooledBuf` on laenatud kirjutatav blokk, hävitamine, külmumine või sümboli vabastamine annavad bloki tagasi leheküljeblokkide püüdi.
@@ -412,6 +412,7 @@ Esimese puhvri kokku panekust peab esmalt kaitsja hoidma sümbooli, kui teise ko
 - `read_exact`: täidab `0..buf_cap()`; esimesel käigul antakse puhver otse voogule ilma `Slice` ümbritsemata, täitmisel naabetakse, ainult osaline lugemine või `Interrupted` viib jätkuringlusse; võimsuse null naasab edukalt, `u32::MAX`-i ületamine keeldetakse enne esitamist; allika vara lõppu annab `UnexpectedEof`, voo poolt väiksemaks muutmine annab `InvalidData`.
 - `write_all`: kirjutab kogu alguseiniitialiseeritud prefiksi; esimesel käigul antakse puhver otse, ühel kirjutamisel naabetakse; vastuvõtja ei poogu ühtegi baiti, annab `WriteZero`.
 - `write_vec_all`: kirjutab `total_len` järgi kogu vektori, osalise kirjutise järel peidab sisemine kursor aktsepteeritud bidad, järgmine voor jätkab õigest kohast; tagastab `(tulemus, aktsepteeritud bidad, originaalvektor)`, ebaõnnestumisel annab samuti kirjutatud prefiksi, kutsumis saab selle alusel otsustada, kas kogu lõiku saab uuesti taastada.
+- `write_pair_all`: saadab `IoPair` kaudu korraga kaks puhvripiirkonda; kui ülekandekiht ei ole vastu võtnud ühtegi baiti ja lükkab hajusandekirjutuse tagasi veakoodiga `Unsupported`, tehakse automaatselt kaks järjestikust `write_all`-d ning mõlemad puhvrid tagastatakse muutumatuna.
 - `read_exact_at`: `&self` kaudu `off`-ist algav jättevaba lukitud lugemine, nihed nihkuvad edasiminekuga; nihkude summa `u64`-st ületades annab `BufError::OffsetOverflow`.
 - `write_all_at`: `&self` abil kirjutab kogu initialiseeritud eesliidese, lubades samal käitsel paralleelselt mitte kattuvaid segmente kirjutada.
 

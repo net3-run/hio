@@ -393,7 +393,7 @@ fn main() {
 - `trim_idle_rss`: ඒකාකාර නැනෝතත්පර කියවීමක් ලබාගෙන, පූර්ණාංක ඝාතීය බර දුන් ගමන්කාරී සාමාන්‍යයක් මඟින් ඉහළ මට්ටම ඇස්තමේන්තු කරයි; නිෂ්ක්‍රිය පිටු-බ්ලොක් කලාපයේ මැපින් අවලංගු කිරීම හෝ ප්‍රවේශපත් පිටු තැනම අහෝසි කිරීම සිදු කරන අතර, කැෂ් කරන ලද ශීතල හෙඩර ද නිදහස් කර, නිදහස් කළ ප්‍රමාණය ලබා දෙයි.
 - `live_block_cnt` / `total_live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: තනි හෝ සියලුම active block, mapped page block arena සහ mapped බයිට් ගණන.
 - ක්ලෝන කිරීමෙන් වැඩි වන්නේ හැන්ඩල් ගණන පමණි; අවසන් හැන්ඩලය මුදා හරින විට සම්පූර්ණයෙන් නිදහස් පිටු-කොටස් ප්‍රදේශ වහාම සිතියම්ගත කිරීමෙන් ඉවත් කරන අතර, කාර්යබහුල ප්‍රදේශ අවසන් කොටස ආපසු එවන විට ස්වයංව මුදා හැරේ。
-- `PoolInner` `ReclaimHook` implement කරයි, `BufPool` හි `on_reclaim` `trim_idle_rss` වෙත forward කරයි.
+- `PoolInner` විසින් `ReclaimHook` ක්‍රියාත්මක කරන අතර, `BufPool` හි `on_reclaim` `trim_idle_rss` වෙත යොමු කරයි; `has_reclaim` හි නිර්ණායකය `trim_idle_rss` හි ස්ථාවර තත්ත්ව ඉතිරි ප්‍රමාණයට ගැළපේ. ස්ථාවර තත්ත්වයේදී රඳවා තබා ඇති, පදිංචි පිටු දැනටමත් ඉවතලා ඇති පිටු කොටස් ප්‍රදේශ ප්‍රතිසාධනය කළ හැකි ඒවා ලෙස සැලකෙන්නේ නැත; එබැවින් නිෂ්ක්‍රීය ලූපයට දිගු කලක් නිදාගත හැක.
 - `reclaim_weak`: shared pool state ට bind වූ `Weak<dyn ReclaimHook>` ආපසු දෙයි. Hook page block area ට සමඟ survive වන අතර, driver reclaim hook register කරන විට `Weak` සඳහා පමණක් existing `Rc<BufPool>` එකක් ඉවත්ව නොදකි.
 
 `PooledBuf` යනු ණයට දුන් ලිවිය හැකි කොටසක් වන අතර, විනාශකරණය, කැටි කිරීම හෝ ටෝකනය මුදා හැරීම මගින් කොටස පිටු-කොටස් ප්‍රදේශයට ආපසු එවනු ලැබේ。
@@ -412,6 +412,7 @@ fn main() {
 - `read_exact`: `0..buf_cap()` පිරවයි; පළමු pass buffer stream එකට සෘජුවම hand over කර `Slice` wrap නොකරයි, පිරුණු විට ආපසු දේ, partial read හෝ `Interrupted` විට පමණි resume loop වලට යයි; capability zero නම් සෘජුවම සාර්ථක, `u32::MAX` ඉක්මවූ විට handover අතරේ ප්‍රතික්ෂේප කරයි; source ඉතා අවසන් වී `UnexpectedEof` දක්වයි, stream buffer කුඩා කළ විට `InvalidData` දක්වයි.
 - `write_all`: initialized prefix සම්පූර්ණය ලියයි; පළමු pass buffer සෘජුවම hand over කරයි, එකට ලියා අවසන් වූ විට ආපසු දේ; receiver එකක් පමණ බයිටවත් නොගත් විට `WriteZero` දක්වයි.
 - `write_vec_all`: `total_len` අනුව full vector write කරයි, partial write පසු internal cursor accepted bytes mask කරයි, ඊළඟ round එක නිවැරදි position සිට ආරම්භ කරයි; `(result, accepted_bytes, original_vector)` ආපසු දෙයි, failure විට ද written prefix සපයන අතර, caller full replay කළ හැකි ද යන්න judge කරයි.
+- `write_pair_all`: `IoPair` මගින් එකවර බෆර් අන්තර්වාල දෙකක් ඉදිරිපත් කරයි. ප්‍රවාහන ස්ථරය බයිට් එකක්වත් පිළිගැනීම නොවී `Unsupported` මගින් විසිරුණු-එකතු ලිඛනය ප්‍රතික්ෂේප කරන ආකාරයට, ස්වයංක්‍රීයව `write_all` අනුපිළිපෙළ දෙකක් බවට අපසුපිරි යනු ලැබේ සහ බෆර් දෙකම මුල් ආකාරයට ආපසු ලබා දේ.
 - `read_exact_at`: `&self` භාවිතයෙන් `off` සිට අඛණ්ඩව පිහිටීමේ කියවීම් සිදු කරන අතර, ප්‍රගතිය සමඟ ඕෆ්සෙටය ඉදිරියට යයි; ඕෆ්සෙට් එකතු කිරීම `u64` ඉක්මවන්නේ නම් `BufError::OffsetOverflow` වාර්තා කරයි。
 - `write_all_at`: `&self` ඔස්සේ initialized prefix සම්පූර්ණයෙන් ලිවීම, එකම handle එකක disjoint segment වලට සමාන්තර ලිවීම ඉඩ දෙයි.
 

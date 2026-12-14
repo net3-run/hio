@@ -73,5 +73,7 @@ if !ready() {
 ## رابط‌ها
 
 - `frame`: `Frame` و `FrameReader`، `read_frame`، `read_frame_bounded`، `body_range`، `read_u32`، `frame_buf`، `head_buf`، `data_head`، `goaway_payload`، `setting_frame` و همچنین ثابت‌های نوع فریم، نشانگرها، کدهای خطا، شناسه‌های تنظیمات و اندازه‌ها.
+- `head`: `PendingHead`، `HeadFragErr` و `MAX_EMPTY_FRAG`، با رعایت حدّ ماکزی‌موم بایتی و بودجهٔ فریم‌های خالی، بلوک‌های سرآیندِ گستردهٔ `CONTINUATION` را به‌صورت افزایشی به‌هم می‌پیوندند.
 - `hpack`: `HpackEncoder`، `HpackDecoder`، `DecodedBlock`، `HpackField`، `HpackError`، `MAX_DYNAMIC_TABLE_SIZE` و `ENTRY_OVERHEAD`؛ بررسی توالی پایانی با `trailer_ok` انجام می‌شود. رمزگذاری و رمزگشایی هافمن از `hio_http_base` بازنشر می‌شوند: `huffman_encode`، `huffman_encode_into`، `huffman_len` و `huffman_decode`.
 - `gate`: `Gate::new`، `ver`، `bump` و `wait`.
+- `mux`: ماشینِ حالتِ چندراهی‌سازیِ اتصالِ مشترک میانِ مشتری و سرور (`conn::{Conn, Slot, Role, Fail}`)، پنجرهٔ دریافت و اندازه‌گیری اعتبار (`flow::{ConnFlow, StreamFlow}`)، فضای شناسهٔ جریان (`id::StreamId`)، صفِ فریم‌های خروجی (`out::{Out, MAX_PENDING_CTRL}`)، وظیفهٔ نوشتنِ دسته‌ای (`pump::{Writer, write_pump}`، با پشتیبانی از بازگشتِ خودکار و ترتیبی به `Unsupported`) و ارسالِ بدنهٔ کنترل‌شدهٔ جریان (`send::{Env, SendSlot, SendEnd, send_body}`).

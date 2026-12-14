@@ -73,5 +73,7 @@ if !ready() {
 ## Διασυνδέσεις
 
 - `frame`: `Frame` και `FrameReader`, τα `read_frame`, `read_frame_bounded`, `body_range`, `read_u32`, `frame_buf`, `head_buf`, `data_head`, `goaway_payload`, `setting_frame`, καθώς και σταθερές τύπου πλαισίου, σημαιών, κωδικών σφάλματος, αναγνωριστικών ρυθμίσεων και μεγεθών.
+- `head`: `PendingHead`, `HeadFragErr` και `MAX_EMPTY_FRAG`, σταδιακή συναρμολόγηση μπλοκ κεφαίδων που εκτείνονται σε πλαίσια `CONTINUATION` βάσει ορίου byte και προϋπολογισμού άδειων πλαισίων.
 - `hpack`: `HpackEncoder`, `HpackDecoder`, `DecodedBlock`, `HpackField`, `HpackError`, `MAX_DYNAMIC_TABLE_SIZE` και `ENTRY_OVERHEAD`, έλεγχος τμήματος τελειώματος `trailer_ok`. Η κωδικοποίηση-αποκωδικοποίηση Huffman αναδίδεται από το `hio_http_base`: `huffman_encode`, `huffman_encode_into`, `huffman_len`, `huffman_decode`.
 - `gate`: `Gate::new`, `ver`, `bump` και `wait`.
+- `mux`: κοινή μηχανή κατάστασης πολυπλεξίας σύνδεσης για πελάτη και διακομιστή (`conn::{Conn, Slot, Role, Fail}`), παράθυρο υποδοχής και μέτρηση πίστωσης (`flow::{ConnFlow, StreamFlow}`), χώρος αναγνωριστικών ροών (`id::StreamId`), ουρά εξερχόμενων πλαισίων (`out::{Out, MAX_PENDING_CTRL}`), εργασία μαζικής εξόδου (`pump::{Writer, write_pump}`, με αυτόματη διαδοχική υποχώρηση για `Unsupported`) και αποστολή σώματος ελέγχου ροής (`send::{Env, SendSlot, SendEnd, send_body}`).

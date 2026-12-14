@@ -18,16 +18,14 @@ ${ ./bench.md }
 - Qısqac gözləmə qrupu: `WaitGroup` gözləmə bitlərini, qovşaq sayını və malik sayını tək 64 bitlik atom sözə qovşudur, `guard` və qovşaq destruktoryası hər biri tək atom yeniləməni icra edir; `InlineWaitGroup` birbaşa daxila (embed) edilə bilər.
 - Marşrutlaşma primitivi: `Select` bit xaritasi ilə maksimum 64 kanalın çatma hadisələrini qeydiyyatdan keçirir, həddi aşan qədər tələbə əsasən taşma sözlərini əlavə edir, bloklanmış və asinxron gözləməni dəstəkləyir; aktiv slotlar eyni tipli olduqda bütün tur skaninqi monomorfik funksiya daxilində tamamlanır. `TypedSelect` imzada qəbuledici tipini sabitləşdirir, icarada `Select`-in eyni növbə ilə marşrutlaşmasından keçir, yalnız tip parametrləri ilə derliyə dövründə fərqli tipdə qəbulediciləri rədd edir; `Multiplex` hər kanalın çəkisinə görə izomorf kanalları boşaldır.
 - Eyni-thread kanalları: `*_local_async` `!Send` uçlarını qaytarır, kompilator iki ucun eyni thread-də qaldığını təmin edir, nüvə buna görə bütün cross-core oyanma baryerlərini bağlayır.
-- Platforma və tutuma görə oyanma protokolü seçimi: asinxron uçlar konstruksiyada `barrier::light_barrier_free()` və tutuma görə protokol müəyyən edir, Linux-da sürətli `membarrier` qeydə alınmışdır, Windows-da böyük tutum və sərhədsiz uçlar "isti yol sıfır hardware baryer + dayanma tərəfi tək proses səviyyəli yeniləmə" qeyri-simetrik protokolundan keçir, kiçik tutum (`cap <= 8`) və digər platformalar simmetrik SC saxlayır, bax `shared::async_sc_bounded`.
+- Platforma və tutuma görə oyandırma protokolunu seçin: axınlararası uclar qurularkən protokol `barrier::light_barrier_free()` və tutuma görə müəyyən edilir. Linux-da sürətləndirilmiş `membarrier` qeydiyyatdan keçirilir; Windows-da böyük tutumlu və limitsiz uclar "qızdırılmış yolda sıfır aparat maneəsi + dayanma tərəfində bir dəfə proses səviyyəli yeniləmə" qeyri-simmetrik protokolundan istifadə edir. Kiçik tutumlar (`cap <= ASYNC_SC_MAX_BOUND`, 256) və digər platformalarda simmetrik SC saxlanılır; bax: `shared::async_sc_bounded`.
 - İxtiyari runtime inteqrasiyası: `rt` aktiv olduqda, eyni-core oyanma 0 atom LIFO növbəyə qoyulur, vaxt məhdudiyyəti 4KB zaman turalı qaytarılır, 1Hz qolqası ilə parçalı növbənin boş bloklarının toplanması həyata keçirilir.
 
 ## Xüsusiyyət qapıları
 
-| Xüsusiyyət | Vəziyyət | Təsir                                                                                                              |
-| -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
-| Default build | Boş xüsusiyyət | Kanallar, bloklayıcı və asinxron uçlar, seçmə, gözləmə qrupları, tək dəfəlik kanallar və bağlanma broadkasti                                                          |
-| `rt`     | Qeyri-default | [hio_exec](https://docs.rs/hio_exec) gətirir; asinxron uçlara `send_timeout`, `recv_timeout`, eləcə də `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` və UI oyanma qapısını əlavə edir |
-| `spin-stats` | default olmayan | İplik-yerli seçici sayğacı (`spin_stat::Stats`, `take` və `record_*`) izləyir və `hio_queue/spin-stats` kanalına ötürür; seçici ipliklər üzrə yuva aşkarlama sayını qeydə alır; default olaraq qapalı olduqda sayma xərci sıfırdır
+- Standart quraşdırma (xüsusiyyətlər boşdur): kanallar, bloklanma və asinkron uclar, yol seçimi, gözləmə qrupları, birdəfəlik kanallar və bağlanma yayımı
+- `rt` (standart deyil): [hio_exec](https://docs.rs/hio_exec) əlavə olunur; asinkron uclar üçün `send_timeout`, `recv_timeout`, eləcə də `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` və UI oyandırma qapısı əlavə edilir
+- `spin-stats` (standart deyil): axın-özüllü seçici sayğacı (`spin_stat::Stats`, `take` və `record_*`), həmçinin `hio_queue/spin-stats` ötürülməsi; yol seçicisi axın üzrə yuvanın yoxlanma sayını qeydə alır; standart olaraq qapalı olduqda sayma xərci sıfırdır
 
 `rt` modulu özü `pub(crate)`-dir, xaricə açıq deyil; aktivləşdirildikdə yalnız crate kökündən `TrimSpare` ixrac olunur, UI oyanma qapısı isə `ui_wake` modulu və `ChanUiGate` vasitəsilə ixrac olunur.
 
@@ -43,8 +41,8 @@ Asinxron uçlar `rt`-ə əsaslanmır: `send`, `recv` sıfır qutu futures yarad�
 - `src/async_rx.rs`: asinxron qəbul edən tərəf `AsyncRx`, `MAsyncRx` və sıfır qutu qəbul future `RecvFut`.
 - `src/local.rs`: eyni-thread uçlar `LocalTx`, `LocalRx` və `!Send` futures `LocalSendFut`, `LocalRecvFut`.
 - `src/spsc.rs`: tək istehsalçı tək istehlakçı konstruktoryu, eləcə də `Ring`, `One`, `Seg` növ aliasları.
-- `src/mpsc.rs`: çox istehsalçı tək istehlakçı konstruktoryu, eləcə də `Ring`, `One`, `Seg`, `Null` növ aliasları.
-- `src/mpmc.rs`: çox istehsalçı çox istehlakçı konstruktoryu, eləcə də `Ring`, `One`, `Seg`, `Null` növ aliasları.
+- `src/mpsc.rs`: çoxistehsalçılı, təkistehlakçılı konstruktör və `Ring`, `One`, `Seg`, `SegFifo`, `Null` növlərinin taksonimləri.
+- `src/mpmc.rs`: çoxistehsalçılı, çoxistehlakçılı konstruktör və `Ring`, `One`, `Seg`, `SegFifo`, `Null` növlərinin taksonimləri.
 - `src/flavor.rs`: `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi` statik növ tərifləri.
 - `src/shared.rs`: `ChanShared` nüvəsi, 128 baytlıq keş sətiri ilə növbəni və soyuq referans sayğıacını izolasiya edir.
 - `src/wait/`: gözləmə reyestri `WaitReg`, bloklaşma düyümü `BlockNode`, gələcəkdə sabitlənə bilən asimmetric düyü `WaitNode` və daxili `SingleWait`.
@@ -59,6 +57,7 @@ Asinxron uçlar `rt`-ə əsaslanmır: `send`, `recv` sıfır qutu futures yarad�
 - `src/stream.rs`: zaman yarışma köməkçiləri və təkrar istifadə olunan `AsyncStream`, `AsyncSink` sorğu vəziyyəti.
 - `src/rt.rs`: `rt` xüsusiyyəti altındakı private modul, `TrimSpare` və boş blok geri qaytarma qanacığını təqdim edir; yalnız crate kökündən `TrimSpare` ixrac olunur.
 - `src/ui_wake.rs`: `rt` xüsusiyyəti altında tək-tərəfli UI oyatma qapısı `ChanUiGate`, [hio_queue](https://atomgit.com/net3/hio/blob/main/kernel/queue/src/lib.rs) modulundakı `SleepGate`-dən istifadə edir.
+- `src/spin_stat.rs`: `spin-stats` xüsusiyyəti altında axın-özüllü seçici sayma modulu (`Stats`, `take` və `record_*`).
 - `examples/basic.rs`: bloklayıcı seçmə və bloklayıcıdan asinxrona çevrilmənin tam demo'su.
 - `examples/typed_select.rs`: eyni növlü kanallar üçün `TypedSelect` bloklayıcı seçmə demo'su.
 - `examples/mem_audit.rs`: boş kanalların daimi yaddaq istifadəsini sayır, konstruksiyadan sonra, tək göndərmədən sonra və boşaltmadan sonra saxlanılan ehtiyat bloklar üçün üç nöqtəli hesabat verir.
@@ -224,7 +223,7 @@ Bloklayıcı gözləmə `try_select`, `select`, `select_timeout` istifadə edir;
 
 `state` metodu seçici ilə kanallar arasında paylaşılan `sel_state::SelState`-i qaytarır; digər ipliklər gözlənti vəziyyətini (`is_waiting_sc`) müşahidə etmək üçün bundan istifadə edə bilər, çünki seçicinin özü ipliklər arası paylaşılmır.
 
-Bir neçə qəbuledici tipi eyni olduqda `TypedSelect` istifadə oluna bilər: o, imzada qəbuledici tipini sabitləşdirir, icarada `SelectMode::Rr` ilə işləyən `Select`-dən keçir; slotlar, bit xaritaları, eyni tipli skaninq və oyanma protokolu tam eynidir; tip parametrləri yalnız derliyə dövründə fərqli tipdə qəbulediciləri rədd etməkdən sorğunluq daşıyır. İnterfeys `Select` ilə eynidir: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, `rt` altında əlavə olaraq `select_timeout_async`. `TypedToken::slot_idx` slotu göstərir, `recv(&R)` mesajı çıxarır.
+Bir neçə qəbuledici növü eyni olduqda `TypedSelect` istifadə oluna bilər: o, imzada qəbuledici növünü sabitləyir, iş zamanı isə `SelectMode::Rr` üzrə işləyən `Select` olur; yuvalar, bit xəritəsi, eyni növlü skan və oyandırma protokolu tamamilə eynidir; növ parametri yalnız kompilyasiya zamanı fərqli növlü qəbuledicilərin qadağa edilməsindən məsuliyyət daşır. Arayüz `Select` ilə eynidir: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, `select_with_timer`; `rt` altında ayrıca `select_timeout_async` mövcuddur. `TypedToken::slot_idx` yuvanın indeksini verir, `recv(&R)` isə mesajı çıxarır.
 
 Aşağıdakı demo `examples/typed_select.rs`-a uyğundur:
 
@@ -260,7 +259,7 @@ fn main() {
 
 ### Tək dəfəlik kanallar
 
-`oneshot::channel()` `(OneshotTx, OneshotRx)` qaytarır. Göndərən tərəf `send(self, val)` yalnız bir dəfə çağırıla bilər; qəbul edən tərəf `try_recv`, `recv`, `recv_timeout` ilə oxuyur.
+`oneshot::channel()` `(OneshotTx, OneshotRx)` qaytarır. Göndərən tərəfin `send(self, val)` metodu yalnız bir dəfə çağırıla bilər; qəbuledən tərəf `try_recv`, `recv`, `recv_timeout` vasitəsilə bloklanaraq oxuyur, həmçinin birbaşa `Future` kimi istifadə edilə və ya `recv_with_timer` çağırılaraq asinkron gözlənilə bilər; `rt` aktivləşdirildikdən sonra `recv_timeout_async` və `bind_ui_wake` təmin olunur.
 
 `OneshotPool::new(cap)` maksimum `cap` nüvəni keşirləyir, `channel()` istifadə alır və tamamlanandan sonra qaytarır, sonrakı tələblər öncəliklə keş nüvəsini qaytarır.
 
@@ -272,7 +271,7 @@ fn main() {
 
 ### Gözləmə qrupları
 
-`WaitGroup::new`, `with_data`, `with_threshold` gözləmə qrupu yaradır; `guard` `WaitGuard` törədir, qovşaq destruksiyasında sayğac birləşir; `set_threshold` oyanma eyni müəyyənini dinamik tənzimləyir; `cnt`, `is_ready`, `data`, `wait`, `wait_timeout` sorğu və gözləmə.
+`WaitGroup::new`, `with_data`, `with_threshold` gözləmə qrupu yaradır; `guard` `WaitGuard` törədir və qoruyucu məhv edilərkən sayacı bir azaldır; `set_threshold` oyandırma həddini dinamik olaraq dəyişir; `cnt`, `is_ready`, `data`, `wait`, `wait_timeout`, `wait_async` sorğu və gözləmə üsullarıdır; `rt` aktivləşdirildikdən sonra ayrıca `bind_ui_wake` mövcuddur.
 
 `InlineWaitGroup` sabit universal ilə eyni müəyyən edir, `add`, `done`, `done_many`, `cnt`, `is_ready`, `wait`, `wait_timeout` təmin edir, öz struktur daxilinə embed edilə bilər.
 

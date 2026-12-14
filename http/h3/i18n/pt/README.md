@@ -20,6 +20,7 @@ cargo run --release --example proto_bench -p hio_srv --features h2,h3
 - Tipos de frames desconhecidos, tipos de frame GREASE e itens de configuração desconhecidos são ignorados de forma segura; números de frames reservados do HTTP/2 são rejeitados com `H3_FRAME_UNEXPECTED`.
 - Tabela estática do QPACK, inteiros de prefixo, strings Huffman compartilhadas por meio do [hio_http_base](https://atomgit.com/net3/hio/blob/main/http/http_base/README.md), fluxos unidirecionais do codificador e decodificador, inserção na tabela dinâmica, cópia, substituição circular, confirmação de segmentos, cancelamento de fluxo e incremento da contagem de inserções. Nomes e valores de campos longos que não usam Huffman são referenciados diretamente no buffer da frame `HEADERS`, sem cópia campo a campo.
 - Quando a contagem de inserções necessária para os segmentos de campo ainda não foi atingida, aguarda-se o fluxo do codificador do par; assim que as entradas chegam, são decodificadas imediatamente, sujeitas ao limite máximo de fluxos bloqueados já declarado.
+- O codificador avança o contador de inserções recebidas à medida que os segmentos são confirmados e, após a janela de entradas da tabela dinâmica para esse contador ser esgotada, deixa de inserir na tabela dinâmica; o Required Insert Count não será interpretado pelo par remoto como valor de wrap-around.
 - Os tipos de conexão do servidor e do cliente fornecem cabeçalhos de requisição, corpo da requisição em fluxo, trailers, resposta em fluxo e `GOAWAY`.
 - O servidor analisa os cabeçalhos de requisição separadamente para cada fluxo de requisição, de modo que cabeçalhos lentos não bloqueiam os fluxos aceitos posteriormente.
 - Quando um corpo de requisição ou resposta não totalmente lido é descartado, envia-se `STOP_SENDING` ao par para liberar o fluxo e a cota de controle de fluxo da conexão.
@@ -86,5 +87,5 @@ A configuração TLS do QUIC deve listar `hio_h3::ALPN_H3` em `alpn_protocols`.
 - `QpackEncoder` e `QpackDecoder`: `new`, `encode`, `decode`, `feed_encoder`, `feed_decoder`, `take_pending`.
 - `DynTable`, `STATIC_TABLE` e `static_entry`: tabela dinâmica e entradas estáticas do RFC.
 - `HeaderField`, `RequestHead`, `ResponseHead` e `validate_field`: tipos de cabeçalho decodificados e validação da sintaxe dos campos.
-- `response_from_field` e `trailer_from_field`: análise dos segmentos de cabeçalho de resposta e de trailer, com uma única varredura gramatical por campo.
+- `response_from_field` e `trailer_from_field`: analisam os segmentos de cabeçalho de resposta e de trailer; cada campo é processado com uma única varredura gramatical, e `content-length` é analisado nessa mesma varredura.
 - `Error`, `Result`, `code` e `ALPN_H3`: tipos de erro e constantes de protocolo.

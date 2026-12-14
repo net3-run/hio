@@ -65,7 +65,7 @@ pub use self::{
   ctx::{AttrValue, Ctx, PeerAddr},
   error::{Result, SrvError},
   h1::{H1Conn, RequestHead},
-  http::{HeaderPair, Version},
+  http::{HeaderLi, HeaderPair, Version},
   layer::{Layer, Service, ServiceFn},
   response::{ALT_SVC_MAX_AGE, Body, IntoResponse, Response},
   router::{Handler, Merge, MethodFilter, Nest, NoRoute, RouteNode, Router},

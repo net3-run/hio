@@ -73,5 +73,7 @@ if !ready() {
 ## Saskarnes
 
 - `frame`: `Frame` un `FrameReader`, `read_frame`, `read_frame_bounded`, `body_range`, `read_u32`, `frame_buf`, `head_buf`, `data_head`, `goaway_payload`, `setting_frame`, kā arī kadru veidu, karogu, kļūdu kodu, iestatījumu identifikatoru un izmēra konstantes.
+- `head`: `PendingHead`, `HeadFragErr` un `MAX_EMPTY_FRAG` — saskaņā ar baitu ierobežojumu un tukšo kadru kvotu pakāpeniski apvienojot galvenes blokus, kas strājas cauri `CONTINUATION`.
 - `hpack`: `HpackEncoder`, `HpackDecoder`, `DecodedBlock`, `HpackField`, `HpackError`, `MAX_DYNAMIC_TABLE_SIZE` un `ENTRY_OVERHEAD`; pēdējās daļas validācija `trailer_ok`; Huffman kodēšanu un dekodēšanu no jauna eksportē `hio_http_base`: `huffman_encode`, `huffman_encode_into`, `huffman_len`, `huffman_decode`.
 - `gate`: `Gate::new`, `ver`, `bump` un `wait`.
+- `mux`: klienta un servera kopīgais savienojuma multipleksēšanas stāvokļu automāts (`conn::{Conn, Slot, Role, Fail}`), saņemšanas logs un kredīta aprēķins (`flow::{ConnFlow, StreamFlow}`), plūsmu identifikatoru telpa (`id::StreamId`), izejošo kadru rinda (`out::{Out, MAX_PENDING_CTRL}`), masveida rakstīšanas uzdevums (`pump::{Writer, write_pump}`, ar automātisku secīgu atkāpšanos pie `Unsupported`) un plūsmas vadības sūtījuma ķermeņa nosūtīšana (`send::{Env, SendSlot, SendEnd, send_body}`).

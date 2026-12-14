@@ -18,16 +18,14 @@ ${ ./bench.md }
 - Buinn fheithidh teann: tha `WaitGroup` a' pacadh bith feithidh, àireamh dìonaidh, is àireamh uidhir a-steach aig aon ghinear atomach 64-bit; bidh `guard` is dísgeulachd an dìona a' cur an gnìomh ùrachadh atomach aon-uair gach aon; faodar `InlineWaitGroup` a chur a-steach gu dìreach.
 - Prìomh-dhìrichean roinneil: bidh `Select` a' clàradh tachartasan ruaidhe air suas ri 64 cnàmh le mapa bit, agus, nuair a dh'fhasas e thar sin, a' ceangal faclan-tar-thar mar a dh'fheumar, le taic do fheitheamh blocaichte is asionc; nuair a tha na slotaichean gnìomhaichte aon-seòrsa, thathar a' crìochnachadh sganadh slàn-roilleach ann an gnìomh monomorphaichte. Bidh `TypedSelect` a' cùm seòrsa an ghabhaidair sa chlàr-sgrìobhaidh, a' leantainn an aon roilleachd-rinnte mar `Select` aig àm-rithit, a' dhiùltadh ghabhadairean de sheòrsa eile aig àm-tomhas le pàramadair-seòrsa a-mhàin; bidh `Multiplex` a' falamhachadh cnàmh co-structa le pàradh gach cnàmh.
 - Canal san aon snàthain: bidh `*_local_async` a' tilleadh ceann `!Send`, bidh an compileadair a' dèanamh cinnteach gu bheil an dà cheann a' fuireach san aon snàthain, agus mar sin bidh an cridhe a' dèanamh dhùnadh gach reòiteach àrach eadar-chridh.
-- Taghadh conarr àrach a rèir clàra is comas: nuair a chruthaichear ceann asynch, thèid an conarr a mhìneachadh a rèir `barrier::light_barrier_free()` is comas; air Linux far a bheil `membarrier` luathachaidh clàraichte, agus air Windows, bidh ceanan mòr-comas is gun chuingealachadh a' leantainn conarr neo-shimmetric "zero reòiteach luingearach air an t-slighe the + aon ùrachadh pròis-bùth air an taobh suidhichte"; cumaidh comas beag (`cap <= 8`) is clàra eile conarr simmetric SC, faic `shared::async_sc_bounded`.
+- Tagh pròtacal dùsgaidh a rèir an àrd-ùrlair is a' chomais: nuair a chuirear deireadh-tionndaidh eadar-threid ris, thathar a' taghadh a' phròtacail a rèir `barrier::light_barrier_free()` agus a' chomais; air Linux, thathar `membarrier` luathachaidh air a chlàradh; air Windows, bidh deireadh-tionndaidh mòr-chomais is gun chrìoch a' leantainn pròtacal neo-chothromach "fàinne sàbhailteachd gèar neoni air an t-slighe theà + aon ùrachadh aig ìre phròiseis air taobh an stad"; cumaidh comas beag (`cap <= ASYNC_SC_MAX_BOUND`, 256) is àrd-ùrlaran eile ri SC co-chothromach, faic `shared::async_sc_bounded`.
 - Co-thaobhadh nan-gnìomh roghainneach: às deidh `rt` a chur an gnìomh, bidh àrach aig an aon chridh a' dol a-steach do chiùban LIFO le 0 atomach, bidh ùine-mhàth a' dhaingnadh cùl-fhaireach 4KB, agus bidh croc 1Hz a' cùl-fhaireachadh blocaichean saor de chiùban roinneil.
 
 ## Geata feartan
 
-| Feart     | Staid  | Buaidh                                                                                                             |
-| -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
-| Togail bhon toiseach | Feart falamh | Canail, ceann bhadhach is asynch, tagh-slighe, buinn fheithidh, canail aon-ùine is leudachadh dàmhachaidh                                                       |
-| `rt`     | Chan eil e bhon toiseach | Thig [hio_exec](https://docs.rs/hio_exec) a-steach; bidh `send_timeout`, `recv_timeout` air ceann asynch, cuideachd `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` is geata àrach UI |
-| `spin-stats` | Chan e roghainn àbhaisteach | Cunntair roghnaiche stèidhichte air snàithlean (`spin_stat::Stats`, `take` agus `record_*`) a chuireas `hio_queue/spin-stats` air adhart; clàraichidh an roghnaiche àireamh nan sgrùdaidhean slota gach snàithlean; nuair a tha e dheth mar àbhaist, tha cosgais an chunntaidh ni air aonaranach |
+- Togail àbhaisteach (gun fheartan): seanailean, deireadh-tionndaidh bacadh is neo-chothromach, roghnachd, buidhnean feitheamh, seanailean aon-ùine is craoladh dùnaidh
+- `rt` (nach eil àbhaisteach): a' toirt a-steach [hio_exec](https://docs.rs/hio_exec); a' cur `send_timeout` is `recv_timeout` ris an deireadh-tionndaidh neo-chothromach, a bharrachd air `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` is geata dùsgaidh UI
+- `spin-stats` (nach eil àbhaisteach): cunntairean roghnaiche pearsanta do threid (`spin_stat::Stats`, `take` is `record_*`) a' cur an dàta air adhart gu `hio_queue/spin-stats`; clàraichidh an roghnaiche àireamh de dh'fheuchainnean slotan gach treid; nuair a tha e dùinte mar àbhaist, chan eil cosgais cunntachaidh ann
 
 Tha am module `rt` fhèin `pub(crate)`, chan eil e fosgailte a-muigh; nuair a bhios e air a chur an gnìomh, chan eil ach a' cur a-mach `TrimSpare` tro thùs an crate, is geata cuairt an UI air a chur a-mach tro mheadhan `ui_wake` is `ChanUiGate`.
 
@@ -43,8 +41,8 @@ Chan eil ceann asynch an urra ri `rt`: bidh `send`, `recv` a' cruthachadh future
 - `src/async_rx.rs`: ceann-ghabhail asynch `AsyncRx`, `MAsyncRx` is future gabhail gun phacadh `RecvFut`.
 - `src/local.rs`: ceann san aon snàthain `LocalTx`, `LocalRx` is future `!Send` `LocalSendFut`, `LocalRecvFut`.
 - `src/spsc.rs`: cruthadair aon-chinneasach aon-chosnaiche, cuideachd `Ring`, `One`, `Seg` àireamhan seòrsa.
-- `src/mpsc.rs`: cruthadair iomadh-chinneasach aon-chosnaiche, cuideachd `Ring`, `One`, `Seg`, `Null` àireamhan seòrsa.
-- `src/mpmc.rs`: cruthadair iomadh-chinneasach iomadh-chosnaiche, cuideachd `Ring`, `One`, `Seg`, `Null` àireamhan seòrsa.
+- `src/mpsc.rs`: cruthaiche iomad-solair-aon-tomhais, a bharrachd air ainmean-altair seòrsa airson `Ring`, `One`, `Seg`, `SegFifo`, `Null`.
+- `src/mpmc.rs`: cruthaiche iomad-solair-iomad-tomhais, a bharrachd air ainmean-altair seòrsa airson `Ring`, `One`, `Seg`, `SegFifo`, `Null`.
 - `src/flavor.rs`: mìneachadh seòrsa staitigeach `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi`.
 - `src/shared.rs`: cridhe `ChanShared`, ag ionndrainn ciùban is àireamh iomraidh fuar le loidhne còcaireachd 128-bhite.
 - `src/wait/`: clàran a' feitheamh `WaitReg`, nòid bloca `BlockNode`, nòid asynch sgarraichte san àm ri teachd `WaitNode` is `SingleWait` a-staigh.
@@ -59,6 +57,7 @@ Chan eil ceann asynch an urra ri `rt`: bidh `send`, `recv` a' cruthachadh future
 - `src/stream.rs`: cuideachadh faraise ùine is staid cùl-fhaireach ath-arrangach `AsyncStream`, `AsyncSink`.
 - `src/rt.rs`: module prìobhaideach fo buntainneachd `rt`, a' toirt seachad `TrimSpare` is gathan a' cruinneachadh blocaan suaimhneach, chan eil ach a' cur a-mach `TrimSpare` tro thùs an crate.
 - `src/ui_wake.rs`: fo fheart `rt`, geata aon-ghluasaid airson dùsgadh bho UI, `ChanUiGate`, a’ ath-chleachdadh `SleepGate` bho [hio_queue](https://atomgit.com/net3/hio/blob/main/kernel/queue/src/lib.rs).
+- `src/spin_stat.rs`: modul cunntachaidh roghnaiche pearsanta do threid fo fheart `spin-stats` (`Stats`, `take` is `record_*`).
 - `examples/basic.rs`: sealladh slàn air tagh-slighe bhadhach is tionndadh bho bhhadhach gu asynch.
 - `examples/typed_select.rs`: sealladh tagh-slighe bhadhach airson `TypedSelect` dhan aon sheòrsa canal.
 - `examples/mem_audit.rs`: a' tomhas cuimhne-stad chanail saor, a' deas-foillseachadh tachartasan sgaraidh ann an trì pàirtean: cruthachadh, aon chur, is às deidh falamhachadh.
@@ -224,7 +223,7 @@ Bidh `SelectToken::slot_idx` a' leughadh àireamh slat, bidh `recv` a' toirt tea
 
 Thilleas `state` `sel_state::SelState` a tha air a cho-roinn eadar an roghnaiche agus na cainnean; faodaidh snàithleanan eile e a chleachdadh gus staid feitheamh a sgrùdadh (`is_waiting_sc`), oir chan eil an roghnaiche fhèin a’ dol thar snàithleanan.
 
-Faodar `TypedSelect` a chleachdadh nuair a tha seòrsa gach ghabhaidair co-ionann: bidh e a' stèidheachadh seòrsa an ghabhaidair sa chlàr-sgrìobhaidh, agus aig àm-rithit 's e `Select` a th' ann a' leantainn le `SelectMode::Rr`, le slotaichean, mapa bit, sganadh aon-seòrsa is pròtacal drùchaidh uile co-ionann; 's e pàramadair-seòrsa a-mhàin a dh'fhàgaidh ghabhadairean de sheòrsa eile neo-ghlan aig àm-tomhas. Tha an eadar-aghaidh co-ionann ri `Select`: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, le `select_timeout_async` a bharrachd fo `rt`. Tha `TypedToken::slot_idx` a' toirt seachad an slòta, agus thèid an teachd-sgrìobhaidh a ghabhail a-mach le `recv(&R)`.
+Nuair a tha seòrsa nan glacadair co-ionann, faodar `TypedSelect` a chleachdadh: stèidhicheas e seòrsa an ghlacadair san t-soidhneachadh, agus aig àm ruith 's e `Select` a bhios a' leantainn `SelectMode::Rr` a th' ann, le slotan, mapa-bhìteach, sgrùdadh den aon sheòrsa is pròtacal dùsgaidh dìreach mar an ceudna; chan eil pàramadar an t-seòrsa ach a' cur bacadh air glacadair de sheòrsa eadar-dhealaichte aig àm compaileachaidh. Tha an eadar-aghaidh mar an ceudna ri `Select`: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, `select_with_timer`; fo `rt`, tha `select_timeout_async` ann cuideachd. Bheir `TypedToken::slot_idx` an t-slot, agus bheir `recv(&R)` a-mach am postas.
 
 Is e an t-sealladh gu h-ìosal a tha a' freagairt ri `examples/typed_select.rs`:
 
@@ -260,7 +259,7 @@ Bidh `Multiplex::new()` a' cruthachadh ath-arrangadair iomadh-shruth cho-structa
 
 ### Canal aon-ùine
 
-Bidh `oneshot::channel()` a' tilleadh `(OneshotTx, OneshotRx)`. Faodar `send(self, val)` a ghlacadh aon uair a-mhàin; bidh an ceann-ghabhail a' leughadh le `try_recv`, `recv`, `recv_timeout`.
+`oneshot::channel()` a' tilleadh `(OneshotTx, OneshotRx)`. Chan fhaodar `send(self, val)` an neach-sgaoilidh a ghairm ach aon turas; bidh an neach-gabhail a' cleachdadh `try_recv`, `recv` no `recv_timeout` airson leughadh bacadh, agus faodar e a chleachdadh dìreach mar `Future` no `recv_with_timer` a ghairm airson feitheamh neo-chothromach; nuair a tha `rt` air a chur air, tha `recv_timeout_async` is `bind_ui_wake` rim faighinn cuideachd.
 
 Bidh `OneshotPool::new(cap)` a' còcaireachd suas gu `cap` cridhe, bidh `channel()` a' gabhail aon is a' tilleadh e nuair a dh'fhuaireas e, bidh iarrtasan nas fhaide a' toirt prìomhachas do chruth aon-neach a chaidh a chòcaireachd.
 
@@ -272,7 +271,7 @@ Faodar `CloseHandle` a chlonadh; thilleas `tx_cnt` an àireamh de làimhseachaid
 
 ### Buinn fheithidh
 
-Bidh `WaitGroup::new`, `with_data`, `with_threshold` a' cruthachadh buinn fheithidh; bidh `guard` a' gineadh `WaitGuard`, nuair a bhrisear an dìonair lùghdaichidh an àireamh a aon; bidh `set_threshold` a' giorrachadh ùine-àrach gu dynamaigeach; bidh `cnt`, `is_ready`, `data`, `wait`, `wait_timeout` a' faidhleachadh is a' feitheamh.
+`WaitGroup::new`, `with_data` is `with_threshold` a' cruthachadh buidheann feitheamh; bheir `guard` a-mach `WaitGuard`, agus lùghdaichidh e an cunntadh nuair a thèid an sàbhailteachd a sgrios; atharraichidh `set_threshold` crìoch an dùsgaidh gu dinimigeach; bheir `cnt`, `is_ready`, `data`, `wait`, `wait_timeout` is `wait_async` fiosrachadh is comas feitheamh; nuair a tha `rt` air a chur air, tha `bind_ui_wake` ann cuideachd.
 
 Bidh `InlineWaitGroup` a' cur riaghailt gu seòrsa cunbhalach, a' toirt seachad `add`, `done`, `done_many`, `cnt`, `is_ready`, `wait`, `wait_timeout`, 's e fhèin a ghabhas cur a-steach ann an structa.
 

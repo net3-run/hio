@@ -20,6 +20,7 @@ cargo run --release --example proto_bench -p hio_srv --features h2,h3
 - Az ismeretlen kerettípusokat, a GREASE kerettípusokat és az ismeretlen beállítási elemeket biztonságosan figyelmen kívül hagyják; az HTTP/2 által fenntartott keretszámozásokat `H3_FRAME_UNEXPECTED` hibaüzenettel utasítják el.
 - QPACK statikus tábla, előtagolt egész számok, a [hio_http_base](https://atomgit.com/net3/hio/blob/main/http/http_base/README.md) révén közös Huffman-karakterláncok, kódoló és dekódoló egyirányú folyamok, dinamikus táblába való beillesztés, másolás, körkörös kizárás, szakaszeres visszaigazolás, folyamatmegszakítás és beillesztési szám növelése. A Huffman-kódolást nem használó hosszú mezőneveket és mezőértékeket közvetlenül a HEADERS-keret pufferére hivatkozva kezelik, mezőről mezőre másolás nélkül.
 - Amikor a mezőszakaszhoz szükséges beillesztési szám még nem érkezett meg, a másik oldali kódoló folyamára vár; az elem megérkezése után azonnal dekódol, miközben a deklarált blokkoltfolyamat-felső határhoz igazodik.
+- A kódoló a szakaszok megerősítésével előrehalad a fogadott beillesztési számlálóban, és ha ez a számláló plusz a dinamikus táblázat bejegyzésablaka kimerül, már nem illeszt be elemeket a dinamikus táblázatba; a Required Insert Count értéket a másik fél nem értelmezi átfordult számként.
 - A szerver- és klienskapcsolat-típusok kérésfejléceket, folyamatos kéréstestet, trailert, folyamatos választ és `GOAWAY` üzenetet biztosítanak.
 - A szerver minden kérésfolyamot külön elemzve dolgoz fel kérésfejléceket; a lassú kérésfejléc nem blokkolja a később fogadott folyamatokat.
 - Amikor egy befejezetlen kéréstest vagy választestet eldobják, a másik oldalnak `STOP_SENDING` üzenetet küldenek, felszabadítva a folyamati és kapcsolati áramszabályozási keretet.
@@ -86,5 +87,5 @@ A QUIC TLS-beállításának az `alpn_protocols` listában tartalmaznia kell a `
 - `QpackEncoder` és `QpackDecoder`: `new`, `encode`, `decode`, `feed_encoder`, `feed_decoder`, `take_pending`.
 - `DynTable`, `STATIC_TABLE` és `static_entry`: dinamikus tábla és RFC szerinti statikus bejegyzések.
 - `HeaderField`, `RequestHead`, `ResponseHead` és `validate_field`: a dekódolt fejléctípusok és mezőszintaxis-ellenőrzés.
-- `response_from_field` és `trailer_from_field`: a válaszfejléc- és trailer-részek elemzése; minden mezőn csak egyetlen szintaktikai vizsgálat.
+- `response_from_field` és `trailer_from_field`: a válasz fejléceinek és trailer szakaszainak feldolgozásakor minden mezőt egyetlen nyelvtani átvizsgálással dolgoznak fel, a `content-length` pedig ugyanabban az átvizsgálási menetben kerül értelmezésre.
 - `Error`, `Result`, `code` és `ALPN_H3`: hibatípusok és protokollállandók.

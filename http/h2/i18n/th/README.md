@@ -73,5 +73,7 @@ if !ready() {
 ## อินเทอร์เฟซ
 
 - `frame`: `Frame` และ `FrameReader`, `read_frame`, `read_frame_bounded`, `body_range`, `read_u32`, `frame_buf`, `head_buf`, `data_head`, `goaway_payload`, `setting_frame` รวมถึงค่าคงที่ของประเภทเฟรม แฟล็ก รหัสข้อผิดพลาด ตัวระบุการตั้งค่า และขนาด
+- `head`：`PendingHead`、`HeadFragErr` และ `MAX_EMPTY_FRAG` ต่อเติมบล็อกส่วนหัวข้าม `CONTINUATION` แบบ_INCREMENTAL ตามขีดจำกัดไบต์และโควตาเฟรมว่าง。
 - `hpack`: `HpackEncoder`, `HpackDecoder`, `DecodedBlock`, `HpackField`, `HpackError`, `MAX_DYNAMIC_TABLE_SIZE` และ `ENTRY_OVERHEAD`, การตรวจสอบส่วนท้าย `trailer_ok`, การเข้ารหัสและถอดรหัส Huffman ถูกส่งออกซ้ำจาก `hio_http_base`: `huffman_encode`, `huffman_encode_into`, `huffman_len`, `huffman_decode`
 - `gate`: `Gate::new`, `ver`, `bump` และ `wait`
+- `mux`：เมชีนสถานะการมัลติเพล็กซ์สายเชื่อมต่อที่ไคลเอ็นต์และเซิร์ฟเวอร์ใช้ร่วมกัน（`conn::{Conn, Slot, Role, Fail}`）、หน้าต่างรับและตัวนับเครดิต（`flow::{ConnFlow, StreamFlow}`）、พื้นที่ระบุสตรีม（`id::StreamId`）、คิวเฟรมขาออก（`out::{Out, MAX_PENDING_CTRL}`）、งานเขียนข้อมูลแบบกลุ่ม（`pump::{Writer, write_pump}` รองรับย้อนกลับลำดับอัตโนมัติเมื่อพบ `Unsupported`）และการส่งเนื้อหาคอนเทนต์ตามการควบคุมสตรีม（`send::{Env, SendSlot, SendEnd, send_body}`）。

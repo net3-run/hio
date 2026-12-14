@@ -18,16 +18,14 @@ ${ ./bench.md }
 - Grups d'espera compactes: `WaitGroup` empaqueta els bits d'espera, el nombre de guardians i el comptador de propietari en una sola paraula atòmica de 64 bits; `guard` i la destrucció del guardian executen cadascuna una actualització atòmica; `InlineWaitGroup` es pot incrustar directament.
 - Primitives de selecció: `Select` utilitza un mapa de bits per registrar els esdeveniments d'arribada de fins a 64 canals; quan se supera aquest nombre, hi afegeix paraules de desbordament segons calgui. Admet esperes bloquejants i asíncrones; quan les ranures actives són del mateix tipus, l'exploració de tota la ronda es realitza dins d'una funció monomòrfica. `TypedSelect` fixa el tipus de l'extrem receptor a la signatura i, en temps d'execució, utilitza la mateixa selecció rotativa que `Select`; els paràmetres de tipus només serveixen per rebutjar extrems receptors heterogenis en temps de compilació. `Multiplex` buida canals homogenis segons el pes de cada canal.
 - Canals del mateix fil: `*_local_async` retorna extrems `!Send`; el compilador garanteix que ambdós extrems es quedin al mateix fil, i el nucli tanca totes les tanques de despertada entre nuclis.
-- Selecció del protocol de despertada segons plataforma i capacitat: en construir l'extrem asíncron, el protocol es decideix segons `barrier::light_barrier_free()` i la capacitat; a Linux s'ha registrat `membarrier` accelerat, i a Windows els extrems de gran capacitat i sense límit segueixen el protocol asimètric de «tanques de hardware zero a la via calenta + un refresc de nivell de procés al costat de parada»; les capacitats petites (`cap <= 8`) i les altres plataformes mantenen SC simètric. Vegeu `shared::async_sc_bounded`.
+- Seleccioneu el protocol de despertada segons la plataforma i la capacitat: en construir els punts finals entre fils, el protocol es determina segons `barrier::light_barrier_free()` i la capacitat. Linux registra l'acceleració `membarrier`; a Windows, els punts finals de gran capacitat i sense límit segueixen un protocol asimètric de «canyó de maquinari zero en ruta calenta + una actualització a nivell de procés en el costat d'aturada»; per a capacitats petites (`cap <= ASYNC_SC_MAX_BOUND`, 256) i la resta de plataformes es manté un SC simètric; vegeu `shared::async_sc_bounded`.
 - Integració de temps d'execució opcional: amb `rt` habilitat, la despertada del mateix nucli s'encua en una LIFO de 0 operacions atòmiques, el temporitzador reutilitza la roda de 4 KB, i un ganxó a 1 Hz recupera els blocs lliures de la cua segmentada.
 
 ## Control de característiques
 
-| Característica     | Estat   | Funció                                                                                                              |
-| -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
-| Construcció per defecte | Característica buida | Canals, extrems bloquejants i asíncrons, selecció de ruta, grups d'espera, canals d'un sol ús i difusió de tancament                                                          |
-| `rt`     | No per defecte | Introdueix [hio_exec](https://docs.rs/hio_exec); afegeix `send_timeout` i `recv_timeout` als extrems asíncrons, així com `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` i la porta de despertada UI |
-| `spin-stats` | No predeterminat | Comptador del selector local per fil (`spin_stat::Stats`, `take` i `record_*`) que també reenvia `hio_queue/spin-stats`; el selector registra per fil el nombre de sondejos de ranures; quan està desactivat per defecte, el cost de comptatge és zero |
+- Construcció predeterminada (sense funcions): canals, punts finals de bloqueig i asíncrons, selecció de rutes, grups d'espera, canals d'un sol ús i difusió de tancament.
+- `rt` (no predeterminat): incorpora [hio_exec](https://docs.rs/hio_exec); afegeix `send_timeout` i `recv_timeout` als punts finals asíncrons, així com `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` i la porta de despertada de la IU.
+- `spin-stats` (no predeterminat): comptadors locals de fil per al selector (`spin_stat::Stats`, `take` i `record_*`) i reenvia `hio_queue/spin-stats`; el selector registra per fil el nombre de sondejos de ranura; quan està desactivat per defecte, el cost de comptatge és zero.
 
 El mòdul `rt` és `pub(crate)` i no s'exposa cap a l'exterior; quan s'activa, només s'exporta `TrimSpare` des de l'arrel del crate; la porta de despertada d'UI s'exporta a través del mòdul `ui_wake` i `ChanUiGate`.
 
@@ -43,8 +41,8 @@ Els extrems asíncrons no depenen de `rt`: `send` i `recv` generen futurs sense 
 - `src/async_rx.rs`: extrem de recepció asíncrona `AsyncRx`, `MAsyncRx` i futur de recepció sense embalatge `RecvFut`.
 - `src/local.rs`: extrems del mateix fil `LocalTx`, `LocalRx` i futurs `!Send` `LocalSendFut`, `LocalRecvFut`.
 - `src/spsc.rs`: constructor de productor únic i consumidor únic, així com alies de família `Ring`, `One`, `Seg`.
-- `src/mpsc.rs`: constructor de múltiples productors i consumidor únic, així com alies de família `Ring`, `One`, `Seg`, `Null`.
-- `src/mpmc.rs`: constructor de múltiples productors i múltiples consumidors, així com alies de família `Ring`, `One`, `Seg`, `Null`.
+- `src/mpsc.rs`: constructors per a múltiples productors i un únic consumidor, així com alias de tipus per a `Ring`, `One`, `Seg`, `SegFifo` i `Null`.
+- `src/mpmc.rs`: constructors per a múltiples productors i múltiples consumidors, així com alias de tipus per a `Ring`, `One`, `Seg`, `SegFifo` i `Null`.
 - `src/flavor.rs`: definicions de família estàtica `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi`.
 - `src/shared.rs`: nucli `ChanShared`, aïlla la cua i el comptador de referències fredes en una línia de memòria cau de 128 bytes.
 - `src/wait/`: registre d'espera `WaitReg`, node de bloqueig `BlockNode`, node asincrònic que es pot fixar a un futur `WaitNode` i `SingleWait` en línia.
@@ -59,6 +57,7 @@ Els extrems asíncrons no depenen de `rt`: `send` i `recv` generen futurs sense 
 - `src/stream.rs`: auxiliars de carrera de temporització i estats de pol·linització reutilitzables de `AsyncStream` i `AsyncSink`.
 - `src/rt.rs`: mòdul privat sota el tret `rt`, proporciona `TrimSpare` i gancs de recuperació de blocs inactius; només s'exporta `TrimSpare` des de l'arrel del crate.
 - `src/ui_wake.rs`: `ChanUiGate`, la porta d'activació unidireccional de la interfície d'usuari sota la característica `rt`, reutilitza `SleepGate` de [hio_queue](https://atomgit.com/net3/hio/blob/main/kernel/queue/src/lib.rs).
+- `src/spin_stat.rs`: mòdul de comptatge local de fil per al selector sota la funció `spin-stats` (`Stats`, `take` i `record_*`).
 - `examples/basic.rs`: demostració completa de selecció de ruta bloquejant i conversió de bloquejant a asíncron.
 - `examples/typed_select.rs`: demostració de selecció de ruta bloquejant amb `TypedSelect` de canals de tipus igual.
 - `examples/mem_audit.rs`: compta la memòria permanent de canals lliures i informa esdeveniments d'assignació en tres seccions: després de la construcció, després d'una transmissió única i després de buidar.
@@ -224,7 +223,7 @@ L'espera bloquejant utilitza `try_select`, `select` i `select_timeout`; l'espera
 
 `state` retorna `sel_state::SelState`, compartit pel selector i els diferents canals; altres fils el poden utilitzar per observar l'estat d'espera (`is_waiting_sc`), ja que el selector en si mateix no es comparteix entre fils.
 
-Quan diversos extrems receptors són del mateix tipus, es pot utilitzar `TypedSelect`: fixa el tipus de l'extrem receptor a la signatura i, en temps d'execució, no és més que un `Select` que funciona amb `SelectMode::Rr`; les ranures, els mapes de bits, l'exploració homogènia i el protocol de despertar són exactament els mateixos. El paràmetre de tipus només s'encarrega de rebutjar extrems receptors heterogenis en temps de compilació. La interfície és la mateixa que la de `Select`: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout` i `select_async`; amb `rt`, també ofereix `select_timeout_async`. `TypedToken::slot_idx` indica la ranura i `recv(&R)` n'extreu el missatge.
+Quan diversos receptors són del mateix tipus, es pot utilitzar `TypedSelect`: fixa el tipus de receptor en la signatura i, en temps d'execució, actua com un `Select` amb `SelectMode::Rr`; les ranures, el mapa de bits, l'escaneig del mateix tipus i el protocol de despertada són exactament els mateixos; el paràmetre de tipus només serveix per rebutjar en temps de compilació receptors de tipus diferent. La interfície és idèntica a la de `Select`: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, `select_with_timer`; amb `rt` també hi ha `select_timeout_async`. `TypedToken::slot_idx` proporciona la ranura, i `recv(&R)` n'extreu el missatge.
 
 La demostració següent correspon a `examples/typed_select.rs`:
 
@@ -260,7 +259,7 @@ fn main() {
 
 ### Canals d'un sol ús
 
-`oneshot::channel()` retorna `(OneshotTx, OneshotRx)`. L'emissor `send(self, val)` només es pot cridar una vegada; el destinatari llegeix amb `try_recv`, `recv` i `recv_timeout`.
+`oneshot::channel()` retorna `(OneshotTx, OneshotRx)`. El remitent només pot cridar `send(self, val)` una vegada; el receptor llegeix bloquejant mitjançant `try_recv`, `recv` o `recv_timeout`, o bé pot actuar directament com un `Future` o cridar `recv_with_timer` per esperar de manera asíncrona; amb `rt` activat, també ofereix `recv_timeout_async` i `bind_ui_wake`.
 
 `OneshotPool::new(cap)` cacheja com a màxim `cap` nuclis; `channel()` n'agafa un i el retorna en acabar; les peticions posteriors reutilitzen preferentment els nuclis en memòria cau.
 
@@ -272,7 +271,7 @@ fn main() {
 
 ### Grups d'espera
 
-`WaitGroup::new`, `with_data` i `with_threshold` creen el grup d'espera; `guard` deriva un `WaitGuard` que decrementa el comptador en destruir-se; `set_threshold` ajusta dinàmicament el llindar de reactivació; `cnt`, `is_ready`, `data`, `wait` i `wait_timeout` serveixen per consultar i esperar.
+`WaitGroup::new`, `with_data` i `with_threshold` creen grups d'espera; `guard` genera un `WaitGuard`, que decrementa el recompte en el seu desconstructor; `set_threshold` ajusta dinàmicament el llindar de despertada; `cnt`, `is_ready`, `data`, `wait`, `wait_timeout` i `wait_async` consulten i esperen; amb `rt` activat, també hi ha `bind_ui_wake`.
 
 `InlineWaitGroup` defineix el llindar com a genèric de constant i ofereix `add`, `done`, `done_many`, `cnt`, `is_ready`, `wait` i `wait_timeout`; pot incrustar-se dins d'una estructura.
 

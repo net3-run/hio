@@ -4,7 +4,8 @@
 //! crate keeps private, because only the public `decode_txt_li` surface is
 //! exercised here.
 
-use hio_dns::{DnsError, MAX_PKT_LEN, decode_txt_li};
+use hio_buf::LocalBufMut;
+use hio_dns::{DnsError, MAX_PKT_LEN, RCODE_NXDOMAIN, decode_txt_li, encode_txt_query};
 
 /// Query flag: recursion desired.
 const FLAG_RD: u16 = 0x0100;
@@ -86,5 +87,15 @@ fn decode_txt_single_multi_and_malformed() {
   assert!(matches!(
     decode_txt_li(&stale, 9, "other.example"),
     Err(DnsError::MalformedPkt)
+  ));
+
+  let mut query = LocalBufMut::with_cap(MAX_PKT_LEN);
+  let len = encode_txt_query(&mut query, 42, "txt.example").expect("encode txt query");
+  assert!(len > 12);
+  let mut nx = query.as_slice().to_vec();
+  nx[2..4].copy_from_slice(&reply_flag(false, RCODE_NXDOMAIN).to_be_bytes());
+  assert!(matches!(
+    decode_txt_li(&nx, 42, "txt.example"),
+    Err(DnsError::NxDomain)
   ));
 }

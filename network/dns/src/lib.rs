@@ -32,8 +32,8 @@ mod resolver;
 
 pub use cache::{DnsCache, QueryKey};
 pub use codec::{
-  AddrQType, DnsReply, EDNS_OPT_LEN, MAX_PKT_LEN, MAX_PTR_JUMP, TxtReply, decode_reply,
-  decode_txt_li, encode_query,
+  AddrQType, DnsReply, EDNS_OPT_LEN, MAX_PKT_LEN, MAX_PTR_JUMP, RCODE_NXDOMAIN, TxtReply,
+  decode_reply, decode_txt_li, encode_query, encode_txt_query,
 };
 pub use conf::{
   AAAA_HEAD_START, CONNECT_DELAY, DEFAULT_ATTEMPT_CNT, DEFAULT_CACHE_ENTRY, DEFAULT_TIMEOUT,

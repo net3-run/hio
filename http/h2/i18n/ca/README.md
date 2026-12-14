@@ -73,5 +73,7 @@ if !ready() {
 ## Interfície
 
 - `frame`: `Frame` i `FrameReader`, `read_frame`, `read_frame_bounded`, `body_range`, `read_u32`, `frame_buf`, `head_buf`, `data_head`, `goaway_payload`, `setting_frame`, així com constants de tipus de marc, banderes, codis d'error, identificadors de configuració i mides.
+- `head`: `PendingHead`, `HeadFragErr` i `MAX_EMPTY_FRAG`; ensambla de forma incremental blocs d'encapçalament que abracen `CONTINUATION`, segons el límit de bytes i el pressupost de trames buides.
 - `hpack`: `HpackEncoder`, `HpackDecoder`, `DecodedBlock`, `HpackField`, `HpackError`, `MAX_DYNAMIC_TABLE_SIZE` i `ENTRY_OVERHEAD`, comprovació del tram de rematada `trailer_ok`, codificació i descodificació Huffman reexportades per `hio_http_base`: `huffman_encode`, `huffman_encode_into`, `huffman_len`, `huffman_decode`.
 - `gate`: `Gate::new`, `ver`, `bump` i `wait`.
+- `mux`: màquina d'estats de multiplexació de connexions compartida entre el client i el servidor (`conn::{Conn, Slot, Role, Fail}`), finestra de rebuda i comptabilitat de crèdits (`flow::{ConnFlow, StreamFlow}`), espai d'identificadors de flux (`id::StreamId`), cua de trames sortints (`out::{Out, MAX_PENDING_CTRL}`), tasques d'escriptura en lots (`pump::{Writer, write_pump}`, amb retrocés automàtic i seqüencial davant `Unsupported`) i enviament del cos amb control de flux (`send::{Env, SendSlot, SendEnd, send_body}`).

@@ -18,16 +18,14 @@ ${ ./bench.md }
 - Kompakta atendgrupo: `WaitGroup` metas la atendbiton, gardan nombron kaj posedatan nombron en unuopa 64-bitan atomarmon; `guard` kaj garda malkompono ĉiu faras unu atoman ĝustigon; `InlineWaitGroup` povas esti rekta enmetita.
 - Vojelectaj primumoj: `Select` uzas bitumajon por registri alven-eventojn de ĝis 64 kanaloj; post transcendo transflua vorto alkroĉiĝas laŭ bezono; subtenas blokajn kaj asinkronajn atendojn; kiam aktivaj fendoj kongruas je tipo, la tuta runda skanado finiĝas ene de monomorfa funkcio. `TypedSelect` fiksas la tipon de la ricevilo en la signaturo; ekzekte ĝi sekvas la saman rotacian vojelecton kiel `Select`, kaj nur per tipecaj parametroj rifuzas malsamtipajn ricevilojn en la kompiltempo; `Multiplex` malplenigas izomorfajn kanalojn laŭ pezo per kanalo.
 - Samfadenaj kanaloj: `*_local_async` redonas `!Send` pintojn; la kompililo garantias ke ambaŭ pintoj restas en la sama fadeno; do la kerno fermas ĉiujn tranukleajn vekajn ŝirmilojn.
-- La vekprotokolo elektatas laŭ platformo kaj kapacito: ĉe la kreado de asinkronaj pintoj, la protokolo decidiĝas laŭ `barrier::light_barrier_free()` kaj kapacito; sur Linux kun registrita akcelita `membarrier` kaj sur Windows, grand-kapacity kaj malfinitaj pintoj sekvas nesimilan protokolon de «nula harvare ŝirmilo sur la varma vojo + unufoja procezo-nivela refreŝigo sur la parada flanko»; malgrand-kapacity (`cap <= 8`) kaj aliaj platformoj restas simetria SC, vidu `shared::async_sc_bounded`.
+- Elektu la vekiĝan protokolon laŭ platformo kaj kapacito: dum konstruado de transĝisaj finpunktoj, la protokolo estas decidata laŭ `barrier::light_barrier_free()` kaj la kapacito. Linux registras akcelitan `membarrier`; sur Windows, grandkapacitaj kaj senlimaj finpunktoj sekvas la asimetrian protokolon «varma vojo sen aparata barilo + unu proceznivela refreŝigo ĉe halto en flankvojo», dum malgrandkapacitaj kazoj (`cap <= ASYNC_SC_MAX_BOUND`, 256) kaj aliaj platformoj konservas simetrian SC; vidu `shared::async_sc_bounded`.
 - Elektebla runtime-integriĝo: post aktivo de `rt`, samnuklaj vekoj eniras 0-atomajn LIFO-kovojn; tempo-preoj reuzas 4KB-temporandon; kaj 1Hz-ŝnuro rekolas liberajn blokojn de segmentaj vortumo.
 
 ## Trajopordego
 
-| Trajo     | Stato   | Funkcio                                                                                                              |
-| -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
-| Defaŭta konstruo | Nulaj trajtoj | Kanaloj, blokaj kaj asinkronaj pintoj, routoj, atendgrupoj, unufojaj kanaloj kaj fermo-bastono                                                          |
-| `rt`     | Nedafaŭta | Enkondukas [hio_exec](https://docs.rs/hio_exec); aldonas `send_timeout` kaj `recv_timeout` por asinkronaj pintoj, krome `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` kaj la UI-veko-pordo |
-| `spin-stats` | Ne defaŭlta | Fadena-loka elektanto-nombrilo (`spin_stat::Stats`, `take` kaj `record_*`), kiu antaŭenigas `hio_queue/spin-stats`; la elektanto registras la sondnombrojn de fendoj laŭ fadeno; kiam defaŭlte malŝaltita, la nombrado bezonas nenion |
+- Defaŭlta konstruo (sen ecoj): kanaloj, blokaj kaj asinkronaj finpunktoj, vojaĝelekto, atendgrupoj, unufojaj kanaloj kaj ferma diskonigo.
+- `rt` (ne defaŭlta): enkondukas [hio_exec](https://docs.rs/hio_exec); aldonas al asinkronaj finpunktoj `send_timeout` kaj `recv_timeout`, kaj ankaŭ `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` kaj UI-vekiĝan pordon.
+- `spin-stats` (ne defaŭlta): ĝisĝisaj elektilejaj nombriloj (`spin_stat::Stats`, `take` kaj `record_*`), kiuj antaŭenigas `hio_queue/spin-stats`; la vojaĝelektilo registras la sondadon de fendoj po ĝisio; kiam la eco estas defaŭlte malŝaltita, la kalkula kosto estas nulo.
 
 La modulo `rt` mem estas `pub(crate)` kaj ne eksteren eksponatas; post ŝalto nur per la crate-radiko eksportatas `TrimSpare`, kaj la UI-vekpordon oni eksportas tra la modulo `ui_wake` kaj `ChanUiGate`.
 
@@ -43,8 +41,8 @@ Asinkronaj pintoj ne dependas de `rt`: `send` kaj `recv` produktas nulskatalajn 
 - `src/async_rx.rs`: asinkronaj ricevantoj `AsyncRx`, `MAsyncRx` kaj nulskatala ricevanta estonteco `RecvFut`.
 - `src/local.rs`: samfadenaj pintoj `LocalTx`, `LocalRx` kaj `!Send` estonteco `LocalSendFut`, `LocalRecvFut`.
 - `src/spsc.rs`: unu-produkta unu-konsuma konstruilo, krome `Ring`, `One`, `Seg` specalioj.
-- `src/mpsc.rs`: mult-produkta unu-konsuma konstruilo, krome `Ring`, `One`, `Seg`, `Null` specalioj.
-- `src/mpmc.rs`: mult-produkta mult-konsuma konstruilo, krome `Ring`, `One`, `Seg`, `Null` specalioj.
+- `src/mpsc.rs`: konstruiloj por pluraj produktantoj kaj unu konsumanto, kaj spec-nomoj `Ring`, `One`, `Seg`, `SegFifo` kaj `Null`.
+- `src/mpmc.rs`: konstruiloj por pluraj produktantoj kaj pluraj konsumantoj, kaj spec-nomoj `Ring`, `One`, `Seg`, `SegFifo` kaj `Null`.
 - `src/flavor.rs`: difinoj de statikaj specoj `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi`.
 - `src/shared.rs`: `ChanShared` kerno, per 128-bajta kasklinio izolas vortumo kaj malvarman citnombron.
 - `src/wait/`: atend-registro `WaitReg`, blok-nodo `BlockNode`, asimila nodo `WaitNode`, kiu fiksiĝeblas ene de estonteco, kaj enlinia `SingleWait`.
@@ -59,6 +57,7 @@ Asinkronaj pintoj ne dependas de `rt`: `send` kaj `recv` produktas nulskatalajn 
 - `src/stream.rs`: ŝtelon-rajaj helptaj funkcioj kaj reuzebla `AsyncStream`, `AsyncSink` enket-stato.
 - `src/rt.rs`: privata modulo sub la eco `rt`, provizanta `TrimSpare` kaj la rekupernan hakilon por liberaj blokoj; nur per la crate-radiko eksportatas `TrimSpare`.
 - `src/ui_wake.rs`: Sub la trajto `rt`, unudirekta UI-vekiga pordo `ChanUiGate`, kiu rep uzas la `SleepGate` de [hio_queue](https://atomgit.com/net3/hio/blob/main/kernel/queue/src/lib.rs).
+- `src/spin_stat.rs`: modulo por ĝisĝisaj elektilejaj nombriloj sub la eco `spin-stats` (`Stats`, `take` kaj `record_*`).
 - `examples/basic.rs`: plena demonstrado de blokanta routo kaj bloka al asinkrona transiro.
 - `examples/typed_select.rs`: blokanta routo-demonstrado per `TypedSelect` por samaj kanaloj.
 - `examples/mem_audit.rs`: statigado de daŭra memoro de liberaj kanaloj, raportante allokad-eventojn laŭ tri punktoj: post konstruo, post unufoja sendo, kaj post malplenigo.
@@ -224,7 +223,7 @@ Bloka atendo uzas `try_select`, `select`, `select_timeout`; asinkrona atendo uza
 
 `state` redonas la `sel_state::SelState` kundividatan inter la elektanto kaj la kanaloj; aliaj fadenaj povas uzi ĝin por observi la atendan staton (`is_waiting_sc`), ĉar la elektanto mem ne transiras fadenajn limojn.
 
-Kiam la tipoj de pluraj riceviloj kongruas, oni povas uzi `TypedSelect`: ĝi fiksas la ricevintan tipon en la signaturo; ekzekte ĝi estas simple `Select` kun `SelectMode::Rr`, kaj fendoj, bitumajoj, samtipa skanado kaj vekprotokolo tute kongruas; la tipecaj parametroj nur rifuzas malsamtipajn ricevilojn en la kompiltempo. La interfaĉo estas la sama kiel tiu de `Select`: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, sub `rt` aldoniĝas `select_timeout_async`. `TypedToken::slot_idx` donas la fendon; `recv(&R)` elprenas la mesaĝon.
+Kiam pluraj ricevantoj havas la saman tipon, oni povas uzi `TypedSelect`: ĝi fiksas la tipon de ricevanto en sia subskribo; dum funkciado ĝi estas simple `Select` kun `SelectMode::Rr`, kaj la fendoj, bitmapo, skanado de samtipaj elementoj kaj vekiĝa protokolo restas tute identaj; la tipa parametro nur malpermesas heterogenajn ricevantojn dum kompilado. La interfaco estas sama kiel ĉe `Select`: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, `select_with_timer`; sub `rt` troviĝas ankaŭ `select_timeout_async`. `TypedToken::slot_idx` donas la fendon, kaj `recv(&R)` elprenas la mesaĝon.
 
 La sekva demonstrado korespondas al `examples/typed_select.rs`:
 
@@ -260,7 +259,7 @@ fn main() {
 
 ### Unufojaj kanaloj
 
-`oneshot::channel()` redonas `(OneshotTx, OneshotRx)`. La sendanto `send(self, val)` povas esti vokata nur unufoje; la ricevanto legas per `try_recv`, `recv`, `recv_timeout`.
+`oneshot::channel()` redonas `(OneshotTx, OneshotRx)`. La sendanto povas voki `send(self, val)` nur unufoje; la ricevanto bloke legas per `try_recv`, `recv` aŭ `recv_timeout`, aŭ rekte funkcias kiel `Future` aŭ vokas `recv_with_timer` por asinkrona atendo; kiam `rt` estas aktivigita, disponeblas ankaŭ `recv_timeout_async` kaj `bind_ui_wake`.
 
 `OneshotPool::new(cap)` kaskas ĝis `cap` kernojn; `channel()` prenas kaj post fino redonas; sekvaj petoj prefere reuzas la kaskitajn kernojn.
 
@@ -272,7 +271,7 @@ fn main() {
 
 ### Atendgrupoj
 
-`WaitGroup::new`, `with_data`, `with_threshold` kreas atendgrupojn; `guard` derivas `WaitGuard`; ĉe malkompono la nombro malplivalas unu; `set_threshold` dinamike regulas la vek-soblon; `cnt`, `is_ready`, `data`, `wait`, `wait_timeout` kontrolas kaj atendas.
+`WaitGroup::new`, `with_data` kaj `with_threshold` kreas atendgrupojn; `guard` derivas `WaitGuard`, kiu malpliigas la nombron per unu dum sia malkonstruo; `set_threshold` dinamike ĝustigas la vekiĝan sojlon; `cnt`, `is_ready`, `data`, `wait`, `wait_timeout` kaj `wait_async` servas por esplori kaj atendi; kiam `rt` estas aktivigita, disponeblas ankaŭ `bind_ui_wake`.
 
 `InlineWaitGroup` donas limon per konstanta ĝenerala; provizas `add`, `done`, `done_many`, `cnt`, `is_ready`, `wait`, `wait_timeout`; mem povas esti enmetita en strukturon.
 

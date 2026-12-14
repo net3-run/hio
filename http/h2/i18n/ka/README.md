@@ -73,5 +73,7 @@ if !ready() {
 ## ინტერფეისი
 
 - `frame`: `Frame` და `FrameReader`, `read_frame`, `read_frame_bounded`, `body_range`, `read_u32`, `frame_buf`, `head_buf`, `data_head`, `goaway_payload`, `setting_frame`, ასევე ჩარჩოს ტიპები, ნიშნულები, შეცდომის კოდები, პარამეტრების იდენტიფიკატორები და ზომის მუდმივები.
+- `head`：`PendingHead`, `HeadFragErr` და `MAX_EMPTY_FRAG` — `CONTINUATION`-ის ჩარჩოების გასწვრივ თავის ბლოკების ინკრემენტული შეკრება ბაიტების ზედა ზღვრისა და ცარიელი ჩარჩოების ბიუჯეტის მიხედვით.
 - `hpack`: `HpackEncoder`, `HpackDecoder`, `DecodedBlock`, `HpackField`, `HpackError`, `MAX_DYNAMIC_TABLE_SIZE` და `ENTRY_OVERHEAD`; ბოლო ნაწილის შემოწმება `trailer_ok`-ით; ჰაფმანის კოდირება-დეკოდირება `hio_http_base`-დან ხელახლა გავრცელდება: `huffman_encode`, `huffman_encode_into`, `huffman_len`, `huffman_decode`.
 - `gate`: `Gate::new`, `ver`, `bump` და `wait`.
+- `mux`：კლიენტსა და სერვერს შორის საერთო კავშირის მულტიპლექსირების მდგომარეობის მანქანა（`conn::{Conn, Slot, Role, Fail}`）、მიღების ფანჯარა და კრედიტის გაზომვა（`flow::{ConnFlow, StreamFlow}`）、ნაკადის იდენტიფიკატორების სივრცე（`id::StreamId`）、გამომავალი ჩარჩოების რიგი（`out::{Out, MAX_PENDING_CTRL}`）、პაკეტურად დაწერის დავალებები（`pump::{Writer, write_pump}`, `Unsupported`-ის ავტომატური თანმიმდევრული უკუგდებით）და ნაკადის კონტროლის სხეულის გაგზავნა（`send::{Env, SendSlot, SendEnd, send_body}`）。

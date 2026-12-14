@@ -16,8 +16,8 @@
 - `Codec`, `OneShotEncoder`, `StreamEncoder` ແລະ `StreamDecoder` ທັງໝົດຈະຖືກຈັດສັນແບບສະຖິດ. `CodecChain` ໃຊ້ `NoCodec` ເປັນໜ່ວຍສິ້ນສຸດເພື່ອລວມຊັ້ນໃດໆເຂົ້າກັນ ໂດຍບໍ່ຈຳເປັນຕ້ອງໃຊ້ `Box<dyn ...>`.
 - `DecodeLimit` ຈະຈຳກັດແວ່ນໜ່ວຍຍ້ອນຍ້າຍ, ຂໍ້ມູນຜົນລວມ ແລະ ຈຳນວນຊັ້ນແຊກຊ້ອນ ກ່ອນທີ່ບາຍທີ່ບໍ່ໜ້າເຊື່ອຖືຈະເຂົ້າສູ່ຕົວເຂົ້າ/ແຍກລະຫັດ.
 - Zstandard ໃຊ້ `mzstd`, ຂຽນ `window_log <= 23` ຢ່າງຊັດເຈນ (ຂີດສູງສຸດ 8 MiB ຕາມ RFC 9659, ເຊິ່ງ Chrome 123+ ແລະ Firefox 126+ ບັງຄັບໃຊ້) ແລະ ໃຊ້ `ZSTD_e_flush` ເພື່ອບັນທຶກຂໍ້ມູນແບບສູນກາງ.
-- Brotli ໃຊ້ `brotli`, ໄລຍະຄວາມຄຸນນະພາບ `0..=11`, `lgwin <= 22`; gzip ໃຊ້ເບື້ອງຫຼັງ `zlib-rs` ຂອງ `flate2` ທີ່ຂຽນດ້ວຍ Rust ລ້ວນ, ຮອງຮັບ gzip ຫຼາຍສະມາຊິກ ແລະ ໃຫ້ທຸກສະມາຊິກແບ່ງປັນງົບປະມານຜົນລັບດຽວກັນ.
-- `default-features = false` ຈະບໍ່ເຊື່ອມຕໍ່ເບື້ອງຫຼັງການບີບອັດໃດໆ. `zstd` ແລະ `br` ສາມາດສ້າງໄດ້ໂດຍບໍ່ມີ `std`; `gzip` ຕ້ອງການ `std` ເນື່ອງຈາກ `flate2` ບໍ່ມີໂໂມດ `no_std`.
+- Brotli ໃຊ້ `brotli`, ຂອບເຂດ quality ແມ່ນ `0..=11`, `lgwin <= 22`; gzip ແລະ RFC 1950 zlib (`deflate`) ໃຊ້ຮ່ວມ backend ສະເພາະ Rust ຂອງ `zlib-rs` ຈາກ `flate2`, ການ encode ແລະ decode ຂຽນລົງຄວາມຈຸເປົ້າໝາຍໂດຍກົງເພື່ອຫຼີກລ່ຽງການກ໊ອບປີ້ນເກີນ, ໃນນັ້ນ gzip ສະໜັບສະໜູນຫຼາຍສະມາຊິກ ແລະ ໃຫ້ທຸກສະມາຊິກແບ່ງປັນງົບປະມານຜົນລັບດຽວກັນ.
+- `default-features = false` ຈະບໍ່ link backend ການບີບອັດໃດໆ. `zstd` ແລະ `br` ສາມາດ build ໄດ້ໂດຍບໍ່ມີ `std`; `gzip` ແລະ `deflate` ຕ້ອງມີ `std` ເພາະ `flate2` ບໍ່ມີໂໝດ `no_std`.
 
 ## ການໃຊ້ງານ
 
@@ -50,5 +50,5 @@ assert_eq!(plain, b"hello");
 - Trait ສຳລັບການເຂົ້າ/ແຍກລະຫັດ: `Codec`, `OneShotEncoder`, `StreamEncoder`, `StreamDecoder`, `DecodeStep`.
 - ການລວມແບບສະຖິດ: `CodecStack`, `CodecChain`, `NoCodec`, `ChainEncoder`, `ChainDecoder`, `PassEncoder`, `PassDecoder`.
 - ຂໍ້ຈຳກັດ: `DecodeLimit`, `DEFAULT_MAX_WINDOW_BYTE`, `DEFAULT_MAX_OUTPUT_BYTE`, `DEFAULT_MAX_LAYER_CNT`.
-- ອັນກອນທີ່ມີມາໃຫ້ແຕ່ກ່ອນ (ຂຶ້ນກັບການເປີດ/ປິດຟີເຈີ): `BuiltinCodec`, `BuiltinOneShot`, `BuiltinStream`, `BuiltinDecoder`, `DEFAULT_PREF_LI`, `zstd::{ZstdCfg, ZstdCodec, HTTP_ZSTD_MAX_WINDOW_LOG}`, `br::{BrCfg, BrCodec}`, `gzip::{GzipCfg, GzipCodec}`.
+- ອັນກໍຣິທຶມສະແດງໃສ່ໃນຕົວ (ອາໄສ feature flag): `BuiltinCodec`, `BuiltinOneShot`, `BuiltinStream`, `BuiltinDecoder`, `DEFAULT_PREF_LI`, `zstd::{ZstdCfg, ZstdCodec, HTTP_ZSTD_MAX_WINDOW_LOG}`, `br::{BrCfg, BrCodec}`, `gzip::{GzipCfg, GzipCodec, GzipOneShot, GzipStream, GzipDecoder}`, `deflate::{DeflateCfg, DeflateCodec, DeflateOneShot, DeflateStream, DeflateDecoder}` (ຕ້ອງເປີດ feature `deflate`, ບໍ່ຖືກເພີ່ມໃນລາຍການ negotiate ໂດຍປົກກະຕິ).
 - ຂໍ້ຜິດພາດ: `CompressError`.

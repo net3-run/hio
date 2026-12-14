@@ -18,16 +18,14 @@ ${ ./bench.md }
 - Compacte wachtronde: `WaitGroup` pakt wachtbits, guard-aantal en eigenaarteller in één atomaire 64-bits waarde; `guard` en guard-destructie voeren elk één atomaire update uit. `InlineWaitGroup` kan rechtstreeks worden ingebouwd.
 - Routingprimitieven: `Select` registreert aankomstgebeurtenissen voor maximaal 64 kanalen via een bitmap; bij overschrijding worden overloopwoorden naar behoefte aangekoppeld, met ondersteuning voor zowel blokkerend als asynchroon wachten; wanneer actieve slots homogene zijn, wordt de volledige rondescan binnen een monomorfische functie voltooid. `TypedSelect` fixeert het ontvangertype in de signatuur en volgt op runtime dezelfde rondje-voor-rondje routing als `Select`; typeparameters dienen uitsluitend om heterogene ontvangers op compileertijd af te wijzen; `Multiplex` leegt homogene kanalen op basis van het gewicht per kanaal.
 - Zelfde-thread kanalen: `*_local_async` retourneert `!Send` eindpunten; de compiler garandeert dat beide eindpunten op dezelfde thread blijven, waardoor de kern alle cross-core wake-up-fences uitschakelt.
-- Wake-up-protocol per platform en capaciteit: bij het construeren van asynchrone eindpunten wordt het protocol bepaald op basis van `barrier::light_barrier_free()` en capaciteit. Op Linux met versnelde `membarrier` geregistreerd en op Windows kiezen grote-capaciteit en onbeperkte eindpunten voor het asymmetrische protocol met «nul hardware-fences op de hot path + één process-niveau refresh aan de parkzijde»; kleine capaciteit (`cap <= 8`) en overige platforms houden het symmetrische SC-protoot, zie `shared::async_sc_bounded`.
+- Kies het wake-upprotocol op basis van platform en capaciteit: bij het construeren van cross-thread endpoints wordt het protocol bepaald door `barrier::light_barrier_free()` en de capaciteit. Linux registreert de versnelde `membarrier`; op Windows volgen endpoints met grote capaciteit of een onbegrensde capaciteit het asymmetrische protocol "zero hardware barrier op de hot path + één proces-niveau refresh op de stallingsszijde". Voor kleine capaciteiten (`cap <= ASYNC_SC_MAX_BOUND`, 256) en overige platforms blijft het symmetrische SC behouden, zie `shared::async_sc_bounded`.
 - Optionele runtime-integratie: met `rt` ingeschakeld worden zelfde-core wake-ups als atomaire LIFO met 0 atomaire operaties ingekweteerd, timeouts hergebruiken de 4KB timer-wiel, en een 1Hz hook herroept lege blokken van de segmentele queue.
 
 ## Feature-gating
 
-| Feature    | Status  | Functie                                                                                                           |
-| -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
-| Standaard build | Leeg feature | Kanalen, blokkerende en asynchrone eindpunten, routing, wachtrondes, eenmalige kanalen en sluit-broadcast                                                    |
-| `rt`     | Niet-standaard | Introduceert [hio_exec](https://docs.rs/hio_exec); voegt aan asynchrone eindpunten `send_timeout`, `recv_timeout` toe, alsook `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` en UI wake-up-gate |
-| `spin-stats` | Niet standaard | Threadlokale tellers voor de selector (`spin_stat::Stats`, `take` en `record_*`) en stuurt `hio_queue/spin-stats` door; de selector registreert per thread het aantal detectiepogingen per slot. Wanneer standaard uitgeschakeld, zijn de tellingkosten nul |
+- Standaardbuild (geen features): kanalen, blokkerende en asynchrone endpoints, routing, wachtgroepen, one-shot-kanalen en sluiting-broadcast
+- `rt` (niet standaard): introduceert [hio_exec](https://docs.rs/hio_exec); voegt voor asynchrone endpoints `send_timeout`, `recv_timeout` toe, alsook `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` en de UI-wake-uppoort
+- `spin-stats` (niet standaard): thread-lokale selectortellers (`spin_stat::Stats`, `take` en `record_*`) en doorsturing van `hio_queue/spin-stats`; de router registreert per thread het aantal slotdetecties; wanneer de feature standaard uit staat, zijn de tellingskosten nul
 
 Het `rt`-module is zelf `pub(crate)` en wordt niet naar buiten blootgesteld; nadat het is ingeschakeld, wordt alleen `TrimSpare` via de crate-root geëxporteerd; de UI-wek-poort wordt geëxporteerd via het `ui_wake`-module en `ChanUiGate`.
 
@@ -43,8 +41,8 @@ Asynchrone eindpunten zijn niet afhankelijk van `rt`: `send` en `recv` genereren
 - `src/async_rx.rs`: asynchrone ontvangstzijden `AsyncRx`, `MAsyncRx` en nul-boxing recv-future `RecvFut`.
 - `src/local.rs`: zelfde-thread eindpunten `LocalTx`, `LocalRx` en `!Send` futures `LocalSendFut`, `LocalRecvFut`.
 - `src/spsc.rs`: single-producer single-consumer constructoren, alsook `Ring`, `One`, `Seg` type-aliassen.
-- `src/mpsc.rs`: multi-producer single-consumer constructoren, alsook `Ring`, `One`, `Seg`, `Null` type-aliassen.
-- `src/mpmc.rs`: multi-producer multi-consumer constructoren, alsook `Ring`, `One`, `Seg`, `Null` type-aliassen.
+- `src/mpsc.rs`: multi-producer-single-consumer-constructor, alsook aliassen voor de typen `Ring`, `One`, `Seg`, `SegFifo`, `Null`.
+- `src/mpmc.rs`: multi-producer-multi-consumer-constructor, alsook aliassen voor de typen `Ring`, `One`, `Seg`, `SegFifo`, `Null`.
 - `src/flavor.rs`: definities van de statische types `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi`.
 - `src/shared.rs`: de `ChanShared`-kern, die de queue en de koude referentieteller isoleert in een 128-byte cache line.
 - `src/wait/`: wachttabel `WaitReg`, blokkerende node `BlockNode`, asynchrone node die in een future kan worden gepind `WaitNode` en inline `SingleWait`.
@@ -59,6 +57,7 @@ Asynchrone eindpunten zijn niet afhankelijk van `rt`: `send` en `recv` genereren
 - `src/stream.rs`: timer-race hulpfuncties en herbruikbare poll-toestanden van `AsyncStream` en `AsyncSink`.
 - `src/rt.rs`: privaat module onder de `rt`-feature; biedt `TrimSpare` en een hook voor het terughalen van idle-blokken; alleen `TrimSpare` wordt via de crate-root geëxporteerd.
 - `src/ui_wake.rs`: onder het `rt`-kenmerk een eenzijdige UI-wakkeringspoort `ChanUiGate`, die de `SleepGate` uit [hio_queue](https://atomgit.com/net3/hio/blob/main/kernel/queue/src/lib.rs) hergebruikt.
+- `src/spin_stat.rs`: module voor thread-lokale selectortellers onder de `spin-stats`-feature (`Stats`, `take` en `record_*`).
 - `examples/basic.rs`: volledige demonstratie van blokkerende routing en omzetting van blokkerend naar asynchroon.
 - `examples/typed_select.rs`: blokkerende routing-demonstratie van `TypedSelect` voor homogene kanalen.
 - `examples/mem_audit.rs`: meet het permanente geheugengebruik van lege kanalen, rapporteert allocatiegebeurtenissen in drie fasen: na constructie, na één verzending en na drainage.
@@ -224,7 +223,7 @@ Blokkerend wachten gebruikt `try_select`, `select`, `select_timeout`; asynchroon
 
 `state` geeft de `sel_state::SelState` terug die de selector met de verschillende kanalen deelt. Andere threads kunnen hiermee de wachttstatus observeren (`is_waiting_sc`), omdat de selector zelf niet over threads heen wordt gedeeld.
 
-Wanneer meerdere ontvangers hetzelfde type hebben, kan `TypedSelect` worden gebruikt: deze fixeert het ontvangertype in de signatuur; op runtime is het gewoon `Select` met `SelectMode::Rr`, waarbij slots, bitmap, homogene scan en het wakeupprotocol volledig overeenkomen; typeparameters zijn uitsluitend bedoeld om heterogene ontvangers op compileertijd af te wijzen. De interface is identiek aan `Select`: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, en onder `rt` ook `select_timeout_async`. `TypedToken::slot_idx` geeft de slot, `recv(&R)` haalt het bericht op.
+Wanneer meerdere ontvangerstypen identiek zijn, kan `TypedSelect` worden gebruikt: het fixeert het ontvangerstype in de signatuur en maakt op runtime gebruik van `Select` met `SelectMode::Rr`; slots, bitmaps, scanning binnen hetzelfde type en het wake-upprotocol blijven volledig identiek. Het typeparameter zorgt er enkel voor dat bij compilatie ontvangers van een ander type worden geweigerd. De interface is identiek aan `Select`: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, `select_with_timer`; onder `rt` is er tevens `select_timeout_async`. `TypedToken::slot_idx` geeft het slot, en `recv(&R)` haalt het bericht op.
 
 De volgende demonstratie komt overeen met `examples/typed_select.rs`:
 
@@ -260,7 +259,7 @@ fn main() {
 
 ### Eenmalige kanalen
 
-`oneshot::channel()` retourneert `(OneshotTx, OneshotRx)`. De zendzijde `send(self, val)` kan slechts één keer worden aangeroepen; de ontvangstzijde leest via `try_recv`, `recv`, `recv_timeout`.
+`oneshot::channel()` retourneert `(OneshotTx, OneshotRx)`. De verzender kan `send(self, val)` slechts één keer aanroepen; de ontvanger leest blokkerend via `try_recv`, `recv` of `recv_timeout`, of kan direct als `Future` worden gebruikt of `recv_with_timer` aanroepen voor asynchrone wachttijd; met `rt` ingeschakeld zijn `recv_timeout_async` en `bind_ui_wake` beschikbaar.
 
 `OneshotPool::new(cap)` cacheert maximaal `cap` kernen; `channel()` haalt er één uit en geeft hem terug na voltooiing, latere verzoeken hergebruiken bij voorkeur gecachte kernen.
 
@@ -272,7 +271,7 @@ fn main() {
 
 ### Wachtrondes
 
-`WaitGroup::new`, `with_data`, `with_threshold` creëren een wachtronde; `guard` deriveert een `WaitGuard`, bij destructie van de guard wordt de telling verminderd; `set_threshold` past de wake-up-drempel dynamisch aan; `cnt`, `is_ready`, `data`, `wait`, `wait_timeout` voor queries en wachten.
+`WaitGroup::new`, `with_data` en `with_threshold` creëren een wachtgroep; `guard` levert een `WaitGuard` op die bij destructie de telling met één verlaagt; `set_threshold` past de wake-updrempel dynamisch aan; `cnt`, `is_ready`, `data`, `wait`, `wait_timeout` en `wait_async` dienen voor opvragen en wachten; met `rt` ingeschakeld is er tevens `bind_ui_wake`.
 
 `InlineWaitGroup` specificeert de drempel via een const-generiek, biedt `add`, `done`, `done_many`, `cnt`, `is_ready`, `wait`, `wait_timeout` en kan zelf in een struct worden ingebed.
 

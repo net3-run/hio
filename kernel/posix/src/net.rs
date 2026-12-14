@@ -428,7 +428,7 @@ pub unsafe fn accept_fd(fd: RawFd, addr: *mut sockaddr, len: *mut socklen_t) -> 
 }
 
 /// Applies close-on-exec and non-blocking mode to a live descriptor.
-fn set_cloexec_nonblock(fd: RawFd) -> IoResult<()> {
+pub fn set_cloexec_nonblock(fd: RawFd) -> IoResult<()> {
   set_cloexec(fd)?;
   let mut nonblock: c_int = 1;
   // SAFETY: `fd` is a live descriptor and `nonblock` is a writable `c_int` that

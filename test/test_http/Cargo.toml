@@ -23,14 +23,14 @@ workspace = true
 workspace = true
 
 [dependencies]
-hio_buf = { version = "0.1.11", path = "../../kernel/buf" }
+hio_buf = { version = "0.1.12", path = "../../kernel/buf" }
 hio_exec = { version = "0.1.9", path = "../../kernel/exec" }
 hio_http_base = { version = "0.1.1", path = "../../http/http_base" }
 hio_mock = { version = "0.1.8", path = "../../kernel/mock" }
 hio_net = { version = "0.1.9", path = "../../network/net" }
 hio_signal = { version = "0.1.7", path = "../../signal" }
-hio_srv = { version = "0.1.1", path = "../../http/srv", default-features = false }
-hio_tcp = { version = "0.1.7", path = "../../network/tcp" }
+hio_srv = { version = "0.1.2", path = "../../http/srv", default-features = false }
+hio_tcp = { version = "0.1.8", path = "../../network/tcp" }
 hio_trait = { version = "0.1.8", path = "../../kernel/trait", features = [
   "std"
 ] }

@@ -146,7 +146,7 @@ fn start() -> hio_trait::IoResult<()> {
 
 - `dir_watch_open` ৰে পথ আৰু ফিল্টাৰ বিট সংৰক্ষণ কৰে, খালী ফিল্টাৰ ৰিজেক্ট; ব'ৰ্ডে লুপ থ্ৰেডত ডিৰেক্টৰী পৰিৱৰ্তন পোৱাৰ পিছত `inject_dir_event` কৰা, ড্ৰাইভাৰে ইভেণ্ট লেচ কৰি অনুৰূপ টাচ্ক ওকেন কৰে।
 - ৱাচ হেন্ডল ডিষ্ট্ৰাক্ট কৰোঁতে নিজৰ ইভেণ্ট আৰু ৱেইটাৰ মুক্ত কৰে, পোনপটীয়াকৈ `dir_watch_close` নকৰিলেও অবশিষ্ট নাথাকে।
-- `dir_watch_next` ৰে এই ৱাচৰ গোটেই ইভেণ্ট একেবাৰে লয়; টাচ্ক কাংছেল কৰিলে কেৱল ৱেইটাৰ মুক্ত, ইভেণ্ট অবশিষ্ট নাথাকে।
+- `dir_watch_next`-এ একেটা কলত ওই listener ৰ সকলো event আঁতৰাই লয়; একেই listener ক বহু task-এ একেসময়ত wait কৰিব পাৰে, প্ৰতিটো wait স্বতন্ত্ৰভাৱে register কৰা হয়, cancel কৰিলে নিজকেই আঁতৰোৱা হয় আৰু কোনো event বাকী নাথাকে।
 - `dir_watch_close` আইডেমপ'টেণ্ট, ক্ল'জৰ পিছৰ ইভেণ্ট ডিসকাৰ্ড, পিছৰ ৱেইট `Closed` লিগা।
 - `proc_wait_exit` আৰু `raw_fd_wait`-এ নেটৱাৰ্ক কমপ্লিচন ৰিং জৰিয়তে চলে, ক্ৰমে এক্সিট ষ্টেটাছ আৰু ৰেডি ফ্লগ ডিক’ড কৰে; ৰাৱ ডিছক্ৰিপ্টৰ লিছেনিং হেণ্ডেলটো হৈছে `BareRawHandle`। ছাবপ্ৰ’চেছ এক্সিট কৰাৰ সময়ত ব’ৰ্ডে নেটৱাৰ্ক ৰিংলৈ `PROC_WAIT` কমপ্লিচন পঠিয়ায়; সমন্বয়ৰ কোনো চাৰী-শাখা নাই।
 
@@ -155,10 +155,10 @@ fn start() -> hio_trait::IoResult<()> {
 ড'মেইন হুকসমূহ `&'static dyn` ৰূপত ড্ৰাইভাৰৰ ভিতৰত সংৰক্ষিত থাকে, `set_*_hook`-ৰে সংযুক্ত কৰা হয়। সংযুক্ত নোহোৱা হুকে সংশ্লিষ্ট কলটো `Unsupported` ঘূৰাই দিয়ে, `IoDriver::cap()`-এ সংশ্লিষ্ট বিট মচি দিয়ে; `CAP` ধ্ৰুৱকটোৱে এতিয়াও কম্পাইল-টাইম বৈশিষ্ট্য প্ৰতিফলিত কৰে। `BareNullHook` হৈছে প্লেটফৰ্ম হুকৰ সম্পূৰ্ণ খালী ইমপ্লিমেণ্টেচন, পৰীক্ষা আৰু এতিয়াও হাৰ্ডৱেৰৰ সৈতে সংযোগ নোহোৱা ব'ৰ্ড-লেভেল বুটৰ বাবে।
 
 - `BareBlkVolumeHook` (`fs`/`watch`): `read_dir_bulk` আৰু `volume_info` ৰে `FsBulkDirDriver` সমৰ্থন কৰে; `mount_list` ৰে মাউণ্ট ৱাচৰ বাবে প্ৰাৰম্ভিক ছ্নাপছ'ট দিয়ে। ডিৰেক্টৰী ৰেক'ৰ্ড ব'ৰ্ড-স্তৰৰ ৰিড-অনলী ভলিউম স্তৰে পোনপটীয়াকৈ আউটপুট কৰে, ব্লক ডেস্কৰিপ্টাৰৰে নাযায়।
-- `MountWatchDriver` (`watch`): `mount_watch_open` ৰে প্ৰথম খ'লাত হুকৰে ছ্নাপছ'ট ছিড; ব'ৰ্ডে `inject_mount_event` ৰে হট-প্লাগ ৰিপ'ৰ্ট কৰে, ড্ৰাইভাৰে ছ্নাপছ'ট আপডেট কৰি ৱেইটিং টাচ্ক ওকেন কৰে। এটা ৱাচত 8 টাৰো বেছি পেন্ডিং থাকিলে এটা `Overflow`-ত ফ'ল্ড কৰি, কলকাৰীয়ে `mount_list` পুনঃপঢ়া উচিৎ। হেন্ডলে অ'নাৰ চিহ্ন বহা, আন ড্ৰাইভাৰলৈ দিলে `InvalidInput` লিগা।
+- `MountWatchDriver`（`watch`）：`mount_watch_open` প্ৰথমবাৰ open কৰোৱাৰ সময়ত hook-ৰে snapshot seed কৰে; board-য়ে `inject_mount_event` ৰে hot-plug report কৰে, driver-এ snapshot update কৰি সকলো wait-কৰি থকা task-ক wake কৰে, একেই listener-ত multiple concurrent wait সমৰ্থিত। এজন listener ৰ backlog 8 টাৰো অধিক হ'লে এটা `Overflow` লৈ fold কৰা হয়, caller-এ `mount_list` পুনৰ পঢ়িব লাগিব। handle-ত owner identifier থাকে, আন driver-লৈ দিলে `InvalidInput` ঘূৰি আহে।
 - `BareShmHook` (`shm`): `shm_alloc`-এ সংৰক্ষিত ফিজিকেল পেজ পুলৰ পৰা ডাইৰেক্ট-মেপড বেছ এড্ৰেছ আৰু ফিজিকেল হেণ্ডেল ঘূৰাই দিয়ে; ড্ৰাইভাৰে সংৰেখন আৰু দৈৰ্ঘ্য পৰীক্ষা কৰে, `BareShmRegion` ডেস্ট্ৰক্সনৰ সময়ত `shm_free`-ৰ জৰিয়তে কোটা ঘূৰাই দিয়ে। ডিফল্ট সংৰেখন 4 KiB (`BARE_SHM_ALIGN`), `shm_create_aligned`-এ 16 KiB (`BARE_SHM_ALIGN_MAX`) লৈকে সমৰ্থন কৰে; `shm_from_raw`-এ `shm_adopt`-ৰ জৰিয়তে ইতিমধ্যে স্থানান্তৰিত অঞ্চলৰ দায়িত্ব লয়, ডিফল্টভাৱে `Unsupported` ঘূৰাই দিয়ে।
 - `BareProcHook`（`proc`）: `spawn`-এ pid আৰু ষ্টেণ্ডাৰ্ড-ষ্ট্ৰীম পাইপ হেণ্ডেল ঘূৰাই দিয়ে, `signal`-এ `ProcSignal` পঠিয়ায়; ছাবপ্ৰ’চেছ এক্সিট কৰাৰ সময়ত ব’ৰ্ডে নেটৱাৰ্ক ৰিংলৈ `PROC_WAIT` কমপ্লিচন পঠিয়ায়, `proc_wait_exit`-এ `ProcExitStatus` ডিক’ড কৰে।
-- `BareConsoleHook` (`tty`): `info`-এ `TtyInfo` ঘূৰাই দিয়ে, `set_raw`-এ সলনি কৰাৰ আগৰ কেঁচা অৱস্থা ঘূৰাই দিয়ে; `BareRawGuard` ডেস্ট্ৰক্সনৰ সময়ত সেই অৱস্থা সঠিকভাৱে পুনৰুদ্ধাৰ কৰে, নিৰাপদে নেস্ট কৰিব পাৰি। ব'ৰ্ডে `inject_tty_event`-ৰে কি-প্ৰেছ, ব্ৰেক-কী বা উইণ্ড' চাইজ পৰিৱৰ্তনৰ ৰিপৰ্ট দিয়ে, `tty_next_event`-এ অপেক্ষাৰত টাস্ক জগাই দিয়ে; একক ইভেণ্টৰ সৰ্বোচ্চ সীমা `BARE_TTY_EVENT_MAX`, ইভেণ্টৰ প্ৰকাৰ `BareTtyEvent` / `BareTtyEventKind`।
+- `BareConsoleHook`（`tty`）：`info` ৰে `TtyInfo` ঘূৰাই দিয়ে, `set_raw` ৰে switch কৰাৰ আগৰ raw state ঘূৰাই দিয়ে; `BareRawGuard` ৰ destructor-ত সেই state সঠিকভাৱে restore হয়, safe nested কৰিব পাৰি। Board-য়ে `inject_tty_event` ৰে key press, abort key বা window size change report কৰে, `tty_next_event` ৰে সকলো wait-কৰি থকা task-ক wake কৰে, একেই console-ত multiple concurrent wait সমৰ্থিত; single event limit `BARE_TTY_EVENT_MAX`, event type `BareTtyEvent` / `BareTtyEventKind`।
 - `BareSignalHook`（`signal`）: ইণ্টাৰপ্ট হেণ্ডলাৰে কেৱল এটমিক বিটমেপত ফ্লগ সেট কৰে, `take_pending`-এ লুপ কোৰত খালী কৰে; ড্ৰাইভাৰে প্ৰতিটো ছিগনেলক সেয়া অনুৰোধ কৰা লিছেনাৰত লক কৰি টাস্ক জগায়, পুনৰাবৃত্ত ছিগনেলসমূহ একত্ৰিত হয়। `inject_signal`-ক লুপ থ্ৰেডে পোনপটীয়াকৈ পঠিয়াব পাৰে। লিছেনিং হেণ্ডেলসমূহেও মালিক পৰীক্ষা কৰে; বাহ্যিক হেণ্ডেলে `InvalidInput` ঘূৰাই দিয়ে।
 
 ## ডেস্কৰিপ্টাৰ ABI
@@ -169,4 +169,3 @@ fn start() -> hio_trait::IoResult<()> {
 - `flag` ৰে খ'ল অপশন, সিংক লেভেল, এক্সেছ হিণ্ট বা ৰেডী দিশ বহা; `handle` ৰে ফাইল, ছ'কেট, ৱাচ বা প্ৰ'চেছ হেন্ডল; `off` আৰু `arg0`, `arg1` ৰে অফছেট আৰু এক্সট্ৰা স্কেলাৰ বহা; `addr` আৰু `len` ৰে ইনপুট বৰণা, `out_addr` আৰু `out_len` ৰে ফিক্সড-লেংথ আউটপুট বৰণা।
 
 `BareDoneItem` ৰে `#[repr(C)]` ৰ 16-বাইট ৰেক'ৰ্ড: `slot_key` ৰে ছ্লটলৈ ফেৰা, `res` ৰে বাইট সংখ্যা, হেন্ডল বা নেতিবাচক স্টেটাস, `flag` ৰে ৰেডী বা এক্সিট ফ্লেক্স। নেতিবাচক স্টেটাস `IoError`-লৈ মেপ, মূল ক'ড সংৰক্ষিত।
-

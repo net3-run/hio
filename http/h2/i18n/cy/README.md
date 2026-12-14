@@ -73,5 +73,7 @@ if !ready() {
 ## Rhyngwynebau
 
 - `frame`: `Frame` a `FrameReader`, `read_frame`, `read_frame_bounded`, `body_range`, `read_u32`, `frame_buf`, `head_buf`, `data_head`, `goaway_payload`, `setting_frame`, ynghyd â chysonion mathau ffram, arwyddion, codau gwall, dynwyr gosod a maint.
+- `head`: `PendingHead`, `HeadFragErr` a `MAX_EMPTY_FRAG`, gan gyfuno blociau pen `CONTINUATION` ar draws yn gynyddol yn ôl uchafswm bytedau a chyfradd fframiau gwag.
 - `hpack`: `HpackEncoder`, `HpackDecoder`, `DecodedBlock`, `HpackField`, `HpackError`, `MAX_DYNAMIC_TABLE_SIZE` a `ENTRY_OVERHEAD`, gwiriad driler `trailer_ok`, mae codio a dadgodio Huffman yn cael eu hailallforio gan `hio_http_base`: `huffman_encode`, `huffman_encode_into`, `huffman_len`, `huffman_decode`.
 - `gate`: `Gate::new`, `ver`, `bump` a `wait`.
+- `mux`: peiriant cyflwr amlddefnyddio cysylltiad a ddefnyddir gan y cleient a'r gweinydd (`conn::{Conn, Slot, Role, Fail}`), y ffenestr derbyn a chyfrif credydau (`flow::{ConnFlow, StreamFlow}`), gofod nodiannu llifau (`id::StreamId`), y ciw fframiau allforio (`out::{Out, MAX_PENDING_CTRL}`), y dasg ysgrifennu ar y cyd (`pump::{Writer, write_pump}`, sy'n cefnogi ôl-droli drefnol awtomatig ar gyfer `Unsupported`) a anfon cyfandestun dan reol llif (`send::{Env, SendSlot, SendEnd, send_body}`).

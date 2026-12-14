@@ -18,16 +18,14 @@ ${ ./bench.md }
 - Koma çavdêriyê ya zivir: `WaitGroup` bîta çavdêriyê, hejmara parêzvan û hejmartina xwedî li nav peyva atomî ya 64-bit pîçûk dike; `guard` û çûna parêzvan her yek careke nûvekirina atomî dimeşînin; `InlineWaitGroup` rasterast dikare navxweşe be.
 - Prîmîtîfên rêniyê: `Select` bi bit mapê bûyara gihandina herî zêde 64 kanalan kayde dike; dema ku sînor derbas bû, peyamên zêde (overflow word) bi hewceyî veqetînin; çavdêriya astengker û ya asînkronek piştgirî dide. Dema slotên çalak heman cure bin, skana tevahî dorê di hundirê fonksiyona monomorfîk de temam dibe. `TypedSelect` di nîşanê xwe de cureya aliyê wergir sabît dike; di dema çalakkirinê de heman rêniya dorber a `Select` bi kar tîne û bi tenê bi parametreya cure di dema komîlê de aliyên wergir ên cuda red dike; `Multiplex` li gorî giraniya her kanalê kanalan ên heman avahî vala dike.
 - Kanalên heman-xêzî: `*_local_async` xalên `!Send` vedigerîne; kompîler garantî dike ku her du ali li heman xêzî bimînin; navok jî bi vî awayî hemû pelûnên pîvandina nav-pergalî dide girtin.
-- Li gorî pergalê û kapasîteyê protokola pîvandînê tê hilbijartin: dema avakirina xalên asînkronê, protokola bi `barrier::light_barrier_free()` û kapasîteyê tê diyarkirin; li Linuxê `membarrier` bi lez qeyd e; li Windowsê xalên kapasîteya mezin û bê-sînor protokola ne-sîmetrîk a "rêha germ sifir pelûna hardware + aliyê rawestandinê careke nûvekirina asta prosesê" digerin; kapasîteya biçûk (`cap <= 8`) û pergalên din SC-yê sîmetrîk hildigirin, li `shared::async_sc_bounded` binêre.
+- Protocola hişyarkirinê li gorî platformê û kapasîteyê hilbijêre: dema endpointên nav-thread tên avakirin, protokol li gorî `barrier::light_barrier_free()` û kapasîteyê tê diyarkirin; Linux `membarrier`-a bilezkirî qeyd dike, li Windowsê ji bo kapasîteyên mezin û endpointên bê-sînor protokola asîmetrîk a «sifir bariyera hardwareyî ya rêya germ + nûvekirineke asta pêvajoyê ya aliyê rawestiyayî» tê bikaranîn, kapasîteyên biçûk (`cap <= ASYNC_SC_MAX_BOUND`, 256) û platformên din SC-ya simetrîk diparinin, binêre `shared::async_sc_bounded`.
 - Entekasyona dem-jêrî ya bijînî: piştî çalakkirina `rt`, pîvandina heman-çal bi 0 atomî LIFO dibe nav rêzê; dem-burdin dem-sêwirîna 4KB dîsa bikar tîne; û bi qapika 1Hz blokên valakirî yên rêza bejkirî vedigerîne.
 
 ## Perçeyên kontrolê
 
-| Perçe     | Rewş   | Kar                                                                                                              |
-| -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
-| Avakirina bingehîn | Perçeyê vala | Kanala, xalên astengkirin û asînkron, hilbijartina rêyê, koma çavdêriyê, kanala yekcarî û peyama girtinê                                                          |
-| `rt`     | Ne-bêyên | [hio_exec](https://docs.rs/hio_exec) tê têkildar kirin; ji bo xalên asînkronê `send_timeout` û `recv_timeout` zêde dike, û `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` û perçeyê pîvandina UI |
-| `spin-stats` | ne standard | hejmarerên hilbijêrê herikbar li ser herikînê (`spin_stat::Stats`, `take` û `record_*`) û veguhastina `hio_queue/spin-stats`; hilbijêr li gorî herikînê hejmara ceribandinên slotan tomar dike; dema standard girtî be, lêçûna hejmartinê sifir e |
+- Avakirina standard (bê taybetmendî): kanal, endpointên blokker û asînkron, hilbijartina rê, koma bendê, kanala carekê û weşana girtinê
+- `rt` (ne standard): [hio_exec](https://docs.rs/hio_exec) tê zêdekirin; ji bo endpointên asînkron `send_timeout`, `recv_timeout`, herwiha `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` û deriyê hişyarkirina UI tên zêdekirin
+- `spin-stats` (ne standard): jimêrkerên hilbijêr ên her threadê (`spin_stat::Stats`, `take` û `record_*`) û derbas kirina `hio_queue/spin-stats`; hilbijêrê rê li gorî threadê hejmara carên ceribandina slotan tomar dike; dema standardê girtî be, lêçûna jimartinê sifir e
 
 Modûla `rt` bi xwe `pub(crate)` ye, bi derveyî ve nayê nîşandan; pişta çalakirin, tenê `TrimSpare` bi rêya kokê crate tê berdan; girtina jiyanbûna UI bi rêya modûla `ui_wake` û `ChanUiGate` tê berdan.
 
@@ -43,8 +41,8 @@ Xalên asînkronê ne girêdayî `rt` in: `send` û `recv` dembên bê-qutiyê �
 - `src/async_rx.rs`: Xalên wergirtinê yên asînkron `AsyncRx`, `MAsyncRx` û dema wergirtinê ya bê-qutiyê `RecvFut`.
 - `src/local.rs`: Xalên heman-xêzî `LocalTx`, `LocalRx` û dembên `!Send` `LocalSendFut`, `LocalRecvFut`.
 - `src/spsc.rs`: Avakêrên hilberîner-yekane û vexwerîner-yekane, û navê cudakirinê yên `Ring`, `One`, `Seg`.
-- `src/mpsc.rs`: Avakêrên hilberîner-pir û vexwerîner-yekane, û navê cudakirinê yên `Ring`, `One`, `Seg`, `Null`.
-- `src/mpmc.rs`: Avakêrên hilberîner-pir û vexwerîner-pir, û navê cudakirinê yên `Ring`, `One`, `Seg`, `Null`.
+- `src/mpsc.rs`: avakerên pir-hilberîner û yek-xwarîner, herwiha navên alternatîf ên cureyên `Ring`, `One`, `Seg`, `SegFifo` û `Null`.
+- `src/mpmc.rs`: avakerên pir-hilberîner û pir-xwarîner, herwiha navên alternatîf ên cureyên `Ring`, `One`, `Seg`, `SegFifo` û `Null`.
 - `src/flavor.rs`: Pênaseya cûreyên statîk ên `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi`.
 - `src/shared.rs`: Navoka `ChanShared`, bi rêza cache ya 128 byte rêzê ji hejmartina referansê ya sar veqetandî dike.
 - `src/wait/`: Qeyda bawerkirina `WaitReg`, noda blokirî `BlockNode`, noda asînkron a ku di pêşerojê de tê sabitkirin `WaitNode` û `SingleWait` yê nav-xuyayî.
@@ -59,6 +57,7 @@ Xalên asînkronê ne girêdayî `rt` in: `send` û `recv` dembên bê-qutiyê �
 - `src/stream.rs`: Alîkariya rêsişandina dem-pîvandinê û rewşa baskirina `AsyncStream`, `AsyncSink` yên ku dikarin dîsa bên bikaranîn.
 - `src/rt.rs`: Modûla veşartî li binê taybetmendiya `rt`, `TrimSpare` û kîla veguherandina blokên vala peyda dike, tenê `TrimSpare` bi rêya kokê crate tê berdan.
 - `src/ui_wake.rs`: di bin taybetmendiya `rt` de, deriyê vekirina yekalî ji bo UI `ChanUiGate` e, ku `SleepGate` ji [hio_queue](https://atomgit.com/net3/hio/blob/main/kernel/queue/src/lib.rs) ji nû ve bi kar tîne.
+- `src/spin_stat.rs`: modula jimartinê ya hilbijêrê her threadê di bin taybetmendiya `spin-stats` de (`Stats`, `take` û `record_*`).
 - `examples/basic.rs`: Dîmendeka temam a hilbijartina rêya astengkirinê û veguherandina astengkirinê bo asînkron.
 - `examples/typed_select.rs`: Dîmendeka hilbijartina rêyê ya astengkirinê ji bo `TypedSelect` a kanalên wekhev-cure.
 - `examples/mem_audit.rs`: Bîra domdar a kanalên valakirî hejmara dike; li gorî sê beşên avakirin, şandina yekcarî û piştî valakirinê, bûyerên dagirkirinê rapor dike.
@@ -224,7 +223,7 @@ Ji bo xalên di navbera herikînan de du rêyên girtina xêzên Dekker hene; di
 
 `state` `sel_state::SelState`-a ku hilbijêr bi her kanalê re parve dike vedigere; herikînên din dikarin bi wê rewşa bendewariyê bibînin (`is_waiting_sc`), ji ber ku hilbijêr bi xwe di navbera herikînan de nayê parvekirin.
 
-Dema çend aliyên wergir heman cure bin, `TypedSelect` dikare were bikaranîn: ew di nîşanê xwe de cureya aliyê wergir sabît dike; di dema çalakkirinê de `Select` a bi `SelectMode::Rr` e, slot, bit map, skana heman cureyê û protokola çalakkirinê bi temamî wek hev in; parametreya cure tenê bersîpêr e ku di dema komîlê de aliyên wergir ên cuda red bike. Rûber wek `Select` e: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, di bin `rt` de jî `select_timeout_async` heye. `TypedToken::slot_idx` slotê dide, `recv(&R)` peyamê derdixe.
+Dema gelek cureyên wergir wek hev bin, `TypedSelect` dikare were bikaranîn: ew di îmzeyê de cureya wergir sabît dike; di dema pêkanînê de tenê `Select`-a bi `SelectMode::Rr` dimeşe, slot, bitmap, skanîna cureyên wekhev û protokola hişyarkirinê bi tevahî heman in; parametreya cureyê tenê di dema derbirînê de wergirên cuda red dike. Navgîn bi `Select` re heman e: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, `select_with_timer`; di bin `rt` de herwiha `select_timeout_async` heye. `TypedToken::slot_idx` slotê dide, û `recv(&R)` peyamê derdixe.
 
 Dîmendeka jêrîn li gorî `examples/typed_select.rs` e:
 
@@ -260,7 +259,7 @@ fn main() {
 
 ### Kanala yekcarî
 
-`oneshot::channel()` `(OneshotTx, OneshotRx)` vedigerîne. Xala şandinê `send(self, val)` tenê carekê dikare were bixwandin; xala wergirtinê bi `try_recv`, `recv`, `recv_timeout` dixwîne.
+`oneshot::channel()` `(OneshotTx, OneshotRx)` vedigere. `send(self, val)` a aliyê şandinê tenê carekê dikare were gazîkirin; aliyê wergirtinê bi `try_recv`, `recv` û `recv_timeout` bi blokkerî dixwîne, an jî rasterast wek `Future` tê bikaranîn an `recv_with_timer` gazî dike da ku bi asînkron bendê bimîne; piştî çalakkirina `rt`, `recv_timeout_async` û `bind_ui_wake` tên pêşkêşkirin.
 
 `OneshotPool::new(cap)` her zêde `cap` navok di cache de diparêze; `channel()` wan distîne û piştî encamgirtinê vegerdîne; bixwandinên paşê bi bingehînî navokên cache dîsa bikar tînin.
 
@@ -272,7 +271,7 @@ fn main() {
 
 ### Koma çavdêriyê
 
-`WaitGroup::new`, `with_data`, `with_threshold` koma çavdêriyê çêdikin; `guard` `WaitGuard` derdixe, dema parêzvan tê çûn hejmar yek kêm dibe; `set_threshold` astengîya pîvandînê dinavî din; `cnt`, `is_ready`, `data`, `wait`, `wait_timeout` pirs û çavdêrî.
+`WaitGroup::new`, `with_data` û `with_threshold` komeke bendê diafirînin; `guard` ji `WaitGuard` derdikeve, dema destructor tê gazîkirin hejmarê kêm dike; `set_threshold` asta hişyarkirinê bi dînamîk diguherîne; `cnt`, `is_ready`, `data`, `wait`, `wait_timeout` û `wait_async` ji bo pirsîn û bendê hene; piştî çalakkirina `rt`, `bind_ui_wake` jî heye.
 
 `InlineWaitGroup` bi jenerîka sabît astengîya diyar dike; `add`, `done`, `done_many`, `cnt`, `is_ready`, `wait`, `wait_timeout` pêşkêş dike; xwe dikare di nav struktûrê de navxweşe be.
 

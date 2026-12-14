@@ -20,6 +20,7 @@ cargo run --release --example proto_bench -p hio_srv --features h2,h3
 - Jenis frame yang tidak diketahui, jenis frame GREASE, dan item pengaturan yang tidak dikenal diabaikan secara aman; nomor frame yang dicadangkan oleh HTTP/2 ditolak dengan `H3_FRAME_UNEXPECTED`.
 - Tabel statis QPACK, bilangan bulat berawalan, string Huffman yang dibagikan melalui [hio_http_base](https://atomgit.com/net3/hio/blob/main/http/http_base/README.md), alur satu arah encoder dan decoder, penyisipan tabel dinamis, penyalinan, penggantian melingkar, konfirmasi segmen, pembatalan alur, dan penambahan hitungan penyisipan. Nama dan nilai field panjang yang bukan Huffman langsung merujuk ke buffer frame HEADERS, sehingga tidak perlu menyalin per field.
 - Saat hitungan penyisipan yang diperlukan untuk segmen field belum terpenuhi, sistem menunggu alur encoder di sisi lain; setelah entri tiba, langsung didekodekan dan dibatasi oleh batas alur tertahan yang telah dideklarasikan.
+- Encoder mendorong kemajuan penghitung penyisipan yang telah diterima seiring konfirmasi segmen, dan setelah jendela entri tabel dinamis pada jumlah tersebut habis, tidak lagi menyisipkan ke tabel dinamis. Required Insert Count tidak akan dibaca oleh pihak seberang sebagai nilai yang melingkar.
 - Jenis koneksi server dan klien menyediakan header permintaan, badan permintaan berstream, trailer, respons berstream, dan `GOAWAY`.
 - Server menganalisis header permintaan secara terpisah untuk setiap alur permintaan, sehingga header yang lambat tidak menghalangi alur yang diterima setelahnya.
 - Saat badan permintaan atau respons yang belum selesai dibaca dibuang, `STOP_SENDING` dikirim ke sisi lain untuk membebaskan alur dan kuota kontrol aliran koneksi.
@@ -86,5 +87,5 @@ Konfigurasi TLS untuk QUIC harus mencantumkan `hio_h3::ALPN_H3` dalam `alpn_prot
 - `QpackEncoder` dan `QpackDecoder`: `new`, `encode`, `decode`, `feed_encoder`, `feed_decoder`, `take_pending`.
 - `DynTable`, `STATIC_TABLE`, dan `static_entry`: tabel dinamis dan entri statis RFC.
 - `HeaderField`, `RequestHead`, `ResponseHead` dan `validate_field`: jenis header hasil dekode serta validasi sintaks field.
-- `response_from_field` dan `trailer_from_field`: mengurai bagian header respons dan bagian trailer, setiap field hanya dipindai secara gramatikal satu kali.
+- `response_from_field` dan `trailer_from_field`: mengurai segmen header respons dan segmen trailer, setiap bidang hanya menjalani satu kali pindaian gramatikal, `content-length` diurai dalam pindaian yang sama.
 - `Error`, `Result`, `code` dan `ALPN_H3`: jenis kesalahan dan konstanta protokol.

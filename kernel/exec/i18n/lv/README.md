@@ -35,9 +35,15 @@ ${ ./bench.md }
 - `src/portable.rs`: panikas savākšana, atsauce skaitītāja pārplūšanas izraisīta izbeigšanās un atdošanas atkārtota mēģināšana.
 - `src/waker.rs`: divceļu atmodināšanas tabula, aizņēmuma atmodinātāji un starpkodolu biļešu ienākošais kaste.
 - `src/queue/`: gatavības gredzens, pārplūdes savienotais saraksts, kooperatīvais budžets un kodola konteksts.
-- `src/timer/`: laika rats, miega un laika pagāšanas primatīvi, periodiskā laika noteikšana un atgūšanas ķēsi.
+- `src/sched/`: laika šķēļu kooperatīvā un izrautā pārvaldība, kā arī svērtās taisnīgās rindas (`SchedGroup`, `maybe_yield`, `need_preempt`).
+- `src/timer/`: laika rats, miega un laika limitēšanas primitīvi, periodiskie taimeri, uz vietas pārlādējams `TimerSlot`, 1 Hz atgūšanas āķis (`ReclaimSlot`) un pēc modināšanas izpildāms āķis.
 - `src/blocking.rs`: pēc pieprasījuma izveidots un neaktivitātes gadījumā izbeidzamais bloķēšanas pavedienu baseins (tikai `std`).
+- `src/blocking_job.rs`: bloķējošo uzdevumu tipu izdzēšanas vienība, rezultāta vienas vērtības slota un `BlockingHandle` (tikai `std`).
+- `src/stack.rs`: darba pavedienu steka apakšējās robežas aprēķins (`worker_stack_byte`, tikai `std`).
 - `src/exec/`: izpildītāja cikls, sistēmas pulkstenis un slēgšanas secība.
+- `src/step.rs`: nebloķējošs viena soļa virzīšanas tilts saimnieka notikumu ciklam (`Executor::poll_step`, `StepOutcome`).
+- `src/fast_wake.rs`: trīs stāvokļu kodola miega malu vārti `CoreState` un bez atomārajām operācijām tieši pieslēgts modināšanas rokturis `TaskWakeRef`.
+- `src/ui_wake.rs`: starp pavedieniem apvienojošs saimnieka UI modināšanas tilts `UiWakeBridge`.
 - `src/join.rs`: uzdevumu savienošanas rokturi un rezultātu paplašinājumi.
 - `src/comb.rs`: nulles atmiņas piešķiršanas `join`, `try_join`, `select` un `Either`.
 - `src/error.rs`: uzdevumu neveiksmes iemesli.
@@ -183,14 +189,17 @@ Pilnu paraugu skatīt `examples/exec_loop.rs`; tas darbojas deterministiskā tes
 
 ### Izpildītājs
 
-`Executor<D, C = SystemClock>` ir `ExecutorWithClock<D, C>` sinonīms `std` kontekstā, kas apvieno vienu kodola kontekstu ar vienu piedziņi; kailmašīnai nav sistēmas pulksteņa, tāpēc `Executor<D, C>` jānorāda pulksteņa tips ekspliciti. Viena ģenerisko struktūra nes abus būvējumus; cikls un izslēgšanas secība tiek rakstīta tikai vienu reizi.
+`Executor<D, C = SystemClock>` `std` vidē pēc noklusējuma piesaista sistēmas pulksteni, apvienojot viena kodola kontekstu ar vienu virzītāju; bezoperētājsistēmā `not(feature = "std")` sistēmas pulksteņa nav, tāpēc `Executor<D, C>` pulksteņa tipam jānorāda tieši. Viena un tā pati ģeneriskā implementācija atbalsta abus būvējumus, un cikla izpildes un aizvēršanas secība ir jāraksta tikai vienreiz.
 
-- `new`, `with_driver_clock`, `with_clock`: konstruē ar sistēmas pulksteni, piedziņa paša pulksteni vai jebkuru pulksteni; `new` pieejams tikai `std` kontekstā.
-- `driver`, `ctx`, `local_wake`, `enter`: iegūt vadītāju, kodola kontekstu, cilpas pamodināšanas roka vai ienākt kontekstā.
-- `spawn`, `spawn_blocking`, `set_blocking_cfg`: atvasina uzdevumu, iesniedz bloķējošu slēgtu formulu, iestata baseina konfigurāciju pirms tā izveidošanas; pēdējie divi eksistē tikai `std` kontekstā.
-- `set_poll_budget`, `poll_budget`: ieraksta vai nolasīt pārbaudes budžetu; `PollBudget` ietver sadarbošos uzdevumu budžetu un lietotāja stāvokļa aktīvo pārbaudes budžetu; `from_mode` kartē `PollMode::BusyPoll` uz ne lielāku par 50 µs spina logu, pārējie gaidīšanas strategie saglabā pārtraukumu budžetu.
-- `register_reclaim`, `unregister_reclaim`: pievienot vai noņemt 1 Hz atgriešanas āķi.
+- `new`, `with_tick_ns`, `with_driver_clock`, `with_clock`, `with_clock_and_tick_ns`: konstruē attiecīgi ar sistēmas pulksteni (pēc noklusējuma vai ar norādītu ratu intervālu), paša virzītāja pulksteni vai jebkuru citu pulksteni; `new` un `with_tick_ns` ir pieejami tikai `std` vidē.
+- `driver`, `ctx`, `local_wake`, `enter`, `core_state`: atgūst virzītāju, kodola kontekstu, cikla modināšanas rokturi, ienāk kontekstā vai iegūst attiecīgā kodola `CoreState` miega malu vārtus.
+- `spawn`, `spawn_in`, `set_group_share`, `group_share`: izveido uzdevumu noklusējuma grupā vai norādītajā `SchedGroup` un iestata vai nolasa plānošanas grupas daļu.
+- `spawn_blocking`, `set_blocking_cfg`: nodod bloķējošu slēgumu un pirms pūļa izveides iestata tā konfigurāciju; abi ir pieejami tikai `std` vidē.
+- `set_poll_budget`, `poll_budget`, `set_backoff_from_profile`: instalē vai nolasa apsekošanas budžetu; `PollBudget` ietver kooperatīvo uzdevumu budžetu un lietotāja režīma aizņemtas apsekošanas budžetu. `from_mode` kartē `PollMode::BusyPoll` uz pašgriešanās logu, kas nepārsniedz `MAX_BUSY_POLL_US` (50 µs), bet pārējās gaidīšanas stratēģijas saglabā pārtraukumu budžetu; `set_backoff_from_profile` ierīces profila pašgriešanās un atkāpšanās dziļumu ieraksta globālajā atkāpšanās konfigurācijā.
+- `register_reclaim`, `unregister_reclaim`, `register_wake_hook`, `unregister_wake_hook`: pievieno vai noņem 1 Hz atgūšanas āķi vai modināšanas atgriezenisko saiti, kas tiek izpildīta pēc bloķējošās gaidīšanas beigām.
+- `set_ui_wake`, `clear_ui_wake`: instalē vai atinstalē `UiWakeBridge`, lai attālināta modināšana apvienotu saimnieka UI notikumu cikla aktivizēšanu, un automātiski pārlādē malu fiksatoru pirms katra `poll_step`.
 - `block_on`: piedzina saknes `future`. Katrā ritā vispirms iztīra starpkodolu čekas, virza laika riteņa un atgriešanas taktu, izpilda vienu sadarbošanās budžetu; vienkodola ārais ceļš tieši ienāk nākamā rita, ja vietējā rinda, gaidāmajās čekās vai saknes modināšanā ir darbs; tikai tad, ja visas trīs ir tukšas, gaida. Bez saskaitītājiem un, ja piedziņa `has_dirty_reclaim()` ir falsa, pārsūta `None` bez gala gaidīšanas; citādi ar ierobežotu gaidīšanu pēc tuvisākā noslēguma laika. Vietējās tukšās rindas pārbaude nolasīt tikai garuma skaitītāju, neskenē gatavības apli. Ja laika ritenim nav noslēguma laiku, nav atgriešanas ābolu un piedziņa nav netīra, rits izlaiž pulksteņa nolasīšanu; nolasījums paliek iepriekšējā virzīšanas punktā. Pēc tam pievienotie relatīvie noslēguma laiki un periodiskie takti vispirms atsvaidza šo nolasījumu ar pulksteni, tad izsaka to absolūtā laikā. Atkārtota ienākšana pašā piedziņa `future` tieši dala kļūdu.
+- `poll_step`: nebloķējoši izpilda vienu vietējā budžeta ciklu; I/O apstrādei stingri izmanto `Duration::ZERO`, nebloķējot izsaukuma pavedienu, un atgriež `StepOutcome { polled, has_more_work, next_user_deadline_ns, next_reclaim_deadline_ns }`, lai saimnieka UI notikumu cikls varētu ieplānot nākamo plānošanu.
 - Implementē `Clock` un `LocalSpawn`; destruktors fiksētā secībā aizver signālu, atceļ uzdevumus, apvieno darba pavedienus un atbrīvo vadītāju.
 
 `SystemClock` izmanto `Instant` kā izvirzīšanās punktu; nolasījums ir monotoni nanosekundes, izslēdzot sistēmas guļans laiku; pieejams tikai `std` kontekstā. Kailmašīnā saucējs pārsūta savu `Clock` caur `with_clock`.
@@ -200,15 +209,19 @@ Pilnu paraugu skatīt `examples/exec_loop.rs`; tas darbojas deterministiskā tes
 `CoreContext` satur gatavības rindu, aktīvo uzdevumu tabulu, laika ripu, starpkodolu biļešu ienākošo pasta kastīti un bloķējošo bāku.
 
 - `new`, `with_now_ns`: izveido no nulles vai no dotā nolasījuma.
-- `enter`: ienāk kontekstā, līdz sargs tiek destruēts; `spawn` izveido uzdevumu.
+- `enter`: ienāk kontekstā līdz `CoreGuard` destrukcijai; `spawn` un `spawn_in` izveido uzdevumus noklusējuma grupā vai norādītajā grupā; `set_group_share` un `group_share` lasa vai iestata grupas daļu.
 - `drive_budget`, `drive_until_idle`, `drain_remote`: izpilda viena sadarbības budžeta kārta, darbojas līdz bezdarbībai vai apstrādā tikai attālās biļetes.
-- `advance_time`, `now_ns`, `next_deadline_ns`, `next_wakeup_ns`, `set_clock_anchor`: laika līnijas virzīšana un vaicāšana; `next_deadline_ns` nolasīt kešatmiņu, kas tiek atsvaidzota katru reizi, kad tiek pievienots, atcelts vai virzīts; pats vaicājums neaizrodz laika riteņa.
-- `next_slab_reclaim_ns`: uzdevumu spragu brīvās atgriešanas nākamais 1 Hz takts; atgriežas tikai tad, ja ir kešatmiņas bloki.
-- `register_reclaim`, `unregister_reclaim`, `set_remote_wake`, `has_active`, `has_queued`, `wake_sink`, `shutdown_active`; `set_clock_anchor`, `set_blocking_cfg`, `spawn_blocking`, `blocking_worker_cnt`, `has_blocking_pool` pastāv tikai `std` režīmā.
+- `advance_time`, `now_ns`, `now_ms`, `next_deadline_ns`, `next_wakeup_ns`, `set_clock_anchor`: virza un nolasī laika līniju; `next_deadline_ns` nolasī buferētos datus, kas atjaunināti ikreiz, kad uzdevums tiek pieslēgts, atvienots vai virzīts uz priekšu, un pats nolasīšanas darbība nelieto laika ratu.
+- `next_slab_reclaim_ns`: nākamais 1 Hz impulss uzdevumu slotu brīvo vietu atgūšanai; to atgriež tikai tad, ja ir buferēti bloki. Ja skaitītājs jau sasniedzis `u64::MAX` un nākamais impulss izraisītu pārplūdu, tiek atgriezts `None`.
+- `register_reclaim`, `unregister_reclaim`, `register_wake_hook`, `unregister_wake_hook`, `set_remote_wake`, `has_active`, `has_queued`, `wake_sink`, `shutdown_active`; `wall_clock_us`, `wall_clock_ms`, `set_wall_clock_us`, `set_clock_anchor`, `set_blocking_cfg`, `spawn_blocking`, `blocking_worker_cnt`, `has_blocking_pool` ir pieejami tikai `std` vidē.
 
 Gatavības rindu vada `CoreContext::drive_budget` un `has_queued`; `ReadyQueue`, `push_fifo`, `push_lifo`, `pop` un `clear` ir crate iekšējas izkārtojuma detaļas. `drive_budget` atgriež `DriveStat { polled, has_more }`. `COOP_BUDGET` ir publiskais kooperatīvais budžets; gredzena ietilpība, LIFO secīgas izņemšanas augšējā robeža un fiksētā forma ir crate iekšēji izkārtojuma konstanti, kuras ārpusē neizsauc ar nosaukumiem.
 
-`spawn_local` un `try_spawn_local` atvasina uzdevumus uz pašu ienākušo kontekstu; `yield_now` piešķir vienu reizi un nodod pārkārtošanu FIFO galam. `RawTask` nodrošina uzdevuma laukšanu, atcelšanu, modināšanu un savienošanu; `TaskSched` ir uzdevuma nesamais plānotāja līgums; `TaskHdr` ir fikss 56 baitu uzdevuma virsraksts; `current_owner_id` atgriež paša pavediena īpašnieka numuru.
+- Brīvie ieejas punkti: `spawn_local`, `try_spawn_local`, `spawn_local_in`, `try_spawn_local_in`, `sched_group`, `set_group_share`, `try_set_group_share`, `group_share`, `try_group_share` — izveido uzdevumus pašreizējā kontekstā un nolasī vai maina grupas svaru.
+- Sadarbības atkāpšanās un pārraušana: `yield_now` atgriež `YieldNow`, atkāpjas vienu reizi un nodod pārgrupēšanu FIFO galam; `maybe_yield` atgriež `MaybeYield` un atkāpjas tikai tad, ja beidzas laika porcija; `need_preempt`, `preempt_slice_ns` un `set_preempt_slice_ns` lasa un konfigurē katra kodola sadarbības laika porciju (noklusējums `DEFAULT_PREEMPT_SLICE_NS`).
+- Svērtās plānošanas grupas: `SchedGroup` (kas ietver `DEFAULT`, `from_raw`, `as_u8` un `index`) identificē grupas numuru; augšējais slieksnis ir `MAX_SCHED_GROUP`, noklusējuma svars ir `DEFAULT_SHARE`.
+- Bez-atvēlējuma kombinatori: `join`, `try_join`, `select` un `Either` izsaukēja stekā veic fiksēta argumentu skaita paralēlo aptauju vai sacīkstes.
+- Uzdevumu rokturi: `RawTask` nodrošina uzdevuma līmeņa plānošanu, anulēšanu, modināšanu un savienošanu; `TaskSched` ir uzdevumam pievienotais plānotāja saskaņojums, `TaskHdr` ir fiksēta 56 baitu uzdevuma galviņa, bet `current_owner_id` atgriež pašreizējā pavediena īpašnieka numuru.
 
 Gaidīšanas `JoinHandle<T>` sapīšanas uzdevums tiek izkļauts uz FIFO galu, nevis uz tuvākā modināšanas spragu: tikko pabeigtu viena līmeņa uzdevumi parasti beidzas tajā pašā ritā, un sapīšanas puses atbrīvošana to vienkārši atkal nobloķē. `JoinHandle<T>` realizē `Future<Output = ExecResult<T>>`; `std` kontekstā šis sinonīms ir `io::Result<T>`, kailmašā tas ir atmiņai neatkarīgs `hio_trait::IoResult<T>`; nodrošina `is_finished`, `cancel`, `detach` un `abort`. `JoinResultExt` sniedz `exec_error`, `is_cancelled`, `is_panicked` un `unwrap_or_cancel` rezultātā, ļaujot atcelšanu un paniku apstrādāt atsevišķi.
 
@@ -216,11 +229,15 @@ Gaidīšanas `JoinHandle<T>` sapīšanas uzdevums tiek izkļauts uz FIFO galu, n
 
 `TimerWheel` ir četru līmeņu bitu karte laika rats; `new`, `with_tick_ns`, `arm`, `disarm`, `advance_into`, `clear` un `next_deadline_ns` aptver piesaistīšanu, atcelšanu, pārejošanu un vaicājumus; `SLOT_CNT` un `WHEEL_SPAN` ir crate iekšējas izkārtojuma konstantes, `NS_PER_TICK` ir publiskais noklusētais soļa izmērs, `NS_PER_TICK_NZ` ir tā `NonZeroU64` forma, ko izmanto soļa konstruktori; `tick_ns` un `span_ns` norāda darbības laika soli un izteicamo maksimālo ilgumu. `WHEEL_SPAN` vienmēr tiek skaitīts soļos (2²⁣⁴ sitieni), tādēļ `span_ns = WHEEL_SPAN × tick_ns`: noklusētie 1 ms ir aptuveni 4,7 stundas, 250 µs — aptuveni 70 minūtes, 125 µs — aptuveni 35 minūtes.
 
-`sleep` un `sleep_until` atgriež iebūvēta `TimerNode` `Sleep`, nesadala atmiņu; viens tiek inicializēts viļus vietā pirmajā novērtējumā, tāpēc iekšējais `future`, kas jau ir gatavs, un `Timeout`, kas nekad netiek novērtēts, raksta tikai noslēguma laika aprakstu, neizveido vienu; `node` atgriež `None` pirms tā pirmā novērtēšanas. `timeout` un `timeout_at` atgriež `Timeout<F>`, noilgums ziņo `Elapsed`; `interval` atgriež `Interval`, `tick` virza periodiski, izlaižot atpalikušos taktus. `Deadline` pieņem `Instant` (tikai `std`) vai nanosekunžu nolasījumu.
+`sleep` un `sleep_until` atgriež `Sleep` ar iebūvētu `TimerNode`, neveicot atmiņas atvēli; mezgls tiek inicializēts vietā jau pirmās aptaujas laikā, tāpēc iekšējais future ir gatavs, bet `Timeout`, kas nekad netiek aptaujāts, ieraksta tikai termiņa aprakstu, neizveidojot mezglu; `node` pirms pirmās aptaujas atgriež `None`. `timeout` un `timeout_at` atgriež `Timeout<F>`, pārsniegšana tiek ziņota kā `Elapsed`; `interval` atgriež `Interval`, bet `tick` virza ar noteiktu periodu un izlaiž uzkrātos impulsus. `Deadline` pieņem `Instant` (tikai `std`) vai nanosekunžu lasījumu. `TimerSlot` ir atkārtoti izmantojams taimera slots, ko vietā var atkārtoti konfigurēt ar `arm`, `arm_after`, `rearm`, `rearm_after`, `disarm` un `poll_elapsed`; pārkonfigurēšana uz to pašu termiņu ir tukša darbība.
 
-`register_reclaim`, `try_register_reclaim` un `unregister_reclaim` pārvalda 1 Hz atgūšanas ķēses, kas tiek pievienotas kontekstam, ar periodu `RECLAIM_INTERVAL_NS`; `TimerStat { fired, reclaimed }` ziņo par viena pārejošanas kārta aktivizēto mezglu un izpildīto ķešu skaitu. Reģistrācija notiek tajā kontekstā, kurā notiek izsaukums, vai `Executor`/`CoreContext` nosauktajā kontekstā; atgrieztā `ReclaimId` reģistrē saimniekkontekstu un ar paaudzi saistīto spraugas atslēgu un ir `!Send`: atreģistrācija pārbauda tikai saimniekkontekstu neatkarīgi no tā, kurš konteksts pašlaik ir ievākts; pēc saimniekkonteksta iznīcināšanas atgriež `false`.
+`now_ns`, `now_ms`, `try_now_ns` un `try_now_ms` lasa monotono pulksteni pašreizējā ienākšanas kontekstā; `wall_clock_us`, `wall_clock_ms`, `try_wall_clock_us`, `try_wall_clock_ms`, `set_wall_clock_us` un `try_set_wall_clock_us` (tikai `std`) lasa un raksta slinki kalibrētu Unix sienas pulksteni.
+
+`register_reclaim`, `try_register_reclaim` un `unregister_reclaim` pārvalda 1 Hz atgūšanas āķus, kas tiek izpildīti, ienākot kontekstā, ar periodu `RECLAIM_INTERVAL_NS`; `TimerStat { fired, reclaimed }` ziņo par vienā virzījumā aktivizēto mezglu un izpildīto āķu skaitu. `ReclaimId` reģistrē īpašnieka kontekstu un slota atslēgu ar paaudzes numuru, turklāt tas ir `!Send`; `ReclaimSlot` saimniekstruktūrā ar RAII pārvalda idempotentu reģistrāciju un destruktora atreģistrāciju. `register_wake_hook`, `try_register_wake_hook`, `unregister_wake_hook` un `WakeHookId` pārvalda zemas slodzes atgriezeniskos izsaukumus, kas tiek izpildīti tūlīt pēc kodola bloķējošā izsaukuma atgriešanās.
 
 `WeakReclaim<T>` reģistrē pēc `Rc<T>` samazināšanas līdz vājai atsaucei; atgūšanas ritms nepagarina īpašnieka mūžu: katrs ritms mēģina paaugstināt tikai vienu reizi, ja īpašnieks jau atbrīvots, tas kļūst par tukšu operāciju; gan `is_alive`, gan `has_reclaim` atgriež `false`, un darblessas cikls, balstoties uz to, bezgala apstājas. `new` ietīno īpašnieku, `is_alive` tieši pārbaža dzīvotspēju.
+
+Pēc pulksteņa virzīšanas līdz `u64::MAX` nākamais impulss vairs nepastāv: atgūšanas termiņa vaicājums atgriež `None`, aktivizēšana tiek apstrādāta kā bez termiņa, cikls neveic tukšo apvērzienu ar nullu pāreju un āķi netiek atkārtoti izpildīti katrā kārtā.
 
 ### Bloķējošā bāka
 
@@ -229,17 +246,17 @@ Bloķējošais baseins pilnībā atrodas `std` īpašībā. `BlockingPool` izvei
 - `new(cfg)`, `with_wake(cfg, wake)`: veido kopojumu pēc konfigurācijas; otrais piedāvā arī cikla modināšanas avotu.
 - `spawn`: iesniedz slēdzeni un atgriež `BlockingHandle<R>`.
 - `worker_cnt`, `idle_cnt`, `pending_cnt`, `shutdown`: novērot skaitītājus vai aizvērt bāku.
-- `BlockingCfg { max_thread, idle_timeout, stack_size, worker_init }`: noklusējuma augšējā robeža `DEFAULT_MAX_THREAD`, noklusējuma brīvais laiks `DEFAULT_IDLE_TIMEOUT`; `worker_init` ir katram darba pavedienam vienu reizi pirms pirmā uzdevuma izpildes ābols; noklusējuma nav, platforma var to izmantot, lai iestatītu energoefektivitātes kodola piesaisti vai aizmugurējā QoS.
+- `BlockingCfg { max_thread, idle_timeout, stack_size, worker_init }`: noklusējuma augšējais slieksnis ir `DEFAULT_MAX_THREAD`, noklusējuma neaktivitātes laiks — `DEFAULT_IDLE_TIMEOUT`; `WorkerInit` ir āķis, ko katrs darba pavediens izpilda vienu reizi pirms pirmā uzdevuma; noklusējuma tas neko nedara, un platforma to var izmantot, lai iestatītu energoefektīvā kodola piesaisti vai fona QoS.
 - `BlockingHandle` implementē `Future<Output = io::Result<R>>`, nodrošojot `is_finished`, `cancel` un `abort`; rokas pamešana atceļ uzdevumu.
-- `spawn_blocking` un `try_spawn_blocking`: iesniedz slēdzeni pašreizēajā ienāktajā kontekstā.
+- `spawn_blocking`, `try_spawn_blocking` un `worker_stack_byte`: nosūta slēgumu pašreizējā ienākšanas kontekstā vai aprēķina darba pavediena steka apakšējo robežu (vismaz 8 MiB, atbildot uz `RUST_MIN_STACK`).
 
 ### Starpkodolu pamodināšana un kļūdas
 
-`WakeDrainQueue` ir īpašnieka šķiedras puses biļešu saņemšanas kaste; `set_remote_wake` uzstāda cikla modināšanas avotu; `WakeReturn` ir ražotāja rokturis, kas tiek nodevts tālējai šķiedrai.
-
-Starpkodolu biļetes nonāk tieši uz uzdevuma ierakstā esošā ienākošās kastes norādītāja, neizvietojot ne reģistru, ne slēdzi; ienākošā kaste tiek atkārtoti izmantota pēc paaudzes, un biļetes ar neatbilstošu paaudzi tiek atgrieztas nosūtītājam, tādēļ novēloti atmodinātāji neraksta jaunā kontekstā; konteksta iznīcināšanas brīdī ienākošā kaste atgriežas procesa iekšējā atkārtotas izmantošanas baseinā, nevis tiek atreģistrēta.
-
-`ExecError` atšķir uzdevuma atcelšanu, uzdevuma paniku, izpildītāja trūkumu un izpildītāja aizvēršanu; `std` kontekstā pārvērš `std::io::Error`, kailmašā `hio_trait::IoError`, un konkrētais iemesls tiek kodēts sākotnējā sistēmas koda laukā; `JoinResultExt` tāpēc var atšķirt atcelšanu un paniku. `TaskWakeRef` saglabā 8 baitu nulle atomāru rokasspragu, `TaskHdr` saglabā 56 baitus; abi tiek fiksēti kompilācijas laikā ar `assert_size!`.
+- `WakeDrainQueue` un `WakeReturn`: `WakeDrainQueue` ir īpašniekpavediena biļešu saņēmējpasta lodziņš, bet `set_remote_wake` instalē ciklisku modināšanas avotu; `WakeReturn` ir ražotāja rokturis, ko nodod attālinātajam pavedienam. Starpkodolu biļetes nonāk tieši uz uzdevuma ieraksta saņēmējpasta rādītāja, neizmantojot nevienu reģistru un slēdzeni; saņēmējapasts tiek atkārtoti izmantots pa paaudzēm, un biļetes ar neatbilstošu paaudzi tiek atgrieztas nosūtītājam; konteksta iznīcināšanas laikā tās atgriežas procesa iekšējā atkārtotas izmantošanas baseinā.
+- `CoreState` un `TaskWakeRef`: `CoreState` ietver starppavedienu miega malas vārtus un nodod četrus stāvokļa konstantus: `CORE_RUNNING`, `CORE_SLEEPING`, `CORE_NOTIFIED` un `CORE_PENDING`; `TaskWakeRef` ir 8 baitu nulles-atomu tiešās modināšanas rokturis, kura izveide, modināšana un atbrīvošana īpašniekpavedienā ir nulles-atomu darbības.
+- `UiWakeBridge`: ap platformas `UiWakeAdapter` apvieno starppavedienu modināšanas signālus un nodrošina `new`, `adapter`, `is_armed` un `rearm_latch`.
+- `BareCoreTlsSlot` un `register_bare_tls_hook`: pieejami tikai ar `not(feature = "std")`, izmantoti bezapstrādātāja platformām, lai publicētu katra kodola statisko slotu un atgriezeniskos izsaukumus.
+- `ExecError`：nošķir uzdevuma pārtraukšanu, uzdevuma paniku, izpildītāja trūkumu un izpildītāja aizslēgšanu; `std` režīmā to konvertē par `std::io::Error`, bet bare-metal režīmā — par `hio_trait::IoError`, turklāt konkrēto cēloni kodē oriģinālās sistēmas koda laukā, tādēļ `JoinResultExt` joprojām spēj nošķirt pārtraukšanu no panikas. `TaskWakeRef` saglabā 8 baitu nulli — atomāru rokturi, bet `TaskHdr` — 56 baitus; abus izmērus kompilācijas laikā nostiprina `assert_size!`.
 
 ## Veiktspējas izmērinājumu sīki
 

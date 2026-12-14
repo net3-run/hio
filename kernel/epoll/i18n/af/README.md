@@ -55,7 +55,7 @@ Wanneer `fs` en `tcp` gelyktydig aangeskakel word, implementeer `EpollDriver` by
 - `src/fs_bulk.rs`: hio_linux_sys se grootskaal-gidskanning en volume-inligting-voorwerpe word na skootpoel-uitvoering oorgedra.
 - `src/signal.rs`: `SignalDriver`, verbind hio_linux_sys se prosess-vlak seintekenskryf.
 - `src/watch.rs`: `WatchDriver` en `GenSlab`-gebaseerde token-plasstabel; gids-, prosess-uittrappas- en ruwe-beskrywer-wagte.
-- `src/mount.rs`: monteringstabel-luidsensing `EpollMountWatch` en `GenSlab`-gebaseerde wag-plasstabel.
+- Die monteringstabel monitor `EpollMountWatch` en 'n monteringgleuftabel gebaseer op `GenSlab`; meervoudige wagte op dieselfde monitor het elk 'n `hio_slab::wait::WaitSet`-inskrywing, kansellasie verwyder slegs homself, en wanneer 'n gebeurtenis aankom, word alle lewende wagte ontwaak.
 - `src/proc.rs`: `ProcSpawnDriver`, verbind hio_linux_sys se prosess-inspelimplementasie.
 - `src/shm.rs`: `ShmDriver` en `EpollShm`.
 - `src/splice.rs`: `SendFileHost`-implementering, per-roep maksimum 1 MiB en een `libc::sendfile`; `SendFileDriver` stuur na die gedeelde skelet `send_file_range`; herprobeslag en aftog word in hio_reactor hanteer.
@@ -86,7 +86,7 @@ fn run() -> std::io::Result<()> {
 
 - `EpollPlatform` implementeer `Platform`: `probe_topo` gee hio_linux_sys se `LinuxTopo` terug; `new_driver` skep 'n `Rc<EpollDriver>` gekoppel aan die huidige draad en 'n kruisdraad-kloonbare `EpollWake`. `EpollDriver::new` is privaat; konstruksie gaan uniform deur hierdie instap.
 - `EpollDriver` implementeer `IoDriver`: `flush_submit` (klaarmodul het geen voorlegtingskoeël nie; gee die seinaantals wat hierdie rondte reeds vasgehou is terug), `submit_wait`, `reclaim_idle`, `has_dirty_reclaim`, `raw_poll_handle` (gee `epoll`-beskrywer terug) en `local_wake`.
-- `EpollDriver::cfg()` gee die `DriverCfg` by konstruksie terug; `register_aux_drain` registreer swakverwysing-bykomlike-ontleedhaakhakers; met `fs` aktief verslaan `fs_pool_started` en begin `fs_pool` hierdie lus se skootpoel.
+- `EpollDriver::cfg()` gee die van krag wordende `DriverCfg` terug: voor konstruksie word die parameters gevalideer, `SqPoll`, `IoPoll` en `napi` word genormaliseer na onderbrekingswag, die sokkies besige poling-begroting en `setup_tier` word as sulks behoue; `register_aux_drain` registreer 'n swak-verwysing-hulpaafvoerhaak; nadat `fs` geaktiveer is, rapporteer `fs_pool_started` en `fs_pool` onderskeidelik die skyfpoel van hierdie siklus en skakel dit aan.
 - `EpollWake` implementeer `RemoteWake`; `wake` kan op enige draad geroep word. Handvattels word deur `new_driver` gegenereer; klonings deel dieselfde `eventfd`; na lussluiting word roep 'n nulloperasie.
 - `hio_posix::aux::AuxDrain::drain` gee hierdie rondte se verwerkte items terug. `submit_wait` skrap geregistreerde bronne een keer voor slaap en een keer na terugkeer; items wat deur kernetraaies ingestoot word, hoef nie vir timers te wag nie.
 
@@ -115,7 +115,7 @@ Vereis dat `tcp`-eienskap aktief is.
 - `tcp_recv_managed` aanvaar slegs kernleverde leeshereidheid en huur poelblokke per 3-bit aanpassende grootteklas per sokkel (K1/K2/K4/K16/K64, beginnende K4): wanneer 'n lees blokkapasiteit vul, trap 'n vlak op; na opeenvolgende kort leesies trap 'n vlak af; `EAGAIN` handhaaf die vlak. Hot-pad roep nie langer `FIONREAD` nie en benodig nie meer `MSG_PEEK` om verouderde rande te herbevestig nie; `FIONREAD` word slegs behou as `NetExtDriver::sock_fionread` openbare vermoënaanvraag-koppelvlak.
 - Vektorontvang gebruik `readv`; vekorstuur gebruik `sendmsg` met `MSG_NOSIGNAL`. Tot 16 `iovec` word op die stapel gehou; daaronder word na die hoop verskuif en deur `UIO_MAXIOV` beperk. `tcp_send_zc` het op `epoll` geen nul-kopieerpad nie, dieselfde as `tcp_send`.
 - Wanneer `fs` en `tcp` gelyktydig aangeskakel word, gee `SendFileDriver::send_file_raw` die lêerinterval aan die gedeelde skelet `send_file_range` oor; validering, terugtrek van skryfbare bite en foutklassifikasie vind almal in hio_reactor plaas, en hierdie crate voer slegs een `sendfile` uit. 'n Lengte van nul lewer `Ok(0)` terug voordat dit ingeklem word, en `sendfile` vertolk dit as om tot die einde van die lêer te stuur; die lengte word afgekap volgens die interval wat deur `i64` voorgestel kan word, en 'n oorskrydende verskuiwing veroorsaak slegs 'n fout wanneer die lengte groter as nul is.
-- Wanneer `ktls` geaktiveer is, rapporteer die `AsKtlsFd`-implementasie van `EpollSock` met `ktls_supported` die gekasde resultaat van `probe_kernel_tls`; `install_ktls` weerstaf nie-stroomse handvatsels via `install_ktls_stream` voor stuur-/ontvangsleutels geïnstalleer word; as hierdie kenmerk nie geaktiveer is nie, is `AsKtlsFd` 'n leë implementasie met die kapasiteitsbit as vals.
+- Nadat `ktls` geaktiveer is, rapporteer die `AsKtlsFd`-implementering van `EpollSock` die gemaskerde resultaat van `probe_kernel_tls` deur middel van `ktls_supported`; `install_ktls` verwerp nie-stroomafhandeldinge deur `install_ktls_stream` voor dit stuur- en ontvangsleutels installeer; `EpollDriver` se vermoënvlag `ktls` is gelyk aan `all(tcp, ktls)` en is vals wanneer dit nie geaktiveer is nie.
 
 ### UDP-oordrag
 

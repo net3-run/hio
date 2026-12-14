@@ -11,8 +11,12 @@ As cabeceiras de petición resólvense in situ dentro da xanela de lectura; as r
 - Admítense corps de petición baleiros, con `Content-Length` e con `Transfer-Encoding: chunked`, todos decodificados uniformemente en `LocalBuf`.
 - `H1Conn` pode ler o corpo da solicitude nun `LocalBuf` ou produci-lo por bloques; a ruta `Router` recolle o corpo completo da solicitude antes do despacho, polo que a manexadora sempre recibe o contido íntegro.
 - As respostas admiten bufferización dunha soa pasada e envío en fluxo por bloques; a manipulación de envío en fluxo é `ChunkTx`.
+- Por defecto actívase a compresión de respostas (`zstd` > `br` > `gzip`); HTTP/1.1, HTTP/2 e HTTP/3 comparten o mesmo sistema de decisión, reutilizan os codificadores por núcleo, engaden automaticamente `Vary: Accept-Encoding`, debilitan os `ETag` fortes e as respostas en fluxo escríbense de inmediato.
+- Por defecto descódificanse os corpos de solicitude con `Content-Encoding`, baixo un dobre límite: xanela de 8 MiB e `SrvCfg::max_body_len`; os fallos devolven, respectivamente, `415`, `413` ou `400`.
 - `StreamBody::deferred` e `ChunkTx::write_head` permiten a emisión diferida dos cabeceiros da resposta; o `ChunkTx::release_head` síncrono está dispoñible para gardas `Drop`; ambos permiten implementar unha barreira de escrición de cabeceiro nos niveis superiores.
-- Cando unha escrición na conexión falles, o canal pechaase de inmediato, os envíos de `ChunkTx` devolvem erro e as tarefas de negocio poden cancelarse sen demora.
+- Cando falla a escritura na conexión, pégase inmediatamente o canal; o envío de `ChunkTx` xera entón un erro, e `ChunkTx::closed` pode pendurar á espera da notificación de peche do extremo de escritura para cancelar a tempo as tarefas ascendentes.
+- Rexistrense callbacks de fin de fluxo mediante `StreamBody::on_done` e `Response::on_stream_done`, que reciben o estado final, os bytes escritos e `StreamOutcome` cando o fluxo remata normalmente, o outro extremo o cancela ou se produce un erro de escritura; se se rexistran varios, execútansese en cadea e por orde.
+- O servidor rexistra no destino de rexistro `hio_srv::conn` o manexo a nivel de conexión, os tempos de espera esgotados na análise de cabeceiras e os erros de fragmentación do protocolo.
 - O `Router` xenérico admite `route`, `get`, `post`, `put`, `delete`, `patch`, `head`, `nest`, `merge` e `layer`.
 - Característica opcional `tls`; realiza o aprestamento de servidor con base en `hio_tls`.
 - Característica opcional `h2`; fornece un servidor HTTP/2: HPACK, fluxos multiplexados, control de fluxo, análise de `PRIORITY`, `PING`, `RST_STREAM` e `GOAWAY`.
@@ -50,20 +54,33 @@ Este crate só ofrece o `Server::on` e o `Server::with_listener` con receptor ex
 - `Router`: `new`, `with_state`, `route`, `get`, `post`, `put`, `delete`, `patch`, `head`, `nest`, `merge`, `layer`.
 - `Server`: `on`, `with_listener`, `cfg`, `with_shutdown_flag`, `with_alt_svc`, `with_tls`, `local_addr`, `serve`, `serve_h3`.
 - `H3Cfg`: `new`, `with_qpack`; parámetros do endpoint QUIC e da táboa QPACK de `serve_h3`; o límite de conexións e os temporizadores tómanse de forma unificada de `SrvCfg`.
-- `Response`: `new`, `ok`, `text`, `from_vec`, `header`, `set_cookie`, `with_alt_svc`, `stream`, `stream_deferred`.
-- `StreamBody` e `ChunkTx`: `channel`, `deferred`, `send`, `try_send`, `write_head`, `release_head`; antes do envío diferido da cabeza aínda se pode chamar a `header`, `set_cookie` e `set_status`.
+- `Response`: `new`, `ok`, `text`, `from_vec`, `header`, `set_cookie`, `with_alt_svc`, `stream`, `stream_deferred`, `no_compress`, `on_stream_done`.
+- `CompressCfg`: `new`, `disabled`, `with_enabled`, `with_min_len`, `with_pref_li`, `with_stream_batch_max`, `with_req_decompress`, `with_zstd`, `with_br`, `with_gzip`; instálase mediante `SrvCfg::with_compress`.
+- `CompressLayer`: `new`, `with_cfg`, `with_stack`; capa de estratexia de compresión a nivel de ruta, pode substituír a configuración de compresión dunha subárbore ou montar unha `CodecStack` estática composta por `Codec` personalizados.
+- `StreamBody`, `ChunkTx` e callbacks de finalización: `channel`, `deferred`, `on_done`, `send`, `try_send`, `write_head`, `release_head`, `closed`; antes de enviar as cabeceiras diferidas aínda se poden chamar `header`, `set_cookie` e `set_status`; ao rematar o fluxo pásanse a callback `StreamDone` e `StreamOutcome`.
 - `Layer` e `Service`: contrato de middleware, envolta o servizo interno por valor.
 - `Ctx`: `peer`, `method`, `path`, `query`, `body`, `header`, `state`, `param`, `attr`.
-- `SrvCfg`: límites de cabeceas e corpo de petición, conexións persistentes, tempo de espera dunha lectura, orzamento total da cabeza, ventá de esvaimento e `with_max_stream_limit`; `with_head_timeout` establece `head_timeout` como orzamento total da cabeza, que limita individualmente o apreto de mans TLS, a detección HTTP/2 en claro, o preface tras o apreto de mans e dende o primeiro byte de cabeceira ata a cabeceira de petición completa; unha cabeceira de petición en HTTP/3 tamén se atopa suxeita ao mesmo orzamento; a espera inactiva keep-alive nunha conexión establecida segue a estar limitada só por `read_timeout`.
+- `SrvCfg`: límites das cabeceiras e do corpo da solicitude, conexións persistentes, tempo de espera de lectura individual, orzamento total para cabeceiras, xanela de baleirado, `with_max_stream_limit` e `with_compress`; `with_head_timeout` establece o orzamento total de `head_timeout`, que limita respectivamente o manexo TLS, a detección de HTTP/2 en texto plano, o preface posterior ao manexo e o período desde o primeiro byte de cabeceira ata a solicitude completa; unha cabeceira de HTTP/3 tamén queda suxeita ao mesmo orzamento; a espera inactiva de keep-alive nunha conexión xa establecida segue limitada só por `read_timeout`.
 ## Disposición dos ficheiros
 
 - `src/server.rs`: conexión, escuta, detención elegante e despachado de protocolo de `Server`.
 - `src/router.rs`, `src/layer.rs`: enrutamento xenérico, correspondencia de métodos e capas de middleware.
 - `src/ctx.rs`, `src/body.rs` e `src/http.rs`: contextos de solicitude, corpos de solicitude e tipos comúns como a versión HTTP.
+- `src/compress.rs`, `src/compress_layer.rs`: decisións de compresión, conxunto de codificadores e capa de estratexia a nivel de ruta.
 - `src/response.rs` e `src/write.rs`: respostas en búfer, `StreamBody`, `ChunkTx` e a barreira de escritura de cabeceiras.
 - `src/h1/`: conexións HTTP/1.1 e vistas de cabeceiras; a gramática de empaquetamento en fotogramas, a división de campos e a descodificación chunked proceden de `hio_http1`, mentres que `scan.rs` só conserva a especialización do lado do servidor.
 - `src/h2/`: conexións HTTP/2 e táboas de fluxos; `conn/` divídese en reparto, fotogramas, ciclo de vida, bombeo e estados.
 - `src/h3/`: vistas de cabeceiras e corrutinas de escritura para HTTP/3.
+
+## Compresión
+
+A funcionalidade `compress` está activada por defecto. Cada resposta negocia unha codificación entre `zstd`, `br` e `gzip` segundo a preferencia do servidor indicada en `Accept-Encoding`; as respostas máis pequenas ca `min_len`, as xa codificadas, as de rango, os tipos de medio que xa son formatos comprimidos e as marcadas con `no_compress` permanecen en texto plano. Sempre que a resposta entre na negociación de contido (non estea desactivada, a táboa de preferencias non estea baleira, alcance `min_len`, e o estado e o tipo de medio sexan codificables), engádese `Vary: Accept-Encoding` independentemente de que a solicitude declare ou coincida cunha codificación compatible co servidor; para respostas máis pequenas ca `min_len`, tipos de medio non codificables, `no_compress` e `disabled()` non se escribe ese campo. Cando se comprime realmente, os `ETag` fortes debilitanse.
+
+`CompressLayer` só modifica a estratexia dunha subárbore: `CompressCfg::disabled()` desactiva a compresión e deixa de enviar `Vary: Accept-Encoding`, mentres que `min_len`, `pref_li` e os parámetros de codificación substitúen a configuración do servidor. `with_stack` monta unha `CodecStack` personalizada; esa capa negocia a codificación correspondente e codifica ela mesma as respostas en búfer e en fluxo, á vez que debilita os `ETag` fortes e marca a resposta; cando a canle de escritura detecta que xa hai codificación, ómtese e non se comprime unha segunda vez; se o cliente non acepta esa codificación e a resposta permanece en texto plano, segue engadíndose `Vary: Accept-Encoding`. As cabeceiras diferidas poden modificar o estado e as cabeceiras antes de liberarse, polo que as codificacións personalizadas transpásean sen alterar: non se escribe `Content-Encoding`, non se escribe `Vary` nin se debilita `ETag`.
+
+As respostas en búfer cómprímanse integramente; se o resultado comprimido non é máis pequeno, devólvese o contido orixinal. Nas respostas en fluxo, cada vez que chega un bloque, baleírase o canal, escárregase o codificador e escríbese de inmediato; os bloques pequenos non teñen que agardar a que se encha o búfer de bloques interno; nos fluxos con cabeceiras diferidas, cando o extremo emisor pechou por completo, combínanse nun bloque único e escríbese un `Content-Length` exacto.
+
+Os corpos de solicitude con `Content-Encoding` descódificanse antes de entrar en `Ctx::body()`. Permítense como máximo dúas capas, que se descodifican en orde inversa; a xanela declarada non pode superar os 8 MiB e a saída descodificada non pode exceder `SrvCfg::max_body_len`. As codificacións descoñecidas ou con demasiado anidamento devolven `415`, a expansión que supere o límite devolve `413` e os fotogramas danados devolven `400`; en HTTP/1.1, tras un erro pégase a conexión, mentres que en HTTP/2 e HTTP/3 só se reinicia o fluxo actual.
 
 ## TLS
 

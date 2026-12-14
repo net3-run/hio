@@ -20,6 +20,7 @@ ${ ./bench.md }
 - 單態化中介軟體：`AsyncFn`、`Next`、`pipe` 與 `Middleware` 組成零裝箱管線，重試、逾時與驗證標頭都在編譯期內聯。
 - 嚴格報文防護：衝突的 `Content-Length`、`Transfer-Encoding` 與 `Content-Length` 並存、obs-fold 等請求走私風險都會被拒絕。
 - 可選 JSON：只在啟用 `json` 特性時引入 `sonic-rs`，預設建置沒有 JSON 相依。
+- 預設內容協商與串流解壓縮：呼叫方未明確宣告 `accept-encoding` 且未使用 `Range`/`HEAD` 時自動發送 `zstd, br, gzip`，回應主體在 `chunk_managed`、`into_buf` 與 `json` 中增量解碼；`auto_decompress(false)` 保留原始壓縮位元組，解壓縮失敗會污染連線而不再放回連線池。`compress` 特性預設開啟。
 
 ## 使用與介面
 
@@ -306,13 +307,13 @@ let resp = post("http://127.0.0.1:8080/echo")
 
 HTTP/1.1 連線會依網站存入 `ConnPool`。當回應主體完全讀空且 `keep-alive` 有效時，租約會透過 `mark_reusable` 歸還至連線池；若請求標頭包含 `Connection: close`，即使回應宣稱維持持久連線也不會歸還至連線池，而是提前捨棄；發生協議錯誤或超時的連線會直接關閉。執行器上的 1 Hz 回收鉤子會清理過期的閒置連線，`Client::idle_conn_cnt()`、`idle_site_cnt()` 可用來觀察連線池狀態；`h2_conn_cnt`、`buf_live_block_cnt`、`buf_pool` 與 `driver` 則是其餘的觀察入口。
 
-HTTP/2 連線會依站點儲存在單核心映射中，同一連線上的多個請求各自持有獨立的 `H2Stream`。連線收到 `GOAWAY`、傳輸失敗或關閉後，下一次查詢時會將其移除並按需新建；映射設有站點上限，超過時先淘汰不可用連線。並行流數依 RFC 9113 §5.1.2 統計在冊流：本端已發送 `END_STREAM` 的流仍視為 half-closed，佔用對端名額直到回應方向也結束。`1xx` 中間回應會被捨棄且不計入並行上限，帶有 `END_STREAM` 的 `1xx` 與超過 8 個的 `1xx` 皆依流錯誤重設；`te` 僅在值為 `trailers` 時轉發，其餘連線相關欄位不上線。
+HTTP/2 連線依網站儲存在單核心映射中，同一連線上的多個請求各自持有獨立的 `H2Stream`。連線收到 `GOAWAY`、傳輸失敗或關閉後，下一次查找會將其移除並依需求建立新連線；映射設有網站上限，超過時先淘汰不可用的連線。並行流數量依 RFC 9113 §5.1.2 統計在冊流：本端已發送 `END_STREAM` 的流仍視為 half-closed，會佔用對端名額直到回應方向也結束。`1xx` 中間回應會被捨棄且不計入並行上限，帶有 `END_STREAM` 的 `1xx` 與超過 8 個的 `1xx` 都視為流錯誤並重設；`te` 僅在值為 `trailers` 時轉發，其餘連線相關欄位不上線。已關閉流上遲到的 `DATA` 仍計入連線視窗，其額度與正常接收路徑一樣，以半視窗為單位批量歸還，不會逐幀放大 `WINDOW_UPDATE`。
 
 選擇協議時：
 
 - 明文加 `H2PriorKnowledge`：直接拆分 `TcpStream`，傳送 HTTP/2 前置知識。
 - 明文加其他策略：使用 HTTP/1.1。
-- TLS：握手後讀取 ALPN；協商出 `h2` 就拆分 TLS 流進入 HTTP/2，否則使用 HTTP/1.1。
+- TLS：握手後讀取 ALPN；協商出 `h2` 即拆分 TLS 流進入 HTTP/2，`H2PriorKnowledge` 未協商出 `h2` 時直接傳回協議錯誤，其他策略則回退至 HTTP/1.1。
 
 URL 主機是 IPv4 或 IPv6 字面量時直接連線，不發起 DNS 查詢；其他主機依 RFC 8305 的 Happy Eyeballs v2 處理：並行查詢 AAAA 與 A，依族交錯排序，每隔 250 毫秒發起下一個連線，首個成功者勝出並取消其餘嘗試。某一族查詢失敗或為空都不會拖住另一族。
 

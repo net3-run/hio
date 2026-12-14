@@ -20,6 +20,7 @@ cargo run --release --example proto_bench -p hio_srv --features h2,h3
 - Onbekende frametypen, GREASE-frametypen en onbekende instellingen worden veilig genegeerd; frame-ID's die voorbehouden zijn voor HTTP/2 worden geweigerd met `H3_FRAME_UNEXPECTED`.
 - QPACK-statische tabel, gehele getallen met prefix, via [hio_http_base](https://atomgit.com/net3/hio/blob/main/http/http_base/README.md) gedeelde Huffman-strings, unidirectionele stromen voor encoder en decoder, dynamische-tabelinvoeging, kopiëren, ringvormige uitstoting, segmentbevestiging, stroomannulering en toename van het invoegingsaantal. Lange veldnamen en veldwaarden die niet Huffman-gecodeerd zijn, verwijzen rechtstreeks naar de buffer van het HEADERS-frame in plaats van per veld te worden gekopieerd.
 - Als het aantal invoegingen dat voor een veldsegment vereist is nog niet is bereikt, wordt gewacht op de encoderstroom van de tegenpartij; zodra de vermeldingen binnenkomen, worden ze onmiddellijk gedecodeerd, binnen de grenzen van het reeds gedeclareerde maximum voor geblokkeerde stromen.
+- De encoder verhoogt de ontvangen invoeg telling naarmate segmenten bevestigd worden en stopt met het invoegen in de dynamische tabel zodra het venster (deze telling plus dynamische tabelvermeldingen) is uitgeput. De Required Insert Count wordt door de tegenpartij niet als een omgeslagen waarde gelezen.
 - De server- en clientverbindingstypen bieden verzoekheaders, gestreamde verzoeklichamen, trailers, gestreamde antwoorden en `GOAWAY`.
 - De server decodeert de verzoekheaders per verzoekstroom afzonderlijk, zodat trage headers de daarna geaccepteerde stromen niet blokkeren.
 - Wanneer een onvolledig gelezen verzoek- of antwoordlichaam wordt verbroken, wordt `STOP_SENDING` naar de tegenpartij verzonden, waardoor de stroom en het flow-controlquotum van de verbinding worden vrijgegeven.
@@ -86,5 +87,5 @@ De TLS-configuratie van QUIC moet `hio_h3::ALPN_H3` vermelden in `alpn_protocols
 - `QpackEncoder` en `QpackDecoder`: `new`, `encode`, `decode`, `feed_encoder`, `feed_decoder`, `take_pending`.
 - `DynTable`, `STATIC_TABLE` en `static_entry`: de dynamische tabel en de statische RFC-vermeldingen.
 - `HeaderField`, `RequestHead`, `ResponseHead` en `validate_field`: syntaxisvalidatie van gedecodeerde headertypen en velden.
-- `response_from_field` en `trailer_from_field`: parsen van de response-header- en trailer-secties; elk veld wordt slechts een keer syntactisch gescand.
+- `response_from_field` en `trailer_from_field`: parseert het response-headergedeelte en het trailer-gedeelte; elk veld wordt slechts één keer grammaticaal gescand, waarbij `content-length` binnen dezelfde scan wordt verwerkt.
 - `Error`, `Result`, `code` en `ALPN_H3`: fouttypen en protocolconstanten.

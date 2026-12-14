@@ -146,7 +146,7 @@ fn start() -> hio_trait::IoResult<()> {
 
 - `dir_watch_open` geymir slóð og síunarbyta, hafnar tómari síunar; pláta kallar `inject_dir_event` þegar skráarbreyting kemur í varahlut, stýrir festir atburð og vekur viðeðandi verkefni.
 - Vaktari handtak úthluta hreinsar sína eigin atburði og bíða, án sértakna `dir_watch_close` eftir ekki.
-- `dir_watch_next` einu skrefi tekur alla atburði þessa vaktararar; verkefni aflögun hreinsar eingöngu bíða, eftir ekki atburði.
+- `dir_watch_next` tekur alla atburði þessarar vöktunar í einu skapi; sömu vöktun má bíða eftir frá mörgum verkefnum samtímis, hver bið er skráð sjálfstæð, og afpöntun fjarlægir einungis sjálf sig án þess að skilja eftir atburði.
 - `dir_watch_close` samhverf, atburðir eftir lokuðu töpuðir, seinni bið skilar `Closed`.
 - `proc_wait_exit` og `raw_fd_wait` ganga í gegnum netlokahringinn og afkóða annars vegar brottförarstöðu og hins vegar tilbúinleikamerki; upprunalegur lýsingarhandfangi eftirlits er `BareRawHandle`. Þegar undirferli lýkur sendir borðið `PROC_WAIT`-lokun inn í nethringinn, án greiningargreinar fyrir samstillingu.
 
@@ -155,10 +155,10 @@ fn start() -> hio_trait::IoResult<()> {
 Lénskrókar eru allir geymdir í drifinu sem `&'static dyn` og eru uppsettir með `set_*_hook`. Óuppsettir krókar láta viðkomandi kall skila `Unsupported`, og `IoDriver::cap()` hreinsar viðkomandi bita; `CAP` fastinn endurspeglar enn eiginleika frá þýðingartíma. `BareNullHook` er tóm útfærsla fyrir alla platfarmskróka, ætluð prófum og borðræsingum sem hafa ekki enn tengst vélbúnaði.
 
 - `BareBlkVolumeHook` (`fs`/`watch`): `read_dir_bulk` og `volume_info` styðja `FsBulkDirDriver`; `mount_list` veitir festing-vaktari upprunalega myndsætu. Skráir fram af plátustig óskrifanlegum dragna lag, fer ekki í blokk-lýsingargagn.
-- `MountWatchDriver` (`watch`): `mount_watch_open` fyrsta opnun festir myndsætu með hrekki; pláta tilkynnir heitt innsending með `inject_mount_event`, stýrir uppfærir myndsætu og vekur bíða verkefni. Einn vaktari birgð yfir 8 stök teygjir í eitt `Overflow`, kallar á að lesa `mount_list` aftur. Handtak ber eigandamerki, gefið öðru stýri skilar `InvalidInput`.
+- `MountWatchDriver`（`watch`）: `mount_watch_open` setur fræskot af stöðu með hook við fyrstu opnun; spildin tilkennir heita skiptingu með `inject_mount_event`, stýrislið uppfærir skotið og vekur öll biðandi verkefni, sömu vöktun styður mörg samfelld bið. Þegar ómeðhöndlaðir atburði í einni vöktun fara yfir 8, eru þeir festir niður í einn `Overflow`, kallandi aðili á að lesa `mount_list` aftur. Handler bærir eigendumerki, og að gefa handler til annars stýrisliðar skilar `InvalidInput`.
 - `BareShmHook` (`shm`): `shm_alloc` skilar beinu vörpunargrunni og líkamlegu handfangi úr varðveittum laugum líkamlegra síðna; drifið staðfestir samröðun og lengd, og `BareShmRegion` skilar kvótanum með `shm_free` við eyðingu. Sjálfgefin samröðun er 4 KiB (`BARE_SHM_ALIGN`), `shm_create_aligned` styður allt að 16 KiB (`BARE_SHM_ALIGN_MAX`); `shm_from_raw` tekur yfir flutt svæði með `shm_adopt`, en sjálfgefið er að skila `Unsupported`.
 - `BareProcHook` (`proc`): `spawn` skilar pid og handföngum á staðlaðra streyma pípara, en `signal` sendir `ProcSignal`; þegar undirferli lýkur sendir borðið `PROC_WAIT`-lokun inn í nethringinn, sem `proc_wait_exit` afkóðar sem `ProcExitStatus`.
-- `BareConsoleHook` (`tty`): `info` skilar `TtyInfo`, `set_raw` skilar hrástöðunni fyrir skiptinguna; `BareRawGuard` endurheimtir þá stöðu nákvæmlega við eyðingu og má nota það á öruggan hátt í hreiðri. Borðið notar `inject_tty_event` til að tilkynna lyklapressur, stöðvunarhnappa eða breytingar á gluggastærð, og `tty_next_event` vekur biðverkefni; hámark fyrir hvern atburð er `BARE_TTY_EVENT_MAX`, atburðagerðir eru `BareTtyEvent` / `BareTtyEventKind`.
+- `BareConsoleHook`（`tty`）: `info` skilar `TtyInfo`, `set_raw` skilar frumstöðu áður en skiptingu varð; `BareRawGuard` endurstillar stöðuna nákvæmlega við upplausn, og má safna örugglega. Spildin tilkennir takmótun, styðjatókn eða breytingu á gluggastærð með `inject_tty_event`, `tty_next_event` vekur öll biðandi verkefni, sömu stjórnborð styður mörg samfelld bið; hámark atburða í einu skapi er `BARE_TTY_EVENT_MAX`, atburðartegundir eru `BareTtyEvent` / `BareTtyEventKind`.
 - `BareSignalHook` (`signal`): bilunarforritið setur aðeins bita í atómbitamynd, en `take_pending` tómir hana á hringkjarna; drifforritið festir hvert merki við það eftirlit sem bað um það og vaktar verkefni, en endurtekin merki eru sameinuð. `inject_signal` er notað af hringþræði til að senda merki beint. Handfang eftirlitsins athugar einnig eiganda; ytri handfang skilar `InvalidInput`.
 
 ## Lýsingargagn ABI
@@ -169,4 +169,3 @@ Lénskrókar eru allir geymdir í drifinu sem `&'static dyn` og eru uppsettir me
 - `flag` ber opnunarmöguleika, samhæfingarstig, aðgangsráð eða reiðubúnaðarstefna; `handle` er skrá, samskiptahlut, vaktari eða ferli handtak; `off` og `arg0`, `arg1` bera afvik og auka skalar; `addr` og `len` lýsa inntak, `out_addr` og `out_len` lýsa fastlengd úttak.
 
 `BareDoneItem` er `#[repr(C)]` 16 bytes skrá: `slot_key` bendir aftur í slóðu, `res` er bytefjöldi, handtak eða neikvæð stöð, `flag` er reiðubúnað eða útgöngumerki. Neikvæð stöð myndað í `IoError`, upprunalegur tölumerki varðveittur.
-

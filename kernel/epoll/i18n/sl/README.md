@@ -55,7 +55,7 @@ Ob sočasnem vklopu `fs` in `tcp` `EpollDriver` dodatno implementira `SendFileHo
 - `src/fs_bulk.rs`: množično skeniranje imenikov in poizvedbe o diskih iz hio_linux_sys preda v disko kopito za izvedbo.
 - `src/signal.rs`: `SignalDriver`, povezan z procesnim signaltim registrskim imenikom hio_linux_sys.
 - `src/watch.rs`: `WatchDriver` in tablo žetonov mest na podlagi `GenSlab`; poslušanje imenikov, čakanje na izhod procesa in surove opisnike.
-- `src/mount.rs`: poslušanje montažne tabele `EpollMountWatch` in tablo čakanja mest na podlagi `GenSlab`.
+- `src/mount.rs`: poslušalec tabele priklopov `EpollMountWatch` in tabela reže za priklope na osnovi `GenSlab`; za večkratno čakanje na istem poslušalcu je registrirana posamezna `hio_slab::wait::WaitSet`, ob preklicu se odstrani le lastna registracija, ob prihodu dogodka pa se zbudijo vsa preostala čakanja.
 - `src/proc.rs`: `ProcSpawnDriver`, povezan z izvedbo izpeljave procesov hio_linux_sys.
 - `src/shm.rs`: `ShmDriver` in `EpollShm`.
 - `src/splice.rs`: implementacija `SendFileHost`, zgorja 1 MiB na klic in en klic `libc::sendfile`; `SendFileDriver` posreduje na skupno ogrodje `send_file_range`, ponovni poskusi in odstopanje v hio_reactor.
@@ -86,7 +86,7 @@ fn run() -> std::io::Result<()> {
 
 - `EpollPlatform` izvede `Platform`: `probe_topo` vrne `LinuxTopo` iz hio_linux_sys, `new_driver` ustvari `Rc<EpollDriver>` vezano na trenutno nit in kloniranje `EpollWake` med niti. `EpollDriver::new` je zaseben, gradnja poteka samo prek tega vhoda.
 - `EpollDriver` izvede `IoDriver`: `flush_submit` (model pripravljenosti nima vrste oddaje, vrne število signalov, posrejenih v tej rundi), `submit_wait`, `reclaim_idle`, `has_dirty_reclaim`, `raw_poll_handle` (vrne `epoll` opisnik) in `local_wake`.
-- `EpollDriver::cfg()` vrne `DriverCfg` iz časa gradnje; `register_aux_drain` registrira šibko-referenčno pomožno izpraznitevno kljuko; po vklopu `fs` `fs_pool_started` in `fs_pool` ločeno poročata o ter zagneta disko kopito te zanke.
+- `EpollDriver::cfg()` vrne veljavno `DriverCfg`: pred konstrukcijo se preverijo parametri, `SqPoll`, `IoPoll` in `napi` se normalizirajo v čakanje na prekinitve, proračun za zavzeto iskanje vtičnic in `setup_tier` pa se ohranita nespremenjena; `register_aux_drain` registrira kljuko za pomožno praznjenje z šibko referenco; po vklopu `fs` `fs_pool_started` in `fs_pool` oziroma poročata o disku in ga zagneta v tem ciklu.
 - `EpollWake` izvede `RemoteWake`, `wake` lahko kličemo v poljubni niti. Ročaj ustvari `new_driver`, kloni delijo isti `eventfd`; po zaprtju zanke se klici spremenijo v prazno operacijo.
 - `hio_posix::aux::AuxDrain::drain` vrne število predmetov, obdelanih v tej rundi. `submit_wait` pred zasnemo in po vrnitvi izprazni enkrat vsak registrirani vir, predmeti, ki jih je jedrna nita vnesla, ne čakajo na ure.
 
@@ -115,7 +115,7 @@ Potrebno je vklopiti značilnost `tcp`.
 - `tcp_recv_managed` sprejme le bralno pripravljenost, ki jo odda jedro, in najame kopito bloke po prilagodljivem velikostnem razredu na soket s 3 biti (K1/K2/K4/K16/K64, začetno K4): pri polnem branju bloka se dvigne na višji razred, po zaporednih krajših branjih spusti, `EAGAIN` ohrani razred. Vroča pot ne kliče več `FIONREAD` in ne potrebuje `MSG_PEEK` za preverjanje zastarelega roba; `FIONREAD` je ohranjen le kot javni vmesnik za poizvedbo zmožnosti `NetExtDriver::sock_fionread`.
 - Vektorski prejem uporablja `readv`, vektorsko pošiljanje `sendmsg` s `MSG_NOSIGNAL`; do 16 vnosov `iovec` se postavi na zabo, nad tem se premakne na kup in je omejen z `UIO_MAXIOV`. `tcp_send_zc` na `epoll` nima poti ničelnega kopiranja, deluje enako kot `tcp_send`.
 - Ko sta `fs` in `tcp` vklopljeni hkrati, `SendFileDriver::send_file_raw` preda območje datoteke skupnemu ogrodju `send_file_range`; preverjanje, umik zapisne pravice in razvrščanje napak potekajo v hio_reactor, ta crate pa izvede le en klic `sendfile`. Če je dolžina pred zajemanjem nič, se vrne `Ok(0)`, kar `sendfile` razume kot pošiljanje do konca datoteke; dolžina se skrajša na območje, ki ga lahko predstavlja `i64`, preseganje pomika pa se prikaže kot napaka le, če je dolžina večja od nič.
-- Ko je vklopljen `ktls`, izvedba `AsKtlsFd` za `EpollSock` prek `ktls_supported` poroča predpomnjeni rezultat `probe_kernel_tls`, `install_ktls` prek `install_ktls_stream` zavrne nestrojni ročaji in namesti pošiljalne in sprejemne ključe; če ta funkcija ni vklopljena, je `AsKtlsFd` prazna izvedba, zmožnostni bit je lažen.
+- Po vklopu `ktls` `AsKtlsFd` v `EpollSock` prek `ktls_supported` poroča o predpomnjenem rezultatu `probe_kernel_tls`, `install_ktls` pa po zavrnitvi nepretokovnih ročajev prek `install_ktls_stream` namesti ključe za pošiljanje in sprejemanje; zmožnostni bit `ktls` v `EpollDriver` je enak `all(tcp, ktls)` in je lažen, kadar je `ktls` izklopljen.
 
 ### UDP prenos
 

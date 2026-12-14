@@ -18,16 +18,14 @@ ${ ./bench.md }
 - Þéttur bíðhópur: `WaitGroup` pakkast bíðbítar, vörðutal og eigendatal í einn 64-bita atómískan orka; `guard` og vörðaðfelling framkvæma hvor um sig eina atómísku uppfærslu; `InlineWaitGroup` getur verið beint innfelld.
 - Valkprómytt: `Select` skráir viðburði um að komið sé í að mestu 64 rennur með bitamynd, tengir yfirflæðistafi eftir þörf þegar mörkum er yfirfarið, styður blókkvæna og ósamræmisvæntingu; þegar virkir slóðir eru sömu tegund er heildarskenja lokið innan monómórafalls. `TypedSelect` festir tegund móttakanda í undirritun, keyrir sömu skiptiringsvalkveikju og `Select` á keyrslutíma, notar aðeins tegundargögn til að hafna ósamtengdum móttakendum á smíðatíma; `Multiplex` tæmir sömu rennur samkvæmt þyngd hverrar.
 - Sömu þræðar rás: `*_local_async` skilar `!Send` endapunktum; túlkari tryggir að báðum endum blifji á sama þráð; kjarninn lokar þess vegna öllum milla kjarna vakningsgærðum.
-- Veldu vakningarréttarstafli samkvæmt burðarsteflu og keppni: asynkrónir endapunktir velja réttarstafli með `barrier::light_barrier_free()` og keppni; Linux hefur skráð hraða `membarrier`, Windows stórkeppni og ótakmarkaðir endapunktir nota ósamhverfa „heit leiðin engar vafnagærðir + bíðhliðin einn ferlisstigi uppfærsla" ósamhverfa réttarstafli; lágkeppni (`cap <= 8`) og aðrir burðarsteflur halda samsvarandi SC, sjá `shared::async_sc_bounded`.
+- Veldu vökunarsamskiptareglu eftir palli og getu: þegar þræðayfirgripsir eru smíðaðir er reglan ákveðin út frá `barrier::light_barrier_free()` og getunni. Linux skráir hraðvirknað `membarrier`; á Windows ganga hágetu- og takmarklausir yfirgripsir með ósamhverfa reglu sem felur í sér „hitastíg með engum vélbúnaðarhliðum + eina ferlastigs endurnýjun á dvölstiginu“. Lággeta (`cap <= ASYNC_SC_MAX_BOUND`, 256) og aðrir pallar halda samhverfri SC; sjá `shared::async_sc_bounded`.
 - Valfrjálsg reiðskiljanleg samfesting: þegar `rt` er virkjað, sömu kjarnavakning raðað í 0-atómísk LIFO röð, tímauppheldur endurnýtar 4KB tímatjörn, og 1Hz krókur endurheimtir frjáls blokk í segmanta röð.
 
 ## Eiginleikagripir
 
-| Eiginleiki     | Staða   | Verkfall                                                                                                              |
-| -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
-| Sjálfgefin smíð | Tomur eiginleiki | Rásir, spjaldandi og asynkrónir endapunktir, leiðbeining, bíðhópar, eittskotarásir og lokaútvarp                                                          |
-| `rt`     | Ekki sjálfgefið | Innleiða [hio_exec](https://docs.rs/hio_exec); bæta asynkrónum endapunktum `send_timeout`, `recv_timeout`, og `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` og UI vakningsgátt |
-| `spin-stats` | Annað en sjálfgefið | Þráðalokaleveld valskjara-telvarar (`spin_stat::Stats`, `take` og `record_*`) og framfæri `hio_queue/spin-stats`; leiðskorinn skráir fjölda slotgreininga eftir þráð; telningarkostnaður er núll þegar lokað er sjálfkrafa |
+- Sjálfgefin smíði (engar eiginleikar): rásir, lokuðir og ósamstæðir yfirgripsir, leiðavalið, biðhópar, einnotarásir og lokaútsending
+- `rt` (ekki sjálfgefið): tekur inn [hio_exec](https://docs.rs/hio_exec); bætir við `send_timeout` og `recv_timeout` fyrir ósamstæða yfirgripsa, auk `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` og UI-vökunargáttar
+- `spin-stats` (ekki sjálfgefið): þræðasérstakir veljaratellir (`spin_stat::Stats`, `take` og `record_*`) og miðlar `hio_queue/spin-stats`; leiðavalið skráir fjölda staðarprófa eftir þræði; þegar eiginleikinn er slökktur er teljaskipanin núll
 
 `rt` eining er sjálf `pub(crate)`, ekki sýnileg ytra; virkjað ber eingöngu `TrimSpare` út með crate-róti, UI-vökunarhlið berin út með `ui_wake` eining og `ChanUiGate`.
 
@@ -43,8 +41,8 @@ Asynkrónir endapunktir reiðst ekki á `rt`: `send` og `recv` búa til framtí�
 - `src/async_rx.rs`: asynkrónir tekum-endar `AsyncRx`, `MAsyncRx` og framtíð tekua án þega `RecvFut`.
 - `src/local.rs`: sömu þræðar endapunktir `LocalTx`, `LocalRx` og `!Send` framtíðir `LocalSendFut`, `LocalRecvFut`.
 - `src/spsc.rs`: einn framleiðandi einn neytandi smíðunarfall, og `Ring`, `One`, `Seg` tegundaheiti.
-- `src/mpsc.rs`: margir framleiðendur einn neytandi smíðunarfall, og `Ring`, `One`, `Seg`, `Null` tegundaheiti.
-- `src/mpmc.rs`: margir framleiðendur margir neytendur smíðunarfall, og `Ring`, `One`, `Seg`, `Null` tegundaheiti.
+- `src/mpsc.rs`: smiðir fyrir marga framleiðendur og einn neytanda, ásamt gerðarskammstöfununum `Ring`, `One`, `Seg`, `SegFifo`, `Null`.
+- `src/mpmc.rs`: smiðir fyrir marga framleiðendur og marga neytendur, ásamt gerðarskammstöfununum `Ring`, `One`, `Seg`, `SegFifo`, `Null`.
 - `src/flavor.rs`: `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi` staðbundnar tegundaheiti.
 - `src/shared.rs`: `ChanShared` kjarni, með 128-bæta minnislínu að aðskilja röð og kall viðvísbrotatal.
 - `src/wait/`: biðskrá `WaitReg`, stöðvarnóð `BlockNode`, samkvæmur nóð sem hægt er að festa í framtíð `WaitNode` og innfelldur `SingleWait`.
@@ -59,6 +57,7 @@ Asynkrónir endapunktir reiðst ekki á `rt`: `send` og `recv` búa til framtí�
 - `src/stream.rs`: tímatjörn keppni hjálparliðir og endurnýtanlegur `AsyncStream`, `AsyncSink` hringur staða.
 - `src/rt.rs`: hin lokaða eining undir `rt` eiginleika, veitir `TrimSpare` og frjálseininga endurvinningsháka, ber aðeins út `TrimSpare` með crate-róti.
 - `src/ui_wake.rs`: Einhliða kanti UI-vakningargátt `ChanUiGate` undir eiginleika `rt`, endurnýtar `SleepGate` úr [hio_queue](https://atomgit.com/net3/hio/blob/main/kernel/queue/src/lib.rs).
+- `src/spin_stat.rs`: þræðasérstakt teljaramódúl fyrir veljara undir `spin-stats`-eiginleikanum (`Stats`, `take` og `record_*`).
 - `examples/basic.rs`: fullkomið sýnilykl fyrir spjaldandi leiðbeiningu og spjaldandi-í-asynkróna umbreytingu.
 - `examples/typed_select.rs`: spjaldandi leiðbeining sýnilykl fyrir samsagla rás `TypedSelect`.
 - `examples/mem_audit.rs`: telur frjálss rás staðbundna minni, skýrir skapunarburðir í þremur stikum: smíðun, eina sendi og eftir tæmingu.
@@ -224,7 +223,7 @@ Spjaldandi bíð notar `try_select`, `select`, `select_timeout`; asynkron bíð 
 
 `state` skilar `sel_state::SelState` sem valskjari og hver göng deila; aðrir þræðir geta notað það til að fylgjast með bíðandi (`is_waiting_sc`), því valskjari sjálfur fer ekki á milli þráða.
 
-Þegar tegundir fleirra móttakenda eru sömu má nota `TypedSelect`: hún festir tegund móttakanda í undirritun, keyrir `Select` með `SelectMode::Rr` á keyrslutíma, slóðir, bitamynd, skenja sömu tegund og vaknaáætlin er eins og fyrr; tegundargögn hafa aðeins hlutverkið að hafna ósamtengdum móttakendum á smíðatíma. Viðmót er sama og hjá `Select`: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, undir `rt` er að auki `select_timeout_async`. `TypedToken::slot_idx` gefur slóð, `recv(&R)` tekur málbær út.
+Þegar fleiri móttakendur eru af sömu gerð má nota `TypedSelect`: hann fastar móttakendagerðina í undirskriftinni en keyrir í raun sem `Select` með `SelectMode::Rr`; staðir, bitamyndir, skönnun sömu gerðar og vökunarsamskiptareglan eru alveg eins. Tegundarstikinn tryggir aðeins að ólíkir móttakendur séu hafnaðir á þýðitíma. Viðmótið er hið sama og hjá `Select`: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, `select_with_timer`; með `rt` er einnig `select_timeout_async`. `TypedToken::slot_idx` gefur staðinn og `recv(&R)` sækir skilaboðin.
 
 Eftirfarandi sýnilykl samsvarar `examples/typed_select.rs`:
 
@@ -260,7 +259,7 @@ fn main() {
 
 ### Eittskotarásir
 
-`oneshot::channel()` skilar `(OneshotTx, OneshotRx)`. Sendi-endi `send(self, val)` er aðeins hægt að kalla einu sinni; tekum-endi notar `try_recv`, `recv`, `recv_timeout` til að lesa.
+`oneshot::channel()` skilar `(OneshotTx, OneshotRx)`. Sendandinn má kalla `send(self, val)` aðeins einu sinni; móttakandinn notar `try_recv`, `recv` eða `recv_timeout` til að lesa með lokun, eða getur beint verið `Future` og kallað `recv_with_timer` til að bíða ósamstætt; þegar `rt` er virkt eru einnig `recv_timeout_async` og `bind_ui_wake` í boði.
 
 `OneshotPool::new(cap)` geymir að hámarki `cap` kjarna, `channel()` tekur og skilar þegar lokið er, síðari beiðnir forðast endurnýta geymslukjarna.
 
@@ -272,7 +271,7 @@ fn main() {
 
 ### Bíðhópar
 
-`WaitGroup::new`, `with_data`, `with_threshold` skapar bíðhópa; `guard` veitir `WaitGuard`, vörður aðfellingur minnkar tal einu; `set_threshold` stillir vakningarmörk stöðuglegra; `cnt`, `is_ready`, `data`, `wait`, `wait_timeout` frágreiðingar og bíð.
+`WaitGroup::new`, `with_data` og `with_threshold` búa til biðhóp; `guard` afleiðir `WaitGuard`, sem dregur einu úr teljandanum þegar vörðurinn eyðist; `set_threshold` stillir vökunarmörk með breytilegum hætti; `cnt`, `is_ready`, `data`, `wait`, `wait_timeout` og `wait_async` athuga ástand og bíða; þegar `rt` er virkt er einnig `bind_ui_wake` í boði.
 
 `InlineWaitGroup` gefur mörk með fasti almenna gerð, veitir `add`, `done`, `done_many`, `cnt`, `is_ready`, `wait`, `wait_timeout`, og getur verið innfelld í gerðum.
 

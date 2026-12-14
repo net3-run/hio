@@ -108,3 +108,21 @@ fn clear_survives_a_panicking_destructor_and_reuses_index_zero() {
   assert_eq!(fresh, 0, "the reset cursors keep the next insert in bounds");
   assert!(slab.get(fresh).is_some());
 }
+
+#[test]
+fn with_capacity_and_drain_vec_yield_only_live_values_and_reset() {
+  let mut slab = Slab::with_capacity(8);
+  let a = slab.insert(10u32);
+  let b = slab.insert(20u32);
+  let c = slab.insert(30u32);
+  assert_eq!(slab.remove(b), Some(20));
+
+  let drained = slab.drain_vec();
+  assert_eq!(drained, vec![10, 30]);
+  assert!(slab.is_empty());
+  assert_eq!(slab.slot_cnt(), 0);
+  assert_eq!(slab.get(a), None);
+  assert_eq!(slab.get(c), None);
+
+  assert_eq!(slab.insert(40), 0);
+}

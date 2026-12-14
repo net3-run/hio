@@ -18,16 +18,14 @@ ${ ./bench.md }
 - Kompakta gaidīšanas grupa: `WaitGroup` iepakoj gaidīšanas bitu, sargu skaitu un īpašnieku skaitīšanu vienā 64 bitu atomā vārdā; `guard` un sarga dekonstruēšana katrs veic vienu atomāru atjaunojumu; `InlineWaitGroup` var tieši ielikt struktūrā.
 - Maršrutēšanas primitīvs: `Select` ar bitu karti reģistrē maksimāli 64 kanālu ierašanās notikumus; pārsniedzot šo skaitu, pēc nepieciešamības pieslēdz pārpūles vārdus, atbalsta bloķējošu un asinhrono gaidīšanu. Ja aktīvās slotas ir viendabīga tipa, pilns skenēšanas apls tiek pabeigts monomorfā funkcijā. `TypedSelect` parakstā fiksē saņēmēja tipu, izpildē iet pa `Select` to pašu apgrozīto maršrutēšanu, tikai ar tipa parametru kompilācijas laikā noraidot atšķirīgus saņēmējus; `Multiplex` pēc kanāla svara iztukšo izomorfos kanālus.
 - Viena dzīmeslaidas kanāli: `*_local_async` atgriež `!Send` galpunktus; kompilators garantē, ka abi gali paliek vienā dzīmeslaidē, un kodols tādējādi izslēdz visas starp-draudu pamodināšanas barjeras.
-- Pamodināšanas protokola izvēle pēc platformas un kapacitātes: asinhrono galpunktu konstruēšanas laikā protokolu nosaka `barrier::light_barrier_free()` un kapacitāte; Linux, reģistrējot paātrinātu `membarrier`, un Windows, lielās kapacitātes un neierobežoti galpunkti izmanto "karā ceļā nulle aparatūras barjeras + apstāšanās pusē viena procesa līmeņa atsvaidzināšana" nesimetrisko protokolu; mazās kapacitātes (`cap <= 8`) un pārējās platformas saglabā simetrisko SC, skatīt `shared::async_sc_bounded`.
+- Izbirt modināšanas protokolu atkarībā no platformas un ietilpības: veidojot starpdedienu galapunktus, protokolu nosaka `barrier::light_barrier_free()` un ietilpība; Linux reģistrē paātrināto `membarrier`, Windows lielā ietilpība un neierobežotie galapunkti izmanto asimetrisko protokolu „karstajā ceļā nulle aparatūras barjeru + apstāšanās pusē viena procesa līmeņa atsvaidzināšana", bet maza ietilpība (`cap <= ASYNC_SC_MAX_BOUND`, 256) un pārējās platformas saglabā simetrisko SC; skat. `shared::async_sc_bounded`.
 - Izvēles runtime integrācija: aktivizējot `rt`, viena drauda pamodināšana notiek ar 0 atomāro LIFO rindas iekļaušanu, laika noilgums atkārtoti izmanto 4 KB laika ritni, un 1 Hz āķis atgūst segmentētās rindkopas brīvos blokus.
 
 ## Funkciju vārti
 
-| Funkcija   | Stāvoklis  | Loma                                                                                                              |
-| -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
-| Noklusētais būvējums | Bez funkcijām | Kanāli, bloķējošie un asinhronie galpunkti, maršrutēšana, gaidīšanas grupas, viencipari kanāli un aizvērtā plašsaziņa |
-| `rt` | Nevis noklusēta | Ievieš [hio_exec](https://docs.rs/hio_exec); pievieno asinhrono galpunktu `send_timeout`, `recv_timeout` kā arī `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` un UI pamodināšanas slēdzi |
-| `spin-stats` | Nav noklusējuma | Šķiedrai lokāls izvēlētāja skaitītājs (`spin_stat::Stats`, `take` un `record_*`), kas pārraida `hio_queue/spin-stats`; maršrutētājs pēc šķiedras reģistrē spraugu pēta skaitu; noklusējumā, kad atspējots, skaitīšanas izmaksas ir nulle |
+- Noklusējuma būve (tukšas īpašības): kanāli, bloķējošie un asinhronie galapunkti, maršrutēšana, gaidīšanas grupas, vienreizējie kanāli un slēgšanas translācija.
+- `rt` (nav noklusējuma): ieviests [hio_exec](https://docs.rs/hio_exec); asinhronajiem galapunktiem pievienoti `send_timeout`, `recv_timeout` kā arī `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` un UI modināšanas vārti.
+- `spin-stats` (nav noklusējuma): vītnes lokālie izvēles skaitītāji (`spin_stat::Stats`, `take` un `record_*`) un `hio_queue/spin-stats` pārraide; maršrutētājs reģistrē spraugu izpētes reižu skaitu katram vītnēm; ja nav iespējots, skaitīšanas izmaksas ir nulle.
 
 `rt` modulis pats par sevi ir `pub(crate)` un netiek publiski atklāts; aktivizējot, caur crate sakni eksportē tikai `TrimSpare`, bet UI modinājuma vārta tiek eksportēta caur `ui_wake` moduli un `ChanUiGate`.
 
@@ -43,8 +41,8 @@ Asinhronie galpunkti nav atkarīgi no `rt`: `send`, `recv` ģenerē bez pakojuma
 - `src/async_rx.rs`: asinhronie saņēmēji `AsyncRx`, `MAsyncRx` un bez pakojuma saņemšanas future `RecvFut`.
 - `src/local.rs`: viena dzīmeslaidas galpunkti `LocalTx`, `LocalRx` un `!Send` future `LocalSendFut`, `LocalRecvFut`.
 - `src/spsc.rs`: viena ražotāja viena patērētāja konstruētājs, kā arī `Ring`, `One`, `Seg` tipu alias.
-- `src/mpsc.rs`: daudzu ražotāju viena patērētāja konstruētājs, kā arī `Ring`, `One`, `Seg`, `Null` tipu alias.
-- `src/mpmc.rs`: daudzu ražotāju daudzu patērētāju konstruētājs, kā arī `Ring`, `One`, `Seg`, `Null` tipu alias.
+- `src/mpsc.rs`: vairāku ražotāju un viena patērētāja konstruktori, kā arī veidu `Ring`, `One`, `Seg`, `SegFifo` un `Null` aliasi.
+- `src/mpmc.rs`: vairāku ražotāju un vairāku patērētāju konstruktori, kā arī veidu `Ring`, `One`, `Seg`, `SegFifo` un `Null` aliasi.
 - `src/flavor.rs`: `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi` statisko tipu definīcijas.
 - `src/shared.rs`: `ChanShared` kodols, kas ar 128 baitu kešas rindu atdala rindkopu no auklā norāžu skaitītāja.
 - `src/wait/`: gaidīšanas reģistrs `WaitReg`, blokējošs mezgls `BlockNode`, asinhronais mezgls `WaitNode`, ko var piefiksēt nākotnē, un iekļautais `SingleWait`.
@@ -59,6 +57,7 @@ Asinhronie galpunkti nav atkarīgi no `rt`: `send`, `recv` ģenerē bez pakojuma
 - `src/stream.rs`: laika sacīkstes palīgi un atkārtoti izmantojamie `AsyncStream`, `AsyncSink` apkopotie stāvokļi.
 - `src/rt.rs`: privāts modulis zem `rt` iespējas, nodrošina `TrimSpare` un tukšo bloku atgriešanas āķi; caur crate sakni eksportē tikai `TrimSpare`.
 - `src/ui_wake.rs`: `rt` funkcijas ietvaros vienpusējā malas UI modināšanas vārti `ChanUiGate`, kas atkārtoti izmanto [hio_queue](https://atomgit.com/net3/hio/blob/main/kernel/queue/src/lib.rs) moduļa `SleepGate`.
+- `src/spin_stat.rs`: vītnes lokālo izvēles skaitīšanas modulis īpašības `spin-stats` ietvaros (`Stats`, `take` un `record_*`).
 - `examples/basic.rs`: pilns bloķējošās maršrutēšanas un pārejas no bloķējošās uz asinhrono demonstrējums.
 - `examples/typed_select.rs`: vienāda tipa kanālu `TypedSelect` bloķējošās maršrutēšanas demonstrējums.
 - `examples/mem_audit.rs`: brīvu kanālu pastāvīgās atmiņas statistika, kas atskaitās alokēšanas notikumus trijos posmos: pēc konstruēšanas, pēc vienas sūtīšanas un pēc iztukšošanas.
@@ -224,7 +223,7 @@ Bloķējošā gaidīšana izmanto `try_select`, `select`, `select_timeout`; asin
 
 `state` atgriež `sel_state::SelState`, ko izvēlētājs koplieto ar katru kanālu; citas šķiedras var izmantot to, lai novērotu gaidīšanas stāvokli (`is_waiting_sc`), jo pats izvēlētājs netiek koplietots starp šķiedrām.
 
-Ja vairāku saņēmēju tipi ir identīgi, lietojams `TypedSelect`: tas parakstā fiksē saņēmēja tipu, izpildē tā ir `Select` ar `SelectMode::Rr`, slotas, bitu karte, viendabīgā skenēšana un modināšanas protokols ir pilnībā identiski; tipa parametri tikai kompilācijas laikā noraida atšķirīgus saņēmējus. Interfeiss ir tāds pats kā `Select`: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, zem `rt` papildus ir `select_timeout_async`. `TypedToken::slot_idx` sniedz slotas numuru, `recv(&R)` izvelk ziņu.
+Ja vairākiem saņēmējiem ir viens un tas pats veids, var izmantot `TypedSelect`: tas parakstā fiksē saņēmēja veidu, izpildlaikā darbojas kā `Select` ar `SelectMode::Rr` — spraugas, bitkarte, tāpa veida skenēšana un modināšanas protokols ir pilnīgi identiski; veida parametrs tikai kompilācijas laikā noraidē atšķirīga veida saņēmējus. Saskarne ir tāda pati kā `Select`: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, `select_with_timer`; `rt` režīmā pieejams arī `select_timeout_async`. `TypedToken::slot_idx` norāda spraugu, `recv(&R)` izvelk ziņojumu.
 
 Nākamais demonstrējums atbilst `examples/typed_select.rs`:
 
@@ -260,7 +259,7 @@ fn main() {
 
 ### Viencipari kanāli
 
-`oneshot::channel()` atgriež `(OneshotTx, OneshotRx)`. Sūtītāja `send(self, val)` var izsaukt tikai reizi; saņēmējs lasa ar `try_recv`, `recv`, `recv_timeout`.
+`oneshot::channel()` atgriež `(OneshotTx, OneshotRx)`. Nosūtītājs `send(self, val)` var tikt izsaukts tikai vienu reizi; saņēmējs bloķējoši lasa, izmantojot `try_recv`, `recv` vai `recv_timeout`, vai arī var tikt izmantots tieši kā `Future` vai izsaukt `recv_with_timer` asinhronai gaidīšanai; iespējojot `rt`, pieejami `recv_timeout_async` un `bind_ui_wake`.
 
 `OneshotPool::new(cap)` kešo līdz `cap` kodoliem; `channel()` paņem un pēdējo atdod, nākamie pieprasījumi prioritāri atjauno kešotā kodoli.
 
@@ -272,7 +271,7 @@ fn main() {
 
 ### Gaidīšanas grupas
 
-`WaitGroup::new`, `with_data`, `with_threshold` izveido gaidīšanas grupu; `guard` izveido `WaitGuard`; sarga dekonstruēšanā skaitītājs samazinās par vienu; `set_threshold` dinami pielāgo pamodināšanas slieksni; `cnt`, `is_ready`, `data`, `wait`, `wait_timeout` – vaicājumi un gaidīšana.
+`WaitGroup::new`, `with_data`, `with_threshold` izveido gaidīšanas grupu; `guard` izvada `WaitGuard` — iznīcinot sargu, skaitītājs tiek samazināts par vienu; `set_threshold` dinamiski pielāgo modināšanas slieksni; `cnt`, `is_ready`, `data`, `wait`, `wait_timeout`, `wait_async` nodrošina vaicājumus un gaidīšanu, bet, aktivizējot `rt`, pieejams arī `bind_ui_wake`.
 
 `InlineWaitGroup` ar konstantes ģeneri nosaka slieksni, piedāvā `add`, `done`, `done_many`, `cnt`, `is_ready`, `wait`, `wait_timeout` un pats var tikt ielikts struktūrā.
 

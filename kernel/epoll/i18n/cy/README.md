@@ -55,7 +55,7 @@ Pan gaiff `fs` a `tcp` eu hariannu ar yr un pryd, mae `EpollDriver` hefyd yn gwe
 - `src/fs_bulk.rs`: rhoi synhwyra cyfeiriadur batch a hysbysiad cylchran o hio_linux_sys i'r tawel disgiau eu gweithredu.
 - `src/signal.rs`: `SignalDriver`, yn cysylltu cofrestr signalau lefel proses hio_linux_sys.
 - `src/watch.rs`: `WatchDriver` a thablw tocwnau yn seiliedig ar `GenSlab`; aros cyfeiriadur, gorffen proses a phlellfeyr disgrifwr gwreiddiol.
-- `src/mount.rs`: gwylio tablw gosod `EpollMountWatch` a thablw aros yn seiliedig ar `GenSlab`.
+- Mae'r tabl montio yn gwylio `EpollMountWatch` a thabl slotiau montio sy'n seiliedig ar `GenSlab`; mae gan bob un o'r arolygon aml-lwybr ar yr un gwranno un `hio_slab::wait::WaitSet` wedi'i gofnodi, ac mae canslo dim ond yn tynnu ei hun; pan ddaw digwyddiad, mae'n ysgogi pob arolyg sydd byw.
 - `src/proc.rs`: `ProcSpawnDriver`, yn cysylltu gweithredu cynnal prosesau hio_linux_sys.
 - `src/shm.rs`: `ShmDriver` a `EpollShm`.
 - `src/splice.rs`: gweithrediad `SendFileHost`, gyda therfyn un trosglwyddiad o 1 MiB ac un galwad `libc::sendfile`; mae `SendFileDriver` yn trosglwyddo at y craidd gyffredin `send_file_range`, gyda ailgeisio ac ymddeoliad mewn `hio_reactor`.
@@ -86,7 +86,7 @@ fn run() -> std::io::Result<()> {
 
 - Mae `EpollPlatform` yn gweithredu `Platform`: mae `probe_topo` yn dychwelyd `LinuxTopo` o hio_linux_sys, mae `new_driver` yn creu `Rc<EpollDriver>` wedi'i gysylltu â'r ffrwyth presennol a `EpollWake` a gellir ei gloi ar draws ffrwythau. Mae `EpollDriver::new` yn breifat, mae adeiladu yn mynd trwy'r fynedfa hon yn unedig.
 - Mae `EpollDriver` yn gweithredu `IoDriver`: `flush_submit` (nid oes dorf cynnal yn y model baroder, yn dychwelyd nifer y signalau sydd wedi'u gwahardd yn y cylch hwn), `submit_wait`, `reclaim_idle`, `has_dirty_reclaim`, `raw_poll_handle` (yn dychwelyd disgrifwr `epoll`) a `local_wake`.
-- Mae `EpollDriver::cfg()` yn dychwelyd `DriverCfg` prynhynny adeiladu; mae `register_aux_drain` yn cofrestru croc gwacaru ategol cyfeiriad gwan; ar ôl cau `fs`, mae `fs_pool_started` a `fs_pool` yn adrodd a thychwelu tawel disgiau'r cylch hwn yn wahanol.
+- Mae `EpollDriver::cfg()` yn dychwelyd y `DriverCfg` sy'n dod i rym: cyn ei adeiladu, gwirir y paramedrau; mae `SqPoll`, `IoPoll` a `napi` yn cael eu normalu i arolyg torri, tra bod cyllideb arolyg prysur y soced a `setup_tier` yn cael eu cadw fel y maent; mae `register_aux_drain` yn cofnodi crochen tynnu cymorth â gwyliediadau gwan; ar ôl galluogi `fs`, mae `fs_pool_started` a `fs_pool` yn adrodd a dechrau pool ddisg y cylch hwn, yn y drefn honno.
 - Mae `EpollWake` yn gweithredu `RemoteWake`, gellir galw `wake` ar unrhyw ffrwyth. Mae'r dalem yn cael ei gynhyrchu gan `new_driver`, mae gloi yn rhannu'r un `eventfd`; ar ôl cau'r cylch, mae galw yn troi'n weithred gwag.
 - Mae `hio_posix::aux::AuxDrain::drain` yn dychwelyd nifer y manylion a brosesuwyd yn y cylch hwn. Mae `submit_wait` yn gwacaru gwahoddiadau cofrestredig unwaith cyn cysuro ac unwaith ar ôl dychwelyd, nid oes angen ar fynegion a gansoddir gan y prif ffrwyth aros i'r amserlen.
 
@@ -115,7 +115,7 @@ Mae'n rhaid cau `tcp`.
 - Mae `tcp_recv_managed` yn derbyn baroder darl a ddarparir gan y gwrthrych dim ond, yn rhentio blockiau tawel yn ôl classau maint cyd-adeiladu 3 bit fesul siet (K1/K2/K4/K16/K64, cynnar K4): prynhynny darll i grynchi'r block, codi un radd; ar ôl darlliadau byr cyfain, tynnu un radd; mae `EAGAIN` yn cadw'r radd. Nid yw'r llwybr poeth yn galw `FIONREAD` mwyach, na chais `MSG_PEEK` i adolygu ymylau hen; mae `FIONREAD` wedi'i gadw dim ond fel rhyngwyneb ymchwilio gallu cyhoeddus `NetExtDriver::sock_fionread`.
 - Mae derbyn fectorol yn defnyddio `readv`, anfon fectorol yn defnyddio `sendmsg` gyda `MSG_NOSIGNAL`, hyd at 16 o `iovec` ar y stec, ar ôl hynny'n symud i'r bryn ac wedi'u cyfyngu gan `UIO_MAXIOV`. Nid oes llwybr zero-clipu ar `epoll` ar `tcp_send_zc`, yn debyg i `tcp_send`.
 - Pan fo `fs` a `tcp` wedi'u hanfon ar yr un pryd, mae `SendFileDriver::send_file_raw` yn trosglwyddo'r cyfnod ffeil i'r craidd cydweithredol `send_file_range`; mae gwirio, osgoi'r bit ysgrifennadwy a dosbarthu camgymeriadau'n digwydd yn hio_reactor, ac nid yw'r crate hwn ond yn gwneud un `sendfile`. Mae hyd sero'n dychwelyd `Ok(0)` cyn y clampio, ac mae `sendfile` yn ei ddehongli fel anfon i ben y ffeil; caiff y hyd ei dorri i'r cyfnod y gall `i64` ei gynrychioli, ac nid yw camgymeriad o symudfa'n cael ei godi ond pan fo'r hyd yn fwy na sero.
-- Ar agor `ktls`, mae gweithredu `AsKtlsFd` ar `EpollSock` yn adrodd canlyniad wedi'i grynhoi o `probe_kernel_tls` drwy `ktls_supported`, ac mae `install_ktls` yn gwrthod delweddau an-lifol trwy `install_ktls_stream` cyn gosod allweddau anfon/cymryd; pan nad yw'r nodwedd yn cael ei hagosor, mae `AsKtlsFd` yn weithredu gwag, gyda blaid cynhwysedd yn gamarweithiol.
+- Ar ôl galluogi `ktls`, mae gweithrediad `AsKtlsFd` o `EpollSock` yn defnyddio `ktls_supported` i adrodd canlyniad storio `probe_kernel_tls`, ac mae `install_ktls`, ar ôl gwrthod delwyr nad ydynt yn llif trwy `install_ktls_stream`, yn gosod allweddion derbyn a anfon; mae bit gallu `ktls` o `EpollDriver` yn hafal i `all(tcp, ktls)`, ac os nad yw wedi'i alluogi, mae'n ffals.
 
 ### Trosglwyddo UDP
 

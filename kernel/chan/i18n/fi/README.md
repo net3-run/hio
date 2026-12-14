@@ -18,16 +18,14 @@ ${ ./bench.md }
 - Kompakti odotusryhmä: `WaitGroup` paketoi odotusbittien, vartien määrän ja omistajalaskurin yhteen 64-bittiseen atomisuuksiin, `guard` ja vartin purkaminen suorittavat kerran atomi-päivityksen; `InlineWaitGroup` voi upottaa suoraan.
 - Reititysprimiivit: `Select` kirjaa bittikartalla saapumistapahtumat korkeintaan 64 kanavalle ja liittää ylivuotokenttiä tarpeen mukaan, tukee synkronia ja asynkronia odotusta; kun aktiiviset slotit ovat saman tyyppisiä, koko kierroskannaus suoritetaan monomorfisha funktiossa. `TypedSelect` lukittaa vastaanottajan tyypin allekirjoituksessa, ajoajassa se käyttää `Select`in samaa pyöröreititystä, ja tyyppiparametrit hylkäävät vain heterogeeniset vastaanottajat käännösaikana; `Multiplex` tyhjentää homogeeniset kanavat kanavakohtaisella painolla.
 - Samatyöskentelykanavat: `*_local_async` palauttaa `!Send`-päätepisteet, kääntäjä takaa, että molemmat päätepisteet pysyvät samassa säieessä, joten ydin sulkee kaikki ydinten väliset herätysaitaukset.
-- Herätysprotokolla valitaan alustan ja kapasiteetin mukaan: asynkroninen päätepiste valitsee protokollan `barrier::light_barrier_free()` ja kapasiteetin perusteella; Linuxissa rekisteröity kiihdytetty `membarrier`, Windowsissa suuren kapasiteetin ja rajoittamattomat päätepisteet käyttävät asymmetristä "kuumapolulla nolla laitteistoaitsa + pysähtymisessä yksi prosessin tason päivitys" -protokollaa, pienet kapasiteetit (`cap <= 8`) ja muut alustat pitävät symmetrisen SC:n, ks. `shared::async_sc_bounded`.
+- Valitse herätysprotokolla alustan ja kapasiteetin mukaan: risteävien säikeiden päätepisteiden rakentamisessa protokolla määräytyy `barrier::light_barrier_free()`-funktion ja kapasiteetin perusteella. Linuxissa on rekisteröity nopeutettu `membarrier`, ja Windowsissa suuren kapasiteetin ja rajoittamattomien päätepisteiden yhteydessä käytetään epäsymmetristä protokollaa, jossa kuumalla polulla ei käytetä laitteistoaitoja ja pysäköity puoli suorittaa yhden prosessitason päivityksen. Pienellä kapasiteetilla (`cap <= ASYNC_SC_MAX_BOUND`, 256) ja muilla alustoilla säilytetään symmetrinen SC, ks. `shared::async_sc_bounded`.
 - Valinnainen ajonaikaan integrointi: `rt`-ominaisuuden aktivoiminen tuottaa saman ytimen herätyksen 0-atomisella LIFO-jonoon, aikakierros palauttaa 4 KB aikakierroksen, ja 1 Hz -kide siivoo segmentoidun jonon tyhjät liitot.
 
 ## Ominaisuuden porttaus
 
-| Ominaisuus | Tila | Toiminta |
-| -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
-| Oletusrakennus | Tyhjät ominaisuudet | Kanavat, estävät ja asynkroniset päätepisteet, valinnat, odotusryhmät, kertakanavat ja sulkeilmoitus |
-| `rt` | Ei-oletus | Tuottaa [hio_exec](https://docs.rs/hio_exec); lisää asynkronisille päätepisteille `send_timeout`, `recv_timeout`, sekä `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` ja UI-herätysportti |
-| `spin-stats` | Ei oletus | Säiekohtainen valitsinlaskuri (`spin_stat::Stats`, `take` ja `record_*`) ja välittää `hio_queue/spin-stats`-tiedot; valitsin tallentaa säiekohtaisesti kolon koestuskerrat; kun pois päältä oletuksena, laskentakustannus on nolla |
+- Oletuskoonti (ei ominaisuuksia): kanavat, estävät ja asynkroniset päätepisteet, reititys, odotusryhmät, kertakäyttökanavat ja sulkuilmoitus
+- `rt` (ei oletus): ottaa käyttöön [hio_exec](https://docs.rs/hio_exec); lisää asynkronisille päätepisteille `send_timeout`- ja `recv_timeout`-menetelmät sekä `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` ja UI-herätysportin
+- `spin-stats` (ei oletus): säiekohtaiset valitsinlaskurit (`spin_stat::Stats`, `take` ja `record_*`) ja välittää `hio_queue/spin-stats`-laskenta; reititin tallentaa säiekohtaisesti luukujen tutkimiskerrat; kun ominaisuus on oletusarvoisesti poissa, laskentakustannus on nolla
 
 `rt`-moduuli on sisäinen `pub(crate)`-moduuli, eikä sitä paljasteta ulospäin; aktivoituna se vie ainoastaan `TrimSpare`:n crate-jurta. UI-herätysportti viedään `ui_wake`-moduulin ja `ChanUiGate`:n kautta.
 
@@ -43,8 +41,8 @@ Asynkroniset päätepisteet eivät riipu `rt`:stä: `send`, `recv` tuottavat nol
 - `src/async_rx.rs`: Asynkroninen vastaanotuspäätepiste `AsyncRx`, `MAsyncRx` ja nollalaaditut vastaanotuss futuret `RecvFut`.
 - `src/local.rs`: Samatyöskentelyn päätepisteet `LocalTx`, `LocalRx` ja `!Send` futuret `LocalSendFut`, `LocalRecvFut`.
 - `src/spsc.rs`: Yksi lähettäjä, yksi vastaanottaja -rakentaja, sekä `Ring`, `One`, `Seg` tyyppialiaseet.
-- `src/mpsc.rs`: Monto lähettäjää, yksi vastaanottaja -rakentaja, sekä `Ring`, `One`, `Seg`, `Null` tyyppialiaseet.
-- `src/mpmc.rs`: Monto lähettäjää, monta vastaanottajaa -rakentaja, sekä `Ring`, `One`, `Seg`, `Null` tyyppialiaseet.
+- `src/mpsc.rs`: usean tuottajan yhden kuluttajan konstruktorit sekä `Ring`, `One`, `Seg`, `SegFifo` ja `Null`-tyyppialiasit.
+- `src/mpmc.rs`: usean tuottajan usean kuluttajan konstruktorit sekä `Ring`, `One`, `Seg`, `SegFifo` ja `Null`-tyyppialiasit.
 - `src/flavor.rs`: `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi` staattiset tyypindefiniot.
 - `src/shared.rs`: `ChanShared` ydin, jossa 128 tavun välimuistin rivi eristää jonon ja kylmän viitelaskurin.
 - `src/wait/`: odotusrekisteri `WaitReg`, estojuurus `BlockNode`, asynkroninen juurus `WaitNode`, joka voidaan kiinnittää tulevaisuuteen, sekä inline `SingleWait`.
@@ -59,6 +57,7 @@ Asynkroniset päätepisteet eivät riipu `rt`:stä: `send`, `recv` tuottavat nol
 - `src/stream.rs`: Ajastuskilpailun apurit ja uudelleenkäytettävät `AsyncStream`, `AsyncSink` pyyntötila.
 - `src/rt.rs`: `rt`-ominaisuuden alainen sisäinen moduuli, joka tarjoaa `TrimSpare`:n ja tyhjien lohkojen palautuskipaukset; ainoastaan `TrimSpare` viedään crate-jurta.
 - `src/ui_wake.rs`: `rt`-ominaisuuden alainen yksireunan UI:n herätysportti `ChanUiGate`, joka käyttää uudelleen [hio_queue](https://atomgit.com/net3/hio/blob/main/kernel/queue/src/lib.rs):n `SleepGate`-portaalia.
+- `src/spin_stat.rs`: `spin-stats`-ominaisuuden säiekohtainen valitsinlaskentamoduuli (`Stats`, `take` ja `record_*`).
 - `examples/basic.rs`: Estävä valinta ja estävästä asynkroniseen muuntamisen täydessä esitelmä.
 - `examples/typed_select.rs`: Samatyyppisten kanavien `TypedSelect` estävä valinta esitelmä.
 - `examples/mem_audit.rs`: Laskee tyhjien kanavien pysyvä muistinkäyttö ja raportoi allokaatiotapahtumat kolmessa osassa: rakennettu, yhden viestin lähetetty ja tyhjennetty.
@@ -224,7 +223,7 @@ Estävä odotus käyttää `try_select`, `select`, `select_timeout`; asynkronine
 
 `state` palauttaa valitsimen ja kanavien yhteisen `sel_state::SelState`-olion. Muut säikeet voivat käyttää sitä odotustilan tarkkailuun (`is_waiting_sc`), koska valitsin itse ei ylitä säierajoja.
 
-Kun useiden vastaanottajien tyypit ovat samat, voi käyttää `TypedSelect`:iä: se lukittaa vastaanottajan tyypin allekirjoituksessa, ajoajassa se on `Select` tilassa `SelectMode::Rr`; slotit, bittikartat, homogeeninen kannaus ja herätysprotokolla ovat täysin samat. Tyyppiparametrit hylkäävät vain heterogeeniset vastaanottajat käännösaikana. Rajapinta on sama kuin `Select`:ssä: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, ja `rt`:ssä lisäksi `select_timeout_async`. `TypedToken::slot_idx` palauttaa slotin, `recv(&R)` noutaa viestin.
+Kun usean vastaanottimen tyypit ovat samat, voidaan käyttää `TypedSelect`-tyyppiä: se kiinnittää vastaanottimen tyypin merkintään ja toimii ajonaikaisesti `SelectMode::Rr`-tilassa olevana `Select`-objektina; luukut, bittimaskit, saman tyyppinen skannaus ja herätysprotokolla ovat täysin samat. Tyyppiparametri estää vain eri tyyppiset vastaanottimet käännösaikana. Rajapinta on sama kuin `Select`:ssä: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, `select_with_timer`; `rt`:n ollessa käytössä myös `select_timeout_async`. `TypedToken::slot_idx` antaa luukun, ja `recv(&R)` noutaa viestin.
 
 Seuraava demoo vastaa `examples/typed_select.rs`:
 
@@ -260,7 +259,7 @@ fn main() {
 
 ### Kertakanavat
 
-`oneshot::channel()` palauttaa `(OneshotTx, OneshotRx)`. Lähetyspäätepiste `send(self, val)` voidaan kutsua vain kerran; vastaanotuspäätepiste lukee `try_recv`, `recv`, `recv_timeout`.
+`oneshot::channel()` palauttaa `(OneshotTx, OneshotRx)`. Lähetinpään `send(self, val)`-menetelmä voidaan kutsua vain kerran; vastaanottinpää käyttää `try_recv`, `recv` ja `recv_timeout`-menetelmiä estävään lukemiseen, tai se voidaan käyttää suoraan `Future`-tyyppinä tai odottaa asynkronisesti `recv_with_timer`-menetelmällä. Kun `rt` on otettu käyttöön, tarjolla ovat lisäksi `recv_timeout_async` ja `bind_ui_wake`.
 
 `OneshotPool::new(cap)` välimuististaa enintään `cap` ydintä, `channel()` ottaa ja palauttaa valmiina, seuraavat pyynnöt käyttävät ensisijaisesti välimuistiydintä.
 
@@ -272,7 +271,7 @@ fn main() {
 
 ### Odotusryhmä
 
-`WaitGroup::new`, `with_data`, `with_threshold` luo odotusryhmän; `guard` johtaa `WaitGuard`, vartin purkaminen laskee laskuriin; `set_threshold` säätää dynaamisesti herätyskynnystä; `cnt`, `is_ready`, `data`, `wait`, `wait_timeout` kyselyt ja odotus.
+`WaitGroup::new`, `with_data` ja `with_threshold` luovat odotusryhmiä; `guard` tuottaa `WaitGuard`-suojan, jonka tuhoaminen vähentää laskuria yhdellä; `set_threshold` säätää herätyskynnystä dynaamisesti; `cnt`, `is_ready`, `data`, `wait`, `wait_timeout` ja `wait_async` tarkastelevat tilaa ja odottavat. Kun `rt` on otettu käyttöön, tarjolla on lisäksi `bind_ui_wake`.
 
 `InlineWaitGroup` käyttää vakiotyyppiparametrina kynnysarvoa, tarjoaa `add`, `done`, `done_many`, `cnt`, `is_ready`, `wait`, `wait_timeout`, voidaan upottaa rakenneisoon.
 

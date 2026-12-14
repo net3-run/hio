@@ -73,5 +73,7 @@ if !ready() {
 ## Interfacoj
 
 - `frame`: `Frame` kaj `FrameReader`, `read_frame`, `read_frame_bounded`, `body_range`, `read_u32`, `frame_buf`, `head_buf`, `data_head`, `goaway_payload`, `setting_frame`, kaj konstantoj pri kadrotipoj, flagoj, erarkodoj, agordaj identigiloj kaj grandecoj.
+- `head`：`PendingHead`、`HeadFragErr` kaj `MAX_EMPTY_FRAG`, kreskige kunigas trans-`CONTINUATION`-kapitablojn laŭ bajta supro kaj buĝeto de malplenaj kadroj.
 - `hpack`: `HpackEncoder`, `HpackDecoder`, `DecodedBlock`, `HpackField`, `HpackError`, `MAX_DYNAMIC_TABLE_SIZE` kaj `ENTRY_OVERHEAD`; la kontrolado de postfiksaj sekcioj per `trailer_ok`; Huffman-kodado kaj -malkodado estas reeksporditaj de `hio_http_base`: `huffman_encode`, `huffman_encode_into`, `huffman_len`, `huffman_decode`.
 - `gate`: `Gate::new`, `ver`, `bump` kaj `wait`.
+- `mux`：komuna konekta pluruzada ŝtato-maŝino por kliento kaj servilo (`conn::{Conn, Slot, Role, Fail}`), ricevfenestro kaj kreditmezurado (`flow::{ConnFlow, StreamFlow}`), spaco de fluaj identigoj (`id::StreamId`), elira kadro-vico (`out::{Out, MAX_PENDING_CTRL}`), amasa elskribtasko (`pump::{Writer, write_pump}`, kun aŭtomata sinsekva retroiro por `Unsupported`) kaj fluokontrolita sendado de la korpo (`send::{Env, SendSlot, SendEnd, send_body}`).

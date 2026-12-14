@@ -18,16 +18,14 @@ ${ ./bench.md }
 - Компактна група чекања: `WaitGroup` пакује битове чекања, број чуварa и бројач власника у један 64-битни атомарни регистар; `guard` и деконструкција чува извршавају по једну атомарну ажурирање; `InlineWaitGroup` се може директно уградити.
 - Primitivi za usmeravanje: `Select` koristi bitmape za registrovanje događaja dolaska na najviše 64 kanala; nakon prekoračenja granice, po potrebi se priključuju reči preliivanja, podržava blokiranje i asinhrono čekanje; kada su aktivni sloti homogeni, celokupna skena se izvršava unutar funkcije jednog stanja. `TypedSelect` u potpisu fiksira tip primajuće strane, a u toku rada koristi isti krug usmeravanja kao `Select`, pri čemu se tip parametri koriste isključivo da bi u fazi kompajliranja odbijala heterogene primajuće strane; `Multiplex` prazni izomorfne kanale prema težini po kanalu.
 - Канал у истој нити: `*_local_async` враћа `!Send` крајеве, компајлер гарантује да оба краја остану у истој нити, језгро зато искључује све међуждревне баријере за буђење.
-- Протокол буђења по платформи и капацитету: при креирању асинхроних крајева, протокол се одређује према `barrier::light_barrier_free()` и капацитету; на Linux-у је регистровано убрзање `membarrier`, на Windows-у велики капацитети и неограничени крајеви користе асиметрични протокол „нули хардверских баријера на топлим путу + једно ажурирање нивоа процеса на страни суспензије"; мали капацитети (`cap <= 8`) и остале платформе задржавају симетрични SC, погледајте `shared::async_sc_bounded`.
+- Изабирате протокол буђења у зависности од платформе и капацитета: при конструисању међунитнских крајњих тачака, протокол се одређује према `barrier::light_barrier_free()` и капацитету; Linux региструје убрзани `membarrier`; на Windows-у велики капацитети и неограничене крајње тачке користе асиметрични протокол „топ пута нула хардверских ограда + једно процесно освежавање са заустављене стране“, док мали капацитети (`cap <= ASYNC_SC_MAX_BOUND`, 256) и остале платформе задржавају симетрични SC; погледајте `shared::async_sc_bounded`.
 - Опционална интеграција рунтајма: након укључивања `rt`, буђење у истој језгри улази у LIFO ред са нулом атомика, временски истек поново користи 4KB временски циклус, а хук од 1Hz повлачи слободне блокове сегментног јечника.
 
 ## Контрола карактеристика
 
-| Карактеристика | Стање | Улога                                                                                                              |
-| -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
-| Подразумевана градња | Празна карактеристика | Канали, блокирајући и асинхрони крајеви, избор, групе чекања, једнократни канали и билат затварања                                                          |
-| `rt`     | Неподразумевана | Уводи [hio_exec](https://docs.rs/hio_exec); додаје `send_timeout`, `recv_timeout` за асинхроне крајеве, као и `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` и UI врата за буђење |
-| `spin-stats` | Nije podrazumevano | Brojač selektora lokalnog po toku (`spin_stat::Stats`, `take` i `record_*`) sa prosleđivanjem `hio_queue/spin-stats`; rutiranje beleži broj probanja slota po toku; kada je isključeno po podrazumevanom, troškovi brojanja iznose nulu |
+- Подразумевана изградња (без функција): канали, блокирајуће и асинхроне крајње тачке, избор путање, групе чекања, једнократни канали и објаве затварања
+- `rt` (није подразумевано): уводи [hio_exec](https://docs.rs/hio_exec); додаје `send_timeout` и `recv_timeout` за асинхроне крајње тачке, као и `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` и UI врата за буђење
+- `spin-stats` (није подразумевано): локални нумератори бирача по нити (`spin_stat::Stats`, `take` и `record_*`) уз прослеђивање `hio_queue/spin-stats`; бирач путање бележи број проба детектовања слотова по нити; када је искључено, трошак бројања је нула
 
 Modul `rt` sam po sebi jeste `pub(crate)` i ne izlaže se spolja; nakon uključivanja, izlaže se samo preko korena krejta `TrimSpare`, a vrata za buđenje UI izlažu se preko modula `ui_wake` i `ChanUiGate`.
 
@@ -43,8 +41,8 @@ Modul `rt` sam po sebi jeste `pub(crate)` i ne izlaže se spolja; nakon uključi
 - `src/async_rx.rs`: асинхрони примајући крајеви `AsyncRx`, `MAsyncRx` и примајући future без боксовања `RecvFut`.
 - `src/local.rs`: крајеви у истој нити `LocalTx`, `LocalRx` и `!Send` future-и `LocalSendFut`, `LocalRecvFut`.
 - `src/spsc.rs`: конструктори за СПСЦ, као и алијаси типова `Ring`, `One`, `Seg`.
-- `src/mpsc.rs`: конструктори за МПСЦ, као и алијаси типова `Ring`, `One`, `Seg`, `Null`.
-- `src/mpmc.rs`: конструктори за МПМСЦ, као и алијаси типова `Ring`, `One`, `Seg`, `Null`.
+- `src/mpsc.rs`: конструктори за више произвођача и једног потрошача, као и алијаси за врсте `Ring`, `One`, `Seg`, `SegFifo`, `Null`.
+- `src/mpmc.rs`: конструктори за више произвођача и више потрошача, као и алијаси за врсте `Ring`, `One`, `Seg`, `SegFifo`, `Null`.
 - `src/flavor.rs`: дефиниције статичких типова `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi`.
 - `src/shared.rs`: језгро `ChanShared`, са изолацијом јечника и хладног бројача референци на 128-бајтном кеш реду.
 - `src/wait/`: registracija čekanja `WaitReg`, blokirajući čvor `BlockNode`, asinhroni čvor koji se može fiksirati u budućnosti `WaitNode` i ugrađeni `SingleWait`.
@@ -59,6 +57,7 @@ Modul `rt` sam po sebi jeste `pub(crate)` i ne izlaže se spolja; nakon uključi
 - `src/stream.rs`: помоћни за временско такмичење и поново кориски стање полицања за `AsyncStream` и `AsyncSink`.
 - `src/rt.rs`: privatni modul pod karakteristikom `rt`, pruža `TrimSpare` i hook za oporavak praznih blokova; izlaže se samo preko korena krejta `TrimSpare`.
 - `src/ui_wake.rs`: `ChanUiGate` — prag buđenja UI sa jednim invertom u okviru osobine `rt`, ponovo koristi `SleepGate` iz [hio_queue](https://atomgit.com/net3/hio/blob/main/kernel/queue/src/lib.rs). |
+- `src/spin_stat.rs`: модул за локално бројање бирача по нити у оквиру функције `spin-stats` (`Stats`, `take` и `record_*`).
 - `examples/basic.rs`: комплетан приказ блокирајућег избора и претварања блокирајућег у асинхрони.
 - `examples/typed_select.rs`: приказ блокирајућег избора за `TypedSelect` на исто-типаним каналима.
 - `examples/mem_audit.rs`: мерење сталне меморије слободних канала, пријављивање алокационих догађаја по три категорије: након конструкције, након једног слања и након ишцрпљавања.
@@ -224,7 +223,7 @@ Asimetrijski protokol uštedi dve barjere po poruci, a cena se plaća samo prili
 
 `state` vraća `sel_state::SelState` koji dele selektor i svi kanali; drugi tokovi mogu da ga koriste za posmatranje stanja čekanja (`is_waiting_sc`), jer sam selektor nije između-tokovni. |
 
-Kada su tipovi više primajućih strana isti, može se koristiti `TypedSelect`: u potpisu fiksira tip primajuće strane, a u toku rada je to jednostavno `Select` sa `SelectMode::Rr`; slotovi, bitmape, homogeno skeniranje i protokol buđenja potpuno su identični; tip parametri služe isključivo za odbijanje heterogenih primajućih strana u fazi kompajliranja. Interfejs je isti kao kod `Select`: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, pod `rt` dodatno `select_timeout_async`. `TypedToken::slot_idx` daje slot, a `recv(&R)` preuzima poruku.
+Када више примаоца има исти тип, може се користити `TypedSelect`: он у сигнатури фиксира тип примаоца, а у време извршавања представља `Select` који користи `SelectMode::Rr`; слотови, битмап, претрага истог типа и протокол буђења потпуно су исти; параметар типа служи само да на нивоу компајлирања одбије прималаце других типова. Интерфејс је исти као код `Select`: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, `select_with_timer`, а уз `rt` постоји и `select_timeout_async`. `TypedToken::slot_idx` даје слот, а `recv(&R)` извлачи поруку.
 
 Следећи приказ одговара `examples/typed_select.rs`:
 
@@ -260,7 +259,7 @@ fn main() {
 
 ### Једнократни канали
 
-`oneshot::channel()` враћа `(OneshotTx, OneshotRx)`. Слајући крај `send(self, val)` може се позвати једном; примајући крај користи `try_recv`, `recv`, `recv_timeout` за читање.
+`oneshot::channel()` враћа `(OneshotTx, OneshotRx)`. Саласки `send(self, val)` може се позвати само једном; прималац користи `try_recv`, `recv` и `recv_timeout` за блокирајуће читање, а може се директно користити као `Future` или позвати `recv_with_timer` за асинхрно чекање; када је `rt` омогућен, доступни су `recv_timeout_async` и `bind_ui_wake`.
 
 `OneshotPool::new(cap)` кешира највише `cap` језара; `channel()` узима из кеша и враћа након завршетка, следећи захтеви прво користе кеширана језгра.
 
@@ -272,7 +271,7 @@ fn main() {
 
 ### Групе чекања
 
-`WaitGroup::new`, `with_data`, `with_threshold` креирају групу чекања; `guard` изводи `WaitGuard`, при деконструкцији чува број се смањује за један; `set_threshold` динамички подешава праг буђења; `cnt`, `is_ready`, `data`, `wait`, `wait_timeout` за упите и чекање.
+`WaitGroup::new`, `with_data` и `with_threshold` креирају групу чекања; `guard` изводи `WaitGuard`, чији деструктор смањује бројач за један; `set_threshold` динамички подешава праг буђења; `cnt`, `is_ready`, `data`, `wait`, `wait_timeout` и `wait_async` служе за упит и чекање, а уз `rt` доступан је и `bind_ui_wake`.
 
 `InlineWaitGroup` према константном генеричком параметру задаје праг, нуди `add`, `done`, `done_many`, `cnt`, `is_ready`, `wait`, `wait_timeout`; може се директно уградити у структуру.
 

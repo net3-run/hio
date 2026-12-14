@@ -73,5 +73,7 @@ if !ready() {
 ## ଇଣ୍ଟରଫେସ୍
 
 - `frame`: `Frame` ଏବଂ `FrameReader`, `read_frame`, `read_frame_bounded`, `body_range`, `read_u32`, `frame_buf`, `head_buf`, `data_head`, `goaway_payload`, `setting_frame`, ଏବଂ ଫ୍ରେମ୍ ପ୍ରକାର, ଫ୍ଲାଗ୍, ତ୍ରୁଟି କୋଡ୍, ସେଟିଂ ଚିହ୍ନକ ଓ ଆକାର ସ୍ଥିରାଙ୍କ।
+- `head`：`PendingHead`、`HeadFragErr` ଓ `MAX_EMPTY_FRAG`—ବାଇଟ୍ ସୀମା ଓ ଖାଲି ଫ୍ରେମ୍ ବଜେଟ୍ ଅନୁସାରେ `CONTINUATION` ମଧ୍ୟରେ ବିସ୍ତୃତ ହେଡର ବ୍ଲକ୍‌ଗୁଡ଼ିକୁ ବୃଦ୍ଧିମାନ ଭାବେ ଯୋଡ଼ିଥାଏ।
 - `hpack`: `HpackEncoder`, `HpackDecoder`, `DecodedBlock`, `HpackField`, `HpackError`, `MAX_DYNAMIC_TABLE_SIZE` ଏବଂ `ENTRY_OVERHEAD`, ଟ୍ରେଲର୍ ସେକ୍ସନ୍ ଯାଞ୍ଚ `trailer_ok`, Huffman ଏନ୍‌କୋଡିଂ-ଡିକୋଡିଂ `hio_http_base` ଦ୍ୱାରା ପୁନଃ-ଏକସପର୍ଟ୍ କରାଯାଏ: `huffman_encode`, `huffman_encode_into`, `huffman_len`, `huffman_decode`।
 - `gate`: `Gate::new`, `ver`, `bump` ଏବଂ `wait`।
+- `mux`：କ୍ଲାଏଣ୍ଟ ଓ ସର୍ଭର ଉଭୟଙ୍କ ପାଇଁ ସାଧାରଣ ସଂଯୋଗ ମଲ୍ଟିପ୍ଲେକ୍ସିଂ ଷ୍ଟେଟ୍ ମେସିନ୍ (`conn::{Conn, Slot, Role, Fail}`), ରିସିଭ୍ ୱିଣ୍ଡୋ ଓ କ୍ରେଡିଟ୍ ମାପନ (`flow::{ConnFlow, StreamFlow}`), ଷ୍ଟ୍ରିମ୍ ଚିହ୍ନା ସ୍ପେସ୍ (`id::StreamId`), ଆଉଟ୍‌ଗୋଇଂ ଫ୍ରେମ୍ କ୍ୟୁ (`out::{Out, MAX_PENDING_CTRL}`), ବ୍ୟାଚ୍-ରାଇଟ୍ କାର୍ଯ୍ୟ (`pump::{Writer, write_pump}`, `Unsupported` ପାଇଁ ସ୍ୱୟଂଚାଳିତ କ୍ରମିକ ଫଲ୍‌ବ୍ୟାକ୍ ସମର୍ଥନ ସହିତ), ଓ ଫ୍ଲୋ-କଣ୍ଟ୍ରୋଲ୍ ବଡି ପଠନ (`send::{Env, SendSlot, SendEnd, send_body}`)।

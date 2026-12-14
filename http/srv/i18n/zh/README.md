@@ -54,12 +54,12 @@ fn main() -> hio::IoResult<()> {
 - `Router`：`new`、`with_state`、`route`、`get`、`post`、`put`、`delete`、`patch`、`head`、`nest`、`merge`、`layer`。
 - `Server`：`on`、`with_listener`、`cfg`、`with_shutdown_flag`、`with_alt_svc`、`with_tls`、`local_addr`、`serve`、`serve_h3`。
 - `H3Cfg`：`new`、`with_qpack`；`serve_h3` 的 QUIC 端点与 QPACK 表参数，连接上限与超时统一取自 `SrvCfg`。
-- `Response`：`new`、`ok`、`text`、`from_vec`、`header`、`set_cookie`、`with_alt_svc`、`stream`、`stream_deferred`、`no_compress`、`on_stream_done`。
+- `Response`：`new`、`ok`、`text`、`from_vec`、`header`、`set_cookie`、`with_alt_svc`、`stream`、`stream_deferred`、`no_compress`、`on_stream_done`；响应头列表别名 `HeaderLi` 与 `HeaderPair` 共用同一内联容量。
 - `CompressCfg`：`new`、`disabled`、`with_enabled`、`with_min_len`、`with_pref_li`、`with_stream_batch_max`、`with_req_decompress`、`with_zstd`、`with_br`、`with_gzip`；通过 `SrvCfg::with_compress` 安装。
 - `CompressLayer`：`new`、`with_cfg`、`with_stack`；路由级压缩策略层，可覆盖某一子树的压缩配置，也可挂载由自定义 `Codec` 组成的静态 `CodecStack`。
 - `StreamBody`、`ChunkTx` 与完成回调：`channel`、`deferred`、`on_done`、`send`、`try_send`、`write_head`、`release_head`、`closed`；延迟发头前仍可调用 `header`、`set_cookie` 与 `set_status`，流结束时向回调传递 `StreamDone` 与 `StreamOutcome`。
 - `Layer` 与 `Service`：中间件契约，按值包装内层服务。
-- `Ctx`：`peer`、`method`、`path`、`query`、`body`、`header`、`state`、`param`、`attr`。
+- `Ctx`：`peer`、`method`、`path`、`query`、`body`、`header`、`state`、`param`、`attr`、`without_state`、`into_without_state`。
 - `SrvCfg`：请求头与请求体上限、长连接、单次读超时、整头总预算、排空窗口、`with_max_stream_limit` 与 `with_compress`；`with_head_timeout` 设置 `head_timeout` 整头总预算，分别约束 TLS 握手、明文 HTTP/2 探测、握手后的 preface，以及从首个头字节到完整请求头，HTTP/3 的一条请求头也受同一预算约束；已建立连接上的 keep-alive 空闲等待仍只受 `read_timeout` 约束。
 ## 文件布局
 

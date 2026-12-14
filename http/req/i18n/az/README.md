@@ -20,6 +20,7 @@ ${ ./bench.md }
 - Monomorfik vasitəçilər: `AsyncFn`, `Next`, `pipe` və `Middleware` sıfır qablamalı boru xəttini təşkil edir; təkrar sınama, zaman aşımı və autentifikasiya başlıqları kompiliasiya vaxtında daxilinə qoyulur.
 - Qatı mesaj müdafiəsi: ziddiyyətli `Content-Length`, `Transfer-Encoding` ilə `Content-Length`-in eyni vaxt mövcudluğu, obs-fold kimi istək təxribatı riskləri rədd edilir.
 - İstifadə olunan JSON: yalnız `json` xüsusiyyəti aktivləşdirildikdə `sonic-rs` daxil edilir; defolt qurulumda JSON asılılığı yoxdur.
+- Standart məzmun danışıqları və axınla sıxmanın açılması: çağırıcı tərəf `accept-encoding`-i açıq şəkildə bildirmədikdə və `Range`/`HEAD` istifadə etmədikdə avtomatik olaraq `zstd, br, gzip` göndərilir; cavab gövdəsi `chunk_managed`, `into_buf` və `json` daxilində artımlı şəkildə açılır; `auto_decompress(false)` ilkin sıxılmış baytları qoruyur, açma uğursuz olduqda bağlantı zəhərlənir və yenidən bazaya qaytarılmır. `compress` xüsusiyyəti standart olaraq aktivdir.
 
 ## İstifadə və interfeys
 
@@ -306,13 +307,13 @@ Bu rahat yol konkret sürücü tipini silməli olduğundan hər çağırışda b
 
 HTTP/1.1 bağlantıları domenə görə `ConnPool`-a yerləşdirilir. Cavab gövdəsi tamamilə oxunub boşaldıldıqda və `keep-alive` aktiv olduqda, icarə `mark_reusable` vasitəsilə bazaya qaytarılır. Sorğu başlığında `Connection: close` olduqda, cavab bağlantının davamlı olduğunu bildirsə belə, bağlantı bazaya qaytarılmır; əvvəlcədən atılır. Protokol xətası və ya vaxt aşımı baş verən bağlantılar birbaşa bağlanır. İcraçıdakı 1 Hz-lilik təmizləmə tikəsi köhnəlmiş boş bağlantıları silir. `Client::idle_conn_cnt()` və `idle_site_cnt()` vasitəsilə bazanın vəziyyəti izlənə bilər; `h2_conn_cnt`, `buf_live_block_cnt`, `buf_pool` və `driver` isə digər müşahidə nöqtələridir.
 
-HTTP/2 bağlantıları sahə əsasən tək-nüvəli xəritədə saxlanılır; eyni bağlantı üzərindəki bir neçə sorğu ayrı-ayrı `H2Stream` nümunələrini tutur. Bağlantı `GOAWAY` qəbul etdikdə, ötürmə uğursuz olduqda və ya bağlandıqda, növbəti axtarış onu silir və lazım olduqda yenisini yaradır; xəritədə sahə limiti qoyulur, hədd aşdıqda əvvəl işlək olmayan bağlantılar aradan qaldırılır. Paralel axın sayı RFC 9113 §5.1.2 əsasında qeydiyyatda olan axınlar üzrə hesablanır: lokal tərəfdə `END_STREAM` göndərilmiş axın hálá half-closed sayılır və cavab istiqaməti də bitənə qədər qarşı tərəfin kotasını tutur. `1xx` ara cavabları atılır və paralel limitə daxil edilmir; `END_STREAM` daşıyan `1xx` cavablar və 8-dən çox `1xx` cavabları axın xətası kimi sıfırlanır; `te` yalnız dəyəri `trailers` olduqda irəli sürülür, qalan bağlantı ilə əlaqəli sahələr ötürülmür。
+HTTP/2 bağlantıları sayt üzrə tək nüvəli xəritədə saxlanılır; eyni bağlantı üzərindəki çoxlu sorğular hər biri müstəqil `H2Stream` daşıyır. Bağlantı `GOAWAY` aldıqda, ötürmə uğursuz olduqda və ya bağlandıqda növbəti axtarışda o çıxarılır və zərurətə görə yenisi yaradılır; xəritədə sayt üzrə yuxarı hədd mövcuddur, hədd aşdıqda əvvəlcə istifadə oluna bilməyən bağlantılar ləğv olunur. Eşzamanlı axınların sayı RFC 9113 §5.1.2-ə uyğun olaraq qeydiyyatda olan axınlar üzrə hesablanır: yerli tərəfdən `END_STREAM` göndərilmiş axınlar hələ də half-closed hesab olunur və cavab istiqaməti də başa çatana qədər qarşı tərəfin kvotasını tutur. `1xx` aralıq cavablar atılır və eşzamanlılıq həddinə daxil edilmir; `END_STREAM` daşıyan `1xx`-lər və 8-dən çox `1xx` axın xətası kimi sıfırlanır; `te` yalnız dəyəri `trailers` olduqda ötürülür, digər bağlantı ilə bağlı sahələr isə xəttə çıxarılmır. Bağlanmış axınlar üzərində gecikmiş `DATA` yenə də bağlantı pəncərəsinə daxil edilir; onun kvotası normal qəbul yolu kimi yarımpəncərə üzrə toplu şəkildə qaytarılır, `WINDOW_UPDATE` çərçivə-çərçivə artırılmır.
 
 Protokol seçilərkən:
 
 - Düz yazı + `H2PriorKnowledge`: `TcpStream`-i birbaşa böl, HTTP/2 öncədan bilik göndər.
 - Düz yazı + digər siyasət: HTTP/1.1 istifadə et.
-- TLS: əl sıxışdıqdan sonra ALPN-ı oxu; `h2` danışılsa TLS axını bölüb HTTP/2-ə keç, əks halda HTTP/1.1 istifadə et.
+- TLS: əl sıxışması tamamlandıqdan sonra ALPN oxunur; `h2` razılaşdırıldıqda TLS axını bölünərək HTTP/2-yə keçilir; `H2PriorKnowledge` strategiyası `h2` razılaşdırmadıqda birbaşa protokol xətası qaytarılır, digər strategiyalar isə HTTP/1.1-ə geri qayıdır.
 
 URL sahibindən IPv4 və ya IPv6 literal olduqda birbaşa bağlanılır, DNS sorğusu aparılmır; digər sahiblər RFC 8305-un Happy Eyeballs v2 ilə işlənir: AAAA və A paralel sorğulanır, ailələr arası çalçaq sıralanır, hər 250 millisaniyədə növbəti bağlantı başlatılır, ilk uğur qazanan qalır və qalan cəhdlər ləğv olunur. Bir ailənin sorğusunun uğursuz olması və ya boşluğu digər ailəni tutmır.
 

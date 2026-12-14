@@ -35,9 +35,15 @@ ${ ./bench.md }
 - `src/portable.rs`: panikanın yığılması, istinad sayının daşması zamanı dayandırma və geri çəkilmə.
 - `src/waker.rs`: iki yollu oyandırma cədvəli, ödünclənmiş oyandırıcılar və nüvələrarası biletlər üçün qəbuletmə qutuları.
 - `src/queue/`: hazır dairəvi sıra, daşma siyahıları, əməkdaşlıq büdcəsi və nüvə kontekstləri.
-- `src/timer/`: zaman çarxları, yuxu və zaman aşımı primitivləri, dövri zamanlama və geri qaytarma qarmaqları.
+- `src/sched/`: zaman dilimləri əsasında əməkdaşlıq, qəsdən fasiləvermə və çəkili ədalətli gözləmə növbələri (`SchedGroup`, `maybe_yield`, `need_preempt`).
+- `src/timer/`: zaman çarxı, yuxu və vaxt bitimi primitivləri, dövri zamanlayıcı, yerində yenidən quraşdırıla bilən `TimerSlot`, 1 Hz geriçatdırma qarmağı (`ReclaimSlot`) və oyandıqdan sonra işə salınan qarmaq.
 - `src/blocking.rs`: tələb üzrə yaradılan və boşaldıqda bağlanan bloklaşdırılmış tredd havuzu (yalnız `std`).
+- `src/blocking_job.rs`: bloklayan tapşırıqların tip silinmə vahidi, nəticə üçün bir dəyər yuvası və `BlockingHandle` (yalnız `std`).
+- `src/stack.rs`: iş axını yığmasının alt həddinin hesablanması (`worker_stack_byte`, yalnız `std`).
 - `src/exec/`: icraçılar dövrü, sistem saatı və bağlanma ardıcıllığı.
+- `src/step.rs`: ev sahibi hadisələr dövrünə yönəlmiş bloklayıcı olmayan addım sürücüsü körpüsü (`Executor::poll_step`, `StepOutcome`).
+- `src/fast_wake.rs`: üç vəziyyətli nüvə yuxusu üçün kənar qapılamalı `CoreState` və sıfır atomik birbaşa oyandırma tutacağı `TaskWakeRef`.
+- `src/ui_wake.rs`: axınlararası kənar birləşdirməli ev sahibi UI oyandırma körpüsü `UiWakeBridge`.
 - `src/join.rs`: tapşırıq birləşdirmə tutacaqları və nəticələrin genişləndirilməsi.
 - `src/comb.rs`: sıfır ayırma ilə `join`, `try_join`, `select` və `Either`.
 - `src/error.rs`: tapşırıq uğursuzluğunun səbəbləri.
@@ -183,14 +189,17 @@ Tam nümayiş üçün `examples/exec_loop.rs` faylına baxın, deterministik tes
 
 ### İcraçı
 
-`Executor<D, C = SystemClock>` `std` altında `ExecutorWithClock<D, C>`-nin aliasıdır; bir çəkrə kontekstini bir sürücü ilə bağlayır. Səkkizdə sistem saati olmadığına görə `Executor<D, C>`-də saat növü açıq şəkildə verilməlidir. Tək ümumi strukturlu iki quruluşu eyni vaxtda daşıyır, dövr və bağlanma ardıcıllığı bir dəfə yazılır.
+`Executor<D, C = SystemClock>` `std` altında sistem saatına standart olaraq bağlanır və bir nüvə kontekstini bir sürücü ilə birləşdirir; qabıqsız `not(feature = "std")` halında sistem saatı olmadığından `Executor<D, C>` üçün saat tipi mütləq açıq göstərilməlidir. Bir ümumi reallaşdırma hər iki quruluşu eyni anda dəstəkləyir, dövr və bağlanma ardıcıllığı isə yalnız bir dəfə yazılır.
 
-- `new`, `with_driver_clock`, `with_clock`: ayrı-ayrılıqla sistem saati, sürücünün öz saati və ya istənilən saatla qurma; `new` yalnız `std` altında əlçatandır.
-- `driver`, `ctx`, `local_wake`, `enter`: sürücünü, nüvə kontekstini, dövrü oyatma sapını almaq və ya kontekstə daxil olmaq.
-- `spawn`, `spawn_blocking`, `set_blocking_cfg`: tapşırıq törətmə, bloklanma qapanması təqdimi, havuz yaradılmadan əvvəl onun konfiqurasiyasını qurma; son ikisi yalnız `std` altında mövcuddur.
-- `set_poll_budget`, `poll_budget`: sorğu büdcəsini qurma və ya oxuma; `PollBudget` koordinasiya tapşırığı büdcəsi və istifadəçi modunda məşğul sorğu büdcəsindən ibarətdir, `from_mode` `PollMode::BusyPoll`-u 50 µs-dən çox olmayan fırlanma pəncərəsinə çevrir, qalan gözləmə strategiyaları qırılma büdcəsini saxlayır.
-- `register_reclaim`, `unregister_reclaim`: 1 Hz geri qaytarma qancığını əlavə və silmək.
+- `new`, `with_tick_ns`, `with_driver_clock`, `with_clock`, `with_clock_and_tick_ns`: müvafiq olaraq sistem saatı (standart və ya göstərilən dövr ölçüsü), sürücünün öz saatı və ya istənilən saat əsasında konstruksiyalar; `new` və `with_tick_ns` yalnız `std` altında mövcuddur.
+- `driver`, `ctx`, `local_wake`, `enter`, `core_state`: sürücünü, nüvə kontekstini, dövr oyandırma tutacağını əldə etmək, kontekstə daxil olmaq və ya həmin nüvənin `CoreState` yuxu kənarı qapılamasını əldə etmək.
+- `spawn`, `spawn_in`, `set_group_share`, `group_share`: standart qrupda və ya göstərilən `SchedGroup` daxilində tapşırıq törətmək, eləcə də planlaşdırma qrupunun payını təyin etmək və ya oxumaq.
+- `spawn_blocking`, `set_blocking_cfg`: bloklayan qapanmanı göndərmək və hovuz yaradılmamışdan əvvəl onun konfiqurasiyasını təyin etmək; hər ikisi yalnız `std` altında mövcuddur.
+- `set_poll_budget`, `poll_budget`, `set_backoff_from_profile`: sorğu büdcəsini quraşdırmaq və ya oxumaq; `PollBudget` əməkdaşlıq tapşırığı büdcəsi və istifadəçi rejimi məşğul sorğu büdcəsinə bölünür. `from_mode` `PollMode::BusyPoll` rejimini `MAX_BUSY_POLL_US` (50 µs) həddini aşmayan fırlanma pəncərəsinə çevirir, qalan gözləmə strategiyaları isə kəsilmə büdcəsini qoruyur; `set_backoff_from_profile` aparat profilləşdirməsindən alınan fırlanma və növbə vermə dərinliyini ümumi geriçəkilmə konfiqurasiyasına yazır.
+- `register_reclaim`, `unregister_reclaim`, `register_wake_hook`, `unregister_wake_hook`: 1 Hz geriçatdırma qarmağını və ya bloklayan gözləmə bitdikdən sonra işə salınan oyandırma geri çağırmasını əlavə etmək və ya silmək.
+- `set_ui_wake`, `clear_ui_wake`: `UiWakeBridge` quraşdırmaq və ya sökmək; uzaqdan oyandırma zamanı ev sahibi UI hadisələr dövrünü işə salmaq və hər `poll_step` başlayanda kənar kilidlərini avtomatik yenidən quraşdırmaq.
 - `block_on`: kök future-u idarəetmə. Hər növbədə əvvəlcə çəkrələr arası biletlər təmizlənir, zaman təkəri və geri qaytarma tempi irəliçatdırılır, bir koordinasiya büdcəsi icra olunur; tək çəkrə sürətli yolunda lokal növbədə, emal gözləyən biletlərdə və ya kök oyanışda hələ iş olduqda birbaşa növbəti növbəyə keçilir, yalnız üçü də boş olduqda gözləmə edilir. Zamanlamasız və sürücünün `has_dirty_reclaim()` yalandır halda `None` ötürülüb sonsuz bloklanma edilir, əks halda ən yaxın son addım vaxtı ilə məhdud gözləmə edilir. Lokal boş növbə yoxlaması yalnız uzunluq sayacını oxuyur, hazırlıq halqasını skanlamır. Zaman təkərində son addım yox, geri qaytarma qancığı yox və sürücü çirkli deyilsə növbə saatı oxumağı atlayır; oxunma son irəliçatma mövqeyində dayanır. Bundan sonra asılmış nisbi son addım vaxtları və dövr tempi əvvəlcə saatla həmin oxunmanı yeniləyir, sonra mütləq vaxta təhlil edir. Öz sürücüləndiyi future daxilində yenidən giriş birbaşa xəta verir.
+- `poll_step`: yerli büdcə çərçivəsində bir dövrü bloklayıcı olmadan irəlilətmək; I/O-nu toplamaq üçün mütləq `Duration::ZERO` istifadə olunur və çağırış axını bloklanmır. Nəticə kimi `StepOutcome { polled, has_more_work, next_user_deadline_ns, next_reclaim_deadline_ns }` qaytarılır ki, ev sahibi UI hadisələr dövrü növbəti planlaşdırmaya hazırlaşsın.
 - `Clock` və `LocalSpawn` tədbiq olunur; məhv etmə sabit ardıcıllıqla siqnalı bağlayır, vəzifələri ləğv edir, iş iş parçacıklarını birləşdirir və sürücünü azad edir.
 
 `SystemClock` `Instant`-ı orijin kimi götürür; oxunma monoton nanosekunddur, sistem yuxu müddəti istisna olunur; yalnız `std` altında təklif olunur. Səkkizdə çağıran tərəf `with_clock` vasitəsilə öz `Clock`-unu ötürür.
@@ -200,15 +209,19 @@ Tam nümayiş üçün `examples/exec_loop.rs` faylına baxın, deterministik tes
 `CoreContext` hazırlıq növbəsini, aktiv vəzifə cədvəlini, zaman təkərini, nüvələr arası bilet poçt qutusunu və bloklama hövüzünü saxlayır.
 
 - `new`, `with_now_ns`: sıfırdan və ya verilmiş oxunmadan yaratmaq.
-- `enter`: qoruyucu məhv olana qədər kontekstə daxil olmaq; `spawn` vəzifə törətmək.
+- `enter`: `CoreGuard` destruktora qədər kontekstə daxil olmaq; `spawn` və `spawn_in` standart qrupda və ya göstərilən qrupda tapşırıq törədir; `set_group_share` və `group_share` qrup payını oxuyub yazır.
 - `drive_budget`, `drive_until_idle`, `drain_remote`: bir əməkdaşlıq büdcəsi icra etmək, boş qədər işlətmək və ya yalnız uzaq biletləri emal etmək.
-- `advance_time`, `now_ns`, `next_deadline_ns`, `next_wakeup_ns`, `set_clock_anchor`: zaman xəttinin irəliçatdırılması və sorğusu; `next_deadline_ns` hər asılma, ləğv və irəliçatdırmada yenilənən keşi oxuyur; sorğunun özü zaman təkərindən istifadə etmir.
-- `next_slab_reclaim_ns`: tapşırıq yuvasının boşda geri qaytarılmasının növbəti 1 Hz tempi; yalnız keş blokları olduqda qaytarılır.
-- `register_reclaim`, `unregister_reclaim`, `set_remote_wake`, `has_active`, `has_queued`, `wake_sink`, `shutdown_active`; `set_clock_anchor`, `set_blocking_cfg`, `spawn_blocking`, `blocking_worker_cnt`, `has_blocking_pool` yalnız `std` altında mövcuddur.
+- `advance_time`, `now_ns`, `now_ms`, `next_deadline_ns`, `next_wakeup_ns`, `set_clock_anchor`: zaman xəttini irəlilətmək və sorğulamaq; `next_deadline_ns` hər qoşma, ləğv və irəliləmə zamanı yenilənən önbellek dəyərini oxuyur, özü isə zaman çarxından istifadə etmir.
+- `next_slab_reclaim_ns`: tapşırıq yuvalarının boşaldılması zamanı növbəti 1 Hz dövrü; yalnız önbellek blokları mövcud olduqda qaytarılır. Dəyər `u64::MAX` həddinə çatdıqdan sonra bir dövr əlavə edildikdə daşma baş verir və `None` qaytarılır.
+- `register_reclaim`, `unregister_reclaim`, `register_wake_hook`, `unregister_wake_hook`, `set_remote_wake`, `has_active`, `has_queued`, `wake_sink`, `shutdown_active`; `wall_clock_us`, `wall_clock_ms`, `set_wall_clock_us`, `set_clock_anchor`, `set_blocking_cfg`, `spawn_blocking`, `blocking_worker_cnt`, `has_blocking_pool` yalnız `std` altında mövcuddur.
 
 Hazır gözləmə sırası `CoreContext::drive_budget` və `has_queued` tərəfindən idarə olunur; `ReadyQueue`, `push_fifo`, `push_lifo`, `pop` və `clear` kret daxilindəki yerləşdirmə təfərrüatlarıdır. `drive_budget` `DriveStat { polled, has_more }` qaytarır. `COOP_BUDGET` açıq əməkdaşlıq büdcəsidir; dairəvi tutum, LIFO ardıcıl çıxarma həddi və sabit formalı parametrlər kret daxilindəki yerləşdirmə sabitləridir və xaricdən adlandırılmır.
 
-`spawn_local` və `try_spawn_local` cari girdiyi kontekstə tapşırıq törədirir; `yield_now` bir dəfə imtina edər və yenidən tərtib etməni FIFO tərəfə ötürür. `RawTask` tapşırıq səviyyəsində planlama, ləğv, oyanış və bağlantı təqdim edir; `TaskSched` tapşırığın daşıdığı planlayıcı müqaviləsidir, `TaskHdr` sabit 56 baytlıq tapşırıq başlığıdır, `current_owner_id` cari xəttin malik nömrəsini qaytarır.
+- azad giriş nöqtələri: `spawn_local`, `try_spawn_local`, `spawn_local_in`, `try_spawn_local_in`, `sched_group`, `set_group_share`, `try_set_group_share`, `group_share`, `try_group_share` — hazırda daxil olunan kontekst üzrə tapşırıq göndərmək, eləcə də qrup çəkisini sorğulamaq və ya dəyişdirmək üçün.
+- Əməkdaşlıq əsasında növbə vermə və qabağa keçmə: `yield_now` `YieldNow` qaytararaq bir dəfə növbə verir və yenidən sıralamayı FIFO tərəfinə həvalə edir; `maybe_yield` `MaybeYield` qaytararaq yalnız zaman dilimi tükəndikdə növbə verir; `need_preempt`, `preempt_slice_ns` və `set_preempt_slice_ns` hər nüvə üçün əməkdaşlıq zaman dilimini oxuyur və konfiqurasiya edir (varsayılan `DEFAULT_PREEMPT_SLICE_NS`).
+- Çəkiləndirilmiş planlaşdırma qrupu: `SchedGroup` (`DEFAULT`, `from_raw`, `as_u8` və `index` üzvləri ilə) qrup nömrəsini göstərir; maksimum dəyər `MAX_SCHED_GROUP`-dur, varsayılan çəki isə `DEFAULT_SHARE`-dir.
+- Sıfır ayırma kombinatorları: `join`, `try_join`, `select` və `Either` çağırışçı yığında sabit əməliyyat sayı ilə paralel sorğu və ya yarışı həyata keçirir.
+- Tapşırıq tutacaqları: `RawTask` tapşırıq səviyyəsində planlaşdırma, ləğv, oyanıtma və əlaqələndirmə imkanı təmin edir; `TaskSched` tapşırığın daşıdığı planlaşdırıcı müqaviləsidir; `TaskHdr` sabit 56 baytlıq tapşırıq başlığıdır; `current_owner_id` cari axının sahib identifikatorunu qaytarır.
 
 `JoinHandle<T>` gözləyən birləşmə tapşırığı tamamlanma siqnalına görə son oyanış yuvasına deyil, FIFO tərəfə qoyulur: təzə tamamlanmış tapşırığın həmkarları adətən eyni növbədə bitəcək, birləşməni əvvəlcə icra etmək onu yenidən bloklamağa gətirib çıxarar. `JoinHandle<T>` `Future<Output = ExecResult<T>>` implementasiya edir; `std` altında bu alias `io::Result<T>`-dur, səkkizdə isə təyinatsız `hio_trait::IoResult<T>`-dur; `is_finished`, `cancel`, `detach` və `abort` təqdim olunur. `JoinResultExt` nəticə üzərində `exec_error`, `is_cancelled`, `is_panicked` və `unwrap_or_cancel` təqdim edir, beləliklə ləğv və panikanı fərqləndirməklə işlənir.
 
@@ -216,11 +229,15 @@ Hazır gözləmə sırası `CoreContext::drive_budget` və `has_queued` tərəfi
 
 `TimerWheel` dörd səviyyəli bit xəritəli zaman çarxıdır; `new`, `with_tick_ns`, `arm`, `disarm`, `advance_into`, `clear`, `next_deadline_ns` qoşma, ləğv etmə, irəlilətmə və sorğu funksiyalarını əhatə edir; `SLOT_CNT` və `WHEEL_SPAN` kret daxilindəki yerləşdirmə sabitləridir; `NS_PER_TICK` açıq standart zaman qədəmidir, `NS_PER_TICK_NZ` isə onun qədəm konstruktoru üçün istifadə olunan `NonZeroU64` formasıdır; `tick_ns` və `span_ns` iş zamanının qədəmini və ifadə edilə bilən ən uzun müddəti bildirir. `WHEEL_SPAN` həmişə zaman qədəmləri ilə sayılır (2²⁴ dövr), buna görə də `span_ns = WHEEL_SPAN × tick_ns`: standart 1 ms təxminən 4.7 saat, 250 µs təxminən 70 dəqiqə, 125 µs isə təxminən 35 dəqiqəyə uyğun gəlir.
 
-`sleep` və `sleep_until` daxili `TimerNode` daşıyan `Sleep` qaytarır; yaddaş təyin olunmur. Düyün ilk sorquda yerindəcə başa düşülür, buna görə daxili future artıq hazırdırsa və heç sorğulanmamış `Timeout` yalnız son addım vaxtı təsvirini yazır, düyün qurmur; `node` ilk sorqusundan əvvəl `None` qaytarır. `timeout` və `timeout_at` `Timeout<F>` qaytarır; möhut `Elapsed` məlumat verir. `interval` `Interval` qaytarır; `tick` dövr üzrə irəliçatdıra və yığılan tempiləri atlayır. `Deadline` `Instant` (yalnız `std`) və ya nanosekund oxuması qəbul edir.
+`sleep` və `sleep_until` yaddaş ayırmadan yerləşdirilmiş `TimerNode`-lu `Sleep` qaytarır; düyün ilk sorğuda yerində ilkinləşdirilir, buna görə də daxili future artıq hazırdır. Heç vaxt sorğu aparılmayan `Timeout` yalnız bitmə vaxtını təsvir edən məlumatı yazır və düyün yaratmır; `node` ilk sorğudan əvvəl `None` qaytarır. `timeout` və `timeout_at` `Timeout<F>` qaytarır və zaman aşımı zamanı `Elapsed` hesabatı verir; `interval` `Interval` qaytarır, `tick` isə dövrlərlə irəliləyərək yığılmış zərbələri atlayır. `Deadline` `Instant` (yalnız `std`) və ya nanosaniyə ölçüsünü qəbul edir. `TimerSlot` yerində dəfələrlə `arm`, `arm_after`, `rearm`, `rearm_after`, `disarm` və `poll_elapsed` edilə bilən, yenidən istifadə oluna bilən zamanlayıcı yuvasıdır; eyni bitmə vaxtına yenidən quraşdırılması heç bir əməliyyat etmir.
 
-`register_reclaim`, `try_register_reclaim` və `unregister_reclaim` kontekstə daxil olan 1 Hz geri qaytarma qarmaqlarını idarə edir; dövr `RECLAIM_INTERVAL_NS`-dir. `TimerStat { fired, reclaimed }` bir irəlilətmə ərzində tetiklənən düyünlərin və icra olunan qarmaqların sayını bildirir. Qeydiyyat çağırış zamanı daxil olunan kontekstə və ya `Executor`/`CoreContext` adlandırılmış kontekstə yerləşdirilir; qaytarılan `ReclaimId` sahib konteksti və nəsillə birlikdə yuva açarını qeyd edir və `!Send` tipindədir: ləğv yalnız sahib konteksti yoxlayır və hazırda hansı kontekstə daxil olunduğundan asılı deyil; sahib məhv edildikdə `false` qaytarılır.
+`now_ns`, `now_ms`, `try_now_ns` və `try_now_ms` kontekstə daxilolma anındakı monoton saatı oxuyur; `wall_clock_us`, `wall_clock_ms`, `try_wall_clock_us`, `try_wall_clock_ms`, `set_wall_clock_us` və `try_set_wall_clock_us` (yalnız `std`) gecikməli şəkildə kalibrlənmiş Unix divar saatını oxuyur və yazır.
+
+`register_reclaim`, `try_register_reclaim` və `unregister_reclaim` kontekstə daxilolma zamanı işə salınan 1 Hz geri-alma qarmaqlarını idarə edir; dövr `RECLAIM_INTERVAL_NS`-dir. `TimerStat { fired, reclaimed }` bir irəliləyiş zamanı işə salınan düyünlərin və icra olunan qarmaqların sayını hesabat verir. `ReclaimId` sahib konteksti və nəsilləşdirilmiş yuva açarını qeyd edir və `!Send`-dir; `ReclaimSlot` ana strukturdakı RAII vasitəsilə idempotent qeydiyyatı və destruktiv ləğvi idarə edir. `register_wake_hook`, `try_register_wake_hook`, `unregister_wake_hook` və `WakeHookId` nüvənin bloklanmadan qayıtdıqdan dərhal sonra icra olunan aşağı yükü olan geri çağırışları idarə edir.
 
 `WeakReclaim<T>`, `Rc<T>`-ni zəif referansa endirdikdən sonra qeydiyyatdan keçir; geri qaytarma addımı sahibin ömrünü uzatmır: hər addımda yalnız bir dəfə yüksəldməyə cəhd göstərilir, sahib azad edildikdə bu, boş əməliyyata çevrilir, `is_alive` və `has_reclaim` hər ikisi `false` qaytarır, boş döngü buna əsasən sərhədsiz dayanır. `new` sahibini qəfəsə alır, `is_alive` birbaşa canlılığa baxır.
+
+Saat `u64::MAX`-a çatdıqdan sonra növbəti zərbə mövcud deyil: geri-alma bitmə vaxtı sorğusu `None` qaytarır, işə salınma da bitmə vaxtı olmayan hal kimi emal olunur; dövr sıfır zaman aşımı ilə boş gəzmir, qarmaqlar da hər turda təkrar icra edilmir.
 
 ### Bloklama hövüzü
 
@@ -229,17 +246,17 @@ Bloklanma havuzu tamamilə `std` xüsusiyyəti altındadır. `BlockingPool` ilk 
 - `new(cfg)`, `with_wake(cfg, wake)`: konfiqurasiyaya əsasən hovuz yaradır, ikincisi dövrü oyaq mənbəyini əlavə edir.
 - `spawn`: fənləri təqdim edib `BlockingHandle<R>` qaytarmaq.
 - `worker_cnt`, `idle_cnt`, `pending_cnt`, `shutdown`: sayğı müşahidə etmək və ya hövüzü bağlamaq.
-- `BlockingCfg { max_thread, idle_timeout, stack_size, worker_init }`: standart üst hədd `DEFAULT_MAX_THREAD`, standart boşda `DEFAULT_IDLE_TIMEOUT`; `worker_init` hər iş xəttinin ilk tapşırıqdan əvvəl bir dəfə icra etdiyi qancıqdır; standart heç nə etmir, platforma onu enerji səmərəliliyi çəkrəsi əlaqəsi və ya fon QoS qurmaq üçün istifadə edə bilər.
+- `BlockingCfg { max_thread, idle_timeout, stack_size, worker_init }`: varsayılan maksimum `DEFAULT_MAX_THREAD`, varsayılan boşdayanma müddəti isə `DEFAULT_IDLE_TIMEOUT`-dur. `WorkerInit` hər işçi axınının ilk tapşırığından əvvəl bir dəfə icra olunan qarmaqdır; varsayılan olaraq heç bir əməliyyat etmir, lakin platforma ondan enerji səmərəli nüvələrin bağlanması və ya arxa plan QoS-i təyin etmək üçün istifadə edə bilər.
 - `BlockingHandle` `Future<Output = io::Result<R>>` tədbiq edir; `is_finished`, `cancel` və `abort` təqdim edir; sap atıldıqda vəzifə ləğv olunur.
-- `spawn_blocking` və `try_spawn_blocking`: hazırda daxil olunan kontekstə fənləri təqdim etmək.
+- `spawn_blocking`, `try_spawn_blocking` və `worker_stack_byte`: cari kontekstə lambda göndərir və ya işçi axınının yığın alt həddini hesablayır (ən azı 8 MiB, `RUST_MIN_STACK`-a uyğun).
 
 ### Nüvələr arası oyatma və xətalar
 
-`WakeDrainQueue` sahib thread tərəfindəki bilet poçt qutusudur, `set_remote_wake` dövrü oyaq mənbəyini quraşdırır; `WakeReturn` uzaq thread-ə təhvil verilən istehsalçı tutmağıdır.
-
-Nüvələrarası biletlər heç bir qeydiyyat cədvəli və ya kilid vasitəsilə keçmədən birbaşa tapşırıq qeydlərindəki qəbuletmə qutusu göstəricisinə çatır; qəbuletmə qutuları nəsillər üzrə yenidən istifadə olunur, nəsli uyğun gəlməyən biletlər göndərən tərəfə olduğu kimi qaytarılır, buna görə gecikmiş oyandırıcılar yeni kontekstə yazılmır; kontekst məhv edildikdə qəbuletmə qutusu ləğv edilmək əvəzinə proses daxilindəki yenidən istifadə havuzuna qaytarılır.
-
-`ExecError` tapşırıq ləğvi, tapşırıq paniki, icracı çatışmazlığı və icracı bağlanmasını ayırır; `std` altında `std::io::Error`-a, səkkizdə `hio_trait::IoError`-a çevrilir və konkret səbəb xam sistem kodu sahəsində kodlanır; `JoinResultExt` buna görə ləğv və panikanı hələ də fərqləndirə bilir. `TaskWakeRef` 8 baytlıq sıfır atomik məhdəni saxlayır, `TaskHdr` 56 baytı saxlayır; ikisi də kompilyasiya vaxtı `assert_size!` ilə sabitləşdirilib.
+- `WakeDrainQueue` və `WakeReturn`: `WakeDrainQueue` sahib axın tərəfindəki bilet qəbul qutusu, `set_remote_wake` isə dövrəvi oyanıtma mənbəyini quraşdırır; `WakeReturn` uzaq axına təqdim edilən istehsalçı tutacağıdır. Nüvələrarası biletlər heç bir reyestrdən keçmədən və kilidlənmədən birbaşa tapşırığın qeydindəki qəbul qutusu göstəricisinə düşür; qəbul qutusu nəsillər üzrə yenidən istifadə olunur, nəsli uyğun gəlməyən biletlər göndərən tərəfə olduğu kimi qaytarılır, kontekst məhv edildikdə isə prosesdaxili yenidən istifadə ehtiyatına qaytarılır.
+- `CoreState` və `TaskWakeRef`: `CoreState` axınlararası yuxu kənarlarının keçid qapılarını birləşdirir və `CORE_RUNNING`, `CORE_SLEEPING`, `CORE_NOTIFIED` və `CORE_PENDING` olmaqla dörd vəziyyət sabitini təqdim edir; `TaskWakeRef` 8 baytlıq, atomik əməliyyat tələb etməyən birbaşa oyanıtma tutacağıdır, sahib axında yaradılır, oyanıtma ilə sərbəst buraxılma zamanı atomik əməliyyatlar həyata keçirilmir.
+- `UiWakeBridge`: platformanın `UiWakeAdapter`-i ətrafında axınlararası oyanıtma siqnallarını birləşdirir və `new`, `adapter`, `is_armed` və `rearm_latch` metodlarını təqdim edir.
+- `BareCoreTlsSlot` və `register_bare_tls_hook`: yalnız `not(feature = "std")` halında təqdim olunur və yalın aparat platformalarında hər nüvə üçün statik yuvaların və geri çağırışların yayımlanması üçün istifadə olunur.
+- `ExecError`：tapşırığın ləğvini, tapşırığın panikasını, icraçının olmamasını və icraçının artıq bağlanmasını bir-birindən ayırır; `std` altında `std::io::Error`-a, çılpaq aparatda isə `hio_trait::IoError`-a çevrilir və konkret səbəb ilkin sistem kodu sahəsində kodlaşdırılır, buna görə də `JoinResultExt` hələ də ləğvi panikadan ayıra bilir. `TaskWakeRef` 8 baytlıq sıfır atomik tutucunu, `TaskHdr` isə 56 baytı qoruyur; hər ikisi kompilyasiya zamanı `assert_size!` ilə sabitlənir.
 
 ## Performans qiymətləndirməsi detalları
 

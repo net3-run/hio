@@ -73,5 +73,7 @@ if !ready() {
 ## الواجهات
 
 - `frame`: `Frame` و`FrameReader`، و`read_frame`، و`read_frame_bounded`، و`body_range`، و`read_u32`، و`frame_buf`، و`head_buf`، و`data_head`، و`goaway_payload`، و`setting_frame`، بالإضافة إلى أنواع الإطارات والعلامات ورموز الأخطاء ومعرّفات الإعدادات وثوابت الأبعاد.
+- `head`: يُجمّع `PendingHead` و`HeadFragErr` و`MAX_EMPTY_FRAG` كتلَ رؤوسٍ عبر إطارات `CONTINUATION` تدريجيًا وفق حدّ البايتات الأقصى ومخصّص الإطارات الفارغة.
 - `hpack`: `HpackEncoder` و`HpackDecoder` و`DecodedBlock` و`HpackField` و`HpackError` و`MAX_DYNAMIC_TABLE_SIZE` و`ENTRY_OVERHEAD`، والتحقق من المقطع الختامي عبر `trailer_ok`، ويُعاد تصدير ترميز وفكّ ترميز Huffman من `hio_http_base`: `huffman_encode`، و`huffman_encode_into`، و`huffman_len`، و`huffman_decode`.
 - `gate`: `Gate::new` و`ver` و`bump` و`wait`.
+- `mux`: آلة حالة تعدّد الإرسال عبر الاتصال المشتركة بين العميل والخادم (`conn::{Conn, Slot, Role, Fail}`)، ونافذة الاستقبال وقياس الائتمان (`flow::{ConnFlow, StreamFlow}`)، ومساحة معرّفات التدفقات (`id::StreamId`)، وطابور الإطارات الصادرة (`out::{Out, MAX_PENDING_CTRL}`)، ومهامّ الكتابة المجمّعة (`pump::{Writer, write_pump}`، مع تراجع تلقائيّ تسلسليّ عند `Unsupported`)، وإرسال محتوى مضبوط التّدفق (`send::{Env, SendSlot, SendEnd, send_body}`).

@@ -73,5 +73,7 @@ if !ready() {
 ## Antarmuka
 
 - `frame`: `Frame` dan `FrameReader`, `read_frame`, `read_frame_bounded`, `body_range`, `read_u32`, `frame_buf`, `head_buf`, `data_head`, `goaway_payload`, `setting_frame`, serta konstanta tipe bingkai, flag, kode kesalahan, pengidentifikasi pengaturan, dan ukuran.
+- `head`: `PendingHead`, `HeadFragErr` dan `MAX_EMPTY_FRAG`, menggabungkan blok header lintas `CONTINUATION` secara bertahap sesuai batas byte dan kuota frame kosong.
 - `hpack`: `HpackEncoder`, `HpackDecoder`, `DecodedBlock`, `HpackField`, `HpackError`, `MAX_DYNAMIC_TABLE_SIZE`, dan `ENTRY_OVERHEAD`; verifikasi segmen penutup `trailer_ok`; penyandian dan penguraian Huffman diekspor ulang dari `hio_http_base`: `huffman_encode`, `huffman_encode_into`, `huffman_len`, `huffman_decode`.
 - `gate`: `Gate::new`, `ver`, `bump`, dan `wait`.
+- `mux`: mesin status multiplexing koneksi yang digunakan bersama klien dan server (`conn::{Conn, Slot, Role, Fail}`), jendela penerimaan dan pengukuran kredit (`flow::{ConnFlow, StreamFlow}`), ruang pengidentifikasi aliran (`id::StreamId`), antrean frame keluar (`out::{Out, MAX_PENDING_CTRL}`), tugas penulisan batch (`pump::{Writer, write_pump}`, mendukung fallback urutan otomatis untuk `Unsupported`), serta pengiriman body dengan kontrol aliran (`send::{Env, SendSlot, SendEnd, send_body}`).

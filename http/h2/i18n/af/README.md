@@ -73,5 +73,7 @@ if !ready() {
 ## Koppelvlak
 
 - `frame`: `Frame` en `FrameReader`, `read_frame`, `read_frame_bounded`, `body_range`, `read_u32`, `frame_buf`, `head_buf`, `data_head`, `goaway_payload`, `setting_frame`, asook raamtiipes, vlaggetjies, foutkodes, stel-identifikators en grootte-konstantes.
+- `head`：`PendingHead`, `HeadFragErr` en `MAX_EMPTY_FRAG`, koppel oorkruisende `CONTINUATION`-kopblokke inkrementeel saam, volgens grepmaksimum en leëraam-begroting.
 - `hpack`: `HpackEncoder`, `HpackDecoder`, `DecodedBlock`, `HpackField`, `HpackError`, `MAX_DYNAMIC_TABLE_SIZE` en `ENTRY_OVERHEAD`, treiler-segmentvalidasie `trailer_ok`; Huffman-kodeering/ontkodeering word deur `hio_http_base` heruitgevoer: `huffman_encode`, `huffman_encode_into`, `huffman_len`, `huffman_decode`.
 - `gate`: `Gate::new`, `ver`, `bump` en `wait`.
+- `mux`：die verbindingsmultiplexeringsstaatmasjien wat deur kliënt en bediener gedeel word (`conn::{Conn, Slot, Role, Fail}`), ontvangsvenster en kredietmeting (`flow::{ConnFlow, StreamFlow}`), stroomidentifiseerruimte (`id::StreamId`), uitgaande raamry (`out::{Out, MAX_PENDING_CTRL}`), massaschryf-taak (`pump::{Writer, write_pump}`, met outomatiese opeenvolgende terugval vir `Unsupported`) en stroombeheer-inhoud-oorsending (`send::{Env, SendSlot, SendEnd, send_body}`).

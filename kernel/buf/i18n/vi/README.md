@@ -393,7 +393,7 @@ Tháo rời vùng đệm thứ nhất trước, token do guard giữ; khi tháo 
 - `trim_idle_rss`: nhận giá trị nanô-giây đơn điệu, ước tính mức cao bằng trung bình trượt có trọng số mũ nguyên (EWMA), hủy ánh xạ vùng khối trang nhàn rỗi hoặc loại bỏ tại chỗ các trang thường trú, đồng thời giải phóng các phần đầu đóng băng được đệm, trả về số lượng đã thu hồi.
 - `live_block_cnt` / `total_live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: số khối đang hoạt động của một cấp hoặc toàn bộ các cấp, số vùng khối trang đã ánh xạ và số byte đã ánh xạ.
 - Nhân bản chỉ tăng bộ đếm tay nắm; khi tay nắm cuối cùng được giải phóng, vùng khối trang rảnh hoàn toàn hủy ánh xạ ngay, vùng khối trang bận tự giải phóng khi khối cuối cùng được trả về.
-- `PoolInner` triển khai `ReclaimHook`, `on_reclaim` của `BufPool` chuyển tiếp đến `trim_idle_rss`.
+- `PoolInner` triển khai `ReclaimHook`, `on_reclaim` của `BufPool` chuyển tiếp đến `trim_idle_rss`; tiêu chí của `has_reclaim` nhất quán với lượng dư ổn định của `trim_idle_rss`, các vùng trang được giữ ổn định và đã loại bỏ trang thường trú không được tính là có thể thu hồi, vòng lặp nhàn rỗi có thể ngủ sâu.
 - `reclaim_weak`: trả về `Weak<dyn ReclaimHook>` liên kết trạng thái pool chia sẻ. Móc cựa sống cùng vùng khối trang, trình điều khiển đăng ký móc thu hồi không cần giữ thêm `Rc<BufPool>` chỉ tồn tại cho `Weak`.
 
 `PooledBuf` là khối có thể ghi được cho mượn, hủy, đóng băng hoặc giải phóng token đều trả khối về vùng khối trang.
@@ -412,6 +412,7 @@ Tháo rời vùng đệm thứ nhất trước, token do guard giữ; khi tháo 
 - `read_exact`: điền đầy `0..buf_cap()`; lượt đầu trực tiếp đưa buffer cho stream, không bọc `Slice`, điền đầy là trả về, chỉ đọc một phần hoặc `Interrupted` mới vào vòng lặp tiếp tục; dung lượng bằng không thành công ngay, vượt quá `u32::MAX` bị từ chối trước khi giao; nguồn kết thúc sớm báo `UnexpectedEof`, stream thu nhỏ buffer báo `InvalidData`.
 - `write_all`: ghi ra toàn bộ tiền tố đã khởi tạo; lượt đầu cũng trực tiếp giao buffer, ghi xong một lần là trả về; bên nhận không chấp nhận byte nào báo `WriteZero`.
 - `write_vec_all`: ghi xong toàn vector theo `total_len`, sau ghi một phần, con trỏ bên trong ẩn các byte đã chấp nhận, vòng tiếp theo tiếp tục từ vị trí đúng; trả về `(kết quả, số byte đã chấp nhận, vector gốc)`, thất bại vẫn cho tiền tố đã ghi, bên gọi dựa vào đó để xác định có thể phát lại cả đoạn hay không.
+- `write_pair_all`: thông qua `IoPair` nộp một lần hai đoạn vùng đệm; nếu lớp truyền tải chưa chấp nhận bất kỳ byte nào và từ chối ghi phân tán-tập hợp bằng `Unsupported`, sẽ tự động chuyển về hai lần `write_all` tuần tự và hoàn trả nguyên vẹn hai vùng đệm.
 - `read_exact_at`: đọc có định vị liên tục từ `off` với `&self`, dịch chuyển tiến cùng tiến độ; tổng dịch chuyển vượt `u64` báo `BufError::OffsetOverflow`.
 - `write_all_at`: ghi toàn bộ tiền tố đã khởi tạo tại vị trí chỉ định thông qua `&self`, cho phép ghi đồng thời vào các đoạn không giao nhau trên cùng một handle.
 

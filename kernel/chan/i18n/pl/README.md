@@ -18,16 +18,14 @@ ${ ./bench.md }
 - Kompaktowa grupa oczekujących: `WaitGroup` spakowuje bit oczekiwania, licznik strażników i licznik właścicieli do jednego atomowego słowa 64-bitowego; `guard` i destrukcja strażnika wykonują po jednej aktualizacji atomowej; `InlineWaitGroup` można bezpośrednio osadzić.
 - Prymitywy routingu: `Select` rejestruje za pomocą bitmapy zdarzenia dotarcia do maks. 64 kanałów; po przekroczeniu limitu w razie potrzeby dołącza słowa przelewu, obsługując oczekiwanie blokujące i asynchroniczne; gdy aktywne sloty są jednorodne, pełne skanowanie rundy realizowane jest w funkcji monomorficznej. `TypedSelect` blokuje typ odbiorcy w sygnaturze; w czasie uruchamiania wykonuje ten sam obieg rundowy co `Select`, a parametry typów służą wyłącznie do odrzucenia odbiorców innego typu w fazie kompilacji; `Multiplex` opróżnia kanały izomorficzne według wag przypisanych do każdego kanału.
 - Kanały wątkowe: `*_local_async` zwraca końcówki `!Send`; kompilator gwarantuje, że obie końcówki pozostają w tym samym wątku, dzięki czemu rdzeń wyłącza wszystkie międzyrdzeniowe bariery wybudzenia.
-- Protokół wybudzenia dobierany według platformy i pojemności: przy konstrukcji końcówek asynchronicznych protokół jest wybierany na podstawie `barrier::light_barrier_free()` i pojemności. Na Linuxie zarejestrowano przyspieszenie `membarrier`; na Windowsie duże pojemności i bezgraniczne końcówki stosują asymetryczny protokół „zero sprzętowych barier na ścieżce gorącej + jednorazowe odświeżenie procesowe po stronie parkowania", małe pojemności (`cap <= 8`) i pozostałe platformy zachowują symetryczne SC – patrz `shared::async_sc_bounded`.
+- Wybór protokołu budzenia w zależności od platformy i pojemności: podczas tworzenia punktów końcowych międzywątkowych protokół jest określany na podstawie `barrier::light_barrier_free()` oraz pojemności; w systemie Linux zarejestrowano przyspieszenie `membarrier`, a na Windowsie duże pojemności i punkty końcowe o nieograniczonej pojemności korzystają z asymetrycznego protokołu „gorąca ścieżka z zerową barierą sprzętową + jednorazowe odświeżenie na poziomie procesu w trybie spoczynku”; dla małych pojemności (`cap <= ASYNC_SC_MAX_BOUND`, 256) oraz pozostałych platform obowiązuje symetryczny SC — zobacz `shared::async_sc_bounded`.
 - Opcjonalna integracja z runtime: po włączeniu `rt` wybudzenie tego samego rdzenia jest umieszczane na stosie LIFO bez operacji atomowych, timeouty ponownie używają koła czasowego 4 KB, a hak 1 Hz odzyskuje wolne bloki kolejek segmentowych.
 
 ## Sterowanie flagami
 
-| Cecha    | Status | Zastosowanie                                                                                                      |
-| -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
-| Domyślny build | pusta cecha | kanały, blokowe i asynchroniczne końcówki, selekcja, grupy oczekujących, kanał jednorazowy i broadcast zamknięcia |
-| `rt`     | niedomyślna | wprowadza [hio_exec](https://docs.rs/hio_exec); dodaje dla końcówek asynchronicznych `send_timeout`, `recv_timeout` oraz `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` i bramkę wybudzenia UI |
-| `spin-stats` | Nie domyślnie | Lokalne dla wątku liczniki selektora (`spin_stat::Stats`, `take` oraz `record_*`), przekazuje również `hio_queue/spin-stats`; selektor rejestruje liczbę prób gniazd per wątek; przy domyślnym wyłączeniu narzut liczenia wynosi zero |
+- Domyślna kompilacja (brak dodatkowych funkcji): kanały, punkty końcowe blokujące i asynchroniczne, wybieranie ścieżki, grupy oczekiwania, kanały jednorazowe oraz rozgłoszenia zamknięcia
+- `rt` (niedomyślnie): wprowadzono [hio_exec](https://docs.rs/hio_exec); dodano `send_timeout` i `recv_timeout` dla punktów końcowych asynchronicznych oraz `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` i bramkę budzenia UI
+- `spin-stats` (niedomyślnie): wątkowo lokalne liczniki selektorów (`spin_stat::Stats`, `take` oraz `record_*`) z przekazywaniem do `hio_queue/spin-stats`; selektor ścieżki rejestruje liczbę prób sondowania slotów per wątek; gdy funkcja jest wyłączona (domyślnie), narzut liczenia wynosi zero
 
 Moduł `rt` jest sam w sobie `pub(crate)` i nie jest wystawiany na zewnątrz; po włączeniu eksportuje wyłącznie `TrimSpare` przez korzeń crate, a bramkę wybudzania UI eksportuje moduł `ui_wake` wraz z `ChanUiGate`.
 
@@ -43,8 +41,8 @@ Końcówki asynchroniczne nie zależą od `rt`: `send` i `recv` generują future
 - `src/async_rx.rs`: asynchroniczne odbiorniki `AsyncRx`, `MAsyncRx` i future odbioru bez opakowania `RecvFut`.
 - `src/local.rs`: wątkowe końcówki `LocalTx`, `LocalRx` oraz future `!Send` – `LocalSendFut`, `LocalRecvFut`.
 - `src/spsc.rs`: konstruktor pojedynczego nadawcy i odbiorcy oraz aliasy wariantów `Ring`, `One`, `Seg`.
-- `src/mpsc.rs`: konstruktor wielu nadawców i pojedynczego odbiorcy oraz aliasy wariantów `Ring`, `One`, `Seg`, `Null`.
-- `src/mpmc.rs`: konstruktor wielu nadawców i wielu odbiorców oraz aliasy wariantów `Ring`, `One`, `Seg`, `Null`.
+- `src/mpsc.rs`: konstruktor dla modelu wieloproducent–jednokonsument oraz aliasy typów `Ring`, `One`, `Seg`, `SegFifo`, `Null`.
+- `src/mpmc.rs`: konstruktor dla modelu wieloproducent–wielokonsument oraz aliasy typów `Ring`, `One`, `Seg`, `SegFifo`, `Null`.
 - `src/flavor.rs`: definicje statycznych wariantów `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi`.
 - `src/shared.rs`: rdzeń `ChanShared` z izolacją kolejki i zimnych liczników odwołań na wierszu cache 128 bajtów.
 - `src/wait/`: rejestr oczekiwania `WaitReg`, węzeł blokady `BlockNode`, węzeł asynchroniczny `WaitNode` możliwy do przypięcia w przyszłości oraz inline `SingleWait`.
@@ -59,6 +57,7 @@ Końcówki asynchroniczne nie zależą od `rt`: `send` i `recv` generują future
 - `src/stream.rs`: pomocnicze funkcje wyścigu czasowego oraz ponownie używany stan pollingu `AsyncStream` i `AsyncSink`.
 - `src/rt.rs`: prywatny moduł pod cechą `rt`, udostępniający `TrimSpare` i haczyk odzyskiwania wolnych bloków; przez korzeń crate eksportowany jest wyłącznie `TrimSpare`.
 - `src/ui_wake.rs`: `ChanUiGate` — jednokrawędziowa bramka przebudzenia UI w ramach cechy `rt`, wykorzystująca `SleepGate` z [hio_queue](https://atomgit.com/net3/hio/blob/main/kernel/queue/src/lib.rs).
+- `src/spin_stat.rs`: moduł wątkowo lokalnego liczenia selektorów dla funkcji `spin-stats` (`Stats`, `take` oraz `record_*`).
 - `examples/basic.rs`: kompletny przykład selekcji blokowej i konwersji blokowej do asynchronicznej.
 - `examples/typed_select.rs`: przykład selekcji blokowej dla jednorodnych kanałów `TypedSelect`.
 - `examples/mem_audit.rs`: pomiar stałej pamięci kanali w stanie pusty, raportujące zdarzenia alokacji w trzech kategoriach: po konstrukcji, po pojedynczej transmisji i po opróżnieniu.
@@ -224,7 +223,7 @@ Blokowe oczekiwanie: `try_select`, `select`, `select_timeout`; asynchroniczne: `
 
 `state` zwraca obiekt `sel_state::SelState` wspólny dla selektora i poszczególnych kanałów; inne wątki mogą go użyć do obserwacji stanu oczekiwania (`is_waiting_sc`), ponieważ sam selektor nie jest współdzielony między wątkami.
 
-Gdy typy wielu odbiorców są identyczne, można użyć `TypedSelect`: blokuje typ odbiorcy w sygnaturze; w czasie uruchamiania przechodzi przez ścieżkę `SelectMode::Rr` w `Select` – sloty, bitmapy, skanowanie jednorodne i protokół wybudzania są całkowicie spójne; parametry typów służą wyłącznie do odrzucenia odbiorców innego typu w fazie kompilacji. Interfejs jest taki sam jak w `Select`: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`; w zakresie `rt` dodatkowo `select_timeout_async`. `TypedToken::slot_idx` zwraca indeks slotu, `recv(&R)` pobiera wiadomość.
+Gdy wszystkie odbiorniki mają ten sam typ, można użyć `TypedSelect`: w sygnaturze utrwala on typ odbiornika, a w czasie wykonania działa jako `Select` w trybie `SelectMode::Rr` — sloty, maska bitowa, skanowanie zgodnych typów i protokół budzenia są identyczne; parametr typu służy wyłącznie do odrzucania w czasie kompilacji odbiorników o niepasującym typie. Interfejs jest taki sam jak w `Select`: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, `select_with_timer`; w trybie `rt` dostępny jest również `select_timeout_async`. `TypedToken::slot_idx` zwraca numer slotu, a `recv(&R)` pobiera wiadomość.
 
 Poniższa demonstracja odpowiada `examples/typed_select.rs`:
 
@@ -260,7 +259,7 @@ fn main() {
 
 ### Kanał jednorazowy
 
-`oneshot::channel()` zwraca `(OneshotTx, OneshotRx)`. `send(self, val)` po stronie nadawczej można wywołać tylko raz; odbiornik odczytuje za pomocą `try_recv`, `recv`, `recv_timeout`.
+`oneshot::channel()` zwraca `(OneshotTx, OneshotRx)`. Nadawca: `send(self, val)` może zostać wywołany tylko raz; odbiornica: `try_recv`, `recv`, `recv_timeout` umożliwiają blokujące odczyty, można ją też bezpośrednio traktować jako `Future` lub wywołać `recv_with_timer` w celu asynchronicznego oczekiwania; po włączeniu `rt` dostępne są dodatkowo `recv_timeout_async` i `bind_ui_wake`.
 
 `OneshotPool::new(cap)` buforuje do `cap` rdzeni; `channel()` pobiera i zwraca po użyciu, kolejne zapytania najpierw reużyją rdzenie z cache.
 
@@ -272,7 +271,7 @@ fn main() {
 
 ### Grupa oczekujących
 
-`WaitGroup::new`, `with_data`, `with_threshold` tworzą grupę oczekujących; `guard` wyprowadza `WaitGuard`, destrukcja strażnika dekrementuje licznik; `set_threshold` dynamicznie zmienia próg wybudzenia; `cnt`, `is_ready`, `data`, `wait`, `wait_timeout` – zapytania i oczekiwanie.
+`WaitGroup::new`, `with_data` i `with_threshold` tworzą grupę oczekiwania; `guard` tworzy `WaitGuard`, którego destruktor zmniejsza licznik o jeden; `set_threshold` dynamicznie dostosowuje próg budzenia; `cnt`, `is_ready`, `data`, `wait`, `wait_timeout`, `wait_async` służą do sprawdzania stanu i oczekiwania; po włączeniu `rt` dostępna jest dodatkowo `bind_ui_wake`.
 
 `InlineWaitGroup` przyjmuje próg jako stały parametr generic; oferuje `add`, `done`, `done_many`, `cnt`, `is_ready`, `wait`, `wait_timeout`; może być bezpośrednio osadzony w strukturze.
 

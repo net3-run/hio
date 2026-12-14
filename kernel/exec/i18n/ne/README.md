@@ -35,9 +35,15 @@ ${ ./bench.md }
 - `src/portable.rs`: प्यानिङ समापन, सन्दर्भ-गणना ओभरफ्लोले समाप्त गर्ने र यील्ड-ब्याक।
 - `src/waker.rs`: द्वि-मार्गी जागृति तालिका, उधारमा लिएका वेकरहरू र कोर-पार टिकट इनबक्सहरू।
 - `src/queue/`: तयारी रिङ, ओभरफ्लो लिङ्क्ड लिस्ट, सहकार्यात्मक बजेट र कोर सन्दर्भ।
-- `src/timer/`: समय-चक्र, निद्रा र टाइमआउट प्रिमिटिभहरू, आवधिक टाइमर र पुनर्प्राप्ति हुकहरू।
+- `src/sched/`：समय-खण्ड सहयोगात्मक प्रीएम्प्सन र भारित निष्पक्ष कतारहरू (`SchedGroup`, `maybe_yield`, `need_preempt`)।
+- `src/timer/`：समय-चक्र, निद्रा र टाइमआउट प्रिमिटिभहरू, आवधिक टाइमिङ, स्थानमै पुनःइंस्टल गर्न सकिने `TimerSlot`, 1 Hz रिक्लेममेन्ट हुक (`ReclaimSlot`) र जगाएपछि चल्ने हुक।
 - `src/blocking.rs`: आवश्यकतानुसार सिर्जना हुने र निष्क्रिय हुँदा बाहिरिने ब्लकिङ थ्रेड-पूल (केवल `std` मा)।
+- `src/blocking_job.rs`：ब्लकिङ कार्यको टाइप-एरेज युनिट, परिणामको एकल-मान स्लट र `BlockingHandle` (केवल `std`)।
+- `src/stack.rs`：कार्य-थ्रेड स्ट्याकको तल्लो सीमा गणना (`worker_stack_byte`, केवल `std`)।
 - `src/exec/`: निष्पादक लूप, सिस्टम क्लक र बन्द हुने क्रम।
+- `src/step.rs`：होस्ट इभेन्ट लूपका लागि गैर-ब्लकिङ एक-चरणीय ड्राइभ ब्रिज (`Executor::poll_step`, `StepOutcome`)।
+- `src/fast_wake.rs`：तीन-अवस्था कोर निद्राको एज-गेटेड `CoreState` र शून्य-एटोमिक प्रत्यक्ष जगाउने ह्यान्डल `TaskWakeRef`।
+- `src/ui_wake.rs`：थ्रेडहरूबीच एज-संयोजन गर्ने होस्ट UI जगाउने ब्रिज `UiWakeBridge`।
 - `src/join.rs`: कार्य-जोडने ह्यान्डल र परिणाम विस्तार।
 - `src/comb.rs`: शून्य-आवंटन भएका `join`, `try_join`, `select` र `Either`।
 - `src/error.rs`: कार्य असफल हुनुका कारणहरू।
@@ -183,14 +189,17 @@ fn main() -> io::Result<()> {
 
 ### एक्जेक्युटर
 
-`Executor<D, C = SystemClock>` `std` मा `ExecutorWithClock<D, C>` को alias हो, एउटा core context र एउटा driver लाई सँगै bind गर्छ; bare-metal मा system clock हुँदैन, त्यसैले `Executor<D, C>` ले clock type स्पष्ट रूपमा दिनुपर्छ। एउटा generic struct दुवै build carry गर्छ, loop र shutdown order एकपटक मात्र लेखिन्छ।
+`Executor<D, C = SystemClock>` ले `std` अन्तर्गत डिफल्ट रूपमा सिस्टम क्लकसँग बाँधिन्छ र एउटा कोर सन्दर्भलाई एउटा ड्राइभरसँग जोड्छ; बेयर-मेटल `not(feature = "std")` मा सिस्टम क्लक नभएकाले `Executor<D, C>` ले क्लकको प्रकार स्पष्ट रूपमा दिनुपर्छ। एउटै जेनेरिक कार्यान्वयनले दुवै बिल्डलाई सम्हाल्छ, र लूप तथा बन्द हुने क्रम केवल एकपटक लेखिन्छ।
 
-- `new`, `with_driver_clock`, `with_clock`: क्रमशः system clock, driver को आफ्नै clock वा arbitrary clock बाट construct गर्छ; `new` केवल `std` मा उपलब्ध छ।
-- `driver`, `ctx`, `local_wake`, `enter`: ड्राइभर, कोर कन्टेक्स्ट, लुप वेक ह्यान्डल लिने, वा कन्टेक्स्टमा प्रवेश गर्ने।
-- `spawn`, `spawn_blocking`, `set_blocking_cfg`: task derive, blocking closure submit, pool creation अगावै config set गर्छ; पछिका दुई `std` मा मात्र छन्।
-- `set_poll_budget`, `poll_budget`: poll budget install वा read गर्छ; `PollBudget` मा cooperative task budget र user-space busy-poll budget छ, `from_mode` ले `PollMode::BusyPoll` लाई 50 µs भन्दा कम spin window मा map गर्छ, बाँकी wait strategy ले interrupt budget राख्छ।
-- `register_reclaim`, `unregister_reclaim`: १ Hz रिक्लेम हुक थप्ने/हटाउने।
+- `new`, `with_tick_ns`, `with_driver_clock`, `with_clock`, `with_clock_and_tick_ns`：क्रमशः सिस्टम क्लक (डिफल्ट वा निर्दिष्ट टिक अवधिसहित), ड्राइभरको आफ्नै क्लक वा कुनै पनि क्लक प्रयोग गरेर निर्माण गर्छन्; `new` र `with_tick_ns` केवल `std` अन्तर्गत उपलब्ध छन्।
+- `driver`, `ctx`, `local_wake`, `enter`, `core_state`：ड्राइभर, कोर सन्दर्भ, लूप जगाउने ह्यान्डल प्राप्त गर्ने, सन्दर्भमा प्रवेश गर्ने वा सो कोरको `CoreState` निद्रा-एज गेटिङ प्राप्त गर्ने कार्यहरू।
+- `spawn`, `spawn_in`, `set_group_share`, `group_share`：डिफल्ट समूह वा निर्दिष्ट `SchedGroup` मा कार्यहरू स्पन गर्ने तथा शेड्युलिङ समूहको हिस्सा सेट वा पढ्ने कार्यहरू।
+- `spawn_blocking`, `set_blocking_cfg`：ब्लकिङ क्लोजर पेस गर्ने र पूल सिर्जनाअघि त्यसको कन्फिगरेसन सेट गर्ने कार्यहरू; यी दुवै केवल `std` अन्तर्गत उपलब्ध छन्।
+- `set_poll_budget`, `poll_budget`, `set_backoff_from_profile`：पोलिङ बजेट स्थापन वा पढ्ने कार्यहरू; `PollBudget` लाई सहयोगात्मक कार्य बजेट र यूजर-स्पेस बिजी-पोलिङ बजेटमा विभाजन गरिन्छ। `from_mode` ले `PollMode::BusyPoll` लाई `MAX_BUSY_POLL_US` (50 µs) नाघ्ने नभएको स्पिन विन्डोमा म्याप गर्छ, जबकि बाँकी प्रतीक्षा रणनीतिहरूले इन्टरप्ट बजेट कायम राख्छन्; `set_backoff_from_profile` ले हार्डवेयर प्रोफाइलको स्पिन र यील्ड गहिराइलाई वैश्विक ब्याकअफ कन्फिगरेसनमा लेख्छ।
+- `register_reclaim`, `unregister_reclaim`, `register_wake_hook`, `unregister_wake_hook`：1 Hz रिक्लेममेन्ट हुक वा ब्लकिङ प्रतीक्षा सकिएपछि चल्ने जगाउने कलब्याक थप्ने वा हटाउने कार्यहरू।
+- `set_ui_wake`, `clear_ui_wake`：`UiWakeBridge` स्थापन वा हटाउने कार्यहरू; दूरस्थ जगाउने क्रममा होस्ट UI इभेन्ट लूपलाई एकसाथ सक्रिय गर्छन् र प्रत्येक `poll_step` सुरु हुँदा एज ल्याचलाई स्वचालित रूपमा पुनःइंस्टल गर्छन्।
 - `block_on`: root future चलाउँछ। हरेक round मा पहिले cross-core ticket clear, time wheel र reclaim tick advance, एक round cooperative budget run गर्छ; single-core fast path local queue, pending ticket वा root wakeup मा अझै काम भए तुरुन्तै next round मा entry गर्छ, तीनै empty हुँदा मात्र wait गर्छ। Timer रहिएकै र driver को `has_dirty_reclaim()` false भए `None` pass गरी infinite block गर्छ, अरु nearest deadline बाट bounded wait गर्छ। Local empty queue check ले length count मात्र read गर्छ, ready ring scan गर्दैन। Time wheel मा deadline रहिएकै, reclaim hook रहिएकै र driver clean भए round मा clock read skip गर्छ, reading ले last advance स्थितिमा राखिन्छ; यसपछि mount गरिएका relative deadline र periodic tick ले clock बाट reading refresh गरी absolute time मा parse गर्छ। आफ्नै driver को future भित्र re-enter गर्दा सिधै error report हुन्छ।
+- `poll_step`：स्थानीय बजेटको एउटा चरण गैर-ब्लकिङ रूपमा अघि बढाउँछ; I/O सङ्कलनका लागि कडाइका साथ `Duration::ZERO` प्रयोग गरेर कल गर्ने थ्रेडलाई ब्लक गर्दैन। होस्ट UI इभेन्ट लूपले अर्को शेड्युलिङ तय गर्न सकोस् भनेर `StepOutcome { polled, has_more_work, next_user_deadline_ns, next_reclaim_deadline_ns }` फिर्ता गर्छ।
 - `Clock` र `LocalSpawn` इम्प्लिमेन्ट गर्छ; डिकनस्ट्रक्टरले निश्चित क्रममा सिग्नल बन्द, टास्क कान्सल, वर्क थ्रेड जोड, र ड्राइभर रिलीज गर्छ।
 
 `SystemClock` ले `Instant` लाई origin राख्छ, reading monotonic nanos हुन्छ, system sleep time exclude गर्छ, केवल `std` मा प्रदान गरिन्छ। Bare-metal मा caller ले `with_clock` बाट आफ्नो `Clock` pass गर्छ।
@@ -200,15 +209,19 @@ fn main() -> io::Result<()> {
 `CoreContext` ले रेडी क्यु, एक्टिभ टास्क तालिका, टाइम वुल, क्रस-कोर टिकेट इनबक्स र ब्लकिङ पुल राख्छ।
 
 - `new`, `with_now_ns`: शून्यबाट वा दिइएको पढाइबाट सिर्जना गर्ने।
-- `enter`: गार्ड डिकनस्ट्रक्ट हुँदासम्म कन्टेक्स्टमा प्रवेश गर्छ; `spawn` ले टास्क डिर्इभ गर्छ।
+- `enter`：`CoreGuard` डिस्ट्रक्ट हुनेसम्म सन्दर्भमा प्रवेश गर्छ; `spawn` र `spawn_in` ले डिफल्ट वा निर्दिष्ट समूहमा कार्यहरू स्पन गर्छन्; `set_group_share` र `group_share` ले समूहको हिस्सा पढ्ने वा सेट गर्ने कार्य गर्छन्।
 - `drive_budget`, `drive_until_idle`, `drain_remote`: एउटा कोपरेटिभ बजेट चलाउने, इडलसम्म ड्राइभ गर्ने, वा रिमोट टिकेट मात्र प्रोसेस गर्ने।
-- `advance_time`, `now_ns`, `next_deadline_ns`, `next_wakeup_ns`, `set_clock_anchor`: timeline advance र query; `next_deadline_ns` ले mount, revoke र advance मा refresh गरिएको cache read गर्छ, query ले time wheel borrow गर्दैन।
-- `next_slab_reclaim_ns`: task slot idle reclamation को next 1 Hz tick, केवल cached block भएमा return गर्छ।
-- `register_reclaim`, `unregister_reclaim`, `set_remote_wake`, `has_active`, `has_queued`, `wake_sink`, `shutdown_active`; `set_clock_anchor`, `set_blocking_cfg`, `spawn_blocking`, `blocking_worker_cnt`, `has_blocking_pool` केवल `std` मा उपलब्ध छन्।
+- `advance_time`, `now_ns`, `now_ms`, `next_deadline_ns`, `next_wakeup_ns`, `set_clock_anchor`：समयरेखा अघि बढाउने र त्यसलाई पूछ्ने कार्यहरू; `next_deadline_ns` ले प्रत्येक माउन्ट, अनमाउन्ट र समय अघि बढाउँदा ताजा गरिएको क्यास पढ्छ, तर यसको पूछताछले समय-चक्रलाई बोरो गर्दैन।
+- `next_slab_reclaim_ns`：कार्य-स्लट खाली भएपछि रिक्लेम गर्ने अर्को 1 Hz टिक हो; क्यास्ड ब्लक उपलब्ध भएमा मात्र मान फिर्ता गर्छ; मान `u64::MAX` मा पुगेर अर्को टिक थप्दा ओभरफ्लो भएमा `None` फिर्ता गर्छ।
+- `register_reclaim`, `unregister_reclaim`, `register_wake_hook`, `unregister_wake_hook`, `set_remote_wake`, `has_active`, `has_queued`, `wake_sink`, `shutdown_active`; `wall_clock_us`, `wall_clock_ms`, `set_wall_clock_us`, `set_clock_anchor`, `set_blocking_cfg`, `spawn_blocking`, `blocking_worker_cnt`, `has_blocking_pool` केवल `std` अन्तर्गत उपलब्ध छन्।
 
 तयारी कतार `CoreContext::drive_budget` र `has_queued` द्वारा सञ्चालित हुन्छ; `ReadyQueue`, `push_fifo`, `push_lifo`, `pop` र `clear` क्रेटभित्रका लेआउट विवरणहरू हुन्। `drive_budget` ले `DriveStat { polled, has_more }` फर्काउँछ। `COOP_BUDGET` सार्वजनिक सहकार्यात्मक बजेट हो; रिङको क्षमता, LIFO लगातार-लिने माथिल्लो सीमा र निश्चित आकारहरू सबै क्रेटभित्रका लेआउट स्थिराङ्क हुन् र बाहिरले नामाङ्कन गर्दैन।
 
-`spawn_local` र `try_spawn_local` ले current entry context मा task derive गर्छन्, `yield_now` ले एकपटक yield गरी reschedule लाई FIFO end मा hand over गर्छ। `RawTask` ले task-level scheduling, cancellation, wakeup र join प्रदान गर्छ; `TaskSched` task ले grasp गर्ने scheduler contract हो, `TaskHdr` fixed 56-byte task header हो, `current_owner_id` ले current thread को owner number return गर्छ।
+- फ्री इन्ट्री पोइन्टहरू：`spawn_local`, `try_spawn_local`, `spawn_local_in`, `try_spawn_local_in`, `sched_group`, `set_group_share`, `try_set_group_share`, `group_share`, `try_group_share` ले हाल प्रवेश गरिएको सन्दर्भमा कार्यहरू पठाउने तथा समूहको भार पूछ्ने वा समायोजन गर्ने कार्य गर्छन्।
+- सहयोगी रोजा र अधिग्रहण: `yield_now` ले `YieldNow` फर्काउँछ, जुन एकपटक रोजा दिन्छ र पुनः-क्रम FIFO तिर हर्तान्छ; `maybe_yield` ले `MaybeYield` फर्काउँछ, समय-खण्ड समाप्त भएमा मात्र रोजा दिन्छ; `need_preempt`, `preempt_slice_ns` र `set_preempt_slice_ns` ले प्रत्येक कोरको सहयोगी समय-खण्ड (पूर्वव्यावस्थित `DEFAULT_PREEMPT_SLICE_NS`) पढ्ने र प्रारूपित गर्ने काम गर्छन्।
+- तौल-आधारित सिड्यूलिङ समूह: `SchedGroup` (जसमा `DEFAULT`, `from_raw`, `as_u8`, `index` छन्) ले समूह संख्या पहिचान गर्छ, सीमा `MAX_SCHED_GROUP` सम्म, पूर्वव्यावस्थित तौल `DEFAULT_SHARE` हो।
+- शून्य-वितरण संयोजक: `join`, `try_join`, `select` र `Either` ले अहोदाताको स्ट्याकमा स्थिर परिमाणीयहरू एकसाथ पोलिङ वा प्रतिस्पर्धा गर्छन्।
+- कार्य-संरंध्य: `RawTask` ले कार्य-स्तरको सिड्यूलिङ, रद्दीकरण, जागृत गराउने र जोडने सेवा प्रदान गर्छ; `TaskSched` ले कार्यले बोकेको सिड्युलेटर करार हो, `TaskHdr` ले स्थिर ५६ बाइटको कार्य-शीर्षक हो, `current_owner_id` ले चालु नलीको स्वामित्व संख्या फर्काउँछ।
 
 `JoinHandle<T>` wait गर्ने join task completion notification बाट FIFO end मा schedule हुन्छ, nearest wakeup slot मा होइन: just completed task को same-level task सँगै round मा सकिन सक्छ, join side पहिले run गर्ले उसलाई फेरि block गराउँछ। `JoinHandle<T>` ले `Future<Output = ExecResult<T>>` implement गर्छ, `std` मा यो alias `io::Result<T>` हो, bare-metal मा allocation-agnostic `hio_trait::IoResult<T>` हो; `is_finished`, `cancel`, `detach` र `abort` प्रदान गर्छ। `JoinResultExt` ले result मा `exec_error`, `is_cancelled`, `is_panicked` र `unwrap_or_cancel` प्रदान गर्छ, cancellation र panic लाई distinguish गर्न सकिन्छ।
 
@@ -216,11 +229,15 @@ fn main() -> io::Result<()> {
 
 `TimerWheel` चार-स्तरीय बिटम्याप समय-चक्र हो; `new`, `with_tick_ns`, `arm`, `disarm`, `advance_into`, `clear`, `next_deadline_ns` ले माउन्टिङ, निष्क्रियकरण, अघि बढाउने र प्रश्न गर्ने कार्यहरू समेट्छन्; `SLOT_CNT` र `WHEEL_SPAN` क्रेटभित्रका लेआउट स्थिराङ्क हुन्, `NS_PER_TICK` सार्वजनिक डिफल्ट टिक-स्केल हो, `NS_PER_TICK_NZ` यसको टिक-निर्माताले प्रयोग गर्ने `NonZeroU64` रूप हो; `tick_ns` र `span_ns` ले सञ्चालनकालीन टिक-स्केल र देखाउन सकिने अधिकतम अवधि जनाउँछन्। `WHEEL_SPAN` सधैँ टिकमा गनिन्छ (2²⁴ पिक), त्यसैले `span_ns = WHEEL_SPAN × tick_ns`: डिफल्टमा 1 ms लगभग 4.7 घण्टा, 250 µs लगभग 70 मिनेट, र 125 µs लगभग 35 मिनेट हुन्छ।
 
-`sleep` र `sleep_until` ले embedded `TimerNode` को `Sleep` return गर्छ, memory allocation गर्दैन; node ले first poll मा in-place initialize हुन्छ, त्यसैले inner future already ready, poll नगरिएको `Timeout` ले deadline description मात्र write गर्छ, node build गर्दैन, `node` ले first poll अगावै `None` return गर्छ। `timeout` र `timeout_at` ले `Timeout<F>` return गर्छ, timeout ले `Elapsed` report गर्छ; `interval` ले `Interval` return गर्छ, `tick` ले periodic advance गरी backlog tick skip गर्छ। `Deadline` ले `Instant` (केवल `std`) वा nanos reading accept गर्छ।
+`sleep` र `sleep_until` ले भित्रै `TimerNode` समावधान `Sleep` फर्काउँछन्, स्मृति वितरण हुँदैन; नोड पहिलो पोलिङमा नै स्थानीय रूपमा इनिशियलाइज हुन्छ, त्यसैले भित्रैको फ्युचर सजिलै तयार भइसकेको अवस्थामा र कहिल्यै पनि पोल हुन नसक्ने `Timeout` ले समय-सीमा वर्णन मात्र लेख्छ, नोड निर्माण गर्दैन, `node` ले आफ्नो पहिलो पोलिङअघि `None` फर्काउँछ। `timeout` र `timeout_at` ले `Timeout<F>` फर्काउँछन्, समय-सीमा पार भएमा `Elapsed` सूचित हुन्छ; `interval` ले `Interval` फर्काउँछ, `tick` ले अवधि अनुसार अघि बढ्छ र जम्मा भएका टिकहरू छोड्छ। `Deadline` ले `Instant` (मात्र `std`) वा न्यानोसेकेन्ड रिक्लिङ स्वीकार गर्छ। `TimerSlot` नवीकरणयोग्य टाइमर-स्लट हो जसलाई स्थानीय रूपमा बारम्बार `arm`, `arm_after`, `rearm`, `rearm_after`, `disarm` र `poll_elapsed` गरिन्छ; समान समय-सीमातिर पुनः-सेट गर्दा खाली-कार्य हुन्छ।
 
-`register_reclaim`, `try_register_reclaim` र `unregister_reclaim` ले सन्दर्भमा प्रवेश गर्दा जोडिने 1 Hz पुनर्प्राप्ति हुकहरू व्यवस्थापन गर्छन्, अवधि `RECLAIM_INTERVAL_NS`; `TimerStat { fired, reclaimed }` ले एउटा अघि-बढाइमा सक्रिय भएका नोडहरूको सङ्ख्या र निष्पादित हुकहरूको सङ्ख्या जनाउँछ। दर्ता कल गर्दा प्रवेश गरिएको सन्दर्भमा वा `Executor`/`CoreContext` ले नामाङ्कन गरेको सन्दर्भमा हुन्छ; फर्काइने `ReclaimId` ले स्वामी सन्दर्भ र पुष्टि-आधारित स्लट कुञ्जी दर्ता गर्छ, र यो `!Send` हो: रद्दीकरणले केवल स्वामी सन्दर्भ जाँच्छ, हाल प्रवेश गरिएको सन्दर्भ कुन हो भन्नेसँग यसको सम्बन्ध हुँदैन; स्वामी नष्ट भएपछि यसले `false` फर्काउँछ।
+`now_ns`, `now_ms`, `try_now_ns` र `try_now_ms` ले चालु प्रवेश-सन्दर्भको एकरूप घडी पढ्छन्; `wall_clock_us`, `wall_clock_ms`, `try_wall_clock_us`, `try_wall_clock_ms`, `set_wall_clock_us` र `try_set_wall_clock_us` (मात्र `std`) ले देरानि कलिक्रमण गरिएको Unix दीवार-घडी पढ्छन् र लेख्छन्।
+
+`register_reclaim`, `try_register_reclaim` र `unregister_reclaim` ले प्रवेश-सन्दर्भको १ हर्ट्ज पुनर्प्राप्ति हुक प्रबन्धन गर्छन्, अवधि `RECLAIM_INTERVAL_NS`; `TimerStat { fired, reclaimed }` ले एक पटकको अघिबढाइमा प्रेरित नोडहरूको संख्या र सञ्चालित हुकहरूको संख्या जनाउँछ। `ReclaimId` ले स्वामी सन्दर्भ र पीढ़ी-चिन्हित स्लट-कुंजी लेख्छ, र `!Send` हुन्छ; `ReclaimSlot` ले होस्ट संरचनामा RAII मार्फत एकैकारण पंजीकरण र विनाश-समय रद्दीकरण प्रबन्धन गर्छ। `register_wake_hook`, `try_register_wake_hook`, `unregister_wake_hook` र `WakeHookId` ले कर्नेल ब्लकिङबाट फर्केपछि तुरुन्तै सञ्चालन हुने कम-महिमक प्रतिक्रिया-आह्वान प्रबन्धन गर्छन्।
 
 `WeakReclaim<T>` ले `Rc<T>` लाई दुर्बल संदर्भमा घटाएर दर्ता गर्छ, पुनर्प्राप्ति ठोकाको चलनले स्वामीको आयु बढाउँदैन: प्रत्येक ठोकामा मात्र एकपटक अपग्रेड प्रयास गरिन्छ, स्वामी पहिले नै रिहा भइसकेको अवस्थामा यो खाली क्रिया हुन्छ, `is_alive` र `has_reclaim` दुवै `false` फर्काउँछन्, शून्य-चक्रले यसको आधारमा अनन्तकालसम्म अवकान्ति गर्छ।`new` ले स्वामीलाई आवरण गर्छ, `is_alive` ले प्रत्यक्ष रूपमा सजीवता जाँच गर्छ।
+
+घडी `u64::MAX` सम्म अघि बढेपछि अर्को टिक हुँदैन: पुनर्प्राप्ति समय-सीमा पूछपध `None` फर्काउँछ, प्रेरण पनि समय-सीमाविहीन मानिन्छ, चक्र शून्य-अतिचारमा घुम्दैन, हुकहरू पनि हरेक चक्रमा पुनः सञ्चालन हुँदैनन्।
 
 ### ब्लकिङ पुल
 
@@ -229,17 +246,17 @@ blocking pool entirely `std` feature मा छ। `BlockingPool` ले first `
 - `new(cfg)`、`with_wake(cfg, wake)`：संयोजना अनुसार पूल सिर्जना गर्छ, पछिल्लोले चक्र-जागर्ने स्रोत संलग्न राख्छ।
 - `spawn`: क्लोजर सबमिट गरेर `BlockingHandle<R>` रिटर्न गर्छ।
 - `worker_cnt`, `idle_cnt`, `pending_cnt`, `shutdown`: काउन्ट हेर्ने वा पुल बन्द गर्ने।
-- `BlockingCfg { max_thread, idle_timeout, stack_size, worker_init }`: default upper limit `DEFAULT_MAX_THREAD`, default idle `DEFAULT_IDLE_TIMEOUT`; `worker_init` प्रत्येक worker thread ले first task अगावै एकपटक execute गर्ने hook हो, default no-op, platform ले energy-efficient core binding वा background QoS set गर्न यो प्रयोग गर्न सक्छ।
+- `BlockingCfg { max_thread, idle_timeout, stack_size, worker_init }`: पूर्वव्यावस्थित सीमा `DEFAULT_MAX_THREAD`, पूर्वव्यावस्थित सुस्त `DEFAULT_IDLE_TIMEOUT`; `WorkerInit` हो प्रत्येक काम-नलीले आफ्नो पहिलो कार्यअघि एकपटक मात्र सञ्चालन गर्ने हुक, पूर्वव्यावस्थित निष्क्रिय, प्ल्याटफर्मले यसले ऊर्जा-कुशल कोर बाण्डिङ वा पृष्ठभूमि QoS सेट गर्न सक्छ।
 - `BlockingHandle` ले `Future<Output = io::Result<R>>` इम्प्लिमेन्ट गर्छ, `is_finished`, `cancel` र `abort` प्रदान गर्छ; ह्यान्डल ड्रप गर्दा टास्क कान्सल हुन्छ।
-- `spawn_blocking` र `try_spawn_blocking`: चालु कन्टेक्स्टमा क्लोजर सबमिट गर्ने।
+- `spawn_blocking`, `try_spawn_blocking` र `worker_stack_byte`: चालु प्रवेश-सन्दर्भमा क्लोजर पेस गर्छ, वा काम-नली स्ट्याक न्यूनतम गणना गर्छ (कम्तीमा ८ MiB, `RUST_MIN_STACK` मान्छ)।
 
 ### क्रस-कोर वेकिङ र त्रुटि
 
-`WakeDrainQueue` स्वामी थ्रेड पक्षको टिकेट इनबोक्स हो, `set_remote_wake` ले चक्र-जागर्ने स्रोत स्थापना गर्छ; `WakeReturn` दूरस्थ थ्रेडलाई दिइने उत्पादक हैंडल हो।
-
-कोर-पार टिकटहरू कुनै पनि रजिस्ट्रीबाट नगई र लक नल्याई सीधै कार्य-रेकर्डको इनबक्स पोइन्टरमा पुग्छन्; इनबक्सहरू पुष्टि-आधारमा पुनःप्रयोग गरिन्छन्। पुष्टि नमिलेका टिकटहरू पठाउने पक्षमै जस्ताको तस्तै फर्काइन्छन्, त्यसैले ढिला आएका वेकरहरू नयाँ सन्दर्भमा लेखिन्नन्; सन्दर्भ नष्ट हुँदा इनबक्सहरू रद्द गर्नुका सट्टा प्रक्रियाभित्रको पुनःप्रयोग पूलमा फर्काइन्छन्।
-
-`ExecError` ले task cancellation, task panic, missing executor र executor closed distinction गर्छ; `std` मा `std::io::Error` मा convert हुन्छ, bare-metal मा `hio_trait::IoError` मा convert हुन्छ, र specific reason raw system code field मा encode हुन्छ, `JoinResultExt` ले अझै cancellation र panic distinguish गर्न सक्छ। `TaskWakeRef` 8-byte zero-atomic handle राख्छ, `TaskHdr` 56-byte राख्छ, दुवै compile-time `assert_size!` ले pin गरिएको छ।
+- `WakeDrainQueue` र `WakeReturn`: `WakeDrainQueue` हो स्वामी नली तिरको टिकट इनबक्स, `set_remote_wake` ले चक्र जागृत स्रोत स्थापना गर्छ; `WakeReturn` हो दूरस्थ नलीलाई दिने उत्पादक संरंध्य। कोर-पार टिकटहरू सिधै कार्य-रिकार्डको इनबक्स सूचकमा पुग्छन्, कुनै पंजिकामार्फत होइन र ताल पनि हुँदैन; इनबक्स पीढ़ी अनुसार पुनः-उपयोग हुन्छ, पीढ़ी मेल नखाने टिकटहरू पठाउने पक्षमा तत्काल फर्काइन्छ, सन्दर्भ विनास हुँदा प्रक्रिया-भित्र पुनर्-उपयोग-पूलमा फर्कन्छ।
+- `CoreState` र `TaskWakeRef`: `CoreState` ले नली-पार सुप्त किनारा-दरवाजा प्रबन्धन गर्छ, `CORE_RUNNING`, `CORE_SLEEPING`, `CORE_NOTIFIED` र `CORE_PENDING` चार अवस्था-नियतसंख्या निर्यात गर्छ; `TaskWakeRef` हो ८-बाइट शून्य-परमाणु सिधा जागृत संरंध्य, स्वामी नलीमा निर्माण, जागृत र मोक्क सबै शून्य-परमाणु हुन्।
+- `UiWakeBridge`: प्ल्याटफर्म `UiWakeAdapter` केन्द्रित नली-पार जागृत संकेतहरू मिलाउँछ, `new`, `adapter`, `is_armed` र `rearm_latch` प्रदान गर्छ।
+- `BareCoreTlsSlot` र `register_bare_tls_hook`: मात्र `not(feature = "std")` तहत उपलब्ध, कच्चा-यन्त्र प्ल्याटफर्ममा प्रत्येक-कोर स्थिर स्लट र पुनः-आह्वान प्रकाशित गर्न प्रयोग हुन्छ।
+- `ExecError`：कार्य रद्द हुने, कार्य प्यानिक हुने, एक्जिक्युटर अभाव र एक्जिक्युटर बन्द भएको अवस्था छुट्याउँछ; `std` अन्तर्गत `std::io::Error` मा र निर्मूल मेसिनमा `hio_trait::IoError` मा रूपान्तरण गरिन्छ, साथै विशिष्ट कारणलाई मूल सिस्टम कोड फिल्डमा सङ्केतित गरिन्छ, जसले गर्दा `JoinResultExt` ले अझै पनि रद्द र प्यानिक छुट्याउन सक्छ। `TaskWakeRef` ले 8 बाइटको शून्य-एटोमिक ह्यान्डल कायम राख्छ, `TaskHdr` ले 56 बाइट कायम राख्छ, र दुवैलाई कम्पाइल-टाइम `assert_size!` ले निश्चित गर्छ।
 
 ## प्रदर्शन मूल्यांकन विवरण
 

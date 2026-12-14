@@ -11,8 +11,12 @@ Pyyntöotsikot analysoidaan suoraan luettunaikkunassa, reititys ja välityspalve
 - Tukee tyhjää pyyntörunkoa sekä `Content-Length`- ja `Transfer-Encoding: chunked` -pyyntörunkoja, jotka purkautuvat yhtenäisesti `LocalBuf`-muotoon.
 - `H1Conn` voi lukea pyyntöruodon kokonaan `LocalBuf`-puskuriin tai tuottaa sen lohko kerrallaan; `Router`-polku kerää koko pyyntöruodon ennen jakelua, joten käsittelyfunktiot saavat aina kokonaisen sisällön.
 - Vastaukset tukevat sekä kertakäyttöistä puskurointia että lohkoittaista suoratoistoa, ja suoratoistolähetyksen käsittelijä on `ChunkTx`.
+- Vastauksen pakkaus on oletuksena käytössä (`zstd` > `br` > `gzip`). HTTP/1.1, HTTP/2 ja HTTP/3 käyttävät samaa päätöslogiikkaa, enkoodereita kierrätetään ytimittäin, `Vary: Accept-Encoding` lisätään automaattisesti, vahvoja `ETag`-tunnisteita heikennetään ja suoratoistovastaukset kirjoitetaan välittömästi.
+- `Content-Encoding`-merkinnällä varustetut pyyntöruumiit puretaan oletuksena. Rajaukset noudatetaan 8 MiB:n ikkunalla ja `SrvCfg::max_body_len`-rajan yhteisvaikutuksessa; virheet palauttavat vastaavasti `415`, `413` tai `400`.
 - `StreamBody::deferred` ja `ChunkTx::write_head` tukevat vastausotsikoiden viivästettyä lähettämistä; synkroninen `ChunkTx::release_head` on tarkoitettu `Drop`-suojille, ja molempien avulla ylemmällä tasolla voidaan toteuttaa otsikkobarjääri.
-- Jos yhteyskirjoitus epäonnistuu, kanava suljetaan välittömästi, `ChunkTx`-lähetys ilmoittaa virheen ja sovelluksen korutiini voidaan keskeyttää heti.
+- Kirjoitusvirhe yhteydessä sulkee kanavan välittömästi, `ChunkTx`:n lähetys ilmoittaa virheen, ja `ChunkTx::closed` voi jättää suorituksen odottamaan kirjoittavan päätteen sulkemistiedotteen, jotta ylävirran tehtävä voidaan peruuttaa ajoissa.
+- Suorituksen päättymiskutsut rekisteröidään `StreamBody::on_done`- ja `Response::on_stream_done`-metodeilla. Suorituksen normaalisti päättyessä, vastaanottajan keskeyttäessä sen tai kirjoitusvirheen sattuessa vastaanotetaan lopullinen tila, kirjoitettujen tavujen määrä sekä `StreamOutcome`. Useat rekisteröinnit suoritetaan peräkkäin ketjuna.
+- Palvelin kirjaa yhteyden tason käsittelyt, otsakkeiden jäsennysaikarajat ja protokollan lohkotusvirheet `hio_srv::conn`-logistartteeseen.
 - Geneerinen `Router` tukee `route`, `get`, `post`, `put`, `delete`, `patch`, `head`, `nest`, `merge` ja `layer`.
 - Valinnainen `tls`-ominaisuus, joka toteuttaa palvelimen käsittelyprosessin `hio_tls`-kirjaston avulla.
 - Valinnainen `h2`-ominaisuus tarjoaa HTTP/2-palvelimen: HPACK, moniplexoidut virrat, virransäätely, `PRIORITY`-analyysi, `PING`, `RST_STREAM` ja `GOAWAY`.
@@ -50,20 +54,33 @@ Tämä crate tarjoaa vain eksplisiittisesti vastaanotolla ohjattavat `Server::on
 - `Router`: `new`, `with_state`, `route`, `get`, `post`, `put`, `delete`, `patch`, `head`, `nest`, `merge`, `layer`.
 - `Server`: `on`, `with_listener`, `cfg`, `with_shutdown_flag`, `with_alt_svc`, `with_tls`, `local_addr`, `serve`, `serve_h3`.
 - `H3Cfg`: `new`, `with_qpack`; `serve_h3`:n QUIC-päätepisteen ja QPACK-taulukon parametrit, yhteyksien enimmäismäärä ja aikakatkaistavat arvot haetaan yhdenmukaisesti `SrvCfg`:stä.
-- `Response`: `new`, `ok`, `text`, `from_vec`, `header`, `set_cookie`, `with_alt_svc`, `stream`, `stream_deferred`.
-- `StreamBody` ja `ChunkTx`: `channel`, `deferred`, `send`, `try_send`, `write_head`, `release_head`; ennen viivästetyn otsikon lähettämistä voidaan edelleen kutsua `header`, `set_cookie` ja `set_status`.
+- `Response`: `new`, `ok`, `text`, `from_vec`, `header`, `set_cookie`, `with_alt_svc`, `stream`, `stream_deferred`, `no_compress`, `on_stream_done`.
+- `CompressCfg`: `new`, `disabled`, `with_enabled`, `with_min_len`, `with_pref_li`, `with_stream_batch_max`, `with_req_decompress`, `with_zstd`, `with_br`, `with_gzip`; asennetaan `SrvCfg::with_compress`-metodilla.
+- `CompressLayer`: `new`, `with_cfg`, `with_stack`; reititason pakkausstrategiakerros, joka voi korvata tietyn alipuun pakkausasetukset tai siihen voidaan liittää mukautetusta `Codec`-komponentista koostuva staattinen `CodecStack`.
+- `StreamBody`, `ChunkTx` ja päättymiskutsut: `channel`, `deferred`, `on_done`, `send`, `try_send`, `write_head`, `release_head`, `closed`; ennen viivästettyjen otsakkeiden lähettämistä `header`, `set_cookie` ja `set_status` voidaan edelleen kutsua, ja suorituksen päättyessä kutsulle välitetään `StreamDone` ja `StreamOutcome`.
 - `Layer` ja `Service`: välityspalvelun rajapinta, joka kietoo sisemmän palvelun arvona.
 - `Ctx`: `peer`, `method`, `path`, `query`, `body`, `header`, `state`, `param`, `attr`.
-- `SrvCfg`: pyyntöotsikoiden ja pyyntöruumiiden enimmäiskoot, pidennetyn yhteyden tuki, yhden lukukerran aikakatkaisu, otsikoiden kokonaisbudjetti, tyhjennysikkuna ja `with_max_stream_limit`; `with_head_timeout` määrittää `head_timeout`-otsikoiden kokonaisbudjetin, joka rajoittaa erikseen TLS-kättelyn, selkokielisen HTTP/2-tutkimuksen, kättelyn jälkeisen prefacen sekä ensimmäisestä otsikkobajtilta kokonaiseen pyyntöotsikkoon; myös HTTP/3:n yhden pyyntöotsikon käsittely noudattaa samaa budjettia. Jo muodostetun yhteyden keep-alive-idle-odotusta rajoittaa edelleen vain `read_timeout`.
+- `SrvCfg`: pyyntöotsakkeiden ja -ruumiin ylärajat, pitkäaikaissyhteydet, yksittäisen lukukerran aikaraja, otsakkeiden kokonaisbudjetti, tyhjennysikkuna, `with_max_stream_limit` ja `with_compress`; `with_head_timeout` asettaa `head_timeout`-kokonaisbudjetin, joka rajoittaa erikseen TLS-käsittelyä, selkokielistä HTTP/2-tunnistusta, käsittelyn jälkeisen preface-kirjoituksen sekä ensimmäisestä otsaketavusta kokonaisen pyyntöotsakon muodostumista. Myös HTTP/3:n yksittäinen pyyntöotsakko noudattaa samaa budjettia. Jo muodostuneen yhteyden keep-alive-idle-odotusta rajoittaa edelleen ainoastaan `read_timeout`.
 ## Tiedostorakenne
 
 - `src/server.rs`: `Server`-sidos, kuuntelu, siistiytyvä sammutus ja protokollien välitys.
 - `src/router.rs`, `src/layer.rs`: geneerinen reititys, metodien sovitus ja välityspalvelukerrokset.
 - `src/ctx.rs`, `src/body.rs` ja `src/http.rs`: yhteiset tyypit kuten pyyntökonteksti, pyyntöruumis ja HTTP-versio.
+- `src/compress.rs`, `src/compress_layer.rs`: pakkauspäätökset, enkooderipooli ja reititason strategiakerros.
 - `src/response.rs` ja `src/write.rs`: puskuroitu vastaus, `StreamBody`, `ChunkTx` ja kirjoituspään este.
 - `src/h1/`: HTTP/1.1-yhteydet ja päätyynäkymät; ruutujen kielioppi, kenttien jakaminen ja chunket-dekoodaus perustuvat kirjastoon `hio_http1`, ja `scan.rs` sisältää vain palvelinpuolen erikoistukset.
 - `src/h2/`: HTTP/2-yhteydet ja virtataulukot; `conn/` on jaettu jakeluun, ruutuihin, elinkaareen, pumppaukseen ja tiloihin.
 - `src/h3/`: HTTP/3-päätyynäkymät ja kirjoituskorotiinit.
+
+## Pakkaus
+
+`compress`-ominaisuus on oletuksena käytössä. Jokaiselle vastaukselle neuvotellaan palvelimen suosimien `zstd`, `br` ja `gzip` -koodausten joukosta yksi `Accept-Encoding`-otsakkeen perusteella. Alle `min_len`-koon vastaukset, joissa on jo koodaus, haetut vastaukset, media-tyypit, jotka ovat jo valmiiksi pakattuja, sekä `no_compress`-merkinnällä varustetut vastaukset lähetetään koodaamatta. Jos vastaus päätyy sisältöneuvotteluun (pakkaus ei ole poistettu, suosimistaulukko ei ole tyhjä, koko ylittää `min_len` sekä tila ja media-tyyppi ovat koodattavissa), siihen lisätään `Vary: Accept-Encoding` riippumatta siitä, ilmoittiko pyyntö koodauksen tai osuiko se palvelimen tukemaan koodaukseen. Alle `min_len`-koon vastauksiin, koodaamattomiin media-tyyppeihin, `no_compress`-vastauksiin ja `disabled()`-tilaan tätä kenttää ei kirjoiteta. Todellisessa pakkauksessa vahvoja `ETag`-tunnisteita heikennetään.
+
+`CompressLayer` muuttaa ainoastaan tietyn alipuun strategiaa: `CompressCfg::disabled()` poistaa pakkauksen käytöstä eikä lähetä enää `Vary: Accept-Encoding`-otsaketta, ja `min_len`, `pref_li` sekä koodausparametrit korvaavat palvelimen asetukset. `with_stack` liittää mukautetun `CodecStack`-kasan, jonka kerros neuvottelee vastaavan koodauksen ja käsittelee sekä puskuroidut että suoratoistovastaukset itse. Samalla vahvoja `ETag`-tunnisteita heikennetään ja vastaus merkitään; kun kirjoitusputkessa havaitaan jo olemassa oleva koodaus, se ohitetaan eikä pakkausta toisteta. Jos asiakas ei hyväksy kyseistä koodausta ja vastaus lähetetään koodaamatta, `Vary: Accept-Encoding` kirjoitetaan silti. Viivästettyjä otsakekokoelmia voidaan muuttaa vielä ennen niiden vapauttamista, joten mukautetut koodaukset välittävät ne ennallaan: `Content-Encoding`-merkintää ei kirjoiteta, `Vary`-merkintää ei lisätä eikä `ETag`-tunnisteita heikennetä.
+
+Puskuroidut vastaukset pakataan kokonaisina, ja jos pakattu versio ei ole alkuperäistä pienempi, käytetään alkuperäistä sisältöä. Suoratoistovastauksissa jokainen vastaanotettu lohko tyhjentää kanavan, purkaa enkooderin ja kirjoitetaan välittömästi; pienet lohkot eivät odota sisäisen puskurin täyttymistä. Viivästettyjen otsakkeiden suoratoisto yhdistetään yhdeksi kokonaisuudeksi, kun lähettävä pääte on suljettu kokonaan, ja kirjoitetaan täsmällinen `Content-Length`-arvo.
+
+`Content-Encoding`-merkinnällä varustetut pyyntöruumiit puretaan ennen kuin ne saapuvat `Ctx::body()`-metodiin. Enintään kaksi koodauskerrosta hyväksytään ja puretaan käänteisessä järjestyksessä; ilmoitettu ikkuna saa olla enintään 8 MiB ja purretun tuloksen koko enintään `SrvCfg::max_body_len`. Tuntemattomat tai liian monitasoisesti lomitetut koodaukset palauttavat `415`, liian suuri purkautuminen `413` ja vaurioituneet kehykset `400`. HTTP/1.1:ssä yhteys suljetaan virheen jälkeen, kun taas HTTP/2:ssa ja HTTP/3:ssa vain kyseinen suoritus nollataan.
 
 ## TLS
 

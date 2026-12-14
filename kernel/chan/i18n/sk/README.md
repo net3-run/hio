@@ -18,16 +18,14 @@ ${ ./bench.md }
 - Kompaktná čakacia skupina: `WaitGroup` balí bity čakania, počet stráží a počet vlastníkov do jedného 64-bitového atomického slova; `guard` a deštruktor stráže vykonajú po jednej atomickej aktualizácii. `InlineWaitGroup` možno vložiť priamo do štruktúry.
 - Prvky smerovania: `Select` pomocou bitmapy registruje udalosti doručenia pre max. 64 kanálov, po presahu sa na požiadanie pripojia presahujúce slová, podporuje blokovanie aj asynchrónne čakanie; ak sú aktívne sloty rovnakého typu, celé kolo skenovania sa dokončí v monomorfizovanej funkcii. `TypedSelect` v signatúre fixuje typ prijímateľa, v čase výkonnosti prechádza rovnakým kolovým smerovaním ako `Select` a typové parametre slúžia len na odmietnutie heterogénnych prijímateľov v čase kompilácie; `Multiplex` podľa váh každého kanála vyprázdňuje izomorfné kanály.
 - Kanály v jednom vlákne: `*_local_async` vracia koncové body `!Send`; kompilátor zaručuje, že oba konce zostanú v tom istom vlákne, a jadro preto vypína všetky bariéry prebudenia medzi jadrami.
-- Protokol prebudenia podľa platformy a kapacity: pri vytváraní asynchrónneho koncového bodu sa protokol určí podľa `barrier::light_barrier_free()` a kapacity. Ak je v Linuxe zaregistrovaný urýchlený `membarrier`, koncové body s veľkou kapacitou a neohraničené koncové body vo Windowse používajú asymetrický protokol 「nulové hardvérové bariéry na frekventovanej ceste + jedno vyprázdnenie na úrovni procesu na parkujúcej strane」. Malé kapacity (`cap <= 8`) a ostatné platformy ponechávajú symetrický SC, pozri `shared::async_sc_bounded`.
+- Podľa platformy a kapacity vyberte protokol pre prebudenie: pri vytváraní medzivláknových koncových bodov sa protokol určuje podľa `barrier::light_barrier_free()` a kapacity. Linux používa akcelerovaný `membarrier`, zatiaľ čo na Windows pri veľkých kapacitách a neobmedzených koncových bodoch sa využíva asymetrický protokol „hot path s nulovým hardvérovým bariérom a jedným procesovým obnovením na pozastavenej strane". Pri malých kapacitách (`cap <= ASYNC_SC_MAX_BOUND`, 256) a na ostatných platformách sa zachováva symetrický SC; pozri `shared::async_sc_bounded`.
 - Voliteľná integrácia s runtime: po povolení `rt` sa prebudenia v rámci jedného jadra zaradia do fronty LIFO s 0 atomickými operáciami, časové limity znovu používajú 4KB časové koleso a háčik s frekvenciou 1 Hz recykluje voľné bloky segmentovaných front.
 
 ## Riadenie funkcií pomocou feature
 
-| Funkcia | Stav | Účel |
-| -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
-| Predvolené zostavenie | Prázdna sada feature | Kanály, blokujúce a asynchrónne koncové body, výber, čakacie skupiny, jednorazové kanály a signalizácia zatvorenia |
-| `rt` | Nepredvolená | Zavádza [hio_exec](https://docs.rs/hio_exec); pridáva `send_timeout` a `recv_timeout` pre asynchrónne koncové body, ako aj `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` a bránu prebudenia UI |
-| `spin-stats` | Nie predvolené | Lokálne pre vlákno počítadlá výberového mechanizmu (`spin_stat::Stats`, `take` a `record_*`) a predávanie `hio_queue/spin-stats`; výberový mechanizmus zaznamenáva počet prieskumov slotov pre každé vlákno; keď je predvolene vypnuté, náklady na počítanie sú nulové |
+- Predvolaná zostava (žiadne funkcie): kanály, blokovacie a asynchrónne koncové body, smerovače, čakacie skupiny, jednorazové kanály a vypínacie vysielanie
+- `rt` (nie predvolané): zavádza [hio_exec](https://docs.rs/hio_exec); pridáva `send_timeout` a `recv_timeout` pre asynchrónne koncové body, ako aj `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` a bránu prebudenia UI
+- `spin-stats` (nie predvolané): lokálne počítadlá výberu vo vlákne (`spin_stat::Stats`, `take` a `record_*`) a prevod do `hio_queue/spin-stats`; smerovač zaznamenáva počet skúšok slotov pre každé vlákno. Keď je funkcia predvolene vypnutá, náklady na počítanie sú nulové
 
 `rt` modul je sám o sebe `pub(crate)` a nie je externálne vystavený; po povolení sa cez koreň crate vyvádza iba `TrimSpare`, brána UI prebúdzania sa vyvádza cez modul `ui_wake` a `ChanUiGate`.
 
@@ -43,8 +41,8 @@ Asynchrónne koncové body nezávisia od `rt`: `send` a `recv` vytvárajú objek
 - `src/async_rx.rs`: asynchrónne prijímacie konce `AsyncRx`, `MAsyncRx` a future prijímania bez boxovania `RecvFut`.
 - `src/local.rs`: koncové body pre jedno vlákno `LocalTx`, `LocalRx` a objekty future `!Send` `LocalSendFut` a `LocalRecvFut`.
 - `src/spsc.rs`: konštruktory pre jedného producenta a jedného konzumenta a aliasy variantov `Ring`, `One` a `Seg`.
-- `src/mpsc.rs`: konštruktory pre viacerých producentov a jedného konzumenta a aliasy variantov `Ring`, `One`, `Seg` a `Null`.
-- `src/mpmc.rs`: konštruktory pre viacerých producentov a viacerých konzumentov a aliasy variantov `Ring`, `One`, `Seg` a `Null`.
+- `src/mpsc.rs`: konštruktory pre viac výrobcov a jedného spotrebiteľa a aliasy pre typy `Ring`, `One`, `Seg`, `SegFifo` a `Null`.
+- `src/mpmc.rs`: konštruktory pre viac výrobcov a viac spotrebiteľov a aliasy pre typy `Ring`, `One`, `Seg`, `SegFifo` a `Null`.
 - `src/flavor.rs`: definície statických variantov `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single` a `Multi`.
 - `src/shared.rs`: jadro `ChanShared`, ktoré oddeluje frontu a zriedkavo používané počítadlo referencií pomocou 128-bajtového riadku vyrovnávacej pamäte.
 - `src/wait/`: registrácia čakania `WaitReg`, uzol blokovania `BlockNode`, asynchrónny uzol, ktorý možno ukotviť v budúcnosti `WaitNode`, a inline `SingleWait`.
@@ -59,6 +57,7 @@ Asynchrónne koncové body nezávisia od `rt`: `send` a `recv` vytvárajú objek
 - `src/stream.rs`: pomocník pre preteky s časovačom a znovupoužiteľné stavy vyhodnocovania `AsyncStream` a `AsyncSink`.
 - `src/rt.rs`: privátne modul pod funkciou `rt`, poskytujúci `TrimSpare` a hák na zber voľných blokov; cez koreň crate sa vyvádza iba `TrimSpare`.
 - `src/ui_wake.rs`: `ChanUiGate`, jednosmerný okrajový spínač pre prebudenie používateľského rozhrania v rámci vlastnosti `rt`, ktorý opätovne využíva `SleepGate` z [hio_queue](https://atomgit.com/net3/hio/blob/main/kernel/queue/src/lib.rs).
+- `src/spin_stat.rs`: modul lokálneho počítania výberu vo vlákne pre funkciu `spin-stats` (`Stats`, `take` a `record_*`).
 - `examples/basic.rs`: úplná ukážka blokujúceho výberu a prechodu z blokujúceho na asynchrónny režim.
 - `examples/typed_select.rs`: ukážka blokujúceho výberu kanálov rovnakého typu pomocou `TypedSelect`.
 - `examples/mem_audit.rs`: štatistika rezidentnej pamäte nečinných kanálov, ktorá hlási udalosti alokácie v troch bodoch: po vytvorení, po jednom odoslaní a po vyprázdnení.
@@ -224,7 +223,7 @@ Blokujúce čakanie používa `try_select`, `select` a `select_timeout`; asynchr
 
 `state` vráti `sel_state::SelState`, ktorý výberový mechanizmus zdieľa s jednotlivými kanálmi; iné vlákna ho môžu použiť na sledovanie stavu čakania (`is_waiting_sc`), pretože samotný výberový mechanizmus nie je určený na používanie naprieč vláknami.
 
-Keď majú viacero prijímateľov rovnaký typ, dá sa použiť `TypedSelect`: v signatúre fixuje typ prijímateľa, v čase výkonnosti ide o `Select` s `SelectMode::Rr`, sloty, bitmapa, rovnakotypové skenovanie a protokol budenia sú úplne zhodné; typové parametre slúžia len na odmietnutie heterogénnych prijímateľov v čase kompilácie. Rozhranie je rovnaké ako u `Select`: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, pod `rt` je navyše `select_timeout_async`. `TypedToken::slot_idx` vráti index slotu, `recv(&R)` vyzdvihne správu.
+Ak je viac prijímačov rovnakého typu, možno použiť `TypedSelect`: v signatúre pevne určuje typ prijímača a počas prevádzky používa `Select` s `SelectMode::Rr`. Sloty, bitové pole, skenovanie rovnakých typov aj protokol prebudenia zostávajú úplne rovnaké; typový parameter iba v čase kompilácie odmieta prijímače iného typu. Rozhranie je rovnaké ako pri `Select`: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, `select_with_timer`; pri zapnutom `rt` je k dispozícii aj `select_timeout_async`. `TypedToken::slot_idx` poskytuje slot a `recv(&R)` preberá správu.
 
 Nasledujúca ukážka zodpovedá súboru `examples/typed_select.rs`:
 
@@ -260,7 +259,7 @@ fn main() {
 
 ### Jednorazové kanály
 
-`oneshot::channel()` vracia `(OneshotTx, OneshotRx)`. `send(self, val)` odosielacieho konca možno zavolať iba raz; prijímací koniec číta pomocou `try_recv`, `recv` a `recv_timeout`.
+`oneshot::channel()` vracia `(OneshotTx, OneshotRx)`. Odosielateľ `send(self, val)` môže byť volaný iba raz; prijímač používa `try_recv`, `recv` a `recv_timeout` na blokovanie pri čítaní, prípadne ho možno použiť priamo ako `Future` alebo zavolať `recv_with_timer` na asynchrónne čakanie. Po zapnutí `rt` sú k dispozícii `recv_timeout_async` a `bind_ui_wake`.
 
 `OneshotPool::new(cap)` ukladá do vyrovnávacej pamäte najviac `cap` jadier, `channel()` si jedno vezme a po dokončení ho vráti; ďalšie požiadavky prednostne znovu použijú jadrá z vyrovnávacej pamäte.
 
@@ -272,7 +271,7 @@ fn main() {
 
 ### Čakacie skupiny
 
-`WaitGroup::new`, `with_data` a `with_threshold` vytvárajú čakaciu skupinu; `guard` vytvára `WaitGuard` a pri deštrukcii stráže sa počítadlo zníži o jedna; `set_threshold` dynamicky upravuje prah prebudenia; `cnt`, `is_ready`, `data`, `wait` a `wait_timeout` slúžia na zisťovanie stavu a čakanie.
+`WaitGroup::new`, `with_data` a `with_threshold` vytvárajú čakacie skupiny; `guard` odvodzuje `WaitGuard`, ktorého deštrukcia znižuje počítadlo o jeden; `set_threshold` dynamicky upravuje prahovú hodnotu prebudenia; `cnt`, `is_ready`, `data`, `wait`, `wait_timeout` a `wait_async` slúžia na overovanie stavu a čakanie. Po zapnutí `rt` je k dispozícii aj `bind_ui_wake`.
 
 `InlineWaitGroup` určuje prah konštantným generickým parametrom, poskytuje `add`, `done`, `done_many`, `cnt`, `is_ready`, `wait` a `wait_timeout` a samotnú skupinu možno vložiť do štruktúry.
 

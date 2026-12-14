@@ -20,6 +20,7 @@ cargo run --release --example proto_bench -p hio_srv --features h2,h3
 - Los tipos de marco desconocidos, los tipos de marco GREASE y los elementos de configuración desconocidos se ignoran de forma segura; los números de marco reservados de HTTP/2 se rechazan con `H3_FRAME_UNEXPECTED`.
 - La tabla estática de QPACK, los enteros de prefijo, las cadenas Huffman compartidas a través de [hio_http_base](https://atomgit.com/net3/hio/blob/main/http/http_base/README.md), los flujos unidireccionales del codificador y el decodificador, la inserción en la tabla dinámica, la copia, la eliminación circular, la confirmación de segmentos, la cancelación de flujos y el incremento del contador de inserciones. Los nombres de campo y valores de campo largos que no usan Huffman se refieren directamente al búfer del marco `HEADERS`, sin volver a copiarlos campo por campo.
 - Cuando el contador de inserciones requerido por un segmento de campos aún no se ha alcanzado, se espera el flujo del codificador del par; en cuanto llegan las entradas, se decodifican inmediatamente y quedan sujetas al límite de flujos bloqueados ya declarado.
+- El codificador avanza el recuento de inserciones recibidas conforme a la confirmación de cada segmento, y cesa de insertar en la tabla dinámica una vez que la suma de dicho recuento y la ventana de entradas de la tabla dinámica se agota; el Required Insert Count no será interpretado por el extremo remoto como un valor con desbordamiento circular.
 - Los tipos de conexión del servidor y del cliente admiten encabezados de solicitud, cuerpo de solicitud por flujo, trailers, respuesta por flujo y `GOAWAY`.
 - El servidor analiza los encabezados de solicitud por separado en cada flujo de solicitud; un encabezado lento no bloquea los flujos aceptados posteriormente.
 - Cuando un cuerpo de solicitud o respuesta sin leer por completo se descarta, se envía `STOP_SENDING` al par y se liberan el flujo y la cuota de control de flujo de la conexión.
@@ -86,5 +87,5 @@ La configuración TLS de QUIC debe incluir `hio_h3::ALPN_H3` en `alpn_protocols`
 - `QpackEncoder` y `QpackDecoder`: `new`, `encode`, `decode`, `feed_encoder`, `feed_decoder`, `take_pending`.
 - `DynTable`, `STATIC_TABLE` y `static_entry`: la tabla dinámica y las entradas estáticas del RFC.
 - `HeaderField`, `RequestHead`, `ResponseHead` y `validate_field`: tipos de encabezado decodificados y validación sintáctica de los campos.
-- `response_from_field` y `trailer_from_field`: análisis de los segmentos de encabezado de respuesta y de trailer; cada campo se escanea gramaticalmente solo una vez.
+- `response_from_field` y `trailer_from_field`: analizan el segmento de encabezados de respuesta y el segmento trailer; cada campo se escanea gramaticalmente una sola vez, y `content-length` se resuelve en el mismo barrido.
 - `Error`, `Result`, `code` y `ALPN_H3`: tipos de error y constantes del protocolo.

@@ -20,6 +20,7 @@ cargo run --release --example proto_bench -p hio_srv --features h2,h3
 - Jenis bingkai tidak dikenali, jenis bingkai GREASE dan item tetapan tidak dikenali diabaikan dengan selamat; nombor bingkai yang dikhaskan untuk HTTP/2 ditolak dengan `H3_FRAME_UNEXPECTED`.
 - Jadual statik QPACK, integer berawalan, rentetan Huffman yang dikongsi melalui [hio_http_base](https://atomgit.com/net3/hio/blob/main/http/http_base/README.md), aliran sehala pengekod dan penyahkod, sisipan jadual dinamik, penyalinan, penyingkiran melingkar, pengesahan segmen, pembatalan aliran dan penambahan kiraan sisipan. Nama medan dan nilai medan panjang bukan Huffman dirujuk terus daripada penimbal bingkai HEADERS, tanpa lagi menyalin setiap medan secara berasingan.
 - Apabila kiraan sisipan yang diperlukan untuk segmen medan belum tercapai, tunggu aliran pengekod pihak lawan; sebaik sahaja entri tiba, nyahkod serta-merta dan tertakluk pada had aliran terhalang yang telah diisytiharkan.
+- Pengekod mengesahkan kemajuan mengikut segmen dan mengemas kini kiraan sisipan yang telah diterima, dan selepas tetingkap entri jadual dinamik bagi kiraan tersebut habis digunakan, ia tidak lagi menyisip ke dalam jadual dinamik; Required Insert Count tidak akan dibaca oleh pihak lawan sebagai nilai lilitan.
 - Jenis sambungan pelayan dan klien menyediakan pengepala permintaan, badan permintaan penstriman, trailer, respons penstriman dan `GOAWAY`.
 - Pelayan menghurai pengepala permintaan secara berasingan untuk setiap aliran permintaan; pengepala permintaan yang perlahan tidak akan menghalang aliran yang diterima selepas itu.
 - Apabila badan permintaan atau badan respons yang belum selesai dibaca dibuang, hantar `STOP_SENDING` kepada pihak lawan dan bebaskan aliran serta kuota kawalan aliran sambungan.
@@ -86,5 +87,5 @@ Konfigurasi TLS untuk QUIC mesti menyenaraikan `hio_h3::ALPN_H3` dalam `alpn_pro
 - `QpackEncoder` dan `QpackDecoder`: `new`, `encode`, `decode`, `feed_encoder`, `feed_decoder`, `take_pending`.
 - `DynTable`, `STATIC_TABLE` dan `static_entry`: jadual dinamik dan entri statik RFC.
 - `HeaderField`、`RequestHead`、`ResponseHead` dan `validate_field`: jenis pengepala yang dinyahkod dan pengesahan sintaks medan.
-- `response_from_field` dan `trailer_from_field`: menghurai bahagian pengepala respons dan bahagian trailer, setiap medan hanya diimbas dari segi tatabahasa sekali.
+- `response_from_field` dan `trailer_from_field`: menghurai segmen pengepala respons dan segmen trailer, setiap medan hanya menjalani imbasan tatabahasa sekali sahaja, `content-length` turut dihurai dalam imbasan yang sama.
 - `Error`、`Result`、`code` dan `ALPN_H3`: jenis ralat dan pemalar protokol.

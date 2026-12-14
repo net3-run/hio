@@ -26,7 +26,7 @@ all-features = true
 default = []
 
 [dependencies.hio_trait]
-version = "0.1.10"
+version = "0.1.11"
 path = "../trait"
 features = ["std"]
 
@@ -37,7 +37,7 @@ workspace = true
 libc = "0.2.191"
 
 [target."cfg(unix)".dependencies.hio_posix]
-version = "0.1.8"
+version = "0.1.9"
 path = "../posix"
 features = ["fs"]
 
@@ -48,7 +48,7 @@ default-features = false
 features = ["std"]
 
 [target."cfg(unix)".dependencies.hio_slab]
-version = "0.1.11"
+version = "0.1.12"
 path = "../slab"
 
 [dev-dependencies.hio_test_support]

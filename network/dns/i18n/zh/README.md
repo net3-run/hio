@@ -21,7 +21,7 @@ ${ ./bench.md }
 
 ## 文件布局
 
-- `src/codec.rs`：`AddrQType`、`encode_query`、`decode_reply`、`DnsReply` 与压缩指针防护。
+- `src/codec.rs`：`AddrQType`、`encode_query`、`encode_txt_query`、`decode_reply`、`decode_txt_li`、`RCODE_NXDOMAIN`、`DnsReply` 与压缩指针防护。
 - `src/conf.rs`：`DnsCfg`、`parse_resolv_conf`、`parse_host_file` 与 `load_system_cfg`。
 - `src/cache.rs`：`DnsCache`、`QueryKey`、LRU 槽位表与在途查询合并。
 - `src/resolver/`：`Resolver`，负责主机表、缓存、UDP 查询与 TCP 回退；`mod.rs` 共享状态与单一查询入口，`future.rs` 就绪或未决的返回类型，`udp.rs` 与 `tcp.rs` 分别为两条传输路径。

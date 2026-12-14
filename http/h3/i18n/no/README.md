@@ -20,6 +20,7 @@ cargo run --release --example proto_bench -p hio_srv --features h2,h3
 - Ukjente rammetyper, GREASE-rammetyper og ukjente innstillinger ignoreres på en sikker måte. Ramme-ID-er reservert for HTTP/2 avslås med `H3_FRAME_UNEXPECTED`.
 - QPACK omfatter den statiske tabellen, prefiks-heltall, Huffman-strenger som deles via [hio_http_base](https://atomgit.com/net3/hio/blob/main/http/http_base/README.md), enveiskommunikasjon for kodere og avkodere, innsetting i den dynamiske tabellen, kopiering, ringbasert utskifting, segmentbekreftelse, avbryting av strømmer og økning av innsettingsantallet. Lange feltnavn og feltverdier som ikke er Huffman-kodet refereres direkte til bufferten i `HEADERS`-rammen, uten at hvert felt kopieres separat.
 - Når antallet nødvendige innsettinger for feltsegmentet ennå ikke er nådd, ventes det på avkoderstrømmen til motparten. Så snart postene ankommer, avkodes de umiddelbart, innenfor grensene for det deklarerte antallet blokkerte strømmer.
+- Koderen avanserer antallet mottatte innsettinger i tråd med segmentbekreftelser, og når summen av dette antallet og vinduet for poster i den dynamiske tabellen er brukt opp, slutter koderen å sette inn i den dynamiske tabellen. Required Insert Count vil ikke bli lest av motparten som en omloopverdi.
 - Tilkoblingstypene for server og klient støtter forespørselshoder, strømmede forespørselslegemer, trailere, strømmede svar og `GOAWAY`.
 - Serveren analyserer forespørselshodene separat for hver forespørselsstrøm, slik at langsomme hoder ikke blokkerer senere mottatte strømmer.
 - Dersom et uferdig forespørsels- eller svarlegme kasseres, sendes `STOP_SENDING` til motparten, og kapasitetskvotene for strømmen og forbindelsen frigjøres.
@@ -86,5 +87,5 @@ TLS-konfigurasjonen for QUIC må inkludere `hio_h3::ALPN_H3` i `alpn_protocols`.
 - `QpackEncoder` og `QpackDecoder`: `new`, `encode`, `decode`, `feed_encoder`, `feed_decoder`, `take_pending`.
 - `DynTable`, `STATIC_TABLE` og `static_entry`: Den dynamiske tabellen og de statiske postene i RFC.
 - `HeaderField`, `RequestHead`, `ResponseHead` og `validate_field`: Hodetyper og syntaksvalidering av felter etter dekoding.
-- `response_from_field` og `trailer_from_field`: Parsing av responshode- og trailer-seksjoner; hvert felt utfører kun én syntaktisk scanning.
+- `response_from_field` og `trailer_from_field`: Parser respons-hodeseksjonen og trailer-seksjonen, hvert felt gjennomgår kun én syntaktisk skanning, og `content-length` analyseres i samme skanning.
 - `Error`, `Result`, `code` og `ALPN_H3`: Feiltyper og protokollkonstanter.

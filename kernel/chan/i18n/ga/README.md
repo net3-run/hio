@@ -18,16 +18,14 @@ ${ ./bench.md }
 - Grúpa fanachta dlúth: pacálaíonn `WaitGroup` bith fanachta, líon gáire, agus líon eangair isteach i ngléas 64-bhith aonair amháin; déanann `guard` agus sáróigeacht an gáire uathúil aon athrú aonair; is féidir `InlineWaitGroup` a uchtaithe go díreach.
 - Prímphrúin rúndairseach: a chomhghraidíonn `Select` imeachtaí teacht ar suas le 64 cainéal trí bhitléabhar, agus ceanglaítear focail forlíonadh de réir riachtanais nuair a sháraítear an teorainn; tacaíonn sé le feabhas blocáilte agus le feabhas asionchrostach; nuair atá sleamhainn gníomhacha comhchineálach, déantar scanáil an rothaigh iomláin i bhfeidhm aonair. Socríonn `TypedSelect` cineál an ghlacadóra sa chomhartha, agus leanann sé rúndairseach `Select` chéanna ag an tréimhse rith, áit a n-úsáidtear paraiméid cineál amháin chun glacadóirí éagsúla a dhiúltáil ag an tréimhse comhail; folú cainéil chomhstruchtúrtha de réir meáchain gach cainéil le `Multiplex`.
 - Ceannal san amháin snáithín: ar ais `!Send` ceithrephointí ó `*_local_async`; cinntíonn an t-ianntóir go bhfanfaidh an dá thaobh san amháin snáithín; de réim sin, dhúnann an t-inniún gach sceáil asuiscíonna trasnúil.
-- Roghnaítear prótacal asuiscíonna de réimh platform agus toille: ag cruthú ceithrephointí asinchrónacha, cinntítear an prótacal de réimh `barrier::light_barrier_free()` agus toille; ar Linux áit a bhfuil `membarrier` luasaíochta cláraithe, ar Windows, úsáideann ceithrephointí toille mhóra agus gan chríoch an prótacal neamh-chiméadach «cosán tanaí nialas sceáil gáirdiúin + uathúil leibhéal próisis ar an taobh stopálaithe»; coinníonn toille bheag (`cap <= 8`) agus platformanna eile SC chomhghreim, feic `shared::async_sc_bounded`.
+- Roghnaigh an prótacal dúisithe de réir ardáin agus tola: agus pointí críche tras-snáithíneacha á gcur le chéile, roghnaítear an prótacal de réir `barrier::light_barrier_free()` agus an tola; cláraíonn Linux `membarrier` chun luasghéarú a chur leis, agus ar Windows úsáideann pointí críche arda-tola agus gan teorainn an prótacal neamhshiméadrach "gan fhaicill chrua-earraí ar an mbealach te + aon nuashonrú ar leibhéal próisis amháin ar an taobh fanachta"; do thola beag (`cap <= ASYNC_SC_MAX_BOUND`, 256) agus ar ardáin eile, coinnítear SC shiméadrach, féach `shared::async_sc_bounded`.
 - Comhshódú rith-in-eagrúcháin roghnach: nuair a chuirtear `rt` ar siúl, cuirimh asuiscíonna trasnúil i gcuire LIFO 0-ainmhit, aistríonn am-líne an tairseach uairín 4KB, agus athfhaigheann huinín 1Hz bloic saoire sa chuire seicthe.
 
 ## Dréimhle ginearálta
 
-| Gné      | Stádas | Feidhm                                                                                                            |
-| -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
-| Tógáil réamhshocraithe | Gnéanna folama | Ceantail, ceithrephointí blocálacha agus asinchrónacha, roghna, grúpaí fanachta, ceantail aonair agus comhartha dúnachta                              |
-| `rt`     | Ní réamhshocruithe | Iolraíonn [hio_exec](https://docs.rs/hio_exec); cuireann sé `send_timeout` agus `recv_timeout` le ceithrephointí asinchrónacha, chomh maith le `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` agus doras asuiscíonna UI     |
-| `spin-stats` | neamh réamhshocrú | comhairleoir roghnóra áitiúil snáithín (`spin_stat::Stats`, `take` agus `record_*`) a sheolann `hio_queue/spin-stats` ar aghaidh; cláraíonn an roghnóir líon na dtástálacha slota in aghaidh an tsnáithín; nuair atá múchta mar réamhshocrú, tá costas an chuntais nialasach |
+- Tógáil réamhshocraithe (gan aon ghné): cainéil, pointí críche blocáilte agus asionacha, roghnú bealaí, grúpaí fanachta, cainéil aon-uaire agus teilgean cumhachtaithe dúnta
+- `rt` (ní réamhshocraithe): tugtar [hio_exec](https://docs.rs/hio_exec) isteach; cuirtear `send_timeout` agus `recv_timeout` leis na pointí críche asionacha, chomh maith le `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` agus geata dúisithe UI
+- `spin-stats` (ní réamhshocraithe): comhairleoirí roghnaitheora áitiúla do gach snáithe (`spin_stat::Stats`, `take` agus `record_*`), agus iad á seoladh ar aghaidh chuig `hio_queue/spin-stats`; taifeadaíonn an roghnaitheoir líon na dturgnamh ar shliotáin de réir snáithe; nuair atá sé múchta mar réamhshocrú, níl aon chostas breise comhairliúcháin ann
 
 Modún `pub(crate)` é `rt` féin, nach gcumhaítear é lasmuigh; nuair a bhíonn cumasaithe, ní eispórtaítear ach `TrimSpare` trí bhun na crate; eispórtaítear an gheata tuairimh UI trí mhodún `ui_wake` agus `ChanUiGate`.
 
@@ -43,8 +41,8 @@ Ní bhraitheann ceithrephointí asinchrónacha ar `rt`: gineann `send`, `recv` t
 - `src/async_rx.rs`: íocairí asinchrónacha `AsyncRx`, `MAsyncRx` agus todhchaí glacadh gan chlúdach `RecvFut`.
 - `src/local.rs`: ceithrephointí san amháin snáithín `LocalTx`, `LocalRx` agus todhchaí `!Send` `LocalSendFut`, `LocalRecvFut`.
 - `src/spsc.rs`: cruthaíochtaí aon-tháirgeoire aon-íocaire, chomh maith le haicme `Ring`, `One`, `Seg`.
-- `src/mpsc.rs`: cruthaíochtaí il-táirgeoire aon-íocaire, chomh maith le haicme `Ring`, `One`, `Seg`, `Null`.
-- `src/mpmc.rs`: cruthaíochtaí il-táirgeoire il-íocaire, chomh maith le haicme `Ring`, `One`, `Seg`, `Null`.
+- `src/mpsc.rs`: tógálaí iltháirgeoir-aon-tomhaltóra, chomh maith le hainmneacha cineálacha do `Ring`, `One`, `Seg`, `SegFifo` agus `Null`.
+- `src/mpmc.rs`: tógálaí iltháirgeoir-ilthomhaltóra, chomh maith le hainmneacha cineálacha do `Ring`, `One`, `Seg`, `SegFifo` agus `Null`.
 - `src/flavor.rs`: sainionadaíochtaí cineálacha staiticiúla `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi`.
 - `src/shared.rs`: inniún `ChanShared`, ag glacadh sraithe buipéad 128-bhitéar chun an cuire agus táscaire tagairt oide a scaradh.
 - `src/wait/`: clárlann feithimh `WaitReg`, nód blocála `BlockNode`, nód asinch a bhíonn greamaithe i bhfionraí amach `WaitNode` agus `SingleWait` inline.
@@ -59,6 +57,7 @@ Ní bhraitheann ceithrephointí asinchrónacha ar `rt`: gineann `send`, `recv` t
 - `src/stream.rs`: cuimsí taimhe cnuicéireachta agus stáda ilchuardaíochta `AsyncStream`, `AsyncSink` atá in athúsáid.
 - `src/rt.rs`: modún príobháideach faoi ghné `rt`, a sholáthraíonn `TrimSpare` agus hacha athgabháil bloic fhána; ní eispórtaítear ach `TrimSpare` trí bhun na crate.
 - `src/ui_wake.rs`：faoin saintréith `rt`, is geata aon-chuan dhúshócháin UI é `ChanUiGate`, agus athúsáideann sé `SleepGate` ó [hio_queue](https://atomgit.com/net3/hio/blob/main/kernel/queue/src/lib.rs).
+- `src/spin_stat.rs`: modúl comhairliúcháin áitiúil do gach snáithe don roghnaitheoir faoin ngné `spin-stats` (`Stats`, `take` agus `record_*`).
 - `examples/basic.rs`: taispeánant iomlán roghna blocálacha agus troidíocht blocálach go hinsinchrónach.
 - `examples/typed_select.rs`: taispeánant roghna blocálacha `TypedSelect` do cheantail aonchineálacha.
 - `examples/mem_audit.rs`: staitistiú cuimhne buaite ceantail saoire, ag aithbheartú tagairtí dáilte de réimh trí n-ábhar: cruthú, seoladh amháin, agus díothú.
@@ -224,7 +223,7 @@ Léann `SelectToken::slot_idx` uimhir an tslise, faigheann `recv` an t-airí ón
 
 tugann `state` `sel_state::SelState` ar ais a roinntear idir an roghnóir agus gach painéil; is féidir le snáithíní eile é a úsáid chun stádas na fanachta a fhiosrú (`is_waiting_sc`), mar ní théann an roghnóir féin thar snáithíní.
 
-Nuair atá cineálacha mórán glacadóirí comhchineálach, is féidir `TypedSelect` a úsáid: socríonn sé cineál an ghlacadóra sa chomhartha, agus ag an tréimhse rith is é `Select` a theipeann ar `SelectMode::Rr` é, agus tá sleamhainn, bitleabhair, scanáil chomhchineálach agus prótacal cosanta go hiomlán comhchosmar; níl paraiméid cineál ach ag dhiúltú glacadóirí éagsúla ag an tréimhse comhail. Tá an chomhéagán céanna le `Select`: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, agus tá `select_timeout_async` ar fáil faoi `rt`. Tugann `TypedToken::slot_idx` an t-sleamhán, agus faigheann `recv(&R)` an teachta.
+Nuair a bhíonn cineálacha comhionanna ag roinnt glacadóirí, is féidir `TypedSelect` a úsáid: socraíonn sé cineál an ghlacadóra sa shíniú, agus ag rithnóiméar níl ann ach `Select` a úsáideann `SelectMode::Rr`; tá na sliotáin, an maitrís bhit, an scanadh idir cineálacha comhionanna agus an prótacal dúisithe díreach mar an gcéanna; ní dhéanann an paraiméadar cineáil ach glacadóirí de chineálacha éagsúla a dhiúltú ag am comhchlárúcháin. Tá an comhéadan mar an gcéanna le `Select`: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, `select_with_timer`; faoi `rt`, tá `select_timeout_async` ar fáil freisin. Tugann `TypedToken::slot_idx` an sliotán, agus tógann `recv(&R)` an teachtaireacht.
 
 Is é an t-eisimpleir seo thíos a oiriúnú do `examples/typed_select.rs`:
 
@@ -260,7 +259,7 @@ Cruthaíonn `Multiplex::new()` il-sruth úsáid il-úsáide aonchineálacha, cea
 
 ### Ceantail aonair
 
-Ar ais `(OneshotTx, OneshotRx)` ó `oneshot::channel()`. Ní féidir `send(self, val)` a ghair ach uair amháin; léann an t-íocaire le `try_recv`, `recv`, `recv_timeout`.
+Tugann `oneshot::channel()` `(OneshotTx, OneshotRx)` ar ais. Ní féidir `send(self, val)` a thionól ach uair amháin ag an seoltaí; blocálann an glacadóir chun léamh le `try_recv`, `recv` nó `recv_timeout`, nó féadann sé a bheith úsáidte go díreach mar `Future` nó `recv_with_timer` a thionól chun fanacht go hasionach; nuair a bhíonn `rt` cumasaithe, tá `recv_timeout_async` agus `bind_ui_wake` ar fáil freisin.
 
 Buaileann `OneshotPool::new(cap)` go hárdhe `cap` inniúin, faigheann `channel()` agus ar ais tar éis críochnú, roghnaíonn iarrtacha ina dhiaidh sin úsáid as inniúin buaite.
 
@@ -272,7 +271,7 @@ féadfar `CloseHandle` a chóipeáil; tugann `tx_cnt` líon na láimhseálaithe 
 
 ### Grúpaí fanachta
 
-Cruthaíonn `WaitGroup::new`, `with_data`, `with_threshold` grúpa fanachta; aslonn `guard` `WaitGuard`, nuair a dhíghníomhachtar an gáire, laghdaíonn an t-úiméadaí a haon; athraíonn `set_threshold` an tairseach asuiscíonna go huathoibríoch; iarrtaisi agus fanacht: `cnt`, `is_ready`, `data`, `wait`, `wait_timeout`.
+`WaitGroup::new`, `with_data`, `with_threshold` cruthaíonn grúpaí fanachta; déanann `guard` `WaitGuard` a dhíorthú, agus nuair a scriostar an t-eallaí, laghdaíonn an comhaireamh faoi aon; coigeartaíonn `set_threshold` an tairseach dúisithe go dinimiciúil; úsáidtear `cnt`, `is_ready`, `data`, `wait`, `wait_timeout`, `wait_async` chun fiosrú agus fanacht; nuair a bhíonn `rt` cinnithe, tá `bind_ui_wake` ar fáil freisin.
 
 Cuirtear tairseach do `InlineWaitGroup` le gné ginearála, soláthraíonn `add`, `done`, `done_many`, `cnt`, `is_ready`, `wait`, `wait_timeout`, is féidir é féin a uchtú laistigh de struchtúr.
 

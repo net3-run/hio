@@ -20,6 +20,7 @@ ${ ./bench.md }
 - Middleware monoestatizado: `AsyncFn`, `Next`, `pipe` e `Middleware` formam um pipeline com zero boxing; retry, timeout e cabeçalhos de autenticação são inlinados em tempo de compilação.
 - Proteção rigorosa de mensagens: riscos de request smuggling como `Content-Length` conflitante, coexistência de `Transfer-Encoding` e `Content-Length`, obs-fold etc. são todos rejeitados.
 - JSON opcional: `sonic-rs` é incluído apenas quando a feature `json` está habilitada; o build padrão não tem dependência de JSON.
+- Negociação de conteúdo padrão e descompressão em streaming: quando o chamador não declara explicitamente `accept-encoding` nem utiliza `Range`/`HEAD`, envia-se automaticamente `zstd, br, gzip`; o corpo da resposta é decodificado incrementalmente em `chunk_managed`, `into_buf` e `json`; `auto_decompress(false)` preserva os bytes comprimidos originais e falhas na descompressão envenenam a conexão sem devolvê-la ao pool. A funcionalidade `compress` vem ativada por padrão.
 
 ## Uso e interface
 
@@ -306,13 +307,13 @@ Este caminho de conveniência precisa apagar o tipo concreto do driver, portanto
 
 As conexões HTTP/1.1 são armazenadas no `ConnPool` por site. Quando o corpo da resposta é totalmente lido e o `keep-alive` está ativo, a locação é devolvida ao pool com `mark_reusable`; se o cabeçalho da requisição contiver `Connection: close`, a conexão não retorna ao pool, mesmo que a resposta declare conexão persistente, sendo descartada antecipadamente; conexões com erro de protocolo ou timeout são fechadas diretamente. Um gatilho de limpeza de 1 Hz no executor remove conexões ociosas expiradas; `Client::idle_conn_cnt()` e `idle_site_cnt()` permitem observar o estado do pool; `h2_conn_cnt`, `buf_live_block_cnt`, `buf_pool` e `driver` são outros pontos de observação.
 
-Conexões HTTP/2 são armazenadas por site em um mapa de núcleo único, e múltiplas requisições na mesma conexão mantêm instâncias independentes de `H2Stream`. Após a conexão receber `GOAWAY`, falhar na transmissão ou ser encerrada, a próxima consulta a remove e cria uma nova sob demanda; o mapa possui um limite por site e, ao excedê-lo, descarta primeiro conexões indisponíveis. O número de fluxos simultâneos é contabilizado conforme o RFC 9113 §5.1.2: fluxos locais que já enviaram `END_STREAM` ainda contam como half-closed e ocupam cota do lado oposto até que a direção da resposta também se encerre. Respostas intermediárias `1xx` são descartadas e não contam para o limite de simultaneidade; `1xx` com `END_STREAM` e mais de 8 `1xx` são tratados como reset por erro de fluxo; `te` só é encaminhado quando o valor é `trailers`, e demais campos relacionados à conexão não são transmitidos.
+Conexões HTTP/2 são armazenadas por site em um mapeamento de núcleo único; múltiplas requisições na mesma conexão mantêm instâncias independentes de `H2Stream`. Após a conexão receber `GOAWAY`, falhar na transmissão ou ser encerrada, a próxima busca remove-a e cria uma nova conforme necessário; o mapeamento possui limite por site e, ao ser excedido, prioriza-se a eliminação de conexões indisponíveis. O número de fluxos simultâneos é contabilizado conforme RFC 9113 §5.1.2: fluxos locais com `END_STREAM` já enviado continuam considerados half-closed, ocupando cota no lado oposto até que a direção da resposta também seja concluída. Respostas intermediárias `1xx` são descartadas e não contam para o limite de simultaneidade; `1xx` com `END_STREAM` e mais de 8 `1xx` acionam reinicialização por erro de fluxo; `te` só é encaminhado quando o valor é `trailers`, e demais campos relacionados à conexão não são transmitidos. `DATA` atrasados em fluxos já encerrados ainda são contabilizados na janela da conexão; sua cota é devolvida em lotes de meia janela, assim como no caminho normal de recebimento, sem ampliar `WINDOW_UPDATE` quadro a quadro.
 
 Ao selecionar o protocolo:
 
 - Texto puro com `H2PriorKnowledge`: divide o `TcpStream` diretamente e envia prior knowledge HTTP/2.
 - Texto puro com outras estratégias: usa HTTP/1.1.
-- TLS: após o handshake, lê o ALPN; se `h2` foi negociado, divide o fluxo TLS e entra em HTTP/2; caso contrário, usa HTTP/1.1.
+- TLS: após o handshake, lê-se o ALPN; se `h2` for negociado, o fluxo TLS é dividido para entrada no HTTP/2; se `H2PriorKnowledge` não negociar `h2`, retorna-se diretamente um erro de protocolo; demais estratégias regridem para HTTP/1.1.
 
 Quando o host da URL é um literal IPv4 ou IPv6, conecta diretamente sem consulta DNS; demais hosts seguem Happy Eyeballs v2 da RFC 8305: consultas AAAA e A em paralelo, intercaladas por família, nova conexão a cada 250 ms; a primeira a ter sucesso vence e cancela as demais tentativas. Falha ou vazio em uma família não atrasa a outra.
 

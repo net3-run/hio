@@ -73,5 +73,7 @@ if !ready() {
 ## Інтэрфейс
 
 - `frame`: `Frame` і `FrameReader`, `read_frame`, `read_frame_bounded`, `body_range`, `read_u32`, `frame_buf`, `head_buf`, `data_head`, `goaway_payload`, `setting_frame`, а таксама тыпы кадраў, сцягі, коды памылак, ідэнтыфікатары налад і канстанты памераў.
+- `head`: `PendingHead`, `HeadFragErr` і `MAX_EMPTY_FRAG` — інкрыментальнае злучэнне блокаў загалоўкаў на працягу `CONTINUATION` з улікам абмежавання па байтах і квоты на пустыя кадры.
 - `hpack`: `HpackEncoder`, `HpackDecoder`, `DecodedBlock`, `HpackField`, `HpackError`, `MAX_DYNAMIC_TABLE_SIZE` і `ENTRY_OVERHEAD`, праверка канцавога сегмента `trailer_ok`; кадаванне і дэкадаванне Хафмана экспартаваны з `hio_http_base`: `huffman_encode`, `huffman_encode_into`, `huffman_len`, `huffman_decode`.
 - `gate`: `Gate::new`, `ver`, `bump` і `wait`.
+- `mux`: машына становаў шматканальнага пераключэння злучэнняў, агульная для кліента і сервера (`conn::{Conn, Slot, Role, Fail}`), акно прыёму і ўлік крэдыту (`flow::{ConnFlow, StreamFlow}`), прастора ідэнтыфікатараў патокаў (`id::StreamId`), чарга выхадных кадраў (`out::{Out, MAX_PENDING_CTRL}`), задачы пакетнага запісу (`pump::{Writer, write_pump}`, з аўтаматычным паслядоўным вяртаннем пры `Unsupported`) і адпраўка асноўнай часткі з кантролем патоку (`send::{Env, SendSlot, SendEnd, send_body}`).

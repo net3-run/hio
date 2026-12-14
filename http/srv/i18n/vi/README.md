@@ -11,8 +11,12 @@ Header yêu cầu được phân tích tại chỗ ngay trong cửa sổ đọc;
 - Hỗ trợ thân yêu cầu rỗng, thân có `Content-Length` và `Transfer-Encoding: chunked`, tất cả đều được giải mã thống nhất thành `LocalBuf`.
 - `H1Conn` có thể đọc thân yêu cầu vào một `LocalBuf` hoặc xuất từng khối; đường dẫn `Router` sẽ thu thập toàn bộ thân yêu cầu trước khi phân phát, nên hàm xử lý luôn nhận được nội dung hoàn chỉnh.
 - Phản hồi hỗ trợ đệm một lần và đẩy luồng theo khối; handle gửi luồng là `ChunkTx`.
+- Mặc định bật nén phản hồi (`zstd` > `br` > `gzip`), HTTP/1.1, HTTP/2 và HTTP/3 dùng chung một bộ quyết định, tái sử dụng bộ mã hóa theo lõi, tự động bổ sung `Vary: Accept-Encoding`, làm yếu `ETag` mạnh, và đẩy phản hồi dạng luồng ra ngay lập tức.
+- Mặc định giải mã thân yêu cầu có `Content-Encoding`, với giới hạn kép là cửa sổ 8 MiB và `SrvCfg::max_body_len`; nếu thất bại sẽ lần lượt trả về `415`, `413` hoặc `400`.
 - `StreamBody::deferred` và `ChunkTx::write_head` hỗ trợ trì hoãn ghi header phản hồi; `ChunkTx::release_head` đồng bộ phục vụ guard `Drop`; cả hai cho phép triển khai hàng rào ghi header ở tầng trên.
-- Khi ghi vào kết nối thất bại, kênh được đóng ngay lập tức, việc gửi của `ChunkTx` sẽ báo lỗi tức thì, coroutine nghiệp vụ có thể hủy bỏ ngay.
+- Khi ghi vào kết nối thất bại, kênh sẽ bị đóng ngay lập tức, việc gửi của `ChunkTx` cũng báo lỗi ngay; `ChunkTx::closed` có thể tạm dừng chờ thông báo đóng phía ghi để hủy tác vụ thượng nguồn kịp thời.
+- Đăng ký hàm gọi lại khi luồng kết thúc qua `StreamBody::on_done` và `Response::on_stream_done`, để nhận trạng thái cuối cùng, số byte đã ghi và `StreamOutcome` khi luồng hoàn tất bình thường, bị đối phương hủy hoặc xảy ra lỗi ghi; nếu đăng ký nhiều lần, các hàm sẽ được thực thi tuần tự theo chuỗi.
+- Phía máy chủ ghi nhận bắt tay cấp kết nối, quá hạn phân tích tiêu đề và lỗi phân khung giao thức vào mục nhật ký `hio_srv::conn`.
 - `Router` generic hỗ trợ `route`, `get`, `post`, `put`, `delete`, `patch`, `head`, `nest`, `merge` và `layer`.
 - Tính năng `tls` tùy chọn, hoàn tất bắt tay phía máy chủ dựa trên `hio_tls`.
 - Tính năng `h2` tùy chọn, cung cấp máy chủ HTTP/2: HPACK, luồng đa kênh, kiểm soát luồng, phân tích `PRIORITY`, `PING`, `RST_STREAM` và `GOAWAY`.
@@ -50,20 +54,33 @@ Crate này chỉ cung cấp `Server::on` và `Server::with_listener` do phía nh
 - `Router`: `new`, `with_state`, `route`, `get`, `post`, `put`, `delete`, `patch`, `head`, `nest`, `merge`, `layer`.
 - `Server`: `on`, `with_listener`, `cfg`, `with_shutdown_flag`, `with_alt_svc`, `with_tls`, `local_addr`, `serve`, `serve_h3`.
 - `H3Cfg`: `new`, `with_qpack`; tham số endpoint QUIC và bảng QPACK của `serve_h3`, giới hạn kết nối và thời gian chờ đều lấy thống nhất từ `SrvCfg`.
-- `Response`: `new`, `ok`, `text`, `from_vec`, `header`, `set_cookie`, `with_alt_svc`, `stream`, `stream_deferred`.
-- `StreamBody` và `ChunkTx`: `channel`, `deferred`, `send`, `try_send`, `write_head`, `release_head`; trước khi trì hoãn ghi header vẫn có thể gọi `header`, `set_cookie` và `set_status`.
+- `Response`: `new`, `ok`, `text`, `from_vec`, `header`, `set_cookie`, `with_alt_svc`, `stream`, `stream_deferred`, `no_compress`, `on_stream_done`.
+- `CompressCfg`: `new`, `disabled`, `with_enabled`, `with_min_len`, `with_pref_li`, `with_stream_batch_max`, `with_req_decompress`, `with_zstd`, `with_br`, `with_gzip`; cài đặt qua `SrvCfg::with_compress`.
+- `CompressLayer`: `new`, `with_cfg`, `with_stack`; lớp chính sách nén cấp định tuyến, có thể ghi đè cấu hình nén của một cây con, hoặc gắn vào một `CodecStack` tĩnh gồm các `Codec` tùy chỉnh.
+- `StreamBody`, `ChunkTx` và hàm gọi lại hoàn tất: `channel`, `deferred`, `on_done`, `send`, `try_send`, `write_head`, `release_head`, `closed`; trước khi trì hoãn gửi tiêu đề vẫn có thể gọi `header`, `set_cookie` và `set_status`, khi luồng kết thúc sẽ truyền `StreamDone` và `StreamOutcome` đến hàm gọi lại.
 - `Layer` và `Service`: hợp đồng middleware, đóng gói service bên trong theo giá trị.
 - `Ctx`: `peer`, `method`, `path`, `query`, `body`, `header`, `state`, `param`, `attr`.
-- `SrvCfg`: giới hạn header và thân yêu cầu, kết nối dài, thời gian chờ đọc một lần, ngân sách tổng cho toàn bộ header, thời gian trống và `with_max_stream_limit`; `with_head_timeout` đặt ngân sách tổng `head_timeout`, lần lượt ràng buộc bắt tay TLS, dò tìm HTTP/2 văn bản thuần túy, preface sau bắt tay, cùng khoảng từ byte header đầu tiên đến header yêu cầu hoàn chỉnh; một header yêu cầu của HTTP/3 cũng chịu cùng ngân sách này; thời gian chờ rảnh keep-alive trên kết nối đã thiết lập vẫn chỉ chịu ràng buộc của `read_timeout`.
+- `SrvCfg`: giới hạn trên của tiêu đề và thân yêu cầu, kết nối dài, quá hạn đọc một lần, tổng ngân sách cho toàn bộ tiêu đề, cửa sổ xả, `with_max_stream_limit` và `with_compress`; `with_head_timeout` thiết lập tổng ngân sách `head_timeout` cho toàn bộ tiêu đề, lần lượt giới hạn bắt tay TLS, dò tìm HTTP/2 dạng văn bản thuần túy, preface sau bắt tay, cũng như từ byte tiêu đề đầu tiên đến toàn bộ tiêu đề yêu cầu; một tiêu đề yêu cầu của HTTP/3 cũng chịu cùng một ngân sách này; việc chờ rảnh của keep-alive trên kết nối đã thiết lập vẫn chỉ chịu giới hạn của `read_timeout`.
 ## Bố cục tệp
 
 - `src/server.rs`: liên kết `Server`, lắng nghe, ngắt máy lịch sự và phân phát giao thức.
 - `src/router.rs`, `src/layer.rs`: định tuyến generic, khớp phương thức và lớp middleware.
 - `src/ctx.rs`, `src/body.rs`, `src/http.rs`: các kiểu chung như ngữ cảnh yêu cầu, thân yêu cầu và phiên bản HTTP.
+- `src/compress.rs`, `src/compress_layer.rs`: quyết định nén, nhóm bộ mã hóa và lớp chính sách cấp định tuyến.
 - `src/response.rs`, `src/write.rs`: phản hồi đệm, `StreamBody`, `ChunkTx` và rào cản ghi tiêu đề.
 - `src/h1/`: kết nối và chế độ xem tiêu đề HTTP/1.1; ngữ pháp phân khung, tách trường và giải mã chunked lấy từ `hio_http1`, `scan.rs` chỉ giữ phần đặc thù phía máy chủ.
 - `src/h2/`: kết nối và bảng luồng HTTP/2, `conn/` tách theo phân phối, khung, vòng đời, bơm và trạng thái.
 - `src/h3/`: chế độ xem tiêu đề và coroutine ghi HTTP/3.
+
+## Nén
+
+Tính năng `compress` được bật mặc định. Mỗi phản hồi sẽ thương lượng một định dạng mã hóa trong số `zstd`, `br`, `gzip` theo ưu tiên của máy chủ dựa trên `Accept-Encoding`; các phản hồi nhỏ hơn `min_len`, đã có mã hóa, phản hồi theo phạm vi, loại phương tiện vốn đã là định dạng nén và phản hồi được đánh dấu `no_compress` sẽ giữ nguyên dạng văn bản thuần túy. Chỉ cần phản hồi đi vào quá trình thương lượng nội dung (chưa bị tắt, bảng ưu tiên không rỗng, đạt `min_len`, trạng thái và loại phương tiện có thể mã hóa), thì dù yêu cầu có khai báo hoặc khớp với mã hóa mà máy chủ hỗ trợ hay không, phản hồi vẫn mang `Vary: Accept-Encoding`; các trường hợp nhỏ hơn `min_len`, loại phương tiện không thể mã hóa, `no_compress` và `disabled()` sẽ không ghi trường này. Khi nén thực tế, `ETag` mạnh sẽ bị làm yếu.
+
+`CompressLayer` chỉ thay đổi chính sách của một cây con: `CompressCfg::disabled()` tắt nén và không gửi `Vary: Accept-Encoding` nữa, `min_len`, `pref_li` và các tham số mã hóa sẽ ghi đè cấu hình máy chủ. `with_stack` gắn vào một `CodecStack` tùy chỉnh, để lớp này thương lượng mã hóa tương ứng và tự mã hóa phản hồi dạng đệm cũng như dạng luồng, đồng thời làm yếu `ETag` mạnh và đánh dấu phản hồi; khi đường ống ghi thấy đã có mã hóa sẽ bỏ qua, không nén lần hai; nếu máy khách không chấp nhận mã hóa đó và giữ lại dạng văn bản thuần túy, trường `Vary: Accept-Encoding` vẫn được ghi. Các tiêu đề trì hoãn vẫn có thể sửa đổi trạng thái và tiêu đề trước khi giải phóng, do đó mã hóa tùy chỉnh sẽ truyền chúng nguyên vẹn: không ghi `Content-Encoding`, không ghi `Vary`, không làm yếu `ETag`.
+
+Phản hồi dạng đệm được nén nguyên khối; nếu sau khi nén không nhỏ hơn bản gốc thì sẽ trả về lại bản gốc. Với phản hồi dạng luồng, mỗi khi nhận được một khối sẽ rút cạn kênh, đẩy bộ mã hóa ra và ghi ngay lập tức, các khối nhỏ không cần chờ khối đệm bên trong đầy; luồng có tiêu đề trì hoãn sẽ được hợp nhất thành một khối duy nhất khi phía gửi đã đóng hoàn toàn, và ghi `Content-Length` chính xác.
+
+Thân yêu cầu có `Content-Encoding` được giải mã trước khi vào `Ctx::body()`. Tối đa chấp nhận hai lớp, giải mã theo thứ tự ngược lại, cửa sổ khai báo không vượt quá 8 MiB, đầu ra giải mã không vượt quá `SrvCfg::max_body_len`. Mã hóa không xác định hoặc lồng quá nhiều lớp sẽ trả về `415`, mở rộng vượt giới hạn trả về `413`, khung bị hỏng trả về `400`; HTTP/1.1 sẽ đóng kết nối sau khi xảy ra lỗi, còn HTTP/2 và HTTP/3 chỉ đặt lại luồng hiện tại.
 
 ## TLS
 

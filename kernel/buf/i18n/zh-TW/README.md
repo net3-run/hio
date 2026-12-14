@@ -393,7 +393,7 @@ fn main() {
 - `trim_idle_rss`：接收單調奈秒讀數，依整數指數加權移動平均估計高水位，解除閒置頁區塊映射或就地捨棄駐留頁，同時釋放快取的凍結頭部，回傳回收數量。
 - `live_block_cnt` / `total_live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`：單檔或全部活躍區塊、映射頁塊區與映射位元組數。
 - 複製只增加句柄計數；最後一個句柄釋放時，完全閒置的頁塊區立即解除映射，忙碌的頁塊區在最後一塊歸還時自行釋放。
-- `PoolInner` 實作 `ReclaimHook`，`BufPool` 的 `on_reclaim` 轉發到 `trim_idle_rss`。
+- `PoolInner` 實作 `ReclaimHook`，`BufPool` 的 `on_reclaim` 轉發到 `trim_idle_rss`；`has_reclaim` 的判據與 `trim_idle_rss` 的穩態餘量一致，穩態保留且已丟棄常駐頁的頁塊區不算可回收，空閒迴圈可長眠。
 - `reclaim_weak`：回傳綁定共用池狀態的 `Weak<dyn ReclaimHook>`。鉤子隨頁塊區存活，驅動註冊回收鉤子時無須再保留一個僅為 `Weak` 而存在的 `Rc<BufPool>`。
 
 `PooledBuf` 是借出的可寫區塊，析構、凍結或令牌釋放都會把區塊還回頁塊區。
@@ -412,6 +412,7 @@ fn main() {
 - `read_exact`：把 `0..buf_cap()` 填滿；首趟直接把緩衝區交給流、不套 `Slice`，填滿即回傳，只有部分讀或 `Interrupted` 才進入續傳迴圈；容量為零直接成功，超過 `u32::MAX` 在遞交前拒絕；源提前結束報 `UnexpectedEof`，流把緩衝區改小報 `InvalidData`。
 - `write_all`：寫出整個已初始化前綴；首趟同樣直接遞交緩衝區，一次寫完即回傳；接收方一個位元組都不接受報 `WriteZero`。
 - `write_vec_all`：依 `total_len` 寫完整個向量，部分寫入後由內部游標隱藏已接受的位元組，下一輪從正確位置繼續；回傳 `(結果, 已接受位元組數, 原向量)`，失敗時同樣給出已寫前綴，呼叫方據此判斷能否整段重放。
+- `write_pair_all`：透過 `IoPair` 一次提交兩段緩衝區；若傳輸層未接受任何位元組且以 `Unsupported` 拒絕分散聚集寫，則自動回退為兩次順序 `write_all` 並原樣歸還兩塊緩衝。
 - `read_exact_at`：以 `&self` 從 `off` 起連續定位讀取，偏移隨進度前移；偏移相加超出 `u64` 報 `BufError::OffsetOverflow`。
 - `write_all_at`：以 `&self` 定位寫入整個已初始化前綴，允許同一句柄上對不相交區段併發寫入。
 

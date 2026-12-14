@@ -20,6 +20,7 @@ cargo run --release --example proto_bench -p hio_srv --features h2,h3
 - 알 수 없는 프레임 유형, GREASE 프레임 유형 및 알 수 없는 설정 항목은 안전하게 무시하며, HTTP/2에서 예약된 프레임 번호는 `H3_FRAME_UNEXPECTED`로 거부합니다.
 - QPACK 정적 테이블, 접두사 정수, [hio_http_base](https://atomgit.com/net3/hio/blob/main/http/http_base/README.md)를 통해 공유되는 Huffman 문자열, 인코더 및 디코더의 단일 방향 흐름, 동적 테이블 삽입, 복사, 순환 교체, 세그먼트 확인, 흐름 취소 및 삽입 횟수 증가를 지원합니다. Huffman이 아닌 긴 필드 이름과 필드 값은 HEADERS 프레임 버퍼를 직접 참조하여 더 이상 필드별로 복사하지 않습니다.
 - 필드 세그먼트에 필요한 삽입 횟수가 아직 도달하지 않았을 경우, 상대방 인코더 흐름을 기다리며 항목이 도착하면 즉시 디코딩하고 이미 선언된 차단 흐름 상한의 제약을 받습니다.
+- 인코더는 세그먼트 확인에 따라 수신된 삽입 카운트를 진행하며, 해당 카운트에 동적 테이블 항목 창이 소진되면 더 이상 동적 테이블에 삽입하지 않습니다. Required Insert Count는 상대방에 의해 롤오버 값으로 읽히지 않습니다.
 - 서버 및 클라이언트 연결 유형은 요청 헤더, 스트리밍 요청 본문, 트레일러, 스트리밍 응답 및 `GOAWAY`를 제공합니다.
 - 서버는 각 요청 흐름에 대해 요청 헤더를 개별적으로 파싱하므로, 느린 헤더가 이후에 수락된 흐름을 차단하지 않습니다.
 - 읽지 않은 요청 본문 또는 응답 본문이 폐기될 경우, 상대방에게 `STOP_SENDING`을 보내 흐름 및 연결 흐름 제어 할당량을 해제합니다.
@@ -86,5 +87,5 @@ QUIC의 TLS 구성은 `alpn_protocols`에 `hio_h3::ALPN_H3`를 반드시 포함�
 - `QpackEncoder` 및 `QpackDecoder`: `new`, `encode`, `decode`, `feed_encoder`, `feed_decoder`, `take_pending`.
 - `DynTable`, `STATIC_TABLE` 및 `static_entry`: 동적 테이블 및 RFC 정적 항목.
 - `HeaderField`、`RequestHead`、`ResponseHead` 및 `validate_field`: 디코딩된 헤더 유형과 필드 구문 검증.
-- `response_from_field` 및 `trailer_from_field`: 응답 헤더 섹션과 trailer 섹션 파싱, 각 필드는 구문 스캔을 한 번만 수행.
+- `response_from_field`와 `trailer_from_field`: 응답 헤더 세그먼트와 트레일러 세그먼트를 파싱하며, 각 필드는 문법 스캔을 한 번만 수행하고 `content-length`는 동일한 스캔 과정에서 파싱됩니다.
 - `Error`、`Result`、`code` 및 `ALPN_H3`: 오류 유형과 프로토콜 상수.

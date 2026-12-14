@@ -35,9 +35,15 @@ ${ ./bench.md }
 - `src/portable.rs`: Kêmkirina panîkê, rawestandina ji ber zêdebûna jimartina referansan û vegerandina desthilatdariyê.
 - `src/waker.rs`: Tabloya hişyarkirinê ya du-riyê, hişyarkerên deynkirî û qutiya wergirtina tîketên di navbera prosesoran de.
 - `src/queue/`: Xeleka amade, lîsteya zêdebûnê, budçeya hevkariyê û konteksta prosesorê.
-- `src/timer/`: Dîmendera demê, peywendiyên bingehîn ên xewa û derengmayînê, demkirina periyodî û hookên vegerandinê.
+- `src/sched/`：Pergirtina hevkarî ya periyodên demê û rêzên dadperweriya girankirî (`SchedGroup`, `maybe_yield`, `need_preempt`).
+- `src/timer/`：Çerxa demê, pêşgotinên xewê û demderbasbûnê, demdanîna periyodî, `TimerSlot` ku dikare li cihê xwe ji nû ve were sazkirin, qençeya vegerandinê ya 1 Hz (`ReclaimSlot`) û qençeya piştî hişyarkirinê.
 - `src/blocking.rs`: Koma têrên astengkirinê ku li gorî pêdiviyê tê afirandin û bi valahiyê tê derxistin (tenê `std`).
+- `src/blocking_job.rs`：Yekîneya jêbirina cureyê ji bo karên astengker, şûna yek-nirxî ya encamê û `BlockingHandle` (tenê `std`).
+- `src/stack.rs`：Hesabkirina xeta binîn a staka têlên xebatê (`worker_stack_byte`, tenê `std`).
 - `src/exec/`: Dorvegera pêkxîneran, saeta pergala û rêza girtinê.
+- `src/step.rs`：Pira ajotina yek-gavî ya ne-astengker ji bo çerxa bûyerên mêvandar (`Executor::poll_step`, `StepOutcome`).
+- `src/fast_wake.rs`：`CoreState` bi kontrola peravê ya xewê ya sê-rewşî û `TaskWakeRef`, desteya hişyarkirinê ya rasterast û bê-atomî.
+- `src/ui_wake.rs`：`UiWakeBridge`, pira hişyarkirina UI-ya mêvandar ku peravên di navbera têlan de yek dike.
 - `src/join.rs`: Destika girêdana peywirê û berfirehkirina encaman.
 - `src/comb.rs`: `join`, `try_join`, `select` û `Either` ên bê veqetandina bîranînê.
 - `src/error.rs`: Sedemên têkçûna peywirê.
@@ -183,14 +189,17 @@ Nîşandana temam li `examples/exec_loop.rs` ye, li ser paşxaneya ceribana diya
 
 ### Çalakker
 
-`Executor<D, C = SystemClock>` nîşana `ExecutorWithClock<D, C>` li jêr `std` e, xelekê kerneyê bi drişkekê ve girê dide; nakev demjimêra pergalê nîne, ji ber vê yekê `Executor<D, C>` divê bi awayekî zelal cureya demjimêrê bide. Yek strukturê jenerîk hem du avakirinê hildigire, velêyîn û rêza valakirinê carekê tê nivîsandin.
+`Executor<D, C = SystemClock>` di bin `std` de bi awayê bingehîn bi saetê sistemê ve tê girêdan û konteksteke navokê bi ajokerê re digihîne hev; di pergala bê-OS ya `not(feature = "std")` de saetê sistemê tune ye, ji ber vê yekê divê `Executor<D, C>` cureya saetê bi awayekî eşkere bide diyarkirin. Heman implementasyona generîk her du awayên avakirinê dihewîne û rêza çerxandinê û girtinê tenê carekê tê nivîsandin.
 
-- `new`, `with_driver_clock`, `with_clock`: bi demjimêra pergalê, demjimêra xwe ya drişkerê an her demjimêrê ve tên çêkirin; `new` tena li jêr `std` heye.
-- `driver`, `ctx`, `local_wake`, `enter`: drîvera, navxeyna kernek, desteka vexwandina çerxeyî ve dixin, an navxeynê de diçin.
-- `spawn`, `spawn_blocking`, `set_blocking_cfg`: kar birêvebirinê, girtiya astengkirinê şandinê, rêvebirina wê beriya çêkirina mefrûkê; her du yên paşîn tena li jêr `std` hene.
-- `set_poll_budget`, `poll_budget`: budceta lixwekirinê danîn an xwendin; `PollBudget` budceta karên hevkarî û budceta lixwekirina giranî ya rewşa bikarhênerê dabeş dike, `from_mode` `PollMode::BusyPoll` dixe ser pencereya spînê ku ji 50 µs zêdetir nabe, stratejiyên lixwekirin ên din budceta qutbûnê diparêzin.
-- `register_reclaim`, `unregister_reclaim`: çavkaniya vegertandina 1 Hz zêde dikin an jê dibirin.
+- `new`, `with_tick_ns`, `with_driver_clock`, `with_clock`, `with_clock_and_tick_ns`: bi rêzê bi saetê sistemê (bi awayê bingehîn an bi pîvana çerxê ya diyarkirî), bi saetê ajokerê bixwe an bi saeteke herîkî ava dikin; `new` û `with_tick_ns` tenê di bin `std` de berdest in.
+- `driver`, `ctx`, `local_wake`, `enter`, `core_state`: ajoker, konteksta navokê, desteya hişyarkirina çerxê, ketina kontekstê an jî kontrola peravê ya xewê ya `CoreState` ya wê navokê vedigerînin.
+- `spawn`, `spawn_in`, `set_group_share`, `group_share`: di koma bingehîn an di `SchedGroup`-a diyarkirî de kar derdixin û parçeya koma veqetandinê datînin an dixwînin.
+- `spawn_blocking`, `set_blocking_cfg`: kapanên astengker radikin û berî afirandina komeleyê mîhengên wê datînin; her du tenê di bin `std` de hene.
+- `set_poll_budget`, `poll_budget`, `set_backoff_from_profile`: budçeya vekolînê saz dikin an dixwînin; `PollBudget` budçeya karên hevkarî û budçeya vekolîna mijûl a rewşa bikarhêner dihewîne, `from_mode` `PollMode::BusyPoll` li pencereyeke xwe-bisporî ya ku ji `MAX_BUSY_POLL_US` (50 µs) zêdetir nabe vediguherîne, lê stratejiyên din ên bendê budçeya qutkirinê diparêzin; `set_backoff_from_profile` kûrahiya xwe-bisporîn û devberdanê ya profîla hardwareyê dinivîse nav mîhengên giştî yên paşveçûnê.
+- `register_reclaim`, `unregister_reclaim`, `register_wake_hook`, `unregister_wake_hook`: qençeyên vegerandinê yên 1 Hz an jî fonksiyonên vegerandina hişyarkirinê yên piştî vegera bendana astengker zêde dikin an jê radikin.
+- `set_ui_wake`, `clear_ui_wake`: `UiWakeBridge` saz dikin an jê radikin; dema hişyarkirina dûr bûyerên çerxa UI-ya mêvandar yek dike û di destpêka her `poll_step` de qeflên peravê bi xweber ji nû ve saz dike.
 - `block_on`: future-a kokê dide riya. Her zevrê pêşî bîletên navber-kerne vala dike, çerxa demjimêrê û lepa vegerandinê pêşve dibirre, zevrêke budceta hevkarî ye; rêya zû ya tena-kerne dema ku di rêzika navxweyî, bîletên li pey an xwarbûna kokê hîn kar hebe rasterast tê zevra paşîn, tena dema her sê vala bin hêlî dike. Bê demjimêr û dema drişker `has_dirty_reclaim()` neçawa be, `None` tê xwestin bê dawî astengkirin, ne jî li gorî dema dawî ya nêzîktirîn bi sînor hêlî dike. Bîra rêzika vala ya navxweyî tena hejmarê dirêjahiyê dixwîne, ne lîsteya amade bask dike. Zevrêke çerxa demjimêrê bê dema dawî, bê çava vegerandinê û drişker paç nebe, xwendina demjimêrê diguherîne, xwendin li cihê dawî pêşvebirînê radiweste; piştî vê dema dawiyê ya girêdanî û lepa periyodîk pêşî bi demjimêrê wê xwendinê nû dike, paşî dixe dema mutleq. Di nav future-a xwe drişker de vegerî dibe xeletiyekê rasterast.
+- `poll_step`: bi awayekî ne-astengker yek çerxa budçeya herêmî pêş dixe; berhevandina I/O bi awayekî hişk `Duration::ZERO` bi kar tîne û têla gazîker asteng nake; `StepOutcome { polled, has_more_work, next_user_deadline_ns, next_reclaim_deadline_ns }` vedigerîne da ku çerxa bûyerên UI-ya mêvandar veqetandina carê din birêve bibe.
 - `Clock` û `LocalSpawn` dide; valakirin bi rêzeke sabît sînyala digire, karekî betal dike, hilên çalak danî dike û drîvera berdidide.
 
 `SystemClock` bi `Instant` wekî xala destpêkê, xwendin nêsoyên monotonîk e, dema neşewandina pergalê derxist, tena li jêr `std` peyda dibe. Li ser nakev, alîkara bi `with_clock` xwe `Clock` dide.
@@ -200,15 +209,19 @@ Nîşandana temam li `examples/exec_loop.rs` ye, li ser paşxaneya ceribana diya
 `CoreContext` rêzika amadebûyî, tabloya karên çalak, çerxa demjimêrê, sandoka şîretên navberkern û hoka girtî di dest de dike.
 
 - `new`, `with_now_ns`: ji sifirê an ji nirxê diyarkirî ve çêdike.
-- `enter`: navxeynê de diçe heya ku stûrka valakirinê dike; `spawn` karekî çêdike.
+- `enter`: heta hilweşandina `CoreGuard` têketina kontekstê berdewam dike; `spawn` û `spawn_in` di koma bingehîn an koma diyarkirî de kar derdixin; `set_group_share` û `group_share` parçeya komê dixwînin an datînin.
 - `drive_budget`, `drive_until_idle`, `drain_remote`: yek budçeya hevkarî çalak dike, heya valahiya tê, an tena şîretên dûr dixe.
-- `advance_time`, `now_ns`, `next_deadline_ns`, `next_wakeup_ns`, `set_clock_anchor`: pêşvebirin û bîra xeta demê; `next_deadline_ns` nava hêdî ya ku bi her girtin, paşvekirin û pêşvebirînê nû dibe, dixwîne, bîr bixwe xerîba çerxa demjimêrê nake.
-- `next_slab_reclaim_ns`: lepa 1 Hz ya paşîn a vegerandina valakirî ya slotên karê, tena dema blokên hêdîk hene dide vegerandina.
-- `register_reclaim`, `unregister_reclaim`, `set_remote_wake`, `has_active`, `has_queued`, `wake_sink`, `shutdown_active`; `set_clock_anchor`, `set_blocking_cfg`, `spawn_blocking`, `blocking_worker_cnt`, `has_blocking_pool` tenê di bin `std`ê de hene.
+- `advance_time`, `now_ns`, `now_ms`, `next_deadline_ns`, `next_wakeup_ns`, `set_clock_anchor`: xeta demê pêş dixin û dipirsin; `next_deadline_ns` ji bîra pêşgirtî ya ku di her girêdan, betal kirin û pêşxistinê de tê nûkirin dixwîne, lê xwe-pirsîna wê çerxa demê deyn nagire.
+- `next_slab_reclaim_ns`: demeke pêşîn a 1 Hz ji bo vegerandina şûnên kar ên vala ye û tenê dema blokkên bîrê hene encam dide; dema xwendin gihîştiye `u64::MAX` û lêzêdekirina demeke din bibe zêdebûn, `None` vedigerîne.
+- `register_reclaim`, `unregister_reclaim`, `register_wake_hook`, `unregister_wake_hook`, `set_remote_wake`, `has_active`, `has_queued`, `wake_sink`, `shutdown_active`; `wall_clock_us`, `wall_clock_ms`, `set_wall_clock_us`, `set_clock_anchor`, `set_blocking_cfg`, `spawn_blocking`, `blocking_worker_cnt`, `has_blocking_pool` tenê di bin `std` de hene.
 
 Lîsteya amade ji aliyê `CoreContext::drive_budget` û `has_queued` ve tê ajotin; `ReadyQueue`, `push_fifo`, `push_lifo`, `pop` û `clear` hûrguliyên avahiyê yên hundirê crate-yê ne. `drive_budget` nirxa `DriveStat { polled, has_more }` vedigerîne. `COOP_BUDGET` budçeya hevkariyê ya giştî ye; kapasîteya xelekê, sînorê kişandina LIFO ya rêzkirî û şêweyên sabît hemû sabîtên avahiyê yên hundirê crate-yê ne û ji derve bi nav nayên zanîn.
 
-`spawn_local` û `try_spawn_local` kar ber xala bingeha niha ve birêve dibin, `yield_now` carekê dûr dixe û rêza nû dide aliyê FIFO. `RawTask` ajandeyî ya asta kar, lûstikandin, xwarbûn û girêdanê peyda dike; `TaskSched` rêveberê ajandekere ku kar hildigire, `TaskHdr` serê karê 56 baytan e, `current_owner_id` hejmarê xwediyê xêla niha dide.
+- Deriyên azad: `spawn_local`, `try_spawn_local`, `spawn_local_in`, `try_spawn_local_in`, `sched_group`, `set_group_share`, `try_set_group_share`, `group_share`, `try_group_share` ji bo derxistina kar û pirsîn an guhertina giraniya komê li gorî konteksta ku niha tê ketin hatine amadekirin.
+- Radestkirina hevkarî û desteserkirin: `yield_now` nirxa `YieldNow` vedigire, carekê dest ji kar berda û ji nûve rêzkirinê dide aliyê FIFO; `maybe_yield` nirxa `MaybeYield` vedigire û tenê dema ku parçeya demê qet bibe dest ji kar berda; `need_preempt`, `preempt_slice_ns` û `set_preempt_slice_ns` parçeya dema hevkarî ya her navikê dixwînin û mîheng dikin (bi awayê bingehîn `DEFAULT_PREEMPT_SLICE_NS`).
+- Koma rêzkirina bi giranî: `SchedGroup` (ku `DEFAULT`, `from_raw`, `as_u8` û `index` dihewîne) hejmara komê nîşan dide; sînorê wê `MAX_SCHED_GROUP` e û giraniya wê ya bingehîn `DEFAULT_SHARE` e.
+- Kompozîtorên bê veqetandin: `join`, `try_join`, `select` û `Either` li ser staka bangkerê bi hejmareke sabît a operasyonan bi hevre vedikolin an jî di pêşbirkê de encamê digirin.
+- Desthilatên peywirê: `RawTask` rêzkirin, betalkirin, hişyarkirin û girêdana di asta peywirê de peyda dike; `TaskSched` peymana rêzkirinê ye ku peywir bi xwe re digire, `TaskHdr` serê peywirê yê sabît ê 56 baytan e, û `current_owner_id` hejmara xwediyê têra xwe ya niha vedigire.
 
 Karê hêlîna `JoinHandle<T>` bi agahdariya qanîbûnê li aliyê FIFO tê danîn ne li slotê xwarbûna dawî: bi gelemperî karan heman astê ku hatine qanîkirin di heman zevrê de diqedin, pêşî lûtika kirinê tena wê dîsa asteng dike. `JoinHandle<T>` `Future<Output = ExecResult<T>>` ji bo hildibin, li jêr `std` wê nîşana `io::Result<T>` ye, li ser nakev ji bo `hio_trait::IoResult<T>` ya bê girêdana belavandinê ye; `is_finished`, `cancel`, `detach` û `abort` peyda dike. `JoinResultExt` li ser encamê `exec_error`, `is_cancelled`, `is_panicked` û `unwrap_or_cancel` peyda dike, da ku lûstikandin û panîk ji hev cuda bên birêvebirin.
 
@@ -216,11 +229,15 @@ Karê hêlîna `JoinHandle<T>` bi agahdariya qanîbûnê li aliyê FIFO tê dan�
 
 `TimerWheel` dîmendera demê ya çarastî ya dîmendera bitan e; `new`, `with_tick_ns`, `arm`, `disarm`, `advance_into`, `clear`, `next_deadline_ns` sazkirin, betalkirin, pêşxistin û pirsînê digirin nav xwe; `SLOT_CNT` û `WHEEL_SPAN` sabîtên avahiyê yên hundirê crate-yê ne; `NS_PER_TICK` pîvana bingehîn a giştî ye; `NS_PER_TICK_NZ` forma wê ya `NonZeroU64` e ku avakerên pîvanê bi kar tînin; `tick_ns` û `span_ns` pîvana dema xebatê û dema herî dirêj a nîşandarî ragihînin. `WHEEL_SPAN` her tim bi pîvanan tê jimartin (2²⁴ pikosekond), ji ber vê yekê `span_ns = WHEEL_SPAN × tick_ns`: bi awayê bingehîn 1 ms nêzîkî 4.7 saetan e, 250 µs nêzîkî 70 deqîqeyan e, 125 µs nêzîkî 35 deqîqeyan e.
 
-`sleep` û `sleep_until` `Sleep` ya ku `TimerNode` di nav de e didin, bîranînê nanin; node di carê yekem lixwekirinê de li cihê xwe diavakir, ji ber vê yekê `Timeout` ya ku future-a navxweyî amade ye û carinan lixwe nayê tena dema dawiyê dinivîse, node nîne, `node` beriya carê yekem lixwekirinê `None` dide. `timeout` û `timeout_at` `Timeout<F>` didin, qelsbûna demê `Elapsed` rapor dike; `interval` `Interval` dide, `tick` bi periyodê ve pêşve diçe û lepanên kombûyî diguhêre. `Deadline` `Instant` (tena `std`) an xwendina nêsoyan qebûl dike.
+`sleep` û `sleep_until` nirxa `Sleep` ya di nav xwe de `TimerNode` dihewîne vedigirin, bêyî ku bîranîn veqetînin; girêk di dema vedîkolîna yekem de li cihê xwe tê avakirin, ji ber vê yekê future-a navxweyî amade ye, `Timeout` ku qet nayê vedîkolîn tenê ravekirina dema dawî dinivîse û girêk ava nake, û `node` berî vedîkolîna xwe ya yekem `None` vedigire. `timeout` û `timeout_at` nirxa `Timeout<F>` vedigirin û dema derbasbûyî bi `Elapsed` ragihînin; `interval` nirxa `Interval` vedigire, `tick` li gorî çerxê pêş ve diçe û qonaxên komkirî derbas dike. `Deadline` `Instant` (tenê `std`) an jî nirxa nanosekondan qebûl dike. `TimerSlot` cihê timerê yê ji nûve bikaranînê ye ku dikare li cihê xwe bi rêzê `arm`, `arm_after`, `rearm`, `rearm_after`, `disarm` û `poll_elapsed` were kirin; dema ku heman dema dawî ji nûve tê mîhengkirin, ev operasyon bêbandor in.
 
-`register_reclaim`, `try_register_reclaim` û `unregister_reclaim` hookên vegerandinê yên 1 Hz ên ku dikevin kontekstê bi serdestî digirin; periyoda wan `RECLAIM_INTERVAL_NS` e. `TimerStat { fired, reclaimed }` di pêşxistineke yekcarî de hejmara nodên ku hatine aktîvkirin û hejmara hookên ku hatine pêkanîn ragihîne. Tomarkirin di konteksta ku di dema gazîkirinê de tê ketin an jî di konteksta bi navê `Executor`/`CoreContext` de pêk tê; `ReclaimId`a vegerandî konteksta xwedîkar û mifteya şûnê ya bi nifşê re tomar dike û `!Send` e. Betalkirin tenê xwedîkariyê kontrol dike, bêyî ku niha di kîjan kontekstê de hatibe ketin; piştî ku xwedîkar were hilweşandin, `false` vedigere.
+`now_ns`, `now_ms`, `try_now_ns` û `try_now_ms` dema monoton a niha ya konteksta têketinê dixwînin; `wall_clock_us`, `wall_clock_ms`, `try_wall_clock_us`, `try_wall_clock_ms`, `set_wall_clock_us` û `try_set_wall_clock_us` (tenê `std`) saeta dîwarî ya Unixê ya bi awayê dereng tê kalîbrekirin dixwînin û dinivîsin.
+
+`register_reclaim`、`try_register_reclaim` û `unregister_reclaim` hookên vegerandina 1 Hz yên dikevin nav kontekstê bi rê ve dibin; navbera wan `RECLAIM_INTERVAL_NS` e. `TimerStat { fired, reclaimed }` di her pêşveçûnekê de hejmara girêkên aktîvkirî û hejmara hookên pêkhatî ragihîne. `ReclaimId` konteksta xwedî û mifteya slotê bi nifşê xwe tomar dike, û `!Send` e; `ReclaimSlot` di struktureya mêvandar de bi RAII qeydkirina idempotent û betalkirina destruktorê bi rê ve dibe. `register_wake_hook`、`try_register_wake_hook`、`unregister_wake_hook` û `WakeHookId` callbackên kêm-barê yên ku piştî vegera blokkirina kernelê yekser tên pêkanîn bi rê ve dibin.
 
 `WeakReclaim<T>` `Rc<T>`-yê daketîna referansa nerm dike û piştre qeyd dike, perava vegerandinê jiyanê xwedîkarê dirêj nake: her pîştek tena carekê hewl dide referansê bilind bike, dema xwedîkar hatibe berdan dibe çalakiya vala, `is_alive` û `has_reclaim` her du jî `false` vedigerînin, çerxa bêkar li gorî vê bi bêdawî rawestîne. `new` xwedîkarê pak dike, `is_alive` rasterast jiyanê kontrol dike.
+
+Piştî ku saet digihîje `u64::MAX`, qonaxeke din tune ye: pirsîna demsînorê vegerandinê `None` vedigere; aktîvkirin jî wek bê demsînor tê hîs kirin, çerx bi sifir û ji demê derbas nabe, û hook jî di her dorê de dubare nayên pêkanîn.
 
 ### Hoka Girtî
 
@@ -229,17 +246,17 @@ Mefrûka astengkirinê bi tevahî li jêr taybetmendiya `std` e. `BlockingPool` 
 - `new(cfg)`, `with_wake(cfg, wake)`: li gorî daneyan havzê çêdike, ya duyem jî çavkaniya bichandinê ya çerxê bi xwe ve tîne.
 - `spawn`: kapa birin û `BlockingHandle<R>` vedigere.
 - `worker_cnt`, `idle_cnt`, `pending_cnt`, `shutdown`: hejmaran bi çavdîrî dike an hoka digire.
-- `BlockingCfg { max_thread, idle_timeout, stack_size, worker_init }`: sînorê bingehîn `DEFAULT_MAX_THREAD`, valakirina bingehîn `DEFAULT_IDLE_TIMEOUT`; `worker_init` çav e ku her xêla xebatê beriya yekem karê carekê tê çalakirin, bingehîn bê kar e, platform dikare wê bi kar bîne ji bo girêdana asta xebata kerneyê an QoS ya paşîn.
+- `BlockingCfg { max_thread, idle_timeout, stack_size, worker_init }`: sînorê bingehîn `DEFAULT_MAX_THREAD`, dema bêçalakî ya bingehîn `DEFAULT_IDLE_TIMEOUT` e; `WorkerInit` hook e ku her têla kar berî peywira xwe ya yekem carekê pêk tîne, bingehîn bê tevdan e, lê platform dikare wê ji bo girêdana navokên bikêr an QoS-a paşxaneyê bi kar bîne.
 - `BlockingHandle` `Future<Output = io::Result<R>>` dide; `is_finished`, `cancel` û `abort` pêşkêş dike; desteka avêtinê karekî betal dike.
-- `spawn_blocking` û `try_spawn_blocking`: kapa ber navxeyna niha ve dibirin.
+- `spawn_blocking`、`try_spawn_blocking` û `worker_stack_byte`: closurean radikin nav konteksta ku niha tê têketin, an jî sînorê jêrîn ê staka têlên kar hesab dikin (herî kêm 8 MiB, bersivdayî `RUST_MIN_STACK`).
 
 ### Vexwandina Navberkern û Çewtî
 
-`WakeDrainQueue` sandûka tîcketan li aliyê hêla xwedîkarê ye, `set_remote_wake` çavkaniya bichandinê ya çerxê saziye; `WakeReturn` destê hilberînerê ye ku ji bo hêla dûr tê dayîn.
-
-Tîketên di navbera prosesoran de rasterast dikevin nîşanderê qutiya wergirtinê ya tomarên peywirê, bêyî ku ji tu rejîsterekê derbas bibin an kilîtekê bi kar bînin. Qutiya wergirtinê li gorî nifşan ji nû ve tê bikaranîn; tîketên ku nifşê wan li hev nayê bi heman awayî vedigerin nêrînerê, ji ber vê yekê hişyarkerên dereng qet nav konteksta nû nanînin. Dema ku kontekst were hilweşandin, qutiya wergirtinê vedigere koma ji nû ve bikaranînê ya hundirê pêvajoyê, ne ku bê betalkirin.
-
-`ExecError` lûstikandina kar, panîka kar, nîne drişker û drişker hate girtin cuda dike; li jêr `std` dike `std::io::Error`, li ser nakev dike `hio_trait::IoError`, û sedema taybet di polê koda sîstemê ya orjînal de kode dike, `JoinResultExt` ji ber vê yekê hîn jî lûstikandin û panîk ji hev cuda dike. `TaskWakeRef` 8 baytê nîşana bê-atomî diparêze, `TaskHdr` 56 baytê diparêze, her du jî bi `assert_size!` ya dema guhertinê têne danîn.
+- `WakeDrainQueue` û `WakeReturn`: `WakeDrainQueue` qutiya wergirtina biletan e li aliyê têla xwedî, û `set_remote_wake` çavkaniya hişyarbûna çerxî saz dike; `WakeReturn` destê hilberîner e ku tê dayîn têla dûr. Biletên di navbera navokan de rasterast dikevin nîşanderê qutiya wergirtinê ya tomarê peywirê; ne ji tu lîsteya qeydê derbas dibin û ne jî kilît tê danîn. Qutiya wergirtinê li gorî nifşê ji nû ve tê bikaranîn; biletên ku nifşê wan li hev nayê, bê guhertin vedigerin aliyê şandînê, û dema kontekst tê hilweşandin, vedigerin nav depoya ji nû ve bikaranînê ya hundirê pêvajoyê.
+- `CoreState` û `TaskWakeRef`: `CoreState` kontrolkirina perava xewê ya di navbera têlan de digire nav xwe û çar sabîtên rewşê `CORE_RUNNING`、`CORE_SLEEPING`、`CORE_NOTIFIED` û `CORE_PENDING` derdixe; `TaskWakeRef` destê hişyarbûnê yê 8 bayt, bê-atomî û rasterast girêdayî ye; avakirin, hişyarbûn û berdanê li têla xwedî hemû bê-atomî tên kirin.
+- `UiWakeBridge`: li dora `UiWakeAdapter` a platformê sînyalên hişyarbûnê yên di navbera têlan de yek dike û `new`、`adapter`、`is_armed` û `rearm_latch` pêşkêş dike.
+- `BareCoreTlsSlot` û `register_bare_tls_hook`: tenê di bin `not(feature = "std")` de têne pêşkêşkirin; ji bo platformên bare-metal, slotên statîk ên her çekirkekê û callbackan belav dike.
+- `ExecError`：di navbera betalkirina peywirê, tirsandina peywirê, nebûna pêkîner û girtina pêkîner cudahiyê çêke; di bin `std` de veguherîne `std::io::Error`, di rewşa bê makîneyê de veguherîne `hio_trait::IoError` û sedema taybet di qada koda pergala bingehîn de kod bike, ji ber vê yekê `JoinResultExt` hîn jî dikare betalkirin ji tirsandinê cuda bike. `TaskWakeRef` destkefta sifir-atomî ya 8 baytan diparêze, `TaskHdr` 56 baytan diparêze; her du jî bi `assert_size!` ya di dema derbirînê de hatine sabîtkirin.
 
 ## Detayên Nirxandina Performansê
 

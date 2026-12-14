@@ -18,16 +18,14 @@ ${ ./bench.md }
 - Compact wait group: `WaitGroup` wait bits, guard count, owner count එකම 64-bit atomic word එකේ pack කරයි; `guard` සහ guard destruct individual atomic update එකක්; `InlineWaitGroup` direct embed කර හැක.
 - නාලිකා තේරීමේ මූලිකාංග: `Select` බිටු සිතියමක් භාවිතයෙන් නාලිකා 64ක් දක්වා පැමිණීමේ සිදුවීම් ලියාපදිංචි කරන අතර, එම සීමාව ඉක්මවූ විට අවශ්‍ය පරිදි ඕවර්ෆ්ලෝ වචන සම්බන්ධ කරයි; එය අවහිරකරණ සහ අසමකාලීන ප්‍රතීක්ෂාව සඳහා සහාය දක්වයි. සක්‍රීය ස්ලොට සියල්ල එකම වර්ගයේ වූ විට, සම්පූර්ණ වටයේ පරීක්ෂාව ඒකරූපී ශ්‍රිතයක් තුළ සිදු කෙරේ. `TypedSelect` අත්සන තුළ ලැබීමේ අන්තයේ වර්ගය ස්ථාවර කරන අතර, ධාවන වේලාවේදී `Select` හි එම රවුන්ඩ්-රොබින් තේරීමම භාවිත කරයි; වර්ග පරාමිතීන් භාවිත වන්නේ විවිධ වර්ගවල ලැබීමේ අන්ත සම්පාදන අවධියේදී ප්‍රතික්ෂේප කිරීමට පමණි. `Multiplex` නාලිකාවකට වෙන වෙනම ඇති බර ප්‍රමාණ අනුව සමජාතීය නාලිකා හිස් කරයි.
 - Same-thread channels: `*_local_async` `!Send` endpoints return කරයි, compiler දෙව්ස්ම same thread එකේ රඳා සිටින බව guarantee කරයි, kernel එය මත cross-core wake fences සියල්ල off කරයි.
-- Platform & capacity-based wake protocol: async endpoint construct දී `barrier::light_barrier_free()` සහ capacity මත protocol තෝරයි; Linux `membarrier` accelerated register කර ඇත, Windows large-capacity සහ unbounded endpoints "hot-path zero hardware fences + parked-side single process-level flush" asymmetric protocol, small-capacity (`cap <= 8`) සහ remaining platforms symmetric SC, `shared::async_sc_bounded` බලන්න.
+- වේදිකාව සහ ධාරිතාව අනුව අවදි කිරීමේ ප්‍රොටෝකෝලය තෝරන්න: තන්තු අතර අන්තිප්‍රාප්තයක් ගොඩනඟන විට `barrier::light_barrier_free()` සහ ධාරිතාව අනුව ප්‍රොටෝකෝලය තීරණය කෙරේ; Linux හි ත්වරණය සඳහා `membarrier` ලියාපදිංචි කර ඇත; Windows හි විශාල ධාරිතාව සහ සීමාවක් නැති අන්තිප්‍රාප්ත "උණුසුම් මාර්ගයේ ශුන්‍ය හාඩ්වේර බාධක + නිශ්චල පැත්තේ එක් ක්‍රියාවලි මට්ටම් පුනරාවර්තනය" ඇතුළත් අසමමිතික ප්‍රොටෝකෝලය භාවිතා කෙරේ; කුඩා ධාරිතාවක් (`cap <= ASYNC_SC_MAX_BOUND`, 256) සහ අනෙකුත් වේදිකා සඳහා සමමිතික SC පවත්වා ගෙන යනු ලැබේ; `shared::async_sc_bounded` බලන්න.
 - Optional runtime integration: `rt` enable කළ විට, same-core wake 0-atomic LIFO enqueue, timeout 4KB timer wheel reuse, 1Hz hook segmented queue idle blocks reclaim කරයි.
 
 ## Feature gates
 
-| ගුණාංග    | තත්ත්වය  | කාර්යය                                                                                                              |
-| -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
-| මූලික ඉදිකිරීම | හිස් ගුණාංග | චානල්, අගුලුගැටීම් සහ අසමකාලීය අවමානයන්, තෝරා ගැනීම, ඉන්නැව් කාණ්ඩ, එකවර චානල් සහ වසාදමා දැනුම්දීම                                                          |
-| `rt`     | Non-default | [hio_exec](https://docs.rs/hio_exec) introduce කරයි; async endpoints සඳහන් `send_timeout`, `recv_timeout`, සහ `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` සහ UI wake gate එකතු කිරීම |
-| `spin-stats` | ඩිෆෝල්ට් නොවේ | ත්‍රෙඩ්-ස්ථානීය තේරීම්කරු ගණනාකාරක (`spin_stat::Stats`, `take` සහ `record_*`) සහ `hio_queue/spin-stats` ඉදිරිපත් කිරීම; තේරීම්කරු ත්‍රෙඩ් අනුව ස්ලොට් සෝදිසි ගණන වාර්තා කරයි; ඩිෆෝල්ට්වයෙන් වැසි විට ගණනාකරණ වියදම ශුන්‍යයි |
+- පෙරනිමි ගොඩනැගීම (විශේෂාංග නැත): නාලිකා, අවහිර සහ අසමකාලීන අන්තිප්‍රාප්ත, මාර්ග තෝරාගැනීම, ප්‍රතීක්ෂා සමූහ, එක-වර නාලිකා සහ වසා දැමීමේ ප්‍රචාරණය
+- `rt` (පෙරනිමි නොවේ): [hio_exec](https://docs.rs/hio_exec) හඳුන්වා දෙයි; අසමකාලීන අන්තිප්‍රාප්ත සඳහා `send_timeout`, `recv_timeout` එක් කරන අතර `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` සහ UI අවදි කිරීමේ දොරටුව ද එක් කරයි
+- `spin-stats` (පෙරනිමි නොවේ): තන්තු-ස්ථානීය තෝරන්නා ගණන්කරු (`spin_stat::Stats`, `take` සහ `record_*`) සපයන අතර `hio_queue/spin-stats` ඉදිරිපත් කරයි; මාර්ග තෝරන්නා තන්තු අනුව ස්ලොට් සෝදිසි ගණන සටහන් කරයි; පෙරනිමියෙන් වහා ඇති විට ගණන් කිරීමේ වියදම ශුන්‍යයි
 
 `rt` ඒකකය මොහු `pub(crate)` වන අතර පිටතට නොපෙන්වයි; විවූ වූ පසු crate මූලය හරහා `TrimSpare` පමණක් අගයනය කරයි, UI ධාවන ද්වාරය `ui_wake` ඒකකය හා `ChanUiGate` හරහා අගයනය වේ.
 
@@ -43,8 +41,8 @@ Async endpoints `rt` depend නොකරයි: `send`, `recv` zero-boxing futur
 - `src/async_rx.rs`: async receiver `AsyncRx`, `MAsyncRx` සහ zero-boxing recv future `RecvFut`.
 - `src/local.rs`: same-thread endpoints `LocalTx`, `LocalRx` සහ `!Send` futures `LocalSendFut`, `LocalRecvFut`.
 - `src/spsc.rs`: single-producer single-consumer constructors, සහ `Ring`, `One`, `Seg` flavor aliases.
-- `src/mpsc.rs`: multi-producer single-consumer constructors, සහ `Ring`, `One`, `Seg`, `Null` flavor aliases.
-- `src/mpmc.rs`: multi-producer multi-consumer constructors, සහ `Ring`, `One`, `Seg`, `Null` flavor aliases.
+- `src/mpsc.rs`: බහු-නිෂ්පාදක-එක-උපභෝගක ගොඩනැගුම්කරු, සහ `Ring`, `One`, `Seg`, `SegFifo`, `Null` වර්ග විකල්ප නාම.
+- `src/mpmc.rs`: බහු-නිෂ්පාදක-බහු-උපභෝගක ගොඩනැගුම්කරු, සහ `Ring`, `One`, `Seg`, `SegFifo`, `Null` වර්ග විකල්ප නාම.
 - `src/flavor.rs`：`Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi` ස්ථිතික වර්ග අර්ථ දැක්වීම්.
 - `src/shared.rs`: `ChanShared` kernel, 128-byte cache line මඟින් queue & cold ref-counts isolate කරයි.
 - `src/wait/`: බලාපොරොත්තු පටිපුරාව `WaitReg`, අවහිරකරණ සන්දිය `BlockNode`, අනාගතයට බැඳිය හැකි අසමමිතික සන්දිය `WaitNode` සහ inline `SingleWait`.
@@ -59,6 +57,7 @@ Async endpoints `rt` depend නොකරයි: `send`, `recv` zero-boxing futur
 - `src/stream.rs`: timer race helpers සහ reusable `AsyncStream`, `AsyncSink` poll state.
 - `src/rt.rs`: `rt` විශේෂත්වය යටතේ අභ්‍යන්තර ඒකකය, `TrimSpare` සහ හිස් බ්ලොක් ප්‍රතිෂ්ඨාපන ඉදිමුළු සපයයි, crate මූලය හරහා `TrimSpare` පමණක් අගයනය කරයි.
 - `src/ui_wake.rs`：`rt` ලක්ෂණය යටතේ එක්පාර්ශ්වික අගය UI අවදි-කරු `ChanUiGate`, [hio_queue](https://atomgit.com/net3/hio/blob/main/kernel/queue/src/lib.rs) හි `SleepGate` යළි භාවිත කරයි.
+- `src/spin_stat.rs`：`spin-stats` අංගය යටතේ ත්‍රිථ-ස්ථානීය තේරීම්කරු ගණන්කිරීමේ මොඩියුලය (`Stats`, `take` සහ `record_*`).
 - `examples/basic.rs`: blocking select සහ blocking-to-async complete demonstration.
 - `examples/typed_select.rs`：එකම ආකෘති චානල් `TypedSelect` සඳහා අගුලුගැටීම් තෝරා ගැනීම පෙන්වීම.
 - `examples/mem_audit.rs`: idle channel resident memory count, construct, single-send & drain-පසු allocation events 3-item report.
@@ -224,7 +223,7 @@ Blocking waits `try_select`, `select`, `select_timeout`; async waits `select_asy
 
 `state` විසින් තේරීම්කරුව සහ නාලිකා එකිනෙක සමඟ බෙදාගන්නා `sel_state::SelState` ආපසු ලබා දේ; තේරීම්කරුව තන්තු අතර බෙදාගත නොහැකි බැවින්, වෙනත් තන්තු විසින් එය භාවිතා කර බලා සිටින තත්ත්වය (`is_waiting_sc`) නිරීක්ෂණය කළ හැකිය.
 
-ලැබීමේ අන්ත කිහිපයක වර්ගය එකම වූ විට `TypedSelect` භාවිත කළ හැකිය: එය අත්සන තුළ ලැබීමේ අන්තයේ වර්ගය ස්ථාවර කරන අතර, ධාවන වේලාවේදී එය `SelectMode::Rr` භාවිත කරන `Select` ම වේ; ස්ලොට, බිටු සිතියම, ඒකවර්ගීය පරීක්ෂාව සහ අවදි කිරීමේ ප්‍රොටොකෝලය සම්පූර්ණයෙන්ම සමාන ය. වර්ග පරාමිතීන්ගේ එකම කාර්යය විවිධ වර්ගවල ලැබීමේ අන්ත සම්පාදන අවධියේදී ප්‍රතික්ෂේප කිරීමයි. අතුරුමුහුණත `Select` හි අතුරුමුහුණත හා සමාන ය: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`; `rt` යටතේ `select_timeout_async` ද වෙනම ලැබේ. `TypedToken::slot_idx` ස්ලොට ස්ථානය ලබා දෙන අතර, `recv(&R)` පණිවිඩය ලබා ගනී.
+ලැබුම්කරු වර්ග එකම වූ විට `TypedSelect` භාවිතා කළ හැක: එය ලක්ෂ්‍යනයේදී ලැබුම්කරු වර්ගය ස්ථිර කරන අතර, ධාවන කාලයේදී `SelectMode::Rr` හරහා ක්‍රියාත්මක වන `Select` වන අතර, ඉඩ, බිට් චිත්‍රය, එකම වර්ගයේ අඳුනුම් සහ හෙවීක්ස් ව්‍යාපාරිකය සම්පූර්ණයෙන්ම සමාන වේ; වර්ග පරාමිතිය සංස්කෘතික කාලයේදී වෙනස් වර්ගයේ ලැබුම්කරුවන් ප්‍රතික්ෂේප කිරීමට පමණක් වග බැඳේ. අතුරු මුහුණත `Select` සමඟ සමාන වේ: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, `select_with_timer`, `rt` යටතේ අතිරේකව `select_timeout_async` ද ඇත. `TypedToken::slot_idx` ඉඩ දක්වන අතර, `recv(&R)` වාචකය ලබා ගනී.
 
 පහත demonstration `examples/typed_select.rs` ට අදාළ:
 
@@ -260,7 +259,7 @@ fn main() {
 
 ### එකවර චානල්
 
-`oneshot::channel()` `(OneshotTx, OneshotRx)` return කරයි. Sender `send(self, val)` single call only; receiver `try_recv`, `recv`, `recv_timeout` read කරයි.
+`oneshot::channel()` `(OneshotTx, OneshotRx)` ආපසු ලබා දේ. ප්‍රේෂකය `send(self, val)` වරයක් පමණක් හඳවමින් ලියයි; ලැබුම්කරු `try_recv`, `recv`, `recv_timeout` භාවිතයෙන් අවහිර කියවීම් කරයි, සෘජුවම `Future` ලෙස හෝ `recv_with_timer` හඳවමින් අහිරකාලීනව රැස් විය හැක; `rt` සබැඳුණු පසු `recv_timeout_async` සහ `bind_ui_wake` සපයයි.
 
 `OneshotPool::new(cap)` max `cap` kernels cache, `channel()` take & complete විට return, subsequent requests cached kernels prioritize.
 
@@ -272,7 +271,7 @@ fn main() {
 
 ### Wait groups
 
-`WaitGroup::new`, `with_data`, `with_threshold` wait groups create; `guard` `WaitGuard` derive, guard destruct විට count decrement; `set_threshold` wake threshold dynamic adjust; `cnt`, `is_ready`, `data`, `wait`, `wait_timeout` queries & waits.
+`WaitGroup::new`, `with_data`, `with_threshold` රැස් වීමේ කණ්ඩායම් සාදයි; `guard` න් `WaitGuard` ව්‍යුත්පන්න වේ, ආරක්ෂකය විනාශ වන විට ගණන් සංඛ්‍යාව එකකින් අඩු වේ; `set_threshold` හෙවීක්ස් සීමා අගය සජීවීයව සකසයි; `cnt`, `is_ready`, `data`, `wait`, `wait_timeout`, `wait_async` සිකුරු කිරීම් සහ රැස් වීම්, `rt` සබැඳුණු පසු අතිරේකව `bind_ui_wake` ද ඇත.
 
 `InlineWaitGroup` නියත ජනරණිකයකින් සීමාවක් ලබා දී, `add`, `done`, `done_many`, `cnt`, `is_ready`, `wait`, `wait_timeout` යන ක්‍රියාකාරීන් සපයයි; එය කවුළුවක ඇතුළත සවි කළ හැක.
 

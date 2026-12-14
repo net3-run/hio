@@ -55,7 +55,7 @@ hio runtime එකේ Linux ready-type backend එක. එය single `epoll` des
 - `src/fs_bulk.rs`: hio_linux_sys batch directory scanning සහ volume info queries disk pool එකට execute කරලා hand off කරනවා.
 - `src/signal.rs`: `SignalDriver`, hio_linux_sys process-level signal registry එකට connect කරනවා.
 - `src/watch.rs`: `WatchDriver` සහ `GenSlab`-based token slot table; directory, process exit සහ raw descriptor waiting.
-- `src/mount.rs`: mount table watching `EpollMountWatch` සහ `GenSlab`-based wait slot table.
+- `src/mount.rs`: මවුන්ට් තාලය `EpollMountWatch` සහ `GenSlab` මත පදනම් වූ මවුන්ට් ස්ලොට් තාලය නිරීක්ෂණය කරයි; එකම නිරීක්ෂණයක් මත බහු බලාසිටීම් සඳහා එක් එක් `hio_slab::wait::WaitSet` එකක් ලියාපදිංචි කර ඇත; අවලංගු කිරීමේදී තමා පමණක් ඉවත් කරන අතර, සිදුවීම් පැමිණි විට ජීවත් බලාසිටීම් සියල්ල අවදි කරයි.
 - `src/proc.rs`: `ProcSpawnDriver`, hio_linux_sys process spawning implementation එකට bind කරනවා.
 - `src/shm.rs`: `ShmDriver` සහ `EpollShm`.
 - `src/splice.rs`: `SendFileHost` ක්‍රියාත්මක කිරීම, එක් කැඳවීමක උපරිම 1 MiB සහ එක් `libc::sendfile` කැඳවීමක්; `SendFileDriver` බෙදාගත් මූලාකෘති `send_file_range` වෙත ඉදිරිපත් කරන අතර, නැවත උත්සාහ කිරීම සහ පසුබැසීම hio_reactor තුළ සිදු වේ.
@@ -86,7 +86,7 @@ fn run() -> std::io::Result<()> {
 
 - `EpollPlatform` `Platform` implement කරනවා: `probe_topo` hio_linux_sys `LinuxTopo` return කරලා, `new_driver` current thread එකට bound `Rc<EpollDriver>` එකකුත් cross-thread clone කරන්න පුළුවන් `EpollWake` එකකුත් create කරනවා. `EpollDriver::new` private, construction all through මේ entry point එකෙන්.
 - `EpollDriver` `IoDriver` implement කරනවා: `flush_submit` (ready model එකේ submission queue නැහැ, current round එකේ locked signal delivery count return කරනවා), `submit_wait`, `reclaim_idle`, `has_dirty_reclaim`, `raw_poll_handle` (`epoll` descriptor return කරනවා) සහ `local_wake`.
-- `EpollDriver::cfg()` construction විට `DriverCfg` return කරනවා; `register_aux_drain` weak-reference auxiliary drain hook register කරනවා; `fs` enable කරපු ඊටපස්සේ, `fs_pool_started` සහ `fs_pool` මේ loop එකේ disk pool report කරලා start කරනවා.
+- `EpollDriver::cfg()` විසින් ක්‍රියාත්මක වන `DriverCfg` ආපසු ලබා දෙයි: ගොඩනැගීමට පෙර පරාමිති වලංගු කිරීම, `SqPoll`, `IoPoll` සහ `napi` අඛණ්ඩ බලාසිටීම් ලෙස ඒකාකෘතික කිරීම, සොකට් බිසි-පරීක්ෂණ වෙන්කර ඇති වෙලාව සහ `setup_tier` එලෙසම තබා ගැනීම; `register_aux_drain` මඟින් දුර්වල ආශ්‍රිත ආශ්‍රය හරහා අතිරේක ඩ්‍රේන් හුක් ලියාපදිංචි කරයි; `fs` සක්‍රිය කළ පසු, `fs_pool_started` සහ `fs_pool` මඟින් අදාළ රවුන්ඩයේ ඩිස්ක් පූල් ක්‍රමය පිළිවෙළින් වාර්තා කර සක්‍රිය කරයි.
 - `EpollWake` `RemoteWake` implement කරනවා, `wake` arbitrary thread එකක call කරන්න පුළුවන්. Handles `new_driver` එකෙන් generate කරලා, clones same `eventfd` share කරනවා; loop close වුණා ඊටපස්සේ calls no-op වෙනවා.
 - `hio_posix::aux::AuxDrain::drain` current round එකේ processed entry count return කරනවා. `submit_wait` sleep කට පෙර සහ return කුරු වුණා ඊටපස්සේ registered sources drain කරනවා, core threads push කරපු entries timers wait කරන්නේ නෑ.
 
@@ -115,7 +115,7 @@ fn run() -> std::io::Result<()> {
 - `tcp_recv_managed` kernel-delivered read readiness විතරයි accept කරලා, per-socket 3-bit adaptive size-class (K1/K2/K4/K16/K64, initial K4) pool blocks lease කරනවා: block capacity full read වුණා විට upgrade කරලා, consecutive short reads වුණා විට downgrade කරලා, `EAGAIN` current tier hold කරනවා. Hot path `FIONREAD` call කරන්නේ නෑ, `MSG_PEEK` stale edge verification අවශ්‍ය නෑ; `FIONREAD` `NetExtDriver::sock_fionread` public capability query interface ලෙස විතරයි remain කරනවා.
 - Vector receive `readv` use කරලා, vector send `MSG_NOSIGNAL` එක්ක `sendmsg` use කරනවා, `iovec` 16 දක්වා stack එකේ, ඊට වැඩි විට heap එකට move කරලා `UIO_MAXIOV` limit එකට subject. `tcp_send_zc` `epoll` එකේ zero-copy path නෑ, `tcp_send` එකට සමාන.
 - `fs` සහ `tcp` යන දෙකම එකවර සක්‍රීය කළ විට, `SendFileDriver::send_file_raw` ගොනු පරාසය බෙදාගත් සකස් `send_file_range` ට භාර දෙයි; සත්‍යාපනය, ලිවිය හැකි බිටුපත් පසුබස්වීම සහ දෝෂ වර්ගීකරණය සියල්ල hio_reactor තුළ සිදු වන අතර, මෙම crate එකෙන් `sendfile` එකක් පමණක් ධාවනය වේ. ශුන්‍ය දිගක් කපා හරිනුමට පෙර `Ok(0)` ආපසු ලබා දෙන අතර, `sendfile` එය ගොනුවේ අවසානය දක්වා යවන ලෙස අර්ථකථනය කරයි; දිග `i64` නිරූපණය කළ හැකි පරාසයට කපා හරිනු ලබන අතර, විත්‍යාසය පරාසයෙන් බාහිර වන්නේ දිග ශුන්‍යයට වඩා වැඩි විට පමණක් දෝෂයක් ලෙස දැනුම් දේ.
-- `ktls` විවෘත කළ පසු、`EpollSock` හි `AsKtlsFd` පිළිවෙල `ktls_supported` මගින් `probe_kernel_tls` හි ශේඛරගත ප්‍රතිඵල වාර්තා කරයි、`install_ktls` `install_ktls_stream` හරහා අ-ප්‍රවාහ හැන්ඩ්ල් ප්‍රතික්ෂේප කර ආහාර/ප්‍රචාරණ යතුරු ස්ථාපනය කරයි; එම විශේෂත්වය විවෘත නොකළ විට `AsKtlsFd` ශුන්‍ය පිළිවෙලකි、සම්භාවීතා පිටත අසත්‍යයි.
+- `ktls` සක්‍රිය කළ පසු, `EpollSock` හි `AsKtlsFd` ක්‍රියාන්විතය `ktls_supported` මඟින් `probe_kernel_tls` හි කැෂ් ප්‍රතිඵලය වාර්තා කරයි; `install_ktls` විසින් `install_ktls_stream` හරහා ප්‍රවාහ-විරහිත හැන්ඩ්ලර් ප්‍රතික්ෂේප කිරීමෙන් පසු උත්පාදන සහ උත්පාදන යතුරු ස්ථාපනය කරයි; `EpollDriver` හි හැකියාතා බිටුව `ktls` යනු `all(tcp, ktls)` ට සමාන වන අතර, සක්‍රිය නොවන්නේ නම් එය false වේ.
 
 ### UDP Transfer
 

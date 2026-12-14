@@ -16,7 +16,7 @@ use hio_cert::{
   bundle::{build_ktls_server_cfg, build_server_config, server_config_builder},
   client::{
     ClientVerifyMode, NoVerify, VerifyChain, client_config_builder, load_system_root_store,
-    tls_connector,
+    tls_connector, webpki_root_store,
   },
 };
 use hio_cert_trait::CertBundle;
@@ -147,4 +147,7 @@ fn root_store_loading_and_verifier_enforce_policy() {
     tls_connector(ClientVerifyMode::VerifyFull, Rc::new(BufPool::new())),
     Err(CertError::TrustStore(_))
   ));
+
+  let webpki = webpki_root_store();
+  assert!(!webpki.is_empty());
 }

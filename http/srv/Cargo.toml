@@ -1,6 +1,6 @@
 [package]
 name = "hio_srv"
-version = "0.1.1"
+version = "0.1.2"
 readme = "README.md"
 description = "Thread-per-core HTTP/1.1, HTTP/2 and HTTP/3 server for hio: zero-copy request parsing, generic routing, middleware layers, streaming responses and graceful shutdown"
 keywords = ["http", "server", "http2", "http3", "router"]
@@ -40,11 +40,11 @@ smallvec = "1.16.6"
 thiserror = "2.0.21"
 
 [dependencies.hio_buf]
-version = "0.1.11"
+version = "0.1.12"
 path = "../../kernel/buf"
 
 [dependencies.hio_compress]
-version = "0.1.0"
+version = "0.1.1"
 path = "../compress"
 optional = true
 
@@ -72,7 +72,7 @@ path = "../h2"
 optional = true
 
 [dependencies.hio_http1]
-version = "0.1.1"
+version = "0.1.2"
 path = "../http1"
 
 [dependencies.hio_net]
@@ -84,11 +84,11 @@ version = "0.1.7"
 path = "../../signal"
 
 [dependencies.hio_sync]
-version = "0.1.9"
+version = "0.1.10"
 path = "../../kernel/sync"
 
 [dependencies.hio_tcp]
-version = "0.1.7"
+version = "0.1.8"
 path = "../../network/tcp"
 
 [dependencies.hio_tls]
@@ -97,7 +97,7 @@ path = "../../crypto/tls"
 optional = true
 
 [dependencies.hio_trait]
-version = "0.1.10"
+version = "0.1.11"
 path = "../../kernel/trait"
 features = ["std"]
 
