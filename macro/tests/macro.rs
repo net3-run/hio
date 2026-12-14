@@ -466,6 +466,11 @@ async fn each_turbofish(ctx: hio::CoreCtx) -> std::result::Result::<(), &'static
   if ctx.core_idx == 1 {{ Err("second") }} else {{ Ok(()) }}
 }}
 
+#[hio_macro::main(core_cnt = 2, mode = "each")]
+async fn each_raw(ctx: hio::CoreCtx) -> std::result::r#Result::<(), &'static str> {{
+  if ctx.core_idx == 1 {{ Err("second") }} else {{ Ok(()) }}
+}}
+
 // A tuple whose first element is a `Result` is not a result type, so `each`
 // must return the raw tuple instead of applying `?` to it.
 #[hio_macro::main(core_cnt = 2, mode = "each")]
@@ -479,6 +484,7 @@ fn main() {{
   assert_eq!(each_ok().expect("each success"), 41);
   assert_eq!(each_std_err().unwrap_err(), "std-boom-1");
   assert_eq!(each_turbofish(), Err("second"));
+  assert_eq!(each_raw(), Err("second"));
   assert_eq!(each_tuple(), (Ok(()), 0));
   println!("propagated");
 }}

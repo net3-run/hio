@@ -229,7 +229,8 @@ pub(crate) fn classify_ret<S: Clone, R: Clone>(ret_ty_li: &[LexTok<S, R>]) -> Re
   while idx < flat.len() {
     match &flat[idx].kind {
       TokKind::Ident(id) if expect_ident => {
-        last_ident = Some(id.as_str());
+        // Raw identifiers preserve their prefix in proc_macro tokens.
+        last_ident = Some(id.strip_prefix("r#").unwrap_or(id));
         expect_ident = false;
         idx += 1;
       }
