@@ -16,8 +16,8 @@ Tento balíček zodpovedá iba za tri úlohy, ktoré potrebuje každý koncový 
 - `Codec`, `OneShotEncoder`, `StreamEncoder` a `StreamDecoder` využívajú výlučne statickú dispečerizáciu. `CodecChain` kombinuje ľubovoľný počet vrstiev s `NoCodec` ako koncovým prvkom, bez potreby `Box<dyn ...>`.
 - `DecodeLimit` obmedzuje posuvné okno, kumulatívny výstup a počet vnorených vrstiev skôr, než nedôveruhodné bajty vstúpia do kódovača alebo dekódovača.
 - Zstandard používa `mzstd` a explicitne zapisuje `window_log <= 23` (horná hranica 8 MiB podľa RFC 9659, ktorú vynucujú Chrome 123+ a Firefox 126+), pričom synchronizované uvoľnenie riadi `ZSTD_e_flush`.
-- Brotli používa `brotli` s rozsahom kvality `0..=11` a `lgwin <= 22`; gzip používa čistý Rust backend `zlib-rs` z `flate2`, podporuje gzip s viacerými členmi a umožňuje všetkým členom zdieľať rovnaký rozpočet výstupu.
-- `default-features = false` neviaže žiadny kompresný backend. `zstd` a `br` možno zostaviť bez `std`; `gzip` vyžaduje `std`, pretože `flate2` nemá režim `no_std`.
+- Brotli používa `brotli`, rozsah kvality `0..=11`, `lgwin <= 22`; gzip a RFC 1950 zlib (`deflate`) zdieľajú čistý Rustový backend `zlib-rs` knižnice `flate2`; kódovanie aj dekódovanie zapisuje priamo do cieľovej kapacity, čím sa predchádza zbytočným kópiám. Pri gzip je podporované viac členov a všetci členovia zdieľajú rovnaký rozpočet výstupu.
+- `default-features = false` neinklinuje žiadny kompresný backend. `zstd` a `br` sa dajú zostaviť bez `std`; `gzip` a `deflate` implikujú `std`, pretože `flate2` nemá režim `no_std`.
 
 ## Použitie
 
@@ -50,5 +50,5 @@ assert_eq!(plain, b"hello");
 - Traity na kódovanie a dekódovanie: `Codec`, `OneShotEncoder`, `StreamEncoder`, `StreamDecoder`, `DecodeStep`.
 - Statické kombinácie: `CodecStack`, `CodecChain`, `NoCodec`, `ChainEncoder`, `ChainDecoder`, `PassEncoder`, `PassDecoder`.
 - Obmedzenia: `DecodeLimit`, `DEFAULT_MAX_WINDOW_BYTE`, `DEFAULT_MAX_OUTPUT_BYTE`, `DEFAULT_MAX_LAYER_CNT`.
-- Vstavané algoritmy (podľa zapnutých funkcií): `BuiltinCodec`, `BuiltinOneShot`, `BuiltinStream`, `BuiltinDecoder`, `DEFAULT_PREF_LI`, `zstd::{ZstdCfg, ZstdCodec, HTTP_ZSTD_MAX_WINDOW_LOG}`, `br::{BrCfg, BrCodec}`, `gzip::{GzipCfg, GzipCodec}`.
+- Vstavané algoritmy (podľa prepínačov funkcií): `BuiltinCodec`, `BuiltinOneShot`, `BuiltinStream`, `BuiltinDecoder`, `DEFAULT_PREF_LI`, `zstd::{ZstdCfg, ZstdCodec, HTTP_ZSTD_MAX_WINDOW_LOG}`, `br::{BrCfg, BrCodec}`, `gzip::{GzipCfg, GzipCodec, GzipOneShot, GzipStream, GzipDecoder}`, `deflate::{DeflateCfg, DeflateCodec, DeflateOneShot, DeflateStream, DeflateDecoder}` (vyžaduje aktiváciu funkcie `deflate`, nie je zaradené do zoznamu predvolenej dohody).
 - Chyby: `CompressError`.

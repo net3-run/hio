@@ -20,6 +20,8 @@
 - የጄኔሪክ ዶሜይን ሰርቲፌካት ሁሉንም አንድ-ደረጃ ንዑስ ዶሜይኖች ይሸፍናል፤ የላይኛው ደረጃ ዶሜይን ግን በተናጠል ይተነተናል። የመነሻ ስፔስ ሰርቲፌካት ለማንኛውም ሆስት፣ SNI ያልላኩ ክላይንቶችንም ጨምሮ፣ ምላሽ ይሰጣል።
 - `resolve_tcp` እና `resolve_quic` አንድን መዝገብ ይጋራሉ፣ ግን የየራሳቸውን የALPN ዝርዝር አወቃቀር ይመልሳሉ፤ በሌሎች ኮሮች የተሻሻሉ አረጋጊያዎችን ከመለጠፋቸው በፊት `invalidate`ን በመጠቀም ያንን ሆስት፣ የእሱን አሉታዊ መልስ እና የጋራውን መነሻ ግቤት መሰረዝ ይቻላል። መነሻ ግቤቱ ለሁሉም ሆስቶች ያገለግላል፣ ስለዚህ በእሱ ላይ የሚመረኮዙ ሌሎች ሆስቶችም በሚቀጥለው ጊዜ ሲተረጎሙ እንደገና ይጭበርባሉ።
 - የህጻጽ ሰርቲፌካት የጊዜ ገደብ በንጹሕ Rust የተጻፈ DER አንባቢ ይተነተናል፤ የRFC 5280ን `UTCTime` እና `GeneralizedTime` ይደግፋል። የህጻጽ ሰርቲፌካት ፊንገርም የgraviolaን SHA-256 ይጠቀማል።
+- በ`ExecClock` በቀጥታ የአሁኑን በ`hio` አፈጻጸም አሃድ የታሰረውን ሰፊ-ደረጃ የወቅት ሰዓት ያንብባል (የሥራ ጊዜ ከሌለ ወደ ሥርዓት ሰዓት ይመለሳል)፣ በማገጣጠምና በመመርመር መንገዶች ላይ ብዙ የሥርዓት ጥሪዎችን ያስወግዳል።
+- የታችኛው ክፍል ሞዱሎችን `bundle` (`prepare`፣ `chain_der`፣ `key_der`፣ `server_config_builder`፣ `build_server_config`፣ `build_ktls_server_cfg`፣ `build_cfg`) እና `client` (`ClientVerifyMode`፣ `client_config_builder`፣ `load_system_root_store`፣ `load_pem_root_store`፣ `NoVerify`፣ `VerifyChain`፣ `client_config`፣ `tls_connector`) ለሌሎች ሥርዓቶች ሲጠቀሙባቸው ይገልጻል፤ እነሱም የምስክር ወረቀት ትንታኔ፣ የkTLS ሰርቨር አወቃቀር እና የ`SSL_CERT_FILE`/`SSL_CERT_DIR` ደንበኛ የእምነት ማረጋገጫን ያካትታሉ።
 
 ## ኮንፊገሬሽን
 

@@ -20,6 +20,8 @@ Cache-ul nu deține primitive inter-nucleu: starea este păstrată în `Rc`, `Re
 - Un certificat wildcard acoperă toate subdomeniile de nivel unic, iar domeniul de nivel superior se analizează separat; certificatele cu domeniu implicit răspund pentru orice gazdă, inclusiv pentru clienții care nu au trimis SNI.
 - `resolve_tcp` și `resolve_quic` împărtășesc aceeași intrare, dar returnează configurația cu listele respective de ALPN; înainte ca alte nuclee să publice certificatul reînnoit, se poate folosi `invalidate` pentru a discărca gazda respectivă, răspunsul său negativ și intrarea implicită partajată. Intrarea implicită servește toate gazdele, astfel încât celelalte gazde care depind de ea vor fi reîncărcate la următoarea rezolvare.
 - Validitatea certificatului de frunze este analizată de un cititor DER scris în Rust pur, cu suport pentru `UTCTime` și `GeneralizedTime` din RFC 5280; amprenta certificatului de frunze folosește SHA-256 din graviola.
+- Prin `ExecClock` se citește direct ceasul de perete de granularitate grosieră din cache-ul executorului `hio` (în absența unui runtime, se revine la ceasul sistemului), evitând apeluri de sistem frecvente pe căile de handshake și scanare.
+- Submodulele publice `bundle` (`prepare`, `chain_der`, `key_der`, `server_config_builder`, `build_server_config`, `build_ktls_server_cfg`, `build_cfg`) și `client` (`ClientVerifyMode`, `client_config_builder`, `load_system_root_store`, `load_pem_root_store`, `NoVerify`, `VerifyChain`, `client_config`, `tls_connector`) permit reutilizarea în aval a analizei certificatelor, a configurării serverului kTLS și a verificării încrederii clientului pe baza `SSL_CERT_FILE`/`SSL_CERT_DIR`.
 
 ## Configurare
 

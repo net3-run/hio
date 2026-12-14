@@ -20,6 +20,8 @@ La cache non detiene primitive cross-core: lo stato risiede in `Rc`, `RefCell` e
 - Un certificato wildcard copre tutti i sottodomini di primo livello, mentre il dominio di primo livello viene risolto separatamente; il certificato con ambito predefinito risponde a qualsiasi host, compresi i client che non inviano SNI.
 - `resolve_tcp` e `resolve_quic` condividono la stessa voce, ma restituiscono configurazioni con le rispettive liste ALPN; prima che altri core pubblichino i certificati rinnovati, è possibile utilizzare `invalidate` per scartare tale host, le sue risposte negative e la voce predefinita condivisa. La voce predefinita serve tutti i host, pertanto anche gli altri host che ne dipendono la ricaricheranno alla successiva risoluzione.
 - La validità del certificato foglia viene analizzata da un lettore DER interamente in Rust, che supporta `UTCTime` e `GeneralizedTime` di RFC 5280; l'impronta del certificato foglia usa SHA-256 di graviola.
+- Lettura diretta dell'orologio a grana grossa (wall clock) attualmente in cache nell'esecutore `hio`, tramite `ExecClock` (in assenza di runtime, si fa riferimento all'orologio di sistema), per evitare frequenti chiamate di sistema nei percorsi di handshake e scansione.
+- Esposizione dei sottomoduli pubblici `bundle` (`prepare`, `chain_der`, `key_der`, `server_config_builder`, `build_server_config`, `build_ktls_server_cfg`, `build_cfg`) e `client` (`ClientVerifyMode`, `client_config_builder`, `load_system_root_store`, `load_pem_root_store`, `NoVerify`, `VerifyChain`, `client_config`, `tls_connector`), destinati al riutilizzo a valle per la risoluzione dei certificati, la configurazione del server kTLS e la verifica della fiducia del client tramite `SSL_CERT_FILE`/`SSL_CERT_DIR`.
 
 ## Configurazione
 

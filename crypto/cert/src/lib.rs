@@ -19,14 +19,18 @@
 //! [`CertStore::resolve_tcp`] and [`CertStore::resolve_quic`]; the two
 //! configurations differ only in their ALPN list.
 
-mod bundle;
+pub mod bundle;
+pub mod client;
 mod der;
 mod error;
 mod static_cert;
 mod store;
 
 use core::time::Duration;
-use std::{sync, time::SystemTime};
+use std::{
+  sync,
+  time::{SystemTime, UNIX_EPOCH},
+};
 
 pub use error::CertError;
 use rustls::ServerConfig;
@@ -64,6 +68,21 @@ impl Clock for SystemClock {
   #[inline]
   fn now(&self) -> SystemTime {
     SystemTime::now()
+  }
+}
+
+/// Wall clock backed by the `hio` executor's cached Unix wall clock, falling
+/// back to [`SystemTime::now`] when called outside an active runtime.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct ExecClock;
+
+impl Clock for ExecClock {
+  #[inline]
+  fn now(&self) -> SystemTime {
+    hio_exec::try_wall_clock_ms().map_or_else(
+      |_| SystemTime::now(),
+      |ms| UNIX_EPOCH + Duration::from_millis(ms),
+    )
   }
 }
 

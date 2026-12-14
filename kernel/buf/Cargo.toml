@@ -1,5 +1,5 @@
 [package]
-version = "0.1.10"
+version = "0.1.11"
 readme = "README.md"
 name = "hio_buf"
 description = "Zero-copy buffer base for hio: aligned storage, compact slice, local owners and a page-aligned arena pool"
@@ -32,7 +32,7 @@ default-features = false
 
 [dependencies.hio_trait]
 path = "../trait"
-version = "0.1.9"
+version = "0.1.10"
 default-features = false
 
 [lints]

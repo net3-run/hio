@@ -20,6 +20,8 @@ La caché no retiene primitivas entre núcleos: el estado se aloja en `Rc`, `Ref
 - Un certificado de dominio genérico cubre todos los subdominios de un solo nivel; el dominio de nivel superior se resuelve por separado. El certificado de ámbito por defecto responde a cualquier host, incluidos los clientes que no envían SNI.
 - `resolve_tcp` y `resolve_quic` comparten la misma entrada, pero devuelven las configuraciones con sus listas ALPN respectivas; antes de que otros núcleos publiquen certificados renovados, se puede usar `invalidate` para descartar ese host, su respuesta negativa y la entrada predeterminada compartida. La entrada predeterminada sirve a todos los hosts, por lo que los demás que dependan de ella volverán a cargarla en la siguiente resolución.
 - El periodo de validez del certificado hoja lo analiza un lector DER en Rust puro, compatible con `UTCTime` y `GeneralizedTime` de RFC 5280; la huella del certificado hoja usa SHA-256 de graviola.
+- Mediante `ExecClock`, lee directamente el reloj de pared de granularidad gruesa en caché del ejecutor `hio` actual (con retroceso al reloj del sistema si no hay entorno de ejecución), evitando llamadas al sistema frecuentes en las rutas de negociación y escaneo.
+- Submódulos públicos `bundle` (`prepare`, `chain_der`, `key_der`, `server_config_builder`, `build_server_config`, `build_ktls_server_cfg`, `build_cfg`) y `client` (`ClientVerifyMode`, `client_config_builder`, `load_system_root_store`, `load_pem_root_store`, `NoVerify`, `VerifyChain`, `client_config`, `tls_connector`), para reutilización por los consumidores aguas abajo en el parseo de certificados, la configuración del servidor kTLS y la verificación de confianza del cliente con `SSL_CERT_FILE`/`SSL_CERT_DIR`.
 
 ## Configuración
 

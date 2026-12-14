@@ -73,5 +73,7 @@ if !ready() {
 ## 接口
 
 - `frame`：`Frame` 与 `FrameReader`，`read_frame`、`read_frame_bounded`、`body_range`、`read_u32`、`frame_buf`、`head_buf`、`data_head`、`goaway_payload`、`setting_frame`，以及帧类型、标志、错误码、设置标识与尺寸常量。
+- `head`：`PendingHead`、`HeadFragErr` 与 `MAX_EMPTY_FRAG`，按字节上限与空帧预算增量拼接跨 `CONTINUATION` 头部块。
 - `hpack`：`HpackEncoder`、`HpackDecoder`、`DecodedBlock`、`HpackField`、`HpackError`、`MAX_DYNAMIC_TABLE_SIZE` 与 `ENTRY_OVERHEAD`，拖尾段校验 `trailer_ok`，Huffman 编解码由 `hio_http_base` 重导出：`huffman_encode`、`huffman_encode_into`、`huffman_len`、`huffman_decode`。
 - `gate`：`Gate::new`、`ver`、`bump` 与 `wait`。
+- `mux`：客户端与服务端共用的连接多路复用状态机（`conn::{Conn, Slot, Role, Fail}`）、接收窗口与信用计量（`flow::{ConnFlow, StreamFlow}`）、流标识空间（`id::StreamId`）、出站帧队列（`out::{Out, MAX_PENDING_CTRL}`）、批量写出任务（`pump::{Writer, write_pump}`，支持 `Unsupported` 自动顺序回退）与流控正文发送（`send::{Env, SendSlot, SendEnd, send_body}`）。

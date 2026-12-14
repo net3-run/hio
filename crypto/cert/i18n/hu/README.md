@@ -20,6 +20,8 @@ A gyorsítótár nem tartalmaz magok közötti primitíveket: az állapot `Rc`, 
 - A vadonatjelölős tanúsítvány valamennyi egy
 - A `resolve_tcp` és a `resolve_quic` ugyanazokat a bejegyzéseket osztja meg, de mindegyik a saját ALPN-listájához tartozó konfigurációt adja vissza; mielőtt a többi mag közzétenné a megújított tanúsítványt, az `invalidate` paranccsal eldobható a gazdagép, annak tagadó válasza és a megosztott alapértelmezett bejegyzés. Mivel az alapértelmezett bejegyzés minden gazdagépet kiszolgál, az arra támaszkodó többi gazdagép is újra betölti azt a következő feloldáskor.
 - A levéltanúsítvány érvényességi idejét egy tisztán Ruston implementált DER-olvasó elemzi, amely támogatja az RFC 5280 szerinti `UTCTime` és `GeneralizedTime` formátumot; a levéltanúsítvány ujjlenyomata a graviola SHA-256 algoritmusa alapján készül.
+- Az `ExecClock` segítségével közvetlenül lekérhető a `hio` futtató által gyorsítótárazott durva szemcséjű falóra-érték (futásidő hiányában a rendszeróra adta értékére esik vissza), így elkerülhetők a kézfogás és a keresési útvonalakon végzett gyakori rendszerhívások.
+- Nyilvánosságra hozza a `bundle` almodult (`prepare`, `chain_der`, `key_der`, `server_config_builder`, `build_server_config`, `build_ktls_server_cfg`, `build_cfg`), valamint a `client` almodult (`ClientVerifyMode`, `client_config_builder`, `load_system_root_store`, `load_pem_root_store`, `NoVerify`, `VerifyChain`, `client_config`, `tls_connector`), hogy a lefelé irányuló komponensek újrahasznosíthassák a tanúsítvány-feldolgozást, a kTLS-szerverkonfigurációt és az `SSL_CERT_FILE`/`SSL_CERT_DIR` szerinti ügyféloldali bizalmi ellenőrzést.
 
 ## Konfiguráció
 

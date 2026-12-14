@@ -20,6 +20,8 @@ TLS 監聽器或 QUIC 端點會依主機名向快取索取伺服器端設定。�
 - 通配域名憑證覆蓋所有單層子域名，頂級域名則獨立解析；預設作用域憑證回應任意主機，包括未傳送 SNI 的客戶端。
 - `resolve_tcp` 與 `resolve_quic` 共用同一組條目，但回傳各自 ALPN 清單的設定；在其他核心發布續期憑證前，可用 `invalidate` 捨棄該主機、其否定答案與共用的預設條目。預設條目服務所有主機，因此依賴它的其他主機也會在下次解析時重新載入。
 - 葉憑證有效期由純 Rust 的 DER 讀取器解析，支援 RFC 5280 的 `UTCTime` 與 `GeneralizedTime`；葉憑證指紋使用 graviola 的 SHA-256。
+- 透過 `ExecClock` 直接讀取目前 `hio` 執行器快取的粗粒度牆鐘（無執行時則回退系統時鐘），避免在握手與掃描路徑上頻繁系統呼叫。
+- 公開子模組 `bundle`（`prepare`、`chain_der`、`key_der`、`server_config_builder`、`build_server_config`、`build_ktls_server_cfg`、`build_cfg`）與 `client`（`ClientVerifyMode`、`client_config_builder`、`load_system_root_store`、`load_pem_root_store`、`NoVerify`、`VerifyChain`、`client_config`、`tls_connector`），供下游複用憑證解析、kTLS 伺服器端設定以及 `SSL_CERT_FILE`/`SSL_CERT_DIR` 客戶端信任驗證。
 
 ## 設定
 

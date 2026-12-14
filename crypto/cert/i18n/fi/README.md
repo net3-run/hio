@@ -20,6 +20,8 @@ Välimuisti ei säilytä ydinten välistä primitiiviä: tila sijaitsee `Rc`-, `
 - Yleisnimiövarmenteet kattavat kaikki yhden tason alidomainit, ja ylin tason domain käsitellään erikseen. Oletusvaltuutuksen mukaiset varmenteet vastaavat mille tahansa isännälle, myös asiakkaille, jotka eivät lähettäneet SNI:ta.
 - `resolve_tcp` ja `resolve_quic` jakavat samoja tietueita, mutta palauttavat kumpikin omat ALPN-luettelonsa mukaiset asetukset. Ennen kuin muut ytimet julkaisevat uusitut varmenteet, `invalidate`-toiminnolla voidaan hylätä kyseinen isäntä, sen kielteinen vastaus sekä jaettu oletustietue. Oletustietue palvelee kaikkia isäntiä, joten myös muut siitä riippuvat isännät lataavat sen uudelleen seuraavassa nimeentunnistuksessa.
 - Lehtisertifikaatin voimassaoloaika luetaan puhtaasti Rustissa toteutetulla DER-lukijalla, joka tukee RFC 5280:n `UTCTime`- ja `GeneralizedTime`-muotoja; lehtisertifikaatin sormenjälki lasketaan graviolan SHA-256-algoritmilla.
+- Lue `ExecClock`-mekanismilla suoraan nykyisen `hio`-suorittimen välimuistista karkean tarkkuuden seinäkello (jos suoritusympäristöä ei ole käytettävissä, palataan järjestelmäkelloon), jotta kättely- ja skannauspoluilla ei tarvita lukuisia järjestelmäkäytöitä.
+- Julkaistut alamoduulit `bundle` (`prepare`, `chain_der`, `key_der`, `server_config_builder`, `build_server_config`, `build_ktls_server_cfg`, `build_cfg`) ja `client` (`ClientVerifyMode`, `client_config_builder`, `load_system_root_store`, `load_pem_root_store`, `NoVerify`, `VerifyChain`, `client_config`, `tls_connector`), joiden avulla alajuoksessa voidaan uudelleenkäyttää varmentelujen käsittelyä, kTLS-palvelinasetuksia sekä `SSL_CERT_FILE`/`SSL_CERT_DIR`-asiakaspuolen luottamuksenvalidointia.
 
 ## Asetukset
 

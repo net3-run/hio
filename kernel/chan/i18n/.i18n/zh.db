@@ -3230,7 +3230,209 @@ cVaWUGlUgn2xYFUs09bqOA Τα `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` επ�
 -QUa5Hy6v3wYiTwPVhlZ8A Τα σφάλματα διακρίνονται ανά ενέργεια: `TrySendErr` έχει `Full`, `Closed`. `SendErr` υποδηλώνει ότι όλοι οι δέκτες έχουν κλειστεί. `SendTimeoutErr` έχει `Timeout`, `Closed`. `TryRecvErr` έχει `Empty`, `Closed`. `RecvErr` υποδηλώνει ότι όλοι οι αποστολείς έχουν κλειστεί. `RecvTimeoutErr` έχει `Timeout`, `Closed`. Στα σφάλματα αποτυχίας αποστολής, το μήνυμα μπορεί να ανακτηθεί μέσω `into_inner`.
 GNakZMKWONZNsIWmoFjxLQ # Λεπτομέρειες αξιολόγησης επιδόσεων
 CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }
-@README.md/en/g-oEC0tMNMhxbH2ibszUDQ
+$l6dfzOUOfdeuBWjpzfTtjA
+2l8oxlIQNyLBYZFjR-VXQw # hio_chan
+QTugqgwSUW5rCuKIC9fWuQ hio 的通道库：同一套无锁队列内核同时提供阻塞端点与异步端点。
+xFTTD-fipyDj5DL13vPPlA 通道创建时确定静态种类，端点可零拷贝换向。挂起与唤醒的等待节点固定在未来或调用者栈帧上，常规收发不分配堆内存。
+hSPAURM6WzjoR7hZLeSyMA # 性能评测
+Gg9tu7ev0fmbvOYk-7djzg ${ ./bench.md }
+_80e2-l1a72VuFQgP6SQvA # 核心特点
+krbGnq8UUxzHpLXhzlKc0Q 栈固定等待节点：`SingleWait` 内联在通道内核中，`WaitNode` 直接作为 `RecvFut`、`SendFut` 的字段，异步挂起与阻塞挂起共用同一套状态机，等待路径不装箱。
+HP9tA8FxScruEVAKpztmVA 静态种类：`spsc`、`mpsc`、`mpmc` 在编译期选定队列实现、生产与消费基数以及等待注册表；`Single` 与 `Multi` 标记句柄能否克隆与跨线程共享。
+qPBqcVo1V_yBowPD6O4nIQ 阻塞与异步端点互通：四种构造组合覆盖阻塞收发、异步收发与混合收发；`into_async`、`into_blocking` 直接转移内核所有权，不复制数据。
+CLy9Eg_iNw0Ov8zfKiy9Zw 单次原子读改写的一次性通道：`oneshot` 用发送方与接收方各自的退出标志确定内核归属，已完成的一轮在接收方没有原子操作；`OneshotPool` 复用内核以避免重复分配。
+rn1SsxyKkxS1PFpsm5m5Yg 关闭广播：`NullQueue` 不承载消息，只广播全部发送方已关闭；`CloseHandle` 可克隆，最后一个句柄释放或显式 `close` 时唤醒接收方。
+hieOu5MIK_K10pu-ZyjYEA 紧凑等待组：`WaitGroup` 把等待位、守卫数与所有者计数打包进单个 64 位原子字，`guard` 与守卫析构各执行一次原子更新；`InlineWaitGroup` 可直接内嵌。
+Goby57-Rz5LXcueEbyBnhQ 选路原语：`Select` 用位图登记最多 64 个通道的到达事件，超出后按需挂接溢出字，支持阻塞与异步等待；活动槽同型时整轮扫描在单态函数内完成。`TypedSelect` 在签名中固定接收端类型，运行时走 `Select` 的同一轮转选路，只用类型参数在编译期拒绝异类接收端；`Multiplex` 按每通道权重排空同构通道。
+ltZIvbkrEh_rnoVXKb_WLw 同线程通道：`*_local_async` 返回 `!Send` 端点，编译器保证两端留在同一线程，内核因此关掉全部跨核唤醒栅栏。
+tGvrzxos6HTwHJiqEhGUVA 按平台与容量选唤醒协议：跨线程端点构造时按 `barrier::light_barrier_free()` 与容量决定协议，Linux 注册了加速 `membarrier`、Windows 上大容量与无界端点走「热路径零硬件栅栏 + 停驻侧一次进程级刷新」的非对称协议，小容量（`cap <= ASYNC_SC_MAX_BOUND`，256）与其余平台保持对称 SC，见 `shared::async_sc_bounded`。
+polWlcXuCxS2CrStjuKtMw 可选运行时集成：启用 `rt` 后，同核唤醒以 0 原子 LIFO 入队，超时复用 4KB 定时轮，并以 1Hz 钩子回收分段队列的空闲块。
+CKU7q6XlSFSJfryah5zwWg # 特性门控
+bSnCqwDMzIHvCQV6_vef5w 默认构建（空特性）：通道、阻塞与异步端点、选路、等待组、一次性通道与关闭广播
+w3aYGEKVY55w0tNw9vuDlQ `rt`（非默认）：引入 [hio_exec](https://docs.rs/hio_exec)；增加异步端点的 `send_timeout`、`recv_timeout`，以及 `select_timeout_async`、`recv_timeout_async`、`bind_ui_wake`、`register_reclaim`、`TrimSpare` 与 UI 唤醒门
+hHpQNpMKPYr9RaNE-tg5lg `spin-stats`（非默认）：线程局部选择器计数器（`spin_stat::Stats`、`take` 与 `record_*`）并转发 `hio_queue/spin-stats`，选路器按线程记录槽位探测次数；默认关闭时计数开销为零
+WtJqDH7PPMnTiYkFDjGdIQ `rt` 模块本身为 `pub(crate)`，不对外暴露；启用后只经 crate 根导出 `TrimSpare`，UI 唤醒门经 `ui_wake` 模块与 `ChanUiGate` 导出。
+Ir97hfFperfFMc3wUlbBvg 异步端点不依赖 `rt`：`send`、`recv` 生成零装箱 future，`send_with_timer`、`recv_with_timer` 接受任意计时 future。
+FUjSdWX5QRplGnSFU0CTbw # 文件布局
+yQcWXF7RmfVu3KUEO6d5Og `src/lib.rs`：模块声明、端点与错误类型重导出，以及 `BlockTx`、`BlockRx`、`AsyncTxOp`、`AsyncRxOp` 统一 trait。
+bZ444uEeyhDNLWHQqi_wGQ `src/error.rs`：通道操作与超时错误类型。
+q0iFwS0duGYxArx4I2qgwA `src/block_tx.rs`：阻塞发送端 `Tx`、`MTx` 与 `WeakTx`。
+pmu6d2wjEGOINXcNCcyNIQ `src/block_rx.rs`：阻塞接收端 `Rx`、`MRx`、`WeakRx` 与迭代器视图。
+ayjpPSZ6Cav1E-1UNISdMg `src/async_tx.rs`：异步发送端 `AsyncTx`、`MAsyncTx` 与零装箱发送 future `SendFut`。
+6iJO3g1TcywWhi0_41sSZg `src/async_rx.rs`：异步接收端 `AsyncRx`、`MAsyncRx` 与零装箱接收 future `RecvFut`。
+9SV45xNK29_ykEpJdDmz4A `src/local.rs`：同线程端点 `LocalTx`、`LocalRx` 与 `!Send` future `LocalSendFut`、`LocalRecvFut`。
+VWE3-rIW40CzW3G55MYssg `src/spsc.rs`：单生产者单消费者构造器，以及 `Ring`、`One`、`Seg` 种类别名。
+9P0Wv71Vjmy2F-QxCn-k6A `src/mpsc.rs`：多生产者单消费者构造器，以及 `Ring`、`One`、`Seg`、`SegFifo`、`Null` 种类别名。
+0oo22sRFJqVTuEhmlC75Eg `src/mpmc.rs`：多生产者多消费者构造器，以及 `Ring`、`One`、`Seg`、`SegFifo`、`Null` 种类别名。
+of9iJ_a2f_tVsClUq3IO6g `src/flavor.rs`：`Flavor`、`FlavorMp`、`FlavorMc`、`FlavorSelect`、`Single`、`Multi` 静态种类定义。
+8r7Hg935udRJQqYkY02EQg `src/shared.rs`：`ChanShared` 内核，以 128 字节缓存行隔离队列与冷引用计数。
+uZ6_XVnd763c6svpNWiYcQ `src/wait/`：等待注册表 `WaitReg`、阻塞节点 `BlockNode`、可固定在未来中的异步节点 `WaitNode` 与内联 `SingleWait`。
+aTLPiER-5ahcU4ldg9EJiw `src/wait_multi.rs`：多等待者注册表 `MultiWait`。
+i5NUc3L3hSX9mNyP0dLRcQ `src/select/`：`Select`、`SelectMode`、`SelectToken` 与 `SelectRx`，含异步入口与槽位实现。
+2Nlnsbhy6BVpOJ0U3qCsmg `src/typed.rs`：`Select` 的同型类型壳 `TypedSelect` 与 `TypedToken`，用类型参数在编译期固定接收端。
+btbj5yYvv5Xjk9qlVolZ2w `src/sel_state.rs`：`Select` 与 `Multiplex` 共用的无锁到达位图与等待状态。
+FA9hXfmRhRvu1hLysY5E0w `src/mux.rs`：加权批量排空的 `Multiplex`、`Mux` 与 `DEFAULT_WEIGHT`。
+CmLXyw8VBj7WzD86PS7OVA `src/oneshot.rs`：一次性通道 `OneshotTx`、`OneshotRx` 与内核池 `OneshotPool`。
+0SoJUPYK8MtmWF9fCTeiHg `src/null.rs`：零缓冲关闭广播队列 `NullQueue` 与 `CloseHandle`。
+Ds2iytUTr32VyDsHmpdFZg `src/wg.rs`：`WaitGroup`、`InlineWaitGroup` 与 `WaitGuard`。
+5Q_2hzVromElP9e4V6oXSw `src/stream.rs`：计时赛跑辅助与可复用的 `AsyncStream`、`AsyncSink` 轮询状态。
+Bb6xQ6sv267Ctz4R7wv1Cg `src/rt.rs`：`rt` 特性下的私有模块，提供 `TrimSpare` 与空闲块回收钩子，仅经 crate 根导出 `TrimSpare`。
+udBGydDK02jmGAosRfypqw `src/ui_wake.rs`：`rt` 特性下的单边沿 UI 唤醒门 `ChanUiGate`，复用 [hio_queue](https://atomgit.com/net3/hio/blob/main/kernel/queue/src/lib.rs) 的 `SleepGate`。
+XlRScgXY1GJHLEfHglkPCQ `src/spin_stat.rs`：`spin-stats` 特性下的线程局部选择器计数模块（`Stats`、`take` 与 `record_*`）。
+FUdeuEmi3E4sjjBrx5jnHg `examples/basic.rs`：阻塞选路与阻塞转异步的完整演示。
+jAkPTq8iGvQjC42kYoWUKQ `examples/typed_select.rs`：同型通道 `TypedSelect` 的阻塞选路演示。
+VZ0cIGiXmSPFMmErsc4x1Q `examples/mem_audit.rs`：统计空闲通道常驻内存，按构造、单次发送与排空后三项报告分配事件。
+BXoO_HU2cZBOVow1rNM8zA # 使用与接口
+i8-tlwG3prSvh5mIQ17vbQ 以下完整示例对应 `examples/basic.rs`：
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+RUG-ZlLmwvCxAqe61iB4cA //! 演示阻塞与异步混合的 hio_chan、Select 选路以及 rt 超时。
+gbtX8ioJHq-92YaFj7aDFA #![expect(
+k08DNAkmRo7iVl4ga7mmSg clippy::disallowed_macros,
+yfJxkkM2yA-bpdAGGouzIg reason = "the example prints its results to stdout"
+gbtX8ioJHq-92YaFj7aDFA #![expect(
+3N1IZO8E8rSz3bZdfL22mA clippy::disallowed_methods,
+54PS0tUhz0GXjJFc8JBHAA reason = "the example runs the blocking endpoint on real threads"
+-6wRnkObQ0QD8NTvAXmARg #[cfg(feature = "rt")]
+HA8z4_Zywhe6saSzh0gSEw use core::time::Duration;
+ND2qJt4B3O-aSJ5Uci_g3w use std::thread;
+-6wRnkObQ0QD8NTvAXmARg #[cfg(feature = "rt")]
+M5uYxhZmjhrAogojOqK8IA use hio_chan::RecvTimeoutErr;
+8_puY-dYlm7yqPIjwI-IQA use hio_chan::{Select, SelectMode, mpsc, spsc};
+-6wRnkObQ0QD8NTvAXmARg #[cfg(feature = "rt")]
+j5ULgrt1Hhl9dR2DNptUlA use hio_exec::Executor;
+-6wRnkObQ0QD8NTvAXmARg #[cfg(feature = "rt")]
+n3ILgLojTGYivJFhTu5uwA use hio_trait::DriverCfg;
+53yoarXKcgMFjPUtlkeeYw fn main() {
+t5TEayWxt2klcCj7yhL0qA // 1. 阻塞 MPSC 与跨操作系统线程的多通道 Select。
+pDeHPfiIorhgX79mA0x5ww let (tx_a, rx_a) = mpsc::bounded_block::<&'static str>(4);
+1u-9NBKqOzMtzhIY8Rqy0w let (tx_b, rx_b) = spsc::bounded_block::<&'static str>(4);
+a3UF37KoKBGVBx2SyCZJEQ let prod_a = thread::spawn(move || tx_a.send("alpha").expect("send alpha"));
+h9tbcv35St7SjJj9jmdwqg let prod_b = thread::spawn(move || tx_b.send("beta").expect("send beta"));
+mWt_JUKzWS7ptrQBVPpPQg let mut sel = Select::new(SelectMode::Rr);
+qxLJSnIdyfuvKfIW4YoFwQ let ia = sel.add(&rx_a).expect("add");
+nUiqiFPrKXtHmEqou6fHrw let ib = sel.add(&rx_b).expect("add");
+I0qJpYcmHZoZ4DfJSB9ftw let mut msg_li = Vec::new();
+uFwzL-PaUZhym2a5wJZAug while msg_li.len() < 2 {
+q9cS0qO8m5e8H4oFP-COoQ let tok = sel.select().expect("select ready");
+S1JyThiYZbXH9rDmiDEWxw if tok.slot_idx() == ia {
+Nw1qIJYl-E6QnWr9wbe2vw msg_li.push(tok.recv(&rx_a));
+qQQ3WJBZVv3PdcB7alcA2w } else if tok.slot_idx() == ib {
+0fchfgcccb5LKeHmPZiWoQ msg_li.push(tok.recv(&rx_b));
+SVgNUJma26fGNTWkgWaGjg prod_a.join().expect("join a");
+lOLrPb1IQRPxzCbi3OXQ2Q prod_b.join().expect("join b");
+rjlKHnUyXel8N2h0P2Jw8A println!("blocking select received: {msg_li:?}");
+cEBkkA4nPgXZQxO_cNA44g // 2. 阻塞生产者 -> 异步 hio_exec 接收端，配 4KB 定时轮超时。
+-6wRnkObQ0QD8NTvAXmARg #[cfg(feature = "rt")]
+kX9Q1pUEAWIub8bfN639sw use hio_mock::MockPlatform;
+NSmfzs6zkOCHcRrGIIYzOA use hio_trait::Platform;
+a5I9idQOntRhn5BFYGWNJw let (btx, mut arx) = mpsc::bounded_block_async::<u64>(4);
+DsNoyovio3PngOnPXPJLbg let h = thread::spawn(move || btx.send(42).expect("hybrid send"));
+wGHU6Cti9ghdHZXEWSTh6A let (drv, _w) = MockPlatform::new_driver(&DriverCfg::new()).expect("mock driver");
+sI9xu1jTT1IBS41NsUrVyg let exec = Executor::new(drv);
+rCf_R6csbiPdSrzuuIqakQ let got = exec.block_on(async move {
+klRQGyztyESwY5Tzlh9PpA let val = arx
+WikSMztYB8nImSRySighPQ .recv_timeout(Duration::from_millis(50))
+H0k-4hG7ND0b8E19Bdb10Q .await
+k5LFqdTeWicqi9BLJ71PMA .expect("async recv");
+4UK2O8xYruJ3jpyAtMWZjQ assert!(matches!(
+YPBVgeQ3mDSSGSV22i2KPw arx.recv_timeout(Duration::from_millis(1)).await,
+DM-VYfMm4fZ8fwJ1bZTDRw Err(RecvTimeoutErr::Timeout) | Err(RecvTimeoutErr::Closed)
+FzzKVOMabCLzqMEpJk6Y6Q val
+xWN9Zpn5VjllVSMjU7nZkg h.join().expect("join hybrid producer");
+aTQGYUVizuTRbtKE0N5l4Q println!("hybrid async value: {got}");
+j9puHgaNvpb1sY_XsgqlVw ```
+reHThqpM-Dgtq-_x1367uw 演示输出两行：`blocking select received: ["alpha", "beta"]`（顺序取决于两个生产者线程的先后）与 `hybrid async value: 42`。第二段需要启用 `rt` 特性。
+DCUNeINqEpSiUV9_cVYdIw # 构造器
+lGW7GQ_y17UNYh1SwwoGTg `hio_chan::spsc`、`mpsc`、`mpmc` 各自导出以下函数：
+6TBwhkMsw0WSvnS3kHZFgg `bounded_block(cap)`：有界环，阻塞发送端与阻塞接收端。
+0m3vXDZx51TvBfpBRadniw `bounded_async(cap)`：有界环，异步发送端与异步接收端。
+dM8-xEQAr4_O3A63BKvA1g `bounded_block_async(cap)`：有界环，阻塞发送端与异步接收端。
+qu3x0GO_1Op-eABvRZPKmg `bounded_async_block(cap)`：有界环，异步发送端与阻塞接收端。
+GJIgVBCNkFKfvaL1wRH7Kw `one_block()`、`one_async()`：容量 1 的交接队列。
+HIOpOtWOn_P4X7rU0_UT-w `unbounded_block()`、`unbounded_async()`：无界分段队列。
+JSeoua6jVFvA6EdARdP9EA `unbounded_block_fifo()`、`unbounded_async_fifo()`：无界分段队列的全局先进先出变体（`SegFifo`），按票号保证跨所有生产者、以及句柄跨线程移动后仍是接收顺序，代价是多生产者共享一条票号行。`mpmc` 与 `mpsc` 都提供。
+h7CGLt8MP7qFGWBlNQAX9A `bounded_local_async(cap)`、`one_local_async()`、`unbounded_local_async()`：`spsc` 与 `mpsc` 的同线程通道，返回 `LocalTx` 与 `LocalRx`。
+hw3ygy2aOkQUfS2Urkfmng `mpsc` 与 `mpmc` 另有 `null_block()`、`null_async()`：关闭广播通道，返回 `CloseHandle` 与接收端。
+hNaJ095MX54IuAy4eelnPQ `build(flavor)`、`build_sc(flavor, rx_sc, tx_sc)` 与 `new::<F, S, R>()`：从自定义 `Flavor` 构造端点；`build_sc` 强制两端的唤醒协议。
+LmNAVq7hW_41_EvFCC3vhw 构造器返回端点对别名：`BlockPair<F>`、`AsyncPair<F>`、`BlockAsyncPair<F>` 与 `AsyncBlockPair<F>`；`spsc` 与 `mpsc` 另有同线程的 `LocalPair<F>`。
+yp5gRttDMPfKvotyC_4aYg `mpsc::unbounded_block()`、`mpsc::unbounded_async()` 与 `mpsc::unbounded_local_async()` 的 `Seg` 是按生产者线程分道的无界队列：同一生产者线程内的发送严格先进先出，不同生产者之间无顺序保证。分道依据线程而非发送句柄，因此把一个 `MTx`、`MAsyncTx` 句柄移动到另一线程后，该句柄自己此前的消息可能晚于新线程发出的消息被收到。需要在跨线程移动后仍保持单句柄顺序时，请让该句柄固定在一个线程上发送，或自行同步发送。
+dOYvnL1MmSy_WKaLS_aHhQ 需要全局顺序时改用 `mpsc::unbounded_block_fifo()` 或 `mpsc::unbounded_async_fifo()`（`SegFifo`）：它保留单票据链，接收端按发送顺序看到所有生产者的消息，句柄跨线程移动也不会乱序；代价是多生产者每发一条消息都要争用同一条票号缓存行，吞吐随生产者数量下降。吞吐优先且只依赖单线程内顺序时用默认的 `Seg`。
+KHvWpwSXr5Y1gu_GZezw2w `mpmc::unbounded_block()`、`mpmc::unbounded_async()` 的 `Seg` 同样按生产者线程分道：16 条独立 `MpmcSeg` 车道各自处理多个生产者与多个消费者，消费者在车道间轮转扫描。同一生产者线程内先进先出，不同生产者之间无序；句柄跨线程移动的影响与 `mpsc` 相同。需要单句柄跨线程顺序或全局票号顺序时改用 `mpmc::unbounded_block_fifo()`、`mpmc::unbounded_async_fifo()`（`SegFifo`），它回到单条 `tail`/`head` 链，代价是所有线程争用同一条票号行。
+aaxEYKLZUeM_YMCuU9VnJA 两条默认 `Seg` 的 16 条车道按需安装、每条只缓存 1 / 2 个备用块，空通道常驻约 1.2 KB（MPSC）与 0.9 KB（MPMC），单车道 `SegFifo` 约 2.0 KB 与 1.4 KB（`u64` 载荷）。未使用车道不分配消息块，每条生产者车道首次发送时才安装外壳并分配第一块（`u64` 下外壳 512 字节、块 2072 / 1024 字节）；消费者按 `used` 位图扫描，单个生产者落在高号车道也只探一条。通道多、发送线程少时优先 `Ring` 或 `SegFifo`。
+bvSgvLHCp0WPbCxq0rmflg # 阻塞端点
+4-MUN8ttSc2ge0_tUmWevw `Tx`、`MTx` 提供 `try_send`、`send`、`send_timeout`、`send_batch` 与 `send_batch_vec`；`Rx`、`MRx` 提供 `try_recv`、`recv`、`recv_timeout`、`recv_batch`、`try_iter`、`iter`。
+zA1dzAbAn9xunhOzhiDJ4g 两端均有 `len`、`cap`、`is_empty`、`is_full`、`is_closed`、`tx_cnt`、`rx_cnt` 查询状态，`into_async` 转为异步端点。`MTx`、`MRx` 的 `downgrade` 得到 `WeakTx`、`WeakRx`，弱句柄不延长通道寿命。
+ypNTTVBaShFxESrUkz6qaA # 异步端点
+CvPIanXtvgj7k9EHIS_hTw `AsyncTx`、`MAsyncTx`、`AsyncRx`、`MAsyncRx` 提供 `try_send`、`send`、`try_recv`、`recv`、`try_send_batch`、`try_recv_batch`，以及 `send_with_timer`、`recv_with_timer`。启用 `rt` 后另有 `send_timeout`、`recv_timeout`、`bind_ui_wake` 与 `register_reclaim`。`MAsyncTx`、`MAsyncRx` 的 `downgrade` 得到 `WeakAsyncTx`、`WeakAsyncRx`，弱句柄不延长通道寿命。
+dUWh1ljU2ZHpbGO-Uo2Mbg `AsyncTx`、`AsyncRx` 使用单等待槽注册表，`send`、`recv` 及其计时变体独占借用 `&mut self`，同一端点因此只能有一个挂起 future；`MAsyncTx`、`MAsyncRx` 使用多等待者注册表，仍为 `&self`，可并发等待。
+ndDGGJTSyw7g3JSpgxw75g `AsyncStream`、`AsyncSink` 在构造时分别独占借用 `AsyncRx`、`AsyncTx`（`new(&mut rx)`、`new(&mut tx)`），保存跨轮询的 future 状态，供 select 循环重复轮询收发。
+6ONCFPLB_LQW5g28SOaehQ # 同线程通道
+ApCvNw8me6GP5prZQSdYeQ 两端都在同一线程使用时，唤醒协议的栅栏只是成本。`spsc::bounded_local_async`、`mpsc::bounded_local_async` 等构造器返回 `LocalTx`、`LocalRx`，其 `PhantomData<Rc<()>>` 让端点与 `send`、`recv` 产生的 future 都是 `!Send`，编译器拒绝跨线程移动，内核据此跳过 `sc_fence`、`light_barrier` 与停驻边栅栏。
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+3gCZMAzMkhx0N9TxVCDRxg use hio_chan::spsc;
+Ng3ez9OW87AjF5LCsifGCg let (mut tx, mut rx) = spsc::bounded_local_async::<u32>(4);
+QLFF8yTgRNxivV0SQJHExA // 同一线程内可直接非阻塞收发，交替进行时永不挂起。
+emmPNnc1uVTFa3v98K_Rew tx.try_send(1).expect("有空位");
+8E97O7BrYGPJ1X7dgRmUgQ assert_eq!(rx.try_recv().expect("已入队"), 1);
+N6mEpRcwOKvU42xS8dH3zg // 环满时 send future 登记唤醒，等待同线程对端出队。
+KEAhEguTxOxtlD9W9ZLPlA let send_fut = tx.send(2);
+mOJZiQ7cKPLMzV0j62-F1w drop(send_fut);
+j9puHgaNvpb1sY_XsgqlVw ```
+OmmZDNB5Mv9e81dZxbM7Cg `LocalTx` 提供 `try_send`、`send`、`try_send_batch` 与状态查询，`LocalRx` 提供 `try_recv`、`recv`、`try_recv_batch` 与状态查询。`mpsc` 的 `LocalTx` 可在同一线程内 `clone`，`spsc` 的不可克隆。
+FS8_AdhIM0RZmptgOorufw 同线程端点不提供阻塞收发、`into_blocking`、弱句柄、`Select` 登记与 `register_reclaim`：这些接口会把内核交给别的线程或引入跨线程边界，与免栅栏前提冲突。
+WStQavuP24GLD_A5zGiAQg # 唤醒协议
+Cw9aemdNVVwnrHv6M1Yvug 跨线程端点有两条闭合 Dekker 边的路线，构造时按平台与容量二选一（`shared::async_sc` / `shared::async_sc_bounded`；阻塞端点与异步端点遵循同一条规则，只有混合构造把阻塞端固定为非对称那条）：
+aW1N-m6d1GEcwUpNjQUiIQ 非对称：热路径上生产者只做 `light_barrier`，Linux 注册了 `MEMBARRIER_CMD_PRIVATE_EXPEDITED`（或 Windows）时它是 `compiler_fence`，即每消息零硬件栅栏；停驻侧付一次进程级 `heavy_barrier`（`SYS_membarrier` / `FlushProcessWriteBuffers`）。
+GDAtoBxarDJVc12KpsLkNg 对称 SC：两端在发布与探测之间各执行一次 `fence(SeqCst)`，每消息约 7.5 ns，但停驻不需要进程级刷新。
+9Dxwn7AH6wlZcXSQRV5WYg 非对称方案每消息省下两条栅栏，代价只在真正停驻时。停驻率低时它更快（吞吐场景 −25% −44%），但停驻密集时反输 1.5–1.6 倍（容量 1 的乒乓形态）。因此有界端点的默认值是：`cap <= ASYNC_SC_MAX_BOUND`（256）走 SC，`cap > 256` 与无界端点走平台默认的非对称协议；`Multiplex` 每条流按自己的容量选边。`chan/rt_*_park` 场景带 `_asym` 对照行，`chan/rt_*_b100` 场景带 `_sc` 对照行，`./tool/benchGuard.js` 用它们的中位比值守住这条规则的两端。
+GciwrcIXfpRnpTHonara-A # 选路
+9yxAZL4cglNbdSXzWHqubQ `Select::new(mode)` 创建选择器，`add` 返回 `Result<usize, SelectError>`，成功时携带槽位号；`remove` 撤销登记，`active_cnt` 统计在册通道。同一接收端在选择器中至多占一个槽，单等待者（SPSC/MPSC）接收端同一时间只能绑定一个选择器；违反任一约束返回 `SelectError::AlreadySelected`，原有绑定保持不变。多等待者（MPMC）接收端可被多个选择器共享。选择器最多登记 `sel_state::SLOT_CAP` 个槽位，超出时 `add` 返回 `SelectError::Full`；被拒绝的 `add` 不改变就绪位图，登记代价与已登记通道数无关。
+2ZUmfFbrSO3vTT5UASQuQg 阻塞等待使用 `try_select`、`select`、`select_timeout`；异步等待使用 `select_async`、`select_with_timer`，`select_timeout_async` 在 `rt` 下复用定时轮。`SelectMode` 的 `Rr`、`Rand`、`Bias` 决定多通道同时就绪时的扫描顺序。
+IIEZUvews8MhS5uOlQVA_g `SelectToken::slot_idx` 读出槽位号，`recv` 从对应接收端取出消息；token 未消费即析构时会释放预占槽位。
+RtmzlfhkIsm0AIs2NqqqRA `state` 返回选择器与各通道共享的 `sel_state::SelState`；别的线程可用它观察等待态（`is_waiting_sc`），因为选择器本身不跨线程。
+skXx44AoMo8iu6l1InDOUw 多个接收端类型相同时可用 `TypedSelect`：它在签名中固定接收端类型，运行时就是走 `SelectMode::Rr` 的 `Select`，槽位、位图、同型扫描与唤醒协议完全一致；类型参数只负责在编译期拒绝异类接收端。接口与 `Select` 相同：`add`、`remove`、`active_cnt`、`try_select`、`select`、`select_timeout`、`select_async`、`select_with_timer`，`rt` 下另有 `select_timeout_async`。`TypedToken::slot_idx` 给出槽位，`recv(&R)` 取出消息。
+9gCkj12O9lk8iG5G4gLNDg 以下演示对应 `examples/typed_select.rs`：
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+JgGO3Sg23fs3IsBPHwwjFA //! 演示在同类通道上使用类型固定的 `TypedSelect`。
+eflAPsFKoqDNNOM8Iama8w use hio_chan::{TypedSelect, mpsc};
+53yoarXKcgMFjPUtlkeeYw fn main() {
+ExUrxzxtLxMmky3Ev6OdWg let (tx0, rx0) = mpsc::bounded_block_async::<u32>(4);
+-oTDHEUbq8x0qOy82hE3QQ let (tx1, rx1) = mpsc::bounded_block_async::<u32>(4);
+AlkcGxGi4r01dNtIXm-7MQ let rx_li = [rx0, rx1];
+n2ZMHelgB8gUMaQA9UHIBw let mut sel = TypedSelect::new();
+it5iqA24Pztx-g7RZnQxCg for rx in &rx_li {
+lAuqeviINOjT9g3lRZpz6Q sel.add(rx).expect("add");
+9VPWIbEQNMWsDEGXlWKmJQ tx0.send(1).expect("send on first ring");
+gEPklSq5jAdhiEzBDyI5GQ tx1.send(2).expect("send on second ring");
+Ac-mcw2qoWdx1hxhzjiSNA let mut sum = 0;
+Zq-BE3LyanAT62q_DmJCKQ for _ in 0..2 {
+ekJ0cHgN9kmtVEwvhFQwNw let tok = sel.select().expect("one item per ring");
+FeG25c1uYPschJHqYuzGnw let idx = tok.slot_idx();
+otFvuQtHQjkhoURDDgC5cA sum += tok.recv(&rx_li[idx]);
+Oi9sYZXSilmXqhj3U0-N0A assert_eq!(sum, 3);
+j9puHgaNvpb1sY_XsgqlVw ```
+vKvt5oDZl5pXkAoJd_95iA `Multiplex::new()` 创建同构多流复用器，`bounded_tx`、`bounded_tx_with_weight` 挂接发送端并返回 `MTx`。阻塞排空使用 `try_recv`、`recv`、`recv_timeout`，异步排空使用 `recv_async`、`recv_with_timer`，`recv_timeout_async` 在 `rt` 下复用定时轮。每个通道每轮最多排空权重条消息，`DEFAULT_WEIGHT` 为 128。
+abxY0T9Dur6Jg69HkTLeDw # 一次性通道
+ODUyptMTLxv2T78T_cJQAA `oneshot::channel()` 返回 `(OneshotTx, OneshotRx)`。发送端 `send(self, val)` 只能调用一次；接收端用 `try_recv`、`recv`、`recv_timeout` 阻塞读取，也可直接作为 `Future` 或调用 `recv_with_timer` 异步等待；启用 `rt` 后提供 `recv_timeout_async` 与 `bind_ui_wake`。
+84-yZ7fHVy3PsH_4uqha7Q `OneshotPool::new(cap)` 缓存至多 `cap` 个内核，`channel()` 取用并在完成后归还，后续请求优先复用缓存内核。
+WqlSdLZgYjNucNVpOalvAA # 关闭广播
+D5nUY5EnzqzLe_XFsDJA2w `mpsc::null_block()`、`mpsc::null_async()`、`mpmc::null_block()`、`mpmc::null_async()` 返回 `CloseHandle` 与接收端。
+LM2NNxn1LPao-2im43hScA `CloseHandle` 可克隆，`tx_cnt` 返回剩余句柄数，`close` 显式消耗当前句柄；发送端句柄的 `is_closed` 报告所有接收端是否已退出。最后一个句柄释放时，接收端的 `recv` 以关闭错误返回。
+sxJxYhwy2n3atCSHJtdReQ # 等待组
+He6FyxU5AiiiRm9RQ302aw `WaitGroup::new`、`with_data`、`with_threshold` 创建等待组；`guard` 派生 `WaitGuard`，守卫析构时计数减一；`set_threshold` 动态调整唤醒阈值；`cnt`、`is_ready`、`data`、`wait`、`wait_timeout`、`wait_async` 查询与等待，启用 `rt` 后另有 `bind_ui_wake`。
+6QTV-2T-Zbjub7Rlbv82CQ `InlineWaitGroup` 以常量泛型给定阈值，提供 `add`、`done`、`done_many`、`cnt`、`is_ready`、`wait`、`wait_timeout`，自身可内嵌在结构体中。
+LMe2so4LmoxwRTht-Bvn0A # 内存测量
+aT8kw0Nk7UCGKLIAxSiaMg `examples/mem_audit.rs` 安装计数分配器，为每种通道打印三项精确的堆分配事件：构造后、单条消息发送后，以及排空后仍持有的备用块。
+IvYB-8GN3Em4pXgppeN0-w ```sh
+xD9GDEP15kGZXy8H1K3MTQ cargo run -p hio_chan --example mem_audit
+j9puHgaNvpb1sY_XsgqlVw ```
+HlV5embwvIZJuxUYSvovqA 内联部分另以 `size_of` 单独打印。有界环与消息块以堆部分为主，句柄与分道车道数组以内联部分为主。
+uIo_uPgngDuzYh-L8-k6fA # 统一操作与错误
+cVaWUGlUgn2xYFUs09bqOA `BlockTx`、`BlockRx`、`AsyncTxOp`、`AsyncRxOp` 让泛型代码统一处理同类端点。
+-QUa5Hy6v3wYiTwPVhlZ8A 错误按操作区分：`TrySendErr` 有 `Full`、`Closed`，`SendErr` 表示接收端全部关闭，`SendTimeoutErr` 有 `Timeout`、`Closed`，`TryRecvErr` 有 `Empty`、`Closed`，`RecvErr` 表示发送端全部关闭，`RecvTimeoutErr` 有 `Timeout`、`Closed`。发送失败的错误均可通过 `into_inner` 取回消息。
+GNakZMKWONZNsIWmoFjxLQ # 性能评测明细
+CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }
+@README.md/en/l6dfzOUOfdeuBWjpzfTtjA
 2l8oxlIQNyLBYZFjR-VXQw # hio_chan
 QTugqgwSUW5rCuKIC9fWuQ hio's channel library: one lock-free queue core simultaneously provides blocking endpoints and async endpoints.
 xFTTD-fipyDj5DL13vPPlA The static kind is determined when the channel is created, and endpoints can switch direction with zero copy. Waiting nodes for suspension and wakeup are fixed on a future or on the caller's stack frame, and regular send/receive does not allocate heap memory.
@@ -3245,13 +3447,12 @@ rn1SsxyKkxS1PFpsm5m5Yg Close broadcast: `NullQueue` carries no messages and only
 hieOu5MIK_K10pu-ZyjYEA Compact wait group: `WaitGroup` packs the wait bits, guard count, and owner count into a single 64-bit atomic word; `guard` and guard destruction each perform one atomic update; `InlineWaitGroup` can be embedded directly.
 Goby57-Rz5LXcueEbyBnhQ Routing primitives: `Select` uses a bitmap to register arrival events for up to 64 channels; beyond that, overflow words are spliced in on demand. It supports both blocking and async waiting; when active slots are homogeneous, a full round scan completes within a single monomorphic function. `TypedSelect` pins the receiver type in its signature and routes through the same round-robin path as `Select` at runtime, using the type parameter only to reject heterogeneous receivers at compile time; `Multiplex` drains homogeneous channels by per-channel weight.
 ltZIvbkrEh_rnoVXKb_WLw Same-thread channels: `*_local_async` returns `!Send` endpoints; the compiler guarantees both ends stay on the same thread, so the core turns off all cross-core wakeup fences.
-u5N73NrXdjM7rPjSmU1RJQ Choose the wakeup protocol by platform and capacity: when constructing an async endpoint, the protocol is determined by `barrier::light_barrier_free()` and capacity. Linux registers an accelerated `membarrier`; on Windows, large-capacity and unbounded endpoints use an asymmetric protocol of "zero hardware fences on the hot path + one process-level refresh on the parking side", while small capacity (`cap <= 8`) and other platforms keep symmetric SC, see `shared::async_sc_bounded`.
+tGvrzxos6HTwHJiqEhGUVA Choose the wake-up protocol by platform and capacity: when constructing cross-thread endpoints, the protocol is determined by `barrier::light_barrier_free()` and the capacity. Linux registers an accelerated `membarrier`; on Windows, large-capacity and unbounded endpoints use an asymmetric protocol of "zero hardware fences on the hot path + a single process-level refresh on the parked side." Small-capacity endpoints (`cap <= ASYNC_SC_MAX_BOUND`, 256) and other platforms retain symmetric SC; see `shared::async_sc_bounded`.
 polWlcXuCxS2CrStjuKtMw Optional runtime integration: with `rt` enabled, same-core wakeups are enqueued into a 0-atomic LIFO, timeouts reuse a 4KB timer wheel, and a 1Hz hook reclaims free blocks from the segmented queue.
 CKU7q6XlSFSJfryah5zwWg # Feature Gates
-ZXj6nzwWcmqhYmpveQwCvA | Feature     | Status   | Role                                                                                                              |
-K9gV19U4s3OZLsN35Hu6BQ | Default build | Empty feature | Channels, blocking and async endpoints, select routing, wait groups, one-shot channels, and close broadcast |
-dXfGwmjzX7YnTFH79Ic1PA | `rt`     | Non-default | Introduces [hio_exec](https://docs.rs/hio_exec); adds `send_timeout`, `recv_timeout` for async endpoints, plus `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare`, and the UI wakeup gate |
-xgFRjvoF2u5dcVIH2dj-Eg | `spin-stats` | Non-default | Thread-local selector counters (`spin_stat::Stats`, `take`, and `record_*`) and forwards `hio_queue/spin-stats`; the router records slot probe counts per thread. When disabled by default, counting overhead is zero |
+bSnCqwDMzIHvCQV6_vef5w Default build (no features): channels, blocking and asynchronous endpoints, routing, wait groups, one-shot channels, and shutdown broadcast.
+w3aYGEKVY55w0tNw9vuDlQ `rt` (non-default): introduces [hio_exec](https://docs.rs/hio_exec); adds `send_timeout` and `recv_timeout` for async endpoints, as well as `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare`, and the UI wake gate.
+hHpQNpMKPYr9RaNE-tg5lg `spin-stats` (non-default): thread-local selector counters (`spin_stat::Stats`, `take`, and `record_*`), and forwards `hio_queue/spin-stats`. The router records slot probe counts per thread; when disabled by default, the counting overhead is zero.
 WtJqDH7PPMnTiYkFDjGdIQ The `rt` module itself is `pub(crate)` and not exposed externally; once enabled, only `TrimSpare` is re-exported from the crate root, while the UI wake gate is exported via the `ui_wake` module and `ChanUiGate`.
 Ir97hfFperfFMc3wUlbBvg Async endpoints do not depend on `rt`: `send` and `recv` generate zero-boxing futures, and `send_with_timer` and `recv_with_timer` accept any timer future.
 FUjSdWX5QRplGnSFU0CTbw # File Layout
@@ -3263,8 +3464,8 @@ ayjpPSZ6Cav1E-1UNISdMg `src/async_tx.rs`: async send ends `AsyncTx`, `MAsyncTx`,
 6iJO3g1TcywWhi0_41sSZg `src/async_rx.rs`: async receive ends `AsyncRx`, `MAsyncRx`, and the zero-boxing receive future `RecvFut`.
 9SV45xNK29_ykEpJdDmz4A `src/local.rs`: same-thread endpoints `LocalTx` and `LocalRx`, and `!Send` futures `LocalSendFut`, `LocalRecvFut`.
 VWE3-rIW40CzW3G55MYssg `src/spsc.rs`: single-producer single-consumer constructors, and the `Ring`, `One`, `Seg` kind aliases.
-thM-hiB-xcPjfp6ULGCZOQ `src/mpsc.rs`: multi-producer single-consumer constructors, and the `Ring`, `One`, `Seg`, `Null` kind aliases.
-WtkvGUAoHxnf-yJqABWV9g `src/mpmc.rs`: multi-producer multi-consumer constructors, and the `Ring`, `One`, `Seg`, `Null` kind aliases.
+9P0Wv71Vjmy2F-QxCn-k6A `src/mpsc.rs`: multi-producer single-consumer constructors, along with type aliases `Ring`, `One`, `Seg`, `SegFifo`, and `Null`.
+0oo22sRFJqVTuEhmlC75Eg `src/mpmc.rs`: multi-producer multi-consumer constructors, along with type aliases `Ring`, `One`, `Seg`, `SegFifo`, and `Null`.
 of9iJ_a2f_tVsClUq3IO6g `src/flavor.rs`: static kind definitions for `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi`.
 8r7Hg935udRJQqYkY02EQg `src/shared.rs`: the `ChanShared` core, with 128-byte cache lines isolating the queue from cold reference counts.
 uZ6_XVnd763c6svpNWiYcQ `src/wait/`: Wait registry `WaitReg`, blocking node `BlockNode`, async node `WaitNode` that can be pinned to a future, and inline `SingleWait`.
@@ -3279,6 +3480,7 @@ Ds2iytUTr32VyDsHmpdFZg `src/wg.rs`: `WaitGroup`, `InlineWaitGroup`, and `WaitGua
 5Q_2hzVromElP9e4V6oXSw `src/stream.rs`: timing race helpers and reusable `AsyncStream`, `AsyncSink` polling state.
 Bb6xQ6sv267Ctz4R7wv1Cg `src/rt.rs`: Private module under the `rt` feature, providing `TrimSpare` and idle-block reclamation hooks; only `TrimSpare` is re-exported from the crate root.
 udBGydDK02jmGAosRfypqw `src/ui_wake.rs`: the single-edge UI wake gate `ChanUiGate` under the `rt` feature, reusing `SleepGate` from [hio_queue](https://atomgit.com/net3/hio/blob/main/kernel/queue/src/lib.rs).
+XlRScgXY1GJHLEfHglkPCQ `src/spin_stat.rs`: the thread-local selector counting module under the `spin-stats` feature (`Stats`, `take`, and `record_*`).
 FUdeuEmi3E4sjjBrx5jnHg `examples/basic.rs`: a complete demonstration of blocking select routing and blocking-to-async conversion.
 jAkPTq8iGvQjC42kYoWUKQ `examples/typed_select.rs`: a blocking select routing demonstration for same-type channels with `TypedSelect`.
 VZ0cIGiXmSPFMmErsc4x1Q `examples/mem_audit.rs`: measures the resident memory of idle channels, reporting allocation events for three items: after construction, after a single send, and after draining.
@@ -3390,7 +3592,7 @@ GciwrcIXfpRnpTHonara-A # Select Routing
 2ZUmfFbrSO3vTT5UASQuQg Blocking waits use `try_select`, `select`, `select_timeout`; async waits use `select_async`, `select_with_timer`, and `select_timeout_async` reuses the timer wheel under `rt`. `SelectMode`'s `Rr`, `Rand`, `Bias` determine the scanning order when multiple channels are ready at the same time.
 IIEZUvews8MhS5uOlQVA_g `SelectToken::slot_idx` reads out the slot number, `recv` takes the message from the corresponding receive end; if a token is dropped without being consumed, it releases the reserved slot.
 RtmzlfhkIsm0AIs2NqqqRA `state` returns the `sel_state::SelState` shared by the selector and all channels; other threads can use it to observe the waiting state (`is_waiting_sc`), since the selector itself is not cross-thread.
-ShC9TOLkUJMllRlEjCIy1w When multiple receivers share the same type, `TypedSelect` can be used: it pins the receiver type in its signature, and at runtime it simply runs `Select` with `SelectMode::Rr` — slots, bitmap, homogeneous scan, and wakeup protocol are all identical. The type parameter exists solely to reject heterogeneous receivers at compile time. The interface mirrors `Select`: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, with `select_timeout_async` additionally available under `rt`. `TypedToken::slot_idx` yields the slot index, and `recv(&R)` retrieves the message.
+skXx44AoMo8iu6l1InDOUw When multiple receivers share the same type, you can use `TypedSelect`: it pins the receiver type in its signature, and at runtime is simply a `Select` using `SelectMode::Rr`—slots, bitmaps, same-type scanning, and the wake protocol are all identical. The type parameter only rejects heterogeneous receivers at compile time. The interface is the same as `Select`: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, `select_with_timer`; under `rt`, also `select_timeout_async`. `TypedToken::slot_idx` yields the slot, and `recv(&R)` retrieves the message.
 9gCkj12O9lk8iG5G4gLNDg The following demonstration corresponds to `examples/typed_select.rs`:
 tcViWnnpe7GAcwOmm6dJ8g ```rust
 JgGO3Sg23fs3IsBPHwwjFA //! Demonstrates using the type-fixed `TypedSelect` on channels of the same type.
@@ -3413,13 +3615,13 @@ Oi9sYZXSilmXqhj3U0-N0A assert_eq!(sum, 3);
 j9puHgaNvpb1sY_XsgqlVw ```
 vKvt5oDZl5pXkAoJd_95iA `Multiplex::new()` creates a homogeneous multi-stream multiplexer; `bounded_tx`, `bounded_tx_with_weight` attach a send end and return `MTx`. Blocking draining uses `try_recv`, `recv`, `recv_timeout`; async draining uses `recv_async`, `recv_with_timer`, and `recv_timeout_async` reuses the timer wheel under `rt`. Each channel drains at most `weight` messages per round, and `DEFAULT_WEIGHT` is 128.
 abxY0T9Dur6Jg69HkTLeDw # One-Shot Channels
-IHSxqQTCaZSMG82ks9st7Q `oneshot::channel()` returns `(OneshotTx, OneshotRx)`. The send end `send(self, val)` can only be called once; the receive end reads with `try_recv`, `recv`, `recv_timeout`.
+ODUyptMTLxv2T78T_cJQAA `oneshot::channel()` returns `(OneshotTx, OneshotRx)`. The sender's `send(self, val)` may be called only once; the receiver blocks on reads via `try_recv`, `recv`, or `recv_timeout`, or can be used directly as a `Future` or await asynchronously via `recv_with_timer`. With `rt` enabled, `recv_timeout_async` and `bind_ui_wake` are also available.
 84-yZ7fHVy3PsH_4uqha7Q `OneshotPool::new(cap)` caches at most `cap` cores; `channel()` takes one and returns it when done, and subsequent requests preferentially reuse cached cores.
 WqlSdLZgYjNucNVpOalvAA # Close Broadcast
 D5nUY5EnzqzLe_XFsDJA2w `mpsc::null_block()`, `mpsc::null_async()`, `mpmc::null_block()`, `mpmc::null_async()` return `CloseHandle` and the receive end.
 LM2NNxn1LPao-2im43hScA `CloseHandle` is clonable; `tx_cnt` returns the remaining handle count, and `close` explicitly consumes the current handle. `is_closed` on a sender handle reports whether all receivers have been dropped. When the last handle is dropped, the receiver's `recv` returns a closed error.
 sxJxYhwy2n3atCSHJtdReQ # Wait Group
-UunOA_xTTKKldZgKmwbLDw `WaitGroup::new`, `with_data`, `with_threshold` create wait groups; `guard` derives a `WaitGuard`, and the count is decremented by one when the guard is destroyed; `set_threshold` dynamically adjusts the wakeup threshold; `cnt`, `is_ready`, `data`, `wait`, `wait_timeout` query and wait.
+He6FyxU5AiiiRm9RQ302aw `WaitGroup::new`, `with_data`, and `with_threshold` create wait groups; `guard` derives a `WaitGuard` that decrements the count on drop. `set_threshold` dynamically adjusts the wake threshold. `cnt`, `is_ready`, `data`, `wait`, `wait_timeout`, and `wait_async` query and wait; with `rt` enabled, `bind_ui_wake` is also available.
 6QTV-2T-Zbjub7Rlbv82CQ `InlineWaitGroup` takes the threshold as a const generic and provides `add`, `done`, `done_many`, `cnt`, `is_ready`, `wait`, `wait_timeout`; it can itself be embedded in a struct.
 LMe2so4LmoxwRTht-Bvn0A # Memory Measurement
 aT8kw0Nk7UCGKLIAxSiaMg `examples/mem_audit.rs` installs a counting allocator and prints three precise heap allocation events for each channel kind: after construction, after a single message send, and the spare blocks still held after draining.
@@ -57932,407 +58134,3 @@ _qYNr_G6qfWPNglPkP5QEQ | chan/select4_rr | hio-chan | 135.1 | crossfire | 97 | 0
 J_IIX1_ijxHWC2TTs6xpkA | chan/spsc_one | hio-chan | 164.9 | crossbeam | 274.7 | 1.7 |
 D3oUr_ewnE61_WXttD_NMw | chan/spsc_unbounded | hio-chan | 51.7 | crossfire | 73.2 | 1.4 |
 QlRBWtxEeqZKIm-6B90S4A | chan/wg10k | hio-chan-inline | 155,955.4 | crossfire-inline | 201,757.4 | 1.3 |
-$l6dfzOUOfdeuBWjpzfTtjA
-2l8oxlIQNyLBYZFjR-VXQw # hio_chan
-QTugqgwSUW5rCuKIC9fWuQ hio 的通道库：同一套无锁队列内核同时提供阻塞端点与异步端点。
-xFTTD-fipyDj5DL13vPPlA 通道创建时确定静态种类，端点可零拷贝换向。挂起与唤醒的等待节点固定在未来或调用者栈帧上，常规收发不分配堆内存。
-hSPAURM6WzjoR7hZLeSyMA # 性能评测
-Gg9tu7ev0fmbvOYk-7djzg ${ ./bench.md }
-_80e2-l1a72VuFQgP6SQvA # 核心特点
-krbGnq8UUxzHpLXhzlKc0Q 栈固定等待节点：`SingleWait` 内联在通道内核中，`WaitNode` 直接作为 `RecvFut`、`SendFut` 的字段，异步挂起与阻塞挂起共用同一套状态机，等待路径不装箱。
-HP9tA8FxScruEVAKpztmVA 静态种类：`spsc`、`mpsc`、`mpmc` 在编译期选定队列实现、生产与消费基数以及等待注册表；`Single` 与 `Multi` 标记句柄能否克隆与跨线程共享。
-qPBqcVo1V_yBowPD6O4nIQ 阻塞与异步端点互通：四种构造组合覆盖阻塞收发、异步收发与混合收发；`into_async`、`into_blocking` 直接转移内核所有权，不复制数据。
-CLy9Eg_iNw0Ov8zfKiy9Zw 单次原子读改写的一次性通道：`oneshot` 用发送方与接收方各自的退出标志确定内核归属，已完成的一轮在接收方没有原子操作；`OneshotPool` 复用内核以避免重复分配。
-rn1SsxyKkxS1PFpsm5m5Yg 关闭广播：`NullQueue` 不承载消息，只广播全部发送方已关闭；`CloseHandle` 可克隆，最后一个句柄释放或显式 `close` 时唤醒接收方。
-hieOu5MIK_K10pu-ZyjYEA 紧凑等待组：`WaitGroup` 把等待位、守卫数与所有者计数打包进单个 64 位原子字，`guard` 与守卫析构各执行一次原子更新；`InlineWaitGroup` 可直接内嵌。
-Goby57-Rz5LXcueEbyBnhQ 选路原语：`Select` 用位图登记最多 64 个通道的到达事件，超出后按需挂接溢出字，支持阻塞与异步等待；活动槽同型时整轮扫描在单态函数内完成。`TypedSelect` 在签名中固定接收端类型，运行时走 `Select` 的同一轮转选路，只用类型参数在编译期拒绝异类接收端；`Multiplex` 按每通道权重排空同构通道。
-ltZIvbkrEh_rnoVXKb_WLw 同线程通道：`*_local_async` 返回 `!Send` 端点，编译器保证两端留在同一线程，内核因此关掉全部跨核唤醒栅栏。
-tGvrzxos6HTwHJiqEhGUVA 按平台与容量选唤醒协议：跨线程端点构造时按 `barrier::light_barrier_free()` 与容量决定协议，Linux 注册了加速 `membarrier`、Windows 上大容量与无界端点走「热路径零硬件栅栏 + 停驻侧一次进程级刷新」的非对称协议，小容量（`cap <= ASYNC_SC_MAX_BOUND`，256）与其余平台保持对称 SC，见 `shared::async_sc_bounded`。
-polWlcXuCxS2CrStjuKtMw 可选运行时集成：启用 `rt` 后，同核唤醒以 0 原子 LIFO 入队，超时复用 4KB 定时轮，并以 1Hz 钩子回收分段队列的空闲块。
-CKU7q6XlSFSJfryah5zwWg # 特性门控
-bSnCqwDMzIHvCQV6_vef5w 默认构建（空特性）：通道、阻塞与异步端点、选路、等待组、一次性通道与关闭广播
-w3aYGEKVY55w0tNw9vuDlQ `rt`（非默认）：引入 [hio_exec](https://docs.rs/hio_exec)；增加异步端点的 `send_timeout`、`recv_timeout`，以及 `select_timeout_async`、`recv_timeout_async`、`bind_ui_wake`、`register_reclaim`、`TrimSpare` 与 UI 唤醒门
-hHpQNpMKPYr9RaNE-tg5lg `spin-stats`（非默认）：线程局部选择器计数器（`spin_stat::Stats`、`take` 与 `record_*`）并转发 `hio_queue/spin-stats`，选路器按线程记录槽位探测次数；默认关闭时计数开销为零
-WtJqDH7PPMnTiYkFDjGdIQ `rt` 模块本身为 `pub(crate)`，不对外暴露；启用后只经 crate 根导出 `TrimSpare`，UI 唤醒门经 `ui_wake` 模块与 `ChanUiGate` 导出。
-Ir97hfFperfFMc3wUlbBvg 异步端点不依赖 `rt`：`send`、`recv` 生成零装箱 future，`send_with_timer`、`recv_with_timer` 接受任意计时 future。
-FUjSdWX5QRplGnSFU0CTbw # 文件布局
-yQcWXF7RmfVu3KUEO6d5Og `src/lib.rs`：模块声明、端点与错误类型重导出，以及 `BlockTx`、`BlockRx`、`AsyncTxOp`、`AsyncRxOp` 统一 trait。
-bZ444uEeyhDNLWHQqi_wGQ `src/error.rs`：通道操作与超时错误类型。
-q0iFwS0duGYxArx4I2qgwA `src/block_tx.rs`：阻塞发送端 `Tx`、`MTx` 与 `WeakTx`。
-pmu6d2wjEGOINXcNCcyNIQ `src/block_rx.rs`：阻塞接收端 `Rx`、`MRx`、`WeakRx` 与迭代器视图。
-ayjpPSZ6Cav1E-1UNISdMg `src/async_tx.rs`：异步发送端 `AsyncTx`、`MAsyncTx` 与零装箱发送 future `SendFut`。
-6iJO3g1TcywWhi0_41sSZg `src/async_rx.rs`：异步接收端 `AsyncRx`、`MAsyncRx` 与零装箱接收 future `RecvFut`。
-9SV45xNK29_ykEpJdDmz4A `src/local.rs`：同线程端点 `LocalTx`、`LocalRx` 与 `!Send` future `LocalSendFut`、`LocalRecvFut`。
-VWE3-rIW40CzW3G55MYssg `src/spsc.rs`：单生产者单消费者构造器，以及 `Ring`、`One`、`Seg` 种类别名。
-9P0Wv71Vjmy2F-QxCn-k6A `src/mpsc.rs`：多生产者单消费者构造器，以及 `Ring`、`One`、`Seg`、`SegFifo`、`Null` 种类别名。
-0oo22sRFJqVTuEhmlC75Eg `src/mpmc.rs`：多生产者多消费者构造器，以及 `Ring`、`One`、`Seg`、`SegFifo`、`Null` 种类别名。
-of9iJ_a2f_tVsClUq3IO6g `src/flavor.rs`：`Flavor`、`FlavorMp`、`FlavorMc`、`FlavorSelect`、`Single`、`Multi` 静态种类定义。
-8r7Hg935udRJQqYkY02EQg `src/shared.rs`：`ChanShared` 内核，以 128 字节缓存行隔离队列与冷引用计数。
-uZ6_XVnd763c6svpNWiYcQ `src/wait/`：等待注册表 `WaitReg`、阻塞节点 `BlockNode`、可固定在未来中的异步节点 `WaitNode` 与内联 `SingleWait`。
-aTLPiER-5ahcU4ldg9EJiw `src/wait_multi.rs`：多等待者注册表 `MultiWait`。
-i5NUc3L3hSX9mNyP0dLRcQ `src/select/`：`Select`、`SelectMode`、`SelectToken` 与 `SelectRx`，含异步入口与槽位实现。
-2Nlnsbhy6BVpOJ0U3qCsmg `src/typed.rs`：`Select` 的同型类型壳 `TypedSelect` 与 `TypedToken`，用类型参数在编译期固定接收端。
-btbj5yYvv5Xjk9qlVolZ2w `src/sel_state.rs`：`Select` 与 `Multiplex` 共用的无锁到达位图与等待状态。
-FA9hXfmRhRvu1hLysY5E0w `src/mux.rs`：加权批量排空的 `Multiplex`、`Mux` 与 `DEFAULT_WEIGHT`。
-CmLXyw8VBj7WzD86PS7OVA `src/oneshot.rs`：一次性通道 `OneshotTx`、`OneshotRx` 与内核池 `OneshotPool`。
-0SoJUPYK8MtmWF9fCTeiHg `src/null.rs`：零缓冲关闭广播队列 `NullQueue` 与 `CloseHandle`。
-Ds2iytUTr32VyDsHmpdFZg `src/wg.rs`：`WaitGroup`、`InlineWaitGroup` 与 `WaitGuard`。
-5Q_2hzVromElP9e4V6oXSw `src/stream.rs`：计时赛跑辅助与可复用的 `AsyncStream`、`AsyncSink` 轮询状态。
-Bb6xQ6sv267Ctz4R7wv1Cg `src/rt.rs`：`rt` 特性下的私有模块，提供 `TrimSpare` 与空闲块回收钩子，仅经 crate 根导出 `TrimSpare`。
-udBGydDK02jmGAosRfypqw `src/ui_wake.rs`：`rt` 特性下的单边沿 UI 唤醒门 `ChanUiGate`，复用 [hio_queue](https://atomgit.com/net3/hio/blob/main/kernel/queue/src/lib.rs) 的 `SleepGate`。
-XlRScgXY1GJHLEfHglkPCQ `src/spin_stat.rs`：`spin-stats` 特性下的线程局部选择器计数模块（`Stats`、`take` 与 `record_*`）。
-FUdeuEmi3E4sjjBrx5jnHg `examples/basic.rs`：阻塞选路与阻塞转异步的完整演示。
-jAkPTq8iGvQjC42kYoWUKQ `examples/typed_select.rs`：同型通道 `TypedSelect` 的阻塞选路演示。
-VZ0cIGiXmSPFMmErsc4x1Q `examples/mem_audit.rs`：统计空闲通道常驻内存，按构造、单次发送与排空后三项报告分配事件。
-BXoO_HU2cZBOVow1rNM8zA # 使用与接口
-i8-tlwG3prSvh5mIQ17vbQ 以下完整示例对应 `examples/basic.rs`：
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-RUG-ZlLmwvCxAqe61iB4cA //! 演示阻塞与异步混合的 hio_chan、Select 选路以及 rt 超时。
-gbtX8ioJHq-92YaFj7aDFA #![expect(
-k08DNAkmRo7iVl4ga7mmSg clippy::disallowed_macros,
-yfJxkkM2yA-bpdAGGouzIg reason = "the example prints its results to stdout"
-gbtX8ioJHq-92YaFj7aDFA #![expect(
-3N1IZO8E8rSz3bZdfL22mA clippy::disallowed_methods,
-54PS0tUhz0GXjJFc8JBHAA reason = "the example runs the blocking endpoint on real threads"
--6wRnkObQ0QD8NTvAXmARg #[cfg(feature = "rt")]
-HA8z4_Zywhe6saSzh0gSEw use core::time::Duration;
-ND2qJt4B3O-aSJ5Uci_g3w use std::thread;
--6wRnkObQ0QD8NTvAXmARg #[cfg(feature = "rt")]
-M5uYxhZmjhrAogojOqK8IA use hio_chan::RecvTimeoutErr;
-8_puY-dYlm7yqPIjwI-IQA use hio_chan::{Select, SelectMode, mpsc, spsc};
--6wRnkObQ0QD8NTvAXmARg #[cfg(feature = "rt")]
-j5ULgrt1Hhl9dR2DNptUlA use hio_exec::Executor;
--6wRnkObQ0QD8NTvAXmARg #[cfg(feature = "rt")]
-n3ILgLojTGYivJFhTu5uwA use hio_trait::DriverCfg;
-53yoarXKcgMFjPUtlkeeYw fn main() {
-t5TEayWxt2klcCj7yhL0qA // 1. 阻塞 MPSC 与跨操作系统线程的多通道 Select。
-pDeHPfiIorhgX79mA0x5ww let (tx_a, rx_a) = mpsc::bounded_block::<&'static str>(4);
-1u-9NBKqOzMtzhIY8Rqy0w let (tx_b, rx_b) = spsc::bounded_block::<&'static str>(4);
-a3UF37KoKBGVBx2SyCZJEQ let prod_a = thread::spawn(move || tx_a.send("alpha").expect("send alpha"));
-h9tbcv35St7SjJj9jmdwqg let prod_b = thread::spawn(move || tx_b.send("beta").expect("send beta"));
-mWt_JUKzWS7ptrQBVPpPQg let mut sel = Select::new(SelectMode::Rr);
-qxLJSnIdyfuvKfIW4YoFwQ let ia = sel.add(&rx_a).expect("add");
-nUiqiFPrKXtHmEqou6fHrw let ib = sel.add(&rx_b).expect("add");
-I0qJpYcmHZoZ4DfJSB9ftw let mut msg_li = Vec::new();
-uFwzL-PaUZhym2a5wJZAug while msg_li.len() < 2 {
-q9cS0qO8m5e8H4oFP-COoQ let tok = sel.select().expect("select ready");
-S1JyThiYZbXH9rDmiDEWxw if tok.slot_idx() == ia {
-Nw1qIJYl-E6QnWr9wbe2vw msg_li.push(tok.recv(&rx_a));
-qQQ3WJBZVv3PdcB7alcA2w } else if tok.slot_idx() == ib {
-0fchfgcccb5LKeHmPZiWoQ msg_li.push(tok.recv(&rx_b));
-SVgNUJma26fGNTWkgWaGjg prod_a.join().expect("join a");
-lOLrPb1IQRPxzCbi3OXQ2Q prod_b.join().expect("join b");
-rjlKHnUyXel8N2h0P2Jw8A println!("blocking select received: {msg_li:?}");
-cEBkkA4nPgXZQxO_cNA44g // 2. 阻塞生产者 -> 异步 hio_exec 接收端，配 4KB 定时轮超时。
--6wRnkObQ0QD8NTvAXmARg #[cfg(feature = "rt")]
-kX9Q1pUEAWIub8bfN639sw use hio_mock::MockPlatform;
-NSmfzs6zkOCHcRrGIIYzOA use hio_trait::Platform;
-a5I9idQOntRhn5BFYGWNJw let (btx, mut arx) = mpsc::bounded_block_async::<u64>(4);
-DsNoyovio3PngOnPXPJLbg let h = thread::spawn(move || btx.send(42).expect("hybrid send"));
-wGHU6Cti9ghdHZXEWSTh6A let (drv, _w) = MockPlatform::new_driver(&DriverCfg::new()).expect("mock driver");
-sI9xu1jTT1IBS41NsUrVyg let exec = Executor::new(drv);
-rCf_R6csbiPdSrzuuIqakQ let got = exec.block_on(async move {
-klRQGyztyESwY5Tzlh9PpA let val = arx
-WikSMztYB8nImSRySighPQ .recv_timeout(Duration::from_millis(50))
-H0k-4hG7ND0b8E19Bdb10Q .await
-k5LFqdTeWicqi9BLJ71PMA .expect("async recv");
-4UK2O8xYruJ3jpyAtMWZjQ assert!(matches!(
-YPBVgeQ3mDSSGSV22i2KPw arx.recv_timeout(Duration::from_millis(1)).await,
-DM-VYfMm4fZ8fwJ1bZTDRw Err(RecvTimeoutErr::Timeout) | Err(RecvTimeoutErr::Closed)
-FzzKVOMabCLzqMEpJk6Y6Q val
-xWN9Zpn5VjllVSMjU7nZkg h.join().expect("join hybrid producer");
-aTQGYUVizuTRbtKE0N5l4Q println!("hybrid async value: {got}");
-j9puHgaNvpb1sY_XsgqlVw ```
-reHThqpM-Dgtq-_x1367uw 演示输出两行：`blocking select received: ["alpha", "beta"]`（顺序取决于两个生产者线程的先后）与 `hybrid async value: 42`。第二段需要启用 `rt` 特性。
-DCUNeINqEpSiUV9_cVYdIw # 构造器
-lGW7GQ_y17UNYh1SwwoGTg `hio_chan::spsc`、`mpsc`、`mpmc` 各自导出以下函数：
-6TBwhkMsw0WSvnS3kHZFgg `bounded_block(cap)`：有界环，阻塞发送端与阻塞接收端。
-0m3vXDZx51TvBfpBRadniw `bounded_async(cap)`：有界环，异步发送端与异步接收端。
-dM8-xEQAr4_O3A63BKvA1g `bounded_block_async(cap)`：有界环，阻塞发送端与异步接收端。
-qu3x0GO_1Op-eABvRZPKmg `bounded_async_block(cap)`：有界环，异步发送端与阻塞接收端。
-GJIgVBCNkFKfvaL1wRH7Kw `one_block()`、`one_async()`：容量 1 的交接队列。
-HIOpOtWOn_P4X7rU0_UT-w `unbounded_block()`、`unbounded_async()`：无界分段队列。
-JSeoua6jVFvA6EdARdP9EA `unbounded_block_fifo()`、`unbounded_async_fifo()`：无界分段队列的全局先进先出变体（`SegFifo`），按票号保证跨所有生产者、以及句柄跨线程移动后仍是接收顺序，代价是多生产者共享一条票号行。`mpmc` 与 `mpsc` 都提供。
-h7CGLt8MP7qFGWBlNQAX9A `bounded_local_async(cap)`、`one_local_async()`、`unbounded_local_async()`：`spsc` 与 `mpsc` 的同线程通道，返回 `LocalTx` 与 `LocalRx`。
-hw3ygy2aOkQUfS2Urkfmng `mpsc` 与 `mpmc` 另有 `null_block()`、`null_async()`：关闭广播通道，返回 `CloseHandle` 与接收端。
-hNaJ095MX54IuAy4eelnPQ `build(flavor)`、`build_sc(flavor, rx_sc, tx_sc)` 与 `new::<F, S, R>()`：从自定义 `Flavor` 构造端点；`build_sc` 强制两端的唤醒协议。
-LmNAVq7hW_41_EvFCC3vhw 构造器返回端点对别名：`BlockPair<F>`、`AsyncPair<F>`、`BlockAsyncPair<F>` 与 `AsyncBlockPair<F>`；`spsc` 与 `mpsc` 另有同线程的 `LocalPair<F>`。
-yp5gRttDMPfKvotyC_4aYg `mpsc::unbounded_block()`、`mpsc::unbounded_async()` 与 `mpsc::unbounded_local_async()` 的 `Seg` 是按生产者线程分道的无界队列：同一生产者线程内的发送严格先进先出，不同生产者之间无顺序保证。分道依据线程而非发送句柄，因此把一个 `MTx`、`MAsyncTx` 句柄移动到另一线程后，该句柄自己此前的消息可能晚于新线程发出的消息被收到。需要在跨线程移动后仍保持单句柄顺序时，请让该句柄固定在一个线程上发送，或自行同步发送。
-dOYvnL1MmSy_WKaLS_aHhQ 需要全局顺序时改用 `mpsc::unbounded_block_fifo()` 或 `mpsc::unbounded_async_fifo()`（`SegFifo`）：它保留单票据链，接收端按发送顺序看到所有生产者的消息，句柄跨线程移动也不会乱序；代价是多生产者每发一条消息都要争用同一条票号缓存行，吞吐随生产者数量下降。吞吐优先且只依赖单线程内顺序时用默认的 `Seg`。
-KHvWpwSXr5Y1gu_GZezw2w `mpmc::unbounded_block()`、`mpmc::unbounded_async()` 的 `Seg` 同样按生产者线程分道：16 条独立 `MpmcSeg` 车道各自处理多个生产者与多个消费者，消费者在车道间轮转扫描。同一生产者线程内先进先出，不同生产者之间无序；句柄跨线程移动的影响与 `mpsc` 相同。需要单句柄跨线程顺序或全局票号顺序时改用 `mpmc::unbounded_block_fifo()`、`mpmc::unbounded_async_fifo()`（`SegFifo`），它回到单条 `tail`/`head` 链，代价是所有线程争用同一条票号行。
-aaxEYKLZUeM_YMCuU9VnJA 两条默认 `Seg` 的 16 条车道按需安装、每条只缓存 1 / 2 个备用块，空通道常驻约 1.2 KB（MPSC）与 0.9 KB（MPMC），单车道 `SegFifo` 约 2.0 KB 与 1.4 KB（`u64` 载荷）。未使用车道不分配消息块，每条生产者车道首次发送时才安装外壳并分配第一块（`u64` 下外壳 512 字节、块 2072 / 1024 字节）；消费者按 `used` 位图扫描，单个生产者落在高号车道也只探一条。通道多、发送线程少时优先 `Ring` 或 `SegFifo`。
-bvSgvLHCp0WPbCxq0rmflg # 阻塞端点
-4-MUN8ttSc2ge0_tUmWevw `Tx`、`MTx` 提供 `try_send`、`send`、`send_timeout`、`send_batch` 与 `send_batch_vec`；`Rx`、`MRx` 提供 `try_recv`、`recv`、`recv_timeout`、`recv_batch`、`try_iter`、`iter`。
-zA1dzAbAn9xunhOzhiDJ4g 两端均有 `len`、`cap`、`is_empty`、`is_full`、`is_closed`、`tx_cnt`、`rx_cnt` 查询状态，`into_async` 转为异步端点。`MTx`、`MRx` 的 `downgrade` 得到 `WeakTx`、`WeakRx`，弱句柄不延长通道寿命。
-ypNTTVBaShFxESrUkz6qaA # 异步端点
-CvPIanXtvgj7k9EHIS_hTw `AsyncTx`、`MAsyncTx`、`AsyncRx`、`MAsyncRx` 提供 `try_send`、`send`、`try_recv`、`recv`、`try_send_batch`、`try_recv_batch`，以及 `send_with_timer`、`recv_with_timer`。启用 `rt` 后另有 `send_timeout`、`recv_timeout`、`bind_ui_wake` 与 `register_reclaim`。`MAsyncTx`、`MAsyncRx` 的 `downgrade` 得到 `WeakAsyncTx`、`WeakAsyncRx`，弱句柄不延长通道寿命。
-dUWh1ljU2ZHpbGO-Uo2Mbg `AsyncTx`、`AsyncRx` 使用单等待槽注册表，`send`、`recv` 及其计时变体独占借用 `&mut self`，同一端点因此只能有一个挂起 future；`MAsyncTx`、`MAsyncRx` 使用多等待者注册表，仍为 `&self`，可并发等待。
-ndDGGJTSyw7g3JSpgxw75g `AsyncStream`、`AsyncSink` 在构造时分别独占借用 `AsyncRx`、`AsyncTx`（`new(&mut rx)`、`new(&mut tx)`），保存跨轮询的 future 状态，供 select 循环重复轮询收发。
-6ONCFPLB_LQW5g28SOaehQ # 同线程通道
-ApCvNw8me6GP5prZQSdYeQ 两端都在同一线程使用时，唤醒协议的栅栏只是成本。`spsc::bounded_local_async`、`mpsc::bounded_local_async` 等构造器返回 `LocalTx`、`LocalRx`，其 `PhantomData<Rc<()>>` 让端点与 `send`、`recv` 产生的 future 都是 `!Send`，编译器拒绝跨线程移动，内核据此跳过 `sc_fence`、`light_barrier` 与停驻边栅栏。
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-3gCZMAzMkhx0N9TxVCDRxg use hio_chan::spsc;
-Ng3ez9OW87AjF5LCsifGCg let (mut tx, mut rx) = spsc::bounded_local_async::<u32>(4);
-QLFF8yTgRNxivV0SQJHExA // 同一线程内可直接非阻塞收发，交替进行时永不挂起。
-emmPNnc1uVTFa3v98K_Rew tx.try_send(1).expect("有空位");
-8E97O7BrYGPJ1X7dgRmUgQ assert_eq!(rx.try_recv().expect("已入队"), 1);
-N6mEpRcwOKvU42xS8dH3zg // 环满时 send future 登记唤醒，等待同线程对端出队。
-KEAhEguTxOxtlD9W9ZLPlA let send_fut = tx.send(2);
-mOJZiQ7cKPLMzV0j62-F1w drop(send_fut);
-j9puHgaNvpb1sY_XsgqlVw ```
-OmmZDNB5Mv9e81dZxbM7Cg `LocalTx` 提供 `try_send`、`send`、`try_send_batch` 与状态查询，`LocalRx` 提供 `try_recv`、`recv`、`try_recv_batch` 与状态查询。`mpsc` 的 `LocalTx` 可在同一线程内 `clone`，`spsc` 的不可克隆。
-FS8_AdhIM0RZmptgOorufw 同线程端点不提供阻塞收发、`into_blocking`、弱句柄、`Select` 登记与 `register_reclaim`：这些接口会把内核交给别的线程或引入跨线程边界，与免栅栏前提冲突。
-WStQavuP24GLD_A5zGiAQg # 唤醒协议
-Cw9aemdNVVwnrHv6M1Yvug 跨线程端点有两条闭合 Dekker 边的路线，构造时按平台与容量二选一（`shared::async_sc` / `shared::async_sc_bounded`；阻塞端点与异步端点遵循同一条规则，只有混合构造把阻塞端固定为非对称那条）：
-aW1N-m6d1GEcwUpNjQUiIQ 非对称：热路径上生产者只做 `light_barrier`，Linux 注册了 `MEMBARRIER_CMD_PRIVATE_EXPEDITED`（或 Windows）时它是 `compiler_fence`，即每消息零硬件栅栏；停驻侧付一次进程级 `heavy_barrier`（`SYS_membarrier` / `FlushProcessWriteBuffers`）。
-GDAtoBxarDJVc12KpsLkNg 对称 SC：两端在发布与探测之间各执行一次 `fence(SeqCst)`，每消息约 7.5 ns，但停驻不需要进程级刷新。
-9Dxwn7AH6wlZcXSQRV5WYg 非对称方案每消息省下两条栅栏，代价只在真正停驻时。停驻率低时它更快（吞吐场景 −25% −44%），但停驻密集时反输 1.5–1.6 倍（容量 1 的乒乓形态）。因此有界端点的默认值是：`cap <= ASYNC_SC_MAX_BOUND`（256）走 SC，`cap > 256` 与无界端点走平台默认的非对称协议；`Multiplex` 每条流按自己的容量选边。`chan/rt_*_park` 场景带 `_asym` 对照行，`chan/rt_*_b100` 场景带 `_sc` 对照行，`./tool/benchGuard.js` 用它们的中位比值守住这条规则的两端。
-GciwrcIXfpRnpTHonara-A # 选路
-9yxAZL4cglNbdSXzWHqubQ `Select::new(mode)` 创建选择器，`add` 返回 `Result<usize, SelectError>`，成功时携带槽位号；`remove` 撤销登记，`active_cnt` 统计在册通道。同一接收端在选择器中至多占一个槽，单等待者（SPSC/MPSC）接收端同一时间只能绑定一个选择器；违反任一约束返回 `SelectError::AlreadySelected`，原有绑定保持不变。多等待者（MPMC）接收端可被多个选择器共享。选择器最多登记 `sel_state::SLOT_CAP` 个槽位，超出时 `add` 返回 `SelectError::Full`；被拒绝的 `add` 不改变就绪位图，登记代价与已登记通道数无关。
-2ZUmfFbrSO3vTT5UASQuQg 阻塞等待使用 `try_select`、`select`、`select_timeout`；异步等待使用 `select_async`、`select_with_timer`，`select_timeout_async` 在 `rt` 下复用定时轮。`SelectMode` 的 `Rr`、`Rand`、`Bias` 决定多通道同时就绪时的扫描顺序。
-IIEZUvews8MhS5uOlQVA_g `SelectToken::slot_idx` 读出槽位号，`recv` 从对应接收端取出消息；token 未消费即析构时会释放预占槽位。
-RtmzlfhkIsm0AIs2NqqqRA `state` 返回选择器与各通道共享的 `sel_state::SelState`；别的线程可用它观察等待态（`is_waiting_sc`），因为选择器本身不跨线程。
-skXx44AoMo8iu6l1InDOUw 多个接收端类型相同时可用 `TypedSelect`：它在签名中固定接收端类型，运行时就是走 `SelectMode::Rr` 的 `Select`，槽位、位图、同型扫描与唤醒协议完全一致；类型参数只负责在编译期拒绝异类接收端。接口与 `Select` 相同：`add`、`remove`、`active_cnt`、`try_select`、`select`、`select_timeout`、`select_async`、`select_with_timer`，`rt` 下另有 `select_timeout_async`。`TypedToken::slot_idx` 给出槽位，`recv(&R)` 取出消息。
-9gCkj12O9lk8iG5G4gLNDg 以下演示对应 `examples/typed_select.rs`：
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-JgGO3Sg23fs3IsBPHwwjFA //! 演示在同类通道上使用类型固定的 `TypedSelect`。
-eflAPsFKoqDNNOM8Iama8w use hio_chan::{TypedSelect, mpsc};
-53yoarXKcgMFjPUtlkeeYw fn main() {
-ExUrxzxtLxMmky3Ev6OdWg let (tx0, rx0) = mpsc::bounded_block_async::<u32>(4);
--oTDHEUbq8x0qOy82hE3QQ let (tx1, rx1) = mpsc::bounded_block_async::<u32>(4);
-AlkcGxGi4r01dNtIXm-7MQ let rx_li = [rx0, rx1];
-n2ZMHelgB8gUMaQA9UHIBw let mut sel = TypedSelect::new();
-it5iqA24Pztx-g7RZnQxCg for rx in &rx_li {
-lAuqeviINOjT9g3lRZpz6Q sel.add(rx).expect("add");
-9VPWIbEQNMWsDEGXlWKmJQ tx0.send(1).expect("send on first ring");
-gEPklSq5jAdhiEzBDyI5GQ tx1.send(2).expect("send on second ring");
-Ac-mcw2qoWdx1hxhzjiSNA let mut sum = 0;
-Zq-BE3LyanAT62q_DmJCKQ for _ in 0..2 {
-ekJ0cHgN9kmtVEwvhFQwNw let tok = sel.select().expect("one item per ring");
-FeG25c1uYPschJHqYuzGnw let idx = tok.slot_idx();
-otFvuQtHQjkhoURDDgC5cA sum += tok.recv(&rx_li[idx]);
-Oi9sYZXSilmXqhj3U0-N0A assert_eq!(sum, 3);
-j9puHgaNvpb1sY_XsgqlVw ```
-vKvt5oDZl5pXkAoJd_95iA `Multiplex::new()` 创建同构多流复用器，`bounded_tx`、`bounded_tx_with_weight` 挂接发送端并返回 `MTx`。阻塞排空使用 `try_recv`、`recv`、`recv_timeout`，异步排空使用 `recv_async`、`recv_with_timer`，`recv_timeout_async` 在 `rt` 下复用定时轮。每个通道每轮最多排空权重条消息，`DEFAULT_WEIGHT` 为 128。
-abxY0T9Dur6Jg69HkTLeDw # 一次性通道
-ODUyptMTLxv2T78T_cJQAA `oneshot::channel()` 返回 `(OneshotTx, OneshotRx)`。发送端 `send(self, val)` 只能调用一次；接收端用 `try_recv`、`recv`、`recv_timeout` 阻塞读取，也可直接作为 `Future` 或调用 `recv_with_timer` 异步等待；启用 `rt` 后提供 `recv_timeout_async` 与 `bind_ui_wake`。
-84-yZ7fHVy3PsH_4uqha7Q `OneshotPool::new(cap)` 缓存至多 `cap` 个内核，`channel()` 取用并在完成后归还，后续请求优先复用缓存内核。
-WqlSdLZgYjNucNVpOalvAA # 关闭广播
-D5nUY5EnzqzLe_XFsDJA2w `mpsc::null_block()`、`mpsc::null_async()`、`mpmc::null_block()`、`mpmc::null_async()` 返回 `CloseHandle` 与接收端。
-LM2NNxn1LPao-2im43hScA `CloseHandle` 可克隆，`tx_cnt` 返回剩余句柄数，`close` 显式消耗当前句柄；发送端句柄的 `is_closed` 报告所有接收端是否已退出。最后一个句柄释放时，接收端的 `recv` 以关闭错误返回。
-sxJxYhwy2n3atCSHJtdReQ # 等待组
-He6FyxU5AiiiRm9RQ302aw `WaitGroup::new`、`with_data`、`with_threshold` 创建等待组；`guard` 派生 `WaitGuard`，守卫析构时计数减一；`set_threshold` 动态调整唤醒阈值；`cnt`、`is_ready`、`data`、`wait`、`wait_timeout`、`wait_async` 查询与等待，启用 `rt` 后另有 `bind_ui_wake`。
-6QTV-2T-Zbjub7Rlbv82CQ `InlineWaitGroup` 以常量泛型给定阈值，提供 `add`、`done`、`done_many`、`cnt`、`is_ready`、`wait`、`wait_timeout`，自身可内嵌在结构体中。
-LMe2so4LmoxwRTht-Bvn0A # 内存测量
-aT8kw0Nk7UCGKLIAxSiaMg `examples/mem_audit.rs` 安装计数分配器，为每种通道打印三项精确的堆分配事件：构造后、单条消息发送后，以及排空后仍持有的备用块。
-IvYB-8GN3Em4pXgppeN0-w ```sh
-xD9GDEP15kGZXy8H1K3MTQ cargo run -p hio_chan --example mem_audit
-j9puHgaNvpb1sY_XsgqlVw ```
-HlV5embwvIZJuxUYSvovqA 内联部分另以 `size_of` 单独打印。有界环与消息块以堆部分为主，句柄与分道车道数组以内联部分为主。
-uIo_uPgngDuzYh-L8-k6fA # 统一操作与错误
-cVaWUGlUgn2xYFUs09bqOA `BlockTx`、`BlockRx`、`AsyncTxOp`、`AsyncRxOp` 让泛型代码统一处理同类端点。
--QUa5Hy6v3wYiTwPVhlZ8A 错误按操作区分：`TrySendErr` 有 `Full`、`Closed`，`SendErr` 表示接收端全部关闭，`SendTimeoutErr` 有 `Timeout`、`Closed`，`TryRecvErr` 有 `Empty`、`Closed`，`RecvErr` 表示发送端全部关闭，`RecvTimeoutErr` 有 `Timeout`、`Closed`。发送失败的错误均可通过 `into_inner` 取回消息。
-GNakZMKWONZNsIWmoFjxLQ # 性能评测明细
-CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }
-@README.md/en/l6dfzOUOfdeuBWjpzfTtjA
-2l8oxlIQNyLBYZFjR-VXQw # hio_chan
-QTugqgwSUW5rCuKIC9fWuQ hio's channel library: one lock-free queue core simultaneously provides blocking endpoints and async endpoints.
-xFTTD-fipyDj5DL13vPPlA The static kind is determined when the channel is created, and endpoints can switch direction with zero copy. Waiting nodes for suspension and wakeup are fixed on a future or on the caller's stack frame, and regular send/receive does not allocate heap memory.
-hSPAURM6WzjoR7hZLeSyMA # Performance Benchmark
-Gg9tu7ev0fmbvOYk-7djzg ${ ./bench.md }
-_80e2-l1a72VuFQgP6SQvA # Core Features
-krbGnq8UUxzHpLXhzlKc0Q Stack-fixed waiting nodes: `SingleWait` is inlined in the channel core, and `WaitNode` serves directly as a field of `RecvFut` and `SendFut`; async suspension and blocking suspension share the same state machine, and the wait path does not box.
-HP9tA8FxScruEVAKpztmVA Static kind: `spsc`, `mpsc`, and `mpmc` select the queue implementation, producer and consumer cardinality, and wait registry at compile time; `Single` and `Multi` mark whether a handle can be cloned and shared across threads.
-qPBqcVo1V_yBowPD6O4nIQ Blocking and async endpoints interoperate: four construction combinations cover blocking send/receive, async send/receive, and hybrid send/receive; `into_async` and `into_blocking` transfer ownership of the core directly without copying data.
-CLy9Eg_iNw0Ov8zfKiy9Zw One-shot channel with a single atomic read-modify-write: `oneshot05` determines core ownership via separate exit flags on the sender and receiver, and a completed round performs no atomic operation on the receiver side; `OneshotPool` reuses cores to avoid repeated allocation.
-rn1SsxyKkxS1PFpsm5m5Yg Close broadcast: `NullQueue` carries no messages and only broadcasts that all senders have closed; `CloseHandle` is cloneable, and the receiver is woken when the last handle is released or `close` is called explicitly.
-hieOu5MIK_K10pu-ZyjYEA Compact wait group: `WaitGroup` packs the wait bits, guard count, and owner count into a single 64-bit atomic word; `guard` and guard destruction each perform one atomic update; `InlineWaitGroup` can be embedded directly.
-Goby57-Rz5LXcueEbyBnhQ Routing primitives: `Select` uses a bitmap to register arrival events for up to 64 channels; beyond that, overflow words are spliced in on demand. It supports both blocking and async waiting; when active slots are homogeneous, a full round scan completes within a single monomorphic function. `TypedSelect` pins the receiver type in its signature and routes through the same round-robin path as `Select` at runtime, using the type parameter only to reject heterogeneous receivers at compile time; `Multiplex` drains homogeneous channels by per-channel weight.
-ltZIvbkrEh_rnoVXKb_WLw Same-thread channels: `*_local_async` returns `!Send` endpoints; the compiler guarantees both ends stay on the same thread, so the core turns off all cross-core wakeup fences.
-tGvrzxos6HTwHJiqEhGUVA Choose the wake-up protocol by platform and capacity: when constructing cross-thread endpoints, the protocol is determined by `barrier::light_barrier_free()` and the capacity. Linux registers an accelerated `membarrier`; on Windows, large-capacity and unbounded endpoints use an asymmetric protocol of "zero hardware fences on the hot path + a single process-level refresh on the parked side." Small-capacity endpoints (`cap <= ASYNC_SC_MAX_BOUND`, 256) and other platforms retain symmetric SC; see `shared::async_sc_bounded`.
-polWlcXuCxS2CrStjuKtMw Optional runtime integration: with `rt` enabled, same-core wakeups are enqueued into a 0-atomic LIFO, timeouts reuse a 4KB timer wheel, and a 1Hz hook reclaims free blocks from the segmented queue.
-CKU7q6XlSFSJfryah5zwWg # Feature Gates
-bSnCqwDMzIHvCQV6_vef5w Default build (no features): channels, blocking and asynchronous endpoints, routing, wait groups, one-shot channels, and shutdown broadcast.
-w3aYGEKVY55w0tNw9vuDlQ `rt` (non-default): introduces [hio_exec](https://docs.rs/hio_exec); adds `send_timeout` and `recv_timeout` for async endpoints, as well as `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare`, and the UI wake gate.
-hHpQNpMKPYr9RaNE-tg5lg `spin-stats` (non-default): thread-local selector counters (`spin_stat::Stats`, `take`, and `record_*`), and forwards `hio_queue/spin-stats`. The router records slot probe counts per thread; when disabled by default, the counting overhead is zero.
-WtJqDH7PPMnTiYkFDjGdIQ The `rt` module itself is `pub(crate)` and not exposed externally; once enabled, only `TrimSpare` is re-exported from the crate root, while the UI wake gate is exported via the `ui_wake` module and `ChanUiGate`.
-Ir97hfFperfFMc3wUlbBvg Async endpoints do not depend on `rt`: `send` and `recv` generate zero-boxing futures, and `send_with_timer` and `recv_with_timer` accept any timer future.
-FUjSdWX5QRplGnSFU0CTbw # File Layout
-yQcWXF7RmfVu3KUEO6d5Og `src/lib.rs`: module declarations, re-exports of endpoints and error types, and the unified `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` traits.
-bZ444uEeyhDNLWHQqi_wGQ `src/error.rs`: channel operation and timeout error types.
-q0iFwS0duGYxArx4I2qgwA `src/block_tx.rs`: blocking send ends `Tx`, `MTx`, and `WeakTx`.
-pmu6d2wjEGOINXcNCcyNIQ `src/block_rx.rs`: blocking receive ends `Rx`, `MRx`, `WeakRx`, and iterator views.
-ayjpPSZ6Cav1E-1UNISdMg `src/async_tx.rs`: async send ends `AsyncTx`, `MAsyncTx`, and the zero-boxing send future `SendFut`.
-6iJO3g1TcywWhi0_41sSZg `src/async_rx.rs`: async receive ends `AsyncRx`, `MAsyncRx`, and the zero-boxing receive future `RecvFut`.
-9SV45xNK29_ykEpJdDmz4A `src/local.rs`: same-thread endpoints `LocalTx` and `LocalRx`, and `!Send` futures `LocalSendFut`, `LocalRecvFut`.
-VWE3-rIW40CzW3G55MYssg `src/spsc.rs`: single-producer single-consumer constructors, and the `Ring`, `One`, `Seg` kind aliases.
-9P0Wv71Vjmy2F-QxCn-k6A `src/mpsc.rs`: multi-producer single-consumer constructors, along with type aliases `Ring`, `One`, `Seg`, `SegFifo`, and `Null`.
-0oo22sRFJqVTuEhmlC75Eg `src/mpmc.rs`: multi-producer multi-consumer constructors, along with type aliases `Ring`, `One`, `Seg`, `SegFifo`, and `Null`.
-of9iJ_a2f_tVsClUq3IO6g `src/flavor.rs`: static kind definitions for `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi`.
-8r7Hg935udRJQqYkY02EQg `src/shared.rs`: the `ChanShared` core, with 128-byte cache lines isolating the queue from cold reference counts.
-uZ6_XVnd763c6svpNWiYcQ `src/wait/`: Wait registry `WaitReg`, blocking node `BlockNode`, async node `WaitNode` that can be pinned to a future, and inline `SingleWait`.
-aTLPiER-5ahcU4ldg9EJiw `src/wait_multi.rs`: multi-waiter registry `MultiWait`.
-i5NUc3L3hSX9mNyP0dLRcQ `src/select/`: `Select`, `SelectMode`, `SelectToken`, and `SelectRx`, including async entry points and slot implementations.
-2Nlnsbhy6BVpOJ0U3qCsmg `src/typed.rs`: `TypedSelect` and `TypedToken`, the homogeneous type shell for `Select`, pin the receiver at compile time via the type parameter.
-btbj5yYvv5Xjk9qlVolZ2w `src/sel_state.rs`: the lock-free arrival bitmap and wait state shared by `Select` and `Multiplex`.
-FA9hXfmRhRvu1hLysY5E0w `src/mux.rs`: weighted bulk draining `Multiplex`, `Mux`, and `DEFAULT_WEIGHT`.
-CmLXyw8VBj7WzD86PS7OVA `src/oneshot.rs`: one-shot channels `OneshotTx`, `OneshotRx`, and the core pool `OneshotPool`.
-0SoJUPYK8MtmWF9fCTeiHg `src/null.rs`: zero-buffer close broadcast queue `NullQueue` and `CloseHandle`.
-Ds2iytUTr32VyDsHmpdFZg `src/wg.rs`: `WaitGroup`, `InlineWaitGroup`, and `WaitGuard`.
-5Q_2hzVromElP9e4V6oXSw `src/stream.rs`: timing race helpers and reusable `AsyncStream`, `AsyncSink` polling state.
-Bb6xQ6sv267Ctz4R7wv1Cg `src/rt.rs`: Private module under the `rt` feature, providing `TrimSpare` and idle-block reclamation hooks; only `TrimSpare` is re-exported from the crate root.
-udBGydDK02jmGAosRfypqw `src/ui_wake.rs`: the single-edge UI wake gate `ChanUiGate` under the `rt` feature, reusing `SleepGate` from [hio_queue](https://atomgit.com/net3/hio/blob/main/kernel/queue/src/lib.rs).
-XlRScgXY1GJHLEfHglkPCQ `src/spin_stat.rs`: the thread-local selector counting module under the `spin-stats` feature (`Stats`, `take`, and `record_*`).
-FUdeuEmi3E4sjjBrx5jnHg `examples/basic.rs`: a complete demonstration of blocking select routing and blocking-to-async conversion.
-jAkPTq8iGvQjC42kYoWUKQ `examples/typed_select.rs`: a blocking select routing demonstration for same-type channels with `TypedSelect`.
-VZ0cIGiXmSPFMmErsc4x1Q `examples/mem_audit.rs`: measures the resident memory of idle channels, reporting allocation events for three items: after construction, after a single send, and after draining.
-BXoO_HU2cZBOVow1rNM8zA # Usage and Interfaces
-i8-tlwG3prSvh5mIQ17vbQ The following complete example corresponds to `examples/basic.rs`:
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-RUG-ZlLmwvCxAqe61iB4cA //! Demonstrates hio_chan mixing blocking and async, Select routing, and rt timeouts.
-gbtX8ioJHq-92YaFj7aDFA #![expect(
-k08DNAkmRo7iVl4ga7mmSg clippy::disallowed_macros,
-yfJxkkM2yA-bpdAGGouzIg reason = "the example prints its results to stdout"
-gbtX8ioJHq-92YaFj7aDFA #![expect(
-3N1IZO8E8rSz3bZdfL22mA clippy::disallowed_methods,
-54PS0tUhz0GXjJFc8JBHAA reason = "the example runs the blocking endpoint on real threads"
--6wRnkObQ0QD8NTvAXmARg #[cfg(feature = "rt")]
-HA8z4_Zywhe6saSzh0gSEw use core::time::Duration;
-ND2qJt4B3O-aSJ5Uci_g3w use std::thread;
--6wRnkObQ0QD8NTvAXmARg #[cfg(feature = "rt")]
-M5uYxhZmjhrAogojOqK8IA use hio_chan::RecvTimeoutErr;
-8_puY-dYlm7yqPIjwI-IQA use hio_chan::{Select, SelectMode, mpsc, spsc};
--6wRnkObQ0QD8NTvAXmARg #[cfg(feature = "rt")]
-j5ULgrt1Hhl9dR2DNptUlA use hio_exec::Executor;
--6wRnkObQ0QD8NTvAXmARg #[cfg(feature = "rt")]
-n3ILgLojTGYivJFhTu5uwA use hio_trait::DriverCfg;
-53yoarXKcgMFjPUtlkeeYw fn main() {
-t5TEayWxt2klcCj7yhL0qA // 1. Blocking MPSC and multi-channel Select across OS threads.
-pDeHPfiIorhgX79mA0x5ww let (tx_a, rx_a) = mpsc::bounded_block::<&'static str>(4);
-1u-9NBKqOzMtzhIY8Rqy0w let (tx_b, rx_b) = spsc::bounded_block::<&'static str>(4);
-a3UF37KoKBGVBx2SyCZJEQ let prod_a = thread::spawn(move || tx_a.send("alpha").expect("send alpha"));
-h9tbcv35St7SjJj9jmdwqg let prod_b = thread::spawn(move || tx_b.send("beta").expect("send beta"));
-mWt_JUKzWS7ptrQBVPpPQg let mut sel = Select::new(SelectMode::Rr);
-qxLJSnIdyfuvKfIW4YoFwQ let ia = sel.add(&rx_a).expect("add");
-nUiqiFPrKXtHmEqou6fHrw let ib = sel.add(&rx_b).expect("add");
-I0qJpYcmHZoZ4DfJSB9ftw let mut msg_li = Vec::new();
-uFwzL-PaUZhym2a5wJZAug while msg_li.len() < 2 {
-q9cS0qO8m5e8H4oFP-COoQ let tok = sel.select().expect("select ready");
-S1JyThiYZbXH9rDmiDEWxw if tok.slot_idx() == ia {
-Nw1qIJYl-E6QnWr9wbe2vw msg_li.push(tok.recv(&rx_a));
-qQQ3WJBZVv3PdcB7alcA2w } else if tok.slot_idx() == ib {
-0fchfgcccb5LKeHmPZiWoQ msg_li.push(tok.recv(&rx_b));
-SVgNUJma26fGNTWkgWaGjg prod_a.join().expect("join a");
-lOLrPb1IQRPxzCbi3OXQ2Q prod_b.join().expect("join b");
-rjlKHnUyXel8N2h0P2Jw8A println!("blocking select received: {msg_li:?}");
-cEBkkA4nPgXZQxO_cNA44g // 2. Blocking producer -> async hio_exec receiver, with a 4KB timer wheel timeout.
--6wRnkObQ0QD8NTvAXmARg #[cfg(feature = "rt")]
-kX9Q1pUEAWIub8bfN639sw use hio_mock::MockPlatform;
-NSmfzs6zkOCHcRrGIIYzOA use hio_trait::Platform;
-a5I9idQOntRhn5BFYGWNJw let (btx, mut arx) = mpsc::bounded_block_async::<u64>(4);
-DsNoyovio3PngOnPXPJLbg let h = thread::spawn(move || btx.send(42).expect("hybrid send"));
-wGHU6Cti9ghdHZXEWSTh6A let (drv, _w) = MockPlatform::new_driver(&DriverCfg::new()).expect("mock driver");
-sI9xu1jTT1IBS41NsUrVyg let exec = Executor::new(drv);
-rCf_R6csbiPdSrzuuIqakQ let got = exec.block_on(async move {
-klRQGyztyESwY5Tzlh9PpA let val = arx
-WikSMztYB8nImSRySighPQ .recv_timeout(Duration::from_millis(50))
-H0k-4hG7ND0b8E19Bdb10Q .await
-k5LFqdTeWicqi9BLJ71PMA .expect("async recv");
-4UK2O8xYruJ3jpyAtMWZjQ assert!(matches!(
-YPBVgeQ3mDSSGSV22i2KPw arx.recv_timeout(Duration::from_millis(1)).await,
-DM-VYfMm4fZ8fwJ1bZTDRw Err(RecvTimeoutErr::Timeout) | Err(RecvTimeoutErr::Closed)
-FzzKVOMabCLzqMEpJk6Y6Q val
-xWN9Zpn5VjllVSMjU7nZkg h.join().expect("join hybrid producer");
-aTQGYUVizuTRbtKE0N5l4Q println!("hybrid async value: {got}");
-j9puHgaNvpb1sY_XsgqlVw ```
-reHThqpM-Dgtq-_x1367uw The demo outputs two lines: `blocking select received: ["alpha", "beta"]` (the order depends on the order of the two producer threads) and `hybrid async value: 42`. The second part requires the `rt` feature to be enabled.
-DCUNeINqEpSiUV9_cVYdIw # Constructors
-lGW7GQ_y17UNYh1SwwoGTg `hio_chan::spsc`, `mpsc`, and `mpmc` each export the following functions:
-6TBwhkMsw0WSvnS3kHZFgg `bounded_block(cap)`: bounded ring, blocking send end and blocking receive end.
-0m3vXDZx51TvBfpBRadniw `bounded_async(cap)`: bounded ring, async send end and async receive end.
-dM8-xEQAr4_O3A63BKvA1g `bounded_block_async(cap)`: bounded ring, blocking send end and async receive end.
-qu3x0GO_1Op-eABvRZPKmg `bounded_async_block(cap)`: bounded ring, async send end and blocking receive end.
-GJIgVBCNkFKfvaL1wRH7Kw `one_block()`, `one_async()`: handoff queue with capacity 1.
-HIOpOtWOn_P4X7rU0_UT-w `unbounded_block()`, `unbounded_async()`: unbounded segmented queue.
-JSeoua6jVFvA6EdARdP9EA `unbounded_block_fifo()`, `unbounded_async_fifo()`: global first-in-first-out variants of the unbounded segmented queue (`SegFifo`), guaranteeing receive order by ticket number across all producers and also after a handle moves across threads, at the cost of multiple producers sharing a single ticket row. Provided by both `mpmc` and `mpsc`.
-h7CGLt8MP7qFGWBlNQAX9A `bounded_local_async(cap)`, `one_local_async()`, `unbounded_local_async()`: same-thread channels for `spsc` and `mpsc`, returning `LocalTx` and `LocalRx`.
-hw3ygy2aOkQUfS2Urkfmng `mpsc` and `mpmc` additionally have `null_block()`, `null_async()`: close broadcast channels, returning `CloseHandle` and the receive end.
-hNaJ095MX54IuAy4eelnPQ `build(flavor)`, `build_sc(flavor, rx_sc, tx_sc)`, and `new::<F, S, R>()`: Construct endpoints from a custom `Flavor`; `build_sc` enforces the wake protocols on both ends.
-LmNAVq7hW_41_EvFCC3vhw Constructors return endpoint-pair aliases: `BlockPair<F>`, `AsyncPair<F>`, `BlockAsyncPair<F>`, and `AsyncBlockPair<F>`; `spsc` and `mpsc` additionally offer a same-thread `LocalPair<F>`.
-yp5gRttDMPfKvotyC_4aYg `mpsc::unbounded_block()`, `mpsc::unbounded_async()` and `mpsc::unbounded_local_async()`'s `Seg` are unbounded queues sharded by producer thread: sends within the same producer thread are strictly FIFO, with no ordering guarantee between different producers. Sharding is based on the thread rather than the send handle, so after moving an `MTx`, `MAsyncTx` handle to another thread, that handle's own earlier messages may be received later than messages sent by the new thread. When single-handle ordering must be preserved across thread moves, pin that handle to one thread for sending or synchronize sends yourself.
-dOYvnL1MmSy_WKaLS_aHhQ When global ordering is required, use `mpsc::unbounded_block_fifo()` or `mpsc::unbounded_async_fifo()` (`SegFifo`): it keeps a single ticket chain, so the receiver sees messages from all producers in send order, and handle moves across threads do not reorder them; the cost is that every message from multiple producers contends for the same ticket cache line, and throughput drops as the number of producers grows. Use the default `Seg` when throughput is the priority and only intra-thread ordering matters.
-KHvWpwSXr5Y1gu_GZezw2w `mpmc::unbounded_block()`, `mpmc::unbounded_async()`'s `Seg` is likewise sharded by producer thread: 16 independent `MpmcSeg` lanes each handle multiple producers and multiple consumers, and consumers scan lanes round-robin. FIFO within the same producer thread, unordered across different producers; the impact of moving handles across threads is the same as with `mpsc`. When single-handle cross-thread ordering or global ticket ordering is required, switch to `mpmc::unbounded_block_fifo()`, `mpmc::unbounded_async_fifo()` (`SegFifo`), which returns to a single `tail`/`head` chain, at the cost of all threads contending on the same ticket row.
-aaxEYKLZUeM_YMCuU9VnJA The 16 lanes of both default `Seg` are installed on demand, each caching only 1/2 spare blocks; an empty channel has a resident footprint of about 1.2 KB (MPSC) and 0.9 KB (MPMC), and the single-lane `SegFifo` about 2.0 KB and 1.4 KB (with a `u64` payload). Unused lanes do not allocate message blocks; each producer lane installs its shell and allocates its first block only on its first send (with `u64`, the shell is 512 bytes and the block is 2072/1024 bytes); consumers scan via the `used` bitmap, so even a single producer landing on a high-numbered lane probes only one lane. Prefer `Ring` or `SegFifo` when there are many channels and few sending threads.
-bvSgvLHCp0WPbCxq0rmflg # Blocking Endpoints
-4-MUN8ttSc2ge0_tUmWevw `Tx` and `MTx` provide `try_send`, `send`, `send_timeout`, `send_batch`, and `send_batch_vec`; `Rx` and `MRx` provide `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, and `iter`.
-zA1dzAbAn9xunhOzhiDJ4g Both ends have `len`, `cap`, `is_empty`, `is_full`, `is_closed`, `tx_cnt`, `rx_cnt` for querying state, and `into_async` to convert to an async endpoint. `MTx` and `MRx`'s `downgrade` yields `WeakTx`, `WeakRx`; weak handles do not extend the channel's lifetime.
-ypNTTVBaShFxESrUkz6qaA # Async Endpoints
-CvPIanXtvgj7k9EHIS_hTw `AsyncTx`, `MAsyncTx`, `AsyncRx`, and `MAsyncRx` provide `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, and `try_recv_batch`, as well as `send_with_timer` and `recv_with_timer`. With `rt` enabled, `send_timeout`, `recv_timeout`, `bind_ui_wake`, and `register_reclaim` are additionally available. `downgrade` on `MAsyncTx` and `MAsyncRx` yields `WeakAsyncTx` and `WeakAsyncRx`; weak handles do not extend the channel's lifetime.
-dUWh1ljU2ZHpbGO-Uo2Mbg `AsyncTx` and `AsyncRx` use a single-wait-slot registry: `send`, `recv`, and their timed variants exclusively borrow `&mut self`, so each endpoint can have only one pending future; `MAsyncTx` and `MAsyncRx` use a multi-waiter registry, still operating on `&self`, and allow concurrent waiters.
-ndDGGJTSyw7g3JSpgxw75g `AsyncStream` and `AsyncSink` exclusively borrow `AsyncRx` and `AsyncTx` respectively at construction (`new(&mut rx)`, `new(&mut tx)`), retaining future state across polls so a select loop can repeatedly poll send and receive.
-6ONCFPLB_LQW5g28SOaehQ # Same-Thread Channels
-ApCvNw8me6GP5prZQSdYeQ When both ends are used on the same thread, the wakeup protocol's fences are pure cost. Constructors such as `spsc::bounded_local_async`, `mpsc::bounded_local_async` return `LocalTx`, `LocalRx`, whose `PhantomData<Rc<()>>` makes the endpoints and the futures produced by `send`, `recv` all `!Send`; the compiler rejects cross-thread moves, and the core accordingly skips `sc_fence`, `light_barrier`, and the parking-side fence.
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-3gCZMAzMkhx0N9TxVCDRxg use hio_chan::spsc;
-Ng3ez9OW87AjF5LCsifGCg let (mut tx, mut rx) = spsc::bounded_local_async::<u32>(4);
-QLFF8yTgRNxivV0SQJHExA // Within the same thread, non-blocking send/receive can be used directly; when alternating, it never suspends.
-emmPNnc1uVTFa3v98K_Rew tx.try_send(1).expect("there is a free slot");
-8E97O7BrYGPJ1X7dgRmUgQ assert_eq!(rx.try_recv().expect("already enqueued"), 1);
-N6mEpRcwOKvU42xS8dH3zg // When the ring is full, the send future registers a wakeup calibre and waits for the same-thread peer to dequeue.
-KEAhEguTxOxtlD9W9ZLPlA let send_fut = tx.send(2);
-mOJZiQ7cKPLMzV0j62-F1w drop(send_fut);
-j9puHgaNvpb1sY_XsgqlVw ```
-OmmZDNB5Mv9e81dZxbM7Cg `LocalTx` provides `try_send`, `send`, `try_send_batch`, and state queries; `LocalRx` provides `try_recv`, `recv`, `try_recv_batch`, and state queries. `mpsc`'s `LocalTx` can be `clone`d within the same thread; `spsc`'s is not cloneable.
-FS8_AdhIM0RZmptgOorufw Same-thread endpoints do not provide blocking send/receive, `into_blocking`, weak handles, `Select` registration, or `register_reclaim`: these interfaces would hand the core to another thread or introduce a cross-thread boundary, conflicting with the fence-free premise.
-WStQavuP24GLD_A5zGiAQg # Wakeup Protocol
-Cw9aemdNVVwnrHv6M1Yvug Cross-thread endpoints have two routes with closed Dekker edges; at construction time, pick one based on platform and capacity (`shared::async_sc` / `shared::async_sc_bounded`; blocking and async endpoints follow the same rule, and only mixed construction pins the blocking endpoint to the asymmetric one):
-aW1N-m6d1GEcwUpNjQUiIQ Asymmetric: on the hot path the producer only performs `light_barrier`; when Linux registers `MEMBARRIER_CMD_PRIVATE_EXPEDITED` (or on Windows), it is a `compiler_fence`, i.e. zero hardware fences per message; the parking side pays one process-level `heavy_barrier` (`SYS_membarrier` / `FlushProcessWriteBuffers`).
-GDAtoBxarDJVc12KpsLkNg Symmetric SC: both ends each execute one `fence(SeqCst)` between publish and probe, about 7.5 ns per message, but parking does not require a process-level refresh.
-9Dxwn7AH6wlZcXSQRV5WYg The asymmetric scheme saves two fences per message; the cost is only paid on an actual park. At low parking rates it is faster (throughput scenarios: -25% to -44%), but under heavy parking it is 1.5–1.6× slower (the capacity-1 ping-pong shape). The default for bounded endpoints is therefore: `cap <= ASYNC_SC_MAX_BOUND` (256) uses SC, while `cap > 256` and unbounded endpoints use the platform-default asymmetric protocol; `Multiplex` picks its side per stream based on its own capacity. `chan/rt_*_park` scenarios carry `_asym` comparison rows, `chan/rt_*_b100` scenarios carry `_sc` comparison rows, and `./tool/benchGuard.js` guards both ends of this rule using their median ratios.
-GciwrcIXfpRnpTHonara-A # Select Routing
-9yxAZL4cglNbdSXzWHqubQ `Select::new(mode)` creates a selector; `add` returns `Result<usize, SelectError>`, carrying the slot index on success; `remove` unregisters a channel, and `active_cnt` reports the count of registered channels. The same receiver occupies at most one slot within a selector; a single-waiter (SPSC/MPSC) receiver can be bound to only one selector at a time. Violating either constraint returns `SelectError::AlreadySelected`, leaving the existing binding unchanged. A multi-waiter (MPMC) receiver may be shared across multiple selectors. A selector registers at most `sel_state::SLOT_CAP` slots; exceeding this limit causes `add` to return `SelectError::Full`. A rejected `add` does not alter the readiness bitmap, and registration cost is independent of the number of already-registered channels.
-2ZUmfFbrSO3vTT5UASQuQg Blocking waits use `try_select`, `select`, `select_timeout`; async waits use `select_async`, `select_with_timer`, and `select_timeout_async` reuses the timer wheel under `rt`. `SelectMode`'s `Rr`, `Rand`, `Bias` determine the scanning order when multiple channels are ready at the same time.
-IIEZUvews8MhS5uOlQVA_g `SelectToken::slot_idx` reads out the slot number, `recv` takes the message from the corresponding receive end; if a token is dropped without being consumed, it releases the reserved slot.
-RtmzlfhkIsm0AIs2NqqqRA `state` returns the `sel_state::SelState` shared by the selector and all channels; other threads can use it to observe the waiting state (`is_waiting_sc`), since the selector itself is not cross-thread.
-skXx44AoMo8iu6l1InDOUw When multiple receivers share the same type, you can use `TypedSelect`: it pins the receiver type in its signature, and at runtime is simply a `Select` using `SelectMode::Rr`—slots, bitmaps, same-type scanning, and the wake protocol are all identical. The type parameter only rejects heterogeneous receivers at compile time. The interface is the same as `Select`: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, `select_with_timer`; under `rt`, also `select_timeout_async`. `TypedToken::slot_idx` yields the slot, and `recv(&R)` retrieves the message.
-9gCkj12O9lk8iG5G4gLNDg The following demonstration corresponds to `examples/typed_select.rs`:
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-JgGO3Sg23fs3IsBPHwwjFA //! Demonstrates using the type-fixed `TypedSelect` on channels of the same type.
-eflAPsFKoqDNNOM8Iama8w use hio_chan::{TypedSelect, mpsc};
-53yoarXKcgMFjPUtlkeeYw fn main() {
-ExUrxzxtLxMmky3Ev6OdWg let (tx0, rx0) = mpsc::bounded_block_async::<u32>(4);
--oTDHEUbq8x0qOy82hE3QQ let (tx1, rx1) = mpsc::bounded_block_async::<u32>(4);
-AlkcGxGi4r01dNtIXm-7MQ let rx_li = [rx0, rx1];
-n2ZMHelgB8gUMaQA9UHIBw let mut sel = TypedSelect::new();
-it5iqA24Pztx-g7RZnQxCg for rx in &rx_li {
-lAuqeviINOjT9g3lRZpz6Q sel.add(rx).expect("add");
-9VPWIbEQNMWsDEGXlWKmJQ tx0.send(1).expect("send on first ring");
-gEPklSq5jAdhiEzBDyI5GQ tx1.send(2).expect("send on second ring");
-Ac-mcw2qoWdx1hxhzjiSNA let mut sum = 0;
-Zq-BE3LyanAT62q_DmJCKQ for _ in 0..2 {
-ekJ0cHgN9kmtVEwvhFQwNw let tok = sel.select().expect("one item per ring");
-FeG25c1uYPschJHqYuzGnw let idx = tok.slot_idx();
-otFvuQtHQjkhoURDDgC5cA sum += tok.recv(&rx_li[idx]);
-Oi9sYZXSilmXqhj3U0-N0A assert_eq!(sum, 3);
-j9puHgaNvpb1sY_XsgqlVw ```
-vKvt5oDZl5pXkAoJd_95iA `Multiplex::new()` creates a homogeneous multi-stream multiplexer; `bounded_tx`, `bounded_tx_with_weight` attach a send end and return `MTx`. Blocking draining uses `try_recv`, `recv`, `recv_timeout`; async draining uses `recv_async`, `recv_with_timer`, and `recv_timeout_async` reuses the timer wheel under `rt`. Each channel drains at most `weight` messages per round, and `DEFAULT_WEIGHT` is 128.
-abxY0T9Dur6Jg69HkTLeDw # One-Shot Channels
-ODUyptMTLxv2T78T_cJQAA `oneshot::channel()` returns `(OneshotTx, OneshotRx)`. The sender's `send(self, val)` may be called only once; the receiver blocks on reads via `try_recv`, `recv`, or `recv_timeout`, or can be used directly as a `Future` or await asynchronously via `recv_with_timer`. With `rt` enabled, `recv_timeout_async` and `bind_ui_wake` are also available.
-84-yZ7fHVy3PsH_4uqha7Q `OneshotPool::new(cap)` caches at most `cap` cores; `channel()` takes one and returns it when done, and subsequent requests preferentially reuse cached cores.
-WqlSdLZgYjNucNVpOalvAA # Close Broadcast
-D5nUY5EnzqzLe_XFsDJA2w `mpsc::null_block()`, `mpsc::null_async()`, `mpmc::null_block()`, `mpmc::null_async()` return `CloseHandle` and the receive end.
-LM2NNxn1LPao-2im43hScA `CloseHandle` is clonable; `tx_cnt` returns the remaining handle count, and `close` explicitly consumes the current handle. `is_closed` on a sender handle reports whether all receivers have been dropped. When the last handle is dropped, the receiver's `recv` returns a closed error.
-sxJxYhwy2n3atCSHJtdReQ # Wait Group
-He6FyxU5AiiiRm9RQ302aw `WaitGroup::new`, `with_data`, and `with_threshold` create wait groups; `guard` derives a `WaitGuard` that decrements the count on drop. `set_threshold` dynamically adjusts the wake threshold. `cnt`, `is_ready`, `data`, `wait`, `wait_timeout`, and `wait_async` query and wait; with `rt` enabled, `bind_ui_wake` is also available.
-6QTV-2T-Zbjub7Rlbv82CQ `InlineWaitGroup` takes the threshold as a const generic and provides `add`, `done`, `done_many`, `cnt`, `is_ready`, `wait`, `wait_timeout`; it can itself be embedded in a struct.
-LMe2so4LmoxwRTht-Bvn0A # Memory Measurement
-aT8kw0Nk7UCGKLIAxSiaMg `examples/mem_audit.rs` installs a counting allocator and prints three precise heap allocation events for each channel kind: after construction, after a single message send, and the spare blocks still held after draining.
-IvYB-8GN3Em4pXgppeN0-w ```sh
-xD9GDEP15kGZXy8H1K3MTQ cargo run -p hio_chan --example mem_audit
-j9puHgaNvpb1sY_XsgqlVw ```
-HlV5embwvIZJuxUYSvovqA The inline part is additionally printed separately with `size_of`. Bounded rings and message blocks are dominated by the heap part, while handles and sharded lane arrays are dominated by the inline part.
-uIo_uPgngDuzYh-L8-k6fA # Unified Operations and Errors
-cVaWUGlUgn2xYFUs09bqOA `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` let generic code handle same-kind endpoints uniformly.
--QUa5Hy6v3wYiTwPVhlZ8A Errors are distinguished by operation: `TrySendErr` has `Full`, `Closed`; `SendErr` indicates all receive ends are closed; `SendTimeoutErr` has `Timeout`, `Closed`; `TryRecvErr` has `Empty`, `Closed`; `RecvErr` indicates all send ends are closed; `RecvTimeoutErr` has `Timeout`, `Closed`. All send-failure errors can retrieve the message via `into_inner`.
-GNakZMKWONZNsIWmoFjxLQ # Performance Benchmark Details
-CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }

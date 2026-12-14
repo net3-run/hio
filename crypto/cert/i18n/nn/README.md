@@ -20,6 +20,8 @@ Laginga held ikkje på tverrkjerne-primitive: Tilstanden blir lagd i `Rc`, `RefC
 - Eit wildcardsertifikat dekkjer alle éinnivå-underdomenar, medan
 - `resolve_tcp` og `resolve_quic` deler same oppføring, men returnerer kvar sin konfigurasjon med eigen ALPN-liste; før andre kjerner publiserer fornyde sertifikatar, kan ein bruke `invalidate` til å kassere verten, det negative svaret og den delte standardoppføringa. Standardoppføringa er tenestelysande for alle vertar, så andre vertar som er avhengige av ho, vil òg laste ho på nytt ved neste oppslag.
 - Gjøldstida for bladsertifikatet blir tolka av ein rein Rust-DER-lesar, med støtte for `UTCTime` og `GeneralizedTime` frå RFC 5280; fingeravtrykket til bladsertifikatet bruker SHA-256 frå graviola.
+- Les den grovkorna veggklokka i bufferen til den gjeldande `hio`-eksekutoren direkte via `ExecClock` (fell tilbake på systemklokka dersom det ikkje finst nokon køyringsmiljø), for å unngå hyppige systemkall på handhelsing- og skanningsvegane.
+- Gjer undermodulane `bundle` (`prepare`, `chain_der`, `key_der`, `server_config_builder`, `build_server_config`, `build_ktls_server_cfg`, `build_cfg`) og `client` (`ClientVerifyMode`, `client_config_builder`, `load_system_root_store`, `load_pem_root_store`, `NoVerify`, `VerifyChain`, `client_config`, `tls_connector`) offentlege, slik at nedstraums komponentar kan gjenbruke sertifikatanalyse, kTLS-serverkonfigurasjon og klient-tillitsvalidering med `SSL_CERT_FILE`/`SSL_CERT_DIR`.
 
 ## Konfigurasjon
 

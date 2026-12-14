@@ -16,8 +16,8 @@ This package handles only three things that every HTTP endpoint needs but that a
 - `Codec`, `OneShotEncoder`, `StreamEncoder`, and `StreamDecoder` all use static dispatch. `CodecChain` composes arbitrary layers with `NoCodec` as the terminator, with no `Box<dyn ...>` required.
 - `DecodeLimit` bounds the sliding window, cumulative output, and nesting depth before untrusted bytes enter a codec.
 - Zstandard uses `mzstd`, explicitly sets `window_log <= 23` (the 8 MiB limit in RFC 9659, enforced by Chrome 123+ and Firefox 126+), and drives synchronous flushes with `ZSTD_e_flush`.
-- Brotli uses `brotli`, with a quality range of `0..=11` and `lgwin <= 22`; gzip uses `flate2`'s pure-Rust `zlib-rs` backend, supports multi-member gzip streams, and makes all members share the same output budget.
-- With `default-features = false`, no compression backend is linked. `zstd` and `br` can be built without `std`; `gzip` implies `std` because `flate2` has no `no_std` mode.
+- Brotli uses `brotli`, with a quality range of `0..=11` and `lgwin <= 22`; gzip and RFC 1950 zlib (`deflate`) share the pure Rust `zlib-rs` backend of `flate2`, encoding and decoding write directly into the target capacity to avoid extra copies, where gzip supports multiple members and all members share the same output budget.
+- `default-features = false` does not link any compression backend. `zstd` and `br` can be built without `std`; `gzip` and `deflate` imply `std`, because `flate2` has no `no_std` mode.
 
 ## Usage
 
@@ -50,5 +50,5 @@ assert_eq!(plain, b"hello");
 - Codec traits: `Codec`, `OneShotEncoder`, `StreamEncoder`, `StreamDecoder`, `DecodeStep`.
 - Static composition: `CodecStack`, `CodecChain`, `NoCodec`, `ChainEncoder`, `ChainDecoder`, `PassEncoder`, `PassDecoder`.
 - Limits: `DecodeLimit`, `DEFAULT_MAX_WINDOW_BYTE`, `DEFAULT_MAX_OUTPUT_BYTE`, `DEFAULT_MAX_LAYER_CNT`.
-- Built-in algorithms (feature-gated): `BuiltinCodec`, `BuiltinOneShot`, `BuiltinStream`, `BuiltinDecoder`, `DEFAULT_PREF_LI`, `zstd::{ZstdCfg, ZstdCodec, HTTP_ZSTD_MAX_WINDOW_LOG}`, `br::{BrCfg, BrCodec}`, `gzip::{GzipCfg, GzipCodec}`.
+- Built-in algorithms (by feature flag): `BuiltinCodec`, `BuiltinOneShot`, `BuiltinStream`, `BuiltinDecoder`, `DEFAULT_PREF_LI`, `zstd::{ZstdCfg, ZstdCodec, HTTP_ZSTD_MAX_WINDOW_LOG}`, `br::{BrCfg, BrCodec}`, `gzip::{GzipCfg, GzipCodec, GzipOneShot, GzipStream, GzipDecoder}`, `deflate::{DeflateCfg, DeflateCodec, DeflateOneShot, DeflateStream, DeflateDecoder}` (requires enabling the `deflate` feature; not included in the default negotiation list).
 - Errors: `CompressError`.

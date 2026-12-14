@@ -20,6 +20,8 @@ Hurtigbufferen holder ingen kjernegrensende primitiver: tilstand lagres i `Rc`, 
 - Et wildcards
 - `resolve_tcp` og `resolve_quic` deler de samme oppføringene, men returnerer konfigurasjoner med sine respektive ALPN-lister. Før andre kjerner publiserer fornyede sertifikater kan `invalidate` brukes til å kassere vertsnavnet, dets negative svar og den delte standardoppføringen. Standardoppføringen tjener alle vertsnavn, så andre vertsnavn som er avhengige av den, lastes også på nytt ved neste oppslag.
 - Utløpstid for bladsertifikat tolkes av en ren Rust-basert DER-leser som støtter `UTCTime` og `GeneralizedTime` fra RFC 5280; fingeravtrykk for bladsertifikat bruker graviolas SHA-256.
+- Les den grovkornede vegghora direkte fra hurtigbufferen til den gjeldende `hio`-eksekutoren via `ExecClock` (fall tilbake på systemklokken hvis det ikke finnes kjøreramme), for å unngå hyppige systemkall i håndtrykks- og skanningsruter.
+- Eksponerer undermodulene `bundle` (`prepare`, `chain_der`, `key_der`, `server_config_builder`, `build_server_config`, `build_ktls_server_cfg`, `build_cfg`) og `client` (`ClientVerifyMode`, `client_config_builder`, `load_system_root_store`, `load_pem_root_store`, `NoVerify`, `VerifyChain`, `client_config`, `tls_connector`) for nedstrøms gjenbruk av sertifikatanalyse, kTLS-serverkonfigurasjon og klientbasert tillitsverifisering via `SSL_CERT_FILE`/`SSL_CERT_DIR`.
 
 ## Konfigurasjon
 

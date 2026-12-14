@@ -1,6 +1,6 @@
 [package]
 name = "hio_cert"
-version = "0.1.1"
+version = "0.1.2"
 readme = "README.md"
 description = "Single-core dynamic certificate cache for hio: lazy SNI loading, singleflight, S3-FIFO eviction, negative caching and TCP plus QUIC server configurations"
 keywords = ["certificate", "cache", "tls", "quic", "sni"]
@@ -27,14 +27,18 @@ workspace = true
 
 [dependencies]
 graviola-quic = "0.4.7"
-hio_cert_trait = { version = "0.1.0", path = "../cert_trait" }
-hio_exec = { version = "0.1.8", path = "../../kernel/exec" }
-hio_signal = { version = "0.1.6", path = "../../signal" }
-hio_sync = { version = "0.1.8", path = "../../kernel/sync" }
-hio_tls = { version = "0.1.9", path = "../tls", default-features = false }
+hio_buf = { version = "0.1.11", path = "../../kernel/buf" }
+hio_cert_trait = { version = "0.1.1", path = "../cert_trait" }
+hio_exec = { version = "0.1.9", path = "../../kernel/exec" }
+hio_signal = { version = "0.1.7", path = "../../signal" }
+hio_sync = { version = "0.1.9", path = "../../kernel/sync" }
+hio_tls = { version = "0.1.10", path = "../tls", default-features = false }
 ihash = "0.2.5"
 log = "0.4.35"
-rustls = { version = "0.23.49", default-features = false, features = ["std"] }
+rustls = { version = "0.23.49", default-features = false, features = [
+  "std",
+  "tls12"
+] }
 rustls-graviola-quic = "0.4.9"
 rustls-pemfile = "2.2.0"
 thiserror = "2.0.21"

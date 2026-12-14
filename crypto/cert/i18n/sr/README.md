@@ -20,6 +20,8 @@ TLS слушалица или QUIC крајња тачка преузима се
 - Opšti (wildcard) sertifikat pokriva sve jednonivozne poddomene, vrhovni domen se rešava odvojeno; podrazumevani opseg sertifikata odgovara bilo kojem domenu, uključujući klijente koji nisu poslali SNI.
 - `resolve_tcp` и `resolve_quic` деле исте уносе, али враћају конфигурације са сопственим ALPN листама; пре него што други језгри објаве продужене сертификате, помоћу `invalidate` могу се одбацити тај хост, његов негативан одговор и заједнички подразумевани унос. Подразумевајући унос служи свим хостовима, па ће и други хостови који зависе од њега при следећем решавању поново учитати податке.
 - Važenje lišćeg sertifikata parsira čist Rust DER čitač, podržava `UTCTime` i `GeneralizedTime` iz RFC 5280; otisak lišćeg sertifikata koristi SHA-256 iz graviola.
+- Посредством `ExecClock` директно се чита грубозрнани зидни сат кеширан у тренутном извршиоцу `hio` (без runtime-а враћа се системском сату), чиме се избегавају учестали системски позиви на путањама руковања и скенирања.
+- Јавни подмодули `bundle` (`prepare`, `chain_der`, `key_der`, `server_config_builder`, `build_server_config`, `build_ktls_server_cfg`, `build_cfg`) и `client` (`ClientVerifyMode`, `client_config_builder`, `load_system_root_store`, `load_pem_root_store`, `NoVerify`, `VerifyChain`, `client_config`, `tls_connector`), намењени нижим слојевима за поновну употребу парсирања сертификата, конфигурације kTLS сервера и верификације поверења клијента преко `SSL_CERT_FILE`/`SSL_CERT_DIR`.
 
 ## Konfiguracija
 

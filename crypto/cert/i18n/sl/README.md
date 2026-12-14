@@ -20,6 +20,8 @@ Predpomnilnik ne hrani primitivov med jedri: stanje je shranjeno v `Rc`, `RefCel
 - Certifikat z divjo masko zajema vse enoravnske poddomene, vrhunska domena pa se analizira ločeno; certifikat privzetega obsega odgovarja poljubnemu gostitelju, vključno s klienti, ki niso poslali SNI-ja.
 - `resolve_tcp` in `resolve_quic` skupaj uporabljata isti vnos, a vrneta konfiguracijo z lastnima seznamoma ALPN; preden drugi jedra objavijo obnovljene certifikate, lahko z `invalidate` odvržete gostiteljsko ime, njegov negativen odgovor in skupni privzeti vnos. Privzeti vnos služi vsem gostiteljskim imenom, zato bodo tudi druga gostiteljska imena, ki so nanj odvisna, ob naslednji resoluciji znova naložila.
 - Obdobje veljavnosti listnega certifikata analizira čisto rustov bralnik DER, ki podpira `UTCTime` in `GeneralizedTime` iz RFC 5280; prstni odtis listnega certifikata se izračuna s SHA-256 iz graviola.
+- Neposredno preberite grobo zrnato stensko uro, ki jo predpomni trenutni izvajalec `hio`, prek `ExecClock` (če runtime ni na voljo, se povrne na sistemsko uro), da se izognete pogostim sistemskim klicem na poteh izmenjave roka in skeniranja.
+- Objavite podmodul `bundle` (`prepare`, `chain_der`, `key_der`, `server_config_builder`, `build_server_config`, `build_ktls_server_cfg`, `build_cfg`) in podmodul `client` (`ClientVerifyMode`, `client_config_builder`, `load_system_root_store`, `load_pem_root_store`, `NoVerify`, `VerifyChain`, `client_config`, `tls_connector`), da jih lahko spodnji nivoi ponovno uporabijo za pariranje potrdil, konfiguracijo strežnika kTLS ter verifikacijo zaupanja na strani odjemalca prek `SSL_CERT_FILE`/`SSL_CERT_DIR`.
 
 ## Konfiguracija
 

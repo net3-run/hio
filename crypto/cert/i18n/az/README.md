@@ -20,6 +20,8 @@ Keş nüvələr arası primitivləri saxlamır: vəziyyət `Rc`, `RefCell` və `
 - Wildcard domen sertifikatı bütün bir səviyyəli alt domenləri əhatə edir, üst səviyyə domen isə ayrıca təhlil olunur; standart əhatə dairəsi olan sertifikat SNI göndərməyən müştərilər də daxil olmaqla istənilən hosta cavab verir.
 - `resolve_tcp` və `resolve_quic` eyni girişləri paylaşır, lakin hər biri öz ALPN siyahısına uyğun konfiqurasiyanı qaytarır; digər nüvələr yenilənmiş sertifikatları dərc etməzdən əvvəl `invalidate` vasitəsilə həmin hostu, onun inkar cavabını və paylaşılan standart girişi silmək olar. Standart giriş bütün hostlara xidmət göstərdiyindən, ondan asılı olan digər hostlar da növbəti ayınlamada yenidən yükləmə aparacaq.
 - Yarpaq sertifikatının etibarlılıq müddəti sırf Rust ilə yazılmış DER oxuyucusu tərəfindən təhlil edilir və RFC 5280-in `UTCTime` və `GeneralizedTime` formatlarını dəstəkləyir; yarpaq sertifikatının barmaq izi üçün graviola-nın SHA-256 funksiyasından istifadə olunur.
+- `ExecClock` vasitəsilə cari `hio` icraçısının keşində saxlanan qaba dənəli divar saatını birbaşa oxuyun (runtime mövcud deyilsə, sistem saatına keçin), beləliklə, əl sıxma və skanlama yollarında tez-tez sistem çağırışlarından qaçın.
+- Aşağı axın layihələrinin sertifikat ayrışdırması, kTLS server konfiqurasiyası və `SSL_CERT_FILE`/`SSL_CERT_DIR` müştəri etibarlılıq yoxlamasından istifadə etməsi üçün `bundle` (`prepare`, `chain_der`, `key_der`, `server_config_builder`, `build_server_config`, `build_ktls_server_cfg`, `build_cfg`) və `client` (`ClientVerifyMode`, `client_config_builder`, `load_system_root_store`, `load_pem_root_store`, `NoVerify`, `VerifyChain`, `client_config`, `tls_connector`) alt modullarını açıq et.
 
 ## Konfiqurasiya
 

@@ -20,6 +20,8 @@ Kakakio halishiki vitu vya msingi vya kati ya viini: hali zimefungwa kwenye `Rc`
 - Cheti ya jeni inasonga visa vyote vya ndani ya nguzo moja, mandhari ya kiwango cha juu huchambuliwa peke yake; cheti ya mzunguko wa msingi inajibu mwenyeji yeyote, ikiwemo wateja wasiwasilisha SNI.
 - `resolve_tcp` na `resolve_quic` zinaushiriki orodha ileile ya vigezo, lakini kila moja hurudisha usanidi wake wenye orodha ya ALPN; kabla ya kiini kingine kuchapisha vyeti vilivyotajirishwa, `invalidate` inaweza kutumika kufuta hosti hiyo, majibu yake ya kukataa, na vigezo vya kawaida vinavyoshirikiwa. Vigezo vya kawaida hutumikia hosti zote, hivyo hosti nyingine zinazotegemea zikao pia zitapakuaji upya wakati wa utafutaji ujao.
 - Muda wa cheti ya mizizi huchambuliwa na msomaji wa DER wa Rust safi, unaosonga `UTCTime` na `GeneralizedTime` za RFC 5280; alama ya kiungo ya cheti ya mizizi hutumia SHA-256 ya graviola.
+- Kwa kutumia `ExecClock` soma moja kwa moja saa halisi ya kiwango cha jumla iliyo hifadhiwa kwenye kashé ya mteule wa `hio` (ikiwa hakuna muda wa uendeshaji, rudia saa ya mfumo), ili kuepuka kuita mfumo mara nyingi kwenye njia za kushakamika na kuchunguza.
+- Fungua moduli ndogo `bundle` (`prepare`, `chain_der`, `key_der`, `server_config_builder`, `build_server_config`, `build_ktls_server_cfg`, `build_cfg`) na `client` (`ClientVerifyMode`, `client_config_builder`, `load_system_root_store`, `load_pem_root_store`, `NoVerify`, `VerifyChain`, `client_config`, `tls_connector`), ili kuruhusu matumizi tena tofauti ya uchanganuzi wa vyeti, usanifu wa kioti wa kTLS, na uthibitishaji wa imani ya mteja wa `SSL_CERT_FILE`/`SSL_CERT_DIR`.
 
 ## Mipangilio
 

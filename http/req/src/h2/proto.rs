@@ -157,7 +157,7 @@ impl Role<super::state::RecvSide, ()> for ClientRole<'_> {
     val == 0
   }
 
-  fn peer_goaway(&mut self, conn: &mut State, last: u32) -> bool {
+  fn peer_goaway(&mut self, conn: &mut State, last: u32, _code: u32) -> bool {
     conn.goaway = true;
     // No slot may free once `goaway` is set, so a waiter on the send gate must
     // wake even when `last` covers every in-flight stream and none is failed.

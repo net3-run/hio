@@ -20,6 +20,8 @@ Cachen indeholder ingen kerneoverskridende primitiver: tilstanden lagres i `Rc`,
 - Et wildcard-certifikat dækker alle enkeltleddede subdomæner, mens topdomæner analyseres separat; certifikater med standardområde besvarer ethvert værtsnavn, herunder klienter, der ikke har sendt SNI.
 - `resolve_tcp` og `resolve_quic` deler den samme samling poster, men returnerer hver sin konfiguration med ALPN-liste; før andre kerner publicerer fornyede certifikater kan man med `invalidate` kassere værten, dens negative svar og den delte standardpost. Standardposten betjener alle værter, så andre værter, der afhænger af den, vil også genindlæse ved næste opløsning.
 - Bladcertifikatets gyldighedsperiode analyseres af en ren Rust-DER-læser, der understøtter `UTCTime` og `GeneralizedTime` i RFC 5280; bladcertifikatets fingeraftryk beregnes med graviolas SHA-256.
+- Læs den grovkornede vægur direkte fra den aktuelle `hio`-eksekutors cache via `ExecClock` (falder tilbage til systemuret ved fravær af køretid), undgå hyppige systemkald på håndtryks- og scanningsstier.
+- Gør undermodulerne `bundle` (`prepare`, `chain_der`, `key_der`, `server_config_builder`, `build_server_config`, `build_ktls_server_cfg`, `build_cfg`) og `client` (`ClientVerifyMode`, `client_config_builder`, `load_system_root_store`, `load_pem_root_store`, `NoVerify`, `VerifyChain`, `client_config`, `tls_connector`) offentligt tilgængelige, så nedstrømskomponenter kan genbruge certifikatparsning, kTLS-serverkonfiguration samt klientverifikation af tillid via `SSL_CERT_FILE`/`SSL_CERT_DIR`.
 
 ## Konfiguration
 

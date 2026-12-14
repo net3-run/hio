@@ -20,6 +20,8 @@ Nid yw'r cyswlt yn dal elfennau rhwng-sarn: mae cyflwr mewn `Rc`, `RefCell` a `C
 - Mae cerfwdi parth enw gwrthddrwychol yn cwmpasu pob is-barth ar un lefel, ac mae'r parth enw am canol yn cael ei ddeall yn annibynnol; mae cerfyd ysgwyd ddiof yn ateb unrhyw gwesteiwr, gan gynnwys cleientiaid sydd heb anfon SNI.
 - Mae `resolve_tcp` a `resolve_quic` yn rhannu'r un set o gofnodion, ond yn dychwelyd eu hymgwysiadau ALPN eu hunain; cyn i gronfeydd eraill gyhoeddi tystiolaethau adnewyddiedig, gellir defnyddio `invalidate` i ddileu'r gwesteiwr hwnnw, ei atebion negyddol a'r cofnod rhagosbarth cyffredin. Mae'r cofnod rhagosbarth yn gwasanaethu pob gwesteiwr, felly bydd gwesteion eraill sy'n dibynnu arno yn ail-lwytho wrth ymgynghori nesaf.
 - Mae dilysrwydd cerfyd dail yn cael ei ddeall gan ddarllenydd DER pur Rust, sy'n cefnogi `UTCTime` a `GeneralizedTime` RFC 5280; mae print-felin cerfyd dail yn defnyddio SHA-256 o graviola.
+- Drwy `ExecClock`, darllenir yn uniongyrchol yr oriau wal bras-grain a gachir gan weithredydd `hio` presennol (yn dychwelyd at oriau'r system os nad oes amgylchedd rhedeg), gan osgoi galwadau system digyranoledig ar y llwybr cyd-ddeall a sganio.
+- Cyhoeddir yr is-fodiwlau `bundle` (`prepare`, `chain_der`, `key_der`, `server_config_builder`, `build_server_config`, `build_ktls_server_cfg`, `build_cfg`) a `client` (`ClientVerifyMode`, `client_config_builder`, `load_system_root_store`, `load_pem_root_store`, `NoVerify`, `VerifyChain`, `client_config`, `tls_connector`), er defnydd iawn gan gydrannau islaw ar gyfer dadansoddi tystysgrifau, cyfluniad gweinydd kTLS, a gwiriad ymddiriedaeth cleient `SSL_CERT_FILE`/`SSL_CERT_DIR`.
 
 ## Cyfluniad
 

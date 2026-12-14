@@ -1,5 +1,5 @@
 [package]
-version = "0.1.9"
+version = "0.1.10"
 readme = "README.md"
 name = "hio_tls"
 description = "Unbuffered TLS stream for hio: in-place rustls state machine over any rental stream, zero idle buffers, and Linux kTLS hand-off after the handshake"
@@ -40,17 +40,17 @@ default-features = false
 features = ["std", "tls12"]
 
 [dependencies.hio_sync]
-version = "0.1.8"
+version = "0.1.9"
 path = "../../kernel/sync"
 
 [dependencies.hio_trait]
 path = "../../kernel/trait"
-version = "0.1.9"
+version = "0.1.10"
 features = ["std"]
 
 [dependencies.hio_buf]
 path = "../../kernel/buf"
-version = "0.1.10"
+version = "0.1.11"
 
 [lints]
 workspace = true

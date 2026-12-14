@@ -20,6 +20,8 @@ Cache tidak memegang primitif lintas-core: status disimpan dalam `Rc`, `RefCell`
 - Sertifikat domain wildcard mencakup semua subdomain tingkat pertama, sedangkan domain tingkat atas diurai secara terpisah; sertifikat dengan cakupan default merespons hostname apa pun, termasuk klien yang tidak mengirimkan SNI.
 - `resolve_tcp` dan `resolve_quic` berbagi entri yang sama, tetapi masing-masing mengembalikan konfigurasi dengan daftar ALPN-nya sendiri; sebelum core lain menerbitkan sertifikat perpanjangan, entri host tersebut, jawaban negatifnya, dan entri default yang dibagikan dapat dibuang menggunakan `invalidate`. Entri default melayani semua host, sehingga host lain yang bergantung padanya juga akan memuat ulang saat resolusi berikutnya.
 - Masa berlaku sertifikat daun diurai oleh pembaca DER murni Rust yang mendukung `UTCTime` dan `GeneralizedTime` dari RFC 5280; fingerprint sertifikat daun menggunakan SHA-256 dari graviola.
+- Melalui `ExecClock`, baca langsung jam dinding bergranularitas kasar yang di-cache oleh eksekutor `hio` saat ini (jika tidak ada runtime, gunakan jam sistem sebagai fallback), untuk menghindari pemanggilan sistem yang sering pada jalur handshake dan pemindaian.
+- Ekspos modul anak `bundle` (`prepare`, `chain_der`, `key_der`, `server_config_builder`, `build_server_config`, `build_ktls_server_cfg`, `build_cfg`) dan `client` (`ClientVerifyMode`, `client_config_builder`, `load_system_root_store`, `load_pem_root_store`, `NoVerify`, `VerifyChain`, `client_config`, `tls_connector`) untuk digunakan kembali oleh modul hilir dalam analisis sertifikat, konfigurasi server kTLS, serta verifikasi kepercayaan klien `SSL_CERT_FILE`/`SSL_CERT_DIR`.
 
 ## Konfigurasi
 

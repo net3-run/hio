@@ -16,8 +16,8 @@ hio క్లయింట్ మరియు సర్వర్‌లు ఉమ�
 - `Codec`, `OneShotEncoder`, `StreamEncoder` మరియు `StreamDecoder` అన్నీ స్టాటిక్‌గా డిస్పాచ్ చేయబడతాయి. `CodecChain` ఏదైనా పొరలను `NoCodec`ను అంత్య యూనిట్‌గా చేసి కలుపుతుంది; `Box<dyn ...>` అవసరం లేదు.
 - `DecodeLimit` అవిశ్వసనీయ బైట్‌లు ఎన్‌కోడర్/డీకోడర్‌లోకి ప్రవేశించే ముందు స్లైడింగ్ విండో, సంచిత అవుట్‌పుట్ మరియు నెస్టెడ్ పొరల సంఖ్యను పరిమితం చేస్తుంది.
 - Zstandard కోసం `mzstd`ను ఉపయోగిస్తుంది; `window_log <= 23`ను స్పష్టంగా రాస్తుంది (RFC 9659లోని 8 MiB పరిమితి, Chrome 123+ మరియు Firefox 126+లో తప్పనిసరి), అలాగే `ZSTD_e_flush` ద్వారా సింక్రోనస్ ఫ్లాష్‌ను నడుపుతుంది.
-- Brotli కోసం `brotli`ను ఉపయోగిస్తుంది; quality పరిధి `0..=11`, `lgwin <= 22`; gzip కోసం `flate2`లోని శుద్ధ Rust `zlib-rs` బ్యాకెండ్‌ను ఉపయోగిస్తుంది, ఇది మల్టి-మెంబర్ gzipను మద్దతు ఇస్తుంది మరియు అన్ని మెంబర్‌లు ఒకే అవుట్‌పుట్ బడ్జెట్‌ను పంచుకునేలా చేస్తుంది.
-- `default-features = false` ఎటువంటి కంప్రెషన్ బ్యాకెండ్‌ను లింక్ చేయదు. `zstd` మరియు `br`లను `std` లేకుండా కూడా నిర్మించవచ్చు; `gzip`లో `std` ఉంటుంది, ఎందుకంటే `flate2`కు `no_std` మోడ్ లేదు.
+- Brotli `brotli`ను ఉపయోగిస్తుంది; quality పరిధి `0..=11`, `lgwin <= 22`; gzip మరియు RFC 1950 zlib (`deflate`) రెండూ `flate2` యొక్క ప్యూర్ Rust `zlib-rs` బ్యాకెండ్‌ను పంచుకుంటాయి. ఎన్‌కోడింగ్/డీకోడింగ్ ఫలితాలను నేరుగా లక్ష్య సామర్థ్యంలోకి రాస్తుంది, అనవసర కాపీలు తప్పించబడతాయి; gzip అనేక మెంబర్‌లను మద్దతు ఇచ్చి, అన్ని మెంబర్‌లు ఒకే అవుట్‌పుట్ బడ్జెట్‌ను పంచుకునేలా చేస్తుంది.
+- `default-features = false` అయినప్పుడు ఏ కంప్రెషన్ బ్యాకెండ్‌నూ లింక్ చేయదు. `zstd` మరియు `br`లను `std` లేకుండానే నిర్మించవచ్చు; `gzip` మరియు `deflate`లు `std`ను అవసరం చేసుకుంటాయి, ఎందుకంటే `flate2`కు `no_std` మోడ్ లేదు.
 
 ## ఉపయోగం
 
@@ -50,5 +50,5 @@ assert_eq!(plain, b"hello");
 - ఎన్‌కోడింగ్/డీకోడింగ్ Trait‌లు: `Codec`, `OneShotEncoder`, `StreamEncoder`, `StreamDecoder`, `DecodeStep`.
 - స్టాటిక్ కలయికలు: `CodecStack`, `CodecChain`, `NoCodec`, `ChainEncoder`, `ChainDecoder`, `PassEncoder`, `PassDecoder`.
 - పరిమితులు: `DecodeLimit`, `DEFAULT_MAX_WINDOW_BYTE`, `DEFAULT_MAX_OUTPUT_BYTE`, `DEFAULT_MAX_LAYER_CNT`.
-- అంతర్నిర్మిత అల్గారిథమ్‌లు (ఫీచర్ స్విచ్‌ల ప్రకారం): `BuiltinCodec`, `BuiltinOneShot`, `BuiltinStream`, `BuiltinDecoder`, `DEFAULT_PREF_LI`, `zstd::{ZstdCfg, ZstdCodec, HTTP_ZSTD_MAX_WINDOW_LOG}`, `br::{BrCfg, BrCodec}`, `gzip::{GzipCfg, GzipCodec}`.
+- అంతర్నిర్మిత అల్గారిథమ్‌లు (ఫీచర్ స్విచ్‌ల ఆధారంగా): `BuiltinCodec`, `BuiltinOneShot`, `BuiltinStream`, `BuiltinDecoder`, `DEFAULT_PREF_LI`, `zstd::{ZstdCfg, ZstdCodec, HTTP_ZSTD_MAX_WINDOW_LOG}`, `br::{BrCfg, BrCodec}`, `gzip::{GzipCfg, GzipCodec, GzipOneShot, GzipStream, GzipDecoder}`, `deflate::{DeflateCfg, DeflateCodec, DeflateOneShot, DeflateStream, DeflateDecoder}` (`deflate` ఫీచర్‌ను సక్రియం చేయాలి; డీఫాల్ట్ నెగోషియేషన్ జాబితాలో చేరదు).
 - పొరపాట్లు: `CompressError`.

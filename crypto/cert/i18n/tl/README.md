@@ -20,6 +20,8 @@ Hindi nagtataglay ang cache ng cross-core primitives: ang estado ay nasa `Rc`, `
 - Sinasaklaw ng wildcard certificate ang lahat ng single-level subdomain, habang hiwalay na sinusuri ang top-level domain; ang default-scoped certificate ay tumutugon sa anumang hostname, kabilang ang mga client na hindi nagpadala ng SNI.
 - Ang `resolve_tcp` at `resolve_quic` ay nagbabahagi ng iisang set ng mga entry, ngunit binabalik ang sariling configuration ng ALPN list; bago ilabas ng ibang core ang mga renewed na certificate, maaaring gamitan ang `invalidate` para itapon ang hostname na iyon, ang negatibong sagot nito, at ang shared na default entry. Ang default entry ay nagsisilbi sa lahat ng host, kaya ang ibang host na umaasa rito ay muling ilolo-load din sa susunod na resolusyon.
 - Ang validity period ng leaf certificate ay sinusuri ng isang purong Rust na DER reader, na sumusuporta sa `UTCTime` at `GeneralizedTime` ng RFC 5280; ang fingerprint ng leaf certificate ay gumagamit ng SHA-256 ng graviola.
+- Gamitin ang `ExecClock` para direktang mabasa ang coarse-grained wall clock na naka-cache sa kasalukuyang `hio` executor (kung walang runtime, bumabalik sa system clock), upang maiwasan ang maraming system call sa handshake at scan path.
+- Ilanang ang mga sub-module na `bundle` (`prepare`, `chain_der`, `key_der`, `server_config_builder`, `build_server_config`, `build_ktls_server_cfg`, `build_cfg`) at `client` (`ClientVerifyMode`, `client_config_builder`, `load_system_root_store`, `load_pem_root_store`, `NoVerify`, `VerifyChain`, `client_config`, `tls_connector`), para magamit ng downstream components ang certificate parsing, kTLS server configuration, at client trust validation gamit ang `SSL_CERT_FILE`/`SSL_CERT_DIR`.
 
 ## Konfigurasyon
 

@@ -1,5 +1,5 @@
 [package]
-version = "0.1.7"
+version = "0.1.8"
 readme = "README.md"
 name = "hio_posix"
 description = "Shared POSIX base for the hio Linux and macOS backends: error helpers, auxiliary drains, sockets, Unix sockets, file-system calls, signals and terminal control"
@@ -36,7 +36,7 @@ proc = ["dep:ihash"]
 tty = []
 
 [dependencies.hio_trait]
-version = "0.1.9"
+version = "0.1.10"
 path = "../trait"
 features = ["std"]
 
@@ -86,7 +86,7 @@ version = "0.2.5"
 optional = true
 
 [target."cfg(unix)".dependencies.hio_slab]
-version = "0.1.10"
+version = "0.1.11"
 path = "../slab"
 
 [dev-dependencies.hio_test_support]

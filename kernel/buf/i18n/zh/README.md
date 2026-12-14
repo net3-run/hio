@@ -412,6 +412,7 @@ fn main() {
 - `read_exact`：把 `0..buf_cap()` 填满；首趟直接把缓冲区交给流、不套 `Slice`，填满即返回，只有部分读或 `Interrupted` 才进入续传循环；容量为零直接成功，超过 `u32::MAX` 在递交前拒绝；源提前结束报 `UnexpectedEof`，流把缓冲区改小报 `InvalidData`。
 - `write_all`：写出整个已初始化前缀；首趟同样直接递交缓冲区，一次写完即返回；接收方一个字节都不接受报 `WriteZero`。
 - `write_vec_all`：按 `total_len` 写完整个向量，部分写入后由内部游标隐藏已接受字节，下一轮从正确位置继续；返回 `(结果, 已接受字节数, 原向量)`，失败时同样给出已写前缀，调用方据此判断能否整段重放。
+- `write_pair_all`：通过 `IoPair` 一次提交两段缓冲区；若传输层未接受任何字节且以 `Unsupported` 拒绝分散聚集写，则自动回退为两次顺序 `write_all` 并原样归还两块缓冲。
 - `read_exact_at`：以 `&self` 从 `off` 起连续定位读取，偏移随进度前移；偏移相加超出 `u64` 报 `BufError::OffsetOverflow`。
 - `write_all_at`：以 `&self` 定位写入整个已初始化前缀，允许同一句柄上对不相交区段并发写入。
 

@@ -20,6 +20,8 @@ Vyrovnávacia pamäť neuchováva medzijadrové primitívy: stav je uložený v 
 - Certifikát so zástupným znakom pre doménu pokrýva všetky jednovrstvové subdomény; domény najvyššej úrovne sa riešia samostatne. Certifikát s predvoleným rozsahom odpovedá na ľubovoľný hostiteľ vrátane klientov, ktorí neposlali SNI.
 - `resolve_tcp` a `resolve_quic` zdieľajú rovnaké položky, no vracajú konfigurácie s vlastnými zoznamami ALPN; predtým, než ostatné jadrá zverejnia obnovené certifikáty, možno pomocou `invalidate` odstrániť daný hostiteľ, jeho záporné odpovede aj zdieľané predvolené položky. Predvolené položky slúžia všetkým hostiteľom, preto ostatné hostitele, ktoré na ne závisia, ich pri ďalšom vyriešení znova načítajú.
 - Obdobie platnosti koncového certifikátu analyzuje čítač DER napísaný čisto v Ruste, ktorý podporuje `UTCTime` aj `GeneralizedTime` podľa RFC 5280; odtlačok koncového certifikátu sa vypočíta pomocou SHA-256 z graviola.
+- Pomocou `ExecClock` sa priamo načíta hrubozrnná reálna hodiny z vyrovnávacej pamäte aktuálneho spúšťača `hio` (ak nie je k dispozícii vykonávacie prostredie, použije sa systémový čas), čím sa eliminujú časté systémové volania na cestách dohodovania a skenovania.
+- Zverejnené podmoduly `bundle` (`prepare`, `chain_der`, `key_der`, `server_config_builder`, `build_server_config`, `build_ktls_server_cfg`, `build_cfg`) a `client` (`ClientVerifyMode`, `client_config_builder`, `load_system_root_store`, `load_pem_root_store`, `NoVerify`, `VerifyChain`, `client_config`, `tls_connector`) umožňujú nižšie naviazaným komponentám opätovne využívať parsovanie certifikátov, konfiguráciu servera kTLS aj overovanie dôvery klienta prostredníctvom `SSL_CERT_FILE`/`SSL_CERT_DIR`.
 
 ## Konfigurácia
 

@@ -20,6 +20,8 @@ TLS dinleyicisi veya QUIC uç noktası, ana makine adına göre önbellekten sun
 - Genel alan adı sertifikaları tüm tek seviyeli alt alan adlarını kapsar; üst düzey alan adı ayrı olarak ayrıştırılır. Varsayılan etki alanı sertifikası, SNI göndermeyen istemciler de dahil herhangi bir ana makineye yanıt verir.
 - `resolve_tcp` ile `resolve_quic` aynı girdi kümesini paylaşır ancak her biri kendi ALPN listesine sahip yapılandırmayı döndürür; diğer çekirdekler yenileme sertifikalarını yayımlamadan önce `invalidate` kullanılarak bu ana makine, olumsuz yanıtı ve paylaşılan varsayılan girdi atılabilir. Varsayılan girdi tüm ana makinelere hizmet verir, bu nedenle ona bağımlı olan diğer ana makineler de bir sonraki çözümlemede yeniden yükleme yapar.
 - Uç sertifikanın geçerlilik süresi, saf Rust ile yazılmış bir DER okuyucu tarafından ayrıştırılır ve RFC 5280'deki `UTCTime` ile `GeneralizedTime` formatlarını destekler; uç sertifika parmak izi için graviola'nın SHA-256'sı kullanılır.
+- `ExecClock` üzerinden mevcut `hio` çalıştırıcısının önbelleğe aldığı kaba granülerlikte duvar saati doğrudan okunarak (çalışma zamanı yoksa sistem saatine düşülerek), el sıkışma ve tarama yollarında sık sistem çağrıları önlenir.
+- Aşağı akışta sertifika ayrıştırma, kTLS sunucu yapılandırması ve `SSL_CERT_FILE`/`SSL_CERT_DIR` tabanlı istemci güven doğrulamasının yeniden kullanılması amacıyla `bundle` (`prepare`, `chain_der`, `key_der`, `server_config_builder`, `build_server_config`, `build_ktls_server_cfg`, `build_cfg`) ve `client` (`ClientVerifyMode`, `client_config_builder`, `load_system_root_store`, `load_pem_root_store`, `NoVerify`, `VerifyChain`, `client_config`, `tls_connector`) alt modülleri kamuya açık olarak sunulur.
 
 ## Yapılandırma
 

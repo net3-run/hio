@@ -20,6 +20,8 @@ TLS 리스너 또는 QUIC 엔드포인트는 호스트 이름별로 캐시에서
 - 와일드카드 인증서는 모든 1단계 하위 도메인을 대체하며, 최상위 도메인은 별도로 파싱합니다. 기본 범위 인증서는 SNI를 보내지 않은 클라이언트를 포함하여 모든 호스트에 응답합니다.
 - `resolve_tcp`와 `resolve_quic`는 동일한 항목을 공유하지만 각자의 ALPN 목록 구성을 반환합니다. 다른 코어에서 갱신된 인증서를 게시하기 전에 `invalidate`로 해당 호스트, 그 부정 응답, 그리고 공유 기본 항목을 폐기할 수 있습니다. 기본 항목은 모든 호스트에 서비스를 제공하므로 이를 의존하는 다른 호스트도 다음 조회 시 다시 로딩됩니다.
 - 리프 인증서의 유효 기간은 순수 Rust의 DER 리더가 파싱하며, RFC 5280의 `UTCTime`과 `GeneralizedTime`을 지원합니다. 리프 인증서 지문은 graviola의 SHA-256을 사용합니다.
+- `ExecClock`을 통해 현재 `hio` 실행기가 캐시한 거친 입도의 월클럭을 직접 읽어(런타임이 없으면 시스템 클럭으로 폴백), 핸드셰이크 및 스캔 경로에서 빈번한 시스템 호출을 방지합니다.
+- 하위 모듈 `bundle`(`prepare`, `chain_der`, `key_der`, `server_config_builder`, `build_server_config`, `build_ktls_server_cfg`, `build_cfg`)과 `client`(`ClientVerifyMode`, `client_config_builder`, `load_system_root_store`, `load_pem_root_store`, `NoVerify`, `VerifyChain`, `client_config`, `tls_connector`)를 공개하여, 다운스트림에서 인증서 파싱, kTLS 서버 구성 및 `SSL_CERT_FILE`/`SSL_CERT_DIR` 클라이언트 신뢰 검증을 재사용할 수 있도록 합니다.
 
 ## 구성
 

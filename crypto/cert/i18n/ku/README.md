@@ -20,6 +20,8 @@ Kasşe pêkhateyên nav-navokî nahewîne: rewş di `Rc`, `RefCell` û `Cell` de
 - Sertîfîkaya domaina giştî hemû bin-domainên yek-qonaxî digire bin bandorê, lê domaina asta jorîn bi serê xwe tê şîrovekirin; sertîfîkaya mîhengê standard ji bo her hostê bersiv dide, tevî xerîdarên ku SNI naneşandine.
 - `resolve_tcp` û `resolve_quic` heman rêzikan parve dikin, lê her yek konfigurasyona lîsteya ALPN a xwe vedigerîne; berî ku navendên din sertîfîkaya nûvekirî belav bikin, bi `invalidate` ew host, bersiva wî ya neyînî û rêzika standard a parvekirî dikarin werin jêbirin. Rêzika standard ji bo hemû hostan xizmet dike, ji ber vê yekê hostên din ên ku lê girêdayî ne jî di çareserkirina paşîn de dê ji nû ve bên barandîn.
 - Maweya sertîfîkaya pelê ji aliyê xwendekarekî DER yê bi tevahî Rust ve tê şîrovekirin, piştgiriya `UTCTime` û `GeneralizedTime` yên RFC 5280 dike; tiliya sertîfîkaya pelê SHA-256 ya graviola bi kar tîne.
+- Bi `ExecClock` rasterast demjimêra dîwarî ya nîşan-qata ya ku ji hêla pêkxerê `hio` yê niha ve hatî hejandin tê xwendin (heke dema çalak tune be, vedigere demjimêra pergalê), da ku li ser rêçên destlidan û skankirinê gaziyên pergalê yên pir caran bên dûrxistin.
+- Modûlên jêrîn ên vekirî `bundle` (`prepare`, `chain_der`, `key_der`, `server_config_builder`, `build_server_config`, `build_ktls_server_cfg`, `build_cfg`) û `client` (`ClientVerifyMode`, `client_config_builder`, `load_system_root_store`, `load_pem_root_store`, `NoVerify`, `VerifyChain`, `client_config`, `tls_connector`) tên vekirin, da ku aliyên jêrîn şiroveya sertîfîkayan, sazûnama aliyê xizmetkarê kTLS û kontrolkirina baweriya xerîdar a `SSL_CERT_FILE`/`SSL_CERT_DIR` vebirrin.
 
 ## Mîheng
 

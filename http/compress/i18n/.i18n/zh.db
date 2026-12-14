@@ -39,22 +39,22 @@ VbW9Z0tVne9p8kmlOT_48g 静态组合：`CodecStack`、`CodecChain`、`NoCodec`、
 ILAL_d-6GI98aef7ofrz1Q 限制：`DecodeLimit`、`DEFAULT_MAX_WINDOW_BYTE`、`DEFAULT_MAX_OUTPUT_BYTE`、`DEFAULT_MAX_LAYER_CNT`。
 SmtlNC6tXwV0zysfTg57Qw 内置算法（按特性开关）：`BuiltinCodec`、`BuiltinOneShot`、`BuiltinStream`、`BuiltinDecoder`、`DEFAULT_PREF_LI`、`zstd::{ZstdCfg, ZstdCodec, HTTP_ZSTD_MAX_WINDOW_LOG}`、`br::{BrCfg, BrCodec}`、`gzip::{GzipCfg, GzipCodec}`。
 Zcg_3Y4xJVEwQK54VORwdA 错误：`CompressError`。
-@README.md/en/qP9k62dL16oJgg4wjTWCzQ
+@README.md/bn/qP9k62dL16oJgg4wjTWCzQ
 Gx3_Svpiz_YIVErkQGisvA [![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-cmzQY02RC46HHJ0M6Xnt6g [![English](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/en.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/README.md) [![Simplified Chinese](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/zh.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/i18n/zh/README.md)
+cmzQY02RC46HHJ0M6Xnt6g [![ইংরেজি](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/en.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/README.md) [![সরল চাইনিজ](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/zh.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/i18n/zh/README.md)
 xvb605lNvme7WYMJmJQFwA # hio_compress
-rCz06dZUpQytTPsK1YrR5A The HTTP content coding contract shared by hio clients and servers.
-3fkdlU3sR3QLrIdt4i4hQQ This package handles only three things that every HTTP endpoint needs but that a pure wire-protocol package should not carry: RFC 9110 coding tokens, an `Accept-Encoding` negotiator, and `dyn`-free codec traits with Zstandard, Brotli, and gzip implementations. It sits above the pure grammar package and below `hio_srv` and `hio_req`, so code that only parses field slices is not forced to pull in frame codecs or a runtime.
-_80e2-l1a72VuFQgP6SQvA # Core Features
-qkgOCCCyfavCjMysyVlkHQ `Encoding` represents `identity`, `zstd`, `br`, `gzip`, and arbitrary `Custom(&'static str)` tokens. Equality for custom tokens follows case-insensitive HTTP token comparison, but they never compare equal to built-in variants.
-c5ymCIZ1CxpprgNa3yjK8Q `parse_content_encoding_buf` parses a `Content-Encoding` list into a caller-owned buffer in a single pass (the buffer can live on the stack, with zero allocation), rejecting non-token input, unknown codings, and layer counts that exceed the remaining capacity; `parse_content_encoding_li` is the equivalent entry point that appends to a `Vec`.
-kkVy855fjPAcqodRzUiWBA `negotiate_accept_encoding` implements RFC 9110 §12.5.3, with all state on the stack. Exact coding entries override `*`, `q=0` explicitly rejects a coding, invalid `q` values cause that entry to be skipped, and ties are broken by the server's `pref_li` order; `*` only assigns a weight, and the result is always an element of the preference list.
-nyIMFxF7LM1AGMWophOWDA `Codec`, `OneShotEncoder`, `StreamEncoder`, and `StreamDecoder` all use static dispatch. `CodecChain` composes arbitrary layers with `NoCodec` as the terminator, with no `Box<dyn ...>` required.
-rfYdG5w26aDq-hzK76yJ3w `DecodeLimit` bounds the sliding window, cumulative output, and nesting depth before untrusted bytes enter a codec.
-BNpM8jT3ht4pxSLO39egdA Zstandard uses `mzstd`, explicitly sets `window_log <= 23` (the 8 MiB limit in RFC 9659, enforced by Chrome 123+ and Firefox 126+), and drives synchronous flushes with `ZSTD_e_flush`.
-loWVE4IbKi93c0lQcqiIkQ Brotli uses `brotli`, with a quality range of `0..=11` and `lgwin <= 22`; gzip uses `flate2`'s pure-Rust `zlib-rs` backend, supports multi-member gzip streams, and makes all members share the same output budget.
-701ydiuGFbg5h5DKB0Z9yA With `default-features = false`, no compression backend is linked. `zstd` and `br` can be built without `std`; `gzip` implies `std` because `flate2` has no `no_std` mode.
-BToVobQvOJ2eIicmbQg8UA # Usage
+rCz06dZUpQytTPsK1YrR5A hio ক্লায়েন্ট ও সার্ভারের সাধারণ HTTP কনটেন্ট এনকোডিং চুক্তি।
+3fkdlU3sR3QLrIdt4i4hQQ এই প্যাকেজ শুধুমাত্র তিনটি কাজের দায়িত্ব পালন করে যা প্রতিটি HTTP এন্ডপয়েন্টে প্রয়োজন কিন্তু বিশুদ্ধ ব্যাংকরণ প্যাকেজের বহন করা উচিত নয়: RFC 9110 এনকোডিং টোকেন, `Accept-Encoding` ন্যাগোসিয়েটর, এবং শূন্য `dyn`-এর এনকোড-ডিকোড ট্রেট ও Zstandard, Brotli, gzip ইমপ্লিমেন্টেশন। এটি বিশুদ্ধ ব্যাংকরণ প্যাকেজের উপরে এবং `hio_srv` ও `hio_req`-এর নিচে অবস্থিত, তাই শুধুমাত্র ফিল্ডের স্লাইস বিশ্লেষণ করলে ফ্রেম এনকোড-ডিকোড বা রানটাইম বাধ্যতামূলকভাবে প্রবর্তিত হবে না।
+_80e2-l1a72VuFQgP6SQvA # মূল বৈশিষ্ট্য
+qkgOCCCyfavCjMysyVlkHQ `Encoding` `identity`, `zstd`, `br`, `gzip` এবং যেকোনো `Custom(&'static str)` টোকেনের প্রতিনিধিত্ব করে। কাস্টম টোকেনের সমানত্ব HTTP টোকেনের ক্ষেত্র-অসংবেদনশীল তুলনার মাধ্যমে সম্পন্ন হয়, কিন্তু এটি বিল্ট-ইন ভ্যারিয়েন্টের সমান হবে না।
+c5ymCIZ1CxpprgNa3yjK8Q `parse_content_encoding_buf` একক পাসে `Content-Encoding` তালিকা কলকারীর নিজস্ব বফারে (স্ট্যাকেই, শূন্য বরাদ্দ) বিশ্লেষণ করে এবং অ-টোকেন, অজানা এনকোডিং ও অবশিষ্ট ক্ষমতার চেয়ে বেশি স্তরের সংখ্যা প্রত্যাখ্যান করে; `parse_content_encoding_li` হল `Vec`-এ সংযোজনের জন্য একই প্রবেশদ্বার।
+kkVy855fjPAcqodRzUiWBA `negotiate_accept_encoding` RFC 9110 §12.5.3 বাস্তবায়ন করে, অবস্থার সবকিছু স্ট্যাকে। নির্দিষ্ট এনকোডিং `*`-এর উপর প্রাধান্য পায়, `q=0` স্পষ্টভাবে প্রত্যাখ্যান করে, অবৈধ `q`-এর জন্য সেই আইটেমটি স্কিপ করা হয়, সমান ওজনে সার্ভারের `pref_li` ক্রম অনুযায়ী জয়ী হয়; `*` শুধুমাত্র ওজন প্রদান করে, ফলাফল সর্বদা পছন্দের তালিকার উপাদান।
+nyIMFxF7LM1AGMWophOWDA `Codec`, `OneShotEncoder`, `StreamEncoder` এবং `StreamDecoder` সম্পূর্ণ স্ট্যাটিক ডিসপ্যাচ। `CodecChain` `NoCodec`-কে সমাপ্তি ইউনিট হিসেবে ব্যবহার করে যেকোনো সংখ্যক স্তর একত্র করে, `Box<dyn ...>`-এর প্রয়োজন নেই।
+rfYdG5w26aDq-hzK76yJ3w `DecodeLimit` অবিশ্বস্ত বাইট এনকোডার-ডিকোডারে প্রবেশের আগে স্লাইডিং উইন্ডো, সঞ্চয়িত আউটপুট ও নিস্তার স্তরের সংখ্যা সীমাবদ্ধ করে।
+BNpM8jT3ht4pxSLO39egdA Zstandard `mzstd` ব্যবহার করে, স্পষ্টভাবে `window_log <= 23` নির্দিষ্ট করে (RFC 9659-এর 8 MiB সীমা, Chrome 123+ ও Firefox 126+ বাধ্যতামূলক), এবং `ZSTD_e_flush` দ্বারা সিঙ্ক্রোনাস ফ্ল্যাশ পরিচালিত করে।
+loWVE4IbKi93c0lQcqiIkQ Brotli `brotli` ব্যবহার করে, কোয়ালিটি পরিসর `0..=11`, `lgwin <= 22`; gzip `flate2`-এর পিউর রাস্ট `zlib-rs` ব্যাকএন্ড ব্যবহার করে, বহু-সদস্য gzip সাপোর্ট করে এবং সব সদস্যকে একই আউটপুট বাজেট শেয়ার করে।
+701ydiuGFbg5h5DKB0Z9yA `default-features = false` কোনো কমপ্রেশন ব্যাকএন্ড লিংক করে না। `zstd` ও `br` `std`-বিহীন অবস্থায় বিল্ড করা যায়; `gzip` `std`-এর অনুসারী, কারণ `flate2`-এর `no_std` মোড নেই।
+BToVobQvOJ2eIicmbQg8UA # ব্যবহার
 tcViWnnpe7GAcwOmm6dJ8g ```rust
 vPZbEYD692raNjmdaMCl_g use hio_compress::{
 pYrGEL0Z5cp4g0tle_AytQ BuiltinCodec, Codec, DecodeLimit, DEFAULT_PREF_LI, Encoding, OneShotEncoder,
@@ -72,30 +72,30 @@ FyyXyoyDDzqWVf-HpnhyUQ dec.push(&coded, &mut plain).unwrap();
 VJEQAxh76GjACUxrywRflQ dec.finish(&mut plain).unwrap();
 yUShJgdS8QVmb5jMAZOv9g assert_eq!(plain, b"hello");
 j9puHgaNvpb1sY_XsgqlVw ```
-chuYXfB1PfdE_QTkVw4REw # API
-4D3jXEjo0Q8ja9RUGKQzaw Coding tokens: `Encoding` (`as_token`, `from_token`, `is_compress`, `priority`), `is_token`, `is_tchar`, `trim_ows`, `parse_content_encoding_buf`, `parse_content_encoding_field_li` (which merges each repeated field value into the same buffer in order).
-iFkHX0p4YXqA0g8LyGJDXw Negotiation: `negotiate_accept_encoding`, `negotiate_accept_encoding_owned`, `NEGOTIATE_MAX_PREF`.
-ZzlVsI-GgkkQozrLh3-Jog Codec traits: `Codec`, `OneShotEncoder`, `StreamEncoder`, `StreamDecoder`, `DecodeStep`.
-VbW9Z0tVne9p8kmlOT_48g Static composition: `CodecStack`, `CodecChain`, `NoCodec`, `ChainEncoder`, `ChainDecoder`, `PassEncoder`, `PassDecoder`.
-ILAL_d-6GI98aef7ofrz1Q Limits: `DecodeLimit`, `DEFAULT_MAX_WINDOW_BYTE`, `DEFAULT_MAX_OUTPUT_BYTE`, `DEFAULT_MAX_LAYER_CNT`.
-SmtlNC6tXwV0zysfTg57Qw Built-in algorithms (feature-gated): `BuiltinCodec`, `BuiltinOneShot`, `BuiltinStream`, `BuiltinDecoder`, `DEFAULT_PREF_LI`, `zstd::{ZstdCfg, ZstdCodec, HTTP_ZSTD_MAX_WINDOW_LOG}`, `br::{BrCfg, BrCodec}`, `gzip::{GzipCfg, GzipCodec}`.
-Zcg_3Y4xJVEwQK54VORwdA Errors: `CompressError`.
-@README.md/sv/qP9k62dL16oJgg4wjTWCzQ
+chuYXfB1PfdE_QTkVw4REw # ইন্টারফেস
+4D3jXEjo0Q8ja9RUGKQzaw এনকোডিং টোকেন: `Encoding` (`as_token`, `from_token`, `is_compress`, `priority`), `is_token`, `is_tchar`, `trim_ows`, `parse_content_encoding_buf`, `parse_content_encoding_field_li` (পুনরাবৃত্তি প্রতিটি ফিল্ড মান একই বফারে ক্রমিকভাবে একত্র করে)।
+iFkHX0p4YXqA0g8LyGJDXw ন্যাগোসিয়েশন: `negotiate_accept_encoding`, `negotiate_accept_encoding_owned`, `NEGOTIATE_MAX_PREF`।
+ZzlVsI-GgkkQozrLh3-Jog এনকোড-ডিকোড ট্রেট: `Codec`, `OneShotEncoder`, `StreamEncoder`, `StreamDecoder`, `DecodeStep`।
+VbW9Z0tVne9p8kmlOT_48g স্ট্যাটিক কম্পোজিশন: `CodecStack`, `CodecChain`, `NoCodec`, `ChainEncoder`, `ChainDecoder`, `PassEncoder`, `PassDecoder`।
+ILAL_d-6GI98aef7ofrz1Q সীমাবদ্ধতা: `DecodeLimit`, `DEFAULT_MAX_WINDOW_BYTE`, `DEFAULT_MAX_OUTPUT_BYTE`, `DEFAULT_MAX_LAYER_CNT`।
+SmtlNC6tXwV0zysfTg57Qw বিল্ট-ইন অ্যালগরিদম (ফিচার সুইচ অনুযায়ী): `BuiltinCodec`, `BuiltinOneShot`, `BuiltinStream`, `BuiltinDecoder`, `DEFAULT_PREF_LI`, `zstd::{ZstdCfg, ZstdCodec, HTTP_ZSTD_MAX_WINDOW_LOG}`, `br::{BrCfg, BrCodec}`, `gzip::{GzipCfg, GzipCodec}`।
+Zcg_3Y4xJVEwQK54VORwdA ত্রুটি: `CompressError`।
+@README.md/da/qP9k62dL16oJgg4wjTWCzQ
 Gx3_Svpiz_YIVErkQGisvA [![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-cmzQY02RC46HHJ0M6Xnt6g [![English](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/en.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/README.md) [![Svenska](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/zh.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/i18n/zh/README.md)
+cmzQY02RC46HHJ0M6Xnt6g [![Engelsk](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/en.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/README.md) [![Forenklet kinesisk](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/zh.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/i18n/zh/README.md)
 xvb605lNvme7WYMJmJQFwA # hio_compress
-rCz06dZUpQytTPsK1YrR5A HTTP-innehållskodningskontrakt delat mellan hio-klienter och servrar.
-3fkdlU3sR3QLrIdt4i4hQQ Detta paket tar sig enbart an tre saker som varje HTTP-slutpunkt behöver men som ett rent linje-protokollspaket bör undvika: RFC 9110-kodningstokens, en `Accept-Encoding`-förhandlare samt kodnings-/avkodningstraiter utan `dyn` med implementeringar för Zstandard, Brotli och gzip. Paketet ligger ovanför det rena grammatikpaketet och under `hio_srv` och `hio_req`, så att en skiva som enbart parsar fält tvingas inte att medföra ramkodning eller körtid.
-_80e2-l1a72VuFQgP6SQvA # Nyckelfunktioner
-qkgOCCCyfavCjMysyVlkHQ `Encoding` representerar `identity`, `zstd`, `br`, `gzip` samt godtyckliga `Custom(&'static str)`-tokens. Jämlikhet för anpassade tokens jämförs skiftlägesokänsligt enligt HTTP-tokenreglerna men motsvarar aldrig inbyggda varianter.
-c5ymCIZ1CxpprgNa3yjK8Q `parse_content_encoding_buf` parsar en `Content-Encoding`-lista i en enda genomgång till anroparens egna buffert (stackbaserad, noll allokeringar) och avserjar icke-tokens, okända kodningar samt fler lager än kvarvarande kapacitet; `parse_content_encoding_li` är motsvarande inngång som tillfogar till en `Vec`.
-kkVy855fjPAcqodRzUiWBA `negotiate_accept_encoding` implementerar RFC 9110 §12.5.3 med all tillstånd på stacken. Exakta kodningar åsidosätter `*`, `q=0` avvisar explicit, ogiltiga `q` hoppar över posten, och vid lika vikt avgörs ordningen utifrån serverns `pref_li`; `*` tilldelar enbart vikt och resultatet är alltid ett element ur preferenslistan.
-nyIMFxF7LM1AGMWophOWDA `Codec`, `OneShotEncoder`, `StreamEncoder` och `StreamDecoder` är alla statiskt dispatchade. `CodecChain` kombinerar godtyckliga lager med `NoCodec` som terminalenhet, utan `Box<dyn ...>`.
-rfYdG5w26aDq-hzK76yJ3w `DecodeLimit` sätter tak på glidfönster, ackumulerad utmatning och antal nästlningsskikt innan icke-förtroendebarra byte når koden.
-BNpM8jT3ht4pxSLO39egdA Zstandard använder `mzstd` med explicit skriven `window_log <= 23` (RFC 9659:s 8 MiB-tak, tvunget i Chrome 123+ och Firefox 126+) och synkron flushing via `ZSTD_e_flush`.
-loWVE4IbKi93c0lQcqiIkQ Brotli använder `brotli` med kvalitetsområde `0..=11` och `lgwin <= 22`; gzip använder `flate2:s` ren Rust-`zlib-rs`-backend, stöder flersedes gzip och låter alla sedes dela samma utmatningsbudget.
-701ydiuGFbg5h5DKB0Z9yA `default-features = false` länkar ingen komprimeringsbackend. `zstd` och `br` kan byggas utan `std`; `gzip` implicerar `std`, eftersom `flate2` saknar ett `no_std`-läge.
-BToVobQvOJ2eIicmbQg8UA # Användning
+rCz06dZUpQytTPsK1YrR5A En fælles HTTP-inholdskodningskontrakt, som hio-klienten og -serveren deler.
+3fkdlU3sR3QLrIdt4i4hQQ Denne pakke har udelukkende ansvaret for tre ting, som ethvert HTTP-endpoint kræver, men som en ren linje-protokollpakke ikke bør bære: kodningstokens ifølge RFC 9110, en `Accept-Encoding`-forhandler samt en kodnings-/afkodningstrait uden `dyn` og implementeringer til Zstandard, Brotli og gzip. Den ligger over den rene grammatikpakke og under `hio_srv` og `hio_req`, så en modul, der kun analyserer felter, tvinges ikke til at medbringe ramme-kodning/-afkodning eller runtime.
+_80e2-l1a72VuFQgP6SQvA # Hovedegenskaber
+qkgOCCCyfavCjMysyVlkHQ `Encoding` repræsenterer `identity`, `zstd`, `br`, `gzip` samt ethvert `Custom(&'static str)`-token. Lighed for brugerdefinerede tokens afgøres ved en skilleladefølsig sammenligning af HTTP-tokens, men de er ikke ens med de indbyggede varianter.
+c5ymCIZ1CxpprgNa3yjK8Q `parse_content_encoding_buf` analyserer `Content-Encoding`-listen i én gennemgang og skriver til en buffer, som kalderen selv råder over (stak er tilstrækkeligt, nul allokeringer). Den afviser ikke-tokens, ukendte kodninger og et antal lag, der overstiger den resterende kapacitet; `parse_content_encoding_li` er den samme indgang, men tilføjer til en `Vec`.
+kkVy855fjPAcqodRzUiWBA `negotiate_accept_encoding` implementerer RFC 9110 §12.5.3, hvor al tilstand holdes på stakken. Præcise kodninger dækker `*`, `q=0` afvises eksplicit, ugyldige `q`-værdier springer posten over, og ved samme vægt vinder den, der står først i serverens `pref_li`; `*` tildeles kun vægt, og resultatet er altid et element fra preferenslisten.
+nyIMFxF7LM1AGMWophOWDA `Codec`, `OneShotEncoder`, `StreamEncoder` og `StreamDecoder` disponeres alle statisk. `CodecChain` kombinerer et vilkårligt antal lag med `NoCodec` som afsluttende enhed uden brug af `Box<dyn ...>`.
+rfYdG5w26aDq-hzK76yJ3w `DecodeLimit` begrænser det glidende vindue, den kumulerede output og antallet af indlevede lag, før upålidelige bytes sendes ind i kodnings- eller afkodningsenheden.
+BNpM8jT3ht4pxSLO39egdA Zstandard anvender `mzstd` med eksplicit indstilling af `window_log <= 23` (8 MiB-grænsen i RFC 9659, som Chrome 123+ og Firefox 126+ kræver) og driver synkron opdatering med `ZSTD_e_flush`.
+loWVE4IbKi93c0lQcqiIkQ Brotli anvender `brotli` med quality-interval `0..=11` og `lgwin <= 22`; gzip anvender `flate2`'s ren Rust-backend `zlib-rs`, understøtter gzip med flere medlemmer og lader alle medlemmer dele samme outputbudget.
+701ydiuGFbg5h5DKB0Z9yA `default-features = false` linker ingen komprimeringsbackends. `zstd` og `br` kan bygges uden `std`; `gzip` medbringer `std`, fordi `flate2` ikke har en `no_std`-tilstand.
+BToVobQvOJ2eIicmbQg8UA # Anvendelse
 tcViWnnpe7GAcwOmm6dJ8g ```rust
 vPZbEYD692raNjmdaMCl_g use hio_compress::{
 pYrGEL0Z5cp4g0tle_AytQ BuiltinCodec, Codec, DecodeLimit, DEFAULT_PREF_LI, Encoding, OneShotEncoder,
@@ -113,14 +113,14 @@ FyyXyoyDDzqWVf-HpnhyUQ dec.push(&coded, &mut plain).unwrap();
 VJEQAxh76GjACUxrywRflQ dec.finish(&mut plain).unwrap();
 yUShJgdS8QVmb5jMAZOv9g assert_eq!(plain, b"hello");
 j9puHgaNvpb1sY_XsgqlVw ```
-chuYXfB1PfdE_QTkVw4REw # Gränssnitt
-4D3jXEjo0Q8ja9RUGKQzaw Kodningstokens: `Encoding` (`as_token`, `from_token`, `is_compress`, `priority`), `is_token`, `is_tchar`, `trim_ows`, `parse_content_encoding_buf`, `parse_content_encoding_field_li` (slår samman varje upprepande fältvärde sekventiellt i samma buffert).
-iFkHX0p4YXqA0g8LyGJDXw Förhandling: `negotiate_accept_encoding`, `negotiate_accept_encoding_owned`, `NEGOTIATE_MAX_PREF`.
-ZzlVsI-GgkkQozrLh3-Jog Kodnings-/avkodningstraiter: `Codec`, `OneShotEncoder`, `StreamEncoder`, `StreamDecoder`, `DecodeStep`.
+chuYXfB1PfdE_QTkVw4REw # Grænseflader
+4D3jXEjo0Q8ja9RUGKQzaw Kodningstokens: `Encoding` (`as_token`, `from_token`, `is_compress`, `priority`), `is_token`, `is_tchar`, `trim_ows`, `parse_content_encoding_buf`, `parse_content_encoding_field_li` (slår hvert gentagen forekommende felt-header-værdi sammen i rækkefølge i samme buffer).
+iFkHX0p4YXqA0g8LyGJDXw Forhandling: `negotiate_accept_encoding`, `negotiate_accept_encoding_owned`, `NEGOTIATE_MAX_PREF`.
+ZzlVsI-GgkkQozrLh3-Jog Kodnings-/afkodningstraiter: `Codec`, `OneShotEncoder`, `StreamEncoder`, `StreamDecoder`, `DecodeStep`.
 VbW9Z0tVne9p8kmlOT_48g Statisk komposition: `CodecStack`, `CodecChain`, `NoCodec`, `ChainEncoder`, `ChainDecoder`, `PassEncoder`, `PassDecoder`.
-ILAL_d-6GI98aef7ofrz1Q Begränsningar: `DecodeLimit`, `DEFAULT_MAX_WINDOW_BYTE`, `DEFAULT_MAX_OUTPUT_BYTE`, `DEFAULT_MAX_LAYER_CNT`.
-SmtlNC6tXwV0zysfTg57Qw Inbyggda algoritmer (per feature-flagg): `BuiltinCodec`, `BuiltinOneShot`, `BuiltinStream`, `BuiltinDecoder`, `DEFAULT_PREF_LI`, `zstd::{ZstdCfg, ZstdCodec, HTTP_ZSTD_MAX_WINDOW_LOG}`, `br::{BrCfg, BrCodec}`, `gzip::{GzipCfg, GzipCodec}`.
-Zcg_3Y4xJVEwQK54VORwdA Fel: `CompressError`.
+ILAL_d-6GI98aef7ofrz1Q Begrænsninger: `DecodeLimit`, `DEFAULT_MAX_WINDOW_BYTE`, `DEFAULT_MAX_OUTPUT_BYTE`, `DEFAULT_MAX_LAYER_CNT`.
+SmtlNC6tXwV0zysfTg57Qw Indbyggede algoritmer (afhængigt af funktionsflag): `BuiltinCodec`, `BuiltinOneShot`, `BuiltinStream`, `BuiltinDecoder`, `DEFAULT_PREF_LI`, `zstd::{ZstdCfg, ZstdCodec, HTTP_ZSTD_MAX_WINDOW_LOG}`, `br::{BrCfg, BrCodec}`, `gzip::{GzipCfg, GzipCodec}`.
+Zcg_3Y4xJVEwQK54VORwdA Fejl: `CompressError`.
 @README.md/de/qP9k62dL16oJgg4wjTWCzQ
 Gx3_Svpiz_YIVErkQGisvA [![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
 cmzQY02RC46HHJ0M6Xnt6g [![English](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/en.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/README.md) [![Deutsch](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/zh.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/i18n/zh/README.md)
@@ -162,6 +162,252 @@ VbW9Z0tVne9p8kmlOT_48g Statische Komposition: `CodecStack`, `CodecChain`, `NoCod
 ILAL_d-6GI98aef7ofrz1Q Begrenzungen: `DecodeLimit`, `DEFAULT_MAX_WINDOW_BYTE`, `DEFAULT_MAX_OUTPUT_BYTE`, `DEFAULT_MAX_LAYER_CNT`.
 SmtlNC6tXwV0zysfTg57Qw Eingebaute Algorithmen (per Feature-Flag): `BuiltinCodec`, `BuiltinOneShot`, `BuiltinStream`, `BuiltinDecoder`, `DEFAULT_PREF_LI`, `zstd::{ZstdCfg, ZstdCodec, HTTP_ZSTD_MAX_WINDOW_LOG}`, `br::{BrCfg, BrCodec}`, `gzip::{GzipCfg, GzipCodec}`.
 Zcg_3Y4xJVEwQK54VORwdA Fehler: `CompressError`.
+$I5B044mifBiYAjXI0ru6bw
+Gx3_Svpiz_YIVErkQGisvA [![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
+cmzQY02RC46HHJ0M6Xnt6g [![English](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/en.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/README.md) [![简体中文](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/zh.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/i18n/zh/README.md)
+xvb605lNvme7WYMJmJQFwA # hio_compress
+rCz06dZUpQytTPsK1YrR5A hio 客户端与服务端共用的 HTTP 内容编码契约。
+3fkdlU3sR3QLrIdt4i4hQQ 本包只负责三件每个 HTTP 端点都需要、但纯线协议包不该承载的事：RFC 9110 编码 token、`Accept-Encoding` 协商器，以及零 `dyn` 的编解码 Trait 与 Zstandard、Brotli、gzip 实现。它位于纯文法包之上、`hio_srv` 与 `hio_req` 之下，因此只解析字段的切片不会被迫引入帧编解码或运行时。
+_80e2-l1a72VuFQgP6SQvA # 核心特点
+qkgOCCCyfavCjMysyVlkHQ `Encoding` 表示 `identity`、`zstd`、`br`、`gzip` 以及任意 `Custom(&'static str)` token。自定义 token 的相等性按 HTTP token 大小写不敏感比较，但不会与内置变体相等。
+c5ymCIZ1CxpprgNa3yjK8Q `parse_content_encoding_buf` 单次遍历解析 `Content-Encoding` 列表到调用方自有缓冲（栈上即可，零分配），拒绝非 token、未知编码与超过剩余容量的层数；`parse_content_encoding_li` 是追加到 `Vec` 的同款入口。
+kkVy855fjPAcqodRzUiWBA `negotiate_accept_encoding` 实现 RFC 9110 §12.5.3，状态全部在栈上。精确编码覆盖 `*`，`q=0` 显式拒绝，非法 `q` 跳过该项，同权重按服务端 `pref_li` 顺序胜出；`*` 只赋权，结果始终是偏好列表中的元素。
+nyIMFxF7LM1AGMWophOWDA `Codec`、`OneShotEncoder`、`StreamEncoder` 与 `StreamDecoder` 全部静态分派。`CodecChain` 以 `NoCodec` 为终止单元组合任意层，无需 `Box<dyn ...>`。
+rfYdG5w26aDq-hzK76yJ3w `DecodeLimit` 在不可信字节进入编解码器之前限制滑动窗口、累计输出与嵌套层数。
+BNpM8jT3ht4pxSLO39egdA Zstandard 使用 `mzstd`，显式写入 `window_log <= 23`（RFC 9659 的 8 MiB 上限，Chrome 123+ 与 Firefox 126+ 强制），并以 `ZSTD_e_flush` 驱动同步刷新。
+umo8QJ86_CarxRKnTEBSMA Brotli 使用 `brotli`，quality 范围 `0..=11`、`lgwin <= 22`；gzip 与 RFC 1950 zlib（`deflate`）共用 `flate2` 的纯 Rust `zlib-rs` 后端，编解码直接写入目标容量避免多余拷贝，其中 gzip 支持多成员并让所有成员共享同一输出预算。
+V01lag-hP1OUJGZzJgBN1w `default-features = false` 不链接任何压缩后端。`zstd` 与 `br` 可在无 `std` 下构建；`gzip` 与 `deflate` 蕴含 `std`，因为 `flate2` 没有 `no_std` 模式。
+BToVobQvOJ2eIicmbQg8UA # 使用
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+vPZbEYD692raNjmdaMCl_g use hio_compress::{
+pYrGEL0Z5cp4g0tle_AytQ BuiltinCodec, Codec, DecodeLimit, DEFAULT_PREF_LI, Encoding, OneShotEncoder,
+ljnIdqbuFXkfxlPin13Lcg StreamDecoder, negotiate_accept_encoding,
+KJMH5lzniRzBmPJOu6tWRg let chosen = negotiate_accept_encoding(&[b"gzip, br, zstd"], DEFAULT_PREF_LI)
+BVe_Eam1DSO0-CZWtdcLNg .unwrap_or(Encoding::Identity);
+ZIzfAB-EqNAdDelknfWugg assert_eq!(chosen, Encoding::Zstd);
+Rk1yh87fCjbvBC4JYfeDiQ let codec = BuiltinCodec::for_encoding(chosen).unwrap();
+orfpXWOnPWTxhDN8rKvsQw let mut enc = codec.one_shot().unwrap();
+FnUuAow1goASUHXIubZ23A let mut coded = Vec::new();
+PR4ls1izPNDB0g0OoTDB9g enc.compress_into(b"hello", &mut coded).unwrap();
+lFi-yYzYKkd8jcUtF4bf-A let mut dec = codec.decoder(DecodeLimit::new()).unwrap();
+X9eNdcqkMt0j5F7N6MgoVw let mut plain = Vec::new();
+FyyXyoyDDzqWVf-HpnhyUQ dec.push(&coded, &mut plain).unwrap();
+VJEQAxh76GjACUxrywRflQ dec.finish(&mut plain).unwrap();
+yUShJgdS8QVmb5jMAZOv9g assert_eq!(plain, b"hello");
+j9puHgaNvpb1sY_XsgqlVw ```
+chuYXfB1PfdE_QTkVw4REw # 接口
+4D3jXEjo0Q8ja9RUGKQzaw 编码 token：`Encoding`（`as_token`、`from_token`、`is_compress`、`priority`）、`is_token`、`is_tchar`、`trim_ows`、`parse_content_encoding_buf`、`parse_content_encoding_field_li`（把重复出现的每个字头值依次合并到同一缓冲）。
+iFkHX0p4YXqA0g8LyGJDXw 协商：`negotiate_accept_encoding`、`negotiate_accept_encoding_owned`、`NEGOTIATE_MAX_PREF`。
+ZzlVsI-GgkkQozrLh3-Jog 编解码 Trait：`Codec`、`OneShotEncoder`、`StreamEncoder`、`StreamDecoder`、`DecodeStep`。
+VbW9Z0tVne9p8kmlOT_48g 静态组合：`CodecStack`、`CodecChain`、`NoCodec`、`ChainEncoder`、`ChainDecoder`、`PassEncoder`、`PassDecoder`。
+ILAL_d-6GI98aef7ofrz1Q 限制：`DecodeLimit`、`DEFAULT_MAX_WINDOW_BYTE`、`DEFAULT_MAX_OUTPUT_BYTE`、`DEFAULT_MAX_LAYER_CNT`。
+OImYEwCAw583hd6hJ_kDvw 内置算法（按特性开关）：`BuiltinCodec`、`BuiltinOneShot`、`BuiltinStream`、`BuiltinDecoder`、`DEFAULT_PREF_LI`、`zstd::{ZstdCfg, ZstdCodec, HTTP_ZSTD_MAX_WINDOW_LOG}`、`br::{BrCfg, BrCodec}`、`gzip::{GzipCfg, GzipCodec, GzipOneShot, GzipStream, GzipDecoder}`、`deflate::{DeflateCfg, DeflateCodec, DeflateOneShot, DeflateStream, DeflateDecoder}`（需启用 `deflate` 特性，不加入默认协商列表）。
+Zcg_3Y4xJVEwQK54VORwdA 错误：`CompressError`。
+@README.md/en/I5B044mifBiYAjXI0ru6bw
+Gx3_Svpiz_YIVErkQGisvA [![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
+cmzQY02RC46HHJ0M6Xnt6g [![English](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/en.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/README.md) [![Simplified Chinese](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/zh.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/i18n/zh/README.md)
+xvb605lNvme7WYMJmJQFwA # hio_compress
+rCz06dZUpQytTPsK1YrR5A The HTTP content coding contract shared by hio clients and servers.
+3fkdlU3sR3QLrIdt4i4hQQ This package handles only three things that every HTTP endpoint needs but that a pure wire-protocol package should not carry: RFC 9110 coding tokens, an `Accept-Encoding` negotiator, and `dyn`-free codec traits with Zstandard, Brotli, and gzip implementations. It sits above the pure grammar package and below `hio_srv` and `hio_req`, so code that only parses field slices is not forced to pull in frame codecs or a runtime.
+_80e2-l1a72VuFQgP6SQvA # Core Features
+qkgOCCCyfavCjMysyVlkHQ `Encoding` represents `identity`, `zstd`, `br`, `gzip`, and arbitrary `Custom(&'static str)` tokens. Equality for custom tokens follows case-insensitive HTTP token comparison, but they never compare equal to built-in variants.
+c5ymCIZ1CxpprgNa3yjK8Q `parse_content_encoding_buf` parses a `Content-Encoding` list into a caller-owned buffer in a single pass (the buffer can live on the stack, with zero allocation), rejecting non-token input, unknown codings, and layer counts that exceed the remaining capacity; `parse_content_encoding_li` is the equivalent entry point that appends to a `Vec`.
+kkVy855fjPAcqodRzUiWBA `negotiate_accept_encoding` implements RFC 9110 §12.5.3, with all state on the stack. Exact coding entries override `*`, `q=0` explicitly rejects a coding, invalid `q` values cause that entry to be skipped, and ties are broken by the server's `pref_li` order; `*` only assigns a weight, and the result is always an element of the preference list.
+nyIMFxF7LM1AGMWophOWDA `Codec`, `OneShotEncoder`, `StreamEncoder`, and `StreamDecoder` all use static dispatch. `CodecChain` composes arbitrary layers with `NoCodec` as the terminator, with no `Box<dyn ...>` required.
+rfYdG5w26aDq-hzK76yJ3w `DecodeLimit` bounds the sliding window, cumulative output, and nesting depth before untrusted bytes enter a codec.
+BNpM8jT3ht4pxSLO39egdA Zstandard uses `mzstd`, explicitly sets `window_log <= 23` (the 8 MiB limit in RFC 9659, enforced by Chrome 123+ and Firefox 126+), and drives synchronous flushes with `ZSTD_e_flush`.
+umo8QJ86_CarxRKnTEBSMA Brotli uses `brotli`, with a quality range of `0..=11` and `lgwin <= 22`; gzip and RFC 1950 zlib (`deflate`) share the pure Rust `zlib-rs` backend of `flate2`, encoding and decoding write directly into the target capacity to avoid extra copies, where gzip supports multiple members and all members share the same output budget.
+V01lag-hP1OUJGZzJgBN1w `default-features = false` does not link any compression backend. `zstd` and `br` can be built without `std`; `gzip` and `deflate` imply `std`, because `flate2` has no `no_std` mode.
+BToVobQvOJ2eIicmbQg8UA # Usage
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+vPZbEYD692raNjmdaMCl_g use hio_compress::{
+pYrGEL0Z5cp4g0tle_AytQ BuiltinCodec, Codec, DecodeLimit, DEFAULT_PREF_LI, Encoding, OneShotEncoder,
+ljnIdqbuFXkfxlPin13Lcg StreamDecoder, negotiate_accept_encoding,
+KJMH5lzniRzBmPJOu6tWRg let chosen = negotiate_accept_encoding(&[b"gzip, br, zstd"], DEFAULT_PREF_LI)
+BVe_Eam1DSO0-CZWtdcLNg .unwrap_or(Encoding::Identity);
+ZIzfAB-EqNAdDelknfWugg assert_eq!(chosen, Encoding::Zstd);
+Rk1yh87fCjbvBC4JYfeDiQ let codec = BuiltinCodec::for_encoding(chosen).unwrap();
+orfpXWOnPWTxhDN8rKvsQw let mut enc = codec.one_shot().unwrap();
+FnUuAow1goASUHXIubZ23A let mut coded = Vec::new();
+PR4ls1izPNDB0g0OoTDB9g enc.compress_into(b"hello", &mut coded).unwrap();
+lFi-yYzYKkd8jcUtF4bf-A let mut dec = codec.decoder(DecodeLimit::new()).unwrap();
+X9eNdcqkMt0j5F7N6MgoVw let mut plain = Vec::new();
+FyyXyoyDDzqWVf-HpnhyUQ dec.push(&coded, &mut plain).unwrap();
+VJEQAxh76GjACUxrywRflQ dec.finish(&mut plain).unwrap();
+yUShJgdS8QVmb5jMAZOv9g assert_eq!(plain, b"hello");
+j9puHgaNvpb1sY_XsgqlVw ```
+chuYXfB1PfdE_QTkVw4REw # API
+4D3jXEjo0Q8ja9RUGKQzaw Coding tokens: `Encoding` (`as_token`, `from_token`, `is_compress`, `priority`), `is_token`, `is_tchar`, `trim_ows`, `parse_content_encoding_buf`, `parse_content_encoding_field_li` (which merges each repeated field value into the same buffer in order).
+iFkHX0p4YXqA0g8LyGJDXw Negotiation: `negotiate_accept_encoding`, `negotiate_accept_encoding_owned`, `NEGOTIATE_MAX_PREF`.
+ZzlVsI-GgkkQozrLh3-Jog Codec traits: `Codec`, `OneShotEncoder`, `StreamEncoder`, `StreamDecoder`, `DecodeStep`.
+VbW9Z0tVne9p8kmlOT_48g Static composition: `CodecStack`, `CodecChain`, `NoCodec`, `ChainEncoder`, `ChainDecoder`, `PassEncoder`, `PassDecoder`.
+ILAL_d-6GI98aef7ofrz1Q Limits: `DecodeLimit`, `DEFAULT_MAX_WINDOW_BYTE`, `DEFAULT_MAX_OUTPUT_BYTE`, `DEFAULT_MAX_LAYER_CNT`.
+OImYEwCAw583hd6hJ_kDvw Built-in algorithms (by feature flag): `BuiltinCodec`, `BuiltinOneShot`, `BuiltinStream`, `BuiltinDecoder`, `DEFAULT_PREF_LI`, `zstd::{ZstdCfg, ZstdCodec, HTTP_ZSTD_MAX_WINDOW_LOG}`, `br::{BrCfg, BrCodec}`, `gzip::{GzipCfg, GzipCodec, GzipOneShot, GzipStream, GzipDecoder}`, `deflate::{DeflateCfg, DeflateCodec, DeflateOneShot, DeflateStream, DeflateDecoder}` (requires enabling the `deflate` feature; not included in the default negotiation list).
+Zcg_3Y4xJVEwQK54VORwdA Errors: `CompressError`.
+@README.md/gl/qP9k62dL16oJgg4wjTWCzQ
+Gx3_Svpiz_YIVErkQGisvA [![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
+cmzQY02RC46HHJ0M6Xnt6g [![Inglés](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/en.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/README.md) [![Chinés simplificado](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/zh.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/i18n/zh/README.md)
+xvb605lNvme7WYMJmJQFwA # hio_compress
+rCz06dZUpQytTPsK1YrR5A Contrato de codificación de contido HTTP compartido entre o cliente e o servidor de hio.
+3fkdlU3sR3QLrIdt4i4hQQ Este paquete só se encarga de tres tarefas que todo punto final HTTP precisa, pero que un paquete de protocolo puramente textual non debería asumir: os tokens de codificación do RFC 9110, o negociador de `Accept-Encoding` e, sen ningún `dyn`, os traits de codificación/descodificación e as implementacións de Zstandard, Brotli e gzip. Sitúase por riba dos paquetes de gramática pura e por debaixo de `hio_srv` e `hio_req`, polo que analizar só os campos mediante slices non obriga a introducir a codificación/descodificación de fotogramas nin o tempo de execución.
+_80e2-l1a72VuFQgP6SQvA # Características principais
+qkgOCCCyfavCjMysyVlkHQ `Encoding` representa os tokens `identity`, `zstd`, `br`, `gzip` e calquera `Custom(&'static str)`. A igualdade entre tokens personalizados compárase segundo as regras case-insensitivas dos tokens HTTP, pero non será igual ás variantes integradas.
+c5ymCIZ1CxpprgNa3yjK8Q `parse_content_encoding_buf` analiza nunha única pasada a lista de `Content-Encoding` e almacena o resultado no búfer propio do chamador (pode ser na pila, sen asignacións), rexeitando tokens non válidos, codificacións descoñecidas e máis niveis dos que permite a capacidade restante; `parse_content_encoding_li` ofrece a mesma funcionalidade, pero engadindo os resultados a unha `Vec`.
+kkVy855fjPAcqodRzUiWBA `negotiate_accept_encoding` implementa a sección 12.5.3 do RFC 9110, mantendo todo o estado na pila. As codificacións exactas cubren `*`, `q=0` rexeita explicitamente, os valores `q` inválidos fan omitir a entrada e, ante pesos iguais, impón a orde de `pref_li` do servidor; `*` só outorga privilexios e o resultado é sempre un elemento da lista de preferencias.
+nyIMFxF7LM1AGMWophOWDA `Codec`, `OneShotEncoder`, `StreamEncoder` e `StreamDecoder` empregan todos unha selección estática. `CodecChain` encadea calquera número de niveis con `NoCodec` como unidade final, sen necesidade de `Box<dyn ...>`.
+rfYdG5w26aDq-hzK76yJ3w `DecodeLimit` limita a xanela deslizante, a saída acumulada e o número de niveis anidados antes de que os bytes non fiables entren no codificador ou descodificador.
+BNpM8jT3ht4pxSLO39egdA Zstandard usa `mzstd` e establece explicitamente `window_log <= 23` (o límite de 8 MiB do RFC 9659, obrigatoria en Chrome 123+ e Firefox 126+), ademais de impulsar as actualizacións síncronas mediante `ZSTD_e_flush`.
+loWVE4IbKi93c0lQcqiIkQ Brotli usa `brotli`, cun rango de calidade de `0..=11` e `lgwin <= 22`; gzip usa o backend `zlib-rs` de Rust puro de `flate2`, admite gzip con varios membros e fai que todos compartan o mesmo orzamento de saída.
+701ydiuGFbg5h5DKB0Z9yA `default-features = false` non enlaza ningún backend de compresión. `zstd` e `br` poden compilarse sen `std`; `gzip` require `std`, porque `flate2` non dispón de modo `no_std`.
+BToVobQvOJ2eIicmbQg8UA # Uso
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+vPZbEYD692raNjmdaMCl_g use hio_compress::{
+pYrGEL0Z5cp4g0tle_AytQ BuiltinCodec, Codec, DecodeLimit, DEFAULT_PREF_LI, Encoding, OneShotEncoder,
+ljnIdqbuFXkfxlPin13Lcg StreamDecoder, negotiate_accept_encoding,
+KJMH5lzniRzBmPJOu6tWRg let chosen = negotiate_accept_encoding(&[b"gzip, br, zstd"], DEFAULT_PREF_LI)
+BVe_Eam1DSO0-CZWtdcLNg .unwrap_or(Encoding::Identity);
+ZIzfAB-EqNAdDelknfWugg assert_eq!(chosen, Encoding::Zstd);
+Rk1yh87fCjbvBC4JYfeDiQ let codec = BuiltinCodec::for_encoding(chosen).unwrap();
+orfpXWOnPWTxhDN8rKvsQw let mut enc = codec.one_shot().unwrap();
+FnUuAow1goASUHXIubZ23A let mut coded = Vec::new();
+PR4ls1izPNDB0g0OoTDB9g enc.compress_into(b"hello", &mut coded).unwrap();
+lFi-yYzYKkd8jcUtF4bf-A let mut dec = codec.decoder(DecodeLimit::new()).unwrap();
+X9eNdcqkMt0j5F7N6MgoVw let mut plain = Vec::new();
+FyyXyoyDDzqWVf-HpnhyUQ dec.push(&coded, &mut plain).unwrap();
+VJEQAxh76GjACUxrywRflQ dec.finish(&mut plain).unwrap();
+yUShJgdS8QVmb5jMAZOv9g assert_eq!(plain, b"hello");
+j9puHgaNvpb1sY_XsgqlVw ```
+chuYXfB1PfdE_QTkVw4REw # Interfaces
+4D3jXEjo0Q8ja9RUGKQzaw Tokens de codificación: `Encoding` (`as_token`, `from_token`, `is_compress`, `priority`), `is_token`, `is_tchar`, `trim_ows`, `parse_content_encoding_buf` e `parse_content_encoding_field_li` (fusiona sucesivamente cada valor de encabezado repetido no mesmo búfer).
+iFkHX0p4YXqA0g8LyGJDXw Negociación: `negotiate_accept_encoding`, `negotiate_accept_encoding_owned` e `NEGOTIATE_MAX_PREF`.
+ZzlVsI-GgkkQozrLh3-Jog Traits de codificación/descodificación: `Codec`, `OneShotEncoder`, `StreamEncoder`, `StreamDecoder` e `DecodeStep`.
+VbW9Z0tVne9p8kmlOT_48g Combinación estática: `CodecStack`, `CodecChain`, `NoCodec`, `ChainEncoder`, `ChainDecoder`, `PassEncoder` e `PassDecoder`.
+ILAL_d-6GI98aef7ofrz1Q Límites: `DecodeLimit`, `DEFAULT_MAX_WINDOW_BYTE`, `DEFAULT_MAX_OUTPUT_BYTE` e `DEFAULT_MAX_LAYER_CNT`.
+SmtlNC6tXwV0zysfTg57Qw Algoritmos integrados (activados mediante características): `BuiltinCodec`, `BuiltinOneShot`, `BuiltinStream`, `BuiltinDecoder`, `DEFAULT_PREF_LI`, `zstd::{ZstdCfg, ZstdCodec, HTTP_ZSTD_MAX_WINDOW_LOG}`, `br::{BrCfg, BrCodec}` e `gzip::{GzipCfg, GzipCodec}`.
+Zcg_3Y4xJVEwQK54VORwdA Errores: `CompressError`.
+@README.md/id/qP9k62dL16oJgg4wjTWCzQ
+Gx3_Svpiz_YIVErkQGisvA [![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
+cmzQY02RC46HHJ0M6Xnt6g [![English](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/en.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/README.md) [![Bahasa Indonesia](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/zh.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/i18n/zh/README.md)
+xvb605lNvme7WYMJmJQFwA # hio_compress
+rCz06dZUpQytTPsK1YrR5A Kontrak pengodean konten HTTP yang digunakan bersama oleh klien dan server hio.
+3fkdlU3sR3QLrIdt4i4hQQ Paket ini hanya menangani tiga hal yang diperlukan oleh setiap titik akhir HTTP, tetapi tidak seharusnya dimuat oleh paket protokol murni: token pengodean RFC 9110, negosiator `Accept-Encoding`, serta Trait pengodean-dekodean tanpa `dyn` dan implementasi Zstandard, Brotli, dan gzip. Paket ini berada di atas paket gramatika murni, tetapi di bawah `hio_srv` dan `hio_req`, sehingga potongan yang hanya mengurai bidang tidak akan terpaksa memperkenalkan pengodean-dekodean bingkai atau runtime.
+_80e2-l1a72VuFQgP6SQvA # Fitur utama
+qkgOCCCyfavCjMysyVlkHQ `Encoding` merepresentasikan token `identity`, `zstd`, `br`, `gzip`, serta `Custom(&'static str)` apa pun. Kesetaraan token kustom ditentukan berdasarkan perbandingan token HTTP yang tidak peka huruf besar-kecil, tetapi tidak akan dianggap sama dengan varian bawaan.
+c5ymCIZ1CxpprgNa3yjK8Q `parse_content_encoding_buf` mengurai daftar `Content-Encoding` dalam satu kali lewati ke buffer milik pemanggil (cukup di tumpukan, tanpa alokasi), serta menolak token yang tidak sah, pengodean yang tidak dikenal, dan jumlah lapisan yang melebihi sisa kapasitas; `parse_content_encoding_li` adalah antarmuka serupa yang menambahkan hasil ke `Vec`.
+kkVy855fjPAcqodRzUiWBA `negotiate_accept_encoding` mengimplementasikan RFC 9110 §12.5.3, dengan semua status disimpan di tumpukan. Pengodean yang tepat mencakup `*`, `q=0` secara eksplisit ditolak, `q` yang tidak sah membuat item tersebut dilewati, dan jika bobotnya sama, urutan `pref_li` server menentukan pemenangnya; `*` hanya memberikan bobot, dan hasilnya selalu merupakan elemen dari daftar preferensi.
+nyIMFxF7LM1AGMWophOWDA `Codec`, `OneShotEncoder`, `StreamEncoder`, dan `StreamDecoder` semuanya didistribusikan secara statis. `CodecChain` menggabungkan lapisan apa pun dengan `NoCodec` sebagai unit penutup, tanpa memerlukan `Box<dyn ...>`.
+rfYdG5w26aDq-hzK76yJ3w `DecodeLimit` membatasi jendela geser, output kumulatif, dan jumlah lapisan bersarang sebelum byte yang tidak tepercaya masuk ke pengkode-dekode.
+BNpM8jT3ht4pxSLO39egdA Zstandard menggunakan `mzstd`, dengan penulisan eksplisit `window_log <= 23` (batas atas 8 MiB menurut RFC 9659, yang diwajibkan oleh Chrome 123+ dan Firefox 126+), serta mendorong penyegaran sinkron melalui `ZSTD_e_flush`.
+loWVE4IbKi93c0lQcqiIkQ Brotli menggunakan `brotli`, dengan rentang kualitas `0..=11` dan `lgwin <= 22`; gzip menggunakan backend `zlib-rs` Rust murni dari `flate2`, mendukung gzip multi-anggota dan memungkinkan semua anggota berbagi anggaran output yang sama.
+701ydiuGFbg5h5DKB0Z9yA `default-features = false` tidak menautkan backend kompresi apa pun. `zstd` dan `br` dapat dibangun tanpa `std`; `gzip` memerlukan `std` karena `flate2` tidak memiliki mode `no_std`.
+BToVobQvOJ2eIicmbQg8UA # Penggunaan
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+vPZbEYD692raNjmdaMCl_g use hio_compress::{
+pYrGEL0Z5cp4g0tle_AytQ BuiltinCodec, Codec, DecodeLimit, DEFAULT_PREF_LI, Encoding, OneShotEncoder,
+ljnIdqbuFXkfxlPin13Lcg StreamDecoder, negotiate_accept_encoding,
+KJMH5lzniRzBmPJOu6tWRg let chosen = negotiate_accept_encoding(&[b"gzip, br, zstd"], DEFAULT_PREF_LI)
+BVe_Eam1DSO0-CZWtdcLNg .unwrap_or(Encoding::Identity);
+ZIzfAB-EqNAdDelknfWugg assert_eq!(chosen, Encoding::Zstd);
+Rk1yh87fCjbvBC4JYfeDiQ let codec = BuiltinCodec::for_encoding(chosen).unwrap();
+orfpXWOnPWTxhDN8rKvsQw let mut enc = codec.one_shot().unwrap();
+FnUuAow1goASUHXIubZ23A let mut coded = Vec::new();
+PR4ls1izPNDB0g0OoTDB9g enc.compress_into(b"hello", &mut coded).unwrap();
+lFi-yYzYKkd8jcUtF4bf-A let mut dec = codec.decoder(DecodeLimit::new()).unwrap();
+X9eNdcqkMt0j5F7N6MgoVw let mut plain = Vec::new();
+FyyXyoyDDzqWVf-HpnhyUQ dec.push(&coded, &mut plain).unwrap();
+VJEQAxh76GjACUxrywRflQ dec.finish(&mut plain).unwrap();
+yUShJgdS8QVmb5jMAZOv9g assert_eq!(plain, b"hello");
+j9puHgaNvpb1sY_XsgqlVw ```
+chuYXfB1PfdE_QTkVw4REw # Antarmuka
+4D3jXEjo0Q8ja9RUGKQzaw Token pengodean: `Encoding` (`as_token`, `from_token`, `is_compress`, `priority`), `is_token`, `is_tchar`, `trim_ows`, `parse_content_encoding_buf`, `parse_content_encoding_field_li` (menggabungkan setiap nilai header yang muncul secara berurutan ke dalam buffer yang sama).
+iFkHX0p4YXqA0g8LyGJDXw Negosiasi: `negotiate_accept_encoding`, `negotiate_accept_encoding_owned`, `NEGOTIATE_MAX_PREF`.
+ZzlVsI-GgkkQozrLh3-Jog Trait pengodean-dekodean: `Codec`, `OneShotEncoder`, `StreamEncoder`, `StreamDecoder`, `DecodeStep`.
+VbW9Z0tVne9p8kmlOT_48g Kombinasi statis: `CodecStack`, `CodecChain`, `NoCodec`, `ChainEncoder`, `ChainDecoder`, `PassEncoder`, `PassDecoder`.
+ILAL_d-6GI98aef7ofrz1Q Batasan: `DecodeLimit`, `DEFAULT_MAX_WINDOW_BYTE`, `DEFAULT_MAX_OUTPUT_BYTE`, `DEFAULT_MAX_LAYER_CNT`.
+SmtlNC6tXwV0zysfTg57Qw Algoritma bawaan (bergantung pada sakelar fitur): `BuiltinCodec`, `BuiltinOneShot`, `BuiltinStream`, `BuiltinDecoder`, `DEFAULT_PREF_LI`, `zstd::{ZstdCfg, ZstdCodec, HTTP_ZSTD_MAX_WINDOW_LOG}`, `br::{BrCfg, BrCodec}`, `gzip::{GzipCfg, GzipCodec}`.
+Zcg_3Y4xJVEwQK54VORwdA Kesalahan: `CompressError`.
+@README.md/lo/qP9k62dL16oJgg4wjTWCzQ
+Gx3_Svpiz_YIVErkQGisvA [![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
+cmzQY02RC46HHJ0M6Xnt6g [![ອັງກິດ](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/en.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/README.md) [![ຈີນແບບຫຍໍ້](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/zh.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/i18n/zh/README.md)
+xvb605lNvme7WYMJmJQFwA # hio_compress
+rCz06dZUpQytTPsK1YrR5A ຂໍ້ເຫັນພ້ອມກັນດ້ານການເຂົ້າລະຫັດເນື້ອຫາ HTTP ທີ່ລູກຄ້າ ແລະ ເຊີບເວີຂອງ hio ໃຊ້ຮ່ວມກັນ.
+3fkdlU3sR3QLrIdt4i4hQQ ແພັກເກດນີ້ຮັບຜິດຊອບພຽງສາມຢ່າງທີ່ທຸກຈຸດເຂົ້າ HTTP ຕ້ອງການ ແຕ່ແພັກເກດໂປຣໂຕຄອລແບບບໍ່ມີຊັ້ນເສີມບໍ່ຄວນຮອງຮັບ: ໂທເຄັນການເຂົ້າລະຫັດຕາມ RFC 9110, ເຄື່ອງເຈລະຈາ `Accept-Encoding`, ແລະ Trait ສຳລັບການເຂົ້າ/ແຍກລະຫັດທີ່ບໍ່ໃຊ້ `dyn` ໃດໆ ພ້ອມການຈັດການ Zstandard, Brotli ແລະ gzip. ມັນຢູ່ເທິງແພັກເກດไวยากรณ์ລ້ວນ ແລະ ຢູ່ລຸ່ມ `hio_srv` ກັບ `hio_req`, ດັ່ງນັ້ນການແຍກສ່ວນຂໍ້ມູນຂອງຟິລด์ເທົ່ານັ້ນຈຶ່ງບໍ່ຈຳເປັນຕ້ອງນຳເອົາການເຂົ້າ/ແຍກຟຣຳ ຫຼື ເວລາເຮັດວຽກເຂົ້າມາ.
+_80e2-l1a72VuFQgP6SQvA # ຈຸດເດັ່ນຫຼັກ
+qkgOCCCyfavCjMysyVlkHQ `Encoding` ສະແດງ `identity`, `zstd`, `br`, `gzip` ແລະ ໂທເຄັນ `Custom(&'static str)` ໃດໆ. ການທຽບຄວາມເທົ່າກັນຂອງໂທເຄັນທີ່ກຳນົດເອງຈະທຽບແບບບໍ່ສຳຄັນຕົວພິມຕ່ຳ/ເທິງຕາມໂປຣໂຕຄອລ HTTP, ແຕ່ຈະບໍ່ເທົ່າກັບຮູບແບບທີ່ມີມາໃຫ້ແຕ່ກ່ອນ.
+c5ymCIZ1CxpprgNa3yjK8Q `parse_content_encoding_buf` ຈະແຍກລາຍການ `Content-Encoding` ໃນການທ່ອງຜ່ານພຽງຄັ້ງດຽວ ແລະ ບັນທຶກຜົນລົງບັບເຟີຂອງຜູ້ເອີ້ນໃຊ້ (ໃຊ້ສະເຕັກກໍ່ໄດ້, ນ້ອມແບບ zero-allocation) ໂດຍຈະປະຕິເສດໂທເຄັນທີ່ບໍ່ຖືກຕ້ອງ, ການເຂົ້າລະຫັດທີ່ບໍ່ຮູ້ຈັກ ແລະ ຈຳນວນຊັ້ນທີ່ເກີນຂີດຈຳທີ່ເຫຼືອ; `parse_content_encoding_li` ເປັນຈຸດເຂົ້າໃຊ້ຮູບແບບດຽວກັນແຕ່ຈະເພີ່ມຂໍ້ມູນລົງໃນ `Vec`.
+kkVy855fjPAcqodRzUiWBA `negotiate_accept_encoding` ຈັດຕາມ RFC 9110 §12.5.3, ສະຖານະທັງໝົດຢູ່ໃນສະເຕັກ. ການເຂົ້າລະຫັດທີ່ແນ່ນອນຈະທົດແທນ `*`, `q=0` ຈະຖືກປະຕິເສດຢ່າງຊັດເຈນ, `q` ທີ່ບໍ່ຖືກຕ້ອງຈະຖືກຂ້າມ, ແລະ ເມື່ອນ້ຳໜັກເທົ່າກັນຈະໃຊ້ລຳດັບ `pref_li` ຂອງເຊີບເວີຕັດສິນ; `*` ຈະມອບສິດພຽງຢ່າງດຽວ ແລະ ຜົນທີ່ໄດ້ຈະເປັນອົງປະກອບໃນລາຍການທີ່ມັກກ່ອນສະເໝີ.
+nyIMFxF7LM1AGMWophOWDA `Codec`, `OneShotEncoder`, `StreamEncoder` ແລະ `StreamDecoder` ທັງໝົດຈະຖືກຈັດສັນແບບສະຖິດ. `CodecChain` ໃຊ້ `NoCodec` ເປັນໜ່ວຍສິ້ນສຸດເພື່ອລວມຊັ້ນໃດໆເຂົ້າກັນ ໂດຍບໍ່ຈຳເປັນຕ້ອງໃຊ້ `Box<dyn ...>`.
+rfYdG5w26aDq-hzK76yJ3w `DecodeLimit` ຈະຈຳກັດແວ່ນໜ່ວຍຍ້ອນຍ້າຍ, ຂໍ້ມູນຜົນລວມ ແລະ ຈຳນວນຊັ້ນແຊກຊ້ອນ ກ່ອນທີ່ບາຍທີ່ບໍ່ໜ້າເຊື່ອຖືຈະເຂົ້າສູ່ຕົວເຂົ້າ/ແຍກລະຫັດ.
+BNpM8jT3ht4pxSLO39egdA Zstandard ໃຊ້ `mzstd`, ຂຽນ `window_log <= 23` ຢ່າງຊັດເຈນ (ຂີດສູງສຸດ 8 MiB ຕາມ RFC 9659, ເຊິ່ງ Chrome 123+ ແລະ Firefox 126+ ບັງຄັບໃຊ້) ແລະ ໃຊ້ `ZSTD_e_flush` ເພື່ອບັນທຶກຂໍ້ມູນແບບສູນກາງ.
+loWVE4IbKi93c0lQcqiIkQ Brotli ໃຊ້ `brotli`, ໄລຍະຄວາມຄຸນນະພາບ `0..=11`, `lgwin <= 22`; gzip ໃຊ້ເບື້ອງຫຼັງ `zlib-rs` ຂອງ `flate2` ທີ່ຂຽນດ້ວຍ Rust ລ້ວນ, ຮອງຮັບ gzip ຫຼາຍສະມາຊິກ ແລະ ໃຫ້ທຸກສະມາຊິກແບ່ງປັນງົບປະມານຜົນລັບດຽວກັນ.
+701ydiuGFbg5h5DKB0Z9yA `default-features = false` ຈະບໍ່ເຊື່ອມຕໍ່ເບື້ອງຫຼັງການບີບອັດໃດໆ. `zstd` ແລະ `br` ສາມາດສ້າງໄດ້ໂດຍບໍ່ມີ `std`; `gzip` ຕ້ອງການ `std` ເນື່ອງຈາກ `flate2` ບໍ່ມີໂໂມດ `no_std`.
+BToVobQvOJ2eIicmbQg8UA # ການໃຊ້ງານ
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+vPZbEYD692raNjmdaMCl_g use hio_compress::{
+pYrGEL0Z5cp4g0tle_AytQ BuiltinCodec, Codec, DecodeLimit, DEFAULT_PREF_LI, Encoding, OneShotEncoder,
+ljnIdqbuFXkfxlPin13Lcg StreamDecoder, negotiate_accept_encoding,
+KJMH5lzniRzBmPJOu6tWRg let chosen = negotiate_accept_encoding(&[b"gzip, br, zstd"], DEFAULT_PREF_LI)
+BVe_Eam1DSO0-CZWtdcLNg .unwrap_or(Encoding::Identity);
+ZIzfAB-EqNAdDelknfWugg assert_eq!(chosen, Encoding::Zstd);
+Rk1yh87fCjbvBC4JYfeDiQ let codec = BuiltinCodec::for_encoding(chosen).unwrap();
+orfpXWOnPWTxhDN8rKvsQw let mut enc = codec.one_shot().unwrap();
+FnUuAow1goASUHXIubZ23A let mut coded = Vec::new();
+PR4ls1izPNDB0g0OoTDB9g enc.compress_into(b"hello", &mut coded).unwrap();
+lFi-yYzYKkd8jcUtF4bf-A let mut dec = codec.decoder(DecodeLimit::new()).unwrap();
+X9eNdcqkMt0j5F7N6MgoVw let mut plain = Vec::new();
+FyyXyoyDDzqWVf-HpnhyUQ dec.push(&coded, &mut plain).unwrap();
+VJEQAxh76GjACUxrywRflQ dec.finish(&mut plain).unwrap();
+yUShJgdS8QVmb5jMAZOv9g assert_eq!(plain, b"hello");
+j9puHgaNvpb1sY_XsgqlVw ```
+chuYXfB1PfdE_QTkVw4REw # ເອກເປີ
+4D3jXEjo0Q8ja9RUGKQzaw ໂທເຄັນການເຂົ້າລະຫັດ: `Encoding` (`as_token`, `from_token`, `is_compress`, `priority`), `is_token`, `is_tchar`, `trim_ows`, `parse_content_encoding_buf`, `parse_content_encoding_field_li` (ລວມຄ່າຫົວຂໍ້ທີ່ເກີດຂຶ້ນຊ້ຳກັນແຕ່ລະຄ່າລົງໃນບັບເຟີດຽວກັນ).
+iFkHX0p4YXqA0g8LyGJDXw ການເຈລະຈາ: `negotiate_accept_encoding`, `negotiate_accept_encoding_owned`, `NEGOTIATE_MAX_PREF`.
+ZzlVsI-GgkkQozrLh3-Jog Trait ສຳລັບການເຂົ້າ/ແຍກລະຫັດ: `Codec`, `OneShotEncoder`, `StreamEncoder`, `StreamDecoder`, `DecodeStep`.
+VbW9Z0tVne9p8kmlOT_48g ການລວມແບບສະຖິດ: `CodecStack`, `CodecChain`, `NoCodec`, `ChainEncoder`, `ChainDecoder`, `PassEncoder`, `PassDecoder`.
+ILAL_d-6GI98aef7ofrz1Q ຂໍ້ຈຳກັດ: `DecodeLimit`, `DEFAULT_MAX_WINDOW_BYTE`, `DEFAULT_MAX_OUTPUT_BYTE`, `DEFAULT_MAX_LAYER_CNT`.
+SmtlNC6tXwV0zysfTg57Qw ອັນກອນທີ່ມີມາໃຫ້ແຕ່ກ່ອນ (ຂຶ້ນກັບການເປີດ/ປິດຟີເຈີ): `BuiltinCodec`, `BuiltinOneShot`, `BuiltinStream`, `BuiltinDecoder`, `DEFAULT_PREF_LI`, `zstd::{ZstdCfg, ZstdCodec, HTTP_ZSTD_MAX_WINDOW_LOG}`, `br::{BrCfg, BrCodec}`, `gzip::{GzipCfg, GzipCodec}`.
+Zcg_3Y4xJVEwQK54VORwdA ຂໍ້ຜິດພາດ: `CompressError`.
+@README.md/mk/qP9k62dL16oJgg4wjTWCzQ
+Gx3_Svpiz_YIVErkQGisvA [![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
+cmzQY02RC46HHJ0M6Xnt6g [![Англиски](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/en.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/README.md) [![Поедноставен кинески](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/zh.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/i18n/zh/README.md)
+xvb605lNvme7WYMJmJQFwA # hio_compress
+rCz06dZUpQytTPsK1YrR5A Заедничкиот договор за HTTP кодирање на содржината меѓу клиентот и серверот на hio.
+3fkdlU3sR3QLrIdt4i4hQQ Овој пакет е задолжен само за три работи што секоја HTTP крајна точка им е потребна, а чистиот линиски протоколен пакет не треба да ги презема: токени за кодирање според RFC 9110, механизам за договарање на `Accept-Encoding` и Trait за кодирање/декодирање без `dyn`, како и имплементациите за Zstandard, Brotli и gzip. Тој се наоѓа над пакетот со чиста граматика, а под `hio_srv` и `hio_req`, па затоа парсирањето само на сечки од полиња не принудува воведување кодирање/декодирање на рамки или runtime.
+_80e2-l1a72VuFQgP6SQvA # Клучни карактеристики
+qkgOCCCyfavCjMysyVlkHQ `Encoding` ги претставува токени `identity`, `zstd`, `br`, `gzip` и произволен `Custom(&'static str)` token. Еднаквоста на сопственичките токени се споредува без разлика на големината на буквите, според правилата за HTTP токени, но тие не се еднакви на вградените варијанти.
+c5ymCIZ1CxpprgNa3yjK8Q `parse_content_encoding_buf` во едно поминување ја парсира листата `Content-Encoding` во сопствениот буфер на повикувачот (доволно е да биде на стека, нула алокации), отфрлајќи не-токени, непознати кодирања и повеќе слоеви од преостанатиот капацитет; `parse_content_encoding_li` е ист влезен метод што додава во `Vec`.
+kkVy855fjPAcqodRzUiWBA `negotiate_accept_encoding` ја имплементира RFC 9110 §12.5.3, при што целата состојба останува на стека. Прецизните кодирања го покриваат `*`, `q=0` експлицитно се отфрла, неважечките вредности на `q` ја преминуваат ставката, а при иста тежина победува она според редоследот во `pref_li` на серверот; `*` добива само тежина, а резултатот секогаш е елемент од листата на преференции.
+nyIMFxF7LM1AGMWophOWDA `Codec`, `OneShotEncoder`, `StreamEncoder` и `StreamDecoder` сите користат статичка диспачија. `CodecChain` комбинира произволен број слоеви со `NoCodec` како краен елемент, без потреба од `Box<dyn ...>`.
+rfYdG5w26aDq-hzK76yJ3w `DecodeLimit` ги ограничува лизгачкиот прозорец, акумулираниот излез и бројот на вгнездени слоеви пред неповерливи бајти да влезат во кодирачот/декодирачот.
+BNpM8jT3ht4pxSLO39egdA Zstandard користи `mzstd`, со експлицитно зададено `window_log <= 23` (горна граница од 8 MiB според RFC 9659, задолжителна во Chrome 123+ и Firefox 126+), а синхроното освежување се поттикнува со `ZSTD_e_flush`.
+loWVE4IbKi93c0lQcqiIkQ Brotli користи `brotli`, со опсег на квалитет `0..=11` и `lgwin <= 22`; gzip користи чист Rust-бекенд `zlib-rs` од `flate2`, поддржува повеќечлен gzip и им овозможува на сите членови да го делат истиот буџет за излез.
+701ydiuGFbg5h5DKB0Z9yA `default-features = false` не поврзува ниту еден бекенд за компресија. `zstd` и `br` може да се градат без `std`; `gzip` го бара `std`, бидејќи `flate2` нема режим `no_std`.
+BToVobQvOJ2eIicmbQg8UA # Употреба
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+vPZbEYD692raNjmdaMCl_g use hio_compress::{
+pYrGEL0Z5cp4g0tle_AytQ BuiltinCodec, Codec, DecodeLimit, DEFAULT_PREF_LI, Encoding, OneShotEncoder,
+ljnIdqbuFXkfxlPin13Lcg StreamDecoder, negotiate_accept_encoding,
+KJMH5lzniRzBmPJOu6tWRg let chosen = negotiate_accept_encoding(&[b"gzip, br, zstd"], DEFAULT_PREF_LI)
+BVe_Eam1DSO0-CZWtdcLNg .unwrap_or(Encoding::Identity);
+ZIzfAB-EqNAdDelknfWugg assert_eq!(chosen, Encoding::Zstd);
+Rk1yh87fCjbvBC4JYfeDiQ let codec = BuiltinCodec::for_encoding(chosen).unwrap();
+orfpXWOnPWTxhDN8rKvsQw let mut enc = codec.one_shot().unwrap();
+FnUuAow1goASUHXIubZ23A let mut coded = Vec::new();
+PR4ls1izPNDB0g0OoTDB9g enc.compress_into(b"hello", &mut coded).unwrap();
+lFi-yYzYKkd8jcUtF4bf-A let mut dec = codec.decoder(DecodeLimit::new()).unwrap();
+X9eNdcqkMt0j5F7N6MgoVw let mut plain = Vec::new();
+FyyXyoyDDzqWVf-HpnhyUQ dec.push(&coded, &mut plain).unwrap();
+VJEQAxh76GjACUxrywRflQ dec.finish(&mut plain).unwrap();
+yUShJgdS8QVmb5jMAZOv9g assert_eq!(plain, b"hello");
+j9puHgaNvpb1sY_XsgqlVw ```
+chuYXfB1PfdE_QTkVw4REw # Интерфејси
+4D3jXEjo0Q8ja9RUGKQzaw Токени за кодирање: `Encoding` (`as_token`, `from_token`, `is_compress`, `priority`), `is_token`, `is_tchar`, `trim_ows`, `parse_content_encoding_buf`, `parse_content_encoding_field_li` (кои последователно ги спојуваат сите вредности на полињата што се појавуваат повеќепати во истиот буфер).
+iFkHX0p4YXqA0g8LyGJDXw Договарање: `negotiate_accept_encoding`, `negotiate_accept_encoding_owned`, `NEGOTIATE_MAX_PREF`.
+ZzlVsI-GgkkQozrLh3-Jog Traits за кодирање/декодирање: `Codec`, `OneShotEncoder`, `StreamEncoder`, `StreamDecoder`, `DecodeStep`.
+VbW9Z0tVne9p8kmlOT_48g Статички комбинации: `CodecStack`, `CodecChain`, `NoCodec`, `ChainEncoder`, `ChainDecoder`, `PassEncoder`, `PassDecoder`.
+ILAL_d-6GI98aef7ofrz1Q Ограничувања: `DecodeLimit`, `DEFAULT_MAX_WINDOW_BYTE`, `DEFAULT_MAX_OUTPUT_BYTE`, `DEFAULT_MAX_LAYER_CNT`.
+SmtlNC6tXwV0zysfTg57Qw Вградени алгоритми (во зависност од вклучените карактеристики): `BuiltinCodec`, `BuiltinOneShot`, `BuiltinStream`, `BuiltinDecoder`, `DEFAULT_PREF_LI`, `zstd::{ZstdCfg, ZstdCodec, HTTP_ZSTD_MAX_WINDOW_LOG}`, `br::{BrCfg, BrCodec}`, `gzip::{GzipCfg, GzipCodec}`.
+Zcg_3Y4xJVEwQK54VORwdA Грешки: `CompressError`.
 @README.md/nn/qP9k62dL16oJgg4wjTWCzQ
 Gx3_Svpiz_YIVErkQGisvA [![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
 cmzQY02RC46HHJ0M6Xnt6g [![Engelsk](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/en.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/README.md) [![forenkla kinesisk](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/zh.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/i18n/zh/README.md)
@@ -202,6 +448,47 @@ ZzlVsI-GgkkQozrLh3-Jog Traitar for koding og dekoding: `Codec`, `OneShotEncoder`
 VbW9Z0tVne9p8kmlOT_48g Statisk kombinasjon: `CodecStack`, `CodecChain`, `NoCodec`, `ChainEncoder`, `ChainDecoder`, `PassEncoder`, `PassDecoder`.
 ILAL_d-6GI98aef7ofrz1Q Avgrensingar: `DecodeLimit`, `DEFAULT_MAX_WINDOW_BYTE`, `DEFAULT_MAX_OUTPUT_BYTE`, `DEFAULT_MAX_LAYER_CNT`.
 SmtlNC6tXwV0zysfTg57Qw Innebygde algoritmar (bak funksjonsbrytarar): `BuiltinCodec`, `BuiltinOneShot`, `BuiltinStream`, `BuiltinDecoder`, `DEFAULT_PREF_LI`, `zstd::{ZstdCfg, ZstdCodec, HTTP_ZSTD_MAX_WINDOW_LOG}`, `br::{BrCfg, BrCodec}`, `gzip::{GzipCfg, GzipCodec}`.
+Zcg_3Y4xJVEwQK54VORwdA Feil: `CompressError`.
+@README.md/no/qP9k62dL16oJgg4wjTWCzQ
+Gx3_Svpiz_YIVErkQGisvA [![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
+cmzQY02RC46HHJ0M6Xnt6g [![Engelsk](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/en.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/README.md) [![forenklet kinesisk](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/zh.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/i18n/zh/README.md)
+xvb605lNvme7WYMJmJQFwA # hio_compress
+rCz06dZUpQytTPsK1YrR5A En felles avtale for HTTP-innholdskoding som brukes av både hio-klient og hio-server.
+3fkdlU3sR3QLrIdt4i4hQQ Denne pakken håndterer bare tre oppgaver som ethvert HTTP-endepunkt trenger, men som en ren protokollpakke ikke bør bære: kodingstokener i henhold til RFC 9110, en `Accept-Encoding`-forhandler samt koding/adekodingstraiter uten bruk av `dyn` og implementasjoner for Zstandard, Brotli og gzip. Den ligger over den rene grammatikkpakken, men under `hio_srv` og `hio_req`, slik at parsing av et felt som en slice ikke tvinger med seg rammekoding, -dekoding eller runtime-avhengigheter.
+_80e2-l1a72VuFQgP6SQvA # Hovedegenskaper
+qkgOCCCyfavCjMysyVlkHQ `Encoding` representerer tokenene `identity`, `zstd`, `br`, `gzip` samt eventuelle `Custom(&'static str)`-tokener. Egendefinerte tokener sammenlignes med stor-/litenbokstavuavhengig matching av HTTP-tokener, men blir aldri like med de innebygde variantene.
+c5ymCIZ1CxpprgNa3yjK8Q `parse_content_encoding_buf` analyserer listen i `Content-Encoding` i én enkelt gjennomgang og lagrer resultatet i en buffer som anroperen selv disponerer (en stabelbuffer er tilstrekkelig, null allokeringer). Den avviser verdier som ikke er tokener, ukjente kodingsmetoder og flere kodingslag enn den gjenværende kapasiteten tillater. `parse_content_encoding_li` tilbyr samme funksjonalitet, men legger verdiene til i en `Vec`.
+kkVy855fjPAcqodRzUiWBA `negotiate_accept_encoding` implementerer RFC 9110 §12.5.3, med all tilstandsbehandling på stabelen. Nøyaktige kodingsmetoder dekker `*`, `q=0` avvises uttrykkelig, ugyldige `q`-verdier fører til at oppføringen hoppes over, og ved lik prioritet vinner den som står først i serverens `pref_li`. `*` tildeles bare prioritet; resultatet er alltid et element fra preferanselista.
+nyIMFxF7LM1AGMWophOWDA `Codec`, `OneShotEncoder`, `StreamEncoder` og `StreamDecoder` disponeres alle statisk. `CodecChain` kombinerer et valgfritt antall lag med `NoCodec` som avsluttende enhet, uten behov for `Box<dyn ...>`.
+rfYdG5w26aDq-hzK76yJ3w `DecodeLimit` begrenser glidevinduet, den kumulative utdataen og antallet nestede lag før upålitelige bytes sendes inn i koderen eller dekoderen.
+BNpM8jT3ht4pxSLO39egdA Zstandard bruker `mzstd` og skriver uttrykkelig `window_log <= 23` (8 MiB-grensen i RFC 9659, som er obligatorisk i Chrome 123+ og Firefox 126+), samtidig som synkron oppdatering styres med `ZSTD_e_flush`.
+loWVE4IbKi93c0lQcqiIkQ Brotli bruker `brotli`, med kvalitetsområde `0..=11` og `lgwin <= 22`. gzip bruker den rene Rust-backend-en `zlib-rs` fra `flate2`, støtter gzip med flere medlemmer og lar alle medlemmene dele samme utdatamaksimum.
+701ydiuGFbg5h5DKB0Z9yA `default-features = false` linker ikke til noen komprimeringsbackend. `zstd` og `br` kan bygges uten `std`; `gzip` krever `std`, fordi `flate2` ikke har en `no_std`-modus.
+BToVobQvOJ2eIicmbQg8UA # Bruk
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+vPZbEYD692raNjmdaMCl_g use hio_compress::{
+pYrGEL0Z5cp4g0tle_AytQ BuiltinCodec, Codec, DecodeLimit, DEFAULT_PREF_LI, Encoding, OneShotEncoder,
+ljnIdqbuFXkfxlPin13Lcg StreamDecoder, negotiate_accept_encoding,
+KJMH5lzniRzBmPJOu6tWRg let chosen = negotiate_accept_encoding(&[b"gzip, br, zstd"], DEFAULT_PREF_LI)
+BVe_Eam1DSO0-CZWtdcLNg .unwrap_or(Encoding::Identity);
+ZIzfAB-EqNAdDelknfWugg assert_eq!(chosen, Encoding::Zstd);
+Rk1yh87fCjbvBC4JYfeDiQ let codec = BuiltinCodec::for_encoding(chosen).unwrap();
+orfpXWOnPWTxhDN8rKvsQw let mut enc = codec.one_shot().unwrap();
+FnUuAow1goASUHXIubZ23A let mut coded = Vec::new();
+PR4ls1izPNDB0g0OoTDB9g enc.compress_into(b"hello", &mut coded).unwrap();
+lFi-yYzYKkd8jcUtF4bf-A let mut dec = codec.decoder(DecodeLimit::new()).unwrap();
+X9eNdcqkMt0j5F7N6MgoVw let mut plain = Vec::new();
+FyyXyoyDDzqWVf-HpnhyUQ dec.push(&coded, &mut plain).unwrap();
+VJEQAxh76GjACUxrywRflQ dec.finish(&mut plain).unwrap();
+yUShJgdS8QVmb5jMAZOv9g assert_eq!(plain, b"hello");
+j9puHgaNvpb1sY_XsgqlVw ```
+chuYXfB1PfdE_QTkVw4REw # Grensesnitt
+4D3jXEjo0Q8ja9RUGKQzaw Kodingstokener: `Encoding` (`as_token`, `from_token`, `is_compress`, `priority`), `is_token`, `is_tchar`, `trim_ows`, `parse_content_encoding_buf` og `parse_content_encoding_field_li` (slår sammen hver forekomst av feltverdien én etter én i samme buffer).
+iFkHX0p4YXqA0g8LyGJDXw Forhandling: `negotiate_accept_encoding`, `negotiate_accept_encoding_owned` og `NEGOTIATE_MAX_PREF`.
+ZzlVsI-GgkkQozrLh3-Jog Traits for koding og dekoding: `Codec`, `OneShotEncoder`, `StreamEncoder`, `StreamDecoder` og `DecodeStep`.
+VbW9Z0tVne9p8kmlOT_48g Statisk kombinasjon: `CodecStack`, `CodecChain`, `NoCodec`, `ChainEncoder`, `ChainDecoder`, `PassEncoder` og `PassDecoder`.
+ILAL_d-6GI98aef7ofrz1Q Begrensninger: `DecodeLimit`, `DEFAULT_MAX_WINDOW_BYTE`, `DEFAULT_MAX_OUTPUT_BYTE` og `DEFAULT_MAX_LAYER_CNT`.
+SmtlNC6tXwV0zysfTg57Qw Innebygde algoritmer (avhengig av funksjonsflagg): `BuiltinCodec`, `BuiltinOneShot`, `BuiltinStream`, `BuiltinDecoder`, `DEFAULT_PREF_LI`, `zstd::{ZstdCfg, ZstdCodec, HTTP_ZSTD_MAX_WINDOW_LOG}`, `br::{BrCfg, BrCodec}` og `gzip::{GzipCfg, GzipCodec}`.
 Zcg_3Y4xJVEwQK54VORwdA Feil: `CompressError`.
 @README.md/sk/qP9k62dL16oJgg4wjTWCzQ
 Gx3_Svpiz_YIVErkQGisvA [![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
@@ -244,416 +531,6 @@ VbW9Z0tVne9p8kmlOT_48g Statické kombinácie: `CodecStack`, `CodecChain`, `NoCod
 ILAL_d-6GI98aef7ofrz1Q Obmedzenia: `DecodeLimit`, `DEFAULT_MAX_WINDOW_BYTE`, `DEFAULT_MAX_OUTPUT_BYTE`, `DEFAULT_MAX_LAYER_CNT`.
 SmtlNC6tXwV0zysfTg57Qw Vstavané algoritmy (podľa zapnutých funkcií): `BuiltinCodec`, `BuiltinOneShot`, `BuiltinStream`, `BuiltinDecoder`, `DEFAULT_PREF_LI`, `zstd::{ZstdCfg, ZstdCodec, HTTP_ZSTD_MAX_WINDOW_LOG}`, `br::{BrCfg, BrCodec}`, `gzip::{GzipCfg, GzipCodec}`.
 Zcg_3Y4xJVEwQK54VORwdA Chyby: `CompressError`.
-@README.md/da/qP9k62dL16oJgg4wjTWCzQ
-Gx3_Svpiz_YIVErkQGisvA [![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-cmzQY02RC46HHJ0M6Xnt6g [![Engelsk](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/en.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/README.md) [![Forenklet kinesisk](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/zh.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/i18n/zh/README.md)
-xvb605lNvme7WYMJmJQFwA # hio_compress
-rCz06dZUpQytTPsK1YrR5A En fælles HTTP-inholdskodningskontrakt, som hio-klienten og -serveren deler.
-3fkdlU3sR3QLrIdt4i4hQQ Denne pakke har udelukkende ansvaret for tre ting, som ethvert HTTP-endpoint kræver, men som en ren linje-protokollpakke ikke bør bære: kodningstokens ifølge RFC 9110, en `Accept-Encoding`-forhandler samt en kodnings-/afkodningstrait uden `dyn` og implementeringer til Zstandard, Brotli og gzip. Den ligger over den rene grammatikpakke og under `hio_srv` og `hio_req`, så en modul, der kun analyserer felter, tvinges ikke til at medbringe ramme-kodning/-afkodning eller runtime.
-_80e2-l1a72VuFQgP6SQvA # Hovedegenskaber
-qkgOCCCyfavCjMysyVlkHQ `Encoding` repræsenterer `identity`, `zstd`, `br`, `gzip` samt ethvert `Custom(&'static str)`-token. Lighed for brugerdefinerede tokens afgøres ved en skilleladefølsig sammenligning af HTTP-tokens, men de er ikke ens med de indbyggede varianter.
-c5ymCIZ1CxpprgNa3yjK8Q `parse_content_encoding_buf` analyserer `Content-Encoding`-listen i én gennemgang og skriver til en buffer, som kalderen selv råder over (stak er tilstrækkeligt, nul allokeringer). Den afviser ikke-tokens, ukendte kodninger og et antal lag, der overstiger den resterende kapacitet; `parse_content_encoding_li` er den samme indgang, men tilføjer til en `Vec`.
-kkVy855fjPAcqodRzUiWBA `negotiate_accept_encoding` implementerer RFC 9110 §12.5.3, hvor al tilstand holdes på stakken. Præcise kodninger dækker `*`, `q=0` afvises eksplicit, ugyldige `q`-værdier springer posten over, og ved samme vægt vinder den, der står først i serverens `pref_li`; `*` tildeles kun vægt, og resultatet er altid et element fra preferenslisten.
-nyIMFxF7LM1AGMWophOWDA `Codec`, `OneShotEncoder`, `StreamEncoder` og `StreamDecoder` disponeres alle statisk. `CodecChain` kombinerer et vilkårligt antal lag med `NoCodec` som afsluttende enhed uden brug af `Box<dyn ...>`.
-rfYdG5w26aDq-hzK76yJ3w `DecodeLimit` begrænser det glidende vindue, den kumulerede output og antallet af indlevede lag, før upålidelige bytes sendes ind i kodnings- eller afkodningsenheden.
-BNpM8jT3ht4pxSLO39egdA Zstandard anvender `mzstd` med eksplicit indstilling af `window_log <= 23` (8 MiB-grænsen i RFC 9659, som Chrome 123+ og Firefox 126+ kræver) og driver synkron opdatering med `ZSTD_e_flush`.
-loWVE4IbKi93c0lQcqiIkQ Brotli anvender `brotli` med quality-interval `0..=11` og `lgwin <= 22`; gzip anvender `flate2`'s ren Rust-backend `zlib-rs`, understøtter gzip med flere medlemmer og lader alle medlemmer dele samme outputbudget.
-701ydiuGFbg5h5DKB0Z9yA `default-features = false` linker ingen komprimeringsbackends. `zstd` og `br` kan bygges uden `std`; `gzip` medbringer `std`, fordi `flate2` ikke har en `no_std`-tilstand.
-BToVobQvOJ2eIicmbQg8UA # Anvendelse
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-vPZbEYD692raNjmdaMCl_g use hio_compress::{
-pYrGEL0Z5cp4g0tle_AytQ BuiltinCodec, Codec, DecodeLimit, DEFAULT_PREF_LI, Encoding, OneShotEncoder,
-ljnIdqbuFXkfxlPin13Lcg StreamDecoder, negotiate_accept_encoding,
-KJMH5lzniRzBmPJOu6tWRg let chosen = negotiate_accept_encoding(&[b"gzip, br, zstd"], DEFAULT_PREF_LI)
-BVe_Eam1DSO0-CZWtdcLNg .unwrap_or(Encoding::Identity);
-ZIzfAB-EqNAdDelknfWugg assert_eq!(chosen, Encoding::Zstd);
-Rk1yh87fCjbvBC4JYfeDiQ let codec = BuiltinCodec::for_encoding(chosen).unwrap();
-orfpXWOnPWTxhDN8rKvsQw let mut enc = codec.one_shot().unwrap();
-FnUuAow1goASUHXIubZ23A let mut coded = Vec::new();
-PR4ls1izPNDB0g0OoTDB9g enc.compress_into(b"hello", &mut coded).unwrap();
-lFi-yYzYKkd8jcUtF4bf-A let mut dec = codec.decoder(DecodeLimit::new()).unwrap();
-X9eNdcqkMt0j5F7N6MgoVw let mut plain = Vec::new();
-FyyXyoyDDzqWVf-HpnhyUQ dec.push(&coded, &mut plain).unwrap();
-VJEQAxh76GjACUxrywRflQ dec.finish(&mut plain).unwrap();
-yUShJgdS8QVmb5jMAZOv9g assert_eq!(plain, b"hello");
-j9puHgaNvpb1sY_XsgqlVw ```
-chuYXfB1PfdE_QTkVw4REw # Grænseflader
-4D3jXEjo0Q8ja9RUGKQzaw Kodningstokens: `Encoding` (`as_token`, `from_token`, `is_compress`, `priority`), `is_token`, `is_tchar`, `trim_ows`, `parse_content_encoding_buf`, `parse_content_encoding_field_li` (slår hvert gentagen forekommende felt-header-værdi sammen i rækkefølge i samme buffer).
-iFkHX0p4YXqA0g8LyGJDXw Forhandling: `negotiate_accept_encoding`, `negotiate_accept_encoding_owned`, `NEGOTIATE_MAX_PREF`.
-ZzlVsI-GgkkQozrLh3-Jog Kodnings-/afkodningstraiter: `Codec`, `OneShotEncoder`, `StreamEncoder`, `StreamDecoder`, `DecodeStep`.
-VbW9Z0tVne9p8kmlOT_48g Statisk komposition: `CodecStack`, `CodecChain`, `NoCodec`, `ChainEncoder`, `ChainDecoder`, `PassEncoder`, `PassDecoder`.
-ILAL_d-6GI98aef7ofrz1Q Begrænsninger: `DecodeLimit`, `DEFAULT_MAX_WINDOW_BYTE`, `DEFAULT_MAX_OUTPUT_BYTE`, `DEFAULT_MAX_LAYER_CNT`.
-SmtlNC6tXwV0zysfTg57Qw Indbyggede algoritmer (afhængigt af funktionsflag): `BuiltinCodec`, `BuiltinOneShot`, `BuiltinStream`, `BuiltinDecoder`, `DEFAULT_PREF_LI`, `zstd::{ZstdCfg, ZstdCodec, HTTP_ZSTD_MAX_WINDOW_LOG}`, `br::{BrCfg, BrCodec}`, `gzip::{GzipCfg, GzipCodec}`.
-Zcg_3Y4xJVEwQK54VORwdA Fejl: `CompressError`.
-@README.md/vi/qP9k62dL16oJgg4wjTWCzQ
-Gx3_Svpiz_YIVErkQGisvA [![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-cmzQY02RC46HHJ0M6Xnt6g [![Tiếng Anh](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/en.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/README.md) [![Tiếng Trung giản thể](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/zh.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/i18n/zh/README.md)
-xvb605lNvme7WYMJmJQFwA # hio_compress
-rCz06dZUpQytTPsK1YrR5A Khế ước mã hóa nội dung HTTP dùng chung cho client và server của hio.
-3fkdlU3sR3QLrIdt4i4hQQ Gói này chỉ phụ trách ba việc mà mỗi endpoint HTTP đều cần nhưng các gói giao thức thuần không nên đảm nhận: token mã hóa theo RFC 9110, bộ đàm phán `Accept-Encoding`, cùng các Trait giải mã/mã hóa không dùng `dyn` và các triển khai Zstandard, Brotli, gzip. Gói nằm trên các gói ngữ pháp thuần và dưới `hio_srv` cùng `hio_req`, do đó việc chỉ phân tích slice của trường sẽ không buộc phải đưa vào bộ giải mã/mã hóa frame hay runtime.
-_80e2-l1a72VuFQgP6SQvA # Các tính năng cốt lõi
-qkgOCCCyfavCjMysyVlkHQ `Encoding` biểu thị `identity`, `zstd`, `br`, `gzip` và bất kỳ token `Custom(&'static str)` nào. Tính bằng nhau của token tùy chỉnh được so sánh theo quy tắc không phân biệt hoa/thường của token HTTP, nhưng sẽ không bằng với các biến thể tích hợp sẵn.
-c5ymCIZ1CxpprgNa3yjK8Q `parse_content_encoding_buf` phân tích danh sách `Content-Encoding` trong một lần duyệt duy nhất vào bộ đệm do bên gọi sở hữu (dùng stack được, không cấp phát), đồng thời từ chối các phần tử không phải token, mã hóa không xác định và số lớp vượt quá dung lượng còn lại; `parse_content_encoding_li` là điểm vào tương tự nhưng ghi bổ sung vào `Vec`.
-kkVy855fjPAcqodRzUiWBA `negotiate_accept_encoding` triển khai RFC 9110 §12.5.3, toàn bộ trạng thái được giữ trên stack. Mã hóa chính xác bao phủ `*`, `q=0` bị từ chối rõ ràng, `q` không hợp lệ sẽ bỏ qua mục đó, các mục cùng trọng số sẽ thắng theo thứ tự `pref_li` của server; `*` chỉ được cấp quyền, kết quả luôn là một phần tử trong danh sách ưu tiên.
-nyIMFxF7LM1AGMWophOWDA `Codec`, `OneShotEncoder`, `StreamEncoder` và `StreamDecoder` đều được phân tán tĩnh. `CodecChain` kết hợp bất kỳ lớp nào với `NoCodec` làm đơn vị kết thúc, không cần `Box<dyn ...>`.
-rfYdG5w26aDq-hzK76yJ3w `DecodeLimit` giới hạn cửa sổ trượt, đầu ra tích lũy và số lớp lồng nhau trước khi các byte không đáng tin cậy đi vào bộ giải mã/mã hóa.
-BNpM8jT3ht4pxSLO39egdA Zstandard sử dụng `mzstd`, ghi rõ `window_log <= 23` (giới hạn 8 MiB của RFC 9659, bắt buộc đối với Chrome 123+ và Firefox 126+), đồng thời dùng `ZSTD_e_flush` để điều khiển làm mới đồng bộ.
-loWVE4IbKi93c0lQcqiIkQ Brotli sử dụng `brotli`, với phạm vi quality `0..=11` và `lgwin <= 22`; gzip sử dụng backend `zlib-rs` thuần Rust của `flate2`, hỗ trợ gzip đa thành viên và cho phép tất cả thành viên chia sẻ cùng một ngân sách đầu ra.
-701ydiuGFbg5h5DKB0Z9yA `default-features = false` không liên kết bất kỳ backend nén nào. `zstd` và `br` có thể được build mà không cần `std`; `gzip` yêu cầu `std` vì `flate2` không có chế độ `no_std`.
-BToVobQvOJ2eIicmbQg8UA # Cách sử dụng
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-vPZbEYD692raNjmdaMCl_g use hio_compress::{
-pYrGEL0Z5cp4g0tle_AytQ BuiltinCodec, Codec, DecodeLimit, DEFAULT_PREF_LI, Encoding, OneShotEncoder,
-ljnIdqbuFXkfxlPin13Lcg StreamDecoder, negotiate_accept_encoding,
-KJMH5lzniRzBmPJOu6tWRg let chosen = negotiate_accept_encoding(&[b"gzip, br, zstd"], DEFAULT_PREF_LI)
-BVe_Eam1DSO0-CZWtdcLNg .unwrap_or(Encoding::Identity);
-ZIzfAB-EqNAdDelknfWugg assert_eq!(chosen, Encoding::Zstd);
-Rk1yh87fCjbvBC4JYfeDiQ let codec = BuiltinCodec::for_encoding(chosen).unwrap();
-orfpXWOnPWTxhDN8rKvsQw let mut enc = codec.one_shot().unwrap();
-FnUuAow1goASUHXIubZ23A let mut coded = Vec::new();
-PR4ls1izPNDB0g0OoTDB9g enc.compress_into(b"hello", &mut coded).unwrap();
-lFi-yYzYKkd8jcUtF4bf-A let mut dec = codec.decoder(DecodeLimit::new()).unwrap();
-X9eNdcqkMt0j5F7N6MgoVw let mut plain = Vec::new();
-FyyXyoyDDzqWVf-HpnhyUQ dec.push(&coded, &mut plain).unwrap();
-VJEQAxh76GjACUxrywRflQ dec.finish(&mut plain).unwrap();
-yUShJgdS8QVmb5jMAZOv9g assert_eq!(plain, b"hello");
-j9puHgaNvpb1sY_XsgqlVw ```
-chuYXfB1PfdE_QTkVw4REw # Giao diện
-4D3jXEjo0Q8ja9RUGKQzaw Token mã hóa: `Encoding` (`as_token`, `from_token`, `is_compress`, `priority`), `is_token`, `is_tchar`, `trim_ows`, `parse_content_encoding_buf`, `parse_content_encoding_field_li` (gộp lần lượt từng giá trị đầu vào lặp lại vào cùng một bộ đệm).
-iFkHX0p4YXqA0g8LyGJDXw Đàm phán: `negotiate_accept_encoding`, `negotiate_accept_encoding_owned`, `NEGOTIATE_MAX_PREF`.
-ZzlVsI-GgkkQozrLh3-Jog Trait giải mã/mã hóa: `Codec`, `OneShotEncoder`, `StreamEncoder`, `StreamDecoder`, `DecodeStep`.
-VbW9Z0tVne9p8kmlOT_48g Kết hợp tĩnh: `CodecStack`, `CodecChain`, `NoCodec`, `ChainEncoder`, `ChainDecoder`, `PassEncoder`, `PassDecoder`.
-ILAL_d-6GI98aef7ofrz1Q Giới hạn: `DecodeLimit`, `DEFAULT_MAX_WINDOW_BYTE`, `DEFAULT_MAX_OUTPUT_BYTE`, `DEFAULT_MAX_LAYER_CNT`.
-SmtlNC6tXwV0zysfTg57Qw Các thuật toán tích hợp sẵn (theo switch tính năng): `BuiltinCodec`, `BuiltinOneShot`, `BuiltinStream`, `BuiltinDecoder`, `DEFAULT_PREF_LI`, `zstd::{ZstdCfg, ZstdCodec, HTTP_ZSTD_MAX_WINDOW_LOG}`, `br::{BrCfg, BrCodec}`, `gzip::{GzipCfg, GzipCodec}`.
-Zcg_3Y4xJVEwQK54VORwdA Lỗi: `CompressError`.
-@README.md/gl/qP9k62dL16oJgg4wjTWCzQ
-Gx3_Svpiz_YIVErkQGisvA [![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-cmzQY02RC46HHJ0M6Xnt6g [![Inglés](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/en.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/README.md) [![Chinés simplificado](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/zh.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/i18n/zh/README.md)
-xvb605lNvme7WYMJmJQFwA # hio_compress
-rCz06dZUpQytTPsK1YrR5A Contrato de codificación de contido HTTP compartido entre o cliente e o servidor de hio.
-3fkdlU3sR3QLrIdt4i4hQQ Este paquete só se encarga de tres tarefas que todo punto final HTTP precisa, pero que un paquete de protocolo puramente textual non debería asumir: os tokens de codificación do RFC 9110, o negociador de `Accept-Encoding` e, sen ningún `dyn`, os traits de codificación/descodificación e as implementacións de Zstandard, Brotli e gzip. Sitúase por riba dos paquetes de gramática pura e por debaixo de `hio_srv` e `hio_req`, polo que analizar só os campos mediante slices non obriga a introducir a codificación/descodificación de fotogramas nin o tempo de execución.
-_80e2-l1a72VuFQgP6SQvA # Características principais
-qkgOCCCyfavCjMysyVlkHQ `Encoding` representa os tokens `identity`, `zstd`, `br`, `gzip` e calquera `Custom(&'static str)`. A igualdade entre tokens personalizados compárase segundo as regras case-insensitivas dos tokens HTTP, pero non será igual ás variantes integradas.
-c5ymCIZ1CxpprgNa3yjK8Q `parse_content_encoding_buf` analiza nunha única pasada a lista de `Content-Encoding` e almacena o resultado no búfer propio do chamador (pode ser na pila, sen asignacións), rexeitando tokens non válidos, codificacións descoñecidas e máis niveis dos que permite a capacidade restante; `parse_content_encoding_li` ofrece a mesma funcionalidade, pero engadindo os resultados a unha `Vec`.
-kkVy855fjPAcqodRzUiWBA `negotiate_accept_encoding` implementa a sección 12.5.3 do RFC 9110, mantendo todo o estado na pila. As codificacións exactas cubren `*`, `q=0` rexeita explicitamente, os valores `q` inválidos fan omitir a entrada e, ante pesos iguais, impón a orde de `pref_li` do servidor; `*` só outorga privilexios e o resultado é sempre un elemento da lista de preferencias.
-nyIMFxF7LM1AGMWophOWDA `Codec`, `OneShotEncoder`, `StreamEncoder` e `StreamDecoder` empregan todos unha selección estática. `CodecChain` encadea calquera número de niveis con `NoCodec` como unidade final, sen necesidade de `Box<dyn ...>`.
-rfYdG5w26aDq-hzK76yJ3w `DecodeLimit` limita a xanela deslizante, a saída acumulada e o número de niveis anidados antes de que os bytes non fiables entren no codificador ou descodificador.
-BNpM8jT3ht4pxSLO39egdA Zstandard usa `mzstd` e establece explicitamente `window_log <= 23` (o límite de 8 MiB do RFC 9659, obrigatoria en Chrome 123+ e Firefox 126+), ademais de impulsar as actualizacións síncronas mediante `ZSTD_e_flush`.
-loWVE4IbKi93c0lQcqiIkQ Brotli usa `brotli`, cun rango de calidade de `0..=11` e `lgwin <= 22`; gzip usa o backend `zlib-rs` de Rust puro de `flate2`, admite gzip con varios membros e fai que todos compartan o mesmo orzamento de saída.
-701ydiuGFbg5h5DKB0Z9yA `default-features = false` non enlaza ningún backend de compresión. `zstd` e `br` poden compilarse sen `std`; `gzip` require `std`, porque `flate2` non dispón de modo `no_std`.
-BToVobQvOJ2eIicmbQg8UA # Uso
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-vPZbEYD692raNjmdaMCl_g use hio_compress::{
-pYrGEL0Z5cp4g0tle_AytQ BuiltinCodec, Codec, DecodeLimit, DEFAULT_PREF_LI, Encoding, OneShotEncoder,
-ljnIdqbuFXkfxlPin13Lcg StreamDecoder, negotiate_accept_encoding,
-KJMH5lzniRzBmPJOu6tWRg let chosen = negotiate_accept_encoding(&[b"gzip, br, zstd"], DEFAULT_PREF_LI)
-BVe_Eam1DSO0-CZWtdcLNg .unwrap_or(Encoding::Identity);
-ZIzfAB-EqNAdDelknfWugg assert_eq!(chosen, Encoding::Zstd);
-Rk1yh87fCjbvBC4JYfeDiQ let codec = BuiltinCodec::for_encoding(chosen).unwrap();
-orfpXWOnPWTxhDN8rKvsQw let mut enc = codec.one_shot().unwrap();
-FnUuAow1goASUHXIubZ23A let mut coded = Vec::new();
-PR4ls1izPNDB0g0OoTDB9g enc.compress_into(b"hello", &mut coded).unwrap();
-lFi-yYzYKkd8jcUtF4bf-A let mut dec = codec.decoder(DecodeLimit::new()).unwrap();
-X9eNdcqkMt0j5F7N6MgoVw let mut plain = Vec::new();
-FyyXyoyDDzqWVf-HpnhyUQ dec.push(&coded, &mut plain).unwrap();
-VJEQAxh76GjACUxrywRflQ dec.finish(&mut plain).unwrap();
-yUShJgdS8QVmb5jMAZOv9g assert_eq!(plain, b"hello");
-j9puHgaNvpb1sY_XsgqlVw ```
-chuYXfB1PfdE_QTkVw4REw # Interfaces
-4D3jXEjo0Q8ja9RUGKQzaw Tokens de codificación: `Encoding` (`as_token`, `from_token`, `is_compress`, `priority`), `is_token`, `is_tchar`, `trim_ows`, `parse_content_encoding_buf` e `parse_content_encoding_field_li` (fusiona sucesivamente cada valor de encabezado repetido no mesmo búfer).
-iFkHX0p4YXqA0g8LyGJDXw Negociación: `negotiate_accept_encoding`, `negotiate_accept_encoding_owned` e `NEGOTIATE_MAX_PREF`.
-ZzlVsI-GgkkQozrLh3-Jog Traits de codificación/descodificación: `Codec`, `OneShotEncoder`, `StreamEncoder`, `StreamDecoder` e `DecodeStep`.
-VbW9Z0tVne9p8kmlOT_48g Combinación estática: `CodecStack`, `CodecChain`, `NoCodec`, `ChainEncoder`, `ChainDecoder`, `PassEncoder` e `PassDecoder`.
-ILAL_d-6GI98aef7ofrz1Q Límites: `DecodeLimit`, `DEFAULT_MAX_WINDOW_BYTE`, `DEFAULT_MAX_OUTPUT_BYTE` e `DEFAULT_MAX_LAYER_CNT`.
-SmtlNC6tXwV0zysfTg57Qw Algoritmos integrados (activados mediante características): `BuiltinCodec`, `BuiltinOneShot`, `BuiltinStream`, `BuiltinDecoder`, `DEFAULT_PREF_LI`, `zstd::{ZstdCfg, ZstdCodec, HTTP_ZSTD_MAX_WINDOW_LOG}`, `br::{BrCfg, BrCodec}` e `gzip::{GzipCfg, GzipCodec}`.
-Zcg_3Y4xJVEwQK54VORwdA Errores: `CompressError`.
-@README.md/no/qP9k62dL16oJgg4wjTWCzQ
-Gx3_Svpiz_YIVErkQGisvA [![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-cmzQY02RC46HHJ0M6Xnt6g [![Engelsk](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/en.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/README.md) [![forenklet kinesisk](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/zh.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/i18n/zh/README.md)
-xvb605lNvme7WYMJmJQFwA # hio_compress
-rCz06dZUpQytTPsK1YrR5A En felles avtale for HTTP-innholdskoding som brukes av både hio-klient og hio-server.
-3fkdlU3sR3QLrIdt4i4hQQ Denne pakken håndterer bare tre oppgaver som ethvert HTTP-endepunkt trenger, men som en ren protokollpakke ikke bør bære: kodingstokener i henhold til RFC 9110, en `Accept-Encoding`-forhandler samt koding/adekodingstraiter uten bruk av `dyn` og implementasjoner for Zstandard, Brotli og gzip. Den ligger over den rene grammatikkpakken, men under `hio_srv` og `hio_req`, slik at parsing av et felt som en slice ikke tvinger med seg rammekoding, -dekoding eller runtime-avhengigheter.
-_80e2-l1a72VuFQgP6SQvA # Hovedegenskaper
-qkgOCCCyfavCjMysyVlkHQ `Encoding` representerer tokenene `identity`, `zstd`, `br`, `gzip` samt eventuelle `Custom(&'static str)`-tokener. Egendefinerte tokener sammenlignes med stor-/litenbokstavuavhengig matching av HTTP-tokener, men blir aldri like med de innebygde variantene.
-c5ymCIZ1CxpprgNa3yjK8Q `parse_content_encoding_buf` analyserer listen i `Content-Encoding` i én enkelt gjennomgang og lagrer resultatet i en buffer som anroperen selv disponerer (en stabelbuffer er tilstrekkelig, null allokeringer). Den avviser verdier som ikke er tokener, ukjente kodingsmetoder og flere kodingslag enn den gjenværende kapasiteten tillater. `parse_content_encoding_li` tilbyr samme funksjonalitet, men legger verdiene til i en `Vec`.
-kkVy855fjPAcqodRzUiWBA `negotiate_accept_encoding` implementerer RFC 9110 §12.5.3, med all tilstandsbehandling på stabelen. Nøyaktige kodingsmetoder dekker `*`, `q=0` avvises uttrykkelig, ugyldige `q`-verdier fører til at oppføringen hoppes over, og ved lik prioritet vinner den som står først i serverens `pref_li`. `*` tildeles bare prioritet; resultatet er alltid et element fra preferanselista.
-nyIMFxF7LM1AGMWophOWDA `Codec`, `OneShotEncoder`, `StreamEncoder` og `StreamDecoder` disponeres alle statisk. `CodecChain` kombinerer et valgfritt antall lag med `NoCodec` som avsluttende enhet, uten behov for `Box<dyn ...>`.
-rfYdG5w26aDq-hzK76yJ3w `DecodeLimit` begrenser glidevinduet, den kumulative utdataen og antallet nestede lag før upålitelige bytes sendes inn i koderen eller dekoderen.
-BNpM8jT3ht4pxSLO39egdA Zstandard bruker `mzstd` og skriver uttrykkelig `window_log <= 23` (8 MiB-grensen i RFC 9659, som er obligatorisk i Chrome 123+ og Firefox 126+), samtidig som synkron oppdatering styres med `ZSTD_e_flush`.
-loWVE4IbKi93c0lQcqiIkQ Brotli bruker `brotli`, med kvalitetsområde `0..=11` og `lgwin <= 22`. gzip bruker den rene Rust-backend-en `zlib-rs` fra `flate2`, støtter gzip med flere medlemmer og lar alle medlemmene dele samme utdatamaksimum.
-701ydiuGFbg5h5DKB0Z9yA `default-features = false` linker ikke til noen komprimeringsbackend. `zstd` og `br` kan bygges uten `std`; `gzip` krever `std`, fordi `flate2` ikke har en `no_std`-modus.
-BToVobQvOJ2eIicmbQg8UA # Bruk
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-vPZbEYD692raNjmdaMCl_g use hio_compress::{
-pYrGEL0Z5cp4g0tle_AytQ BuiltinCodec, Codec, DecodeLimit, DEFAULT_PREF_LI, Encoding, OneShotEncoder,
-ljnIdqbuFXkfxlPin13Lcg StreamDecoder, negotiate_accept_encoding,
-KJMH5lzniRzBmPJOu6tWRg let chosen = negotiate_accept_encoding(&[b"gzip, br, zstd"], DEFAULT_PREF_LI)
-BVe_Eam1DSO0-CZWtdcLNg .unwrap_or(Encoding::Identity);
-ZIzfAB-EqNAdDelknfWugg assert_eq!(chosen, Encoding::Zstd);
-Rk1yh87fCjbvBC4JYfeDiQ let codec = BuiltinCodec::for_encoding(chosen).unwrap();
-orfpXWOnPWTxhDN8rKvsQw let mut enc = codec.one_shot().unwrap();
-FnUuAow1goASUHXIubZ23A let mut coded = Vec::new();
-PR4ls1izPNDB0g0OoTDB9g enc.compress_into(b"hello", &mut coded).unwrap();
-lFi-yYzYKkd8jcUtF4bf-A let mut dec = codec.decoder(DecodeLimit::new()).unwrap();
-X9eNdcqkMt0j5F7N6MgoVw let mut plain = Vec::new();
-FyyXyoyDDzqWVf-HpnhyUQ dec.push(&coded, &mut plain).unwrap();
-VJEQAxh76GjACUxrywRflQ dec.finish(&mut plain).unwrap();
-yUShJgdS8QVmb5jMAZOv9g assert_eq!(plain, b"hello");
-j9puHgaNvpb1sY_XsgqlVw ```
-chuYXfB1PfdE_QTkVw4REw # Grensesnitt
-4D3jXEjo0Q8ja9RUGKQzaw Kodingstokener: `Encoding` (`as_token`, `from_token`, `is_compress`, `priority`), `is_token`, `is_tchar`, `trim_ows`, `parse_content_encoding_buf` og `parse_content_encoding_field_li` (slår sammen hver forekomst av feltverdien én etter én i samme buffer).
-iFkHX0p4YXqA0g8LyGJDXw Forhandling: `negotiate_accept_encoding`, `negotiate_accept_encoding_owned` og `NEGOTIATE_MAX_PREF`.
-ZzlVsI-GgkkQozrLh3-Jog Traits for koding og dekoding: `Codec`, `OneShotEncoder`, `StreamEncoder`, `StreamDecoder` og `DecodeStep`.
-VbW9Z0tVne9p8kmlOT_48g Statisk kombinasjon: `CodecStack`, `CodecChain`, `NoCodec`, `ChainEncoder`, `ChainDecoder`, `PassEncoder` og `PassDecoder`.
-ILAL_d-6GI98aef7ofrz1Q Begrensninger: `DecodeLimit`, `DEFAULT_MAX_WINDOW_BYTE`, `DEFAULT_MAX_OUTPUT_BYTE` og `DEFAULT_MAX_LAYER_CNT`.
-SmtlNC6tXwV0zysfTg57Qw Innebygde algoritmer (avhengig av funksjonsflagg): `BuiltinCodec`, `BuiltinOneShot`, `BuiltinStream`, `BuiltinDecoder`, `DEFAULT_PREF_LI`, `zstd::{ZstdCfg, ZstdCodec, HTTP_ZSTD_MAX_WINDOW_LOG}`, `br::{BrCfg, BrCodec}` og `gzip::{GzipCfg, GzipCodec}`.
-Zcg_3Y4xJVEwQK54VORwdA Feil: `CompressError`.
-@README.md/id/qP9k62dL16oJgg4wjTWCzQ
-Gx3_Svpiz_YIVErkQGisvA [![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-cmzQY02RC46HHJ0M6Xnt6g [![English](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/en.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/README.md) [![Bahasa Indonesia](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/zh.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/i18n/zh/README.md)
-xvb605lNvme7WYMJmJQFwA # hio_compress
-rCz06dZUpQytTPsK1YrR5A Kontrak pengodean konten HTTP yang digunakan bersama oleh klien dan server hio.
-3fkdlU3sR3QLrIdt4i4hQQ Paket ini hanya menangani tiga hal yang diperlukan oleh setiap titik akhir HTTP, tetapi tidak seharusnya dimuat oleh paket protokol murni: token pengodean RFC 9110, negosiator `Accept-Encoding`, serta Trait pengodean-dekodean tanpa `dyn` dan implementasi Zstandard, Brotli, dan gzip. Paket ini berada di atas paket gramatika murni, tetapi di bawah `hio_srv` dan `hio_req`, sehingga potongan yang hanya mengurai bidang tidak akan terpaksa memperkenalkan pengodean-dekodean bingkai atau runtime.
-_80e2-l1a72VuFQgP6SQvA # Fitur utama
-qkgOCCCyfavCjMysyVlkHQ `Encoding` merepresentasikan token `identity`, `zstd`, `br`, `gzip`, serta `Custom(&'static str)` apa pun. Kesetaraan token kustom ditentukan berdasarkan perbandingan token HTTP yang tidak peka huruf besar-kecil, tetapi tidak akan dianggap sama dengan varian bawaan.
-c5ymCIZ1CxpprgNa3yjK8Q `parse_content_encoding_buf` mengurai daftar `Content-Encoding` dalam satu kali lewati ke buffer milik pemanggil (cukup di tumpukan, tanpa alokasi), serta menolak token yang tidak sah, pengodean yang tidak dikenal, dan jumlah lapisan yang melebihi sisa kapasitas; `parse_content_encoding_li` adalah antarmuka serupa yang menambahkan hasil ke `Vec`.
-kkVy855fjPAcqodRzUiWBA `negotiate_accept_encoding` mengimplementasikan RFC 9110 §12.5.3, dengan semua status disimpan di tumpukan. Pengodean yang tepat mencakup `*`, `q=0` secara eksplisit ditolak, `q` yang tidak sah membuat item tersebut dilewati, dan jika bobotnya sama, urutan `pref_li` server menentukan pemenangnya; `*` hanya memberikan bobot, dan hasilnya selalu merupakan elemen dari daftar preferensi.
-nyIMFxF7LM1AGMWophOWDA `Codec`, `OneShotEncoder`, `StreamEncoder`, dan `StreamDecoder` semuanya didistribusikan secara statis. `CodecChain` menggabungkan lapisan apa pun dengan `NoCodec` sebagai unit penutup, tanpa memerlukan `Box<dyn ...>`.
-rfYdG5w26aDq-hzK76yJ3w `DecodeLimit` membatasi jendela geser, output kumulatif, dan jumlah lapisan bersarang sebelum byte yang tidak tepercaya masuk ke pengkode-dekode.
-BNpM8jT3ht4pxSLO39egdA Zstandard menggunakan `mzstd`, dengan penulisan eksplisit `window_log <= 23` (batas atas 8 MiB menurut RFC 9659, yang diwajibkan oleh Chrome 123+ dan Firefox 126+), serta mendorong penyegaran sinkron melalui `ZSTD_e_flush`.
-loWVE4IbKi93c0lQcqiIkQ Brotli menggunakan `brotli`, dengan rentang kualitas `0..=11` dan `lgwin <= 22`; gzip menggunakan backend `zlib-rs` Rust murni dari `flate2`, mendukung gzip multi-anggota dan memungkinkan semua anggota berbagi anggaran output yang sama.
-701ydiuGFbg5h5DKB0Z9yA `default-features = false` tidak menautkan backend kompresi apa pun. `zstd` dan `br` dapat dibangun tanpa `std`; `gzip` memerlukan `std` karena `flate2` tidak memiliki mode `no_std`.
-BToVobQvOJ2eIicmbQg8UA # Penggunaan
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-vPZbEYD692raNjmdaMCl_g use hio_compress::{
-pYrGEL0Z5cp4g0tle_AytQ BuiltinCodec, Codec, DecodeLimit, DEFAULT_PREF_LI, Encoding, OneShotEncoder,
-ljnIdqbuFXkfxlPin13Lcg StreamDecoder, negotiate_accept_encoding,
-KJMH5lzniRzBmPJOu6tWRg let chosen = negotiate_accept_encoding(&[b"gzip, br, zstd"], DEFAULT_PREF_LI)
-BVe_Eam1DSO0-CZWtdcLNg .unwrap_or(Encoding::Identity);
-ZIzfAB-EqNAdDelknfWugg assert_eq!(chosen, Encoding::Zstd);
-Rk1yh87fCjbvBC4JYfeDiQ let codec = BuiltinCodec::for_encoding(chosen).unwrap();
-orfpXWOnPWTxhDN8rKvsQw let mut enc = codec.one_shot().unwrap();
-FnUuAow1goASUHXIubZ23A let mut coded = Vec::new();
-PR4ls1izPNDB0g0OoTDB9g enc.compress_into(b"hello", &mut coded).unwrap();
-lFi-yYzYKkd8jcUtF4bf-A let mut dec = codec.decoder(DecodeLimit::new()).unwrap();
-X9eNdcqkMt0j5F7N6MgoVw let mut plain = Vec::new();
-FyyXyoyDDzqWVf-HpnhyUQ dec.push(&coded, &mut plain).unwrap();
-VJEQAxh76GjACUxrywRflQ dec.finish(&mut plain).unwrap();
-yUShJgdS8QVmb5jMAZOv9g assert_eq!(plain, b"hello");
-j9puHgaNvpb1sY_XsgqlVw ```
-chuYXfB1PfdE_QTkVw4REw # Antarmuka
-4D3jXEjo0Q8ja9RUGKQzaw Token pengodean: `Encoding` (`as_token`, `from_token`, `is_compress`, `priority`), `is_token`, `is_tchar`, `trim_ows`, `parse_content_encoding_buf`, `parse_content_encoding_field_li` (menggabungkan setiap nilai header yang muncul secara berurutan ke dalam buffer yang sama).
-iFkHX0p4YXqA0g8LyGJDXw Negosiasi: `negotiate_accept_encoding`, `negotiate_accept_encoding_owned`, `NEGOTIATE_MAX_PREF`.
-ZzlVsI-GgkkQozrLh3-Jog Trait pengodean-dekodean: `Codec`, `OneShotEncoder`, `StreamEncoder`, `StreamDecoder`, `DecodeStep`.
-VbW9Z0tVne9p8kmlOT_48g Kombinasi statis: `CodecStack`, `CodecChain`, `NoCodec`, `ChainEncoder`, `ChainDecoder`, `PassEncoder`, `PassDecoder`.
-ILAL_d-6GI98aef7ofrz1Q Batasan: `DecodeLimit`, `DEFAULT_MAX_WINDOW_BYTE`, `DEFAULT_MAX_OUTPUT_BYTE`, `DEFAULT_MAX_LAYER_CNT`.
-SmtlNC6tXwV0zysfTg57Qw Algoritma bawaan (bergantung pada sakelar fitur): `BuiltinCodec`, `BuiltinOneShot`, `BuiltinStream`, `BuiltinDecoder`, `DEFAULT_PREF_LI`, `zstd::{ZstdCfg, ZstdCodec, HTTP_ZSTD_MAX_WINDOW_LOG}`, `br::{BrCfg, BrCodec}`, `gzip::{GzipCfg, GzipCodec}`.
-Zcg_3Y4xJVEwQK54VORwdA Kesalahan: `CompressError`.
-@README.md/mk/qP9k62dL16oJgg4wjTWCzQ
-Gx3_Svpiz_YIVErkQGisvA [![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-cmzQY02RC46HHJ0M6Xnt6g [![Англиски](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/en.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/README.md) [![Поедноставен кинески](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/zh.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/i18n/zh/README.md)
-xvb605lNvme7WYMJmJQFwA # hio_compress
-rCz06dZUpQytTPsK1YrR5A Заедничкиот договор за HTTP кодирање на содржината меѓу клиентот и серверот на hio.
-3fkdlU3sR3QLrIdt4i4hQQ Овој пакет е задолжен само за три работи што секоја HTTP крајна точка им е потребна, а чистиот линиски протоколен пакет не треба да ги презема: токени за кодирање според RFC 9110, механизам за договарање на `Accept-Encoding` и Trait за кодирање/декодирање без `dyn`, како и имплементациите за Zstandard, Brotli и gzip. Тој се наоѓа над пакетот со чиста граматика, а под `hio_srv` и `hio_req`, па затоа парсирањето само на сечки од полиња не принудува воведување кодирање/декодирање на рамки или runtime.
-_80e2-l1a72VuFQgP6SQvA # Клучни карактеристики
-qkgOCCCyfavCjMysyVlkHQ `Encoding` ги претставува токени `identity`, `zstd`, `br`, `gzip` и произволен `Custom(&'static str)` token. Еднаквоста на сопственичките токени се споредува без разлика на големината на буквите, според правилата за HTTP токени, но тие не се еднакви на вградените варијанти.
-c5ymCIZ1CxpprgNa3yjK8Q `parse_content_encoding_buf` во едно поминување ја парсира листата `Content-Encoding` во сопствениот буфер на повикувачот (доволно е да биде на стека, нула алокации), отфрлајќи не-токени, непознати кодирања и повеќе слоеви од преостанатиот капацитет; `parse_content_encoding_li` е ист влезен метод што додава во `Vec`.
-kkVy855fjPAcqodRzUiWBA `negotiate_accept_encoding` ја имплементира RFC 9110 §12.5.3, при што целата состојба останува на стека. Прецизните кодирања го покриваат `*`, `q=0` експлицитно се отфрла, неважечките вредности на `q` ја преминуваат ставката, а при иста тежина победува она според редоследот во `pref_li` на серверот; `*` добива само тежина, а резултатот секогаш е елемент од листата на преференции.
-nyIMFxF7LM1AGMWophOWDA `Codec`, `OneShotEncoder`, `StreamEncoder` и `StreamDecoder` сите користат статичка диспачија. `CodecChain` комбинира произволен број слоеви со `NoCodec` како краен елемент, без потреба од `Box<dyn ...>`.
-rfYdG5w26aDq-hzK76yJ3w `DecodeLimit` ги ограничува лизгачкиот прозорец, акумулираниот излез и бројот на вгнездени слоеви пред неповерливи бајти да влезат во кодирачот/декодирачот.
-BNpM8jT3ht4pxSLO39egdA Zstandard користи `mzstd`, со експлицитно зададено `window_log <= 23` (горна граница од 8 MiB според RFC 9659, задолжителна во Chrome 123+ и Firefox 126+), а синхроното освежување се поттикнува со `ZSTD_e_flush`.
-loWVE4IbKi93c0lQcqiIkQ Brotli користи `brotli`, со опсег на квалитет `0..=11` и `lgwin <= 22`; gzip користи чист Rust-бекенд `zlib-rs` од `flate2`, поддржува повеќечлен gzip и им овозможува на сите членови да го делат истиот буџет за излез.
-701ydiuGFbg5h5DKB0Z9yA `default-features = false` не поврзува ниту еден бекенд за компресија. `zstd` и `br` може да се градат без `std`; `gzip` го бара `std`, бидејќи `flate2` нема режим `no_std`.
-BToVobQvOJ2eIicmbQg8UA # Употреба
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-vPZbEYD692raNjmdaMCl_g use hio_compress::{
-pYrGEL0Z5cp4g0tle_AytQ BuiltinCodec, Codec, DecodeLimit, DEFAULT_PREF_LI, Encoding, OneShotEncoder,
-ljnIdqbuFXkfxlPin13Lcg StreamDecoder, negotiate_accept_encoding,
-KJMH5lzniRzBmPJOu6tWRg let chosen = negotiate_accept_encoding(&[b"gzip, br, zstd"], DEFAULT_PREF_LI)
-BVe_Eam1DSO0-CZWtdcLNg .unwrap_or(Encoding::Identity);
-ZIzfAB-EqNAdDelknfWugg assert_eq!(chosen, Encoding::Zstd);
-Rk1yh87fCjbvBC4JYfeDiQ let codec = BuiltinCodec::for_encoding(chosen).unwrap();
-orfpXWOnPWTxhDN8rKvsQw let mut enc = codec.one_shot().unwrap();
-FnUuAow1goASUHXIubZ23A let mut coded = Vec::new();
-PR4ls1izPNDB0g0OoTDB9g enc.compress_into(b"hello", &mut coded).unwrap();
-lFi-yYzYKkd8jcUtF4bf-A let mut dec = codec.decoder(DecodeLimit::new()).unwrap();
-X9eNdcqkMt0j5F7N6MgoVw let mut plain = Vec::new();
-FyyXyoyDDzqWVf-HpnhyUQ dec.push(&coded, &mut plain).unwrap();
-VJEQAxh76GjACUxrywRflQ dec.finish(&mut plain).unwrap();
-yUShJgdS8QVmb5jMAZOv9g assert_eq!(plain, b"hello");
-j9puHgaNvpb1sY_XsgqlVw ```
-chuYXfB1PfdE_QTkVw4REw # Интерфејси
-4D3jXEjo0Q8ja9RUGKQzaw Токени за кодирање: `Encoding` (`as_token`, `from_token`, `is_compress`, `priority`), `is_token`, `is_tchar`, `trim_ows`, `parse_content_encoding_buf`, `parse_content_encoding_field_li` (кои последователно ги спојуваат сите вредности на полињата што се појавуваат повеќепати во истиот буфер).
-iFkHX0p4YXqA0g8LyGJDXw Договарање: `negotiate_accept_encoding`, `negotiate_accept_encoding_owned`, `NEGOTIATE_MAX_PREF`.
-ZzlVsI-GgkkQozrLh3-Jog Traits за кодирање/декодирање: `Codec`, `OneShotEncoder`, `StreamEncoder`, `StreamDecoder`, `DecodeStep`.
-VbW9Z0tVne9p8kmlOT_48g Статички комбинации: `CodecStack`, `CodecChain`, `NoCodec`, `ChainEncoder`, `ChainDecoder`, `PassEncoder`, `PassDecoder`.
-ILAL_d-6GI98aef7ofrz1Q Ограничувања: `DecodeLimit`, `DEFAULT_MAX_WINDOW_BYTE`, `DEFAULT_MAX_OUTPUT_BYTE`, `DEFAULT_MAX_LAYER_CNT`.
-SmtlNC6tXwV0zysfTg57Qw Вградени алгоритми (во зависност од вклучените карактеристики): `BuiltinCodec`, `BuiltinOneShot`, `BuiltinStream`, `BuiltinDecoder`, `DEFAULT_PREF_LI`, `zstd::{ZstdCfg, ZstdCodec, HTTP_ZSTD_MAX_WINDOW_LOG}`, `br::{BrCfg, BrCodec}`, `gzip::{GzipCfg, GzipCodec}`.
-Zcg_3Y4xJVEwQK54VORwdA Грешки: `CompressError`.
-@README.md/lo/qP9k62dL16oJgg4wjTWCzQ
-Gx3_Svpiz_YIVErkQGisvA [![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-cmzQY02RC46HHJ0M6Xnt6g [![ອັງກິດ](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/en.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/README.md) [![ຈີນແບບຫຍໍ້](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/zh.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/i18n/zh/README.md)
-xvb605lNvme7WYMJmJQFwA # hio_compress
-rCz06dZUpQytTPsK1YrR5A ຂໍ້ເຫັນພ້ອມກັນດ້ານການເຂົ້າລະຫັດເນື້ອຫາ HTTP ທີ່ລູກຄ້າ ແລະ ເຊີບເວີຂອງ hio ໃຊ້ຮ່ວມກັນ.
-3fkdlU3sR3QLrIdt4i4hQQ ແພັກເກດນີ້ຮັບຜິດຊອບພຽງສາມຢ່າງທີ່ທຸກຈຸດເຂົ້າ HTTP ຕ້ອງການ ແຕ່ແພັກເກດໂປຣໂຕຄອລແບບບໍ່ມີຊັ້ນເສີມບໍ່ຄວນຮອງຮັບ: ໂທເຄັນການເຂົ້າລະຫັດຕາມ RFC 9110, ເຄື່ອງເຈລະຈາ `Accept-Encoding`, ແລະ Trait ສຳລັບການເຂົ້າ/ແຍກລະຫັດທີ່ບໍ່ໃຊ້ `dyn` ໃດໆ ພ້ອມການຈັດການ Zstandard, Brotli ແລະ gzip. ມັນຢູ່ເທິງແພັກເກດไวยากรณ์ລ້ວນ ແລະ ຢູ່ລຸ່ມ `hio_srv` ກັບ `hio_req`, ດັ່ງນັ້ນການແຍກສ່ວນຂໍ້ມູນຂອງຟິລด์ເທົ່ານັ້ນຈຶ່ງບໍ່ຈຳເປັນຕ້ອງນຳເອົາການເຂົ້າ/ແຍກຟຣຳ ຫຼື ເວລາເຮັດວຽກເຂົ້າມາ.
-_80e2-l1a72VuFQgP6SQvA # ຈຸດເດັ່ນຫຼັກ
-qkgOCCCyfavCjMysyVlkHQ `Encoding` ສະແດງ `identity`, `zstd`, `br`, `gzip` ແລະ ໂທເຄັນ `Custom(&'static str)` ໃດໆ. ການທຽບຄວາມເທົ່າກັນຂອງໂທເຄັນທີ່ກຳນົດເອງຈະທຽບແບບບໍ່ສຳຄັນຕົວພິມຕ່ຳ/ເທິງຕາມໂປຣໂຕຄອລ HTTP, ແຕ່ຈະບໍ່ເທົ່າກັບຮູບແບບທີ່ມີມາໃຫ້ແຕ່ກ່ອນ.
-c5ymCIZ1CxpprgNa3yjK8Q `parse_content_encoding_buf` ຈະແຍກລາຍການ `Content-Encoding` ໃນການທ່ອງຜ່ານພຽງຄັ້ງດຽວ ແລະ ບັນທຶກຜົນລົງບັບເຟີຂອງຜູ້ເອີ້ນໃຊ້ (ໃຊ້ສະເຕັກກໍ່ໄດ້, ນ້ອມແບບ zero-allocation) ໂດຍຈະປະຕິເສດໂທເຄັນທີ່ບໍ່ຖືກຕ້ອງ, ການເຂົ້າລະຫັດທີ່ບໍ່ຮູ້ຈັກ ແລະ ຈຳນວນຊັ້ນທີ່ເກີນຂີດຈຳທີ່ເຫຼືອ; `parse_content_encoding_li` ເປັນຈຸດເຂົ້າໃຊ້ຮູບແບບດຽວກັນແຕ່ຈະເພີ່ມຂໍ້ມູນລົງໃນ `Vec`.
-kkVy855fjPAcqodRzUiWBA `negotiate_accept_encoding` ຈັດຕາມ RFC 9110 §12.5.3, ສະຖານະທັງໝົດຢູ່ໃນສະເຕັກ. ການເຂົ້າລະຫັດທີ່ແນ່ນອນຈະທົດແທນ `*`, `q=0` ຈະຖືກປະຕິເສດຢ່າງຊັດເຈນ, `q` ທີ່ບໍ່ຖືກຕ້ອງຈະຖືກຂ້າມ, ແລະ ເມື່ອນ້ຳໜັກເທົ່າກັນຈະໃຊ້ລຳດັບ `pref_li` ຂອງເຊີບເວີຕັດສິນ; `*` ຈະມອບສິດພຽງຢ່າງດຽວ ແລະ ຜົນທີ່ໄດ້ຈະເປັນອົງປະກອບໃນລາຍການທີ່ມັກກ່ອນສະເໝີ.
-nyIMFxF7LM1AGMWophOWDA `Codec`, `OneShotEncoder`, `StreamEncoder` ແລະ `StreamDecoder` ທັງໝົດຈະຖືກຈັດສັນແບບສະຖິດ. `CodecChain` ໃຊ້ `NoCodec` ເປັນໜ່ວຍສິ້ນສຸດເພື່ອລວມຊັ້ນໃດໆເຂົ້າກັນ ໂດຍບໍ່ຈຳເປັນຕ້ອງໃຊ້ `Box<dyn ...>`.
-rfYdG5w26aDq-hzK76yJ3w `DecodeLimit` ຈະຈຳກັດແວ່ນໜ່ວຍຍ້ອນຍ້າຍ, ຂໍ້ມູນຜົນລວມ ແລະ ຈຳນວນຊັ້ນແຊກຊ້ອນ ກ່ອນທີ່ບາຍທີ່ບໍ່ໜ້າເຊື່ອຖືຈະເຂົ້າສູ່ຕົວເຂົ້າ/ແຍກລະຫັດ.
-BNpM8jT3ht4pxSLO39egdA Zstandard ໃຊ້ `mzstd`, ຂຽນ `window_log <= 23` ຢ່າງຊັດເຈນ (ຂີດສູງສຸດ 8 MiB ຕາມ RFC 9659, ເຊິ່ງ Chrome 123+ ແລະ Firefox 126+ ບັງຄັບໃຊ້) ແລະ ໃຊ້ `ZSTD_e_flush` ເພື່ອບັນທຶກຂໍ້ມູນແບບສູນກາງ.
-loWVE4IbKi93c0lQcqiIkQ Brotli ໃຊ້ `brotli`, ໄລຍະຄວາມຄຸນນະພາບ `0..=11`, `lgwin <= 22`; gzip ໃຊ້ເບື້ອງຫຼັງ `zlib-rs` ຂອງ `flate2` ທີ່ຂຽນດ້ວຍ Rust ລ້ວນ, ຮອງຮັບ gzip ຫຼາຍສະມາຊິກ ແລະ ໃຫ້ທຸກສະມາຊິກແບ່ງປັນງົບປະມານຜົນລັບດຽວກັນ.
-701ydiuGFbg5h5DKB0Z9yA `default-features = false` ຈະບໍ່ເຊື່ອມຕໍ່ເບື້ອງຫຼັງການບີບອັດໃດໆ. `zstd` ແລະ `br` ສາມາດສ້າງໄດ້ໂດຍບໍ່ມີ `std`; `gzip` ຕ້ອງການ `std` ເນື່ອງຈາກ `flate2` ບໍ່ມີໂໂມດ `no_std`.
-BToVobQvOJ2eIicmbQg8UA # ການໃຊ້ງານ
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-vPZbEYD692raNjmdaMCl_g use hio_compress::{
-pYrGEL0Z5cp4g0tle_AytQ BuiltinCodec, Codec, DecodeLimit, DEFAULT_PREF_LI, Encoding, OneShotEncoder,
-ljnIdqbuFXkfxlPin13Lcg StreamDecoder, negotiate_accept_encoding,
-KJMH5lzniRzBmPJOu6tWRg let chosen = negotiate_accept_encoding(&[b"gzip, br, zstd"], DEFAULT_PREF_LI)
-BVe_Eam1DSO0-CZWtdcLNg .unwrap_or(Encoding::Identity);
-ZIzfAB-EqNAdDelknfWugg assert_eq!(chosen, Encoding::Zstd);
-Rk1yh87fCjbvBC4JYfeDiQ let codec = BuiltinCodec::for_encoding(chosen).unwrap();
-orfpXWOnPWTxhDN8rKvsQw let mut enc = codec.one_shot().unwrap();
-FnUuAow1goASUHXIubZ23A let mut coded = Vec::new();
-PR4ls1izPNDB0g0OoTDB9g enc.compress_into(b"hello", &mut coded).unwrap();
-lFi-yYzYKkd8jcUtF4bf-A let mut dec = codec.decoder(DecodeLimit::new()).unwrap();
-X9eNdcqkMt0j5F7N6MgoVw let mut plain = Vec::new();
-FyyXyoyDDzqWVf-HpnhyUQ dec.push(&coded, &mut plain).unwrap();
-VJEQAxh76GjACUxrywRflQ dec.finish(&mut plain).unwrap();
-yUShJgdS8QVmb5jMAZOv9g assert_eq!(plain, b"hello");
-j9puHgaNvpb1sY_XsgqlVw ```
-chuYXfB1PfdE_QTkVw4REw # ເອກເປີ
-4D3jXEjo0Q8ja9RUGKQzaw ໂທເຄັນການເຂົ້າລະຫັດ: `Encoding` (`as_token`, `from_token`, `is_compress`, `priority`), `is_token`, `is_tchar`, `trim_ows`, `parse_content_encoding_buf`, `parse_content_encoding_field_li` (ລວມຄ່າຫົວຂໍ້ທີ່ເກີດຂຶ້ນຊ້ຳກັນແຕ່ລະຄ່າລົງໃນບັບເຟີດຽວກັນ).
-iFkHX0p4YXqA0g8LyGJDXw ການເຈລະຈາ: `negotiate_accept_encoding`, `negotiate_accept_encoding_owned`, `NEGOTIATE_MAX_PREF`.
-ZzlVsI-GgkkQozrLh3-Jog Trait ສຳລັບການເຂົ້າ/ແຍກລະຫັດ: `Codec`, `OneShotEncoder`, `StreamEncoder`, `StreamDecoder`, `DecodeStep`.
-VbW9Z0tVne9p8kmlOT_48g ການລວມແບບສະຖິດ: `CodecStack`, `CodecChain`, `NoCodec`, `ChainEncoder`, `ChainDecoder`, `PassEncoder`, `PassDecoder`.
-ILAL_d-6GI98aef7ofrz1Q ຂໍ້ຈຳກັດ: `DecodeLimit`, `DEFAULT_MAX_WINDOW_BYTE`, `DEFAULT_MAX_OUTPUT_BYTE`, `DEFAULT_MAX_LAYER_CNT`.
-SmtlNC6tXwV0zysfTg57Qw ອັນກອນທີ່ມີມາໃຫ້ແຕ່ກ່ອນ (ຂຶ້ນກັບການເປີດ/ປິດຟີເຈີ): `BuiltinCodec`, `BuiltinOneShot`, `BuiltinStream`, `BuiltinDecoder`, `DEFAULT_PREF_LI`, `zstd::{ZstdCfg, ZstdCodec, HTTP_ZSTD_MAX_WINDOW_LOG}`, `br::{BrCfg, BrCodec}`, `gzip::{GzipCfg, GzipCodec}`.
-Zcg_3Y4xJVEwQK54VORwdA ຂໍ້ຜິດພາດ: `CompressError`.
-@README.md/bn/qP9k62dL16oJgg4wjTWCzQ
-Gx3_Svpiz_YIVErkQGisvA [![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-cmzQY02RC46HHJ0M6Xnt6g [![ইংরেজি](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/en.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/README.md) [![সরল চাইনিজ](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/zh.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/i18n/zh/README.md)
-xvb605lNvme7WYMJmJQFwA # hio_compress
-rCz06dZUpQytTPsK1YrR5A hio ক্লায়েন্ট ও সার্ভারের সাধারণ HTTP কনটেন্ট এনকোডিং চুক্তি।
-3fkdlU3sR3QLrIdt4i4hQQ এই প্যাকেজ শুধুমাত্র তিনটি কাজের দায়িত্ব পালন করে যা প্রতিটি HTTP এন্ডপয়েন্টে প্রয়োজন কিন্তু বিশুদ্ধ ব্যাংকরণ প্যাকেজের বহন করা উচিত নয়: RFC 9110 এনকোডিং টোকেন, `Accept-Encoding` ন্যাগোসিয়েটর, এবং শূন্য `dyn`-এর এনকোড-ডিকোড ট্রেট ও Zstandard, Brotli, gzip ইমপ্লিমেন্টেশন। এটি বিশুদ্ধ ব্যাংকরণ প্যাকেজের উপরে এবং `hio_srv` ও `hio_req`-এর নিচে অবস্থিত, তাই শুধুমাত্র ফিল্ডের স্লাইস বিশ্লেষণ করলে ফ্রেম এনকোড-ডিকোড বা রানটাইম বাধ্যতামূলকভাবে প্রবর্তিত হবে না।
-_80e2-l1a72VuFQgP6SQvA # মূল বৈশিষ্ট্য
-qkgOCCCyfavCjMysyVlkHQ `Encoding` `identity`, `zstd`, `br`, `gzip` এবং যেকোনো `Custom(&'static str)` টোকেনের প্রতিনিধিত্ব করে। কাস্টম টোকেনের সমানত্ব HTTP টোকেনের ক্ষেত্র-অসংবেদনশীল তুলনার মাধ্যমে সম্পন্ন হয়, কিন্তু এটি বিল্ট-ইন ভ্যারিয়েন্টের সমান হবে না।
-c5ymCIZ1CxpprgNa3yjK8Q `parse_content_encoding_buf` একক পাসে `Content-Encoding` তালিকা কলকারীর নিজস্ব বফারে (স্ট্যাকেই, শূন্য বরাদ্দ) বিশ্লেষণ করে এবং অ-টোকেন, অজানা এনকোডিং ও অবশিষ্ট ক্ষমতার চেয়ে বেশি স্তরের সংখ্যা প্রত্যাখ্যান করে; `parse_content_encoding_li` হল `Vec`-এ সংযোজনের জন্য একই প্রবেশদ্বার।
-kkVy855fjPAcqodRzUiWBA `negotiate_accept_encoding` RFC 9110 §12.5.3 বাস্তবায়ন করে, অবস্থার সবকিছু স্ট্যাকে। নির্দিষ্ট এনকোডিং `*`-এর উপর প্রাধান্য পায়, `q=0` স্পষ্টভাবে প্রত্যাখ্যান করে, অবৈধ `q`-এর জন্য সেই আইটেমটি স্কিপ করা হয়, সমান ওজনে সার্ভারের `pref_li` ক্রম অনুযায়ী জয়ী হয়; `*` শুধুমাত্র ওজন প্রদান করে, ফলাফল সর্বদা পছন্দের তালিকার উপাদান।
-nyIMFxF7LM1AGMWophOWDA `Codec`, `OneShotEncoder`, `StreamEncoder` এবং `StreamDecoder` সম্পূর্ণ স্ট্যাটিক ডিসপ্যাচ। `CodecChain` `NoCodec`-কে সমাপ্তি ইউনিট হিসেবে ব্যবহার করে যেকোনো সংখ্যক স্তর একত্র করে, `Box<dyn ...>`-এর প্রয়োজন নেই।
-rfYdG5w26aDq-hzK76yJ3w `DecodeLimit` অবিশ্বস্ত বাইট এনকোডার-ডিকোডারে প্রবেশের আগে স্লাইডিং উইন্ডো, সঞ্চয়িত আউটপুট ও নিস্তার স্তরের সংখ্যা সীমাবদ্ধ করে।
-BNpM8jT3ht4pxSLO39egdA Zstandard `mzstd` ব্যবহার করে, স্পষ্টভাবে `window_log <= 23` নির্দিষ্ট করে (RFC 9659-এর 8 MiB সীমা, Chrome 123+ ও Firefox 126+ বাধ্যতামূলক), এবং `ZSTD_e_flush` দ্বারা সিঙ্ক্রোনাস ফ্ল্যাশ পরিচালিত করে।
-loWVE4IbKi93c0lQcqiIkQ Brotli `brotli` ব্যবহার করে, কোয়ালিটি পরিসর `0..=11`, `lgwin <= 22`; gzip `flate2`-এর পিউর রাস্ট `zlib-rs` ব্যাকএন্ড ব্যবহার করে, বহু-সদস্য gzip সাপোর্ট করে এবং সব সদস্যকে একই আউটপুট বাজেট শেয়ার করে।
-701ydiuGFbg5h5DKB0Z9yA `default-features = false` কোনো কমপ্রেশন ব্যাকএন্ড লিংক করে না। `zstd` ও `br` `std`-বিহীন অবস্থায় বিল্ড করা যায়; `gzip` `std`-এর অনুসারী, কারণ `flate2`-এর `no_std` মোড নেই।
-BToVobQvOJ2eIicmbQg8UA # ব্যবহার
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-vPZbEYD692raNjmdaMCl_g use hio_compress::{
-pYrGEL0Z5cp4g0tle_AytQ BuiltinCodec, Codec, DecodeLimit, DEFAULT_PREF_LI, Encoding, OneShotEncoder,
-ljnIdqbuFXkfxlPin13Lcg StreamDecoder, negotiate_accept_encoding,
-KJMH5lzniRzBmPJOu6tWRg let chosen = negotiate_accept_encoding(&[b"gzip, br, zstd"], DEFAULT_PREF_LI)
-BVe_Eam1DSO0-CZWtdcLNg .unwrap_or(Encoding::Identity);
-ZIzfAB-EqNAdDelknfWugg assert_eq!(chosen, Encoding::Zstd);
-Rk1yh87fCjbvBC4JYfeDiQ let codec = BuiltinCodec::for_encoding(chosen).unwrap();
-orfpXWOnPWTxhDN8rKvsQw let mut enc = codec.one_shot().unwrap();
-FnUuAow1goASUHXIubZ23A let mut coded = Vec::new();
-PR4ls1izPNDB0g0OoTDB9g enc.compress_into(b"hello", &mut coded).unwrap();
-lFi-yYzYKkd8jcUtF4bf-A let mut dec = codec.decoder(DecodeLimit::new()).unwrap();
-X9eNdcqkMt0j5F7N6MgoVw let mut plain = Vec::new();
-FyyXyoyDDzqWVf-HpnhyUQ dec.push(&coded, &mut plain).unwrap();
-VJEQAxh76GjACUxrywRflQ dec.finish(&mut plain).unwrap();
-yUShJgdS8QVmb5jMAZOv9g assert_eq!(plain, b"hello");
-j9puHgaNvpb1sY_XsgqlVw ```
-chuYXfB1PfdE_QTkVw4REw # ইন্টারফেস
-4D3jXEjo0Q8ja9RUGKQzaw এনকোডিং টোকেন: `Encoding` (`as_token`, `from_token`, `is_compress`, `priority`), `is_token`, `is_tchar`, `trim_ows`, `parse_content_encoding_buf`, `parse_content_encoding_field_li` (পুনরাবৃত্তি প্রতিটি ফিল্ড মান একই বফারে ক্রমিকভাবে একত্র করে)।
-iFkHX0p4YXqA0g8LyGJDXw ন্যাগোসিয়েশন: `negotiate_accept_encoding`, `negotiate_accept_encoding_owned`, `NEGOTIATE_MAX_PREF`।
-ZzlVsI-GgkkQozrLh3-Jog এনকোড-ডিকোড ট্রেট: `Codec`, `OneShotEncoder`, `StreamEncoder`, `StreamDecoder`, `DecodeStep`।
-VbW9Z0tVne9p8kmlOT_48g স্ট্যাটিক কম্পোজিশন: `CodecStack`, `CodecChain`, `NoCodec`, `ChainEncoder`, `ChainDecoder`, `PassEncoder`, `PassDecoder`।
-ILAL_d-6GI98aef7ofrz1Q সীমাবদ্ধতা: `DecodeLimit`, `DEFAULT_MAX_WINDOW_BYTE`, `DEFAULT_MAX_OUTPUT_BYTE`, `DEFAULT_MAX_LAYER_CNT`।
-SmtlNC6tXwV0zysfTg57Qw বিল্ট-ইন অ্যালগরিদম (ফিচার সুইচ অনুযায়ী): `BuiltinCodec`, `BuiltinOneShot`, `BuiltinStream`, `BuiltinDecoder`, `DEFAULT_PREF_LI`, `zstd::{ZstdCfg, ZstdCodec, HTTP_ZSTD_MAX_WINDOW_LOG}`, `br::{BrCfg, BrCodec}`, `gzip::{GzipCfg, GzipCodec}`।
-Zcg_3Y4xJVEwQK54VORwdA ত্রুটি: `CompressError`।
-@README.md/te/qP9k62dL16oJgg4wjTWCzQ
-Gx3_Svpiz_YIVErkQGisvA [![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-cmzQY02RC46HHJ0M6Xnt6g [![ఆంగ్లం](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/en.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/README.md) [![చైనీస్ సరళీకృతం](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/zh.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/i18n/zh/README.md)
-xvb605lNvme7WYMJmJQFwA # hio_compress
-rCz06dZUpQytTPsK1YrR5A hio క్లయింట్ మరియు సర్వర్‌లు ఉమ్మడిగా ఉపయోగించే HTTP కంటెంట్ ఎన్‌కోడింగ్ ఒప్పందం.
-3fkdlU3sR3QLrIdt4i4hQQ ఈ ప్యాకేజీ ప్రతి HTTP ఎండ్‌పాయింట్‌కు అవసరమైన, కానీ శుద్ధ లైన్-ప్రోటోకాల్ ప్యాకేజీలు భరించకూడని మూడు విషయాలను మాత్రమే నిర్వహిస్తుంది: RFC 9110 ఎన్‌కోడింగ్ టోకెన్‌లు, `Accept-Encoding` నెగోషియేటర్, అలాగే సున్నా `dyn` ఎన్‌కోడింగ్/డీకోడింగ్ Trait‌లు మరియు Zstandard, Brotli, gzip అమలులు. ఇది శుద్ధ వ్యాకరణ ప్యాకేజీకి పైగా, `hio_srv` మరియు `hio_req`‌కు కింద ఉంటుంది; అందువల్ల ఫీల్డ్‌ల స్లైస్‌ను మాత్రమే పార్స్ చేసినప్పుడు ఫ్రేమ్ ఎన్‌కోడింగ్/డీకోడింగ్ లేదా రన్‌టైమ్‌ను తప్పనిసరిగా ప్రవేశపెట్టాల్సిన అవసరం ఉండదు.
-_80e2-l1a72VuFQgP6SQvA # ప్రధాన లక్షణాలు
-qkgOCCCyfavCjMysyVlkHQ `Encoding` అనేది `identity`, `zstd`, `br`, `gzip` తోపాటు ఏదైనా `Custom(&'static str)` టోకెన్‌ను సూచిస్తుంది. కస్టమ్ టోకెన్‌ల సమానత్వం HTTP టోకెన్‌ల కేస్-ఇన్‌సెన్సిటివ్ పోలిక ప్రకారం నిర్ణయించబడుతుంది; అయితే అవి అంతర్నిర్మిత వేరియంట్‌లతో సమానంగా పరిగణించబడవు.
-c5ymCIZ1CxpprgNa3yjK8Q `parse_content_encoding_buf` ఒకేసారి `Content-Encoding` జాబితాను పార్స్ చేసి, కాల్ చేసేవారి సొంత బఫర్‌లో (స్టాక్‌పై కూడా సాధ్యం, సున్నా అల్లోకేషన్) నిల్వ చేస్తుంది; టోకెన్‌లు కానివి, తెలియని ఎన్‌కోడింగ్‌లు, అలాగే మిగిలిన సామర్థ్యాన్ని మించే పొరల సంఖ్యను తిరస్కరిస్తుంది; `parse_content_encoding_li` అనేది `Vec`కు వరుసగా జోడించే అదే రకమైన ఎంట్రీ పాయింట్.
-kkVy855fjPAcqodRzUiWBA `negotiate_accept_encoding` RFC 9110 §12.5.3ను అమలు చేస్తుంది; ప్రతి స్థితి స్టాక్‌పైనే ఉంటుంది. ఖచ్చితమైన ఎన్‌కోడింగ్‌లు `*`ను కవర్ చేస్తాయి, `q=0`ను స్పష్టంగా తిరస్కరిస్తాయి, అక్రమ `q`లు ఉన్న ఐటెమ్‌ను విడిచిపెడతాయి, సమాన ప్రాధాన్యం ఉన్నవి సర్వర్ `pref_li` క్రమం ప్రకారం గెలుస్తాయి; `*`కు అధికారం మాత్రమే కేటాయించబడుతుంది, ఫలితం ఎల్లప్పుడూ ప్రాధాన్య జాబితాలోని ఐటెమ్‌గా ఉంటుంది.
-nyIMFxF7LM1AGMWophOWDA `Codec`, `OneShotEncoder`, `StreamEncoder` మరియు `StreamDecoder` అన్నీ స్టాటిక్‌గా డిస్పాచ్ చేయబడతాయి. `CodecChain` ఏదైనా పొరలను `NoCodec`ను అంత్య యూనిట్‌గా చేసి కలుపుతుంది; `Box<dyn ...>` అవసరం లేదు.
-rfYdG5w26aDq-hzK76yJ3w `DecodeLimit` అవిశ్వసనీయ బైట్‌లు ఎన్‌కోడర్/డీకోడర్‌లోకి ప్రవేశించే ముందు స్లైడింగ్ విండో, సంచిత అవుట్‌పుట్ మరియు నెస్టెడ్ పొరల సంఖ్యను పరిమితం చేస్తుంది.
-BNpM8jT3ht4pxSLO39egdA Zstandard కోసం `mzstd`ను ఉపయోగిస్తుంది; `window_log <= 23`ను స్పష్టంగా రాస్తుంది (RFC 9659లోని 8 MiB పరిమితి, Chrome 123+ మరియు Firefox 126+లో తప్పనిసరి), అలాగే `ZSTD_e_flush` ద్వారా సింక్రోనస్ ఫ్లాష్‌ను నడుపుతుంది.
-loWVE4IbKi93c0lQcqiIkQ Brotli కోసం `brotli`ను ఉపయోగిస్తుంది; quality పరిధి `0..=11`, `lgwin <= 22`; gzip కోసం `flate2`లోని శుద్ధ Rust `zlib-rs` బ్యాకెండ్‌ను ఉపయోగిస్తుంది, ఇది మల్టి-మెంబర్ gzipను మద్దతు ఇస్తుంది మరియు అన్ని మెంబర్‌లు ఒకే అవుట్‌పుట్ బడ్జెట్‌ను పంచుకునేలా చేస్తుంది.
-701ydiuGFbg5h5DKB0Z9yA `default-features = false` ఎటువంటి కంప్రెషన్ బ్యాకెండ్‌ను లింక్ చేయదు. `zstd` మరియు `br`లను `std` లేకుండా కూడా నిర్మించవచ్చు; `gzip`లో `std` ఉంటుంది, ఎందుకంటే `flate2`కు `no_std` మోడ్ లేదు.
-BToVobQvOJ2eIicmbQg8UA # ఉపయోగం
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-vPZbEYD692raNjmdaMCl_g use hio_compress::{
-pYrGEL0Z5cp4g0tle_AytQ BuiltinCodec, Codec, DecodeLimit, DEFAULT_PREF_LI, Encoding, OneShotEncoder,
-ljnIdqbuFXkfxlPin13Lcg StreamDecoder, negotiate_accept_encoding,
-KJMH5lzniRzBmPJOu6tWRg let chosen = negotiate_accept_encoding(&[b"gzip, br, zstd"], DEFAULT_PREF_LI)
-BVe_Eam1DSO0-CZWtdcLNg .unwrap_or(Encoding::Identity);
-ZIzfAB-EqNAdDelknfWugg assert_eq!(chosen, Encoding::Zstd);
-Rk1yh87fCjbvBC4JYfeDiQ let codec = BuiltinCodec::for_encoding(chosen).unwrap();
-orfpXWOnPWTxhDN8rKvsQw let mut enc = codec.one_shot().unwrap();
-FnUuAow1goASUHXIubZ23A let mut coded = Vec::new();
-PR4ls1izPNDB0g0OoTDB9g enc.compress_into(b"hello", &mut coded).unwrap();
-lFi-yYzYKkd8jcUtF4bf-A let mut dec = codec.decoder(DecodeLimit::new()).unwrap();
-X9eNdcqkMt0j5F7N6MgoVw let mut plain = Vec::new();
-FyyXyoyDDzqWVf-HpnhyUQ dec.push(&coded, &mut plain).unwrap();
-VJEQAxh76GjACUxrywRflQ dec.finish(&mut plain).unwrap();
-yUShJgdS8QVmb5jMAZOv9g assert_eq!(plain, b"hello");
-j9puHgaNvpb1sY_XsgqlVw ```
-chuYXfB1PfdE_QTkVw4REw # ఇంటర్‌ఫేస్‌లు
-4D3jXEjo0Q8ja9RUGKQzaw ఎన్‌కోడింగ్ టోకెన్‌లు: `Encoding` (`as_token`, `from_token`, `is_compress`, `priority`), `is_token`, `is_tchar`, `trim_ows`, `parse_content_encoding_buf`, `parse_content_encoding_field_li` (పునరావృతమయ్యే ప్రతి హెడ్డర్ విలువను ఒకే బఫర్‌లో వరుసగా విలీనం చేస్తుంది).
-iFkHX0p4YXqA0g8LyGJDXw నెగోషియేషన్: `negotiate_accept_encoding`, `negotiate_accept_encoding_owned`, `NEGOTIATE_MAX_PREF`.
-ZzlVsI-GgkkQozrLh3-Jog ఎన్‌కోడింగ్/డీకోడింగ్ Trait‌లు: `Codec`, `OneShotEncoder`, `StreamEncoder`, `StreamDecoder`, `DecodeStep`.
-VbW9Z0tVne9p8kmlOT_48g స్టాటిక్ కలయికలు: `CodecStack`, `CodecChain`, `NoCodec`, `ChainEncoder`, `ChainDecoder`, `PassEncoder`, `PassDecoder`.
-ILAL_d-6GI98aef7ofrz1Q పరిమితులు: `DecodeLimit`, `DEFAULT_MAX_WINDOW_BYTE`, `DEFAULT_MAX_OUTPUT_BYTE`, `DEFAULT_MAX_LAYER_CNT`.
-SmtlNC6tXwV0zysfTg57Qw అంతర్నిర్మిత అల్గారిథమ్‌లు (ఫీచర్ స్విచ్‌ల ప్రకారం): `BuiltinCodec`, `BuiltinOneShot`, `BuiltinStream`, `BuiltinDecoder`, `DEFAULT_PREF_LI`, `zstd::{ZstdCfg, ZstdCodec, HTTP_ZSTD_MAX_WINDOW_LOG}`, `br::{BrCfg, BrCodec}`, `gzip::{GzipCfg, GzipCodec}`.
-Zcg_3Y4xJVEwQK54VORwdA పొరపాట్లు: `CompressError`.
-@README.md/zh-TW/qP9k62dL16oJgg4wjTWCzQ
-Gx3_Svpiz_YIVErkQGisvA [![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-cmzQY02RC46HHJ0M6Xnt6g [![英文](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/en.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/README.md) [![簡體中文](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/zh.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/i18n/zh/README.md)
-xvb605lNvme7WYMJmJQFwA # hio_compress
-rCz06dZUpQytTPsK1YrR5A hio 客戶端與伺服器共用的 HTTP 內容編碼規範。
-3fkdlU3sR3QLrIdt4i4hQQ 本套件只負責三件每個 HTTP 端點都需要、但純線協定套件不該承擔的事：RFC 9110 編碼 token、`Accept-Encoding` 協商器，以及零 `dyn` 的編解碼 Trait 與 Zstandard、Brotli、gzip 實作。它位於純語法套件之上、`hio_srv` 與 `hio_req` 之下，因此只解析欄位的切片不會被迫引入幀編解碼或執行期。
-_80e2-l1a72VuFQgP6SQvA # 核心特色
-qkgOCCCyfavCjMysyVlkHQ `Encoding` 表示 `identity`、`zstd`、`br`、`gzip` 以及任意 `Custom(&'static str)` token。自訂 token 的相等性會依照 HTTP token 大小寫不敏感方式比較，但不會與內建變體相等。
-c5ymCIZ1CxpprgNa3yjK8Q `parse_content_encoding_buf` 以單次遍歷將 `Content-Encoding` 清單解析到呼叫方自有的緩衝區（放在堆疊上即可，零分配），並拒絕非 token、未知編碼與超過剩餘容量的層數；`parse_content_encoding_li` 則是將結果追加到 `Vec` 的相同入口。
-kkVy855fjPAcqodRzUiWBA `negotiate_accept_encoding` 實作 RFC 9110 §12.5.3，所有狀態都保留在堆疊上。精確編碼會覆蓋 `*`，`q=0` 明確拒絕，無效 `q` 跳過該項目，相同權重則由伺服器端 `pref_li` 順序決定勝負；`*` 只賦予權重，結果始終是偏好清單中的元素。
-nyIMFxF7LM1AGMWophOWDA `Codec`、`OneShotEncoder`、`StreamEncoder` 與 `StreamDecoder` 全部採用靜態分派。`CodecChain` 以 `NoCodec` 作為終止單元組合任意層數，不需要 `Box<dyn ...>`。
-rfYdG5w26aDq-hzK76yJ3w `DecodeLimit` 在不受信任的位元組進入編解碼器之前，限制滑動視窗、累計輸出與嵌套層數。
-BNpM8jT3ht4pxSLO39egdA Zstandard 使用 `mzstd`，明確設定 `window_log <= 23`（RFC 9659 的 8 MiB 上限，Chrome 123+ 與 Firefox 126+ 強制要求），並以 `ZSTD_e_flush` 驅動同步刷新。
-loWVE4IbKi93c0lQcqiIkQ Brotli 使用 `brotli`，品質範圍 `0..=11`、`lgwin <= 22`；gzip 使用 `flate2` 的純 Rust `zlib-rs` 後端，支援多成員 gzip，並讓所有成員共用相同的輸出預算。
-701ydiuGFbg5h5DKB0Z9yA `default-features = false` 不會連結任何壓縮後端。`zstd` 與 `br` 可以在無 `std` 的環境下建置；`gzip` 會依賴 `std`，因為 `flate2` 沒有 `no_std` 模式。
-BToVobQvOJ2eIicmbQg8UA # 使用
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-vPZbEYD692raNjmdaMCl_g use hio_compress::{
-pYrGEL0Z5cp4g0tle_AytQ BuiltinCodec, Codec, DecodeLimit, DEFAULT_PREF_LI, Encoding, OneShotEncoder,
-ljnIdqbuFXkfxlPin13Lcg StreamDecoder, negotiate_accept_encoding,
-KJMH5lzniRzBmPJOu6tWRg let chosen = negotiate_accept_encoding(&[b"gzip, br, zstd"], DEFAULT_PREF_LI)
-BVe_Eam1DSO0-CZWtdcLNg .unwrap_or(Encoding::Identity);
-ZIzfAB-EqNAdDelknfWugg assert_eq!(chosen, Encoding::Zstd);
-Rk1yh87fCjbvBC4JYfeDiQ let codec = BuiltinCodec::for_encoding(chosen).unwrap();
-orfpXWOnPWTxhDN8rKvsQw let mut enc = codec.one_shot().unwrap();
-FnUuAow1goASUHXIubZ23A let mut coded = Vec::new();
-PR4ls1izPNDB0g0OoTDB9g enc.compress_into(b"hello", &mut coded).unwrap();
-lFi-yYzYKkd8jcUtF4bf-A let mut dec = codec.decoder(DecodeLimit::new()).unwrap();
-X9eNdcqkMt0j5F7N6MgoVw let mut plain = Vec::new();
-FyyXyoyDDzqWVf-HpnhyUQ dec.push(&coded, &mut plain).unwrap();
-VJEQAxh76GjACUxrywRflQ dec.finish(&mut plain).unwrap();
-yUShJgdS8QVmb5jMAZOv9g assert_eq!(plain, b"hello");
-j9puHgaNvpb1sY_XsgqlVw ```
-chuYXfB1PfdE_QTkVw4REw # 介面
-4D3jXEjo0Q8ja9RUGKQzaw 編碼 token：`Encoding`（`as_token`、`from_token`、`is_compress`、`priority`）、`is_token`、`is_tchar`、`trim_ows`、`parse_content_encoding_buf`、`parse_content_encoding_field_li`（將重複出現的每個標頭值依序合併到同一個緩衝區）。
-iFkHX0p4YXqA0g8LyGJDXw 協商：`negotiate_accept_encoding`、`negotiate_accept_encoding_owned`、`NEGOTIATE_MAX_PREF`。
-ZzlVsI-GgkkQozrLh3-Jog 編解碼 Trait：`Codec`、`OneShotEncoder`、`StreamEncoder`、`StreamDecoder`、`DecodeStep`。
-VbW9Z0tVne9p8kmlOT_48g 靜態組合：`CodecStack`、`CodecChain`、`NoCodec`、`ChainEncoder`、`ChainDecoder`、`PassEncoder`、`PassDecoder`。
-ILAL_d-6GI98aef7ofrz1Q 限制：`DecodeLimit`、`DEFAULT_MAX_WINDOW_BYTE`、`DEFAULT_MAX_OUTPUT_BYTE`、`DEFAULT_MAX_LAYER_CNT`。
-SmtlNC6tXwV0zysfTg57Qw 內建演算法（依功能開關而定）：`BuiltinCodec`、`BuiltinOneShot`、`BuiltinStream`、`BuiltinDecoder`、`DEFAULT_PREF_LI`、`zstd::{ZstdCfg, ZstdCodec, HTTP_ZSTD_MAX_WINDOW_LOG}`、`br::{BrCfg, BrCodec}`、`gzip::{GzipCfg, GzipCodec}`。
-Zcg_3Y4xJVEwQK54VORwdA 錯誤：`CompressError`。
 @README.md/sq/qP9k62dL16oJgg4wjTWCzQ
 Gx3_Svpiz_YIVErkQGisvA [![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
 cmzQY02RC46HHJ0M6Xnt6g [![Anglisht](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/en.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/README.md) [![Kinezisht e thjeshtuar](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/zh.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/i18n/zh/README.md)
@@ -695,3 +572,618 @@ VbW9Z0tVne9p8kmlOT_48g Bashkimet statike: `CodecStack`, `CodecChain`, `NoCodec`,
 ILAL_d-6GI98aef7ofrz1Q Kufizimet: `DecodeLimit`, `DEFAULT_MAX_WINDOW_BYTE`, `DEFAULT_MAX_OUTPUT_BYTE`, `DEFAULT_MAX_LAYER_CNT`.
 SmtlNC6tXwV0zysfTg57Qw Algoritmet e integruara (sipas veçorave): `BuiltinCodec`, `BuiltinOneShot`, `BuiltinStream`, `BuiltinDecoder`, `DEFAULT_PREF_LI`, `zstd::{ZstdCfg, ZstdCodec, HTTP_ZSTD_MAX_WINDOW_LOG}`, `br::{BrCfg, BrCodec}`, `gzip::{GzipCfg, GzipCodec}`.
 Zcg_3Y4xJVEwQK54VORwdA Gabimet: `CompressError`.
+@README.md/sv/qP9k62dL16oJgg4wjTWCzQ
+Gx3_Svpiz_YIVErkQGisvA [![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
+cmzQY02RC46HHJ0M6Xnt6g [![English](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/en.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/README.md) [![Svenska](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/zh.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/i18n/zh/README.md)
+xvb605lNvme7WYMJmJQFwA # hio_compress
+rCz06dZUpQytTPsK1YrR5A HTTP-innehållskodningskontrakt delat mellan hio-klienter och servrar.
+3fkdlU3sR3QLrIdt4i4hQQ Detta paket tar sig enbart an tre saker som varje HTTP-slutpunkt behöver men som ett rent linje-protokollspaket bör undvika: RFC 9110-kodningstokens, en `Accept-Encoding`-förhandlare samt kodnings-/avkodningstraiter utan `dyn` med implementeringar för Zstandard, Brotli och gzip. Paketet ligger ovanför det rena grammatikpaketet och under `hio_srv` och `hio_req`, så att en skiva som enbart parsar fält tvingas inte att medföra ramkodning eller körtid.
+_80e2-l1a72VuFQgP6SQvA # Nyckelfunktioner
+qkgOCCCyfavCjMysyVlkHQ `Encoding` representerar `identity`, `zstd`, `br`, `gzip` samt godtyckliga `Custom(&'static str)`-tokens. Jämlikhet för anpassade tokens jämförs skiftlägesokänsligt enligt HTTP-tokenreglerna men motsvarar aldrig inbyggda varianter.
+c5ymCIZ1CxpprgNa3yjK8Q `parse_content_encoding_buf` parsar en `Content-Encoding`-lista i en enda genomgång till anroparens egna buffert (stackbaserad, noll allokeringar) och avserjar icke-tokens, okända kodningar samt fler lager än kvarvarande kapacitet; `parse_content_encoding_li` är motsvarande inngång som tillfogar till en `Vec`.
+kkVy855fjPAcqodRzUiWBA `negotiate_accept_encoding` implementerar RFC 9110 §12.5.3 med all tillstånd på stacken. Exakta kodningar åsidosätter `*`, `q=0` avvisar explicit, ogiltiga `q` hoppar över posten, och vid lika vikt avgörs ordningen utifrån serverns `pref_li`; `*` tilldelar enbart vikt och resultatet är alltid ett element ur preferenslistan.
+nyIMFxF7LM1AGMWophOWDA `Codec`, `OneShotEncoder`, `StreamEncoder` och `StreamDecoder` är alla statiskt dispatchade. `CodecChain` kombinerar godtyckliga lager med `NoCodec` som terminalenhet, utan `Box<dyn ...>`.
+rfYdG5w26aDq-hzK76yJ3w `DecodeLimit` sätter tak på glidfönster, ackumulerad utmatning och antal nästlningsskikt innan icke-förtroendebarra byte når koden.
+BNpM8jT3ht4pxSLO39egdA Zstandard använder `mzstd` med explicit skriven `window_log <= 23` (RFC 9659:s 8 MiB-tak, tvunget i Chrome 123+ och Firefox 126+) och synkron flushing via `ZSTD_e_flush`.
+loWVE4IbKi93c0lQcqiIkQ Brotli använder `brotli` med kvalitetsområde `0..=11` och `lgwin <= 22`; gzip använder `flate2:s` ren Rust-`zlib-rs`-backend, stöder flersedes gzip och låter alla sedes dela samma utmatningsbudget.
+701ydiuGFbg5h5DKB0Z9yA `default-features = false` länkar ingen komprimeringsbackend. `zstd` och `br` kan byggas utan `std`; `gzip` implicerar `std`, eftersom `flate2` saknar ett `no_std`-läge.
+BToVobQvOJ2eIicmbQg8UA # Användning
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+vPZbEYD692raNjmdaMCl_g use hio_compress::{
+pYrGEL0Z5cp4g0tle_AytQ BuiltinCodec, Codec, DecodeLimit, DEFAULT_PREF_LI, Encoding, OneShotEncoder,
+ljnIdqbuFXkfxlPin13Lcg StreamDecoder, negotiate_accept_encoding,
+KJMH5lzniRzBmPJOu6tWRg let chosen = negotiate_accept_encoding(&[b"gzip, br, zstd"], DEFAULT_PREF_LI)
+BVe_Eam1DSO0-CZWtdcLNg .unwrap_or(Encoding::Identity);
+ZIzfAB-EqNAdDelknfWugg assert_eq!(chosen, Encoding::Zstd);
+Rk1yh87fCjbvBC4JYfeDiQ let codec = BuiltinCodec::for_encoding(chosen).unwrap();
+orfpXWOnPWTxhDN8rKvsQw let mut enc = codec.one_shot().unwrap();
+FnUuAow1goASUHXIubZ23A let mut coded = Vec::new();
+PR4ls1izPNDB0g0OoTDB9g enc.compress_into(b"hello", &mut coded).unwrap();
+lFi-yYzYKkd8jcUtF4bf-A let mut dec = codec.decoder(DecodeLimit::new()).unwrap();
+X9eNdcqkMt0j5F7N6MgoVw let mut plain = Vec::new();
+FyyXyoyDDzqWVf-HpnhyUQ dec.push(&coded, &mut plain).unwrap();
+VJEQAxh76GjACUxrywRflQ dec.finish(&mut plain).unwrap();
+yUShJgdS8QVmb5jMAZOv9g assert_eq!(plain, b"hello");
+j9puHgaNvpb1sY_XsgqlVw ```
+chuYXfB1PfdE_QTkVw4REw # Gränssnitt
+4D3jXEjo0Q8ja9RUGKQzaw Kodningstokens: `Encoding` (`as_token`, `from_token`, `is_compress`, `priority`), `is_token`, `is_tchar`, `trim_ows`, `parse_content_encoding_buf`, `parse_content_encoding_field_li` (slår samman varje upprepande fältvärde sekventiellt i samma buffert).
+iFkHX0p4YXqA0g8LyGJDXw Förhandling: `negotiate_accept_encoding`, `negotiate_accept_encoding_owned`, `NEGOTIATE_MAX_PREF`.
+ZzlVsI-GgkkQozrLh3-Jog Kodnings-/avkodningstraiter: `Codec`, `OneShotEncoder`, `StreamEncoder`, `StreamDecoder`, `DecodeStep`.
+VbW9Z0tVne9p8kmlOT_48g Statisk komposition: `CodecStack`, `CodecChain`, `NoCodec`, `ChainEncoder`, `ChainDecoder`, `PassEncoder`, `PassDecoder`.
+ILAL_d-6GI98aef7ofrz1Q Begränsningar: `DecodeLimit`, `DEFAULT_MAX_WINDOW_BYTE`, `DEFAULT_MAX_OUTPUT_BYTE`, `DEFAULT_MAX_LAYER_CNT`.
+SmtlNC6tXwV0zysfTg57Qw Inbyggda algoritmer (per feature-flagg): `BuiltinCodec`, `BuiltinOneShot`, `BuiltinStream`, `BuiltinDecoder`, `DEFAULT_PREF_LI`, `zstd::{ZstdCfg, ZstdCodec, HTTP_ZSTD_MAX_WINDOW_LOG}`, `br::{BrCfg, BrCodec}`, `gzip::{GzipCfg, GzipCodec}`.
+Zcg_3Y4xJVEwQK54VORwdA Fel: `CompressError`.
+@README.md/te/qP9k62dL16oJgg4wjTWCzQ
+Gx3_Svpiz_YIVErkQGisvA [![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
+cmzQY02RC46HHJ0M6Xnt6g [![ఆంగ్లం](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/en.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/README.md) [![చైనీస్ సరళీకృతం](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/zh.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/i18n/zh/README.md)
+xvb605lNvme7WYMJmJQFwA # hio_compress
+rCz06dZUpQytTPsK1YrR5A hio క్లయింట్ మరియు సర్వర్‌లు ఉమ్మడిగా ఉపయోగించే HTTP కంటెంట్ ఎన్‌కోడింగ్ ఒప్పందం.
+3fkdlU3sR3QLrIdt4i4hQQ ఈ ప్యాకేజీ ప్రతి HTTP ఎండ్‌పాయింట్‌కు అవసరమైన, కానీ శుద్ధ లైన్-ప్రోటోకాల్ ప్యాకేజీలు భరించకూడని మూడు విషయాలను మాత్రమే నిర్వహిస్తుంది: RFC 9110 ఎన్‌కోడింగ్ టోకెన్‌లు, `Accept-Encoding` నెగోషియేటర్, అలాగే సున్నా `dyn` ఎన్‌కోడింగ్/డీకోడింగ్ Trait‌లు మరియు Zstandard, Brotli, gzip అమలులు. ఇది శుద్ధ వ్యాకరణ ప్యాకేజీకి పైగా, `hio_srv` మరియు `hio_req`‌కు కింద ఉంటుంది; అందువల్ల ఫీల్డ్‌ల స్లైస్‌ను మాత్రమే పార్స్ చేసినప్పుడు ఫ్రేమ్ ఎన్‌కోడింగ్/డీకోడింగ్ లేదా రన్‌టైమ్‌ను తప్పనిసరిగా ప్రవేశపెట్టాల్సిన అవసరం ఉండదు.
+_80e2-l1a72VuFQgP6SQvA # ప్రధాన లక్షణాలు
+qkgOCCCyfavCjMysyVlkHQ `Encoding` అనేది `identity`, `zstd`, `br`, `gzip` తోపాటు ఏదైనా `Custom(&'static str)` టోకెన్‌ను సూచిస్తుంది. కస్టమ్ టోకెన్‌ల సమానత్వం HTTP టోకెన్‌ల కేస్-ఇన్‌సెన్సిటివ్ పోలిక ప్రకారం నిర్ణయించబడుతుంది; అయితే అవి అంతర్నిర్మిత వేరియంట్‌లతో సమానంగా పరిగణించబడవు.
+c5ymCIZ1CxpprgNa3yjK8Q `parse_content_encoding_buf` ఒకేసారి `Content-Encoding` జాబితాను పార్స్ చేసి, కాల్ చేసేవారి సొంత బఫర్‌లో (స్టాక్‌పై కూడా సాధ్యం, సున్నా అల్లోకేషన్) నిల్వ చేస్తుంది; టోకెన్‌లు కానివి, తెలియని ఎన్‌కోడింగ్‌లు, అలాగే మిగిలిన సామర్థ్యాన్ని మించే పొరల సంఖ్యను తిరస్కరిస్తుంది; `parse_content_encoding_li` అనేది `Vec`కు వరుసగా జోడించే అదే రకమైన ఎంట్రీ పాయింట్.
+kkVy855fjPAcqodRzUiWBA `negotiate_accept_encoding` RFC 9110 §12.5.3ను అమలు చేస్తుంది; ప్రతి స్థితి స్టాక్‌పైనే ఉంటుంది. ఖచ్చితమైన ఎన్‌కోడింగ్‌లు `*`ను కవర్ చేస్తాయి, `q=0`ను స్పష్టంగా తిరస్కరిస్తాయి, అక్రమ `q`లు ఉన్న ఐటెమ్‌ను విడిచిపెడతాయి, సమాన ప్రాధాన్యం ఉన్నవి సర్వర్ `pref_li` క్రమం ప్రకారం గెలుస్తాయి; `*`కు అధికారం మాత్రమే కేటాయించబడుతుంది, ఫలితం ఎల్లప్పుడూ ప్రాధాన్య జాబితాలోని ఐటెమ్‌గా ఉంటుంది.
+nyIMFxF7LM1AGMWophOWDA `Codec`, `OneShotEncoder`, `StreamEncoder` మరియు `StreamDecoder` అన్నీ స్టాటిక్‌గా డిస్పాచ్ చేయబడతాయి. `CodecChain` ఏదైనా పొరలను `NoCodec`ను అంత్య యూనిట్‌గా చేసి కలుపుతుంది; `Box<dyn ...>` అవసరం లేదు.
+rfYdG5w26aDq-hzK76yJ3w `DecodeLimit` అవిశ్వసనీయ బైట్‌లు ఎన్‌కోడర్/డీకోడర్‌లోకి ప్రవేశించే ముందు స్లైడింగ్ విండో, సంచిత అవుట్‌పుట్ మరియు నెస్టెడ్ పొరల సంఖ్యను పరిమితం చేస్తుంది.
+BNpM8jT3ht4pxSLO39egdA Zstandard కోసం `mzstd`ను ఉపయోగిస్తుంది; `window_log <= 23`ను స్పష్టంగా రాస్తుంది (RFC 9659లోని 8 MiB పరిమితి, Chrome 123+ మరియు Firefox 126+లో తప్పనిసరి), అలాగే `ZSTD_e_flush` ద్వారా సింక్రోనస్ ఫ్లాష్‌ను నడుపుతుంది.
+loWVE4IbKi93c0lQcqiIkQ Brotli కోసం `brotli`ను ఉపయోగిస్తుంది; quality పరిధి `0..=11`, `lgwin <= 22`; gzip కోసం `flate2`లోని శుద్ధ Rust `zlib-rs` బ్యాకెండ్‌ను ఉపయోగిస్తుంది, ఇది మల్టి-మెంబర్ gzipను మద్దతు ఇస్తుంది మరియు అన్ని మెంబర్‌లు ఒకే అవుట్‌పుట్ బడ్జెట్‌ను పంచుకునేలా చేస్తుంది.
+701ydiuGFbg5h5DKB0Z9yA `default-features = false` ఎటువంటి కంప్రెషన్ బ్యాకెండ్‌ను లింక్ చేయదు. `zstd` మరియు `br`లను `std` లేకుండా కూడా నిర్మించవచ్చు; `gzip`లో `std` ఉంటుంది, ఎందుకంటే `flate2`కు `no_std` మోడ్ లేదు.
+BToVobQvOJ2eIicmbQg8UA # ఉపయోగం
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+vPZbEYD692raNjmdaMCl_g use hio_compress::{
+pYrGEL0Z5cp4g0tle_AytQ BuiltinCodec, Codec, DecodeLimit, DEFAULT_PREF_LI, Encoding, OneShotEncoder,
+ljnIdqbuFXkfxlPin13Lcg StreamDecoder, negotiate_accept_encoding,
+KJMH5lzniRzBmPJOu6tWRg let chosen = negotiate_accept_encoding(&[b"gzip, br, zstd"], DEFAULT_PREF_LI)
+BVe_Eam1DSO0-CZWtdcLNg .unwrap_or(Encoding::Identity);
+ZIzfAB-EqNAdDelknfWugg assert_eq!(chosen, Encoding::Zstd);
+Rk1yh87fCjbvBC4JYfeDiQ let codec = BuiltinCodec::for_encoding(chosen).unwrap();
+orfpXWOnPWTxhDN8rKvsQw let mut enc = codec.one_shot().unwrap();
+FnUuAow1goASUHXIubZ23A let mut coded = Vec::new();
+PR4ls1izPNDB0g0OoTDB9g enc.compress_into(b"hello", &mut coded).unwrap();
+lFi-yYzYKkd8jcUtF4bf-A let mut dec = codec.decoder(DecodeLimit::new()).unwrap();
+X9eNdcqkMt0j5F7N6MgoVw let mut plain = Vec::new();
+FyyXyoyDDzqWVf-HpnhyUQ dec.push(&coded, &mut plain).unwrap();
+VJEQAxh76GjACUxrywRflQ dec.finish(&mut plain).unwrap();
+yUShJgdS8QVmb5jMAZOv9g assert_eq!(plain, b"hello");
+j9puHgaNvpb1sY_XsgqlVw ```
+chuYXfB1PfdE_QTkVw4REw # ఇంటర్‌ఫేస్‌లు
+4D3jXEjo0Q8ja9RUGKQzaw ఎన్‌కోడింగ్ టోకెన్‌లు: `Encoding` (`as_token`, `from_token`, `is_compress`, `priority`), `is_token`, `is_tchar`, `trim_ows`, `parse_content_encoding_buf`, `parse_content_encoding_field_li` (పునరావృతమయ్యే ప్రతి హెడ్డర్ విలువను ఒకే బఫర్‌లో వరుసగా విలీనం చేస్తుంది).
+iFkHX0p4YXqA0g8LyGJDXw నెగోషియేషన్: `negotiate_accept_encoding`, `negotiate_accept_encoding_owned`, `NEGOTIATE_MAX_PREF`.
+ZzlVsI-GgkkQozrLh3-Jog ఎన్‌కోడింగ్/డీకోడింగ్ Trait‌లు: `Codec`, `OneShotEncoder`, `StreamEncoder`, `StreamDecoder`, `DecodeStep`.
+VbW9Z0tVne9p8kmlOT_48g స్టాటిక్ కలయికలు: `CodecStack`, `CodecChain`, `NoCodec`, `ChainEncoder`, `ChainDecoder`, `PassEncoder`, `PassDecoder`.
+ILAL_d-6GI98aef7ofrz1Q పరిమితులు: `DecodeLimit`, `DEFAULT_MAX_WINDOW_BYTE`, `DEFAULT_MAX_OUTPUT_BYTE`, `DEFAULT_MAX_LAYER_CNT`.
+SmtlNC6tXwV0zysfTg57Qw అంతర్నిర్మిత అల్గారిథమ్‌లు (ఫీచర్ స్విచ్‌ల ప్రకారం): `BuiltinCodec`, `BuiltinOneShot`, `BuiltinStream`, `BuiltinDecoder`, `DEFAULT_PREF_LI`, `zstd::{ZstdCfg, ZstdCodec, HTTP_ZSTD_MAX_WINDOW_LOG}`, `br::{BrCfg, BrCodec}`, `gzip::{GzipCfg, GzipCodec}`.
+Zcg_3Y4xJVEwQK54VORwdA పొరపాట్లు: `CompressError`.
+@README.md/vi/qP9k62dL16oJgg4wjTWCzQ
+Gx3_Svpiz_YIVErkQGisvA [![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
+cmzQY02RC46HHJ0M6Xnt6g [![Tiếng Anh](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/en.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/README.md) [![Tiếng Trung giản thể](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/zh.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/i18n/zh/README.md)
+xvb605lNvme7WYMJmJQFwA # hio_compress
+rCz06dZUpQytTPsK1YrR5A Khế ước mã hóa nội dung HTTP dùng chung cho client và server của hio.
+3fkdlU3sR3QLrIdt4i4hQQ Gói này chỉ phụ trách ba việc mà mỗi endpoint HTTP đều cần nhưng các gói giao thức thuần không nên đảm nhận: token mã hóa theo RFC 9110, bộ đàm phán `Accept-Encoding`, cùng các Trait giải mã/mã hóa không dùng `dyn` và các triển khai Zstandard, Brotli, gzip. Gói nằm trên các gói ngữ pháp thuần và dưới `hio_srv` cùng `hio_req`, do đó việc chỉ phân tích slice của trường sẽ không buộc phải đưa vào bộ giải mã/mã hóa frame hay runtime.
+_80e2-l1a72VuFQgP6SQvA # Các tính năng cốt lõi
+qkgOCCCyfavCjMysyVlkHQ `Encoding` biểu thị `identity`, `zstd`, `br`, `gzip` và bất kỳ token `Custom(&'static str)` nào. Tính bằng nhau của token tùy chỉnh được so sánh theo quy tắc không phân biệt hoa/thường của token HTTP, nhưng sẽ không bằng với các biến thể tích hợp sẵn.
+c5ymCIZ1CxpprgNa3yjK8Q `parse_content_encoding_buf` phân tích danh sách `Content-Encoding` trong một lần duyệt duy nhất vào bộ đệm do bên gọi sở hữu (dùng stack được, không cấp phát), đồng thời từ chối các phần tử không phải token, mã hóa không xác định và số lớp vượt quá dung lượng còn lại; `parse_content_encoding_li` là điểm vào tương tự nhưng ghi bổ sung vào `Vec`.
+kkVy855fjPAcqodRzUiWBA `negotiate_accept_encoding` triển khai RFC 9110 §12.5.3, toàn bộ trạng thái được giữ trên stack. Mã hóa chính xác bao phủ `*`, `q=0` bị từ chối rõ ràng, `q` không hợp lệ sẽ bỏ qua mục đó, các mục cùng trọng số sẽ thắng theo thứ tự `pref_li` của server; `*` chỉ được cấp quyền, kết quả luôn là một phần tử trong danh sách ưu tiên.
+nyIMFxF7LM1AGMWophOWDA `Codec`, `OneShotEncoder`, `StreamEncoder` và `StreamDecoder` đều được phân tán tĩnh. `CodecChain` kết hợp bất kỳ lớp nào với `NoCodec` làm đơn vị kết thúc, không cần `Box<dyn ...>`.
+rfYdG5w26aDq-hzK76yJ3w `DecodeLimit` giới hạn cửa sổ trượt, đầu ra tích lũy và số lớp lồng nhau trước khi các byte không đáng tin cậy đi vào bộ giải mã/mã hóa.
+BNpM8jT3ht4pxSLO39egdA Zstandard sử dụng `mzstd`, ghi rõ `window_log <= 23` (giới hạn 8 MiB của RFC 9659, bắt buộc đối với Chrome 123+ và Firefox 126+), đồng thời dùng `ZSTD_e_flush` để điều khiển làm mới đồng bộ.
+loWVE4IbKi93c0lQcqiIkQ Brotli sử dụng `brotli`, với phạm vi quality `0..=11` và `lgwin <= 22`; gzip sử dụng backend `zlib-rs` thuần Rust của `flate2`, hỗ trợ gzip đa thành viên và cho phép tất cả thành viên chia sẻ cùng một ngân sách đầu ra.
+701ydiuGFbg5h5DKB0Z9yA `default-features = false` không liên kết bất kỳ backend nén nào. `zstd` và `br` có thể được build mà không cần `std`; `gzip` yêu cầu `std` vì `flate2` không có chế độ `no_std`.
+BToVobQvOJ2eIicmbQg8UA # Cách sử dụng
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+vPZbEYD692raNjmdaMCl_g use hio_compress::{
+pYrGEL0Z5cp4g0tle_AytQ BuiltinCodec, Codec, DecodeLimit, DEFAULT_PREF_LI, Encoding, OneShotEncoder,
+ljnIdqbuFXkfxlPin13Lcg StreamDecoder, negotiate_accept_encoding,
+KJMH5lzniRzBmPJOu6tWRg let chosen = negotiate_accept_encoding(&[b"gzip, br, zstd"], DEFAULT_PREF_LI)
+BVe_Eam1DSO0-CZWtdcLNg .unwrap_or(Encoding::Identity);
+ZIzfAB-EqNAdDelknfWugg assert_eq!(chosen, Encoding::Zstd);
+Rk1yh87fCjbvBC4JYfeDiQ let codec = BuiltinCodec::for_encoding(chosen).unwrap();
+orfpXWOnPWTxhDN8rKvsQw let mut enc = codec.one_shot().unwrap();
+FnUuAow1goASUHXIubZ23A let mut coded = Vec::new();
+PR4ls1izPNDB0g0OoTDB9g enc.compress_into(b"hello", &mut coded).unwrap();
+lFi-yYzYKkd8jcUtF4bf-A let mut dec = codec.decoder(DecodeLimit::new()).unwrap();
+X9eNdcqkMt0j5F7N6MgoVw let mut plain = Vec::new();
+FyyXyoyDDzqWVf-HpnhyUQ dec.push(&coded, &mut plain).unwrap();
+VJEQAxh76GjACUxrywRflQ dec.finish(&mut plain).unwrap();
+yUShJgdS8QVmb5jMAZOv9g assert_eq!(plain, b"hello");
+j9puHgaNvpb1sY_XsgqlVw ```
+chuYXfB1PfdE_QTkVw4REw # Giao diện
+4D3jXEjo0Q8ja9RUGKQzaw Token mã hóa: `Encoding` (`as_token`, `from_token`, `is_compress`, `priority`), `is_token`, `is_tchar`, `trim_ows`, `parse_content_encoding_buf`, `parse_content_encoding_field_li` (gộp lần lượt từng giá trị đầu vào lặp lại vào cùng một bộ đệm).
+iFkHX0p4YXqA0g8LyGJDXw Đàm phán: `negotiate_accept_encoding`, `negotiate_accept_encoding_owned`, `NEGOTIATE_MAX_PREF`.
+ZzlVsI-GgkkQozrLh3-Jog Trait giải mã/mã hóa: `Codec`, `OneShotEncoder`, `StreamEncoder`, `StreamDecoder`, `DecodeStep`.
+VbW9Z0tVne9p8kmlOT_48g Kết hợp tĩnh: `CodecStack`, `CodecChain`, `NoCodec`, `ChainEncoder`, `ChainDecoder`, `PassEncoder`, `PassDecoder`.
+ILAL_d-6GI98aef7ofrz1Q Giới hạn: `DecodeLimit`, `DEFAULT_MAX_WINDOW_BYTE`, `DEFAULT_MAX_OUTPUT_BYTE`, `DEFAULT_MAX_LAYER_CNT`.
+SmtlNC6tXwV0zysfTg57Qw Các thuật toán tích hợp sẵn (theo switch tính năng): `BuiltinCodec`, `BuiltinOneShot`, `BuiltinStream`, `BuiltinDecoder`, `DEFAULT_PREF_LI`, `zstd::{ZstdCfg, ZstdCodec, HTTP_ZSTD_MAX_WINDOW_LOG}`, `br::{BrCfg, BrCodec}`, `gzip::{GzipCfg, GzipCodec}`.
+Zcg_3Y4xJVEwQK54VORwdA Lỗi: `CompressError`.
+@README.md/zh-TW/qP9k62dL16oJgg4wjTWCzQ
+Gx3_Svpiz_YIVErkQGisvA [![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
+cmzQY02RC46HHJ0M6Xnt6g [![英文](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/en.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/README.md) [![簡體中文](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/zh.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/i18n/zh/README.md)
+xvb605lNvme7WYMJmJQFwA # hio_compress
+rCz06dZUpQytTPsK1YrR5A hio 客戶端與伺服器共用的 HTTP 內容編碼規範。
+3fkdlU3sR3QLrIdt4i4hQQ 本套件只負責三件每個 HTTP 端點都需要、但純線協定套件不該承擔的事：RFC 9110 編碼 token、`Accept-Encoding` 協商器，以及零 `dyn` 的編解碼 Trait 與 Zstandard、Brotli、gzip 實作。它位於純語法套件之上、`hio_srv` 與 `hio_req` 之下，因此只解析欄位的切片不會被迫引入幀編解碼或執行期。
+_80e2-l1a72VuFQgP6SQvA # 核心特色
+qkgOCCCyfavCjMysyVlkHQ `Encoding` 表示 `identity`、`zstd`、`br`、`gzip` 以及任意 `Custom(&'static str)` token。自訂 token 的相等性會依照 HTTP token 大小寫不敏感方式比較，但不會與內建變體相等。
+c5ymCIZ1CxpprgNa3yjK8Q `parse_content_encoding_buf` 以單次遍歷將 `Content-Encoding` 清單解析到呼叫方自有的緩衝區（放在堆疊上即可，零分配），並拒絕非 token、未知編碼與超過剩餘容量的層數；`parse_content_encoding_li` 則是將結果追加到 `Vec` 的相同入口。
+kkVy855fjPAcqodRzUiWBA `negotiate_accept_encoding` 實作 RFC 9110 §12.5.3，所有狀態都保留在堆疊上。精確編碼會覆蓋 `*`，`q=0` 明確拒絕，無效 `q` 跳過該項目，相同權重則由伺服器端 `pref_li` 順序決定勝負；`*` 只賦予權重，結果始終是偏好清單中的元素。
+nyIMFxF7LM1AGMWophOWDA `Codec`、`OneShotEncoder`、`StreamEncoder` 與 `StreamDecoder` 全部採用靜態分派。`CodecChain` 以 `NoCodec` 作為終止單元組合任意層數，不需要 `Box<dyn ...>`。
+rfYdG5w26aDq-hzK76yJ3w `DecodeLimit` 在不受信任的位元組進入編解碼器之前，限制滑動視窗、累計輸出與嵌套層數。
+BNpM8jT3ht4pxSLO39egdA Zstandard 使用 `mzstd`，明確設定 `window_log <= 23`（RFC 9659 的 8 MiB 上限，Chrome 123+ 與 Firefox 126+ 強制要求），並以 `ZSTD_e_flush` 驅動同步刷新。
+loWVE4IbKi93c0lQcqiIkQ Brotli 使用 `brotli`，品質範圍 `0..=11`、`lgwin <= 22`；gzip 使用 `flate2` 的純 Rust `zlib-rs` 後端，支援多成員 gzip，並讓所有成員共用相同的輸出預算。
+701ydiuGFbg5h5DKB0Z9yA `default-features = false` 不會連結任何壓縮後端。`zstd` 與 `br` 可以在無 `std` 的環境下建置；`gzip` 會依賴 `std`，因為 `flate2` 沒有 `no_std` 模式。
+BToVobQvOJ2eIicmbQg8UA # 使用
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+vPZbEYD692raNjmdaMCl_g use hio_compress::{
+pYrGEL0Z5cp4g0tle_AytQ BuiltinCodec, Codec, DecodeLimit, DEFAULT_PREF_LI, Encoding, OneShotEncoder,
+ljnIdqbuFXkfxlPin13Lcg StreamDecoder, negotiate_accept_encoding,
+KJMH5lzniRzBmPJOu6tWRg let chosen = negotiate_accept_encoding(&[b"gzip, br, zstd"], DEFAULT_PREF_LI)
+BVe_Eam1DSO0-CZWtdcLNg .unwrap_or(Encoding::Identity);
+ZIzfAB-EqNAdDelknfWugg assert_eq!(chosen, Encoding::Zstd);
+Rk1yh87fCjbvBC4JYfeDiQ let codec = BuiltinCodec::for_encoding(chosen).unwrap();
+orfpXWOnPWTxhDN8rKvsQw let mut enc = codec.one_shot().unwrap();
+FnUuAow1goASUHXIubZ23A let mut coded = Vec::new();
+PR4ls1izPNDB0g0OoTDB9g enc.compress_into(b"hello", &mut coded).unwrap();
+lFi-yYzYKkd8jcUtF4bf-A let mut dec = codec.decoder(DecodeLimit::new()).unwrap();
+X9eNdcqkMt0j5F7N6MgoVw let mut plain = Vec::new();
+FyyXyoyDDzqWVf-HpnhyUQ dec.push(&coded, &mut plain).unwrap();
+VJEQAxh76GjACUxrywRflQ dec.finish(&mut plain).unwrap();
+yUShJgdS8QVmb5jMAZOv9g assert_eq!(plain, b"hello");
+j9puHgaNvpb1sY_XsgqlVw ```
+chuYXfB1PfdE_QTkVw4REw # 介面
+4D3jXEjo0Q8ja9RUGKQzaw 編碼 token：`Encoding`（`as_token`、`from_token`、`is_compress`、`priority`）、`is_token`、`is_tchar`、`trim_ows`、`parse_content_encoding_buf`、`parse_content_encoding_field_li`（將重複出現的每個標頭值依序合併到同一個緩衝區）。
+iFkHX0p4YXqA0g8LyGJDXw 協商：`negotiate_accept_encoding`、`negotiate_accept_encoding_owned`、`NEGOTIATE_MAX_PREF`。
+ZzlVsI-GgkkQozrLh3-Jog 編解碼 Trait：`Codec`、`OneShotEncoder`、`StreamEncoder`、`StreamDecoder`、`DecodeStep`。
+VbW9Z0tVne9p8kmlOT_48g 靜態組合：`CodecStack`、`CodecChain`、`NoCodec`、`ChainEncoder`、`ChainDecoder`、`PassEncoder`、`PassDecoder`。
+ILAL_d-6GI98aef7ofrz1Q 限制：`DecodeLimit`、`DEFAULT_MAX_WINDOW_BYTE`、`DEFAULT_MAX_OUTPUT_BYTE`、`DEFAULT_MAX_LAYER_CNT`。
+SmtlNC6tXwV0zysfTg57Qw 內建演算法（依功能開關而定）：`BuiltinCodec`、`BuiltinOneShot`、`BuiltinStream`、`BuiltinDecoder`、`DEFAULT_PREF_LI`、`zstd::{ZstdCfg, ZstdCodec, HTTP_ZSTD_MAX_WINDOW_LOG}`、`br::{BrCfg, BrCodec}`、`gzip::{GzipCfg, GzipCodec}`。
+Zcg_3Y4xJVEwQK54VORwdA 錯誤：`CompressError`。
+@README.md/id/I5B044mifBiYAjXI0ru6bw
+Gx3_Svpiz_YIVErkQGisvA [![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
+cmzQY02RC46HHJ0M6Xnt6g [![English](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/en.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/README.md) [![Bahasa Indonesia](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/zh.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/i18n/zh/README.md)
+xvb605lNvme7WYMJmJQFwA # hio_compress
+rCz06dZUpQytTPsK1YrR5A Kontrak pengodean konten HTTP yang digunakan bersama oleh klien dan server hio.
+3fkdlU3sR3QLrIdt4i4hQQ Paket ini hanya menangani tiga hal yang diperlukan oleh setiap titik akhir HTTP, tetapi tidak seharusnya dimuat oleh paket protokol murni: token pengodean RFC 9110, negosiator `Accept-Encoding`, serta Trait pengodean-dekodean tanpa `dyn` dan implementasi Zstandard, Brotli, dan gzip. Paket ini berada di atas paket gramatika murni, tetapi di bawah `hio_srv` dan `hio_req`, sehingga potongan yang hanya mengurai bidang tidak akan terpaksa memperkenalkan pengodean-dekodean bingkai atau runtime.
+_80e2-l1a72VuFQgP6SQvA # Fitur utama
+qkgOCCCyfavCjMysyVlkHQ `Encoding` merepresentasikan token `identity`, `zstd`, `br`, `gzip`, serta `Custom(&'static str)` apa pun. Kesetaraan token kustom ditentukan berdasarkan perbandingan token HTTP yang tidak peka huruf besar-kecil, tetapi tidak akan dianggap sama dengan varian bawaan.
+c5ymCIZ1CxpprgNa3yjK8Q `parse_content_encoding_buf` mengurai daftar `Content-Encoding` dalam satu kali lewati ke buffer milik pemanggil (cukup di tumpukan, tanpa alokasi), serta menolak token yang tidak sah, pengodean yang tidak dikenal, dan jumlah lapisan yang melebihi sisa kapasitas; `parse_content_encoding_li` adalah antarmuka serupa yang menambahkan hasil ke `Vec`.
+kkVy855fjPAcqodRzUiWBA `negotiate_accept_encoding` mengimplementasikan RFC 9110 §12.5.3, dengan semua status disimpan di tumpukan. Pengodean yang tepat mencakup `*`, `q=0` secara eksplisit ditolak, `q` yang tidak sah membuat item tersebut dilewati, dan jika bobotnya sama, urutan `pref_li` server menentukan pemenangnya; `*` hanya memberikan bobot, dan hasilnya selalu merupakan elemen dari daftar preferensi.
+nyIMFxF7LM1AGMWophOWDA `Codec`, `OneShotEncoder`, `StreamEncoder`, dan `StreamDecoder` semuanya didistribusikan secara statis. `CodecChain` menggabungkan lapisan apa pun dengan `NoCodec` sebagai unit penutup, tanpa memerlukan `Box<dyn ...>`.
+rfYdG5w26aDq-hzK76yJ3w `DecodeLimit` membatasi jendela geser, output kumulatif, dan jumlah lapisan bersarang sebelum byte yang tidak tepercaya masuk ke pengkode-dekode.
+BNpM8jT3ht4pxSLO39egdA Zstandard menggunakan `mzstd`, dengan penulisan eksplisit `window_log <= 23` (batas atas 8 MiB menurut RFC 9659, yang diwajibkan oleh Chrome 123+ dan Firefox 126+), serta mendorong penyegaran sinkron melalui `ZSTD_e_flush`.
+umo8QJ86_CarxRKnTEBSMA Brotli menggunakan `brotli`, dengan rentang kualitas `0..=11`, `lgwin <= 22`; gzip dan zlib RFC 1950 (`deflate`) berbagi backend `zlib-rs` murni Rust dari `flate2`. Proses dekode/enkode ditulis langsung ke kapasitas target untuk menghindari salinan berlebih, di mana gzip mendukung multi-anggota dan memungkinkan semua anggota berbagi anggaran output yang sama.
+V01lag-hP1OUJGZzJgBN1w `default-features = false` tidak menautkan backend kompresi apa pun. `zstd` dan `br` dapat dibangun tanpa `std`; `gzip` dan `deflate` mengimplikasikan `std` karena `flate2` tidak memiliki mode `no_std`.
+BToVobQvOJ2eIicmbQg8UA # Penggunaan
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+vPZbEYD692raNjmdaMCl_g use hio_compress::{
+pYrGEL0Z5cp4g0tle_AytQ BuiltinCodec, Codec, DecodeLimit, DEFAULT_PREF_LI, Encoding, OneShotEncoder,
+ljnIdqbuFXkfxlPin13Lcg StreamDecoder, negotiate_accept_encoding,
+KJMH5lzniRzBmPJOu6tWRg let chosen = negotiate_accept_encoding(&[b"gzip, br, zstd"], DEFAULT_PREF_LI)
+BVe_Eam1DSO0-CZWtdcLNg .unwrap_or(Encoding::Identity);
+ZIzfAB-EqNAdDelknfWugg assert_eq!(chosen, Encoding::Zstd);
+Rk1yh87fCjbvBC4JYfeDiQ let codec = BuiltinCodec::for_encoding(chosen).unwrap();
+orfpXWOnPWTxhDN8rKvsQw let mut enc = codec.one_shot().unwrap();
+FnUuAow1goASUHXIubZ23A let mut coded = Vec::new();
+PR4ls1izPNDB0g0OoTDB9g enc.compress_into(b"hello", &mut coded).unwrap();
+lFi-yYzYKkd8jcUtF4bf-A let mut dec = codec.decoder(DecodeLimit::new()).unwrap();
+X9eNdcqkMt0j5F7N6MgoVw let mut plain = Vec::new();
+FyyXyoyDDzqWVf-HpnhyUQ dec.push(&coded, &mut plain).unwrap();
+VJEQAxh76GjACUxrywRflQ dec.finish(&mut plain).unwrap();
+yUShJgdS8QVmb5jMAZOv9g assert_eq!(plain, b"hello");
+j9puHgaNvpb1sY_XsgqlVw ```
+chuYXfB1PfdE_QTkVw4REw # Antarmuka
+4D3jXEjo0Q8ja9RUGKQzaw Token pengodean: `Encoding` (`as_token`, `from_token`, `is_compress`, `priority`), `is_token`, `is_tchar`, `trim_ows`, `parse_content_encoding_buf`, `parse_content_encoding_field_li` (menggabungkan setiap nilai header yang muncul secara berurutan ke dalam buffer yang sama).
+iFkHX0p4YXqA0g8LyGJDXw Negosiasi: `negotiate_accept_encoding`, `negotiate_accept_encoding_owned`, `NEGOTIATE_MAX_PREF`.
+ZzlVsI-GgkkQozrLh3-Jog Trait pengodean-dekodean: `Codec`, `OneShotEncoder`, `StreamEncoder`, `StreamDecoder`, `DecodeStep`.
+VbW9Z0tVne9p8kmlOT_48g Kombinasi statis: `CodecStack`, `CodecChain`, `NoCodec`, `ChainEncoder`, `ChainDecoder`, `PassEncoder`, `PassDecoder`.
+ILAL_d-6GI98aef7ofrz1Q Batasan: `DecodeLimit`, `DEFAULT_MAX_WINDOW_BYTE`, `DEFAULT_MAX_OUTPUT_BYTE`, `DEFAULT_MAX_LAYER_CNT`.
+OImYEwCAw583hd6hJ_kDvw Algoritma bawaan (diaktifkan melalui fitur): `BuiltinCodec`, `BuiltinOneShot`, `BuiltinStream`, `BuiltinDecoder`, `DEFAULT_PREF_LI`, `zstd::{ZstdCfg, ZstdCodec, HTTP_ZSTD_MAX_WINDOW_LOG}`, `br::{BrCfg, BrCodec}`, `gzip::{GzipCfg, GzipCodec, GzipOneShot, GzipStream, GzipDecoder}`, `deflate::{DeflateCfg, DeflateCodec, DeflateOneShot, DeflateStream, DeflateDecoder}` (memerlukan fitur `deflate` diaktifkan, tidak ditambahkan ke daftar negosiasi default).
+Zcg_3Y4xJVEwQK54VORwdA Kesalahan: `CompressError`.
+@README.md/de/I5B044mifBiYAjXI0ru6bw
+Gx3_Svpiz_YIVErkQGisvA [![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
+cmzQY02RC46HHJ0M6Xnt6g [![English](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/en.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/README.md) [![Deutsch](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/zh.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/i18n/zh/README.md)
+xvb605lNvme7WYMJmJQFwA # hio_compress
+rCz06dZUpQytTPsK1YrR5A Gemeinsamer HTTP-Inhaltscodierungsvertrag zwischen hio-Client und hio-Server.
+3fkdlU3sR3QLrIdt4i4hQQ Dieses Paket ist ausschließlich für drei Dinge zuständig, die jeder HTTP-Endpunkt benötigt, ein reines Zeilenprotokoll-Paket sie aber nicht tragen sollte: RFC-9110-Codetokens, den `Accept-Encoding`-Negoziator sowie dyn-freie Kodier-/Dekodier-Traits mit Zstandard-, Brotli- und gzip-Implementierungen. Es befindet sich über dem reinen Grammatikpaket und unter `hio_srv` und `hio_req`, sodass Slices, die lediglich Felder parsen, nicht gezwungen sind, Frame-Kodierer oder Laufzeitumgebungen einzubinden.
+_80e2-l1a72VuFQgP6SQvA # Kernfeatures
+qkgOCCCyfavCjMysyVlkHQ `Encoding` repräsentiert `identity`, `zstd`, `br`, `gzip` sowie beliebiges `Custom(&'static str)`-Token. Die Gleichheit benutzerdefinierter Tokens wird case-insensitive (gemäß HTTP-Token-Regeln) verglichen, steht aber niemals mit eingebauten Varianten im Gleichheitsverhältnis.
+c5ymCIZ1CxpprgNa3yjK8Q `parse_content_encoding_buf` parst die `Content-Encoding`-Liste in einem einzigen Durchlauf in einen vom Aufrufer bereitgestellten Puffer (stackbasiert, null Allokationen) und lehnt nicht-Token-Werte, unbekannte Codierungen sowie eine Schichtanzahl ab, die die Restkapazität überschreitet; `parse_content_encoding_li` ist der äquivalente Einstiegspunkt zum Anhängen an einen `Vec`.
+kkVy855fjPAcqodRzUiWBA `negotiate_accept_encoding` implementiert RFC 9110 §12.5.3; der gesamte Zustand bleibt auf dem Stack. Exakte Codierungen haben Vorrang vor `*`, `q=0` lehnt explizit ab, ungültige `q`-Werte führen zum Überspringen des Eintrags; bei gleicher Gewichtung gewinnt die Reihenfolge der Server-`pref_li`. `*` weist lediglich Gewichtung zu – das Ergebnis ist stets ein Element der Präferenzliste.
+nyIMFxF7LM1AGMWophOWDA `Codec`, `OneShotEncoder`, `StreamEncoder` und `StreamDecoder` nutzen durchgängig statische Dispatch. `CodecChain` komponiert beliebige Schichten mit `NoCodec` als Terminierungseinheit, ohne `Box<dyn ...>`.
+rfYdG5w26aDq-hzK76yJ3w `DecodeLimit` beschränkt Gleitfenster, kumulatives Output und verschachtelte Schichtanzahl, bevor nicht vertrauenswürdige Byte in den Codec einfließen.
+BNpM8jT3ht4pxSLO39egdA Zstandard nutzt `mzstd` mit explizit gesetztem `window_log <= 23` (Obergrenze von 8 MiB gemäß RFC 9659, erzwungen in Chrome 123+ und Firefox 126+) und treibt Synchron-Flush über `ZSTD_e_flush`.
+umo8QJ86_CarxRKnTEBSMA Brotli verwendet `brotli`, Quality-Bereich `0..=11`, `lgwin <= 22`; gzip und RFC 1950 zlib (`deflate`) teilen sich das rein-Rust-`zlib-rs`-Backend von `flate2`. Kodierung und Dekodierung schreiben direkt in die Zielkapazität, um überflüssige Kopien zu vermeiden. Dabei unterstützt gzip mehrere Mitglieder und lässt alle Mitglieder dasselbe Ausgabebudget teilen.
+V01lag-hP1OUJGZzJgBN1w `default-features = false` verknüpft kein Kompressions-Backend. `zstd` und `br` lassen sich ohne `std` bauen; `gzip` und `deflate` setzen `std` voraus, da `flate2` keinen `no_std`-Modus bietet.
+BToVobQvOJ2eIicmbQg8UA # Verwendung
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+vPZbEYD692raNjmdaMCl_g use hio_compress::{
+pYrGEL0Z5cp4g0tle_AytQ BuiltinCodec, Codec, DecodeLimit, DEFAULT_PREF_LI, Encoding, OneShotEncoder,
+ljnIdqbuFXkfxlPin13Lcg StreamDecoder, negotiate_accept_encoding,
+KJMH5lzniRzBmPJOu6tWRg let chosen = negotiate_accept_encoding(&[b"gzip, br, zstd"], DEFAULT_PREF_LI)
+BVe_Eam1DSO0-CZWtdcLNg .unwrap_or(Encoding::Identity);
+ZIzfAB-EqNAdDelknfWugg assert_eq!(chosen, Encoding::Zstd);
+Rk1yh87fCjbvBC4JYfeDiQ let codec = BuiltinCodec::for_encoding(chosen).unwrap();
+orfpXWOnPWTxhDN8rKvsQw let mut enc = codec.one_shot().unwrap();
+FnUuAow1goASUHXIubZ23A let mut coded = Vec::new();
+PR4ls1izPNDB0g0OoTDB9g enc.compress_into(b"hello", &mut coded).unwrap();
+lFi-yYzYKkd8jcUtF4bf-A let mut dec = codec.decoder(DecodeLimit::new()).unwrap();
+X9eNdcqkMt0j5F7N6MgoVw let mut plain = Vec::new();
+FyyXyoyDDzqWVf-HpnhyUQ dec.push(&coded, &mut plain).unwrap();
+VJEQAxh76GjACUxrywRflQ dec.finish(&mut plain).unwrap();
+yUShJgdS8QVmb5jMAZOv9g assert_eq!(plain, b"hello");
+j9puHgaNvpb1sY_XsgqlVw ```
+chuYXfB1PfdE_QTkVw4REw # Schnittstellen
+4D3jXEjo0Q8ja9RUGKQzaw Kodierungs-Tokens: `Encoding` (`as_token`, `from_token`, `is_compress`, `priority`), `is_token`, `is_tchar`, `trim_ows`, `parse_content_encoding_buf`, `parse_content_encoding_field_li` (fügt jedes wiederkehrende Kopf-Feld-Wert nacheinander in denselben Puffer ein).
+iFkHX0p4YXqA0g8LyGJDXw Negotiation: `negotiate_accept_encoding`, `negotiate_accept_encoding_owned`, `NEGOTIATE_MAX_PREF`.
+ZzlVsI-GgkkQozrLh3-Jog Kodier-/Dekodier-Traits: `Codec`, `OneShotEncoder`, `StreamEncoder`, `StreamDecoder`, `DecodeStep`.
+VbW9Z0tVne9p8kmlOT_48g Statische Komposition: `CodecStack`, `CodecChain`, `NoCodec`, `ChainEncoder`, `ChainDecoder`, `PassEncoder`, `PassDecoder`.
+ILAL_d-6GI98aef7ofrz1Q Begrenzungen: `DecodeLimit`, `DEFAULT_MAX_WINDOW_BYTE`, `DEFAULT_MAX_OUTPUT_BYTE`, `DEFAULT_MAX_LAYER_CNT`.
+OImYEwCAw583hd6hJ_kDvw Eingebaute Algorithmen (nach Feature-Schaltern): `BuiltinCodec`, `BuiltinOneShot`, `BuiltinStream`, `BuiltinDecoder`, `DEFAULT_PREF_LI`, `zstd::{ZstdCfg, ZstdCodec, HTTP_ZSTD_MAX_WINDOW_LOG}`, `br::{BrCfg, BrCodec}`, `gzip::{GzipCfg, GzipCodec, GzipOneShot, GzipStream, GzipDecoder}`, `deflate::{DeflateCfg, DeflateCodec, DeflateOneShot, DeflateStream, DeflateDecoder}` (Feature `deflate` muss aktiviert sein; diese Algorithmen werden nicht in die Standardverhandlungsliste aufgenommen).
+Zcg_3Y4xJVEwQK54VORwdA Fehler: `CompressError`.
+@README.md/vi/I5B044mifBiYAjXI0ru6bw
+Gx3_Svpiz_YIVErkQGisvA [![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
+cmzQY02RC46HHJ0M6Xnt6g [![Tiếng Anh](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/en.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/README.md) [![Tiếng Trung giản thể](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/zh.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/i18n/zh/README.md)
+xvb605lNvme7WYMJmJQFwA # hio_compress
+rCz06dZUpQytTPsK1YrR5A Khế ước mã hóa nội dung HTTP dùng chung cho client và server của hio.
+3fkdlU3sR3QLrIdt4i4hQQ Gói này chỉ phụ trách ba việc mà mỗi endpoint HTTP đều cần nhưng các gói giao thức thuần không nên đảm nhận: token mã hóa theo RFC 9110, bộ đàm phán `Accept-Encoding`, cùng các Trait giải mã/mã hóa không dùng `dyn` và các triển khai Zstandard, Brotli, gzip. Gói nằm trên các gói ngữ pháp thuần và dưới `hio_srv` cùng `hio_req`, do đó việc chỉ phân tích slice của trường sẽ không buộc phải đưa vào bộ giải mã/mã hóa frame hay runtime.
+_80e2-l1a72VuFQgP6SQvA # Các tính năng cốt lõi
+qkgOCCCyfavCjMysyVlkHQ `Encoding` biểu thị `identity`, `zstd`, `br`, `gzip` và bất kỳ token `Custom(&'static str)` nào. Tính bằng nhau của token tùy chỉnh được so sánh theo quy tắc không phân biệt hoa/thường của token HTTP, nhưng sẽ không bằng với các biến thể tích hợp sẵn.
+c5ymCIZ1CxpprgNa3yjK8Q `parse_content_encoding_buf` phân tích danh sách `Content-Encoding` trong một lần duyệt duy nhất vào bộ đệm do bên gọi sở hữu (dùng stack được, không cấp phát), đồng thời từ chối các phần tử không phải token, mã hóa không xác định và số lớp vượt quá dung lượng còn lại; `parse_content_encoding_li` là điểm vào tương tự nhưng ghi bổ sung vào `Vec`.
+kkVy855fjPAcqodRzUiWBA `negotiate_accept_encoding` triển khai RFC 9110 §12.5.3, toàn bộ trạng thái được giữ trên stack. Mã hóa chính xác bao phủ `*`, `q=0` bị từ chối rõ ràng, `q` không hợp lệ sẽ bỏ qua mục đó, các mục cùng trọng số sẽ thắng theo thứ tự `pref_li` của server; `*` chỉ được cấp quyền, kết quả luôn là một phần tử trong danh sách ưu tiên.
+nyIMFxF7LM1AGMWophOWDA `Codec`, `OneShotEncoder`, `StreamEncoder` và `StreamDecoder` đều được phân tán tĩnh. `CodecChain` kết hợp bất kỳ lớp nào với `NoCodec` làm đơn vị kết thúc, không cần `Box<dyn ...>`.
+rfYdG5w26aDq-hzK76yJ3w `DecodeLimit` giới hạn cửa sổ trượt, đầu ra tích lũy và số lớp lồng nhau trước khi các byte không đáng tin cậy đi vào bộ giải mã/mã hóa.
+BNpM8jT3ht4pxSLO39egdA Zstandard sử dụng `mzstd`, ghi rõ `window_log <= 23` (giới hạn 8 MiB của RFC 9659, bắt buộc đối với Chrome 123+ và Firefox 126+), đồng thời dùng `ZSTD_e_flush` để điều khiển làm mới đồng bộ.
+umo8QJ86_CarxRKnTEBSMA Brotli sử dụng `brotli`, với phạm vi chất lượng `0..=11` và `lgwin <= 22`; gzip và zlib theo RFC 1950 (`deflate`) dùng chung backend `zlib-rs` thuần Rust của `flate2`, quá trình nén/giải nén ghi trực tiếp vào dung lượng mục tiêu để tránh sao chép thừa, trong đó gzip hỗ trợ nhiều thành viên và cho phép tất cả các thành viên chia sẻ cùng một ngân sách đầu ra.
+V01lag-hP1OUJGZzJgBN1w `default-features = false` không liên kết bất kỳ backend nén nào. `zstd` và `br` có thể được xây dựng mà không cần `std`; `gzip` và `deflate` yêu cầu `std` vì `flate2` không có chế độ `no_std`.
+BToVobQvOJ2eIicmbQg8UA # Cách sử dụng
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+vPZbEYD692raNjmdaMCl_g use hio_compress::{
+pYrGEL0Z5cp4g0tle_AytQ BuiltinCodec, Codec, DecodeLimit, DEFAULT_PREF_LI, Encoding, OneShotEncoder,
+ljnIdqbuFXkfxlPin13Lcg StreamDecoder, negotiate_accept_encoding,
+KJMH5lzniRzBmPJOu6tWRg let chosen = negotiate_accept_encoding(&[b"gzip, br, zstd"], DEFAULT_PREF_LI)
+BVe_Eam1DSO0-CZWtdcLNg .unwrap_or(Encoding::Identity);
+ZIzfAB-EqNAdDelknfWugg assert_eq!(chosen, Encoding::Zstd);
+Rk1yh87fCjbvBC4JYfeDiQ let codec = BuiltinCodec::for_encoding(chosen).unwrap();
+orfpXWOnPWTxhDN8rKvsQw let mut enc = codec.one_shot().unwrap();
+FnUuAow1goASUHXIubZ23A let mut coded = Vec::new();
+PR4ls1izPNDB0g0OoTDB9g enc.compress_into(b"hello", &mut coded).unwrap();
+lFi-yYzYKkd8jcUtF4bf-A let mut dec = codec.decoder(DecodeLimit::new()).unwrap();
+X9eNdcqkMt0j5F7N6MgoVw let mut plain = Vec::new();
+FyyXyoyDDzqWVf-HpnhyUQ dec.push(&coded, &mut plain).unwrap();
+VJEQAxh76GjACUxrywRflQ dec.finish(&mut plain).unwrap();
+yUShJgdS8QVmb5jMAZOv9g assert_eq!(plain, b"hello");
+j9puHgaNvpb1sY_XsgqlVw ```
+chuYXfB1PfdE_QTkVw4REw # Giao diện
+4D3jXEjo0Q8ja9RUGKQzaw Token mã hóa: `Encoding` (`as_token`, `from_token`, `is_compress`, `priority`), `is_token`, `is_tchar`, `trim_ows`, `parse_content_encoding_buf`, `parse_content_encoding_field_li` (gộp lần lượt từng giá trị đầu vào lặp lại vào cùng một bộ đệm).
+iFkHX0p4YXqA0g8LyGJDXw Đàm phán: `negotiate_accept_encoding`, `negotiate_accept_encoding_owned`, `NEGOTIATE_MAX_PREF`.
+ZzlVsI-GgkkQozrLh3-Jog Trait giải mã/mã hóa: `Codec`, `OneShotEncoder`, `StreamEncoder`, `StreamDecoder`, `DecodeStep`.
+VbW9Z0tVne9p8kmlOT_48g Kết hợp tĩnh: `CodecStack`, `CodecChain`, `NoCodec`, `ChainEncoder`, `ChainDecoder`, `PassEncoder`, `PassDecoder`.
+ILAL_d-6GI98aef7ofrz1Q Giới hạn: `DecodeLimit`, `DEFAULT_MAX_WINDOW_BYTE`, `DEFAULT_MAX_OUTPUT_BYTE`, `DEFAULT_MAX_LAYER_CNT`.
+OImYEwCAw583hd6hJ_kDvw Các thuật toán tích hợp (bật/tắt theo tính năng): `BuiltinCodec`, `BuiltinOneShot`, `BuiltinStream`, `BuiltinDecoder`, `DEFAULT_PREF_LI`, `zstd::{ZstdCfg, ZstdCodec, HTTP_ZSTD_MAX_WINDOW_LOG}`, `br::{BrCfg, BrCodec}`, `gzip::{GzipCfg, GzipCodec, GzipOneShot, GzipStream, GzipDecoder}`, `deflate::{DeflateCfg, DeflateCodec, DeflateOneShot, DeflateStream, DeflateDecoder}` (cần bật tính năng `deflate`, không được thêm vào danh sách đàm phán mặc định).
+Zcg_3Y4xJVEwQK54VORwdA Lỗi: `CompressError`.
+@README.md/sv/I5B044mifBiYAjXI0ru6bw
+Gx3_Svpiz_YIVErkQGisvA [![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
+cmzQY02RC46HHJ0M6Xnt6g [![English](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/en.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/README.md) [![Svenska](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/zh.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/i18n/zh/README.md)
+xvb605lNvme7WYMJmJQFwA # hio_compress
+rCz06dZUpQytTPsK1YrR5A HTTP-innehållskodningskontrakt delat mellan hio-klienter och servrar.
+3fkdlU3sR3QLrIdt4i4hQQ Detta paket tar sig enbart an tre saker som varje HTTP-slutpunkt behöver men som ett rent linje-protokollspaket bör undvika: RFC 9110-kodningstokens, en `Accept-Encoding`-förhandlare samt kodnings-/avkodningstraiter utan `dyn` med implementeringar för Zstandard, Brotli och gzip. Paketet ligger ovanför det rena grammatikpaketet och under `hio_srv` och `hio_req`, så att en skiva som enbart parsar fält tvingas inte att medföra ramkodning eller körtid.
+_80e2-l1a72VuFQgP6SQvA # Nyckelfunktioner
+qkgOCCCyfavCjMysyVlkHQ `Encoding` representerar `identity`, `zstd`, `br`, `gzip` samt godtyckliga `Custom(&'static str)`-tokens. Jämlikhet för anpassade tokens jämförs skiftlägesokänsligt enligt HTTP-tokenreglerna men motsvarar aldrig inbyggda varianter.
+c5ymCIZ1CxpprgNa3yjK8Q `parse_content_encoding_buf` parsar en `Content-Encoding`-lista i en enda genomgång till anroparens egna buffert (stackbaserad, noll allokeringar) och avserjar icke-tokens, okända kodningar samt fler lager än kvarvarande kapacitet; `parse_content_encoding_li` är motsvarande inngång som tillfogar till en `Vec`.
+kkVy855fjPAcqodRzUiWBA `negotiate_accept_encoding` implementerar RFC 9110 §12.5.3 med all tillstånd på stacken. Exakta kodningar åsidosätter `*`, `q=0` avvisar explicit, ogiltiga `q` hoppar över posten, och vid lika vikt avgörs ordningen utifrån serverns `pref_li`; `*` tilldelar enbart vikt och resultatet är alltid ett element ur preferenslistan.
+nyIMFxF7LM1AGMWophOWDA `Codec`, `OneShotEncoder`, `StreamEncoder` och `StreamDecoder` är alla statiskt dispatchade. `CodecChain` kombinerar godtyckliga lager med `NoCodec` som terminalenhet, utan `Box<dyn ...>`.
+rfYdG5w26aDq-hzK76yJ3w `DecodeLimit` sätter tak på glidfönster, ackumulerad utmatning och antal nästlningsskikt innan icke-förtroendebarra byte når koden.
+BNpM8jT3ht4pxSLO39egdA Zstandard använder `mzstd` med explicit skriven `window_log <= 23` (RFC 9659:s 8 MiB-tak, tvunget i Chrome 123+ och Firefox 126+) och synkron flushing via `ZSTD_e_flush`.
+umo8QJ86_CarxRKnTEBSMA Brotli använder `brotli`, med kvalitetsintervall `0..=11` och `lgwin <= 22`; gzip och RFC 1950 zlib (`deflate`) delar `flate2`s rena Rust-baserade `zlib-rs`-backend. Kodning och avkodning skrivs direkt till målkapaciteten för att undvika onödiga kopieringar, där gzip stöder flera medlemmar och alla medlemmar delar samma utdatabudget.
+V01lag-hP1OUJGZzJgBN1w `default-features = false` länkar inte till någon komprimeringsbackend. `zstd` och `br` kan byggas utan `std`; `gzip` och `deflate` innebär `std`, eftersom `flate2` saknar ett `no_std`-läge.
+BToVobQvOJ2eIicmbQg8UA # Användning
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+vPZbEYD692raNjmdaMCl_g use hio_compress::{
+pYrGEL0Z5cp4g0tle_AytQ BuiltinCodec, Codec, DecodeLimit, DEFAULT_PREF_LI, Encoding, OneShotEncoder,
+ljnIdqbuFXkfxlPin13Lcg StreamDecoder, negotiate_accept_encoding,
+KJMH5lzniRzBmPJOu6tWRg let chosen = negotiate_accept_encoding(&[b"gzip, br, zstd"], DEFAULT_PREF_LI)
+BVe_Eam1DSO0-CZWtdcLNg .unwrap_or(Encoding::Identity);
+ZIzfAB-EqNAdDelknfWugg assert_eq!(chosen, Encoding::Zstd);
+Rk1yh87fCjbvBC4JYfeDiQ let codec = BuiltinCodec::for_encoding(chosen).unwrap();
+orfpXWOnPWTxhDN8rKvsQw let mut enc = codec.one_shot().unwrap();
+FnUuAow1goASUHXIubZ23A let mut coded = Vec::new();
+PR4ls1izPNDB0g0OoTDB9g enc.compress_into(b"hello", &mut coded).unwrap();
+lFi-yYzYKkd8jcUtF4bf-A let mut dec = codec.decoder(DecodeLimit::new()).unwrap();
+X9eNdcqkMt0j5F7N6MgoVw let mut plain = Vec::new();
+FyyXyoyDDzqWVf-HpnhyUQ dec.push(&coded, &mut plain).unwrap();
+VJEQAxh76GjACUxrywRflQ dec.finish(&mut plain).unwrap();
+yUShJgdS8QVmb5jMAZOv9g assert_eq!(plain, b"hello");
+j9puHgaNvpb1sY_XsgqlVw ```
+chuYXfB1PfdE_QTkVw4REw # Gränssnitt
+4D3jXEjo0Q8ja9RUGKQzaw Kodningstokens: `Encoding` (`as_token`, `from_token`, `is_compress`, `priority`), `is_token`, `is_tchar`, `trim_ows`, `parse_content_encoding_buf`, `parse_content_encoding_field_li` (slår samman varje upprepande fältvärde sekventiellt i samma buffert).
+iFkHX0p4YXqA0g8LyGJDXw Förhandling: `negotiate_accept_encoding`, `negotiate_accept_encoding_owned`, `NEGOTIATE_MAX_PREF`.
+ZzlVsI-GgkkQozrLh3-Jog Kodnings-/avkodningstraiter: `Codec`, `OneShotEncoder`, `StreamEncoder`, `StreamDecoder`, `DecodeStep`.
+VbW9Z0tVne9p8kmlOT_48g Statisk komposition: `CodecStack`, `CodecChain`, `NoCodec`, `ChainEncoder`, `ChainDecoder`, `PassEncoder`, `PassDecoder`.
+ILAL_d-6GI98aef7ofrz1Q Begränsningar: `DecodeLimit`, `DEFAULT_MAX_WINDOW_BYTE`, `DEFAULT_MAX_OUTPUT_BYTE`, `DEFAULT_MAX_LAYER_CNT`.
+OImYEwCAw583hd6hJ_kDvw Inbyggda algoritmer (via funktionsflaggor): `BuiltinCodec`, `BuiltinOneShot`, `BuiltinStream`, `BuiltinDecoder`, `DEFAULT_PREF_LI`, `zstd::{ZstdCfg, ZstdCodec, HTTP_ZSTD_MAX_WINDOW_LOG}`, `br::{BrCfg, BrCodec}`, `gzip::{GzipCfg, GzipCodec, GzipOneShot, GzipStream, GzipDecoder}`, `deflate::{DeflateCfg, DeflateCodec, DeflateOneShot, DeflateStream, DeflateDecoder}` (kräver att funktionsflaggan `deflate` aktiveras, tillägs inte i den förvalda förhandlingslistan).
+Zcg_3Y4xJVEwQK54VORwdA Fel: `CompressError`.
+@README.md/zh-TW/I5B044mifBiYAjXI0ru6bw
+Gx3_Svpiz_YIVErkQGisvA [![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
+cmzQY02RC46HHJ0M6Xnt6g [![英文](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/en.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/README.md) [![簡體中文](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/zh.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/i18n/zh/README.md)
+xvb605lNvme7WYMJmJQFwA # hio_compress
+rCz06dZUpQytTPsK1YrR5A hio 客戶端與伺服器共用的 HTTP 內容編碼規範。
+3fkdlU3sR3QLrIdt4i4hQQ 本套件只負責三件每個 HTTP 端點都需要、但純線協定套件不該承擔的事：RFC 9110 編碼 token、`Accept-Encoding` 協商器，以及零 `dyn` 的編解碼 Trait 與 Zstandard、Brotli、gzip 實作。它位於純語法套件之上、`hio_srv` 與 `hio_req` 之下，因此只解析欄位的切片不會被迫引入幀編解碼或執行期。
+_80e2-l1a72VuFQgP6SQvA # 核心特色
+qkgOCCCyfavCjMysyVlkHQ `Encoding` 表示 `identity`、`zstd`、`br`、`gzip` 以及任意 `Custom(&'static str)` token。自訂 token 的相等性會依照 HTTP token 大小寫不敏感方式比較，但不會與內建變體相等。
+c5ymCIZ1CxpprgNa3yjK8Q `parse_content_encoding_buf` 以單次遍歷將 `Content-Encoding` 清單解析到呼叫方自有的緩衝區（放在堆疊上即可，零分配），並拒絕非 token、未知編碼與超過剩餘容量的層數；`parse_content_encoding_li` 則是將結果追加到 `Vec` 的相同入口。
+kkVy855fjPAcqodRzUiWBA `negotiate_accept_encoding` 實作 RFC 9110 §12.5.3，所有狀態都保留在堆疊上。精確編碼會覆蓋 `*`，`q=0` 明確拒絕，無效 `q` 跳過該項目，相同權重則由伺服器端 `pref_li` 順序決定勝負；`*` 只賦予權重，結果始終是偏好清單中的元素。
+nyIMFxF7LM1AGMWophOWDA `Codec`、`OneShotEncoder`、`StreamEncoder` 與 `StreamDecoder` 全部採用靜態分派。`CodecChain` 以 `NoCodec` 作為終止單元組合任意層數，不需要 `Box<dyn ...>`。
+rfYdG5w26aDq-hzK76yJ3w `DecodeLimit` 在不受信任的位元組進入編解碼器之前，限制滑動視窗、累計輸出與嵌套層數。
+BNpM8jT3ht4pxSLO39egdA Zstandard 使用 `mzstd`，明確設定 `window_log <= 23`（RFC 9659 的 8 MiB 上限，Chrome 123+ 與 Firefox 126+ 強制要求），並以 `ZSTD_e_flush` 驅動同步刷新。
+umo8QJ86_CarxRKnTEBSMA Brotli 使用 `brotli`，quality 範圍 `0..=11`、`lgwin <= 22`；gzip 與 RFC 1950 zlib（`deflate`）共用 `flate2` 的純 Rust `zlib-rs` 後端，編解碼直接寫入目標容量以避免多餘拷貝，其中 gzip 支援多成員並讓所有成員共用同一輸出預算。
+V01lag-hP1OUJGZzJgBN1w `default-features = false` 不連結任何壓縮後端。`zstd` 與 `br` 可在無 `std` 下建置；`gzip` 與 `deflate` 隱含 `std`，因為 `flate2` 沒有 `no_std` 模式。
+BToVobQvOJ2eIicmbQg8UA # 使用
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+vPZbEYD692raNjmdaMCl_g use hio_compress::{
+pYrGEL0Z5cp4g0tle_AytQ BuiltinCodec, Codec, DecodeLimit, DEFAULT_PREF_LI, Encoding, OneShotEncoder,
+ljnIdqbuFXkfxlPin13Lcg StreamDecoder, negotiate_accept_encoding,
+KJMH5lzniRzBmPJOu6tWRg let chosen = negotiate_accept_encoding(&[b"gzip, br, zstd"], DEFAULT_PREF_LI)
+BVe_Eam1DSO0-CZWtdcLNg .unwrap_or(Encoding::Identity);
+ZIzfAB-EqNAdDelknfWugg assert_eq!(chosen, Encoding::Zstd);
+Rk1yh87fCjbvBC4JYfeDiQ let codec = BuiltinCodec::for_encoding(chosen).unwrap();
+orfpXWOnPWTxhDN8rKvsQw let mut enc = codec.one_shot().unwrap();
+FnUuAow1goASUHXIubZ23A let mut coded = Vec::new();
+PR4ls1izPNDB0g0OoTDB9g enc.compress_into(b"hello", &mut coded).unwrap();
+lFi-yYzYKkd8jcUtF4bf-A let mut dec = codec.decoder(DecodeLimit::new()).unwrap();
+X9eNdcqkMt0j5F7N6MgoVw let mut plain = Vec::new();
+FyyXyoyDDzqWVf-HpnhyUQ dec.push(&coded, &mut plain).unwrap();
+VJEQAxh76GjACUxrywRflQ dec.finish(&mut plain).unwrap();
+yUShJgdS8QVmb5jMAZOv9g assert_eq!(plain, b"hello");
+j9puHgaNvpb1sY_XsgqlVw ```
+chuYXfB1PfdE_QTkVw4REw # 介面
+4D3jXEjo0Q8ja9RUGKQzaw 編碼 token：`Encoding`（`as_token`、`from_token`、`is_compress`、`priority`）、`is_token`、`is_tchar`、`trim_ows`、`parse_content_encoding_buf`、`parse_content_encoding_field_li`（將重複出現的每個標頭值依序合併到同一個緩衝區）。
+iFkHX0p4YXqA0g8LyGJDXw 協商：`negotiate_accept_encoding`、`negotiate_accept_encoding_owned`、`NEGOTIATE_MAX_PREF`。
+ZzlVsI-GgkkQozrLh3-Jog 編解碼 Trait：`Codec`、`OneShotEncoder`、`StreamEncoder`、`StreamDecoder`、`DecodeStep`。
+VbW9Z0tVne9p8kmlOT_48g 靜態組合：`CodecStack`、`CodecChain`、`NoCodec`、`ChainEncoder`、`ChainDecoder`、`PassEncoder`、`PassDecoder`。
+ILAL_d-6GI98aef7ofrz1Q 限制：`DecodeLimit`、`DEFAULT_MAX_WINDOW_BYTE`、`DEFAULT_MAX_OUTPUT_BYTE`、`DEFAULT_MAX_LAYER_CNT`。
+OImYEwCAw583hd6hJ_kDvw 內建演算法（依特性開關）：`BuiltinCodec`、`BuiltinOneShot`、`BuiltinStream`、`BuiltinDecoder`、`DEFAULT_PREF_LI`、`zstd::{ZstdCfg, ZstdCodec, HTTP_ZSTD_MAX_WINDOW_LOG}`、`br::{BrCfg, BrCodec}`、`gzip::{GzipCfg, GzipCodec, GzipOneShot, GzipStream, GzipDecoder}`、`deflate::{DeflateCfg, DeflateCodec, DeflateOneShot, DeflateStream, DeflateDecoder}`（需啟用 `deflate` 特性，不加入預設協商清單）。
+Zcg_3Y4xJVEwQK54VORwdA 錯誤：`CompressError`。
+@README.md/da/I5B044mifBiYAjXI0ru6bw
+Gx3_Svpiz_YIVErkQGisvA [![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
+cmzQY02RC46HHJ0M6Xnt6g [![Engelsk](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/en.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/README.md) [![Forenklet kinesisk](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/zh.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/i18n/zh/README.md)
+xvb605lNvme7WYMJmJQFwA # hio_compress
+rCz06dZUpQytTPsK1YrR5A En fælles HTTP-inholdskodningskontrakt, som hio-klienten og -serveren deler.
+3fkdlU3sR3QLrIdt4i4hQQ Denne pakke har udelukkende ansvaret for tre ting, som ethvert HTTP-endpoint kræver, men som en ren linje-protokollpakke ikke bør bære: kodningstokens ifølge RFC 9110, en `Accept-Encoding`-forhandler samt en kodnings-/afkodningstrait uden `dyn` og implementeringer til Zstandard, Brotli og gzip. Den ligger over den rene grammatikpakke og under `hio_srv` og `hio_req`, så en modul, der kun analyserer felter, tvinges ikke til at medbringe ramme-kodning/-afkodning eller runtime.
+_80e2-l1a72VuFQgP6SQvA # Hovedegenskaber
+qkgOCCCyfavCjMysyVlkHQ `Encoding` repræsenterer `identity`, `zstd`, `br`, `gzip` samt ethvert `Custom(&'static str)`-token. Lighed for brugerdefinerede tokens afgøres ved en skilleladefølsig sammenligning af HTTP-tokens, men de er ikke ens med de indbyggede varianter.
+c5ymCIZ1CxpprgNa3yjK8Q `parse_content_encoding_buf` analyserer `Content-Encoding`-listen i én gennemgang og skriver til en buffer, som kalderen selv råder over (stak er tilstrækkeligt, nul allokeringer). Den afviser ikke-tokens, ukendte kodninger og et antal lag, der overstiger den resterende kapacitet; `parse_content_encoding_li` er den samme indgang, men tilføjer til en `Vec`.
+kkVy855fjPAcqodRzUiWBA `negotiate_accept_encoding` implementerer RFC 9110 §12.5.3, hvor al tilstand holdes på stakken. Præcise kodninger dækker `*`, `q=0` afvises eksplicit, ugyldige `q`-værdier springer posten over, og ved samme vægt vinder den, der står først i serverens `pref_li`; `*` tildeles kun vægt, og resultatet er altid et element fra preferenslisten.
+nyIMFxF7LM1AGMWophOWDA `Codec`, `OneShotEncoder`, `StreamEncoder` og `StreamDecoder` disponeres alle statisk. `CodecChain` kombinerer et vilkårligt antal lag med `NoCodec` som afsluttende enhed uden brug af `Box<dyn ...>`.
+rfYdG5w26aDq-hzK76yJ3w `DecodeLimit` begrænser det glidende vindue, den kumulerede output og antallet af indlevede lag, før upålidelige bytes sendes ind i kodnings- eller afkodningsenheden.
+BNpM8jT3ht4pxSLO39egdA Zstandard anvender `mzstd` med eksplicit indstilling af `window_log <= 23` (8 MiB-grænsen i RFC 9659, som Chrome 123+ og Firefox 126+ kræver) og driver synkron opdatering med `ZSTD_e_flush`.
+umo8QJ86_CarxRKnTEBSMA Brotli bruger `brotli` med quality-interval `0..=11` og `lgwin <= 22`; gzip og RFC 1950 zlib (`deflate`) deler `flate2`s rene Rust-backend `zlib-rs`, hvor kodning og afkodning skrives direkte til målkapaciteten for at undgå unødvendige kopieringer; gzip understøtter flere medlemmer, som alle deler det samme outputbudget.
+V01lag-hP1OUJGZzJgBN1w `default-features = false` linker ingen komprimeringsbackend. `zstd` og `br` kan bygges uden `std`; `gzip` og `deflate` medfører `std`, fordi `flate2` ikke har en `no_std`-tilstand.
+BToVobQvOJ2eIicmbQg8UA # Anvendelse
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+vPZbEYD692raNjmdaMCl_g use hio_compress::{
+pYrGEL0Z5cp4g0tle_AytQ BuiltinCodec, Codec, DecodeLimit, DEFAULT_PREF_LI, Encoding, OneShotEncoder,
+ljnIdqbuFXkfxlPin13Lcg StreamDecoder, negotiate_accept_encoding,
+KJMH5lzniRzBmPJOu6tWRg let chosen = negotiate_accept_encoding(&[b"gzip, br, zstd"], DEFAULT_PREF_LI)
+BVe_Eam1DSO0-CZWtdcLNg .unwrap_or(Encoding::Identity);
+ZIzfAB-EqNAdDelknfWugg assert_eq!(chosen, Encoding::Zstd);
+Rk1yh87fCjbvBC4JYfeDiQ let codec = BuiltinCodec::for_encoding(chosen).unwrap();
+orfpXWOnPWTxhDN8rKvsQw let mut enc = codec.one_shot().unwrap();
+FnUuAow1goASUHXIubZ23A let mut coded = Vec::new();
+PR4ls1izPNDB0g0OoTDB9g enc.compress_into(b"hello", &mut coded).unwrap();
+lFi-yYzYKkd8jcUtF4bf-A let mut dec = codec.decoder(DecodeLimit::new()).unwrap();
+X9eNdcqkMt0j5F7N6MgoVw let mut plain = Vec::new();
+FyyXyoyDDzqWVf-HpnhyUQ dec.push(&coded, &mut plain).unwrap();
+VJEQAxh76GjACUxrywRflQ dec.finish(&mut plain).unwrap();
+yUShJgdS8QVmb5jMAZOv9g assert_eq!(plain, b"hello");
+j9puHgaNvpb1sY_XsgqlVw ```
+chuYXfB1PfdE_QTkVw4REw # Grænseflader
+4D3jXEjo0Q8ja9RUGKQzaw Kodningstokens: `Encoding` (`as_token`, `from_token`, `is_compress`, `priority`), `is_token`, `is_tchar`, `trim_ows`, `parse_content_encoding_buf`, `parse_content_encoding_field_li` (slår hvert gentagen forekommende felt-header-værdi sammen i rækkefølge i samme buffer).
+iFkHX0p4YXqA0g8LyGJDXw Forhandling: `negotiate_accept_encoding`, `negotiate_accept_encoding_owned`, `NEGOTIATE_MAX_PREF`.
+ZzlVsI-GgkkQozrLh3-Jog Kodnings-/afkodningstraiter: `Codec`, `OneShotEncoder`, `StreamEncoder`, `StreamDecoder`, `DecodeStep`.
+VbW9Z0tVne9p8kmlOT_48g Statisk komposition: `CodecStack`, `CodecChain`, `NoCodec`, `ChainEncoder`, `ChainDecoder`, `PassEncoder`, `PassDecoder`.
+ILAL_d-6GI98aef7ofrz1Q Begrænsninger: `DecodeLimit`, `DEFAULT_MAX_WINDOW_BYTE`, `DEFAULT_MAX_OUTPUT_BYTE`, `DEFAULT_MAX_LAYER_CNT`.
+OImYEwCAw583hd6hJ_kDvw Indbyggede algoritmer (per feature): `BuiltinCodec`, `BuiltinOneShot`, `BuiltinStream`, `BuiltinDecoder`, `DEFAULT_PREF_LI`, `zstd::{ZstdCfg, ZstdCodec, HTTP_ZSTD_MAX_WINDOW_LOG}`, `br::{BrCfg, BrCodec}`, `gzip::{GzipCfg, GzipCodec, GzipOneShot, GzipStream, GzipDecoder}`, `deflate::{DeflateCfg, DeflateCodec, DeflateOneShot, DeflateStream, DeflateDecoder}` (kræver, at featuren `deflate` er aktiveret; medtages ikke i standardforhandlingslisten).
+Zcg_3Y4xJVEwQK54VORwdA Fejl: `CompressError`.
+@README.md/sk/I5B044mifBiYAjXI0ru6bw
+Gx3_Svpiz_YIVErkQGisvA [![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
+cmzQY02RC46HHJ0M6Xnt6g [![Angličtina](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/en.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/README.md) [![Jednoduchá čínština](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/zh.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/i18n/zh/README.md)
+xvb605lNvme7WYMJmJQFwA # hio_compress
+rCz06dZUpQytTPsK1YrR5A Zmluva o kódovaní obsahu HTTP spoločná pre klienta a server hio.
+3fkdlU3sR3QLrIdt4i4hQQ Tento balíček zodpovedá iba za tri úlohy, ktoré potrebuje každý koncový bod HTTP, no ktoré by čistý balíček liniového protokolu nemal obsahovať: tokeny kódovania podľa RFC 9110, dohadovač `Accept-Encoding` a traity na kódovanie a dekódovanie bez `dyn` spolu s implementáciami pre Zstandard, Brotli a gzip. Nachádza sa nad balíčkom čistej gramatiky a pod `hio_srv` a `hio_req`, takže parsovanie reťazcových polí vás nenúti zavádzať kódovanie a dekódovanie rámčekov ani runtime.
+_80e2-l1a72VuFQgP6SQvA # Hlavné vlastnosti
+qkgOCCCyfavCjMysyVlkHQ `Encoding` vyjadruje tokeny `identity`, `zstd`, `br`, `gzip` a ľubovoľný `Custom(&'static str)`. Rovnosť vlastných tokenov sa určuje bez ohľadu na veľkosť písmen podľa pravidiel HTTP tokenov, no neli sa s vstavanými variantmi.
+c5ymCIZ1CxpprgNa3yjK8Q `parse_content_encoding_buf` pri jedinom prechode parsuje zoznam `Content-Encoding` do vyrovnávacej pamäte volajúceho (stačí zásobník, bez alokácie) a odmieta neplatné tokeny, neznáme kódovania aj počet vrstiev presahujúci zostávajúcu kapacitu; `parse_content_encoding_li` je rovnaký vstupný bod, ktorý údaje pripája do `Vec`.
+kkVy855fjPAcqodRzUiWBA `negotiate_accept_encoding` implementuje RFC 9110 § 12.5.3, pričom celý stav zostáva na zásobníku. Presné kódovania prevyšujú `*`, `q=0` sa explicitne odmieta, neplatné hodnoty `q` danú položku preskočia a pri rovnakej váhe rozhoduje poradie z `pref_li` na serveri; `*` iba udeli váhu a výsledkom je vždy prvok zo zoznamu preferencií.
+nyIMFxF7LM1AGMWophOWDA `Codec`, `OneShotEncoder`, `StreamEncoder` a `StreamDecoder` využívajú výlučne statickú dispečerizáciu. `CodecChain` kombinuje ľubovoľný počet vrstiev s `NoCodec` ako koncovým prvkom, bez potreby `Box<dyn ...>`.
+rfYdG5w26aDq-hzK76yJ3w `DecodeLimit` obmedzuje posuvné okno, kumulatívny výstup a počet vnorených vrstiev skôr, než nedôveruhodné bajty vstúpia do kódovača alebo dekódovača.
+BNpM8jT3ht4pxSLO39egdA Zstandard používa `mzstd` a explicitne zapisuje `window_log <= 23` (horná hranica 8 MiB podľa RFC 9659, ktorú vynucujú Chrome 123+ a Firefox 126+), pričom synchronizované uvoľnenie riadi `ZSTD_e_flush`.
+umo8QJ86_CarxRKnTEBSMA Brotli používa `brotli`, rozsah kvality `0..=11`, `lgwin <= 22`; gzip a RFC 1950 zlib (`deflate`) zdieľajú čistý Rustový backend `zlib-rs` knižnice `flate2`; kódovanie aj dekódovanie zapisuje priamo do cieľovej kapacity, čím sa predchádza zbytočným kópiám. Pri gzip je podporované viac členov a všetci členovia zdieľajú rovnaký rozpočet výstupu.
+V01lag-hP1OUJGZzJgBN1w `default-features = false` neinklinuje žiadny kompresný backend. `zstd` a `br` sa dajú zostaviť bez `std`; `gzip` a `deflate` implikujú `std`, pretože `flate2` nemá režim `no_std`.
+BToVobQvOJ2eIicmbQg8UA # Použitie
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+vPZbEYD692raNjmdaMCl_g use hio_compress::{
+pYrGEL0Z5cp4g0tle_AytQ BuiltinCodec, Codec, DecodeLimit, DEFAULT_PREF_LI, Encoding, OneShotEncoder,
+ljnIdqbuFXkfxlPin13Lcg StreamDecoder, negotiate_accept_encoding,
+KJMH5lzniRzBmPJOu6tWRg let chosen = negotiate_accept_encoding(&[b"gzip, br, zstd"], DEFAULT_PREF_LI)
+BVe_Eam1DSO0-CZWtdcLNg .unwrap_or(Encoding::Identity);
+ZIzfAB-EqNAdDelknfWugg assert_eq!(chosen, Encoding::Zstd);
+Rk1yh87fCjbvBC4JYfeDiQ let codec = BuiltinCodec::for_encoding(chosen).unwrap();
+orfpXWOnPWTxhDN8rKvsQw let mut enc = codec.one_shot().unwrap();
+FnUuAow1goASUHXIubZ23A let mut coded = Vec::new();
+PR4ls1izPNDB0g0OoTDB9g enc.compress_into(b"hello", &mut coded).unwrap();
+lFi-yYzYKkd8jcUtF4bf-A let mut dec = codec.decoder(DecodeLimit::new()).unwrap();
+X9eNdcqkMt0j5F7N6MgoVw let mut plain = Vec::new();
+FyyXyoyDDzqWVf-HpnhyUQ dec.push(&coded, &mut plain).unwrap();
+VJEQAxh76GjACUxrywRflQ dec.finish(&mut plain).unwrap();
+yUShJgdS8QVmb5jMAZOv9g assert_eq!(plain, b"hello");
+j9puHgaNvpb1sY_XsgqlVw ```
+chuYXfB1PfdE_QTkVw4REw # Rozhranie
+4D3jXEjo0Q8ja9RUGKQzaw Tokeny kódovania: `Encoding` (`as_token`, `from_token`, `is_compress`, `priority`), `is_token`, `is_tchar`, `trim_ows`, `parse_content_encoding_buf`, `parse_content_encoding_field_li` (každú opakujúcu sa hodnotu hlavičky postupne zlúči do tej istej vyrovnávacej pamäte).
+iFkHX0p4YXqA0g8LyGJDXw Dohadzovanie: `negotiate_accept_encoding`, `negotiate_accept_encoding_owned`, `NEGOTIATE_MAX_PREF`.
+ZzlVsI-GgkkQozrLh3-Jog Traity na kódovanie a dekódovanie: `Codec`, `OneShotEncoder`, `StreamEncoder`, `StreamDecoder`, `DecodeStep`.
+VbW9Z0tVne9p8kmlOT_48g Statické kombinácie: `CodecStack`, `CodecChain`, `NoCodec`, `ChainEncoder`, `ChainDecoder`, `PassEncoder`, `PassDecoder`.
+ILAL_d-6GI98aef7ofrz1Q Obmedzenia: `DecodeLimit`, `DEFAULT_MAX_WINDOW_BYTE`, `DEFAULT_MAX_OUTPUT_BYTE`, `DEFAULT_MAX_LAYER_CNT`.
+OImYEwCAw583hd6hJ_kDvw Vstavané algoritmy (podľa prepínačov funkcií): `BuiltinCodec`, `BuiltinOneShot`, `BuiltinStream`, `BuiltinDecoder`, `DEFAULT_PREF_LI`, `zstd::{ZstdCfg, ZstdCodec, HTTP_ZSTD_MAX_WINDOW_LOG}`, `br::{BrCfg, BrCodec}`, `gzip::{GzipCfg, GzipCodec, GzipOneShot, GzipStream, GzipDecoder}`, `deflate::{DeflateCfg, DeflateCodec, DeflateOneShot, DeflateStream, DeflateDecoder}` (vyžaduje aktiváciu funkcie `deflate`, nie je zaradené do zoznamu predvolenej dohody).
+Zcg_3Y4xJVEwQK54VORwdA Chyby: `CompressError`.
+@README.md/bn/I5B044mifBiYAjXI0ru6bw
+Gx3_Svpiz_YIVErkQGisvA [![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
+cmzQY02RC46HHJ0M6Xnt6g [![ইংরেজি](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/en.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/README.md) [![সরল চাইনিজ](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/zh.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/i18n/zh/README.md)
+xvb605lNvme7WYMJmJQFwA # hio_compress
+rCz06dZUpQytTPsK1YrR5A hio ক্লায়েন্ট ও সার্ভারের সাধারণ HTTP কনটেন্ট এনকোডিং চুক্তি।
+3fkdlU3sR3QLrIdt4i4hQQ এই প্যাকেজ শুধুমাত্র তিনটি কাজের দায়িত্ব পালন করে যা প্রতিটি HTTP এন্ডপয়েন্টে প্রয়োজন কিন্তু বিশুদ্ধ ব্যাংকরণ প্যাকেজের বহন করা উচিত নয়: RFC 9110 এনকোডিং টোকেন, `Accept-Encoding` ন্যাগোসিয়েটর, এবং শূন্য `dyn`-এর এনকোড-ডিকোড ট্রেট ও Zstandard, Brotli, gzip ইমপ্লিমেন্টেশন। এটি বিশুদ্ধ ব্যাংকরণ প্যাকেজের উপরে এবং `hio_srv` ও `hio_req`-এর নিচে অবস্থিত, তাই শুধুমাত্র ফিল্ডের স্লাইস বিশ্লেষণ করলে ফ্রেম এনকোড-ডিকোড বা রানটাইম বাধ্যতামূলকভাবে প্রবর্তিত হবে না।
+_80e2-l1a72VuFQgP6SQvA # মূল বৈশিষ্ট্য
+qkgOCCCyfavCjMysyVlkHQ `Encoding` `identity`, `zstd`, `br`, `gzip` এবং যেকোনো `Custom(&'static str)` টোকেনের প্রতিনিধিত্ব করে। কাস্টম টোকেনের সমানত্ব HTTP টোকেনের ক্ষেত্র-অসংবেদনশীল তুলনার মাধ্যমে সম্পন্ন হয়, কিন্তু এটি বিল্ট-ইন ভ্যারিয়েন্টের সমান হবে না।
+c5ymCIZ1CxpprgNa3yjK8Q `parse_content_encoding_buf` একক পাসে `Content-Encoding` তালিকা কলকারীর নিজস্ব বফারে (স্ট্যাকেই, শূন্য বরাদ্দ) বিশ্লেষণ করে এবং অ-টোকেন, অজানা এনকোডিং ও অবশিষ্ট ক্ষমতার চেয়ে বেশি স্তরের সংখ্যা প্রত্যাখ্যান করে; `parse_content_encoding_li` হল `Vec`-এ সংযোজনের জন্য একই প্রবেশদ্বার।
+kkVy855fjPAcqodRzUiWBA `negotiate_accept_encoding` RFC 9110 §12.5.3 বাস্তবায়ন করে, অবস্থার সবকিছু স্ট্যাকে। নির্দিষ্ট এনকোডিং `*`-এর উপর প্রাধান্য পায়, `q=0` স্পষ্টভাবে প্রত্যাখ্যান করে, অবৈধ `q`-এর জন্য সেই আইটেমটি স্কিপ করা হয়, সমান ওজনে সার্ভারের `pref_li` ক্রম অনুযায়ী জয়ী হয়; `*` শুধুমাত্র ওজন প্রদান করে, ফলাফল সর্বদা পছন্দের তালিকার উপাদান।
+nyIMFxF7LM1AGMWophOWDA `Codec`, `OneShotEncoder`, `StreamEncoder` এবং `StreamDecoder` সম্পূর্ণ স্ট্যাটিক ডিসপ্যাচ। `CodecChain` `NoCodec`-কে সমাপ্তি ইউনিট হিসেবে ব্যবহার করে যেকোনো সংখ্যক স্তর একত্র করে, `Box<dyn ...>`-এর প্রয়োজন নেই।
+rfYdG5w26aDq-hzK76yJ3w `DecodeLimit` অবিশ্বস্ত বাইট এনকোডার-ডিকোডারে প্রবেশের আগে স্লাইডিং উইন্ডো, সঞ্চয়িত আউটপুট ও নিস্তার স্তরের সংখ্যা সীমাবদ্ধ করে।
+BNpM8jT3ht4pxSLO39egdA Zstandard `mzstd` ব্যবহার করে, স্পষ্টভাবে `window_log <= 23` নির্দিষ্ট করে (RFC 9659-এর 8 MiB সীমা, Chrome 123+ ও Firefox 126+ বাধ্যতামূলক), এবং `ZSTD_e_flush` দ্বারা সিঙ্ক্রোনাস ফ্ল্যাশ পরিচালিত করে।
+umo8QJ86_CarxRKnTEBSMA Brotli-এ `brotli` ব্যবহার করা হয়, quality-এর পরিসর `0..=11`, `lgwin <= 22`; gzip এবং RFC 1950 zlib-এর (`deflate`) ক্ষেত্রে `flate2`-এর পিইর Rust `zlib-rs` ব্যাকএন্ডটি সর্বাংশে ব্যবহৃত হয়, যা কোডিং-ডিকোডিং সরাসরি লক্ষ্য ক্ষমতায় লিখে অতিরিক্ত কপি এড়াতে দেয়; এর মধ্যে gzip একাধিক সদস্য সমর্থন করে এবং সব সদস্য একই আউটপুট বাজেট ভাগ করে নেয়।
+V01lag-hP1OUJGZzJgBN1w `default-features = false`-এ কোনো কম্প্রেশন ব্যাকএন্ডই লিংক করা হয় না। `zstd` এবং `br`-কে `std` ছাড়াই বিল্ড করা যায়; `gzip` এবং `deflate`-এর সঙ্গে `std` অন্তর্নিহিত, কারণ `flate2`-এর `no_std` মোড নেই।
+BToVobQvOJ2eIicmbQg8UA # ব্যবহার
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+vPZbEYD692raNjmdaMCl_g use hio_compress::{
+pYrGEL0Z5cp4g0tle_AytQ BuiltinCodec, Codec, DecodeLimit, DEFAULT_PREF_LI, Encoding, OneShotEncoder,
+ljnIdqbuFXkfxlPin13Lcg StreamDecoder, negotiate_accept_encoding,
+KJMH5lzniRzBmPJOu6tWRg let chosen = negotiate_accept_encoding(&[b"gzip, br, zstd"], DEFAULT_PREF_LI)
+BVe_Eam1DSO0-CZWtdcLNg .unwrap_or(Encoding::Identity);
+ZIzfAB-EqNAdDelknfWugg assert_eq!(chosen, Encoding::Zstd);
+Rk1yh87fCjbvBC4JYfeDiQ let codec = BuiltinCodec::for_encoding(chosen).unwrap();
+orfpXWOnPWTxhDN8rKvsQw let mut enc = codec.one_shot().unwrap();
+FnUuAow1goASUHXIubZ23A let mut coded = Vec::new();
+PR4ls1izPNDB0g0OoTDB9g enc.compress_into(b"hello", &mut coded).unwrap();
+lFi-yYzYKkd8jcUtF4bf-A let mut dec = codec.decoder(DecodeLimit::new()).unwrap();
+X9eNdcqkMt0j5F7N6MgoVw let mut plain = Vec::new();
+FyyXyoyDDzqWVf-HpnhyUQ dec.push(&coded, &mut plain).unwrap();
+VJEQAxh76GjACUxrywRflQ dec.finish(&mut plain).unwrap();
+yUShJgdS8QVmb5jMAZOv9g assert_eq!(plain, b"hello");
+j9puHgaNvpb1sY_XsgqlVw ```
+chuYXfB1PfdE_QTkVw4REw # ইন্টারফেস
+4D3jXEjo0Q8ja9RUGKQzaw এনকোডিং টোকেন: `Encoding` (`as_token`, `from_token`, `is_compress`, `priority`), `is_token`, `is_tchar`, `trim_ows`, `parse_content_encoding_buf`, `parse_content_encoding_field_li` (পুনরাবৃত্তি প্রতিটি ফিল্ড মান একই বফারে ক্রমিকভাবে একত্র করে)।
+iFkHX0p4YXqA0g8LyGJDXw ন্যাগোসিয়েশন: `negotiate_accept_encoding`, `negotiate_accept_encoding_owned`, `NEGOTIATE_MAX_PREF`।
+ZzlVsI-GgkkQozrLh3-Jog এনকোড-ডিকোড ট্রেট: `Codec`, `OneShotEncoder`, `StreamEncoder`, `StreamDecoder`, `DecodeStep`।
+VbW9Z0tVne9p8kmlOT_48g স্ট্যাটিক কম্পোজিশন: `CodecStack`, `CodecChain`, `NoCodec`, `ChainEncoder`, `ChainDecoder`, `PassEncoder`, `PassDecoder`।
+ILAL_d-6GI98aef7ofrz1Q সীমাবদ্ধতা: `DecodeLimit`, `DEFAULT_MAX_WINDOW_BYTE`, `DEFAULT_MAX_OUTPUT_BYTE`, `DEFAULT_MAX_LAYER_CNT`।
+OImYEwCAw583hd6hJ_kDvw অন্তর্নিহিত অ্যালগরিদম (ফিচার সুইচ অনুযায়ী): `BuiltinCodec`, `BuiltinOneShot`, `BuiltinStream`, `BuiltinDecoder`, `DEFAULT_PREF_LI`, `zstd::{ZstdCfg, ZstdCodec, HTTP_ZSTD_MAX_WINDOW_LOG}`, `br::{BrCfg, BrCodec}`, `gzip::{GzipCfg, GzipCodec, GzipOneShot, GzipStream, GzipDecoder}`, `deflate::{DeflateCfg, DeflateCodec, DeflateOneShot, DeflateStream, DeflateDecoder}` (`deflate` ফিচার সক্রিয় করতে হবে; ডিফল্ট নেগোশিয়েশন তালিকায় অন্তর্ভুক্ত নয়)।
+Zcg_3Y4xJVEwQK54VORwdA ত্রুটি: `CompressError`।
+@README.md/te/I5B044mifBiYAjXI0ru6bw
+Gx3_Svpiz_YIVErkQGisvA [![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
+cmzQY02RC46HHJ0M6Xnt6g [![ఆంగ్లం](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/en.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/README.md) [![చైనీస్ సరళీకృతం](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/zh.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/i18n/zh/README.md)
+xvb605lNvme7WYMJmJQFwA # hio_compress
+rCz06dZUpQytTPsK1YrR5A hio క్లయింట్ మరియు సర్వర్‌లు ఉమ్మడిగా ఉపయోగించే HTTP కంటెంట్ ఎన్‌కోడింగ్ ఒప్పందం.
+3fkdlU3sR3QLrIdt4i4hQQ ఈ ప్యాకేజీ ప్రతి HTTP ఎండ్‌పాయింట్‌కు అవసరమైన, కానీ శుద్ధ లైన్-ప్రోటోకాల్ ప్యాకేజీలు భరించకూడని మూడు విషయాలను మాత్రమే నిర్వహిస్తుంది: RFC 9110 ఎన్‌కోడింగ్ టోకెన్‌లు, `Accept-Encoding` నెగోషియేటర్, అలాగే సున్నా `dyn` ఎన్‌కోడింగ్/డీకోడింగ్ Trait‌లు మరియు Zstandard, Brotli, gzip అమలులు. ఇది శుద్ధ వ్యాకరణ ప్యాకేజీకి పైగా, `hio_srv` మరియు `hio_req`‌కు కింద ఉంటుంది; అందువల్ల ఫీల్డ్‌ల స్లైస్‌ను మాత్రమే పార్స్ చేసినప్పుడు ఫ్రేమ్ ఎన్‌కోడింగ్/డీకోడింగ్ లేదా రన్‌టైమ్‌ను తప్పనిసరిగా ప్రవేశపెట్టాల్సిన అవసరం ఉండదు.
+_80e2-l1a72VuFQgP6SQvA # ప్రధాన లక్షణాలు
+qkgOCCCyfavCjMysyVlkHQ `Encoding` అనేది `identity`, `zstd`, `br`, `gzip` తోపాటు ఏదైనా `Custom(&'static str)` టోకెన్‌ను సూచిస్తుంది. కస్టమ్ టోకెన్‌ల సమానత్వం HTTP టోకెన్‌ల కేస్-ఇన్‌సెన్సిటివ్ పోలిక ప్రకారం నిర్ణయించబడుతుంది; అయితే అవి అంతర్నిర్మిత వేరియంట్‌లతో సమానంగా పరిగణించబడవు.
+c5ymCIZ1CxpprgNa3yjK8Q `parse_content_encoding_buf` ఒకేసారి `Content-Encoding` జాబితాను పార్స్ చేసి, కాల్ చేసేవారి సొంత బఫర్‌లో (స్టాక్‌పై కూడా సాధ్యం, సున్నా అల్లోకేషన్) నిల్వ చేస్తుంది; టోకెన్‌లు కానివి, తెలియని ఎన్‌కోడింగ్‌లు, అలాగే మిగిలిన సామర్థ్యాన్ని మించే పొరల సంఖ్యను తిరస్కరిస్తుంది; `parse_content_encoding_li` అనేది `Vec`కు వరుసగా జోడించే అదే రకమైన ఎంట్రీ పాయింట్.
+kkVy855fjPAcqodRzUiWBA `negotiate_accept_encoding` RFC 9110 §12.5.3ను అమలు చేస్తుంది; ప్రతి స్థితి స్టాక్‌పైనే ఉంటుంది. ఖచ్చితమైన ఎన్‌కోడింగ్‌లు `*`ను కవర్ చేస్తాయి, `q=0`ను స్పష్టంగా తిరస్కరిస్తాయి, అక్రమ `q`లు ఉన్న ఐటెమ్‌ను విడిచిపెడతాయి, సమాన ప్రాధాన్యం ఉన్నవి సర్వర్ `pref_li` క్రమం ప్రకారం గెలుస్తాయి; `*`కు అధికారం మాత్రమే కేటాయించబడుతుంది, ఫలితం ఎల్లప్పుడూ ప్రాధాన్య జాబితాలోని ఐటెమ్‌గా ఉంటుంది.
+nyIMFxF7LM1AGMWophOWDA `Codec`, `OneShotEncoder`, `StreamEncoder` మరియు `StreamDecoder` అన్నీ స్టాటిక్‌గా డిస్పాచ్ చేయబడతాయి. `CodecChain` ఏదైనా పొరలను `NoCodec`ను అంత్య యూనిట్‌గా చేసి కలుపుతుంది; `Box<dyn ...>` అవసరం లేదు.
+rfYdG5w26aDq-hzK76yJ3w `DecodeLimit` అవిశ్వసనీయ బైట్‌లు ఎన్‌కోడర్/డీకోడర్‌లోకి ప్రవేశించే ముందు స్లైడింగ్ విండో, సంచిత అవుట్‌పుట్ మరియు నెస్టెడ్ పొరల సంఖ్యను పరిమితం చేస్తుంది.
+BNpM8jT3ht4pxSLO39egdA Zstandard కోసం `mzstd`ను ఉపయోగిస్తుంది; `window_log <= 23`ను స్పష్టంగా రాస్తుంది (RFC 9659లోని 8 MiB పరిమితి, Chrome 123+ మరియు Firefox 126+లో తప్పనిసరి), అలాగే `ZSTD_e_flush` ద్వారా సింక్రోనస్ ఫ్లాష్‌ను నడుపుతుంది.
+umo8QJ86_CarxRKnTEBSMA Brotli `brotli`ను ఉపయోగిస్తుంది; quality పరిధి `0..=11`, `lgwin <= 22`; gzip మరియు RFC 1950 zlib (`deflate`) రెండూ `flate2` యొక్క ప్యూర్ Rust `zlib-rs` బ్యాకెండ్‌ను పంచుకుంటాయి. ఎన్‌కోడింగ్/డీకోడింగ్ ఫలితాలను నేరుగా లక్ష్య సామర్థ్యంలోకి రాస్తుంది, అనవసర కాపీలు తప్పించబడతాయి; gzip అనేక మెంబర్‌లను మద్దతు ఇచ్చి, అన్ని మెంబర్‌లు ఒకే అవుట్‌పుట్ బడ్జెట్‌ను పంచుకునేలా చేస్తుంది.
+V01lag-hP1OUJGZzJgBN1w `default-features = false` అయినప్పుడు ఏ కంప్రెషన్ బ్యాకెండ్‌నూ లింక్ చేయదు. `zstd` మరియు `br`లను `std` లేకుండానే నిర్మించవచ్చు; `gzip` మరియు `deflate`లు `std`ను అవసరం చేసుకుంటాయి, ఎందుకంటే `flate2`కు `no_std` మోడ్ లేదు.
+BToVobQvOJ2eIicmbQg8UA # ఉపయోగం
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+vPZbEYD692raNjmdaMCl_g use hio_compress::{
+pYrGEL0Z5cp4g0tle_AytQ BuiltinCodec, Codec, DecodeLimit, DEFAULT_PREF_LI, Encoding, OneShotEncoder,
+ljnIdqbuFXkfxlPin13Lcg StreamDecoder, negotiate_accept_encoding,
+KJMH5lzniRzBmPJOu6tWRg let chosen = negotiate_accept_encoding(&[b"gzip, br, zstd"], DEFAULT_PREF_LI)
+BVe_Eam1DSO0-CZWtdcLNg .unwrap_or(Encoding::Identity);
+ZIzfAB-EqNAdDelknfWugg assert_eq!(chosen, Encoding::Zstd);
+Rk1yh87fCjbvBC4JYfeDiQ let codec = BuiltinCodec::for_encoding(chosen).unwrap();
+orfpXWOnPWTxhDN8rKvsQw let mut enc = codec.one_shot().unwrap();
+FnUuAow1goASUHXIubZ23A let mut coded = Vec::new();
+PR4ls1izPNDB0g0OoTDB9g enc.compress_into(b"hello", &mut coded).unwrap();
+lFi-yYzYKkd8jcUtF4bf-A let mut dec = codec.decoder(DecodeLimit::new()).unwrap();
+X9eNdcqkMt0j5F7N6MgoVw let mut plain = Vec::new();
+FyyXyoyDDzqWVf-HpnhyUQ dec.push(&coded, &mut plain).unwrap();
+VJEQAxh76GjACUxrywRflQ dec.finish(&mut plain).unwrap();
+yUShJgdS8QVmb5jMAZOv9g assert_eq!(plain, b"hello");
+j9puHgaNvpb1sY_XsgqlVw ```
+chuYXfB1PfdE_QTkVw4REw # ఇంటర్‌ఫేస్‌లు
+4D3jXEjo0Q8ja9RUGKQzaw ఎన్‌కోడింగ్ టోకెన్‌లు: `Encoding` (`as_token`, `from_token`, `is_compress`, `priority`), `is_token`, `is_tchar`, `trim_ows`, `parse_content_encoding_buf`, `parse_content_encoding_field_li` (పునరావృతమయ్యే ప్రతి హెడ్డర్ విలువను ఒకే బఫర్‌లో వరుసగా విలీనం చేస్తుంది).
+iFkHX0p4YXqA0g8LyGJDXw నెగోషియేషన్: `negotiate_accept_encoding`, `negotiate_accept_encoding_owned`, `NEGOTIATE_MAX_PREF`.
+ZzlVsI-GgkkQozrLh3-Jog ఎన్‌కోడింగ్/డీకోడింగ్ Trait‌లు: `Codec`, `OneShotEncoder`, `StreamEncoder`, `StreamDecoder`, `DecodeStep`.
+VbW9Z0tVne9p8kmlOT_48g స్టాటిక్ కలయికలు: `CodecStack`, `CodecChain`, `NoCodec`, `ChainEncoder`, `ChainDecoder`, `PassEncoder`, `PassDecoder`.
+ILAL_d-6GI98aef7ofrz1Q పరిమితులు: `DecodeLimit`, `DEFAULT_MAX_WINDOW_BYTE`, `DEFAULT_MAX_OUTPUT_BYTE`, `DEFAULT_MAX_LAYER_CNT`.
+OImYEwCAw583hd6hJ_kDvw అంతర్నిర్మిత అల్గారిథమ్‌లు (ఫీచర్ స్విచ్‌ల ఆధారంగా): `BuiltinCodec`, `BuiltinOneShot`, `BuiltinStream`, `BuiltinDecoder`, `DEFAULT_PREF_LI`, `zstd::{ZstdCfg, ZstdCodec, HTTP_ZSTD_MAX_WINDOW_LOG}`, `br::{BrCfg, BrCodec}`, `gzip::{GzipCfg, GzipCodec, GzipOneShot, GzipStream, GzipDecoder}`, `deflate::{DeflateCfg, DeflateCodec, DeflateOneShot, DeflateStream, DeflateDecoder}` (`deflate` ఫీచర్‌ను సక్రియం చేయాలి; డీఫాల్ట్ నెగోషియేషన్ జాబితాలో చేరదు).
+Zcg_3Y4xJVEwQK54VORwdA పొరపాట్లు: `CompressError`.
+@README.md/no/I5B044mifBiYAjXI0ru6bw
+Gx3_Svpiz_YIVErkQGisvA [![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
+cmzQY02RC46HHJ0M6Xnt6g [![Engelsk](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/en.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/README.md) [![forenklet kinesisk](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/zh.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/i18n/zh/README.md)
+xvb605lNvme7WYMJmJQFwA # hio_compress
+rCz06dZUpQytTPsK1YrR5A En felles avtale for HTTP-innholdskoding som brukes av både hio-klient og hio-server.
+3fkdlU3sR3QLrIdt4i4hQQ Denne pakken håndterer bare tre oppgaver som ethvert HTTP-endepunkt trenger, men som en ren protokollpakke ikke bør bære: kodingstokener i henhold til RFC 9110, en `Accept-Encoding`-forhandler samt koding/adekodingstraiter uten bruk av `dyn` og implementasjoner for Zstandard, Brotli og gzip. Den ligger over den rene grammatikkpakken, men under `hio_srv` og `hio_req`, slik at parsing av et felt som en slice ikke tvinger med seg rammekoding, -dekoding eller runtime-avhengigheter.
+_80e2-l1a72VuFQgP6SQvA # Hovedegenskaper
+qkgOCCCyfavCjMysyVlkHQ `Encoding` representerer tokenene `identity`, `zstd`, `br`, `gzip` samt eventuelle `Custom(&'static str)`-tokener. Egendefinerte tokener sammenlignes med stor-/litenbokstavuavhengig matching av HTTP-tokener, men blir aldri like med de innebygde variantene.
+c5ymCIZ1CxpprgNa3yjK8Q `parse_content_encoding_buf` analyserer listen i `Content-Encoding` i én enkelt gjennomgang og lagrer resultatet i en buffer som anroperen selv disponerer (en stabelbuffer er tilstrekkelig, null allokeringer). Den avviser verdier som ikke er tokener, ukjente kodingsmetoder og flere kodingslag enn den gjenværende kapasiteten tillater. `parse_content_encoding_li` tilbyr samme funksjonalitet, men legger verdiene til i en `Vec`.
+kkVy855fjPAcqodRzUiWBA `negotiate_accept_encoding` implementerer RFC 9110 §12.5.3, med all tilstandsbehandling på stabelen. Nøyaktige kodingsmetoder dekker `*`, `q=0` avvises uttrykkelig, ugyldige `q`-verdier fører til at oppføringen hoppes over, og ved lik prioritet vinner den som står først i serverens `pref_li`. `*` tildeles bare prioritet; resultatet er alltid et element fra preferanselista.
+nyIMFxF7LM1AGMWophOWDA `Codec`, `OneShotEncoder`, `StreamEncoder` og `StreamDecoder` disponeres alle statisk. `CodecChain` kombinerer et valgfritt antall lag med `NoCodec` som avsluttende enhet, uten behov for `Box<dyn ...>`.
+rfYdG5w26aDq-hzK76yJ3w `DecodeLimit` begrenser glidevinduet, den kumulative utdataen og antallet nestede lag før upålitelige bytes sendes inn i koderen eller dekoderen.
+BNpM8jT3ht4pxSLO39egdA Zstandard bruker `mzstd` og skriver uttrykkelig `window_log <= 23` (8 MiB-grensen i RFC 9659, som er obligatorisk i Chrome 123+ og Firefox 126+), samtidig som synkron oppdatering styres med `ZSTD_e_flush`.
+umo8QJ86_CarxRKnTEBSMA Brotli bruker `brotli`, med kvalitetsområde `0..=11` og `lgwin <= 22`; gzip og RFC 1950 zlib (`deflate`) deler den rene Rust-baserte `zlib-rs`-backenden fra `flate2`. Koding og dekoding skriver direkte til målkapasiteten for å unngå unødvendige kopieringer, der gzip støtter flere medlemmer som alle deler samme utdatamål.
+V01lag-hP1OUJGZzJgBN1w `default-features = false` kobler ikke til noen komprimeringsbackend. `zstd` og `br` kan bygges uten `std`; `gzip` og `deflate` medfører `std`, fordi `flate2` ikke har en `no_std`-modus.
+BToVobQvOJ2eIicmbQg8UA # Bruk
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+vPZbEYD692raNjmdaMCl_g use hio_compress::{
+pYrGEL0Z5cp4g0tle_AytQ BuiltinCodec, Codec, DecodeLimit, DEFAULT_PREF_LI, Encoding, OneShotEncoder,
+ljnIdqbuFXkfxlPin13Lcg StreamDecoder, negotiate_accept_encoding,
+KJMH5lzniRzBmPJOu6tWRg let chosen = negotiate_accept_encoding(&[b"gzip, br, zstd"], DEFAULT_PREF_LI)
+BVe_Eam1DSO0-CZWtdcLNg .unwrap_or(Encoding::Identity);
+ZIzfAB-EqNAdDelknfWugg assert_eq!(chosen, Encoding::Zstd);
+Rk1yh87fCjbvBC4JYfeDiQ let codec = BuiltinCodec::for_encoding(chosen).unwrap();
+orfpXWOnPWTxhDN8rKvsQw let mut enc = codec.one_shot().unwrap();
+FnUuAow1goASUHXIubZ23A let mut coded = Vec::new();
+PR4ls1izPNDB0g0OoTDB9g enc.compress_into(b"hello", &mut coded).unwrap();
+lFi-yYzYKkd8jcUtF4bf-A let mut dec = codec.decoder(DecodeLimit::new()).unwrap();
+X9eNdcqkMt0j5F7N6MgoVw let mut plain = Vec::new();
+FyyXyoyDDzqWVf-HpnhyUQ dec.push(&coded, &mut plain).unwrap();
+VJEQAxh76GjACUxrywRflQ dec.finish(&mut plain).unwrap();
+yUShJgdS8QVmb5jMAZOv9g assert_eq!(plain, b"hello");
+j9puHgaNvpb1sY_XsgqlVw ```
+chuYXfB1PfdE_QTkVw4REw # Grensesnitt
+4D3jXEjo0Q8ja9RUGKQzaw Kodingstokener: `Encoding` (`as_token`, `from_token`, `is_compress`, `priority`), `is_token`, `is_tchar`, `trim_ows`, `parse_content_encoding_buf` og `parse_content_encoding_field_li` (slår sammen hver forekomst av feltverdien én etter én i samme buffer).
+iFkHX0p4YXqA0g8LyGJDXw Forhandling: `negotiate_accept_encoding`, `negotiate_accept_encoding_owned` og `NEGOTIATE_MAX_PREF`.
+ZzlVsI-GgkkQozrLh3-Jog Traits for koding og dekoding: `Codec`, `OneShotEncoder`, `StreamEncoder`, `StreamDecoder` og `DecodeStep`.
+VbW9Z0tVne9p8kmlOT_48g Statisk kombinasjon: `CodecStack`, `CodecChain`, `NoCodec`, `ChainEncoder`, `ChainDecoder`, `PassEncoder` og `PassDecoder`.
+ILAL_d-6GI98aef7ofrz1Q Begrensninger: `DecodeLimit`, `DEFAULT_MAX_WINDOW_BYTE`, `DEFAULT_MAX_OUTPUT_BYTE` og `DEFAULT_MAX_LAYER_CNT`.
+OImYEwCAw583hd6hJ_kDvw Innebygde algoritmer (styrt av funksjonsbrytere): `BuiltinCodec`, `BuiltinOneShot`, `BuiltinStream`, `BuiltinDecoder`, `DEFAULT_PREF_LI`, `zstd::{ZstdCfg, ZstdCodec, HTTP_ZSTD_MAX_WINDOW_LOG}`, `br::{BrCfg, BrCodec}`, `gzip::{GzipCfg, GzipCodec, GzipOneShot, GzipStream, GzipDecoder}`, `deflate::{DeflateCfg, DeflateCodec, DeflateOneShot, DeflateStream, DeflateDecoder}` (krever at funksjonen `deflate` er aktivert; inkluderes ikke i standardforhandlingslisten).
+Zcg_3Y4xJVEwQK54VORwdA Feil: `CompressError`.
+@README.md/gl/I5B044mifBiYAjXI0ru6bw
+Gx3_Svpiz_YIVErkQGisvA [![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
+cmzQY02RC46HHJ0M6Xnt6g [![Inglés](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/en.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/README.md) [![Chinés simplificado](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/zh.svg)](https://atomgit.com/net3/hio/blob/main/http/compress/i18n/zh/README.md)
+xvb605lNvme7WYMJmJQFwA # hio_compress
+rCz06dZUpQytTPsK1YrR5A Contrato de codificación de contido HTTP compartido entre o cliente e o servidor de hio.
+3fkdlU3sR3QLrIdt4i4hQQ Este paquete só se encarga de tres tarefas que todo punto final HTTP precisa, pero que un paquete de protocolo puramente textual non debería asumir: os tokens de codificación do RFC 9110, o negociador de `Accept-Encoding` e, sen ningún `dyn`, os traits de codificación/descodificación e as implementacións de Zstandard, Brotli e gzip. Sitúase por riba dos paquetes de gramática pura e por debaixo de `hio_srv` e `hio_req`, polo que analizar só os campos mediante slices non obriga a introducir a codificación/descodificación de fotogramas nin o tempo de execución.
+_80e2-l1a72VuFQgP6SQvA # Características principais
+qkgOCCCyfavCjMysyVlkHQ `Encoding` representa os tokens `identity`, `zstd`, `br`, `gzip` e calquera `Custom(&'static str)`. A igualdade entre tokens personalizados compárase segundo as regras case-insensitivas dos tokens HTTP, pero non será igual ás variantes integradas.
+c5ymCIZ1CxpprgNa3yjK8Q `parse_content_encoding_buf` analiza nunha única pasada a lista de `Content-Encoding` e almacena o resultado no búfer propio do chamador (pode ser na pila, sen asignacións), rexeitando tokens non válidos, codificacións descoñecidas e máis niveis dos que permite a capacidade restante; `parse_content_encoding_li` ofrece a mesma funcionalidade, pero engadindo os resultados a unha `Vec`.
+kkVy855fjPAcqodRzUiWBA `negotiate_accept_encoding` implementa a sección 12.5.3 do RFC 9110, mantendo todo o estado na pila. As codificacións exactas cubren `*`, `q=0` rexeita explicitamente, os valores `q` inválidos fan omitir a entrada e, ante pesos iguais, impón a orde de `pref_li` do servidor; `*` só outorga privilexios e o resultado é sempre un elemento da lista de preferencias.
+nyIMFxF7LM1AGMWophOWDA `Codec`, `OneShotEncoder`, `StreamEncoder` e `StreamDecoder` empregan todos unha selección estática. `CodecChain` encadea calquera número de niveis con `NoCodec` como unidade final, sen necesidade de `Box<dyn ...>`.
+rfYdG5w26aDq-hzK76yJ3w `DecodeLimit` limita a xanela deslizante, a saída acumulada e o número de niveis anidados antes de que os bytes non fiables entren no codificador ou descodificador.
+BNpM8jT3ht4pxSLO39egdA Zstandard usa `mzstd` e establece explicitamente `window_log <= 23` (o límite de 8 MiB do RFC 9659, obrigatoria en Chrome 123+ e Firefox 126+), ademais de impulsar as actualizacións síncronas mediante `ZSTD_e_flush`.
+umo8QJ86_CarxRKnTEBSMA Brotli emprega `brotli`, cunha calidade no intervalo `0..=11` e `lgwin <= 22`; gzip e zlib (RFC 1950) (`deflate`) comparten o backend de Rust puro `zlib-rs` de `flate2`, escribindo a codificación e descodificación directamente na capacidade de destino para evitar copias innecesarias; en particular, gzip admite múltiples membros e fai que todos compartan o mesmo orzamento de saída.
+V01lag-hP1OUJGZzJgBN1w `default-features = false` non enlaza ningún backend de compresión. `zstd` e `br` poden compilarse sen `std`; `gzip` e `deflate` implican `std`, xa que `flate2` non dispón dun modo `no_std`.
+BToVobQvOJ2eIicmbQg8UA # Uso
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+vPZbEYD692raNjmdaMCl_g use hio_compress::{
+pYrGEL0Z5cp4g0tle_AytQ BuiltinCodec, Codec, DecodeLimit, DEFAULT_PREF_LI, Encoding, OneShotEncoder,
+ljnIdqbuFXkfxlPin13Lcg StreamDecoder, negotiate_accept_encoding,
+KJMH5lzniRzBmPJOu6tWRg let chosen = negotiate_accept_encoding(&[b"gzip, br, zstd"], DEFAULT_PREF_LI)
+BVe_Eam1DSO0-CZWtdcLNg .unwrap_or(Encoding::Identity);
+ZIzfAB-EqNAdDelknfWugg assert_eq!(chosen, Encoding::Zstd);
+Rk1yh87fCjbvBC4JYfeDiQ let codec = BuiltinCodec::for_encoding(chosen).unwrap();
+orfpXWOnPWTxhDN8rKvsQw let mut enc = codec.one_shot().unwrap();
+FnUuAow1goASUHXIubZ23A let mut coded = Vec::new();
+PR4ls1izPNDB0g0OoTDB9g enc.compress_into(b"hello", &mut coded).unwrap();
+lFi-yYzYKkd8jcUtF4bf-A let mut dec = codec.decoder(DecodeLimit::new()).unwrap();
+X9eNdcqkMt0j5F7N6MgoVw let mut plain = Vec::new();
+FyyXyoyDDzqWVf-HpnhyUQ dec.push(&coded, &mut plain).unwrap();
+VJEQAxh76GjACUxrywRflQ dec.finish(&mut plain).unwrap();
+yUShJgdS8QVmb5jMAZOv9g assert_eq!(plain, b"hello");
+j9puHgaNvpb1sY_XsgqlVw ```
+chuYXfB1PfdE_QTkVw4REw # Interfaces
+4D3jXEjo0Q8ja9RUGKQzaw Tokens de codificación: `Encoding` (`as_token`, `from_token`, `is_compress`, `priority`), `is_token`, `is_tchar`, `trim_ows`, `parse_content_encoding_buf` e `parse_content_encoding_field_li` (fusiona sucesivamente cada valor de encabezado repetido no mesmo búfer).
+iFkHX0p4YXqA0g8LyGJDXw Negociación: `negotiate_accept_encoding`, `negotiate_accept_encoding_owned` e `NEGOTIATE_MAX_PREF`.
+ZzlVsI-GgkkQozrLh3-Jog Traits de codificación/descodificación: `Codec`, `OneShotEncoder`, `StreamEncoder`, `StreamDecoder` e `DecodeStep`.
+VbW9Z0tVne9p8kmlOT_48g Combinación estática: `CodecStack`, `CodecChain`, `NoCodec`, `ChainEncoder`, `ChainDecoder`, `PassEncoder` e `PassDecoder`.
+ILAL_d-6GI98aef7ofrz1Q Límites: `DecodeLimit`, `DEFAULT_MAX_WINDOW_BYTE`, `DEFAULT_MAX_OUTPUT_BYTE` e `DEFAULT_MAX_LAYER_CNT`.
+OImYEwCAw583hd6hJ_kDvw Algoritmos integrados (según a activación das características): `BuiltinCodec`, `BuiltinOneShot`, `BuiltinStream`, `BuiltinDecoder`, `DEFAULT_PREF_LI`, `zstd::{ZstdCfg, ZstdCodec, HTTP_ZSTD_MAX_WINDOW_LOG}`, `br::{BrCfg, BrCodec}`, `gzip::{GzipCfg, GzipCodec, GzipOneShot, GzipStream, GzipDecoder}`, `deflate::{DeflateCfg, DeflateCodec, DeflateOneShot, DeflateStream, DeflateDecoder}` (require a activación da característica `deflate`; non se inclúe na lista predeterminada de negociación).
+Zcg_3Y4xJVEwQK54VORwdA Errores: `CompressError`.

@@ -6,7 +6,7 @@ use hio_buf::LocalBuf;
 
 use crate::frame::{
   FLAG_END_HEADER, FLAG_END_STREAM, FRAME_CONTINUATION, FRAME_HEADER, FRAME_WINDOW_UPDATE,
-  data_head, frame_buf, head_buf,
+  MAX_STREAM_ID, data_head, frame_buf, head_buf,
 };
 
 /// Control frames that may wait for the writer before the peer is flooding.
@@ -64,10 +64,11 @@ impl Out {
     self.ctrl_pending += 1;
   }
 
-  /// Queues a `WINDOW_UPDATE` for `id`.
+  /// Queues a `WINDOW_UPDATE` for `id`, clamping increments to 31 bits.
   #[inline]
   pub fn push_window(&mut self, id: u32, inc: usize) {
-    self.push_frame(FRAME_WINDOW_UPDATE, 0, id, &(inc as u32).to_be_bytes());
+    let inc = inc.min(MAX_STREAM_ID as usize) as u32;
+    self.push_frame(FRAME_WINDOW_UPDATE, 0, id, &inc.to_be_bytes());
   }
 
   /// Queues a `DATA` frame head and the payload view it announces.

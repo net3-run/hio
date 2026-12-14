@@ -20,6 +20,8 @@ The cache holds no cross-core primitives: state lives in `Rc`, `RefCell`, and `C
 - A wildcard certificate covers all single-level subdomains; the top-level domain is resolved separately. A default-scope certificate answers any host, including clients that do not send SNI.
 - `resolve_tcp` and `resolve_quic` share the same entry but return configurations with their respective ALPN lists; before renewed certificates are published on other cores, `invalidate` can be used to discard the host, its negative answers, and the shared default entry. The default entry serves all hosts, so other hosts that depend on it will also reload the next time they are resolved.
 - Leaf certificate validity is parsed by a pure-Rust DER reader supporting RFC 5280 `UTCTime` and `GeneralizedTime`; the leaf certificate fingerprint uses graviola's SHA-256.
+- Read the coarse-grained wall clock cached by the current `hio` executor directly via `ExecClock` (falling back to the system clock when no runtime is available), avoiding frequent system calls on handshake and scan paths.
+- Expose the `bundle` submodule (`prepare`, `chain_der`, `key_der`, `server_config_builder`, `build_server_config`, `build_ktls_server_cfg`, `build_cfg`) and `client` (`ClientVerifyMode`, `client_config_builder`, `load_system_root_store`, `load_pem_root_store`, `NoVerify`, `VerifyChain`, `client_config`, `tls_connector`) for downstream reuse of certificate parsing, kTLS server configuration, and `SSL_CERT_FILE`/`SSL_CERT_DIR` client trust validation.
 
 ## Configuration
 

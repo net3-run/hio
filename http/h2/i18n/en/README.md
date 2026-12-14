@@ -73,5 +73,7 @@ if !ready() {
 ## Interfaces
 
 - `frame`: `Frame` and `FrameReader`, `read_frame`, `read_frame_bounded`, `body_range`, `read_u32`, `frame_buf`, `head_buf`, `data_head`, `goaway_payload`, `setting_frame`, as well as frame types, flags, error codes, setting identifiers, and size constants.
+- `head`: `PendingHead`, `HeadFragErr`, and `MAX_EMPTY_FRAG` — incremental assembly of cross-`CONTINUATION` header blocks by byte limit and empty-frame budget.
 - `hpack`: `HpackEncoder`, `HpackDecoder`, `DecodedBlock`, `HpackField`, `HpackError`, `MAX_DYNAMIC_TABLE_SIZE` and `ENTRY_OVERHEAD`, trailer validation `trailer_ok`, Huffman encoding/decoding is re-exported from `hio_http_base`: `huffman_encode`, `huffman_encode_into`, `huffman_len`, `huffman_decode`.
 - `gate`: `Gate::new`, `ver`, `bump`, and `wait`.
+- `mux`: the connection multiplexing state machine shared by client and server (`conn::{Conn, Slot, Role, Fail}`), receive window and credit accounting (`flow::{ConnFlow, StreamFlow}`), stream identifier space (`id::StreamId`), outbound frame queue (`out::{Out, MAX_PENDING_CTRL}`), batch write tasks (`pump::{Writer, write_pump}`, with automatic sequential fallback on `Unsupported`), and flow-controlled body sending (`send::{Env, SendSlot, SendEnd, send_body}`).

@@ -1,16 +1,28 @@
 //! Shared stream-identifier space and flow-control accounting.
 
-use core::ops::Range;
+use core::{
+  cell::{Cell, RefCell},
+  ops::Range,
+};
 use std::rc::Rc;
 
 use hio_buf::LocalBuf;
 use hio_h2::{
   frame::{CODE_CALM, FRAME_GOAWAY, FRAME_PING, Frame, read_u32},
+  gate::Gate,
   mux::{
     conn::{Conn, Fail, Role, Slot},
+    flow::{ConnFlow, StreamFlow},
     id::StreamId,
     out::{MAX_PENDING_CTRL, Out},
+    pump::{Writer, write_pump},
+    send::Env,
   },
+};
+use hio_http_base::field::{FieldErr, scan_pseudo};
+use hio_test_support::block_on;
+use hio_trait::{
+  AsyncWriteRent, AsyncWriteRentVec, BufResult, ErrorKind, IoBuf, IoError, IoResult, IoVecBuf,
 };
 
 #[test]
@@ -44,8 +56,6 @@ fn accepted_ids_move_the_frontier_and_goaway_last() {
   assert!(!ids.is_idle(5));
   assert!(ids.is_idle(7));
 }
-
-use hio_h2::mux::flow::{ConnFlow, StreamFlow};
 
 #[test]
 fn connection_credit_acknowledges_once_half_a_window_arrived() {
@@ -91,8 +101,6 @@ fn stream_credit_folds_consumed_bytes_into_the_window() {
 }
 
 const INITIAL_WINDOW_I64: i64 = 65_535;
-
-use hio_http_base::field::{FieldErr, scan_pseudo};
 
 /// One field name and value pair.
 type Field<'a> = (&'a [u8], &'a [u8]);
@@ -214,4 +222,126 @@ fn ctrl_backlog_counts_only_control_frames() {
   assert_eq!(out.ctrl_pending(), 0);
   assert!(out.pop().is_some());
   assert!(out.pop().is_none());
+}
+
+#[test]
+fn custom_recv_windows_scale_half_window_thresholds() {
+  let mut flow = ConnFlow::with_recv_win(16 * 1024 * 1024);
+  assert!(flow.spend(8 * 1024 * 1024 - 1));
+  assert!(!flow.due());
+  assert!(flow.spend(1));
+  assert!(flow.due());
+  assert_eq!(flow.take(), Some(8 * 1024 * 1024));
+  assert_eq!(flow.recv, 16 * 1024 * 1024);
+
+  let sflow = StreamFlow::with_recv_win(65_535, 4 * 1024 * 1024);
+  assert_eq!(sflow.consume(2 * 1024 * 1024 - 1), None);
+  assert_eq!(sflow.consume(1), Some(2 * 1024 * 1024));
+  assert_eq!(sflow.recv.get(), 6 * 1024 * 1024);
+}
+
+#[test]
+fn goaway_forwards_last_stream_and_error_code() {
+  struct GoawayRole(Option<(u32, u32)>);
+  impl Role<(), ()> for GoawayRole {
+    const HEAD_OPENS_STREAM: bool = false;
+    fn on_data(&mut self, _: &mut Conn<(), ()>, _: Frame, _: i64, _: Range<usize>) -> bool {
+      true
+    }
+    fn on_head(&mut self, _: &mut Conn<(), ()>, _: u32, _: LocalBuf, _: bool) -> bool {
+      true
+    }
+    fn reset(&mut self, _: &mut Conn<(), ()>, _: &Rc<Slot<()>>, _: u32, _: &'static str) {}
+    fn abort(&mut self, _: &mut Conn<(), ()>, _: &Rc<Slot<()>>, _: u32) {}
+    fn fail_all(&mut self, _: &mut Conn<(), ()>, _: Fail) {}
+    fn peer_goaway(&mut self, _: &mut Conn<(), ()>, last: u32, code: u32) -> bool {
+      self.0 = Some((last, code));
+      code == 0
+    }
+    fn wake_send(&self) {}
+    fn wake_write(&self) {}
+  }
+
+  let mut conn = Conn::<(), ()>::with_cfg((), 1024 * 1024, 32 * 1024);
+  let mut role = GoawayRole(None);
+  let goaway = Frame {
+    kind: FRAME_GOAWAY,
+    flag: 0,
+    id: 0,
+    payload: LocalBuf::copy_from_slice(&[0, 0, 0, 5, 0, 0, 0, 11]),
+  };
+  assert!(!conn.handle_frame(goaway, &mut role));
+  assert_eq!(role.0, Some((5, 11)));
+}
+
+#[test]
+fn write_pump_falls_back_on_unsupported_vectored_write() {
+  struct EnvState {
+    st: RefCell<Conn<(), ()>>,
+    send_gate: Gate,
+    write_gate: Gate,
+    closed: Cell<bool>,
+  }
+  impl Env<()> for EnvState {
+    type X = ();
+    fn state(&self) -> &RefCell<Conn<(), ()>> {
+      &self.st
+    }
+    fn send_gate(&self) -> &Gate {
+      &self.send_gate
+    }
+    fn write_gate(&self) -> &Gate {
+      &self.write_gate
+    }
+  }
+  impl Writer<()> for EnvState {
+    fn stop(&self) -> bool {
+      self.closed.get()
+    }
+    fn fail_write(&self) {
+      self.closed.set(true);
+    }
+  }
+
+  struct NoVecSink(Rc<RefCell<Vec<u8>>>, Rc<Cell<usize>>);
+  impl AsyncWriteRent for NoVecSink {
+    async fn write<B: IoBuf>(&mut self, buf: B) -> BufResult<usize, B> {
+      self.0.borrow_mut().extend_from_slice(buf.as_init());
+      let len = buf.buf_len();
+      (Ok(len), buf)
+    }
+    async fn flush(&mut self) -> IoResult<()> {
+      Ok(())
+    }
+    async fn shutdown(&mut self) -> IoResult<()> {
+      Ok(())
+    }
+  }
+  impl AsyncWriteRentVec for NoVecSink {
+    async fn write_vec<B: IoVecBuf>(&mut self, buf: B) -> BufResult<usize, B> {
+      self.1.set(self.1.get() + 1);
+      (Err(IoError::new(ErrorKind::Unsupported)), buf)
+    }
+  }
+
+  let env = Rc::new(EnvState {
+    st: RefCell::new(Conn::new(())),
+    send_gate: Gate::new(),
+    write_gate: Gate::new(),
+    closed: Cell::new(true),
+  });
+  {
+    let mut st = env.st.borrow_mut();
+    for _ in 0..70 {
+      st.out.push(LocalBuf::from_static(b"a"));
+    }
+  }
+  let out = Rc::new(RefCell::new(Vec::new()));
+  let vec_calls = Rc::new(Cell::new(0));
+  block_on(write_pump(
+    NoVecSink(Rc::clone(&out), Rc::clone(&vec_calls)),
+    env,
+  ));
+  assert_eq!(out.borrow().len(), 70);
+  assert_eq!(vec_calls.get(), 1);
 }

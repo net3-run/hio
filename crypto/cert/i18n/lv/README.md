@@ -20,6 +20,8 @@ Kešatmiņa neuzglabā starpcēru primitīvus: stāvoklis tiek turēts `Rc`, `Re
 - Plašā domēna sertifikāts aptver visus viena līmeņa apakšdomēnus, bet augstākā līmeņa domēni tiek parsēti atsevišķi; noklusējuma darbības jomas sertifikāts atbild uz jebkuru domēnu, tostarp klientiem, kuri nav nosūtījuši SNI.
 - `resolve_tcp` un `resolve_quic` koplieto vienu un to pašu ierakstu, taču atgriež konfigurāciju ar saviem ALPN sarakstiem; pirms citi kodoli publicē atjauninātu sertifikātu, var izmantot `invalidate`, lai noraidītu šo domēna nosaukumu, tā negatīvo atbildi un kopīgo noklusējuma ierakstu. Noklusējuma ieraksts apkalpo visus domēna nosaukumus, tāpēc arī citi domēna nosaukumi, kas no tā ir atkarīgi, nākamajā risināšanas reizē tiks atkārtoti ielādēti.
 - Gala sertifikāta derīguma termiņu parsē tīri Rust izstrādāts DER lasītājs, kas atbalsta RFC 5280 `UTCTime` un `GeneralizedTime`; gala sertifikāta īsumu aprēķina, izmantojot graviola SHA-256.
+- Izmantojot `ExecClock`, tieši nolasiet pašreizējā `hio` izpildītāja kešatmiņā glabāto rupjās granularitātes sienas laiku (ja nav izpildlaika, izmanto sistēmas pulksteni), lai izvairītos no biežām sistēmas izsaukumiem rokasspiediena un skenēšanas ceļos.
+- Atklājiet apakšmoduļus `bundle` (`prepare`, `chain_der`, `key_der`, `server_config_builder`, `build_server_config`, `build_ktls_server_cfg`, `build_cfg`) un `client` (`ClientVerifyMode`, `client_config_builder`, `load_system_root_store`, `load_pem_root_store`, `NoVerify`, `VerifyChain`, `client_config`, `tls_connector`), lai lejupstraumes komponentes varētu atkārtoti izmantot sertifikātu parsēšanu, kTLS servera konfigurāciju un klientu uzticamības pārbaudi, izmantojot `SSL_CERT_FILE`/`SSL_CERT_DIR`.
 
 ## Konfigurācija
 

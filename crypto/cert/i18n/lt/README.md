@@ -20,6 +20,8 @@ Talpykla nelaiko tarpbranduolinių primityvų: būsena saugoma `Rc`, `RefCell` i
 - Plataus domeno sertifikatas apima visus vieno lygio subdomenus, o aukščiausiojo lygio domenas analizuojamas atskirai; numatytojo taikymo srities sertifikatas atsako bet kuriam hostui, įskaitant klientus, nesiuntusius SNI.
 - `resolve_tcp` ir `resolve_quic` dalijasi tuo pačiu įrašu, tačiau grąžina atitinkamas ALPN sąrašų konfigūracijas; prieš kitiems branduoliams paskelbiant atnaujintus sertifikatus galima naudoti `invalidate`, kad būtų panaikintas atitinkamas hostas, jo neigiami atsakymai ir bendras numedžiotojas įrašas. Numedžiotojas įrašas aptarnauja visus hostus, todėl kiti hostai, nuo jo priklausantys, kitą kartą atlikdami analizę taip pat vėl įkels duomenis.
 - Lapo sertifikato galiojimo laikotarpį analizuoja grynojo Rust DER skaitytuvas, palaikantis RFC 5280 `UTCTime` ir `GeneralizedTime`; lapo sertifikato pirštų atspaudžiui naudojamas graviola SHA-256.
+- Naudodami `ExecClock` tiesiogiai nuskaitome dabartinio `hio` vykdytuvo talpykloje saugomą grubios detalizacijos sieninio laikrodžio vertę (jei veikimo laikiklio nėra, grįžtama prie sistemos laikrodžio), taip išvengiant dažnų sistemos paskvietimų sutarimo ir nuskaitymo keliuose.
+- Atskleidžiame submodulius `bundle` (`prepare`, `chain_der`, `key_der`, `server_config_builder`, `build_server_config`, `build_ktls_server_cfg`, `build_cfg`) ir `client` (`ClientVerifyMode`, `client_config_builder`, `load_system_root_store`, `load_pem_root_store`, `NoVerify`, `VerifyChain`, `client_config`, `tls_connector`), kad žemesnio lygio komponentai galėtų pakartotinai naudoti sertifikatų analizę, kTLS serverio konfigūraciją bei kliento patikimumo tikrinimą pagal `SSL_CERT_FILE`/`SSL_CERT_DIR`.
 
 ## Konfigūracija
 

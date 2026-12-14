@@ -20,6 +20,8 @@ Kesh yadroaro primitivlarni saqlamaydi: holat `Rc`, `RefCell` va `Cell` ichida s
 - Umumiy domen sertifikati barcha bir darajali qo'shi Domenlarni qamrab oladi, yuqori darajali domen alohida yechiladi; standart doira sertifikati istalgan xostga, shu jumladan SNI yubormagan mijozlarga ham javob beradi.
 - `resolve_tcp` va `resolve_quic` bir xil kirishni ulashishadi, lekin har biri o'z ALPN ro'yxatiga ega konfiguratsiyani qaytaradi; boshqa yadro yangilangan sertifikatni e'lon qilishidan oldin `invalidate` orqali ushbu gastni, uning manfiy javobini va umumiy standart kirishni bekor qilish mumkin. Standart kirish barcha gastlarga xizmat qiladi, shuning uchun undan foydalanadigan boshqa gastlar ham keyingi tahlil paytida qayta yuklanadi.
 - Tomir sertifikatining amal qilish muddati sof Rust tili yozilgan DER o'quvchisi tomonidan tahlil qilinadi, u RFC 5280 dagi `UTCTime` va `GeneralizedTime` formatlarini qo'llab-quvvatlaydi; tomir sertifikatining izi graviola kutubxonasining SHA-256 algoritmi orqali hisoblanadi.
+- `ExecClock` orqali hozirgi `hio` ijrochi keshidagi qalin granulyar devor soatini bevosita o'qish (runtime mavjud bo'lmasa tizim soatiga o'tish), qo'l berish va skanerlash yo'llarida tez-tez tizim chaqiruvlarini qilmashdan saqlaydi.
+- Ochiq submodullar `bundle` (`prepare`, `chain_der`, `key_der`, `server_config_builder`, `build_server_config`, `build_ktls_server_cfg`, `build_cfg`) va `client` (`ClientVerifyMode`, `client_config_builder`, `load_system_root_store`, `load_pem_root_store`, `NoVerify`, `VerifyChain`, `client_config`, `tls_connector`) — pastki qism sertifikat tahlili, kTLS server konfiguratsiyasi hamda `SSL_CERT_FILE`/`SSL_CERT_DIR` mijoz ishonch tekshiruvini qayta foydalanish uchun ochiq berilgan.
 
 ## Sozlamalar
 

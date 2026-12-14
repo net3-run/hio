@@ -1,5 +1,5 @@
 [package]
-version = "0.1.10"
+version = "0.1.11"
 readme = "README.md"
 name = "hio_queue"
 description = "Cross-process lock-free shared-memory queues, seqlock slabs and SharedPark for hio"
@@ -35,7 +35,7 @@ optional = true
 
 [dependencies.hio_trait]
 path = "../trait"
-version = "0.1.9"
+version = "0.1.10"
 default-features = false
 
 [lints]

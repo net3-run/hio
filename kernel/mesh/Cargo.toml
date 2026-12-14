@@ -1,5 +1,5 @@
 [package]
-version = "0.1.8"
+version = "0.1.9"
 readme = "README.md"
 name = "hio_mesh"
 description = "Cross-core mesh for hio: lazily allocated SPSC matrix, segmented MPSC inbox, three-state sleep-edge wake, !Send spawn_on and power-of-two socket dispatch"
@@ -27,19 +27,19 @@ fastrand = "2.5.0"
 thiserror = "2.0.21"
 
 [dependencies.hio_queue]
-version = "0.1.10"
+version = "0.1.11"
 path = "../queue"
 default-features = false
 features = ["std"]
 
 [dependencies.hio_trait]
 path = "../trait"
-version = "0.1.9"
+version = "0.1.10"
 features = ["std"]
 
 [dependencies.hio_exec]
 path = "../exec"
-version = "0.1.8"
+version = "0.1.9"
 
 [lints]
 workspace = true

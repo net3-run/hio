@@ -20,6 +20,8 @@ Bufor nie przechowuje prymitywów między rdzeniami: stan jest trzymany w `Rc`, 
 - Certyfikat wielodomenowy obejmuje wszystkie subdomeny pierwszego poziomu, a domeny najwyższego poziomu są rozwiązywane oddzielnie; certyfikat o domyślnym zakresie odpowiada na dowolnego hosta, w tym klientów, którzy nie wysłali SNI.
 - `resolve_tcp` i `resolve_quic` współdzielą ten sam wpis, ale zwracają konfiguracje z własnymi listami ALPN; przed opublikowaniem odnowionych certyfikatów przez inne rdzenie można użyć `invalidate`, aby odrzucić ten host, jego negatywne odpowiedzi oraz współdzielony wpis domyślny. Wpis domyślny obsługuje wszystkie hosty, dlatego inne hosty od niego zależne również ponownie załadują dane przy następnym rozstrzyganiu.
 - Okres ważności certyfikatu końcowego jest analizowany przez czytnik DER w czystym Rust, obsługujący `UTCTime` i `GeneralizedTime` z RFC 5280; sygnatura certyfikatu końcowego wykorzystuje SHA-256 z graviola.
+- Za pośrednictwem `ExecClock` bezpośrednio odczytywać gruboziarnisty zegar rzeczywisty buforowany przez bieżący executor `hio` (przy braku runtime – przejście na zegar systemowy), aby uniknąć częstych wywołań systemowych na ścieżkach handshake i skanowania.
+- Eksponowane moduły podrzędne `bundle` (`prepare`, `chain_der`, `key_der`, `server_config_builder`, `build_server_config`, `build_ktls_server_cfg`, `build_cfg`) oraz `client` (`ClientVerifyMode`, `client_config_builder`, `load_system_root_store`, `load_pem_root_store`, `NoVerify`, `VerifyChain`, `client_config`, `tls_connector`), służące modułom poślednim do ponownego wykorzystania analizy certyfikatów, konfiguracji serwera kTLS oraz weryfikacji zaufania po stronie klienta przy użyciu `SSL_CERT_FILE`/`SSL_CERT_DIR`.
 
 ## Konfiguracja
 

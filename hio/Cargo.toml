@@ -1,5 +1,5 @@
 [package]
-version = "0.1.8"
+version = "0.1.9"
 readme = "README.md"
 name = "hio"
 description = "Thread-per-core async runtime facade for hio: one dependency, one kernel driver per OS, and feature-gated net, fs, signal, sync, mesh and channel layers"
@@ -169,34 +169,34 @@ full = [
 ]
 
 [dependencies.hio_slab]
-version = "0.1.10"
+version = "0.1.11"
 path = "../kernel/slab"
 default-features = false
 
 [dependencies.hio_macro]
 path = "../macro"
 optional = true
-version = "0.1.3"
+version = "0.1.4"
 
 [dependencies.hio_tcp]
 path = "../network/tcp"
 optional = true
-version = "0.1.6"
+version = "0.1.7"
 
 [dependencies.hio_udp]
 path = "../network/udp"
 optional = true
-version = "0.1.5"
+version = "0.1.6"
 
 [dependencies.hio_uds]
 path = "../network/uds"
 optional = true
-version = "0.1.5"
+version = "0.1.6"
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_linux]
 path = "../kernel/linux"
 default-features = false
-version = "0.1.7"
+version = "0.1.8"
 
 [target."cfg(target_os = \"linux\")".dev-dependencies]
 libc = "0.2.191"
@@ -204,7 +204,7 @@ libc = "0.2.191"
 [target."cfg(target_os = \"macos\")".dependencies.hio_mac]
 path = "../kernel/mac"
 default-features = false
-version = "0.1.8"
+version = "0.1.9"
 
 [target."cfg(target_os = \"macos\")".dev-dependencies]
 libc = "0.2.191"
@@ -212,68 +212,68 @@ libc = "0.2.191"
 [target."cfg(target_os = \"windows\")".dependencies.hio_win]
 path = "../kernel/win"
 default-features = false
-version = "0.1.7"
+version = "0.1.8"
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_trait]
 path = "../kernel/trait"
-version = "0.1.9"
+version = "0.1.10"
 features = ["std"]
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_buf]
 path = "../kernel/buf"
-version = "0.1.10"
+version = "0.1.11"
 features = ["std"]
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_exec]
 path = "../kernel/exec"
-version = "0.1.8"
+version = "0.1.9"
 features = ["std"]
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_queue]
 path = "../kernel/queue"
-version = "0.1.10"
+version = "0.1.11"
 optional = true
 default-features = false
 features = ["std"]
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_net]
 path = "../network/net"
-version = "0.1.8"
+version = "0.1.9"
 optional = true
 features = ["std"]
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_h3]
 path = "../http/h3"
-version = "0.1.0"
+version = "0.1.1"
 optional = true
 default-features = false
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_http1]
 path = "../http/http1"
-version = "0.1.0"
+version = "0.1.1"
 optional = true
 default-features = false
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_h2]
 path = "../http/h2"
-version = "0.1.0"
+version = "0.1.1"
 optional = true
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_http_base]
 path = "../http/http_base"
-version = "0.1.0"
+version = "0.1.1"
 optional = true
 default-features = false
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_quic]
 path = "../transport/quic"
-version = "0.1.1"
+version = "0.1.2"
 optional = true
 default-features = false
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_srv]
 path = "../http/srv"
-version = "0.1.0"
+version = "0.1.1"
 optional = true
 default-features = false
 
@@ -285,109 +285,109 @@ default-features = false
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_srv_mw]
 path = "../http/srv_mw"
-version = "0.1.0"
+version = "0.1.1"
 optional = true
 default-features = false
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_cert]
 path = "../crypto/cert"
-version = "0.1.1"
+version = "0.1.2"
 optional = true
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_cert_trait]
 path = "../crypto/cert_trait"
-version = "0.1.0"
+version = "0.1.1"
 optional = true
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_signal]
-version = "0.1.6"
+version = "0.1.7"
 path = "../signal"
 optional = true
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_mock]
-version = "0.1.7"
+version = "0.1.8"
 path = "../kernel/mock"
 optional = true
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_mesh]
 path = "../kernel/mesh"
 optional = true
-version = "0.1.8"
+version = "0.1.9"
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_chan]
 path = "../kernel/chan"
 optional = true
-version = "0.1.10"
+version = "0.1.11"
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_sync]
 path = "../kernel/sync"
 optional = true
-version = "0.1.8"
+version = "0.1.9"
 features = ["hio_exec"]
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_dns]
 path = "../network/dns"
 optional = true
-version = "0.1.9"
+version = "0.1.10"
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_tls]
 path = "../crypto/tls"
 optional = true
-version = "0.1.9"
+version = "0.1.10"
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_req]
 path = "../http/req"
 optional = true
-version = "0.1.11"
+version = "0.1.12"
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_fs]
 path = "../fs"
-version = "0.1.8"
+version = "0.1.9"
 optional = true
 features = ["std"]
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_bare]
 path = "../kernel/bare"
-version = "0.1.6"
+version = "0.1.7"
 optional = true
 default-features = false
 
 [target."cfg(target_os = \"none\")".dependencies.hio_trait]
 path = "../kernel/trait"
-version = "0.1.9"
+version = "0.1.10"
 default-features = false
 
 [target."cfg(target_os = \"none\")".dependencies.hio_buf]
 path = "../kernel/buf"
-version = "0.1.10"
+version = "0.1.11"
 default-features = false
 
 [target."cfg(target_os = \"none\")".dependencies.hio_exec]
 path = "../kernel/exec"
-version = "0.1.8"
+version = "0.1.9"
 default-features = false
 
 [target."cfg(target_os = \"none\")".dependencies.hio_queue]
 path = "../kernel/queue"
-version = "0.1.10"
+version = "0.1.11"
 optional = true
 default-features = false
 
 [target."cfg(target_os = \"none\")".dependencies.hio_net]
 path = "../network/net"
-version = "0.1.8"
+version = "0.1.9"
 optional = true
 default-features = false
 
 [target."cfg(target_os = \"none\")".dependencies.hio_fs]
 path = "../fs"
-version = "0.1.8"
+version = "0.1.9"
 optional = true
 default-features = false
 
 [target."cfg(target_os = \"none\")".dependencies.hio_bare]
 path = "../kernel/bare"
-version = "0.1.6"
+version = "0.1.7"
 optional = true
 default-features = false
 

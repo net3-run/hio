@@ -13,8 +13,8 @@
 //!
 //! `default-features = false` keeps only `core` plus `alloc`: no compression
 //! backend is linked, while the traits, token parser and negotiator remain
-//! available. The `zstd` and `br` features are `no_std`; `gzip` requires
-//! `std` because `flate2` has no `no_std` mode.
+//! available. The `zstd` and `br` features are `no_std`; `gzip` and `deflate`
+//! require `std` because `flate2` has no `no_std` mode.
 
 #![cfg_attr(not(feature = "std"), no_std)]
 #![deny(unsafe_code)]
@@ -28,6 +28,10 @@ pub mod negotiate;
 
 #[cfg(feature = "br")]
 pub mod br;
+#[cfg(feature = "deflate")]
+pub mod deflate;
+#[cfg(any(feature = "gzip", feature = "deflate"))]
+mod flate;
 #[cfg(feature = "gzip")]
 pub mod gzip;
 #[cfg(feature = "zstd")]

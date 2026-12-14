@@ -98,6 +98,18 @@ impl<E> Slot<E> {
       extra,
     }
   }
+
+  /// Creates a slot for a freshly opened stream with an explicit receive window.
+  pub fn with_recv_win(id: u32, send_win: i64, recv_win: i64, extra: E) -> Self {
+    Self {
+      id,
+      gate: Gate::new(),
+      flow: StreamFlow::with_recv_win(send_win, recv_win),
+      local_end: Cell::new(false),
+      removed: Cell::new(false),
+      extra,
+    }
+  }
 }
 
 /// Connection state both endpoints track.
@@ -116,6 +128,8 @@ pub struct Conn<E, X> {
   pub peer_max_frame: usize,
   /// Largest header list the peer accepts.
   pub peer_max_head: usize,
+  /// Largest inbound header block this endpoint assembles.
+  pub max_header_block: usize,
   /// Concurrent streams the peer accepts.
   pub peer_max_stream: u32,
   /// Decoder of header blocks.
@@ -171,9 +185,9 @@ pub trait Role<E, X> {
     true
   }
 
-  /// Peer `GOAWAY` carrying its last processed identifier.
-  fn peer_goaway(&mut self, conn: &mut Conn<E, X>, last: u32) -> bool {
-    let _ = (conn, last);
+  /// Peer `GOAWAY` carrying its last processed identifier and error code.
+  fn peer_goaway(&mut self, conn: &mut Conn<E, X>, last: u32, code: u32) -> bool {
+    let _ = (conn, last, code);
     true
   }
 
@@ -196,14 +210,20 @@ pub trait Role<E, X> {
 impl<E, X> Conn<E, X> {
   /// Creates a connection with default windows and empty queues.
   pub fn new(extra: X) -> Self {
+    Self::with_cfg(extra, INITIAL_WINDOW, MAX_HEADER_BLOCK)
+  }
+
+  /// Creates a connection with explicit initial receive window and header-block cap.
+  pub fn with_cfg(extra: X, conn_recv_win: i64, max_header_block: usize) -> Self {
     Self {
       closed: false,
       goaway: false,
       ids: StreamId::new(),
-      flow: ConnFlow::new(),
+      flow: ConnFlow::with_recv_win(conn_recv_win),
       peer_win: INITIAL_WINDOW,
       peer_max_frame: MAX_FRAME_SIZE,
       peer_max_head: usize::MAX,
+      max_header_block,
       peer_max_stream: u32::MAX,
       decoder: HpackDecoder::new(),
       encoder: HpackEncoder::new(),
@@ -346,14 +366,19 @@ impl<E, X> Conn<E, X> {
     } else {
       frame.payload.slice(start..range.end)
     };
-    if block.len() > MAX_HEADER_BLOCK {
+    if block.len() > self.max_header_block {
       return self.fail_conn(role, CODE_CALM, TXT_HEAD_BLOCK);
     }
     let end_stream = frame.flag & FLAG_END_STREAM != 0;
     if frame.flag & FLAG_END_HEADER != 0 {
       return role.on_head(self, frame.id, block, end_stream);
     }
-    self.pending_head = Some(PendingHead::new(frame.id, end_stream, block));
+    self.pending_head = Some(PendingHead::with_limit(
+      frame.id,
+      end_stream,
+      block,
+      self.max_header_block,
+    ));
     true
   }
 
@@ -494,11 +519,13 @@ impl<E, X> Conn<E, X> {
     if frame.id != 0 {
       return self.fail_conn(role, CODE_PROTOCOL, TXT_STREAM_ZERO);
     }
-    if frame.payload.len() < 8 {
+    let raw = frame.payload.as_slice();
+    if raw.len() < 8 {
       return self.fail_conn(role, CODE_FRAME_SIZE, TXT_FRAME_SIZE);
     }
-    let last = read_u32(frame.payload.as_slice()) & MAX_STREAM_ID;
-    role.peer_goaway(self, last)
+    let last = read_u32(raw) & MAX_STREAM_ID;
+    let code = read_u32(&raw[4..8]);
+    role.peer_goaway(self, last, code)
   }
 
   /// Handles one `WINDOW_UPDATE` frame.

@@ -34,12 +34,12 @@ crossfire = "3.1.23"
 [dependencies.hio]
 path = "../../hio"
 features = ["tcp", "idle", "chan"]
-version = "0.1.8"
+version = "0.1.9"
 
 [dependencies.hio_trait]
 path = "../../kernel/trait"
 features = ["std"]
-version = "0.1.9"
+version = "0.1.10"
 
 [dependencies.tokio]
 version = "1.54.2"

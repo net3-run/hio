@@ -5214,7 +5214,7 @@ poKragILYLYgze79K3O9rw # Σφάλματα
 7VqfcHP6nea_10nFP_VZUQ Το `BufError` έχει τρεις variant: `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` και `OffsetOverflow { off, delta }`. Με `std` ενεργοποιημένο, η μετατροπή σε `io::Error` mapping-άρει ομοιόμορφα σε `InvalidInput`· σε οποιοδήποτε features combination μπορεί να μετατραπεί σε `hio_trait::IoError`.
 GNakZMKWONZNsIWmoFjxLQ # Λεπτομέρειες αξιολόγησης απόδοσης
 CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }
-$DDn1SrIaoJg2C5xIbixQeA
+$WlA8FLe-WiN2_vAW3-gpMA
 dOZTkDp0xuEJ4lp68JdmLQ # hio_buf
 3GYdNWzWz8APzVWjVw4Fng hio 运行时的缓冲区基础层，为单核事件循环提供对齐存储、紧凑视图、非原子本地属主、页对齐页块池，以及免装箱的读写组合器。
 ZNE2gIc8eYp2S3ePgMXGrA 完成型读写调用在内核持有缓冲区期间，用户态不能留下独占指针，返回后缓冲区还要原样交回。`hio_buf` 把这些约束固化成类型：地址在生命周期内稳定，所有权整体交出再重建，失败或取消都不泄漏分配。
@@ -5520,6 +5520,7 @@ ZOTfGJJKOcojm0b_kZomLQ `ReadRentExt`、`WriteRentExt`、`ReadAtRentExt` 与 `Wri
 YaFMlTBbTVqy4ZneVLSQWQ `read_exact`：把 `0..buf_cap()` 填满；首趟直接把缓冲区交给流、不套 `Slice`，填满即返回，只有部分读或 `Interrupted` 才进入续传循环；容量为零直接成功，超过 `u32::MAX` 在递交前拒绝；源提前结束报 `UnexpectedEof`，流把缓冲区改小报 `InvalidData`。
 BSx_Uq0SX4YJWa4_PInNYw `write_all`：写出整个已初始化前缀；首趟同样直接递交缓冲区，一次写完即返回；接收方一个字节都不接受报 `WriteZero`。
 SErNmvbWxizqNPnH65gL2g `write_vec_all`：按 `total_len` 写完整个向量，部分写入后由内部游标隐藏已接受字节，下一轮从正确位置继续；返回 `(结果, 已接受字节数, 原向量)`，失败时同样给出已写前缀，调用方据此判断能否整段重放。
+PtWGCgAMc9dXhgp7zkikPQ `write_pair_all`：通过 `IoPair` 一次提交两段缓冲区；若传输层未接受任何字节且以 `Unsupported` 拒绝分散聚集写，则自动回退为两次顺序 `write_all` 并原样归还两块缓冲。
 JmiZrzrdENCMq9CmYi8Myg `read_exact_at`：以 `&self` 从 `off` 起连续定位读取，偏移随进度前移；偏移相加超出 `u64` 报 `BufError::OffsetOverflow`。
 k07O8Y4apyCEKs6FcaPdEg `write_all_at`：以 `&self` 定位写入整个已初始化前缀，允许同一句柄上对不相交区段并发写入。
 kzx86e17HWNffNFajPmYxg 各方法出错时缓冲区随错误一起返回。
@@ -5540,7 +5541,7 @@ poKragILYLYgze79K3O9rw # 错误
 7VqfcHP6nea_10nFP_VZUQ `BufError` 有 `CapOverflow { cap }`、`SliceOutOfBound { start, end, limit }` 与 `OffsetOverflow { off, delta }` 三个变体。启用 `std` 时转换为 `io::Error` 统一映射到 `InvalidInput`；任何特性组合下都可转换为 `hio_trait::IoError`。
 GNakZMKWONZNsIWmoFjxLQ # 性能评测明细
 CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }
-@README.md/en/DDn1SrIaoJg2C5xIbixQeA
+@README.md/en/WlA8FLe-WiN2_vAW3-gpMA
 dOZTkDp0xuEJ4lp68JdmLQ # hio_buf
 3GYdNWzWz8APzVWjVw4Fng The foundational buffer layer of the hio runtime, providing aligned storage, compact views, non-atomic local ownership, page-aligned page-block pools, and box-free read/write combiners for the single-core event loop.
 ZNE2gIc8eYp2S3ePgMXGrA During a completion-based read/write call, while the kernel holds the buffer, user-space must not retain an exclusive pointer; on return, the buffer must be handed back intact. `hio_buf` encodes these constraints into types: addresses remain stable for the lifetime, ownership is handed out whole and then reconstituted, and neither failure nor cancellation leaks an allocation.
@@ -5846,6 +5847,7 @@ ZOTfGJJKOcojm0b_kZomLQ `ReadRentExt`, `WriteRentExt`, `ReadAtRentExt`, and `Writ
 YaFMlTBbTVqy4ZneVLSQWQ `read_exact`: fills `0..buf_cap()`; the first pass hands the buffer directly to the stream without wrapping in a `Slice`—returns immediately once full, and only a partial read or `Interrupted` enters the resumption loop; zero capacity succeeds directly; exceeding `u32::MAX` is rejected before submission; the source ending early reports `UnexpectedEof`, and the stream shrinking the buffer reports `InvalidData`.
 BSx_Uq0SX4YJWa4_PInNYw `write_all`: writes out the entire initialized prefix; the first pass similarly hands the buffer directly, returning once fully written; the receiver accepting zero bytes reports `WriteZero`.
 SErNmvbWxizqNPnH65gL2g `write_vec_all`: writes the entire vector up to `total_len`; after a partial write, an internal cursor hides the accepted bytes and the next iteration resumes from the correct position; returns `(Result, accepted_bytes, original_vec)`, providing the written prefix on failure so the caller can decide whether a full replay is safe.
+PtWGCgAMc9dXhgp7zkikPQ `write_pair_all`: Submits both buffer segments in a single call via `IoPair`; if the transport layer accepts no bytes and rejects scatter-gather writes with `Unsupported`, it automatically falls back to two sequential `write_all` calls and returns both buffers unchanged.
 JmiZrzrdENCMq9CmYi8Myg `read_exact_at`: sequentially reads at position `off` with `&self`, advancing the offset with progress; offset addition exceeding `u64` reports `BufError::OffsetOverflow`.
 k07O8Y4apyCEKs6FcaPdEg `write_all_at`: locate and write the entire initialized prefix using `&self`, allowing concurrent writes to disjoint regions on the same handle.
 kzx86e17HWNffNFajPmYxg On any method error, the buffer is returned alongside the error.

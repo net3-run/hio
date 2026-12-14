@@ -20,6 +20,8 @@ La bufero ne tenas interkernajn primitivojn: la stato troviĝas en `Rc`, `RefCel
 - Ĝenerala domajna atestilo kovras ĉiujn ununivelajn subdomajnojn; supraj domajnoj estas analizataj aparte. Defaŭlta agordkampeno respondas al ajna hostnomo, inkluzive de klientoj kiuj ne sendis SNI.
 - `resolve_tcp` kaj `resolve_quic` dividas la saman eniron, sed donas konfigurojn kun siaj propraj ALPN-listoj; antaŭ ol aliaj kernoj publikigas renovigitajn atestilojn, oni povas per `invalidate` forĵeti tiun hoston, ĝian negativan respondon kaj la komunan defaŭltan eniron. La defaŭlta eniro servas al ĉiuj hostoj, do aliaj hostoj dependaj de ĝi ankaŭ reŝarĝos ĝin ĉe la sekva resolvo.
 - La valideca periodo de folia atestilo estas analizata de tute Rusta DER-legilo, kiu subtenas `UTCTime` kaj `GeneralizedTime` laŭ RFC 5280; la fingrospuro de la folia atestilo uzas SHA-256 de graviola.
+- Per `ExecClock` rekte legi la nunan grangranan murhorloĝon kaŝmemoritan de la `hio`-ekzekutanto (sen tempodeveno, revenu al la sistema horloĝo), por eviti oftajn sistemajn alvokojn sur la vojoj de manŝakado kaj skanado.
+- Publikaj submoduloj `bundle`（`prepare`、`chain_der`、`key_der`、`server_config_builder`、`build_server_config`、`build_ktls_server_cfg`、`build_cfg`） kaj `client`（`ClientVerifyMode`、`client_config_builder`、`load_system_root_store`、`load_pem_root_store`、`NoVerify`、`VerifyChain`、`client_config`、`tls_connector`）， por ke malsupaj konsumantoj povu reuzi la atestilan analizon, la kTLS-servilan agordon kaj la klientan fidan kontrolon per `SSL_CERT_FILE`/`SSL_CERT_DIR`.
 
 ## Konfiguro
 

@@ -18,7 +18,7 @@ use hio_trait::{
   IoVecBuf, SetLen,
 };
 
-use crate::{BufError, BufPool, LocalBufMut, SizeClass, Slice};
+use crate::{BufError, BufPool, IoPair, LocalBufMut, SizeClass, Slice};
 
 /// Largest chunk one managed window is copied through.
 const COPY_CHUNK_MAX: usize = SizeClass::K64.block_size();
@@ -454,6 +454,41 @@ pub trait WriteRentExt: AsyncWriteRent {
         if skip == total {
           return (Ok(()), total, buf_li);
         }
+      }
+    }
+  }
+
+  /// Writes `first` then `second` in one vectored submission, falling back to
+  /// two ordered sequential writes when the sink rejects scatter/gather with
+  /// [`ErrorKind::Unsupported`] before accepting any byte.
+  ///
+  /// Both buffers come back untouched on every path.
+  ///
+  /// # Errors
+  ///
+  /// Returns [`ErrorKind::Other`] when the sink accepts no byte, and any
+  /// transport failure beside both buffers.
+  fn write_pair_all<'a, A: IoBuf, B: IoBuf>(
+    &'a mut self,
+    first: A,
+    second: B,
+  ) -> impl Future<Output = (IoResult<()>, A, B)> + use<'a, Self, A, B>
+  where
+    Self: AsyncWriteRentVec,
+  {
+    async move {
+      let (res, written, pair) = self.write_vec_all(IoPair::new(first, second)).await;
+      let (first, second) = pair.into_inner();
+      match res {
+        Err(err) if err.kind() == ErrorKind::Unsupported && written == 0 => {
+          let (res, first) = self.write_all(first).await;
+          if res.is_err() {
+            return (res, first, second);
+          }
+          let (res, second) = self.write_all(second).await;
+          (res, first, second)
+        }
+        res => (res, first, second),
       }
     }
   }

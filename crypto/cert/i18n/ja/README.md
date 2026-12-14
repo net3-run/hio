@@ -20,6 +20,8 @@ TLS リスナーまたは QUIC エンドポイントは、ホスト名に基づ�
 - ワイルドカード証明書は全 1 レベルサブドメインをカバーし、トップレベルドメインは個別に解析します。デフォルトの作用範囲証明書は SNI を送信していないクライアントを含む任意のホストに応答します。
 - `resolve_tcp` と `resolve_quic` は同じエントリを共有するが、それぞれ独自の ALPN リスト設定を返す。他のコアが更新された証明書を公開する前に、`invalidate` を用いて当該ホスト、そのネガティブレスポンス、および共有デフォルトエントリを破棄できる。デフォルトエントリはすべてのホストに対して提供されるため、それに応じている他のホストも次の解析時に再ロードされる。
 - リーフ証明書の有効期間は純 Rust の DER リーダーによってパースされ、RFC 5280 の `UTCTime` と `GeneralizedTime` をサポートします。リーフ証明書のフィンガープリントには graviola の SHA-256 を使用します。
+- `ExecClock` を介して、現在の `hio` 実行者がキャッシュしている粗粒度のウォールクロックを直接読み取り（ランタイムが存在しない場合はシステムクロックにフォールバックする）、ハンドシェイクおよびスキャン経路での高頻度なシステムコールを回避する。
+- サブモジュール `bundle`（`prepare`、`chain_der`、`key_der`、`server_config_builder`、`build_server_config`、`build_ktls_server_cfg`、`build_cfg`）および `client`（`ClientVerifyMode`、`client_config_builder`、`load_system_root_store`、`load_pem_root_store`、`NoVerify`、`VerifyChain`、`client_config`、`tls_connector`）を公開し、下流コンポーネントが証明書解析、kTLS サーバー設定、および `SSL_CERT_FILE` / `SSL_CERT_DIR` によるクライアントの信頼検証を再利用できるようにする。
 
 ## 設定
 

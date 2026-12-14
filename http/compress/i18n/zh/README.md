@@ -16,8 +16,8 @@ hio 客户端与服务端共用的 HTTP 内容编码契约。
 - `Codec`、`OneShotEncoder`、`StreamEncoder` 与 `StreamDecoder` 全部静态分派。`CodecChain` 以 `NoCodec` 为终止单元组合任意层，无需 `Box<dyn ...>`。
 - `DecodeLimit` 在不可信字节进入编解码器之前限制滑动窗口、累计输出与嵌套层数。
 - Zstandard 使用 `mzstd`，显式写入 `window_log <= 23`（RFC 9659 的 8 MiB 上限，Chrome 123+ 与 Firefox 126+ 强制），并以 `ZSTD_e_flush` 驱动同步刷新。
-- Brotli 使用 `brotli`，quality 范围 `0..=11`、`lgwin <= 22`；gzip 使用 `flate2` 的纯 Rust `zlib-rs` 后端，支持多成员 gzip 并让所有成员共享同一输出预算。
-- `default-features = false` 不链接任何压缩后端。`zstd` 与 `br` 可在无 `std` 下构建；`gzip` 蕴含 `std`，因为 `flate2` 没有 `no_std` 模式。
+- Brotli 使用 `brotli`，quality 范围 `0..=11`、`lgwin <= 22`；gzip 与 RFC 1950 zlib（`deflate`）共用 `flate2` 的纯 Rust `zlib-rs` 后端，编解码直接写入目标容量避免多余拷贝，其中 gzip 支持多成员并让所有成员共享同一输出预算。
+- `default-features = false` 不链接任何压缩后端。`zstd` 与 `br` 可在无 `std` 下构建；`gzip` 与 `deflate` 蕴含 `std`，因为 `flate2` 没有 `no_std` 模式。
 
 ## 使用
 
@@ -50,5 +50,5 @@ assert_eq!(plain, b"hello");
 - 编解码 Trait：`Codec`、`OneShotEncoder`、`StreamEncoder`、`StreamDecoder`、`DecodeStep`。
 - 静态组合：`CodecStack`、`CodecChain`、`NoCodec`、`ChainEncoder`、`ChainDecoder`、`PassEncoder`、`PassDecoder`。
 - 限制：`DecodeLimit`、`DEFAULT_MAX_WINDOW_BYTE`、`DEFAULT_MAX_OUTPUT_BYTE`、`DEFAULT_MAX_LAYER_CNT`。
-- 内置算法（按特性开关）：`BuiltinCodec`、`BuiltinOneShot`、`BuiltinStream`、`BuiltinDecoder`、`DEFAULT_PREF_LI`、`zstd::{ZstdCfg, ZstdCodec, HTTP_ZSTD_MAX_WINDOW_LOG}`、`br::{BrCfg, BrCodec}`、`gzip::{GzipCfg, GzipCodec}`。
+- 内置算法（按特性开关）：`BuiltinCodec`、`BuiltinOneShot`、`BuiltinStream`、`BuiltinDecoder`、`DEFAULT_PREF_LI`、`zstd::{ZstdCfg, ZstdCodec, HTTP_ZSTD_MAX_WINDOW_LOG}`、`br::{BrCfg, BrCodec}`、`gzip::{GzipCfg, GzipCodec, GzipOneShot, GzipStream, GzipDecoder}`、`deflate::{DeflateCfg, DeflateCodec, DeflateOneShot, DeflateStream, DeflateDecoder}`（需启用 `deflate` 特性，不加入默认协商列表）。
 - 错误：`CompressError`。

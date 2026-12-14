@@ -17,6 +17,8 @@ pub struct ConnFlow {
   pub send: i64,
   /// Bytes the peer may still send.
   pub recv: i64,
+  /// Initial receive window used to size the half-window update threshold.
+  pub recv_init: i64,
   /// Received bytes whose credit is not acknowledged yet.
   pub credit: usize,
 }
@@ -25,9 +27,16 @@ impl ConnFlow {
   /// Creates a connection with the default 65535-byte windows.
   #[must_use]
   pub const fn new() -> Self {
+    Self::with_recv_win(INITIAL_WINDOW)
+  }
+
+  /// Creates a connection with an explicit receive window.
+  #[must_use]
+  pub const fn with_recv_win(recv: i64) -> Self {
     Self {
       send: INITIAL_WINDOW,
-      recv: INITIAL_WINDOW,
+      recv,
+      recv_init: recv,
       credit: 0,
     }
   }
@@ -61,7 +70,8 @@ impl ConnFlow {
   #[inline]
   #[must_use]
   pub fn due(&self) -> bool {
-    self.credit * 2 >= INITIAL_WINDOW as usize
+    let half = (self.recv_init.max(1) as usize).div_ceil(2);
+    self.credit >= half
   }
 
   /// Moves `len` credited bytes back into the receive window.
@@ -102,6 +112,8 @@ pub struct StreamFlow {
   pub send: Cell<i64>,
   /// Bytes the peer may still send on the stream.
   pub recv: Cell<i64>,
+  /// Initial receive window used to size the half-window update threshold.
+  pub recv_init: i64,
   /// Received bytes whose credit is not acknowledged yet.
   pub credit: Cell<usize>,
 }
@@ -110,9 +122,16 @@ impl StreamFlow {
   /// Creates the flow-control cells of a fresh stream.
   #[must_use]
   pub fn new(send: i64) -> Self {
+    Self::with_recv_win(send, INITIAL_WINDOW)
+  }
+
+  /// Creates the flow-control cells of a stream with an explicit receive window.
+  #[must_use]
+  pub fn with_recv_win(send: i64, recv: i64) -> Self {
     Self {
       send: Cell::new(send),
-      recv: Cell::new(INITIAL_WINDOW),
+      recv: Cell::new(recv),
+      recv_init: recv,
       credit: Cell::new(0),
     }
   }
@@ -153,7 +172,8 @@ impl StreamFlow {
       return None;
     }
     let next = self.credit.get() + len;
-    if next >= (INITIAL_WINDOW / 2) as usize {
+    let half = ((self.recv_init / 2).max(1)) as usize;
+    if next >= half {
       self.credit.set(0);
       self.recv.set(self.recv.get() + next as i64);
       Some(next)

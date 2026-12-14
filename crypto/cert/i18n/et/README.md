@@ -20,6 +20,8 @@ Vahemälu ei hoia tuumadevahelisi primitiive: olek säilitatakse `Rc`, `RefCell`
 - Wildcard-sertifikaat hõlmab kõiki ühetasemelisi alamdomeene, tippdomeen analüüsitakse eraldi; vaikimisi vastab sertifikaat igale hostinimele, sealhulgas klientidele, kes ei saatnud SNI-d.
 - `resolve_tcp` ja `resolve_quic` jagavad sama kirjet, kuid tagastavad oma ALPN-loendite konfiguratsiooni; enne kui teised tuumad väljastavad uuendatud sertifikaate, saab kasutada `invalidate`-i, et kõrvaldada see võrgunimi, selle eitav vastus ja jagatud vaikekiri. Vaikekiri teenindab kõiki võrgunimesid, mistõttu ka teised sellest sõltuvad võrgunimed laadivad järgmise lahendamise korral uuesti.
 - Lehe-sertifikaadi kehtivusaeg analüüsitakse puhtalt Rustis töötava DER-lugejaga, mis toetab RFC 5280 vorme `UTCTime` ja `GeneralizedTime`; lehe-sertifikaadi sõrmejäljeks kasutatakse graviola SHA-256-d.
+- Kaudu `ExecClock`i lugedes otse praeguse `hio` täitja vahemällu salvestatud jämeda granulaarsusega seinakella (kui käitusaega pole, kasutatakse süsteemikella), vältides sagedasi süsteemikõnesid käepüügi ja skaneerimise teedel.
+- Avalikud alammodulid `bundle` (`prepare`, `chain_der`, `key_der`, `server_config_builder`, `build_server_config`, `build_ktls_server_cfg`, `build_cfg`) ja `client` (`ClientVerifyMode`, `client_config_builder`, `load_system_root_store`, `load_pem_root_store`, `NoVerify`, `VerifyChain`, `client_config`, `tls_connector`), mille allvooluühendused saavad kordkasutada sertifikaatide analüüsimist, kTLS-i serverikonfiguratsiooni ning `SSL_CERT_FILE`/`SSL_CERT_DIR` kliendi usaldusallika kontrolli.
 
 ## Konfiguratsioon
 

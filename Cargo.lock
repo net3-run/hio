@@ -849,7 +849,7 @@ dependencies = [
 
 [[package]]
 name = "hio"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "hio_bare",
  "hio_buf",
@@ -894,7 +894,7 @@ dependencies = [
 
 [[package]]
 name = "hio_bare"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "hio_slab",
  "hio_trait",
@@ -965,7 +965,7 @@ dependencies = [
 
 [[package]]
 name = "hio_buf"
-version = "0.1.10"
+version = "0.1.11"
 dependencies = [
  "hio_test_support",
  "hio_trait",
@@ -977,10 +977,11 @@ dependencies = [
 
 [[package]]
 name = "hio_cert"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "graviola-quic",
  "hio",
+ "hio_buf",
  "hio_cert_trait",
  "hio_exec",
  "hio_fixture",
@@ -997,14 +998,14 @@ dependencies = [
 
 [[package]]
 name = "hio_cert_trait"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "hio_test_support",
 ]
 
 [[package]]
 name = "hio_chan"
-version = "0.1.10"
+version = "0.1.11"
 dependencies = [
  "fastrand",
  "hio_exec",
@@ -1029,7 +1030,7 @@ dependencies = [
 
 [[package]]
 name = "hio_dns"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "fastrand",
  "hio_buf",
@@ -1048,7 +1049,7 @@ dependencies = [
 
 [[package]]
 name = "hio_epoll"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "hio_buf",
  "hio_exec",
@@ -1065,7 +1066,7 @@ dependencies = [
 
 [[package]]
 name = "hio_exec"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "hio_mock",
  "hio_queue",
@@ -1080,7 +1081,7 @@ version = "0.1.0"
 
 [[package]]
 name = "hio_fs"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "hio_buf",
  "hio_exec",
@@ -1096,7 +1097,7 @@ dependencies = [
 
 [[package]]
 name = "hio_fsblock"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "hio_posix",
  "hio_queue",
@@ -1108,7 +1109,7 @@ dependencies = [
 
 [[package]]
 name = "hio_h2"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "hio_buf",
  "hio_exec",
@@ -1123,7 +1124,7 @@ dependencies = [
 
 [[package]]
 name = "hio_h3"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "hio",
  "hio_buf",
@@ -1145,7 +1146,7 @@ dependencies = [
 
 [[package]]
 name = "hio_http1"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "hio_buf",
  "hio_exec",
@@ -1157,7 +1158,7 @@ dependencies = [
 
 [[package]]
 name = "hio_http_base"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "fearless_simd",
  "hio_buf",
@@ -1165,7 +1166,7 @@ dependencies = [
 
 [[package]]
 name = "hio_linux"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "hio_epoll",
  "hio_linux_sys",
@@ -1179,7 +1180,7 @@ dependencies = [
 
 [[package]]
 name = "hio_linux_sys"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "hio_posix",
  "hio_slab",
@@ -1191,7 +1192,7 @@ dependencies = [
 
 [[package]]
 name = "hio_mac"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "hio_buf",
  "hio_exec",
@@ -1209,11 +1210,11 @@ dependencies = [
 
 [[package]]
 name = "hio_macro"
-version = "0.1.3"
+version = "0.1.4"
 
 [[package]]
 name = "hio_mesh"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "fastrand",
  "hio_exec",
@@ -1225,7 +1226,7 @@ dependencies = [
 
 [[package]]
 name = "hio_mock"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "fastrand",
  "hio_queue",
@@ -1236,7 +1237,7 @@ dependencies = [
 
 [[package]]
 name = "hio_net"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "hio_buf",
  "hio_exec",
@@ -1248,7 +1249,7 @@ dependencies = [
 
 [[package]]
 name = "hio_posix"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "hio_slab",
  "hio_test_support",
@@ -1259,7 +1260,7 @@ dependencies = [
 
 [[package]]
 name = "hio_queue"
-version = "0.1.10"
+version = "0.1.11"
 dependencies = [
  "hio_test_support",
  "hio_trait",
@@ -1270,7 +1271,7 @@ dependencies = [
 
 [[package]]
 name = "hio_quic"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "graviola-quic",
  "hio",
@@ -1290,11 +1291,11 @@ dependencies = [
 
 [[package]]
 name = "hio_quic_dcid"
-version = "0.1.0"
+version = "0.1.1"
 
 [[package]]
 name = "hio_reactor"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "hio_buf",
  "hio_posix",
@@ -1306,7 +1307,7 @@ dependencies = [
 
 [[package]]
 name = "hio_req"
-version = "0.1.11"
+version = "0.1.12"
 dependencies = [
  "hio_buf",
  "hio_compress",
@@ -1338,7 +1339,7 @@ dependencies = [
 
 [[package]]
 name = "hio_restart"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "hio",
  "hio_buf",
@@ -1355,7 +1356,7 @@ dependencies = [
 
 [[package]]
 name = "hio_signal"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "hio_chan",
  "hio_exec",
@@ -1366,14 +1367,14 @@ dependencies = [
 
 [[package]]
 name = "hio_slab"
-version = "0.1.10"
+version = "0.1.11"
 dependencies = [
  "hio_trait",
 ]
 
 [[package]]
 name = "hio_srv"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "hio",
  "hio_buf",
@@ -1410,7 +1411,7 @@ dependencies = [
 
 [[package]]
 name = "hio_srv_mw"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "hio",
  "hio_buf",
@@ -1430,7 +1431,7 @@ dependencies = [
 
 [[package]]
 name = "hio_sync"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "hio_exec",
  "hio_slab",
@@ -1438,7 +1439,7 @@ dependencies = [
 
 [[package]]
 name = "hio_tcp"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "hio_buf",
  "hio_exec",
@@ -1474,7 +1475,7 @@ version = "0.1.0"
 
 [[package]]
 name = "hio_tls"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "hio_buf",
  "hio_exec",
@@ -1494,14 +1495,14 @@ dependencies = [
 
 [[package]]
 name = "hio_trait"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "hio_test_support",
 ]
 
 [[package]]
 name = "hio_udp"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "hio_buf",
  "hio_exec",
@@ -1517,7 +1518,7 @@ dependencies = [
 
 [[package]]
 name = "hio_uds"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "hio_buf",
  "hio_exec",
@@ -1532,7 +1533,7 @@ dependencies = [
 
 [[package]]
 name = "hio_uring"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "hio_buf",
  "hio_fsblock",
@@ -1547,7 +1548,7 @@ dependencies = [
 
 [[package]]
 name = "hio_win"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "hio_buf",
  "hio_queue",

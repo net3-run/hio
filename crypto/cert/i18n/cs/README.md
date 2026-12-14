@@ -20,6 +20,8 @@ Mezipaměť neobsahuje mezi jádremi sdílené prvky: stav je uchován v `Rc`, `
 - Zástupný certifikát pokrývá všechny jednovrstvé subdomény, doména nejvyšší úrovně se analyzuje samostatně; certifikát výchozího rozsahu odpovídá libovolnému hostiteli, včetně klientů, kteří neposlali SNI.
 - `resolve_tcp` a `resolve_quic` sdílejí stejné položky, ale vracejí konfigurace s vlastními seznamy ALPN; předtím, než ostatní jádra zveřejní obnovené certifikáty, lze pomocí `invalidate` zahodit daný hostitel, jeho zápornou odpověď i sdílenou výchozí položku. Výchozí položka slouží všem hostitelům, takže i ostatní hostitelé, kteří na ni spoléhají, ji při příštím rozlišení znovu načtou.
 - Platnost listového certifikátu analyzuje čistě Rustová čtečka DER, která podporuje `UTCTime` a `GeneralizedTime` podle RFC 5280; otisk listového certifikátu používá SHA-256 z knihovny graviola.
+- Pomocí `ExecClock` přímo čte hrubě zrnité stěnné hodiny z mezipaměti aktuálního spouštěče `hio` (pokud běhové prostředí chybí, přepne na systémové hodiny), čímž se vyhne častým systémovým voláním v cestách navazování spojení a skenování.
+- Zveřejňuje podmoduly `bundle` (`prepare`, `chain_der`, `key_der`, `server_config_builder`, `build_server_config`, `build_ktls_server_cfg`, `build_cfg`) a `client` (`ClientVerifyMode`, `client_config_builder`, `load_system_root_store`, `load_pem_root_store`, `NoVerify`, `VerifyChain`, `client_config`, `tls_connector`), které slouží následným komponentám pro opětné využití analýzy certifikátů, konfigurace kTLS serveru i ověřování důvěry klienta pomocí `SSL_CERT_FILE`/`SSL_CERT_DIR`.
 
 ## Konfigurace
 

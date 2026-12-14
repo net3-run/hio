@@ -20,6 +20,8 @@ Predmemorija ne zadržava primitive koje se protežu preko jezgri: stanje se poh
 - Certifikati s općim nazivom domene obuhvaćaju sve poddomene jedne razine, a vršna domena razrješava se zasebno; certifikati zadane domene odgovaraju bilo kojem domaćinu, uključujući klijente koji nisu poslali SNI.
 - `resolve_tcp` i `resolve_quic` dijele iste stavke, ali vraćaju konfiguracije za svoje popise ALPN-a; prije nego što druge jezgre objave obnovljene certifikate, pomoću `invalidate` moguće je odbaciti to glavno računalo, njegov negativan odgovor i zajedničku zadanu stavku. Zadana stavka služi svim glavnim računalima, pa će se i druga glavna računala koja ovise o njoj ponovno učitati pri sljedećem razrješavanju.
 - Razdoblje valjanosti listnog certifikata razrješava čisto Rustov DER čitač, uz podršku za `UTCTime` i `GeneralizedTime` iz RFC 5280; otisak listnog certifikata koristi SHA-256 iz gravedule.
+- Izravnim čitanjem kroz `ExecClock` dohvaća se grubo zrnata zidna satnica koju trenutno predmemorizira izvršitelj `hio` (ako nema runtimea, vraća se na sustavni sat), čime se izbjegavaju učestali sustavni pozivi na putanjama rukovanja i skeniranja.
+- Objavljeni su podmoduli `bundle` (`prepare`, `chain_der`, `key_der`, `server_config_builder`, `build_server_config`, `build_ktls_server_cfg`, `build_cfg`) i `client` (`ClientVerifyMode`, `client_config_builder`, `load_system_root_store`, `load_pem_root_store`, `NoVerify`, `VerifyChain`, `client_config`, `tls_connector`), za ponovnu upotrebu u nizvodnim komponentama: analiza certifikata, konfiguracija kTLS poslužitelja te provjera pouzdanosti klijenta putem `SSL_CERT_FILE`/`SSL_CERT_DIR`.
 
 ## Konfiguracija
 

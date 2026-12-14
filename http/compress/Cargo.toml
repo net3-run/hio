@@ -28,6 +28,7 @@ alloc = []
 zstd = ["dep:mzstd"]
 br = ["dep:brotli"]
 gzip = ["dep:flate2", "std"]
+deflate = ["dep:flate2", "std"]
 
 [lints]
 workspace = true

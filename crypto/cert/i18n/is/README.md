@@ -20,6 +20,8 @@ Geymslan geymir engar upplýsingar sem krossa kjarnamörk: ástand er geymt í `
 - Vildkortsvottar ná yfir alla undirdómena á einu stigi en aðaldómenin er greind fyrir sig; vottar með sjálfgefnu gildissviði svara hvaða vert sem er, þar á meðal viðskiptavinum sem senda ekki SNI.
 - `resolve_tcp` og `resolve_quic` deila sömu upplýsingum, en skila stillingum með sínum eigin ALPN-listum; áður en önnur kjarni birtir endurnýjað vottorð má nota `invalidate` til að farga vél, neikvæða svari hennar og sameiginlegum sjálfgefnunum upplýsingunum. Sjálfgefnu upplýsingarnar þjóna öllum vélum, þannig að aðrar vélar sem treysta á þær hlaða þeim einnig aftur við næstu greiningu.
 - Gildistími blaðvotta er túlkaður af DER-aflesi sem er hreint á Rust og styður `UTCTime` og `GeneralizedTime` samkvæmt RFC 5280; fingurmerki blaðvotta eru reiknuð með SHA-256 úr graviola.
+- Með því að lesa beint með `ExecClock` fæst grofkornað veggklukka sem núverandi `hio`-keyrslueining geymir í skyndiminni (ef engin keyrslutími er í boði, er kerfisklukkan notuð í staðinn), sem forðar endurtekinum kerfisboðum á handabaráttu- og skannaleiðum.
+- Opinar undireiningarnar `bundle` (`prepare`, `chain_der`, `key_der`, `server_config_builder`, `build_server_config`, `build_ktls_server_cfg`, `build_cfg`) og `client` (`ClientVerifyMode`, `client_config_builder`, `load_system_root_store`, `load_pem_root_store`, `NoVerify`, `VerifyChain`, `client_config`, `tls_connector`), svo niðstreymiseiningar geti endurnýtað vottorðsgreiningu, kTLS-þjónustustillingar og traustprófun viðskiptavina fyrir `SSL_CERT_FILE`/`SSL_CERT_DIR`.
 
 ## Stillingar
 

@@ -20,6 +20,8 @@ Pemcache tidak memegang primitif rentas teras: keadaan disimpan dalam `Rc`, `Ref
 - Sijil domain generik meliputi semua subdomain satu peringkat, manakala domain peringkat atasan dihurai secara berasingan; sijil skop lalai menjawab sebarang hos, termasuk klien yang tidak menghantar SNI.
 - `resolve_tcp` dan `resolve_quic` berkongsi entri yang sama, tetapi mengembalikan konfigurasi senarai ALPN masing-masing; sebelum teras lain mengeluarkan sijil yang diperbaharui, `invalidate` boleh digunakan untuk membuang hos tersebut, jawapan negatifnya, serta entri lalai yang dikongsi. Entri lalai berkhidmat untuk semua hos, jadi hos lain yang bergantung padanya juga akan memuat semula semasa resolusi seterusnya.
 - Tempoh sah sijil daun dihurai oleh pembaca DER Rust tulen yang menyokong `UTCTime` dan `GeneralizedTime` dalam RFC 5280; cap jari sijil daun menggunakan SHA-256 daripada graviola.
+- Melalui `ExecClock`, baca secara langsung jam dinding kasar yang dikumpulkan dalam cache oleh pelaksana `hio` semasa (jika tiada runtime, gunakan jam sistem sebagai sandaran), bagi mengelakkan panggilan sistem yang kerap pada laluan jabat tangan dan imbasan.
+- Terbitkan submodul `bundle`（`prepare`、`chain_der`、`key_der`、`server_config_builder`、`build_server_config`、`build_ktls_server_cfg`、`build_cfg`）dan `client`（`ClientVerifyMode`、`client_config_builder`、`load_system_root_store`、`load_pem_root_store`、`NoVerify`、`VerifyChain`、`client_config`、`tls_connector`），untuk kegunaan semula hiliran bagi penghuraian sijil, konfigurasi pelayan kTLS, serta pengesahan kepercayaan klien `SSL_CERT_FILE`/`SSL_CERT_DIR`.
 
 ## Konfigurasi
 

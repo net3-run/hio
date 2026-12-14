@@ -1,5 +1,5 @@
 [package]
-version = "0.1.5"
+version = "0.1.6"
 readme = "README.md"
 name = "hio_uds"
 description = "Unix domain stream and listener for hio: path-addressed bind and connect, zero-atomic split halves, accept loops and optional handle passing"
@@ -27,12 +27,12 @@ default = []
 
 [dependencies.hio_trait]
 path = "../../kernel/trait"
-version = "0.1.9"
+version = "0.1.10"
 features = ["std"]
 
 [dependencies.hio_net]
 path = "../net"
-version = "0.1.8"
+version = "0.1.9"
 
 [dev-dependencies.hio_test_support]
 path = "../../test/test_support"

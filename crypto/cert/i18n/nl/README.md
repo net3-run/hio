@@ -20,6 +20,8 @@ De cache bevat geen cross-core-primitieven: de status wordt opgeslagen in `Rc`, 
 - Een wildcardcertificaat dekt alle subdomeinen op het eerste niveau; top-level domeinen worden afzonderlijk geparseerd. Certificaten met een standaardbereik reageren op elke hostnaam, inclusief clients die geen SNI hebben verzonden.
 - `resolve_tcp` en `resolve_quic` delen dezelfde vermeldingen, maar geven elk hun eigen ALPN-lijstconfiguratie terug. Voordat andere cores verlengde certificaten publiceren, kan `invalidate` worden gebruikt om die host, het negatieve antwoord en de gedeelde standaardvermelding te verwerpen. De standaardvermelding bedient alle hosts, waardoor andere hosts die ervan afhankelijk zijn, deze bij de volgende resolutie opnieuw laden.
 - De geldigheidsduur van het bladcertificaat wordt ontdekt door een puur-Rust DER-lezer die `UTCTime` en `GeneralizedTime` uit RFC 5280 ondersteunt; de vingerafdruk van het bladcertificaat gebruikt SHA-256 van graviola.
+- Via `ExecClock` wordt de door de huidige `hio`-executor gecachete grofkornige wallclock rechtstreeks gelezen (met terugval op de systeemklok bij afwezigheid van een runtime), om frequente systeemopropen op de handshake- en scanpaden te vermijden.
+- De openbare submodules `bundle` (`prepare`, `chain_der`, `key_der`, `server_config_builder`, `build_server_config`, `build_ktls_server_cfg`, `build_cfg`) en `client` (`ClientVerifyMode`, `client_config_builder`, `load_system_root_store`, `load_pem_root_store`, `NoVerify`, `VerifyChain`, `client_config`, `tls_connector`) worden ter beschikking gesteld voor hergebruik door downstream van certificaat-parsing, kTLS-serverconfiguratie en client-trustverificatie via `SSL_CERT_FILE`/`SSL_CERT_DIR`.
 
 ## Configuratie
 

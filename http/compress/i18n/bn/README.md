@@ -16,8 +16,8 @@ hio ক্লায়েন্ট ও সার্ভারের সাধা�
 - `Codec`, `OneShotEncoder`, `StreamEncoder` এবং `StreamDecoder` সম্পূর্ণ স্ট্যাটিক ডিসপ্যাচ। `CodecChain` `NoCodec`-কে সমাপ্তি ইউনিট হিসেবে ব্যবহার করে যেকোনো সংখ্যক স্তর একত্র করে, `Box<dyn ...>`-এর প্রয়োজন নেই।
 - `DecodeLimit` অবিশ্বস্ত বাইট এনকোডার-ডিকোডারে প্রবেশের আগে স্লাইডিং উইন্ডো, সঞ্চয়িত আউটপুট ও নিস্তার স্তরের সংখ্যা সীমাবদ্ধ করে।
 - Zstandard `mzstd` ব্যবহার করে, স্পষ্টভাবে `window_log <= 23` নির্দিষ্ট করে (RFC 9659-এর 8 MiB সীমা, Chrome 123+ ও Firefox 126+ বাধ্যতামূলক), এবং `ZSTD_e_flush` দ্বারা সিঙ্ক্রোনাস ফ্ল্যাশ পরিচালিত করে।
-- Brotli `brotli` ব্যবহার করে, কোয়ালিটি পরিসর `0..=11`, `lgwin <= 22`; gzip `flate2`-এর পিউর রাস্ট `zlib-rs` ব্যাকএন্ড ব্যবহার করে, বহু-সদস্য gzip সাপোর্ট করে এবং সব সদস্যকে একই আউটপুট বাজেট শেয়ার করে।
-- `default-features = false` কোনো কমপ্রেশন ব্যাকএন্ড লিংক করে না। `zstd` ও `br` `std`-বিহীন অবস্থায় বিল্ড করা যায়; `gzip` `std`-এর অনুসারী, কারণ `flate2`-এর `no_std` মোড নেই।
+- Brotli-এ `brotli` ব্যবহার করা হয়, quality-এর পরিসর `0..=11`, `lgwin <= 22`; gzip এবং RFC 1950 zlib-এর (`deflate`) ক্ষেত্রে `flate2`-এর পিইর Rust `zlib-rs` ব্যাকএন্ডটি সর্বাংশে ব্যবহৃত হয়, যা কোডিং-ডিকোডিং সরাসরি লক্ষ্য ক্ষমতায় লিখে অতিরিক্ত কপি এড়াতে দেয়; এর মধ্যে gzip একাধিক সদস্য সমর্থন করে এবং সব সদস্য একই আউটপুট বাজেট ভাগ করে নেয়।
+- `default-features = false`-এ কোনো কম্প্রেশন ব্যাকএন্ডই লিংক করা হয় না। `zstd` এবং `br`-কে `std` ছাড়াই বিল্ড করা যায়; `gzip` এবং `deflate`-এর সঙ্গে `std` অন্তর্নিহিত, কারণ `flate2`-এর `no_std` মোড নেই।
 
 ## ব্যবহার
 
@@ -50,5 +50,5 @@ assert_eq!(plain, b"hello");
 - এনকোড-ডিকোড ট্রেট: `Codec`, `OneShotEncoder`, `StreamEncoder`, `StreamDecoder`, `DecodeStep`।
 - স্ট্যাটিক কম্পোজিশন: `CodecStack`, `CodecChain`, `NoCodec`, `ChainEncoder`, `ChainDecoder`, `PassEncoder`, `PassDecoder`।
 - সীমাবদ্ধতা: `DecodeLimit`, `DEFAULT_MAX_WINDOW_BYTE`, `DEFAULT_MAX_OUTPUT_BYTE`, `DEFAULT_MAX_LAYER_CNT`।
-- বিল্ট-ইন অ্যালগরিদম (ফিচার সুইচ অনুযায়ী): `BuiltinCodec`, `BuiltinOneShot`, `BuiltinStream`, `BuiltinDecoder`, `DEFAULT_PREF_LI`, `zstd::{ZstdCfg, ZstdCodec, HTTP_ZSTD_MAX_WINDOW_LOG}`, `br::{BrCfg, BrCodec}`, `gzip::{GzipCfg, GzipCodec}`।
+- অন্তর্নিহিত অ্যালগরিদম (ফিচার সুইচ অনুযায়ী): `BuiltinCodec`, `BuiltinOneShot`, `BuiltinStream`, `BuiltinDecoder`, `DEFAULT_PREF_LI`, `zstd::{ZstdCfg, ZstdCodec, HTTP_ZSTD_MAX_WINDOW_LOG}`, `br::{BrCfg, BrCodec}`, `gzip::{GzipCfg, GzipCodec, GzipOneShot, GzipStream, GzipDecoder}`, `deflate::{DeflateCfg, DeflateCodec, DeflateOneShot, DeflateStream, DeflateDecoder}` (`deflate` ফিচার সক্রিয় করতে হবে; ডিফল্ট নেগোশিয়েশন তালিকায় অন্তর্ভুক্ত নয়)।
 - ত্রুটি: `CompressError`।

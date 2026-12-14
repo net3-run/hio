@@ -20,6 +20,8 @@ Cache-ak ez du nuklo arteko primitiborik: egoera `Rc`, `RefCell` eta `Cell`-en g
 - Malkarraren zertifikatuak subdominio unibidelikoenak guztiak estaltzen ditu, goi-mailako dominioak bereizita deskribatzen dira; lehenetsitako eskualdeko zertifikatuek edozein ostalari erantzuten die, SNI bidali ez duen bezeroak ere barne.
 - `resolve_tcp` eta `resolve_quic` funtzioek sarrera berbera partekatzen dute, baina bakoitzak bere ALPN zerrenda duen konfigurazioa itzultzen dute; beste nukleo batzuek ziurtagiri berrituak argitaratu aurretik, `invalidate` erabil daiteke ostalari hori, haren erantzun ezeztiarra eta partekatutako sarrera lehenetsia baztertzeko. Sarrera lehenetsiak ostalari guztiei zerbitzatzen die; beraz, haren mende dauden gainerako ostalariek ere berriz kargatuko dute hurrengo ebazpenaldian.
 - Zertifikatu harkit baten balio-aldia Rust puruen DER irakurleak deskribatzen du, RFC 5280-ren `UTCTime` eta `GeneralizedTime` onartzen ditu; zertifikatu harkitaren hatz-marka graviolaren SHA-256 erabiltzen du.
+- Zuzenean irakurri `hio` exekutzaileak kaxeatutako erloju zabala `ExecClock` bidez (exekuziorik ez badago, sistema-erlojura itzul), eskukada- eta eskaneamendu-bideetan sistema-deialdi maizak saihesteko.
+- Argitaratu `bundle` azpimodua (`prepare`, `chain_der`, `key_der`, `server_config_builder`, `build_server_config`, `build_ktls_server_cfg`, `build_cfg`) eta `client` azpimodua (`ClientVerifyMode`, `client_config_builder`, `load_system_root_store`, `load_pem_root_store`, `NoVerify`, `VerifyChain`, `client_config`, `tls_connector`), beheragoko erabiltzaileek ziurtagiri-analisia, kTLS zerbitzari-konfigurazioa eta `SSL_CERT_FILE`/`SSL_CERT_DIR` bezeroaren konfiantza-egiaztapena berrerabili ahal izateko.
 
 ## Konfigurazioa
 

@@ -20,6 +20,8 @@ TLS 监听器或 QUIC 端点按主机名向缓存索取服务端配置。冷主�
 - 泛域名证书覆盖所有单级子域，顶级域单独解析；默认作用域证书应答任意主机，包括未发送 SNI 的客户端。
 - `resolve_tcp` 与 `resolve_quic` 共享同一份条目，但返回各自 ALPN 列表的配置；在其他核发布续期证书前可用 `invalidate` 丢弃该主机、其否定答案与共享的默认条目。默认条目服务于所有主机，因此依赖它的其他主机也会在下次解析时重新加载。
 - 叶证书有效期由纯 Rust 的 DER 读取器解析，支持 RFC 5280 的 `UTCTime` 与 `GeneralizedTime`；叶证书指纹使用 graviola 的 SHA-256。
+- 通过 `ExecClock` 直接读取当前 `hio` 执行器缓存的粗粒度墙钟（无运行时则回退系统时钟），避免在握手和扫描路径上频繁系统调用。
+- 公开子模块 `bundle`（`prepare`、`chain_der`、`key_der`、`server_config_builder`、`build_server_config`、`build_ktls_server_cfg`、`build_cfg`）与 `client`（`ClientVerifyMode`、`client_config_builder`、`load_system_root_store`、`load_pem_root_store`、`NoVerify`、`VerifyChain`、`client_config`、`tls_connector`），供下游复用证书解析、kTLS 服务端配置以及 `SSL_CERT_FILE`/`SSL_CERT_DIR` 客户端信任校验。
 
 ## 配置
 

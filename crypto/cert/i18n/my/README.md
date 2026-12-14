@@ -20,6 +20,8 @@ TLS listener သို့မဟုတ် QUIC endpoint များသည် hos
 - ဝန်းကျင်ဒိုမိန်းဆန်းတကျစာချုပ်များသည် အဆင့်တစ်ခုသာရှိသော subdomain အားလုံးကို ဖုံးအုပ်ပြီး၊ top-level domain ကို သီးခြားဖတ်ရှုသည်။ ပုံမှန် scope certificate များသည် SNI မပို့သော client များအပါအဝင် မည်သည့် host မဆိုကို တုံ့ပြန်နိုင်သည်။
 - `resolve_tcp` နှင့် `resolve_quic` တို့သည် entry တစ်စုကို မျှဝေသော်လည်း ၎င်းတို့၏ ALPN စာရင်းနှင့် သက်ဆိုင်ရာ configuration ကို သီးခြားပြန်ပေးသည်။ အခြား core များက certificate အသစ် ထုတ်ပြန်မပေးမီ `invalidate` ဖြင့် ထို host၊ ၎င်း၏ negative answer နှင့် မျှဝေထားသော default entry တို့ကို ဖျက်ပစ်နိုင်သည်။ default entry သည် host အားလုံးကို ဝန်ဆောင်မှုပေးသောကြောင့် ၎င်းအပေါ် မှီခိုနေသော အခြား host များသည်လည်း နောက်တစ်ကြိမ် resolve လုပ်သည့်အခါ ပြန်လည် load လုပ်မည်။
 - leaf certificate ၏ သက်တမ်းကို Rust သက်သား DER reader က ဖတ်ရှုပြီး RFC 5280 ၏ `UTCTime` နှင့် `GeneralizedTime` တို့ကို ပံ့ပိုးသည်။ leaf certificate fingerprint ကို graviola ၏ SHA-256 ဖင့် အသုံးပြုသည်။
+- `ExecClock` မှတစ်ဆင့် လက်ရှိ `hio` အက်ဆက်တာ၏ ကက်ရှတွင်သိမ်းထားသော ကြမ်းတမ်းသည့် နာရီစက်အချိန်ကို တိုက်ရိုက်ဖတ်ယူခြင်းဖြင့်（ရန်တိုင်း မရှိပါက စနစ်နာရီသို့ ပြန်လည်သုံးပါ），လက်ဆုပ်ခြင်းနှင့် စကင်းလမ်းကြောင်းများတွင် စနစ်ခေါ်ဆိုမှုများ မကြာခဏမလုပ်ရန် ရှောင်ပါ။
+- အများသုံး နှောင်နှိုင့်မော်ဂျူးများ `bundle`（`prepare`、`chain_der`、`key_der`、`server_config_builder`、`build_server_config`、`build_ktls_server_cfg`、`build_cfg`）နှင့် `client`（`ClientVerifyMode`、`client_config_builder`、`load_system_root_store`、`load_pem_root_store`、`NoVerify`、`VerifyChain`、`client_config`、`tls_connector`）တို့ကို အောက်ခြေပိုင်းများအတွက် သက်သေခံလက်မှတ်ဖြတ်ထုတ်ခြင်း၊ kTLS ဝန်ဆောင်မှုပေးသူချိန်ညှိမှုနှင့် `SSL_CERT_FILE`/`SSL_CERT_DIR` ဖောက်သူယုံကြည်မှုစစ်ဆေးခြင်းတို့ ပြန်လည်အသုံးပြုနိုင်ရန် ဖွင့်ထားပါသည်။
 
 ## ချိန်ညှိမှုများ
 

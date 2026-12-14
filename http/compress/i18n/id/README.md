@@ -16,8 +16,8 @@ Paket ini hanya menangani tiga hal yang diperlukan oleh setiap titik akhir HTTP,
 - `Codec`, `OneShotEncoder`, `StreamEncoder`, dan `StreamDecoder` semuanya didistribusikan secara statis. `CodecChain` menggabungkan lapisan apa pun dengan `NoCodec` sebagai unit penutup, tanpa memerlukan `Box<dyn ...>`.
 - `DecodeLimit` membatasi jendela geser, output kumulatif, dan jumlah lapisan bersarang sebelum byte yang tidak tepercaya masuk ke pengkode-dekode.
 - Zstandard menggunakan `mzstd`, dengan penulisan eksplisit `window_log <= 23` (batas atas 8 MiB menurut RFC 9659, yang diwajibkan oleh Chrome 123+ dan Firefox 126+), serta mendorong penyegaran sinkron melalui `ZSTD_e_flush`.
-- Brotli menggunakan `brotli`, dengan rentang kualitas `0..=11` dan `lgwin <= 22`; gzip menggunakan backend `zlib-rs` Rust murni dari `flate2`, mendukung gzip multi-anggota dan memungkinkan semua anggota berbagi anggaran output yang sama.
-- `default-features = false` tidak menautkan backend kompresi apa pun. `zstd` dan `br` dapat dibangun tanpa `std`; `gzip` memerlukan `std` karena `flate2` tidak memiliki mode `no_std`.
+- Brotli menggunakan `brotli`, dengan rentang kualitas `0..=11`, `lgwin <= 22`; gzip dan zlib RFC 1950 (`deflate`) berbagi backend `zlib-rs` murni Rust dari `flate2`. Proses dekode/enkode ditulis langsung ke kapasitas target untuk menghindari salinan berlebih, di mana gzip mendukung multi-anggota dan memungkinkan semua anggota berbagi anggaran output yang sama.
+- `default-features = false` tidak menautkan backend kompresi apa pun. `zstd` dan `br` dapat dibangun tanpa `std`; `gzip` dan `deflate` mengimplikasikan `std` karena `flate2` tidak memiliki mode `no_std`.
 
 ## Penggunaan
 
@@ -50,5 +50,5 @@ assert_eq!(plain, b"hello");
 - Trait pengodean-dekodean: `Codec`, `OneShotEncoder`, `StreamEncoder`, `StreamDecoder`, `DecodeStep`.
 - Kombinasi statis: `CodecStack`, `CodecChain`, `NoCodec`, `ChainEncoder`, `ChainDecoder`, `PassEncoder`, `PassDecoder`.
 - Batasan: `DecodeLimit`, `DEFAULT_MAX_WINDOW_BYTE`, `DEFAULT_MAX_OUTPUT_BYTE`, `DEFAULT_MAX_LAYER_CNT`.
-- Algoritma bawaan (bergantung pada sakelar fitur): `BuiltinCodec`, `BuiltinOneShot`, `BuiltinStream`, `BuiltinDecoder`, `DEFAULT_PREF_LI`, `zstd::{ZstdCfg, ZstdCodec, HTTP_ZSTD_MAX_WINDOW_LOG}`, `br::{BrCfg, BrCodec}`, `gzip::{GzipCfg, GzipCodec}`.
+- Algoritma bawaan (diaktifkan melalui fitur): `BuiltinCodec`, `BuiltinOneShot`, `BuiltinStream`, `BuiltinDecoder`, `DEFAULT_PREF_LI`, `zstd::{ZstdCfg, ZstdCodec, HTTP_ZSTD_MAX_WINDOW_LOG}`, `br::{BrCfg, BrCodec}`, `gzip::{GzipCfg, GzipCodec, GzipOneShot, GzipStream, GzipDecoder}`, `deflate::{DeflateCfg, DeflateCodec, DeflateOneShot, DeflateStream, DeflateDecoder}` (memerlukan fitur `deflate` diaktifkan, tidak ditambahkan ke daftar negosiasi default).
 - Kesalahan: `CompressError`.

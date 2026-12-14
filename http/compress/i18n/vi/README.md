@@ -16,8 +16,8 @@ Gói này chỉ phụ trách ba việc mà mỗi endpoint HTTP đều cần như
 - `Codec`, `OneShotEncoder`, `StreamEncoder` và `StreamDecoder` đều được phân tán tĩnh. `CodecChain` kết hợp bất kỳ lớp nào với `NoCodec` làm đơn vị kết thúc, không cần `Box<dyn ...>`.
 - `DecodeLimit` giới hạn cửa sổ trượt, đầu ra tích lũy và số lớp lồng nhau trước khi các byte không đáng tin cậy đi vào bộ giải mã/mã hóa.
 - Zstandard sử dụng `mzstd`, ghi rõ `window_log <= 23` (giới hạn 8 MiB của RFC 9659, bắt buộc đối với Chrome 123+ và Firefox 126+), đồng thời dùng `ZSTD_e_flush` để điều khiển làm mới đồng bộ.
-- Brotli sử dụng `brotli`, với phạm vi quality `0..=11` và `lgwin <= 22`; gzip sử dụng backend `zlib-rs` thuần Rust của `flate2`, hỗ trợ gzip đa thành viên và cho phép tất cả thành viên chia sẻ cùng một ngân sách đầu ra.
-- `default-features = false` không liên kết bất kỳ backend nén nào. `zstd` và `br` có thể được build mà không cần `std`; `gzip` yêu cầu `std` vì `flate2` không có chế độ `no_std`.
+- Brotli sử dụng `brotli`, với phạm vi chất lượng `0..=11` và `lgwin <= 22`; gzip và zlib theo RFC 1950 (`deflate`) dùng chung backend `zlib-rs` thuần Rust của `flate2`, quá trình nén/giải nén ghi trực tiếp vào dung lượng mục tiêu để tránh sao chép thừa, trong đó gzip hỗ trợ nhiều thành viên và cho phép tất cả các thành viên chia sẻ cùng một ngân sách đầu ra.
+- `default-features = false` không liên kết bất kỳ backend nén nào. `zstd` và `br` có thể được xây dựng mà không cần `std`; `gzip` và `deflate` yêu cầu `std` vì `flate2` không có chế độ `no_std`.
 
 ## Cách sử dụng
 
@@ -50,5 +50,5 @@ assert_eq!(plain, b"hello");
 - Trait giải mã/mã hóa: `Codec`, `OneShotEncoder`, `StreamEncoder`, `StreamDecoder`, `DecodeStep`.
 - Kết hợp tĩnh: `CodecStack`, `CodecChain`, `NoCodec`, `ChainEncoder`, `ChainDecoder`, `PassEncoder`, `PassDecoder`.
 - Giới hạn: `DecodeLimit`, `DEFAULT_MAX_WINDOW_BYTE`, `DEFAULT_MAX_OUTPUT_BYTE`, `DEFAULT_MAX_LAYER_CNT`.
-- Các thuật toán tích hợp sẵn (theo switch tính năng): `BuiltinCodec`, `BuiltinOneShot`, `BuiltinStream`, `BuiltinDecoder`, `DEFAULT_PREF_LI`, `zstd::{ZstdCfg, ZstdCodec, HTTP_ZSTD_MAX_WINDOW_LOG}`, `br::{BrCfg, BrCodec}`, `gzip::{GzipCfg, GzipCodec}`.
+- Các thuật toán tích hợp (bật/tắt theo tính năng): `BuiltinCodec`, `BuiltinOneShot`, `BuiltinStream`, `BuiltinDecoder`, `DEFAULT_PREF_LI`, `zstd::{ZstdCfg, ZstdCodec, HTTP_ZSTD_MAX_WINDOW_LOG}`, `br::{BrCfg, BrCodec}`, `gzip::{GzipCfg, GzipCodec, GzipOneShot, GzipStream, GzipDecoder}`, `deflate::{DeflateCfg, DeflateCodec, DeflateOneShot, DeflateStream, DeflateDecoder}` (cần bật tính năng `deflate`, không được thêm vào danh sách đàm phán mặc định).
 - Lỗi: `CompressError`.

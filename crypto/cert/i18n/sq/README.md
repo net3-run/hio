@@ -20,6 +20,8 @@ Kashe nuk mban primitive ndërbërthamore: gjendja ruhet në `Rc`, `RefCell` dhe
 - Certifikata me emër domenor mbulon të gjitha nëndometet e nivelit të parë; domeni kryesor analizohet veçmas. Certifikata me fushëveprim parazgjedhës i përgjigjet çdo emri hosti, përfshirë klientët që nuk kanë dërguar SNI.
 - `resolve_tcp` dhe `resolve_quic` ndajnë të njëjtat hyrje, por kthejnë konfigurime me listat e tyre përkatëse ALPN; para se bërthamat e tjera të publikojnë certifikata të rinovuara, mund të përdoret `invalidate` për të hequr atë hosti, përgjigjen e tij negative dhe hyrjen parazgjedhëse të përbashkët. Hyrja parazgjedhëse shërben për të gjithë hostët, prandaj edhe hostët e tjerë që mbështeten te ajo do ta ngarkojnë përsëri gjatë analizës së radhës.
 - Periudha e vlefshmërisë së certifikatës fletë analizohet nga një lexues DER i shkruar plotësisht në Rust, i cili mbështet `UTCTime` dhe `GeneralizedTime` të RFC 5280; gjurma e certifikatës fletë përdor SHA-256 të graviola.
+- Përmes `ExecClock` lexohet drejtpërdrejt orja murale me granularitet të madh e ruajtur në keshin e ekzekutuesit `hio`（në mungesë të kohës së ekzekutimit, kthehet te ora e sistemit），për të shmangur thirrjet e shpeshta të sistemit në rrugët e ngarkimit të lidhjes dhe skanimit.
+- Nënmodulat e publikuara `bundle`（`prepare`、`chain_der`、`key_der`、`server_config_builder`、`build_server_config`、`build_ktls_server_cfg`、`build_cfg`）dhe `client`（`ClientVerifyMode`、`client_config_builder`、`load_system_root_store`、`load_pem_root_store`、`NoVerify`、`VerifyChain`、`client_config`、`tls_connector`）sigurojnë ripërdorim nga modulat e poshtëme për analizën e certifikatave, konfigurimin e serverit kTLS dhe verifikimin e besimit të klientit përmes `SSL_CERT_FILE`/`SSL_CERT_DIR`.
 
 ## Konfigurimi
 

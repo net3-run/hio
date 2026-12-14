@@ -20,6 +20,8 @@ Die kas hou geen tussenkernprimitiewe nie: status word in `Rc`, `RefCell` en `Ce
 - 'n Wildkardsertifikaat dek al die enkellaag-subdomeine, terwyl die topvlakdomein afsonderlik ontleed word; standaardomvang-sertifikaate reageer op enige host, insluitend kliënte wat geen SNI gestuur het nie.
 - `resolve_tcp` en `resolve_quic` deel dieselfde stel inskrywings, maar keer elk hul eie ALPN-lys-konfigurasie terug; voordat ander kerne hernuwde sertifikate publiseer, kan `invalidate` gebruik word om dié host, sy negatiewe antwoord en die gedeelde verstekinskrywing te verwerp. Die verstekinskrywing bedien alle hosts, dus sal ander hosts wat daarvan afhanklik is, dit ook by die volgende resolusie herlaai.
 - Die geldigheidsduur van die eindsertifikaat word deur 'n suiwer Rust-DER-lezer ontleed, wat RFC 5280 se `UTCTime` en `GeneralizedTime` ondersteun; die eindsertifikaat se vingerafdruk gebruik graviola se SHA-256.
+- Lees direk via `ExecClock` die growwekorrel-wandklok wat tans deur die `hio`-uitvoerder se kas geheue word (indien geen runtime beskikbaar is, val dit terug na die stelselklok), om herhaalde stelseloproepings op die handskakel- en skandeerpad te vermy.
+- Mak die submodules `bundle` (`prepare`, `chain_der`, `key_der`, `server_config_builder`, `build_server_config`, `build_ktls_server_cfg`, `build_cfg`) en `client` (`ClientVerifyMode`, `client_config_builder`, `load_system_root_store`, `load_pem_root_store`, `NoVerify`, `VerifyChain`, `client_config`, `tls_connector`) openbaar, sodat afstroomkomponente sertifikaatontleding, kTLS-bedienerskonfigurasie en die kliëntevertrouenskontrole van `SSL_CERT_FILE`/`SSL_CERT_DIR` kan hergebruik.
 
 ## Konfigurasie
 
