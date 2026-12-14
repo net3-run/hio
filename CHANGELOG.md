@@ -2,6 +2,22 @@
 
 ## 未发布
 
+- 破坏性变更（#840）。`hio_queue::SleepGate::try_signal` 与 `hio_exec::CoreState::try_notify` 改为接收同步唤醒回调。将原来的唤醒操作移入回调，删除手动调用的 `mark_delivered`、`rollback_signal` 和 `rollback_notify`。返回 `None` 表示未认领，`Some(result)` 传回本次唤醒结果。旧回调不再误改下一轮状态。无需回滚的交接可用 `SleepGate::signal_now`。`hio_chan::ChanUiGate::try_signal` 已直接提交，返回真时通知 UI 即可。`hio_mesh::CoreWakeGate` 调用方式不变。
+- 破坏性变更（#883）。`hio_mock::MockFile` 不再实现 `Send` 和 `Sync`，请在创建它的线程上使用原驱动操作文件。跨实例调用返回 `InvalidInput`，读写会归还原缓冲区，`file_close` 仍由原驱动释放句柄。
+- `hio_buf` 公开 `LocalBufMut::try_with_shared_cap`、`Slice::new_keep` 和 `Slice::new_mut_keep`。共享块容量无法表示时返回错误，切片失败时一并归还原缓冲区。
+- `hio_mock` 回收打开文件或接受 TCP、UDS 连接后未领取的结果。调用 `file_close` 或丢弃句柄即释放文件槽和区间锁。对同一文件的两个硬链接执行重命名会保留两个名称（#880、#881、#882）。
+- `hio_mock` 拒绝跨驱动操作同号套接字和混用空闲轮询状态。异驱动收发返回 `InvalidInput` 并归还缓冲区，关闭操作只释放句柄所属的端点。`IdlePoll::idle_check_poll` 在取回连接前校验轮询器，失败保留槽位和元数据（#884）。
+- `hio_tcp::idle::IdleTcpSet` 拒绝停泊其他驱动实例的流，并原样归还流和元数据（#920）。`hio_dns` 在排空次数用尽前确认接收队列为空才复用 UDP 套接字（#921）。
+- `hio_cert::host` 公开 `norm_host` 与 `wildcard_suffix`，供加载器复用缓存键规则。`invalidate` 阻止在途加载回填失效的证书与负缓存。大容量负缓存不再溢出。加载完成或取消时，等待者的唤醒回调可安全访问缓存（#940、#941、#942）。
+- `hio_srv` 的各协议与路由压缩层按接收顺序协商全部 `Accept-Encoding` 字段。下游可直接将字段迭代器传给 `hio_compress::negotiate::negotiate_iter`（#930）。
+- `hio_req` 检查 HTTP/2 响应的 `Content-Length`。字段非法或重复、正文超长或提前结束时，仅重置出错的流。填充不计入正文长度，`HEAD` 与 `304` 可声明非零表示长度（#931）。
+- `hio_h3::H3ServerConn::goaway_with` 拒绝越界或类型错误的流编号，返回 `H3_ID_ERROR` 后可用合法编号重试（#943）。
+- `hio_srv_mw::Cors` 要求预检请求携带唯一的合法方法名。方法字段为空、重复或包含列表时，`OPTIONS` 交给普通路由（#950）。
+- `hio_macro` 的 `each` 模式识别 `Result::<T, E>` 和原始标识符 `r#Result`，后续核返回的错误也会传播到调用方（#960、#961）。
+- `auditAtomic` 检出 AArch64 热点调用的原子辅助函数及 LSE 写入别名（#825、#826）。标准库首次注册线程析构与 rustls 错误析构的特定调用不再触发误报，普通热点直调相同函数仍会检查（#827）。
+- `insGuard --update` 在任一选中行的指令离散度超过 `--cv-max` 时失败并保留原基线（#970）。
+- 手动构造 `hio_bench::Row` 时请补齐 `cal_iter`，填入全部校准批次的迭代总数，跳过的项目填零。`insBench` 据此计算单位工作量的指令数。缺少此字段的旧报告仍沿用原估算方式（#971）。
+
 - `hio_compress`：gzip 多成员在分块边界上先清 `done` 再 `reset`，截断的后续成员不再被 `finish` 放行；Brotli 流结束后同块尾随字节与再次投喂非空块都判 `CorruptData`（RFC 7932 无多串流语义）；新增 `parse_content_encoding_field_li` 统一合并重复字段的层数上限。
 - `hio_req`：响应解码合并全部重复 `Content-Encoding` 字段（此前只用首条），超过层数上限返回 `TooManyLayer`；无 `compress` 特性切片下的测试改用 `#[cfg(feature = "compress")]` 门控。
 - `hio_srv`：`Vary: Accept-Encoding` 改为"响应进入内容协商即发"，与请求是否声明编码无关，低于 `min_len`、不可编码媒体类型、`no_compress` 与 `CompressCfg::disabled()` 不发；编码器复用池按 `BuiltinCodec`（含各后端级别/窗口）键控并设上限，出错的一次性编码器不再回池；`content_type_skip` 零分配、`drain_ready` 满批不再多拉一块；嵌套 `CompressLayer` 保留内层更具体的策略；`CompressLayer::with_stack` 的回退分支还原原响应体（此前短于 `min_len`/压后膨胀会丢体），延迟头发头体一律按明文透传，转发任务监听 `close_notified` 以在客户端中止时释放；压缩流的 `StreamOutcome` 在 H1/H3 上区分 `IoErr` 与 `Aborted`。
