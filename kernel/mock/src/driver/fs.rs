@@ -1,6 +1,9 @@
 //! File-system operations of the mock driver.
 
-use std::{future::Future, io};
+use std::{
+  future::{Future, ready},
+  io,
+};
 
 use hio_trait::{
   Advise, BufResult, DirEntry, FileStat, FsDriver, IoBuf, IoBufMut, IoResult, OpenOpt, PathView,
@@ -136,11 +139,9 @@ impl FsDriver for MockDriver {
       .into_stat()
   }
 
-  async fn file_close(&self, file: MockFile) -> IoResult<()> {
-    self
-      .future_plain(OpData::Close { file_id: file.id })
-      .await?
-      .into_unit()
+  fn file_close<'a>(&'a self, file: MockFile) -> impl Future<Output = IoResult<()>> + use<'a> {
+    // Once ownership transfers, cancelling the wait cannot undo the close.
+    ready(self.inner.borrow_mut().fs.file_close(file.id))
   }
 
   fn file_drop(&self, file: MockFile) {

@@ -295,3 +295,35 @@ fn raw_handle_keeps_its_open_mode_and_inode() {
     );
   });
 }
+
+#[test]
+fn discarding_a_close_future_releases_the_slot_and_lock() {
+  let (drv, _wake) = MockDriver::new(&DriverCfg::new()).expect("driver");
+  block_on(&drv, async {
+    let name = path("/locked");
+    let opt = OpenOpt::new().with_write(true).with_create(true);
+    let first = drv.file_open(name, opt).await.expect("open");
+    let len = drv.handle_table_len();
+    assert!(
+      drv
+        .file_try_lock_range(&first, 0, 8, true)
+        .await
+        .expect("lock")
+    );
+
+    drop(drv.file_close(first));
+
+    let next = drv.file_open(name, opt).await.expect("reopen");
+    assert_eq!(drv.handle_table_len(), len);
+    assert!(
+      drv
+        .file_try_lock_range(&next, 0, 8, true)
+        .await
+        .expect("relock")
+    );
+    drv.fs_unlink(name).await.expect("unlink");
+    assert_eq!(drv.inode_cnt(), 1);
+    drv.file_close(next).await.expect("close reused handle");
+    assert_eq!(drv.inode_cnt(), 0);
+  });
+}

@@ -122,9 +122,6 @@ pub(crate) enum OpData {
   StatFile {
     file_id: u64,
   },
-  Close {
-    file_id: u64,
-  },
   StatPath {
     path: PathBuf,
   },

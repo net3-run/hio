@@ -472,7 +472,6 @@ impl MockInner {
         .file_advise(*file_id, *off, *len, *mode)
         .map(|()| OpDone::Unit),
       OpData::StatFile { file_id } => self.fs.file_stat(*file_id).map(OpDone::Stat),
-      OpData::Close { file_id } => self.fs.file_close(*file_id).map(|()| OpDone::Unit),
       OpData::StatPath { path } => self.fs.fs_stat(path).map(OpDone::Stat),
       OpData::Mkdir { path } => self.fs.fs_mkdir(path).map(|()| OpDone::Unit),
       OpData::MkdirAll { path } => self.fs.fs_mkdir_all(path).map(|()| OpDone::Unit),
