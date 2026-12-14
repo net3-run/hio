@@ -449,24 +449,36 @@ fn cors_preflight_and_actual_request() {
 }
 
 #[test]
-fn cors_plain_options_reaches_the_router() {
-  // A cross-origin `OPTIONS` without `Access-Control-Request-Method` is an
-  // ordinary request, not a preflight, and must not be answered by the layer.
-  let resp = run_once(
-    Router::new()
-      .route("/hi", Method::Options, || async { "options" })
-      .layer(Cors::new().with_origin(CorsOrigin::Echo)),
-    &request(
-      "OPTIONS",
-      "/hi",
-      "x",
-      &[("Origin", "https://a.example")],
-      &[],
-    ),
-  );
-  assert_eq!(resp.status, 200);
-  assert_eq!(resp.body, b"options");
-  assert_eq!(resp.header("access-control-allow-methods"), None);
+fn cors_options_without_one_valid_method_reaches_the_router() {
+  const METHOD: &str = "Access-Control-Request-Method";
+  let field_li = [
+    &[] as &[(&str, &str)],
+    &[(METHOD, "")],
+    &[(METHOD, "PUT, GET")],
+    &[(METHOD, "PUT GET")],
+    &[(METHOD, "PUT"), (METHOD, "PUT")],
+    &[(METHOD, "PUT"), ("access-control-request-method", "GET")],
+  ];
+  for field in field_li {
+    // Keep the origin last: a rejected method still gets ordinary CORS handling.
+    let mut req = field.to_vec();
+    req.push(("Origin", "https://a.example"));
+    let resp = run_once(
+      Router::new()
+        .route("/hi", Method::Options, || async { "options" })
+        .layer(Cors::new().with_origin(CorsOrigin::Echo)),
+      &request("OPTIONS", "/hi", "x", &req, &[]),
+    );
+    assert_eq!(resp.status, 200, "{field:?}");
+    assert_eq!(resp.body, b"options");
+    assert_eq!(
+      resp.header("access-control-allow-origin"),
+      Some("https://a.example")
+    );
+    assert_eq!(resp.header("access-control-allow-methods"), None);
+    assert_eq!(resp.header("access-control-allow-headers"), None);
+    assert_eq!(resp.header("access-control-max-age"), None);
+  }
 }
 
 #[test]

@@ -2,7 +2,10 @@
 
 use std::borrow::Cow;
 
-use hio_http_base::vocab::{Method, StatusCode};
+use hio_http_base::{
+  grammar::is_token,
+  vocab::{Method, StatusCode},
+};
 use hio_srv::{Ctx as SrvCtx, Layer, Response, Service};
 use itoa::Buffer;
 
@@ -210,28 +213,33 @@ impl<Inner> CorsSvc<Inner> {
   }
 }
 
+/// An invalid or repeated method still leaves the ordinary origin policy in force.
+fn cors_input<S>(ctx: &SrvCtx<S>, vary_origin: bool) -> (Option<&str>, bool) {
+  let options = ctx.method() == Method::Options;
+  if !options && !vary_origin {
+    // Wildcard responses without credentials need no request fields.
+    return (None, false);
+  }
+  let mut origin = None;
+  let mut valid_method = None;
+  for (name, value) in ctx.head().field_li() {
+    if name.eq_ignore_ascii_case("origin") {
+      if value.is_empty() || origin.replace(value).is_some() {
+        return (None, false);
+      }
+    } else if options && name.eq_ignore_ascii_case("access-control-request-method") {
+      // Only the first field can qualify. Any duplicate invalidates the preflight.
+      valid_method = Some(valid_method.is_none() && is_token(value.as_bytes()));
+    }
+  }
+  (origin, origin.is_some() && valid_method == Some(true))
+}
+
 impl<S, Inner: Service<S>> Service<S> for CorsSvc<Inner> {
   async fn call(&self, ctx: SrvCtx<S>) -> Response {
-    // An empty `Origin` is not a usable source, and a duplicate `Origin` is
-    // ambiguous: it is rejected rather than echoing whichever line came first.
-    // Only `OPTIONS` carrying `Access-Control-Request-Method` is a preflight; a
-    // plain `OPTIONS` reaches the router.
-    //
-    // Under a wildcard policy without credentials the answer is always `*`,
-    // independent of the request origin, so only a preflight or an
-    // origin-dependent policy needs to scan the header at all.
-    let is_options = ctx.method() == Method::Options;
-    let origin = if is_options || self.policy.vary_origin() {
-      let mut origin_li = ctx.head().header_all("origin");
-      match (origin_li.next(), origin_li.next()) {
-        (Some(origin), None) if !origin.is_empty() => Some(origin),
-        _ => None,
-      }
-    } else {
-      None
-    };
+    let (origin, preflight) = cors_input(&ctx, self.policy.vary_origin());
     let allow = self.policy.allow_origin(origin);
-    if is_options && origin.is_some() && ctx.header("access-control-request-method").is_some() {
+    if preflight {
       return self.preflight(allow);
     }
     let resp = self.inner.call(ctx).await;
