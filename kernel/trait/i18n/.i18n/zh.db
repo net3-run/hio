@@ -2846,7 +2846,7 @@ WPQZLruHbuvKNJF6XHKmsg `BufResult<T, B>` είναι `(io::Result<T>, B)`· ακ�
 ALAH0ViikveagcmOWv4aSA `TraitError` καλύπτει `Io`, `Unsupported`, `Canceled`, `Closed`, `InvalidLen { len, cap }` και `InvalidArg`· μετατρέπεται σε `io::Error`: `Io` pass-through unchanged, τα υπόλοιπα variants map σε `Unsupported`, `Interrupted`, `BrokenPipe`, `InvalidData` και `InvalidInput` αντίστοιχα.
 uzD5j3xUJrhSkrYhwZVaDg `assert_size!` καθορίζει byte size στο compile time: `assert_size!(T, 64)` απαιτεί ακριβώς 64, `assert_size!(T <= 24)` απαγορεύει μόνο υπερβαίνουσα το 24.
 i1f7r6qt1p73AkZ9OYYWTg `assert_align!` καθορίζει alignment στο compile time: `assert_align!(T, 64)` απαιτεί alignment ακριβώς 64 bytes.
-$KeUAD4StmZtamK3GTGzhow
+$kFlLXapk7djKLr1lwKGFug
 gf3Q8EYqJRSfNfI_-7HaMg # hio_trait
 hY4VTl_j87igq5d8fWLwzA hio 运行时的纯契约层，覆盖缓冲区移交、分散聚集、数据报批处理、硬件拓扑、跨核唤醒，以及平台、协议与文件驱动接口。
 WEW44bqr0HdKQ24yFLu_6Q 完成型系统调用在途期间仍需持有缓冲区，因此 `IoBuf` 把缓冲区拆成所有者令牌与内核所需的地址、长度，调用返回后再由令牌还原。
@@ -3056,6 +3056,7 @@ zIBYlg0kKdUu7LfIBch1Ag `&mut T` 自动转发。
 RH-SMraXG5yu-NPxeXcS_A `AsyncReadable` 允许流在空闲等待阶段不锁定或分配接收缓冲，直至可读信号就绪。
 M7W6JYwv2W8hnRd6yKHU_A `has_buffered_read`：指示流自身接收窗内是否仍有尚未消费的明文/字节。
 ZQBikVduthgiD_JdeIESaw `readable`：等待直到流变为可读、对端关闭或出错；仅等待就绪通知，不消费数据。
+HpW4KuG9Vd9ItWcIgm1iXA `idle` 特性下，`IdlePoll::idle_check_poll` 在取回连接、移除槽位之前核对轮询器。使用驱动本地编号的后端应拒绝异驱动轮询器，保留原连接和元数据。默认实现直接成功。
 8UL3gEhWuPGkWxz6KS_cWw `LocalSpawn` 在所属核排队一个装箱任务，任务不带 `Send`，可捕获 `Rc` 与 `RefCell` 等单线程状态；`&T` 与 `Rc<T>` 转发。
 eyKYeeJJ_751hmSWAV0mGA `Clock` 从所属核读取单调纳秒，原点任意，只可与同一时钟的读数比较；`&T` 与 `Rc<T>` 转发。
 MR8z8m95y6-ntJRwYQnpcQ `ReclaimHook` 订阅循环的低频空闲回收，`on_reclaim` 接收 `now_ns` 并由钩子决定释放多少状态；`has_reclaim` 报告是否仍有内存可释放，`is_alive` 供弱适配器在属主已析构时返回 `false`，循环据此决定是否继续安排回收期限；方法取 `&self`，可直接以 `Rc<dyn ReclaimHook>` 注册；`&T` 与 `Rc<T>` 转发。
@@ -3065,7 +3066,7 @@ pfR4j8hXkm-kbYvUPKEh2g `ErrorKind` 是系统失败的便携分类，判别式固
 o_kUfA633_tLZKo0VDnUWA `IoError` 固定八个字节：一字节 `ErrorKind` 分类加原始系统码，不分配。`new` 不带系统码，`from_os` 保留原始码，`closed`、`would_block`、`invalid_input` 是常用构造；`kind` 与 `raw_os_error` 读回分类与代码，`Display` 输出静态英文描述，启用 `std` 时与 `io::Error` 双向转换。
 uzD5j3xUJrhSkrYhwZVaDg `assert_size!` 在编译期固定字节尺寸：`assert_size!(T, 64)` 精确等于 64，`assert_size!(T <= 24)` 只禁止超过 24。
 i1f7r6qt1p73AkZ9OYYWTg `assert_align!` 在编译期固定对齐：`assert_align!(T, 64)` 要求对齐恰为 64 字节。
-@README.md/en/KeUAD4StmZtamK3GTGzhow
+@README.md/en/kFlLXapk7djKLr1lwKGFug
 gf3Q8EYqJRSfNfI_-7HaMg # hio_trait
 hY4VTl_j87igq5d8fWLwzA Pure contract layer of the hio runtime, covering buffer handoff, scatter-gather, data batch submission handling, hardware topology, cross-core wake-up, and platform, protocol, and file-driver interfaces.
 WEW44bqr0HdKQ24yFLu_6Q During in-flight completion-type system calls the buffer must still be held, so `IoBuf` splits it into an owner token plus the address and length the kernel needs; the token restores the buffer once the call returns.
@@ -3275,6 +3276,7 @@ zIBYlg0kKdUu7LfIBch1Ag `&mut T` forwards automatically.
 RH-SMraXG5yu-NPxeXcS_A `AsyncReadable` lets a stream avoid locking or allocating a receive buffer during the idle-wait phase, until the readable signal is ready.
 M7W6JYwv2W8hnRd6yKHU_A `has_buffered_read`: indicates whether unconsumed plaintext/bytes remain in the stream's own receive window.
 ZQBikVduthgiD_JdeIESaw `readable`: waits until the stream becomes readable, the peer closes, or an error occurs; waits for the readiness notification only and does not consume data.
+HpW4KuG9Vd9ItWcIgm1iXA In the `idle` feature, `IdlePoll::idle_check_poll` checks the poller before retrieving the connection and removing the slot. Backends that use the driver's local IDs should reject pollers from different drivers, preserving the original connection and metadata. The default implementation succeeds directly.
 8UL3gEhWuPGkWxz6KS_cWw `LocalSpawn` enqueues a boxed task on its owning core; the task is not `Send` and may capture single-threaded state such as `Rc` and `RefCell`; `&T` and `Rc<T>` forward.
 eyKYeeJJ_751hmSWAV0mGA `Clock` reads monotonic nanoseconds on its owning core; the epoch is arbitrary and readings are only comparable within the same clock; `&T` and `Rc<T>` forward.
 MR8z8m95y6-ntJRwYQnpcQ `ReclaimHook` subscribes to low-frequency idle reclamation in the subscription loop; `on_reclaim` receives `now_ns` and the hook decides how much state to release; `has_reclaim` reports whether any memory is still releasable, and `is_alive` lets weak adapters return `false` once the owner has been dropped, so the loop decides whether to keep scheduling reclaim deadlines; methods take `&self` and can be registered directly as `Rc<dyn ReclaimHook>`; `&T` and `Rc<T>` forward.

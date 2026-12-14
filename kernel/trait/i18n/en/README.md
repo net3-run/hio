@@ -305,6 +305,8 @@ Stream traits only rent ownership; returned futures carry no `Send` bound, and `
 - `has_buffered_read`: indicates whether unconsumed plaintext/bytes remain in the stream's own receive window.
 - `readable`: waits until the stream becomes readable, the peer closes, or an error occurs; waits for the readiness notification only and does not consume data.
 
+In the `idle` feature, `IdlePoll::idle_check_poll` checks the poller before retrieving the connection and removing the slot. Backends that use the driver's local IDs should reject pollers from different drivers, preserving the original connection and metadata. The default implementation succeeds directly.
+
 `LocalSpawn` enqueues a boxed task on its owning core; the task is not `Send` and may capture single-threaded state such as `Rc` and `RefCell`; `&T` and `Rc<T>` forward.
 
 `Clock` reads monotonic nanoseconds on its owning core; the epoch is arbitrary and readings are only comparable within the same clock; `&T` and `Rc<T>` forward.

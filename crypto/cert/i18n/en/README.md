@@ -13,15 +13,21 @@ The cache holds no cross-core primitives: state lives in `Rc`, `RefCell`, and `C
 ## Core Features
 
 - On-demand SNI loading: certificates are loaded through the async `CertLoader` contract in `hio_cert_trait`. Each certificate is parsed once; the private key is matched to the leaf certificate by the graviola provider, and every entry retains both a TCP and a QUIC server configuration.
-- Cache stampede protection: concurrent misses for the same hostname trigger only one load. Each host has its own `Notify` to wake all waiters; the in-flight load table is bounded, all queued requests are woken when a slot is released, and each load has a timeout.
+- Concurrent cache misses for the same hostname share one load. In-flight loads are subject to a concurrency cap, and each individual load has a timeout. Once a load completes or is cancelled, the cache first removes the in-flight record and releases the mutable borrow, then sequentially wakes up waiters for the same host and all requests queued for slot availability. The wake-up callback can safely access the cache.
 - Independent negative cache: "no certificate" and "loaded but already expired" are cached for one minute; transient loader errors use a shorter backoff, and `remove` is never called.
 - Default S3-FIFO eviction: new entries enter the small queue, reused entries are promoted to the main queue, and pure scans do not pollute the main queue; LRU is also selectable, and `max_cert_cnt` caps the number of host entries.
 - Expiration follows two paths: when an entry past its `not_after` is hit, it is removed, reported back to the loader, and reloaded once; if the reload is still expired, it is reported again and written to the negative cache. One scanner task per core removes entries expiring within a day, reports already-expired certificates, and cleans up idle entries and the negative cache.
 - A wildcard certificate covers all single-level subdomains; the top-level domain is resolved separately. A default-scope certificate answers any host, including clients that do not send SNI.
-- `resolve_tcp` and `resolve_quic` share the same entry but return configurations with their respective ALPN lists; before renewed certificates are published on other cores, `invalidate` can be used to discard the host, its negative answers, and the shared default entry. The default entry serves all hosts, so other hosts that depend on it will also reload the next time they are resolved.
+- `resolve_tcp` and `resolve_quic` share the same entry but return configuration for their respective ALPN lists. After publishing a renewed certificate, call `invalidate` on each core to clear the host's exact entry and negative cache, any matching wildcard entry, and the shared default entry. Loads started before the invalidation can still service the original request but cannot repopulate these entries. Waiters that wake up will re-query; exact results and negative cache for other hosts remain writable.
 - Leaf certificate validity is parsed by a pure-Rust DER reader supporting RFC 5280 `UTCTime` and `GeneralizedTime`; the leaf certificate fingerprint uses graviola's SHA-256.
 - Read the coarse-grained wall clock cached by the current `hio` executor directly via `ExecClock` (falling back to the system clock when no runtime is available), avoiding frequent system calls on handshake and scan paths.
 - Public submodules `bundle` (`prepare`, `chain_der`, `key_der`, `server_config_builder`, `build_server_config`, `build_ktls_server_cfg`, `build_cfg`) and `client` (`ClientVerifyMode`, `client_config_builder`, `webpki_root_store`, `load_system_root_store`, `load_pem_root_store`, `NoVerify`, `VerifyChain`, `client_config`, `tls_connector`) are exposed for downstream reuse of certificate parsing, kTLS server configuration, and trust verification.
+
+## Sharing host keys with the loader
+
+A custom `CertLoader` can call `hio_cert::host::norm_host` directly to produce a query key consistent with the cache. When SNI is absent, it returns an empty string; ASCII uppercase letters are folded to lowercase, and if no conversion is needed the input is borrowed as-is.
+
+Pass a normalized domain without a trailing dot to `hio_cert::host::wildcard_suffix` to obtain the suffix used for single-level wildcard matching. For example, `api.example.com` returns `Some("example.com")` while `example.com` returns `None`. These two functions deal with cache keys only; domain format and public-suffix checks are the caller's responsibility.
 
 ## Configuration
 
@@ -30,7 +36,7 @@ Initial policy for `CertStoreCfg::new`:
 - Defaults to `EvictPolicy::S3Fifo`.
 - Exact and wildcard entries have count limits; idle lifetime is disabled by default.
 - In-flight loads are bounded in count, and each load has a timeout.
-- Negative answers have a lifetime; transient failures use a shorter one, and both are subject to their own count limits.
+- Results with no certificate and transient failures share `max_neg_cnt` negative-cache slots, with transient failures having a shorter retention. `with_max_neg_cnt` accepts any `usize`; setting it to 0 disables the negative cache.
 - How far ahead of expiration entries are swept, and the interval between background scans.
 - The ALPN lists for TCP and QUIC default to empty and must be set explicitly.
 

@@ -392,6 +392,8 @@ See the full runnable demo at [examples/mock_chaos.rs](https://atomgit.com/net3/
 - Implement `IoDriver`: `flush_submit` moves the staging queue, `submit_wait` advances only one virtual step and ignores `timeout`, `reclaim_idle` immediately reclaims idle pages, and `local_wake` returns a wake handle pointing to the current loop. The mock does not park real threads: network and file state belong to the owner thread, and between the two steps there is no external source capable of completing an operation; a remote wakeup only `unpark`s the owner thread, and it must actually park to be observed. Real blocking would also break determinism and prevent Miri from checking, so the wait semantics require the caller to poll for completion and advance again, and must not be understood as the blocking semantics of the kernel's `submit_wait`.
 - Also implements `NetDriver`, `TcpDriver`, `UdpDriver`, `UdsDriver`, `SendFileDriver`, and `FsDriver`, queuing file and socket requests into the same in-flight list.
 
+After a file is opened or a TCP/UDS connection is accepted, if the caller cancels the wait before retrieving the result, the driver releases the corresponding file handle or connection endpoint.
+
 ### Chaos Configuration & Counters
 
 `ChaosCfg` describes fault rates; percentage fields are clamped to 100 when set via `with_*` methods.
@@ -440,13 +442,14 @@ See the full runnable demo at [examples/mock_chaos.rs](https://atomgit.com/net3/
 
 ### Filesystem
 
-`MockFs` is the purely in-memory implementation behind `FsDriver`: the root is `/`, paths are split on `/` and `\` with `.` and `..` resolved; each open file corresponds to a handle, and directory listings are sorted by name. `MockFile` is a numbered handle that implements `Debug`.
+`MockFs` is the pure in-memory implementation behind `FsDriver`: the root directory is `/`, paths are split on `/` and `\` and resolved for `.` and `..`, each open file maps to a handle, and directory listings are sorted by name. `MockFile` is bound to the driver instance that created or adopted it and cannot be passed across threads. Cross-instance operations return `InvalidInput`, and read/write buffers are returned as-is.
 
 - On open, checks `direct`, `create`, `create_new`, and `truncate`; the parent path must be a directory. Exclusive creation encountering an occupied name (including dangling symlinks) returns `AlreadyExists`, and the final segment link is not followed.
 - An append-only open grants write access; writes always land at the end of the file. Newly created files use the permission bits passed by the caller; the host umask is not applied, and reopening does not alter existing permissions.
 - Read/write access is checked against the mode at open time; append writes land at the file end; a non-empty write zero-extends the file; an empty write returns zero, leaving length and timestamps unchanged; `file_alloc` only reserves capacity; `file_set_len` adjusts length; lengths exceeding the address space are rejected, and a failed reservation returns out-of-memory.
+- Calling `file_close` or dropping a handle immediately releases the handle and its interval lock. Even if another driver mistakenly closes it, the original driver still releases the handle, and same-numbered files on other drivers are unaffected.
 - A registered raw handle retains its open mode and inode liveness from registration time; it can be taken over only once, and the close after take-over releases the original reference.
-- Directory operations cover create, recursive create, unlink, remove-empty-dir, rename, sync, and list; the root directory cannot be deleted or renamed, and a directory cannot be renamed into its own subtree.
+- Directory operations cover creation, recursive creation, file deletion, empty directory deletion, renaming, directory sync, and listing; the root directory cannot be deleted or renamed, and a rename cannot move a directory into its own subtree. When the source and target are hard links to the same file, the rename succeeds and both names are preserved.
 - Conditions such as a path that is not valid UTF-8, a range that overflows the address space, or a non-empty directory are mapped to the corresponding `io::ErrorKind`.
 
 The associated type `File` of `FsDriver` is `MockFile`; its methods include `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, as well as `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, and `fs_read_dir`.
@@ -461,7 +464,9 @@ The associated type `File` of `FsDriver` is `MockFile`; its methods include `fil
 - Failure to acquire a block reports `ENOBUFS`, and injected exhaustion also leads to the same error; `buf_acquire` shares the same injection counter with each managed receive path, so pool exhaustion on the UDP managed receive path is likewise visible in the mock.
 - `MockManagedBuf` is a rented chunk: `as_slice` yields the initialized prefix, `cap` yields the full chunk capacity; it implements `Deref`, `AsRef`, `Debug`, `IoBuf`, `IoBufMut`, and `SetLen`; on drop the chunk is returned to the pool.
 
-`MockSock` is a socket handle registered on the driver. `MockUnboundSock` is a handle opened by the driver but not yet handed to the event loop; `sock_adopt` checks the driver and owner thread, and foreign handles report `Unsupported`; whether an accepted but unadopted handle is destructed on this thread or another thread, it writes the endpoint ID into the driver's shared release queue, to be released by the driver in the next step, satisfying the `Send` and linear ownership contract of `UnboundSock`.
+`MockSock` is bound to the driver that created or adopted the endpoint. Sending, receiving, parking or closing a socket on a different driver returns `InvalidInput`. The caller gets its buffer back unchanged. Closing consumes the handle and releases only the endpoint on the original driver.
+
+A locally created `MockUnboundSock` has no endpoint allocated yet and can be adopted on another driver. Accepted handles carry an endpoint; `sock_adopt` verifies the driver and owning thread, and foreign handles report `Unsupported`. An accepted but not-yet-adopted handle, whether destructed in the owning thread or another thread, writes the endpoint number into the driver's shared release queue, to be freed on the driver's next step, satisfying the `Send` and linear-ownership contract of `UnboundSock`.
 
 `NetDriver` methods include `sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new`, and `sock_close`; the two methods that adopt a standard-library socket return `Unsupported`.
 

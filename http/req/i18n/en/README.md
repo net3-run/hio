@@ -309,6 +309,10 @@ HTTP/1.1 connections are pooled per site in `ConnPool`. When the response body i
 
 HTTP/2 connections are stored in a per-site, single-core map; multiple requests on the same connection each own an independent `H2Stream`. Once a connection receives `GOAWAY`, encounters a transport failure, or is closed, the next lookup removes it and a new connection is created on demand. The map enforces a per-site cap; when exceeded, unavailable connections are evicted first. The concurrent stream count is tallied per RFC 9113 §5.1.2 by counting in-flight streams: a stream whose local side has already sent `END_STREAM` still counts as half-closed and occupies peer quota until the response direction also closes. `1xx` intermediate responses are dropped and do not count toward the concurrency cap; a `1xx` carrying `END_STREAM` and more than 8 `1xx` responses both trigger a stream-error reset. `te` is forwarded only when its value is `trailers`; all other connection-specific fields are not sent on the wire. Late `DATA` on an already-closed stream still consumes connection-window quota, which is returned in half-window batches just like the normal receive path, rather than amplifying `WINDOW_UPDATE` frame by frame.
 
+The HTTP/2 client validates `Content-Length` when parsing response headers, rejecting empty values, non-decimal values, overflow, and duplicate fields. For responses that permit a body, the client checks the declared length against the `DATA` byte count with padding stripped; flow control still charges the full payload. `HEAD` and `304` may carry a non-zero representing length.
+
+When the body exceeds the declared length or terminates early, the client resets only the offending stream. After the response headers have been consumed, `next_chunk` returns `ReqError::H2`. If the final response headers end the stream directly with a length mismatch, `recv_head` raises an error.
+
 Protocol selection:
 
 - Cleartext with `H2PriorKnowledge`: splits the `TcpStream` directly and sends HTTP/2 prior knowledge.

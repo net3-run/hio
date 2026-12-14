@@ -122,7 +122,9 @@ Each host runs independently: a failure on one host does not affect the others, 
 ./tool/insBench.js --check
 ```
 
-`perf stat` covers the entire benchmark process: warmup, calibration, and timing samples all run the same row, so the tool reconstructs the number of units actually processed by the process from `hio_bench`'s sampling structure (`iter`, `lat_iter`, `retry_cnt`) and then normalizes it into instructions, cycles, branches, branch mispredictions, and L1 misses per message (or per byte, per operation). `--repeat` takes the median and reports the coefficient of variation across repetitions; repeated measurements of instruction count under the same build vary very little, while across sessions there is a slight systematic bias because the share of the calibration ladder differs. `--base` alternates measurement between the baseline and the current binary round by round, making it more drift-resistant than a single sequential run.
+`perf stat` covers the entire benchmark process. `cal_iter` records the total number of iterations across all calibration batches, including the final batch. The tool combines `iter`, `lat_iter`, and `retry_cnt` to calculate the workload for warmup, calibration, timing, retries, and tail probing, then converts these into instructions, cycles, branches, branch mispredictions, and L1 misses per message, per byte, or per operation. When older reports lack `cal_iter`, they still estimate based on the final batch, which may yield higher results.
+
+`--repeat` computes the median and provides the coefficient of variation across repetitions. `--base` alternates measurements between the baseline and the current binary in each round, reducing the impact of machine load fluctuations.
 
 `--check` runs the built-in self-validation. Direction: `TypedSelect` is a type shell of `Select`, so the per-unit instruction counts of both lines should agree within tolerance. After optimizing the selector wakeup path, instruction and cycle counts should decrease proportionally and move in the same direction as `ns_med`.
 

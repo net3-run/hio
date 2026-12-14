@@ -4110,7 +4110,266 @@ j9puHgaNvpb1sY_XsgqlVw ```
 aGxR0INUpUQhtGo2ezFlnw Το simulated section του `tests/miri_mem.rs` τρέχει κάτω από Miri Tree Borrows και strict provenance checks; το real loopback section σε Linux και macOS δημιουργεί 1000 keep-alive connections, εκτυπώνει `ktls_cnt`, `user_tls_size`, `rss_delta_kb` και `kb_per_conn`, και επαληθεύει ότι το descriptor count επιστρέφει στην αρχή. Σε Linux με `ktls` ενεργό και kernel με `tls` module φορτωμένο, `ktls_cnt` πρέπει να είναι 1000 και `user_tls_size` να είναι 0; αλλιώς επιστρέφει σε user-space TLS, ανά σύνδεση < 2 KB.
 GNakZMKWONZNsIWmoFjxLQ # Λεπτομερειακός κατάλογος αξιολόγησης επιδόσεων
 CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }
-@README.md/en/KPs6TZ13_p0YI6L1g4JbUA
+$U-GYsPx6lptrYJrV1-jGbQ
+qCF4JFP7sb6ieS-XUIYX6g # hio_req
+3aMOUs5ecXQElTrInSVJWw hio 的线程局部 HTTP 客户端。
+_5UidkUP_NFGXxi15K5zqA 它把 URL 与连接池、HTTP/1.1 报文、HTTP/2 多路复用、HPACK、DNS、TLS 与 JSON 放在同一层，但每个部件彼此独立：每条连接只属于一个核，状态由 `Rc`、`RefCell`、`Cell` 管理，热路径没有锁和原子操作。
+h3pSoDsbdGBpoGk7EuKaxw 上层可以像常见客户端一样写 `get`、`post` 与 `.await`，底层仍然复用单核连接池和多路复用连接；中间件用 Rust 2024 的 `AsyncFn` 组合，整条链在编译期单态化，不产生 `Box<dyn ...>`。
+hSPAURM6WzjoR7hZLeSyMA # 性能评测
+Gg9tu7ev0fmbvOYk-7djzg ${ ./bench.md }
+_80e2-l1a72VuFQgP6SQvA # 核心特点
+_EaIe-jyblm1AvMBcMXOjg 单核无锁：连接池、流表、流量窗口都按线程所有权建模，不跨核共享。
+ImVFwaqH0BrhGOHfT7eHRg 连接复用：HTTP/1.1 空闲连接按站点回收，`keep-alive` 响应排空后自动回池；HTTP/2 连接按站点常驻并复用。
+-evfDKb65KED0DgWphKMEA 协议自动协商：TLS 按 `AlpnPolicy` 提供 `h2` 与 `http/1.1`，握手后按 `alpn_protocol` 选择多路复用或报文连接；明文可直接使用 HTTP/2 前知识。
+CrWdsg7q2dpZZuNzjdEweQ 零拷贝上传：`.body_file(file, offset, len)` 在明文或内核卸载的连接上走 `send_file`；用户态 TLS 上自动退回加密读写，绝不绕过记录保护。
+wfqo5g0D3jLSi7hRQSqnag 零拷贝接收：HTTP/2 的 `chunk_managed` 直接返回池化帧块；HTTP/1.1 从连接读窗口复制一份后立即归还窗口。
+Bc7StEqSdK-avB1VtJB6LQ 单态化中间件：`AsyncFn`、`Next`、`pipe` 与 `Middleware` 组成零装箱管道，重试、超时与认证头都在编译期内联。
+UF7_SmuPxC2W37-0aqxgDg 严格报文防护：冲突的 `Content-Length`、`Transfer-Encoding` 与 `Content-Length` 并存、obs-fold 等请求走私风险都会被拒绝。
+vFqFjYpRqlKZCz2iG3G2qA 可选 JSON：只在启用 `json` 特性时引入 `sonic-rs`，默认构建没有 JSON 依赖。
+alS_L8eGuQUZdlk59cbQRQ 默认内容协商与流式解压：调用方未显式声明 `accept-encoding` 且未使用 `Range`/`HEAD` 时自动发送 `zstd, br, gzip`，响应体在 `chunk_managed`、`into_buf` 与 `json` 中增量解码；`auto_decompress(false)` 保留原始压缩字节，解压失败会毒化连接而不回池。`compress` 特性默认开启。
+BXoO_HU2cZBOVow1rNM8zA # 使用与接口
+hygCOmJT-hUzVOrGC7mBuQ 以下示例对应 `examples/req_basic.rs`，在确定性模拟后端上启动保活服务端，依次演示重试中间件、认证头中间件、线程局部 `get`/`post` 与 `into_buf`。
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+ntYngUx5kUXnOz0w-k8aOw //! 在确定性模拟后端上运行的 HTTP/1.1 演示。
+wyQSqFVY7jwfve0sijlm8Q //! 程序先在进程内启动保活服务端，故意截断第一个响应让重试中间件有活可干，
+lB8kcEofaBbmK-h5GRa-gg //! 然后分别通过带类型的客户端和线程局部便捷函数发送请求。
+2G3glL6wkw9OphQYQhW2ZA //! 全程不触碰真实套接字，因此在任何平台都能立即跑完。
+nSw0a2_7JpcPIFsYnAIvMg use std::{
+iokK0iyZscxufA2rDXofaQ cell::Cell,
+I72FZXh9XnUOFJ2ZHrGOqw io::{Error as IoError, ErrorKind, Result as IoResult},
+p-dGpr07xluaHpnWa2bl-A net::Ipv4Addr,
+9q9lyw7kcFMj8oaLiN8yyg rc::Rc,
+BxWm2z2W00EKLWbtHXRo0w time::Duration,
+cjGUQJUoWxlveMmj2oWO4g use hio_buf::{LocalBuf, LocalBufMut, WriteRentExt};
+4awc_YUiJ16zvM1g9sv7MA use hio_exec::{Executor, spawn_local};
+nk3uJE6pthciaNUV4EfdXQ use hio_mock::MockDriver;
+-UThzDcMXYxPvgM541s60Q use hio_net::NetCore;
+-ka1wKtscDWedSHxdLhvng use hio_req::mid::{RetryCfg, bearer_auth_mid, header_mid, retry_mid};
+PTys7bbDaEvzi3bjFUQQ9w use hio_req::{ClientBuilder, get, install_default_client, post};
+K7o31mZzjzaPaQcISoTAog use hio_tcp::TcpListener;
+4_vCBJA_-qzZda6-Jfd9TQ use hio_trait::{AsyncReadRent, AsyncWriteRent, Clock, DriverCfg};
+AP3zCrnH8RASewqQsn0FjQ /// 演示服务端单次读取的最大字节数。
+4_StdE6KUCXlfhLXG_IA9w const READ_CHUNK: usize = 4096;
+1o6qYpUlvFQPAn9Agoy66Q /// 连接正常后服务端返回的响应体。
+b2vcPtHnpbfsYZtzxDZl3Q const BODY: &[u8] = b"hello from hio_req";
+53yoarXKcgMFjPUtlkeeYw fn main() {
+9rv5CYSB_OxyhOy9kuye6w let (driver, _wake) = MockDriver::new(&DriverCfg::new()).expect("mock driver");
+QYMQB-P1YiWjXkRjTYt91g let core = NetCore::new(Rc::clone(&driver));
+_xmyv2sKB1f6qT4W9CtCdw let exec = Executor::with_driver_clock(Rc::clone(&driver));
+gY4eJf85b8OwAa2kMxxM_w exec.block_on(async move {
+VEwtyWevBkA102YFo_bOdQ let listener = TcpListener::bind(core.clone(), (Ipv4Addr::LOCALHOST, 0)).expect("bind");
+soswVrtxtGSDfZeoKFGNvQ let addr = listener.local_addr().expect("listener address");
+SrY0CP-nNbhmYAcY_G_ZBA let first = Rc::new(Cell::new(true));
+ygmO53r-HKUZ18k3d6OYcg let _server = spawn_local(async move {
+BJx_PDIHhT35WYV1u_-KnQ loop {
+i787jd6LWYhpmNkwTXD1pQ let Ok((stream, _peer)) = listener.accept().await else {
+MzWDXwhqWhUBE2fNQhDZDw return;
+H7mD488PuH5YJpqNVrmRQw let flag = Rc::clone(&first);
+Ba6EC2JDl8jmLwOvf2thXw drop(spawn_local(serve(stream, flag)));
+x4cO74gYBTBr--O-TcWzUQ let client = ClientBuilder::new(Rc::clone(&driver))
+fsWYSxD-dbrGFLP4LJ4_EA .with_clock(Rc::clone(&driver))
+c_1O8mR-Fi4pVQXQPRJs4w .build()
+WXShQN24fCKGVjsvZ0xtCw .expect("client");
+vNuhloSMhv0bQKYETIl2xQ let url = format!("http://127.0.0.1:{}/demo", addr.port());
+mtpjQwTOasW-TXPF9rZgNA // 第一个请求遇到被截断的响应，重试中间件另开一条连接后成功。
+fbTOnt4-5RQdjyuCgRvVmw let resp = client
+HFAIuSab63vnEm24vjO6nQ .get(url.clone())
+ALdI75-WRIUNcuSavxGYbg .send_with(retry_mid(
+msJWNlLIiprwS5KA6xgE9A RetryCfg::new().with_delay(Duration::from_millis(1)),
+H0k-4hG7ND0b8E19Bdb10Q .await
+B4pzjOHYzlnsAOwAQHGxVg .expect("retried request");
+aUJ53gupvMT97qnEvF367Q println!("retry status: {}", resp.status());
+JvmcvvzJDalxQhRVziObnQ let body = resp.into_buf().await.expect("retry body");
+CvgpLyaeKiyiq-vwKlUQKQ println!("retry body: {}", String::from_utf8_lossy(body.as_slice()));
+8jio0VX7tL5hw-8gMWp-iQ // 头部中间件向普通请求注入一个字段。
+fbTOnt4-5RQdjyuCgRvVmw let resp = client
+HFAIuSab63vnEm24vjO6nQ .get(url.clone())
+T3iQ2XpTbSqSdFCiy5whgA .send_with(bearer_auth_mid("demo-token"))
+H0k-4hG7ND0b8E19Bdb10Q .await
+0D_PB3deZ2u6Xhh-RDp4dw .expect("header middleware");
+fDTIDoagaHNr5MzQcixAbA let body = resp.into_buf().await.expect("header body");
+JAhQMl7IbYy0wFc1BGGIjw println!("header body: {}", String::from_utf8_lossy(body.as_slice()));
+UBi-YSJMz4Xl3zEdjOtOJg // 便捷路径使用线程局部默认客户端。
+GsjfRXhN15GFZVcCEvOk3w install_default_client(client);
+JCvr2qvxIkXcDDqUsflZag let body = get(url.clone())
+8Pvzo4_4X9tu9ph1IPzfAg .header("x-demo", "convenience")
+HRySxvzIG7OYdBYtYsns_w .send()
+H0k-4hG7ND0b8E19Bdb10Q .await
+kpNw18PAGmgbvdeJLwrfcQ .expect("default get")
+zM1s91tdfyCONPl5PGz2xA .into_buf();
+cd1koXXcYIWb30MEBm9K-w println!("default get: {}", String::from_utf8_lossy(body.as_slice()));
+mflBAUfVMx7y0ZwmTmKxjA let body = post(url)
+0RpEPpdcB9aytbraWvcVKQ .body_buf(b"payload".as_slice())
+HRySxvzIG7OYdBYtYsns_w .send()
+H0k-4hG7ND0b8E19Bdb10Q .await
+ON5_kPhKi2eSE2ZQ_0OVOw .expect("default post")
+zM1s91tdfyCONPl5PGz2xA .into_buf();
+O6PZif9k4K7zH3XMcqOUHg println!("default post: {}", String::from_utf8_lossy(body.as_slice()));
+P22C2tsP9DTWQnSWAQy6LA // 中间件构造函数只是普通值；这一行只演示不持有客户端也能构造头部辅助值。
+BV-cH-cL7hGf7pPTFQSuVw let _mid = header_mid("x-example", "value");
+1OfRBnAv93t07BOd0L-IGg /// 继续读取更多字节写入 `buf`，输入结束时返回 `false`。
+pMVIDkALqBiqsy4BJGxsdg async fn fill<S: AsyncReadRent>(stream: &mut S, buf: &mut Vec<u8>) -> bool {
+6TThxfWiaQHVa-kzC8k_Ig let chunk = LocalBufMut::with_cap(READ_CHUNK);
+3IWlShcdJRhMGXXqlhOXxw let (res, chunk) = stream.read(chunk).await;
+X0Fq2wUesXEyQ-8JWeKF8w match res {
+NX3Cap38uOIlcGstcgEh9A Ok(0) => false,
+y2-y7D86cbWz-ffHu9DkJw Ok(cnt) => {
+Z4-JsVm6xEjBaSlRnPvVoQ buf.extend_from_slice(&chunk.as_slice()[..cnt]);
+JtLSkl93x854fY8uFO98ug true
+oKadJQ258DBgUWStVeR8Ig Err(_) => false,
+lOWbZPBIejXNKvbe9a8DVw /// 读取一个请求头并返回其长度。
+JbKCxcFZUpzyCv8u8UILpg async fn read_head<S: AsyncReadRent>(stream: &mut S, buf: &mut Vec<u8>) -> IoResult<usize> {
+BJx_PDIHhT35WYV1u_-KnQ loop {
+vyHLLiteEa__wbzAaenLvw if let Some(pos) = buf.windows(4).position(|win| win == b"\r\n\r\n") {
+Upep5WyxCVqDPbOuVvtiGQ return Ok(pos + 4);
+RRErKRyJ0kQtw3SBG8ncyQ if !fill(stream, buf).await {
+gIAygTuiQNtrduKgIdM3rw return Err(IoError::from(ErrorKind::UnexpectedEof));
+umFEssCrev4DSBOjCCbakg /// 服务保活请求；第一个响应故意截断。
+8CLhKTeqy6gzVVu5O99-vA async fn serve<S: AsyncReadRent + AsyncWriteRent>(mut stream: S, first: Rc<Cell<bool>>) {
+X4pJ4atx7HZhL9yFde4dYQ let mut buf = Vec::new();
+BJx_PDIHhT35WYV1u_-KnQ loop {
+n7Dx-piytuwod1S3pq7hVw let Ok(head_end) = read_head(&mut stream, &mut buf).await else {
+MzWDXwhqWhUBE2fNQhDZDw return;
+IF-nIawbH7nHLllHMkavUQ buf.drain(..head_end);
+Xe_II2Mxwk71IGAdhnJKTA if first.replace(false) {
+MLUgIbp3-_c6hvBPbloMoA let _ = stream
+_uV-wUNMLcsqF-ghiNj2kA .write_all(LocalBuf::from_static(b"HTTP/1.1 200 OK\r\nContent-Len"))
+sWR13uaev6ryVgOdGcZ_-g .await;
+MzWDXwhqWhUBE2fNQhDZDw return;
+wVOIdi08xuTgdXNyRvbs8g let mut out = format!(
+MlUBbnpo_ycdrMrB2dXYOg "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nX-Demo: yes\r\n\r\n",
+hrecEw1EguPDD2zoxMIl1A BODY.len()
+U_XvOQAx7ugN-cxswJl1Xg .into_bytes();
+LEJLGAfiOXk9D73DYQ9-6Q out.extend_from_slice(BODY);
+RJbOqxg7Nn9_ycgE52LrTw if stream
+Qwhq4y6_xFiO9ABI42WsDA .write_all(LocalBuf::copy_from_slice(&out))
+H0k-4hG7ND0b8E19Bdb10Q .await
+6gGu4NZ9Nr56RjNFUgNliA .is_err()
+MzWDXwhqWhUBE2fNQhDZDw return;
+nNfAkqFHY5hYmOnOIbqR7g let _ = stream.flush().await;
+j9puHgaNvpb1sY_XsgqlVw ```
+CKU7q6XlSFSJfryah5zwWg # 特性门控
+DmGKQEoLIJRrPjs2WwBXJw 默认不启用任何可选依赖。
+t1beK2NFox2yHNBHEBaP8A `json`：启用 `sonic-rs` 编解码，增加 `.json_body()`、`Response::json()` 与 `DefaultResponse::json()`。
+KCgoUK1SQChdEWBh-B9oNg `tls`：启用 `hio_tls`、`rustls` 与 `webpki-roots`，增加 HTTPS、内置 Mozilla 根证书、ALPN 协商、`ClientBuilder::with_tls_cfg` 与 `with_root_cert`。
+E6Jra8Pyjiflu2ixv0b7Gw kTLS 没有独立的 `hio_req` 特性：它由依赖图里的 `hio_tls/ktls` 决定。`Client::ktls_conn_cnt()` 与 `user_tls_size()` 报告空闲连接的卸载情况。
+KEqUlh4qANPkJXPz2IDzHA 在 `Cargo.toml` 的依赖项里按需打开，例如同时启用 JSON 与 TLS：`features = ["json", "tls"]`。
+8gRamIIg3sLKdsvqdjW6qQ # 客户端
+we04m4kpUTBqotHEl7JP7g `ClientBuilder::new(driver)` 接收一个驱动，构建后得到可克隆的 `Client`。克隆只增加一次引用计数，所有句柄共享连接池、解析器与 TLS 配置。
+CJmnjtECVGv7JMBI1yLJ9A `Client<D, C = SystemClock>` 与 `ClientBuilder<D, C = SystemClock>` 的时钟是泛型参数，默认使用系统时钟。
+wzWTSue0HQKfGxHaFUGI-w 常用配置：
+MA5Z0T1l_yP34798iyOXBQ `with_timeout(Duration)`：整次请求的默认期限，`.timeout()` 可按请求覆盖。
+9KvHAYdIfnL0NdFDUMS2Sg `with_read_timeout(Duration)`：单次读取空闲超时，默认 `None`；覆盖 TLS 握手、响应头与响应体分块接收，每次收到数据自动重置，HTTP/2 静默死链自动关闭驱逐，`.read_timeout()` 可按请求覆盖。
+AOaSDukkUG8oXT-sBN074Q `with_pool_cfg(PoolCfg)`：每个站点与全局的空闲连接上限、空闲存活时间。
+oH7MXyapDhKg07FGSRQd8A `with_alpn(AlpnPolicy)`：`Http1Only`、`Auto` 或 `H2PriorKnowledge`。
+sCvfgBR45xcfQDcVxlslwA `with_max_redirect(u32)`：默认 5；设为 0 时不跟随重定向。
+iL6ARTOIUVjhkvRkS_T76w `with_resolver(Resolver)`：替换默认 DNS 解析器（默认通过 `load_system_cfg` 加载系统 DNS 配置）。
+bwlUjixSG-0JQOsgR3sbEg `with_clock<C2: Clock + 'static>(Rc<C2>)`：替换空闲时间戳使用的时钟，并把构建器的时钟参数改为 `C2`；确定测试里传入模拟驱动。
+Lsv7t2CKugQVlRrdMIDoQA `with_tls_cfg(ClientConfig)`：使用调用方构建的完整 rustls 配置（替换内置根证书）；构建时仍会覆盖 `alpn_protocols` 并开启流量密钥提取。
+OWehU0040V65VMS-21RRhQ `with_root_cert(der)`：在内置 Mozilla 根证书（`webpki-roots`）之上追加一个 DER 信任锚。
+pamMdUPMAzhGT3Vb3vwrcQ 默认启用内置 Mozilla 根证书（`webpki-roots`），直接请求常见 HTTPS 站点无需额外配置；如需自签或私有 CA，可调用 `.with_root_cert(der)` 追加信任锚，或通过 `.with_tls_cfg(cfg)` 完全自定义配置。
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+gS4U6VDNkAWxDJhqvzISEg // 直接使用内置根证书访问公网 HTTPS；私有 CA 可再调用 .with_root_cert(der) 追加信任锚
+X7d0n_1BUeh2qndWYPL_vg let client = hio_req::ClientBuilder::new(driver.clone())
+UnWtLS_u32wFe0Mb7cDMbA .with_timeout(std::time::Duration::from_secs(30))
+co7mJ-tUHs0GC8yu7UzePQ .build()?;
+fbTOnt4-5RQdjyuCgRvVmw let resp = client
+Q-NSBjvhHKYLIoBSELe1lA .post("https://example.com/api")
+oj2Rwv8wcT-VZNuYf8HXpw .header("accept", "application/json")
+0RpEPpdcB9aytbraWvcVKQ .body_buf(b"payload".as_slice())
+HRySxvzIG7OYdBYtYsns_w .send()
+bjV-xUabXpSLx3Gc8w-l5g .await?;
+j9puHgaNvpb1sY_XsgqlVw ```
+-_lgsuKQuZNBJg3rwkgpiQ `Client` 提供 `get`、`post`、`put`、`delete`、`head`、`patch`、`options` 与 `request(method, url)`。`RequestBuilder<'a, D, C>` 的方法都是链式的，URL 与字段使用 `Cow` 借用调用方输入：
+zTBy1m0gfZgCamzrJ6E15w `header(name, value)`：追加字段，名称统一转为小写；名称与值可借用 `&str`，字段不超过 8 个时内联存放。
+vA1-GryDUkCV9DkBxZVHTg `body_buf(impl IoBuf)`：复制可见前缀为内存体。
+NSrXWuZgqHFc77e73SZu1Q `body_local(LocalBuf)`：直接移交内存体，不再复制。
+wou5nLdDrIm-upkfgQYwFg `body_file(file, offset, len)`：以文件区间作为请求体。
+xqw-nBHvWs5DAniTmQV8Mg `timeout(Duration)`：覆盖本次请求期限。
+zj5X_XFftNFh4nGZWPBtdA `read_timeout(Duration)`：覆盖本次请求的读取空闲超时。
+ByicxQpXfzOSj-Y4eHRiIw `json_body(&T)`：序列化为 JSON 体并设置内容类型。
+JvRf1SDp10TJ7FsPkvb9Jw `send()`：走默认管道发送。
+Ji8sWzZUBcPWDjq7RodtWQ `send_with(mid)`：在 `Client::execute` 外面再包一层中间件。
+eykR8QsIe6vWf6nacuaTqQ `into_request()`：只解析 URL 并返回 `Request`，便于自定义服务组合。
+jKSyzsrU7sJ-WonFr7_QwQ `Response` 暴露：
+lWivIUnwWf6GMw73GIxNrA `status()`：`StatusCode`，可读 `as_u16()` 与 `reason()`，并用 `is_success()` / `is_bodyless()` 判定类别。
+VB1C1kFSl-I3gITedwEemg `header(name)`：按名称查找第一个字段，大小写不敏感。
+CJlHgCvhiIoEsoyv6ILUDw `header_li()`：返回按线序遍历全部字段的零分配迭代器。
+NxSMIPG2Ws0mm9vaVS0eeg `chunk_managed()`：返回下一个 `LocalBuf` 分片，结束时返回 `None`。
+DAfoZrKUaNEH5c2oB7sOrg `into_buf()`：把剩余响应体聚合到一个 `LocalBuf`。默认客户端响应已持有完整响应体，其 `into_buf()` 同步返回缓冲区，不再包裹 `Result`。
+WhqB_QmDsqsPAm8zCF0R2A `json::<T>()`：把剩余响应体解码为 JSON。
+Qk5ZaWxObZl_PscPF9utIw `read_timeout()` / `set_read_timeout(Option<Duration>)`：读取或动态调整后续响应体接收的空闲超时。
+F34qLKWYzqV_h0fNll0rww 请求体、方法与状态码类型分别是 `Body`、`Method`、`StatusCode` 与 `HeaderPair`；`Method` 与 `StatusCode` 来自 `hio_http_base::vocab`，与服务端共用一份。扩展方法用 `custom_method(name)` 按 RFC 9110 的 token 语法校验，返回方法变体与原始 token；构建器的 `method(name)` 直接替换方法。
+Tj5meAbzO7764ebHCUpghg # 中间件
+ROHiXqHOL9NmfODaxq0X1g 中间件基于 `AsyncFn`：服务是任意 `AsyncFn(Request) -> Result<Response>`，中间件是 `AsyncFn(Request, Next<&S>) -> Result<Response>`。`pipe` 组合两者，`Middleware` 把组合结果继续包装，整条链没有动态分发。
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+2ZAi6yQ_eDd67ChnQzLTLQ use hio_req::mid::{Next, pipe};
+WCU1F1rlhzFcSOzcqSi9oQ let service = async |req| client.execute(req).await;
+lz6ExyydncLwsxV2b0hVuA let stack = pipe(service, async |req, next: Next<_>| {
+MiXKKm3AfX8XbsWnjsMRLg let resp = next.run(req).await?;
+Kk3IAvZqw8SLOVMJgkqTHw Ok(resp)
+IJkdv_E62SInrixe4Eqbqw let resp = stack(request).await?;
+j9puHgaNvpb1sY_XsgqlVw ```
+7n2G5Pryy7Q9k2ddb2l1hg 需要保存配置的中间件用 `Mid` 实现：它的 `run` 方法把内部服务作为泛型参数，因此辅助函数不必命名具体服务类型，仍然完全单态化。
+ETEmihrvtUQgbiEzIgPhvg `retry_mid(RetryCfg)`：只重试幂等方法；默认重试两次。`RetryCfg` 支持 `with_max_retry`、`with_delay` 与 `with_backoff`，内置判定覆盖 `UnexpectedEof`、连接重置、断管与超时。响应体不可重放的请求（如打开的文件）不会重试。
+HRuDXEkoAw3gMo4d3pDrXg `timeout_mid(Duration)`：单次尝试的期限，超时返回 `ReqError::Timeout`。
+e8wCc8M6F888-gv6TDM4DQ `header_mid(name, value)`：缺少该字段时注入。
+-tgpHK6D32Qj9BgQSujcqQ `bearer_auth_mid(token)`：注入 `authorization: Bearer <token>`。
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+fbTOnt4-5RQdjyuCgRvVmw let resp = client
+X6MrjAGep34VGZVNpg4R4w .get("http://example.com/data")
+lAp1kko-5oGZ72QuCUXpmQ .send_with(retry_mid(RetryCfg::new().with_delay(Duration::from_millis(20))))
+bjV-xUabXpSLx3Gc8w-l5g .await?;
+j9puHgaNvpb1sY_XsgqlVw ```
+aCVnS275R-mR5LAP0m7JEg `Middleware::with` 接入原始 `AsyncFn` 中间件，`Middleware::with_mid` 接入 `Mid` 构造函数，两者可以交替链式组合。
+Z63iRv1tkkjXY4Dbd0xvGA # 线程局部默认客户端
+XhM4H7JzudGAUV4MZBYQyA `install_default_client(client)` 把一个具体客户端安装到当前线程，`clear_default_client()` 清除。之后可以直接调用自由函数，不必显式持有客户端：
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+lp6I2UPoBdlCkxd22InYFQ use hio_req::{get, post, install_default_client};
+GsjfRXhN15GFZVcCEvOk3w install_default_client(client);
+_Jsa0efsZR3Jv9f50vbGkA let body = get("http://127.0.0.1:8080/").send().await?.into_buf();
+_3o1iizSaWys-Gt2KiqQ3g let resp = post("http://127.0.0.1:8080/echo")
+rAZpDxNu3o04qkh8MLtDEA .body_buf(b"hello".as_slice())
+HRySxvzIG7OYdBYtYsns_w .send()
+bjV-xUabXpSLx3Gc8w-l5g .await?;
+j9puHgaNvpb1sY_XsgqlVw ```
+qcwrn308jVvmHRYPxanFHg 自由函数包括 `get`、`post`、`put`、`delete`、`head`、`patch`、`options` 与 `request(method, url)`，返回 `DefaultRequestBuilder`，发送后得到 `DefaultResponse`。默认槽位用 `thread_local! { LazyCell<RefCell<Option<...>>> }` 保存，未使用时不分配。
+trVx-Wv4r_FjBUrYoP_YMQ 这条便捷路径需要擦除具体驱动类型，因此每次调用装箱一个本地 future；带类型的 `Client` 与整个中间件管道保持零装箱。未安装客户端时发送返回 `ReqError::NoDefaultClient`。
+Iwd96B-vDLPy-T5-J9AKkg # 连接复用与协议协商
+0srSwWWudWQXiCq7XxHHaw HTTP/1.1 连接按站点放入 `ConnPool`。响应体完全排空且 `keep-alive` 有效时，租约用 `mark_reusable` 回池；请求头带 `Connection: close` 时即使响应声明持久连接也不回池，提前丢弃、协议错误或超时的连接直接关闭。执行器上的 1 Hz 回收钩子会清理过期空闲连接，`Client::idle_conn_cnt()`、`idle_site_cnt()` 可以观察池状态；`h2_conn_cnt`、`buf_live_block_cnt`、`buf_pool` 与 `driver` 是其余观测入口。
+g_a7Tc4lHqa9gAMdJd5-vw HTTP/2 连接按站点保存在单核映射里，同一连接上的多个请求各自持有独立的 `H2Stream`。连接收到 `GOAWAY`、传输失败或关闭后，下一次查找会将其移除并按需新建；映射设有站点上限，超过时先淘汰不可用连接。并发流数按 RFC 9113 §5.1.2 统计在册流：本地已发 `END_STREAM` 的流仍算 half-closed，占用对端名额直到响应方向也结束。`1xx` 中间响应被丢弃且不计入并发上限，带 `END_STREAM` 的 `1xx` 与超过 8 个的 `1xx` 都按流错误重置；`te` 仅在值为 `trailers` 时转发，其余连接相关字段不上线。已关闭流上迟到的 `DATA` 仍计入连接窗口，其额度与正常接收路径一样按半窗口批量归还，不会逐帧放大 `WINDOW_UPDATE`。
+NrjDqf0-WGSvTicVZEOuXw HTTP/2 客户端在解析响应头时检查 `Content-Length`，拒绝空值、非十进制值、溢出与重复字段。对允许正文的响应，客户端按去掉填充的 `DATA` 字节数核对声明长度，流控仍按完整载荷计费。`HEAD` 与 `304` 可携带非零表示长度。
+9NYuwatHbCKQsXfKxRdw1A 正文超长或提前结束时，客户端只重置出错的流。响应头已取走时，`next_chunk` 返回 `ReqError::H2`。若最终响应头直接结束且长度不符，`recv_head` 就会报错。
+9ZSiZ9O7IpWQKBR4SHjQWQ 选择协议时：
+c4Hb4KvSvqkzS8Ktl7pFmA 明文加 `H2PriorKnowledge`：直接拆分 `TcpStream`，发送 HTTP/2 前知识。
+Jcgeo5b6ALCNfbqRAbqkNg 明文加其他策略：使用 HTTP/1.1。
+b9HnAMfX0zUdtT5LWhs4bg TLS：握手后读取 ALPN；协商出 `h2` 就拆分 TLS 流进入 HTTP/2，`H2PriorKnowledge` 未协商出 `h2` 时直接返回协议错误，其他策略回退 HTTP/1.1。
+EBnPVLHz3t0D09HndGzsnA URL 主机是 IPv4 或 IPv6 字面量时直接连接，不发起 DNS 查询；其他主机按 RFC 8305 的 Happy Eyeballs v2 处理：并行查询 AAAA 与 A，按族交错排序，每隔 250 毫秒发起下一个连接，首个成功者胜出并取消其余尝试。某一族查询失败或为空都不会拖住另一族。
+yTk4yI4MAzDdoSCAZ4t8JQ 重定向默认最多 5 跳，支持 301、302、303、307、308。303 与 301/302 的非幂等请求会转为 `GET` 并丢弃请求体，同时删掉描述该请求体的字段；307/308 保留方法与可重放的请求体，无法重放时原样返回响应。相对 `Location` 按 RFC 3986 合并，`#fragment` 这类仅片段引用保留当前路径与查询串，跨源跳转会删除 `authorization`、`cookie`、`proxy-authorization` 与旧 `host` 字段。跳数用尽时返回 `ReqError::TooManyRedirect`；把 `with_max_redirect` 设为 0 则不跟随，直接返回 `3xx` 响应。
+FUjSdWX5QRplGnSFU0CTbw # 文件布局
+QuElg1kis6HaiQ5L8gIoJg `src/client/`：客户端、构建器、请求与响应、默认客户端与协议分派。按职责拆为 `mod.rs`（客户端核心与协议分派）、`builder.rs`（客户端策略与 TLS 配置）、`h2_pool.rs`（多路复用连接表与空闲清理）、`request.rs`（请求模型与构建器）、`response.rs`（响应头与流式响应体）、`conn.rs`（传输与连接租约）、`redirect.rs`（重定向重放）、`default.rs`（线程本地默认客户端）。
+GmKluuizfwZuf9RpkOEk9g `src/mid.rs`：`AsyncFn` 中间件、`Next`、`pipe`、`Middleware` 与重试、超时、头部注入。
+o1buqBZ-KHGIJxdmGiAXsg `src/auth.rs`：URL 解析与 24 字节内联 authority。
+94TDHPNwIcW0kYa8LlyZmw `src/pool/`：按站点和总量控制的空闲连接池与回收钩子，分为 `mod.rs`（策略）、`inner.rs`（站点表与 LRU 堆）、`lease.rs`（池句柄与租约）、`reclaim.rs`（回收钩子）。
+stV1ARPsnywpV8jIAdi_iA `src/h1/`：HTTP/1.1 头部视图、分块读取与请求编码，分为 `scan.rs`、`head.rs`、`conn.rs`、`encode.rs`；通用文法与读窗口来自 `hio_http1`，`scan.rs` 只保留 HTTP/1.1 特化的薄封装。
+ziXsP57l0pRSNM8OV9YyMw `src/h2/`：HTTP/2 客户端多路复用、双向流量控制、流状态机与连接入口，分为 `head.rs`、`state.rs`、`proto.rs`、`pump.rs`、`conn.rs`、`stream.rs`；帧编解码与常量来自 `hio_h2::frame`。
+qIpy42UjsMHx_cOEH2ZINg `src/error.rs`：统一的 `ReqError`，依赖错误透明转发。
+YoBLm32RMjcDvXvoKG2Z3g `tests/client.rs`：HTTP/1.1、HTTP/2、文件上传、重定向、JSON、中间件、默认客户端与 TLS 端到端用例。
+Ehut2wtmAfnNPQOBjUxQPw `tests/read_timeout.rs`：读取空闲超时、慢流重置、大包体截断、重定向继承与 HTTP/2 多路复用僵尸连接驱逐用例。
+_YABpjmXEFlK2nFMUzVzAg `tests/h1.rs`：HTTP/1.1 报文扫描与头部解析用例。
+qnMNgItrvnZbulFiW5em9g `tests/h2.rs`：HPACK 编解码、帧状态机、流量控制、取消与唤醒回归用例。
+HYLvf4AHVPbq3O27JuiiJA `tests/pool.rs`：连接池租约、站点上限与回收用例。
+HxQdjjOqlU8TXYG2mHQllg `tests/miri_mem.rs`：取消、半包重试、百流取消、回收归零与千连接密度审计。
+-HuqRz9hpjSPBXRYoDRO-Q # 测试
+IvYB-8GN3Em4pXgppeN0-w ```sh
+kIyBcBidHA-3LUzMll6P4Q ./test.sh
+7XOKjDY-Pa3q3tKcSBQUig cargo nextest run -p hio_req --all-features
+xUM43FbvTCgc87FwUcPD7g ./tool/miriTest.js -p hio_req
+j9puHgaNvpb1sY_XsgqlVw ```
+aGxR0INUpUQhtGo2ezFlnw `tests/miri_mem.rs` 的模拟部分在 Miri 的 Tree Borrows 与严格来源检查下运行；真实回环部分在 Linux 与 macOS 上建立一千条保活连接，打印 `ktls_cnt`、`user_tls_size`、`rss_delta_kb` 与 `kb_per_conn`，并校验描述符数量回到起点。Linux 启用 `ktls` 且内核已加载 `tls` 模块时，`ktls_cnt` 应为 1000、`user_tls_size` 应为 0；否则退回用户态 TLS，每连接占用低于 2 KB。
+GNakZMKWONZNsIWmoFjxLQ # 性能评测明细
+CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }
+@README.md/en/U-GYsPx6lptrYJrV1-jGbQ
 qCF4JFP7sb6ieS-XUIYX6g # hio_req
 3aMOUs5ecXQElTrInSVJWw Thread-local HTTP client for hio.
 _5UidkUP_NFGXxi15K5zqA It places URL and connection pool, HTTP/1.1 messages, HTTP/2 multiplexing, HPACK, DNS, TLS, and JSON in the same layer, yet each component remains independent: every connection belongs to a single core, state is managed by `Rc`, `RefCell`, and `Cell`, and the hot path is free of locks and atomic operations.
@@ -4338,6 +4597,8 @@ trVx-Wv4r_FjBUrYoP_YMQ This convenience path must erase the concrete driver type
 Iwd96B-vDLPy-T5-J9AKkg # Connection Reuse and Protocol Negotiation
 0srSwWWudWQXiCq7XxHHaw HTTP/1.1 connections are pooled per site in `ConnPool`. When the response body is fully drained and `keep-alive` is in effect, the lease returns to the pool via `mark_reusable`; if the request carries `Connection: close`, the connection is not pooled even when the response declares persistent, and connections that were dropped early, hit a protocol error, or timed out are closed outright. A 1 Hz reclamation hook on the executor sweeps expired idle connections; `Client::idle_conn_cnt()` and `idle_site_cnt()` expose pool state, while `h2_conn_cnt`, `buf_live_block_cnt`, `buf_pool`, and `driver` are the remaining observability entry points.
 g_a7Tc4lHqa9gAMdJd5-vw HTTP/2 connections are stored in a per-site, single-core map; multiple requests on the same connection each own an independent `H2Stream`. Once a connection receives `GOAWAY`, encounters a transport failure, or is closed, the next lookup removes it and a new connection is created on demand. The map enforces a per-site cap; when exceeded, unavailable connections are evicted first. The concurrent stream count is tallied per RFC 9113 §5.1.2 by counting in-flight streams: a stream whose local side has already sent `END_STREAM` still counts as half-closed and occupies peer quota until the response direction also closes. `1xx` intermediate responses are dropped and do not count toward the concurrency cap; a `1xx` carrying `END_STREAM` and more than 8 `1xx` responses both trigger a stream-error reset. `te` is forwarded only when its value is `trailers`; all other connection-specific fields are not sent on the wire. Late `DATA` on an already-closed stream still consumes connection-window quota, which is returned in half-window batches just like the normal receive path, rather than amplifying `WINDOW_UPDATE` frame by frame.
+NrjDqf0-WGSvTicVZEOuXw The HTTP/2 client validates `Content-Length` when parsing response headers, rejecting empty values, non-decimal values, overflow, and duplicate fields. For responses that permit a body, the client checks the declared length against the `DATA` byte count with padding stripped; flow control still charges the full payload. `HEAD` and `304` may carry a non-zero representing length.
+9NYuwatHbCKQsXfKxRdw1A When the body exceeds the declared length or terminates early, the client resets only the offending stream. After the response headers have been consumed, `next_chunk` returns `ReqError::H2`. If the final response headers end the stream directly with a length mismatch, `recv_head` raises an error.
 9ZSiZ9O7IpWQKBR4SHjQWQ Protocol selection:
 c4Hb4KvSvqkzS8Ktl7pFmA Cleartext with `H2PriorKnowledge`: splits the `TcpStream` directly and sends HTTP/2 prior knowledge.
 Jcgeo5b6ALCNfbqRAbqkNg Cleartext with other policies: uses HTTP/1.1.

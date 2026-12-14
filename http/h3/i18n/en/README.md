@@ -15,7 +15,7 @@ cargo run --release --example proto_bench -p hio_srv --features h2,h3
 ## Key Features
 
 - Implements the `DATA`, `HEADERS`, `CANCEL_PUSH`, `SETTINGS`, `PUSH_PROMISE`, `GOAWAY`, and `MAX_PUSH_ID` frames from RFC 9114.
-- The first frame on a control stream must be `SETTINGS`; duplicate critical unidirectional streams are rejected, and new requests are refused based on the stream ID carried in `GOAWAY`.
+- The first frame on the control stream must be `SETTINGS`; duplicate critical unidirectional streams are rejected, and new requests are rejected per the stream ID in `GOAWAY`. `H3ServerConn::goaway_with` accepts the client's bidirectional stream ID of the first rejected request, which must be a multiple of 4 and not exceed 2⁶² − 1. An invalid ID returns `H3_ID_ERROR`; retry with a valid ID.
 - The client never declares `MAX_PUSH_ID`; upon receiving a `PUSH_PROMISE` or a push stream it closes the connection with `H3_ID_ERROR`. The server rejects a `PUSH_PROMISE` with `H3_FRAME_UNEXPECTED`.
 - Unknown frame types, GREASE frame types, and unrecognized settings are safely ignored; frame numbers reserved by HTTP/2 are rejected with `H3_FRAME_UNEXPECTED`.
 - QPACK static table, prefixed integers, Huffman strings shared via [hio_http_base](https://atomgit.com/net3/hio/blob/main/http/http_base/README.md), encoder and decoder unidirectional streams, dynamic-table insertion, duplication, ring eviction, section acknowledgment, stream cancellation, and insertion-count increment. Non-Huffman long field names and values reference the HEADERS frame buffer directly instead of being copied per field.

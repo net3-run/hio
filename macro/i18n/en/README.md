@@ -31,7 +31,7 @@ Both may only annotate `async fn`, accept at most one context parameter, and rej
 - `core_cnt = "all"`: use all logical cores allowed by the platform topology. Only for `mode = "each"`; under `master`, it directly raises an error.
 - `core_cnt = "p_core"`: prefer performance cores; fall back to all permitted cores when none are available. In `master` mode it only determines the pinned core; the core count stays 1.
 - `mode = "master"`: the default mode. A single coordinating core drives the future and returns its value as-is.
-- `mode = "each"`: each core runs its own copy of the future; the value from core 0 is returned. When the return type is a literal `Result<...>`, any core returning `Err` makes the whole result that error; type aliases are not recognized.
+- `mode = "each"`: Runs one future per core and returns the value from core 0 when all succeed. If the return type path ends with `Result`, it returns the first error in core order. Both `Result<T, E>` and `Result::<T, E>` are recognized, and the raw identifier `r#Result` is also supported. The macro does not resolve type aliases.
 - `mock = true` or bare `mock`: exclusive to `#[hio::test]`; switches to `hio_mock::MockDriver`; the test crate must directly depend on [hio_mock](https://docs.rs/hio_mock). Cannot be combined with `mode = "each"` or `core_cnt`.
 - `mock = false`: explicitly disables the mock driver and uses the platform runtime.
 - `crate = <identifier>`: specifies the actual identifier when the `hio` facade crate is imported under an alias.

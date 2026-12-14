@@ -2718,7 +2718,7 @@ NN1wFPcKbFpea7v2izb6bA Το `race_connect` ξεκινά διαδοχικά πρ�
 RahPtN1ms0unCWvmFIfx_w Το `connect_happy_with` είναι διαθέσιμο όταν είναι ενεργοποιημένο το χαρακτηριστικό `tcp` και συνδυάζει την επίλυση, την εναλλαγή διευθύνσεων και τον αγώνα ταχύτητας για την εγκαθίδρυση συνδέσεων σε μία κλήση· ο καλών παρέχει το `dial` και επιστρέφονται η νικήτρια σύνδεση και η διεύθυνση του απομακρυσμένου άκρου. Το `connect_happy` είναι η ενσωματωμένη έκδοσή του για TCP και επιστρέφει απευθείας το `D::Sock`.
 GNakZMKWONZNsIWmoFjxLQ # Λεπτομέρειες αξιολόγησης απόδοσης
 CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }
-$GKz-aMhQyFO7x4I1W2E5jQ
+$_o7G5E_AXWN8VKpUCEqCcA
 _WLqmQ57ClR0RKkevYTvcQ # hio_dns
 UYipxaKSwL3xqYmgX9Bulw hio 的 DNS 解析层。它在单核异步运行时里完成域名查询，不再把 `getaddrinfo` 这种同步阻塞调用丢进线程池。套接字来自 [hio_net](https://docs.rs/hio_net)，收发驱动契约来自 [hio_trait](https://docs.rs/hio_trait)。
 fiKqeUCBLu6N3biGvO898g 查询报文写入随套接字复用的池化发送窗口，响应在接收窗口上原地解析；解析结果按 TTL 缓存在核内，同名并发查询只发一次网络报文。双栈域名按 RFC 8305 并行解析 `A` 与 `AAAA`，再以交错的地址列表竞速建连。
@@ -2730,7 +2730,7 @@ c0mjKhit-Rfa9I6Ai6qabg 零额外分配的编解码：`encode_query` 把问题写
 NgXef5PRzVZONvklGzB8pg 紧凑 TTL 缓存：固定上限的双链 LRU，槽位从空闲链表复用，缓存到界后不再增长。每个条目记录绝对过期时刻，1 Hz 回收钩子会清掉过期条目。
 XgVExnBteoJTLk7EbyhdrQ 在途查询合并：同一 `(域名, 类型)` 的并发查询共享一个 `Notify`，只有第一个调用者访问网络，其余调用者在唤醒后读取同一结果。领导者被取消时不发布结果，而是标记本次查询已放弃并唤醒等待者；等待者重新加入队列自行查询，重试超过 `ABANDON_RETRY_MAX` 次才返回超时，因此不会永久挂起。
 fRZxQwFWouij1LLBi9EKdw 双栈竞速：同时查询 `AAAA` 与 `A`。`A` 先成功时 `AAAA` 获得 50 毫秒追赶时间；`AAAA` 先成功时 `A` 继续查询，因为全部 IPv6 尝试失败后只有 IPv4 列表可回退。一族失败或为空时另一族继续等到自身查询超时，不会因单族失败提前放弃。建连时按 IPv6、IPv4 交替排序，以 250 毫秒间隔启动尝试；唯一在途尝试失败时立即启动下一个地址，首个成功连接会取消全部落败任务并回收其套接字。
-_d3boHYYLW8kx4m-9uSCCA UDP 与 TCP 两条路径：普通响应走 UDP，命名服务器套接字与接收缓冲按服务器复用；开启 `tcp` 特性且驱动实现 `TcpDriver` 时，带截断标志的响应自动改为两字节长度前缀的 TCP 查询。
+p5JkkOplSb1Vdtglyu24tA UDP 与 TCP 两条路径：普通响应走 UDP，套接字与接收缓冲按命名服务器复用。回收时仅在限定次数内确认接收队列为空才允许复用，读满次数或遇到接收错误就关闭套接字。开启 `tcp` 特性且驱动实现 `TcpDriver` 时，带截断标志的响应自动改为两字节长度前缀的 TCP 查询。
 iiC6wNGktKhQAuEVS0GkOg 系统配置：`load_system_cfg` 在 Unix 读取 `/etc/resolv.conf` 与 `/etc/hosts`；在 Windows 读取 `%SystemRoot%\System32\drivers\etc\hosts`，并始终补上 `localhost` 的环回地址。文件缺失时回落到 `127.0.0.1:53` 与空主机表，沙箱与 Miri 环境下行为保持一致。
 FUjSdWX5QRplGnSFU0CTbw # 文件布局
 htue447hdAI9QLMckLiDYQ `src/codec.rs`：`AddrQType`、`encode_query`、`encode_txt_query`、`decode_reply`、`decode_txt_li`、`RCODE_NXDOMAIN`、`DnsReply` 与压缩指针防护。
@@ -2889,7 +2889,7 @@ NN1wFPcKbFpea7v2izb6bA `race_connect` 按给定间隔逐个启动连接尝试，
 RahPtN1ms0unCWvmFIfx_w `connect_happy_with` 在开启 `tcp` 特性时可用，把解析、地址交错与建连竞速合成为一次调用，由调用方提供 `dial`，返回获胜的连接与对端地址。`connect_happy` 是它的内置 TCP 版本，直接返回 `D::Sock`。
 GNakZMKWONZNsIWmoFjxLQ # 性能评测明细
 CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }
-@README.md/en/GKz-aMhQyFO7x4I1W2E5jQ
+@README.md/en/_o7G5E_AXWN8VKpUCEqCcA
 _WLqmQ57ClR0RKkevYTvcQ # hio_dns
 UYipxaKSwL3xqYmgX9Bulw hio's DNS resolution layer. It performs domain name queries in a single-core async runtime, no longer offloading synchronous blocking calls like `getaddrinfo` to a thread pool. Sockets come from [hio_net](https://docs.rs/hio_net), and the send/receive driver contract comes from [hio_trait](https://docs.rs/hio_trait).
 fiKqeUCBLu6N3biGvO898g Query packets are written into pooled send windows reused with socket reuse, and responses are parsed in place on the receive window. Parsed results are cached in-kernel by TTL, so concurrent queries for the same name emit only one network packet. Dual-stack names are resolved in parallel for `A` and `AAAA` per RFC 8305, then connections are raced using an interleaved address list.
@@ -2901,7 +2901,7 @@ c0mjKhit-Rfa9I6Ai6qabg Zero-allocation encoding and decoding: `encode_query` wri
 NgXef5PRzVZONvklGzB8pg Compact TTL cache: a fixed-capacity doubly linked LRU whose slots are recycled from a free list; the cache stops growing once it hits its limit. Each entry records an absolute expiry timestamp, and a 1 Hz reaper hook clears expired entries.
 XgVExnBteoJTLk7EbyhdrQ In-flight query coalescing: concurrent queries for the same `(name, type)` share a single `Notify`; only the first caller accesses the network, and the rest read the same result once woken. If the leader is cancelled, no result is published — instead the query is marked abandoned and waiters are woken. Waiters rejoin the queue and query on their own; a timeout is returned only after retries exceed `ABANDON_RETRY_MAX`, so no permanent hang occurs.
 fRZxQwFWouij1LLBi9EKdw Dual-stack racing: query both `AAAA` and `A` simultaneously. If `A` succeeds first, `AAAA` gets a 50 ms catch-up window; if `AAAA` succeeds first, `A` continues querying, because after all IPv6 attempts fail only the IPv4 list can be used as fallback. When one family fails or is empty, the other continues until its own query times out; it does not give up early because of the single-family failure. When establishing connections, addresses are sorted alternately by IPv6 and IPv4, and attempts are started at 250 ms intervals; if the sole in-flight attempt fails, the next address starts immediately; the first successful connection cancels all losing tasks and reclaims their sockets.
-_d3boHYYLW8kx4m-9uSCCA Two paths, UDP and TCP: normal responses go over UDP, with name server sockets and receive buffers reused per server; when the `tcp` feature is enabled and the driver implements `TcpDriver`, responses with the truncation flag automatically switch to TCP queries with a two-byte length prefix.
+p5JkkOplSb1Vdtglyu24tA UDP and TCP paths: normal responses go over UDP, with sockets and receive buffers reused per nameserver. On recycling, reuse is only permitted if the receive queue is confirmed empty within a bounded number of attempts; if the read limit is reached or a receive error occurs, the socket is closed. When the `tcp` feature is enabled and the driver implements `TcpDriver`, responses carrying the truncation flag are automatically converted to TCP queries with a two-byte length prefix.
 iiC6wNGktKhQAuEVS0GkOg System configuration: `load_system_cfg` reads `/etc/resolv.conf` and `/etc/hosts` on Unix; on Windows it reads `%SystemRoot%\System32\drivers\etc\hosts` and always adds the loopback address for `localhost`. If the files are missing, it falls back to `127.0.0.1:53` and an empty host table; behavior is consistent in sandbox and Miri environments.
 FUjSdWX5QRplGnSFU0CTbw # File layout
 htue447hdAI9QLMckLiDYQ `src/codec.rs`: `AddrQType`, `encode_query`, `encode_txt_query`, `decode_reply`, `decode_txt_li`, `RCODE_NXDOMAIN`, `DnsReply`, and compressed pointer protection.
