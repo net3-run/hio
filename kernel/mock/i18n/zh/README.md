@@ -392,6 +392,8 @@ fn main() {
 - 实现 `IoDriver`：`flush_submit` 搬移暂存队列，`submit_wait` 只推进一个虚拟步并忽略 `timeout`，`reclaim_idle` 立即回收空闲页，`local_wake` 返回指向本循环的唤醒句柄。mock 不 park 真实线程：网络与文件状态都属于属主线程，两步之间没有能完成操作的外部来源；远端唤醒只 `unpark` 属主线程，必须真实 park 才能观察。真实阻塞还会破坏确定性并让 Miri 无法检查，因此等待语义需要调用方轮询完成并再次推进，不能按内核 `submit_wait` 的阻塞语义理解。
 - 同时实现 `NetDriver`、`TcpDriver`、`UdpDriver`、`UdsDriver`、`SendFileDriver` 与 `FsDriver`，把文件与套接字请求排入同一在途列表。
 
+文件打开或 TCP、UDS 接受连接完成后，如果调用方在领取结果前取消等待，驱动会释放对应的文件句柄或连接端点。
+
 ### 混沌配置与计数
 
 `ChaosCfg` 描述故障率，百分比字段经 `with_*` 方法设置时截到 100。

@@ -141,16 +141,17 @@ impl<K: OpKind> Drop for MockBufFuture<'_, K> {
     let Some(token) = self.token.take() else {
       return;
     };
-    let (stale, displaced) = self
-      .core
-      .driver
-      .inner
-      .borrow_mut()
-      .abandon(self.core.key, K::guard(token));
+    let mut wake_li = Vec::new();
+    let inner = &self.core.driver.inner;
+    let (stale, displaced) =
+      inner
+        .borrow_mut()
+        .abandon(self.core.key, K::guard(token), &mut wake_li);
     // Both destructors run after the driver borrow ends: releasing the buffer
     // may touch user state, and a waker destructor may re-enter the driver.
     drop(stale);
     drop(displaced);
+    wake_all(wake_li);
   }
 }
 

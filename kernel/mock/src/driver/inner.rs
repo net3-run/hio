@@ -830,7 +830,12 @@ impl MockInner {
   /// A payload the slot cannot take is handed back so its destructor runs after
   /// the driver borrow ends, because dropping a buffer may release arbitrary
   /// user state. The slot waker leaves with it for the same reason.
-  pub(super) fn abandon<B: 'static>(&mut self, key: SlotKey, buf: B) -> (Option<B>, Option<Waker>) {
+  pub(super) fn abandon<B: 'static>(
+    &mut self,
+    key: SlotKey,
+    buf: B,
+    wake_li: &mut Vec<Waker>,
+  ) -> (Option<B>, Option<Waker>) {
     self.chaos.stat.cancel_cnt += 1;
     if let Some(pos) = self.staged_sq.iter().position(|op| op.key == key) {
       self.staged_sq.remove(pos);
@@ -862,7 +867,17 @@ impl MockInner {
       // to the free list while the payload is handed back to drop outside the
       // borrow.
       Some(SlotState::Completed | SlotState::Free) => {
-        self.side_res_map.remove(&key);
+        // The result owns any new handle until its future takes delivery.
+        match self.side_res_map.remove(&key) {
+          Some(Ok(OpDone::File(id))) => {
+            self.fs.file_close(id).expect("unclaimed file is open");
+          }
+          Some(Ok(OpDone::Accept(id, _))) => {
+            self.close_ep(id);
+            *wake_li = self.take_read_waker_li();
+          }
+          _ => {}
+        }
         let (released, displaced) = self.slab.free_take_waker(key);
         if released {
           self.maybe_stale(key);

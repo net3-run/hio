@@ -487,6 +487,40 @@ fn sock_adopt_accepted_cross_driver_is_rejected() {
   assert_eq!(err.kind(), ErrorKind::Unsupported);
 }
 
+/// Complete one operation without letting its owner take the result.
+fn abandon_completed(driver: &MockDriver, fut: impl Future) {
+  let mut fut = pin!(fut);
+  assert!(poll_once(fut.as_mut()).is_pending());
+  assert_eq!(driver.tick(), 1);
+}
+
+#[test]
+fn unclaimed_open_and_accept_release_their_handle() {
+  let (driver, _wake) = MockDriver::new(&DriverCfg::new()).expect("driver");
+  let path = Path::new("/unclaimed").into_path_view();
+  let opt = OpenOpt::new().with_create(true).with_write(true);
+  for _ in 0..3 {
+    abandon_completed(&driver, driver.file_open(path, opt));
+    block_on(&driver, driver.fs_unlink(path)).expect("unlink");
+    assert_eq!(driver.inode_cnt(), 0);
+    {
+      let (listener, addr) = tcp_listener(&driver);
+      let client = open_sock(&driver, SockType::Stream);
+      block_on(&driver, driver.tcp_connect(&client, addr)).expect("connect");
+      abandon_completed(&driver, driver.tcp_accept_unbound(&listener));
+      assert_eq!(driver.live_ep_cnt(), 2);
+    }
+    {
+      let listener = driver.uds_bind(path).expect("bind");
+      driver.uds_listen(&listener, 8).expect("listen");
+      let _client = block_on(&driver, driver.uds_connect(path)).expect("connect");
+      abandon_completed(&driver, driver.uds_accept_unbound(&listener));
+    }
+    assert_eq!(driver.live_ep_cnt(), 0);
+    assert_eq!(driver.live_slot_cnt(), 0);
+  }
+}
+
 #[test]
 fn tcp_listener_lifecycle() {
   let (driver, _wake) = MockDriver::new(&DriverCfg::new()).expect("new driver");
