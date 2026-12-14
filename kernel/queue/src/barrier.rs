@@ -22,7 +22,7 @@
 
 #[cfg(feature = "std")]
 use core::sync::atomic::AtomicU32;
-use core::sync::atomic::{AtomicU8, Ordering, compiler_fence, fence};
+use core::sync::atomic::{AtomicU8, AtomicUsize, Ordering, compiler_fence, fence};
 
 /// True when the target orders a release store before a later acquire load.
 ///
@@ -339,6 +339,7 @@ macro_rules! def_sc_probe_fn {
 }
 
 def_light_probe_fn!(pub, light_probe_u8, AtomicU8, u8);
+def_light_probe_fn!(pub(crate), light_probe_usize, AtomicUsize, usize);
 def_sc_probe_fn!(sc_probe_u8, AtomicU8, u8);
 // The only caller is `Doorbell`, which lives behind the `std` gate.
 #[cfg(feature = "std")]

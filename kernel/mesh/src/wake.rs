@@ -29,35 +29,6 @@ use crate::{
 /// longer means the claimer was descheduled.
 const CLAIM_SPIN_CNT: u32 = 64;
 
-/// Rolls a wake claim back to `CORE_SLEEPING` unless it was delivered.
-///
-/// The guard owns the `SLEEPING -> PENDING` claim between `try_notify` and the
-/// user wake call, so a panicking `RemoteWake` unwinds back to a claimable edge
-/// instead of stranding every later producer in `await_claim`.
-struct ClaimGuard<'a> {
-  state: &'a CoreState,
-  delivered: bool,
-}
-
-impl<'a> ClaimGuard<'a> {
-  /// Arms the guard over a freshly claimed state.
-  #[inline]
-  fn new(state: &'a CoreState) -> Self {
-    Self {
-      state,
-      delivered: false,
-    }
-  }
-}
-
-impl Drop for ClaimGuard<'_> {
-  fn drop(&mut self) {
-    if !self.delivered {
-      self.state.rollback_notify();
-    }
-  }
-}
-
 /// Per-core sleep gate binding one sleep edge to one remote wake handle.
 ///
 /// When the core is an executor, build the gate with [`Self::new_with_state`] and
@@ -189,47 +160,20 @@ impl<R: RemoteWake> CoreWakeGate<R> {
   /// wakes from an external thread.
   fn notify_impl(&self, from: Option<CoreId>) -> IoResult<()> {
     loop {
-      let state = self.state.load();
-      let claim = if state == CORE_SLEEPING {
-        if !self.state.try_notify() {
-          // Another producer moved the edge; read it again to see whether this
-          // call still owes a wake.
-          continue;
-        }
-        // The edge is now `CORE_PENDING`. If the user wake panics, the guard's
-        // drop restores `CORE_SLEEPING` so the next producer can claim it.
-        Some(ClaimGuard::new(&self.state))
-      } else if state == CORE_PENDING {
-        // A peer is inside its wake call, so this notification cannot tell yet
-        // whether the target is reached. Wait for the claim to resolve instead
-        // of reporting a wake that may fail; a claim only spans one syscall.
-        self.await_claim();
-        continue;
-      } else {
-        // `CORE_RUNNING` needs no wake and `CORE_NOTIFIED` already delivered
-        // one, so this notification costs no system call.
-        return Ok(());
-      };
-      let woken = match from {
-        Some(from) => self.remote.wake_from_core(from),
-        None => self.remote.wake(),
-      };
-      return match woken {
-        Ok(()) => {
-          self.state.mark_delivered();
-          // Marking the claim delivered disarms the rollback guard.
-          if let Some(mut claim) = claim {
-            claim.delivered = true;
+      match self.state.load() {
+        CORE_SLEEPING => {
+          if let Some(result) = self.state.try_notify(|| match from {
+            Some(from) => self.remote.wake_from_core(from),
+            None => self.remote.wake(),
+          }) {
+            return result;
           }
-          Ok(())
+          // A competing producer or the consumer moved the edge. Probe again.
         }
-        Err(err) => {
-          // The core never saw the wake, so the guard drops the claim back to
-          // `CORE_SLEEPING` and the next producer issues a real syscall instead
-          // of trusting it.
-          Err(err)
-        }
-      };
+        CORE_PENDING => self.await_claim(),
+        // A running or already notified core needs no wake.
+        _ => return Ok(()),
+      }
     }
   }
 

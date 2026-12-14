@@ -14,7 +14,7 @@ pub const UI_ARMED: u8 = hio_queue::STATE_ARMED;
 /// An edge wakeup was already dispatched for the current frame.
 pub const UI_SIGNALED: u8 = hio_queue::STATE_SIGNALED;
 
-/// Single-byte edge latch suppressing N-to-1 wakeup bursts per UI frame.
+/// Edge latch suppressing N-to-1 wakeup bursts per UI frame.
 ///
 /// The state machine lives in [`hio_queue::SleepGate`], so a channel selector,
 /// a runtime core and a UI loop share one Dekker-paired implementation.
@@ -50,19 +50,10 @@ impl ChanUiGate {
     self.gate.arm();
   }
 
-  /// Claims the edge; returns `true` only for the first producer per frame.
-  ///
-  /// The claim is delivered by [`Self::mark_delivered`] once the host loop is
-  /// actually signalled.
+  /// Commits an infallible UI wake handoff for the first producer per frame.
   #[inline]
   pub fn try_signal(&self) -> bool {
-    self.gate.try_signal()
-  }
-
-  /// Publishes a claimed edge as delivered.
-  #[inline]
-  pub fn mark_delivered(&self) {
-    self.gate.mark_delivered();
+    self.gate.signal_now()
   }
 
   /// Resets the gate back to `UI_IDLE` when the UI loop begins draining items.
@@ -108,7 +99,6 @@ impl UiWakeHook {
     if self.gate.state() == UI_ARMED && self.gate.try_signal() {
       // The caller signals the host loop in the same turn and `wake_ui` cannot
       // fail, so the claim is published as delivered here.
-      self.gate.mark_delivered();
       Some(Arc::clone(&self.adapter))
     } else {
       None

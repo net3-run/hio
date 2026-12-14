@@ -22,7 +22,11 @@
 //! returns the gate to [`STATE_ARMED`] so the next producer really issues the
 //! wake again.
 
-use core::sync::atomic::{AtomicU8, Ordering};
+use core::{
+  mem::align_of,
+  ptr,
+  sync::atomic::{AtomicUsize, Ordering},
+};
 
 use crate::{barrier, pad::CachePad};
 
@@ -39,11 +43,35 @@ pub const STATE_PENDING: u8 = 2;
 /// accepted it.
 pub const STATE_SIGNALED: u8 = 3;
 
-/// Single-byte edge latch suppressing N-to-1 wakeup bursts per frame.
+/// Process-local edge latch suppressing N-to-1 wakeup bursts per frame.
 ///
-/// The state word is cache padded, so a producer that rings the gate never
-/// bounces the work lines of the waiter.
-pub struct SleepGate(CachePad<AtomicU8>);
+/// Each wake in flight owns a distinct stack address in this process. The
+/// address is only compared, never dereferenced or shared across processes.
+pub struct SleepGate(CachePad<AtomicUsize>);
+
+// A live, aligned, nonzero address cannot collide with a public state.
+const _: () = assert!(align_of::<u32>() > STATE_SIGNALED as usize);
+
+/// Holds the marker exclusively until the final CAS, including during unwind.
+struct Claim<'a> {
+  word: &'a AtomicUsize,
+  marker: &'a mut u32,
+  next: u8,
+}
+
+impl Drop for Claim<'_> {
+  #[inline]
+  fn drop(&mut self) {
+    // The consumer may have rearmed and another producer may already own the
+    // new edge. Only the original claim may publish or roll back this wake.
+    let _ = self.word.compare_exchange(
+      ptr::from_mut(self.marker).addr(),
+      usize::from(self.next),
+      Ordering::Release,
+      Ordering::Relaxed,
+    );
+  }
+}
 
 impl Default for SleepGate {
   #[inline]
@@ -56,70 +84,72 @@ impl SleepGate {
   /// Creates an idle gate.
   #[inline]
   pub const fn new() -> Self {
-    Self(CachePad::new(AtomicU8::new(STATE_IDLE)))
+    Self(CachePad::new(AtomicUsize::new(STATE_IDLE as usize)))
   }
 
   /// Reads the current state with the light half of the Dekker pair.
   #[inline]
   pub fn state(&self) -> u8 {
-    // The producer published its work with a `Release` store, so `light_probe_u8`
-    // pairs with `heavy_barrier` in `arm` without `dmb ish` on ARM64.
-    barrier::light_probe_u8(&self.0)
+    let word = barrier::light_probe_usize(&self.0);
+    if word > usize::from(STATE_SIGNALED) {
+      STATE_PENDING
+    } else {
+      word as u8
+    }
   }
 
   /// Publishes `STATE_ARMED` and flushes every process thread's store buffer.
   #[inline]
   pub fn arm(&self) {
-    self.0.store(STATE_ARMED, Ordering::Release);
+    self.0.store(usize::from(STATE_ARMED), Ordering::Release);
     barrier::heavy_barrier();
   }
 
-  /// Claims the `STATE_ARMED -> STATE_PENDING` edge once.
+  /// Calls `wake` synchronously if this producer claims the armed edge.
+  ///
+  /// Returns `None` without calling `wake` when the edge is unavailable. An
+  /// error or panic releases this claim for retry. A consumer that starts a
+  /// new frame before `wake` returns supersedes the old claim.
   #[inline]
-  pub fn try_signal(&self) -> bool {
+  pub fn try_signal<E>(&self, wake: impl FnOnce() -> Result<(), E>) -> Option<Result<(), E>> {
+    let mut marker = 0u32;
+    if !self.claim(ptr::from_mut(&mut marker).addr()) {
+      return None;
+    }
+    let mut claim = Claim {
+      word: &self.0,
+      marker: &mut marker,
+      next: STATE_ARMED,
+    };
+    let result = wake();
+    if result.is_ok() {
+      claim.next = STATE_SIGNALED;
+    }
+    Some(result)
+  }
+
+  /// Commits an infallible handoff immediately, without a pending callback.
+  #[inline]
+  pub fn signal_now(&self) -> bool {
+    self.claim(usize::from(STATE_SIGNALED))
+  }
+
+  #[inline]
+  fn claim(&self, next: usize) -> bool {
     self
       .0
       .compare_exchange(
-        STATE_ARMED,
-        STATE_PENDING,
+        usize::from(STATE_ARMED),
+        next,
         Ordering::AcqRel,
-        Ordering::Acquire,
+        Ordering::Relaxed,
       )
       .is_ok()
-  }
-
-  /// Publishes a claimed edge as delivered (`STATE_PENDING -> STATE_SIGNALED`).
-  ///
-  /// A failed exchange means the waiter already left (`STATE_IDLE`) or another
-  /// claim superseded this one, so there is nothing to record.
-  #[inline]
-  pub fn mark_delivered(&self) {
-    let _ = self.0.compare_exchange(
-      STATE_PENDING,
-      STATE_SIGNALED,
-      Ordering::AcqRel,
-      Ordering::Relaxed,
-    );
-  }
-
-  /// Puts a claimed edge back to `STATE_ARMED` when its wake failed.
-  ///
-  /// The waiter is still parked, so the edge must not read as delivered: the
-  /// next producer claims it again and issues the wake. A failed exchange means
-  /// the waiter already left, which needs no wake.
-  #[inline]
-  pub fn rollback_signal(&self) {
-    let _ = self.0.compare_exchange(
-      STATE_PENDING,
-      STATE_ARMED,
-      Ordering::AcqRel,
-      Ordering::Relaxed,
-    );
   }
 
   /// Returns the gate to `STATE_IDLE` when the waiter starts draining.
   #[inline]
   pub fn reset_idle(&self) {
-    self.0.store(STATE_IDLE, Ordering::Release);
+    self.0.store(usize::from(STATE_IDLE), Ordering::Release);
   }
 }

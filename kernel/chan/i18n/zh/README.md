@@ -56,7 +56,7 @@ ${ ./bench.md }
 - `src/wg.rs`：`WaitGroup`、`InlineWaitGroup` 与 `WaitGuard`。
 - `src/stream.rs`：计时赛跑辅助与可复用的 `AsyncStream`、`AsyncSink` 轮询状态。
 - `src/rt.rs`：`rt` 特性下的私有模块，提供 `TrimSpare` 与空闲块回收钩子，仅经 crate 根导出 `TrimSpare`。
-- `src/ui_wake.rs`：`rt` 特性下的单边沿 UI 唤醒门 `ChanUiGate`，复用 [hio_queue](https://atomgit.com/net3/hio/blob/main/kernel/queue/src/lib.rs) 的 `SleepGate`。
+- `src/ui_wake.rs` 提供 `rt` 特性下的 UI 唤醒门 `ChanUiGate`。调用 `try_signal` 即完成本帧唤醒的认领和提交，返回真时由调用方通知 UI。
 - `src/spin_stat.rs`：`spin-stats` 特性下的线程局部选择器计数模块（`Stats`、`take` 与 `record_*`）。
 - `examples/basic.rs`：阻塞选路与阻塞转异步的完整演示。
 - `examples/typed_select.rs`：同型通道 `TypedSelect` 的阻塞选路演示。

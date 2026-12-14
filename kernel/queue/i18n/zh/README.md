@@ -25,7 +25,7 @@ ${ ./bench.md }
 
   车道按需安装，每条只缓存少量备用块；未使用的车道不分配消息块。
 - 唤醒标志：`AwakeFlag` 维护 `IDLE`、`NOTIFIED`、`AWAKE` 三态；`mark_notified` 在目标已醒时直接返回，发现别人的唤醒仍在途时先等待认领落定，撤回则重新认领并发起系统调用，`reset_to_idle` 返回与入睡竞争的唤醒，避免丢失唤醒。
-- 统一睡眠门：`SleepGate` 把门控状态、缓存行填充与 `light_barrier` / `heavy_barrier` 配对收在一处，供选择器、运行时核心与 UI 循环共用。状态为 `IDLE`、`ARMED`、`PENDING`、`SIGNALED`：认领后先停在 `PENDING`，唤醒成功才置 `SIGNALED`，失败退回 `ARMED`，因此看到在途认领的一方会等它落定，而不是把未送达的唤醒当成已通知。`AwakeFlag` 在唤醒失败时撤回 `NOTIFIED` 位，重试才不会被自己上一次的标记挡住。
+- 进程内睡眠门 `SleepGate` 供运行时核心与 UI 循环共用。消费者调用 `arm` 后重查队列，返回时调用 `reset_idle`。生产者用 `try_signal` 同步执行唤醒回调。认领期间状态为 `PENDING`，成功转为 `SIGNALED`，出错或展开退回 `ARMED`。每次认领独占一个栈标记，迟到的回调无法修改新一轮状态。无需等待回调结果的可靠交接可用 `signal_now` 直接提交。
 - 一次性交接：`oneshot` 用一次 `fetch_or` 发布值与唤醒，接收端单次读取即可取走；异步 waker 内联存放、重复轮询不重复克隆，支持异步轮询、非阻塞接收、接收端取消与基于 drop 的关闭。
 - 退避与停车：`Backoff` 与 `BackoffCfg` 按自旋、让出两级预算推进，默认值按架构与可用 CPU 数选择，`set_cfg` 可覆盖全局配置。`park` 模块提供进程内 `wait`、`wait_timeout`、`wake_one`、`wake_all`，以及配对非对称屏障的 `Doorbell`。
 - 原始队列接口：`RawQueue` 统一压入、弹出、长度与容量查询；`RawSelectQueue` 用 `try_select` 取 token、`read_token` 移动元素，MPMC 实现在 select 阶段占槽。

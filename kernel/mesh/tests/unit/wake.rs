@@ -1,12 +1,12 @@
 use core::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::{
   panic::{AssertUnwindSafe, catch_unwind},
-  sync::Arc,
+  sync::{Arc, Barrier},
   thread,
   time::{Duration, Instant},
 };
 
-use hio_trait::{CoreId, IoResult, RemoteWake};
+use hio_trait::{CoreId, IoError, IoResult, RemoteWake};
 
 use super::{CORE_NOTIFIED, CORE_PENDING, CORE_SLEEPING, CoreState, CoreWakeGate};
 
@@ -106,10 +106,9 @@ fn wait_claim_probe(flag: &AtomicBool, what: &str) {
   }
 }
 
-/// A producer that meets a claim in flight waits for it to resolve instead of
-/// reporting a notification that may still fail.
-#[test]
-fn a_producer_waits_for_a_claim_in_flight() {
+/// A producer that meets a claim waits for its outcome before deciding
+/// whether another backend call is needed.
+fn check_waiter(probe: fn(), entered: &AtomicBool, outcome: IoResult<()>) {
   let wake_cnt = Arc::new(AtomicUsize::new(0));
   let state = CoreState::new();
   let mut gate = CoreWakeGate::new_with_state(
@@ -118,70 +117,126 @@ fn a_producer_waits_for_a_claim_in_flight() {
     },
     state.clone(),
   );
-  DELIVERED_CLAIM_WAIT.store(false, Ordering::Relaxed);
-  gate.set_claim_wait_probe(report_delivered_claim_wait);
-  let gate = Arc::new(gate);
+  entered.store(false, Ordering::Relaxed);
+  gate.set_claim_wait_probe(probe);
   assert!(gate.prepare_sleep(|| false));
-  // Simulate the claimer: the edge is claimed and its wake is still in flight.
-  assert!(state.try_notify());
-  assert_eq!(gate.state(), CORE_PENDING);
-
+  let retry = outcome.is_err();
   thread::scope(|scope| {
-    let waiter = scope.spawn(|| gate.notify_from(CoreId(1)));
-    wait_claim_probe(&DELIVERED_CLAIM_WAIT, "the claim wait");
-    assert!(
-      !waiter.is_finished(),
-      "a producer must not report an unresolved claim as delivered"
-    );
-    // The claim resolves as delivered, so the waiting producer may return.
-    state.mark_delivered();
-    waiter
-      .join()
-      .expect("the waiting producer must not panic")
-      .expect("the delivered edge needs no second wake");
+    let mut waiter = None;
+    let result = state.try_notify(|| {
+      assert_eq!(gate.state(), CORE_PENDING);
+      let peer = scope.spawn(|| gate.notify_from(CoreId(1)));
+      wait_claim_probe(entered, "the claim wait");
+      assert!(!peer.is_finished());
+      waiter = Some(peer);
+      outcome
+    });
+    assert_eq!(result.expect("claimed").is_err(), retry);
+    waiter.expect("waiter").join().expect("join").expect("wake");
   });
-  assert_eq!(
-    wake_cnt.load(Ordering::Acquire),
-    0,
-    "the waiting producer issued no wake of its own"
-  );
+  assert_eq!(wake_cnt.load(Ordering::Acquire), usize::from(retry));
   assert_eq!(gate.state(), CORE_NOTIFIED);
   gate.finish_sleep();
 }
 
-/// A claim that is rolled back wakes the waiting producer instead of
-/// stranding it, and that producer delivers the edge itself.
+#[test]
+fn a_producer_waits_for_a_claim_in_flight() {
+  check_waiter(report_delivered_claim_wait, &DELIVERED_CLAIM_WAIT, Ok(()));
+}
+
 #[test]
 fn a_rolled_back_claim_hands_the_wake_to_the_waiting_producer() {
-  let wake_cnt = Arc::new(AtomicUsize::new(0));
-  let state = CoreState::new();
-  let mut gate = CoreWakeGate::new_with_state(
-    CountWake {
-      wake_cnt: Arc::clone(&wake_cnt),
-    },
-    state.clone(),
+  check_waiter(
+    report_rollback_claim_wait,
+    &ROLLBACK_CLAIM_WAIT,
+    Err(IoError::closed()),
   );
-  ROLLBACK_CLAIM_WAIT.store(false, Ordering::Relaxed);
-  gate.set_claim_wait_probe(report_rollback_claim_wait);
-  let gate = Arc::new(gate);
-  assert!(gate.prepare_sleep(|| false));
-  assert!(state.try_notify());
-  thread::scope(|scope| {
-    let waiter = scope.spawn(|| gate.notify_from(CoreId(1)));
-    wait_claim_probe(&ROLLBACK_CLAIM_WAIT, "the claim wait");
-    assert!(
-      !waiter.is_finished(),
-      "a producer must wait for the claim before delivering"
-    );
-    // The claimer's wake failed, so the edge is free again and the waiting
-    // producer claims it and issues the wake itself.
-    state.rollback_notify();
-    waiter
-      .join()
-      .expect("the waiting producer must not panic")
-      .expect("the waiting producer delivers the wake");
+}
+
+/// The first wake reaches the consumer before its callback returns. The next
+/// wake belongs to a later sleep and fails after the first callback settles.
+#[derive(Clone)]
+struct DelayedWake(Arc<WakeRace>);
+
+struct WakeRace {
+  old: Barrier,
+  new: Barrier,
+  count: AtomicUsize,
+  outcome: fn() -> IoResult<()>,
+}
+
+impl RemoteWake for DelayedWake {
+  fn wake(&self) -> IoResult<()> {
+    let race = &self.0;
+    match race.count.fetch_add(1, Ordering::Relaxed) {
+      0 => {
+        race.old.wait();
+        race.old.wait();
+        (race.outcome)()
+      }
+      1 => {
+        race.new.wait();
+        race.new.wait();
+        Err(IoError::closed())
+      }
+      _ => Ok(()),
+    }
+  }
+}
+
+fn check_late_wake(outcome: fn() -> IoResult<()>) -> thread::Result<IoResult<()>> {
+  let race = Arc::new(WakeRace {
+    old: Barrier::new(2),
+    new: Barrier::new(2),
+    count: AtomicUsize::new(0),
+    outcome,
   });
-  assert_eq!(wake_cnt.load(Ordering::Acquire), 1);
-  assert_eq!(gate.state(), CORE_NOTIFIED);
-  gate.finish_sleep();
+  let gate = CoreWakeGate::new(DelayedWake(Arc::clone(&race)));
+  thread::scope(|scope| {
+    assert!(gate.prepare_sleep(|| false));
+    let old = scope.spawn(|| gate.notify());
+    race.old.wait();
+    // A consumer may leave on either a delivered or an unrelated wake.
+    gate.finish_sleep();
+    for _ in 0..3 {
+      assert!(!gate.prepare_sleep(|| true));
+    }
+    assert!(gate.prepare_sleep(|| false));
+    let new = scope.spawn(|| gate.notify_from(CoreId(1)));
+    race.new.wait();
+    race.old.wait();
+    let result = old.join();
+    let pending = gate.state();
+    race.new.wait();
+    assert!(new.join().expect("join").is_err());
+    assert_eq!(pending, CORE_PENDING);
+    assert_eq!(gate.state(), CORE_SLEEPING);
+    gate.notify().expect("retry");
+    assert_eq!(race.count.load(Ordering::Relaxed), 3);
+    assert_eq!(gate.state(), CORE_NOTIFIED);
+    gate.finish_sleep();
+    result
+  })
+}
+
+#[test]
+fn late_delivery_does_not_confirm_a_new_claim() {
+  check_late_wake(|| Ok(()))
+    .expect("join")
+    .expect("first wake");
+}
+
+#[test]
+fn late_failure_does_not_release_a_new_claim() {
+  assert!(
+    check_late_wake(|| Err(IoError::closed()))
+      .expect("join")
+      .is_err()
+  );
+}
+
+#[cfg(panic = "unwind")]
+#[test]
+fn late_unwind_does_not_release_a_new_claim() {
+  assert!(check_late_wake(|| panic!("old wake")).is_err());
 }

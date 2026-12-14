@@ -16,7 +16,7 @@ use hio_exec::{
   TaskWakeRef, timeout,
 };
 use hio_mock::MockPlatform;
-use hio_trait::{DriverCfg, IoDriver, IoResult, Platform, RemoteWake};
+use hio_trait::{DriverCfg, IoDriver, IoError, IoResult, Platform, RemoteWake};
 
 /// Driver whose `submit_wait` blocks on a channel like a kernel wait.
 struct ParkDriver {
@@ -195,31 +195,25 @@ fn core_state_edge_transitions_suppress_duplicate_notifies() {
   let gate = exec.core_state().clone();
 
   assert_eq!(gate.load(), CORE_RUNNING);
-  assert!(!gate.try_notify());
-
+  assert!(gate.try_notify(|| Ok(())).is_none());
   gate.enter_sleep();
   assert_eq!(gate.load(), CORE_SLEEPING);
-  assert!(gate.try_notify(), "first producer claims wake edge");
-  assert_eq!(
-    gate.load(),
-    CORE_PENDING,
-    "a claim in flight is not yet a notification"
-  );
-  assert!(
-    !gate.try_notify(),
-    "second producer skips duplicate syscall"
-  );
-  gate.mark_delivered();
+  let result = gate.try_notify(|| {
+    assert_eq!(gate.load(), CORE_PENDING);
+    assert!(gate.try_notify(|| Ok(())).is_none());
+    Ok(())
+  });
+  assert!(matches!(result, Some(Ok(()))));
   assert_eq!(gate.load(), CORE_NOTIFIED);
-  assert!(!gate.try_notify(), "a delivered edge needs no second wake");
-
+  assert!(gate.try_notify(|| Ok(())).is_none());
   gate.leave_sleep();
   assert_eq!(gate.load(), CORE_RUNNING);
 
-  // A failed wake hands the edge back so the next producer claims it again.
   gate.enter_sleep();
-  assert!(gate.try_notify());
-  gate.rollback_notify();
+  assert!(matches!(
+    gate.try_notify(|| Err(IoError::closed())),
+    Some(Err(_))
+  ));
   assert_eq!(gate.load(), CORE_SLEEPING);
   gate.leave_sleep();
 }

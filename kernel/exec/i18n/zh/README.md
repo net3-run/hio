@@ -42,7 +42,7 @@ ${ ./bench.md }
 - `src/stack.rs`：工作线程栈底线计算（`worker_stack_byte`，仅 `std`）。
 - `src/exec/`：执行器循环、系统时钟与关闭顺序。
 - `src/step.rs`：面向宿主事件循环的非阻塞单步驱动桥（`Executor::poll_step`、`StepOutcome`）。
-- `src/fast_wake.rs`：三态核睡眠边沿门控 `CoreState` 与零原子直连唤醒句柄 `TaskWakeRef`。
+- `src/fast_wake.rs` 提供核睡眠门控 `CoreState` 与零原子直连唤醒句柄 `TaskWakeRef`。
 - `src/ui_wake.rs`：跨线程边沿合并的宿主 UI 唤醒桥 `UiWakeBridge`。
 - `src/join.rs`：任务连接句柄与结果扩展。
 - `src/comb.rs`：零分配的 `join`、`try_join`、`select` 与 `Either`。
@@ -253,7 +253,8 @@ fn main() -> io::Result<()> {
 ### 跨核唤醒与错误
 
 - `WakeDrainQueue` 与 `WakeReturn`：`WakeDrainQueue` 是属主线程侧的票据收件箱，`set_remote_wake` 安装循环唤醒源；`WakeReturn` 是交给远端线程的生产者句柄。跨核票据直接落到任务记录的收件箱指针上，不经过任何注册表也不加锁；收件箱按代次复用，代次不符的票据原样退回发送方，上下文销毁时回到进程内复用池。
-- `CoreState` 与 `TaskWakeRef`：`CoreState` 封装跨线程睡眠边沿门控，导出 `CORE_RUNNING`、`CORE_SLEEPING`、`CORE_NOTIFIED` 与 `CORE_PENDING` 四个状态常量；`TaskWakeRef` 是 8 字节零原子直连唤醒句柄，在属主线程构造、唤醒与释放均零原子。
+- `CoreState::try_notify` 只在认领到睡眠边沿时执行传入的唤醒回调并返回其结果。返回 `None` 时可用 `load` 重查状态，`CORE_PENDING` 表示有唤醒尚未完成。
+- `TaskWakeRef` 在属主线程构造、唤醒与释放均不使用原子指令。
 - `UiWakeBridge`：围绕平台 `UiWakeAdapter` 合并跨线程唤醒信号，提供 `new`、`adapter`、`is_armed` 与 `rearm_latch`。
 - `BareCoreTlsSlot` 与 `register_bare_tls_hook`：仅在 `not(feature = "std")` 下提供，用于裸机平台发布每核静态槽与回调。
 - `ExecError`：区分任务取消、任务恐慌、缺少执行器与执行器已关闭；`std` 下转换为 `std::io::Error`，裸机下转换为 `hio_trait::IoError`，并把具体原因编码在原始系统码字段中，`JoinResultExt` 因此仍能区分取消与恐慌。`TaskWakeRef` 保持 8 字节零原子句柄，`TaskHdr` 保持 56 字节，两者由编译期 `assert_size!` 钉住。

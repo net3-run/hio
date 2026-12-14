@@ -23,7 +23,7 @@ mod cold_ui {
 
   struct UiWakeInner<A: UiWakeAdapter> {
     adapter: A,
-    /// Three-state latch: `ARMED` waits for the next edge, `SIGNALED` marks one
+    /// Edge latch: `ARMED` waits for the next edge, `SIGNALED` marks one
     /// already delivered to the host loop.
     gate: Arc<SleepGate>,
   }
@@ -104,13 +104,15 @@ mod cold_ui {
   impl<A: UiWakeAdapter> RemoteWake for UiWakeBridge<A> {
     #[inline]
     fn wake(&self) -> IoResult<()> {
-      if self.inner.gate.try_signal() {
-        self.inner.adapter.wake_ui();
-        // The host wake cannot fail, so the claim is delivered as soon as the
-        // adapter returned.
-        self.inner.gate.mark_delivered();
-      }
-      Ok(())
+      self
+        .inner
+        .gate
+        .try_signal(|| {
+          self.inner.adapter.wake_ui();
+          Ok(())
+        })
+        .transpose()
+        .map(drop)
     }
   }
 }

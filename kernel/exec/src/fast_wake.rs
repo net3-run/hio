@@ -1,4 +1,4 @@
-//! Three-state sleep gate [`CoreState`] and zero-atomic direct wake handle [`TaskWakeRef`].
+//! Sleep gate [`CoreState`] and zero-atomic direct wake handle [`TaskWakeRef`].
 
 use core::{
   mem::ManuallyDrop,
@@ -23,12 +23,13 @@ mod cold_core_state {
   use alloc::sync::Arc;
 
   use hio_queue::{STATE_ARMED, STATE_IDLE, STATE_PENDING, STATE_SIGNALED, SleepGate};
+  use hio_trait::IoResult;
 
   /// Core is actively polling futures or draining completions.
   pub const CORE_RUNNING: u8 = STATE_IDLE;
   /// Core is armed on `submit_wait` sleep edge.
   pub const CORE_SLEEPING: u8 = STATE_ARMED;
-  /// A producer already claimed the wakeup transition for this sleep edge.
+  /// The backend accepted a wake for this sleep edge.
   pub const CORE_NOTIFIED: u8 = STATE_SIGNALED;
   /// A producer claimed the edge and its wake syscall is still in flight.
   ///
@@ -54,7 +55,7 @@ mod cold_core_state {
       }
     }
 
-    /// Reads the current core state (`CORE_RUNNING`, `CORE_SLEEPING`, or `CORE_NOTIFIED`).
+    /// Reads the current core state including `CORE_PENDING` while a wake runs.
     #[inline]
     pub fn load(&self) -> u8 {
       self.inner.state()
@@ -84,25 +85,11 @@ mod cold_core_state {
       self.inner.reset_idle();
     }
 
-    /// Claims the `CORE_SLEEPING -> CORE_PENDING` edge so at most one producer issues a syscall wake.
+    /// Executes `wake` on an armed edge and returns its result. A lost claim
+    /// returns `None`, so the producer can recheck the current state.
     #[inline]
-    pub fn try_notify(&self) -> bool {
-      self.inner.try_signal()
-    }
-
-    /// Publishes a claimed wake as delivered (`CORE_PENDING -> CORE_NOTIFIED`).
-    #[inline]
-    pub fn mark_delivered(&self) {
-      self.inner.mark_delivered()
-    }
-
-    /// Puts a claimed wake that failed back to [`CORE_SLEEPING`].
-    ///
-    /// The core is still parked, so the edge must not read as delivered: the
-    /// next notification claims it again and issues the wake.
-    #[inline]
-    pub fn rollback_notify(&self) {
-      self.inner.rollback_signal()
+    pub fn try_notify(&self, wake: impl FnOnce() -> IoResult<()>) -> Option<IoResult<()>> {
+      self.inner.try_signal(wake)
     }
   }
 
