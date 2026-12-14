@@ -23,3 +23,4 @@
 ## 结论
 - 两个停泊入口在拆流前共用 `Rc::ptr_eq` 检查底层驱动身份，不要求 `NetCore` 相同。跨实例时返回原流、元数据与 `InvalidInput`。端点编号重叠的回归测试确认两条连接分别读到自己的数据。
 - `cargo +nightly fmt --all -- --check` 和验收包的全特性全目标 `clippy` 通过。`./test.sh -p hio_mock -p hio_tcp -p hio_fs -p hio_dns -p hio_req -p hio_uds -p hio` 通过 603 项。Miri 由波末统一执行。
+- 波末 `bun tool/miriTest.js -p hio_tcp`、hix 路径依赖检查及测试通过。`bun tool/memAudit.js -H sea` 的运行时、突发回收及跨核矩阵三项通过，普通 TCP 和 TLS 保活连接的进程常驻内存仍超预算。在 x86_64 GNU/Linux 同机对照，78413d9 与本轮分别为 TCP 239 / 239 字节每端点（上限 128），TLS 2850 / 2867 字节每端点（上限 2097）。基准保留普通流，没有调用本单修改的停泊入口。保留原预算并单列这项既有风险。
