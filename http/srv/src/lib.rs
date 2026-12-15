@@ -21,8 +21,8 @@
 //! }
 //! ```
 //!
-//! The router, its handlers and every layer are concrete types: the request
-//! path contains no `dyn` object and no boxed future.
+//! The router, handlers and middleware use static dispatch. [`Ctx::shared`]
+//! borrows typed service handles installed by middleware on the current core.
 
 mod body;
 #[cfg(feature = "compress")]

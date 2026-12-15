@@ -110,6 +110,23 @@ impl RequestHead {
     self.view().text(self.target)
   }
 
+  /// Effective authority, including the optional port. An absolute request
+  /// target takes precedence over the Host field. For HTTP/2 and HTTP/3 the
+  /// head builder already reconciled Host with `:authority`.
+  pub fn authority(&self) -> Option<&str> {
+    let target = self.target();
+    if !target.starts_with('/') && target != "*" {
+      if self.method_str() == "CONNECT" {
+        return Some(target);
+      }
+      let parts = target_parts(target.as_bytes());
+      if parts.scheme_len != 0 {
+        return target.get(parts.authority);
+      }
+    }
+    self.header("host")
+  }
+
   /// Request path without the query string.
   ///
   /// An absolute-form target keeps only the path after its authority, and the

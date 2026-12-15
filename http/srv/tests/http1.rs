@@ -352,6 +352,7 @@ impl<S, C: Service<S>> Service<S> for TraceService<C> {
     self.log.borrow_mut().push(self.enter);
     let mut ctx = ctx;
     ctx.set_attr("trace", AttrValue::Text(self.enter.to_owned()));
+    ctx.set_shared(Some(Rc::new(self.enter)));
     let resp = self.inner.call(ctx).await;
     self.log.borrow_mut().push(self.leave);
     resp
@@ -379,6 +380,15 @@ fn routing_layer_and_param() {
         Response::text(StatusCode::OK, ctx.param("id").unwrap_or("missing"))
       })
       .get("/attr", |ctx: Ctx<()>| async move {
+        assert_eq!(ctx.head().authority(), Some("x"));
+        let mut copy = ctx.without_state();
+        copy.set_shared::<&str>(None);
+        assert_eq!(copy.shared::<&str>(), None);
+        assert_eq!(copy.attr_li().count(), 1);
+        let ctx = ctx.into_without_state();
+        assert_eq!(ctx.shared::<&str>(), Some(&"inner-in"));
+        assert_eq!(ctx.shared::<String>(), None);
+        assert_eq!(ctx.attr_li().count(), 1);
         let val = match ctx.attr("trace") {
           Some(AttrValue::Text(text)) => text.clone(),
           _ => String::new(),
@@ -420,6 +430,9 @@ fn routing_layer_and_param() {
       *log.borrow(),
       vec!["outer-in", "inner-in", "handler", "inner-out", "outer-out"]
     );
+
+    client.send(b"GET /attr HTTP/1.1\r\nHost: x\r\n\r\n").await;
+    assert_eq!(client.recv_response().await.body, b"inner-in");
 
     client.send(b"GET /u/42 HTTP/1.1\r\nHost: x\r\n\r\n").await;
     assert_eq!(client.recv_response().await.body, b"42");

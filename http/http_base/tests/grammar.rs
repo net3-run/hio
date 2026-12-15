@@ -3,8 +3,8 @@
 use core::str::from_utf8;
 
 use hio_http_base::grammar::{
-  FieldValErr, H2FieldErr, h2_field_err, has_bad_ctl, has_bad_field_ctl, scheme_prefix_len,
-  valid_authority, valid_path, validate_field_value,
+  FieldValErr, H2FieldErr, PortErr, h2_field_err, has_bad_ctl, has_bad_field_ctl,
+  scheme_prefix_len, split_port, valid_authority, valid_path, validate_field_value,
 };
 
 /// Lengths around the 128-bit, 256-bit and 512-bit vector widths.
@@ -204,4 +204,20 @@ fn scheme_prefix_is_case_insensitive_and_length_exact() {
   assert_eq!(scheme_prefix_len(b"ftp://x"), None);
   assert_eq!(scheme_prefix_len(b"http:/"), None);
   assert_eq!(scheme_prefix_len(b""), None);
+}
+
+#[test]
+fn port_split_preserves_host_and_checks_bounds() {
+  assert_eq!(split_port("[::1]:65535"), Ok(("[::1]", Some(65535))));
+  assert_eq!(split_port("A.example."), Ok(("A.example.", None)));
+  for (raw, err) in [
+    ("[::1", PortErr::Unclosed),
+    ("[::1]x", PortErr::Suffix),
+    ("host:", PortErr::Digit),
+    ("host:+1", PortErr::Digit),
+    ("host:65536", PortErr::Range),
+    ("host:0", PortErr::Zero),
+  ] {
+    assert_eq!(split_port(raw), Err(err));
+  }
 }

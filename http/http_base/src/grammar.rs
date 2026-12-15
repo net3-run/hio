@@ -300,6 +300,66 @@ pub fn valid_authority(raw: &[u8]) -> bool {
       .all(|&byte| is_host_byte(byte) || matches!(byte, b'%' | b':' | b'@' | b'[' | b']'))
 }
 
+/// Malformed port or bracket delimiter in a host authority.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PortErr {
+  /// Missing closing IPv6 bracket.
+  Unclosed,
+  /// Unexpected text after a closing bracket.
+  Suffix,
+  /// Empty or non-decimal port.
+  Digit,
+  /// Port exceeds the wire range.
+  Range,
+  /// Port zero is reserved.
+  Zero,
+}
+
+impl PortErr {
+  /// Description for a URL parsing error.
+  pub const fn text(self) -> &'static str {
+    match self {
+      Self::Unclosed => "IPv6 literal is missing its closing bracket",
+      Self::Suffix => "unexpected text after the IPv6 host",
+      Self::Digit => "port must be decimal digits",
+      Self::Range => "port is out of range",
+      Self::Zero => "port must not be zero",
+    }
+  }
+}
+
+/// Host slice and optional explicit port of one authority.
+pub type HostPort<'a> = (&'a str, Option<u16>);
+
+/// Splits `host[:port]`, retaining IPv6 brackets. Callers validate the host
+/// according to their own grammar (URL reg-name, DNS domain or IP address).
+///
+/// # Errors
+///
+/// Returns [`PortErr`] for malformed brackets or an invalid explicit port.
+pub fn split_port(authority: &str) -> Result<HostPort<'_>, PortErr> {
+  let (host, raw) = if authority.starts_with('[') {
+    let close = authority.find(']').ok_or(PortErr::Unclosed)?;
+    let (host, tail) = authority.split_at(close + 1);
+    if tail.is_empty() {
+      return Ok((host, None));
+    }
+    (host, tail.strip_prefix(':').ok_or(PortErr::Suffix)?)
+  } else if let Some(pair) = authority.rsplit_once(':') {
+    pair
+  } else {
+    return Ok((authority, None));
+  };
+  if raw.is_empty() || !raw.as_bytes().iter().all(u8::is_ascii_digit) {
+    return Err(PortErr::Digit);
+  }
+  let port = raw.parse::<u16>().map_err(|_| PortErr::Range)?;
+  if port == 0 {
+    return Err(PortErr::Zero);
+  }
+  Ok((host, Some(port)))
+}
+
 /// Whether `raw` is a legal HTTP/2 or HTTP/3 `:path` value.
 ///
 /// A path is either the asterisk form or an absolute path whose bytes are all

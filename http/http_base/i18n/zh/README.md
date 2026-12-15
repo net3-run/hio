@@ -32,12 +32,16 @@ let plain = huffman_decode(&coded, 64)?;
 assert_eq!(plain.as_slice(), b"www.example.com");
 ```
 
+## 主机与端口
+
+`grammar::split_port` 从请求主机或客户端地址中拆出主机和可选端口。返回的 `HostPort` 借用输入字符串，保留 IPv6 方括号。显式端口必须是 1 至 65535 的十进制数字，格式错误返回 `PortErr`。调用方按域名或 IP 地址规则继续校验主机。
+
 ## 接口
 
 - 文法：`is_tchar`、`is_token`、`has_bad_ctl`、`has_bad_field_ctl`、`validate_field_value`、`FieldValErr`、`trim_ows`、`is_hop_field`、`H2FieldErr`、`h2_field_err`、`h2_field_str_err`、`h2_response_name_ok`、`h2_response_field_ok`、`h2_trailer_field_ok`、`is_host_byte`、`valid_authority`、`valid_path`、`parse_decimal_u64`、`scheme_prefix_len`、`DEFAULT_MAX_FIELD_CNT`、`is_forbidden_trailer`、`te_trailers`、`h2_request_field_ok`、`parse_status_code`。
 - Huffman：`huffman_len`、`huffman_encode`、`huffman_encode_into`、`huffman_decode`、`HuffmanError`。
 - 前缀整数：`ByteSink`、`encode`、`decode`、`PrefixIntErr`。
-- Base64url（`b64`）：`encoded_len`、`encode`、`decode`、`decode_exact`。
+- `b64::encode_into` 将一段无填充 base64url 追加到现有字符串。每段独立编码，适合拼接固定宽度的字段。另有 `encoded_len`、`encode`、`decode` 和 `decode_exact`。
 - 词汇（`vocab`）：`Method`（`from_bytes`、`as_str`、`is_head`、`is_idempotent`）、`StatusCode`（`from_u16`、`as_u16`、`is_success`、`is_bodyless`、`reason`）。
 - 伪头：`Pseudo`、`FieldErr`、`scan_pseudo`、`PseudoReqErr`、`validate_request_pseudo`。
 - Cookie（`cookie`）：`MAX_AGE_SEC`、`ERR_NAME`、`ERR_VALUE`、`value_ok`。

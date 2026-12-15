@@ -1,6 +1,7 @@
 //! Per-request context: connection peer, parsed head, body and local state.
 
 use core::{
+  any::Any,
   cell::Cell,
   fmt::{Display, Formatter, Result as FmtResult},
   net::{IpAddr, SocketAddr},
@@ -117,7 +118,10 @@ pub struct Ctx<S> {
   /// Path captures of the route that matched.
   param_li: ParamLi,
   /// Named extension values attached by middleware.
-  attr_li: SmallVec<[Attr; 4]>,
+  attr_li: SmallVec<[Attr; 3]>,
+  /// Keep service handles separate from named values, so a middleware stack
+  /// with device metadata, client IP and two services stays inline.
+  shared_li: SmallVec<[Rc<dyn Any>; 2]>,
   /// Whether a route already handled the request; created lazily by merge or
   /// nest and shared with every clone so a speculative dispatch can report its
   /// outcome without allocating on the common single-router path.
@@ -135,6 +139,7 @@ impl<S> Ctx<S> {
       strip: 0,
       param_li: SmallVec::new(),
       attr_li: SmallVec::new(),
+      shared_li: SmallVec::new(),
       matched: None,
     }
   }
@@ -250,6 +255,27 @@ impl<S> Ctx<S> {
     }
   }
 
+  /// Borrows the middleware handle of this type, independent of router state.
+  pub fn shared<T: 'static>(&self) -> Option<&T> {
+    self.shared_li.iter().find_map(|val| val.downcast_ref())
+  }
+
+  /// Installs a per-core handle for this request. Passing `None` removes it.
+  ///
+  /// Use a distinct newtype for each role. Cloned contexts retain the handle
+  /// even when the layer that installed it has been dropped.
+  pub fn set_shared<T: 'static>(&mut self, val: Option<Rc<T>>) {
+    let pos = self.shared_li.iter().position(|old| old.is::<T>());
+    match (pos, val) {
+      (Some(idx), Some(val)) => self.shared_li[idx] = val,
+      (None, Some(val)) => self.shared_li.push(val),
+      (Some(idx), None) => {
+        self.shared_li.swap_remove(idx);
+      }
+      (None, None) => {}
+    }
+  }
+
   /// Appends the captured path parameters of the matched route.
   pub(crate) fn extend_param(&mut self, param_li: ParamLi) {
     self.param_li.extend(param_li);
@@ -288,6 +314,7 @@ impl<S> Ctx<S> {
       strip: self.strip,
       param_li: self.param_li.clone(),
       attr_li: self.attr_li.clone(),
+      shared_li: self.shared_li.clone(),
       matched: self.matched.as_ref().map(Rc::clone),
     }
   }
@@ -304,6 +331,7 @@ impl<S> Ctx<S> {
       strip: self.strip,
       param_li: self.param_li,
       attr_li: self.attr_li,
+      shared_li: self.shared_li,
       matched: self.matched,
     }
   }
@@ -327,6 +355,7 @@ impl<S> Clone for Ctx<S> {
       strip: self.strip,
       param_li: self.param_li.clone(),
       attr_li: self.attr_li.clone(),
+      shared_li: self.shared_li.clone(),
       matched: self.matched.as_ref().map(Rc::clone),
     }
   }

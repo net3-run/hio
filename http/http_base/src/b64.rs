@@ -33,6 +33,13 @@ const fn decode_byte(ch: u8) -> Option<u32> {
 /// Encodes `bin` without padding.
 pub fn encode(bin: &[u8]) -> String {
   let mut out = String::with_capacity(encoded_len(bin.len()));
+  encode_into(bin, &mut out);
+  out
+}
+
+/// Appends one independently encoded, unpadded field to an existing buffer.
+pub fn encode_into(bin: &[u8], out: &mut String) {
+  out.reserve(encoded_len(bin.len()));
   for chunk in bin.chunks(3) {
     let b0 = chunk[0] as u32;
     let b1 = chunk.get(1).copied().unwrap_or(0) as u32;
@@ -47,7 +54,6 @@ pub fn encode(bin: &[u8]) -> String {
       out.push(ALPHABET[word as usize & 63] as char);
     }
   }
-  out
 }
 
 /// Decodes `text` into `out`, rejecting padding and non-zero trailing bits.

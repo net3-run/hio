@@ -2,7 +2,7 @@
 
 hio 的 HTTP 服务端，默认提供 HTTP/1.1，并可通过特性启用 HTTP/2 与 HTTP/3。
 
-请求头在读取窗口内原地解析，路由与中间件在编译期组合成泛型类型，响应支持一次性缓冲与流式推送。每个连接都留在接受它的核上，请求路径中没有 `Arc`、锁、`dyn` 对象或装箱 future。
+请求头在读取窗口内原地解析，路由与中间件在编译期组合成泛型类型，响应支持一次性缓冲与流式推送。每个连接都留在接受它的核上，路由分发无需跨核锁或装箱 future。
 
 ## 核心特点
 
@@ -48,6 +48,18 @@ fn main() -> hio::IoResult<()> {
 ```
 
 本 crate 只提供显式接收驱动的 `Server::on` 与 `Server::with_listener`。隐式取当前运行时的 `bind` 与 `with_ctrl_c` 由门面 [`hio::srv::Server`](https://atomgit.com/net3/hio/blob/main/hio/i18n/zh/README.md) 提供，避免协议包反向依赖门面。
+
+## 请求主机
+
+`ctx.head().authority()` 返回带可选端口的访问主机。普通请求读取 `Host`，绝对 URL 和 `CONNECT` 优先使用请求目标。HTTP/2 与 HTTP/3 在构造请求头时已处理 `:authority`。
+
+## 中间件共享对象
+
+中间件可以用 `ctx.set_shared(Some(Rc::clone(&service)))` 传递当前核上的服务。处理函数通过 `ctx.shared::<T>()` 借用它，返回值为 `Option<&T>`。
+
+- 每种类型保留一个对象，内层可以覆盖，或用 `ctx.set_shared::<T>(None)` 清除。用途不同的同类服务可分别包装为独立类型。
+- 克隆请求、调用 `without_state` 或 `into_without_state` 都会保留共享对象。后续对副本的替换和清除仅影响该副本。
+- `attr` 和 `attr_li` 只读取具名属性。
 
 ## 接口
 

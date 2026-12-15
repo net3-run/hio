@@ -14,7 +14,7 @@ use core::{
 };
 use std::{borrow::Cow, rc::Rc};
 
-use hio_http_base::grammar::scheme_prefix_len;
+use hio_http_base::grammar::{PortErr, scheme_prefix_len, split_port};
 use hio_trait::assert_size;
 use itoa::Buffer;
 
@@ -25,11 +25,6 @@ pub const HOST_INLINE_MAX: usize = 19;
 
 /// Largest host slice the ihash folding core handles with portable scalar code.
 const DIGEST_CHUNK: usize = 64;
-
-/// Error text shared by every zero-port rejection.
-const TXT_PORT_ZERO: &str = "port must not be zero";
-/// Error text shared by every unclosed IPv6 literal rejection.
-const TXT_IPV6_UNCLOSED: &str = "IPv6 literal is missing its closing bracket";
 
 /// URL scheme of one authority.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -155,7 +150,7 @@ impl SmolAuth {
   /// mismatched IPv6 bracket or a zero port.
   pub fn with_port(scheme: Scheme, host: &str, port: u16) -> Result<Self> {
     if port == 0 {
-      return Err(ReqError::InvalidUrl(TXT_PORT_ZERO));
+      return Err(ReqError::InvalidUrl(PortErr::Zero.text()));
     }
     Ok(Self(build_repr(scheme, host, port)?))
   }
@@ -313,42 +308,8 @@ fn scheme_of(raw: &str) -> Result<(Scheme, usize)> {
 
 /// Parses `host[:port]` into a normalized authority.
 fn parse_authority(authority: &str, scheme: Scheme) -> Result<SmolAuth> {
-  let (host, port) = split_port(authority)?;
+  let (host, port) = split_port(authority).map_err(|err| ReqError::InvalidUrl(err.text()))?;
   SmolAuth::new(scheme, host, port)
-}
-
-/// Splits `host[:port]`, keeping the brackets of an IPv6 literal in the host.
-fn split_port(authority: &str) -> Result<(&str, Option<u16>)> {
-  if authority.as_bytes().first() == Some(&b'[') {
-    let close = authority
-      .find(']')
-      .ok_or(ReqError::InvalidUrl(TXT_IPV6_UNCLOSED))?;
-    let host = &authority[..=close];
-    let rest = &authority[close + 1..];
-    return match rest.as_bytes().first() {
-      None => Ok((host, None)),
-      Some(b':') => Ok((host, Some(parse_port(&rest[1..])?))),
-      Some(_) => Err(ReqError::InvalidUrl("unexpected text after the IPv6 host")),
-    };
-  }
-  match authority.rfind(':') {
-    Some(idx) => Ok((&authority[..idx], Some(parse_port(&authority[idx + 1..])?))),
-    None => Ok((authority, None)),
-  }
-}
-
-/// Parses a decimal port and rejects the reserved value zero.
-fn parse_port(raw: &str) -> Result<u16> {
-  if raw.is_empty() || !raw.as_bytes().iter().all(u8::is_ascii_digit) {
-    return Err(ReqError::InvalidUrl("port must be decimal digits"));
-  }
-  let port = raw
-    .parse::<u16>()
-    .map_err(|_| ReqError::InvalidUrl("port is out of range"))?;
-  if port == 0 {
-    return Err(ReqError::InvalidUrl(TXT_PORT_ZERO));
-  }
-  Ok(port)
 }
 
 /// Builds the normalized storage of `host`.
@@ -430,7 +391,7 @@ fn validate_ipv6_host(raw: &[u8]) -> Result<()> {
   let inner = match raw.split_first() {
     Some((&b'[', rest)) => match rest.split_last() {
       Some((&b']', inner)) => inner,
-      _ => return Err(ReqError::InvalidUrl(TXT_IPV6_UNCLOSED)),
+      _ => return Err(ReqError::InvalidUrl(PortErr::Unclosed.text())),
     },
     _ => return Err(ReqError::InvalidUrl("host must start with '['")),
   };
