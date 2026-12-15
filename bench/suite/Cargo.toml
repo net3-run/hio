@@ -112,7 +112,7 @@ version = "0.2.0"
 path = "../../kernel/buf"
 
 [dependencies.hio_chan]
-version = "0.2.0"
+version = "0.2.1"
 path = "../../kernel/chan"
 optional = true
 features = ["rt"]

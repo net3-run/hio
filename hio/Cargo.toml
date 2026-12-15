@@ -261,7 +261,7 @@ optional = true
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_http_base]
 path = "../http/http_base"
-version = "0.2.0"
+version = "0.2.1"
 optional = true
 default-features = false
 
@@ -273,7 +273,7 @@ default-features = false
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_srv]
 path = "../http/srv"
-version = "0.2.0"
+version = "0.2.1"
 optional = true
 default-features = false
 
@@ -317,7 +317,7 @@ version = "0.2.0"
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_chan]
 path = "../kernel/chan"
 optional = true
-version = "0.2.0"
+version = "0.2.1"
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_sync]
 path = "../kernel/sync"
@@ -338,7 +338,7 @@ version = "0.2.0"
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_req]
 path = "../http/req"
 optional = true
-version = "0.2.0"
+version = "0.2.1"
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_fs]
 path = "../fs"

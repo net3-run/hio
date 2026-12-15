@@ -1,6 +1,6 @@
 [package]
 name = "hio_srv"
-version = "0.2.0"
+version = "0.2.1"
 readme = "README.md"
 description = "Thread-per-core HTTP/1.1, HTTP/2 and HTTP/3 server for hio: zero-copy request parsing, generic routing, middleware layers, streaming responses and graceful shutdown"
 keywords = ["http", "server", "http2", "http3", "router"]
@@ -53,7 +53,7 @@ version = "0.2.0"
 path = "../../kernel/exec"
 
 [dependencies.hio_http_base]
-version = "0.2.0"
+version = "0.2.1"
 path = "../http_base"
 
 [dependencies.hio_h3]
