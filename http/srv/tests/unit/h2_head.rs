@@ -41,6 +41,19 @@ fn legal_request_folds_pseudo_and_regular_fields() {
 }
 
 #[test]
+fn connect_never_substitutes_host_for_authority() {
+  for target in ["example.com:443", "*"] {
+    let head = build(&[
+      (":method", "CONNECT"),
+      (":authority", target),
+      ("host", "proxy"),
+    ])
+    .expect("CONNECT head");
+    assert_eq!(head.authority(), Some(target));
+  }
+}
+
+#[test]
 fn pseudo_header_after_a_regular_field_is_rejected() {
   assert!(
     build(&[

@@ -926,10 +926,11 @@ fn request_target_form_is_validated() {
       .with_shutdown_flag(flag);
     let task = spawn_local(async move { srv.serve(app).await });
 
-    let bad_li: [&[u8]; 11] = [
+    let bad_li: [&[u8]; 12] = [
       b"GET foo HTTP/1.1\r\nHost: x\r\n\r\n",
       b"GET /caf\xc3\xa9 HTTP/1.1\r\nHost: x\r\n\r\n",
       b"POST * HTTP/1.1\r\nHost: x\r\n\r\n",
+      b"CONNECT * HTTP/1.1\r\nHost: x\r\n\r\n",
       b"CONNECT /a HTTP/1.1\r\nHost: x\r\n\r\n",
       b"GET http://caf\xc3\xa9/a HTTP/1.1\r\nHost: x\r\n\r\n",
       b"GET http://x/a?\x80 HTTP/1.1\r\nHost: x\r\n\r\n",

@@ -197,10 +197,10 @@ impl HeadLine for HeadParse {
     // `absolute_target` drops the query before splitting the authority from the
     // path, so absolute-form keeps one scan for query bytes that no other check
     // covers.
-    let form_ok = if method == b"CONNECT" {
-      valid_authority(target)
-    } else if target == b"*" {
+    let form_ok = if target == b"*" {
       method == b"OPTIONS"
+    } else if method == b"CONNECT" {
+      valid_authority(target)
     } else if target.first() == Some(&b'/') {
       valid_path(target)
     } else if let Some((authority, path)) = absolute_target(target) {

@@ -26,8 +26,8 @@ use std::{
 };
 
 use hio_chan::{
-  AsyncRx, AsyncTx, Flavor, FlavorNew, FlavorSelect, MAsyncTx, Multiplex, RecvErr, RecvFut, Select,
-  SelectMode, SelectToken, SendErr, SendFut, Tx, mpmc, mpsc, spsc,
+  AsyncRx, AsyncTx, Flavor, FlavorNew, MAsyncTx, Multiplex, RecvErr, RecvFut, Select, SelectMode,
+  SendErr, SendFut, Tx, mpmc, mpsc, spsc,
 };
 
 /// Iterations per round; enough park/wake pairs to expose a missing fence.
@@ -237,6 +237,8 @@ fn drive<F: Future>(fut: F, budget: Duration) -> F::Output {
       .checked_sub(start.elapsed())
       .expect("lost wakeup: the future never completed within its budget");
     thread::park_timeout(rem);
+    // A timeout must not rescue a missing wake by polling the queue again.
+    assert!(start.elapsed() < budget, "lost wakeup: park budget expired");
   }
 }
 
@@ -357,46 +359,6 @@ fn multiplex_mixed_capacity_streams_never_lose_a_wake() {
   );
 }
 
-/// Polls one selector until it yields a token, parking the thread between polls.
-fn poll_select<'a>(sel: &mut Select<'a>) -> SelectToken<'a> {
-  let thread = thread::current();
-  let waker = Waker::from(Arc::new(ThreadWaker(thread.clone())));
-  let mut cx = Context::from_waker(&waker);
-  let mut fut = pin!(sel.select_async());
-  let mut stall = 0_u32;
-  loop {
-    match fut.as_mut().poll(&mut cx) {
-      Poll::Ready(Ok(tok)) => return tok,
-      Poll::Ready(Err(_)) => panic!("select closed"),
-      Poll::Pending => {
-        thread::park_timeout(Duration::from_millis(2));
-        stall += 1;
-        assert!(stall < 2_000, "select lost a wake");
-      }
-    }
-  }
-}
-
-/// Polls one multiplexer until it yields one item, parking between polls.
-fn poll_mux<F: FlavorSelect>(mux: &mut Multiplex<F>) -> F::Item {
-  let thread = thread::current();
-  let waker = Waker::from(Arc::new(ThreadWaker(thread.clone())));
-  let mut cx = Context::from_waker(&waker);
-  let mut fut = pin!(mux.recv_async());
-  let mut stall = 0_u32;
-  loop {
-    match fut.as_mut().poll(&mut cx) {
-      Poll::Ready(Ok(item)) => return item,
-      Poll::Ready(Err(_)) => panic!("multiplex closed"),
-      Poll::Pending => {
-        thread::park_timeout(Duration::from_millis(2));
-        stall += 1;
-        assert!(stall < 2_000, "multiplex lost a wake");
-      }
-    }
-  }
-}
-
 /// A `Select` parked on every message with one busy and one idle channel.
 ///
 /// `is_armed()` now tracks "armed and still waiting", so the first wake clears
@@ -425,7 +387,7 @@ fn select_cross_thread_park_busy_and_idle() {
   });
   let mut sum = 0_u64;
   for _ in 0..cnt {
-    let tok = poll_select(&mut sel);
+    let tok = drive(sel.select_async(), budget()).expect("select closed");
     sum += match tok.slot_idx() {
       0 => tok.recv(&rx0),
       _ => tok.recv(&rx1),
@@ -457,7 +419,7 @@ fn multiplex_cross_thread_park_busy_and_idle() {
   });
   let mut sum = 0_u64;
   for _ in 0..cnt {
-    sum += poll_mux(&mut mux);
+    sum += drive(mux.recv_async(), budget()).expect("multiplex closed");
   }
   producer.join().expect("producer panicked");
   drop(tx1);

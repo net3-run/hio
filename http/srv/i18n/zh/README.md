@@ -51,7 +51,10 @@ fn main() -> hio::IoResult<()> {
 
 ## 请求主机
 
-`ctx.head().authority()` 返回带可选端口的访问主机。普通请求读取 `Host`，绝对 URL 和 `CONNECT` 优先使用请求目标。HTTP/2 与 HTTP/3 在构造请求头时已处理 `:authority`。
+`ctx.head().authority()` 返回请求主机及可选端口。例如，`CONNECT [::1]:443` 即使带有 `Host: proxy`，也会返回 `[::1]:443`。
+
+- HTTP/1 的绝对 URL 和 `CONNECT` 优先使用请求目标。普通路径和 `OPTIONS *` 读取 `Host`。只有 `OPTIONS` 可以单独使用 `*` 作为请求目标。
+- HTTP/2 与 HTTP/3 构造请求头时会处理 `:authority`。HTTP/2 的 `CONNECT` 直接使用 `:authority`。
 
 ## 中间件共享对象
 

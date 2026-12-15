@@ -134,6 +134,16 @@ fn parse(raw: &[u8]) -> RequestHead {
   RequestHead::new(LocalBuf::copy_from_slice(&raw[..meta.head_len]), meta)
 }
 
+#[test]
+fn target_authority_takes_precedence_over_host() {
+  let head = parse(b"GET http://example.org:80/a?b HTTP/1.1\r\nHost: proxy\r\n\r\n");
+  assert_eq!(head.authority(), Some("example.org:80"));
+  let head = parse(b"CONNECT [::1]:443 HTTP/1.1\r\nHost: proxy\r\n\r\n");
+  assert_eq!(head.authority(), Some("[::1]:443"));
+  let head = parse(b"OPTIONS * HTTP/1.1\r\nHost: proxy\r\n\r\n");
+  assert_eq!(head.authority(), Some("proxy"));
+}
+
 /// Every value `name` has when the whole field list is scanned.
 fn full_scan<'a>(head: &'a RequestHead, name: &str) -> Vec<&'a str> {
   head

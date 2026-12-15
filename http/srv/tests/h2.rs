@@ -1124,7 +1124,7 @@ fn informational_status_becomes_internal_error() {
 #[test]
 fn head_timeout_bounds_a_dripped_headers_frame() {
   let (driver, _wake) = MockDriver::new(&DriverCfg::new()).expect("driver");
-  let exec = Executor::new(Rc::clone(&driver));
+  let exec = Executor::with_driver_clock(Rc::clone(&driver));
   exec.block_on(async move {
     let core = NetCore::new(Rc::clone(&driver));
     let (listener, addr) = bind(&core).await;
@@ -1180,7 +1180,7 @@ fn head_timeout_bounds_a_dripped_headers_frame() {
 #[test]
 fn head_timeout_does_not_bound_a_dripped_data_frame() {
   let (driver, _wake) = MockDriver::new(&DriverCfg::new()).expect("driver");
-  let exec = Executor::new(Rc::clone(&driver));
+  let exec = Executor::with_driver_clock(Rc::clone(&driver));
   exec.block_on(async move {
     let core = NetCore::new(Rc::clone(&driver));
     let (listener, addr) = bind(&core).await;

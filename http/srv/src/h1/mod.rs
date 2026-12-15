@@ -111,11 +111,10 @@ impl RequestHead {
   }
 
   /// Effective authority, including the optional port. An absolute request
-  /// target takes precedence over the Host field. For HTTP/2 and HTTP/3 the
-  /// head builder already reconciled Host with `:authority`.
+  /// target or CONNECT authority takes precedence over the Host field.
   pub fn authority(&self) -> Option<&str> {
     let target = self.target();
-    if !target.starts_with('/') && target != "*" {
+    if !target.starts_with('/') {
       if self.method_str() == "CONNECT" {
         return Some(target);
       }
