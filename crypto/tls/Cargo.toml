@@ -45,12 +45,12 @@ path = "../../kernel/sync"
 
 [dependencies.hio_trait]
 path = "../../kernel/trait"
-version = "0.2.0"
+version = "0.2.1"
 features = ["std"]
 
 [dependencies.hio_buf]
 path = "../../kernel/buf"
-version = "0.2.0"
+version = "0.2.1"
 
 [lints]
 workspace = true

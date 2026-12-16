@@ -1,6 +1,6 @@
 //! Reclaim-span tests for the private `PageArena` helper.
 
-use super::discard_span;
+use super::{discard_span, reuse_span};
 
 /// The reclaim span is a pure function of the requested range and the base
 /// page, so the 4 KB and 16 KB hosts are both pinned without mapping memory.
@@ -21,6 +21,23 @@ fn discard_span_covers_whole_base_page() {
     assert_eq!(
       discard_span(page - 1, 2 * page, page),
       Some((page, 2 * page))
+    );
+  }
+}
+
+/// The reuse span rounds outward so any touched sub-page span covers whole
+/// kernel pages inside the mapping limit.
+#[test]
+fn reuse_span_rounds_outward_to_whole_base_page() {
+  for &page in &[4 * 1024usize, 16 * 1024] {
+    let limit = 4 * page;
+    assert_eq!(reuse_span(0, 0, page, limit), None);
+    assert_eq!(reuse_span(0, 1, page, limit), Some((0, page)));
+    assert_eq!(reuse_span(1, page - 1, page, limit), Some((0, page)));
+    assert_eq!(reuse_span(1, page, page, limit), Some((0, 2 * page)));
+    assert_eq!(
+      reuse_span(page - 1, 2 * page, page, limit),
+      Some((0, 3 * page))
     );
   }
 }

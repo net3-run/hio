@@ -108,7 +108,7 @@ path = "../../hio"
 features = ["fs", "idle", "net", "tcp", "udp", "uds", "sync", "mesh"]
 
 [dependencies.hio_buf]
-version = "0.2.0"
+version = "0.2.1"
 path = "../../kernel/buf"
 
 [dependencies.hio_chan]
@@ -162,7 +162,7 @@ path = "../../crypto/tls"
 optional = true
 
 [dependencies.hio_trait]
-version = "0.2.0"
+version = "0.2.1"
 path = "../../kernel/trait"
 
 [dependencies.hio_udp]

@@ -158,6 +158,15 @@ fn discard_bound() {
       limit: len,
     }
   );
+  assert_eq!(
+    arena.reuse_range(0, len + 1).unwrap_err(),
+    BufError::SliceOutOfBound {
+      start: 0,
+      end: len + 1,
+      limit: len,
+    }
+  );
+  assert!(!arena.reuse_range(0, 0).expect("empty reuse is a no-op"));
 
   // Neither a sub-page span, an empty span, nor a span that ends mid-page covers
   // a whole kernel page, so they keep every byte and report a no-op.
@@ -213,4 +222,103 @@ fn drop_releases_mapping() {
       .discard_range(0, arena.len())
       .expect("drop the whole mapping");
   }
+}
+
+#[cfg(all(target_os = "macos", not(miri)))]
+#[test]
+fn macos_discard_reduces_phys_footprint_and_allows_reuse() {
+  use core::mem::MaybeUninit;
+  use std::process;
+
+  const RUSAGE_INFO_V4: i32 = 4;
+  const SPAN: usize = 8 << 20;
+
+  #[repr(C)]
+  struct RusageInfoV4 {
+    ri_uuid: [u8; 16],
+    ri_user_time: u64,
+    ri_system_time: u64,
+    ri_pkg_idle_wkups: u64,
+    ri_interrupt_wkups: u64,
+    ri_pageins: u64,
+    ri_wired_size: u64,
+    ri_resident_size: u64,
+    ri_phys_footprint: u64,
+    ri_proc_start_abstime: u64,
+    ri_proc_exit_abstime: u64,
+    ri_child_user_time: u64,
+    ri_child_system_time: u64,
+    ri_child_pkg_idle_wkups: u64,
+    ri_child_interrupt_wkups: u64,
+    ri_child_pageins: u64,
+    ri_child_elapsed_abstime: u64,
+    ri_diskio_bytesread: u64,
+    ri_diskio_byteswritten: u64,
+    ri_cpu_time_qos_default: u64,
+    ri_cpu_time_qos_maintenance: u64,
+    ri_cpu_time_qos_background: u64,
+    ri_cpu_time_qos_utility: u64,
+    ri_cpu_time_qos_legacy: u64,
+    ri_cpu_time_qos_user_initiated: u64,
+    ri_cpu_time_qos_user_interactive: u64,
+    ri_billed_system_time: u64,
+    ri_serviced_system_time: u64,
+    ri_logical_writes: u64,
+    ri_lifetime_max_phys_footprint: u64,
+    ri_instructions: u64,
+    ri_cycles: u64,
+    ri_billed_energy: u64,
+    ri_serviced_energy: u64,
+    ri_interval_max_phys_footprint: u64,
+    ri_runnable_time: u64,
+  }
+
+  unsafe extern "C" {
+    fn proc_pid_rusage(pid: i32, flavor: i32, buffer: *mut RusageInfoV4) -> i32;
+  }
+
+  fn phys_footprint() -> usize {
+    let pid = i32::try_from(process::id()).expect("pid fits i32");
+    let mut info = MaybeUninit::<RusageInfoV4>::zeroed();
+    // SAFETY: `info` points to an aligned `RusageInfoV4` matching `RUSAGE_INFO_V4`.
+    let rc = unsafe { proc_pid_rusage(pid, RUSAGE_INFO_V4, info.as_mut_ptr()) };
+    assert_eq!(rc, 0, "proc_pid_rusage failed");
+    // SAFETY: `proc_pid_rusage` succeeded and initialized `info`.
+    let info = unsafe { info.assume_init() };
+    usize::try_from(info.ri_phys_footprint).expect("phys footprint fits usize")
+  }
+
+  let mut arena = PageArena::new(SPAN);
+  arena.as_mut_slice().fill(0x5A);
+  let peak_1 = phys_footprint();
+
+  assert!(arena.discard_range(0, SPAN).expect("first discard"));
+  let after_1 = phys_footprint();
+  assert!(
+    peak_1.saturating_sub(after_1) >= SPAN / 2,
+    "first discard did not shrink phys_footprint: peak_1={peak_1} after_1={after_1}"
+  );
+
+  // Rewriting the discarded mapping without `reuse_range` still reads and
+  // writes cleanly without faulting errors.
+  arena.as_mut_slice().fill(0xA5);
+  assert!(arena.as_slice().iter().all(|&byte| byte == 0xA5));
+
+  // Calling `reuse_range` restores Darwin `ri_phys_footprint` accounting so a
+  // second `discard_range` releases physical pages again.
+  assert!(arena.reuse_range(0, SPAN).expect("reuse range"));
+  let peak_2 = phys_footprint();
+  assert!(
+    peak_2.saturating_sub(after_1) >= SPAN / 2,
+    "reuse_range did not restore resident footprint: after_1={after_1} peak_2={peak_2}"
+  );
+  arena.as_mut_slice().fill(0x3C);
+  assert!(arena.as_slice().iter().all(|&byte| byte == 0x3C));
+
+  assert!(arena.discard_range(0, SPAN).expect("second discard"));
+  let after_2 = phys_footprint();
+  assert!(
+    peak_2.saturating_sub(after_2) >= SPAN / 2,
+    "second discard did not shrink phys_footprint: peak_2={peak_2} after_2={after_2}"
+  );
 }

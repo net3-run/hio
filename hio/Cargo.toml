@@ -216,12 +216,12 @@ version = "0.2.0"
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_trait]
 path = "../kernel/trait"
-version = "0.2.0"
+version = "0.2.1"
 features = ["std"]
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_buf]
 path = "../kernel/buf"
-version = "0.2.0"
+version = "0.2.1"
 features = ["std"]
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_exec]
@@ -354,12 +354,12 @@ default-features = false
 
 [target."cfg(target_os = \"none\")".dependencies.hio_trait]
 path = "../kernel/trait"
-version = "0.2.0"
+version = "0.2.1"
 default-features = false
 
 [target."cfg(target_os = \"none\")".dependencies.hio_buf]
 path = "../kernel/buf"
-version = "0.2.0"
+version = "0.2.1"
 default-features = false
 
 [target."cfg(target_os = \"none\")".dependencies.hio_exec]

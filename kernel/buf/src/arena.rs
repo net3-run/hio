@@ -136,7 +136,8 @@ impl PageArena {
   ///
   /// Returns `true` when the kernel accepted the hint and `false` when it
   /// rejected it or the range covered no whole base page. Either way the mapping
-  /// stays usable.
+  /// stays usable; call [`PageArena::reuse_range`] before rewriting discarded
+  /// pages on macOS so `ri_phys_footprint` accounting stays balanced.
   ///
   /// # Errors
   /// Returns [`BufError::SliceOutOfBound`] when `off..off + len` leaves the
@@ -156,6 +157,34 @@ impl PageArena {
     // SAFETY: `head` starts a whole kernel page, `head..tail` lies inside the
     // live mapping and the mutable borrow proves no view depends on its content.
     Ok(unsafe { sys::discard_chunk(self.base.as_ptr().add(head), tail - head) })
+  }
+
+  /// Marks every [`page_byte`] page touched by `off..off + len` as in-use again
+  /// after an earlier [`PageArena::discard_range`].
+  ///
+  /// The span is rounded outward to whole base pages so every page touched by a
+  /// write is restored. Returns `true` when the kernel accepted the hint
+  /// (macOS `MADV_FREE_REUSE`) and `false` when the platform needs no explicit
+  /// reuse hint or `len` is zero.
+  ///
+  /// # Errors
+  /// Returns [`BufError::SliceOutOfBound`] when `off..off + len` leaves the
+  /// mapping. Overflow past `usize::MAX` is reported with a saturated end.
+  pub fn reuse_range(&mut self, off: usize, len: usize) -> Result<bool, BufError> {
+    let end = off.saturating_add(len);
+    if off > self.len || len > self.len - off {
+      return Err(BufError::SliceOutOfBound {
+        start: off,
+        end,
+        limit: self.len,
+      });
+    }
+    let Some((head, tail)) = reuse_span(off, len, page_byte(), self.len) else {
+      return Ok(false);
+    };
+    // SAFETY: `head` starts a whole kernel page and `head..tail` lies inside
+    // the live mapping owned exclusively by `self`.
+    Ok(unsafe { sys::reuse_chunk(self.base.as_ptr().add(head), tail - head) })
   }
 
   /// Asks the kernel to back the mapping with huge pages where supported.
@@ -179,6 +208,22 @@ impl PageArena {
 pub(crate) fn discard_span(off: usize, len: usize, page: usize) -> Option<(usize, usize)> {
   let head = sys::round_up_with(off, page);
   let tail = sys::round_down_with(off.saturating_add(len), page);
+  (head < tail).then_some((head, tail))
+}
+
+/// Absolute bounds of every whole base page overlapping `off..off + len`.
+#[inline]
+pub(crate) fn reuse_span(
+  off: usize,
+  len: usize,
+  page: usize,
+  limit: usize,
+) -> Option<(usize, usize)> {
+  if len == 0 {
+    return None;
+  }
+  let head = sys::round_down_with(off, page);
+  let tail = sys::round_up_with(off.saturating_add(len), page).min(limit);
   (head < tail).then_some((head, tail))
 }
 

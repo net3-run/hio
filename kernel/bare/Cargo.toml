@@ -45,7 +45,7 @@ optional = true
 
 [dependencies.hio_trait]
 path = "../trait"
-version = "0.2.0"
+version = "0.2.1"
 default-features = false
 
 [lints]

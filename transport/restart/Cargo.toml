@@ -37,7 +37,7 @@ version = "0.1.1"
 path = "../quic_dcid"
 
 [dependencies.hio_trait]
-version = "0.2.0"
+version = "0.2.1"
 path = "../../kernel/trait"
 features = ["std"]
 
@@ -45,7 +45,7 @@ features = ["std"]
 libc = "0.2.191"
 
 [target."cfg(unix)".dependencies.hio_buf]
-version = "0.2.0"
+version = "0.2.1"
 path = "../../kernel/buf"
 
 [target."cfg(unix)".dependencies.hio_net]

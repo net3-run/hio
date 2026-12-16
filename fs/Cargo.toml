@@ -39,12 +39,12 @@ default-features = false
 
 [dependencies.hio_trait]
 path = "../kernel/trait"
-version = "0.2.0"
+version = "0.2.1"
 default-features = false
 
 [dependencies.hio_buf]
 path = "../kernel/buf"
-version = "0.2.0"
+version = "0.2.1"
 default-features = false
 
 [lints]

@@ -27,7 +27,7 @@ memchr = "2.8.4"
 
 [dependencies.hio_buf]
 path = "../../kernel/buf"
-version = "0.2.0"
+version = "0.2.1"
 
 [dependencies.hio_http_base]
 path = "../http_base"
@@ -39,7 +39,7 @@ version = "0.2.0"
 
 [dependencies.hio_trait]
 path = "../../kernel/trait"
-version = "0.2.0"
+version = "0.2.1"
 features = ["std"]
 
 [lints]

@@ -45,7 +45,7 @@ signal = ["hio_posix/signal", "dep:parking_lot", "dep:hio_slab"]
 
 [dependencies.hio_trait]
 path = "../trait"
-version = "0.2.0"
+version = "0.2.1"
 features = ["std"]
 
 [lints]
@@ -65,7 +65,7 @@ path = "../slab"
 optional = true
 
 [target."cfg(target_os = \"macos\")".dependencies.hio_buf]
-version = "0.2.0"
+version = "0.2.1"
 path = "../buf"
 
 [target."cfg(target_os = \"macos\")".dependencies.ihash]

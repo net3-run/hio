@@ -86,7 +86,7 @@ impl ClassBucket {
     // SAFETY: an available bit is cleared exactly when its arena runs out of
     // free blocks or is released, and `open_arena` returns the entry it just
     // appended or reopened, so the index stays inside `arena_li`.
-    let (base, slot_idx, exhausted, maybe_uninit) = {
+    let (base, slot_idx, exhausted, maybe_uninit, was_discarded) = {
       // SAFETY: an available bit names an arena inside the directory, and this
       // `&mut self` borrow excludes every other access to it.
       let arena = unsafe { self.arena_li.get_unchecked_mut(arena_idx) };
@@ -97,9 +97,20 @@ impl ClassBucket {
       arena.free_mask &= !bit;
       arena.dirty_uninit_mask &= !bit;
       arena.idle_tick = 0;
-      arena.discarded = false;
-      (arena.ptr, slot_idx, arena.free_mask == 0, maybe_uninit)
+      let was_discarded = take(&mut arena.discarded);
+      (
+        arena.ptr,
+        slot_idx,
+        arena.free_mask == 0,
+        maybe_uninit,
+        was_discarded,
+      )
     };
+    if was_discarded {
+      // SAFETY: `base` addresses the live mapping of `class.arena_byte_len()`
+      // bytes previously offered by `trim`, and the caller is about to reuse it.
+      let _ = unsafe { sys::reuse_chunk(base, class.arena_byte_len()) };
+    }
     if exhausted {
       self.avail.clear(arena_idx);
     }

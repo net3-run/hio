@@ -965,7 +965,7 @@ dependencies = [
 
 [[package]]
 name = "hio_buf"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "hio_test_support",
  "hio_trait",
@@ -1496,7 +1496,7 @@ dependencies = [
 
 [[package]]
 name = "hio_trait"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "hio_test_support",
 ]

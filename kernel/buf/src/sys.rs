@@ -285,9 +285,10 @@ pub(crate) unsafe fn discard_chunk(ptr: *mut u8, byte_len: usize) -> bool {
   }
   #[cfg(all(target_os = "macos", not(miri)))]
   {
-    // SAFETY: the caller owns the live mapping and `MADV_FREE` only releases
-    // its resident pages, which the caller declared disposable.
-    unsafe { libc::madvise(ptr.cast(), byte_len, libc::MADV_FREE) == 0 }
+    // SAFETY: the caller owns the live mapping and `MADV_FREE_REUSABLE` drops
+    // its resident accounting from `ri_phys_footprint` while keeping the range
+    // reusable without unmapping.
+    unsafe { libc::madvise(ptr.cast(), byte_len, libc::MADV_FREE_REUSABLE) == 0 }
   }
   #[cfg(all(unix, not(any(target_os = "linux", target_os = "macos")), not(miri)))]
   {
@@ -306,6 +307,35 @@ pub(crate) unsafe fn discard_chunk(ptr: *mut u8, byte_len: usize) -> bool {
   {
     // Miri has no backing policy, and a bare-metal allocator cannot drop the
     // resident pages of a live chunk without releasing it.
+    let _ = (ptr, byte_len);
+    false
+  }
+}
+
+/// Restores in-use accounting for pages previously offered to [`discard_chunk`].
+///
+/// Returns `true` when the kernel accepted the hint. Darwin clears the
+/// `MADV_FREE_REUSABLE` mark and restores `ri_phys_footprint` accounting on
+/// `MADV_FREE_REUSE`; every other target reuses pages directly on write and
+/// reports `false`.
+///
+/// # Safety
+///
+/// `ptr` must address a live chunk of `byte_len` bytes owned by the caller,
+/// aligned to [`page_byte`] and spanning whole base pages.
+pub(crate) unsafe fn reuse_chunk(ptr: *mut u8, byte_len: usize) -> bool {
+  let page = page_byte();
+  if byte_len == 0 || !ptr.addr().is_multiple_of(page) || !byte_len.is_multiple_of(page) {
+    return false;
+  }
+  #[cfg(all(target_os = "macos", not(miri)))]
+  {
+    // SAFETY: the caller owns the live mapping and `MADV_FREE_REUSE` clears
+    // its reusable state before new writes land on the range.
+    unsafe { libc::madvise(ptr.cast(), byte_len, libc::MADV_FREE_REUSE) == 0 }
+  }
+  #[cfg(any(not(target_os = "macos"), miri))]
+  {
     let _ = (ptr, byte_len);
     false
   }

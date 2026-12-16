@@ -49,7 +49,7 @@ workspace = true
 libc = "0.2.191"
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_buf]
-version = "0.2.0"
+version = "0.2.1"
 path = "../buf"
 optional = true
 
@@ -64,7 +64,7 @@ path = "../slab"
 optional = true
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_trait]
-version = "0.2.0"
+version = "0.2.1"
 path = "../trait"
 features = ["std"]
 
