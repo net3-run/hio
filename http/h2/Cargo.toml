@@ -1,0 +1,58 @@
+[package]
+name = "hio_h2"
+version = "0.2.0"
+description = "HTTP/2 wire primitives for hio: RFC 7541 HPACK, RFC 9113 frame framing and a single-core broadcast gate"
+readme = "README.md"
+keywords = ["http2", "hpack", "framing", "network-protocol", "async"]
+categories = ["network-programming", "web-programming"]
+
+[package.edition]
+workspace = true
+
+[package.rust-version]
+workspace = true
+
+[package.license]
+workspace = true
+
+
+[package.repository]
+workspace = true
+
+[package.metadata.docs.rs]
+all-features = true
+
+[dependencies]
+ihash = "0.2.5"
+smallvec = "1.16.6"
+
+[dependencies.hio_buf]
+path = "../../kernel/buf"
+version = "0.2.0"
+
+[dependencies.hio_exec]
+path = "../../kernel/exec"
+version = "0.2.0"
+
+[dependencies.hio_http_base]
+path = "../http_base"
+version = "0.2.1"
+
+[dependencies.hio_sync]
+path = "../../kernel/sync"
+version = "0.2.0"
+
+[dependencies.hio_trait]
+path = "../../kernel/trait"
+version = "0.2.0"
+features = ["std"]
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+hio_mock = { version = "0.2.0", path = "../../kernel/mock" }
+
+[dev-dependencies.hio_test_support]
+path = "../../test/test_support"
+version = "0.1.0"
