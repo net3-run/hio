@@ -1,5 +1,5 @@
 [package]
-version = "0.2.1"
+version = "0.2.2"
 readme = "README.md"
 name = "hio_fs"
 description = "Asynchronous file-system layer for hio: driver-bound open options, positional transfers, three durability levels, a sector-aligned direct writer, pooled buffered streams and zero-copy send-file"

@@ -978,7 +978,7 @@ dependencies = [
 
 [[package]]
 name = "hio_cert"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "graviola-quic",
  "hio",
@@ -1083,7 +1083,7 @@ version = "0.1.0"
 
 [[package]]
 name = "hio_fs"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "hio_buf",
  "hio_exec",
@@ -1194,7 +1194,7 @@ dependencies = [
 
 [[package]]
 name = "hio_mac"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "hio_buf",
  "hio_exec",

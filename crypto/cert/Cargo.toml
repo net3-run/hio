@@ -1,6 +1,6 @@
 [package]
 name = "hio_cert"
-version = "0.2.0"
+version = "0.2.1"
 readme = "README.md"
 description = "Single-core dynamic certificate cache for hio: lazy SNI loading, singleflight, S3-FIFO eviction, negative caching and TCP plus QUIC server configurations"
 keywords = ["certificate", "cache", "tls", "quic", "sni"]

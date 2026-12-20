@@ -1,5 +1,5 @@
 [package]
-version = "0.2.1"
+version = "0.2.2"
 readme = "README.md"
 name = "hio_mac"
 description = "macOS kqueue backend for hio: core-pinned QoS driver, EVFILT_USER wake, TCP connectx/sendfile, UDP recvmsg_x/sendmsg_x batching, UDS, and a lazy file pool"
