@@ -97,11 +97,11 @@ pub fn webpki_root_store() -> RootCertStore {
   store
 }
 
-/// Loads trust anchors from `SSL_CERT_FILE`, `SSL_CERT_DIR`, then the default
-/// operating-system CA bundle paths in [`DEFAULT_CA_FILE_LI`].
+/// Uses `SSL_CERT_FILE` if set, otherwise `SSL_CERT_DIR`. Only when both are
+/// unset does the loader probe the bundle paths in [`DEFAULT_CA_FILE_LI`].
 ///
-/// `SSL_CERT_DIR` is parsed as a colon-separated list; every directory that
-/// yields usable PEM certificates contributes to the returned store.
+/// `SSL_CERT_DIR` uses the platform's path list separator (`:` on Unix, `;` on
+/// Windows). Each directory contributes its usable PEM certificates.
 ///
 /// # Errors
 ///

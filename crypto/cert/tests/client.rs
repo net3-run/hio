@@ -55,7 +55,7 @@ impl EnvGuard {
     }
   }
 
-  fn set_dir(&self, val: &str) {
+  fn set_dir(&self, val: OsString) {
     // SAFETY: all environment tests in this binary run inside this single test function.
     unsafe {
       env::set_var("SSL_CERT_DIR", val);
@@ -139,7 +139,7 @@ fn root_store_loading_and_verifier_enforce_policy() {
     .expect("NoVerify accepts any certificate");
 
   let missing_dir = guard.root.join("missing_dir");
-  guard.set_dir(&format!("{}:{}", missing_dir.display(), ca_dir.display()));
+  guard.set_dir(env::join_paths([missing_dir, ca_dir]).unwrap());
   let _ = load_system_root_store().unwrap();
 
   guard.set_file(&bad_path);

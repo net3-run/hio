@@ -40,6 +40,12 @@ TLS 监听器或 QUIC 端点按主机名向缓存索取服务端配置。冷主�
 - 扫描在过期前多久剔除条目，以及后台扫描的间隔。
 - TCP 与 QUIC 的 ALPN 列表默认为空，需要显式设置。
 
+## 客户端根证书
+
+`client::load_system_root_store` 优先读取 `SSL_CERT_FILE`。未设置时，合并 `SSL_CERT_DIR` 各目录中可用的 PEM 证书。两个变量都未设置时，才查找默认的证书文件。
+
+多个目录在 Unix 上用冒号分隔，在 Windows 上用分号分隔。Rust 程序可用 `std::env::join_paths` 拼接目录。
+
 ## 使用
 
 以下示例对应 `examples/static_cert.rs`。
