@@ -849,7 +849,7 @@ dependencies = [
 
 [[package]]
 name = "hio"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "hio_bare",
  "hio_buf",
@@ -1068,7 +1068,7 @@ dependencies = [
 
 [[package]]
 name = "hio_exec"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "hio_mock",
  "hio_queue",
@@ -1535,7 +1535,7 @@ dependencies = [
 
 [[package]]
 name = "hio_uring"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "hio_buf",
  "hio_fsblock",

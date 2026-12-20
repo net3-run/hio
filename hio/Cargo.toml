@@ -1,5 +1,5 @@
 [package]
-version = "0.2.1"
+version = "0.2.2"
 readme = "README.md"
 name = "hio"
 description = "Thread-per-core async runtime facade for hio: one dependency, one kernel driver per OS, and feature-gated net, fs, signal, sync, mesh and channel layers"
@@ -229,7 +229,7 @@ features = ["std"]
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_exec]
 path = "../kernel/exec"
-version = "0.2.1"
+version = "0.2.2"
 features = ["std"]
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_queue]
@@ -367,7 +367,7 @@ default-features = false
 
 [target."cfg(target_os = \"none\")".dependencies.hio_exec]
 path = "../kernel/exec"
-version = "0.2.1"
+version = "0.2.2"
 default-features = false
 
 [target."cfg(target_os = \"none\")".dependencies.hio_queue]

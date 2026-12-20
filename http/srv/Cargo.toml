@@ -49,7 +49,7 @@ path = "../compress"
 optional = true
 
 [dependencies.hio_exec]
-version = "0.2.1"
+version = "0.2.2"
 path = "../../kernel/exec"
 
 [dependencies.hio_http_base]

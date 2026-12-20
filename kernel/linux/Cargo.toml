@@ -89,7 +89,7 @@ path = "../slab"
 optional = true
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_uring]
-version = "0.2.1"
+version = "0.2.2"
 path = "../uring"
 default-features = false
 optional = true
