@@ -1,6 +1,6 @@
 [package]
 name = "hio_restart"
-version = "0.2.0"
+version = "0.2.1"
 readme = "README.md"
 description = "Zero-downtime listener restart for hio: eBPF SK_REUSEPORT routing, SCM_RIGHTS handover and systemd sd_notify"
 keywords = ["restart", "bpf", "reuseport", "sd-notify", "zero-downtime"]

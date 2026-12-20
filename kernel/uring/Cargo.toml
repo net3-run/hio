@@ -62,7 +62,7 @@ path = "../fsblock"
 optional = true
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_linux_sys]
-version = "0.2.1"
+version = "0.2.2"
 path = "../linux_sys"
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_posix]

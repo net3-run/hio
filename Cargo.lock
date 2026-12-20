@@ -1126,7 +1126,7 @@ dependencies = [
 
 [[package]]
 name = "hio_h3"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "hio",
  "hio_buf",
@@ -1182,7 +1182,7 @@ dependencies = [
 
 [[package]]
 name = "hio_linux_sys"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "hio_posix",
  "hio_slab",
@@ -1273,7 +1273,7 @@ dependencies = [
 
 [[package]]
 name = "hio_quic"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "graviola-quic",
  "hio",
@@ -1341,7 +1341,7 @@ dependencies = [
 
 [[package]]
 name = "hio_restart"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "hio",
  "hio_buf",
@@ -1376,7 +1376,7 @@ dependencies = [
 
 [[package]]
 name = "hio_srv"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "hio",
  "hio_buf",

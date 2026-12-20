@@ -194,7 +194,7 @@ optional = true
 version = "0.2.0"
 
 [target."cfg(target_os = \"linux\")".dependencies]
-hio_linux_sys = { version = "0.2.1", path = "../kernel/linux_sys" }
+hio_linux_sys = { version = "0.2.2", path = "../kernel/linux_sys" }
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_linux]
 path = "../kernel/linux"
@@ -247,7 +247,7 @@ features = ["std"]
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_h3]
 path = "../http/h3"
-version = "0.2.0"
+version = "0.2.1"
 optional = true
 default-features = false
 
@@ -270,13 +270,13 @@ default-features = false
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_quic]
 path = "../transport/quic"
-version = "0.2.0"
+version = "0.2.1"
 optional = true
 default-features = false
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_srv]
 path = "../http/srv"
-version = "0.2.1"
+version = "0.2.2"
 optional = true
 default-features = false
 

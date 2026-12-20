@@ -38,7 +38,7 @@ version = "0.2.2"
 path = "../http_base"
 
 [dependencies.hio_srv]
-version = "0.2.1"
+version = "0.2.2"
 path = "../srv"
 
 [dev-dependencies.hio]

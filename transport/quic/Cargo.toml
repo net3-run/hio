@@ -1,6 +1,6 @@
 [package]
 name = "hio_quic"
-version = "0.2.0"
+version = "0.2.1"
 readme = "README.md"
 description = "Thread-per-core QUIC transport for hio: RFC 9000/9001/9002 from scratch, TLS 1.3 handshake over rustls, batched UDP with GSO, multi-stream flow control, CUBIC recovery and hot-restart DCID routing"
 keywords = ["quic", "http3", "udp", "tls", "networking"]

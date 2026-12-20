@@ -1,6 +1,6 @@
 [package]
 name = "hio_h3"
-version = "0.2.0"
+version = "0.2.1"
 readme = "README.md"
 description = "HTTP/3 and QPACK for hio: RFC 9114 frames and streams, RFC 9204 static and dynamic compression, server and client request handling over hio_quic"
 keywords = ["http3", "qpack", "quic", "web", "protocol"]
@@ -35,7 +35,7 @@ smallvec = "1.16.6"
 thiserror = "2.0.21"
 
 [dependencies.hio_quic]
-version = "0.2.0"
+version = "0.2.1"
 path = "../../transport/quic"
 
 [dependencies.hio_buf]
