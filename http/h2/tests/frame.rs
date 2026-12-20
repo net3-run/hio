@@ -12,8 +12,9 @@ use std::rc::Rc;
 use hio_buf::LocalBuf;
 use hio_exec::Executor;
 use hio_h2::frame::{
-  FLAG_END_HEADER, FLAG_PADDED, FRAME_HEAD_LEN, FRAME_HEADER, Frame, FrameReader, MAX_FRAME_SIZE,
-  body_range, frame_buf, read_frame, read_frame_bounded,
+  FLAG_END_HEADER, FLAG_PADDED, FRAME_DATA, FRAME_HEAD_LEN, FRAME_HEADER, Frame, FrameReader,
+  MAX_FRAME_SIZE, MAX_FRAME_SIZE_LIMIT, body_range, frame_buf, read_frame, read_frame_bounded,
+  valid_max_frame_size,
 };
 use hio_mock::MockDriver;
 use hio_test_support::block_on;
@@ -315,4 +316,99 @@ fn elapsed_head_budget_stops_before_the_next_read() {
     assert_eq!(err.kind(), ErrorKind::TimedOut);
     assert_eq!(rx.reads, 1, "no read may follow the elapsed budget");
   });
+}
+
+#[test]
+fn max_frame_size_validates_rfc9113_bounds_and_caps_read_ahead() {
+  const MAX_READ_AHEAD: usize = 256 * 1024;
+  for bad in [
+    0usize,
+    1,
+    MAX_FRAME_SIZE - 1,
+    MAX_FRAME_SIZE_LIMIT + 1,
+    usize::MAX,
+  ] {
+    assert!(!valid_max_frame_size(bad));
+    assert_eq!(
+      FrameReader::with_max_frame_size(bad)
+        .err()
+        .map(|e| e.kind()),
+      Some(ErrorKind::InvalidInput)
+    );
+    let mut fr = FrameReader::new();
+    assert_eq!(
+      fr.set_max_frame_size(bad).err().map(|e| e.kind()),
+      Some(ErrorKind::InvalidInput)
+    );
+    assert_eq!(fr.max_frame_size(), MAX_FRAME_SIZE);
+  }
+  assert_eq!(FrameReader::new().read_ahead(), READ_AHEAD);
+  for size in [
+    MAX_FRAME_SIZE,
+    256 * 1024,
+    1024 * 1024,
+    MAX_FRAME_SIZE_LIMIT,
+  ] {
+    assert!(valid_max_frame_size(size));
+    let fr = FrameReader::with_max_frame_size(size).expect("legal frame size");
+    assert_eq!(fr.max_frame_size(), size);
+    assert!(fr.read_ahead() <= MAX_READ_AHEAD);
+  }
+  assert_eq!(
+    FrameReader::with_max_frame_size(256 * 1024)
+      .expect("256 KiB")
+      .read_ahead(),
+    MAX_READ_AHEAD
+  );
+  assert_eq!(
+    FrameReader::with_max_frame_size(MAX_FRAME_SIZE_LIMIT)
+      .expect("16 MiB - 1")
+      .read_ahead(),
+    MAX_READ_AHEAD
+  );
+}
+
+#[test]
+fn read_frame_handles_256k_and_1m_payloads_and_rejects_oversize() {
+  for size in [256 * 1024usize, 1024 * 1024] {
+    let payload: Vec<u8> = (0..size).map(|i| (i & 0xff) as u8).collect();
+    let encoded = frame_buf(FRAME_DATA, 0, 1, &payload);
+    let mut rx = SliceReader {
+      data: encoded.as_slice().to_vec(),
+      pos: 0,
+      chunk: 64 * 1024,
+      cap_li: Vec::new(),
+    };
+    let mut fr = FrameReader::with_max_frame_size(size).expect("legal frame size");
+    let got = block_on(read_frame(&mut rx, &mut fr))
+      .expect("large frame read")
+      .expect("large frame");
+    assert_eq!(got.kind, FRAME_DATA);
+    assert_eq!(got.id, 1);
+    assert_eq!(got.payload.as_slice(), payload.as_slice());
+    assert!(
+      rx.cap_li[0] <= 256 * 1024,
+      "initial read_ahead must stay bounded at 256 KiB, got {}",
+      rx.cap_li[0]
+    );
+    assert!(
+      block_on(read_frame(&mut rx, &mut fr))
+        .expect("eof")
+        .is_none()
+    );
+  }
+
+  // A payload one byte above the reader's configured ceiling fails with InvalidData.
+  let over = frame_buf(FRAME_DATA, 0, 1, &vec![0x5au8; 256 * 1024 + 1]);
+  let mut rx = SliceReader {
+    data: over.as_slice().to_vec(),
+    pos: 0,
+    chunk: usize::MAX,
+    cap_li: Vec::new(),
+  };
+  let mut fr = FrameReader::with_max_frame_size(256 * 1024).expect("256 KiB");
+  let err = block_on(read_frame(&mut rx, &mut fr))
+    .err()
+    .expect("oversize frame must fail");
+  assert_eq!(err.kind(), ErrorKind::InvalidData);
 }

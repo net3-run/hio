@@ -38,7 +38,10 @@ use crate::{
 };
 
 /// Smallest payload that makes the zero-copy entry worthwhile.
-const SEND_ZC_MIN_LEN: usize = 4096;
+///
+/// Kept above `hio_h2`'s 4 KiB frame-coalescing threshold so small merged
+/// frames stay on the plain send path and avoid page-pinning plus dual CQEs.
+const SEND_ZC_MIN_LEN: usize = 16 * 1024;
 
 /// This core's `IORING_OP_SEND_ZC` support has not been asked yet.
 const ZC_UNKNOWN: u8 = 0;

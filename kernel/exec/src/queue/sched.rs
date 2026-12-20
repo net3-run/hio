@@ -22,6 +22,7 @@ pub(super) fn fresh_now_ns(inner: &CoreInner) -> u64 {
   let mut timer = inner.timer.borrow_mut();
   if let Some(now_ns) = fresh {
     timer.sync_now(now_ns);
+    inner.cached_now_ns.set(timer.now_ns());
   }
   timer.now_ns()
 }

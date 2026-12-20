@@ -19,7 +19,7 @@ use core::{
 use hio_queue::{Backoff, MpscSeg, RawQueue, RetireSlot, barrier};
 use hio_trait::{DropReturn, DropTicket, RemoteWake, WakeSink};
 
-use crate::{cold_mutex::ColdMutex, portable::guard_unwind};
+use crate::{cold_mutex::ColdMutex, portable::guard_unwind, tls::current_core_id};
 
 /// Operations of one concrete [`RemoteWake`] type.
 struct WakeHookVtable {
@@ -40,7 +40,11 @@ struct WakeHookVtable {
 unsafe fn hook_wake<W: RemoteWake>(data: NonNull<()>) {
   // SAFETY: the payload is a live `W`; the hook owns one strong reference.
   let wake = unsafe { &*data.as_ptr().cast::<W>() };
-  let _ = wake.wake();
+  let res = match current_core_id() {
+    Some(src_core) => wake.wake_from_core(src_core),
+    None => wake.wake(),
+  };
+  debug_assert!(res.is_ok(), "remote wake hook failed: {res:?}");
 }
 
 /// Adds one strong reference to the payload of `W`.

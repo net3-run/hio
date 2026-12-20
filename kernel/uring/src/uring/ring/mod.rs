@@ -48,7 +48,7 @@ use map::MapRegion;
 pub(crate) use probe::ProbeMap;
 use probe::{register_ring_fd, run_probe};
 #[cfg(test)]
-use setup::{sq_idle_ms, tier_flag};
+use setup::{negotiate_setup, sq_idle_ms, tier_flag};
 
 /// Raw ring state shared with the kernel through mapped pages.
 pub(crate) struct RawRing {

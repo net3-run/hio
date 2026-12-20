@@ -17,7 +17,8 @@ use crate::{
   error::ExecError,
   queue::{
     current_ctx_now_ns, register_reclaim_current, register_wake_hook_current,
-    try_current_ctx_now_ns, unregister_reclaim_owned, unregister_wake_hook_owned,
+    try_current_ctx_cached_now_ns, try_current_ctx_now_ns, unregister_reclaim_owned,
+    unregister_wake_hook_owned,
   },
 };
 
@@ -141,6 +142,26 @@ pub fn register_wake_hook(hook: Rc<dyn Fn()>) -> WakeHookId {
 #[inline]
 pub fn unregister_wake_hook(id: WakeHookId) -> bool {
   unregister_wake_hook_owned(id)
+}
+
+/// Cached monotonic context clock in nanoseconds with zero syscalls, or `None` if not entered.
+#[inline]
+pub fn try_cached_now_ns() -> Option<u64> {
+  try_current_ctx_cached_now_ns()
+}
+
+/// Cached monotonic context clock in nanoseconds with zero syscalls.
+///
+/// # Panics
+///
+/// Panics when no context is entered.
+#[inline]
+#[track_caller]
+pub fn cached_now_ns() -> u64 {
+  match try_cached_now_ns() {
+    Some(ns) => ns,
+    None => panic!("{}", ExecError::NoExecutor),
+  }
 }
 
 /// Monotonic context clock in nanoseconds, or `Err(ExecError::NoExecutor)` if not entered.

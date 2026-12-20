@@ -158,8 +158,12 @@ fn executor_marks_wall_clock_stale_after_park() {
     .await;
     assert_eq!(wall_clock_us(), 42_000);
 
-    // Parking in submit_wait invalidates the cache so the next read resyncs from SystemTime.
+    // A short park (< 10ms) keeps extrapolating from the cached wall clock.
     sleep(Duration::from_millis(2)).await;
+    assert_eq!(wall_clock_us(), 44_000);
+
+    // Crossing the 1s resync interval invalidates the cache even with 1ms mock ticks.
+    sleep(Duration::from_millis(1_050)).await;
     #[cfg(not(miri))]
     assert!(wall_clock_us() > 1_000_000_000_000);
   });

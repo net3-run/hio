@@ -33,7 +33,7 @@ use hio_win::{WinDriver, WinPlatform, WinTopo, WinWake};
 pub(crate) use orch::no_cpu_err;
 #[cfg(feature = "mock")]
 pub use orch::run_each_mock;
-pub use orch::{CoreCtx, run_each};
+pub use orch::{CoreCtx, run_each, run_each_with};
 #[cfg(feature = "mock")]
 pub use runtime::MockRuntime;
 pub use runtime::{CoreRuntime, Runtime};
@@ -53,7 +53,7 @@ pub mod tuning {
 #[cfg(feature = "dns")]
 use crate::dns::Resolver;
 #[cfg(feature = "net")]
-use crate::net::NetCore;
+use crate::net::{NetBufPoolCfg, NetCore};
 
 #[cfg(target_os = "linux")]
 /// Static platform selection on Linux.
@@ -113,6 +113,7 @@ struct DriverCache {
   net: Option<NetCore>,
   #[cfg(feature = "dns")]
   resolver: Option<Resolver>,
+  pool_cfg: Option<NetBufPoolCfg>,
 }
 
 #[cfg(feature = "net")]
@@ -122,6 +123,7 @@ impl DriverCache {
       net: None,
       #[cfg(feature = "dns")]
       resolver: None,
+      pool_cfg: None,
     }
   }
 
@@ -171,7 +173,10 @@ pub(crate) struct DriverGuard {
 }
 
 impl DriverGuard {
-  pub(crate) fn enter(driver: Rc<PlatDriver>) -> Self {
+  pub(crate) fn enter(
+    driver: Rc<PlatDriver>,
+    #[cfg(feature = "net")] pool_cfg: Option<NetBufPoolCfg>,
+  ) -> Self {
     let prev = CURRENT_DRIVER.with(|slot| slot.borrow_mut().replace(driver.clone()));
     // A top-level run keeps a cache that already belongs to this driver, so a
     // sequence of `block_on` calls on one runtime never rebuilds its pools or
@@ -180,13 +185,23 @@ impl DriverGuard {
     // drop.
     #[cfg(feature = "net")]
     let swap = match &prev {
-      Some(prev) if !Rc::ptr_eq(prev, &driver) => Some(DRIVER_CACHE.with(RefCell::take)),
+      Some(prev) if !Rc::ptr_eq(prev, &driver) => {
+        let old = DRIVER_CACHE.with(|slot| {
+          let mut fresh = DriverCache::new();
+          fresh.pool_cfg = pool_cfg;
+          slot.replace(fresh)
+        });
+        Some(old)
+      }
       Some(_) => None,
       None => {
         DRIVER_CACHE.with(|slot| {
           let mut slot = slot.borrow_mut();
           if !slot.owned_by(&driver) {
             *slot = DriverCache::new();
+          }
+          if slot.net.is_none() {
+            slot.pool_cfg = pool_cfg;
           }
         });
         None
@@ -210,7 +225,7 @@ impl DriverGuard {
   #[cfg(feature = "mesh")]
   pub(crate) fn enter_scoped(driver: Rc<PlatDriver>) -> Self {
     #[cfg(feature = "net")]
-    let mut guard = Self::enter(Rc::clone(&driver));
+    let mut guard = Self::enter(Rc::clone(&driver), None);
     #[cfg(feature = "net")]
     {
       guard.release = Some(driver);
@@ -275,10 +290,14 @@ pub fn current_driver() -> Rc<PlatDriver> {
 pub fn try_current_net_core() -> Option<NetCore> {
   let driver = try_current_driver()?;
   Some(DRIVER_CACHE.with(|slot| {
-    slot
-      .borrow_mut()
+    let mut cache = slot.borrow_mut();
+    let pool_cfg = cache.pool_cfg;
+    cache
       .net
-      .get_or_insert_with(|| NetCore::new(driver))
+      .get_or_insert_with(|| match pool_cfg {
+        Some(cfg) => NetCore::with_pool_cfg(driver, cfg),
+        None => NetCore::new(driver),
+      })
       .clone()
   }))
 }

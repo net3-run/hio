@@ -14,6 +14,7 @@ use hio_queue::RawQueue;
 const DEFAULT_WEIGHT_NZ: NonZeroUsize = NonZeroUsize::new(DEFAULT_WEIGHT).unwrap();
 
 use crate::{
+  async_tx::AsyncTx,
   block_tx::MTx,
   error::{RecvErr, RecvTimeoutErr, TryRecvErr},
   flavor::{FlavorMp, FlavorNew, FlavorSelect},
@@ -82,19 +83,10 @@ impl<F: FlavorSelect> Multiplex<F> {
     }
   }
 
-  /// Creates and attaches a new bounded stream sender with `DEFAULT_WEIGHT`.
-  #[inline]
-  pub fn bounded_tx(&mut self, cap: usize) -> MTx<F>
+  /// Creates, binds, and attaches a new bounded stream with per-turn drain weight `weight`.
+  fn attach_stream(&mut self, cap: usize, weight: NonZeroUsize) -> Arc<ChanShared<F>>
   where
-    F: FlavorNew + FlavorMp,
-  {
-    self.bounded_tx_with_weight(cap, DEFAULT_WEIGHT_NZ)
-  }
-
-  /// Creates and attaches a new stream sender configured with per-turn drain weight `weight`.
-  pub fn bounded_tx_with_weight(&mut self, cap: usize, weight: NonZeroUsize) -> MTx<F>
-  where
-    F: FlavorNew + FlavorMp,
+    F: FlavorNew,
   {
     let slot_idx = self.chan_li.len();
     // A flavor may ignore the requested bound (unbounded queues) or fix it
@@ -119,7 +111,37 @@ impl<F: FlavorSelect> Multiplex<F> {
       closed: false,
     });
     self.open_cnt += 1;
-    MTx::from_shared(shared)
+    shared
+  }
+
+  /// Creates and attaches a new bounded stream sender with `DEFAULT_WEIGHT`.
+  #[inline]
+  pub fn bounded_tx(&mut self, cap: usize) -> MTx<F>
+  where
+    F: FlavorNew + FlavorMp,
+  {
+    self.bounded_tx_with_weight(cap, DEFAULT_WEIGHT_NZ)
+  }
+
+  /// Creates and attaches a new stream sender configured with per-turn drain weight `weight`.
+  pub fn bounded_tx_with_weight(&mut self, cap: usize, weight: NonZeroUsize) -> MTx<F>
+  where
+    F: FlavorNew + FlavorMp,
+  {
+    MTx::from_shared(self.attach_stream(cap, weight))
+  }
+
+  /// Creates and attaches a new exclusive async bounded stream sender with `DEFAULT_WEIGHT`.
+  ///
+  /// Unlike [`Self::bounded_tx`], this does not require `FlavorMp`, enabling
+  /// `Mux<spsc::Ring<T>>` fan-in where each producer pair owns a dedicated
+  /// CAS-free ring with async full-ring backpressure.
+  #[inline]
+  pub fn bounded_async_tx(&mut self, cap: usize) -> AsyncTx<F>
+  where
+    F: FlavorNew,
+  {
+    AsyncTx::from_shared(self.attach_stream(cap, DEFAULT_WEIGHT_NZ))
   }
 
   /// Probes `chan_li[idx]` without touching producer-owned counts on a miss.

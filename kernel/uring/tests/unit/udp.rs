@@ -575,7 +575,9 @@ fn a_retired_form_keeps_pending_arms_registered() {
   {
     let mut inner = driver.inner.borrow_mut();
     inner.recvmsg_multi_off = true;
-    inner.pump_multi_recvmsg(&mut waker_li);
+    inner
+      .pump_multi_recvmsg(&mut waker_li)
+      .expect("pump_multi_recvmsg");
   }
   assert_eq!(
     waker_li.len(),
@@ -641,7 +643,9 @@ fn a_retired_form_leaves_armed_entries_to_their_completions() {
   {
     let mut inner = driver.inner.borrow_mut();
     inner.recvmsg_multi_off = true;
-    inner.pump_multi_recvmsg(&mut waker_li);
+    inner
+      .pump_multi_recvmsg(&mut waker_li)
+      .expect("pump_multi_recvmsg");
     let entry = inner.recvmsg_slab.get(armed_key).unwrap();
     assert!(
       !entry.state.retired,

@@ -5,7 +5,7 @@
 //! blanket cancel. The deadline value lives in the driver slot table, so the
 //! kernel never reads memory the future already freed.
 
-use hio_posix::time::MAX_KTIME_SEC;
+use hio_posix::{err::interrupted, time::MAX_KTIME_SEC};
 
 use super::*;
 
@@ -78,9 +78,22 @@ impl Future for StandaloneTimeoutWait<'_> {
           queue_cancel_li(&mut inner);
         }
         // A full queue is the only reason arming cannot proceed; flushing first
-        // keeps a busy loop from failing a valid submission.
+        // keeps a busy loop from failing a valid submission. Retry only `EINTR`
+        // and surface fatal kernel errors instead of masking them as `WouldBlock`.
         if inner.ring.sq_free() == 0 {
-          let _ = inner.ring.submit_and_wait(0, Some(Duration::ZERO));
+          let flush_res = loop {
+            match inner.ring.submit_and_wait(0, Some(Duration::ZERO)) {
+              Ok(_) => break Ok(()),
+              Err(err) if interrupted(&err) => continue,
+              Err(err) if err.raw_os_error() == Some(libc::EAGAIN) => break Ok(()),
+              Err(err) => break Err(err),
+            }
+          };
+          if let Err(err) = flush_res {
+            this.state = StandaloneState::Done;
+            return Poll::Ready(Err(err));
+          }
+          inner.reclaim_msg_targets();
         }
         if inner.ring.sq_free() == 0 {
           this.state = StandaloneState::Done;

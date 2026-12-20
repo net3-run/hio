@@ -49,8 +49,8 @@ unsafe fn cancel_send<F: Flavor>(
   was_woken
 }
 
-/// Single-probe enqueue: `SendFut` owns its wait budget (a few pauses, then a
-/// registered park), so it must not inherit the queue's blocking-side grace
+/// Zero-grace-spin enqueue: `SendFut` owns its wait budget (a few pauses, then
+/// a registered park), so it must not inherit the queue's blocking-side grace
 /// ladder. See [`RawQueue::try_push_one`] for the contract.
 #[inline]
 fn try_push_one<F: Flavor>(shared: &ChanShared<F>, item: F::Item) -> Result<(), F::Item> {
@@ -167,9 +167,8 @@ impl<'a, F: Flavor> SendFut<'a, F> {
       return Poll::Ready(Err(SendErr(v)));
     }
 
-    // Post-registration Dekker recheck must retry CAS contention via `try_push`
-    // rather than single-probe `try_push_one`, otherwise a lost CAS race while
-    // slots remain would park without a wake.
+    // Post-registration Dekker recheck uses `try_push` so it keeps the bounded
+    // grace window for a consumer that is mid-release right before parking.
     // SAFETY: the channel handle owns the producer endpoint for this flavor.
     match unsafe { self.shared.inner.queue().try_push(v) } {
       Ok(()) => {

@@ -134,14 +134,18 @@ impl<T> RawQueue for MpscRing<T> {
   #[inline]
   unsafe fn try_push_ptr(&self, src: *const T) -> bool {
     // SAFETY: caller owns a readable `*src`.
-    unsafe { self.ring.push(src, false) }
+    unsafe {
+      self
+        .ring
+        .push(src, self.ring.full_spin.load(Ordering::Relaxed))
+    }
   }
 
   #[inline]
   unsafe fn try_push_one(&self, item: T) -> Result<(), T> {
     let slot = ManuallyDrop::new(item);
     // SAFETY: `*slot` transfers only when `push` returns `true`.
-    if unsafe { self.ring.push(&raw const *slot, true) } {
+    if unsafe { self.ring.push(&raw const *slot, 0) } {
       Ok(())
     } else {
       Err(ManuallyDrop::into_inner(slot))

@@ -97,6 +97,13 @@ pub(crate) fn current_ctx() -> Option<NonNull<CoreInner>> {
 }
 
 #[inline]
+pub(crate) fn try_current_ctx_cached_now_ns() -> Option<u64> {
+  let ptr = current_ctx()?;
+  // SAFETY: an entered context block stays live for the duration of this call.
+  Some(unsafe { ptr.as_ref() }.cached_now_ns.get())
+}
+
+#[inline]
 pub(crate) fn try_current_ctx_now_ns() -> Option<u64> {
   let ptr = current_ctx()?;
   // SAFETY: an entered context block stays live for the duration of this call.

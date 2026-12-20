@@ -68,10 +68,24 @@ pub fn probe_cpu_li() -> IoResult<Vec<CpuInfo>> {
   Ok(cpu_li)
 }
 
+/// Pins the calling thread to the logical CPU of `cpu` without changing its memory policy.
+pub fn pin_current_cpu_only(cpu: &CpuInfo) -> IoResult<()> {
+  set_affinity(cpu.id)
+}
+
+/// Pins the calling thread to the logical CPU of `cpu`, optionally binding its memory policy.
+pub fn pin_current_with_mem(cpu: &CpuInfo, bind_mem: bool) -> IoResult<()> {
+  set_affinity(cpu.id)?;
+  if bind_mem {
+    set_mem_policy(cpu.numa.0)
+  } else {
+    Ok(())
+  }
+}
+
 /// Pins the calling thread to the logical CPU and NUMA node of `cpu`.
 pub fn pin_current(cpu: &CpuInfo) -> IoResult<()> {
-  set_affinity(cpu.id)?;
-  set_mem_policy(cpu.numa.0)
+  pin_current_with_mem(cpu, true)
 }
 
 /// Confines the calling thread to every CPU in `cpu_li`.

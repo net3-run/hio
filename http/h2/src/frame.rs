@@ -10,9 +10,11 @@ use hio_trait::{AsyncReadRent, ErrorKind, IoError, IoResult};
 /// Client connection preface of RFC 9113 section 3.4.
 pub const PREFACE: &[u8] = b"PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n";
 
-/// Largest frame both sides accept and advertise through
-/// `SETTINGS_MAX_FRAME_SIZE`.
+/// Default and minimum legal `SETTINGS_MAX_FRAME_SIZE` of RFC 9113.
 pub const MAX_FRAME_SIZE: usize = 16_384;
+
+/// Maximum legal `SETTINGS_MAX_FRAME_SIZE` of RFC 9113 (16 MiB - 1).
+pub const MAX_FRAME_SIZE_LIMIT: usize = 0x00ff_ffff;
 
 /// Largest header block assembled across `CONTINUATION` frames.
 pub const MAX_HEADER_BLOCK: usize = 64 * 1024;
@@ -29,11 +31,35 @@ pub const MAX_STREAM_ID: u32 = 0x7fff_ffff;
 /// Length of one frame header.
 pub const FRAME_HEAD_LEN: usize = 9;
 
-/// Bytes one read-ahead window holds.
+/// Upper bound on the eager read-ahead window so a large configured
+/// `max_frame_size` never pins tens of megabytes on an idle connection.
+const MAX_READ_AHEAD: usize = 256 * 1024;
+
+/// Bytes one default read-ahead window holds.
 ///
-/// Two maximum-sized frames fit with their headers, so a full frame never
+/// Two default-sized frames fit with their headers, so a full frame never
 /// forces the window to grow (and copy its pending prefix) on every read.
 const READ_AHEAD: usize = 2 * (MAX_FRAME_SIZE + FRAME_HEAD_LEN);
+
+/// Returns whether `size` is within the legal RFC 9113 `SETTINGS_MAX_FRAME_SIZE` range.
+#[inline]
+#[must_use]
+pub const fn valid_max_frame_size(size: usize) -> bool {
+  size >= MAX_FRAME_SIZE && size <= MAX_FRAME_SIZE_LIMIT
+}
+
+/// Computes the bounded read-ahead window for `max_frame_size`.
+#[inline]
+const fn read_ahead_for(max_frame_size: usize) -> usize {
+  let two = max_frame_size
+    .saturating_add(FRAME_HEAD_LEN)
+    .saturating_mul(2);
+  if two < MAX_READ_AHEAD {
+    two
+  } else {
+    MAX_READ_AHEAD
+  }
+}
 
 /// Spare bytes a refill keeps writable, so the transport never gets a tiny slice.
 const MIN_READ: usize = 4096;
@@ -233,10 +259,14 @@ pub struct FrameReader {
   /// Set while the frame at the front of the window carries a body, so its
   /// payload never re-arms the header budget.
   head_skip: bool,
+  /// Maximum frame payload size accepted by this reader.
+  max_frame_size: usize,
+  /// Bounded read-ahead window size derived from `max_frame_size`.
+  read_ahead: usize,
 }
 
 impl FrameReader {
-  /// Creates an empty window that allocates on the first read.
+  /// Creates an empty window with the default 16 KiB frame limit.
   #[must_use]
   pub fn new() -> Self {
     Self {
@@ -244,7 +274,58 @@ impl FrameReader {
       poisoned: false,
       head_deadline: None,
       head_skip: false,
+      max_frame_size: MAX_FRAME_SIZE,
+      read_ahead: READ_AHEAD,
     }
+  }
+
+  /// Creates an empty window configured with an RFC 9113 `max_frame_size`.
+  ///
+  /// # Errors
+  ///
+  /// Returns [`ErrorKind::InvalidInput`] when `max_frame_size` is outside
+  /// `MAX_FRAME_SIZE..=MAX_FRAME_SIZE_LIMIT`.
+  pub fn with_max_frame_size(max_frame_size: usize) -> IoResult<Self> {
+    if !valid_max_frame_size(max_frame_size) {
+      return Err(IoError::new(ErrorKind::InvalidInput));
+    }
+    Ok(Self {
+      buf: LocalBufMut::new(),
+      poisoned: false,
+      head_deadline: None,
+      head_skip: false,
+      max_frame_size,
+      read_ahead: read_ahead_for(max_frame_size),
+    })
+  }
+
+  /// Configured maximum frame payload size.
+  #[inline]
+  #[must_use]
+  pub const fn max_frame_size(&self) -> usize {
+    self.max_frame_size
+  }
+
+  /// Bounded eager read-ahead window size.
+  #[inline]
+  #[must_use]
+  pub const fn read_ahead(&self) -> usize {
+    self.read_ahead
+  }
+
+  /// Updates the maximum frame payload size and its bounded read-ahead window.
+  ///
+  /// # Errors
+  ///
+  /// Returns [`ErrorKind::InvalidInput`] when `max_frame_size` is outside
+  /// `MAX_FRAME_SIZE..=MAX_FRAME_SIZE_LIMIT`.
+  pub fn set_max_frame_size(&mut self, max_frame_size: usize) -> IoResult<()> {
+    if !valid_max_frame_size(max_frame_size) {
+      return Err(IoError::new(ErrorKind::InvalidInput));
+    }
+    self.max_frame_size = max_frame_size;
+    self.read_ahead = read_ahead_for(max_frame_size);
+    Ok(())
   }
 }
 
@@ -259,10 +340,11 @@ impl Default for FrameReader {
 ///
 /// # Errors
 ///
-/// Returns [`ErrorKind::InvalidData`] for a frame header above
-/// [`MAX_FRAME_SIZE`], [`ErrorKind::UnexpectedEof`] for a connection that ended
-/// inside a frame, and the transport failure unchanged. An interrupted read is
-/// retried on the same window, so it never surfaces to the caller.
+/// Returns [`ErrorKind::InvalidData`] for a frame header above the reader's
+/// configured maximum frame size, [`ErrorKind::UnexpectedEof`] for a connection
+/// that ended inside a frame, and the transport failure unchanged. An
+/// interrupted read is retried on the same window, so it never surfaces to the
+/// caller.
 ///
 /// The window is moved into the transport for the duration of a read. Dropping
 /// the future at that point would silently lose the buffered prefix, so the
@@ -312,7 +394,7 @@ pub async fn read_frame_bounded<R: AsyncReadRent>(
       let mut head = [0u8; FRAME_HEAD_LEN];
       head.copy_from_slice(&fr.buf.as_slice()[..FRAME_HEAD_LEN]);
       let len = (usize::from(head[0]) << 16) | (usize::from(head[1]) << 8) | usize::from(head[2]);
-      if len > MAX_FRAME_SIZE {
+      if len > fr.max_frame_size {
         return Err(IoError::new(ErrorKind::InvalidData));
       }
       let kind = head[3];
@@ -347,7 +429,7 @@ pub async fn read_frame_bounded<R: AsyncReadRent>(
       }
     }
     if fr.buf.remaining_mut() < MIN_READ {
-      fr.buf.reserve(READ_AHEAD);
+      fr.buf.reserve(fr.read_ahead);
     }
     // One read fills the spare capacity; a short read keeps the prefix and loops.
     let len = fr.buf.len();

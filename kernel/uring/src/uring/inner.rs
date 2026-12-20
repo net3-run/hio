@@ -10,6 +10,7 @@ use std::mem::replace;
 use hio_posix::err::interrupted;
 
 use super::*;
+use crate::wake::WakeInner;
 #[cfg(feature = "net")]
 use crate::{fixedfd::NO_FIXED_IDX, net::NO_FD_SLOT};
 
@@ -87,6 +88,9 @@ pub(crate) struct DriverInner {
   pub(crate) cancel_li: Vec<u64>,
   /// Standalone deadlines waiting for a `TIMEOUT_REMOVE` submission slot.
   pub(crate) timeout_remove_li: Vec<u64>,
+  /// Target wake handles kept alive until their queued `OP_MSG_RING` SQEs are
+  /// consumed by the kernel, preventing `ring_fd` close/reuse before lookup.
+  pub(crate) pending_msg_target_li: Vec<Arc<WakeInner>>,
   /// Owner tokens whose slot overlay the kernel still reads.
   ///
   /// A dropped future leaves the inline table in the slot context, so its
@@ -467,6 +471,18 @@ impl DriverInner {
       "a slot must not defer two tokens"
     );
     self.deferred_live_cnt += 1;
+  }
+
+  /// Releases retained `OP_MSG_RING` targets once every published SQE has been
+  /// consumed by the kernel.
+  #[inline]
+  pub(crate) fn reclaim_msg_targets(&mut self) {
+    if !self.pending_msg_target_li.is_empty()
+      && self.ring.sq_unflushed() == 0
+      && self.ring.sq_pending_live() == 0
+    {
+      self.pending_msg_target_li.clear();
+    }
   }
 
   /// Commits queued submissions while the kernel still reads the slot overlay.

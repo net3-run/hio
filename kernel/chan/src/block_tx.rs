@@ -29,9 +29,9 @@ enum YieldHit {
 
 /// Attempts one enqueue for the non-blocking send APIs.
 ///
-/// Single-probe: a full ring returns `Full` at once instead of running the
-/// queue's blocking-side grace ladder (tens of thousands of pauses), so a
-/// caller that yields or retries on `Full` keeps control of its own budget.
+/// Zero-grace-spin: a genuinely full ring returns `Full` immediately instead of
+/// running the queue's blocking-side grace ladder, while CAS contention and
+/// stale cursor snapshots are retried internally.
 #[inline]
 pub(crate) fn try_send_shared<F: Flavor>(
   shared: &ChanShared<F>,
@@ -409,8 +409,9 @@ macro_rules! impl_block_tx {
     impl<F: $bound> $ty<F> {
       /// Attempts to send `item` without blocking.
       ///
-      /// A single probe: `Full` also reports a claim lost to a concurrent producer,
-      /// so a caller that must not lose a slot retries or falls back to [`Self::send`].
+      /// Returns `Err(TrySendErr::Full(item))` immediately when the queue is
+      /// genuinely full without blocking-side grace spins; CAS contention and
+      /// stale cursor snapshots are retried internally.
       #[inline]
       pub fn try_send(&self, item: F::Item) -> Result<(), TrySendErr<F::Item>> {
         try_send_shared(&self.shared, item)

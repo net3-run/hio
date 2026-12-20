@@ -40,7 +40,7 @@ use crate::{
 ///
 /// A smaller payload is cheaper to copy into the kernel than to register for a
 /// zero-copy completion, so the threshold keeps small frames on the plain path.
-const SEND_ZC_THRESHOLD: usize = 4096;
+const SEND_ZC_THRESHOLD: usize = 16 * 1024;
 
 /// Error reported by a vector read while a managed window is still pending.
 #[inline]
@@ -495,6 +495,13 @@ impl<D: TcpDriver> TcpStream<D> {
   #[inline]
   pub fn has_buffered_read(&self) -> bool {
     window_pending(&self.rx)
+  }
+
+  /// Returns the unread bytes of the pending managed receive window without
+  /// consuming or releasing the underlying buffer.
+  #[inline]
+  pub fn buffered_slice(&self) -> &[u8] {
+    self.rx.as_ref().map_or(&[], |rx| rx.pending_slice())
   }
 
   /// Waits until a read would make progress.

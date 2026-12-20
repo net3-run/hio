@@ -10,6 +10,8 @@ use std::{future::Future, io, num::NonZeroU32, ops::Deref, rc::Rc};
 use hio_exec::{BlockingHandle, CoreState, Executor, JoinHandle, SchedGroup, SystemClock};
 #[cfg(feature = "mock")]
 use hio_mock::MockDriver;
+#[cfg(feature = "net")]
+use hio_net::NetBufPoolCfg;
 use hio_trait::{Cap, Clock, HardwareProfile, IoDriver};
 
 use super::{Backend, DriverGuard, PlatDriver, orch::CoreRun};
@@ -108,6 +110,8 @@ impl<D: IoDriver, C: Clock> CoreRuntime<D, C> {
 pub struct Runtime {
   core: CoreRuntime<PlatDriver>,
   profile: HardwareProfile,
+  #[cfg(feature = "net")]
+  net_buf_pool_cfg: Option<NetBufPoolCfg>,
 }
 
 impl Runtime {
@@ -166,7 +170,11 @@ impl Runtime {
 
   /// Drives `fut` to completion on the current thread, installing the active driver context.
   pub fn block_on<F: Future>(&self, fut: F) -> F::Output {
-    let _guard = DriverGuard::enter(Rc::clone(self.core.driver()));
+    let _guard = DriverGuard::enter(
+      Rc::clone(self.core.driver()),
+      #[cfg(feature = "net")]
+      self.net_buf_pool_cfg,
+    );
     self.core.run(fut)
   }
 
@@ -187,10 +195,13 @@ impl Runtime {
     exec: Executor<PlatDriver>,
     pinned_cpu: Option<u16>,
     profile: HardwareProfile,
+    #[cfg(feature = "net")] net_buf_pool_cfg: Option<NetBufPoolCfg>,
   ) -> Self {
     Self {
       core: CoreRuntime::new(exec, pinned_cpu),
       profile,
+      #[cfg(feature = "net")]
+      net_buf_pool_cfg,
     }
   }
 }

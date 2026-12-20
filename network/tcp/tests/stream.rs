@@ -15,7 +15,7 @@ use hio_tcp::TcpStream;
 use hio_test_support::{any_addr, block_on_steps, join_steps3};
 
 /// Payload size from which the crate selects the zero-copy send path.
-const SEND_ZC_THRESHOLD: usize = 4096;
+const SEND_ZC_THRESHOLD: usize = 16 * 1024;
 use hio_trait::{
   AsDriverSock, AsKtlsFd, AsyncReadManaged, AsyncReadRent, AsyncReadRentVec, AsyncWriteRent,
   AsyncWriteRentVec, BufResult, Domain, DriverCfg, IoBuf, IoBufMut, IoDriver, IoResult, IoVecBuf,
@@ -1405,4 +1405,122 @@ fn tcp_stream_sets_keepalive_via_driver_ext() {
     probe_cnt: Some(3),
   };
   client.set_keepalive(cfg).expect("set keepalive on mock");
+}
+
+#[test]
+fn buffered_slice_peeks_shrinks_and_drains() {
+  let (driver, _wake) = MockDriver::new(&DriverCfg::new()).expect("mock driver starts");
+  let (mut client, mut server) = open_pair(&driver);
+  assert!(server.buffered_slice().is_empty());
+  assert!(!server.has_buffered_read());
+
+  let payload = b"0123456789abcdef".to_vec();
+  let (res, _buf) = block_on_steps(client.write_all(payload.clone()), || {
+    let _ = driver.tick();
+  });
+  res.expect("client write");
+
+  let win_len = {
+    let win = block_on_steps(server.fill_buf(), || {
+      let _ = driver.tick();
+    })
+    .expect("fill window");
+    assert_eq!(win, payload.as_slice());
+    win.len()
+  };
+
+  // Peeking via `buffered_slice` leaves the managed window live and intact.
+  assert_eq!(server.buffered_slice(), payload.as_slice());
+  assert_eq!(server.buffered_slice(), payload.as_slice());
+  assert!(server.has_buffered_read());
+
+  let head_len = 6;
+  server.consume(head_len);
+  assert_eq!(server.buffered_slice(), &payload[head_len..]);
+  assert!(server.has_buffered_read());
+
+  server.consume(win_len - head_len);
+  assert!(server.buffered_slice().is_empty());
+  assert!(!server.has_buffered_read());
+}
+
+#[test]
+fn managed_fill_buf_then_read_preserves_stream_order() {
+  let (driver, _wake) = MockDriver::new(&DriverCfg::new()).expect("mock driver starts");
+  let (mut client, mut server) = open_pair(&driver);
+
+  // Span multiple 4 KiB blocks so managed fill_buf, consume and plain read mix.
+  let total = 12 * 1024 + 37;
+  let payload: Vec<u8> = (0..total)
+    .map(|i: usize| (i.wrapping_mul(31) & 0xff) as u8)
+    .collect();
+  let (res, _buf) = block_on_steps(client.write_all(payload.clone()), || {
+    let _ = driver.tick();
+  });
+  res.expect("client write");
+
+  let mut received = Vec::with_capacity(total);
+  // First read goes through `fill_buf` + partial `consume`, entering managed mode.
+  let first_len = {
+    let win = block_on_steps(server.fill_buf(), || {
+      let _ = driver.tick();
+    })
+    .expect("first fill_buf");
+    let take = win.len().min(500);
+    received.extend_from_slice(&win[..take]);
+    take
+  };
+  server.consume(first_len);
+
+  // Subsequent reads use `AsyncReadRent::read` across the rest of the stream.
+  while received.len() < total {
+    let want = (total - received.len()).min(1500);
+    let (res, buf) = block_on_steps(server.read(vec![0u8; want]), || {
+      let _ = driver.tick();
+    });
+    let n = res.expect("read after fill_buf");
+    assert!(n > 0, "unexpected EOF at {}", received.len());
+    received.extend_from_slice(&buf[..n]);
+  }
+  assert_eq!(received, payload);
+}
+
+#[test]
+fn readable_after_fill_buf_preserves_bytes() {
+  let (driver, _wake) = MockDriver::new(&DriverCfg::new()).expect("mock driver starts");
+  let (mut client, mut server) = open_pair(&driver);
+
+  let first = b"first-chunk".to_vec();
+  let second = b"second-chunk".to_vec();
+  let (res, _buf) = block_on_steps(client.write_all(first.clone()), || {
+    let _ = driver.tick();
+  });
+  res.expect("write first");
+
+  let got_first = {
+    let win = block_on_steps(server.fill_buf(), || {
+      let _ = driver.tick();
+    })
+    .expect("fill_buf first");
+    let len = win.len();
+    assert_eq!(win, first.as_slice());
+    len
+  };
+  server.consume(got_first);
+
+  let (res, _buf) = block_on_steps(client.write_all(second.clone()), || {
+    let _ = driver.tick();
+  });
+  res.expect("write second");
+
+  block_on_steps(server.readable(), || {
+    let _ = driver.tick();
+  })
+  .expect("readable after fill_buf");
+
+  let (res, got_second) = block_on_steps(server.read_exact(vec![0u8; second.len()]), || {
+    let _ = driver.tick();
+  });
+  res.expect("read second");
+  assert_eq!(got_second, second);
 }

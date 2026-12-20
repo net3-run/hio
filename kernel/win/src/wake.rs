@@ -106,6 +106,7 @@ impl RemoteWake for WinWake {
     // null overlapped pointer and retains neither the handle nor the pointer.
     let ok = unsafe { PostQueuedCompletionStatus(self.iocp_raw(), 0, WAKE_KEY, ptr::null()) };
     if ok != 0 {
+      self.inner.gate.confirm_wake();
       #[cfg(any(test, feature = "test-support"))]
       self.inner.post_cnt.fetch_add(1, Ordering::Relaxed);
       return Ok(());
@@ -115,9 +116,9 @@ impl RemoteWake for WinWake {
     if self.inner.gate.is_closed() {
       return Ok(());
     }
-    // The notification bit promised a wake that never happened, so it is
-    // withdrawn: a retry has to reach the port again instead of reading the bit
-    // and returning early.
+    // The pending claim promised a wake that never happened, so it is
+    // withdrawn: a retry has to reach the port again instead of waiting on
+    // `PENDING`.
     self.inner.gate.withdraw_wake();
     Err(err)
   }

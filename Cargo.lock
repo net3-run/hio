@@ -849,7 +849,7 @@ dependencies = [
 
 [[package]]
 name = "hio"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "hio_bare",
  "hio_buf",
@@ -866,6 +866,7 @@ dependencies = [
  "hio_http1",
  "hio_http_base",
  "hio_linux",
+ "hio_linux_sys",
  "hio_mac",
  "hio_macro",
  "hio_mesh",
@@ -1006,7 +1007,7 @@ dependencies = [
 
 [[package]]
 name = "hio_chan"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "fastrand",
  "hio_exec",
@@ -1050,7 +1051,7 @@ dependencies = [
 
 [[package]]
 name = "hio_epoll"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "hio_buf",
  "hio_exec",
@@ -1067,7 +1068,7 @@ dependencies = [
 
 [[package]]
 name = "hio_exec"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "hio_mock",
  "hio_queue",
@@ -1082,7 +1083,7 @@ version = "0.1.0"
 
 [[package]]
 name = "hio_fs"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "hio_buf",
  "hio_exec",
@@ -1110,7 +1111,7 @@ dependencies = [
 
 [[package]]
 name = "hio_h2"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "hio_buf",
  "hio_exec",
@@ -1167,7 +1168,7 @@ dependencies = [
 
 [[package]]
 name = "hio_linux"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "hio_epoll",
  "hio_linux_sys",
@@ -1181,7 +1182,7 @@ dependencies = [
 
 [[package]]
 name = "hio_linux_sys"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "hio_posix",
  "hio_slab",
@@ -1193,7 +1194,7 @@ dependencies = [
 
 [[package]]
 name = "hio_mac"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "hio_buf",
  "hio_exec",
@@ -1215,7 +1216,7 @@ version = "0.2.0"
 
 [[package]]
 name = "hio_mesh"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "fastrand",
  "hio_exec",
@@ -1261,7 +1262,7 @@ dependencies = [
 
 [[package]]
 name = "hio_queue"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "hio_test_support",
  "hio_trait",
@@ -1440,7 +1441,7 @@ dependencies = [
 
 [[package]]
 name = "hio_tcp"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "hio_buf",
  "hio_exec",
@@ -1534,7 +1535,7 @@ dependencies = [
 
 [[package]]
 name = "hio_uring"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "hio_buf",
  "hio_fsblock",
@@ -1549,7 +1550,7 @@ dependencies = [
 
 [[package]]
 name = "hio_win"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "hio_buf",
  "hio_queue",

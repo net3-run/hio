@@ -1,6 +1,40 @@
 //! Cancel and deadline-removal queues drained before each wait turn.
 
+use std::{hint::spin_loop, thread::yield_now};
+
 use super::*;
+
+/// Bounded spin iterations waiting for an `SQPOLL` thread to advance `sq_head`.
+const SQPOLL_BACKOFF_SPIN_MAX: u32 = 64;
+/// Bounded yield rounds waiting for an `SQPOLL` thread when spinning is not enough.
+const SQPOLL_BACKOFF_YIELD_MAX: u32 = 8;
+
+/// Submits queued entries and, on `SQPOLL` rings, backs off briefly when the
+/// kernel poller has not yet freed a slot after returning `Ok(0)`.
+pub(super) fn submit_drain_step(inner: &mut DriverInner) -> IoResult<usize> {
+  let before_head = inner.ring.cached_sq_head();
+  let pushed = inner.ring.submit_and_wait(0, Some(Duration::ZERO))?;
+  if pushed > 0 || !inner.ring.is_sqpoll() || inner.ring.sq_free() > 0 {
+    return Ok(pushed);
+  }
+  for step in 0..(SQPOLL_BACKOFF_SPIN_MAX + SQPOLL_BACKOFF_YIELD_MAX) {
+    if step < SQPOLL_BACKOFF_SPIN_MAX {
+      spin_loop();
+    } else {
+      yield_now();
+    }
+    if inner.ring.needs_sq_wakeup() {
+      let progressed = inner.ring.wake_sqpoll_and_progress(before_head)?;
+      if progressed > 0 || inner.ring.sq_free_live() > 0 {
+        return Ok(progressed.max(usize::from(inner.ring.sq_free() > 0)));
+      }
+    } else if inner.ring.sq_free_live() > 0 {
+      let after_head = inner.ring.cached_sq_head();
+      return Ok(after_head.wrapping_sub(before_head).max(1) as usize);
+    }
+  }
+  Ok(0)
+}
 
 /// Moves queued cancellation identifiers into the submission ring.
 pub(crate) fn queue_cancel_li(inner: &mut DriverInner) {
@@ -43,8 +77,8 @@ pub(crate) fn flush_cancel_li(inner: &mut DriverInner) -> IoResult<usize> {
     if inner.cancel_li.is_empty() {
       break;
     }
-    let pushed = inner.ring.submit_and_wait(0, Some(Duration::ZERO))?;
-    if pushed == 0 {
+    let pushed = submit_drain_step(inner)?;
+    if pushed == 0 && inner.ring.sq_free() == 0 {
       return Ok(submitted);
     }
     submitted += pushed;
@@ -53,24 +87,26 @@ pub(crate) fn flush_cancel_li(inner: &mut DriverInner) -> IoResult<usize> {
   // submission is what puts every queued cancel and every staged user entry
   // into the kernel instead of leaving them in the userspace queue.
   submitted += inner.ring.submit_and_wait(0, Some(Duration::ZERO))?;
+  inner.reclaim_msg_targets();
   Ok(submitted)
 }
 
 /// Submits a blanket cancel after making room for it.
 ///
-/// Reports whether the entry was queued, so teardown can send at most one and
-/// never resubmit it after every completion it already covers.
-pub(crate) fn push_cancel_any(inner: &mut DriverInner) -> bool {
+/// Reports `Ok(true)` when the entry was queued and submitted, `Ok(false)` when
+/// there is nothing to cancel or no free slot, and propagates any non-`EINTR`
+/// submit failure so teardown can stop waiting on a broken ring.
+pub(crate) fn push_cancel_any(inner: &mut DriverInner) -> IoResult<bool> {
   if (inner.slab.live_slot_cnt() == 0 && !inner.has_armed_recv()) || inner.ring.sq_free() == 0 {
-    return false;
+    return Ok(false);
   }
   if inner
     .ring
     .push_sqe(Sqe::prep_cancel_any(UDATA_CANCEL))
     .is_err()
   {
-    return false;
+    return Ok(false);
   }
-  let _ = inner.ring.submit_and_wait(0, Some(Duration::ZERO));
-  true
+  inner.ring.submit_zero_retry_eintr()?;
+  Ok(true)
 }

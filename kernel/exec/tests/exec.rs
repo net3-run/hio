@@ -14,6 +14,7 @@
 use core::num::NonZeroU32;
 use std::{
   cell::{Cell, RefCell},
+  collections::VecDeque,
   future::{Future, poll_fn},
   pin::{Pin, pin},
   rc::Rc,
@@ -24,13 +25,14 @@ use std::{
 };
 
 use hio_exec::{
-  Executor, JoinHandle, RECLAIM_INTERVAL_NS, SystemClock, set_backoff_from_profile, sleep,
-  spawn_blocking, timeout, yield_now,
+  Executor, JoinHandle, RECLAIM_INTERVAL_NS, SystemClock, cached_now_ns, set_backoff_from_profile,
+  set_wall_clock_us, sleep, spawn_blocking, timeout, try_cached_now_ns, wall_clock_us, yield_now,
 };
-use hio_mock::{ChaosCfg, MockDriver};
+use hio_mock::{ChaosCfg, MockDriver, MockWake};
 use hio_queue::backoff::{Backoff, BackoffCfg, active_cfg, set_cfg};
 use hio_trait::{
-  Clock, DriverCfg, HardwareProfile, LocalSpawn, ReclaimHook, RemoteWake, TcpDriver,
+  Cap, Clock, DriverCfg, ErrorKind, HardwareProfile, IoDriver, IoError, IoResult, LocalSpawn,
+  ReclaimHook, RemoteWake, TcpDriver,
 };
 
 /// Tasks of the ping-pong test.
@@ -906,4 +908,181 @@ fn profile_backoff_reaches_the_process_cfg() {
   assert_eq!(applied_cfg, BackoffCfg::with_profile(3, 2));
   assert!(same, "the applied profile must drive `Backoff::new`");
   assert!(done, "the applied profile must reach its budget");
+}
+
+/// Test driver wrapper that injects scripted `submit_wait` errors and clock steps.
+struct FaultDriver {
+  inner: Rc<MockDriver>,
+  err_li: RefCell<VecDeque<ErrorKind>>,
+  clock_now: Option<Rc<Cell<u64>>>,
+  park_step_ns: Cell<u64>,
+  park_wake: RefCell<Option<Waker>>,
+}
+
+impl FaultDriver {
+  fn new(inner: Rc<MockDriver>) -> Self {
+    Self {
+      inner,
+      err_li: RefCell::new(VecDeque::new()),
+      clock_now: None,
+      park_step_ns: Cell::new(0),
+      park_wake: RefCell::new(None),
+    }
+  }
+
+  fn with_manual_clock(inner: Rc<MockDriver>, clock_now: Rc<Cell<u64>>) -> Self {
+    Self {
+      inner,
+      err_li: RefCell::new(VecDeque::new()),
+      clock_now: Some(clock_now),
+      park_step_ns: Cell::new(0),
+      park_wake: RefCell::new(None),
+    }
+  }
+}
+
+impl IoDriver for FaultDriver {
+  type Wake = MockWake;
+
+  const CAP: Cap = MockDriver::CAP;
+
+  #[inline]
+  fn cap(&self) -> Cap {
+    self.inner.cap()
+  }
+
+  fn flush_submit(&self) -> IoResult<usize> {
+    self.inner.flush_submit()
+  }
+
+  fn submit_wait(&self, timeout: Option<Duration>) -> IoResult<usize> {
+    if let Some(kind) = self.err_li.borrow_mut().pop_front() {
+      return Err(IoError::new(kind));
+    }
+    let step = self.park_step_ns.get();
+    if step > 0 {
+      if let Some(now) = &self.clock_now {
+        now.set(now.get().saturating_add(step));
+      }
+      if let Some(waker) = self.park_wake.borrow_mut().take() {
+        waker.wake();
+      }
+      return Ok(1);
+    }
+    self.inner.submit_wait(timeout)
+  }
+
+  fn reclaim_idle(&self) {
+    self.inner.reclaim_idle();
+  }
+
+  fn local_wake(&self) -> Self::Wake {
+    self.inner.local_wake()
+  }
+}
+
+/// Fatal driver errors must abort `try_block_on` immediately instead of looping,
+/// while `ErrorKind::Interrupted` is retried.
+#[test]
+fn try_block_on_fails_fast_on_non_interrupted_driver_error() {
+  let (mock, _wake) = MockDriver::new(&DriverCfg::new()).expect("new driver");
+  let driver = Rc::new(FaultDriver::new(mock));
+  driver.err_li.borrow_mut().push_back(ErrorKind::Interrupted);
+  driver.err_li.borrow_mut().push_back(ErrorKind::OutOfMemory);
+  let exec = Executor::new(Rc::clone(&driver));
+  let res = exec.try_block_on(poll_fn::<(), _>(|_| Poll::Pending));
+  assert_eq!(
+    res.expect_err("fatal driver error must return Err").kind(),
+    ErrorKind::OutOfMemory
+  );
+  assert!(
+    driver.err_li.borrow().is_empty(),
+    "Interrupted must be retried and OutOfMemory must stop immediately"
+  );
+}
+
+/// Consecutive short parks (< 10ms) keep extrapolating from the pinned wall anchor,
+/// while a single long park (>= 10ms) marks the wall clock stale for resync.
+#[test]
+fn wall_clock_skips_resync_on_short_parks_and_resyncs_on_long_park() {
+  const ANCHOR_US: u64 = 1_000_000_000;
+  const SHORT_PARK_NS: u64 = 2_000_000;
+  const LONG_PARK_NS: u64 = 12_000_000;
+  let (mock, _wake) = MockDriver::new(&DriverCfg::new()).expect("new driver");
+  let now = Rc::new(Cell::new(0_u64));
+  let driver = Rc::new(FaultDriver::with_manual_clock(mock, Rc::clone(&now)));
+  let exec = Executor::with_clock(Rc::clone(&driver), ManualClock(Rc::clone(&now)));
+
+  exec.block_on(async {
+    set_wall_clock_us(ANCHOR_US);
+    driver.park_step_ns.set(SHORT_PARK_NS);
+
+    // Six consecutive 2ms parks total 12ms elapsed, yet each park stays below 10ms.
+    for _ in 0..6 {
+      let mut parked = false;
+      poll_fn(|cx| {
+        if parked {
+          return Poll::Ready(());
+        }
+        parked = true;
+        *driver.park_wake.borrow_mut() = Some(cx.waker().clone());
+        Poll::Pending
+      })
+      .await;
+      let expected_us = ANCHOR_US + now.get() / 1_000;
+      assert_eq!(
+        wall_clock_us(),
+        expected_us,
+        "short parks below 10ms must extrapolate without resyncing from SystemTime"
+      );
+    }
+
+    // A single 12ms park exceeds the threshold and triggers resync from SystemTime.
+    #[cfg(not(miri))]
+    {
+      driver.park_step_ns.set(LONG_PARK_NS);
+      let mut parked = false;
+      poll_fn(|cx| {
+        if parked {
+          return Poll::Ready(());
+        }
+        parked = true;
+        *driver.park_wake.borrow_mut() = Some(cx.waker().clone());
+        Poll::Pending
+      })
+      .await;
+      let resynced = wall_clock_us();
+      let extrapolated = ANCHOR_US + now.get() / 1_000;
+      assert_ne!(
+        resynced, extrapolated,
+        "a park >= 10ms must mark the wall clock stale and resync from SystemTime"
+      );
+    }
+    #[cfg(miri)]
+    let _ = LONG_PARK_NS;
+  });
+}
+
+/// A timer-free busy loop still refreshes `cached_now_ns()` on the 1/64 sample turn.
+#[test]
+fn timer_free_busy_loop_refreshes_cached_now_ns() {
+  assert_eq!(try_cached_now_ns(), None);
+  let (mock, _wake) = MockDriver::new(&DriverCfg::new()).expect("new driver");
+  let now = Rc::new(Cell::new(100_u64));
+  let exec = Executor::with_clock(mock, ManualClock(Rc::clone(&now)));
+  let max_seen = exec.block_on(async {
+    let mut max_ns = cached_now_ns();
+    for step in 1..=140_u64 {
+      now.set(step * 1_000);
+      yield_now().await;
+      let cur = cached_now_ns();
+      assert!(cur >= max_ns, "cached_now_ns must stay monotonic");
+      max_ns = cur;
+    }
+    max_ns
+  });
+  assert!(
+    max_seen >= 64_000,
+    "timer-free busy loop must refresh cached_now_ns at least once per 64 turns, got {max_seen}"
+  );
 }

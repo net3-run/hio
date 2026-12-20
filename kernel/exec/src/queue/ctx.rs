@@ -43,6 +43,8 @@ pub(crate) struct CoreInner {
   pub(crate) park_wake_li: WakeHookList,
   /// Clock reading of the last built-in task-cell reclaim tick.
   pub(crate) slab_reclaim_ns: Cell<u64>,
+  /// Cached monotonic reading refreshed on turns, parks and syncs (zero syscall).
+  pub(crate) cached_now_ns: Cell<u64>,
   /// Cached Unix epoch microseconds corresponding to `wall_mono_ns`.
   #[cfg(feature = "std")]
   pub(crate) wall_epoch_us: Cell<u64>,
@@ -145,13 +147,13 @@ impl CoreInner {
 #[cfg(feature = "std")]
 #[inline]
 fn system_epoch_us() -> u64 {
-  u64::try_from(
-    SystemTime::now()
-      .duration_since(UNIX_EPOCH)
-      .unwrap_or(Duration::ZERO)
-      .as_micros(),
-  )
-  .unwrap_or(u64::MAX)
+  let micros = SystemTime::now()
+    .duration_since(UNIX_EPOCH)
+    .expect("system clock predates UNIX_EPOCH")
+    .as_micros();
+  // Microseconds since UNIX_EPOCH overflow u64 only past year 584,942; saturating
+  // preserves monotonicity at the upper boundary.
+  u64::try_from(micros).unwrap_or(u64::MAX)
 }
 
 /// Returns the cached wall clock in microseconds, resyncing when stale or expired.
@@ -221,6 +223,7 @@ impl CoreContext {
       reclaim: ReclaimHookList::new(now_ns, ctx_id),
       park_wake_li: WakeHookList::new(ctx_id),
       slab_reclaim_ns: Cell::new(now_ns),
+      cached_now_ns: Cell::new(now_ns),
       #[cfg(feature = "std")]
       wall_epoch_us: Cell::new(0),
       #[cfg(feature = "std")]
@@ -348,6 +351,19 @@ impl CoreContext {
     self.inner().wall_stale.set(true);
   }
 
+  /// Reports whether at least `threshold_ns` elapsed since the last wall sync.
+  #[cfg(feature = "std")]
+  #[inline]
+  pub(crate) fn wall_elapsed_ge(&self, now_ns: u64, threshold_ns: u64) -> bool {
+    now_ns.saturating_sub(self.inner().wall_mono_ns.get()) >= threshold_ns
+  }
+
+  /// Updates the cached monotonic clock reading without touching the wheel.
+  #[inline]
+  pub(crate) fn set_cached_now_ns(&self, now_ns: u64) {
+    self.inner().cached_now_ns.set(now_ns);
+  }
+
   /// Wheel reading of this context without refreshing it.
   ///
   /// The turn loop compares this reading with deadlines of the same timeline, so
@@ -462,7 +478,9 @@ impl CoreContext {
       let fired = timer.advance_into(now_ns, &mut waker_li);
       // The wheel reading is the later of the supplied instant and its previous
       // one, so the reclaim cadence never steps backwards.
-      (fired, timer.now_ns())
+      let wheel_now = timer.now_ns();
+      inner.cached_now_ns.set(wheel_now);
+      (fired, wheel_now)
     };
     for waker in waker_li.drain(..) {
       waker.wake();
@@ -776,7 +794,7 @@ impl Drop for CoreContext {
     // sink that would have to receive its ticket.
     #[cfg(feature = "std")]
     if let Some(pool) = inner.blocking.get() {
-      pool.shutdown();
+      pool.shutdown_in_drop();
     }
     // A waker or hook destructor above may have spawned work or armed a timer,
     // so sweep once more.

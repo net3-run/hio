@@ -226,8 +226,8 @@ impl LinuxBufPool {
   ///
   /// # Errors
   ///
-  /// Returns [`ErrorKind::InvalidInput`] for a pool whose length has no size
-  /// class and [`ErrorKind::WouldBlock`] once every block is rented.
+  /// Returns [`hio_trait::ErrorKind::InvalidInput`] for a pool whose length has no size
+  /// class and [`hio_trait::ErrorKind::WouldBlock`] once every block is rented.
   pub fn alloc(&self) -> IoResult<LinuxManagedBuf> {
     match self {
       #[cfg(feature = "uring")]

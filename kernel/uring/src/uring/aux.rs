@@ -127,6 +127,12 @@ impl UringDriver {
   /// kernel rejects or fails the command, since this loop has no `SO_BUSY_POLL`
   /// fallback of its own.
   pub fn register_napi(&self, busy_poll_to: u32) -> IoResult<bool> {
+    self.register_napi_inner(busy_poll_to, false)
+  }
+
+  /// Registers NAPI busy polling; when `strict` is true, unsupported-kernel
+  /// errors (`EINVAL`/`EOPNOTSUPP`) are propagated instead of returning `Ok(false)`.
+  pub(crate) fn register_napi_inner(&self, busy_poll_to: u32, strict: bool) -> IoResult<bool> {
     let mut inner = self.inner.borrow_mut();
     if let Some(reg) = inner.napi_reg {
       // A later request keeps the registration the ring really holds, so the
@@ -154,22 +160,12 @@ impl UringDriver {
         self.napi_on.set(true);
         Ok(true)
       }
-      // An older kernel does not know the command; the caller stays on the
-      // interrupt path exactly as if it had never asked.
-      Err(err)
-        if matches!(
-          err.raw_os_error(),
-          Some(libc::EINVAL | libc::EOPNOTSUPP | libc::ENOSYS | libc::EPERM | libc::EACCES)
-        ) =>
-      {
-        inner.cfg.napi = false;
-        inner.cfg.net_busy_poll_us = 0;
-        Ok(false)
-      }
+      // Only fall back to interrupt mode when the caller did not explicitly
+      // request NAPI and the kernel lacks NAPI support.
       Err(err) => {
         inner.cfg.napi = false;
         inner.cfg.net_busy_poll_us = 0;
-        Err(err)
+        map_napi_err(err, strict)
       }
     }
   }
@@ -187,6 +183,33 @@ impl UringDriver {
     self.submit_slot(OP_POLL_ADD, |key| {
       Sqe::prep_poll_add(fd, mask, key.encode()).with_maybe_fixed(fixed_idx)
     })
+  }
+}
+
+#[cfg(feature = "net")]
+#[inline]
+fn map_napi_err(err: IoError, strict: bool) -> IoResult<bool> {
+  if !strict && matches!(err.raw_os_error(), Some(libc::EINVAL | libc::EOPNOTSUPP)) {
+    Ok(false)
+  } else {
+    Err(err)
+  }
+}
+
+#[cfg(all(test, feature = "net"))]
+mod test {
+  use super::*;
+
+  #[test]
+  fn strict_napi_propagates_unsupported_errnos() {
+    for errno in [libc::EINVAL, libc::EOPNOTSUPP] {
+      let err = IoError::from(io::Error::from_raw_os_error(errno));
+      let strict_err = map_napi_err(err, true).expect_err("strict NAPI must propagate error");
+      assert_eq!(strict_err.raw_os_error(), Some(errno));
+
+      let err = IoError::from(io::Error::from_raw_os_error(errno));
+      assert!(!map_napi_err(err, false).expect("best-effort NAPI returns Ok(false)"));
+    }
   }
 }
 

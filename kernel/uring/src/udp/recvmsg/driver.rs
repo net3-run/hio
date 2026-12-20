@@ -46,7 +46,7 @@ impl DriverInner {
   ///
   /// `waker_li` receives the parked callers of entries the loop retired, since
   /// those entries will never arm and their callers have to fall back.
-  pub(crate) fn pump_multi_recvmsg(&mut self, waker_li: &mut Vec<Waker>) {
+  pub(crate) fn pump_multi_recvmsg(&mut self, waker_li: &mut Vec<Waker>) -> IoResult<()> {
     // A loop whose kernel rejected the multishot form never arms another entry.
     // A pending arm would submit a form the kernel already refused, and the
     // datagram it consumed would be discarded instead of reaching the
@@ -60,14 +60,14 @@ impl DriverInner {
           entry.parked_waker().wake_all(waker_li);
         }
       }
-      return;
+      return Ok(());
     }
     self.flush_pbuf_tail();
     pump_entry_li(
       &mut self.recvmsg_slab,
       &mut self.recvmsg_need_arm_li,
       &mut self.ring,
-    );
+    )
   }
 }
 

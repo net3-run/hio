@@ -70,3 +70,104 @@ fn cq_mult_covers_completions_without_rounding_to_zero() {
   assert_eq!(cancel_flush_threshold(3), 2);
   assert_eq!(cancel_flush_threshold(8), 4);
 }
+
+/// A forced `GETEVENTS` enter on an `SQPOLL` ring must actually enter the
+/// kernel instead of short-circuiting with `Ok(0)` on an invalid descriptor.
+#[test]
+fn sqpoll_force_getevents_enters_kernel() {
+  let cfg = DriverCfg::new().with_poll_mode(PollMode::SqPoll { idle_us: 10_000 });
+  let Ok(mut ring) = RawRing::new(&cfg) else {
+    return;
+  };
+  if !ring.is_sqpoll() {
+    return;
+  }
+  let saved_fd = ring.enter_fd;
+  let saved_reg = ring.ring_registered;
+  ring.enter_fd = -1;
+  ring.ring_registered = false;
+  let res = ring.submit_inner(0, Some(Duration::ZERO), true);
+  ring.enter_fd = saved_fd;
+  ring.ring_registered = saved_reg;
+  let err = res.expect_err("force_getevents must enter the kernel on SQPOLL");
+  assert_eq!(
+    err.raw_os_error(),
+    Some(libc::EBADF),
+    "unexpected errno from forced SQPOLL enter"
+  );
+}
+
+/// Explicit `SQPOLL` and `IOPOLL` requests must fail fast with the kernel
+/// error instead of falling back to interrupt mode.
+#[test]
+fn explicit_poll_mode_fails_fast_without_interrupt_fallback() {
+  for (poll_mode, flag_bit, errno) in [
+    (
+      PollMode::SqPoll { idle_us: 1_000 },
+      IORING_SETUP_SQPOLL,
+      libc::EPERM,
+    ),
+    (
+      PollMode::SqPoll { idle_us: 1_000 },
+      IORING_SETUP_SQPOLL,
+      libc::EINVAL,
+    ),
+    (PollMode::IoPoll, IORING_SETUP_IOPOLL, libc::EINVAL),
+    (PollMode::IoPoll, IORING_SETUP_IOPOLL, libc::EPERM),
+  ] {
+    let cfg = DriverCfg::new().with_poll_mode(poll_mode);
+    let mut seen_li = Vec::new();
+    let err = negotiate_setup(&cfg, |flag, _, _| {
+      seen_li.push(flag);
+      Err::<(), _>(IoError::from(io::Error::from_raw_os_error(errno)))
+    })
+    .expect_err("explicit poll mode must not fall back");
+    assert_eq!(err.raw_os_error(), Some(errno));
+    assert!(!seen_li.is_empty());
+    assert!(
+      seen_li.iter().all(|flag| flag & flag_bit != 0),
+      "poll mode {poll_mode:?} fell back to interrupt flags: {seen_li:?}"
+    );
+  }
+}
+
+/// An explicit setup tier must try exactly that tier and return its error
+/// without downgrading to a lower tier or bare setup.
+#[test]
+fn explicit_setup_tier_fails_fast_without_downgrade() {
+  for tier in SetupTier::Auto.fallback_li() {
+    let cfg = DriverCfg::new().with_setup_tier(*tier);
+    let mut call_cnt = 0usize;
+    let err = negotiate_setup(&cfg, |flag, _, _| {
+      call_cnt += 1;
+      assert_eq!(
+        flag & tier_flag(*tier),
+        tier_flag(*tier),
+        "must try exact tier {tier:?}"
+      );
+      Err::<(), _>(IoError::from(io::Error::from_raw_os_error(libc::EINVAL)))
+    })
+    .expect_err("explicit tier must fail fast");
+    assert_eq!(err.raw_os_error(), Some(libc::EINVAL));
+    assert_eq!(call_cnt, 1, "explicit tier {tier:?} must not fall back");
+  }
+}
+
+/// `SetupTier::Auto` with `PollMode::Interrupt` preserves version probing
+/// across tiers on `EINVAL`.
+#[test]
+fn auto_interrupt_probes_lower_tiers_on_einval() {
+  let cfg = DriverCfg::new();
+  let mut call_cnt = 0usize;
+  let ((), tier) = negotiate_setup(&cfg, |flag, _, _| {
+    call_cnt += 1;
+    if flag & IORING_SETUP_COOP_TASKRUN != 0 {
+      Ok(())
+    } else {
+      Err(IoError::from(io::Error::from_raw_os_error(libc::EINVAL)))
+    }
+  })
+  .expect("auto interrupt should probe down to portable");
+  assert_eq!(tier, SetupTier::Portable);
+  assert_eq!(call_cnt, 4);
+}

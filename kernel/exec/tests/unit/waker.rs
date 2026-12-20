@@ -3,7 +3,10 @@
 
 use core::ptr::{self, NonNull};
 use std::{
-  sync::{Barrier, atomic::Ordering},
+  sync::{
+    Barrier,
+    atomic::{AtomicU16, Ordering},
+  },
   thread,
 };
 
@@ -170,4 +173,54 @@ fn recycled_inbox_stays_reusable() {
     1,
     "one inbox must serve every recycle round"
   );
+}
+
+#[derive(Clone)]
+struct CoreTrackWake {
+  plain_cnt: Arc<AtomicUsize>,
+  core_cnt: Arc<AtomicUsize>,
+  last_core: Arc<AtomicU16>,
+}
+
+impl hio_trait::RemoteWake for CoreTrackWake {
+  fn wake(&self) -> hio_trait::IoResult<()> {
+    self.plain_cnt.fetch_add(1, Ordering::Relaxed);
+    Ok(())
+  }
+
+  fn wake_from_core(&self, src_core: hio_trait::CoreId) -> hio_trait::IoResult<()> {
+    self.core_cnt.fetch_add(1, Ordering::Relaxed);
+    self.last_core.store(src_core.0, Ordering::Relaxed);
+    Ok(())
+  }
+}
+
+/// `hook_wake` routes through `wake_from_core` when the TLS core id is set.
+#[test]
+fn hook_wake_routes_to_wake_from_core_when_core_id_set() {
+  use hio_trait::CoreId;
+
+  use crate::tls::{current_core_id, set_current_core_id};
+
+  let tracker = CoreTrackWake {
+    plain_cnt: Arc::new(AtomicUsize::new(0)),
+    core_cnt: Arc::new(AtomicUsize::new(0)),
+    last_core: Arc::new(AtomicU16::new(u16::MAX)),
+  };
+  let hook = WakeHook::new(tracker.clone());
+
+  set_current_core_id(None);
+  assert_eq!(current_core_id(), None);
+  hook.wake();
+  assert_eq!(tracker.plain_cnt.load(Ordering::Relaxed), 1);
+  assert_eq!(tracker.core_cnt.load(Ordering::Relaxed), 0);
+
+  set_current_core_id(Some(CoreId(3)));
+  assert_eq!(current_core_id(), Some(CoreId(3)));
+  hook.wake();
+  set_current_core_id(None);
+
+  assert_eq!(tracker.plain_cnt.load(Ordering::Relaxed), 1);
+  assert_eq!(tracker.core_cnt.load(Ordering::Relaxed), 1);
+  assert_eq!(tracker.last_core.load(Ordering::Relaxed), 3);
 }

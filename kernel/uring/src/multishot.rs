@@ -22,7 +22,9 @@ use std::{
   time::Duration,
 };
 
+use hio_posix::err::interrupted;
 use hio_slab::{GenSlab, ReadyKey, Slab};
+use hio_trait::IoResult;
 
 #[cfg(feature = "tcp")]
 use crate::uring::abi::{IORING_CQE_BUFFER_SHIFT, IORING_CQE_F_BUF_MORE, IORING_CQE_F_BUFFER};
@@ -730,16 +732,26 @@ pub(crate) fn drop_entry<E: MultiShotEntry>(
 }
 
 /// Arms every entry the dirty queue still names.
+///
+/// Propagates non-`EINTR` flush errors when the ring is full so callers never
+/// mistake a broken ring for backpressure.
 pub(crate) fn pump_entry_li<E: MultiShotEntry>(
   slab: &mut GenSlab<E>,
   need_arm_li: &mut Vec<ReadyKey>,
   ring: &mut RawRing,
-) {
+) -> IoResult<()> {
   if need_arm_li.is_empty() {
-    return;
+    return Ok(());
   }
   if ring.sq_free() == 0 {
-    let _ = ring.submit_and_wait(0, Some(Duration::ZERO));
+    loop {
+      match ring.submit_and_wait(0, Some(Duration::ZERO)) {
+        Ok(_) => break,
+        Err(err) if interrupted(&err) => continue,
+        Err(err) if err.raw_os_error() == Some(libc::EAGAIN) => break,
+        Err(err) => return Err(err),
+      }
+    }
   }
   while !need_arm_li.is_empty() {
     let key = need_arm_li[0];
@@ -765,6 +777,7 @@ pub(crate) fn pump_entry_li<E: MultiShotEntry>(
     entry.set_armed();
     need_arm_li.swap_remove(0);
   }
+  Ok(())
 }
 
 /// Applies one multishot completion to its entry.

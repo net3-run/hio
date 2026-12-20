@@ -1,5 +1,5 @@
 [package]
-version = "0.2.0"
+version = "0.2.1"
 readme = "README.md"
 name = "hio_linux"
 description = "Dual-backend Linux runtime selector for hio: io_uring and epoll auto-selection with one portable handle API"
@@ -70,13 +70,13 @@ path = "../trait"
 features = ["std"]
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_epoll]
-version = "0.2.0"
+version = "0.2.1"
 path = "../epoll"
 default-features = false
 optional = true
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_linux_sys]
-version = "0.2.0"
+version = "0.2.1"
 path = "../linux_sys"
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_posix]
@@ -89,7 +89,7 @@ path = "../slab"
 optional = true
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_uring]
-version = "0.2.0"
+version = "0.2.1"
 path = "../uring"
 default-features = false
 optional = true

@@ -32,6 +32,8 @@ use core::{
 #[cfg(not(feature = "std"))]
 use core::{ptr, sync::atomic::Ordering};
 
+use hio_trait::CoreId;
+
 use crate::{
   portable::abort_on_overflow,
   queue::CoreInner,
@@ -63,6 +65,8 @@ pub(crate) struct ExecTlsState {
   core_map: RefCell<Vec<CtxEntry>>,
   /// Owner identifier of this thread, or `0` before the first lookup.
   owner_id: Cell<u64>,
+  /// Core identifier registered for this thread, if any.
+  core_id: Cell<Option<CoreId>>,
   /// Task whose future is being polled right now on this thread.
   cur_task: Cell<Option<NonNull<TaskHdr>>>,
   /// Free lists of the size-class task blocks owned by this thread.
@@ -82,6 +86,7 @@ impl ExecTlsState {
       core_ctx: Cell::new(None),
       core_map: RefCell::new(Vec::new()),
       owner_id: Cell::new(0),
+      core_id: Cell::new(None),
       cur_task: Cell::new(None),
       local_pool: LocalPool::new(),
       preempt: PreemptState::new(),
@@ -245,6 +250,18 @@ pub(crate) fn try_current_owner_id() -> Option<u64> {
 #[inline]
 pub(crate) fn current_polled_task() -> Option<NonNull<TaskHdr>> {
   with_state(|state| state.cur_task.get()).flatten()
+}
+
+/// Records the core identifier running on this thread.
+#[inline]
+pub fn set_current_core_id(id: Option<CoreId>) {
+  let _ = with_state(|state| state.core_id.set(id));
+}
+
+/// Returns the core identifier recorded for this thread, if any.
+#[inline]
+pub fn current_core_id() -> Option<CoreId> {
+  with_state(|state| state.core_id.get()).flatten()
 }
 
 #[cfg(feature = "std")]

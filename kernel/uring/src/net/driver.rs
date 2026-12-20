@@ -241,7 +241,9 @@ impl UringDriver {
     }
 
     // Flush queued cancel SQEs and DEFER_TASKRUN completions synchronously in one enter call.
-    self.flush_cqe_and_settle();
+    if let Err(err) = self.flush_cqe_and_settle() {
+      return Err((sock, err));
+    }
     match sock.try_detach_fd() {
       Ok(fd) => return Ok((fd, domain)),
       Err(err) if err.kind() != ErrorKind::WouldBlock => return Err((sock, err)),

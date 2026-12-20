@@ -384,7 +384,7 @@ mod cold_pool {
         }
       };
       if let Some(join) = early {
-        let _ = join.join();
+        join.join().expect("blocking worker panicked");
       }
     }
 
@@ -425,7 +425,7 @@ mod cold_pool {
         done_li
       };
       for join in done_li {
-        let _ = join.join();
+        join.join().expect("blocking worker panicked");
       }
     }
 
@@ -434,6 +434,16 @@ mod cold_pool {
     /// The queued jobs complete with [`crate::ExecError::Closed`] before any worker is
     /// joined, so an awaiting handle never hangs on a pool that goes away.
     pub fn shutdown(&self) {
+      self.shutdown_inner(false);
+    }
+
+    /// Stops every worker from a `Drop` path without panicking in release builds.
+    pub(crate) fn shutdown_in_drop(&self) {
+      self.shutdown_inner(true);
+    }
+
+    /// Shared teardown body used by [`Self::shutdown`] and `Drop`.
+    fn shutdown_inner(&self, in_drop: bool) {
       self.shared.closed.store(true, Ordering::Release);
       self.shared.wake_seq.fetch_add(1, Ordering::AcqRel);
       barrier::heavy_barrier();
@@ -445,7 +455,16 @@ mod cold_pool {
       };
       drop(leftover);
       for (_, join) in join_li {
-        let _ = join.join();
+        let res = join.join();
+        if in_drop {
+          // Keep Drop non-panicking in release while surfacing worker panics in debug builds.
+          debug_assert!(
+            res.is_ok(),
+            "blocking worker panicked during shutdown: {res:?}"
+          );
+        } else {
+          res.expect("blocking worker panicked");
+        }
       }
       {
         let mut meta = lock(&self.shared.meta);
@@ -458,7 +477,7 @@ mod cold_pool {
 
   impl Drop for BlockingPool {
     fn drop(&mut self) {
-      self.shutdown();
+      self.shutdown_in_drop();
     }
   }
 

@@ -15,13 +15,13 @@ use hio_linux::tune::{
 };
 #[cfg(target_os = "linux")]
 use hio_linux::{LinuxBackend, LinuxDriver};
+#[cfg(target_os = "linux")]
+use hio_linux_sys::topo::pin_current_with_mem;
 #[cfg(target_os = "macos")]
 use hio_mac::{MacDriver, background_worker_init, probe_low_power, probe_page_byte};
-#[cfg(target_os = "linux")]
-use hio_trait::CpuInfo;
 #[cfg(target_os = "windows")]
 use hio_trait::Platform;
-use hio_trait::{Cap, DriverCfg, HardwareProfile, PollMode, Topology};
+use hio_trait::{Cap, CpuInfo, DriverCfg, HardwareProfile, PollMode, Topology};
 #[cfg(target_os = "windows")]
 use hio_win::{WinDriver, WinPlatform, low_power as win_low_power};
 
@@ -353,18 +353,18 @@ pub(super) fn build_driver(
   Ok(WinPlatform::new_driver(cfg)?)
 }
 
-/// Resolves and verifies a pin against `topo`.
-pub(super) fn pin_with<T: Topology>(
+/// Selects the target logical CPU for a pin request against `topo`.
+fn select_pin<T: Topology>(
   topo: &T,
   pin_cpu: Option<u16>,
   pin_li: Option<&[u16]>,
   numa_local: bool,
-) -> Option<u16> {
+) -> Option<CpuInfo> {
   let allowed_li = topo.allowed_cpu_li();
   let local_numa = numa_local
     .then(|| allowed_li.first().map(|info| info.numa))
     .flatten();
-  let candidate = if let Some(cpu_id) = pin_cpu {
+  if let Some(cpu_id) = pin_cpu {
     allowed_li.iter().find(|info| info.id == cpu_id).copied()
   } else if let Some(id_li) = pin_li {
     // Prefer the first listed CPU on the local node, then fall back to any
@@ -382,8 +382,54 @@ pub(super) fn pin_with<T: Topology>(
     pick(local_numa.is_some()).or_else(|| pick(false))
   } else {
     None
-  }?;
+  }
+}
+
+/// Resolves and verifies a pin against `topo`.
+#[cfg(feature = "mock")]
+pub(super) fn pin_with<T: Topology>(
+  topo: &T,
+  pin_cpu: Option<u16>,
+  pin_li: Option<&[u16]>,
+  numa_local: bool,
+) -> Option<u16> {
+  let candidate = select_pin(topo, pin_cpu, pin_li, numa_local)?;
   if T::pin_current(&candidate).is_ok() && T::pin_verify(candidate.id) {
+    Some(candidate.id)
+  } else {
+    None
+  }
+}
+
+/// Resolves and verifies a platform pin against `topo`, binding the NUMA memory
+/// policy only when `bind_mem` is enabled.
+#[cfg(target_os = "linux")]
+pub(super) fn pin_plat_with_mem(
+  topo: &PlatTopo,
+  pin_cpu: Option<u16>,
+  pin_li: Option<&[u16]>,
+  numa_local: bool,
+  bind_mem: bool,
+) -> Option<u16> {
+  let candidate = select_pin(topo, pin_cpu, pin_li, numa_local)?;
+  if pin_current_with_mem(&candidate, bind_mem).is_ok() && PlatTopo::pin_verify(candidate.id) {
+    Some(candidate.id)
+  } else {
+    None
+  }
+}
+
+/// Resolves and verifies a platform pin against `topo`.
+#[cfg(not(target_os = "linux"))]
+pub(super) fn pin_plat_with_mem(
+  topo: &PlatTopo,
+  pin_cpu: Option<u16>,
+  pin_li: Option<&[u16]>,
+  numa_local: bool,
+  _bind_mem: bool,
+) -> Option<u16> {
+  let candidate = select_pin(topo, pin_cpu, pin_li, numa_local)?;
+  if PlatTopo::pin_current(&candidate).is_ok() && PlatTopo::pin_verify(candidate.id) {
     Some(candidate.id)
   } else {
     None

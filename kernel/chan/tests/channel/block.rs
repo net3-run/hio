@@ -281,3 +281,70 @@ fn unbounded_cross_flavor_constructors_transfer_items() {
   tx.try_send(44).expect("mpmc async->block send");
   assert_eq!(rx.recv().expect("mpmc block recv"), 44);
 }
+
+#[test]
+fn eight_thread_try_send_never_spurious_full() {
+  let prod_cnt = if cfg!(miri) { 4usize } else { 8usize };
+  let per_prod = if cfg!(miri) { 16usize } else { 2_000usize };
+  let total = prod_cnt * per_prod;
+  let cap = total + 64;
+
+  // MPSC ring: no consumer draining, total < cap => zero `TrySendErr::Full`.
+  let (mpsc_tx, mpsc_rx) = mpsc::bounded_block::<usize>(cap);
+  let barrier = Arc::new(Barrier::new(prod_cnt));
+  let handle_li: Vec<_> = (0..prod_cnt)
+    .map(|p| {
+      let tx = mpsc_tx.clone();
+      let barrier = Arc::clone(&barrier);
+      thread::spawn(move || {
+        barrier.wait();
+        for i in 0..per_prod {
+          let v = p * per_prod + i;
+          assert_eq!(
+            tx.try_send(v),
+            Ok(()),
+            "non-full mpsc channel must not return Full"
+          );
+        }
+      })
+    })
+    .collect();
+  for h in handle_li {
+    h.join().expect("join mpsc try_send");
+  }
+  assert_eq!(mpsc_rx.len(), total);
+  for i in total..cap {
+    assert_eq!(mpsc_tx.try_send(i), Ok(()));
+  }
+  assert_eq!(mpsc_tx.try_send(cap), Err(TrySendErr::Full(cap)));
+  drop((mpsc_tx, mpsc_rx));
+
+  // MPMC ring: no consumer draining, total < cap => zero `TrySendErr::Full`.
+  let (mpmc_tx, mpmc_rx) = mpmc::bounded_block::<usize>(cap);
+  let barrier = Arc::new(Barrier::new(prod_cnt));
+  let handle_li: Vec<_> = (0..prod_cnt)
+    .map(|p| {
+      let tx = mpmc_tx.clone();
+      let barrier = Arc::clone(&barrier);
+      thread::spawn(move || {
+        barrier.wait();
+        for i in 0..per_prod {
+          let v = p * per_prod + i;
+          assert_eq!(
+            tx.try_send(v),
+            Ok(()),
+            "non-full mpmc channel must not return Full"
+          );
+        }
+      })
+    })
+    .collect();
+  for h in handle_li {
+    h.join().expect("join mpmc try_send");
+  }
+  assert_eq!(mpmc_rx.len(), total);
+  for i in total..cap {
+    assert_eq!(mpmc_tx.try_send(i), Ok(()));
+  }
+  assert_eq!(mpmc_tx.try_send(cap), Err(TrySendErr::Full(cap)));
+}

@@ -21,10 +21,15 @@ impl Drop for UringDriver {
     inner.signal.borrow_mut().shutdown(&mut sig_waker_li);
     inner.wake.close();
     // Submit everything already queued, then ask the kernel to drop whatever
-    // remains so orphaned buffers still get their final completion.
-    let _ = inner.ring.submit_and_wait(0, Some(Duration::ZERO));
+    // remains so orphaned buffers still get their final completion. `Drop`
+    // cannot return `IoResult` and the crate forbids stderr macros; a fatal
+    // submit failure aborts the bounded wait loop immediately and any still-live
+    // slots are leaked and counted by `note_teardown_leak()` below.
+    let mut ring_ok = inner.ring.submit_zero_retry_eintr().is_ok();
     queue_timeout_remove_li(&mut inner);
-    let _ = flush_cancel_li(&mut inner);
+    if ring_ok {
+      ring_ok = flush_cancel_li(&mut inner).is_ok();
+    }
     let deadline = Instant::now() + DROP_WAIT;
     let mut waker_li = Vec::new();
     let mut release_raw_li = Vec::new();
@@ -35,21 +40,33 @@ impl Drop for UringDriver {
     // keeps the teardown loop alive exactly like a live slot does.
     let pending = |inner: &DriverInner| inner.slab.live_slot_cnt() > 0 || inner.has_armed_recv();
     let mut cancel_any_sent = false;
-    if pending(&inner) {
-      cancel_any_sent = push_cancel_any(&mut inner);
+    if ring_ok && pending(&inner) {
+      match push_cancel_any(&mut inner) {
+        Ok(sent) => cancel_any_sent = sent,
+        Err(_) => ring_ok = false,
+      }
     }
-    while pending(&inner) && Instant::now() < deadline {
-      let _ = inner.ring.submit_and_wait(1, Some(DROP_POLL));
+    while ring_ok && pending(&inner) && Instant::now() < deadline {
+      match inner.ring.submit_and_wait(1, Some(DROP_POLL)) {
+        Ok(_) => {}
+        Err(err) if err.raw_os_error() == Some(libc::EINTR) => {}
+        Err(_) => break,
+      }
       reap(&mut inner, &mut waker_li, &mut release_raw_li);
       // An unsent per-key cancel or timeout removal still has to reach the
       // kernel, but the blanket cancel is submitted once: repeating it after
       // every CQE would spin on the same pending requests.
       if !inner.cancel_li.is_empty() || !inner.timeout_remove_li.is_empty() {
         queue_timeout_remove_li(&mut inner);
-        let _ = flush_cancel_li(&mut inner);
+        if flush_cancel_li(&mut inner).is_err() {
+          break;
+        }
       }
       if pending(&inner) && !cancel_any_sent {
-        cancel_any_sent = push_cancel_any(&mut inner);
+        match push_cancel_any(&mut inner) {
+          Ok(sent) => cancel_any_sent = sent,
+          Err(_) => break,
+        }
       }
     }
     // The ring registrations always leave the kernel. Slot pages are different:
@@ -207,16 +224,17 @@ impl IoDriver for UringDriver {
       // multishot entry staged; pumping before the flush lets one enter publish
       // it together with every cancel and every staged user entry.
       #[cfg(any(feature = "tcp", feature = "uds"))]
-      inner.pump_multi_accept();
+      inner.pump_multi_accept()?;
       #[cfg(feature = "tcp")]
-      inner.pump_multi_recv();
+      inner.pump_multi_recv()?;
       #[cfg(all(feature = "udp", feature = "tcp"))]
-      inner.pump_multi_recvmsg(&mut waker_li);
+      inner.pump_multi_recvmsg(&mut waker_li)?;
       // This queues every pending cancel and removal and submits them together
       // with the staged user entries, so nothing survives this call in
       // userspace.
       queue_timeout_remove_li(&mut inner);
       let submitted = flush_cancel_li(&mut inner);
+      inner.reclaim_msg_targets();
       inner.drain_release_fd_li();
       reap(&mut inner, &mut waker_li, &mut release_raw_li);
       #[cfg(feature = "signal")]

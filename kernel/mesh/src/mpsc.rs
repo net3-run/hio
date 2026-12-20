@@ -160,25 +160,45 @@ impl InboxWaker {
   }
 }
 
-/// Drop guard disarming [`InboxWaker`] when a consumer wait future cancels mid-poll.
-struct WakerDisarm<'a>(&'a InboxWaker);
+/// Drop guard disarming [`InboxWaker`] when a registered consumer future resolves or cancels.
+struct WakerDisarm<'a> {
+  waker: &'a InboxWaker,
+  armed: bool,
+}
+
+impl<'a> WakerDisarm<'a> {
+  #[inline]
+  const fn new(waker: &'a InboxWaker) -> Self {
+    Self {
+      waker,
+      armed: false,
+    }
+  }
+
+  #[inline]
+  fn arm(&mut self, waker: &Waker) {
+    self.armed = true;
+    self.waker.register(waker);
+  }
+}
 
 impl Drop for WakerDisarm<'_> {
   #[inline]
   fn drop(&mut self) {
-    self.0.disarm();
+    if self.armed {
+      self.waker.disarm();
+    }
   }
 }
 
 /// Safe MPSC inbox that owns every queued `T` until it is popped or dropped.
 ///
 /// Producers push through [`MpscPush`] handles; the owning core drains the inbox.
-/// The pending counter is bumped before the value is published, so a sleep-edge
-/// recheck that observes `has_pending() == true` never misses an in-flight push.
+/// [`MpscSeg`] advances its tail index before publishing each slot, so
+/// [`Self::has_pending`] reuses that index with zero extra atomic RMW per message.
 pub struct MpscInbox<T> {
   mpsc: MpscSeg<T>,
-  pending_cnt: CachePad<AtomicUsize>,
-  waker: InboxWaker,
+  waker: CachePad<InboxWaker>,
   /// `Cell<T>` keeps the inbox `!Sync` (single consumer) and `Send` only for `T: Send`.
   single_cons: PhantomData<Cell<T>>,
 }
@@ -189,8 +209,7 @@ impl<T> MpscInbox<T> {
   pub fn new() -> Self {
     Self {
       mpsc: MpscSeg::new(),
-      pending_cnt: CachePad::new(AtomicUsize::new(0)),
-      waker: InboxWaker::new(),
+      waker: CachePad::new(InboxWaker::new()),
       single_cons: PhantomData,
     }
   }
@@ -204,12 +223,9 @@ impl<T> MpscInbox<T> {
   /// Pushes one value into the segmented queue and wakes an armed async consumer if any.
   ///
   /// The uncontended case is one lock-free exchange plus a light probe load, and
-  /// a new 64-slot block allocates only when the tail crosses a block boundary.
+  /// a new 128-slot block allocates only when the tail crosses a block boundary.
   #[inline]
   pub fn push(&self, val: T) {
-    // Publish the pending flag before the value so a consumer that checks the
-    // queue between the two sees work to recheck instead of parking forever.
-    self.pending_cnt.fetch_add(1, Ordering::Release);
     self.mpsc.push(val);
     self.waker.notify_if_armed();
   }
@@ -218,15 +234,10 @@ impl<T> MpscInbox<T> {
   ///
   /// A failed pop with a nonzero pending count means a producer claimed its
   /// slot but has not published it yet. The consumer backs off for a bounded
-  /// number of rounds and then returns `None` while leaving the count raised,
-  /// so a producer preempted between its counter bump and its push can never
-  /// stall the owner core in an unbounded spin.
+  /// number of rounds and then returns `None`, so a producer preempted between
+  /// claiming its ticket and publishing its slot never stalls the owner core.
   #[inline]
   pub fn try_pop(&self) -> Option<T> {
-    // The uncontended path pays no backoff state at all. The decrement stays
-    // `Release`: the popped value was already acquired by the queue's own pop,
-    // and the only counter reader (`has_pending`) pairs with the producer's
-    // `Release` bump, so the `Acquire` half of an `AcqRel` would read nothing new.
     if let Some(val) = self.pop_ready() {
       return Some(val);
     }
@@ -246,16 +257,11 @@ impl<T> MpscInbox<T> {
     None
   }
 
-  /// Pops one published value and pairs the pending-count decrement with it.
-  ///
-  /// The decrement is `Release` because the queue's own pop already acquired
-  /// the value and the counter has a single reader.
+  /// Pops one published value from the underlying segmented queue.
   #[inline]
   fn pop_ready(&self) -> Option<T> {
     // SAFETY: the inbox is single-consumer.
-    let val = unsafe { self.mpsc.try_pop() }?;
-    self.pending_cnt.fetch_sub(1, Ordering::Release);
-    Some(val)
+    unsafe { self.mpsc.try_pop() }
   }
 
   /// Pops up to `limit` values, passing each to `on_val`, and returns the count.
@@ -276,7 +282,7 @@ impl<T> MpscInbox<T> {
   /// Reports whether at least one value is queued or still being published.
   #[inline]
   pub fn has_pending(&self) -> bool {
-    self.pending_cnt.load(Ordering::Acquire) > 0
+    self.mpsc.len() > 0
   }
 
   /// Releases the cached spare blocks and returns how many were freed.
@@ -287,15 +293,13 @@ impl<T> MpscInbox<T> {
 
   /// Waits asynchronously for the next value without allocating heap memory.
   pub async fn recv_async(&self) -> T {
-    let _disarm = WakerDisarm(&self.waker);
+    let mut disarm = WakerDisarm::new(&self.waker);
     poll_fn(|cx| {
       if let Some(val) = self.try_pop() {
-        self.waker.disarm();
         return Poll::Ready(val);
       }
-      self.waker.register(cx.waker());
+      disarm.arm(cx.waker());
       if let Some(val) = self.try_pop() {
-        self.waker.disarm();
         return Poll::Ready(val);
       }
       Poll::Pending
@@ -310,17 +314,15 @@ impl<T> MpscInbox<T> {
     if limit == 0 {
       return 0;
     }
-    let _disarm = WakerDisarm(&self.waker);
+    let mut disarm = WakerDisarm::new(&self.waker);
     poll_fn(|cx| {
       let cnt = self.drain_batch(limit, &mut on_val);
       if cnt > 0 {
-        self.waker.disarm();
         return Poll::Ready(cnt);
       }
-      self.waker.register(cx.waker());
+      disarm.arm(cx.waker());
       let cnt = self.drain_batch(limit, &mut on_val);
       if cnt > 0 {
-        self.waker.disarm();
         return Poll::Ready(cnt);
       }
       Poll::Pending
@@ -379,7 +381,7 @@ impl<T> MpscPush<'_, T> {
 /// Shared state behind an owned [`InboxTx`] / [`InboxRx`] channel.
 struct InboxChanInner<T> {
   inbox: MpscInbox<T>,
-  tx_cnt: AtomicUsize,
+  tx_cnt: CachePad<AtomicUsize>,
   tx_closed: CachePad<AtomicBool>,
   rx_closed: CachePad<AtomicBool>,
 }
@@ -388,7 +390,7 @@ struct InboxChanInner<T> {
 pub fn inbox_channel<T>() -> (InboxTx<T>, InboxRx<T>) {
   let inner = Arc::new(InboxChanInner {
     inbox: MpscInbox::new(),
-    tx_cnt: AtomicUsize::new(1),
+    tx_cnt: CachePad::new(AtomicUsize::new(1)),
     tx_closed: CachePad::new(AtomicBool::new(false)),
     rx_closed: CachePad::new(AtomicBool::new(false)),
   });
@@ -484,24 +486,20 @@ impl<T> InboxRx<T> {
   /// Receives the next value, or `None` once all senders have dropped and all items are drained.
   pub async fn recv(&mut self) -> Option<T> {
     let inbox = &self.inner.inbox;
-    let _disarm = WakerDisarm(&inbox.waker);
+    let mut disarm = WakerDisarm::new(&inbox.waker);
     poll_fn(|cx| {
       if let Some(val) = inbox.try_pop() {
-        inbox.waker.disarm();
         return Poll::Ready(Some(val));
       }
       if self.inner.tx_closed.load(Ordering::Acquire) {
         return Poll::Ready(inbox.try_pop());
       }
-      inbox.waker.register(cx.waker());
+      disarm.arm(cx.waker());
       if let Some(val) = inbox.try_pop() {
-        inbox.waker.disarm();
         return Poll::Ready(Some(val));
       }
       if self.inner.tx_closed.load(Ordering::Acquire) {
-        let trailing = inbox.try_pop();
-        inbox.waker.disarm();
-        return Poll::Ready(trailing);
+        return Poll::Ready(inbox.try_pop());
       }
       Poll::Pending
     })
@@ -516,26 +514,22 @@ impl<T> InboxRx<T> {
       return 0;
     }
     let inbox = &self.inner.inbox;
-    let _disarm = WakerDisarm(&inbox.waker);
+    let mut disarm = WakerDisarm::new(&inbox.waker);
     poll_fn(|cx| {
       let cnt = inbox.drain_batch(limit, &mut on_val);
       if cnt > 0 {
-        inbox.waker.disarm();
         return Poll::Ready(cnt);
       }
       if self.inner.tx_closed.load(Ordering::Acquire) {
         return Poll::Ready(inbox.drain_batch(limit, &mut on_val));
       }
-      inbox.waker.register(cx.waker());
+      disarm.arm(cx.waker());
       let cnt = inbox.drain_batch(limit, &mut on_val);
       if cnt > 0 {
-        inbox.waker.disarm();
         return Poll::Ready(cnt);
       }
       if self.inner.tx_closed.load(Ordering::Acquire) {
-        let trailing = inbox.drain_batch(limit, &mut on_val);
-        inbox.waker.disarm();
-        return Poll::Ready(trailing);
+        return Poll::Ready(inbox.drain_batch(limit, &mut on_val));
       }
       Poll::Pending
     })

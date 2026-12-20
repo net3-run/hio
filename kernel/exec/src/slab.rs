@@ -24,6 +24,7 @@ use core::{
   ptr::{self, NonNull, copy_nonoverlapping},
 };
 
+use hio_queue::CachePad;
 use hio_trait::ReclaimHook;
 
 use crate::{cold_mutex::ColdMutex, tls};
@@ -89,6 +90,8 @@ unsafe fn set_next(block: *mut u8, next: *mut u8) {
 /// Header of one page, placed at its base.
 #[repr(C)]
 struct PageHdr {
+  /// Previous page of the arena list.
+  prev: *mut PageHdr,
   /// Next page of the arena list.
   next: *mut PageHdr,
   /// Head of this page's free block list.
@@ -141,6 +144,7 @@ unsafe fn page_new(class: usize) -> *mut PageHdr {
   // SAFETY: `raw` is a live page and the header stays inside its first bytes.
   unsafe {
     raw.write(PageHdr {
+      prev: ptr::null_mut(),
       next: ptr::null_mut(),
       free_head,
       avail: cnt,
@@ -196,12 +200,65 @@ impl ClassArena {
     hdr.free_head = unsafe { next_of(block) };
     hdr.avail -= 1;
     if hdr.avail == 0 {
-      self.page_li = hdr.next;
+      let next = hdr.next;
+      self.page_li = next;
+      if !next.is_null() {
+        // SAFETY: `next` is a live page header of this list.
+        unsafe { (*next).prev = ptr::null_mut() };
+      }
+      hdr.prev = ptr::null_mut();
+      hdr.next = ptr::null_mut();
     }
     block
   }
 
-  /// Returns `block` to its page, freeing the page when it becomes fully empty.
+  /// Inserts `page` at the front of the arena's doubly linked list.
+  ///
+  /// # Safety
+  ///
+  /// `page` must be a live unlinked page header and the arena lock must be held.
+  #[inline]
+  unsafe fn link_front(&mut self, page: *mut PageHdr) {
+    let old = self.page_li;
+    // SAFETY: `page` is live and unlinked; `old`, when non-null, is the live head.
+    unsafe {
+      (*page).prev = ptr::null_mut();
+      (*page).next = old;
+      if !old.is_null() {
+        (*old).prev = page;
+      }
+    }
+    self.page_li = page;
+  }
+
+  /// Unlinks `page` from the arena's doubly linked list in O(1).
+  ///
+  /// # Safety
+  ///
+  /// `page` must currently be linked in `self.page_li` and the arena lock must be held.
+  #[inline]
+  unsafe fn unlink(&mut self, page: *mut PageHdr) {
+    // SAFETY: `page` and its non-null neighbors are live headers in this list.
+    unsafe {
+      let prev = (*page).prev;
+      let next = (*page).next;
+      if !prev.is_null() {
+        (*prev).next = next;
+      } else {
+        self.page_li = next;
+      }
+      if !next.is_null() {
+        (*next).prev = prev;
+      }
+      (*page).prev = ptr::null_mut();
+      (*page).next = ptr::null_mut();
+    }
+  }
+
+  /// Returns `block` to its page and pushes any newly empty page onto `free_li`.
+  ///
+  /// Callers invoke [`free_page_li`] after releasing the arena lock so global
+  /// deallocation never runs under the mutex.
   ///
   /// # Safety
   ///
@@ -211,43 +268,52 @@ impl ClassArena {
     clippy::cast_ptr_alignment,
     reason = "a class block lies inside a page aligned to PAGE_SIZE"
   )]
-  unsafe fn give(&mut self, class: usize, block: *mut u8) {
+  unsafe fn give_collect(&mut self, class: usize, block: *mut u8, free_li: &mut *mut PageHdr) {
     // SAFETY: the block was carved from a page aligned to `PAGE_SIZE`, so the
     // masked address stays inside the same allocation and keeps its provenance.
     let page = block.map_addr(|addr| addr & PAGE_MASK).cast::<PageHdr>();
-    // SAFETY: the masked address names the live page `block` belongs to.
-    let hdr = unsafe { &mut *page };
-    let was_full = hdr.avail == 0;
-    // SAFETY: the block is free, so its first word may hold the page list link.
-    unsafe { set_next(block, hdr.free_head) };
-    hdr.free_head = block;
-    hdr.avail += 1;
-    if was_full {
-      hdr.next = self.page_li;
-      self.page_li = page;
-    }
-    if hdr.avail == block_cnt(class) {
-      let mut link = &raw mut self.page_li;
-      // SAFETY: the page was either already linked (`hdr.avail > 0` on entry)
-      // or relinked above (`was_full`), and the arena lock excludes concurrent
-      // unlinking, so the list contains `page` before reaching a null link.
-      while unsafe { *link } != page {
-        // SAFETY: the loop proved the current link names a live page header.
-        let next = unsafe { NonNull::new_unchecked(*link) };
-        // SAFETY: `next` is a live page header of this list.
-        link = unsafe { &raw mut (*next.as_ptr()).next };
+    // SAFETY: the masked address names the live page `block` belongs to, and
+    // raw pointer accesses avoid aliasing with `link_front` and `unlink`.
+    unsafe {
+      let was_full = (*page).avail == 0;
+      set_next(block, (*page).free_head);
+      (*page).free_head = block;
+      let avail = (*page).avail + 1;
+      (*page).avail = avail;
+      if was_full {
+        self.link_front(page);
       }
-      // SAFETY: the loop proved `link` addresses a live page header field.
-      unsafe { *link = hdr.next };
-      // SAFETY: every block is back in the page and no value uses the page.
-      unsafe { page_free(page) };
+      if avail == block_cnt(class) {
+        self.unlink(page);
+        // Reuse `next` as an intrusive singly linked list of pages to free unlocked.
+        (*page).next = *free_li;
+        *free_li = page;
+      }
     }
   }
 }
 
-/// Arena of every size class.
-static ARENA: [ColdMutex<ClassArena>; CLASS_CNT] =
-  [const { ColdMutex::new(ClassArena::new()) }; CLASS_CNT];
+/// Frees every unlinked empty page in `head` outside the arena lock.
+///
+/// # Safety
+///
+/// Every page reachable through `next` must come from [`page_new`] and be
+/// fully empty with no live references.
+#[cold]
+#[inline(never)]
+unsafe fn free_page_li(mut head: *mut PageHdr) {
+  while !head.is_null() {
+    // SAFETY: each node in `head` is an unlinked live page header.
+    let next = unsafe { (*head).next };
+    // SAFETY: every block of `head` was returned before unlinking.
+    unsafe { page_free(head) };
+    head = next;
+  }
+}
+
+/// Arena of every size class, padded so class locks never share a cache line.
+static ARENA: [CachePad<ColdMutex<ClassArena>>; CLASS_CNT] =
+  [const { CachePad::new(ColdMutex::new(ClassArena::new())) }; CLASS_CNT];
 
 /// Runs `f` under the arena lock of `class`.
 ///
@@ -281,10 +347,44 @@ unsafe fn arena_take_one(class: usize) -> *mut u8 {
 /// `block` must be a live class block that no value uses any more.
 #[inline(never)]
 unsafe fn arena_give(class: usize, block: *mut u8) {
-  with_arena(class, |arena| {
+  let free_li = with_arena(class, |arena| {
+    let mut free_li: *mut PageHdr = ptr::null_mut();
     // SAFETY: the lock grants exclusive access and the block is free.
-    unsafe { arena.give(class, block) };
-  })
+    unsafe { arena.give_collect(class, block, &mut free_li) };
+    free_li
+  });
+  // SAFETY: every collected page was unlinked under the lock with all blocks free.
+  unsafe { free_page_li(free_li) };
+}
+
+/// Returns a linked batch of free blocks to `class` under one arena lock.
+///
+/// Any pages that become completely empty are unlinked in O(1) under the lock
+/// and returned to the global allocator after the lock is released.
+///
+/// # Safety
+///
+/// Every block reachable from `head` through [`next_of`] must be a live free
+/// block of `class` that no value uses any more.
+#[cold]
+#[inline(never)]
+unsafe fn arena_give_batch(class: usize, mut head: *mut u8) {
+  if head.is_null() {
+    return;
+  }
+  let free_li = with_arena(class, |arena| {
+    let mut free_li: *mut PageHdr = ptr::null_mut();
+    while !head.is_null() {
+      // SAFETY: a cached block stores its successor in its first word.
+      let next = unsafe { next_of(head) };
+      // SAFETY: the lock grants exclusive access and the block is free.
+      unsafe { arena.give_collect(class, head, &mut free_li) };
+      head = next;
+    }
+    free_li
+  });
+  // SAFETY: every collected page was unlinked under the lock with all blocks free.
+  unsafe { free_page_li(free_li) };
 }
 
 /// Free lists and touch marks of one core thread, one per size class.
@@ -353,15 +453,10 @@ impl LocalPool {
   #[cold]
   #[inline(never)]
   fn flush(&self, class: usize) {
-    let mut block = self.head[class].replace(ptr::null_mut());
+    let head = self.head[class].replace(ptr::null_mut());
     self.cached[class].set(0);
-    while !block.is_null() {
-      // SAFETY: a cached block stores its successor in the first word.
-      let next = unsafe { next_of(block) };
-      // SAFETY: the block is free and the arena serializes page updates.
-      unsafe { arena_give(class, block) };
-      block = next;
-    }
+    // SAFETY: every block in `head` is free and belongs to `class`.
+    unsafe { arena_give_batch(class, head) };
   }
 
   /// Whether this pool still caches at least one block.
@@ -399,15 +494,10 @@ fn with_pool<R>(f: impl FnOnce(&LocalPool) -> R) -> Option<R> {
 impl Drop for LocalPool {
   fn drop(&mut self) {
     for (class, head) in self.head.iter().enumerate() {
-      let mut block = head.replace(ptr::null_mut());
-      while !block.is_null() {
-        // SAFETY: a cached block stores the successor of its free list.
-        let next = unsafe { next_of(block) };
-        // SAFETY: the block is free and the arena serializes page updates.
-        unsafe { arena_give(class, block) };
-        block = next;
-      }
+      let head = head.replace(ptr::null_mut());
       self.cached[class].set(0);
+      // SAFETY: every block in `head` is free and belongs to `class`.
+      unsafe { arena_give_batch(class, head) };
     }
   }
 }

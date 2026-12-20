@@ -443,3 +443,210 @@ fn resolver_follows_its_driver() {
     "each runtime keeps its own resolver"
   );
 }
+
+#[test]
+fn runtime_builder_numa_local_false_and_poll_mode_override_profile() {
+  let profile = HardwareProfile::default()
+    .with_numa_local(true)
+    .with_poll_mode(PollMode::BusyPoll { us: 30 });
+  let rt = RuntimeBuilder::new()
+    .profile(profile)
+    .numa_local(false)
+    .poll_mode(PollMode::Interrupt)
+    .build()
+    .expect("runtime");
+  assert!(!rt.profile().numa_local);
+  assert_eq!(rt.profile().poll_mode, PollMode::Interrupt);
+}
+
+#[test]
+fn run_each_with_applies_per_core_builder_cfg() {
+  #[cfg(feature = "net")]
+  use core::num::{NonZeroU16, NonZeroU32};
+
+  #[cfg(feature = "net")]
+  use hio::net::NetBufPoolCfg;
+  #[cfg(target_os = "linux")]
+  use libc::{SYS_get_mempolicy, c_int, c_ulong, syscall};
+
+  #[cfg(target_os = "linux")]
+  fn thread_mem_policy_mode() -> Option<c_int> {
+    use core::ptr::null_mut;
+    use std::ffi::c_void;
+
+    const NODE_MASK_WORD_CNT: usize = 16;
+    const NODE_MASK_BIT_CNT: c_ulong = (NODE_MASK_WORD_CNT * c_ulong::BITS as usize + 1) as c_ulong;
+    let mut mode: c_int = -1;
+    let mut nodemask = [0 as c_ulong; NODE_MASK_WORD_CNT];
+    // SAFETY: `mode` and `nodemask` are writable buffers matching `NODE_MASK_BIT_CNT`.
+    let res = unsafe {
+      syscall(
+        SYS_get_mempolicy,
+        &raw mut mode,
+        nodemask.as_mut_ptr(),
+        NODE_MASK_BIT_CNT,
+        null_mut::<c_void>(),
+        0 as c_ulong,
+      )
+    };
+    (res == 0).then_some(mode)
+  }
+
+  struct CoreCheck {
+    core_idx: usize,
+    sq_cap: u32,
+    poll_mode: PollMode,
+    #[cfg(feature = "net")]
+    pool_geom: (u16, u32),
+    #[cfg(target_os = "linux")]
+    mem_mode: Option<c_int>,
+  }
+
+  let allowed_cnt = topo::allowed_cpu_li().expect("topology").len();
+  let want_cnt = allowed_cnt.min(2);
+  let out = hio::run_each_with(
+    want_cnt,
+    Placement::Auto,
+    |core_idx, _cpu, builder| {
+      let builder = if core_idx == 0 {
+        builder
+          .sq_cap(64)
+          .poll_mode(PollMode::Interrupt)
+          .numa_local(false)
+      } else {
+        builder
+          .sq_cap(128)
+          .poll_mode(PollMode::BusyPoll { us: 20 })
+          .numa_local(true)
+      };
+      #[cfg(feature = "net")]
+      let builder = {
+        let cfg = if core_idx == 0 {
+          NetBufPoolCfg::new()
+            .with_driver_buf_cap(NonZeroU16::new(16).unwrap())
+            .with_driver_buf_len(NonZeroU32::new(2048).unwrap())
+        } else {
+          NetBufPoolCfg::new()
+            .with_driver_buf_cap(NonZeroU16::new(32).unwrap())
+            .with_driver_buf_len(NonZeroU32::new(8192).unwrap())
+        };
+        builder.net_buf_pool_cfg(cfg)
+      };
+      builder
+    },
+    |ctx| async move {
+      let cfg = ctx.driver().cfg();
+      #[cfg(feature = "net")]
+      let pool_cfg = hio::current_net_core().pool().cfg();
+      CoreCheck {
+        core_idx: ctx.core_idx,
+        sq_cap: cfg.sq_cap,
+        poll_mode: cfg.poll_mode,
+        #[cfg(feature = "net")]
+        pool_geom: (
+          pool_cfg.driver_buf_cap().get(),
+          pool_cfg.driver_buf_len().get(),
+        ),
+        #[cfg(target_os = "linux")]
+        mem_mode: thread_mem_policy_mode(),
+      }
+    },
+  )
+  .expect("run_each_with");
+
+  assert_eq!(out.len(), want_cnt);
+  for row in out {
+    if row.core_idx == 0 {
+      assert_eq!(row.sq_cap, 64);
+      assert_eq!(row.poll_mode, PollMode::Interrupt);
+      #[cfg(feature = "net")]
+      assert_eq!(row.pool_geom, (16, 2048));
+      #[cfg(target_os = "linux")]
+      if let Some(mode) = row.mem_mode {
+        // `MPOL_DEFAULT` is 0; `numa_local(false)` must not install `MPOL_PREFERRED`.
+        assert_eq!(mode, 0);
+      }
+    } else {
+      assert_eq!(row.sq_cap, 128);
+      #[cfg(target_os = "linux")]
+      {
+        use hio_linux::tune::low_power;
+
+        if low_power() {
+          assert_eq!(row.poll_mode, PollMode::Interrupt);
+        } else {
+          assert_eq!(row.poll_mode, PollMode::BusyPoll { us: 20 });
+        }
+      }
+      #[cfg(not(target_os = "linux"))]
+      {
+        assert!(matches!(
+          row.poll_mode,
+          PollMode::BusyPoll { us: 20 } | PollMode::Interrupt
+        ));
+      }
+      #[cfg(feature = "net")]
+      assert_eq!(row.pool_geom, (32, 8192));
+    }
+  }
+}
+
+#[test]
+fn time_exports_cached_now_ns_inside_runtime() {
+  use std::time::Duration;
+
+  use hio::time::{cached_now_ns, sleep, try_cached_now_ns};
+
+  let rt = Runtime::new().expect("runtime");
+  assert!(try_cached_now_ns().is_none());
+  rt.block_on(async {
+    let first = cached_now_ns();
+    sleep(Duration::from_millis(2)).await;
+    let second = cached_now_ns();
+    assert!(second >= first);
+    assert_eq!(try_cached_now_ns(), Some(second));
+  });
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn run_each_with_sets_core_id_and_routes_cross_core_wake() {
+  use std::time::Duration;
+
+  use hio::{
+    chan::{mpmc::bounded_async, oneshot::channel},
+    run_each_with,
+    time::sleep,
+  };
+
+  let (wake_tx, wake_rx) = bounded_async(1);
+  let (ack_tx, ack_rx) = bounded_async(1);
+  let out = run_each_with(
+    2,
+    Placement::Auto,
+    |_idx, _cpu, builder| builder,
+    |ctx| {
+      let wake_tx = wake_tx.clone();
+      let wake_rx = wake_rx.clone();
+      let ack_tx = ack_tx.clone();
+      let ack_rx = ack_rx.clone();
+      async move {
+        let core_id = ctx.core_idx;
+        if core_id == 0 {
+          let (done_tx, done_rx) = channel();
+          wake_tx.send(done_tx).await.expect("send oneshot tx");
+          done_rx.await.expect("receive cross-core ping");
+          let _ = ack_rx.recv().await;
+        } else {
+          let done_tx = wake_rx.recv().await.expect("recv oneshot tx");
+          sleep(Duration::from_millis(10)).await;
+          done_tx.send(1u8).expect("send cross-core ping");
+          ack_tx.send(1u8).await.expect("ack");
+        }
+        core_id
+      }
+    },
+  )
+  .expect("run_each_with");
+  assert_eq!(out, vec![0, 1]);
+}

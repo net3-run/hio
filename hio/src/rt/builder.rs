@@ -6,13 +6,15 @@
 
 #[cfg(feature = "mock")]
 use std::rc::Rc;
-use std::{io, num::NonZeroU64, time::Duration};
+use std::{io, num::NonZeroU64, sync::Once, time::Duration};
 
 #[cfg(feature = "mock")]
 use hio_exec::NS_PER_TICK;
 use hio_exec::{BlockingCfg, Executor, PollBudget, set_backoff_from_profile};
 #[cfg(feature = "mock")]
 use hio_mock::{MockPlatform, MockTopo};
+#[cfg(feature = "net")]
+use hio_net::NetBufPoolCfg;
 #[cfg(feature = "mock")]
 use hio_trait::Topology;
 use hio_trait::{
@@ -22,15 +24,22 @@ use hio_trait::{
 #[cfg(target_os = "linux")]
 use super::driver::init_eff_cpu_li;
 #[cfg(feature = "mock")]
+use super::driver::pin_with;
+#[cfg(feature = "mock")]
 use super::runtime::MockRuntime;
 use super::{
   PlatPlatform, PlatTopo,
   driver::{
     Backend, apply_numa_local, build_driver, env_flag, low_power, no_numa_local_env, page_byte_u32,
-    pin_with, platform_cgroup_cpu_quota, platform_worker_init, resolve_backend, sync_poll_with_cap,
+    pin_plat_with_mem, platform_cgroup_cpu_quota, platform_worker_init, resolve_backend,
+    sync_poll_with_cap,
   },
   runtime::Runtime,
 };
+
+/// Ensures the process-wide backoff word is initialized once across concurrent
+/// heterogeneous runtime builds.
+static BACKOFF_INIT: Once = Once::new();
 
 /// Host-specific builder state: the event loop and hardware profile policy.
 #[doc(hidden)]
@@ -40,6 +49,9 @@ pub struct HostPlan {
   profile: Option<HardwareProfile>,
   preset: ProfilePreset,
   preset_set: bool,
+  poll_mode: Option<PollMode>,
+  #[cfg(feature = "net")]
+  net_buf_pool_cfg: Option<NetBufPoolCfg>,
   /// Whether [`CoreBuilder::sq_cap`] pinned the submission ring depth.
   sq_cap_set: bool,
   /// Whether [`CoreBuilder::cq_mult`] pinned the completion multiplier.
@@ -54,6 +66,9 @@ impl Default for HostPlan {
       profile: None,
       preset: ProfilePreset::Balanced,
       preset_set: false,
+      poll_mode: None,
+      #[cfg(feature = "net")]
+      net_buf_pool_cfg: None,
       sq_cap_set: false,
       cq_mult_set: false,
     }
@@ -76,7 +91,7 @@ pub struct CoreBuilder<P> {
   cfg: DriverCfg,
   pin_cpu: Option<u16>,
   pin_li: Option<Vec<u16>>,
-  numa_local: bool,
+  numa_local: Option<bool>,
   tick_ns: Option<NonZeroU64>,
   plan: P,
 }
@@ -96,7 +111,7 @@ impl<P: Default> CoreBuilder<P> {
       cfg: DriverCfg::new(),
       pin_cpu: None,
       pin_li: None,
-      numa_local: false,
+      numa_local: None,
       tick_ns: None,
       plan: P::default(),
     }
@@ -119,14 +134,13 @@ impl<P> CoreBuilder<P> {
   }
 
   /// Prefers a CPU on the NUMA node of the first allowed CPU when resolving
-  /// [`Self::pin_li`].
+  /// [`Self::pin_li`], and overrides the profile's `numa_local` policy.
   ///
-  /// An explicit [`Self::pin_cpu`] is always honoured. A single-core runtime
-  /// keeps every allocation and the event loop on the pinned core, so choosing
-  /// a node-local CPU keeps the whole core inside one NUMA domain.
+  /// Passing `false` disables both local-node selection and per-thread NUMA
+  /// memory-policy binding even when the profile defaults to `true`.
   #[inline]
   pub fn numa_local(mut self, enabled: bool) -> Self {
-    self.numa_local = enabled;
+    self.numa_local = Some(enabled);
     self
   }
 
@@ -143,7 +157,12 @@ impl<P> CoreBuilder<P> {
   #[cfg(feature = "mock")]
   #[inline]
   fn resolve_pin<T: Topology>(&self, topo: &T) -> Option<u16> {
-    pin_with(topo, self.pin_cpu, self.pin_li.as_deref(), self.numa_local)
+    pin_with(
+      topo,
+      self.pin_cpu,
+      self.pin_li.as_deref(),
+      self.numa_local.unwrap_or(false),
+    )
   }
 }
 
@@ -184,6 +203,25 @@ impl CoreBuilder<HostPlan> {
   pub fn preset(mut self, preset: ProfilePreset) -> Self {
     self.plan.preset = preset;
     self.plan.preset_set = true;
+    self
+  }
+
+  /// Overrides the driver wait policy (`Interrupt`, `BusyPoll`, `SqPoll`, `IoPoll`).
+  ///
+  /// An explicit mode wins over the derived or supplied profile, while
+  /// `HIO_NO_AUTO_POLL`, low-power mode, cgroup CPU quota and backend
+  /// capability checks still apply.
+  #[inline]
+  pub fn poll_mode(mut self, mode: PollMode) -> Self {
+    self.plan.poll_mode = Some(mode);
+    self
+  }
+
+  /// Configures the per-core managed receive buffer pool used by `current_net_core`.
+  #[cfg(feature = "net")]
+  #[inline]
+  pub fn net_buf_pool_cfg(mut self, cfg: NetBufPoolCfg) -> Self {
+    self.plan.net_buf_pool_cfg = Some(cfg);
     self
   }
 
@@ -270,13 +308,20 @@ impl CoreBuilder<HostPlan> {
     // stay on the pinned NUMA node. The pin itself keeps the historical opt-in:
     // a profile preference alone never pins a thread the caller did not ask to
     // pin.
-    let pin_numa_local = self.numa_local && !no_numa_local;
-    let pinned_cpu = pin_with(topo, self.pin_cpu, self.pin_li.as_deref(), pin_numa_local);
+    let pin_numa_local = self.numa_local.unwrap_or(false) && !no_numa_local;
+    let bind_mem = profile.numa_local && !no_numa_local;
+    let pinned_cpu = pin_plat_with_mem(
+      topo,
+      self.pin_cpu,
+      self.pin_li.as_deref(),
+      pin_numa_local,
+      bind_mem,
+    );
     // Apply the profile's local-node preference before the driver allocates:
-    // Linux sets the thread memory policy, Windows hints the ideal processor
-    // and macOS has no per-thread equivalent. The policy is best effort: a
-    // rejected request leaves the default in place instead of failing build.
-    if profile.numa_local && !no_numa_local {
+    // Linux sets the thread memory policy inside `pin_plat_with_mem` when
+    // pinned or via `apply_numa_local` when unpinned; Windows hints the ideal
+    // processor and macOS has no per-thread equivalent.
+    if bind_mem {
       apply_numa_local(topo, pinned_cpu);
     }
     let (driver, _wake) = build_driver(&cfg, backend, tick_ns.get())?;
@@ -297,7 +342,13 @@ impl CoreBuilder<HostPlan> {
         .with_idle_timeout(Duration::from_secs(u64::from(profile.max_blocking_idle_s)))
         .with_worker_init(platform_worker_init()),
     );
-    Ok(Runtime::from_parts(exec, pinned_cpu, profile))
+    Ok(Runtime::from_parts(
+      exec,
+      pinned_cpu,
+      profile,
+      #[cfg(feature = "net")]
+      self.plan.net_buf_pool_cfg,
+    ))
   }
 
   /// Resolves the hardware profile, the driver geometry and the timer tick.
@@ -329,6 +380,9 @@ impl CoreBuilder<HostPlan> {
       Some(profile) => profile,
       None => HardwareProfile::auto_from_topo(topo, env),
     };
+    if let Some(poll_mode) = self.plan.poll_mode {
+      profile.poll_mode = poll_mode;
+    }
     if no_auto_poll || low_power {
       profile.poll_mode = PollMode::Interrupt;
       profile.napi = false;
@@ -341,8 +395,8 @@ impl CoreBuilder<HostPlan> {
     }
     if no_numa_local {
       profile.numa_local = false;
-    } else if self.numa_local {
-      profile.numa_local = true;
+    } else if let Some(numa_local) = self.numa_local {
+      profile.numa_local = numa_local;
     }
     let cfg = self.resolve_cfg(&profile);
     cfg.validate().map_err(|err| {
@@ -354,11 +408,10 @@ impl CoreBuilder<HostPlan> {
     // The timer tick is known before the driver exists so a backend whose waits
     // must round up to the wheel (macOS `kevent64`) receives it at construction.
     let tick_ns = self.tick_ns.unwrap_or(profile.timer_tick_ns);
-    // Install the profile's spin/yield depths into the one process-wide backoff
-    // word so every `resolve` caller (Runtime build and mesh shards) sees the
-    // same tuning. The word is process-wide and the last writer wins: a later
-    // resolve, or an explicit `set_cfg`, replaces these depths.
-    set_backoff_from_profile(&profile);
+    // Install the profile's spin/yield depths once into the process-wide
+    // backoff word so concurrent heterogeneous `run_each_with` builds do not
+    // overwrite each other; an explicit `set_cfg` can still replace it later.
+    BACKOFF_INIT.call_once(|| set_backoff_from_profile(&profile));
     Ok((profile, cfg, tick_ns))
   }
 

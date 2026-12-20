@@ -1,5 +1,5 @@
 [package]
-version = "0.2.0"
+version = "0.2.1"
 readme = "README.md"
 name = "hio_win"
 description = "Windows IOCP and IoRing backend for hio: processor-group pinning, private batch completion loop, inline-overlapped slots, TCP/UDP/UDS with USO/URO, and file primitives"
@@ -117,7 +117,7 @@ version = "0.2.1"
 optional = true
 
 [target."cfg(target_os = \"windows\")".dependencies.hio_queue]
-version = "0.2.0"
+version = "0.2.1"
 path = "../queue"
 default-features = false
 features = ["std"]

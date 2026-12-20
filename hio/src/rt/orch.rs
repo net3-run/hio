@@ -12,10 +12,10 @@ use std::{
   thread::{Builder, scope},
 };
 
-use hio_exec::CoreState;
+use hio_exec::{CoreState, set_current_core_id};
 #[cfg(feature = "mock")]
 use hio_mock::{MockDriver, MockPlatform};
-use hio_trait::{Cap, Clock, CpuInfo, IoDriver, Placement, Platform, Topology};
+use hio_trait::{Cap, Clock, CoreId, CpuInfo, IoDriver, Placement, Platform, Topology};
 
 #[cfg(feature = "mock")]
 use super::builder::MockRuntimeBuilder;
@@ -24,6 +24,7 @@ use super::runtime::MockRuntime;
 use super::{
   PlatDriver, PlatPlatform, PlatTopo,
   builder::RuntimeBuilder,
+  driver::no_numa_local_env,
   runtime::{CoreRuntime, Runtime},
 };
 
@@ -126,7 +127,7 @@ where
   P::Topo: Sync,
   R: CoreRun<P::Driver, C>,
   C: Clock + 'static,
-  B: Fn(&P::Topo, u16) -> io::Result<R> + Sync,
+  B: Fn(&P::Topo, usize, &CpuInfo) -> io::Result<R> + Sync,
   F: Fn(CoreCtx<P::Driver>) -> Fut + Sync,
   Fut: Future<Output = T>,
   T: Send,
@@ -145,7 +146,15 @@ where
         .name(format!("hio-core-{core_idx}"))
         .stack_size(hio_exec::worker_stack_byte())
         .spawn_scoped(s, move || -> io::Result<T> {
-          let rt = build_ref(topo, cpu.id)?;
+          struct CoreIdGuard;
+          impl Drop for CoreIdGuard {
+            fn drop(&mut self) {
+              set_current_core_id(None);
+            }
+          }
+          set_current_core_id(Some(CoreId(u16::try_from(core_idx).unwrap_or(u16::MAX))));
+          let _core_id_guard = CoreIdGuard;
+          let rt = build_ref(topo, core_idx, &cpu)?;
           let ctx = CoreCtx {
             core_idx,
             cpu,
@@ -187,6 +196,34 @@ where
   run_each_with_topo(&topo, core_cnt, place, f)
 }
 
+/// Spawns `core_cnt` pinned worker threads, letting `configure` tune each core's
+/// [`RuntimeBuilder`] from its zero-based `core_idx` and [`CpuInfo`] before running `f`.
+pub fn run_each_with<C, F, Fut, T>(
+  core_cnt: usize,
+  place: Placement,
+  configure: C,
+  f: F,
+) -> io::Result<Vec<T>>
+where
+  C: Fn(usize, &CpuInfo, RuntimeBuilder) -> RuntimeBuilder + Sync,
+  F: Fn(CoreCtx) -> Fut + Sync,
+  Fut: Future<Output = T>,
+  T: Send,
+{
+  let topo = PlatPlatform::probe_topo()?;
+  let numa_local = !no_numa_local_env();
+  run_each_in::<PlatPlatform, Runtime, _, _, _, _, _>(
+    &topo,
+    core_cnt,
+    place,
+    |topo, core_idx, cpu| {
+      let builder = RuntimeBuilder::new().pin_cpu(cpu.id).numa_local(numa_local);
+      configure(core_idx, cpu, builder).build_with_topo(topo)
+    },
+    f,
+  )
+}
+
 /// Runs [`run_each`] over an already probed topology.
 pub(crate) fn run_each_with_topo<F, Fut, T>(
   topo: &PlatTopo,
@@ -199,11 +236,17 @@ where
   Fut: Future<Output = T>,
   T: Send,
 {
+  let numa_local = !no_numa_local_env();
   run_each_in::<PlatPlatform, Runtime, _, _, _, _, _>(
     topo,
     core_cnt,
     place,
-    |topo, cpu: u16| RuntimeBuilder::new().pin_cpu(cpu).build_with_topo(topo),
+    |topo, _core_idx, cpu| {
+      RuntimeBuilder::new()
+        .pin_cpu(cpu.id)
+        .numa_local(numa_local)
+        .build_with_topo(topo)
+    },
     f,
   )
 }
@@ -224,7 +267,11 @@ where
     &topo,
     core_cnt,
     place,
-    |topo, cpu: u16| MockRuntimeBuilder::new().pin_cpu(cpu).build_with_topo(topo),
+    |topo, _core_idx, cpu| {
+      MockRuntimeBuilder::new()
+        .pin_cpu(cpu.id)
+        .build_with_topo(topo)
+    },
     f,
   )
 }

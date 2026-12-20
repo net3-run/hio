@@ -163,11 +163,12 @@ impl RemoteWake for MacWake {
         // lost the race. Reporting the lost wake as a failure would misrepresent
         // a no-op.
         if err.raw_os_error() == Some(EBADF) {
+          self.inner.gate.confirm_wake();
           return Ok(());
         }
-        // The notification bit promised a wake that never happened, so it is
-        // withdrawn: a retry has to reach the kernel again instead of reading the
-        // bit and returning early.
+        // The pending claim promised a wake that never happened, so it is
+        // withdrawn: a retry has to reach the kernel again instead of waiting
+        // on `PENDING`.
         self.inner.gate.withdraw_wake();
         return Err(err);
       }
@@ -179,6 +180,11 @@ impl RemoteWake for MacWake {
         err_ev.data as i32,
       )));
     }
+    self.inner.gate.confirm_wake();
     Ok(())
   }
 }
+
+#[cfg(test)]
+#[path = "../tests/unit/wake.rs"]
+mod test;

@@ -1,5 +1,5 @@
 [package]
-version = "0.2.0"
+version = "0.2.1"
 readme = "README.md"
 name = "hio"
 description = "Thread-per-core async runtime facade for hio: one dependency, one kernel driver per OS, and feature-gated net, fs, signal, sync, mesh and channel layers"
@@ -181,7 +181,7 @@ version = "0.2.0"
 [dependencies.hio_tcp]
 path = "../network/tcp"
 optional = true
-version = "0.2.0"
+version = "0.2.1"
 
 [dependencies.hio_udp]
 path = "../network/udp"
@@ -193,10 +193,13 @@ path = "../network/uds"
 optional = true
 version = "0.2.0"
 
+[target."cfg(target_os = \"linux\")".dependencies]
+hio_linux_sys = { version = "0.2.1", path = "../kernel/linux_sys" }
+
 [target."cfg(target_os = \"linux\")".dependencies.hio_linux]
 path = "../kernel/linux"
 default-features = false
-version = "0.2.0"
+version = "0.2.1"
 
 [target."cfg(target_os = \"linux\")".dev-dependencies]
 libc = "0.2.191"
@@ -204,7 +207,7 @@ libc = "0.2.191"
 [target."cfg(target_os = \"macos\")".dependencies.hio_mac]
 path = "../kernel/mac"
 default-features = false
-version = "0.2.0"
+version = "0.2.1"
 
 [target."cfg(target_os = \"macos\")".dev-dependencies]
 libc = "0.2.191"
@@ -212,7 +215,7 @@ libc = "0.2.191"
 [target."cfg(target_os = \"windows\")".dependencies.hio_win]
 path = "../kernel/win"
 default-features = false
-version = "0.2.0"
+version = "0.2.1"
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_trait]
 path = "../kernel/trait"
@@ -226,12 +229,12 @@ features = ["std"]
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_exec]
 path = "../kernel/exec"
-version = "0.2.0"
+version = "0.2.1"
 features = ["std"]
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_queue]
 path = "../kernel/queue"
-version = "0.2.0"
+version = "0.2.1"
 optional = true
 default-features = false
 features = ["std"]
@@ -256,7 +259,7 @@ default-features = false
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_h2]
 path = "../http/h2"
-version = "0.2.0"
+version = "0.2.1"
 optional = true
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_http_base]
@@ -312,12 +315,12 @@ optional = true
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_mesh]
 path = "../kernel/mesh"
 optional = true
-version = "0.2.0"
+version = "0.2.1"
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_chan]
 path = "../kernel/chan"
 optional = true
-version = "0.2.1"
+version = "0.2.2"
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_sync]
 path = "../kernel/sync"
@@ -342,7 +345,7 @@ version = "0.2.1"
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_fs]
 path = "../fs"
-version = "0.2.0"
+version = "0.2.1"
 optional = true
 features = ["std"]
 
@@ -364,12 +367,12 @@ default-features = false
 
 [target."cfg(target_os = \"none\")".dependencies.hio_exec]
 path = "../kernel/exec"
-version = "0.2.0"
+version = "0.2.1"
 default-features = false
 
 [target."cfg(target_os = \"none\")".dependencies.hio_queue]
 path = "../kernel/queue"
-version = "0.2.0"
+version = "0.2.1"
 optional = true
 default-features = false
 
@@ -381,7 +384,7 @@ default-features = false
 
 [target."cfg(target_os = \"none\")".dependencies.hio_fs]
 path = "../fs"
-version = "0.2.0"
+version = "0.2.1"
 optional = true
 default-features = false
 

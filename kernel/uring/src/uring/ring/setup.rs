@@ -76,16 +76,154 @@ fn retry_setup(err: &IoError, flag: u32) -> bool {
   }
 }
 
+/// Negotiates setup flags for `cfg` through `try_one`.
+///
+/// Only [`SetupTier::Auto`] probes across capability tiers. An explicit setup
+/// tier, `SQPOLL`, or `IOPOLL` request never falls back to a lower tier or
+/// interrupt mode; kernel errors are returned directly.
+pub(super) fn negotiate_setup<T>(
+  cfg: &DriverCfg,
+  mut try_one: impl FnMut(u32, u32, u32) -> IoResult<T>,
+) -> IoResult<(T, SetupTier)> {
+  let geometry = IORING_SETUP_CLAMP | IORING_SETUP_CQSIZE;
+  let submit_all = if cfg.submit_all {
+    IORING_SETUP_SUBMIT_ALL
+  } else {
+    0
+  };
+  let (poll_flag, sq_thread_cpu, sq_thread_idle) = poll_setup(cfg.poll_mode);
+  let mut last_err = None;
+  // The kernel rejects `SQPOLL` together with every taskrun flag, so an
+  // `SQPOLL` ring uses minimal candidates. `IOPOLL` has no such conflict and
+  // tries the tier chain when `SetupTier::Auto` is requested. Neither poll mode
+  // falls back to interrupt mode on refusal.
+  if poll_flag != 0 {
+    if cfg.poll_mode == PollMode::IoPoll {
+      if cfg.setup_tier == SetupTier::Auto {
+        for &tier in SetupTier::Auto.fallback_li() {
+          let flag = tier_flag(tier) | geometry | submit_all | poll_flag;
+          match try_one(flag, 0, 0) {
+            Ok(ring) => return Ok((ring, tier)),
+            Err(err) => {
+              if !retry_setup(&err, flag) {
+                return Err(err);
+              }
+              last_err = Some(err);
+            }
+          }
+        }
+        for base in [IORING_SETUP_SINGLE_ISSUER, 0] {
+          let flag = base | geometry | submit_all | poll_flag;
+          match try_one(flag, 0, 0) {
+            Ok(ring) => {
+              let tier = if base == 0 {
+                SetupTier::Portable
+              } else {
+                SetupTier::SingleIssuer
+              };
+              return Ok((ring, tier));
+            }
+            Err(err) => {
+              if !retry_setup(&err, flag) {
+                return Err(err);
+              }
+              last_err = Some(err);
+            }
+          }
+        }
+        return Err(last_err.expect("every IOPOLL setup candidate was rejected"));
+      }
+      // Explicit setup tier with IOPOLL: never downgrade tier or poll mode.
+      let flag = tier_flag(cfg.setup_tier) | geometry | submit_all | poll_flag;
+      let ring = try_one(flag, 0, 0)?;
+      return Ok((ring, cfg.setup_tier));
+    }
+
+    if cfg.setup_tier == SetupTier::Auto {
+      for base in [IORING_SETUP_SINGLE_ISSUER, 0] {
+        let flag = base | geometry | submit_all | poll_flag;
+        match try_one(flag, sq_thread_cpu, sq_thread_idle) {
+          Ok(ring) => {
+            let tier = if base == 0 {
+              SetupTier::Portable
+            } else {
+              SetupTier::SingleIssuer
+            };
+            return Ok((ring, tier));
+          }
+          Err(err) => {
+            if !retry_setup(&err, flag) {
+              return Err(err);
+            }
+            last_err = Some(err);
+          }
+        }
+      }
+      return Err(last_err.expect("every SQPOLL setup candidate was rejected"));
+    }
+    // Explicit setup tier with SQPOLL: never downgrade tier or poll mode.
+    let base = match cfg.setup_tier {
+      SetupTier::SingleIssuer => IORING_SETUP_SINGLE_ISSUER,
+      SetupTier::Portable => 0,
+      tier => tier_flag(tier),
+    };
+    let flag = base | geometry | submit_all | poll_flag;
+    let ring = try_one(flag, sq_thread_cpu, sq_thread_idle)?;
+    return Ok((ring, cfg.setup_tier));
+  }
+
+  if cfg.setup_tier != SetupTier::Auto {
+    // Explicit setup tier: return the kernel error directly instead of
+    // silently degrading to a lower tier.
+    let flag = tier_flag(cfg.setup_tier) | geometry | submit_all;
+    let ring = try_one(flag, 0, 0)?;
+    return Ok((ring, cfg.setup_tier));
+  }
+
+  for &tier in SetupTier::Auto.fallback_li() {
+    let base = tier_flag(tier) | geometry | submit_all;
+    match try_one(base, 0, 0) {
+      Ok(ring) => return Ok((ring, tier)),
+      Err(err) => {
+        if !retry_setup(&err, base) {
+          return Err(err);
+        }
+        last_err = Some(err);
+      }
+    }
+  }
+  // The plainest configurations are the last resort: cooperative task work
+  // without a single issuer, then the bare setup call. Their error describes
+  // how far this kernel gets.
+  let coop = IORING_SETUP_COOP_TASKRUN | IORING_SETUP_TASKRUN_FLAG;
+  let fallback_li = [
+    IORING_SETUP_SINGLE_ISSUER | coop | geometry,
+    coop | geometry,
+    geometry,
+  ];
+  for flag in fallback_li {
+    if flag == (coop | geometry) && !cfg.submit_all {
+      // The portable tier already tried this exact cooperative flag set
+      // without the optional submit-all hint.
+      continue;
+    }
+    match try_one(flag, 0, 0) {
+      Ok(ring) => return Ok((ring, SetupTier::Portable)),
+      Err(err) => last_err = Some(err),
+    }
+  }
+  Err(last_err.expect("every ring setup candidate was rejected"))
+}
+
 impl RawRing {
   /// Creates a ring from the configured setup tier and polling mode.
   ///
   /// Every tier of [`SetupTier::fallback_li`] is one flag set the kernel can
   /// actually accept: `COOP_TASKRUN` and `DEFER_TASKRUN` are mutually exclusive,
   /// so mixing them would make even a modern kernel reject the very first setup
-  /// call. The kernel also refuses `SQPOLL` together with every taskrun flag, so
-  /// a polled request uses its own minimal candidate and falls back to the tier
-  /// chain when the kernel or the caller's privileges reject it. A failed
-  /// `SQPOLL`/`IOPOLL` request therefore never fails the runtime.
+  /// call. Kernel-version probing across tiers is kept only for
+  /// [`SetupTier::Auto`]; an explicit setup tier, `SQPOLL`, or `IOPOLL` request
+  /// fails fast with the kernel's [`IoError`] instead of silently downgrading.
   pub(crate) fn new(cfg: &DriverCfg) -> IoResult<Self> {
     // `DriverCfg::validate` rejected a zero capacity or multiplier before the
     // ring was created, so a capacity of one or more rounds up inside the
@@ -94,85 +232,17 @@ impl RawRing {
     let cq_entry_cnt = ((u64::from(sq_entry_cnt) * u64::from(cfg.cq_mult))
       .min(u64::from(KERN_MAX_CQ_ENTRY)) as u32)
       .next_power_of_two();
-    let geometry = IORING_SETUP_CLAMP | IORING_SETUP_CQSIZE;
-    let submit_all = if cfg.submit_all {
-      IORING_SETUP_SUBMIT_ALL
-    } else {
-      0
-    };
-    let (poll_flag, sq_thread_cpu, sq_thread_idle) = poll_setup(cfg.poll_mode);
-    // The kernel rejects `SQPOLL` together with every taskrun flag, so an
-    // `SQPOLL` ring keeps its own minimal candidates. `IOPOLL` has no such
-    // conflict and tries the ordinary tier chain first, so `DEFER_TASKRUN`,
-    // `NO_MMAP` and `NO_SQARRAY` survive whenever the kernel accepts them. A
-    // refusal falls through to the interrupt path instead of failing the ring.
-    if poll_flag != 0 {
-      if cfg.poll_mode == PollMode::IoPoll {
-        for &tier in cfg.setup_tier.fallback_li() {
-          let flag = tier_flag(tier) | geometry | submit_all | poll_flag;
-          if let Ok(mut ring) = Self::try_new(sq_entry_cnt, cq_entry_cnt, flag, 0, 0) {
-            ring.setup_tier = tier;
-            return Ok(ring);
-          }
-        }
-      }
-      for base in [IORING_SETUP_SINGLE_ISSUER, 0] {
-        if let Ok(mut ring) = Self::try_new(
-          sq_entry_cnt,
-          cq_entry_cnt,
-          base | geometry | submit_all | poll_flag,
-          sq_thread_cpu,
-          sq_thread_idle,
-        ) {
-          ring.setup_tier = if base == 0 {
-            SetupTier::Portable
-          } else {
-            SetupTier::SingleIssuer
-          };
-          return Ok(ring);
-        }
-      }
-    }
-    let mut last_err = None;
-    for &tier in cfg.setup_tier.fallback_li() {
-      let base = tier_flag(tier) | geometry | submit_all;
-      match Self::try_new(sq_entry_cnt, cq_entry_cnt, base, 0, 0) {
-        Ok(mut ring) => {
-          ring.setup_tier = tier;
-          return Ok(ring);
-        }
-        Err(err) => {
-          if !retry_setup(&err, base) {
-            return Err(err);
-          }
-          last_err = Some(err);
-        }
-      }
-    }
-    // The plainest configurations are the last resort: cooperative task work
-    // without a single issuer, then the bare setup call. Their error describes
-    // how far this kernel gets.
-    let coop = IORING_SETUP_COOP_TASKRUN | IORING_SETUP_TASKRUN_FLAG;
-    let fallback_li = [
-      IORING_SETUP_SINGLE_ISSUER | coop | geometry,
-      coop | geometry,
-      geometry,
-    ];
-    for flag in fallback_li {
-      if flag == (coop | geometry) && !cfg.submit_all {
-        // The portable tier already tried this exact cooperative flag set
-        // without the optional submit-all hint.
-        continue;
-      }
-      match Self::try_new(sq_entry_cnt, cq_entry_cnt, flag, 0, 0) {
-        Ok(mut ring) => {
-          ring.setup_tier = SetupTier::Portable;
-          return Ok(ring);
-        }
-        Err(err) => last_err = Some(err),
-      }
-    }
-    Err(last_err.expect("every ring setup candidate was rejected"))
+    let (mut ring, setup_tier) = negotiate_setup(cfg, |flag, sq_thread_cpu, sq_thread_idle| {
+      Self::try_new(
+        sq_entry_cnt,
+        cq_entry_cnt,
+        flag,
+        sq_thread_cpu,
+        sq_thread_idle,
+      )
+    })?;
+    ring.setup_tier = setup_tier;
+    Ok(ring)
   }
 
   /// Builds one ring with an exact flag set.

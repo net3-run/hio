@@ -35,8 +35,8 @@ use std::time::Instant;
 
 use hio_queue::backoff::{BackoffCfg, set_cfg};
 use hio_trait::{
-  Clock, ErrorKind, HardwareProfile, IoDriver, LocalSpawn, PollMode, ReclaimHook, UiWakeAdapter,
-  WakeSink,
+  Clock, ErrorKind, HardwareProfile, IoDriver, IoResult, LocalSpawn, PollMode, ReclaimHook,
+  UiWakeAdapter, WakeSink,
 };
 
 use self::cold_root::RootWake;
@@ -49,7 +49,6 @@ use crate::blocking::{BlockingCfg, BlockingHandle};
 use crate::{
   fast_wake::CoreState,
   join::JoinHandle,
-  portable::yield_off_core,
   queue::{COOP_BUDGET, CoreContext, CoreGuard},
   sched::SchedGroup,
   task::current_owner_id,
@@ -85,6 +84,20 @@ const NS_PER_US: u64 = 1_000;
 /// Mask of the reclaim-sample counter, so a timer-free loop reads the clock for
 /// the 1 Hz reclaim tick on one turn in 64.
 const RECLAIM_SAMPLE_MASK: u8 = 63;
+
+/// Single `submit_wait` park duration that triggers wall-clock resynchronization.
+#[cfg(feature = "std")]
+const WALL_RESYNC_PARK_NS: u64 = 10_000_000;
+
+/// Accepts `Ok` and `ErrorKind::Interrupted`, propagating every other driver error.
+#[inline]
+fn ignore_interrupted<T>(res: IoResult<T>) -> IoResult<()> {
+  match res {
+    Ok(_) => Ok(()),
+    Err(err) if err.kind() == ErrorKind::Interrupted => Ok(()),
+    Err(err) => Err(err),
+  }
+}
 
 /// Applies a hardware profile's spin and yield depths to the process-wide backoff.
 ///
@@ -594,18 +607,34 @@ impl<D: IoDriver, C: Clock> ExecutorWithClock<D, C> {
 
   /// Runs `fut` on the calling thread until it finishes.
   ///
+  /// # Panics
+  ///
+  /// Panics on nested calls or when the underlying driver returns a fatal error
+  /// other than [`ErrorKind::Interrupted`].
+  pub fn block_on<F: Future>(&self, fut: F) -> F::Output {
+    self.try_block_on(fut).expect("executor driver failed")
+  }
+
+  /// Runs `fut` on the calling thread until it finishes, propagating driver errors.
+  ///
   /// One round drains remote tickets, advances the wheel and the 1 Hz reclaim
   /// tick, polls at most [`COOP_BUDGET`] queued tasks, harvests I/O when that
   /// budget was reached or the root keeps waking itself, and finally parks in
   /// `submit_wait` only when no local work and no pending ticket remain. A wake
   /// that crossed a core boundary earns a short, halving spin before the park; a
-  /// turn without one parks immediately.
+  /// turn without one parks immediately. Only [`ErrorKind::Interrupted`] is
+  /// retried; any other driver error is returned immediately.
+  ///
+  /// # Errors
+  ///
+  /// Returns the driver error from `submit_wait` or `flush_submit` whenever it
+  /// is not [`ErrorKind::Interrupted`].
   ///
   /// # Panics
   ///
   /// Panics when called from inside a future already driven by this executor,
   /// which would otherwise recurse into the same loop on one thread.
-  pub fn block_on<F: Future>(&self, fut: F) -> F::Output {
+  pub fn try_block_on<F: Future>(&self, fut: F) -> IoResult<F::Output> {
     assert!(
       !self.in_block_on.replace(true),
       "nested block_on on the same executor"
@@ -647,10 +676,14 @@ impl<D: IoDriver, C: Clock> ExecutorWithClock<D, C> {
       // A loop with no armed timer and no reclaim work cannot advance time, so
       // it skips the clock read and leaves the cooperative slice armed by the
       // last real reading; `need_preempt` rebuilds that slice from the monotonic
-      // clock as soon as it expires.
+      // clock as soon as it expires. On the 1/64 sample turn a timer-free loop
+      // still refreshes `cached_now_ns` once so readers never stall at zero.
       let dirty =
         reclaim_turn == 0 && (self.ctx.has_dirty_reclaim() || self.driver.has_dirty_reclaim());
       self.advance_and_reclaim(dirty, false);
+      if reclaim_turn == 0 && !dirty && self.ctx.next_deadline_ns().is_none() {
+        self.ctx.set_cached_now_ns(self.clock.now_ns());
+      }
       reclaim_turn = reclaim_turn.wrapping_add(1) & RECLAIM_SAMPLE_MASK;
       // Step 3: poll the root future, then one cooperative budget of tasks.
       if let Some(out) = self.poll_root(
@@ -659,7 +692,7 @@ impl<D: IoDriver, C: Clock> ExecutorWithClock<D, C> {
         &mut spin_budget,
         &mut remote_spin_budget,
       ) {
-        return out;
+        return Ok(out);
       }
       let stat = self.ctx.drive_budget_entered(coop);
       spin_budget = spin_budget.saturating_sub(stat.polled);
@@ -669,7 +702,7 @@ impl<D: IoDriver, C: Clock> ExecutorWithClock<D, C> {
         // `flush_submit`, so harvest with a zero-bounded wait; otherwise the
         // root future or a task that always re-queues itself would keep the
         // loop busy and starve every I/O completion.
-        let _ = self.driver.submit_wait(Some(Duration::ZERO));
+        ignore_interrupted(self.driver.submit_wait(Some(Duration::ZERO)))?;
         spin_budget = coop;
         // A completion harvest is the moment the driver may have released
         // reclaimable memory, so the next turn samples the clock at once.
@@ -681,7 +714,7 @@ impl<D: IoDriver, C: Clock> ExecutorWithClock<D, C> {
         &mut spin_budget,
         &mut remote_spin_budget,
       ) {
-        return out;
+        return Ok(out);
       }
       // Step 4: spin while local work is queued, otherwise park the loop.
       // Ready local tasks keep their SQEs queued for the zero-bounded harvest
@@ -722,7 +755,7 @@ impl<D: IoDriver, C: Clock> ExecutorWithClock<D, C> {
         let start_ns = self.clock.now_ns();
         let mut round = 0u32;
         while round < BUSY_POLL_ROUND_MAX {
-          let _ = self.driver.submit_wait(Some(Duration::ZERO));
+          ignore_interrupted(self.driver.submit_wait(Some(Duration::ZERO)))?;
           if self.has_wake_work() {
             break;
           }
@@ -755,9 +788,17 @@ impl<D: IoDriver, C: Clock> ExecutorWithClock<D, C> {
         self.ctx.next_wakeup_ns()
       };
       // An unbounded park needs no clock reading and hands `submit_wait` a
-      // plain `None`.
-      let timeout =
-        wakeup_ns.map(|due| Duration::from_nanos(due.saturating_sub(self.clock.now_ns())));
+      // plain `None`. When bounded, reuse `now_before_park` for park duration.
+      let (now_before_park, timeout) = match wakeup_ns {
+        Some(due) => {
+          let now_ns = self.clock.now_ns();
+          (
+            Some(now_ns),
+            Some(Duration::from_nanos(due.saturating_sub(now_ns))),
+          )
+        }
+        None => (None, None),
+      };
       if timeout == Some(Duration::ZERO) {
         // A deadline is already due but this turn skipped its clock read, so the
         // wheel and the reclaim ticks lag the timeline. Catching them up now
@@ -766,7 +807,7 @@ impl<D: IoDriver, C: Clock> ExecutorWithClock<D, C> {
         // keeps its own gate, so a clean driver still reclaims nothing.
         let dirty = self.ctx.has_dirty_reclaim() || self.driver.has_dirty_reclaim();
         self.advance_and_reclaim(dirty, false);
-        let _ = self.driver.flush_submit();
+        ignore_interrupted(self.driver.flush_submit())?;
         continue;
       }
       // Every producer that could satisfy this wait signals the root before it
@@ -783,20 +824,33 @@ impl<D: IoDriver, C: Clock> ExecutorWithClock<D, C> {
         self.core_state.enter_sleep();
         if self.has_wake_work() {
           self.core_state.leave_sleep();
-          let _ = self.driver.flush_submit();
+          ignore_interrupted(self.driver.flush_submit())?;
           continue;
         }
       }
-      match self.driver.submit_wait(timeout) {
-        Ok(_) => {}
-        Err(err) if err.kind() == ErrorKind::Interrupted => {}
-        Err(_) => yield_off_core(),
-      }
+      #[cfg(feature = "std")]
+      let park_start_ns = match now_before_park {
+        Some(ns) => ns,
+        None => self.clock.now_ns(),
+      };
+      #[cfg(not(feature = "std"))]
+      let _ = now_before_park;
+      let wait_res = ignore_interrupted(self.driver.submit_wait(timeout));
       if shared {
         self.core_state.leave_sleep();
       }
+      wait_res?;
+      let park_end_ns = self.clock.now_ns();
+      self.ctx.set_cached_now_ns(park_end_ns);
       #[cfg(feature = "std")]
-      self.ctx.mark_wall_stale();
+      {
+        let park_ns = park_end_ns.saturating_sub(park_start_ns);
+        if park_ns >= WALL_RESYNC_PARK_NS
+          || self.ctx.wall_elapsed_ge(park_end_ns, RECLAIM_INTERVAL_NS)
+        {
+          self.ctx.mark_wall_stale();
+        }
+      }
       self.ctx.fire_wake_hooks();
       // A park may last arbitrarily long, so the turn after it samples the
       // reclaim clock before deciding whether idle memory is due.
@@ -831,7 +885,20 @@ impl<D: IoDriver, C: Clock> Drop for ExecutorWithClock<D, C> {
       let _guard = self.ctx.enter();
       self.ctx.shutdown_active();
     }
-    let _ = self.driver.flush_submit();
+    // Keep Drop non-panicking: ignore interrupts and already-closed driver errors,
+    // and surface any unexpected flush error in debug builds.
+    if let Err(err) = self.driver.flush_submit() {
+      debug_assert!(
+        matches!(
+          err.kind(),
+          ErrorKind::Interrupted
+            | ErrorKind::BrokenPipe
+            | ErrorKind::NotConnected
+            | ErrorKind::ConnectionReset
+        ),
+        "unexpected driver flush error during executor drop: {err:?}"
+      );
+    }
     self.driver.reclaim_idle();
     // The `ctx` field then drops, shutting down the timers, the reclaim hooks,
     // the remaining tasks and the blocking workers, before `driver` is released.

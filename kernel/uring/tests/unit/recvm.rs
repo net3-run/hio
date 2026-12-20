@@ -498,7 +498,11 @@ fn both_callers_of_a_drained_ring_fall_back_without_rearming() {
   );
   // The loop drops the arm queued for the retired entry instead of re-arming
   // it over the single-shot fallback.
-  driver.inner.borrow_mut().pump_multi_recv();
+  driver
+    .inner
+    .borrow_mut()
+    .pump_multi_recv()
+    .expect("pump_multi_recv");
   assert!(
     driver.inner.borrow().recv_need_arm_li.is_empty(),
     "a retired entry is never re-armed"
@@ -1073,4 +1077,81 @@ fn a_quiet_paused_entry_is_dropped_after_its_cancel() {
     inner.take_detachable_fd(slot).is_some(),
     "the dropped entry released the descriptor"
   );
+}
+
+/// While a `MultiRecv` entry is active, direct `tcp_recv` fails fast with
+/// `EBUSY` instead of reading out of order from the socket.
+#[test]
+fn tcp_recv_rejects_active_multi_recv_with_ebusy() {
+  use std::{
+    future::Future,
+    pin::pin,
+    task::{Context, Poll},
+  };
+
+  use hio_trait::{Domain, SockType, TcpDriver};
+
+  let Ok((driver, _wake)) = UringDriver::new(&DriverCfg::new()) else {
+    return;
+  };
+  let sock = driver.adopt_owned(probe_fd(), Domain::V4, SockType::Stream);
+  let (fd, _) = driver.sock_target_rc(&sock).expect("adopted socket live");
+  let slot = fd.slot();
+  let pbuf = PbufRing::inert();
+  let _key = driver.inner.borrow_mut().open_multi_recv(fd, None, pbuf);
+  let mut fut = pin!(driver.tcp_recv(&sock, vec![0u8; 64]));
+  let mut cx = Context::from_waker(Waker::noop());
+  match fut.as_mut().poll(&mut cx) {
+    Poll::Ready((Err(err), _)) => {
+      assert_eq!(err.raw_os_error(), Some(libc::EBUSY));
+    }
+    other => panic!("expected EBUSY while MultiRecv is active, got {other:?}"),
+  }
+  let _ = driver.inner.borrow_mut().drop_multi_slabs(slot);
+}
+
+/// `MultiRecvReadyWait` resolves immediately when unread data is queued and
+/// drops cleanly without cancelling the entry when still pending.
+#[test]
+fn multi_recv_ready_wait_is_non_destructive() {
+  use std::{
+    future::Future,
+    pin::pin,
+    task::{Context, Poll},
+  };
+
+  let Ok((driver, _wake)) = UringDriver::new(&DriverCfg::new()) else {
+    return;
+  };
+  let (_pbuf, slot, key) = driver_recv_entry(&driver);
+  let mut cx = Context::from_waker(Waker::noop());
+
+  {
+    let mut wait = pin!(MultiRecvReadyWait::new(&driver.inner, key));
+    assert!(matches!(wait.as_mut().poll(&mut cx), Poll::Pending));
+  }
+  // Dropping the pending wait must keep the entry intact and clear the waker.
+  {
+    let inner = driver.inner.borrow();
+    let entry = inner.recv_slab.get(key).expect("entry stays live");
+    assert!(entry.state.waker.is_empty());
+    assert!(entry.state.armed);
+  }
+
+  // Queue an unread outcome; the wait resolves immediately without popping it.
+  {
+    let mut inner = driver.inner.borrow_mut();
+    inner
+      .recv_slab
+      .get_mut(key)
+      .expect("entry live")
+      .ready_li
+      .push_back(RecvItem::Eof);
+  }
+  {
+    let mut wait = pin!(MultiRecvReadyWait::new(&driver.inner, key));
+    assert!(matches!(wait.as_mut().poll(&mut cx), Poll::Ready(Ok(()))));
+  }
+  assert!(driver.inner.borrow().multi_recv_has_unread(slot));
+  let _ = driver.inner.borrow_mut().drop_multi_slabs(slot);
 }

@@ -1,12 +1,11 @@
 #![cfg(target_os = "linux")]
 #![cfg(not(miri))]
 
-//! Setup tiers and polling fallbacks of the completion backend.
+//! Setup tiers and polling modes of the completion backend.
 //!
 //! The pure chain is checked first, then a real ring is built at each explicit
-//! tier. A kernel that refuses a tier must report the lower tier it settled on,
-//! and a refused `SQPOLL` or `IOPOLL` request must leave the loop on the
-//! interrupt path instead of failing construction.
+//! tier and poll mode. An explicit tier or kernel poll mode never silently
+//! downgrades when the host accepts it.
 
 pub mod support;
 
@@ -39,7 +38,7 @@ fn the_fallback_chain_is_ordered_and_unique() {
 }
 
 #[test]
-fn an_explicit_tier_never_reports_a_higher_one() {
+fn an_explicit_tier_keeps_the_requested_tier() {
   let Some(_) = new_driver() else {
     return;
   };
@@ -49,9 +48,9 @@ fn an_explicit_tier_never_reports_a_higher_one() {
       return;
     };
     let actual = driver.cfg();
-    assert!(
-      tier.fallback_li().contains(&actual.setup_tier),
-      "tier {tier:?} settled on {:?}, which is not in its chain",
+    assert_eq!(
+      actual.setup_tier, tier,
+      "explicit tier {tier:?} must not silently downgrade to {:?}",
       actual.setup_tier
     );
     assert!(actual.sq_cap > 0, "the ring kept a zero depth");
@@ -65,7 +64,7 @@ fn an_explicit_tier_never_reports_a_higher_one() {
 }
 
 #[test]
-fn a_requested_kernel_poll_mode_falls_back_to_interrupt() {
+fn a_requested_kernel_poll_mode_does_not_downgrade() {
   let Some(_) = new_driver() else {
     return;
   };
@@ -74,8 +73,8 @@ fn a_requested_kernel_poll_mode_falls_back_to_interrupt() {
   if let Some(driver) = new_driver_with(&sq) {
     let cfg = driver.cfg();
     assert!(
-      matches!(cfg.poll_mode, PollMode::SqPoll { .. } | PollMode::Interrupt),
-      "SQPOLL must succeed or fall back, not become {:?}",
+      cfg.poll_mode.is_sq_poll(),
+      "SQPOLL must succeed or return an error, not become {:?}",
       cfg.poll_mode
     );
     assert_eq!(
@@ -103,9 +102,10 @@ fn a_requested_kernel_poll_mode_falls_back_to_interrupt() {
     let io = DriverCfg::new().with_poll_mode(PollMode::IoPoll);
     if let Some(driver) = new_driver_with(&io) {
       let cfg = driver.cfg();
-      assert!(
-        matches!(cfg.poll_mode, PollMode::IoPoll | PollMode::Interrupt),
-        "IOPOLL must succeed or fall back, not become {:?}",
+      assert_eq!(
+        cfg.poll_mode,
+        PollMode::IoPoll,
+        "IOPOLL must succeed or return an error, not become {:?}",
         cfg.poll_mode
       );
       assert_eq!(

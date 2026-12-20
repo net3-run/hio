@@ -97,9 +97,9 @@ pub use task::{RawTask, TaskHdr, TaskSched, current_owner_id};
 pub use timer::{
   Deadline, Elapsed, Interval, NS_PER_TICK, NS_PER_TICK_NZ, RECLAIM_INTERVAL_NS, ReclaimId,
   ReclaimSlot, Sleep, Timeout, TimerNode, TimerSlot, TimerStat, TimerWheel, WakeHookId,
-  WeakReclaim, interval, now_ms, now_ns, register_reclaim, register_wake_hook, sleep, sleep_until,
-  timeout, timeout_at, try_now_ms, try_now_ns, try_register_reclaim, try_register_wake_hook,
-  unregister_reclaim, unregister_wake_hook,
+  WeakReclaim, cached_now_ns, interval, now_ms, now_ns, register_reclaim, register_wake_hook,
+  sleep, sleep_until, timeout, timeout_at, try_cached_now_ns, try_now_ms, try_now_ns,
+  try_register_reclaim, try_register_wake_hook, unregister_reclaim, unregister_wake_hook,
 };
 #[cfg(feature = "std")]
 pub use timer::{
@@ -108,5 +108,6 @@ pub use timer::{
 };
 #[cfg(not(feature = "std"))]
 pub use tls::{BareCoreTlsSlot, register_bare_tls_hook};
+pub use tls::{current_core_id, set_current_core_id};
 pub use ui_wake::UiWakeBridge;
 pub use waker::{WakeDrainQueue, WakeReturn};

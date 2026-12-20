@@ -56,6 +56,8 @@ use hio_linux_sys::signal::LinuxSignalState;
 use hio_linux_sys::topo::mono_now_ns;
 #[cfg(feature = "watch")]
 use hio_linux_sys::watch::InotifyMux;
+#[cfg(feature = "net")]
+use hio_posix::err::interrupted;
 #[cfg(feature = "signal")]
 use hio_posix::signal::POSIX_SUPPORTED;
 #[cfg(feature = "tcp")]
@@ -341,6 +343,7 @@ impl UringDriver {
       cfg: actual,
       cancel_li: Vec::new(),
       timeout_remove_li: Vec::new(),
+      pending_msg_target_li: Vec::new(),
       deferred_raw_li: Vec::new(),
       deferred_live_cnt: 0,
       #[cfg(any(feature = "fs", feature = "tcp"))]
@@ -434,18 +437,16 @@ impl UringDriver {
       release_raw_buf_li: Cell::new(Vec::new()),
       release_raw_dirty: Cell::new(false),
     });
-    // A busy-poll request implies NAPI, and an explicit `napi` flag registers
-    // it on its own. A kernel that rejects the command leaves the loop on the
-    // interrupt path; construction never fails because of this opt-in.
+    // An explicit `cfg.napi` fails fast with the kernel error if registration
+    // is rejected; `PollMode::BusyPoll` without `cfg.napi` probes best effort
+    // because user-space busy polling works without kernel NAPI.
     #[cfg(feature = "net")]
     if cfg.napi || cfg.poll_mode.is_busy_poll() {
       let busy_poll_to = match cfg.poll_mode {
         PollMode::BusyPoll { us } => us,
         _ => cfg.net_busy_poll_us,
       };
-      // The registration records the effective flag itself; an unexpected
-      // error leaves it false and keeps the interrupt path.
-      let _ = driver.register_napi(busy_poll_to);
+      driver.register_napi_inner(busy_poll_to, cfg.napi)?;
     }
     // Cross-core wakes find this ring through the calling thread's registration.
     register_active(&driver.inner);
@@ -634,8 +635,11 @@ impl UringDriver {
   pub fn timeout_update(&self, tag: u64, dur: Duration) -> IoResult<()> {
     let mut inner = self.inner.borrow_mut();
     let (new_tag, addr) = inner.alloc_link_ts(dur);
-    if inner.ring.sq_free() == 0 {
-      let _ = inner.ring.submit_and_wait(0, Some(Duration::ZERO));
+    if inner.ring.sq_free() == 0
+      && let Err(err) = inner.ring.submit_zero_retry_eintr()
+    {
+      inner.free_link_ts(new_tag.tag);
+      return Err(err);
     }
     if inner
       .ring
@@ -658,23 +662,33 @@ impl UringDriver {
     // this mark: the kernel may still report the entry and the slot would leak
     // without an owner.
     inner.link_ts.abandon(new_tag.tag, new_tag.r#gen);
-    inner.ring.submit_and_wait(0, Some(Duration::ZERO))?;
+    inner.ring.submit_zero_retry_eintr()?;
+    inner.reclaim_msg_targets();
     Ok(())
   }
 
   /// Flushes queued cancellations and `DEFER_TASKRUN` completions in one enter call
   /// and settles any resulting descriptor reference drops.
   #[cfg(feature = "net")]
-  pub(crate) fn flush_cqe_and_settle(&self) {
+  pub(crate) fn flush_cqe_and_settle(&self) -> IoResult<()> {
     let mut waker_li = self.waker_buf_li.take();
     let mut release_raw_li = self.release_raw_buf_li.take();
-    {
+    let res = {
       let mut inner = self.inner.borrow_mut();
       queue_cancel_li(&mut inner);
-      let _ = inner.ring.submit_and_get_events();
+      let enter_res = loop {
+        match inner.ring.submit_and_get_events() {
+          Ok(_) => break Ok(()),
+          Err(err) if interrupted(&err) => continue,
+          Err(err) => break Err(err),
+        }
+      };
+      inner.reclaim_msg_targets();
       reap(&mut inner, &mut waker_li, &mut release_raw_li);
-    }
+      enter_res
+    };
     self.settle_turn(waker_li, release_raw_li);
+    res
   }
 
   /// Runs the wakers and releases deferred tokens outside the cell borrow,

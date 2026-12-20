@@ -25,7 +25,7 @@ use core::{
   task::{Context, Poll, Waker},
 };
 #[cfg(feature = "std")]
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use hio_slab::IntrusiveList;
 use hio_trait::{Clock, DropTicket, LocalSpawn, ReclaimHook, RemoteWake, WakeSink, assert_size};
@@ -67,7 +67,9 @@ mod yield_fut;
 
 pub use ctx::CoreContext;
 pub(crate) use ctx::CoreInner;
-pub(crate) use guard::{current_ctx_now_ns, try_current_ctx_now_ns, unlink_active_task};
+pub(crate) use guard::{
+  current_ctx_now_ns, try_current_ctx_cached_now_ns, try_current_ctx_now_ns, unlink_active_task,
+};
 #[cfg(feature = "std")]
 pub(crate) use guard::{
   current_ctx_wall_clock_us, set_current_ctx_wall_clock_us, try_current_ctx_wall_clock_us,

@@ -30,7 +30,7 @@ fn scoped_guard_releases_driver_cache_on_drop() {
 fn top_level_guard_keeps_driver_cache_for_reuse() {
   let (driver, _wake) = PlatPlatform::new_driver(&DriverCfg::new()).expect("driver");
   let weak = Rc::downgrade(&driver);
-  let guard = DriverGuard::enter(Rc::clone(&driver));
+  let guard = DriverGuard::enter(Rc::clone(&driver), None);
   drop(current_net_core());
   drop(driver);
   drop(guard);

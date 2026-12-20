@@ -19,14 +19,13 @@ use std::{
   ptr::eq,
   rc::{Rc, Weak},
   sync::Arc,
-  time::Duration,
 };
 
 pub(crate) use hio_linux_sys::eventfd::drain_event_fd;
 use hio_linux_sys::eventfd::{new_event_fd, signal_event_fd};
 use hio_queue::WakeGate;
 use hio_slab::IN_FLIGHT_GEN_MAX;
-use hio_trait::{CoreId, IoResult, RemoteWake};
+use hio_trait::{CoreId, IoError, IoResult, RemoteWake};
 
 #[cfg(any(feature = "tcp", feature = "uds"))]
 use crate::accept::UDATA_ACCEPT_MAX;
@@ -174,13 +173,22 @@ impl UringWake {
     self.inner.gate.reset_to_idle()
   }
 
-  /// Raises the event counter, dropping the write when it is already high.
+  /// Raises the event counter, confirming delivery or withdrawing the claim.
   ///
-  /// Both callers reached this after claiming the notification bit, so a failed
-  /// write withdraws it: otherwise a retry would read the bit as an
-  /// already-delivered wake and skip the very write that has to be repeated.
+  /// Both callers reached this after claiming `PENDING`, so a successful write
+  /// (or an already-saturated counter) confirms `NOTIFIED` in O(1) for later
+  /// senders, while a failure withdraws the claim so a retry reaches the kernel.
   fn raise_event(&self) -> IoResult<()> {
-    signal_event_fd(self.inner.event_fd()).inspect_err(|_| self.inner.gate.withdraw_wake())
+    match signal_event_fd(self.inner.event_fd()) {
+      Ok(()) => {
+        self.inner.gate.confirm_wake();
+        Ok(())
+      }
+      Err(err) => {
+        self.inner.gate.withdraw_wake();
+        Err(err)
+      }
+    }
   }
 }
 
@@ -197,12 +205,25 @@ impl RemoteWake for UringWake {
     if self.inner.gate.start_wake() {
       return Ok(());
     }
-    // A ring on this thread can reach the target without a descriptor write;
-    // any refusal falls back to the always-available counter.
-    if try_msg_ring(&self.inner) {
-      return Ok(());
+    // Once `OP_MSG_RING` is pushed into the source ring, never fall back to
+    // the event descriptor: doing so would double-wake the target. Confirming
+    // `NOTIFIED` on both `Queued` and `ErrAfterPush` stops later senders from
+    // stalling on `PENDING`.
+    match try_msg_ring(&self.inner) {
+      MsgRingRes::Queued => {
+        self.inner.gate.confirm_wake();
+        Ok(())
+      }
+      MsgRingRes::Fallback => self.raise_event(),
+      MsgRingRes::ErrBeforePush(err) => {
+        self.inner.gate.withdraw_wake();
+        Err(err)
+      }
+      MsgRingRes::ErrAfterPush(err) => {
+        self.inner.gate.confirm_wake();
+        Err(err)
+      }
     }
-    self.raise_event()
   }
 }
 
@@ -229,18 +250,35 @@ pub(crate) fn clear_active(driver: &Rc<RefCell<DriverInner>>) {
   });
 }
 
+/// Outcome of attempting to post one `OP_MSG_RING` wake from the calling core.
+enum MsgRingRes {
+  /// The entry was pushed (and submitted or published for `SQPOLL`).
+  Queued,
+  /// The message path could not accept the entry before pushing; use `eventfd`.
+  Fallback,
+  /// A fatal source-ring error happened before pushing the message entry.
+  ErrBeforePush(IoError),
+  /// A fatal source-ring error happened after pushing; never fall back to `eventfd`.
+  ErrAfterPush(IoError),
+}
+
 /// Posts one message into `target` through the calling thread's own ring.
 ///
-/// Returns `false` when the calling thread owns no other driver, when either
-/// side lacks the message operation, or when the source ring cannot accept the
-/// entry, so the caller can fall back to the event descriptor.
-fn try_msg_ring(target: &Arc<WakeInner>) -> bool {
+/// Only returns [`MsgRingRes::Fallback`] when the calling thread owns no other
+/// driver, either side lacks `OP_MSG_RING`, or the entry could not be pushed.
+/// Once `push_sqe` succeeds, `SQPOLL` rings only publish `sq_tail` (entering
+/// solely when `IORING_SQ_NEED_WAKEUP` is set) while non-`SQPOLL` rings submit
+/// immediately (retrying `EINTR` only) to avoid cross-core wait deadlocks.
+/// Any still-unconsumed message target stays retained in
+/// `DriverInner::pending_msg_target_li` so `target.ring_fd` cannot close or be
+/// reused before the kernel consumes the SQE.
+fn try_msg_ring(target: &Arc<WakeInner>) -> MsgRingRes {
   ACTIVE_RING.with(|slot| {
     let Some(source) = slot.borrow().as_ref().and_then(Weak::upgrade) else {
-      return false;
+      return MsgRingRes::Fallback;
     };
     let Ok(mut inner) = source.try_borrow_mut() else {
-      return false;
+      return MsgRingRes::Fallback;
     };
     let source_inner = inner.ring.wake_inner();
     // The same ring cannot message itself, and both kernels must support the
@@ -249,15 +287,24 @@ fn try_msg_ring(target: &Arc<WakeInner>) -> bool {
       || !source_inner.msg_ring_ok
       || !target.msg_ring_ok
     {
-      return false;
+      return MsgRingRes::Fallback;
+    }
+    inner.reclaim_msg_targets();
+    if inner.ring.sq_free() == 0 {
+      // Make room without blocking; only a pre-push ring error aborts before
+      // falling back, while a still-full healthy ring uses the event descriptor.
+      let make_room = if inner.ring.is_sqpoll() {
+        inner.ring.publish_sq_for_sqpoll()
+      } else {
+        inner.ring.submit_zero_retry_eintr().map(|_| ())
+      };
+      if let Err(err) = make_room {
+        return MsgRingRes::ErrBeforePush(err);
+      }
+      inner.reclaim_msg_targets();
     }
     if inner.ring.sq_free() == 0 {
-      // Make room for the message without blocking; a still full ring falls
-      // back to the descriptor below.
-      let _ = inner.ring.submit_and_wait(0, Some(Duration::ZERO));
-    }
-    if inner.ring.sq_free() == 0 {
-      return false;
+      return MsgRingRes::Fallback;
     }
     let sqe = Sqe::prep_msg_ring(
       target.ring_fd.as_raw_fd(),
@@ -265,11 +312,27 @@ fn try_msg_ring(target: &Arc<WakeInner>) -> bool {
       UDATA_MSG_RING_SRC,
       inner.ring.cqe_skip(),
     );
-    // A ring without submit-all may leave the entry published but unconsumed;
-    // that no longer counts as a delivered message, so the caller falls back
-    // to the descriptor instead of trusting a partial submit.
-    inner.ring.push_sqe(sqe).is_ok()
-      && inner.ring.submit_and_wait(0, Some(Duration::ZERO)).is_ok()
-      && inner.ring.sq_pending() == 0
+    if inner.ring.push_sqe(sqe).is_err() {
+      return MsgRingRes::Fallback;
+    }
+    // From this point on the entry lives in the source ring; never write
+    // `eventfd` regardless of partial submit or submit error.
+    let submit_res = if inner.ring.is_sqpoll() {
+      inner.ring.publish_sq_for_sqpoll()
+    } else {
+      inner.ring.submit_zero_retry_eintr().map(|_| ())
+    };
+    if inner.ring.sq_unflushed() > 0 || inner.ring.sq_pending() > 0 {
+      // Retain `target` until the kernel advances `sq_head` past this entry.
+      inner.pending_msg_target_li.push(Arc::clone(target));
+    }
+    match submit_res {
+      Ok(()) => MsgRingRes::Queued,
+      Err(err) => MsgRingRes::ErrAfterPush(err),
+    }
   })
 }
+
+#[cfg(test)]
+#[path = "../tests/unit/wake.rs"]
+mod test;

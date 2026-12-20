@@ -1,5 +1,5 @@
 [package]
-version = "0.2.0"
+version = "0.2.1"
 readme = "README.md"
 name = "hio_fs"
 description = "Asynchronous file-system layer for hio: driver-bound open options, positional transfers, three durability levels, a sector-aligned direct writer, pooled buffered streams and zero-copy send-file"
@@ -87,4 +87,8 @@ required-features = ["std"]
 
 [[test]]
 name = "sched_vec"
+required-features = ["std"]
+
+[[test]]
+name = "spill"
 required-features = ["std"]

@@ -1,6 +1,6 @@
 //! Linux hardware and environment probes used to derive a tuning profile.
 //!
-//! The shared [`LinuxTopo`] probe already reports the allowed CPUs with their
+//! The shared [`hio_linux_sys::topo::LinuxTopo`] probe already reports the allowed CPUs with their
 //! Perf/Eff classification and NUMA node. This module adds the facts a
 //! [`hio_trait::ProfileEnv`] still needs, such as the cgroup CPU quota. It also
 //! selects the efficiency cores from a topology snapshot, confines a blocking

@@ -9,7 +9,10 @@
 mod raw;
 
 use core::sync::atomic::{AtomicUsize, Ordering};
-use std::{sync::Arc, thread};
+use std::{
+  sync::{Arc, Barrier},
+  thread,
+};
 
 use hio_queue::{MpmcRing, RawQueue, RawSelectQueue};
 use raw::*;
@@ -219,4 +222,45 @@ fn mpmc_ring_nxm_sum_on_non_power_of_two_capacity() {
     assert_eq!(sum, expect, "cap {cap} sum");
     assert!(q.is_empty(), "cap {cap} drained");
   }
+}
+
+#[test]
+fn mpmc_ring_try_push_one_never_spurious_full_under_contention() {
+  let prod_cnt = if cfg!(miri) { 4usize } else { 8usize };
+  let per_prod = if cfg!(miri) { 16usize } else { 2_000usize };
+  let total = prod_cnt * per_prod;
+  let cap = total + 64;
+  let q = Arc::new(MpmcRing::new(cap));
+  let start = Arc::new(Barrier::new(prod_cnt));
+
+  let handle_li: Vec<_> = (0..prod_cnt)
+    .map(|p| {
+      let qp = Arc::clone(&q);
+      let start = Arc::clone(&start);
+      thread::spawn(move || {
+        start.wait();
+        for i in 0..per_prod {
+          let v = p * per_prod + i;
+          assert!(
+            qp.t_push_one(v).is_ok(),
+            "non-full MpmcRing must not report full on try_push_one"
+          );
+        }
+      })
+    })
+    .collect();
+  for h in handle_li {
+    h.join().expect("join mpmc try_push_one prod");
+  }
+  assert_eq!(q.len(), total);
+
+  // Fill to exact capacity and verify immediate `Err` with zero grace spin.
+  for i in total..cap {
+    assert!(q.t_push_one(i).is_ok());
+  }
+  assert!(q.is_full());
+  assert_eq!(q.t_push_one(cap), Err(cap));
+  // Empty non-blocking pop returns `None` immediately without reading `tail`.
+  let empty = MpmcRing::<usize>::new(4);
+  assert_eq!(empty.t_pop(), None);
 }

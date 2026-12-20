@@ -5,13 +5,10 @@
 //! a parked loop calls one only on a panic path, a reference-count exhaustion or
 //! a driver failure. The hot scheduling path stays free of them.
 
-#[cfg(not(feature = "std"))]
-use core::hint::spin_loop;
 #[cfg(feature = "std")]
 use std::{
   panic::{AssertUnwindSafe, catch_unwind},
   process::abort,
-  thread::yield_now,
 };
 
 /// Runs `f`, containing a panic raised by a destructor, a waker or a driver hook.
@@ -47,21 +44,5 @@ pub(crate) fn abort_on_overflow() -> ! {
   #[cfg(not(feature = "std"))]
   {
     panic!("counter overflow")
-  }
-}
-
-/// Yields the calling thread after an unexpected driver failure.
-///
-/// The host hands the CPU to another thread; a bare build has no scheduler to
-/// yield to, so it emits the architecture spin hint instead.
-#[inline]
-pub(crate) fn yield_off_core() {
-  #[cfg(feature = "std")]
-  {
-    yield_now();
-  }
-  #[cfg(not(feature = "std"))]
-  {
-    spin_loop();
   }
 }

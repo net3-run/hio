@@ -3,8 +3,8 @@
 use core::mem;
 use std::rc::Rc;
 
-use hio_buf::{LocalBuf, WriteRentExt};
-use hio_trait::{AsyncWriteRent, AsyncWriteRentVec, ErrorKind, IoResult};
+use hio_buf::{LocalBuf, LocalBufMut, WriteRentExt};
+use hio_trait::AsyncWriteRentVec;
 
 use crate::mux::send::Env;
 
@@ -12,6 +12,12 @@ use crate::mux::send::Env;
 const WRITE_BATCH_CNT: usize = 64;
 /// Payload bytes coalesced into one vectored write.
 const WRITE_BATCH_BYTES: usize = 64 * 1024;
+/// Exclusive byte ceiling below which a multi-chunk batch is copied into a
+/// contiguous scratch buffer and sent with a single `write_all`.
+///
+/// Kept strictly below 4 KiB so coalesced small frames stay off the `SEND_ZC`
+/// zero-copy path while avoiding `writev` overhead.
+pub const COALESCE_MAX_BYTES: usize = 4096;
 
 /// Endpoint view of one connection the writer task drives.
 pub trait Writer<E>: Env<E> {
@@ -37,54 +43,50 @@ pub trait Writer<E>: Env<E> {
   }
 }
 
-/// Replays a batch one frame at a time for transports without scatter/gather.
-async fn write_one_by_one<W: AsyncWriteRent>(
-  tx: &mut W,
-  chunk_li: &mut Vec<LocalBuf>,
-) -> IoResult<()> {
-  for chunk in chunk_li.drain(..) {
-    let (res, _back) = tx.write_all(chunk).await;
-    res?;
-  }
-  Ok(())
-}
-
 /// Writer task that drains the outbound queue in order.
 ///
-/// Every frame already queued is coalesced into one vectored write, so a
-/// request head and its first body frame leave in a single submission instead
-/// of two. When a transport rejects scatter/gather with
-/// [`ErrorKind::Unsupported`] before accepting any byte, the task switches to
-/// sequential single-frame writes for the remainder of the connection.
+/// A single-buffer batch goes straight to `write_all` (one `OP_SEND`). A
+/// multi-chunk batch strictly smaller than [`COALESCE_MAX_BYTES`] is copied
+/// into a reusable contiguous scratch buffer and sent with one `write_all`.
+/// Larger multi-chunk batches go through `write_vec_all` so zero-copy payloads
+/// keep their separate views without copying.
 pub async fn write_pump<W: AsyncWriteRentVec, E, C: Writer<E>>(mut tx: W, conn: Rc<C>) {
   let mut batch = Vec::new();
-  let mut vec_ok = true;
+  let mut scratch = LocalBufMut::new();
   loop {
     // Capture the gate generation before reading the queue so any push racing
     // with an empty drain is observed by `wait(seen)`.
     let seen = conn.write_gate().ver();
-    conn.fill_batch(&mut batch);
+    let total = conn.fill_batch(&mut batch);
     if !batch.is_empty() {
-      if vec_ok {
-        let (res, accepted, mut back) = tx.write_vec_all(mem::take(&mut batch)).await;
-        if let Err(err) = res {
-          if err.kind() == ErrorKind::Unsupported && accepted == 0 {
-            vec_ok = false;
-            if write_one_by_one(&mut tx, &mut back).await.is_err() {
-              conn.fail_write();
-              return;
-            }
-            batch = back;
-            continue;
-          }
+      if batch.len() == 1
+        && let Some(buf) = batch.pop()
+      {
+        let (res, _back) = tx.write_all(buf).await;
+        if res.is_err() {
+          conn.fail_write();
+          return;
+        }
+      } else if total < COALESCE_MAX_BYTES {
+        scratch.clear();
+        scratch.reserve(total);
+        for chunk in batch.drain(..) {
+          scratch.put_slice(chunk.as_slice());
+        }
+        let (res, back) = tx.write_all(mem::take(&mut scratch)).await;
+        scratch = back;
+        if res.is_err() {
+          conn.fail_write();
+          return;
+        }
+      } else {
+        let (res, _accepted, mut back) = tx.write_vec_all(mem::take(&mut batch)).await;
+        if res.is_err() {
           conn.fail_write();
           return;
         }
         back.clear();
         batch = back;
-      } else if write_one_by_one(&mut tx, &mut batch).await.is_err() {
-        conn.fail_write();
-        return;
       }
       continue;
     }

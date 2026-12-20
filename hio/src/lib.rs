@@ -204,8 +204,8 @@ pub mod tcp;
 /// Timing primitives backed by the active runtime's 4 KB hierarchical wheel.
 pub mod time {
   pub use hio_exec::{
-    Deadline, Elapsed, Interval, Sleep, Timeout, TimerSlot, interval, now_ms, now_ns, sleep,
-    sleep_until, timeout, timeout_at, try_now_ms, try_now_ns,
+    Deadline, Elapsed, Interval, Sleep, Timeout, TimerSlot, cached_now_ns, interval, now_ms,
+    now_ns, sleep, sleep_until, timeout, timeout_at, try_cached_now_ns, try_now_ms, try_now_ns,
   };
   #[cfg(not(target_os = "none"))]
   pub use hio_exec::{
@@ -269,7 +269,7 @@ pub use hio_trait::{Cap, ErrorKind, HardwareProfile, IoError, IoResult, ProfileP
 #[cfg(not(target_os = "none"))]
 pub use rt::{
   Backend, CoreCtx, PlatDriver, PlatPlatform, PlatWake, Runtime, RuntimeBuilder, current_driver,
-  run_each, try_current_driver,
+  run_each, run_each_with, try_current_driver,
 };
 #[cfg(feature = "mock")]
 pub use rt::{MockRuntime, MockRuntimeBuilder, run_each_mock};

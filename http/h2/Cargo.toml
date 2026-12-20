@@ -1,6 +1,6 @@
 [package]
 name = "hio_h2"
-version = "0.2.0"
+version = "0.2.1"
 description = "HTTP/2 wire primitives for hio: RFC 7541 HPACK, RFC 9113 frame framing and a single-core broadcast gate"
 readme = "README.md"
 keywords = ["http2", "hpack", "framing", "network-protocol", "async"]
@@ -32,7 +32,7 @@ version = "0.2.1"
 
 [dependencies.hio_exec]
 path = "../../kernel/exec"
-version = "0.2.0"
+version = "0.2.1"
 
 [dependencies.hio_http_base]
 path = "../http_base"

@@ -106,9 +106,26 @@ macro_rules! tcp_shutdown {
 
 impl<D: TcpDriver> ReadHalf<'_, D> {
   /// Drains a pending managed window, then receives into `buf`.
+  ///
+  /// Once a stream has entered managed receive mode (`self.rx.is_some()`),
+  /// reads stay on the managed/multishot path so they never overtake queued
+  /// `MultiRecv` buffers inside the driver.
   pub(crate) async fn read_impl<B: IoBufMut>(&mut self, mut buf: B) -> BufResult<usize, B> {
     if let Some(cnt) = drain_pending(self.rx, &mut buf) {
       return (Ok(cnt), buf);
+    }
+    if self.rx.is_some() {
+      if buf.buf_cap() == 0 {
+        return (Ok(0), buf);
+      }
+      match fill_window(self.rx, self.half.core(), self.half.sock()).await {
+        Ok([]) => return (Ok(0), buf),
+        Ok(_) => {
+          let cnt = drain_pending(self.rx, &mut buf).unwrap_or(0);
+          return (Ok(cnt), buf);
+        }
+        Err(err) => return (Err(err), buf),
+      }
     }
     self
       .half

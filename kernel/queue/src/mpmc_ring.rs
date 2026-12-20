@@ -66,12 +66,17 @@ impl<T> MpmcRing<T> {
           }
         }
       } else if diff < 0 {
-        // The slot is not published yet: empty when the producer cursor has not
-        // passed this ticket, otherwise a producer holds the claimed ticket and
-        // is mid-publish. Wait for it briefly; a preempted producer is still
-        // covered by its `Release` item stamp and the caller's wake edge.
+        // The slot is not published yet: stop immediately for non-blocking or
+        // exhausted callers before reading the producer's `tail` cache line.
+        if inflight_budget == 0 || inflight_spin >= inflight_budget {
+          return None;
+        }
+        // Empty when the producer cursor has not passed this ticket, otherwise
+        // a producer holds the claimed ticket and is mid-publish. Wait for it
+        // briefly; a preempted producer is still covered by its `Release` item
+        // stamp and the caller's wake edge.
         let tail = self.ring.tail.load(Ordering::Acquire);
-        if tail == head || inflight_spin == inflight_budget {
+        if tail == head {
           return None;
         }
         inflight_spin += 1;
@@ -134,14 +139,18 @@ impl<T> RawQueue for MpmcRing<T> {
   #[inline]
   unsafe fn try_push_ptr(&self, src: *const T) -> bool {
     // SAFETY: caller guarantees initialized readable `*src`.
-    unsafe { self.ring.push(src, false) }
+    unsafe {
+      self
+        .ring
+        .push(src, self.ring.full_spin.load(Ordering::Relaxed))
+    }
   }
 
   #[inline]
   unsafe fn try_push_one(&self, item: T) -> Result<(), T> {
     let slot = ManuallyDrop::new(item);
     // SAFETY: `*slot` transfers only on `true`.
-    if unsafe { self.ring.push(&raw const *slot, true) } {
+    if unsafe { self.ring.push(&raw const *slot, 0) } {
       Ok(())
     } else {
       Err(ManuallyDrop::into_inner(slot))

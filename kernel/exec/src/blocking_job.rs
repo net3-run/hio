@@ -27,9 +27,9 @@ use hio_queue::{OneshotRx, OneshotTx, RecvErr, oneshot};
 
 use crate::{error::ExecError, waker::WakeHook};
 
-/// Locks `mutex`, recovering the guarded value from a poisoned lock.
+/// Locks `mutex`, failing fast if a previous holder panicked.
 pub(crate) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
-  mutex.lock().unwrap_or_else(|poison| poison.into_inner())
+  mutex.lock().expect("blocking pool mutex poisoned")
 }
 
 /// Owner-side future of one offloaded closure.

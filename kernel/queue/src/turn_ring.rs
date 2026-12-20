@@ -110,11 +110,12 @@ impl<T> TurnRing<T> {
     &self,
     mut tail: u64,
     src: *const T,
+    inflight_budget: u32,
     after_cas_miss: bool,
   ) -> bool {
     let mut inflight_spin = 0u32;
-    let spin_budget = self.full_spin.load(Ordering::Relaxed);
-    let mut backoff = Backoff::ring_spin(spin_budget <= SAME_CORE_FULL_SPIN);
+    let same_core = self.full_spin.load(Ordering::Relaxed) <= SAME_CORE_FULL_SPIN;
+    let mut backoff = Backoff::ring_spin(same_core);
     if after_cas_miss {
       backoff.spin();
     }
@@ -143,6 +144,11 @@ impl<T> TurnRing<T> {
           }
         }
       } else if diff < 0 {
+        // Short-circuit before loading `head` so non-blocking or exhausted
+        // callers avoid reading the consumer cache line on a full ring.
+        if inflight_budget == 0 || inflight_spin >= inflight_budget {
+          return false;
+        }
         // The stamp lags `tail` while the consumer of the previous lap still
         // owns the slot. If that consumer already claimed its head ticket it is
         // mid-release: pause for it instead of reporting a full ring, bounded so
@@ -150,12 +156,11 @@ impl<T> TurnRing<T> {
         // cannot have passed `tail` (`head <= tail <= head + lap_span`), so an
         // exact lap span between `head` and `tail` means genuinely full.
         let head = self.head.load(Ordering::Acquire);
-        if head.wrapping_add(self.lap.lap_span()) != tail && inflight_spin < spin_budget {
-          inflight_spin += 1;
-          spin_loop();
-          continue;
+        if head.wrapping_add(self.lap.lap_span()) == tail {
+          return false;
         }
-        return false;
+        inflight_spin += 1;
+        spin_loop();
       } else {
         inflight_spin = 0;
         tail = self.tail.load(Ordering::Relaxed);
@@ -164,13 +169,17 @@ impl<T> TurnRing<T> {
     }
   }
 
-  /// Enqueues `*src`, retrying under contention unless `single_probe` limits it to one CAS.
+  /// Enqueues `*src`, retrying CAS contention and stale `tail` snapshots.
+  ///
+  /// When `diff < 0` (the previous lap's consumer still owns the slot),
+  /// `inflight_budget` bounds how many grace spins are spent waiting for an
+  /// in-flight release; `0` returns `false` immediately without reading `head`.
   ///
   /// # Safety
   ///
   /// `src` must point to an initialized `T` that moves into the ring on `true`.
   #[inline]
-  pub(crate) unsafe fn push(&self, src: *const T, single_probe: bool) -> bool {
+  pub(crate) unsafe fn push(&self, src: *const T, inflight_budget: u32) -> bool {
     let tail = self.tail.load(Ordering::Relaxed);
     let turn = self.slot(tail).turn.load(Ordering::Acquire);
     if turn == tail {
@@ -186,32 +195,33 @@ impl<T> TurnRing<T> {
           return true;
         }
         Err(cur) => {
-          if single_probe {
-            return false;
-          }
+          // CAS contention is never reported as full; retry against `cur`.
           // SAFETY: same contract; the caller owns a readable, initialized `*src`.
-          return unsafe { self.push_slow(cur, src, true) };
+          return unsafe { self.push_slow(cur, src, inflight_budget, true) };
         }
       }
     }
-    // `turn < tail`: the slot is still owned by the previous lap's consumer.
-    // An exact lap span between `head` and `tail` means the ring is genuinely
-    // full, which the hot path can answer without the cold grace-spin setup.
     let diff = (turn as i64).wrapping_sub(tail as i64);
-    if diff < 0
-      && self
-        .head
-        .load(Ordering::Acquire)
-        .wrapping_add(self.lap.lap_span())
-        == tail
-    {
-      return false;
+    if diff < 0 {
+      // Short-circuit `inflight_budget == 0` before reading the consumer's `head`
+      // cache line so a non-blocking full probe stays local.
+      if inflight_budget == 0
+        || self
+          .head
+          .load(Ordering::Acquire)
+          .wrapping_add(self.lap.lap_span())
+          == tail
+      {
+        return false;
+      }
+      // SAFETY: same contract; the caller owns a readable, initialized `*src`.
+      return unsafe { self.push_slow(tail, src, inflight_budget, false) };
     }
-    if single_probe {
-      return false;
-    }
+    // `diff > 0`: stale `tail`; reload before entering contention path so the
+    // first slow probe does not re-read the superseded ticket.
+    let fresh_tail = self.tail.load(Ordering::Relaxed);
     // SAFETY: same contract; the caller owns a readable, initialized `*src`.
-    unsafe { self.push_slow(tail, src, false) }
+    unsafe { self.push_slow(fresh_tail, src, inflight_budget, false) }
   }
 
   /// Reads the initialized item of claimed ticket `pos`, leaving its stamp untouched.

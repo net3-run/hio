@@ -89,11 +89,22 @@ impl RemoteWake for EpollWake {
     if self.inner.gate.start_wake() {
       return Ok(());
     }
-    signal_event_fd(self.fd()).inspect_err(|_| {
-      // The notification bit promised a wake that never happened, so it is
-      // withdrawn: a retry has to reach the descriptor again instead of
-      // reading the bit and returning early.
-      self.inner.gate.withdraw_wake();
-    })
+    match signal_event_fd(self.fd()) {
+      Ok(()) => {
+        self.inner.gate.confirm_wake();
+        Ok(())
+      }
+      Err(err) => {
+        // The pending claim promised a wake that never happened, so it is
+        // withdrawn: a retry has to reach the descriptor again instead of
+        // waiting on `PENDING`.
+        self.inner.gate.withdraw_wake();
+        Err(err)
+      }
+    }
   }
 }
+
+#[cfg(test)]
+#[path = "../tests/unit/wake.rs"]
+mod test;

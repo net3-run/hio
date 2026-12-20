@@ -83,3 +83,39 @@ fn standalone_expiry_maps_to_timed_out() {
     "a removed entry ends the wait without an error"
   );
 }
+
+/// A fatal enter error while flushing a full queue must surface directly from
+/// `OpFuture::poll_with` instead of being masked as `WouldBlock`.
+#[test]
+fn poll_with_propagates_fatal_flush_error() {
+  let Ok((driver, _wake)) = UringDriver::new(&DriverCfg::new().with_sq_cap(1)) else {
+    return;
+  };
+  let mut inner = driver.inner.borrow_mut();
+  while inner.ring.sq_free() > 0 {
+    inner.ring.push_sqe(Sqe::prep_nop(99)).expect("fill SQ");
+  }
+  let saved_fd = inner.ring.enter_fd;
+  let saved_reg = inner.ring.ring_registered;
+  inner.ring.enter_fd = -1;
+  inner.ring.ring_registered = false;
+  drop(inner);
+
+  let mut fut = pin!(OpFuture::new(&driver.inner, NopOp));
+  let mut cx = Context::from_waker(Waker::noop());
+  let poll = fut.as_mut().poll(&mut cx);
+
+  let mut inner = driver.inner.borrow_mut();
+  inner.ring.enter_fd = saved_fd;
+  inner.ring.ring_registered = saved_reg;
+  drop(inner);
+
+  match poll {
+    Poll::Ready(Err(err)) => assert_eq!(
+      err.raw_os_error(),
+      Some(libc::EBADF),
+      "fatal flush error must not be masked as WouldBlock"
+    ),
+    other => panic!("expected EBADF from poll_with, got {other:?}"),
+  }
+}

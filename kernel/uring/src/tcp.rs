@@ -34,7 +34,8 @@ use hio_trait::{
   TcpDriver,
 };
 use libc::{
-  IPPROTO_TCP, POLLIN, POLLRDHUP, SOCK_CLOEXEC, SOCK_NONBLOCK, TCP_FASTOPEN_CONNECT, getpeername,
+  EBUSY, IPPROTO_TCP, POLLIN, POLLRDHUP, SOCK_CLOEXEC, SOCK_NONBLOCK, TCP_FASTOPEN_CONNECT,
+  getpeername,
 };
 
 /// Poll mask used to wait for readability or a peer half-close.
@@ -44,6 +45,7 @@ use crate::{
   accept::{MultiAcceptOutcome, MultiAcceptWait},
   cancel::{BoxRawGuard, CTX_BYTE_CNT, OpFuture, UringOp, res_ok},
   net::{SendOp, SharedFd, UringSock, UringUnboundSock},
+  recvm::MultiRecvReadyWait,
   tcp_zc,
   uring::{
     DriverInner, UringDriver,
@@ -403,7 +405,16 @@ impl TcpDriver for UringDriver {
     sock: &'a UringSock,
     buf: B,
   ) -> impl Future<Output = BufResult<usize, B>> + use<'a, B> {
-    self.sock_recv(sock, buf)
+    let busy = self
+      .sock_target_slot(sock)
+      .ok()
+      .is_some_and(|(fd_slot, ..)| self.inner.borrow().active_multi_recv_key(fd_slot).is_some());
+    async move {
+      if busy {
+        return (Err(IoError::from(io::Error::from_raw_os_error(EBUSY))), buf);
+      }
+      self.sock_recv(sock, buf).await
+    }
   }
 
   async fn tcp_recv_managed<'a>(
@@ -426,6 +437,9 @@ impl TcpDriver for UringDriver {
         Ok(pair) => pair,
         Err(err) => return (Err(err), buf),
       };
+      if self.inner.borrow().active_multi_recv_key(fd_slot).is_some() {
+        return (Err(IoError::from(io::Error::from_raw_os_error(EBUSY))), buf);
+      }
       if buf.vec_len() == 0 {
         return (Ok(0), buf);
       }
@@ -517,6 +531,10 @@ impl TcpDriver for UringDriver {
     let target = self.sock_target_slot(sock);
     async move {
       let (fd_slot, raw_fd, _) = target?;
+      let multi_key = self.inner.borrow().active_multi_recv_key(fd_slot);
+      if let Some(key) = multi_key {
+        return MultiRecvReadyWait::new(&self.inner, key).await;
+      }
       OpFuture::new(&self.inner, ReadableOp { fd_slot, raw_fd }).await
     }
   }

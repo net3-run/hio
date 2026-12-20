@@ -651,7 +651,7 @@ impl LinuxDirWatch {
   /// opens, releasing the registration before returning.
   ///
   /// A caller that may take the pollership should use the internal
-  /// [`Self::wait_ready_guard`] instead, so the registration outlives the ready
+  /// `Self::wait_ready_guard` instead, so the registration outlives the ready
   /// signal until the poller is actually claimed.
   pub async fn wait_ready(&self) -> IoResult<()> {
     drop(self.wait_ready_guard().await?);
@@ -854,7 +854,7 @@ where
 /// (and 4.9 backports) without requiring the Linux 5.10 `PIDFD_NONBLOCK` flag:
 /// reaping always uses `WNOHANG` and waiting for readiness goes through
 /// `epoll` or `io_uring`. Kernels older than 5.3 report `ENOSYS`, which surfaces
-/// as [`io::ErrorKind::Unsupported`]; an already-reaped process reports `ESRCH`.
+/// as `ErrorKind::Unsupported`; an already-reaped process reports `ESRCH`.
 pub fn open_pidfd(pid: u32) -> IoResult<OwnedFd> {
   if pid == 0 || pid_t::try_from(pid).is_err() {
     return Err(IoError::new(ErrorKind::InvalidInput));

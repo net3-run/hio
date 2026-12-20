@@ -36,6 +36,7 @@ use std::{
   time::Duration,
 };
 
+use hio_posix::err::interrupted;
 use hio_slab::{InFlightSlot, SlotKey, SlotState};
 pub(crate) use hio_trait::BufRawGuard;
 #[cfg(any(
@@ -399,7 +400,22 @@ impl<O: UringOp> OpFuture<'_, O> {
         if inner.ring.sq_free() < need {
           // A full queue is the only reason this reservation cannot proceed;
           // flushing first keeps a busy loop from failing valid submissions.
-          let _ = inner.ring.submit_and_wait(0, Some(Duration::ZERO));
+          // Retry only `EINTR` and expose fatal kernel errors instead of
+          // masquerading them as `WouldBlock`.
+          let flush_res = loop {
+            match inner.ring.submit_and_wait(0, Some(Duration::ZERO)) {
+              Ok(_) => break Ok(()),
+              Err(err) if interrupted(&err) => continue,
+              Err(err) if err.raw_os_error() == Some(libc::EAGAIN) => break Ok(()),
+              Err(err) => break Err(err),
+            }
+          };
+          if let Err(err) = flush_res {
+            drop(inner);
+            this.state = OpState::Done;
+            return Poll::Ready(op.fail(err));
+          }
+          inner.reclaim_msg_targets();
         }
         if inner.ring.sq_free() < need {
           drop(inner);
@@ -570,7 +586,11 @@ impl<O: UringOp> Drop for OpFuture<'_, O> {
         if !O::CANCEL_ON_DROP && inner.ring.sq_unflushed() > 0 {
           // An operation that must finish, such as a close, reaches the kernel
           // before the orphan takes over its slot; nothing else will submit it.
-          let _ = inner.ring.submit_and_wait(0, Some(Duration::ZERO));
+          // `Drop` cannot return `IoResult`, so retry `EINTR` and leave any
+          // remaining entry queued for the next driver turn to surface.
+          if inner.ring.submit_zero_retry_eintr().is_ok() {
+            inner.reclaim_msg_targets();
+          }
         }
         // A close keeps its descriptor in the kernel request. A recoverable
         // error leaves it open, and the completion pass closes it then; the raw
@@ -611,7 +631,12 @@ impl<O: UringOp> Drop for OpFuture<'_, O> {
             // notification, which no cancel may replace.
             inner.cancel_li.push(key.encode());
             if inner.cancel_li.len() >= cancel_flush_threshold(inner.ring.sq_cap()) {
-              let _ = flush_cancel_li(&mut inner);
+              // `Drop` cannot return `IoResult`; `flush_cancel_li` keeps any
+              // unsubmitted entries in `cancel_li` so the next driver turn
+              // drains them and surfaces any fatal ring error.
+              if flush_cancel_li(&mut inner).is_ok() {
+                inner.reclaim_msg_targets();
+              }
             }
           }
         }

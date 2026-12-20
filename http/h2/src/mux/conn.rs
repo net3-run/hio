@@ -9,16 +9,19 @@ use core::{cell::Cell, mem, ops::Range};
 use std::rc::Rc;
 
 use hio_buf::LocalBuf;
+use hio_trait::{ErrorKind, IoError, IoResult};
 use ihash::{HashMap, HashMapExt};
+use smallvec::SmallVec;
 
 use crate::{
   frame::{
     CODE_CALM, CODE_FLOW, CODE_FRAME_SIZE, CODE_PROTOCOL, FLAG_ACK, FLAG_END_HEADER,
     FLAG_END_STREAM, FLAG_PADDED, FLAG_PRIORITY, FRAME_CONTINUATION, FRAME_DATA, FRAME_GOAWAY,
     FRAME_HEADER, FRAME_PING, FRAME_PRIORITY, FRAME_PUSH_PROMISE, FRAME_RST_STREAM, FRAME_SETTING,
-    FRAME_WINDOW_UPDATE, Frame, INITIAL_WINDOW, MAX_FRAME_SIZE, MAX_HEADER_BLOCK, MAX_STREAM_ID,
-    MAX_WINDOW, SETTING_ENABLE_PUSH, SETTING_HEADER_TABLE, SETTING_INITIAL_WINDOW,
+    FRAME_WINDOW_UPDATE, Frame, FrameReader, INITIAL_WINDOW, MAX_FRAME_SIZE, MAX_HEADER_BLOCK,
+    MAX_STREAM_ID, MAX_WINDOW, SETTING_ENABLE_PUSH, SETTING_HEADER_TABLE, SETTING_INITIAL_WINDOW,
     SETTING_MAX_FRAME, SETTING_MAX_HEAD, SETTING_MAX_STREAM, body_range, goaway_payload, read_u32,
+    setting_frame, valid_max_frame_size,
   },
   gate::Gate,
   head::{HeadFragErr, PendingHead},
@@ -126,6 +129,9 @@ pub struct Conn<E, X> {
   pub peer_win: i64,
   /// Largest frame the peer accepts.
   pub peer_max_frame: usize,
+  /// Largest inbound frame payload this endpoint accepts and advertises via
+  /// `SETTINGS_MAX_FRAME_SIZE`.
+  pub max_frame_size: usize,
   /// Largest header list the peer accepts.
   pub peer_max_head: usize,
   /// Largest inbound header block this endpoint assembles.
@@ -222,6 +228,7 @@ impl<E, X> Conn<E, X> {
       flow: ConnFlow::with_recv_win(conn_recv_win),
       peer_win: INITIAL_WINDOW,
       peer_max_frame: MAX_FRAME_SIZE,
+      max_frame_size: MAX_FRAME_SIZE,
       peer_max_head: usize::MAX,
       max_header_block,
       peer_max_stream: u32::MAX,
@@ -232,6 +239,57 @@ impl<E, X> Conn<E, X> {
       pending_head: None,
       extra,
     }
+  }
+
+  /// Configures the inbound `SETTINGS_MAX_FRAME_SIZE` this endpoint accepts.
+  ///
+  /// # Errors
+  ///
+  /// Returns [`ErrorKind::InvalidInput`] when `max_frame_size` is outside
+  /// `MAX_FRAME_SIZE..=MAX_FRAME_SIZE_LIMIT`.
+  pub fn with_max_frame_size(mut self, max_frame_size: usize) -> IoResult<Self> {
+    self.set_max_frame_size(max_frame_size)?;
+    Ok(self)
+  }
+
+  /// Updates the inbound `SETTINGS_MAX_FRAME_SIZE` this endpoint accepts.
+  ///
+  /// # Errors
+  ///
+  /// Returns [`ErrorKind::InvalidInput`] when `max_frame_size` is outside
+  /// `MAX_FRAME_SIZE..=MAX_FRAME_SIZE_LIMIT`.
+  pub fn set_max_frame_size(&mut self, max_frame_size: usize) -> IoResult<()> {
+    if !valid_max_frame_size(max_frame_size) {
+      return Err(IoError::new(ErrorKind::InvalidInput));
+    }
+    self.max_frame_size = max_frame_size;
+    Ok(())
+  }
+
+  /// Synchronizes `fr` with this connection's configured `max_frame_size`.
+  ///
+  /// # Errors
+  ///
+  /// Returns [`ErrorKind::InvalidInput`] when the configured limit is outside
+  /// the RFC 9113 range.
+  pub fn sync_reader(&self, fr: &mut FrameReader) -> IoResult<()> {
+    fr.set_max_frame_size(self.max_frame_size)
+  }
+
+  /// Queues a `SETTINGS` frame combining `pair_li` with this connection's
+  /// configured `SETTINGS_MAX_FRAME_SIZE`.
+  ///
+  /// Any `SETTING_MAX_FRAME` entry already in `pair_li` is replaced by
+  /// `self.max_frame_size` so the advertised value stays consistent.
+  pub fn push_init_settings(&mut self, pair_li: &[(u16, u32)]) {
+    let mut out_li: SmallVec<[(u16, u32); 8]> = SmallVec::with_capacity(pair_li.len() + 1);
+    for &pair in pair_li {
+      if pair.0 != SETTING_MAX_FRAME {
+        out_li.push(pair);
+      }
+    }
+    out_li.push((SETTING_MAX_FRAME, self.max_frame_size as u32));
+    self.out.push(setting_frame(&out_li));
   }
 
   /// Whether a header block is still waiting for its `CONTINUATION` frames.
@@ -478,7 +536,7 @@ impl<E, X> Conn<E, X> {
         true
       }
       SETTING_MAX_FRAME => {
-        if !(MAX_FRAME_SIZE as u32..=0x00ff_ffff).contains(&val) {
+        if !valid_max_frame_size(val as usize) {
           return self.fail_conn(role, CODE_PROTOCOL, TXT_FRAME_SIZE);
         }
         self.peer_max_frame = val as usize;

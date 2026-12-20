@@ -429,3 +429,50 @@ fn multiplex_dual_wake_unarmed_drain_then_empty_park_does_not_self_wake() {
   }
   drop((tx0, tx1));
 }
+
+#[test]
+fn mux_spsc_bounded_async_tx_fan_in_and_backpressure() {
+  let prod_cnt = if cfg!(miri) { 2usize } else { 4usize };
+  let per_prod = if cfg!(miri) { 16usize } else { 200usize };
+  let cap = 4usize;
+
+  let mut mux: Multiplex<spsc::Ring<usize>> = Multiplex::new();
+  let mut handle_li = Vec::with_capacity(prod_cnt);
+  for p in 0..prod_cnt {
+    let mut tx = mux.bounded_async_tx(cap);
+    handle_li.push(thread::spawn(move || {
+      let mut sum = 0usize;
+      for i in 0..per_prod {
+        let v = p * per_prod + i + 1;
+        block_on(tx.send(v)).expect("spsc mux async send");
+        sum += v;
+      }
+      sum
+    }));
+  }
+
+  let mut got = 0usize;
+  let mut got_sum = 0usize;
+  while let Ok(v) = block_on(mux.recv_async()) {
+    got_sum += v;
+    got += 1;
+  }
+  let expect_sum: usize = handle_li.into_iter().map(|h| h.join().expect("join")).sum();
+  assert_eq!(got, prod_cnt * per_prod);
+  assert_eq!(got_sum, expect_sum);
+
+  // Full-ring backpressure: send parks until `mux.recv_async` frees a slot.
+  let mut mux2: Multiplex<spsc::Ring<u32>> = Multiplex::new();
+  let mut tx = mux2.bounded_async_tx(1);
+  assert_eq!(tx.try_send(1), Ok(()));
+  assert_eq!(tx.try_send(2), Err(TrySendErr::Full(2)));
+  let sender = thread::spawn(move || {
+    block_on(tx.send(2)).expect("backpressure send wakes");
+    tx
+  });
+  assert_eq!(block_on(mux2.recv_async()).expect("drain first"), 1);
+  assert_eq!(block_on(mux2.recv_async()).expect("drain second"), 2);
+  let tx = sender.join().expect("join backpressure sender");
+  drop(tx);
+  assert!(block_on(mux2.recv_async()).is_err());
+}

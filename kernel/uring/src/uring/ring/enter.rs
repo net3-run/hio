@@ -1,7 +1,7 @@
 //! Submission publishing and kernel entry of the ring.
 
 use hio_posix::{
-  err::last_os_err,
+  err::{interrupted, last_os_err},
   time::{MAX_KTIME_SEC, NS_PER_MS},
 };
 
@@ -9,7 +9,7 @@ use super::*;
 
 impl RawRing {
   /// Publishes every staged entry and reports how many were published.
-  fn flush_sq(&mut self) -> u32 {
+  pub(crate) fn flush_sq(&mut self) -> u32 {
     let pending = self.sq_tail_raw.wrapping_sub(self.sq_published);
     if pending == 0 {
       return 0;
@@ -188,6 +188,88 @@ impl RawRing {
     self.wake_inner.ring_fd.as_raw_fd()
   }
 
+  /// Whether this ring runs a kernel `SQPOLL` thread.
+  #[inline]
+  pub(crate) fn is_sqpoll(&self) -> bool {
+    self.setup_flag & IORING_SETUP_SQPOLL != 0
+  }
+
+  /// Cached submission head cursor.
+  #[inline]
+  pub(crate) fn cached_sq_head(&self) -> u32 {
+    self.cached_sq_head
+  }
+
+  /// Refreshes the shared submission head and reports unconsumed published entries.
+  #[inline]
+  pub(crate) fn sq_pending_live(&mut self) -> u32 {
+    let head = self.refresh_sq_head();
+    self.sq_published.wrapping_sub(head)
+  }
+
+  /// Refreshes the shared submission head and reports free submission slots.
+  #[inline]
+  pub(crate) fn sq_free_live(&mut self) -> u32 {
+    let head = self.refresh_sq_head();
+    self
+      .sq_entry_cnt
+      .wrapping_sub(self.sq_tail_raw.wrapping_sub(head))
+  }
+
+  /// Checks whether the `SQPOLL` thread parked and requires an enter wakeup.
+  #[inline]
+  pub(crate) fn needs_sq_wakeup(&self) -> bool {
+    fence(Ordering::SeqCst);
+    self.sq_flag_load(Ordering::Relaxed) & IORING_SQ_NEED_WAKEUP != 0
+  }
+
+  /// Issues `IORING_ENTER_SQ_WAKEUP` for a parked `SQPOLL` thread (retrying
+  /// `EINTR`) and reports how many entries `sq_head` advanced since `before_head`.
+  pub(crate) fn wake_sqpoll_and_progress(&mut self, before_head: u32) -> IoResult<usize> {
+    let mut flag = IORING_ENTER_SQ_WAKEUP;
+    if self.ring_registered {
+      flag |= IORING_ENTER_REGISTERED_RING;
+    }
+    loop {
+      let to_submit = self.sq_published.wrapping_sub(self.refresh_sq_head());
+      if to_submit == 0 {
+        return Ok(self.cached_sq_head.wrapping_sub(before_head) as usize);
+      }
+      match sys_io_uring_enter(self.enter_fd, to_submit, 0, flag, null(), 0) {
+        Ok(_) => {
+          let after_head = self.refresh_sq_head();
+          return Ok(after_head.wrapping_sub(before_head) as usize);
+        }
+        Err(err) if interrupted(&err) => continue,
+        Err(err) => {
+          self.refresh_sq_head();
+          return Err(err);
+        }
+      }
+    }
+  }
+
+  /// Publishes staged entries for an `SQPOLL` ring, entering only when
+  /// `IORING_SQ_NEED_WAKEUP` is set.
+  pub(crate) fn publish_sq_for_sqpoll(&mut self) -> IoResult<()> {
+    let pending = self.flush_sq();
+    let before_head = self.cached_sq_head;
+    if (pending > 0 || self.sq_published != self.refresh_sq_head()) && self.needs_sq_wakeup() {
+      self.wake_sqpoll_and_progress(before_head)?;
+    }
+    Ok(())
+  }
+
+  /// Submits staged entries without waiting, retrying only `EINTR`.
+  pub(crate) fn submit_zero_retry_eintr(&mut self) -> IoResult<usize> {
+    loop {
+      match self.submit_and_wait(0, Some(Duration::ZERO)) {
+        Err(err) if interrupted(&err) => continue,
+        other => return other,
+      }
+    }
+  }
+
   /// Submits what is queued, optionally waits, and reports how many entries the
   /// kernel accepted.
   ///
@@ -213,7 +295,7 @@ impl RawRing {
     self.submit_inner(0, Some(Duration::ZERO), true)
   }
 
-  fn submit_inner(
+  pub(super) fn submit_inner(
     &mut self,
     wait_nr: u32,
     timeout: Option<Duration>,
@@ -313,7 +395,7 @@ impl RawRing {
       // with nothing to submit the tail store above is all the kernel needs.
       if sq_flag & IORING_SQ_NEED_WAKEUP != 0 && to_submit > 0 {
         flag |= IORING_ENTER_SQ_WAKEUP;
-      } else if wait_nr == 0 && !cq_flush {
+      } else if wait_nr == 0 && !cq_flush && !force_getevents {
         return Ok(0);
       }
     }

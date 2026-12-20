@@ -1,5 +1,5 @@
 [package]
-version = "0.2.0"
+version = "0.2.1"
 readme = "README.md"
 name = "hio_uring"
 description = "Linux io_uring completion backend for hio: fixed descriptor table, TCP/kTLS zero-copy, UDP batch/GSO/GRO, UDS handle passing and async file operations"
@@ -62,7 +62,7 @@ path = "../fsblock"
 optional = true
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_linux_sys]
-version = "0.2.0"
+version = "0.2.1"
 path = "../linux_sys"
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_posix]
@@ -70,7 +70,7 @@ version = "0.2.0"
 path = "../posix"
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_queue]
-version = "0.2.0"
+version = "0.2.1"
 path = "../queue"
 default-features = false
 

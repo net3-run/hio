@@ -13,6 +13,10 @@
 //!   file opened with unbuffered transfers, while [`FileBufReader`] and
 //!   [`FileBufWriter`] borrow one pooled block at a time instead of owning a
 //!   private buffer.
+//! - [`FixedBufPool`] manages a single-core set of driver-registered aligned
+//!   buffers with an explicit capacity cap, and [`SpillFile`] keeps one
+//!   persistent `O_DIRECT` file handle for aligned sequential appends and
+//!   random positional reads into borrowed [`FixedBuf`] slots.
 //! - [`send_file`] joins a file and a socket only when both belong to the same
 //!   driver, and [`send_file_fallback`] copies through a buffer pool for a
 //!   backend without a kernel send-file call.
@@ -34,16 +38,19 @@ mod error;
 #[cfg(all(feature = "ext", feature = "std"))]
 pub mod ext;
 mod file;
+mod fixed_buf;
 mod op;
 mod opt;
 mod sched;
 mod send_file;
+mod spill;
 #[cfg(all(feature = "watch", feature = "std"))]
 pub mod watch;
 
 pub use buf_io::{DirectBufWriter, FileBufReader, FileBufWriter, FlushMode};
 pub use error::{FsError, Result};
 pub use file::File;
+pub use fixed_buf::{FixedBuf, FixedBufPool, MAX_FIXED_BUF_SLOT};
 pub use op::{
   PathArg, create_dir, create_dir_all, list_file_li, metadata, read, read_dir, remove_dir,
   remove_file, rename, sync_dir, write, write_owned,
@@ -54,3 +61,4 @@ pub use sched::{
   MAX_IO_CLASS,
 };
 pub use send_file::{send_file, send_file_fallback};
+pub use spill::{SpillFile, SpillRange};

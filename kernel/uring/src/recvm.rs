@@ -14,7 +14,15 @@
 //! the entry once, and a full queue pauses it with an explicit cancel, exactly
 //! like the multishot accept pump.
 
-use std::{cell::RefCell, collections::VecDeque, io, rc::Rc, task::Waker};
+use std::{
+  cell::RefCell,
+  collections::VecDeque,
+  future::Future,
+  io,
+  pin::Pin,
+  rc::Rc,
+  task::{Context, Poll, Waker},
+};
 
 use hio_slab::ReadyKey;
 use hio_trait::{IoError, IoResult, TXT_POOL_EMPTY};
@@ -304,6 +312,13 @@ impl DriverInner {
     key
   }
 
+  /// Returns the live `MultiRecv` slot key attached to `slot`, if any.
+  #[inline]
+  pub(crate) fn active_multi_recv_key(&self, slot: u32) -> Option<ReadyKey> {
+    let key = recv_key_of(self.fd_multi(slot))?;
+    self.recv_slab.get(key).is_some().then_some(key)
+  }
+
   /// Whether buffered data, EOF or a terminal error sits inside `slot`'s `MultiRecv`.
   #[inline]
   pub(crate) fn multi_recv_has_unread(&self, slot: u32) -> bool {
@@ -398,13 +413,13 @@ impl DriverInner {
   }
 
   /// Arms every multishot receive entry the dirty queue still names.
-  pub(crate) fn pump_multi_recv(&mut self) {
+  pub(crate) fn pump_multi_recv(&mut self) -> IoResult<()> {
     self.flush_pbuf_tail();
     pump_entry_li(
       &mut self.recv_slab,
       &mut self.recv_need_arm_li,
       &mut self.ring,
-    );
+    )
   }
 }
 
@@ -534,6 +549,67 @@ impl MultiShotPump for RecvPump {
   #[inline]
   fn cancel_key(key: ReadyKey) -> u64 {
     recv_udata(key)
+  }
+}
+
+/// Non-destructive readiness wait over an active `MultiRecv` entry.
+///
+/// Completes as soon as the entry holds unread data, EOF, a terminal error, or
+/// is retired/closed, without popping items or cancelling the multishot arm.
+pub(crate) struct MultiRecvReadyWait<'a> {
+  /// Driver cell owning the `MultiRecv` slab.
+  driver: &'a Rc<RefCell<DriverInner>>,
+  /// Live `MultiRecv` key observed at wait creation.
+  key: ReadyKey,
+  /// Waiter token assigned while parked on `entry.state.waker`.
+  token: Option<u64>,
+}
+
+impl<'a> MultiRecvReadyWait<'a> {
+  /// Creates a readiness wait attached to `key`.
+  #[inline]
+  pub(crate) const fn new(driver: &'a Rc<RefCell<DriverInner>>, key: ReadyKey) -> Self {
+    Self {
+      driver,
+      key,
+      token: None,
+    }
+  }
+}
+
+impl Future for MultiRecvReadyWait<'_> {
+  type Output = IoResult<()>;
+
+  fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
+    let this = self.get_mut();
+    let mut inner = this.driver.borrow_mut();
+    let Some(entry) = inner.recv_slab.get_mut(this.key) else {
+      this.token = None;
+      return Poll::Ready(Ok(()));
+    };
+    if entry.has_unread_outcome() || entry.state.retired || entry.state.closing {
+      if let Some(token) = this.token.take() {
+        entry.state.waker.remove(token);
+      }
+      return Poll::Ready(Ok(()));
+    }
+    let needs_arm = entry.arm_wanted();
+    entry.state.waker.park_next(&mut this.token, cx.waker());
+    if needs_arm {
+      inner.recv_need_arm_li.push(this.key);
+      if let Err(err) = inner.pump_multi_recv() {
+        return Poll::Ready(Err(err));
+      }
+    }
+    Poll::Pending
+  }
+}
+
+impl Drop for MultiRecvReadyWait<'_> {
+  fn drop(&mut self) {
+    if let Some(token) = self.token.take() {
+      RecvPump::unpark(self.driver, self.key, token);
+    }
   }
 }
 

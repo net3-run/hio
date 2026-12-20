@@ -76,7 +76,7 @@ members = [
 # when it only drives the mock. `epoll` is the readiness loop on Linux and an
 # empty library elsewhere, so test crates inherit it here instead of repeating
 # a platform-specific feature in every manifest.
-hio = { version = "0.2.0", path = "hio", default-features = false, features = [
+hio = { version = "0.2.1", path = "hio", default-features = false, features = [
   "epoll"
 ] }
 

@@ -47,12 +47,12 @@ pub trait RawQueue {
     }
   }
 
-  /// Fast single-probe push variant for contention-sensitive paths.
+  /// Fast zero-grace-spin push variant for contention-sensitive paths.
   ///
   /// Unlike [`Self::try_push`], an implementation must not run its
   /// blocking-side full-ring grace spins: a genuinely full queue returns `Err`
-  /// after one probe, so callers that yield or park on `Err` keep control of
-  /// their own budget. A lost claim race may also report `Err` early.
+  /// immediately without extra spins, while CAS contention and stale cursor
+  /// snapshots are retried so non-full rings do not spuriously report `Err`.
   ///
   /// # Safety
   ///

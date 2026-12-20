@@ -8,7 +8,10 @@
 mod raw;
 
 use core::sync::atomic::{AtomicUsize, Ordering};
-use std::{sync::Arc, thread};
+use std::{
+  sync::{Arc, Barrier},
+  thread,
+};
 
 use hio_queue::{OneMpmc, OneMpsc, OneSpsc, RawQueue, RawSelectQueue};
 use raw::*;
@@ -229,4 +232,86 @@ fn one_push_after_foreign_push_pop_lap() {
     }
   }
   helper.join().expect("join mpmc helper");
+}
+
+#[test]
+fn one_try_push_one_retries_stale_tail_and_rejects_full_immediately() {
+  let prod_cnt = if cfg!(miri) { 3usize } else { 8usize };
+  let rounds = if cfg!(miri) { 40usize } else { 4_000usize };
+
+  // OneMpsc: full slot rejects immediately; concurrent producers never lose items.
+  let mpsc = Arc::new(OneMpsc::new());
+  assert!(mpsc.t_push_one(1usize).is_ok());
+  assert_eq!(mpsc.t_push_one(2usize), Err(2usize));
+  assert_eq!(mpsc.t_pop(), Some(1usize));
+
+  let start = Arc::new(Barrier::new(prod_cnt));
+  let p_li: Vec<_> = (0..prod_cnt)
+    .map(|p| {
+      let qp = Arc::clone(&mpsc);
+      let start = Arc::clone(&start);
+      thread::spawn(move || {
+        start.wait();
+        let mut sum = 0usize;
+        for i in 0..rounds {
+          let v = p * rounds + i + 1;
+          while qp.t_push_one(v).is_err() {
+            thread::yield_now();
+          }
+          sum += v;
+        }
+        sum
+      })
+    })
+    .collect();
+  let mut got = 0usize;
+  let mut got_sum = 0usize;
+  while got < prod_cnt * rounds {
+    if let Some(v) = mpsc.t_pop() {
+      got_sum += v;
+      got += 1;
+    } else {
+      thread::yield_now();
+    }
+  }
+  let expect_sum: usize = p_li.into_iter().map(|h| h.join().expect("join")).sum();
+  assert_eq!(got_sum, expect_sum);
+
+  // OneMpmc: full slot rejects immediately; concurrent producers never lose items.
+  let mpmc = Arc::new(OneMpmc::new());
+  assert!(mpmc.t_push_one(1usize).is_ok());
+  assert_eq!(mpmc.t_push_one(2usize), Err(2usize));
+  assert_eq!(mpmc.t_pop(), Some(1usize));
+
+  let start = Arc::new(Barrier::new(prod_cnt));
+  let p_li: Vec<_> = (0..prod_cnt)
+    .map(|p| {
+      let qp = Arc::clone(&mpmc);
+      let start = Arc::clone(&start);
+      thread::spawn(move || {
+        start.wait();
+        let mut sum = 0usize;
+        for i in 0..rounds {
+          let v = p * rounds + i + 1;
+          while qp.t_push_one(v).is_err() {
+            thread::yield_now();
+          }
+          sum += v;
+        }
+        sum
+      })
+    })
+    .collect();
+  let mut got = 0usize;
+  let mut got_sum = 0usize;
+  while got < prod_cnt * rounds {
+    if let Some(v) = mpmc.t_pop() {
+      got_sum += v;
+      got += 1;
+    } else {
+      thread::yield_now();
+    }
+  }
+  let expect_sum: usize = p_li.into_iter().map(|h| h.join().expect("join")).sum();
+  assert_eq!(got_sum, expect_sum);
 }

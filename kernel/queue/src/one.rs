@@ -215,21 +215,16 @@ impl<T> OneMpsc<T> {
       core: OneCore::new(),
     }
   }
-}
-
-impl<T> Default for OneMpsc<T> {
+  /// Enqueues `*src`, retrying stale `tail` snapshots and transient CAS failures.
+  ///
+  /// When `fail_if_claimed` is `true`, a CAS failure whose observed cursor is
+  /// already ahead of `head` returns `false` immediately instead of spinning.
+  ///
+  /// # Safety
+  ///
+  /// `src` must point to an initialized `T` that moves into the queue on `true`.
   #[inline]
-  fn default() -> Self {
-    Self::new()
-  }
-}
-
-impl<T> RawQueue for OneMpsc<T> {
-  type Item = T;
-  const IS_BOUNDED: bool = true;
-
-  #[inline]
-  unsafe fn try_push_ptr(&self, src: *const T) -> bool {
+  unsafe fn push_inner(&self, src: *const T, fail_if_claimed: bool) -> bool {
     let mut backoff: Option<Backoff> = None;
     let mut tail = self.core.tail.load(Ordering::Acquire);
     loop {
@@ -267,43 +262,43 @@ impl<T> RawQueue for OneMpsc<T> {
           return true;
         }
         Err(cur) => {
+          if fail_if_claimed && (cur as i64).wrapping_sub(head as i64) > 0 {
+            return false;
+          }
           tail = cur;
           spin_lazy(&mut backoff);
         }
       }
     }
   }
+}
+
+impl<T> Default for OneMpsc<T> {
+  #[inline]
+  fn default() -> Self {
+    Self::new()
+  }
+}
+
+impl<T> RawQueue for OneMpsc<T> {
+  type Item = T;
+  const IS_BOUNDED: bool = true;
+
+  #[inline]
+  unsafe fn try_push_ptr(&self, src: *const T) -> bool {
+    // SAFETY: forwarded from caller's initialized `*src` and producer contract.
+    unsafe { self.push_inner(src, false) }
+  }
 
   #[inline]
   unsafe fn try_push_one(&self, item: T) -> Result<(), T> {
     let src = ManuallyDrop::new(item);
-    let tail = self.core.tail.load(Ordering::Acquire);
-    // `Acquire`: the fullness probe pairs with the consumer's `Release` head store.
-    if tail == self.core.head.load(Ordering::Acquire) {
-      let slot = self.core.slot(tail);
-      if slot.turn.load(Ordering::Acquire) == tail
-        && self
-          .core
-          .tail
-          .compare_exchange(
-            tail,
-            tail.wrapping_add(1),
-            Ordering::AcqRel,
-            Ordering::Acquire,
-          )
-          .is_ok()
-      {
-        // SAFETY: the CAS granted ticket `tail` and this producer moves its
-        // payload into the still-unpublished slot exactly once.
-        unsafe {
-          ptr::copy_nonoverlapping(&raw const *src, (*slot.val.get()).as_mut_ptr(), 1);
-        }
-        // `Release`: the item-visibility publish pairs with the consumer's probe.
-        slot.turn.store(tail.wrapping_add(1), Ordering::Release);
-        return Ok(());
-      }
+    // SAFETY: `*src` transfers only when `push_inner` returns `true`.
+    if unsafe { self.push_inner(&raw const *src, true) } {
+      Ok(())
+    } else {
+      Err(ManuallyDrop::into_inner(src))
     }
-    Err(ManuallyDrop::into_inner(src))
   }
 
   #[inline]
@@ -409,21 +404,16 @@ impl<T> OneMpmc<T> {
       }
     }
   }
-}
-
-impl<T> Default for OneMpmc<T> {
+  /// Enqueues `*src`, retrying stale `tail` snapshots and transient CAS failures.
+  ///
+  /// When `fail_if_claimed` is `true`, a CAS failure whose observed cursor is
+  /// already ahead of `head` returns `false` immediately instead of spinning.
+  ///
+  /// # Safety
+  ///
+  /// `src` must point to an initialized `T` that moves into the queue on `true`.
   #[inline]
-  fn default() -> Self {
-    Self::new()
-  }
-}
-
-impl<T> RawQueue for OneMpmc<T> {
-  type Item = T;
-  const IS_BOUNDED: bool = true;
-
-  #[inline]
-  unsafe fn try_push_ptr(&self, src: *const T) -> bool {
+  unsafe fn push_inner(&self, src: *const T, fail_if_claimed: bool) -> bool {
     let mut backoff: Option<Backoff> = None;
     let mut tail = self.core.tail.load(Ordering::Relaxed);
     loop {
@@ -459,6 +449,9 @@ impl<T> RawQueue for OneMpmc<T> {
             return true;
           }
           Err(cur) => {
+            if fail_if_claimed && (cur as i64).wrapping_sub(head as i64) > 0 {
+              return false;
+            }
             tail = cur;
             spin_lazy(&mut backoff);
           }
@@ -475,6 +468,24 @@ impl<T> RawQueue for OneMpmc<T> {
         spin_lazy(&mut backoff);
       }
     }
+  }
+}
+
+impl<T> Default for OneMpmc<T> {
+  #[inline]
+  fn default() -> Self {
+    Self::new()
+  }
+}
+
+impl<T> RawQueue for OneMpmc<T> {
+  type Item = T;
+  const IS_BOUNDED: bool = true;
+
+  #[inline]
+  unsafe fn try_push_ptr(&self, src: *const T) -> bool {
+    // SAFETY: forwarded from caller's initialized `*src` and producer contract.
+    unsafe { self.push_inner(src, false) }
   }
 
   #[inline]
@@ -496,35 +507,12 @@ impl<T> RawQueue for OneMpmc<T> {
   #[inline]
   unsafe fn try_push_one(&self, item: T) -> Result<(), T> {
     let src = ManuallyDrop::new(item);
-    let tail = self.core.tail.load(Ordering::Relaxed);
-    let slot = self.core.slot(tail);
-    // `Acquire`: the free-slot stamp pairs with the consumer's `Release` recycle.
-    let free = slot.turn.load(Ordering::Acquire) == tail;
-    // `Acquire`: the fullness probe pairs with the consumer's `Release` head publish.
-    if free && tail == self.core.head.load(Ordering::Acquire) {
-      // `AcqRel`: the ticket claim is the emptiness observable of a selector.
-      if self
-        .core
-        .tail
-        .compare_exchange(
-          tail,
-          tail.wrapping_add(1),
-          Ordering::AcqRel,
-          Ordering::Relaxed,
-        )
-        .is_ok()
-      {
-        // SAFETY: the CAS granted ticket `tail` and this producer moves its
-        // payload into the still-unpublished slot exactly once.
-        unsafe {
-          ptr::copy_nonoverlapping(&raw const *src, (*slot.val.get()).as_mut_ptr(), 1);
-        }
-        // `Release`: the item-visibility publish pairs with the consumer's probe.
-        slot.turn.store(tail.wrapping_add(1), Ordering::Release);
-        return Ok(());
-      }
+    // SAFETY: `*src` transfers only when `push_inner` returns `true`.
+    if unsafe { self.push_inner(&raw const *src, true) } {
+      Ok(())
+    } else {
+      Err(ManuallyDrop::into_inner(src))
     }
-    Err(ManuallyDrop::into_inner(src))
   }
 
   #[inline]

@@ -2,7 +2,7 @@
 
 use hio_posix::err::interrupted;
 
-use super::*;
+use super::{queue::submit_drain_step, *};
 
 /// Enters the ring to sleep for up to `timeout` after staging the wake poll.
 ///
@@ -61,6 +61,10 @@ pub(crate) fn shrink_scratch(inner: &mut DriverInner) {
   if inner.timeout_remove_li.is_empty() && inner.timeout_remove_li.capacity() > SCRATCH_KEEP {
     inner.timeout_remove_li.shrink_to(SCRATCH_KEEP);
   }
+  if inner.pending_msg_target_li.is_empty() && inner.pending_msg_target_li.capacity() > SCRATCH_KEEP
+  {
+    inner.pending_msg_target_li.shrink_to(SCRATCH_KEEP);
+  }
   #[cfg(any(feature = "net", feature = "fs"))]
   if inner.release_fd_li.is_empty() && inner.release_fd_li.capacity() > SCRATCH_KEEP {
     inner.release_fd_li.shrink_to(SCRATCH_KEEP);
@@ -89,23 +93,24 @@ pub(crate) fn submit_wait_inner(
     queue_cancel_li(inner);
     queue_timeout_remove_li(inner);
     while !inner.cancel_li.is_empty() || !inner.timeout_remove_li.is_empty() {
-      let pushed = inner.ring.submit_and_wait(0, Some(Duration::ZERO))?;
-      if pushed == 0 {
+      let pushed = submit_drain_step(inner)?;
+      if pushed == 0 && inner.ring.sq_free() == 0 {
         break;
       }
       queue_cancel_li(inner);
       queue_timeout_remove_li(inner);
     }
+    inner.reclaim_msg_targets();
   }
   // A listener or managed pool may have parked on its multishot entry since
   // the last turn, so the entry is staged here and submitted by the same enter
   // that blocks.
   #[cfg(any(feature = "tcp", feature = "uds"))]
-  inner.pump_multi_accept();
+  inner.pump_multi_accept()?;
   #[cfg(feature = "tcp")]
-  inner.pump_multi_recv();
+  inner.pump_multi_recv()?;
   #[cfg(all(feature = "udp", feature = "tcp"))]
-  inner.pump_multi_recvmsg(waker_li);
+  inner.pump_multi_recvmsg(waker_li)?;
   let mut done = reap(inner, waker_li, release_raw_li);
   // A delivery already latched before this turn must not be followed by a
   // sleep that would delay the task waiting for it.
@@ -117,7 +122,7 @@ pub(crate) fn submit_wait_inner(
   // Stage the wake poll without its own enter: the blocking enter below
   // submits it together with every staged user entry in one syscall.
   if !zero_timeout && done == 0 && !inner.wake_armed {
-    arm_wake_poll(inner);
+    arm_wake_poll(inner)?;
   }
   // A wake that landed while reaping must turn the sleep into a non-blocking
   // turn, as must any already-published completion.
@@ -147,7 +152,7 @@ pub(crate) fn submit_wait_inner(
       && !inner.wake_armed
       && !inner.wake_poll_multi
     {
-      arm_wake_poll(inner);
+      arm_wake_poll(inner)?;
       // A delivery that landed during the fallback wait must not be followed
       // by a second sleep, so harvest it before deciding to block again.
       #[cfg(feature = "signal")]
@@ -193,6 +198,7 @@ pub(crate) fn submit_wait_inner(
   } else {
     done
   };
+  inner.reclaim_msg_targets();
   // The blocking wait may have been interrupted by a signal, so latch it
   // before the wakers leave the cell borrow.
   #[cfg(feature = "signal")]
@@ -204,15 +210,24 @@ pub(crate) fn submit_wait_inner(
   Ok(reaped + sig_hit_pre + tail_hit)
 }
 
-fn arm_wake_poll(inner: &mut DriverInner) {
+fn arm_wake_poll(inner: &mut DriverInner) -> IoResult<()> {
   if inner.wake_armed {
-    return;
+    return Ok(());
   }
   if inner.ring.sq_free() == 0 {
-    let _ = flush_staged(inner, false);
+    loop {
+      match flush_staged(inner, false) {
+        Ok(()) => break,
+        Err(err) if interrupted(&err) => continue,
+        Err(err) => return Err(err),
+      }
+    }
   }
   if inner.ring.sq_free() == 0 {
-    return;
+    return Err(IoError::from(io::Error::new(
+      io::ErrorKind::WouldBlock,
+      TXT_RING_FULL,
+    )));
   }
   let fd = inner.wake.event_fd();
   let sqe = if inner.wake_poll_multi {
@@ -220,7 +235,46 @@ fn arm_wake_poll(inner: &mut DriverInner) {
   } else {
     Sqe::prep_poll_in(fd, UDATA_WAKE_POLL)
   };
-  if inner.ring.push_sqe(sqe).is_ok() {
-    inner.wake_armed = true;
+  if inner.ring.push_sqe(sqe).is_err() {
+    return Err(IoError::from(io::Error::new(
+      io::ErrorKind::WouldBlock,
+      TXT_RING_FULL,
+    )));
+  }
+  inner.wake_armed = true;
+  Ok(())
+}
+
+#[cfg(test)]
+mod test {
+  use super::*;
+  use crate::UringDriver;
+
+  /// A flush failure while making room for the wake poll must propagate
+  /// directly and never report `Ok(())` with `wake_armed == false`.
+  #[test]
+  fn arm_wake_poll_propagates_flush_error() {
+    let Ok((driver, _wake)) = UringDriver::new(&DriverCfg::new().with_sq_cap(1)) else {
+      return;
+    };
+    let mut inner = driver.inner.borrow_mut();
+    while inner.ring.sq_free() > 0 {
+      inner.ring.push_sqe(Sqe::prep_nop(77)).expect("fill SQ");
+    }
+    let saved_fd = inner.ring.enter_fd;
+    let saved_reg = inner.ring.ring_registered;
+    inner.ring.enter_fd = -1;
+    inner.ring.ring_registered = false;
+
+    let res = arm_wake_poll(&mut inner);
+    let armed = inner.wake_armed;
+
+    inner.ring.enter_fd = saved_fd;
+    inner.ring.ring_registered = saved_reg;
+    drop(inner);
+
+    let err = res.expect_err("arm_wake_poll must propagate flush failure");
+    assert_eq!(err.raw_os_error(), Some(libc::EBADF));
+    assert!(!armed, "wake_armed must remain false on submit failure");
   }
 }

@@ -32,7 +32,7 @@ mod imp {
   /// Lock protecting one cold value that may be reached from any thread.
   #[cfg(feature = "std")]
   pub(crate) struct ColdMutex<T> {
-    /// Standard library lock that also recovers from a poisoned mutex.
+    /// Standard library lock that fails fast when poisoned.
     inner: Mutex<T>,
   }
 
@@ -50,17 +50,10 @@ mod imp {
       }
     }
 
-    /// Acquires the lock, recovering the value from a poisoned mutex.
-    ///
-    /// The guarded state is a wake hook or a producer handle, whose invariant
-    /// survives a panic in a previous holder, so poisoning is ignored instead of
-    /// propagated.
+    /// Acquires the lock, panicking immediately if a previous holder panicked.
     #[inline]
     pub(crate) fn lock(&self) -> ColdMutexGuard<'_, T> {
-      self
-        .inner
-        .lock()
-        .unwrap_or_else(|poison| poison.into_inner())
+      self.inner.lock().expect("cold mutex poisoned")
     }
   }
 

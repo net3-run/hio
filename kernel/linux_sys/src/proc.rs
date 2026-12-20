@@ -328,11 +328,11 @@ fn parse_fd(name: &[u8]) -> Option<RawFd> {
 /// `close_range`.
 ///
 /// This is the fallback for a kernel whose `close_range` fails for any
-/// reason, which [`close_unwanted`] reaches from the forked child of
+/// reason, which `close_unwanted` reaches from the forked child of
 /// [`proc_spawn`]. It is exposed so the fork integration test can drive the
 /// walker directly.
 ///
-/// `keep_li` must be sorted ascending, the order [`build_keep_li`] produces;
+/// `keep_li` must be sorted ascending, the order `build_keep_li` produces;
 /// the membership test is then a binary search over the child's allow-list.
 pub fn close_via_proc(keep_li: &[RawFd], err_wr: u32) {
   // SAFETY: `PROC_SELF_FD` is a NUL-terminated path and every flag bit is valid.

@@ -1,5 +1,5 @@
 [package]
-version = "0.2.0"
+version = "0.2.1"
 readme = "README.md"
 name = "hio_tcp"
 description = "TCP socket and stream layer for hio: reuse-bound listener and hole-punching socket builder, zero-atomic split halves, managed receive windows and adaptive zero-copy writes"
@@ -41,7 +41,7 @@ version = "0.2.0"
 [dependencies.hio_mesh]
 path = "../../kernel/mesh"
 optional = true
-version = "0.2.0"
+version = "0.2.1"
 
 [dev-dependencies.hio_test_support]
 path = "../../test/test_support"

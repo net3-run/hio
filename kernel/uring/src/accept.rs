@@ -22,6 +22,7 @@ use std::{
 };
 
 use hio_slab::ReadyKey;
+use hio_trait::IoResult;
 use libc::{SOCK_CLOEXEC, SOCK_NONBLOCK};
 
 use crate::{
@@ -439,12 +440,12 @@ impl DriverInner {
   }
 
   /// Arms every multishot accept entry the dirty queue still names.
-  pub(crate) fn pump_multi_accept(&mut self) {
+  pub(crate) fn pump_multi_accept(&mut self) -> IoResult<()> {
     pump_entry_li(
       &mut self.accept_slab,
       &mut self.accept_need_arm_li,
       &mut self.ring,
-    );
+    )
   }
 }
 
