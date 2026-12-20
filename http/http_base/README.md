@@ -12,6 +12,7 @@ Leading and trailing whitespace (OWS) in field values is where the protocols dif
 
 - [Core Features](#core-features)
 - [```rust](#rust)
+- [Host and Port](#host-and-port)
 - [API](#api)
 
 ## Core Features
@@ -40,12 +41,16 @@ let plain = huffman_decode(&coded, 64)?;
 assert_eq!(plain.as_slice(), b"www.example.com");
 ```
 
+## Host and Port
+
+`grammar::split_port` extracts the host and optional port from a request host or client address. The returned `HostPort` borrows the input string and preserves IPv6 square brackets. An explicit port must be a decimal number in the range 1 to 65535; a format error returns `PortErr`. The caller continues to validate the host according to domain-name or IP-address rules.
+
 ## API
 
 - Grammar: `is_tchar`, `is_token`, `has_bad_ctl`, `has_bad_field_ctl`, `validate_field_value`, `FieldValErr`, `trim_ows`, `is_hop_field`, `H2FieldErr`, `h2_field_err`, `h2_field_str_err`, `h2_response_name_ok`, `h2_response_field_ok`, `h2_trailer_field_ok`, `is_host_byte`, `valid_authority`, `valid_path`, `parse_decimal_u64`, `scheme_prefix_len`, `DEFAULT_MAX_FIELD_CNT`, `is_forbidden_trailer`, `te_trailers`, `h2_request_field_ok`, `parse_status_code`.
 - Huffman: `huffman_len`, `huffman_encode`, `huffman_encode_into`, `huffman_decode`, `HuffmanError`.
 - Prefix integers: `ByteSink`, `encode`, `decode`, `PrefixIntErr`.
-- Base64url (`b64`): `encoded_len`, `encode`, `decode`, `decode_exact`.
+- `b64::encode_into` appends the unpadded base64url encoding of a segment to an existing string. Each segment is encoded independently, making it suitable for concatenating fixed-width fields. Also available: `encoded_len`, `encode`, `decode`, and `decode_exact`.
 - Vocab (`vocab`): `Method` (`from_bytes`, `as_str`, `is_head`, `is_idempotent`), `StatusCode` (`from_u16`, `as_u16`, `is_success`, `is_bodyless`, `reason`).
 - Pseudo-headers: `Pseudo`, `FieldErr`, `scan_pseudo`, `PseudoReqErr`, `validate_request_pseudo`.
 - Cookie (`cookie`): `MAX_AGE_SEC`, `ERR_NAME`, `ERR_VALUE`, `value_ok`.

@@ -59,7 +59,7 @@ path = "../reactor"
 optional = true
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_slab]
-version = "0.2.0"
+version = "0.2.1"
 path = "../slab"
 optional = true
 

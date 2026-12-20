@@ -29,12 +29,12 @@ workspace = true
 thiserror = "2.0.21"
 
 [dependencies.hio_chan]
-version = "0.2.1"
+version = "0.2.2"
 path = "../kernel/chan"
 optional = true
 
 [dependencies.hio_exec]
-version = "0.2.0"
+version = "0.2.1"
 path = "../kernel/exec"
 
 [dependencies.hio_trait]

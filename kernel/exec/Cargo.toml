@@ -38,7 +38,7 @@ default-features = false
 
 [dependencies.hio_slab]
 path = "../slab"
-version = "0.2.0"
+version = "0.2.1"
 default-features = false
 
 [lints]

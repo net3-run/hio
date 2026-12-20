@@ -42,7 +42,7 @@ default-features = false
 
 [dependencies.hio_exec]
 path = "../../kernel/exec"
-version = "0.2.0"
+version = "0.2.1"
 default-features = false
 
 [dev-dependencies.hio_mock]

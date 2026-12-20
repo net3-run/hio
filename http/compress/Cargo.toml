@@ -1,6 +1,6 @@
 [package]
 name = "hio_compress"
-version = "0.2.0"
+version = "0.2.1"
 description = "Zero-dyn HTTP content-coding contract for hio: RFC 9110 Accept-Encoding negotiation plus Zstandard, Brotli and gzip codecs"
 keywords = ["http", "compression", "zstd", "brotli", "gzip"]
 categories = ["compression", "web-programming::http-client", "no-std"]

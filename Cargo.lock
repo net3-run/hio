@@ -895,7 +895,7 @@ dependencies = [
 
 [[package]]
 name = "hio_bare"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "hio_slab",
  "hio_trait",
@@ -1022,7 +1022,7 @@ dependencies = [
 
 [[package]]
 name = "hio_compress"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "brotli",
  "flate2",
@@ -1160,7 +1160,7 @@ dependencies = [
 
 [[package]]
 name = "hio_http_base"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "fearless_simd",
  "hio_buf",
@@ -1228,7 +1228,7 @@ dependencies = [
 
 [[package]]
 name = "hio_mock"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "fastrand",
  "hio_queue",
@@ -1309,7 +1309,7 @@ dependencies = [
 
 [[package]]
 name = "hio_req"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "hio_buf",
  "hio_compress",
@@ -1369,7 +1369,7 @@ dependencies = [
 
 [[package]]
 name = "hio_slab"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "hio_trait",
 ]

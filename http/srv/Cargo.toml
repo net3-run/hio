@@ -44,16 +44,16 @@ version = "0.2.1"
 path = "../../kernel/buf"
 
 [dependencies.hio_compress]
-version = "0.2.0"
+version = "0.2.1"
 path = "../compress"
 optional = true
 
 [dependencies.hio_exec]
-version = "0.2.0"
+version = "0.2.1"
 path = "../../kernel/exec"
 
 [dependencies.hio_http_base]
-version = "0.2.1"
+version = "0.2.2"
 path = "../http_base"
 
 [dependencies.hio_h3]
@@ -67,7 +67,7 @@ path = "../../transport/quic"
 optional = true
 
 [dependencies.hio_h2]
-version = "0.2.0"
+version = "0.2.1"
 path = "../h2"
 optional = true
 
@@ -88,7 +88,7 @@ version = "0.2.0"
 path = "../../kernel/sync"
 
 [dependencies.hio_tcp]
-version = "0.2.0"
+version = "0.2.1"
 path = "../../network/tcp"
 
 [dependencies.hio_tls]

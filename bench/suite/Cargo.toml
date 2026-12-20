@@ -103,7 +103,7 @@ features = ["async"]
 
 [dependencies.hio]
 package = "hio"
-version = "0.2.0"
+version = "0.2.1"
 path = "../../hio"
 features = ["fs", "idle", "net", "tcp", "udp", "uds", "sync", "mesh"]
 
@@ -112,7 +112,7 @@ version = "0.2.1"
 path = "../../kernel/buf"
 
 [dependencies.hio_chan]
-version = "0.2.1"
+version = "0.2.2"
 path = "../../kernel/chan"
 optional = true
 features = ["rt"]
@@ -123,15 +123,15 @@ path = "../../network/dns"
 optional = true
 
 [dependencies.hio_exec]
-version = "0.2.0"
+version = "0.2.1"
 path = "../../kernel/exec"
 
 [dependencies.hio_fs]
-version = "0.2.0"
+version = "0.2.1"
 path = "../../fs"
 
 [dependencies.hio_mock]
-version = "0.2.0"
+version = "0.2.1"
 path = "../../kernel/mock"
 
 [dependencies.hio_net]
@@ -139,11 +139,11 @@ version = "0.2.0"
 path = "../../network/net"
 
 [dependencies.hio_queue]
-version = "0.2.0"
+version = "0.2.1"
 path = "../../kernel/queue"
 
 [dependencies.hio_slab]
-version = "0.2.0"
+version = "0.2.1"
 path = "../../kernel/slab"
 
 [dependencies.hio_sync]
@@ -152,7 +152,7 @@ path = "../../kernel/sync"
 optional = true
 
 [dependencies.hio_tcp]
-version = "0.2.0"
+version = "0.2.1"
 path = "../../network/tcp"
 features = ["idle"]
 

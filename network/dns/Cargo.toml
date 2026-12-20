@@ -36,7 +36,7 @@ version = "0.2.0"
 path = "../udp"
 
 [dependencies.hio_tcp]
-version = "0.2.0"
+version = "0.2.1"
 path = "../tcp"
 optional = true
 
@@ -51,7 +51,7 @@ version = "0.2.1"
 
 [dependencies.hio_exec]
 path = "../../kernel/exec"
-version = "0.2.0"
+version = "0.2.1"
 
 [dependencies.hio_sync]
 path = "../../kernel/sync"

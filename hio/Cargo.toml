@@ -169,7 +169,7 @@ full = [
 ]
 
 [dependencies.hio_slab]
-version = "0.2.0"
+version = "0.2.1"
 path = "../kernel/slab"
 default-features = false
 
@@ -264,7 +264,7 @@ optional = true
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_http_base]
 path = "../http/http_base"
-version = "0.2.1"
+version = "0.2.2"
 optional = true
 default-features = false
 
@@ -282,7 +282,7 @@ default-features = false
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_compress]
 path = "../http/compress"
-version = "0.2.0"
+version = "0.2.1"
 optional = true
 default-features = false
 
@@ -308,7 +308,7 @@ path = "../signal"
 optional = true
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_mock]
-version = "0.2.0"
+version = "0.2.1"
 path = "../kernel/mock"
 optional = true
 
@@ -341,7 +341,7 @@ version = "0.2.0"
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_req]
 path = "../http/req"
 optional = true
-version = "0.2.1"
+version = "0.2.2"
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_fs]
 path = "../fs"
@@ -351,7 +351,7 @@ features = ["std"]
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_bare]
 path = "../kernel/bare"
-version = "0.2.0"
+version = "0.2.1"
 optional = true
 default-features = false
 
@@ -390,7 +390,7 @@ default-features = false
 
 [target."cfg(target_os = \"none\")".dependencies.hio_bare]
 path = "../kernel/bare"
-version = "0.2.0"
+version = "0.2.1"
 optional = true
 default-features = false
 

@@ -1,5 +1,5 @@
 [package]
-version = "0.2.1"
+version = "0.2.2"
 readme = "README.md"
 name = "hio_req"
 description = "Thread-local HTTP client for hio: 24-byte inline authority, lock-free per-core connection pool, HTTP/1.1 and HTTP/2 framing, TLS and DNS integration"
@@ -38,7 +38,7 @@ tls = [
 ]
 
 [dependencies]
-hio_compress = { version = "0.2.0", path = "../compress", optional = true }
+hio_compress = { version = "0.2.1", path = "../compress", optional = true }
 ihash = "0.2.5"
 itoa = "1"
 smallvec = "1.16.6"
@@ -55,11 +55,11 @@ version = "0.4.9"
 optional = true
 
 [dependencies.hio_h2]
-version = "0.2.0"
+version = "0.2.1"
 path = "../h2"
 
 [dependencies.hio_http_base]
-version = "0.2.1"
+version = "0.2.2"
 path = "../http_base"
 
 [dependencies.hio_http1]
@@ -76,7 +76,7 @@ optional = true
 
 [dependencies.hio_fs]
 path = "../../fs"
-version = "0.2.0"
+version = "0.2.1"
 
 [dependencies.hio_trait]
 path = "../../kernel/trait"
@@ -89,7 +89,7 @@ version = "0.2.1"
 
 [dependencies.hio_exec]
 path = "../../kernel/exec"
-version = "0.2.0"
+version = "0.2.1"
 
 [dependencies.hio_net]
 path = "../../network/net"
@@ -97,7 +97,7 @@ version = "0.2.0"
 
 [dependencies.hio_tcp]
 path = "../../network/tcp"
-version = "0.2.0"
+version = "0.2.1"
 
 [dependencies.hio_dns]
 path = "../../network/dns"

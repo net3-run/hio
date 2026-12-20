@@ -1,6 +1,6 @@
 [package]
 name = "hio_http_base"
-version = "0.2.1"
+version = "0.2.2"
 description = "Shared HTTP byte grammar for hio: RFC 9110 tokens, RFC 7541 Huffman coding and HTTP/2 pseudo-header scanning"
 keywords = ["http", "huffman", "grammar", "header", "network-protocol"]
 categories = ["network-programming", "web-programming"]
