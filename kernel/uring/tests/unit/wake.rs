@@ -6,7 +6,7 @@ use super::*;
 use crate::uring::{UringDriver, abi::op_code};
 
 /// A single cross-core `wake_from_core` never triggers both `MSG_RING` and
-/// `eventfd` completions, even if the source ring fails after queueing.
+/// `eventfd` completions.
 #[test]
 fn wake_from_core_never_double_wakes() {
   let Ok((target, wake)) = UringDriver::new(&DriverCfg::new()) else {
@@ -18,8 +18,6 @@ fn wake_from_core_never_double_wakes() {
   if !target.supports_op(op_code::OP_MSG_RING) || !source.supports_op(op_code::OP_MSG_RING) {
     return;
   }
-  // Prepare the target as idle so the wake path must reach the kernel.
-  assert!(!wake.reset_to_idle());
   wake.wake_from_core(CoreId(0)).expect("cross-core wake");
   source.flush_submit().expect("flush source ring");
   target
@@ -59,7 +57,6 @@ fn post_push_error_never_falls_back_to_eventfd() {
     pair
   };
 
-  assert!(!wake.reset_to_idle());
   let err = wake
     .wake_from_core(CoreId(0))
     .expect_err("poisoned source ring must report submit error");
@@ -96,87 +93,30 @@ fn post_push_error_never_falls_back_to_eventfd() {
   );
 }
 
-/// External `wake()` confirms `NOTIFIED` so a subsequent `start_wake()`
-/// returns `true` immediately without waiting on `PENDING`.
+/// Without an inner `WakeGate`, repeated wakes deliver directly to `eventfd`
+/// and `close()` latches both wake paths as idempotent no-ops.
 #[test]
-fn wake_confirms_notified() {
-  let Ok((_driver, wake)) = UringDriver::new(&DriverCfg::new()) else {
-    return;
-  };
-  assert!(!wake.reset_to_idle());
-  wake.wake().expect("external wake");
-  assert!(
-    wake.inner.gate.start_wake(),
-    "after wake succeeds, start_wake must return true immediately"
-  );
-}
-
-/// Cross-core `wake_from_core()` confirms `NOTIFIED` on both `Queued` and
-/// `Fallback` paths.
-#[test]
-fn wake_from_core_confirms_notified() {
+fn wake_delivers_directly_and_close_latches() {
   let Ok((target, wake)) = UringDriver::new(&DriverCfg::new()) else {
     return;
   };
-  let Ok((source, _src_wake)) = UringDriver::new(&DriverCfg::new()) else {
-    return;
-  };
-  if !target.supports_op(op_code::OP_MSG_RING) || !source.supports_op(op_code::OP_MSG_RING) {
-    return;
-  }
-  assert!(!wake.reset_to_idle());
-  wake.wake_from_core(CoreId(0)).expect("cross-core wake");
-  assert!(
-    wake.inner.gate.start_wake(),
-    "after OP_MSG_RING is queued, start_wake must return true immediately"
-  );
-  source.flush_submit().expect("flush source ring");
+  wake.wake().expect("first direct wake");
+  wake.wake().expect("second direct wake");
+  target
+    .submit_wait(Some(Duration::from_millis(50)))
+    .expect("wait on target ring");
+  assert!(target.event_wake_cnt() >= 1);
 
-  clear_active(&source.inner);
-  assert!(wake.reset_to_idle());
-  assert!(!wake.reset_to_idle());
-  wake.wake_from_core(CoreId(0)).expect("fallback wake");
-  assert!(
-    wake.inner.gate.start_wake(),
-    "after fallback wake succeeds, start_wake must return true immediately"
-  );
-}
-
-/// A post-push submit error (`ErrAfterPush`) still confirms `NOTIFIED` so
-/// concurrent senders neither stall on `PENDING` nor double-write `eventfd`.
-#[test]
-fn err_after_push_confirms_notified() {
-  let Ok((target, wake)) = UringDriver::new(&DriverCfg::new()) else {
-    return;
-  };
-  let Ok((source, _src_wake)) = UringDriver::new(&DriverCfg::new()) else {
-    return;
-  };
-  if !target.supports_op(op_code::OP_MSG_RING) || !source.supports_op(op_code::OP_MSG_RING) {
-    return;
-  }
-  let (saved_fd, saved_reg) = {
-    let mut inner = source.inner.borrow_mut();
-    let pair = (inner.ring.enter_fd, inner.ring.ring_registered);
-    inner.ring.enter_fd = -1;
-    inner.ring.ring_registered = false;
-    pair
-  };
-
-  assert!(!wake.reset_to_idle());
-  let err = wake
+  let ev_before = target.event_wake_cnt();
+  let msg_before = target.msg_wake_cnt();
+  wake.close();
+  wake.wake().expect("closed external wake is a no-op");
+  wake
     .wake_from_core(CoreId(0))
-    .expect_err("poisoned source ring must report submit error");
-  assert_eq!(err.raw_os_error(), Some(libc::EBADF));
-  assert!(
-    wake.inner.gate.start_wake(),
-    "ErrAfterPush must confirm NOTIFIED instead of stalling in PENDING"
-  );
-
-  {
-    let mut inner = source.inner.borrow_mut();
-    inner.ring.enter_fd = saved_fd;
-    inner.ring.ring_registered = saved_reg;
-  }
-  source.flush_submit().expect("flush restored source ring");
+    .expect("closed cross-core wake is a no-op");
+  target
+    .submit_wait(Some(Duration::ZERO))
+    .expect("non-blocking wait after close");
+  assert_eq!(target.event_wake_cnt(), ev_before);
+  assert_eq!(target.msg_wake_cnt(), msg_before);
 }

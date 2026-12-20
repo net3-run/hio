@@ -15,8 +15,8 @@ fn runtime_cap_forwards_driver_cap() {
 
   let rt = Runtime::new().expect("build the platform runtime");
   assert!(
-    !rt.core_state().is_shared(),
-    "only the executor holds its gate before a context clones it"
+    rt.core_state().is_shared(),
+    "the executor shares its single sleep gate with its root and remote wake hooks"
   );
 
   hio::run_each(1, Placement::Auto, |ctx| async move {

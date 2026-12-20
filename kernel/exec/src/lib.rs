@@ -78,7 +78,7 @@ pub use error::ExecError;
 pub use exec::SystemClock;
 pub use exec::{Executor, MAX_BUSY_POLL_US, PollBudget, set_backoff_from_profile};
 pub use fast_wake::{
-  CORE_NOTIFIED, CORE_PENDING, CORE_RUNNING, CORE_SLEEPING, CoreState, TaskWakeRef,
+  CORE_NOTIFIED, CORE_PENDING, CORE_RUNNING, CORE_SLEEPING, CoreState, GatedWake, TaskWakeRef,
 };
 pub use join::{ExecResult, JoinHandle, JoinResultExt};
 pub use queue::{

@@ -13,8 +13,6 @@ use super::{queue::submit_drain_step, *};
 #[inline]
 fn block_once(inner: &mut DriverInner, timeout: Option<Duration>) -> IoResult<()> {
   let res = inner.ring.submit_and_wait(1, timeout);
-  // Senders that see the loop awake skip the descriptor entirely.
-  inner.wake.set_awake();
   match res {
     Err(err) if !interrupted(&err) => Err(err),
     _ => Ok(()),
@@ -133,14 +131,11 @@ pub(crate) fn submit_wait_inner(
     && inner.ring.cq_ready() == 0
     && inner.wake_armed
     && sig_hit_pre == 0;
-  // Only a turn that may sleep needs the idle transition, and a notification
-  // that raced with it forces this turn to stay awake.
-  let notified = can_block && inner.wake.reset_to_idle();
   // A turn may publish new entries or sleep, so a final reap is only skipped
   // when the branch below proved that no completion can have appeared since
   // its own reap.
   let mut tail_reap = true;
-  if can_block && !notified {
+  if can_block {
     block_once(inner, timeout)?;
     done += reap(inner, waker_li, release_raw_li);
     // A kernel without multishot rejected the armed poll with `-EINVAL`
@@ -160,18 +155,10 @@ pub(crate) fn submit_wait_inner(
       #[cfg(not(feature = "signal"))]
       let sig_hit_fb = 0usize;
       done += sig_hit_fb;
-      // Only an armed single-shot poll with no delivered signal may block; a
-      // raced notification turns the idle transition into a no-sleep turn.
       let may_block = sig_hit_fb == 0 && inner.wake_armed;
-      let notified_fb = may_block && inner.wake.reset_to_idle();
-      if may_block && !notified_fb {
+      if may_block {
         block_once(inner, timeout)?;
       } else {
-        if notified_fb {
-          // A notification raced with the retry; keep the newly armed poll and
-          // publish it without sleeping.
-          inner.wake.set_awake();
-        }
         // Flush the armed single-shot poll or staged entries without sleeping.
         flush_staged(inner, false)?;
       }
@@ -182,11 +169,6 @@ pub(crate) fn submit_wait_inner(
       tail_reap = false;
     }
   } else {
-    if can_block {
-      // A notification raced with the idle transition, so this turn must
-      // handle it without sleeping.
-      inner.wake.set_awake();
-    }
     // A non-blocking turn still publishes staged entries and flushes an
     // overflowed completion queue the kernel asked about. An active polled ring
     // also enters every turn, because its completions only appear when the

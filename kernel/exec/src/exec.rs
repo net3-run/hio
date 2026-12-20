@@ -40,6 +40,7 @@ use hio_trait::{
 };
 
 use self::cold_root::RootWake;
+use crate::fast_wake::{CORE_SLEEPING, GatedWake};
 
 /// Non-zero form of the default cooperative budget.
 const COOP_BUDGET_NZ: NonZeroU8 = NonZeroU8::new(COOP_BUDGET).unwrap();
@@ -304,7 +305,8 @@ impl<D: IoDriver> ExecutorWithClock<D, SystemClock> {
     let ctx = CoreContext::with_now_and_tick_ns(0, tick_ns);
     ctx.set_time_src(Rc::clone(&clock) as Rc<dyn Clock>);
     ctx.set_clock_anchor(clock.origin(), 0);
-    let wake = driver.local_wake();
+    let core_state = CoreState::new();
+    let wake = GatedWake::new(core_state.clone(), driver.local_wake());
     ctx.set_remote_wake(wake.clone());
     let root = RootWake::new(current_owner_id(), wake);
     Self {
@@ -314,7 +316,7 @@ impl<D: IoDriver> ExecutorWithClock<D, SystemClock> {
       last_reclaim_ns: Cell::new(0),
       in_block_on: Cell::new(false),
       ui_disarm: RefCell::new(None),
-      core_state: CoreState::new(),
+      core_state,
       poll_budget: Cell::new(PollBudget::interrupt()),
       driver,
       _marker: PhantomData,
@@ -357,7 +359,8 @@ impl<D: IoDriver, C: Clock> ExecutorWithClock<D, C> {
     let init_ns = clock.now_ns();
     let ctx = CoreContext::with_now_and_tick_ns(init_ns, tick_ns);
     ctx.set_time_src(Rc::clone(&clock) as Rc<dyn Clock>);
-    let wake = driver.local_wake();
+    let core_state = CoreState::new();
+    let wake = GatedWake::new(core_state.clone(), driver.local_wake());
     ctx.set_remote_wake(wake.clone());
     let root = RootWake::new(current_owner_id(), wake);
     Self {
@@ -367,7 +370,7 @@ impl<D: IoDriver, C: Clock> ExecutorWithClock<D, C> {
       last_reclaim_ns: Cell::new(init_ns),
       in_block_on: Cell::new(false),
       ui_disarm: RefCell::new(None),
-      core_state: CoreState::new(),
+      core_state,
       poll_budget: Cell::new(PollBudget::interrupt()),
       driver,
       _marker: PhantomData,
@@ -814,19 +817,15 @@ impl<D: IoDriver, C: Clock> ExecutorWithClock<D, C> {
       // parks: a remote ticket sets `wake_hook`, and a driver completion wakes
       // the root waker. A wake-up therefore never lands in a lost window.
       spin_budget = coop;
-      // The sleep-edge handshake is only observable while another handle keeps
-      // the gate shared. A standalone executor has no such producer, and its
-      // inbox hook already wakes the driver, so the handshake is skipped.
-      let shared = self.core_state.is_shared();
-      if shared {
-        // `enter_sleep` arms the shared gate and flushes every store buffer, so
-        // the queue recheck below closes the lost-wakeup window.
-        self.core_state.enter_sleep();
-        if self.has_wake_work() {
-          self.core_state.leave_sleep();
-          ignore_interrupted(self.driver.flush_submit())?;
-          continue;
-        }
+      // Arm the single shared `SleepGate` before parking so every remote wake
+      // source (`RootWake`, ticket inbox, blocking pool, mesh wake matrix)
+      // closes one Dekker edge without stacking a second atomic gate inside
+      // the driver wake handle.
+      self.core_state.enter_sleep();
+      if self.has_wake_work() || self.core_state.load() != CORE_SLEEPING {
+        self.core_state.leave_sleep();
+        ignore_interrupted(self.driver.flush_submit())?;
+        continue;
       }
       #[cfg(feature = "std")]
       let park_start_ns = match now_before_park {
@@ -836,9 +835,7 @@ impl<D: IoDriver, C: Clock> ExecutorWithClock<D, C> {
       #[cfg(not(feature = "std"))]
       let _ = now_before_park;
       let wait_res = ignore_interrupted(self.driver.submit_wait(timeout));
-      if shared {
-        self.core_state.leave_sleep();
-      }
+      self.core_state.leave_sleep();
       wait_res?;
       let park_end_ns = self.clock.now_ns();
       self.ctx.set_cached_now_ns(park_end_ns);

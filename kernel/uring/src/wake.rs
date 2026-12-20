@@ -9,21 +9,23 @@
 //! a driver, so [`UringWake::wake_from_core`] can post a completion straight
 //! into the target ring through `IORING_OP_MSG_RING` and skip the descriptor.
 //!
-//! The shared [`WakeGate`] makes both paths nearly free while the target loop
-//! is running: a sender only reaches the kernel when the target is about to
-//! sleep, and a sender that finds the loop already awake performs no syscall.
+//! Edge coalescing is owned solely by the outer `CoreState` (`SleepGate`), so
+//! this handle keeps only a cold `closed` latch and delivers straight to the
+//! kernel without a second atomic state machine.
 
 use std::{
   cell::RefCell,
   os::fd::{AsRawFd, OwnedFd, RawFd},
   ptr::eq,
   rc::{Rc, Weak},
-  sync::Arc,
+  sync::{
+    Arc,
+    atomic::{AtomicBool, Ordering},
+  },
 };
 
 pub(crate) use hio_linux_sys::eventfd::drain_event_fd;
 use hio_linux_sys::eventfd::{new_event_fd, signal_event_fd};
-use hio_queue::WakeGate;
 use hio_slab::IN_FLIGHT_GEN_MAX;
 use hio_trait::{CoreId, IoError, IoResult, RemoteWake};
 
@@ -107,8 +109,8 @@ const _: () = assert!((UDATA_RECV_BASE | UDATA_LINK_BASE) == 0xC000_0000_0000_00
 
 /// State shared by every clone of one wake handle.
 pub(crate) struct WakeInner {
-  /// Closed latch and awake state consulted by both wake paths.
-  gate: WakeGate,
+  /// Cold lifecycle flag raised once the owning loop tears down.
+  closed: AtomicBool,
   /// Counter the loop polls and the external path raises.
   pub(crate) event_fd: OwnedFd,
   /// Ring descriptor `MSG_RING` addresses from another core.
@@ -121,7 +123,7 @@ impl WakeInner {
   /// Creates the counter beside an already open ring descriptor.
   pub(crate) fn new(ring_fd: OwnedFd, msg_ring_ok: bool) -> IoResult<Self> {
     Ok(Self {
-      gate: WakeGate::new(),
+      closed: AtomicBool::new(false),
       event_fd: new_event_fd()?,
       ring_fd,
       msg_ring_ok,
@@ -132,6 +134,12 @@ impl WakeInner {
   #[inline]
   pub(crate) fn event_fd(&self) -> RawFd {
     self.event_fd.as_raw_fd()
+  }
+
+  /// Whether the owning loop has already closed.
+  #[inline]
+  fn is_closed(&self) -> bool {
+    self.closed.load(Ordering::Acquire)
   }
 }
 
@@ -152,7 +160,7 @@ impl UringWake {
   /// Marks the owning loop as gone so later wakes become no-ops.
   #[inline]
   pub(crate) fn close(&self) {
-    self.inner.gate.close();
+    self.inner.closed.store(true, Ordering::Release);
   }
 
   /// Descriptor the loop polls.
@@ -160,69 +168,27 @@ impl UringWake {
   pub(crate) fn event_fd(&self) -> RawFd {
     self.inner.event_fd()
   }
-
-  /// Marks the owning loop as running.
-  #[inline]
-  pub(crate) fn set_awake(&self) {
-    self.inner.gate.set_awake();
-  }
-
-  /// Marks the owning loop idle and reports a racing notification.
-  #[inline]
-  pub(crate) fn reset_to_idle(&self) -> bool {
-    self.inner.gate.reset_to_idle()
-  }
-
-  /// Raises the event counter, confirming delivery or withdrawing the claim.
-  ///
-  /// Both callers reached this after claiming `PENDING`, so a successful write
-  /// (or an already-saturated counter) confirms `NOTIFIED` in O(1) for later
-  /// senders, while a failure withdraws the claim so a retry reaches the kernel.
-  fn raise_event(&self) -> IoResult<()> {
-    match signal_event_fd(self.inner.event_fd()) {
-      Ok(()) => {
-        self.inner.gate.confirm_wake();
-        Ok(())
-      }
-      Err(err) => {
-        self.inner.gate.withdraw_wake();
-        Err(err)
-      }
-    }
-  }
 }
 
 impl RemoteWake for UringWake {
   #[inline]
   fn wake(&self) -> IoResult<()> {
-    if self.inner.gate.start_wake() {
+    if self.inner.is_closed() {
       return Ok(());
     }
-    self.raise_event()
+    signal_event_fd(self.inner.event_fd())
   }
 
   fn wake_from_core(&self, _src_core: CoreId) -> IoResult<()> {
-    if self.inner.gate.start_wake() {
+    if self.inner.is_closed() {
       return Ok(());
     }
     // Once `OP_MSG_RING` is pushed into the source ring, never fall back to
-    // the event descriptor: doing so would double-wake the target. Confirming
-    // `NOTIFIED` on both `Queued` and `ErrAfterPush` stops later senders from
-    // stalling on `PENDING`.
+    // the event descriptor: doing so would double-wake the target.
     match try_msg_ring(&self.inner) {
-      MsgRingRes::Queued => {
-        self.inner.gate.confirm_wake();
-        Ok(())
-      }
-      MsgRingRes::Fallback => self.raise_event(),
-      MsgRingRes::ErrBeforePush(err) => {
-        self.inner.gate.withdraw_wake();
-        Err(err)
-      }
-      MsgRingRes::ErrAfterPush(err) => {
-        self.inner.gate.confirm_wake();
-        Err(err)
-      }
+      MsgRingRes::Queued => Ok(()),
+      MsgRingRes::Fallback => signal_event_fd(self.inner.event_fd()),
+      MsgRingRes::ErrBeforePush(err) | MsgRingRes::ErrAfterPush(err) => Err(err),
     }
   }
 }

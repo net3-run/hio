@@ -224,24 +224,21 @@ fn core_state_shared_flag_and_standalone_remote_ticket_wake() {
   let exec = Executor::new(Rc::new(driver));
 
   assert!(
-    !exec.core_state().is_shared(),
-    "a fresh executor owns its gate alone"
+    exec.core_state().is_shared(),
+    "a fresh executor shares its single SleepGate with its gated root and remote wake hooks"
   );
   let gate = exec.core_state().clone();
-  assert!(
-    exec.core_state().is_shared(),
-    "a copied handle makes the gate shared"
-  );
   assert!(gate.is_shared());
   drop(gate);
   assert!(
-    !exec.core_state().is_shared(),
-    "dropping the last copy restores sole ownership"
+    exec.core_state().is_shared(),
+    "internal wake hooks still share the executor's gate"
   );
 
-  // With no shared gate in play, the remote ticket alone must wake the parked
-  // loop through the inbox hook of the driver, without a lost wakeup. The park
-  // is bounded by a deadline so a regression fails instead of hanging.
+  // Even without an external `CoreState` clone, the remote ticket must wake
+  // the parked loop through the single `CoreState`-gated wake hook without a
+  // lost wakeup. The park is bounded by a deadline so a regression fails
+  // instead of hanging.
   let (tx, rx) = mpsc::channel();
   let jh = exec.spawn(async move {
     let armed = Cell::new(false);
@@ -273,7 +270,50 @@ fn core_state_shared_flag_and_standalone_remote_ticket_wake() {
       .expect("join remotely woken task")
   });
   assert!(remote.join().expect("remote wake thread"));
-  assert!(!exec.core_state().is_shared());
+  assert!(exec.core_state().is_shared());
+  assert_eq!(exec.core_state().load(), CORE_RUNNING);
+}
+
+#[test]
+fn single_sleep_gate_concurrent_wake_stress() {
+  let (driver, _wake) = MockPlatform::new_driver(&DriverCfg::new()).expect("mock driver");
+  let exec = Executor::new(driver);
+  let rounds = 200usize;
+  let producers = 4usize;
+
+  exec.block_on(async {
+    for _ in 0..rounds {
+      let mut handle_li = Vec::with_capacity(producers);
+      for _ in 0..producers {
+        let (tx, rx) = mpsc::channel();
+        let jh = exec.spawn(async move {
+          let armed = Cell::new(false);
+          poll_fn(|cx| {
+            if armed.get() {
+              return Poll::Ready(());
+            }
+            armed.set(true);
+            let twr = TaskWakeRef::try_from_waker(cx.waker()).expect("owner local waker");
+            tx.send(twr).expect("send twr");
+            Poll::Pending
+          })
+          .await;
+        });
+        let th = thread::spawn(move || {
+          let twr = rx.recv().expect("recv twr");
+          twr.wake();
+        });
+        handle_li.push((jh, th));
+      }
+      for (jh, th) in handle_li {
+        timeout(Duration::from_secs(3), jh)
+          .await
+          .expect("concurrent remote wake must never hang")
+          .expect("join woken task");
+        th.join().expect("producer thread joins");
+      }
+    }
+  });
   assert_eq!(exec.core_state().load(), CORE_RUNNING);
 }
 

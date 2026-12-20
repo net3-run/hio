@@ -6,7 +6,9 @@ use core::{
   task::Waker,
 };
 
-pub use cold_core_state::{CORE_NOTIFIED, CORE_PENDING, CORE_RUNNING, CORE_SLEEPING, CoreState};
+pub use cold_core_state::{
+  CORE_NOTIFIED, CORE_PENDING, CORE_RUNNING, CORE_SLEEPING, CoreState, GatedWake,
+};
 use hio_trait::assert_size;
 
 use crate::{
@@ -21,9 +23,15 @@ mod cold_core_state {
   )]
 
   use alloc::sync::Arc;
+  use core::hint::spin_loop;
+  #[cfg(feature = "std")]
+  use std::thread;
 
   use hio_queue::{STATE_ARMED, STATE_IDLE, STATE_PENDING, STATE_SIGNALED, SleepGate};
-  use hio_trait::IoResult;
+  use hio_trait::{CoreId, IoResult, RemoteWake};
+
+  /// Spin iterations while waiting for another producer's wake claim to settle.
+  const CLAIM_SPIN_CNT: usize = 64;
 
   /// Core is actively polling futures or draining completions.
   pub const CORE_RUNNING: u8 = STATE_IDLE;
@@ -90,6 +98,79 @@ mod cold_core_state {
     #[inline]
     pub fn try_notify(&self, wake: impl FnOnce() -> IoResult<()>) -> Option<IoResult<()>> {
       self.inner.try_signal(wake)
+    }
+
+    /// Coalesces one wake through this gate, issuing `wake` only on the sleep edge.
+    ///
+    /// A running or already-notified core returns `Ok(())` with zero CAS and zero
+    /// syscalls; a concurrent claim in `CORE_PENDING` is awaited until it resolves.
+    #[inline]
+    pub fn notify(&self, mut wake: impl FnMut() -> IoResult<()>) -> IoResult<()> {
+      loop {
+        match self.load() {
+          CORE_SLEEPING => {
+            if let Some(res) = self.try_notify(&mut wake) {
+              return res;
+            }
+          }
+          CORE_PENDING => self.await_claim(),
+          _ => return Ok(()),
+        }
+      }
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn await_claim(&self) {
+      for _ in 0..CLAIM_SPIN_CNT {
+        if self.load() != CORE_PENDING {
+          return;
+        }
+        spin_loop();
+      }
+      while self.load() == CORE_PENDING {
+        #[cfg(feature = "std")]
+        thread::yield_now();
+        #[cfg(not(feature = "std"))]
+        spin_loop();
+      }
+    }
+  }
+
+  /// Remote wake wrapper gated by a core's single [`CoreState`] (`SleepGate`).
+  ///
+  /// Ensures `RootWake`, remote waker tickets, blocking workers and mesh wake
+  /// matrices share one sleep-edge state machine instead of stacking a second
+  /// atomic gate inside the driver wake handle.
+  #[derive(Clone)]
+  pub struct GatedWake<W: RemoteWake> {
+    state: CoreState,
+    remote: W,
+  }
+
+  impl<W: RemoteWake> GatedWake<W> {
+    /// Wraps `remote` behind `state`.
+    #[inline]
+    pub const fn new(state: CoreState, remote: W) -> Self {
+      Self { state, remote }
+    }
+
+    /// Shared sleep-edge gate protecting `remote`.
+    #[inline]
+    pub const fn state(&self) -> &CoreState {
+      &self.state
+    }
+  }
+
+  impl<W: RemoteWake> RemoteWake for GatedWake<W> {
+    #[inline]
+    fn wake(&self) -> IoResult<()> {
+      self.state.notify(|| self.remote.wake())
+    }
+
+    #[inline]
+    fn wake_from_core(&self, src_core: CoreId) -> IoResult<()> {
+      self.state.notify(|| self.remote.wake_from_core(src_core))
     }
   }
 
