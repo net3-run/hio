@@ -4,7 +4,7 @@ use core::mem;
 use std::rc::Rc;
 
 use hio_buf::LocalBuf;
-use hio_exec::spawn_local;
+use hio_exec::{Either, now_ns, select, spawn_local};
 use hio_h2::{
   frame::{
     CODE_CALM, CODE_COMPRESSION, CODE_PROTOCOL, CODE_REFUSED, CODE_STREAM_CLOSED, FRAME_RST_STREAM,
@@ -26,6 +26,7 @@ use crate::{
   h2::{head::build_request, stream::write_response},
   http::RespCompress,
   layer::Service,
+  server::dur_to_ns,
 };
 
 /// Decodes one complete header block and folds it into the stream table.
@@ -84,7 +85,7 @@ pub(super) fn process_head<S: 'static, C: Service<S> + 'static>(
     return true;
   }
   conn.ids.accept(id);
-  if conn.goaway || conn.stream_map.len() >= role.env.cfg.max_stream as usize {
+  if conn.goaway {
     conn.push_frame(role, FRAME_RST_STREAM, 0, id, &CODE_REFUSED.to_be_bytes());
     return true;
   }
@@ -97,11 +98,24 @@ pub(super) fn process_head<S: 'static, C: Service<S> + 'static>(
     conn.push_frame(role, FRAME_RST_STREAM, 0, id, &CODE_PROTOCOL.to_be_bytes());
     return true;
   };
-  let slot = Rc::new(new_slot(id, conn.peer_win));
+  let Some(permit) = role
+    .env
+    .router
+    .admit(&role.shared.request, role.env.cfg.max_stream as usize)
+  else {
+    conn.push_frame(role, FRAME_RST_STREAM, 0, id, &CODE_REFUSED.to_be_bytes());
+    return true;
+  };
+  let slot = Rc::new(new_slot(id, conn.peer_win, permit));
   *slot.extra.head.borrow_mut() = Some(head);
   slot.extra.content_len.set(content_len);
   conn.stream_map.insert(id, Rc::clone(&slot));
-  conn.extra.open_recv_cnt += 1;
+  if !end_stream {
+    conn.extra.deadline.insert(
+      id,
+      now_ns().saturating_add(dur_to_ns(role.env.cfg.body_timeout)),
+    );
+  }
   role.shared.drain_gate.bump();
   if end_stream {
     end_recv(conn, &slot);
@@ -173,10 +187,12 @@ pub(super) fn finish_request<S: 'static, C: Service<S> + 'static>(
   let router = Rc::clone(&role.env.router);
   let alt_svc = role.env.alt_svc;
   spawn_local(async move {
-    let mut resp = router.route.call(ctx).await;
-    if let Some(value) = alt_svc {
-      resp = resp.with_alt_svc_value(value);
-    }
+    let cancelled = slot
+      .gate
+      .wait_for(|| slot.extra.aborted.get().then_some(()));
+    let Either::Right(resp) = select(cancelled, router.call(ctx, alt_svc)).await else {
+      return;
+    };
     write_response(&shared, &slot, resp, is_head, compress).await;
   })
   .detach();

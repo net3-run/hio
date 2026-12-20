@@ -8,6 +8,9 @@ use thiserror::Error;
 /// Failure reported by a restart control exchange or listener handover.
 #[derive(Debug, Error)]
 pub enum RestartError {
+  /// The control directory or peer is outside the service identity.
+  #[error("restart requires a private directory and a same-UID peer")]
+  Unauthorized,
   /// Transport failure on the control channel.
   #[error(transparent)]
   Io(#[from] IoError),

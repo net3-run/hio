@@ -1,32 +1,37 @@
 //! Reader, writer and drain tasks of one HTTP/2 connection.
 
-use core::cell::RefCell;
+use core::{cell::RefCell, pin::pin};
 use std::{net::SocketAddr, rc::Rc, time::Duration};
 
-use hio_exec::timeout;
+use hio_exec::{Either, now_ns, select, sleep_until, timeout, timeout_at};
 use hio_h2::{
   frame::{
-    CODE_FRAME_SIZE, CODE_NO_ERROR, FRAME_GOAWAY, FrameReader, frame_buf, goaway_payload,
-    read_frame_bounded,
+    CODE_CANCEL, CODE_FRAME_SIZE, CODE_NO_ERROR, FRAME_GOAWAY, Frame, FrameReader, frame_buf,
+    goaway_payload, read_frame_bounded,
   },
   gate::Gate,
   mux::{pump::Writer, send::Env},
 };
 use hio_signal::ShutdownFlag;
 use hio_sync::Notify;
-use hio_trait::{AsyncReadRent, ErrorKind};
+use hio_trait::{AsyncReadRent, ErrorKind, IoError, IoResult};
 
 use super::{
-  dispatch::{RequestEnv, Shared},
+  dispatch::{RequestEnv, ServerRole, Shared},
+  lifecycle::reset_stream,
   state::{ServerExtra, ServerSide, State, read_watchdog},
 };
-use crate::{h2::H2Cfg, layer::Service, router::Router, server::wait_shutdown};
+use crate::{
+  h2::H2Cfg,
+  layer::Service,
+  server::{App, dur_to_ns, wait_shutdown},
+};
 
 /// Reader task that turns frames into per-stream work.
 pub(crate) async fn read_pump<R, S, C>(
   mut rx: R,
   shared: Rc<Shared>,
-  router: Rc<Router<S, C>>,
+  router: Rc<App<S, C>>,
   cfg: H2Cfg,
   peer: SocketAddr,
   alt_svc: Option<&'static str>,
@@ -43,33 +48,7 @@ pub(crate) async fn read_pump<R, S, C>(
   };
   let mut fr = FrameReader::new();
   loop {
-    let watchdog = {
-      let st = shared.state.borrow();
-      if st.closed {
-        return;
-      }
-      read_watchdog(&st)
-    };
-    let frame_res = match env.cfg.read_timeout {
-      Some(dur) if watchdog => {
-        match timeout(
-          dur,
-          read_frame_bounded(&mut rx, &mut fr, Some(env.cfg.head_timeout)),
-        )
-        .await
-        {
-          Ok(res) => res,
-          // A timed-out read may have left a completion in flight, so the
-          // connection is closed instead of resuming on a desynchronised window.
-          Err(_) => {
-            shared.fail_link();
-            return;
-          }
-        }
-      }
-      _ => read_frame_bounded(&mut rx, &mut fr, Some(env.cfg.head_timeout)).await,
-    };
-    match frame_res {
+    match read_next(&mut rx, &mut fr, &shared, &env).await {
       Ok(Some(frame)) => {
         if !shared.handle_frame(frame, &env) {
           return;
@@ -91,6 +70,70 @@ pub(crate) async fn read_pump<R, S, C>(
         return;
       }
     }
+  }
+}
+
+/// Keep one transport read alive across stream timeouts. Cancelling a read
+/// would lose its in-flight buffer and poison the frame reader.
+async fn read_next<R, S, C>(
+  rx: &mut R,
+  fr: &mut FrameReader,
+  shared: &Rc<Shared>,
+  env: &RequestEnv<S, C>,
+) -> IoResult<Option<Frame>>
+where
+  R: AsyncReadRent,
+  S: 'static,
+  C: Service<S> + 'static,
+{
+  let mut read = pin!(read_frame_bounded(rx, fr, Some(env.cfg.head_timeout)));
+  let idle = env
+    .cfg
+    .read_timeout
+    .map(|dur| (now_ns().saturating_add(dur_to_ns(dur)), dur));
+  loop {
+    let (body, watch) = {
+      let st = shared.state.borrow();
+      if st.closed {
+        return Ok(None);
+      }
+      let body = st
+        .extra
+        .deadline
+        .first_key_value()
+        .map(|(&id, &at)| (id, at));
+      (body, read_watchdog(&st))
+    };
+    // Race only the earliest deadline. Expiring a body never refreshes idle
+    // time or cancels a handler whose request has already finished arriving.
+    if let Some((id, at)) = body
+      && idle.is_none_or(|(limit, _)| at <= limit)
+    {
+      if let Either::Right(frame) = select(sleep_until(at), &mut read).await {
+        return frame;
+      }
+      let mut st = shared.state.borrow_mut();
+      if st.closed {
+        return Ok(None);
+      }
+      let slot = Rc::clone(&st.stream_map[&id]);
+      reset_stream(&mut ServerRole { shared, env }, &mut st, &slot, CODE_CANCEL);
+      continue;
+    }
+    let Some((at, dur)) = idle else {
+      return read.await;
+    };
+    let result = if watch {
+      timeout_at(at, read).await
+    } else {
+      // A response is still running. Start a fresh keep-alive wait only
+      // when the last response finishes without another incoming frame.
+      if let Either::Left(frame) = select(&mut read, wait_drain(shared)).await {
+        return frame;
+      }
+      timeout(dur, read).await
+    };
+    return result.map_err(|_| IoError::new(ErrorKind::TimedOut))?;
   }
 }
 
@@ -163,10 +206,7 @@ pub(crate) async fn control(
   }
   shared.write_gate.bump();
   shared.send_gate.bump();
-  if timeout(drain, wait_drain(Rc::clone(&shared)))
-    .await
-    .is_err()
-  {
+  if timeout(drain, wait_drain(&shared)).await.is_err() {
     // The drain window expired: abort whatever is left and let the connection
     // task stop the writer even if its transport write is stuck.
     let mut st = shared.state.borrow_mut();
@@ -190,7 +230,7 @@ pub(crate) async fn wait_closed(shared: Rc<Shared>) {
 }
 
 /// Resolves once every accepted stream finished.
-async fn wait_drain(shared: Rc<Shared>) {
+async fn wait_drain(shared: &Shared) {
   shared
     .drain_gate
     .wait_for(|| shared.state.borrow().stream_map.is_empty().then_some(()))

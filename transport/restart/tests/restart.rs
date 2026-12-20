@@ -11,13 +11,17 @@ use core::{cell::Cell, time::Duration};
 use std::{
   env, fs,
   net::SocketAddr,
-  os::{fd::AsRawFd, unix::net::UnixDatagram},
+  os::{
+    fd::AsRawFd,
+    unix::{fs::PermissionsExt, net::UnixDatagram},
+  },
   path::{Path, PathBuf},
   process,
   rc::Rc,
   time::{SystemTime, UNIX_EPOCH},
 };
 
+use fs::Permissions;
 use hio::{
   Runtime,
   rt::{PlatDriver, current_net_core},
@@ -33,8 +37,8 @@ use hio_restart::SimCtx;
 #[cfg(target_os = "linux")]
 use hio_restart::migrate_req_enabled;
 use hio_restart::{
-  BpfInsn, BpfProg, CtrlKind, SdNotify, SdState, bind_ctrl, decode_ctrl, encode_ctrl, recv_ack,
-  recv_listener, send_ack, send_fd_li,
+  BpfInsn, BpfProg, CtrlKind, RestartError, SdNotify, SdState, bind_ctrl, decode_ctrl, encode_ctrl,
+  recv_ack, recv_listener, send_ack, send_fd_li,
 };
 use hio_signal::ShutdownFlag;
 use hio_srv::{Response, Router, Server, SrvCfg};
@@ -338,7 +342,18 @@ fn listener_handover_survives_concurrent_requests() {
       .cfg(SrvCfg::new().with_drain_timeout(Duration::from_secs(2)))
       .with_shutdown_flag(old_flag.clone());
 
-    let ctrl_path = TempSock::new("ctl");
+    let dir = temp_sock("ctl");
+    fs::create_dir(&dir).expect("create control directory");
+    let ctrl_path = TempSock {
+      path: dir.join("s"),
+    };
+    fs::set_permissions(&dir, Permissions::from_mode(0o755)).expect("shared mode");
+    assert!(matches!(
+      bind_ctrl(core.clone(), ctrl_path.path()),
+      Err(RestartError::Unauthorized)
+    ));
+    assert!(!ctrl_path.path().exists());
+    fs::set_permissions(&dir, Permissions::from_mode(0o700)).expect("private mode");
     let ctrl_listener = bind_ctrl(core.clone(), ctrl_path.path()).expect("ctrl bind");
 
     let stopping = Rc::new(Cell::new(false));
@@ -400,6 +415,8 @@ fn listener_handover_survives_concurrent_requests() {
     });
 
     handoff.await.expect("handoff task");
+    drop(ctrl_path);
+    fs::remove_dir(dir).expect("remove control directory");
     old_task.await.expect("old serve").expect("old drain");
     // Let clients observe the new instance before the run ends.
     for _ in 0..32 {

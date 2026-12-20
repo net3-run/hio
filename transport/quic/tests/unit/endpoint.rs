@@ -150,12 +150,12 @@ fn recycled_buffers_are_bounded_by_the_pool_cap() {
   assert!(pool.iter().all(Vec::is_empty));
 }
 
-/// An established connection wrapped in the endpoint's bookkeeping.
+/// A client ready to emit its first flight.
 #[expect(
   clippy::disallowed_types,
   reason = "rustls QUIC constructors take a shared Arc<ClientConfig>"
 )]
-fn established_entry() -> ConnEntry {
+fn client_conn() -> Conn {
   let cfg = ClientCfg {
     cfg: EndpointCfg::default(),
     tls: Arc::new(
@@ -167,20 +167,13 @@ fn established_entry() -> ConnEntry {
     ),
   };
   let addr: SocketAddr = "127.0.0.1:4433".parse().expect("loopback address");
-  let mut conn =
-    Conn::new_client(&cfg, addr, "localhost", Instant::now()).expect("client connection");
+  Conn::new_client(&cfg, addr, "localhost", Instant::now()).expect("client connection")
+}
+
+fn established_entry() -> ConnEntry {
+  let mut conn = client_conn();
   conn.established = true;
-  ConnEntry {
-    conn,
-    notify: Rc::new(RefCell::new(Notify::default())),
-    reset_tok: None,
-    accept_prev: NO_ID,
-    accept_next: NO_ID,
-    accepted: false,
-    ready: false,
-    timer_seq: 0,
-    timer_at: None,
-  }
+  ConnEntry::new(conn)
 }
 
 #[test]
@@ -333,28 +326,27 @@ fn initial_past_the_connection_cap_is_dropped() {
   let mut state = inner.borrow_mut();
   let now = Instant::now();
   let from: SocketAddr = "127.0.0.1:4433".parse().expect("loopback address");
-  let dcid = [[1; DCID_LEN], [2; DCID_LEN], [3; DCID_LEN]];
-  for dcid in dcid {
-    state.on_datagram(now, &forged_initial(dcid), from);
-  }
+  state.on_datagram(now, &forged_initial([1; DCID_LEN]), from);
+  assert!(state.conn.is_empty());
+  assert!(state.cid.is_empty() && state.orig_cid.is_empty());
+  assert!(state.ready.is_empty() && state.out.is_empty());
+  assert_eq!(state.next_id, 0);
 
+  let initial = || {
+    let mut out = Vec::new();
+    client_conn()
+      .poll_transmit(Instant::now(), &mut out, &mut Vec::new())
+      .expect("client flight");
+    out.remove(0).1
+  };
+  let last = initial();
+  state.on_datagram(now, &initial(), from);
+  state.on_datagram(now, &initial(), from);
+  state.on_datagram(now, &last, from);
   assert_eq!(state.conn.len(), 2);
-  assert_eq!(
-    state.next_id, 2,
-    "the rejected Initial must allocate nothing"
-  );
+  assert_eq!(state.next_id, 2);
   assert_eq!(state.cid.len(), 2);
   assert_eq!(state.orig_cid.len(), 2);
-  assert!(
-    !state
-      .orig_cid
-      .contains_key(&DcidKey::new(&dcid[2]).unwrap()),
-    "the rejected Initial must not enter the routing table"
-  );
-  assert!(
-    state.out.is_empty(),
-    "an undecryptable Initial earns no reply"
-  );
 
   // Reclaiming a closed connection frees exactly one slot, so admission and
   // reclamation share the table instead of keeping a second counter.
@@ -366,7 +358,7 @@ fn initial_past_the_connection_cap_is_dropped() {
     .conn
     .abort(&Error::Closed, now);
   state.gc(&[id]);
-  state.on_datagram(now, &forged_initial([4; DCID_LEN]), from);
+  state.on_datagram(now, &last, from);
   assert_eq!(state.conn.len(), 2);
   assert_eq!(state.next_id, 3);
 }

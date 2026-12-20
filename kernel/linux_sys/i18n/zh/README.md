@@ -77,6 +77,8 @@ fn main() -> hio_trait::IoResult<()> {
 
 `LinuxDirWatch::open` 创建 `inotify` 监听，`drain_event_li` 按原始字节解析事件；`open_pidfd` 与 `reap_pidfd` 等待子进程退出，旧内核回退 `waitpid`。正在轮询共享描述符的句柄被关闭时会收到唤醒并返回关闭状态；注销内核监听先于任何唤醒回调，回调中重开同一路径的监听保持有效。
 
+每个句柄和整个 `InotifyMux` 都限制待处理事件数。队列溢出时，受影响的句柄丢弃明细，只保留一条 `DirEventKind::Overflow`。收到通知后应重新扫描目录。共享描述符每轮分批读取，达到上限后让出执行权，再继续处理剩余事件。
+
 ### 共享内存
 
 `shm_create` 用 `memfd_create` 分配并以 `F_SEAL_SHRINK` 密封，`shm_from_raw` 在接管描述符前先校验有效性。

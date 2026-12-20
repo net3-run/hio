@@ -15,17 +15,17 @@ use std::{
   net::TcpListener as StdTcpListener,
   os::{
     fd::{AsRawFd, FromRawFd, OwnedFd, RawFd},
-    unix::fs::PermissionsExt,
+    unix::fs::{MetadataExt, PermissionsExt},
   },
   path::Path,
 };
 
 use fs::Permissions;
-use hio_buf::{LocalBuf, LocalBufMut, WriteRentExt};
+use hio_buf::{IoBufMutExt, LocalBuf, LocalBufMut, ReadRentExt, WriteRentExt};
 use hio_net::NetCore;
 use hio_tcp::TcpListener;
 use hio_trait::{
-  AsyncReadRent, MAX_PASS_FD, NetStdDriver, TcpDriver, UdsDriver, UdsHandlePassDriver,
+  AsDriverSock, MAX_PASS_FD, NetStdDriver, TcpDriver, UdsDriver, UdsHandlePassDriver,
 };
 use hio_uds::{UnixListener, UnixStream};
 
@@ -96,9 +96,7 @@ pub fn decode_ctrl(buf: &[u8]) -> Option<(CtrlKind, u8)> {
 /// The sender keeps its own descriptor: `SCM_RIGHTS` hands the receiver a
 /// duplicate, so the old instance can finish its in-flight work. The caller
 /// should arm its shutdown latch only after this future returns, so no accepted
-/// connection is reset while the new instance is still starting. Windows needs
-/// the descriptor alive for exactly as long: it duplicates out of this process,
-/// so awaiting the acknowledgement here is also what keeps the transfer valid.
+/// connection is reset while the new instance is still starting.
 ///
 /// # Errors
 ///
@@ -120,17 +118,19 @@ where
 ///
 /// # Errors
 ///
-/// Returns an empty or oversized descriptor list, a closed channel or the
-/// transport failure.
+/// Rejects a foreign UID, an empty or oversized descriptor list, a closed
+/// channel or a transport failure.
 pub async fn send_fd_li<D>(ctrl: &mut UnixStream<D>, kind: CtrlKind, fd_li: &[RawFd]) -> Result<()>
 where
   D: UdsDriver + UdsHandlePassDriver<RawHandle = RawFd>,
+  D::Sock: AsRawFd,
 {
   if fd_li.is_empty() || fd_li.len() > MAX_PASS_FD {
     return Err(RestartError::Protocol(
       "descriptor count outside protocol bounds",
     ));
   }
+  check_peer(ctrl.driver_sock().as_raw_fd())?;
   let msg = encode_ctrl(kind, fd_li.len() as u8);
   let (res, back) = ctrl
     .send_with_handle(LocalBuf::copy_from_slice(&msg), fd_li)
@@ -154,47 +154,30 @@ where
 ///
 /// # Errors
 ///
-/// Returns a transport failure, a foreign command, a count mismatch, or an
-/// empty descriptor list.
+/// Rejects a foreign UID or command, a count mismatch, an empty descriptor
+/// list or a transport failure.
 pub async fn recv_fd_li<D>(ctrl: &mut UnixStream<D>, want: CtrlKind) -> Result<Vec<OwnedFd>>
 where
   D: UdsDriver + UdsHandlePassDriver<RawHandle = RawFd>,
+  D::Sock: AsRawFd,
 {
+  check_peer(ctrl.driver_sock().as_raw_fd())?;
   let buf = LocalBufMut::with_cap(CTRL_MSG_LEN);
   let mut fd_li: Vec<RawFd> = Vec::new();
-  let (res, back) = ctrl.recv_with_handle(buf, &mut fd_li).await;
+  let (res, back) = ctrl
+    .recv_with_handle(buf.slice_mut(..CTRL_MSG_LEN), &mut fd_li)
+    .await;
   // Adopt every descriptor the kernel installed before any validation, so a
   // malformed header can never leak a raw descriptor out of the guard.
   let owned_li: Vec<OwnedFd> = fd_li
     .into_iter()
     .map(|fd| {
       // SAFETY: `recv_with_handle` returned each descriptor freshly installed
-      // by the kernel (received on Unix, duplicated into this process on
-      // Windows) and no other owner exists.
+      // by the kernel and no other owner exists.
       unsafe { OwnedFd::from_raw_fd(fd) }
     })
     .collect();
-  let mut msg = [0_u8; CTRL_MSG_LEN];
-  let mut filled = res?;
-  if filled == 0 {
-    return Err(RestartError::Protocol("control channel closed"));
-  }
-  filled = filled.min(CTRL_MSG_LEN);
-  msg[..filled].copy_from_slice(&back.as_slice()[..filled]);
-  // A stream socket may deliver the header in pieces; fill it before decoding
-  // so the next frame is never consumed.
-  while filled < CTRL_MSG_LEN {
-    let rest = LocalBufMut::with_cap(CTRL_MSG_LEN - filled);
-    let (res, more) = ctrl.read(rest).await;
-    let cnt = res?;
-    if cnt == 0 {
-      return Err(RestartError::Protocol("control channel closed"));
-    }
-    let take = cnt.min(CTRL_MSG_LEN - filled);
-    msg[filled..filled + take].copy_from_slice(&more.as_slice()[..take]);
-    filled += take;
-  }
-  let (kind, fd_cnt) = decode_ctrl(&msg).ok_or(RestartError::Protocol("invalid handoff header"))?;
+  let (kind, fd_cnt) = read_ctrl(ctrl, back.into_inner(), res?).await?;
   if kind != want {
     return Err(RestartError::Protocol("unexpected control command"));
   }
@@ -213,6 +196,7 @@ where
 pub async fn recv_listener<D>(ctrl: &mut UnixStream<D>, core: NetCore<D>) -> Result<TcpListener<D>>
 where
   D: TcpDriver + UdsDriver + UdsHandlePassDriver<RawHandle = RawFd> + NetStdDriver,
+  D::Sock: AsRawFd,
 {
   let mut listener_li = recv_listener_li(ctrl, core).await?;
   if listener_li.len() != 1 {
@@ -233,6 +217,7 @@ pub async fn recv_listener_li<D>(
 ) -> Result<Vec<TcpListener<D>>>
 where
   D: TcpDriver + UdsDriver + UdsHandlePassDriver<RawHandle = RawFd> + NetStdDriver,
+  D::Sock: AsRawFd,
 {
   // From here on every descriptor is owned, so an adoption failure closes the
   // rest instead of leaking them.
@@ -263,35 +248,96 @@ pub async fn send_ack<D: UdsDriver>(ctrl: &mut UnixStream<D>) -> Result<()> {
 ///
 /// Returns the transport failure, an early close, or a malformed header.
 pub async fn recv_ack<D: UdsDriver>(ctrl: &mut UnixStream<D>) -> Result<()> {
-  let mut msg = [0_u8; CTRL_MSG_LEN];
-  let mut filled = 0;
-  while filled < CTRL_MSG_LEN {
-    // Cap the read at the header remainder so a pipelined frame stays queued.
-    let buf = LocalBufMut::with_cap(CTRL_MSG_LEN - filled);
-    let (res, back) = ctrl.read(buf).await;
-    let cnt = res?;
-    if cnt == 0 {
-      return Err(RestartError::Protocol("control channel closed"));
-    }
-    let bytes = back.as_slice();
-    let take = cnt.min(CTRL_MSG_LEN - filled);
-    msg[filled..filled + take].copy_from_slice(&bytes[..take]);
-    filled += take;
-  }
-  match decode_ctrl(&msg) {
-    Some((CtrlKind::Ack, 0)) => Ok(()),
+  match read_ctrl(ctrl, LocalBufMut::with_cap(CTRL_MSG_LEN), 0).await? {
+    (CtrlKind::Ack, 0) => Ok(()),
     _ => Err(RestartError::Protocol("invalid acknowledgement")),
   }
 }
 
+/// Completes a header without consuming any part of the next frame.
+async fn read_ctrl<D: UdsDriver>(
+  ctrl: &mut UnixStream<D>,
+  msg: LocalBufMut,
+  filled: usize,
+) -> Result<(CtrlKind, u8)> {
+  let (res, view) = ctrl.read_exact(msg.slice_mut(filled..CTRL_MSG_LEN)).await;
+  res?;
+  let msg = view.into_inner();
+  decode_ctrl(msg.as_slice()).ok_or(RestartError::Protocol("invalid control header"))
+}
+
+/// Credentials belong to the connected socket, including peers queued before accept.
+fn check_peer(fd: RawFd) -> Result<()> {
+  let uid = peer_uid(fd).map_err(|err| RestartError::Io(err.into()))?;
+  // SAFETY: geteuid has no preconditions.
+  if uid != unsafe { libc::geteuid() } {
+    return Err(RestartError::Unauthorized);
+  }
+  Ok(())
+}
+
+#[cfg(any(target_os = "linux", target_os = "android"))]
+fn peer_uid(fd: RawFd) -> io::Result<libc::uid_t> {
+  use std::mem::{MaybeUninit, size_of};
+
+  use libc::{SO_PEERCRED, SOL_SOCKET, getsockopt, socklen_t, ucred};
+
+  let mut cred = MaybeUninit::<ucred>::uninit();
+  let mut len = size_of::<ucred>() as socklen_t;
+  // SAFETY: cred points to writable storage of exactly len bytes.
+  if unsafe {
+    getsockopt(
+      fd,
+      SOL_SOCKET,
+      SO_PEERCRED,
+      cred.as_mut_ptr().cast(),
+      &raw mut len,
+    )
+  } != 0
+  {
+    return Err(io::Error::last_os_error());
+  }
+  if len as usize != size_of::<ucred>() {
+    return Err(io::ErrorKind::InvalidData.into());
+  }
+  // SAFETY: the kernel returned a complete ucred.
+  Ok(unsafe { cred.assume_init() }.uid)
+}
+
+#[cfg(any(
+  target_vendor = "apple",
+  target_os = "freebsd",
+  target_os = "netbsd",
+  target_os = "openbsd",
+  target_os = "dragonfly"
+))]
+fn peer_uid(fd: RawFd) -> io::Result<libc::uid_t> {
+  let (mut uid, mut gid) = (0, 0);
+  // SAFETY: both output pointers are valid for the duration of the call.
+  if unsafe { libc::getpeereid(fd, &raw mut uid, &raw mut gid) } != 0 {
+    return Err(io::Error::last_os_error());
+  }
+  Ok(uid)
+}
+
+#[cfg(not(any(
+  target_os = "linux",
+  target_os = "android",
+  target_vendor = "apple",
+  target_os = "freebsd",
+  target_os = "netbsd",
+  target_os = "openbsd",
+  target_os = "dragonfly"
+)))]
+fn peer_uid(_: RawFd) -> io::Result<libc::uid_t> {
+  Err(io::ErrorKind::Unsupported.into())
+}
+
 /// Binds a control listener at `path`, removing a stale entry first.
 ///
-/// The descriptor carrying `SCM_RIGHTS` must stay private to the service
-/// owner, so the socket node is narrowed to `0600` right after bind. The node
-/// outlives the listener, which is what lets a later instance replace the old
-/// one; the next bind removes the stale entry, while the caller removes the
-/// final one. Run under a restrictive umask when the creation window itself
-/// must not be reachable.
+/// The caller provides a private directory owned by the service (mode 0700)
+/// under trusted ancestors. This isolates the socket from the moment of bind.
+/// Both endpoints also check the effective UID before passing descriptors.
 ///
 /// # Errors
 ///
@@ -301,6 +347,15 @@ pub fn bind_ctrl<D: UdsDriver>(
   path: impl AsRef<Path>,
 ) -> Result<UnixListener<D>> {
   let path = path.as_ref();
+  let parent = path
+    .parent()
+    .filter(|p| !p.as_os_str().is_empty())
+    .unwrap_or(Path::new("."));
+  let dir = fs::metadata(parent).map_err(|err| RestartError::Io(err.into()))?;
+  // SAFETY: geteuid has no preconditions.
+  if dir.uid() != unsafe { libc::geteuid() } || dir.mode() & 0o077 != 0 {
+    return Err(RestartError::Unauthorized);
+  }
   match fs::remove_file(path) {
     Ok(()) => {}
     Err(err) if err.kind() == io::ErrorKind::NotFound => {}

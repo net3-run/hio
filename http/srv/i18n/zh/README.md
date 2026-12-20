@@ -75,7 +75,16 @@ fn main() -> hio::IoResult<()> {
 - `StreamBody`、`ChunkTx` 与完成回调：`channel`、`deferred`、`on_done`、`send`、`try_send`、`write_head`、`release_head`、`closed`；延迟发头前仍可调用 `header`、`set_cookie` 与 `set_status`，流结束时向回调传递 `StreamDone` 与 `StreamOutcome`。
 - `Layer` 与 `Service`：中间件契约，按值包装内层服务。
 - `Ctx`：`peer`、`method`、`path`、`query`、`body`、`header`、`state`、`param`、`attr`、`without_state`、`into_without_state`。
-- `SrvCfg`：请求头与请求体上限、长连接、单次读超时、整头总预算、排空窗口、`with_max_stream_limit` 与 `with_compress`；`with_head_timeout` 设置 `head_timeout` 整头总预算，分别约束 TLS 握手、明文 HTTP/2 探测、握手后的 preface，以及从首个头字节到完整请求头，HTTP/3 的一条请求头也受同一预算约束；已建立连接上的 keep-alive 空闲等待仍只受 `read_timeout` 约束。
+- `SrvCfg` 管理请求大小、并发、超时、长连接、排空窗口与压缩。
+
+## 请求时限与并发
+
+- `with_head_timeout` 限制接收完整请求头的时间。TLS 握手、明文 HTTP/2 探测和握手后的连接前言各自计时。
+- `with_read_timeout` 默认允许单次读取等待 30 秒。设为 `None` 只关闭空闲超时。
+- `with_body_timeout` 默认给整个请求体 60 秒。收到新数据不会延长时限。超时后 HTTP/1.1 返回 408 并关闭连接，HTTP/2 和 HTTP/3 只重置超时流。大文件上传可单独调高该值。
+- `with_max_request` 限制一个服务实例同时处理的请求，默认 4096。TCP 和 QUIC 共用名额，从接收请求头后持续到响应结束或任务取消。超限时 HTTP/1.1 返回 503，HTTP/2 和 HTTP/3 拒绝新流。
+- `with_max_stream_limit` 限制每条 HTTP/2 或 HTTP/3 连接的在途请求，默认 128。HTTP/3 还受 QUIC 双向流上限约束。对端重置 HTTP/2 流或停止接收 HTTP/3 响应时，服务取消正在等待的路由任务。任务释放前仍占用名额。
+
 ## 文件布局
 
 - `src/server.rs`：`Server` 绑定、监听、优雅停机与协议分派。

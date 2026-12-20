@@ -11,11 +11,11 @@
 //! or [`crate::watch::open_pidfd`].
 
 use std::{
+  borrow::Cow,
   cell::{Cell, OnceCell, RefCell},
-  collections::VecDeque,
   ffi::{CString, OsStr},
   future::{Future, poll_fn},
-  mem::{MaybeUninit, size_of, zeroed},
+  mem::{self, MaybeUninit, size_of, zeroed},
   os::{
     fd::{AsRawFd, FromRawFd, OwnedFd, RawFd},
     unix::ffi::OsStrExt,
@@ -46,6 +46,11 @@ use libc::{
 /// Bytes one `inotify` read may fill; the kernel never splits one event across
 /// two reads, so a small buffer only caps how many events one drain returns.
 const READ_BUF_BYTE: usize = 4096;
+/// Yield after routing at most 16 KiB of kernel records in one turn.
+const READ_BUDGET: usize = 4;
+/// Linux limits each event to one filename, so record caps also bound bytes.
+const WATCH_CAP: usize = 1024;
+const MUX_CAP: usize = 16 * WATCH_CAP;
 
 /// Error reported for a wait status outside the defined `CLD_*` classes.
 #[inline]
@@ -139,19 +144,33 @@ fn parse_inotify_each(buf: &[u8], mut on_record: impl FnMut(i32, u32, Option<Dir
 struct WatchEntry {
   wd: i32,
   mask: u32,
-  queue: VecDeque<DirEvent>,
+  queue: Vec<DirEvent>,
+  overflow: bool,
   wait: WaitSet,
 }
 
-/// Queues one routed event and hands every parked waiter to the caller.
-fn enqueue(entry: &mut WatchEntry, event: DirEvent, out_waker_li: &mut Vec<Waker>) {
-  entry.queue.push_back(event);
-  entry.wait.drain(out_waker_li);
+impl WatchEntry {
+  /// Coalesce loss into one rescan notice until the consumer drains it.
+  fn enqueue(&mut self, event: Cow<'_, DirEvent>, queued: &mut usize, wake_li: &mut Vec<Waker>) {
+    if self.overflow {
+      return;
+    }
+    if event.kind == DirEventKind::Overflow || self.queue.len() == WATCH_CAP || *queued == MUX_CAP {
+      *queued -= self.queue.len();
+      self.queue = Vec::new();
+      self.overflow = true;
+    } else {
+      self.queue.push(event.into_owned());
+      *queued += 1;
+    }
+    self.wait.drain(wake_li);
+  }
 }
 
 /// Shared state for every directory watch riding one `inotify` descriptor.
 struct MuxState {
   next_id: u64,
+  queued: usize,
   watch_of: HashMap<u64, WatchEntry>,
   wd_li: HashMap<i32, Vec<u64>>,
   poll_active: bool,
@@ -343,6 +362,7 @@ impl InotifyMux {
       inotify_fd,
       state: RefCell::new(MuxState {
         next_id: 1,
+        queued: 0,
         watch_of: HashMap::new(),
         wd_li: HashMap::new(),
         poll_active: false,
@@ -381,7 +401,8 @@ impl InotifyMux {
       WatchEntry {
         wd,
         mask,
-        queue: VecDeque::new(),
+        queue: Vec::new(),
+        overflow: false,
         wait: WaitSet::new(),
       },
     );
@@ -426,11 +447,12 @@ impl InotifyMux {
     Some(PollerGuard { mux: self })
   }
 
-  /// Reads all queued events from the shared `inotify` fd and routes them to watches.
-  fn pump_nonblocking(&self) -> IoResult<()> {
+  /// Returns true when the budget expired before reaching EAGAIN.
+  fn pump_nonblocking(&self) -> IoResult<bool> {
     let mut waker_li: Vec<Waker> = Vec::new();
     let mut buf = [const { MaybeUninit::<u8>::uninit() }; READ_BUF_BYTE];
-    loop {
+    let mut budget = READ_BUDGET;
+    while budget != 0 {
       let n = match retry_eintr_size(|| {
         // SAFETY: `buf` owns writable stack memory and `inotify_fd` stays open.
         unsafe {
@@ -453,9 +475,13 @@ impl InotifyMux {
       if n == 0 {
         break;
       }
+      budget -= 1;
       let mut state = self.state.borrow_mut();
       let MuxState {
-        watch_of, wd_li, ..
+        watch_of,
+        wd_li,
+        queued,
+        ..
       } = &mut *state;
       // SAFETY: `read` initialized the `n` bytes it reported.
       let bytes = unsafe { slice::from_raw_parts(buf.as_ptr().cast::<u8>(), n) };
@@ -470,6 +496,7 @@ impl InotifyMux {
           };
           for id in id_li {
             if let Some(mut entry) = watch_of.remove(&id) {
+              *queued -= entry.queue.len();
               entry.wait.drain(&mut waker_li);
             }
           }
@@ -477,41 +504,29 @@ impl InotifyMux {
         };
         if ev.kind == DirEventKind::Overflow {
           for entry in watch_of.values_mut() {
-            enqueue(entry, ev.clone(), &mut waker_li);
+            entry.enqueue(Cow::Borrowed(&ev), queued, &mut waker_li);
           }
           return;
         }
-        if let Some(id_li) = wd_li.get(&wd) {
-          // The event is deep-cloned only for every matching handle but the
-          // last one, which takes it by value; a directory usually has one.
-          let Some(last) = id_li.iter().rposition(|&id| {
-            watch_of
-              .get(&id)
-              .is_some_and(|entry| raw_mask & entry.mask != 0)
-          }) else {
-            return;
-          };
-          for &id in &id_li[..last] {
-            let Some(entry) = watch_of.get_mut(&id) else {
-              continue;
-            };
-            if raw_mask & entry.mask == 0 {
-              continue;
+        if let Some((last, rest)) = wd_li.get(&wd).and_then(|li| li.split_last()) {
+          let mut route = |id: &u64, event: Cow<'_, DirEvent>| {
+            if let Some(entry) = watch_of.get_mut(id)
+              && raw_mask & entry.mask != 0
+            {
+              entry.enqueue(event, queued, &mut waker_li);
             }
-            enqueue(entry, ev.clone(), &mut waker_li);
+          };
+          for id in rest {
+            route(id, Cow::Borrowed(&ev));
           }
-          if let Some(entry) = watch_of.get_mut(&id_li[last])
-            && raw_mask & entry.mask != 0
-          {
-            enqueue(entry, ev, &mut waker_li);
-          }
+          route(last, Cow::Owned(ev));
         }
       });
     }
     for w in waker_li {
       w.wake();
     }
-    Ok(())
+    Ok(budget == 0)
   }
 
   /// Removes a closed watch, calling `inotify_rm_watch` when no sibling shares `wd`.
@@ -522,6 +537,7 @@ impl InotifyMux {
       let Some(mut entry) = state.watch_of.remove(&id) else {
         return;
       };
+      state.queued -= entry.queue.len();
       let last = if let Some(id_li) = state.wd_li.get_mut(&entry.wd) {
         id_li.retain(|&cur| cur != id);
         if id_li.is_empty() {
@@ -624,7 +640,16 @@ impl LinuxDirWatch {
       // keeps a drained-then-retried loop from spinning on an empty queue.
       return Err(IoError::closed());
     };
-    out_li.extend(entry.queue.drain(..));
+    if mem::take(&mut entry.overflow) {
+      out_li.push(DirEvent {
+        kind: DirEventKind::Overflow,
+        name: PathOwned::default(),
+      });
+    } else {
+      let queue = mem::take(&mut entry.queue);
+      state.queued -= queue.len();
+      out_li.extend(queue);
+    }
     Ok(out_li.len() - before)
   }
 
@@ -680,7 +705,7 @@ impl LinuxDirWatch {
         let Some(entry) = state.watch_of.get_mut(&self.id) else {
           return Poll::Ready(Err(IoError::closed()));
         };
-        let ready = !entry.queue.is_empty() || !poll_active;
+        let ready = entry.overflow || !entry.queue.is_empty() || !poll_active;
         if ready {
           (true, None)
         } else {
@@ -778,14 +803,25 @@ where
       drop(held);
       // Only the poller holding `poll_active = true` may read `inotify_fd`, so
       // sibling watches never drain the fd out from under `poll_readable().await`.
-      let n = watch.pump_and_drain(out_li)?;
-      if n != 0 {
-        return Ok(n);
-      }
-      watch.poll_until_closed(&mut poll_readable).await?;
-      let n = watch.pump_and_drain(out_li)?;
-      if n != 0 {
-        return Ok(n);
+      if watch.mux.pump_nonblocking()? {
+        // The descriptor may still be readable. Yield once, then retry without
+        // waiting for another edge. Keep the queue intact across cancellation.
+        let mut yielded = false;
+        poll_fn(|cx| {
+          if mem::replace(&mut yielded, true) {
+            Poll::Ready(())
+          } else {
+            cx.waker().wake_by_ref();
+            Poll::Pending
+          }
+        })
+        .await;
+      } else {
+        let n = watch.drain_queued_li(out_li)?;
+        if n != 0 {
+          return Ok(n);
+        }
+        watch.poll_until_closed(&mut poll_readable).await?;
       }
       drop(poller);
     } else {

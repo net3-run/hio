@@ -353,12 +353,13 @@ impl Decoder {
 
   /// Applies one parsed encoder-stream instruction.
   fn apply(&mut self, instr: EncoderInstr) -> Result<()> {
-    match instr {
+    let (name, value) = match instr {
       EncoderInstr::SetCapacity(cap) => {
         let cap = usize::try_from(cap).map_err(|_| Error::Qpack("capacity overflow"))?;
         if !self.table.set_capacity(cap, self.max_cap) {
           return Err(Error::Qpack("capacity above the advertised limit"));
         }
+        return Ok(());
       }
       EncoderInstr::InsertNameRef {
         is_static,
@@ -377,25 +378,17 @@ impl Decoder {
             .map(|entry| entry.name.clone())
             .ok_or(Error::Qpack("dynamic name index out of range"))?
         };
-        if !self.table.insert(name, value) {
-          return Err(Error::Qpack("dynamic table capacity exceeded"));
-        }
+        (name, value)
       }
-      EncoderInstr::InsertLiteral { name, value } => {
-        if !self.table.insert(name, value) {
-          return Err(Error::Qpack("dynamic table capacity exceeded"));
-        }
-      }
-      EncoderInstr::Duplicate(idx) => {
-        let (name, value) = self
-          .table
-          .get_rel(idx)
-          .map(|entry| (entry.name.clone(), entry.value.clone()))
-          .ok_or(Error::Qpack("duplicate index out of range"))?;
-        if !self.table.insert(name, value) {
-          return Err(Error::Qpack("dynamic table capacity exceeded"));
-        }
-      }
+      EncoderInstr::InsertLiteral { name, value } => (name, value),
+      EncoderInstr::Duplicate(idx) => self
+        .table
+        .get_rel(idx)
+        .map(|entry| (entry.name.clone(), entry.value.clone()))
+        .ok_or(Error::Qpack("duplicate index out of range"))?,
+    };
+    if !self.table.insert(name, value) {
+      return Err(Error::Qpack("dynamic table capacity exceeded"));
     }
     Ok(())
   }
@@ -452,8 +445,10 @@ fn parse_encoder(reader: &mut Reader<'_>) -> Result<EncoderInstr> {
       value,
     })
   } else if first & 0x40 != 0 {
-    let name = str::read(reader, first, 5, 0x20, str::MAX_STRING_LEN, None)?;
+    // Resolving a span only reads its bounded prefix and skips the bytes.
+    let name = str::read_span(reader, first, 5, 0x20, str::MAX_STRING_LEN)?;
     let value = str::read_next(reader, 7, 0x80, str::MAX_STRING_LEN, None)?;
+    let name = name.decode(str::MAX_STRING_LEN, None)?;
     Ok(EncoderInstr::InsertLiteral { name, value })
   } else if first & 0x20 != 0 {
     let cap = int::read(reader, first, 5)?;

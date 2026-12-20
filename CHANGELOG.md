@@ -2,6 +2,11 @@
 
 ## 未发布
 
+- `hio_srv` 新增 `SrvCfg::body_timeout` 和 `max_request`。单次读取默认超时 30 秒，请求体总时限默认 60 秒。HTTP/2 和 HTTP/3 的处理任务结束后才释放并发名额。
+- `hio_restart` 要求控制套接字位于服务用户的私有目录中。收发描述符前校验有效用户 ID，驱动的套接字类型须实现 `AsRawFd`。
+- `hio_quic` 在创建 TLS 会话前验证首个 Initial 包。无效包不占连接名额。`hio_h3` 等待整条 QPACK 插入指令到齐后再解码字段名。
+- `hio_linux_sys` 限制目录事件队列和每轮读取量。收到 `Overflow` 时请重新扫描目录。
+
 - 破坏性变更（#840）。`hio_queue::SleepGate::try_signal` 与 `hio_exec::CoreState::try_notify` 改为接收同步唤醒回调。将原来的唤醒操作移入回调，删除手动调用的 `mark_delivered`、`rollback_signal` 和 `rollback_notify`。返回 `None` 表示未认领，`Some(result)` 传回本次唤醒结果。旧回调不再误改下一轮状态。无需回滚的交接可用 `SleepGate::signal_now`。`hio_chan::ChanUiGate::try_signal` 已直接提交，返回真时通知 UI 即可。`hio_mesh::CoreWakeGate` 调用方式不变。
 - 破坏性变更（#883）。`hio_mock::MockFile` 不再实现 `Send` 和 `Sync`，请在创建它的线程上使用原驱动操作文件。跨实例调用返回 `InvalidInput`，读写会归还原缓冲区，`file_close` 仍由原驱动释放句柄。
 - `hio_buf` 公开 `LocalBufMut::try_with_shared_cap`、`Slice::new_keep` 和 `Slice::new_mut_keep`。共享块容量无法表示时返回错误，切片失败时一并归还原缓冲区。

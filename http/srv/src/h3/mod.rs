@@ -37,7 +37,7 @@ use crate::{
   http::RespCompress,
   layer::Service,
   router::Router,
-  server::{CONN_TARGET, Server, wait_shutdown},
+  server::{App, CONN_TARGET, Server, wait_shutdown},
 };
 
 /// Bound on the shutdown `GOAWAY` write, so a peer that stopped reading cannot
@@ -110,6 +110,10 @@ impl<D: TcpDriver> Server<D> {
     // close connections before the HTTP/3 gate finished draining them.
     quic.cfg.drain_ms = duration_ms(cfg.drain_timeout);
     let quic_drain = Duration::from_millis(quic.cfg.drain_ms);
+    let max_request = quic
+      .cfg
+      .max_stream_bidi
+      .min(u64::from(cfg.max_stream_limit)) as usize;
     let sock = UdpSock::bind(self.listener.net_core().clone(), h3.bind)?;
     let endpoint = Rc::new(Endpoint::server(sock, quic).map_err(IoError::other)?);
     // Only a caller-configured latch arms process signals; an internal latch
@@ -117,7 +121,7 @@ impl<D: TcpDriver> Server<D> {
     let arm_signals = self.shutdown.is_some();
     let flag = self.shutdown.clone().unwrap_or_default();
     let alt_svc = self.alt_svc;
-    let router = Rc::new(router);
+    let router = App::new(router, cfg.max_request);
     let notify = Rc::new(Notify::new());
     let conn_gate = Rc::new(Gate::new());
     // Server-wide limits are the only source, so no H3Cfg field can be silently
@@ -132,6 +136,8 @@ impl<D: TcpDriver> Server<D> {
       qpack_blocked_stream: h3.qpack_blocked_stream,
     };
     let plan = ServePlan {
+      max_request,
+      body_timeout: cfg.body_timeout,
       conn,
       alt_svc,
       drain_timeout: cfg.drain_timeout,
@@ -226,6 +232,8 @@ fn duration_ms(dur: Duration) -> u64 {
 /// Per-server HTTP/3 settings handed to the connection tasks.
 #[derive(Debug, Clone, Copy)]
 struct ServePlan {
+  max_request: usize,
+  body_timeout: Duration,
   /// Connection tuning.
   conn: H3ConnCfg,
   /// Value advertised in `Alt-Svc`.
@@ -240,7 +248,7 @@ struct ServePlan {
 /// Accepts HTTP/3 connections until the shutdown latch fires or QUIC drains.
 async fn serve_h3_accept<D, S, C>(
   endpoint: Rc<Endpoint<D>>,
-  router: Rc<Router<S, C>>,
+  router: Rc<App<S, C>>,
   plan: ServePlan,
   flag: ShutdownFlag,
   notify: Rc<Notify>,
@@ -281,7 +289,7 @@ where
 /// Serves every request of one HTTP/3 connection.
 async fn serve_h3_conn<S, C>(
   mut h3: H3ServerConn,
-  router: Rc<Router<S, C>>,
+  router: Rc<App<S, C>>,
   plan: ServePlan,
   flag: ShutdownFlag,
   notify: Rc<Notify>,
@@ -330,12 +338,13 @@ async fn serve_h3_conn<S, C>(
 }
 
 /// Runs one request through the shared router under the connection gate.
-fn spawn_request<S, C>(gate: &Rc<Gate>, router: &Rc<Router<S, C>>, plan: ServePlan, req: H3Request)
+fn spawn_request<S, C>(gate: &Rc<Gate>, router: &Rc<App<S, C>>, plan: ServePlan, req: H3Request)
 where
   S: 'static,
   C: Service<S> + 'static,
 {
-  let Ok(guard) = gate.enter_owned() else {
+  let Some(guard) = router.admit(gate, plan.max_request) else {
+    reject(req, h3_code::H3_REQUEST_REJECTED);
     return;
   };
   let router = Rc::clone(router);
@@ -346,32 +355,31 @@ where
   .detach();
 }
 
+/// Refuse both directions without disturbing other streams.
+fn reject(req: H3Request, code: u64) {
+  let _ = req.body.stop_sending(code);
+  let _ = req.send.reset(code);
+}
+
 /// Runs one HTTP/3 request through the shared router and response writer.
-async fn serve_h3_request<S, C>(req: H3Request, router: Rc<Router<S, C>>, plan: ServePlan)
+async fn serve_h3_request<S, C>(req: H3Request, router: Rc<App<S, C>>, plan: ServePlan)
 where
   S: 'static,
   C: Service<S> + 'static,
 {
-  let peer = req.peer;
-  let (head, mut body, writer) = req.into_part();
-  // A server request always knows its peer; if transport state lost it, reject
-  // instead of handing business code a made-up address.
-  let Some(peer) = peer else {
-    let _ = body.stop_sending(h3_code::H3_MESSAGE_ERROR);
-    let _ = writer.reset(h3_code::H3_MESSAGE_ERROR);
+  let (Some(peer), Ok(req_head)) = (req.peer, head::build_request(&req.head)) else {
+    reject(req, h3_code::H3_MESSAGE_ERROR);
     return;
   };
-  // Validate the head before buffering a body that the request may never need.
-  let Ok(req_head) = head::build_request(&head) else {
-    // Reject both directions so a peer that keeps streaming the body stops as
-    // well.
-    let _ = body.stop_sending(h3_code::H3_MESSAGE_ERROR);
-    let _ = writer.reset(h3_code::H3_MESSAGE_ERROR);
-    return;
-  };
-  let body_buf = match body.read_all(plan.conn.max_body_len).await {
-    Ok(data) => data,
-    Err(err) => {
+  let (_, mut body, writer) = req.into_part();
+  let body_buf = match timeout(plan.body_timeout, body.read_all(plan.conn.max_body_len)).await {
+    Err(_) => {
+      let _ = body.stop_sending(h3_code::H3_REQUEST_CANCELLED);
+      let _ = writer.reset(h3_code::H3_REQUEST_CANCELLED);
+      return;
+    }
+    Ok(Ok(data)) => data,
+    Ok(Err(err)) => {
       warn!(target: CONN_TARGET, "h3 body failed peer={peer}: {err}");
       if !err.is_connection() {
         // Stop the request direction too, so a peer that keeps streaming a body
@@ -418,9 +426,8 @@ where
     body_buf,
     Rc::clone(&router.state),
   );
-  let mut resp = router.route.call(ctx).await;
-  if let Some(value) = plan.alt_svc {
-    resp = resp.with_alt_svc_value(value);
-  }
+  let Either::Right(resp) = select(writer.stopped(), router.call(ctx, plan.alt_svc)).await else {
+    return;
+  };
   write::write_response(writer, resp, is_head, compress).await;
 }

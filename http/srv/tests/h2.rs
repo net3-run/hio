@@ -16,14 +16,14 @@ use core::{
   reason = "rustls requires Arc for shared TLS config"
 )]
 use std::sync::Arc;
-use std::{net::SocketAddr, rc::Rc};
+use std::{future::pending, net::SocketAddr, rc::Rc};
 
 use hio_buf::{LocalBuf, LocalBufMut, WriteRentExt};
 #[cfg(feature = "tls")]
 use hio_dns::{DnsCfg, Resolver};
 use hio_exec::{Executor, sleep, spawn_local, timeout, yield_now};
 use hio_h2::{
-  frame::{CODE_REFUSED, PREFACE},
+  frame::{CODE_CANCEL, CODE_REFUSED, PREFACE},
   hpack::{HpackDecoder, HpackEncoder},
 };
 #[cfg(feature = "tls")]
@@ -1318,5 +1318,130 @@ fn head_timeout_expires_on_the_virtual_clock() {
       closed,
       "the server must close a head past its virtual budget"
     );
+  });
+}
+
+#[test]
+fn body_timeout_resets_only_the_expired_stream() {
+  let (driver, _wake) = MockDriver::new(&DriverCfg::new()).expect("driver");
+  let exec = Executor::with_driver_clock(Rc::clone(&driver));
+  exec.block_on(async move {
+    let core = NetCore::new(driver);
+    let (listener, addr) = bind(&core).await;
+    let app = Router::new().post("/", || async { Response::ok("ok") });
+    let cfg = SrvCfg::new()
+      .with_body_timeout(Duration::from_millis(100))
+      .with_read_timeout(None);
+    let _server = spawn_local(Server::with_listener(listener).cfg(cfg).serve(app));
+    let conn = h2_conn(&core, addr).await;
+    let head = req_head("POST", "/");
+    let mut slow = conn.start_request(&head, false).await.expect("slow stream");
+    sleep(Duration::from_millis(60)).await;
+    slow
+      .send_data(LocalBuf::from_static(b"x"), false)
+      .await
+      .expect("partial body");
+    let mut other = conn
+      .start_request(&head, false)
+      .await
+      .expect("second stream");
+    let result = timeout(Duration::from_millis(70), slow.recv_head())
+      .await
+      .expect("body deadline");
+    assert!(matches!(
+      result,
+      Err(ReqError::H2 {
+        code: CODE_CANCEL,
+        ..
+      })
+    ));
+    other
+      .send_data(LocalBuf::from_static(b"y"), true)
+      .await
+      .expect("complete body");
+    assert_eq!(other.recv_head().await.expect("response").status(), 200);
+  });
+}
+
+#[test]
+fn reset_drops_the_route_future_and_releases_its_permit() {
+  let (driver, _wake) = MockDriver::new(&DriverCfg::new()).expect("driver");
+  let exec = Executor::with_driver_clock(Rc::clone(&driver));
+  exec.block_on(async move {
+    let core = NetCore::new(driver);
+    let (listener, addr) = bind(&core).await;
+    let started = Rc::new(Cell::new(false));
+    let app = Router::new()
+      .get("/hold", {
+        let started = Rc::clone(&started);
+        move || {
+          let running = Rc::clone(&started);
+          async move {
+            running.set(true);
+            pending::<Response>().await
+          }
+        }
+      })
+      .get("/", || async { Response::ok("ok") });
+    let cfg = SrvCfg::new().with_max_stream_limit(1);
+    let _server = spawn_local(Server::with_listener(listener).cfg(cfg).serve(app));
+    let conn = h2_conn(&core, addr).await;
+    let stream = conn
+      .start_request(&req_head("GET", "/hold"), true)
+      .await
+      .expect("stream");
+    assert!(wait_until(&started).await);
+    drop(stream);
+    for _ in 0..WAIT_TURN_CNT {
+      if Rc::strong_count(&started) == 2 {
+        break;
+      }
+      yield_now().await;
+    }
+    assert_eq!(Rc::strong_count(&started), 2);
+    let mut next = conn
+      .start_request(&req_head("GET", "/"), true)
+      .await
+      .expect("next");
+    assert_eq!(next.recv_head().await.expect("response").status(), 200);
+  });
+}
+
+#[test]
+fn expiring_last_body_disarms_idle_timeout_during_another_route() {
+  let (driver, _wake) = MockDriver::new(&DriverCfg::new()).expect("driver");
+  let exec = Executor::with_driver_clock(Rc::clone(&driver));
+  exec.block_on(async move {
+    let core = NetCore::new(driver);
+    let (listener, addr) = bind(&core).await;
+    let app = Router::new().get("/slow", || async {
+      sleep(Duration::from_millis(300)).await;
+      Response::ok("done")
+    });
+    let cfg = SrvCfg::new()
+      .with_body_timeout(Duration::from_millis(50))
+      .with_read_timeout(Some(Duration::from_millis(100)));
+    let _server = spawn_local(Server::with_listener(listener).cfg(cfg).serve(app));
+    let conn = h2_conn(&core, addr).await;
+    let mut route = conn
+      .start_request(&req_head("GET", "/slow"), true)
+      .await
+      .expect("route");
+    let mut partial = conn
+      .start_request(&req_head("POST", "/"), false)
+      .await
+      .expect("partial");
+    assert!(matches!(
+      partial.recv_head().await,
+      Err(ReqError::H2 {
+        code: CODE_CANCEL,
+        ..
+      })
+    ));
+    assert_eq!(
+      route.recv_head().await.expect("slow response").status(),
+      200
+    );
+    assert_eq!(read_body(&mut route).await, b"done");
   });
 }

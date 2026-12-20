@@ -14,17 +14,11 @@ use hio_trait::{AsyncReadRent, AsyncWriteRentVec};
 use super::{RequestHead, scan};
 use crate::{
   error::{Result, SrvError},
-  server::DEFAULT_HEAD_TIMEOUT,
+  server::{DEFAULT_HEAD_TIMEOUT, dur_to_ns},
 };
 
 /// Smallest owned block the fixed-length body fallback allocates up front.
 const BODY_ALLOC_MIN: usize = 64 * 1024;
-
-/// Converts a duration into nanoseconds, saturating at `u64::MAX`.
-#[inline]
-fn dur_to_ns(dur: Duration) -> u64 {
-  u64::try_from(dur.as_nanos()).unwrap_or(u64::MAX)
-}
 
 /// HTTP/1.1 connection over one stream.
 ///

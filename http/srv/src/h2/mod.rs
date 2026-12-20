@@ -24,7 +24,11 @@ use log::warn;
 
 #[cfg(feature = "compress")]
 use crate::compress::CompressCfg;
-use crate::{error::Result, layer::Service, router::Router, server::CONN_TARGET};
+use crate::{
+  error::Result,
+  layer::Service,
+  server::{App, CONN_TARGET},
+};
 
 mod conn;
 pub(crate) mod head;
@@ -53,6 +57,8 @@ pub(crate) struct H2Cfg {
   pub(crate) read_timeout: Option<Duration>,
   /// Total budget from the first head byte to the complete header block.
   pub(crate) head_timeout: Duration,
+  /// Total receive budget per request body.
+  pub(crate) body_timeout: Duration,
   /// Response compression tuning.
   #[cfg(feature = "compress")]
   pub(crate) compress: CompressCfg,
@@ -234,7 +240,7 @@ pub(crate) struct ServeCfg<S, C> {
   /// Connected peer.
   pub(crate) peer: SocketAddr,
   /// Router the connection dispatches into.
-  pub(crate) router: Rc<Router<S, C>>,
+  pub(crate) router: Rc<App<S, C>>,
   /// Connection tuning.
   pub(crate) cfg: H2Cfg,
   /// Shutdown latch observed by the drain task.

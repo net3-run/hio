@@ -182,6 +182,20 @@ pub struct ConnEntry {
 }
 
 impl ConnEntry {
+  fn new(conn: Conn) -> Self {
+    Self {
+      conn,
+      notify: Rc::new(RefCell::new(Notify::default())),
+      reset_tok: None,
+      accept_prev: NO_ID,
+      accept_next: NO_ID,
+      accepted: false,
+      ready: false,
+      timer_seq: 0,
+      timer_at: None,
+    }
+  }
+
   /// Whether this connection waits to be handed to the application.
   ///
   /// A queued connection is already covered, and a delivered one must never
@@ -593,7 +607,10 @@ impl Inner {
       self.schedule(id, now);
       return;
     }
-    if meta.kind == PacketKind::Initial && self.server.is_some() && self.accept_new {
+    if meta.kind == PacketKind::Initial
+      && self.accept_new
+      && let Some(cfg) = &self.server
+    {
       // A server only starts a connection from an Initial that is at least
       // `MIN_INITIAL_DATAGRAM` long and carries a DCID of at least `DCID_LEN`
       // bytes (RFC 9000 §7.2). The client chooses that DCID, so no routing tag
@@ -609,42 +626,27 @@ impl Inner {
       if self.conn.len() >= self.cfg.max_conn {
         return;
       }
-      let Some(cfg) = self.server.clone() else {
+      let mut scratch = self.pool.pop().unwrap_or_default();
+      let Some(conn) =
+        Conn::accept_initial(cfg, &self.reset_key, now, from, (data, &meta), &mut scratch)
+      else {
+        recycle_buf(&mut self.pool, scratch);
         return;
       };
-      let id = self.next_id;
-      self.next_id += 1;
-      let scid = meta.scid(data);
-      let Ok(conn) = Conn::new_server(&cfg, dcid, scid, from, &self.reset_key, now) else {
-        return;
-      };
-      let notify = Rc::new(RefCell::new(Notify::default()));
-      let mut conn = ConnEntry {
-        conn,
-        notify,
-        reset_tok: None,
-        accept_prev: NO_ID,
-        accept_next: NO_ID,
-        accepted: false,
-        ready: false,
-        timer_seq: 0,
-        timer_at: None,
-      };
-      let Some(cid) = DcidKey::new(&conn.conn.local_cid) else {
+      let Some(cid) = DcidKey::new(&conn.local_cid) else {
         return;
       };
       let Some(orig) = DcidKey::new(dcid) else {
         return;
       };
-      if let Err(err) = conn.conn.on_datagram(now, data, from) {
-        conn.conn.abort(&err, now);
-      }
+      let id = self.next_id;
+      self.next_id += 1;
       self.cid.insert(cid, id);
       // A retransmitted Initial still addresses the client's original DCID, so
       // it must keep reaching the same connection until the client adopts the
       // server's source connection ID.
       self.orig_cid.insert(orig, id);
-      self.conn.insert(id, conn);
+      self.conn.insert(id, ConnEntry::new(conn));
       self.schedule(id, now);
     }
   }
@@ -706,21 +708,9 @@ impl Inner {
       return Err(Error::Protocol("connection id too long"));
     };
     self.cid.insert(cid, id);
-    let notify = Rc::new(RefCell::new(Notify::default()));
-    self.conn.insert(
-      id,
-      ConnEntry {
-        conn,
-        notify: Rc::clone(&notify),
-        reset_tok: None,
-        accept_prev: NO_ID,
-        accept_next: NO_ID,
-        accepted: false,
-        ready: false,
-        timer_seq: 0,
-        timer_at: None,
-      },
-    );
+    let entry = ConnEntry::new(conn);
+    let notify = Rc::clone(&entry.notify);
+    self.conn.insert(id, entry);
     self.schedule(id, now);
     self.notify.borrow_mut().bump();
     Ok((id, notify))

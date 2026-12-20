@@ -1034,11 +1034,11 @@ fn server_with(dcid: &[u8], scid: &[u8]) -> Conn {
   let cfg = server_cfg();
   let mut conn = Conn::new_server(
     &cfg,
-    dcid,
-    scid,
+    (dcid, scid),
     addr(),
     &ResetKey::new(&[7; 32]),
     Instant::now(),
+    initial_key_set(dcid, Side::Server),
   )
   .expect("server connection");
   conn.anti.validated = true;

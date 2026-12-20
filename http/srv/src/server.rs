@@ -13,7 +13,7 @@ use hio_buf::{LocalBuf, LocalBufMut, WriteRentExt};
 use hio_exec::{Either, select, sleep, spawn_local, timeout};
 use hio_net::{NetCore, ToSockAddr};
 use hio_signal::ShutdownFlag;
-use hio_sync::{Gate, Notify};
+use hio_sync::{Gate, GateGuardOwned, Notify};
 use hio_tcp::{TcpListener, TcpStream};
 #[cfg(feature = "tls")]
 use hio_tls::TlsAcceptor;
@@ -33,13 +33,19 @@ use crate::{
   h1::{BodyMode, DEFAULT_MAX_FIELD_CNT, DEFAULT_MAX_HEAD_LEN, H1Cfg, H1Conn, RequestHead},
   http::{RespCompress, StatusCode, Version},
   layer::Service,
-  response::alt_svc_value,
+  response::{Response, alt_svc_value},
   router::Router,
   write::{RespMeta, write_response},
 };
 
 /// Default ceiling of one request body.
 pub const DEFAULT_MAX_BODY_LEN: usize = 16 * 1024 * 1024;
+/// Default maximum gap between reads.
+pub const DEFAULT_READ_TIMEOUT: Duration = Duration::from_secs(30);
+/// Default total budget for receiving a request body.
+pub const DEFAULT_BODY_TIMEOUT: Duration = Duration::from_secs(60);
+/// Maximum in-flight requests across all connections served by one router.
+pub const DEFAULT_MAX_REQUEST: usize = 4096;
 /// Default drain window of a graceful stop.
 pub const DEFAULT_DRAIN_TIMEOUT: Duration = Duration::from_secs(10);
 /// Default concurrent stream limit an HTTP/2 connection advertises.
@@ -60,6 +66,10 @@ pub struct SrvCfg {
   pub max_header_cnt: usize,
   /// Largest accepted request body.
   pub max_body_len: usize,
+  /// Total receive time after the head, independent of progress.
+  pub body_timeout: Duration,
+  /// Concurrent requests across all protocols, from head acceptance through response.
+  pub max_request: usize,
   /// Whether a request that allows persistence keeps the connection open.
   pub keep_alive: bool,
   /// Per-read idle timeout, or `None` to wait indefinitely. It bounds one
@@ -75,7 +85,7 @@ pub struct SrvCfg {
   pub head_timeout: Duration,
   /// Window a graceful stop gives in-flight connections to finish.
   pub drain_timeout: Duration,
-  /// Concurrent streams an HTTP/2 connection accepts.
+  /// Concurrent requests per HTTP/2 or HTTP/3 connection.
   pub max_stream_limit: u32,
   /// Response compression and request decompression tuning.
   #[cfg(feature = "compress")]
@@ -91,7 +101,9 @@ impl SrvCfg {
       max_header_cnt: DEFAULT_MAX_FIELD_CNT,
       max_body_len: DEFAULT_MAX_BODY_LEN,
       keep_alive: true,
-      read_timeout: None,
+      read_timeout: Some(DEFAULT_READ_TIMEOUT),
+      body_timeout: DEFAULT_BODY_TIMEOUT,
+      max_request: DEFAULT_MAX_REQUEST,
       head_timeout: DEFAULT_HEAD_TIMEOUT,
       drain_timeout: DEFAULT_DRAIN_TIMEOUT,
       max_stream_limit: DEFAULT_MAX_STREAM_LIMIT,
@@ -142,6 +154,20 @@ impl SrvCfg {
     self
   }
 
+  /// Sets the total request-body receive budget.
+  #[inline]
+  pub const fn with_body_timeout(mut self, timeout: Duration) -> Self {
+    self.body_timeout = timeout;
+    self
+  }
+
+  /// Sets the request limit shared by all connections on this server.
+  #[inline]
+  pub const fn with_max_request(mut self, cnt: usize) -> Self {
+    self.max_request = cnt;
+    self
+  }
+
   /// Sets the graceful-drain window.
   #[inline]
   pub const fn with_drain_timeout(mut self, timeout: Duration) -> Self {
@@ -149,7 +175,7 @@ impl SrvCfg {
     self
   }
 
-  /// Sets the concurrent stream limit an HTTP/2 connection advertises.
+  /// Sets the per-connection HTTP/2 and HTTP/3 request limit.
   #[inline]
   pub const fn with_max_stream_limit(mut self, cnt: u32) -> Self {
     self.max_stream_limit = cnt;
@@ -172,10 +198,63 @@ impl Default for SrvCfg {
   }
 }
 
+/// Converts a duration into nanoseconds, saturating at `u64::MAX`.
+#[inline]
+pub(crate) fn dur_to_ns(dur: Duration) -> u64 {
+  u64::try_from(dur.as_nanos()).unwrap_or(u64::MAX)
+}
+
+/// The TCP and QUIC listeners share one admission count.
+pub(crate) struct App<S, C> {
+  pub(crate) state: Rc<S>,
+  route: C,
+  gate: Rc<Gate>,
+  limit: usize,
+}
+
+impl<S, C: Service<S>> App<S, C> {
+  pub(crate) fn new(router: Router<S, C>, limit: usize) -> Rc<Self> {
+    Rc::new(Self {
+      state: router.state,
+      route: router.route,
+      gate: Rc::new(Gate::new()),
+      limit,
+    })
+  }
+
+  fn enter(&self) -> Option<GateGuardOwned> {
+    if self.gate.active_cnt() >= self.limit {
+      return None;
+    }
+    self.gate.enter_owned().ok()
+  }
+
+  /// Keep both charges until the last owner of the request drops.
+  #[cfg(any(feature = "h2", feature = "h3"))]
+  pub(crate) fn admit(
+    &self,
+    conn: &Rc<Gate>,
+    limit: usize,
+  ) -> Option<(GateGuardOwned, GateGuardOwned)> {
+    if conn.active_cnt() >= limit {
+      return None;
+    }
+    Some((self.enter()?, conn.enter_owned().ok()?))
+  }
+
+  pub(crate) async fn call(&self, ctx: Ctx<S>, alt_svc: Option<&'static str>) -> Response {
+    let resp = self.route.call(ctx).await;
+    match alt_svc {
+      Some(value) => resp.with_alt_svc_value(value),
+      None => resp,
+    }
+  }
+}
+
 /// State shared by every connection task on one core.
 struct ConnEnv<S, C> {
   /// Router owned by the whole server.
-  router: Rc<Router<S, C>>,
+  router: Rc<App<S, C>>,
   /// Server tuning.
   cfg: SrvCfg,
   /// Shutdown latch, or `None` for a server that runs until cancelled.
@@ -299,9 +378,8 @@ impl<D: TcpDriver> Server<D> {
   {
     let notify = Rc::new(Notify::new());
     let arm_signals = self.shutdown.is_some();
-    self
-      .serve_shared(Rc::new(router), notify, arm_signals)
-      .await
+    let app = App::new(router, self.cfg.max_request);
+    self.serve_shared(app, notify, arm_signals).await
   }
 
   /// Serves a router already shared with another listener.
@@ -311,7 +389,7 @@ impl<D: TcpDriver> Server<D> {
   /// signal that stops the TCP loop wakes the HTTP/3 accept loop at once.
   pub(crate) async fn serve_shared<S, C>(
     self,
-    router: Rc<Router<S, C>>,
+    router: Rc<App<S, C>>,
     notify: Rc<Notify>,
     arm_signals: bool,
   ) -> IoResult<()>
@@ -605,6 +683,7 @@ fn h2cfg(cfg: &SrvCfg) -> H2Cfg {
     drain_timeout: cfg.drain_timeout,
     read_timeout: cfg.read_timeout,
     head_timeout: cfg.head_timeout,
+    body_timeout: cfg.body_timeout,
     #[cfg(feature = "compress")]
     compress: cfg.compress,
   }
@@ -635,12 +714,19 @@ where
     };
     first_head = false;
     let version = head.version();
+    let Some(_guard) = env.router.enter() else {
+      respond_error(conn.io_mut(), StatusCode::SERVICE_UNAVAILABLE, version).await;
+      return Ok(());
+    };
     if !apply_expect(conn.io_mut(), &head, version, env.cfg.max_body_len).await? {
       return Ok(());
     }
     let is_head = head.method().is_head();
     let req_keep = head.keep_alive();
-    let body = match conn.read_body(env.cfg.max_body_len).await {
+    let body = match timeout(env.cfg.body_timeout, conn.read_body(env.cfg.max_body_len))
+      .await
+      .unwrap_or(Err(SrvError::Timeout))
+    {
       Ok(body) => body,
       Err(err) => {
         if matches!(err, SrvError::Timeout) {
@@ -675,10 +761,7 @@ where
       body,
       Rc::clone(&env.router.state),
     );
-    let mut resp = env.router.route.call(ctx).await;
-    if let Some(value) = env.alt_svc {
-      resp = resp.with_alt_svc_value(value);
-    }
+    let resp = env.router.call(ctx, env.alt_svc).await;
     let meta = RespMeta {
       version,
       is_head,

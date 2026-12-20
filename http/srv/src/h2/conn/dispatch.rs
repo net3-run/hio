@@ -15,12 +15,13 @@ use hio_h2::{
   hpack::MAX_DYNAMIC_TABLE_SIZE,
   mux::conn::{Fail, Role},
 };
+use hio_sync::Gate as RequestGate;
 
 use super::{
   lifecycle::{finish_request, process_head, reset_stream},
   state::{ServerExtra, ServerSide, State, StreamSlot, end_recv, new_state},
 };
-use crate::{h2::H2Cfg, layer::Service, router::Router};
+use crate::{h2::H2Cfg, layer::Service, server::App};
 
 /// Stream reset by this server.
 const TXT_STREAM_RESET: &str = "stream reset";
@@ -30,7 +31,7 @@ pub(super) const TXT_BAD_HEAD: &str = "malformed request header list";
 /// Per-connection facts one frame handler needs.
 pub(crate) struct RequestEnv<S, C> {
   /// Router that serves every accepted request.
-  pub(crate) router: Rc<Router<S, C>>,
+  pub(crate) router: Rc<App<S, C>>,
   /// Connection tuning.
   pub(crate) cfg: H2Cfg,
   /// Connected peer.
@@ -41,6 +42,7 @@ pub(crate) struct RequestEnv<S, C> {
 
 /// Connection state shared by the reader, writer and every request task.
 pub(crate) struct Shared {
+  pub(crate) request: Rc<RequestGate>,
   /// Multiplexer state.
   pub(crate) state: RefCell<State>,
   /// Wakes response writers when a window grows or the connection closes.
@@ -74,6 +76,7 @@ impl Shared {
       ),
     ]));
     Self {
+      request: Rc::new(RequestGate::new()),
       state: RefCell::new(st),
       send_gate: Gate::new(),
       write_gate: Gate::new(),
@@ -121,7 +124,7 @@ impl Shared {
       slot.extra.abort();
       slot.gate.bump();
     });
-    st.extra.open_recv_cnt = 0;
+    st.extra.deadline.clear();
     self.send_gate.bump();
     self.drain_gate.bump();
   }

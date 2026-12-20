@@ -24,6 +24,9 @@ use hio_trait::{
   PathOwned, PathView, SyncMode,
 };
 
+#[cfg(all(not(miri), target_os = "linux"))]
+#[path = "support/os.rs"]
+mod os_driver;
 mod support;
 
 use support::block_on_mock;
@@ -684,7 +687,7 @@ mod linux_uring {
   use hio_linux::{LinuxBackend, LinuxDriver};
   use hio_trait::{DriverCfg, ErrorKind};
 
-  use super::{pattern, support::block_on_os};
+  use super::{os_driver::block_on_os, pattern};
 
   /// Tree removed when the test that owns it ends.
   struct TempDir {

@@ -734,3 +734,16 @@ fn cancelled_stream_never_exceeds_the_insert_count_window() {
   }
   assert_eq!(dynamic_cnt, 3);
 }
+
+#[test]
+fn literal_name_decode_waits_for_complete_value() {
+  let mut dec = QpackDecoder::new(4096, 8, 128, 64 * 1024);
+  // Invalid Huffman padding exposes any premature attempt to decode the name.
+  dec.feed_encoder(&[0x61, 0xff, 3]).expect("pending value");
+  dec.feed_encoder(b"a").expect("first fragment");
+  dec.feed_encoder(b"b").expect("second fragment");
+  assert!(matches!(
+    dec.feed_encoder(b"c"),
+    Err(Error::Qpack("invalid huffman string"))
+  ));
+}

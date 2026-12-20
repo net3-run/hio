@@ -11,6 +11,7 @@ hio 的单核 QUIC 传输层，从协议字节开始自研。
 ## 核心特点
 
 - RFC 9000 编解码：可变长整数、带重复与角色校验的传输参数、ACK 区间、流帧、流量控制、连接 ID、路径校验与关闭帧。
+- 服务端先检查 `max_conn`，再验证未知连接的首个 Initial 包。验证通过后才创建 TLS 会话，处理成功后才登记连接。此校验不能证明发送方拥有源地址。
 - 帧与传输参数按加密级别校验：Initial 与 Handshake 空间只接受填充、Ping、ACK、CRYPTO 与传输层关闭帧；仅客户端或仅服务端的参数会被拒绝。
 - RFC 9001 包格式：Initial、0-RTT、Handshake 与 Retry 长头及完整性标签校验；短头支持 Key Phase 轮换并保留上一代密钥；包号截断与还原；头保护与 AEAD 载荷保护。
 - 初始密钥按客户端目标连接 ID 与 v1 salt 推导；握手与应用密钥由 `rustls::quic::KeyChange` 装入；ALPN 与传输参数走同一份 rustls 配置。

@@ -313,11 +313,11 @@ impl Conn {
   /// Creates the server half of a connection for an incoming Initial packet.
   pub fn new_server(
     cfg: &ServerCfg,
-    dcid: &[u8],
-    scid: &[u8],
+    (dcid, scid): (&[u8], &[u8]),
     from: SocketAddr,
     reset_key: &ResetKey,
     now: Instant,
+    initial: PacketKeySet,
   ) -> Result<Self> {
     let local = Dcid::generate(cfg.cfg.route)?.encode();
     let mut local_param = cfg.cfg.base_param();
@@ -331,7 +331,7 @@ impl Conn {
     conn.peer_cid = scid.to_vec();
     conn.orig_dcid = dcid.to_vec();
     conn.peer_addr = from;
-    conn.key_li[SPACE_INITIAL] = Some(initial_key_set(dcid, Side::Server));
+    conn.key_li[SPACE_INITIAL] = Some(initial);
     Ok(conn)
   }
 

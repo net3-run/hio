@@ -31,6 +31,12 @@ use hio_trait::{
   SetLen, SyncMode,
 };
 
+#[cfg(all(
+  not(miri),
+  any(target_os = "macos", target_os = "linux", target_os = "windows")
+))]
+#[path = "support/os.rs"]
+mod os_driver;
 mod support;
 
 use support::block_on_mock;
@@ -697,7 +703,7 @@ mod os {
   #[cfg(target_os = "windows")]
   use hio_win::WinPlatform as OsPlatform;
 
-  use super::support::block_on_os;
+  use super::os_driver::block_on_os;
 
   /// Driver of the operating system under test.
   type OsDriver = <OsPlatform as Platform>::Driver;

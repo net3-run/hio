@@ -4,6 +4,7 @@
 
 use std::{
   cell::Cell,
+  future::pending,
   net::SocketAddr,
   rc::Rc,
   sync::Arc,
@@ -1565,5 +1566,83 @@ fn h3_keeps_the_raw_body_when_decoding_is_disabled() {
     client_flag.set();
     flag.set();
     let _ = timeout(Duration::from_secs(5), server_task).await;
+  });
+}
+
+#[test]
+fn body_timeout_cancels_the_request_and_preserves_the_connection() {
+  let runtime = Runtime::new().expect("runtime");
+  runtime.block_on(async {
+    let cfg = SrvCfg::new()
+      .with_body_timeout(Duration::from_millis(100))
+      .with_read_timeout(None)
+      .with_drain_timeout(Duration::from_millis(100));
+    let (addr, flag, task, tls) = start_echo(cfg).await;
+    let (h3, client_flag) = connect_h3(addr, tls).await;
+    let stream = h3.conn().open_bidi().await.expect("open stream");
+    let (send, recv) = stream.split();
+    let mut wire = Vec::new();
+    put_frame(
+      &mut wire,
+      HEADERS,
+      &field_section(&[
+        (b":method", b"POST"),
+        (b":scheme", b"https"),
+        (b":path", b"/echo"),
+        (b":authority", SERVER_NAME.as_bytes()),
+      ]),
+    );
+    send.send(&wire).await.expect("head");
+    let mut buf = [0; 64];
+    let reset = timeout(Duration::from_secs(2), recv.recv(&mut buf))
+      .await
+      .expect("body deadline");
+    assert!(matches!(
+      reset,
+      Err(QuicError::StreamReset(code::H3_REQUEST_CANCELLED))
+    ));
+    assert!(h3.request(h3_head("GET", "/echo"), b"").await.is_ok());
+    client_flag.set();
+    flag.set();
+    task.await.expect("server");
+  });
+}
+
+#[test]
+fn stop_sending_drops_the_route_future_and_releases_its_permit() {
+  let runtime = Runtime::new().expect("runtime");
+  runtime.block_on(async {
+    let started = Rc::new(Cell::new(false));
+    let app = Router::new()
+      .get("/hold", {
+        let started = Rc::clone(&started);
+        move || {
+          let running = Rc::clone(&started);
+          async move {
+            running.set(true);
+            pending::<Response>().await
+          }
+        }
+      })
+      .get("/", || async { Response::ok("ok") });
+    let cfg = SrvCfg::new()
+      .with_max_stream_limit(1)
+      .with_drain_timeout(Duration::from_millis(100));
+    let (addr, flag, task, tls) = start_app(app, cfg).await;
+    let (h3, client_flag) = connect_h3(addr, tls).await;
+    let stream = h3
+      .open_request(h3_head("GET", "/hold"), b"")
+      .await
+      .expect("stream");
+    wait_until(|| started.get()).await;
+    assert!(started.get());
+    assert!(h3.request(h3_head("GET", "/"), b"").await.is_err());
+    stream.cancel(code::H3_REQUEST_CANCELLED).expect("stop");
+    wait_until(|| Rc::strong_count(&started) == 2).await;
+    assert_eq!(Rc::strong_count(&started), 2);
+    assert!(h3.request(h3_head("GET", "/"), b"").await.is_ok());
+    client_flag.set();
+    flag.set();
+    task.await.expect("server");
   });
 }

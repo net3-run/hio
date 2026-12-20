@@ -1161,3 +1161,37 @@ fn head_timeout_is_driven_by_the_executor_clock() {
     task.await.expect("server task").expect("serve");
   });
 }
+
+#[test]
+fn body_timeout_survives_progress_and_frees_server_capacity() {
+  let (driver, _wake) = MockDriver::new(&DriverCfg::new()).expect("driver");
+  let exec = Executor::with_driver_clock(Rc::clone(&driver));
+  exec.block_on(async move {
+    let (listener, addr) = listen(&driver);
+    let app = Router::new().get("/", || async { Response::ok("ready") });
+    let cfg = SrvCfg::new()
+      .with_max_request(1)
+      .with_body_timeout(Duration::from_millis(100))
+      .with_read_timeout(Some(Duration::from_millis(90)));
+    let _task = spawn_local(Server::with_listener(listener).cfg(cfg).serve(app));
+    let mut slow = connect(&driver, addr).await;
+    slow
+      .send(b"POST / HTTP/1.1\r\nHost: x\r\nContent-Length: 5\r\n\r\na")
+      .await;
+    hio_exec::sleep(Duration::from_millis(40)).await;
+    let mut other = connect(&driver, addr).await;
+    let get = b"GET / HTTP/1.1\r\nHost: x\r\n\r\n";
+    other.send(get).await;
+    assert_eq!(other.recv_response().await.status, 503);
+    slow.send(b"b").await;
+    hio_exec::sleep(Duration::from_millis(40)).await;
+    slow.send(b"c").await;
+    let resp = timeout(Duration::from_millis(50), slow.recv_response())
+      .await
+      .expect("total deadline");
+    assert_eq!(resp.status, 408);
+    let mut next = connect(&driver, addr).await;
+    next.send(get).await;
+    assert_eq!(next.recv_response().await.status, 200);
+  });
+}

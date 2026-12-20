@@ -46,18 +46,7 @@ pub fn read(
   max: usize,
   backing: Option<&LocalBuf>,
 ) -> Result<LocalBuf> {
-  let span = read_span(reader, first, prefix, huff_bit, max)?;
-  if span.huff {
-    huffman_decode(span.raw, max).map_err(|_| Error::Qpack("invalid huffman string"))
-  } else {
-    match backing {
-      // A long literal views the frame block instead of copying it.
-      Some(block) if span.raw.len() > LocalBuf::INLINE_CAP => {
-        Ok(block.slice(span.start..span.start + span.raw.len()))
-      }
-      _ => Ok(LocalBuf::copy_from_slice(span.raw)),
-    }
-  }
+  read_span(reader, first, prefix, huff_bit, max)?.decode(max, backing)
 }
 
 /// Reads one string including its first byte.
@@ -74,7 +63,7 @@ pub fn read_next(
 }
 
 /// Raw span of one string literal.
-struct Span<'a> {
+pub(super) struct Span<'a> {
   /// Bytes of the literal body.
   raw: &'a [u8],
   /// Offset of the body within the decoded block.
@@ -85,7 +74,7 @@ struct Span<'a> {
 
 /// Resolves the raw span of one string and whether it is Huffman coded.
 #[inline]
-fn read_span<'a>(
+pub(super) fn read_span<'a>(
   reader: &mut Reader<'a>,
   first: u8,
   prefix: u8,
@@ -106,4 +95,22 @@ fn read_span<'a>(
     start,
     huff: first & huff_bit != 0,
   })
+}
+
+impl Span<'_> {
+  /// Materializes a literal only once its enclosing instruction is complete.
+  #[inline]
+  pub(super) fn decode(self, max: usize, backing: Option<&LocalBuf>) -> Result<LocalBuf> {
+    if self.huff {
+      huffman_decode(self.raw, max).map_err(|_| Error::Qpack("invalid huffman string"))
+    } else {
+      match backing {
+        // A long literal views the frame block instead of copying it.
+        Some(block) if self.raw.len() > LocalBuf::INLINE_CAP => {
+          Ok(block.slice(self.start..self.start + self.raw.len()))
+        }
+        _ => Ok(LocalBuf::copy_from_slice(self.raw)),
+      }
+    }
+  }
 }

@@ -1,4 +1,4 @@
-use hio_trait::{DriverCfg, IoDriver};
+use hio_trait::DriverCfg;
 
 use super::*;
 use crate::kqueue::MacDriver;
@@ -7,8 +7,7 @@ use crate::kqueue::MacDriver;
 /// `start_wake()` returns `true` immediately without waiting on `PENDING`.
 #[test]
 fn wake_confirms_notified_state() {
-  let (_driver, wake) =
-    <MacDriver as IoDriver>::new(&DriverCfg::new()).expect("create the macOS driver");
+  let (_driver, wake) = MacDriver::new(&DriverCfg::new()).expect("create the macOS driver");
   assert!(!wake.reset_to_idle());
   wake.wake().expect("wake");
   assert!(

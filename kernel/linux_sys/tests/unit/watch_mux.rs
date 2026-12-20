@@ -740,16 +740,18 @@ fn selected_wait_with_queued_event_forwards_the_offer() {
   let mut wake_li = Vec::new();
   {
     let mut state = mux.state.borrow_mut();
-    let entry = state
-      .watch_of
+    let MuxState {
+      watch_of, queued, ..
+    } = &mut *state;
+    let entry = watch_of
       .get_mut(&watch_li[chosen].id)
       .expect("the selected entry");
-    enqueue(
-      entry,
-      DirEvent {
+    entry.enqueue(
+      Cow::Owned(DirEvent {
         kind: DirEventKind::Create,
         name: PathOwned::default(),
-      },
+      }),
+      queued,
       &mut wake_li,
     );
   }
@@ -1232,4 +1234,69 @@ fn pollership_handoff_allocates_nothing() {
   assert_eq!(survivor_cnt.get(), 1);
   drop(survivor);
   drop(poller);
+}
+
+#[test]
+fn overflow_coalesces_until_drain_and_releases_capacity() {
+  let mux = Rc::new(InotifyMux::open().expect("open mux"));
+  let dir = TempDir::new("overflow");
+  let watch = mux.add_watch(dir.view(), WatchFilter::ALL).expect("watch");
+  let ev = DirEvent {
+    kind: DirEventKind::Create,
+    name: PathOwned::default(),
+  };
+  let mut out = Vec::new();
+  {
+    let mut st = mux.state.borrow_mut();
+    let MuxState {
+      watch_of, queued, ..
+    } = &mut *st;
+    let entry = watch_of.get_mut(&watch.id).expect("entry");
+    for _ in 0..WATCH_CAP + 2 {
+      entry.enqueue(Cow::Borrowed(&ev), queued, &mut Vec::new());
+    }
+    assert_eq!(*queued, 0);
+    assert!(entry.queue.is_empty());
+  }
+  assert_eq!(watch.drain_queued_li(&mut out).expect("notice"), 1);
+  assert_eq!(out[0].kind, DirEventKind::Overflow);
+  assert_eq!(watch.drain_queued_li(&mut out).expect("empty"), 0);
+  fs::write(dir.child(), b"x").expect("new event");
+  assert!(watch.drain_event_li(&mut out).expect("resume") > 0);
+  assert_eq!(out[1].kind, DirEventKind::Create);
+  assert_eq!(mux.state.borrow().queued, 0);
+}
+
+#[test]
+fn shared_capacity_is_released_when_a_watch_closes() {
+  let mux = Rc::new(InotifyMux::open().expect("open mux"));
+  let dir = TempDir::new("shared-cap");
+  let mut watch_li: Vec<_> = (0..=MUX_CAP / WATCH_CAP)
+    .map(|_| mux.add_watch(dir.view(), WatchFilter::ALL).expect("watch"))
+    .collect();
+  let ev = DirEvent {
+    kind: DirEventKind::Create,
+    name: PathOwned::default(),
+  };
+  let last = watch_li.pop().expect("overflow watch");
+  {
+    let mut state = mux.state.borrow_mut();
+    let MuxState {
+      watch_of, queued, ..
+    } = &mut *state;
+    for watch in &watch_li {
+      let entry = watch_of.get_mut(&watch.id).expect("watch entry");
+      for _ in 0..WATCH_CAP {
+        entry.enqueue(Cow::Borrowed(&ev), queued, &mut Vec::new());
+      }
+    }
+    let entry = watch_of.get_mut(&last.id).expect("last entry");
+    entry.enqueue(Cow::Owned(ev), queued, &mut Vec::new());
+    assert_eq!(*queued, MUX_CAP);
+  }
+  let mut out = Vec::new();
+  assert_eq!(last.drain_queued_li(&mut out).expect("notice"), 1);
+  assert_eq!(out[0].kind, DirEventKind::Overflow);
+  drop(watch_li);
+  assert_eq!(mux.state.borrow().queued, 0);
 }

@@ -18,14 +18,14 @@ cargo run --release --example proto_bench -p hio_srv --features h2,h3
 - 控制流首帧必须为 `SETTINGS`，拒绝重复的关键单向流，并按 `GOAWAY` 中的流编号拒绝新请求。`H3ServerConn::goaway_with` 接收首个拒绝的客户端双向流编号，须为 4 的倍数且不超过 2⁶² − 1。非法编号返回 `H3_ID_ERROR`，可用合法编号重试。
 - 客户端从不声明 `MAX_PUSH_ID`，收到 `PUSH_PROMISE` 或推送流以 `H3_ID_ERROR` 关闭连接；服务端收到 `PUSH_PROMISE` 仍以 `H3_FRAME_UNEXPECTED` 拒绝。
 - 未知帧类型、GREASE 帧类型与未知设置项安全忽略；HTTP/2 保留的帧编号以 `H3_FRAME_UNEXPECTED` 拒绝。
-- QPACK 静态表、前缀整数、通过 [hio_http_base](https://atomgit.com/net3/hio/blob/main/http/http_base/README.md) 共用的 Huffman 字符串、编码器与解码器单向流、动态表插入、复制、环形淘汰、段确认、流取消与插入计数递增。非 Huffman 的长字段名与字段值直接引用 HEADERS 帧缓冲，不再逐字段复制。
+- QPACK 静态表、前缀整数、通过 [hio_http_base](https://atomgit.com/net3/hio/blob/main/http/http_base/README.md) 共用的 Huffman 字符串、编码器与解码器单向流、动态表插入、复制、环形淘汰、段确认、流取消与插入计数递增。编码器指令分片到达时，先定位字段名，等字段值收齐后再一次性解码，避免每个分片都复制或解码字段名。非 Huffman 的长字段名与字段值直接引用 HEADERS 帧缓冲，不再逐字段复制。
 - 字段段所需的插入计数尚未到达时，等待对端编码器流，条目到达后立即解码，并受已声明的阻塞流上限约束。
 - 编码器随段确认推进已接收插入计数，并在该计数加动态表条目窗口用尽后不再插入动态表，Required Insert Count 不会被对端读成回绕值。
 - 服务端与客户端连接类型提供请求头、流式请求体、trailer、流式响应与 `GOAWAY`。
 - 服务端为每个请求流单独解析请求头，慢请求头不会阻塞之后接受的流。
 - 未读完的请求体或响应体被丢弃时，向对端发送 `STOP_SENDING`，释放流与连接流控额度。
 - `read_timeout` 只约束单向流握手与请求或响应流的单次读取；已建立的控制流与 QPACK 流可长期静默，因此它不是连接空闲超时。
-- `head_timeout` 约束一条完整头部从开始读取（含等待首字节）到字段解码完成的总时长，含 QPACK 阻塞等待，慢速或被阻塞的头部不会长期占住头部任务；body 读取仍只受 `read_timeout` 约束。
+- `head_timeout` 约束一条完整头部从开始读取（含等待首字节）到字段解码完成的总时长，含 QPACK 阻塞等待，慢速或被阻塞的头部不会长期占住头部任务；直接使用 `H3ConnCfg` 时，请求体按单次读取计时。使用 `hio_srv` 时，`SrvCfg::body_timeout` 还限制请求体总接收时间。
 - 响应写入在等待下一块时同时监听对端 `STOP_SENDING`，流被取消时立即唤醒生产者退出。
 - 请求头按 RFC 9114 校验：头名必须小写，字段值不得以 SP 或 HTAB 开头或结尾，伪头必须在常规字段之前，伪头不得重复，禁止逐跳字段，并检查 `content-length`。
 

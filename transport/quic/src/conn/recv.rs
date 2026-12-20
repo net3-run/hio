@@ -7,7 +7,8 @@ use rustls::quic::{HeaderProtectionKey, PacketKey};
 
 use super::{Conn, State};
 use crate::{
-  crypto::{VERSION_1, initial_key_set, verify_retry},
+  config::ServerCfg,
+  crypto::{ResetKey, Side, VERSION_1, initial_key_set, verify_retry},
   error::{Error, Result, code},
   frame::{AckRange, Frame},
   packet::{self, PacketKind, PacketMeta, SPACE_CNT, SPACE_DATA, SPACE_HANDSHAKE, SPACE_INITIAL},
@@ -89,7 +90,7 @@ impl Conn {
           self.largest_recv[space],
         )
       };
-      let Some((pn, plain_len)) = opened else {
+      let Some(opened) = opened else {
         off = end;
         continue;
       };
@@ -105,36 +106,81 @@ impl Conn {
       {
         self.peer_cid = meta.scid(packet).to_vec();
       }
-      let header_len = packet::payload_off(&meta, &self.scratch);
-      let out_of_order = self.on_packet(now, space, pn);
-      let pending_before = self.ack_pending[space];
-      // Move the plaintext buffer out of `self` while the borrowed frames point
-      // into it; this lets the frame handlers mutate the connection without
-      // tripping the borrow checker and keeps STREAM payload zero-copy.
-      let scratch = mem::take(&mut self.scratch);
-      let handled = self.handle_plaintext(
-        now,
-        space,
-        &scratch[header_len..header_len + plain_len],
-        from,
-        out_of_order,
-      );
-      self.scratch = scratch;
-      handled?;
-      if space == SPACE_HANDSHAKE && self.side.is_server() {
-        // RFC 9001 §4.9.1: a server only discards Initial keys once it has
-        // successfully processed a client Handshake packet. Before that a lost
-        // Initial flight must stay retransmittable.
-        self.maybe_discard_space();
-      }
-      if !pending_before && !self.ack_pending[space] {
-        // Nothing in this packet needs an acknowledgement; forget the number
-        // so ACK-only traffic cannot grow the received set without bound.
-        self.recv_pn[space].remove(&pn);
-      }
+      self.on_opened(now, from, space, &meta, opened)?;
       off = end;
     }
     self.reap_stream();
+    Ok(())
+  }
+
+  /// Opens the first Initial before allocating TLS or persistent connection state.
+  pub(crate) fn accept_initial(
+    cfg: &ServerCfg,
+    reset_key: &ResetKey,
+    now: Instant,
+    from: SocketAddr,
+    (data, meta): (&[u8], &PacketMeta),
+    scratch: &mut Vec<u8>,
+  ) -> Option<Self> {
+    let dcid = meta.dcid(data);
+    let initial = initial_key_set(dcid, Side::Server);
+    let opened = try_decrypt(
+      scratch,
+      &data[..meta.end],
+      meta,
+      initial.remote_hp.as_ref(),
+      initial.remote_pkt.as_ref(),
+      None,
+    )?;
+    let mut conn =
+      Self::new_server(cfg, (dcid, meta.scid(data)), from, reset_key, now, initial).ok()?;
+    conn.stat.recv_byte = meta.end as u64;
+    conn.anti.recv = meta.end as u64;
+    conn.scratch = mem::take(scratch);
+    conn
+      .on_opened(now, from, SPACE_INITIAL, meta, opened)
+      .ok()?;
+    // Coalesced packets see the keys installed while processing the Initial.
+    conn.on_datagram(now, &data[meta.end..], from).ok()?;
+    conn.is_open().then_some(conn)
+  }
+
+  /// Dispatches one authenticated packet from the receive scratch buffer.
+  fn on_opened(
+    &mut self,
+    now: Instant,
+    from: SocketAddr,
+    space: usize,
+    meta: &PacketMeta,
+    (pn, plain_len): (u64, usize),
+  ) -> Result<()> {
+    let header_len = packet::payload_off(meta, &self.scratch);
+    let out_of_order = self.on_packet(now, space, pn);
+    let pending_before = self.ack_pending[space];
+    // Move the plaintext buffer out of `self` while the borrowed frames point
+    // into it; this lets the frame handlers mutate the connection without
+    // tripping the borrow checker and keeps STREAM payload zero-copy.
+    let scratch = mem::take(&mut self.scratch);
+    let handled = self.handle_plaintext(
+      now,
+      space,
+      &scratch[header_len..header_len + plain_len],
+      from,
+      out_of_order,
+    );
+    self.scratch = scratch;
+    handled?;
+    if space == SPACE_HANDSHAKE && self.side.is_server() {
+      // RFC 9001 §4.9.1: a server only discards Initial keys once it has
+      // successfully processed a client Handshake packet. Before that a lost
+      // Initial flight must stay retransmittable.
+      self.maybe_discard_space();
+    }
+    if !pending_before && !self.ack_pending[space] {
+      // Nothing in this packet needs an acknowledgement; forget the number
+      // so ACK-only traffic cannot grow the received set without bound.
+      self.recv_pn[space].remove(&pn);
+    }
     Ok(())
   }
 
