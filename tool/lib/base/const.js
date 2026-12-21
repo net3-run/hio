@@ -49,7 +49,8 @@ export const ROOT = resolve(import.meta.dirname, '..', '..', '..'),
     'hio_http1',
     'hio_quic_dcid',
     'hio_cert_trait',
-    'hio_req'
+    'hio_req',
+    'hio_conn'
   ],
   ERR_EXEC = 1,
   ERR_USAGE = 2,

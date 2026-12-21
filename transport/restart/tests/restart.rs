@@ -37,8 +37,9 @@ use hio_restart::SimCtx;
 #[cfg(target_os = "linux")]
 use hio_restart::migrate_req_enabled;
 use hio_restart::{
-  BpfInsn, BpfProg, CtrlKind, RestartError, SdNotify, SdState, bind_ctrl, decode_ctrl, encode_ctrl,
-  recv_ack, recv_listener, send_ack, send_fd_li,
+  BpfInsn, BpfProg, CtrlKind, ReloadCfg, ReloadOutcome, RestartController, RestartError, SdNotify,
+  SdState, bind_ctrl, decode_ctrl, encode_ctrl, parse_listen_env, recv_ack, recv_listener,
+  send_ack, send_fd_li,
 };
 use hio_signal::ShutdownFlag;
 use hio_srv::{Response, Router, Server, SrvCfg};
@@ -441,4 +442,38 @@ fn migrate_req_probe_is_readable() {
   // and the caller prints `MIGRATE_REQ_HINT`.
   let enabled = migrate_req_enabled().expect("probe");
   let _ = enabled;
+}
+
+#[test]
+fn restart_controller_drain_and_idle_step() {
+  let cfg = ReloadCfg::with_drain_timeout(Duration::from_millis(200));
+  let ctrl = RestartController::new(cfg);
+  assert!(!ctrl.is_draining());
+  assert_eq!(ctrl.in_flight(), 0);
+  assert_eq!(
+    ctrl.step_with(|| Ok(())).expect("idle"),
+    ReloadOutcome::Idle
+  );
+
+  let guard = ctrl.enter().expect("enter before drain");
+  assert_eq!(ctrl.in_flight(), 1);
+  ctrl.begin_drain();
+  assert!(ctrl.is_draining());
+  assert!(ctrl.enter().is_none());
+  drop(guard);
+  assert_eq!(ctrl.in_flight(), 0);
+  ctrl.shutdown().expect("shutdown after drain");
+
+  ctrl.cancel_drain();
+  assert!(!ctrl.is_draining());
+  assert!(ctrl.enter().is_some());
+
+  let empty_fds = parse_listen_env(None, Some("1:2"), None, 1);
+  assert!(empty_fds.is_empty());
+  let fds = parse_listen_env(Some("100"), Some("2"), Some("rpc:health"), 100);
+  assert_eq!(fds.len(), 2);
+  assert_eq!(fds[0].fd, 3);
+  assert_eq!(fds[0].name.as_deref(), Some("rpc"));
+  assert_eq!(fds[1].fd, 4);
+  assert_eq!(fds[1].name.as_deref(), Some("health"));
 }

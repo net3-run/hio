@@ -1,0 +1,102 @@
+[package]
+name = "hio_conn"
+version = "0.1.0"
+readme = "README.md"
+description = "Protocol-agnostic framed stream, three-tier idle connection dehydration pool, listener/dialer, dynamic TLS slot, and per-core server driver for hio"
+keywords = ["network", "framed", "idle-pool", "tls", "per-core"]
+categories = ["asynchronous", "network-programming"]
+
+[package.edition]
+workspace = true
+
+[package.rust-version]
+workspace = true
+
+[package.license]
+workspace = true
+
+[package.repository]
+workspace = true
+
+[package.metadata.docs.rs]
+all-features = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ihash = "0.2.5"
+log = "0.4.35"
+thiserror = "2.0.21"
+
+[dependencies.hio_buf]
+path = "../../kernel/buf"
+version = "0.2.1"
+
+[dependencies.hio_cert]
+path = "../../crypto/cert"
+version = "0.2.1"
+
+[dependencies.hio_cert_trait]
+path = "../../crypto/cert_trait"
+version = "0.1.1"
+
+[dependencies.hio_dns]
+path = "../../network/dns"
+version = "0.2.0"
+features = ["tcp"]
+
+[dependencies.hio_exec]
+path = "../../kernel/exec"
+version = "0.2.2"
+features = ["std"]
+
+[dependencies.hio_mesh]
+path = "../../kernel/mesh"
+version = "0.2.1"
+
+[dependencies.hio_net]
+path = "../../network/net"
+version = "0.2.0"
+features = ["std"]
+
+[dependencies.hio_signal]
+path = "../../signal"
+version = "0.2.0"
+
+[dependencies.hio_slab]
+path = "../../kernel/slab"
+version = "0.2.1"
+
+[dependencies.hio_sync]
+path = "../../kernel/sync"
+version = "0.2.0"
+features = ["hio_exec"]
+
+[dependencies.hio_tcp]
+path = "../../network/tcp"
+version = "0.2.1"
+features = ["idle"]
+
+[dependencies.hio_tls]
+path = "../../crypto/tls"
+version = "0.2.0"
+
+[dependencies.hio_trait]
+path = "../../kernel/trait"
+version = "0.2.1"
+features = ["std"]
+
+[dependencies.hio_uds]
+path = "../../network/uds"
+version = "0.2.0"
+
+[dev-dependencies]
+hio_mock = { version = "0.2.1", path = "../../kernel/mock", features = [
+  "idle"
+] }
+hio_test_support = { version = "0.1.0", path = "../../test/test_support" }
+
+[[bench]]
+name = "conn"
+harness = false

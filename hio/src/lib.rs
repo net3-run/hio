@@ -88,6 +88,8 @@ pub mod ctrl {
 }
 #[cfg(all(feature = "compress", not(target_os = "none")))]
 pub mod compress;
+#[cfg(all(feature = "conn", not(target_os = "none")))]
+pub mod conn;
 #[cfg(feature = "dns")]
 pub mod dns;
 #[cfg(feature = "fs")]
@@ -159,6 +161,24 @@ pub mod rpc {
 }
 #[cfg(feature = "req")]
 pub mod req;
+#[cfg(all(feature = "restart", not(target_os = "none")))]
+/// Graceful reload, systemd `sd_notify`, socket handover, and eBPF restart routing.
+pub mod restart {
+  #[cfg(target_os = "linux")]
+  pub use hio_restart::LinuxReload;
+  pub use hio_restart::{
+    BpfInsn, BpfProg, DrainGate, DrainGuard, GracefulReload, ListenFd, PlatformReload, ReloadCfg,
+    ReloadOutcome, RestartController, RestartError, Result, Signal, WarnReload, parse_listen_env,
+    platform,
+  };
+  #[cfg(unix)]
+  pub use hio_restart::{
+    CtrlKind, SdNotify, SdState, bind_ctrl, decode_ctrl, encode_ctrl, handoff_listener, recv_ack,
+    recv_fd_li, recv_listener, recv_listener_li, send_ack, send_fd_li,
+  };
+  #[cfg(target_os = "linux")]
+  pub use hio_restart::{KernelRouter, MIGRATE_REQ_HINT, migrate_req_enabled};
+}
 // Advanced entry: the application-facing types are re-exported at the crate
 // root below, while this module is the documented explicit `hio::rt::` path.
 // Its module documentation lives in `rt/mod.rs`.

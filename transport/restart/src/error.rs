@@ -17,6 +17,9 @@ pub enum RestartError {
   /// A control header, command or descriptor set violated the protocol.
   #[error("restart protocol: {0}")]
   Protocol(&'static str),
+  /// Graceful reload, drain, or signal handling failed.
+  #[error(transparent)]
+  Reload(#[from] sd_reload::Error),
 }
 
 /// Result alias of the restart crate.

@@ -34,6 +34,17 @@ cache = ["dep:hio_cache"]
 sync = ["dep:hio_sync"]
 mesh = ["dep:hio_mesh", "hio_tcp?/mesh"]
 chan = ["dep:hio_chan", "hio_chan/rt", "hio_signal?/chan"]
+conn = [
+  "dep:hio_conn",
+  "tcp",
+  "uds",
+  "dns",
+  "tls",
+  "cert",
+  "signal",
+  "sync",
+  "mesh"
+]
 net = [
   "dep:hio_net",
   "hio_linux/net",
@@ -119,6 +130,7 @@ srv-tls = ["srv", "tls", "hio_srv/tls"]
 srv-h2 = ["srv", "hio_srv/h2", "http2"]
 srv-h3 = ["srv-tls", "udp", "hio_srv/h3", "dep:hio_h3", "dep:hio_quic"]
 quic-plain = ["udp", "dep:hio_quic_core", "dep:hio_quic_plain"]
+restart = ["dep:hio_restart"]
 rpc = ["quic-plain", "dep:hio_rpc"]
 cert = ["tls", "dep:hio_cert", "dep:hio_cert_trait"]
 srv-cert = ["srv-tls", "cert"]
@@ -169,6 +181,8 @@ full = [
   "srv-h2",
   "srv-h3",
   "srv-cert",
+  "conn",
+  "restart",
   "compress-zstd",
   "compress-br",
   "compress-gzip"
@@ -295,6 +309,11 @@ path = "../transport/rpc"
 version = "0.1.0"
 optional = true
 
+[target."cfg(not(target_os = \"none\"))".dependencies.hio_restart]
+path = "../transport/restart"
+version = "0.2.1"
+optional = true
+
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_srv]
 path = "../http/srv"
 version = "0.2.2"
@@ -363,6 +382,11 @@ features = ["hio_exec"]
 path = "../network/dns"
 optional = true
 version = "0.2.0"
+
+[target."cfg(not(target_os = \"none\"))".dependencies.hio_conn]
+path = "../network/conn"
+optional = true
+version = "0.1.0"
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_tls]
 path = "../crypto/tls"

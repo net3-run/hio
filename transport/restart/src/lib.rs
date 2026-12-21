@@ -17,6 +17,7 @@
 //! so a unit can wait for the new instance before stopping the old one.
 
 mod bpf;
+mod controller;
 mod error;
 #[cfg(unix)]
 mod handover;
@@ -34,6 +35,8 @@ pub(crate) use hio_quic_dcid::{
 
 #[cfg(any(test, feature = "test-support"))]
 pub use self::bpf::SimCtx;
+#[cfg(target_os = "linux")]
+pub use self::controller::LinuxReload;
 #[cfg(unix)]
 pub use self::handover::{
   CtrlKind, bind_ctrl, decode_ctrl, encode_ctrl, handoff_listener, recv_ack, recv_fd_li,
@@ -45,5 +48,9 @@ pub use self::kernel::{KernelRouter, MIGRATE_REQ_HINT, migrate_req_enabled};
 pub use self::sd::{SdNotify, SdState};
 pub use self::{
   bpf::{BpfInsn, BpfProg},
+  controller::{
+    DrainGate, DrainGuard, GracefulReload, ListenFd, PlatformReload, ReloadCfg, ReloadOutcome,
+    RestartController, Signal, WarnReload, parse_listen_env, platform,
+  },
   error::{RestartError, Result},
 };

@@ -34,6 +34,7 @@ members = [
   "network/udp",
   "network/uds",
   "network/dns",
+  "network/conn",
 
   # HTTP stack: the shared grammar, the two wire protocols, then the client,
   # the server and the middleware above it.

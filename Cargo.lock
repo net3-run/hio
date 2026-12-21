@@ -867,6 +867,7 @@ dependencies = [
  "hio_cert_trait",
  "hio_chan",
  "hio_compress",
+ "hio_conn",
  "hio_ctrl",
  "hio_dns",
  "hio_exec",
@@ -888,6 +889,7 @@ dependencies = [
  "hio_quic_core",
  "hio_quic_plain",
  "hio_req",
+ "hio_restart",
  "hio_rpc",
  "hio_signal",
  "hio_slab",
@@ -1060,6 +1062,31 @@ dependencies = [
  "brotli",
  "flate2",
  "mzstd",
+ "thiserror",
+]
+
+[[package]]
+name = "hio_conn"
+version = "0.1.0"
+dependencies = [
+ "hio_buf",
+ "hio_cert",
+ "hio_cert_trait",
+ "hio_dns",
+ "hio_exec",
+ "hio_mesh",
+ "hio_mock",
+ "hio_net",
+ "hio_signal",
+ "hio_slab",
+ "hio_sync",
+ "hio_tcp",
+ "hio_test_support",
+ "hio_tls",
+ "hio_trait",
+ "hio_uds",
+ "ihash",
+ "log",
  "thiserror",
 ]
 
@@ -1430,6 +1457,7 @@ dependencies = [
  "hio_trait",
  "hio_uds",
  "libc",
+ "sd_reload",
  "thiserror",
 ]
 
@@ -2023,9 +2051,9 @@ checksum = "20870f649af7073d53e38067b2a84312175d56ea15217e1b15bc83506ec50afb"
 
 [[package]]
 name = "libc"
-version = "0.2.191"
+version = "0.2.192"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a"
+checksum = "8cccbe505377e09edd634cc071be482879f2a2c6e8503a71693da34dba924308"
 
 [[package]]
 name = "libm"
@@ -2651,6 +2679,17 @@ name = "scopeguard"
 version = "1.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "94143f37725109f92c262ed2cf5e59bce7498c01bcc1502d7b9afe439a4e9f49"
+
+[[package]]
+name = "sd_reload"
+version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "eb451266aaaa03f50b07325e7ff2e2eb856720d5a99fa3fcc1add792402c7a64"
+dependencies = [
+ "libc",
+ "log",
+ "thiserror",
+]
 
 [[package]]
 name = "security-framework"

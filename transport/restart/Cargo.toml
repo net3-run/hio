@@ -30,6 +30,7 @@ test-support = []
 workspace = true
 
 [dependencies]
+sd_reload = "0.2.0"
 thiserror = "2.0.21"
 
 [dependencies.hio_quic_dcid]

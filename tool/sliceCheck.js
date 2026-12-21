@@ -116,6 +116,8 @@ const PKG_LI = [
     'ktls',
     'req',
     'req-json',
+    'restart',
+    'conn',
     'full'
   ],
   // Slices shared by each platform backend and by the facade on that target.
