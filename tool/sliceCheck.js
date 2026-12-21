@@ -79,6 +79,7 @@ const PKG_LI = [
   SLICE_LI = [
     'macro',
     'mock',
+    'ctrl',
     'sync',
     'mesh',
     'chan',

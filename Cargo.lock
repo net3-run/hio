@@ -866,6 +866,7 @@ dependencies = [
  "hio_cert_trait",
  "hio_chan",
  "hio_compress",
+ "hio_ctrl",
  "hio_dns",
  "hio_exec",
  "hio_fixture",
@@ -1039,6 +1040,20 @@ dependencies = [
  "brotli",
  "flate2",
  "mzstd",
+ "thiserror",
+]
+
+[[package]]
+name = "hio_ctrl"
+version = "0.1.0"
+dependencies = [
+ "fastrand",
+ "hio_exec",
+ "hio_mock",
+ "hio_sync",
+ "hio_test_support",
+ "hio_trait",
+ "ihash",
  "thiserror",
 ]
 

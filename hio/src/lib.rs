@@ -58,6 +58,16 @@ pub mod chan {
     select, spsc, stream, wg,
   };
 }
+#[cfg(all(feature = "ctrl", not(target_os = "none")))]
+/// Single-core backoff, rate-limiting, deadline, and single-flight control primitives.
+pub mod ctrl {
+  pub use hio_ctrl::{
+    AbortableBackoff, BackoffErr, BackoffResult, BackoffState, CAS_BACKOFF_BASE_US,
+    CAS_BACKOFF_CAP_US, DeadlineCheck, DeadlineElapsed, ExpBackoff, FlightLead, SingleFlight,
+    WindowRateLimiter, cas_backoff_dur, cas_backoff_wait, min_nonzero_3, min_nonzero_4,
+    smaller_nonzero,
+  };
+}
 #[cfg(all(feature = "compress", not(target_os = "none")))]
 pub mod compress;
 #[cfg(feature = "dns")]

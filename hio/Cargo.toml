@@ -29,6 +29,7 @@ name = "hio"
 default = ["macro", "epoll", "uring"]
 macro = ["dep:hio_macro"]
 mock = ["dep:hio_mock"]
+ctrl = ["dep:hio_ctrl"]
 sync = ["dep:hio_sync"]
 mesh = ["dep:hio_mesh", "hio_tcp?/mesh"]
 chan = ["dep:hio_chan", "hio_chan/rt", "hio_signal?/chan"]
@@ -142,6 +143,7 @@ req = [
 req-json = ["req", "hio_req/json"]
 full = [
   "macro",
+  "ctrl",
   "sync",
   "mesh",
   "chan",
@@ -338,6 +340,11 @@ version = "0.2.1"
 path = "../kernel/chan"
 optional = true
 version = "0.2.2"
+
+[target."cfg(not(target_os = \"none\"))".dependencies.hio_ctrl]
+path = "../kernel/ctrl"
+optional = true
+version = "0.1.0"
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_sync]
 path = "../kernel/sync"
