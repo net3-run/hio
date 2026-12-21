@@ -50,7 +50,9 @@ members = [
   # QUIC transport, its connection-id layout and the hot-restart handover.
   "transport/quic_dcid",
   "transport/quic_core",
+  "transport/quic_plain",
   "transport/quic",
+  "transport/rpc",
   "transport/restart",
 
   # Filesystem and signal domains each own a single crate.

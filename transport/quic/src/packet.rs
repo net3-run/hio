@@ -5,10 +5,12 @@ use hio_quic_core::{
   packet as core_pkt,
   protect::{HeaderProtect, PacketOpen, PacketSeal},
 };
+#[cfg(any(test, feature = "test-support"))]
+pub use hio_quic_core::packet::{KEY_PHASE_BIT, MIN_PAYLOAD, SAMPLE_LEN, decode_pn};
 pub use hio_quic_core::packet::{
-  EncodeCfg, KEY_PHASE_BIT, MAX_CID_LEN, MIN_INITIAL_DATAGRAM, MIN_PAYLOAD, PacketKind, PacketMeta,
-  SAMPLE_LEN, SPACE_CNT, SPACE_DATA, SPACE_HANDSHAKE, SPACE_INITIAL, decode_pn,
-  encode_version_negotiation, header_len, key_phase, parse, payload_off, pn_len,
+  EncodeCfg, MAX_CID_LEN, MIN_INITIAL_DATAGRAM, PacketKind, PacketMeta, SPACE_CNT, SPACE_DATA,
+  SPACE_HANDSHAKE, SPACE_INITIAL, encode_version_negotiation, header_len, key_phase, parse,
+  payload_off, pn_len,
 };
 use rustls::quic::{HeaderProtectionKey, PacketKey};
 

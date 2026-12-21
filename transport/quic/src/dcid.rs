@@ -1,8 +1,10 @@
 //! Destination connection ID generation over the shared `hio_quic_core::dcid` layout.
 
 use graviola_quic::random;
+#[cfg(any(test, feature = "test-support"))]
+pub use hio_quic_core::dcid::SUFFIX_OFF;
 pub use hio_quic_core::dcid::{
-  DCID_LEN, DCID_TAG, Dcid, DcidRoute, STATELESS_RESET_MIN, SUFFIX_LEN, SUFFIX_OFF, is_long_header,
+  DCID_LEN, DCID_TAG, Dcid, DcidRoute, STATELESS_RESET_MIN, SUFFIX_LEN, is_long_header,
 };
 
 use crate::error::{Error, Result};

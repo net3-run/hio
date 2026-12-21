@@ -112,6 +112,23 @@ pub mod net;
 pub mod proc {
   pub use hio_trait::{ProcSignal, ProcSpawnDriver, SpawnOpt, SpawnedProc, StdioMode};
 }
+#[cfg(feature = "quic-plain")]
+/// Encryption-free plaintext QUIC transport with fixed-offset DCID routing.
+pub mod quic_plain {
+  pub use hio_quic_core as core;
+  pub use hio_quic_plain::{
+    DCID_LEN, DCID_TAG, Dcid, DcidRoute, Error, PlainCfg, PlainConn, PlainEndpoint, PlainMode,
+    PlainProtect, PlainStream, Result,
+  };
+}
+#[cfg(feature = "rpc")]
+/// Per-core `!Send` multiplexed RPC over plaintext QUIC and `icode`.
+pub mod rpc {
+  pub use hio_rpc::{
+    FRAME_VER, MsgKind, RpcClient, RpcErr, RpcFrame, RpcHandler, RpcResult, RpcServer, decode_msg,
+    encode_msg, read_frame, send_err, write_frame,
+  };
+}
 #[cfg(feature = "req")]
 pub mod req;
 // Advanced entry: the application-facing types are re-exported at the crate

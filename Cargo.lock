@@ -500,6 +500,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "crc32fast"
+version = "1.5.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fd9ae8fcb3ea71b0b26338b4ffb13006bb175de8fd07921089a906ce7e5e6945"
+dependencies = [
+ "cfg-if",
+]
+
+[[package]]
 name = "critical-section"
 version = "1.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -874,7 +883,10 @@ dependencies = [
  "hio_net",
  "hio_queue",
  "hio_quic",
+ "hio_quic_core",
+ "hio_quic_plain",
  "hio_req",
+ "hio_rpc",
  "hio_signal",
  "hio_slab",
  "hio_srv",
@@ -1307,6 +1319,25 @@ name = "hio_quic_dcid"
 version = "0.1.1"
 
 [[package]]
+name = "hio_quic_plain"
+version = "0.1.0"
+dependencies = [
+ "crc32fast",
+ "fastrand",
+ "hio",
+ "hio_buf",
+ "hio_exec",
+ "hio_net",
+ "hio_quic_core",
+ "hio_quic_dcid",
+ "hio_restart",
+ "hio_trait",
+ "hio_udp",
+ "ihash",
+ "thiserror",
+]
+
+[[package]]
 name = "hio_reactor"
 version = "0.2.0"
 dependencies = [
@@ -1364,6 +1395,20 @@ dependencies = [
  "hio_trait",
  "hio_uds",
  "libc",
+ "thiserror",
+]
+
+[[package]]
+name = "hio_rpc"
+version = "0.1.0"
+dependencies = [
+ "hio",
+ "hio_exec",
+ "hio_quic_core",
+ "hio_quic_plain",
+ "hio_trait",
+ "icode",
+ "ihash",
  "thiserror",
 ]
 
@@ -1684,6 +1729,29 @@ dependencies = [
  "tokio",
  "tower-service",
  "tracing",
+]
+
+[[package]]
+name = "icode"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3bb1fd1efe765d2ff7911addcca7c70b87fe32b29ed439955b9e8b23a29b031b"
+dependencies = [
+ "fearless_simd",
+ "icode_derive",
+ "thiserror",
+ "typeid",
+]
+
+[[package]]
+name = "icode_derive"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "796cc42b8bb5f7f50f4c166dda232826871f4d5be12a53363af69291172cde06"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
 ]
 
 [[package]]
@@ -3013,6 +3081,12 @@ name = "try-lock"
 version = "0.2.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e421abadd41a4225275504ea4d6566923418b7f05506fbc9c0fe86ba7396114b"
+
+[[package]]
+name = "typeid"
+version = "1.0.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bc7d623258602320d5c55d1bc22793b57daff0ec7efc270ea7d55ce1d5f5471c"
 
 [[package]]
 name = "unicode-ident"
