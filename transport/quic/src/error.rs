@@ -1,45 +1,14 @@
-//! Failure vocabulary of the QUIC stack.
+//! Failure vocabulary of the TLS-enabled QUIC stack.
 //!
-//! Transport errors carry the RFC 9000 error code that must reach the peer in a
-//! `CONNECTION_CLOSE` frame. Local failures that never cross the wire keep a
-//! static description so the hot path does not format strings.
+//! Wraps [`hio_quic_core::error::Error`] with the `rustls` handshake error.
 
 use core::result::Result as CoreResult;
 use std::io::Error as StdIoError;
 
+pub use hio_quic_core::error::{Error as CoreError, code};
 use hio_trait::IoError;
 use rustls::Error as RustlsError;
 use thiserror::Error as ThisError;
-
-/// RFC 9000 transport error codes the stack raises itself.
-pub mod code {
-  /// No error; used by a close that carries an application error.
-  pub const NO_ERROR: u64 = 0x0;
-  /// An internal implementation limit was exceeded.
-  pub const INTERNAL_ERROR: u64 = 0x1;
-  /// A stream carried more data than its flow-control window allows.
-  pub const FLOW_CONTROL_ERROR: u64 = 0x3;
-  /// The peer opened more streams than the advertised limit allows.
-  pub const STREAM_LIMIT_ERROR: u64 = 0x4;
-  /// A frame referenced a stream in the wrong direction or state.
-  pub const STREAM_STATE_ERROR: u64 = 0x5;
-  /// A retransmission changed the final size of a stream.
-  pub const FINAL_SIZE_ERROR: u64 = 0x6;
-  /// A transport parameter was malformed or not allowed for the sender.
-  pub const TRANSPORT_PARAMETER_ERROR: u64 = 0x8;
-  /// A frame was not valid in the packet space it arrived in.
-  pub const PROTOCOL_VIOLATION: u64 = 0xa;
-  /// An application close that could not be sent before 1-RTT keys existed.
-  pub const APPLICATION_ERROR: u64 = 0xc;
-  /// The handshake crypto stream exceeded its receive window.
-  pub const CRYPTO_BUFFER_EXCEEDED: u64 = 0xd;
-  /// The handshake did not complete in time.
-  pub const HANDSHAKE_TIMEOUT: u64 = 0x42;
-  /// The peer stopped responding.
-  pub const IDLE_TIMEOUT: u64 = 0x47;
-  /// A packet arrived for a connection that no longer exists.
-  pub const STATELESS_RESET: u64 = 0x48;
-}
 
 /// Why a QUIC operation failed.
 #[derive(Debug, ThisError)]
@@ -107,6 +76,31 @@ impl From<IoError> for Error {
   #[inline]
   fn from(err: IoError) -> Self {
     Self::Io(err.into())
+  }
+}
+
+impl From<CoreError> for Error {
+  #[inline]
+  fn from(err: CoreError) -> Self {
+    match err {
+      CoreError::Io(e) => Self::Io(e),
+      CoreError::Protocol(m) => Self::Protocol(m),
+      CoreError::TransportParam(m) => Self::TransportParam(m),
+      CoreError::Config(m) => Self::Config(m),
+      CoreError::CryptoBuffer => Self::CryptoBuffer,
+      CoreError::Pending => Self::Pending,
+      CoreError::StreamReset(c) => Self::StreamReset(c),
+      CoreError::StreamStop(c) => Self::StreamStop(c),
+      CoreError::Closed => Self::Closed,
+      CoreError::Short => Self::Short,
+      CoreError::Draining => Self::Draining,
+      CoreError::StreamState => Self::StreamState,
+      CoreError::StreamLimit => Self::StreamLimit,
+      CoreError::FlowControl => Self::FlowControl,
+      CoreError::FinalSize => Self::FinalSize,
+      CoreError::NoKey => Self::NoKey,
+      CoreError::Decrypt => Self::Decrypt,
+    }
   }
 }
 

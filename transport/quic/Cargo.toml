@@ -43,6 +43,10 @@ path = "../../kernel/buf"
 version = "0.1.1"
 path = "../quic_dcid"
 
+[dependencies.hio_quic_core]
+version = "0.1.0"
+path = "../quic_core"
+
 [dependencies.rustls]
 version = "0.23.49"
 default-features = false

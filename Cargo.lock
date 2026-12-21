@@ -1281,6 +1281,7 @@ dependencies = [
  "hio_exec",
  "hio_fixture",
  "hio_mock",
+ "hio_quic_core",
  "hio_quic_dcid",
  "hio_signal",
  "hio_trait",
@@ -1288,6 +1289,16 @@ dependencies = [
  "ihash",
  "rustls",
  "rustls-graviola-quic",
+ "thiserror",
+]
+
+[[package]]
+name = "hio_quic_core"
+version = "0.1.0"
+dependencies = [
+ "hio_quic_dcid",
+ "hio_trait",
+ "ihash",
  "thiserror",
 ]
 

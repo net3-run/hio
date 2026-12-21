@@ -1,7 +1,7 @@
 //! RFC 9000 §18 transport parameter decoding, with the preferred-address
 //! layout checked against the exact byte order the specification defines.
 
-use hio_quic::{error::Error, transport::TransportParam, varint};
+use hio_quic::{CoreError as Error, transport::TransportParam, varint};
 
 /// Identifier of `preferred_address`.
 const PREFERRED_ADDRESS: u64 = 0xd;

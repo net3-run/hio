@@ -7,7 +7,7 @@
 //! the value is rejected as `Short` on every pointer width and the cast cannot
 //! truncate.
 
-use hio_quic::{Error, frame, packet, transport::TransportParam, varint::Reader};
+use hio_quic::{CoreError as Error, frame, packet, transport::TransportParam, varint::Reader};
 
 /// `2^32 + 1` encoded as an eight-byte variable-length integer.
 const HUGE: [u8; 8] = [0xc0, 0, 0, 0, 1, 0, 0, 1];

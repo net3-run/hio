@@ -49,6 +49,7 @@ members = [
 
   # QUIC transport, its connection-id layout and the hot-restart handover.
   "transport/quic_dcid",
+  "transport/quic_core",
   "transport/quic",
   "transport/restart",
 

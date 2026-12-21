@@ -1,5 +1,5 @@
 use super::*;
-use crate::config::MAX_UDP;
+use crate::MAX_UDP;
 
 #[test]
 fn long_header_length_fits_the_max_udp_datagram() {

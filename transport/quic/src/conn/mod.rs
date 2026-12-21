@@ -28,7 +28,7 @@ use self::send::BURST;
 use crate::{
   config::{ClientCfg, EndpointCfg, ServerCfg},
   crypto::{NextKey, PacketKeySet, ResetKey, Side, TlsSession, initial_key_set, key_set_of},
-  dcid::{DCID_LEN, Dcid, random_cid},
+  dcid::{self, DCID_LEN, random_cid},
   error::{Error, Result, code},
   frame::{Dir, Frame},
   packet::{SPACE_CNT, SPACE_DATA, SPACE_HANDSHAKE, SPACE_INITIAL},
@@ -319,7 +319,7 @@ impl Conn {
     now: Instant,
     initial: PacketKeySet,
   ) -> Result<Self> {
-    let local = Dcid::generate(cfg.cfg.route)?.encode();
+    let local = dcid::generate(cfg.cfg.route)?.encode();
     let mut local_param = cfg.cfg.base_param();
     let token = reset_key.token(&local);
     local_param.original_dcid = Some(dcid.to_vec());

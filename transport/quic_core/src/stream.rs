@@ -51,7 +51,6 @@ impl StreamKind {
   pub const fn client_opened(self) -> bool {
     matches!(self, Self::ClientBidi | Self::ClientUni)
   }
-
 }
 
 /// Received stream bytes as a contiguous buffer plus a received bitmap.

@@ -1,7 +1,7 @@
 //! Server DCID layout must match the eBPF `SK_REUSEPORT` decoder of
 //! `hio_srv` byte for byte.
 
-use hio_quic::dcid::Dcid;
+use hio_quic::dcid;
 use hio_quic_dcid::{
   CORE_SLOT_CNT, DCID_LEN, DCID_TAG, DcidRoute, GEN_CNT, SHORT_CORE_OFF, SHORT_GEN_OFF,
   SHORT_TAG_OFF, is_long_header,
@@ -15,7 +15,7 @@ const BPF_CORE_OFF: usize = 3;
 #[test]
 fn the_shared_route_view_reads_the_stack_dcid() {
   let route = DcidRoute::new(1, 9);
-  let dcid = Dcid::generate(route).expect("dcid");
+  let dcid = dcid::generate(route).expect("dcid");
   let mut packet = [0_u8; 32];
   packet[0] = 0x40;
   packet[SHORT_TAG_OFF..SHORT_TAG_OFF + DCID_LEN].copy_from_slice(&dcid.encode());
@@ -40,8 +40,8 @@ fn layout_constants_match_the_kernel_decoder() {
 #[test]
 fn generated_dcid_carries_generation_core_and_random_suffix() {
   let route = DcidRoute::new(1, 37);
-  let first = Dcid::generate(route).expect("dcid");
-  let second = Dcid::generate(route).expect("dcid");
+  let first = dcid::generate(route).expect("dcid");
+  let second = dcid::generate(route).expect("dcid");
   let wire = first.encode();
   assert_eq!(wire[0], DCID_TAG);
   assert_eq!(wire[1], 1);
@@ -58,7 +58,7 @@ fn short_header_offsets_route_to_the_owning_core() {
   for gen_id in 0..GEN_CNT {
     for core_id in 0..CORE_SLOT_CNT {
       let route = DcidRoute::new(gen_id, core_id as u8);
-      let dcid = Dcid::generate(route).expect("dcid");
+      let dcid = dcid::generate(route).expect("dcid");
       let mut packet = [0_u8; 32];
       // A 1-RTT short header: fixed bit set and no long-header bit.
       packet[0] = 0x40;

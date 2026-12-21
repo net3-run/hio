@@ -42,6 +42,13 @@ pub enum Error {
 /// Convenience alias shared by the crate.
 pub type Result<T> = CoreResult<T, Error>;
 
+impl From<hio_quic::CoreError> for Error {
+  #[inline]
+  fn from(err: hio_quic::CoreError) -> Self {
+    Self::Quic(err.into())
+  }
+}
+
 impl Error {
   /// Builds a connection error with an RFC 9114 code.
   #[inline]
