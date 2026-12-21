@@ -1,4 +1,6 @@
 #[cfg(feature = "tcp")]
+use std::ptr::copy_nonoverlapping;
+#[cfg(feature = "tcp")]
 use std::rc::Weak;
 use std::{
   cell::{Cell, RefCell},
@@ -78,14 +80,27 @@ impl UringBufPoolInner {
     }
   }
 
-  /// Rents a heap block copied from `byte_li`.
+  /// Rents a block copied from `byte_li`, borrowing from the pool when sized.
   ///
-  /// Incremental provided-buffer completions only expose the freshly written
-  /// range while the kernel keeps the block, so the driver hands out a copy
-  /// without consuming a pool block.
+  /// Incremental provided-buffer fallbacks use a pooled size class whenever the
+  /// slice fits within [`POOL_BUF_MAX`] so copies recycle back into the arena
+  /// instead of allocating bare `Vec`s; slices outside pool classes fall back
+  /// to the heap.
   #[cfg(feature = "tcp")]
   pub(crate) fn rent_copy(self: &Rc<Self>, byte_li: &[u8]) -> UringManagedBuf {
-    let mut vec = Vec::with_capacity(byte_li.len());
+    let want = byte_li.len();
+    if want > 0
+      && let Some(mut pooled) = self.pool.alloc_for(want)
+    {
+      // SAFETY: `alloc_for(want)` yields a block with at least `want` writable
+      // bytes, and `byte_li` provides `want` initialized bytes.
+      unsafe {
+        copy_nonoverlapping(byte_li.as_ptr(), pooled.as_mut_ptr(), want);
+        SetLen::set_len(&mut pooled, want);
+      }
+      return self.rent(BufStore::Plain(PlainBufStore::Pooled(pooled)), want as u32);
+    }
+    let mut vec = Vec::with_capacity(want);
     vec.extend_from_slice(byte_li);
     let len = vec.len() as u32;
     self.rent(BufStore::Plain(PlainBufStore::Heap(vec)), len)

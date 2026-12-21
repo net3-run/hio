@@ -221,8 +221,9 @@ impl MultiShotEntry for MultiAccept {
   }
 
   #[inline]
-  fn on_enobuf(&mut self) {
+  fn on_enobuf(&mut self) -> bool {
     self.state.retired = true;
+    true
   }
 }
 

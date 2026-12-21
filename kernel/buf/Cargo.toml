@@ -52,3 +52,8 @@ ihash = "0.2.5"
 [dev-dependencies.hio_test_support]
 path = "../../test/test_support"
 version = "0.1.0"
+
+[[bench]]
+name = "r37b02"
+harness = false
+required-features = ["std"]

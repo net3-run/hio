@@ -320,7 +320,7 @@ fn elapsed_head_budget_stops_before_the_next_read() {
 
 #[test]
 fn max_frame_size_validates_rfc9113_bounds_and_caps_read_ahead() {
-  const MAX_READ_AHEAD: usize = 256 * 1024;
+  const MAX_READ_AHEAD: usize = 64 * 1024;
   for bad in [
     0usize,
     1,
@@ -387,8 +387,8 @@ fn read_frame_handles_256k_and_1m_payloads_and_rejects_oversize() {
     assert_eq!(got.id, 1);
     assert_eq!(got.payload.as_slice(), payload.as_slice());
     assert!(
-      rx.cap_li[0] <= 256 * 1024,
-      "initial read_ahead must stay bounded at 256 KiB, got {}",
+      rx.cap_li[0] <= 64 * 1024,
+      "initial read_ahead must stay bounded at 64 KiB, got {}",
       rx.cap_li[0]
     );
     assert!(

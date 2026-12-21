@@ -5,8 +5,8 @@ use std::collections::VecDeque;
 use hio_buf::LocalBuf;
 
 use crate::frame::{
-  FLAG_END_HEADER, FLAG_END_STREAM, FRAME_CONTINUATION, FRAME_HEADER, FRAME_WINDOW_UPDATE,
-  MAX_STREAM_ID, data_head, frame_buf, head_buf,
+  FLAG_END_HEADER, FLAG_END_STREAM, FRAME_CONTINUATION, FRAME_DATA, FRAME_HEAD_LEN, FRAME_HEADER,
+  FRAME_WINDOW_UPDATE, MAX_STREAM_ID, data_head, frame_buf, head_buf,
 };
 
 /// Control frames that may wait for the writer before the peer is flooding.
@@ -54,6 +54,21 @@ impl Out {
     self.queue.push_back(Queued { buf, ctrl: false });
   }
 
+  /// Queues a single pre-framed `DATA` or header buffer that already starts
+  /// with its nine-byte HTTP/2 frame header.
+  ///
+  /// When the writer drains this queue with one frame ready, `write_pump`
+  /// sends the single [`LocalBuf`] via `write_all` directly (`batch.len() == 1`)
+  /// without copying into the coalescing `scratch` buffer.
+  #[inline]
+  pub fn push_framed(&mut self, buf: LocalBuf) {
+    debug_assert!(
+      buf.len() >= FRAME_HEAD_LEN,
+      "pre-framed buffer shorter than 9-byte HTTP/2 header"
+    );
+    self.queue.push_back(Queued { buf, ctrl: false });
+  }
+
   /// Queues one control frame built from `payload`.
   #[inline]
   pub fn push_frame(&mut self, kind: u8, flag: u8, id: u32, payload: &[u8]) {
@@ -73,9 +88,20 @@ impl Out {
 
   /// Queues a `DATA` frame head and the payload view it announces.
   ///
-  /// The two buffers leave in one vectored write, so no body byte is copied.
+  /// Very short payloads that fit inline alongside the 9-byte header are packed
+  /// into a single stack-inline buffer; larger payloads queue head and slice
+  /// without copying body bytes.
   #[inline]
   pub fn push_data(&mut self, id: u32, data: &LocalBuf, off: usize, len: usize, flag: u8) {
+    if FRAME_HEAD_LEN + len <= LocalBuf::INLINE_CAP {
+      self.push(frame_buf(
+        FRAME_DATA,
+        flag,
+        id,
+        &data.as_slice()[off..off + len],
+      ));
+      return;
+    }
     self.push(data_head(len, flag, id));
     self.push(data.slice(off..off + len));
   }

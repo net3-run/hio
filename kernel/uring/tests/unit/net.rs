@@ -320,3 +320,31 @@ fn a_busy_handle_survives_a_rejected_detach() {
   drop(sock);
   assert!(read_eof(read.as_raw_fd()), "the descriptor closes once");
 }
+
+/// Copying an incremental fallback slice inside `POOL_BUF_MAX` borrows from the
+/// backing `BufPool` instead of allocating a bare `Vec`, while oversized slices
+/// still fall back to the heap cleanly.
+#[cfg(feature = "tcp")]
+#[test]
+fn rent_copy_uses_pooled_store_inside_pool_class() {
+  use super::pool::BufStore;
+
+  let pool = UringBufPoolInner::inert(4, 4096);
+  let pooled_copy = pool.rent_copy(&[0x5au8; 2048]);
+  assert_eq!(&*pooled_copy, &[0x5au8; 2048]);
+  let slots = pool.rent_li.borrow();
+  assert!(matches!(
+    slots[0].store,
+    Some(BufStore::Plain(PlainBufStore::Pooled(_)))
+  ));
+  drop(slots);
+  drop(pooled_copy);
+
+  let oversized = pool.rent_copy(&vec![0x7bu8; POOL_BUF_MAX + 64]);
+  assert_eq!(oversized.len(), POOL_BUF_MAX + 64);
+  let slots = pool.rent_li.borrow();
+  assert!(matches!(
+    slots[0].store,
+    Some(BufStore::Plain(PlainBufStore::Heap(_)))
+  ));
+}

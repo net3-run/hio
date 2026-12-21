@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use hio_buf::{IoBufMutExt, LocalBuf, LocalBufMut};
 use hio_exec::{Deadline, timeout_at as exec_timeout_at, try_now_ns};
-use hio_trait::{AsyncReadRent, ErrorKind, IoError, IoResult};
+use hio_trait::{AsyncReadManaged, AsyncReadRent, ErrorKind, IoError, IoResult};
 
 /// Client connection preface of RFC 9113 section 3.4.
 pub const PREFACE: &[u8] = b"PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n";
@@ -32,8 +32,9 @@ pub const MAX_STREAM_ID: u32 = 0x7fff_ffff;
 pub const FRAME_HEAD_LEN: usize = 9;
 
 /// Upper bound on the eager read-ahead window so a large configured
-/// `max_frame_size` never pins tens of megabytes on an idle connection.
-const MAX_READ_AHEAD: usize = 256 * 1024;
+/// `max_frame_size` stays below glibc's 128 KiB `mmap` threshold and never pins
+/// excessive memory per connection.
+const MAX_READ_AHEAD: usize = 64 * 1024;
 
 /// Bytes one default read-ahead window holds.
 ///
@@ -176,7 +177,9 @@ pub fn read_u32(raw: &[u8]) -> u32 {
 }
 
 /// Builds the nine-byte frame header.
-fn frame_head(len: usize, kind: u8, flag: u8, id: u32) -> [u8; FRAME_HEAD_LEN] {
+#[inline]
+#[must_use]
+pub fn frame_head(len: usize, kind: u8, flag: u8, id: u32) -> [u8; FRAME_HEAD_LEN] {
   let mut out = [0u8; FRAME_HEAD_LEN];
   out[0] = (len >> 16) as u8;
   out[1] = (len >> 8) as u8;
@@ -185,6 +188,24 @@ fn frame_head(len: usize, kind: u8, flag: u8, id: u32) -> [u8; FRAME_HEAD_LEN] {
   out[4] = flag;
   out[5..].copy_from_slice(&(id & MAX_STREAM_ID).to_be_bytes());
   out
+}
+
+/// Stamps the nine-byte HTTP/2 frame header into the front of `dst`.
+///
+/// The payload length written into the header is `dst.len() - FRAME_HEAD_LEN`.
+/// Callers reserve `FRAME_HEAD_LEN` leading bytes, append the payload, call
+/// this helper and freeze the single buffer before queuing it on
+/// [`crate::mux::out::Out::push_framed`].
+///
+/// # Panics
+/// Panics when `dst.len() < FRAME_HEAD_LEN`.
+#[inline]
+pub fn stamp_frame_head(dst: &mut [u8], kind: u8, flag: u8, id: u32) {
+  let len = dst
+    .len()
+    .checked_sub(FRAME_HEAD_LEN)
+    .expect("pre-framed buffer shorter than 9-byte header");
+  dst[..FRAME_HEAD_LEN].copy_from_slice(&frame_head(len, kind, flag, id));
 }
 
 /// Appends the nine-byte frame header.
@@ -336,6 +357,93 @@ impl Default for FrameReader {
   }
 }
 
+/// Outcome of inspecting buffered bytes in [`FrameReader`].
+enum FrameStep {
+  /// One complete frame was extracted.
+  Complete(Frame),
+  /// A valid header arrived and the full frame needs `total` buffered bytes.
+  Need(usize),
+  /// Fewer than [`FRAME_HEAD_LEN`] bytes are currently buffered.
+  HeaderShort,
+}
+
+impl FrameReader {
+  #[inline]
+  fn arm_head_deadline(&mut self, head_timeout: Option<Duration>) {
+    if let Some(dur) = head_timeout
+      && self.head_deadline.is_none()
+      && !self.head_skip
+      && !self.buf.is_empty()
+      && let Ok(now) = try_now_ns()
+    {
+      // Without an executor there is no clock to arm, so a pure synchronous
+      // read keeps the caller's own timeout only.
+      self.head_deadline = Some(now.saturating_add(dur_to_ns(dur)));
+    }
+  }
+
+  fn try_pop_buffered_frame(&mut self) -> IoResult<FrameStep> {
+    if self.buf.len() < FRAME_HEAD_LEN {
+      return Ok(FrameStep::HeaderShort);
+    }
+    let mut head = [0u8; FRAME_HEAD_LEN];
+    head.copy_from_slice(&self.buf.as_slice()[..FRAME_HEAD_LEN]);
+    let len = (usize::from(head[0]) << 16) | (usize::from(head[1]) << 8) | usize::from(head[2]);
+    if len > self.max_frame_size {
+      return Err(IoError::new(ErrorKind::InvalidData));
+    }
+    let kind = head[3];
+    let flag = head[4];
+    // A header block keeps its budget through the payload; any other frame
+    // clears it before its body bytes arrive, so a large `DATA` frame is
+    // governed only by the caller's read timeout.
+    if kind != FRAME_HEADER && kind != FRAME_CONTINUATION {
+      self.head_deadline = None;
+      self.head_skip = true;
+    }
+    let total = FRAME_HEAD_LEN + len;
+    if self.buf.len() >= total {
+      let id = read_u32(&head[5..]) & MAX_STREAM_ID;
+      let frame = self.buf.split_to_frozen(total);
+      let payload = frame.slice(FRAME_HEAD_LEN..);
+      if matches!(kind, FRAME_HEADER | FRAME_CONTINUATION) && flag & FLAG_END_HEADER != 0 {
+        self.head_deadline = None;
+      }
+      // The frame is consumed, so the next frame may arm its own budget.
+      self.head_skip = false;
+      return Ok(FrameStep::Complete(Frame {
+        kind,
+        flag,
+        id,
+        payload,
+      }));
+    }
+    Ok(FrameStep::Need(total))
+  }
+
+  #[inline]
+  fn prepare_read_buf(&mut self, need_total: usize) {
+    if self.buf.is_empty() {
+      self.buf.clear();
+    }
+    let min_target = if need_total > 0 {
+      need_total
+    } else {
+      self.buf.len() + MIN_READ
+    };
+    if self.buf.cap() == 0 {
+      self.buf = LocalBufMut::with_shared_cap(self.read_ahead.max(min_target));
+    } else if self.buf.cap() < min_target || self.buf.remaining_mut() < MIN_READ {
+      let want = self
+        .read_ahead
+        .max(min_target)
+        .saturating_sub(self.buf.len())
+        .max(MIN_READ);
+      self.buf.reserve(want);
+    }
+  }
+}
+
 /// Reads one frame, returning `None` on a clean end of input.
 ///
 /// # Errors
@@ -379,58 +487,13 @@ pub async fn read_frame_bounded<R: AsyncReadRent>(
     return Err(IoError::new(ErrorKind::ConnectionAborted));
   }
   loop {
-    // The first byte of a frame starts the budget for its header block.
-    if let Some(dur) = head_timeout
-      && fr.head_deadline.is_none()
-      && !fr.head_skip
-      && !fr.buf.is_empty()
-      && let Ok(now) = try_now_ns()
-    {
-      // Without an executor there is no clock to arm, so a pure synchronous
-      // read keeps the caller's own timeout only.
-      fr.head_deadline = Some(now.saturating_add(dur_to_ns(dur)));
-    }
-    if fr.buf.len() >= FRAME_HEAD_LEN {
-      let mut head = [0u8; FRAME_HEAD_LEN];
-      head.copy_from_slice(&fr.buf.as_slice()[..FRAME_HEAD_LEN]);
-      let len = (usize::from(head[0]) << 16) | (usize::from(head[1]) << 8) | usize::from(head[2]);
-      if len > fr.max_frame_size {
-        return Err(IoError::new(ErrorKind::InvalidData));
-      }
-      let kind = head[3];
-      let flag = head[4];
-      // A header block keeps its budget through the payload; any other frame
-      // clears it before its body bytes arrive, so a large `DATA` frame is
-      // governed only by the caller's read timeout.
-      if kind != FRAME_HEADER && kind != FRAME_CONTINUATION {
-        fr.head_deadline = None;
-        fr.head_skip = true;
-      }
-      let total = FRAME_HEAD_LEN + len;
-      if fr.buf.len() >= total {
-        let id = read_u32(&head[5..]) & MAX_STREAM_ID;
-        let frame = fr.buf.split_to_frozen(total);
-        let payload = frame.slice(FRAME_HEAD_LEN..);
-        if matches!(kind, FRAME_HEADER | FRAME_CONTINUATION) && flag & FLAG_END_HEADER != 0 {
-          fr.head_deadline = None;
-        }
-        // The frame is consumed, so the next frame may arm its own budget.
-        fr.head_skip = false;
-        return Ok(Some(Frame {
-          kind,
-          flag,
-          id,
-          payload,
-        }));
-      }
-      // A large frame needs a window that can hold it whole.
-      if fr.buf.cap() < total {
-        fr.buf.reserve(total - fr.buf.len());
-      }
-    }
-    if fr.buf.remaining_mut() < MIN_READ {
-      fr.buf.reserve(fr.read_ahead);
-    }
+    fr.arm_head_deadline(head_timeout);
+    let need_total = match fr.try_pop_buffered_frame()? {
+      FrameStep::Complete(frame) => return Ok(Some(frame)),
+      FrameStep::Need(total) => total,
+      FrameStep::HeaderShort => 0,
+    };
+    fr.prepare_read_buf(need_total);
     // One read fills the spare capacity; a short read keeps the prefix and loops.
     let len = fr.buf.len();
     let cap = fr.buf.cap();
@@ -471,6 +534,137 @@ pub async fn read_frame_bounded<R: AsyncReadRent>(
       // window is re-offered to the transport.
       Err(err) if err.kind() == ErrorKind::Interrupted => {}
       Err(err) => return Err(err),
+    }
+  }
+}
+
+/// Reads one frame from a managed reader (`AsyncReadManaged`), avoiding an extra
+/// caller buffer when an aligned frame fits directly inside the offered window.
+///
+/// # Errors
+///
+/// Inherits the errors of [`read_frame`].
+pub async fn read_frame_managed<R: AsyncReadManaged>(
+  rx: &mut R,
+  fr: &mut FrameReader,
+) -> IoResult<Option<Frame>> {
+  read_frame_managed_bounded(rx, fr, None).await
+}
+
+/// Reads one frame from a managed reader, bounding the current header block by
+/// `head_timeout`.
+///
+/// # Errors
+///
+/// Inherits the errors of [`read_frame_bounded`].
+pub async fn read_frame_managed_bounded<R: AsyncReadManaged>(
+  rx: &mut R,
+  fr: &mut FrameReader,
+  head_timeout: Option<Duration>,
+) -> IoResult<Option<Frame>> {
+  if fr.poisoned {
+    return Err(IoError::new(ErrorKind::ConnectionAborted));
+  }
+  loop {
+    fr.arm_head_deadline(head_timeout);
+    match fr.try_pop_buffered_frame()? {
+      FrameStep::Complete(frame) => return Ok(Some(frame)),
+      FrameStep::Need(_) | FrameStep::HeaderShort => {}
+    }
+    let deadline_pair = fr
+      .head_deadline
+      .and_then(|d| try_now_ns().ok().map(|n| (d, n)));
+    if let Some((deadline, now)) = deadline_pair
+      && now >= deadline
+    {
+      return Err(IoError::new(ErrorKind::TimedOut));
+    }
+    let win_res = match deadline_pair {
+      Some((deadline, _)) => match exec_timeout_at(Deadline::Ns(deadline), rx.fill_buf()).await {
+        Ok(res) => res,
+        Err(_) => return Err(IoError::new(ErrorKind::TimedOut)),
+      },
+      None => rx.fill_buf().await,
+    };
+    enum PullOutcome {
+      EofClean,
+      Frame { frame: Frame, consume: usize },
+      Appended(usize),
+    }
+    let outcome = match win_res {
+      Ok(win) => {
+        if win.is_empty() {
+          if fr.buf.is_empty() {
+            PullOutcome::EofClean
+          } else {
+            return Err(IoError::new(ErrorKind::UnexpectedEof));
+          }
+        } else if fr.buf.is_empty() && win.len() >= FRAME_HEAD_LEN {
+          let len = (usize::from(win[0]) << 16) | (usize::from(win[1]) << 8) | usize::from(win[2]);
+          if len > fr.max_frame_size {
+            return Err(IoError::new(ErrorKind::InvalidData));
+          }
+          let kind = win[3];
+          let flag = win[4];
+          if kind != FRAME_HEADER && kind != FRAME_CONTINUATION {
+            fr.head_deadline = None;
+            fr.head_skip = true;
+          }
+          let total = FRAME_HEAD_LEN + len;
+          if win.len() >= total {
+            let id = read_u32(&win[5..FRAME_HEAD_LEN]) & MAX_STREAM_ID;
+            let payload = LocalBuf::copy_from_slice(&win[FRAME_HEAD_LEN..total]);
+            if matches!(kind, FRAME_HEADER | FRAME_CONTINUATION) && flag & FLAG_END_HEADER != 0 {
+              fr.head_deadline = None;
+            }
+            fr.head_skip = false;
+            PullOutcome::Frame {
+              frame: Frame {
+                kind,
+                flag,
+                id,
+                payload,
+              },
+              consume: total,
+            }
+          } else {
+            fr.buf.clear();
+            if fr.buf.cap() == 0 {
+              fr.buf = LocalBufMut::with_shared_cap(fr.read_ahead.max(win.len()));
+            } else if fr.buf.remaining_mut() < win.len() {
+              let want = fr.read_ahead.max(win.len());
+              fr.buf.reserve(want);
+            }
+            fr.buf.put_slice(win);
+            PullOutcome::Appended(win.len())
+          }
+        } else {
+          if fr.buf.is_empty() {
+            fr.buf.clear();
+          }
+          let min_cap = fr.buf.len() + win.len();
+          if fr.buf.cap() == 0 {
+            fr.buf = LocalBufMut::with_shared_cap(fr.read_ahead.max(min_cap));
+          } else if fr.buf.remaining_mut() < win.len() {
+            let want = fr.read_ahead.max(min_cap).saturating_sub(fr.buf.len());
+            fr.buf.reserve(want);
+          }
+          fr.buf.put_slice(win);
+          PullOutcome::Appended(win.len())
+        }
+      }
+      Err(err) if err.kind() == ErrorKind::Interrupted => continue,
+      Err(err) => return Err(err),
+    };
+    match outcome {
+      PullOutcome::EofClean => return Ok(None),
+      PullOutcome::Frame { frame, consume } => {
+        rx.consume(consume);
+        return Ok(Some(frame));
+      }
+      PullOutcome::Appended(consume) => {
+        rx.consume(consume);
+      }
     }
   }
 }

@@ -19,22 +19,44 @@ fn block_once(inner: &mut DriverInner, timeout: Option<Duration>) -> IoResult<()
   }
 }
 
+/// Whether [`flush_staged`] must issue a non-blocking `submit_and_wait` enter.
+#[inline]
+const fn should_flush_staged(
+  sq_unflushed: u32,
+  sq_pending: u32,
+  allow_iopoll: bool,
+  is_iopoll: bool,
+  live_slots: usize,
+  needs_cq_flush: bool,
+) -> bool {
+  sq_unflushed > 0
+    || sq_pending > 0
+    || (allow_iopoll && is_iopoll && live_slots > 0)
+    || needs_cq_flush
+}
+
 /// Enters the ring once to publish every staged entry and flush an overflowed
 /// completion queue.
 ///
 /// `allow_iopoll` lets a polled ring enter even when it stages nothing, because
 /// its completions only appear when the device queue is polled; an idle polled
-/// ring still pays no system call.
+/// ring still pays no system call. Returns whether the kernel was entered, so
+/// callers can skip a redundant tail `reap` when nothing could have appeared.
 #[inline]
-fn flush_staged(inner: &mut DriverInner, allow_iopoll: bool) -> IoResult<()> {
-  if inner.ring.sq_unflushed() > 0
-    || inner.ring.sq_pending() > 0
-    || (allow_iopoll && inner.ring.is_iopoll() && inner.slab.live_slot_cnt() > 0)
-    || inner.ring.needs_cq_flush()
-  {
+fn flush_staged(inner: &mut DriverInner, allow_iopoll: bool) -> IoResult<bool> {
+  if should_flush_staged(
+    inner.ring.sq_unflushed(),
+    inner.ring.sq_pending(),
+    allow_iopoll,
+    inner.ring.is_iopoll(),
+    inner.slab.live_slot_cnt(),
+    inner.ring.needs_cq_flush(),
+  ) {
     inner.ring.submit_and_wait(0, Some(Duration::ZERO))?;
+    Ok(true)
+  } else {
+    Ok(false)
   }
-  Ok(())
 }
 
 /// Releases an oversized scratch buffer once idle reclamation runs.
@@ -160,7 +182,7 @@ pub(crate) fn submit_wait_inner(
         block_once(inner, timeout)?;
       } else {
         // Flush the armed single-shot poll or staged entries without sleeping.
-        flush_staged(inner, false)?;
+        tail_reap = flush_staged(inner, false)?;
       }
     } else {
       // The blocking enter and the reap above drained every completion, and
@@ -172,8 +194,9 @@ pub(crate) fn submit_wait_inner(
     // A non-blocking turn still publishes staged entries and flushes an
     // overflowed completion queue the kernel asked about. An active polled ring
     // also enters every turn, because its completions only appear when the
-    // device queue is polled; an idle one pays no system call.
-    flush_staged(inner, true)?;
+    // device queue is polled; an idle one pays no system call. When nothing
+    // enters the kernel, the reap above already drained every completion.
+    tail_reap = flush_staged(inner, true)?;
   }
   let reaped = if tail_reap {
     done + reap(inner, waker_li, release_raw_li)
@@ -199,7 +222,7 @@ fn arm_wake_poll(inner: &mut DriverInner) -> IoResult<()> {
   if inner.ring.sq_free() == 0 {
     loop {
       match flush_staged(inner, false) {
-        Ok(()) => break,
+        Ok(_) => break,
         Err(err) if interrupted(&err) => continue,
         Err(err) => return Err(err),
       }
@@ -258,5 +281,25 @@ mod test {
     let err = res.expect_err("arm_wake_poll must propagate flush failure");
     assert_eq!(err.raw_os_error(), Some(libc::EBADF));
     assert!(!armed, "wake_armed must remain false on submit failure");
+  }
+
+  #[test]
+  fn flush_staged_predicate_skips_idle_ring_and_catches_pending_work() {
+    assert!(!should_flush_staged(0, 0, true, false, 0, false));
+    assert!(!should_flush_staged(0, 0, true, true, 0, false));
+    assert!(!should_flush_staged(0, 0, false, true, 2, false));
+    assert!(should_flush_staged(1, 0, false, false, 0, false));
+    assert!(should_flush_staged(0, 1, false, false, 0, false));
+    assert!(should_flush_staged(0, 0, true, true, 1, false));
+    assert!(should_flush_staged(0, 0, false, false, 0, true));
+
+    let Ok((driver, _wake)) = UringDriver::new(&DriverCfg::new().with_sq_cap(4)) else {
+      return;
+    };
+    let mut inner = driver.inner.borrow_mut();
+    assert!(!flush_staged(&mut inner, true).expect("idle flush_staged"));
+    inner.ring.push_sqe(Sqe::prep_nop(88)).expect("push nop");
+    assert!(flush_staged(&mut inner, false).expect("submitted flush_staged"));
+    assert!(!flush_staged(&mut inner, false).expect("post-flush idle"));
   }
 }

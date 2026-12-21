@@ -178,3 +178,122 @@ fn dropping_a_ring_with_a_pending_tail_clears_the_dirty_count() {
   drop(ring);
   assert_eq!(dirty.get(), 0, "dropping the ring clears its own count");
 }
+
+/// Incremental completions larger than 1 KiB inside a single block stay on
+/// zero-copy views without falling back to copying.
+#[test]
+fn large_intra_block_slice_returns_zero_copy_view() {
+  let (_pool, ring) = inc_ring(16 * 1024);
+  let first = ring.consume_inc(0, 4096).expect("4 KiB view");
+  let second = ring.consume_inc(0, 8192).expect("8 KiB view");
+  assert_eq!(first.len(), 4096);
+  assert_eq!(second.len(), 8192);
+  let state = ring.state.borrow();
+  assert_eq!(state.inc_li[0].view_cnt, 2);
+  assert_eq!(state.inc_li[0].consumed, 12_288);
+  let base_ptr = state.slot_li[0].as_ref().expect("slot 0").base_ptr_cap().0;
+  // View pointers land directly inside the ring block allocation.
+  assert_eq!(first.as_ptr(), base_ptr);
+  // SAFETY: `base_ptr` spans 16 KiB, so `+ 4096` stays inside the block.
+  assert_eq!(second.as_ptr(), unsafe { base_ptr.add(4096) });
+  drop(state);
+  ring.discard_completion(0, 0, false);
+  assert!(ring.state.borrow().slot_li[0].is_some());
+  drop(first);
+  drop(second);
+  assert!(ring.state.borrow().slot_li[0].is_none());
+}
+
+/// Transient `-ENOBUFS` publishes a spare block and re-arms instead of retiring
+/// permanently; only when no spare block remains does `MultiRecv` retire.
+#[test]
+fn multi_recv_on_enobuf_recovers_while_spare_exists_then_retires() {
+  use core::task::Waker;
+  use std::{collections::VecDeque, fs::File, os::fd::OwnedFd};
+
+  use hio_slab::{GenSlab, Slab};
+
+  use crate::{
+    multishot::{MultiApply, MultiShotEntry, MultiShotState, apply_multishot_completion},
+    net::SharedFd,
+    recvm::{MultiRecv, MultiRecvOutcome, RecvItem, RecvPump, recv_udata},
+    uring::abi::Cqe,
+  };
+
+  let (pool, ring) = inc_ring(64);
+  ring.state.borrow_mut().spare_bid_li.push(4);
+  let fd: OwnedFd = File::open("/dev/null").expect("open /dev/null").into();
+  let mut state = MultiShotState::new(SharedFd::from_test_fd(fd), None);
+  state.armed = true;
+  let mut slab = GenSlab::new();
+  let key = slab.insert(MultiRecv {
+    state,
+    pbuf: Rc::clone(&ring),
+    ready_li: VecDeque::new(),
+    eof: false,
+    detaching: false,
+  });
+  let waker = Waker::noop().clone();
+  slab
+    .get_mut(key)
+    .expect("entry")
+    .parked_waker()
+    .park(0, &waker);
+
+  // First -ENOBUFS consumes spare bid 4 and keeps the entry live for re-arm.
+  let mut cancel_li = Vec::new();
+  let mut need_arm_li = Vec::new();
+  let mut waker_li = Vec::new();
+  assert!(apply_multishot_completion::<RecvPump>(
+    &mut slab,
+    &mut Slab::new(),
+    MultiApply {
+      need_arm_li: &mut need_arm_li,
+      cancel_li: &mut cancel_li,
+      multi_off: None,
+      waker_li: &mut waker_li,
+    },
+    Cqe {
+      user_data: recv_udata(key),
+      res: -libc::ENOBUFS,
+      flag: 0,
+    },
+  ));
+  assert_eq!(ring.enobuf_cnt(), 1);
+  assert!(ring.state.borrow().spare_bid_li.is_empty());
+  assert!(
+    waker_li.is_empty(),
+    "recovery must not retire or spuriously wake"
+  );
+  assert_eq!(need_arm_li.as_slice(), &[key]);
+  let entry = slab.get(key).expect("recovered entry");
+  assert!(entry.arm_wanted());
+  assert!(entry.idle().is_none());
+
+  // Second -ENOBUFS finds no spare blocks left and retires for fallback.
+  drop(pool);
+  assert!(apply_multishot_completion::<RecvPump>(
+    &mut slab,
+    &mut Slab::new(),
+    MultiApply {
+      need_arm_li: &mut need_arm_li,
+      cancel_li: &mut cancel_li,
+      multi_off: None,
+      waker_li: &mut waker_li,
+    },
+    Cqe {
+      user_data: recv_udata(key),
+      res: -libc::ENOBUFS,
+      flag: 0,
+    },
+  ));
+  assert_eq!(waker_li.len(), 1);
+  let entry = slab
+    .get(key)
+    .expect("retired entry stays for parked caller");
+  assert!(!entry.arm_wanted());
+  assert!(matches!(
+    entry.idle(),
+    Some(MultiRecvOutcome::Item(RecvItem::Unsupported))
+  ));
+}

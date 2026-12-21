@@ -272,7 +272,16 @@ impl LocalBufMut {
     let new_cap = want
       .max(GROW_MIN)
       .max(self.cap.saturating_mul(2).min(u32::MAX as usize));
-    let (new_base, new_cap) = alloc_headless_or_panic(new_cap);
+    let (new_backing, new_base, new_cap) = match self.backing {
+      Backing::Shared(_) => {
+        let (shared, data) = alloc_shared(new_cap).expect("buffer capacity overflows");
+        (Backing::Shared(shared), data, new_cap)
+      }
+      Backing::Headless => {
+        let (data, cap) = alloc_headless_or_panic(new_cap);
+        (Backing::Headless, data, cap)
+      }
+    };
     if self.len > 0 {
       // SAFETY: the fresh block holds `self.len` writable bytes at `new_base`,
       // and the old prefix is initialized.
@@ -281,7 +290,7 @@ impl LocalBufMut {
     self.release_block();
     self.ptr = new_base;
     self.cap = new_cap;
-    self.backing = Backing::Headless;
+    self.backing = new_backing;
   }
 
   /// Appends `src`, growing the block when needed.

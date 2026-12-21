@@ -80,17 +80,17 @@ pub(crate) struct MultiRecv {
   /// Shared descriptor and arm flags.
   pub(crate) state: MultiShotState,
   /// Ring the kernel selects blocks from.
-  pbuf: Rc<PbufRing>,
+  pub(crate) pbuf: Rc<PbufRing>,
   /// Blocks and terminal outcomes no caller has taken yet.
-  ready_li: VecDeque<RecvItem>,
+  pub(crate) ready_li: VecDeque<RecvItem>,
   /// Whether the stream reached its end, so no further entry is needed.
-  eof: bool,
+  pub(crate) eof: bool,
   /// Whether a settle-detach paused this entry until its cancel lands.
   ///
   /// The entry stays armed and keeps its descriptor reference while paused, so
   /// a payload the kernel already read is never discarded; only an explicit
   /// resume may arm it again.
-  detaching: bool,
+  pub(crate) detaching: bool,
 }
 
 impl MultiRecv {
@@ -254,12 +254,15 @@ impl MultiShotEntry for MultiRecv {
     Completion::Item(item)
   }
 
-  fn on_enobuf(&mut self) {
-    // The ring ran dry; the entry retires like the accept and datagram pumps
-    // and every parked caller falls back to the single-shot entry, which
-    // refills the ring itself. Re-arming here would race the fallback for the
-    // same stream.
+  fn on_enobuf(&mut self) -> bool {
+    // Publish a spare block first so a transient `-ENOBUFS` lets the next turn
+    // re-arm the multishot receive instead of retiring permanently. Only retire
+    // and fall back when no spare identifier or backing block remains.
+    if self.pbuf.refill_on_enobuf() {
+      return false;
+    }
     self.state.retired = true;
+    true
   }
 }
 

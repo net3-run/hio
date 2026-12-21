@@ -272,11 +272,12 @@ impl MultiShotEntry for MultiRecvMsg {
     }
   }
 
-  fn on_enobuf(&mut self) {
+  fn on_enobuf(&mut self) -> bool {
     // Re-arming a socket whose ring ran dry was observed to deliver nothing
     // (issue 198), so the entry retires and the socket falls back to the
     // single-shot managed receive.
     self.state.retired = true;
+    true
   }
 }
 
