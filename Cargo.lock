@@ -862,6 +862,7 @@ version = "0.2.2"
 dependencies = [
  "hio_bare",
  "hio_buf",
+ "hio_cache",
  "hio_cert",
  "hio_cert_trait",
  "hio_chan",
@@ -987,6 +988,25 @@ dependencies = [
  "libc",
  "thiserror",
  "windows-sys 0.101.0",
+]
+
+[[package]]
+name = "hio_cache"
+version = "0.1.0"
+dependencies = [
+ "crc32fast",
+ "fastrand",
+ "hio_buf",
+ "hio_ctrl",
+ "hio_exec",
+ "hio_fs",
+ "hio_mock",
+ "hio_sync",
+ "hio_test_support",
+ "hio_trait",
+ "ihash",
+ "s3fifo",
+ "thiserror",
 ]
 
 [[package]]
@@ -2595,6 +2615,15 @@ name = "rustversion"
 version = "1.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
+
+[[package]]
+name = "s3fifo"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c4c938d0d50667b32d1b6c1d3c8af99f9c9c4610deeb7b85adbd3e435047c109"
+dependencies = [
+ "ihash",
+]
 
 [[package]]
 name = "same-file"

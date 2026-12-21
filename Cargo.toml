@@ -24,6 +24,9 @@ members = [
   "kernel/mesh",
   "kernel/chan",
 
+  # Per-core disk region & hybrid S3-FIFO cache.
+  "cache",
+
   # Networking stack: address and socket core, then the transports and the
   # resolver that sit on it.
   "network/net",

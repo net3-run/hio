@@ -80,6 +80,7 @@ const PKG_LI = [
     'macro',
     'mock',
     'ctrl',
+    'cache',
     'sync',
     'mesh',
     'chan',

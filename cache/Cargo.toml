@@ -1,0 +1,69 @@
+[package]
+version = "0.1.0"
+readme = "README.md"
+name = "hio_cache"
+description = "Per-core append-only NVMe region cache and Foyer-aligned S3-FIFO hybrid cache for hio"
+keywords = ["cache", "nvme", "s3fifo", "hybrid", "async"]
+categories = ["caching", "filesystem", "asynchronous"]
+
+[package.edition]
+workspace = true
+
+[package.rust-version]
+workspace = true
+
+[package.license]
+workspace = true
+
+[package.repository]
+workspace = true
+
+[package.metadata.docs.rs]
+all-features = true
+
+[dependencies]
+crc32fast = "1.5.6"
+fastrand = "2.5.0"
+ihash = "0.2.5"
+s3fifo = "0.1.0"
+thiserror = "2.0.21"
+
+[dependencies.hio_buf]
+path = "../kernel/buf"
+version = "0.2.1"
+
+[dependencies.hio_ctrl]
+path = "../kernel/ctrl"
+version = "0.1.0"
+
+[dependencies.hio_exec]
+path = "../kernel/exec"
+version = "0.2.2"
+
+[dependencies.hio_fs]
+path = "../fs"
+version = "0.2.2"
+
+[dependencies.hio_sync]
+path = "../kernel/sync"
+version = "0.2.0"
+
+[dependencies.hio_trait]
+path = "../kernel/trait"
+version = "0.2.1"
+features = ["std"]
+
+[dev-dependencies.hio_mock]
+path = "../kernel/mock"
+version = "0.2.1"
+
+[dev-dependencies.hio_test_support]
+path = "../test/test_support"
+version = "0.1.0"
+
+[lints]
+workspace = true
+
+[[bench]]
+name = "cache"
+harness = false

@@ -46,6 +46,24 @@ pub mod buf {
 // instead of cascading through a duplicate feature list maintained here.
 #[cfg(all(feature = "bare", not(target_os = "none")))]
 use hio_bare as _;
+#[cfg(all(feature = "cache", not(target_os = "none")))]
+/// Per-core NVMe region cache and Foyer-aligned S3-FIFO hybrid block cache.
+pub mod cache {
+  pub use hio_cache::{
+    AdmissionPicker, AlwaysAdmit, BLOCK_KEY_LEN, BlockKey, BlockKind, CacheHint, CacheStats,
+    DiskCacheErr, DiskCacheResult, ENTRY_HDR_LEN, ENTRY_MAGIC, ENTRY_VER, HybridCache, HybridCfg,
+    HybridErr, HybridResult, ProbabilisticAdmit, REGION_HDR_LEN, REGION_MAGIC, REGION_VER,
+    RangeLoader, RecoverMode, RegionCache, RegionCfg, RejectAllAdmit, Throttle, WritePolicy,
+  };
+
+  use crate::rt::PlatDriver;
+
+  /// Platform-specialized append-only NVMe region cache.
+  pub type PlatRegionCache = RegionCache<PlatDriver>;
+
+  /// Platform-specialized S3-FIFO + NVMe two-tier hybrid cache.
+  pub type PlatHybridCache<B> = HybridCache<B, PlatDriver>;
+}
 #[cfg(feature = "chan")]
 /// Curated hybrid lock-free channel facade for top-level `hio` users (`ikv`, `mpath`).
 pub mod chan {
