@@ -28,11 +28,11 @@ thiserror = "2.0.21"
 
 [dependencies.hio_exec]
 path = "../exec"
-version = "0.2.2"
+version = "0.2.3"
 
 [dependencies.hio_sync]
 path = "../sync"
-version = "0.2.0"
+version = "0.2.1"
 
 [dev-dependencies.hio_mock]
 path = "../mock"

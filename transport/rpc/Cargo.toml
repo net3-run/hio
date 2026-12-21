@@ -29,7 +29,7 @@ ihash = "0.2.5"
 thiserror = "2.0.21"
 
 [dependencies.hio_exec]
-version = "0.2.2"
+version = "0.2.3"
 path = "../../kernel/exec"
 
 [dependencies.hio_quic_core]

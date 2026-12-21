@@ -1,5 +1,5 @@
 [package]
-version = "0.2.2"
+version = "0.2.3"
 readme = "README.md"
 name = "hio"
 description = "Thread-per-core async runtime facade for hio: one dependency, one kernel driver per OS, and feature-gated net, fs, signal, sync, mesh and channel layers"
@@ -244,12 +244,12 @@ features = ["std"]
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_buf]
 path = "../kernel/buf"
-version = "0.2.1"
+version = "0.2.2"
 features = ["std"]
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_exec]
 path = "../kernel/exec"
-version = "0.2.2"
+version = "0.2.3"
 features = ["std"]
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_queue]
@@ -267,7 +267,7 @@ features = ["std"]
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_h3]
 path = "../http/h3"
-version = "0.2.1"
+version = "0.2.2"
 optional = true
 default-features = false
 
@@ -279,7 +279,7 @@ default-features = false
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_h2]
 path = "../http/h2"
-version = "0.2.1"
+version = "0.2.2"
 optional = true
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_http_base]
@@ -290,7 +290,7 @@ default-features = false
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_quic]
 path = "../transport/quic"
-version = "0.2.1"
+version = "0.2.2"
 optional = true
 default-features = false
 
@@ -311,7 +311,7 @@ optional = true
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_restart]
 path = "../transport/restart"
-version = "0.2.1"
+version = "0.2.2"
 optional = true
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_srv]
@@ -375,7 +375,7 @@ version = "0.1.0"
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_sync]
 path = "../kernel/sync"
 optional = true
-version = "0.2.0"
+version = "0.2.1"
 features = ["hio_exec"]
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_dns]
@@ -417,12 +417,12 @@ default-features = false
 
 [target."cfg(target_os = \"none\")".dependencies.hio_buf]
 path = "../kernel/buf"
-version = "0.2.1"
+version = "0.2.2"
 default-features = false
 
 [target."cfg(target_os = \"none\")".dependencies.hio_exec]
 path = "../kernel/exec"
-version = "0.2.2"
+version = "0.2.3"
 default-features = false
 
 [target."cfg(target_os = \"none\")".dependencies.hio_queue]

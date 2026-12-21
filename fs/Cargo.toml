@@ -44,7 +44,7 @@ default-features = false
 
 [dependencies.hio_buf]
 path = "../kernel/buf"
-version = "0.2.1"
+version = "0.2.2"
 default-features = false
 
 [lints]

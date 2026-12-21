@@ -27,11 +27,11 @@ workspace = true
 
 [dependencies]
 graviola-quic = "0.4.7"
-hio_buf = { version = "0.2.1", path = "../../kernel/buf" }
+hio_buf = { version = "0.2.2", path = "../../kernel/buf" }
 hio_cert_trait = { version = "0.1.1", path = "../cert_trait" }
-hio_exec = { version = "0.2.2", path = "../../kernel/exec" }
+hio_exec = { version = "0.2.3", path = "../../kernel/exec" }
 hio_signal = { version = "0.2.0", path = "../../signal" }
-hio_sync = { version = "0.2.0", path = "../../kernel/sync" }
+hio_sync = { version = "0.2.1", path = "../../kernel/sync" }
 hio_tls = { version = "0.2.0", path = "../tls", default-features = false }
 ihash = "0.2.5"
 log = "0.4.35"

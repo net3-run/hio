@@ -65,7 +65,7 @@ path = "../slab"
 optional = true
 
 [target."cfg(target_os = \"macos\")".dependencies.hio_buf]
-version = "0.2.1"
+version = "0.2.2"
 path = "../buf"
 
 [target."cfg(target_os = \"macos\")".dependencies.ihash]

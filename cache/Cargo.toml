@@ -30,7 +30,7 @@ thiserror = "2.0.21"
 
 [dependencies.hio_buf]
 path = "../kernel/buf"
-version = "0.2.1"
+version = "0.2.2"
 
 [dependencies.hio_ctrl]
 path = "../kernel/ctrl"
@@ -38,7 +38,7 @@ version = "0.1.0"
 
 [dependencies.hio_exec]
 path = "../kernel/exec"
-version = "0.2.2"
+version = "0.2.3"
 
 [dependencies.hio_fs]
 path = "../fs"
@@ -46,7 +46,7 @@ version = "0.2.2"
 
 [dependencies.hio_sync]
 path = "../kernel/sync"
-version = "0.2.0"
+version = "0.2.1"
 
 [dependencies.hio_trait]
 path = "../kernel/trait"

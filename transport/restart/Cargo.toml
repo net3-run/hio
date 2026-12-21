@@ -1,6 +1,6 @@
 [package]
 name = "hio_restart"
-version = "0.2.1"
+version = "0.2.2"
 readme = "README.md"
 description = "Zero-downtime listener restart for hio: eBPF SK_REUSEPORT routing, SCM_RIGHTS handover and systemd sd_notify"
 keywords = ["restart", "bpf", "reuseport", "sd-notify", "zero-downtime"]
@@ -46,7 +46,7 @@ features = ["std"]
 libc = "0.2.191"
 
 [target."cfg(unix)".dependencies.hio_buf]
-version = "0.2.1"
+version = "0.2.2"
 path = "../../kernel/buf"
 
 [target."cfg(unix)".dependencies.hio_net]

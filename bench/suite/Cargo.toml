@@ -103,12 +103,12 @@ features = ["async"]
 
 [dependencies.hio]
 package = "hio"
-version = "0.2.2"
+version = "0.2.3"
 path = "../../hio"
 features = ["fs", "idle", "net", "tcp", "udp", "uds", "sync", "mesh"]
 
 [dependencies.hio_buf]
-version = "0.2.1"
+version = "0.2.2"
 path = "../../kernel/buf"
 
 [dependencies.hio_chan]
@@ -123,7 +123,7 @@ path = "../../network/dns"
 optional = true
 
 [dependencies.hio_exec]
-version = "0.2.2"
+version = "0.2.3"
 path = "../../kernel/exec"
 
 [dependencies.hio_fs]
@@ -147,7 +147,7 @@ version = "0.2.1"
 path = "../../kernel/slab"
 
 [dependencies.hio_sync]
-version = "0.2.0"
+version = "0.2.1"
 path = "../../kernel/sync"
 optional = true
 

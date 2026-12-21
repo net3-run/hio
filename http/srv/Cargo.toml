@@ -40,7 +40,7 @@ smallvec = "1.16.6"
 thiserror = "2.0.21"
 
 [dependencies.hio_buf]
-version = "0.2.1"
+version = "0.2.2"
 path = "../../kernel/buf"
 
 [dependencies.hio_compress]
@@ -49,7 +49,7 @@ path = "../compress"
 optional = true
 
 [dependencies.hio_exec]
-version = "0.2.2"
+version = "0.2.3"
 path = "../../kernel/exec"
 
 [dependencies.hio_http_base]
@@ -57,17 +57,17 @@ version = "0.2.2"
 path = "../http_base"
 
 [dependencies.hio_h3]
-version = "0.2.1"
+version = "0.2.2"
 path = "../h3"
 optional = true
 
 [dependencies.hio_quic]
-version = "0.2.1"
+version = "0.2.2"
 path = "../../transport/quic"
 optional = true
 
 [dependencies.hio_h2]
-version = "0.2.1"
+version = "0.2.2"
 path = "../h2"
 optional = true
 
@@ -84,7 +84,7 @@ version = "0.2.0"
 path = "../../signal"
 
 [dependencies.hio_sync]
-version = "0.2.0"
+version = "0.2.1"
 path = "../../kernel/sync"
 
 [dependencies.hio_tcp]

@@ -858,7 +858,7 @@ dependencies = [
 
 [[package]]
 name = "hio"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "hio_bare",
  "hio_buf",
@@ -982,7 +982,7 @@ dependencies = [
 
 [[package]]
 name = "hio_buf"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "hio_test_support",
  "hio_trait",
@@ -1142,7 +1142,7 @@ dependencies = [
 
 [[package]]
 name = "hio_exec"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "hio_mock",
  "hio_queue",
@@ -1185,7 +1185,7 @@ dependencies = [
 
 [[package]]
 name = "hio_h2"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "hio_buf",
  "hio_exec",
@@ -1200,7 +1200,7 @@ dependencies = [
 
 [[package]]
 name = "hio_h3"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "hio",
  "hio_buf",
@@ -1347,7 +1347,7 @@ dependencies = [
 
 [[package]]
 name = "hio_quic"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "graviola-quic",
  "hio",
@@ -1445,7 +1445,7 @@ dependencies = [
 
 [[package]]
 name = "hio_restart"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "hio",
  "hio_buf",
@@ -1552,7 +1552,7 @@ dependencies = [
 
 [[package]]
 name = "hio_sync"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "hio_exec",
  "hio_slab",
@@ -1654,7 +1654,7 @@ dependencies = [
 
 [[package]]
 name = "hio_uring"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "hio_buf",
  "hio_fsblock",

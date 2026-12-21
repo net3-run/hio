@@ -31,7 +31,7 @@ thiserror = "2.0.21"
 
 [dependencies.hio_buf]
 path = "../../kernel/buf"
-version = "0.2.1"
+version = "0.2.2"
 
 [dependencies.hio_cert]
 path = "../../crypto/cert"
@@ -48,7 +48,7 @@ features = ["tcp"]
 
 [dependencies.hio_exec]
 path = "../../kernel/exec"
-version = "0.2.2"
+version = "0.2.3"
 features = ["std"]
 
 [dependencies.hio_mesh]
@@ -70,7 +70,7 @@ version = "0.2.1"
 
 [dependencies.hio_sync]
 path = "../../kernel/sync"
-version = "0.2.0"
+version = "0.2.1"
 features = ["hio_exec"]
 
 [dependencies.hio_tcp]

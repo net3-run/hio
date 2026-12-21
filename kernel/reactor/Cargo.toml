@@ -48,7 +48,7 @@ version = "0.2.191"
 optional = true
 
 [target."cfg(unix)".dependencies.hio_buf]
-version = "0.2.1"
+version = "0.2.2"
 path = "../buf"
 optional = true
 

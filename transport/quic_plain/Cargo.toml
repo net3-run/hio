@@ -30,11 +30,11 @@ ihash = "0.2.5"
 thiserror = "2.0.21"
 
 [dependencies.hio_buf]
-version = "0.2.1"
+version = "0.2.2"
 path = "../../kernel/buf"
 
 [dependencies.hio_exec]
-version = "0.2.2"
+version = "0.2.3"
 path = "../../kernel/exec"
 
 [dependencies.hio_net]

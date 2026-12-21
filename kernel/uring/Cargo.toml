@@ -1,5 +1,5 @@
 [package]
-version = "0.2.2"
+version = "0.2.3"
 readme = "README.md"
 name = "hio_uring"
 description = "Linux io_uring completion backend for hio: fixed descriptor table, TCP/kTLS zero-copy, UDP batch/GSO/GRO, UDS handle passing and async file operations"
@@ -52,7 +52,7 @@ version = "0.2.1"
 path = "../slab"
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_buf]
-version = "0.2.1"
+version = "0.2.2"
 path = "../buf"
 optional = true
 
