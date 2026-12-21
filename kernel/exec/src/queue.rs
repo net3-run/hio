@@ -37,8 +37,7 @@ use crate::{
   exec::is_root_waker,
   join::JoinHandle,
   sched::{
-    SchedGroup, SchedGroupTable, preempt_arm_from_anchor, preempt_ensure_armed, preempt_slice_ns,
-    preempt_take_trigger,
+    DEFAULT_PREEMPT_SLICE_NS, PreemptState, SchedGroup, SchedGroupTable, preempt_arm_from_anchor,
   },
   slab::{TASK_SLAB_RECLAIM, TaskSlab},
   task::{
@@ -59,6 +58,7 @@ use crate::{
 /// Number of task slots in the fixed L1 ring.
 pub const L1_RING_CAP: usize = 256;
 mod ctx;
+mod ctx_drop;
 mod guard;
 mod ready;
 mod sched;

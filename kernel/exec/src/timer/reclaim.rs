@@ -289,6 +289,9 @@ pub(crate) struct ReclaimHookList {
   tbl: CoreHookTbl<dyn ReclaimHook>,
   /// Clock reading of the last reclaim tick.
   last_reclaim_ns: Cell<u64>,
+  /// Cached hint indicating whether at least one registered hook was alive
+  /// at the latest register/unregister/clear/1 Hz tick.
+  has_active_cache: Cell<bool>,
   /// Keeps the list `!Send + !Sync`.
   _marker: PhantomData<*mut ()>,
 }
@@ -301,14 +304,36 @@ impl ReclaimHookList {
       ctx_id,
       tbl: CoreHookTbl::new(),
       last_reclaim_ns: Cell::new(origin_ns),
+      has_active_cache: Cell::new(false),
       _marker: PhantomData,
     }
+  }
+
+  /// Computes whether at least one registered hook is still alive.
+  #[inline]
+  fn compute_has_active(&self) -> bool {
+    !self.is_empty()
+      && self
+        .tbl
+        .hook_tbl
+        .borrow()
+        .iter()
+        .any(|(_, hook)| hook.is_alive())
+  }
+
+  /// Refreshes [`Self::has_active_cache`] from the underlying table.
+  #[inline]
+  fn refresh_active_cache(&self) {
+    self.has_active_cache.set(self.compute_has_active());
   }
 
   /// Registers `hook` and returns its handle.
   pub(crate) fn register(&self, hook: Rc<dyn ReclaimHook>, now_ns: u64) -> ReclaimId {
     if self.tbl.is_empty() {
       self.last_reclaim_ns.set(now_ns);
+    }
+    if hook.is_alive() {
+      self.has_active_cache.set(true);
     }
     ReclaimId {
       ctx_id: self.ctx_id,
@@ -319,7 +344,11 @@ impl ReclaimHookList {
 
   /// Removes the hook named by `key`.
   pub(crate) fn unregister(&self, key: ReadyKey) -> bool {
-    self.tbl.remove(key)
+    let removed = self.tbl.remove(key);
+    if removed {
+      self.refresh_active_cache();
+    }
+    removed
   }
 
   /// Whether no reclaim hooks are registered.
@@ -328,16 +357,32 @@ impl ReclaimHookList {
     self.tbl.is_empty()
   }
 
+  /// O(1) cached check of whether any registered hook may still be alive.
+  #[inline]
+  pub(crate) fn has_active_cached(&self) -> bool {
+    self.has_active_cache.get()
+  }
+
   /// Whether at least one registered hook is still alive.
   #[inline]
   pub(crate) fn has_active(&self) -> bool {
-    !self.is_empty()
-      && self
-        .tbl
-        .hook_tbl
-        .borrow()
-        .iter()
-        .any(|(_, hook)| hook.is_alive())
+    if !self.has_active_cache.get() {
+      return false;
+    }
+    let alive = self.compute_has_active();
+    if !alive {
+      self.has_active_cache.set(false);
+    }
+    alive
+  }
+
+  /// O(1) cached nanosecond deadline of the next reclaim tick for `next_wakeup_ns`.
+  #[inline]
+  pub(crate) fn next_reclaim_ns_cached(&self) -> Option<u64> {
+    if !self.has_active_cache.get() {
+      return None;
+    }
+    self.last_reclaim_ns.get().checked_add(RECLAIM_INTERVAL_NS)
   }
 
   /// Nanosecond deadline of the next reclaim tick, or `None` when no
@@ -361,12 +406,15 @@ impl ReclaimHookList {
       return 0;
     }
     self.last_reclaim_ns.set(now_ns);
-    self.tbl.for_each_live(|hook| hook.on_reclaim(now_ns))
+    let ran = self.tbl.for_each_live(|hook| hook.on_reclaim(now_ns));
+    self.refresh_active_cache();
+    ran
   }
 
   /// Removes every hook, releasing them after the borrow ended.
   pub(crate) fn clear(&self) {
     self.tbl.clear();
+    self.has_active_cache.set(false);
   }
 }
 

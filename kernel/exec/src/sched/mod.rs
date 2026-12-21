@@ -15,6 +15,4 @@ pub use preempt::{
   DEFAULT_PREEMPT_SLICE_NS, MaybeYield, maybe_yield, need_preempt, preempt_slice_ns,
   set_preempt_slice_ns,
 };
-pub(crate) use preempt::{
-  PreemptState, preempt_arm_from_anchor, preempt_ensure_armed, preempt_take_trigger,
-};
+pub(crate) use preempt::{PreemptState, preempt_arm_from_anchor};

@@ -74,6 +74,40 @@ impl PreemptState {
       }),
     }
   }
+
+  /// Configured slice duration in nanoseconds.
+  #[inline]
+  pub(crate) fn slice_ns(&self) -> u64 {
+    self.slice_ns.get()
+  }
+
+  /// Arms a fresh time slice from the host monotonic clock when none is active.
+  #[inline]
+  pub(crate) fn ensure_armed(&self) {
+    self.yielded.set(false);
+    let slice_ns = self.slice_ns.get();
+    if slice_ns == 0 {
+      mark_zero_slice(self);
+      return;
+    }
+    if self.deadline.get().is_none() || self.overdue.get() {
+      self.overdue.set(false);
+      self.deadline.set(mono_deadline(slice_ns));
+    }
+  }
+
+  /// Checks and resets preemption triggers after a polled task returns,
+  /// returning `true` if the round should yield back to I/O / WFQ selection.
+  #[inline]
+  pub(crate) fn take_trigger(&self) -> bool {
+    let triggered = self.yielded.replace(false) || self.overdue.get();
+    if triggered {
+      let slice_ns = self.slice_ns.get();
+      self.overdue.set(slice_ns == 0);
+      self.deadline.set(None);
+    }
+    triggered
+  }
 }
 
 /// Deadline of a slice armed now, in the platform monotonic reading.
@@ -121,7 +155,7 @@ pub fn set_preempt_slice_ns(ns: u64) {
 /// Returns the cooperative time slice configured for the current core thread in nanoseconds.
 #[inline]
 pub fn preempt_slice_ns() -> u64 {
-  tls::with_state(|state| state.preempt().slice_ns.get()).unwrap_or(DEFAULT_PREEMPT_SLICE_NS)
+  tls::with_state(|state| state.preempt().slice_ns()).unwrap_or(DEFAULT_PREEMPT_SLICE_NS)
 }
 
 /// Forces a zero slice to report preemption on the very next check.
@@ -176,41 +210,6 @@ pub(crate) fn preempt_arm_from_anchor(anchor: ClockAnchor, now_ns: u64) {
       st.sample_rem.set(SAMPLE_STRIDE);
     }
   });
-}
-
-/// Arms a fresh time slice from the host monotonic clock when none is active.
-#[inline]
-pub(crate) fn preempt_ensure_armed() {
-  let _ = tls::with_state(|state| {
-    let st = state.preempt();
-    st.yielded.set(false);
-    let slice_ns = st.slice_ns.get();
-    if slice_ns == 0 {
-      mark_zero_slice(st);
-      return;
-    }
-    if st.deadline.get().is_none() || st.overdue.get() {
-      st.overdue.set(false);
-      st.deadline.set(mono_deadline(slice_ns));
-    }
-  });
-}
-
-/// Checks and resets preemption triggers after a polled task returns, returning
-/// `true` if the round should yield back to I/O / WFQ selection.
-#[inline]
-pub(crate) fn preempt_take_trigger() -> bool {
-  tls::with_state(|state| {
-    let st = state.preempt();
-    let triggered = st.yielded.replace(false) || st.overdue.get();
-    if triggered {
-      let slice_ns = st.slice_ns.get();
-      st.overdue.set(slice_ns == 0);
-      st.deadline.set(None);
-    }
-    triggered
-  })
-  .unwrap_or(false)
 }
 
 /// Samples the host monotonic clock and reports whether the active slice expired.

@@ -393,6 +393,8 @@ pub(crate) struct LocalPool {
   head: [Cell<*mut u8>; CLASS_CNT],
   /// Blocks currently cached by each class.
   cached: [Cell<usize>; CLASS_CNT],
+  /// Bitmask of size classes currently caching at least one block.
+  cached_mask: Cell<u8>,
   /// Set when the class was used since the last reclaim tick.
   touched: [Cell<bool>; CLASS_CNT],
 }
@@ -403,6 +405,7 @@ impl LocalPool {
     Self {
       head: [const { Cell::new(ptr::null_mut()) }; CLASS_CNT],
       cached: [const { Cell::new(0) }; CLASS_CNT],
+      cached_mask: Cell::new(0),
       touched: [const { Cell::new(false) }; CLASS_CNT],
     }
   }
@@ -419,7 +422,13 @@ impl LocalPool {
     // machine word, written by `push` below.
     let next = unsafe { next_of(block) };
     self.head[class].set(next);
-    self.cached[class].set(self.cached[class].get() - 1);
+    let rem = self.cached[class].get() - 1;
+    self.cached[class].set(rem);
+    if rem == 0 {
+      self
+        .cached_mask
+        .set(self.cached_mask.get() & !(1_u8 << class));
+    }
     block
   }
 
@@ -435,7 +444,13 @@ impl LocalPool {
     // machine word can hold the current free-list head.
     unsafe { set_next(block, self.head[class].get()) };
     self.head[class].set(block);
-    self.cached[class].set(self.cached[class].get() + 1);
+    let new_cached = self.cached[class].get() + 1;
+    self.cached[class].set(new_cached);
+    if new_cached == 1 {
+      self
+        .cached_mask
+        .set(self.cached_mask.get() | (1_u8 << class));
+    }
   }
 
   /// Takes one block of `class` from the arena.
@@ -455,6 +470,9 @@ impl LocalPool {
   fn flush(&self, class: usize) {
     let head = self.head[class].replace(ptr::null_mut());
     self.cached[class].set(0);
+    self
+      .cached_mask
+      .set(self.cached_mask.get() & !(1_u8 << class));
     // SAFETY: every block in `head` is free and belongs to `class`.
     unsafe { arena_give_batch(class, head) };
   }
@@ -462,7 +480,7 @@ impl LocalPool {
   /// Whether this pool still caches at least one block.
   #[inline]
   fn has_cached(&self) -> bool {
-    self.cached.iter().any(|cnt| cnt.get() > 0)
+    self.cached_mask.get() != 0
   }
 
   /// Returns the cached blocks of every class left untouched for one tick.
@@ -477,7 +495,9 @@ impl LocalPool {
       if touched.replace(false) {
         continue;
       }
-      self.flush(class);
+      if self.cached_mask.get() & (1_u8 << class) != 0 {
+        self.flush(class);
+      }
     }
   }
 }
@@ -493,6 +513,7 @@ fn with_pool<R>(f: impl FnOnce(&LocalPool) -> R) -> Option<R> {
 
 impl Drop for LocalPool {
   fn drop(&mut self) {
+    self.cached_mask.set(0);
     for (class, head) in self.head.iter().enumerate() {
       let head = head.replace(ptr::null_mut());
       self.cached[class].set(0);

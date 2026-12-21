@@ -270,6 +270,30 @@ pub(crate) fn grant_all(waiter_li: &RefCell<IntrusiveList<WaiterNode>>) {
   while wake_front(waiter_li, WaiterState::Granted) {}
 }
 
+/// Out-of-line multi-waiter sentinel drain so the single-waiter fast path in
+/// [`notify_all`] keeps a minimal stack frame without reserving sentinel space.
+#[inline(never)]
+fn notify_many(waiter_li: &RefCell<IntrusiveList<WaiterNode>>) {
+  let mut sentinel = pin!(LinkNode::new());
+  // SAFETY: `sentinel` is pinned for the guard lifetime and starts unlinked,
+  // and only one guard exists because `drain_active` guards the entry. The
+  // cursor unlinks the sentinel in its destructor, including while a waker
+  // panics below.
+  let mut guard = unsafe { DrainGuard::new(waiter_li, sentinel.as_mut()) };
+  while let Some(waiter) = guard.pop_next() {
+    // SAFETY: `pop_next` unlinked the waiter but the owning pinned future
+    // is still alive; every waiter is woken once and stays linked out.
+    let waiter = unsafe { waiter.as_ref() };
+    waiter.state.set(WaiterState::NotifiedAll);
+    let waker = waiter.waker.take();
+    // `pop_next` released the chain borrow, so a waker destructor may
+    // re-enter the owner and push, remove or broadcast.
+    if let Some(waker) = waker {
+      waker.wake();
+    }
+  }
+}
+
 /// Drains every waiter queued at entry, marking each `WaiterState::NotifiedAll`
 /// and waking it outside the chain borrow.
 ///
@@ -300,35 +324,50 @@ pub(crate) fn notify_all(
   pending_broadcast.set(false);
   loop {
     drain_active.set(true);
-    {
-      // Declared first, so it drops last: the cursor must unlink its sentinel
-      // before `drain_active` is cleared for a re-entrant broadcast.
-      let mut reset = DrainReset {
-        drain_active,
-        pending_broadcast,
-        done: false,
-      };
-      let mut sentinel = pin!(LinkNode::new());
-      // SAFETY: `sentinel` is pinned for the guard lifetime and starts unlinked,
-      // and only one guard exists because `drain_active` guards the entry. The
-      // cursor unlinks the sentinel in its destructor, including while a waker
-      // panics below.
-      let mut guard = unsafe { DrainGuard::new(waiter_li, sentinel.as_mut()) };
-      while let Some(waiter) = guard.pop_next() {
-        // SAFETY: `pop_next` unlinked the waiter but the owning pinned future
-        // is still alive; every waiter is woken once and stays linked out.
+    // Declared before any guard, so it drops last: `DrainGuard` unlinks its
+    // sentinel before `drain_active` is cleared for a re-entrant broadcast.
+    let mut reset = DrainReset {
+      drain_active,
+      pending_broadcast,
+      done: false,
+    };
+    let single = {
+      let mut list = waiter_li.borrow_mut();
+      match list.pop_front() {
+        None => None,
+        Some(first) if list.is_empty() => Some(Some(first)),
+        Some(first) => {
+          // SAFETY: `first` was just popped from `list`, so it stays pinned
+          // and is currently unlinked.
+          unsafe { list.push_front(first) };
+          Some(None)
+        }
+      }
+    };
+    match single {
+      None => {
+        reset.done = true;
+        break;
+      }
+      Some(Some(waiter)) => {
+        // Single-waiter fast path: pop and wake directly without allocating a
+        // stack sentinel or extra `RefCell::borrow_mut()`.
+        // SAFETY: `waiter` was unlinked from `waiter_li` while its owning
+        // pinned future stays alive.
         let waiter = unsafe { waiter.as_ref() };
         waiter.state.set(WaiterState::NotifiedAll);
         let waker = waiter.waker.take();
-        // `pop_next` released the chain borrow, so a waker destructor may
-        // re-enter the owner and push, remove or broadcast.
         if let Some(waker) = waker {
           waker.wake();
         }
+        reset.done = true;
       }
-      drop(guard);
-      reset.done = true;
+      Some(None) => {
+        notify_many(waiter_li);
+        reset.done = true;
+      }
     }
+    drop(reset);
     if !pending_broadcast.replace(false) {
       break;
     }

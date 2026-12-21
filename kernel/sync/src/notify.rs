@@ -87,6 +87,10 @@ impl Notify {
       waiter::notify_all(&self.waiter_li, &self.drain_active, &self.pending_broadcast);
       return;
     }
+    // O(1) empty-queue short-circuit when no drain is active.
+    if self.waiter_li.borrow().is_empty() {
+      return;
+    }
     // A `notify_one` fired during this drain only stored its permit. The guard
     // relays it after the drain's own `DrainReset` cleared `drain_active` and
     // unlinked its sentinel, even when a waker panics out of `notify_all`, so a

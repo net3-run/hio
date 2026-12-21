@@ -90,11 +90,24 @@ impl CoreInner {
   /// Polls up to `budget` ready tasks, staying on the fast Group-0 L1 ring
   /// whenever no auxiliary scheduling group has queued work.
   pub(super) fn drive_budget(&self, budget: usize) -> DriveStat {
-    preempt_ensure_armed();
+    if budget == 0 {
+      return self.finish_drive(0);
+    }
+    let polled = tls::with_state(|state| {
+      let preempt = state.preempt();
+      preempt.ensure_armed();
+      self.drive_budget_with(budget, Some(preempt))
+    })
+    .unwrap_or_else(|| self.drive_budget_with(budget, None));
+    self.finish_drive(polled)
+  }
+
+  /// Drives ready tasks using a cached `PreemptState` reference to avoid per-poll TLS lookups.
+  fn drive_budget_with(&self, budget: usize, preempt: Option<&PreemptState>) -> usize {
     let mut polled = 0;
     while polled < budget {
       if self.non_default_mask.get() != 0 {
-        return self.drive_wfq_budget(budget, polled);
+        return self.drive_wfq_budget(budget, polled, preempt);
       }
       let Some(hdr) = ({ self.ready.borrow_mut().pop() }) else {
         break;
@@ -105,24 +118,30 @@ impl CoreInner {
         unsafe { RawTask::from_raw(hdr) }.poll_once();
       }
       polled += 1;
-      if preempt_take_trigger() {
+      if preempt.is_some_and(PreemptState::take_trigger) {
         break;
       }
     }
-    self.finish_drive(polled)
+    polled
   }
 
   /// Polls remaining budget across active scheduling groups by minimum vruntime.
-  fn drive_wfq_budget(&self, budget: usize, mut polled: usize) -> DriveStat {
-    let slice_ns = preempt_slice_ns();
+  fn drive_wfq_budget(
+    &self,
+    budget: usize,
+    mut polled: usize,
+    preempt: Option<&PreemptState>,
+  ) -> usize {
+    let slice_ns = preempt.map_or(DEFAULT_PREEMPT_SLICE_NS, PreemptState::slice_ns);
     let mut round_elapsed_ns: u64 = 0;
     #[cfg(feature = "std")]
-    let mut last_sample = Instant::now();
+    let mut last_sample: Option<Instant> = None;
     while polled < budget {
       let g0_active = !self.ready.borrow().is_empty();
       let Some(gid) = ({ self.sched_group.borrow().pick_wfq(g0_active) }) else {
         break;
       };
+      let active_before = self.non_default_mask.get() | u8::from(g0_active);
       let hdr = if gid == 0 {
         // SAFETY: `pick_wfq` only names gid 0 when `g0_active`, which means the
         // ready queue is non-empty.
@@ -133,34 +152,54 @@ impl CoreInner {
         self.non_default_mask.set(tbl.non_default_mask());
         hdr
       };
+      #[cfg(feature = "std")]
+      if active_before.count_ones() > 1 && last_sample.is_none() {
+        last_sample = Some(Instant::now());
+      }
       {
         let _gid = RunningGidGuard::enter(&self.running_gid, gid as u8);
         // SAFETY: the queue entry owns one reference and transfers it to the poll.
         unsafe { RawTask::from_raw(hdr) }.poll_once();
       }
-      // A bare target has no monotonic source inside the scheduler kernel, so
-      // one poll is charged the minimum unit of virtual time; the poll-count
-      // preemption fallback of `sched` still guarantees that a group yields.
-      #[cfg(feature = "std")]
-      let dt_ns = sample_elapsed(&mut last_sample);
-      #[cfg(not(feature = "std"))]
-      let dt_ns = 1;
-      // `round_elapsed_ns` decides when the round ends, so it keeps the raw
-      // wall-clock delta including off-CPU time; only the WFQ charge is capped
-      // to one slice by `charge` so an OS preemption cannot debit the group.
-      round_elapsed_ns = round_elapsed_ns.saturating_add(dt_ns);
       let g0_now = !self.ready.borrow().is_empty();
       let active_mask = self.non_default_mask.get() | u8::from(g0_now);
-      self
-        .sched_group
-        .borrow_mut()
-        .charge(gid, dt_ns, slice_ns, active_mask);
+      let multi_active = (active_before | active_mask).count_ones() > 1;
+      if multi_active {
+        // A bare target has no monotonic source inside the scheduler kernel, so
+        // one poll is charged the minimum unit of virtual time; the poll-count
+        // preemption fallback of `sched` still guarantees that a group yields.
+        #[cfg(feature = "std")]
+        let dt_ns = match last_sample.as_mut() {
+          Some(start) => sample_elapsed(start),
+          None => {
+            last_sample = Some(Instant::now());
+            1
+          }
+        };
+        #[cfg(not(feature = "std"))]
+        let dt_ns = 1;
+        // `round_elapsed_ns` decides when the round ends, so it keeps the raw
+        // wall-clock delta including off-CPU time; only the WFQ charge is capped
+        // to one slice by `charge` so an OS preemption cannot debit the group.
+        round_elapsed_ns = round_elapsed_ns.saturating_add(dt_ns);
+        self
+          .sched_group
+          .borrow_mut()
+          .charge(gid, dt_ns, slice_ns, active_mask);
+      } else {
+        #[cfg(feature = "std")]
+        {
+          last_sample = None;
+        }
+      }
       polled += 1;
-      if preempt_take_trigger() || (slice_ns > 0 && round_elapsed_ns >= slice_ns) {
+      if preempt.is_some_and(PreemptState::take_trigger)
+        || (multi_active && slice_ns > 0 && round_elapsed_ns >= slice_ns)
+      {
         break;
       }
     }
-    self.finish_drive(polled)
+    polled
   }
 
   /// Closes one drive round: reports what remains and drops idle vruntime debt.

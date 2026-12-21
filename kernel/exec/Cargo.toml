@@ -73,6 +73,10 @@ name = "queue"
 required-features = ["std"]
 
 [[test]]
+name = "r37b01"
+required-features = ["std"]
+
+[[test]]
 name = "sched"
 required-features = ["std"]
 
@@ -86,4 +90,9 @@ required-features = ["std"]
 
 [[example]]
 name = "exec_loop"
+required-features = ["std"]
+
+[[bench]]
+name = "r37b01"
+harness = false
 required-features = ["std"]

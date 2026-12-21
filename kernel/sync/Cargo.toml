@@ -43,3 +43,12 @@ version = "0.2.0"
 default = ["std"]
 std = ["hio_slab/std"]
 hio_exec = ["dep:hio_exec"]
+
+[[bench]]
+name = "r37b01"
+harness = false
+required-features = ["std"]
+
+[[test]]
+name = "r37b01"
+required-features = ["std"]
