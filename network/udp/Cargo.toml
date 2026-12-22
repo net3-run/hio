@@ -15,7 +15,6 @@ workspace = true
 [package.license]
 workspace = true
 
-
 [package.repository]
 workspace = true
 
@@ -32,7 +31,7 @@ features = ["std"]
 
 [dependencies.hio_buf]
 path = "../../kernel/buf"
-version = "0.2.2"
+version = "0.2.3"
 
 [dependencies.hio_net]
 path = "../net"
@@ -47,23 +46,23 @@ version = "0.1.0"
 
 [dev-dependencies.hio_exec]
 path = "../../kernel/exec"
-version = "0.2.0"
+version = "0.2.3"
 
 [dev-dependencies.hio_mock]
 path = "../../kernel/mock"
-version = "0.2.0"
+version = "0.2.1"
 
 [target."cfg(target_os = \"macos\")".dev-dependencies.hio_mac]
 path = "../../kernel/mac"
-version = "0.2.0"
+version = "0.2.2"
 features = ["udp"]
 
 [target."cfg(target_os = \"linux\")".dev-dependencies.hio_linux]
 path = "../../kernel/linux"
-version = "0.2.0"
+version = "0.2.1"
 features = ["udp"]
 
 [target."cfg(target_os = \"windows\")".dev-dependencies.hio_win]
 path = "../../kernel/win"
-version = "0.2.0"
+version = "0.2.1"
 features = ["udp"]

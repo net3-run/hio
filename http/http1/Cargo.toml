@@ -15,7 +15,6 @@ workspace = true
 [package.license]
 workspace = true
 
-
 [package.repository]
 workspace = true
 
@@ -27,15 +26,15 @@ memchr = "2.8.4"
 
 [dependencies.hio_buf]
 path = "../../kernel/buf"
-version = "0.2.2"
+version = "0.2.3"
 
 [dependencies.hio_http_base]
 path = "../http_base"
-version = "0.2.2"
+version = "0.2.3"
 
 [dependencies.hio_exec]
 path = "../../kernel/exec"
-version = "0.2.3"
+version = "0.2.4"
 
 [dependencies.hio_trait]
 path = "../../kernel/trait"
@@ -47,4 +46,4 @@ workspace = true
 
 [dev-dependencies.hio_mock]
 path = "../../kernel/mock"
-version = "0.2.0"
+version = "0.2.1"

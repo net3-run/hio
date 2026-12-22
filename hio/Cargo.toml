@@ -213,7 +213,7 @@ optional = true
 version = "0.2.0"
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_linux_sys]
-version = "0.2.2"
+version = "0.2.3"
 path = "../kernel/linux_sys"
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_linux]
@@ -227,7 +227,7 @@ libc = "0.2.192"
 [target."cfg(target_os = \"macos\")".dependencies.hio_mac]
 path = "../kernel/mac"
 default-features = false
-version = "0.2.2"
+version = "0.2.3"
 
 [target."cfg(target_os = \"macos\")".dev-dependencies]
 libc = "0.2.192"
@@ -235,7 +235,7 @@ libc = "0.2.192"
 [target."cfg(target_os = \"windows\")".dependencies.hio_win]
 path = "../kernel/win"
 default-features = false
-version = "0.2.1"
+version = "0.2.2"
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_trait]
 path = "../kernel/trait"
@@ -244,17 +244,17 @@ features = ["std"]
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_buf]
 path = "../kernel/buf"
-version = "0.2.2"
+version = "0.2.3"
 features = ["std"]
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_exec]
 path = "../kernel/exec"
-version = "0.2.3"
+version = "0.2.4"
 features = ["std"]
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_queue]
 path = "../kernel/queue"
-version = "0.2.1"
+version = "0.2.2"
 optional = true
 default-features = false
 features = ["std"]
@@ -267,7 +267,7 @@ features = ["std"]
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_h3]
 path = "../http/h3"
-version = "0.2.2"
+version = "0.2.3"
 optional = true
 default-features = false
 
@@ -279,24 +279,24 @@ default-features = false
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_h2]
 path = "../http/h2"
-version = "0.2.2"
+version = "0.2.3"
 optional = true
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_http_base]
 path = "../http/http_base"
-version = "0.2.2"
+version = "0.2.3"
 optional = true
 default-features = false
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_quic]
 path = "../transport/quic"
-version = "0.2.2"
+version = "0.2.3"
 optional = true
 default-features = false
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_quic_core]
 path = "../transport/quic_core"
-version = "0.1.0"
+version = "0.1.1"
 optional = true
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_quic_plain]
@@ -316,13 +316,13 @@ optional = true
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_srv]
 path = "../http/srv"
-version = "0.2.2"
+version = "0.2.3"
 optional = true
 default-features = false
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_compress]
 path = "../http/compress"
-version = "0.2.1"
+version = "0.2.2"
 optional = true
 default-features = false
 
@@ -334,7 +334,7 @@ default-features = false
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_cert]
 path = "../crypto/cert"
-version = "0.2.1"
+version = "0.2.2"
 optional = true
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_cert_trait]
@@ -348,7 +348,7 @@ path = "../signal"
 optional = true
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_mock]
-version = "0.2.1"
+version = "0.2.2"
 path = "../kernel/mock"
 optional = true
 
@@ -365,28 +365,28 @@ version = "0.2.2"
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_ctrl]
 path = "../kernel/ctrl"
 optional = true
-version = "0.1.0"
+version = "0.1.1"
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_cache]
 path = "../cache"
 optional = true
-version = "0.1.1"
+version = "0.1.2"
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_sync]
 path = "../kernel/sync"
 optional = true
-version = "0.2.1"
+version = "0.2.2"
 features = ["hio_exec"]
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_dns]
 path = "../network/dns"
 optional = true
-version = "0.2.0"
+version = "0.2.1"
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_conn]
 path = "../network/conn"
 optional = true
-version = "0.1.0"
+version = "0.1.1"
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_tls]
 path = "../crypto/tls"
@@ -396,7 +396,7 @@ version = "0.2.0"
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_req]
 path = "../http/req"
 optional = true
-version = "0.2.2"
+version = "0.2.3"
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_fs]
 path = "../fs"
@@ -417,17 +417,17 @@ default-features = false
 
 [target."cfg(target_os = \"none\")".dependencies.hio_buf]
 path = "../kernel/buf"
-version = "0.2.2"
+version = "0.2.3"
 default-features = false
 
 [target."cfg(target_os = \"none\")".dependencies.hio_exec]
 path = "../kernel/exec"
-version = "0.2.3"
+version = "0.2.4"
 default-features = false
 
 [target."cfg(target_os = \"none\")".dependencies.hio_queue]
 path = "../kernel/queue"
-version = "0.2.1"
+version = "0.2.2"
 optional = true
 default-features = false
 

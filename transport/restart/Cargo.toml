@@ -15,7 +15,6 @@ workspace = true
 [package.license]
 workspace = true
 
-
 [package.repository]
 workspace = true
 
@@ -34,7 +33,7 @@ sd_reload = "0.3.0"
 thiserror = "2.0.21"
 
 [dependencies.hio_exec]
-version = "0.2.3"
+version = "0.2.4"
 path = "../../kernel/exec"
 features = ["std"]
 
@@ -48,10 +47,10 @@ path = "../../kernel/trait"
 features = ["std"]
 
 [target."cfg(unix)".dependencies]
-libc = "0.2.191"
+libc = "0.2.192"
 
 [target."cfg(unix)".dependencies.hio_buf]
-version = "0.2.2"
+version = "0.2.3"
 path = "../../kernel/buf"
 
 [target."cfg(unix)".dependencies.hio_net]
@@ -70,9 +69,12 @@ path = "../../network/uds"
 path = "../../hio"
 default-features = false
 features = ["tcp", "udp", "uds", "signal", "fs", "epoll", "uring"]
+version = "0.2.3"
 
 [dev-dependencies.hio_srv]
 path = "../../http/srv"
+version = "0.2.2"
 
 [dev-dependencies.hio_signal]
 path = "../../signal"
+version = "0.2.0"

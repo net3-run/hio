@@ -119,11 +119,19 @@ pub struct SockCfg {
   /// before it wakes the loop, which removes one wake-up per idle connection.
   /// A backend that cannot express the option keeps the default behaviour.
   pub tcp_defer_accept: Option<u32>,
+  /// Allow binding a non-local source IP before the address is assigned (`IP_FREEBIND` / `IPV6_FREEBIND`).
+  ///
+  /// A backend that cannot express the option ignores the flag.
+  pub freebind: bool,
+  /// Defer ephemeral port selection until connect (`IP_BIND_ADDRESS_NO_PORT`).
+  ///
+  /// Applies to stream sockets on backends that support the option.
+  pub bind_address_no_port: bool,
 }
 
 impl SockCfg {
   /// Defaults: no address or port reuse, Nagle enabled, operating-system sized
-  /// buffers, the default `IPV6_V6ONLY` setting and fragmentation allowed.
+  /// buffer, default `IPV6_V6ONLY`, fragmentation allowed, and local bind only.
   #[inline]
   pub const fn new() -> Self {
     Self {
@@ -135,6 +143,8 @@ impl SockCfg {
       v6_only: None,
       dont_frag: false,
       tcp_defer_accept: None,
+      freebind: false,
+      bind_address_no_port: false,
     }
   }
 
@@ -211,6 +221,20 @@ impl SockCfg {
   #[inline]
   pub const fn with_tcp_defer_accept(mut self, sec: Option<u32>) -> Self {
     self.tcp_defer_accept = sec;
+    self
+  }
+
+  /// Selects whether binding a non-local source address is permitted.
+  #[inline]
+  pub const fn with_freebind(mut self, enabled: bool) -> Self {
+    self.freebind = enabled;
+    self
+  }
+
+  /// Selects whether ephemeral port allocation is deferred until connect.
+  #[inline]
+  pub const fn with_bind_address_no_port(mut self, enabled: bool) -> Self {
+    self.bind_address_no_port = enabled;
     self
   }
 }

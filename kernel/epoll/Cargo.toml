@@ -15,7 +15,6 @@ workspace = true
 [package.license]
 workspace = true
 
-
 [package.repository]
 workspace = true
 
@@ -46,15 +45,15 @@ ktls = ["hio_linux_sys/ktls"]
 workspace = true
 
 [target."cfg(target_os = \"linux\")".dependencies]
-libc = "0.2.191"
+libc = "0.2.192"
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_buf]
-version = "0.2.2"
+version = "0.2.3"
 path = "../buf"
 optional = true
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_reactor]
-version = "0.2.0"
+version = "0.2.1"
 path = "../reactor"
 optional = true
 
@@ -69,30 +68,30 @@ path = "../trait"
 features = ["std"]
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_fsblock]
-version = "0.2.0"
+version = "0.2.1"
 path = "../fsblock"
 optional = true
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_linux_sys]
-version = "0.2.2"
+version = "0.2.3"
 path = "../linux_sys"
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_posix]
-version = "0.2.0"
+version = "0.2.1"
 path = "../posix"
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_queue]
-version = "0.2.1"
+version = "0.2.2"
 path = "../queue"
 default-features = false
 
 [target."cfg(target_os = \"linux\")".dev-dependencies.hio_queue]
 path = "../queue"
-version = "0.2.0"
+version = "0.2.1"
 
 [dev-dependencies.hio_exec]
 path = "../exec"
-version = "0.2.0"
+version = "0.2.3"
 
 [dev-dependencies.hio_test_support]
 path = "../../test/test_support"

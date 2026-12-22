@@ -61,7 +61,10 @@ impl IoDriver for StepDriver {
 #[test]
 fn ten_thousand_round_single_group_and_empty_wakeup() {
   let ctx = CoreContext::new();
-  assert!(ctx.next_wakeup_ns().is_none(), "empty context must have no wakeup sentinel");
+  assert!(
+    ctx.next_wakeup_ns().is_none(),
+    "empty context must have no wakeup sentinel"
+  );
   for _ in 0..10_000 {
     assert!(ctx.next_wakeup_ns().is_none());
   }
@@ -99,5 +102,9 @@ fn ten_thousand_round_single_group_and_empty_wakeup() {
   let _ = Poll::Ready(());
   assert_eq!(done, (10_000 * 9_999) / 2);
   // Clock sampling stays well below 2x round count (single sampling per turn / cached).
-  assert!(calls.get() <= 20_500, "unexpected clock calls: {}", calls.get());
+  assert!(
+    calls.get() <= 20_500,
+    "unexpected clock calls: {}",
+    calls.get()
+  );
 }

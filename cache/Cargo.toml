@@ -1,5 +1,5 @@
 [package]
-version = "0.1.1"
+version = "0.1.2"
 readme = "README.md"
 name = "hio_cache"
 description = "Per-core append-only NVMe region cache and Foyer-aligned S3-FIFO hybrid cache for hio"
@@ -24,22 +24,22 @@ all-features = true
 [dependencies]
 crc32fast = "1.5.6"
 fastrand = "2.5.0"
-ihash = "0.2.5"
-s3fifo = "0.1.0"
+ihash = "0.3.0"
+s3fifo = "0.1.1"
 thiserror = "2.0.21"
 tinylfu = "0.1.0"
 
 [dependencies.hio_buf]
 path = "../kernel/buf"
-version = "0.2.2"
+version = "0.2.3"
 
 [dependencies.hio_ctrl]
 path = "../kernel/ctrl"
-version = "0.1.0"
+version = "0.1.1"
 
 [dependencies.hio_exec]
 path = "../kernel/exec"
-version = "0.2.3"
+version = "0.2.4"
 
 [dependencies.hio_fs]
 path = "../fs"
@@ -47,7 +47,7 @@ version = "0.2.2"
 
 [dependencies.hio_sync]
 path = "../kernel/sync"
-version = "0.2.1"
+version = "0.2.2"
 
 [dependencies.hio_trait]
 path = "../kernel/trait"

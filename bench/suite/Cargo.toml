@@ -42,7 +42,7 @@ required-features = ["bench-hiochan", "bench-chan"]
 
 [dependencies]
 fastrand = "2.5.0"
-ihash = "0.2.5"
+ihash = "0.3.0"
 rustls = { version = "0.23.49", default-features = false, features = ["std", "tls12"], optional = true }
 rustls-graviola-quic = { version = "0.4.9", optional = true }
 sonic-rs = "0.5.12"
@@ -108,7 +108,7 @@ path = "../../hio"
 features = ["fs", "idle", "net", "tcp", "udp", "uds", "sync", "mesh"]
 
 [dependencies.hio_buf]
-version = "0.2.2"
+version = "0.2.3"
 path = "../../kernel/buf"
 
 [dependencies.hio_chan]
@@ -118,12 +118,12 @@ optional = true
 features = ["rt"]
 
 [dependencies.hio_dns]
-version = "0.2.0"
+version = "0.2.1"
 path = "../../network/dns"
 optional = true
 
 [dependencies.hio_exec]
-version = "0.2.3"
+version = "0.2.4"
 path = "../../kernel/exec"
 
 [dependencies.hio_fs]
@@ -131,7 +131,7 @@ version = "0.2.2"
 path = "../../fs"
 
 [dependencies.hio_mock]
-version = "0.2.1"
+version = "0.2.2"
 path = "../../kernel/mock"
 
 [dependencies.hio_net]
@@ -139,7 +139,7 @@ version = "0.2.0"
 path = "../../network/net"
 
 [dependencies.hio_queue]
-version = "0.2.1"
+version = "0.2.2"
 path = "../../kernel/queue"
 
 [dependencies.hio_slab]
@@ -147,7 +147,7 @@ version = "0.2.1"
 path = "../../kernel/slab"
 
 [dependencies.hio_sync]
-version = "0.2.1"
+version = "0.2.2"
 path = "../../kernel/sync"
 optional = true
 
@@ -205,7 +205,7 @@ version = "2.0.2"
 optional = true
 
 [dependencies.tokio]
-version = "1.54.2"
+version = "1.55.0"
 features = [
   "rt",
   "rt-multi-thread",
@@ -289,7 +289,7 @@ bench = [
 ]
 
 [target."cfg(unix)".dependencies]
-libc = "0.2.191"
+libc = "0.2.192"
 
 [target."cfg(target_os = \"linux\")".dependencies.monoio]
 version = "0.2.4"

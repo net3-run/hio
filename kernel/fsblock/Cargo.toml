@@ -1,5 +1,5 @@
 [package]
-version = "0.2.0"
+version = "0.2.1"
 readme = "README.md"
 name = "hio_fsblock"
 description = "Shared Unix blocking file worker pool and FsDriver/FsExtDriver engine for readiness backends"
@@ -34,15 +34,15 @@ features = ["std"]
 workspace = true
 
 [target."cfg(unix)".dependencies]
-libc = "0.2.191"
+libc = "0.2.192"
 
 [target."cfg(unix)".dependencies.hio_posix]
-version = "0.2.0"
+version = "0.2.1"
 path = "../posix"
 features = ["fs"]
 
 [target."cfg(unix)".dependencies.hio_queue]
-version = "0.2.1"
+version = "0.2.2"
 path = "../queue"
 default-features = false
 features = ["std"]

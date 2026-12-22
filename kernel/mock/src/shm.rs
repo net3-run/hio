@@ -7,7 +7,6 @@
 use std::{
   alloc::{Layout, alloc_zeroed, dealloc},
   cell::RefCell,
-  collections::hash_map::Entry,
   io,
   mem::ManuallyDrop,
   ptr::NonNull,
@@ -15,7 +14,7 @@ use std::{
 };
 
 use hio_trait::{IoResult, ShmDriver, ShmRegion};
-use ihash::{HashMap, HashMapExt};
+use ihash::{Entry, HashMap, HashMapExt};
 
 use crate::{
   driver::{MockDriver, MockInner},

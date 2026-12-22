@@ -1,6 +1,6 @@
 [package]
 name = "hio_compress"
-version = "0.2.1"
+version = "0.2.2"
 description = "Zero-dyn HTTP content-coding contract for hio: RFC 9110 Accept-Encoding negotiation plus Zstandard, Brotli and gzip codecs"
 keywords = ["http", "compression", "zstd", "brotli", "gzip"]
 categories = ["compression", "web-programming::http-client", "no-std"]
@@ -34,7 +34,7 @@ deflate = ["dep:flate2", "std"]
 workspace = true
 
 [dependencies]
-brotli = { version = "9.1.5", default-features = false, optional = true }
+brotli = { version = "9.1.6", default-features = false, optional = true }
 flate2 = { version = "1.1.11", default-features = false, features = ["zlib-rs"], optional = true }
-mzstd = { version = "0.2.17", default-features = false, features = ["compression", "decompression", "no_std"], optional = true }
+mzstd = { version = "0.2.19", default-features = false, features = ["compression", "decompression", "no_std"], optional = true }
 thiserror = { version = "2", default-features = false }

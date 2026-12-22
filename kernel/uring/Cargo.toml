@@ -15,7 +15,6 @@ workspace = true
 [package.license]
 workspace = true
 
-
 [package.repository]
 workspace = true
 
@@ -40,7 +39,7 @@ watch = ["hio_linux_sys/watch"]
 workspace = true
 
 [target."cfg(target_os = \"linux\")".dependencies]
-libc = "0.2.191"
+libc = "0.2.192"
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_trait]
 version = "0.2.1"
@@ -52,27 +51,28 @@ version = "0.2.1"
 path = "../slab"
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_buf]
-version = "0.2.2"
+version = "0.2.3"
 path = "../buf"
 optional = true
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_fsblock]
-version = "0.2.0"
+version = "0.2.1"
 path = "../fsblock"
 optional = true
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_linux_sys]
-version = "0.2.2"
+version = "0.2.3"
 path = "../linux_sys"
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_posix]
-version = "0.2.0"
+version = "0.2.1"
 path = "../posix"
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_queue]
-version = "0.2.1"
+version = "0.2.2"
 path = "../queue"
 default-features = false
 
 [dev-dependencies.hio_test_support]
 path = "../../test/test_support"
+version = "0.1.0"

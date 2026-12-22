@@ -1,5 +1,5 @@
 [package]
-version = "0.2.0"
+version = "0.2.1"
 readme = "README.md"
 name = "hio_dns"
 description = "Thread-free DNS resolver for hio: pooled send-window RFC 1035 codec, compact TTL cache, singleflight lookup coalescing and an RFC 8305 Happy Eyeballs v2 racer"
@@ -15,7 +15,6 @@ workspace = true
 [package.license]
 workspace = true
 
-
 [package.repository]
 workspace = true
 
@@ -27,8 +26,8 @@ tcp = ["dep:hio_tcp"]
 
 [dependencies]
 thiserror = "2.0.21"
-ihash = "0.2.5"
-smallvec = "1.16.6"
+ihash = "0.3.0"
+smallvec = "1.16.7"
 fastrand = "2.5.0"
 
 [dependencies.hio_udp]
@@ -47,15 +46,15 @@ features = ["std"]
 
 [dependencies.hio_buf]
 path = "../../kernel/buf"
-version = "0.2.2"
+version = "0.2.3"
 
 [dependencies.hio_exec]
 path = "../../kernel/exec"
-version = "0.2.3"
+version = "0.2.4"
 
 [dependencies.hio_sync]
 path = "../../kernel/sync"
-version = "0.2.1"
+version = "0.2.2"
 
 [dependencies.hio_net]
 path = "../net"
@@ -67,7 +66,7 @@ version = "0.1.0"
 
 [dev-dependencies.hio_mock]
 path = "../../kernel/mock"
-version = "0.2.0"
+version = "0.2.1"
 
 [lints]
 workspace = true

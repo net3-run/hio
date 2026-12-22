@@ -5,9 +5,9 @@
 //! so tests can drive a virtual clock without reading OS time internally.
 
 use core::{borrow::Borrow, hash::Hash, time::Duration};
-use std::collections::{VecDeque, hash_map::Entry};
+use std::collections::VecDeque;
 
-use ihash::{HashMap, HashMapExt};
+use ihash::{Entry, HashMap, HashMapExt};
 
 /// Maximum initial queue capacity pre-reserved per new key.
 const INIT_QUEUE_CAP: usize = 64;

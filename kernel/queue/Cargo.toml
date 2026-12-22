@@ -1,5 +1,5 @@
 [package]
-version = "0.2.1"
+version = "0.2.2"
 readme = "README.md"
 name = "hio_queue"
 description = "Cross-process lock-free shared-memory queues, seqlock slabs and SharedPark for hio"
@@ -42,11 +42,11 @@ default-features = false
 workspace = true
 
 [target."cfg(unix)".dependencies.libc]
-version = "0.2.191"
+version = "0.2.192"
 optional = true
 
 [target."cfg(windows)".dependencies.ihash]
-version = "0.2.5"
+version = "0.3.0"
 default-features = false
 optional = true
 

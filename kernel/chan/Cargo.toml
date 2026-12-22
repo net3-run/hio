@@ -15,7 +15,6 @@ workspace = true
 [package.license]
 workspace = true
 
-
 [package.repository]
 workspace = true
 
@@ -42,7 +41,7 @@ optional = true
 path = "../queue"
 default-features = false
 features = ["std"]
-version = "0.2.1"
+version = "0.2.2"
 
 [dependencies.hio_slab]
 path = "../slab"
@@ -51,14 +50,14 @@ version = "0.2.1"
 [dependencies.hio_exec]
 path = "../exec"
 optional = true
-version = "0.2.3"
+version = "0.2.4"
 
 [lints]
 workspace = true
 
 [dev-dependencies.hio_mock]
 path = "../mock"
-version = "0.2.0"
+version = "0.2.1"
 
 [dev-dependencies.hio_test_support]
 path = "../../test/test_support"

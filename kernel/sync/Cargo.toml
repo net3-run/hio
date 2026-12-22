@@ -1,5 +1,5 @@
 [package]
-version = "0.2.1"
+version = "0.2.2"
 readme = "README.md"
 name = "hio_sync"
 description = "Single-core zero-allocation async synchronization primitives for hio"
@@ -15,7 +15,6 @@ workspace = true
 [package.license]
 workspace = true
 
-
 [package.repository]
 workspace = true
 
@@ -23,7 +22,7 @@ workspace = true
 all-features = true
 
 [dependencies.hio_exec]
-version = "0.2.3"
+version = "0.2.4"
 path = "../exec"
 optional = true
 
@@ -37,7 +36,7 @@ workspace = true
 
 [dev-dependencies.hio_exec]
 path = "../exec"
-version = "0.2.0"
+version = "0.2.3"
 
 [features]
 default = ["std"]

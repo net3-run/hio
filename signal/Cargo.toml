@@ -15,7 +15,6 @@ workspace = true
 [package.license]
 workspace = true
 
-
 [package.repository]
 workspace = true
 
@@ -34,7 +33,7 @@ path = "../kernel/chan"
 optional = true
 
 [dependencies.hio_exec]
-version = "0.2.3"
+version = "0.2.4"
 path = "../kernel/exec"
 
 [dependencies.hio_trait]
@@ -43,7 +42,7 @@ path = "../kernel/trait"
 
 [dev-dependencies.hio_mock]
 path = "../kernel/mock"
-version = "0.2.0"
+version = "0.2.1"
 
 [features]
 chan = ["dep:hio_chan"]

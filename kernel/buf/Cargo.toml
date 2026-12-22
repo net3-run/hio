@@ -1,5 +1,5 @@
 [package]
-version = "0.2.2"
+version = "0.2.3"
 readme = "README.md"
 name = "hio_buf"
 description = "Zero-copy buffer base for hio: aligned storage, compact slice, local owners and a page-aligned arena pool"
@@ -39,7 +39,7 @@ default-features = false
 workspace = true
 
 [target."cfg(unix)".dependencies.libc]
-version = "0.2.191"
+version = "0.2.192"
 default-features = false
 
 [target."cfg(windows)".dependencies.windows-sys]
@@ -47,7 +47,7 @@ version = "0.101.0"
 features = ["Win32_System_Memory"]
 
 [dev-dependencies]
-ihash = "0.2.5"
+ihash = "0.3.0"
 
 [dev-dependencies.hio_test_support]
 path = "../../test/test_support"

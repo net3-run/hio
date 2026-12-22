@@ -596,6 +596,21 @@ fn apply_sock_cfg_with(
       best_effort,
     )?;
   }
+  #[cfg(any(target_os = "linux", target_os = "android"))]
+  if cfg.freebind {
+    let res = match domain {
+      Domain::V4 => set_sock_opt_int(fd, IPPROTO_IP, libc::IP_FREEBIND, 1),
+      Domain::V6 => set_sock_opt_int(fd, IPPROTO_IPV6, libc::IPV6_FREEBIND, 1),
+    };
+    opt_step(res, best_effort)?;
+  }
+  #[cfg(any(target_os = "linux", target_os = "android"))]
+  if cfg.bind_address_no_port && ty == SockType::Stream {
+    opt_step(
+      set_sock_opt_int(fd, IPPROTO_IP, libc::IP_BIND_ADDRESS_NO_PORT, 1),
+      best_effort,
+    )?;
+  }
   if let Some(size) = opt_size(cfg.snd_buf, best_effort)? {
     opt_step(
       set_sock_opt_int(fd, libc::SOL_SOCKET, SO_SNDBUF, size),

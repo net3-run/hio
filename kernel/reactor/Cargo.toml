@@ -1,5 +1,5 @@
 [package]
-version = "0.2.0"
+version = "0.2.1"
 readme = "README.md"
 name = "hio_reactor"
 description = "Shared Unix readiness engine for hio: socket handles, generation-checked readiness, managed buffers, stream, datagram and Unix-domain operations over an epoll or kqueue loop"
@@ -44,16 +44,16 @@ features = ["std"]
 workspace = true
 
 [target."cfg(unix)".dependencies.libc]
-version = "0.2.191"
+version = "0.2.192"
 optional = true
 
 [target."cfg(unix)".dependencies.hio_buf]
-version = "0.2.2"
+version = "0.2.3"
 path = "../buf"
 optional = true
 
 [target."cfg(unix)".dependencies.hio_posix]
-version = "0.2.0"
+version = "0.2.1"
 path = "../posix"
 optional = true
 

@@ -7,10 +7,10 @@
 //! cancellation or unwind, so no waiter can ever be stranded.
 
 use core::{cell::RefCell, hash::Hash};
-use std::{collections::hash_map::Entry, rc::Rc};
+use std::rc::Rc;
 
 use hio_sync::Notify;
-use ihash::{HashMap, HashMapExt};
+use ihash::{Entry, HashMap, HashMapExt};
 
 /// Optional waiter notification created lazily when a follower arrives.
 type WaiterSlot = Option<Rc<Notify>>;

@@ -15,7 +15,6 @@ workspace = true
 [package.license]
 workspace = true
 
-
 [package.repository]
 workspace = true
 
@@ -62,7 +61,7 @@ required-features = ["fs"]
 workspace = true
 
 [target."cfg(target_os = \"linux\")".dependencies]
-libc = "0.2.191"
+libc = "0.2.192"
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_trait]
 version = "0.2.1"
@@ -76,11 +75,11 @@ default-features = false
 optional = true
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_linux_sys]
-version = "0.2.2"
+version = "0.2.3"
 path = "../linux_sys"
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_posix]
-version = "0.2.0"
+version = "0.2.1"
 path = "../posix"
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_slab]
@@ -96,6 +95,8 @@ optional = true
 
 [target."cfg(target_os = \"linux\")".dev-dependencies.hio_queue]
 path = "../queue"
+version = "0.2.1"
 
 [target."cfg(target_os = \"linux\")".dev-dependencies.hio_slab]
 path = "../slab"
+version = "0.2.1"

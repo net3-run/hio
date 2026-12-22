@@ -11,6 +11,7 @@ mod idle;
 mod listener;
 mod mesh;
 mod overlay;
+mod picker;
 mod server;
 mod shutdown;
 mod stream;
@@ -18,7 +19,7 @@ mod tls;
 
 pub use self::{
   buf::RecvBuf,
-  dial::{Endpoint, connect_tcp, connect_uds, dial},
+  dial::{Endpoint, connect_tcp, connect_tcp_with_picker, connect_uds, dial},
   error::{Error, Result},
   framed::{
     DEFAULT_FLUSH_THRESHOLD, DEFAULT_MAX_FRAME, DEFAULT_READ_CHUNK, FRAME_HEAD_MAX, Frame,
@@ -31,6 +32,7 @@ pub use self::{
   listener::{ListenerCfg, NetListener},
   mesh::CoreInbox,
   overlay::{DehydratedOverlay, OverlayReader, OverlayWriter},
+  picker::{DialContext, DialOutcome, NoopSourcePicker, SourceIpPickerSpi},
   server::{
     CancelMsg, CoreCfg, CoreHook, CoreServer, CoreStat, HandshakeOutcome, IdleSweepWaker,
     InlineFlush, InlineOutcome, ProtocolServer, RunOutcome, classify_flush,

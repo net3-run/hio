@@ -403,7 +403,10 @@ fn reclaim_touches_only_target_region_keys() {
       cache.last_reclaim_touched_keys()
     );
     assert_eq!(cache.get(b"r0-0").await.expect("evicted"), None);
-    assert_eq!(cache.get(b"r2-1").await.expect("kept"), Some(vec![2_u8; 150]));
+    assert_eq!(
+      cache.get(b"r2-1").await.expect("kept"),
+      Some(vec![2_u8; 150])
+    );
     cache.close().await.expect("close");
   });
 }
@@ -518,9 +521,9 @@ fn singleflight_leader_cancel_100_waiters_at_most_one_replacement() {
     let mut waiters = Vec::with_capacity(100);
     for _ in 0..100 {
       let c = cache.clone();
-      waiters.push(spawn_local(async move {
-        c.fetch_block_rc(b"sf", key).await
-      }));
+      waiters.push(spawn_local(
+        async move { c.fetch_block_rc(b"sf", key).await },
+      ));
     }
     yield_now().await;
     drop(lead);
