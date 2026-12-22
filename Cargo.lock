@@ -1707,7 +1707,6 @@ dependencies = [
  "hio_fixture",
  "hio_mock",
  "hio_net",
- "hio_restart",
  "hio_sync",
  "hio_tcp",
  "hio_test_support",

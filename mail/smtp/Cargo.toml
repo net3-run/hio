@@ -34,7 +34,6 @@ hio_conn = { version = "0.1.1", path = "../../network/conn" }
 hio_dns = { version = "0.2.1", path = "../../network/dns", optional = true }
 hio_exec = { version = "0.2.4", path = "../../kernel/exec", features = ["std"] }
 hio_net = { version = "0.2.0", path = "../../network/net", features = ["std"] }
-hio_restart = { version = "0.2.2", path = "../../transport/restart" }
 hio_sync = { version = "0.2.2", path = "../../kernel/sync", features = [
   "hio_exec"
 ] }

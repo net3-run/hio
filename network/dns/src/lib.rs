@@ -34,6 +34,8 @@ mod resolver;
 mod server;
 
 pub use cache::{DnsCache, QueryKey};
+pub use dns_wire;
+pub use hio_udp;
 pub use client::{ClientQuery, DEFAULT_CLIENT_CACHE_ENTRY, DnsClient, QueryMode};
 pub use codec::{
   AddrQType, DnsReply, EDNS_OPT_LEN, MAX_PKT_LEN, MAX_PTR_JUMP, RCODE_NXDOMAIN, TxtReply,
