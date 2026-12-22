@@ -36,7 +36,7 @@ udp = ["net", "hio_posix/udp"]
 uds = ["net", "hio_posix/uds"]
 
 [dependencies.hio_trait]
-version = "0.2.1"
+version = "0.2.2"
 path = "../trait"
 features = ["std"]
 

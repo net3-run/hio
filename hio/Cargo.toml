@@ -239,7 +239,7 @@ version = "0.2.2"
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_trait]
 path = "../kernel/trait"
-version = "0.2.1"
+version = "0.2.2"
 features = ["std"]
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_buf]
@@ -412,7 +412,7 @@ default-features = false
 
 [target."cfg(target_os = \"none\")".dependencies.hio_trait]
 path = "../kernel/trait"
-version = "0.2.1"
+version = "0.2.2"
 default-features = false
 
 [target."cfg(target_os = \"none\")".dependencies.hio_buf]

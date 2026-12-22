@@ -60,7 +60,7 @@ version = "0.2.0"
 path = "../../signal"
 
 [dependencies.hio_trait]
-version = "0.2.1"
+version = "0.2.2"
 path = "../../kernel/trait"
 features = ["std"]
 

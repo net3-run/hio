@@ -26,7 +26,7 @@ thiserror = "2.0.21"
 
 [dependencies.hio_trait]
 path = "../../kernel/trait"
-version = "0.2.1"
+version = "0.2.2"
 features = ["std"]
 
 [dependencies.hio_buf]

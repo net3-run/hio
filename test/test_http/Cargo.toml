@@ -55,6 +55,6 @@ version = "0.2.1"
 path = "../../network/tcp"
 
 [dependencies.hio_trait]
-version = "0.2.1"
+version = "0.2.2"
 path = "../../kernel/trait"
 features = ["std"]

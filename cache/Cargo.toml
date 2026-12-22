@@ -51,7 +51,7 @@ version = "0.2.2"
 
 [dependencies.hio_trait]
 path = "../kernel/trait"
-version = "0.2.1"
+version = "0.2.2"
 features = ["std"]
 
 [dev-dependencies.hio_mock]

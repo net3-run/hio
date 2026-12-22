@@ -4,7 +4,7 @@ name = "hio_trait"
 description = "Pure contract layer for hio: buffers, topology, drivers and ownership-lending streams"
 keywords = ["async", "io", "buffer", "zero-copy", "runtime"]
 categories = ["asynchronous", "no-std"]
-version = "0.2.1"
+version = "0.2.2"
 
 [package.edition]
 workspace = true
