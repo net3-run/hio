@@ -12,50 +12,8 @@ use core::ptr;
 use core::ptr::NonNull;
 #[cfg(all(feature = "std", unix, not(miri)))]
 use std::sync::OnceLock;
-#[cfg(test)]
-use std::{cell::Cell, thread_local};
 
 use crate::ALIGN_4K;
-
-#[cfg(test)]
-thread_local! {
-  /// Base page injected by a test on this thread, zero when unset.
-  ///
-  /// A host with a 4 KiB base page cannot exercise the 16 KiB and 64 KiB
-  /// branches through the real probe, so the injection keeps those paths
-  /// deterministic and thread-local: a parallel test never observes another
-  /// test's page.
-  static PAGE_BYTE_TEST: Cell<usize> = const { Cell::new(0) };
-}
-
-/// Restores the page size a test replaced when it drops.
-#[cfg(test)]
-pub(crate) struct PageByteGuard {
-  /// Value that was active before the injection.
-  prev: usize,
-}
-
-#[cfg(test)]
-impl PageByteGuard {
-  /// Injects `page` as the base page of the current thread.
-  pub(crate) fn set(page: usize) -> Self {
-    let prev = PAGE_BYTE_TEST.with(|cell| cell.replace(page));
-    Self { prev }
-  }
-}
-
-#[cfg(test)]
-impl Drop for PageByteGuard {
-  fn drop(&mut self) {
-    PAGE_BYTE_TEST.with(|cell| cell.set(self.prev));
-  }
-}
-
-/// Injects a base page size for the current thread until the guard drops.
-#[cfg(test)]
-pub(crate) fn page_byte_inject(page: usize) -> PageByteGuard {
-  PageByteGuard::set(page)
-}
 
 /// Base page size the kernel maps, protects and reclaims whole spans with.
 ///
@@ -63,13 +21,6 @@ pub(crate) fn page_byte_inject(page: usize) -> PageByteGuard {
 /// page (16 KiB on Apple silicon, 64 KiB on some arm64 Linux), so a reclaim span
 /// must be rounded with this size instead.
 pub(crate) fn page_byte() -> usize {
-  #[cfg(test)]
-  {
-    let injected = PAGE_BYTE_TEST.with(Cell::get);
-    if injected != 0 {
-      return injected;
-    }
-  }
   #[cfg(all(feature = "std", unix, not(miri)))]
   {
     // Every caller asks for the same process-wide constant, so the `sysconf`
@@ -340,7 +291,3 @@ pub(crate) unsafe fn reuse_chunk(ptr: *mut u8, byte_len: usize) -> bool {
     false
   }
 }
-
-#[cfg(test)]
-#[path = "../tests/unit/sys.rs"]
-mod test;

@@ -227,6 +227,18 @@ pub(crate) fn reuse_span(
   (head < tail).then_some((head, tail))
 }
 
+#[doc(hidden)]
+#[inline]
+pub fn __discard_span(off: usize, len: usize, page: usize) -> Option<(usize, usize)> {
+  discard_span(off, len, page)
+}
+
+#[doc(hidden)]
+#[inline]
+pub fn __reuse_span(off: usize, len: usize, page: usize, limit: usize) -> Option<(usize, usize)> {
+  reuse_span(off, len, page, limit)
+}
+
 impl Drop for PageArena {
   fn drop(&mut self) {
     // SAFETY: the mapping came from exactly one `alloc_chunk(len)` call and this
@@ -234,7 +246,3 @@ impl Drop for PageArena {
     unsafe { sys::free_chunk(self.base.as_ptr(), self.len) };
   }
 }
-
-#[cfg(test)]
-#[path = "../tests/unit/arena.rs"]
-mod test;

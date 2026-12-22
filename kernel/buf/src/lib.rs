@@ -22,9 +22,6 @@
 
 extern crate alloc;
 
-#[cfg(test)]
-extern crate std;
-
 /// Implements the slice views of a byte buffer.
 ///
 /// The `imm` form generates `Deref` and `AsRef`; the `mut` form adds
@@ -100,12 +97,16 @@ mod sys;
 
 pub use aligned::{ALIGN_4K, AlignedBuf};
 pub use arena::PageArena;
+#[doc(hidden)]
+pub use arena::{__discard_span, __reuse_span};
 pub use comb::{
   ReadAtRentExt, ReadRentExt, WriteAtRentExt, WriteRentExt, copy_managed, copy_managed_pooled,
 };
 pub use error::BufError;
 pub use local::{LocalBuf, LocalBufMut};
 pub use managed::{ManagedBuf, ManagedBufPool};
+#[doc(hidden)]
+pub use pool::{__PoolHold, __PoolProbe};
 pub use pool::{BufPool, CLASS_CNT, PoolCfg, PooledBuf, SizeClass};
 pub use raw::IoPair;
 pub use slice::{IoBufExt, IoBufMutExt, Slice};
@@ -148,4 +149,22 @@ pub fn page_round_up(len: usize) -> usize {
 #[inline]
 pub fn page_round_down(len: usize) -> usize {
   sys::round_down_with(len, page_byte())
+}
+
+#[doc(hidden)]
+#[inline]
+pub fn __io_align_with(page: usize) -> usize {
+  sys::io_align_with(page)
+}
+
+#[doc(hidden)]
+#[inline]
+pub fn __round_up_with(len: usize, page: usize) -> usize {
+  sys::round_up_with(len, page)
+}
+
+#[doc(hidden)]
+#[inline]
+pub fn __round_down_with(len: usize, page: usize) -> usize {
+  sys::round_down_with(len, page)
 }

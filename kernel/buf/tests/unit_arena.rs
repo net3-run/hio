@@ -1,10 +1,9 @@
 //! Reclaim-span tests for the private `PageArena` helper.
 
-use super::{discard_span, reuse_span};
+use hio_buf::{__discard_span as discard_span, __reuse_span as reuse_span};
 
 /// The reclaim span is a pure function of the requested range and the base
 /// page, so the 4 KB and 16 KB hosts are both pinned without mapping memory.
-/// The test stays in-tree because `discard_span` is a crate-private helper.
 #[test]
 fn discard_span_covers_whole_base_page() {
   for &page in &[4 * 1024usize, 16 * 1024] {

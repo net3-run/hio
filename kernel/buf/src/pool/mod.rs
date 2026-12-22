@@ -237,6 +237,13 @@ impl BufPool {
     self.inner.cfg
   }
 
+  /// White-box probe observing pool lifetime and cached header count.
+  #[doc(hidden)]
+  #[inline]
+  pub fn __probe(&self) -> __PoolProbe {
+    __PoolProbe(Rc::downgrade(&self.inner))
+  }
+
   /// Borrows one block of `class` with a zero visible length.
   #[inline]
   pub fn alloc(&self, class: SizeClass) -> PooledBuf {
@@ -367,6 +374,30 @@ impl ReclaimHook for BufPool {
   }
 }
 
-#[cfg(test)]
-#[path = "../../tests/unit/pool.rs"]
-mod test;
+/// Weak observer for white-box header cache tests.
+#[doc(hidden)]
+pub struct __PoolProbe(Weak<PoolInner>);
+
+/// Strong handle keeping pool state alive during white-box inspection.
+#[doc(hidden)]
+pub struct __PoolHold(Rc<PoolInner>);
+
+impl __PoolProbe {
+  /// Upgrades the probe if the pool state is still alive.
+  pub fn upgrade(&self) -> Option<__PoolHold> {
+    self.0.upgrade().map(__PoolHold)
+  }
+}
+
+impl __PoolHold {
+  /// Returns the live user handle count.
+  pub fn handle_cnt(&self) -> usize {
+    self.0.handle_cnt.get()
+  }
+
+  /// Returns the cached shared-header count.
+  pub fn cached_hdr_cnt(&self) -> usize {
+    // SAFETY: the pool is single-core, so no concurrent access exists.
+    unsafe { (&*self.0.free_hdr_li.get()).len() }
+  }
+}
