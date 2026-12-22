@@ -38,7 +38,6 @@ pub struct Guarded<'a, F, R = ()> {
 impl<'a, F> Guarded<'a, F, ()> {
   /// Races `fut` against `abort` and an optional `deadline`.
   #[inline]
-  #[must_use]
   pub fn new(fut: F, abort: Option<&'a AbortToken>, deadline: Option<Instant>) -> Self {
     Self::tagged(fut, abort, deadline.map(|at| (at, ())))
   }
@@ -50,7 +49,6 @@ impl<'a, F, R> Guarded<'a, F, R> {
   /// An already-aborted token or an elapsed deadline is reported on the first
   /// poll, after the inner future was polled once.
   #[inline]
-  #[must_use]
   pub fn tagged(fut: F, abort: Option<&'a AbortToken>, deadline: Option<(Instant, R)>) -> Self {
     Self {
       fut,

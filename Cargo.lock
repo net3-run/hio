@@ -1148,7 +1148,7 @@ dependencies = [
  "humansize",
  "hyper",
  "hyper-util",
- "ihash 0.3.1",
+ "ihash",
  "kanal",
  "libc",
  "monoio",
@@ -1183,7 +1183,7 @@ version = "0.2.4"
 dependencies = [
  "hio_test_support",
  "hio_trait",
- "ihash 0.3.1",
+ "ihash",
  "libc",
  "thiserror",
  "windows-sys 0.101.0",
@@ -1202,7 +1202,7 @@ dependencies = [
  "hio_mock",
  "hio_sync",
  "hio_trait",
- "ihash 0.3.1",
+ "ihash",
  "s3fifo",
  "thiserror",
  "tinylfu",
@@ -1221,7 +1221,7 @@ dependencies = [
  "hio_signal",
  "hio_sync",
  "hio_tls",
- "ihash 0.3.1",
+ "ihash",
  "log",
  "rustls",
  "rustls-graviola-quic",
@@ -1282,7 +1282,7 @@ dependencies = [
  "hio_tls",
  "hio_trait",
  "hio_uds",
- "ihash 0.3.1",
+ "ihash",
  "log",
  "thiserror",
 ]
@@ -1297,7 +1297,7 @@ dependencies = [
  "hio_sync",
  "hio_test_support",
  "hio_trait",
- "ihash 0.3.1",
+ "ihash",
  "thiserror",
 ]
 
@@ -1316,7 +1316,7 @@ dependencies = [
  "hio_test_support",
  "hio_trait",
  "hio_udp",
- "ihash 0.3.1",
+ "ihash",
  "smallvec",
  "thiserror",
 ]
@@ -1392,7 +1392,7 @@ dependencies = [
  "hio_sync",
  "hio_test_support",
  "hio_trait",
- "ihash 0.3.1",
+ "ihash",
  "smallvec",
 ]
 
@@ -1410,7 +1410,7 @@ dependencies = [
  "hio_signal",
  "hio_sync",
  "hio_udp",
- "ihash 0.3.1",
+ "ihash",
  "itoa",
  "rustls",
  "rustls-graviola-quic",
@@ -1459,7 +1459,7 @@ dependencies = [
  "hio_posix",
  "hio_slab",
  "hio_trait",
- "ihash 0.3.1",
+ "ihash",
  "libc",
  "parking_lot",
 ]
@@ -1477,7 +1477,7 @@ dependencies = [
  "hio_slab",
  "hio_test_support",
  "hio_trait",
- "ihash 0.3.1",
+ "ihash",
  "libc",
  "parking_lot",
 ]
@@ -1506,7 +1506,7 @@ dependencies = [
  "hio_queue",
  "hio_slab",
  "hio_trait",
- "ihash 0.3.1",
+ "ihash",
 ]
 
 [[package]]
@@ -1528,7 +1528,7 @@ dependencies = [
  "hio_slab",
  "hio_test_support",
  "hio_trait",
- "ihash 0.3.1",
+ "ihash",
  "libc",
 ]
 
@@ -1538,7 +1538,7 @@ version = "0.2.2"
 dependencies = [
  "hio_test_support",
  "hio_trait",
- "ihash 0.3.1",
+ "ihash",
  "libc",
  "thiserror",
 ]
@@ -1558,7 +1558,7 @@ dependencies = [
  "hio_signal",
  "hio_trait",
  "hio_udp",
- "ihash 0.3.1",
+ "ihash",
  "rustls",
  "rustls-graviola-quic",
  "thiserror",
@@ -1570,7 +1570,7 @@ version = "0.1.1"
 dependencies = [
  "hio_quic_dcid",
  "hio_trait",
- "ihash 0.3.1",
+ "ihash",
  "thiserror",
 ]
 
@@ -1593,7 +1593,7 @@ dependencies = [
  "hio_restart",
  "hio_trait",
  "hio_udp",
- "ihash 0.3.1",
+ "ihash",
  "thiserror",
 ]
 
@@ -1630,7 +1630,7 @@ dependencies = [
  "hio_test_support",
  "hio_tls",
  "hio_trait",
- "ihash 0.3.1",
+ "ihash",
  "itoa",
  "rustls",
  "rustls-graviola-quic",
@@ -1670,7 +1670,7 @@ dependencies = [
  "hio_quic_plain",
  "hio_trait",
  "icode",
- "ihash 0.3.1",
+ "ihash",
  "thiserror",
 ]
 
@@ -1712,7 +1712,7 @@ dependencies = [
  "hio_test_support",
  "hio_tls",
  "hio_trait",
- "ihash 0.3.1",
+ "ihash",
  "log",
  "mail_auth_core",
  "mime_stream",
@@ -1748,7 +1748,7 @@ dependencies = [
  "hio_tls",
  "hio_trait",
  "hio_udp",
- "ihash 0.3.1",
+ "ihash",
  "itoa",
  "log",
  "memchr",
@@ -1903,7 +1903,7 @@ dependencies = [
  "hio_queue",
  "hio_slab",
  "hio_trait",
- "ihash 0.3.1",
+ "ihash",
  "parking_lot",
  "windows-sys 0.101.0",
 ]
@@ -2169,12 +2169,6 @@ dependencies = [
 
 [[package]]
 name = "ihash"
-version = "0.2.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "75e55948251e25c7c7b7e2a9232dcf147924051e0a2212767be3b31c225c0e6a"
-
-[[package]]
-name = "ihash"
 version = "0.3.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e48341aaeb85604d0b66114c69829eb83bbfc05cdc860fb22c757340665fc51d"
@@ -2370,7 +2364,7 @@ dependencies = [
  "base64",
  "ed25519-dalek",
  "getrandom 0.4.4",
- "ihash 0.3.1",
+ "ihash",
  "num-bigint-dig",
  "rand_chacha 0.10.1",
  "rsa",
@@ -2395,9 +2389,9 @@ checksum = "4566d79b1fa17cb1520b5ec00f8d8865b2121b8e2e27a6ebbac504f45d86eb36"
 
 [[package]]
 name = "mime_stream"
-version = "0.1.0"
+version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3789c247bdf682462bfc2d9dbb422359fd6afc879fcc41d8bb7b388a10af38a0"
+checksum = "27d59f571510c201a2b12e078cd83d94fee5b0c6a36bf6a0cddb5276a633928e"
 dependencies = [
  "base64",
  "memchr",
@@ -3078,7 +3072,7 @@ version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8bd24c03a8d95ecd878d451115efdfc26320c1b50f036c7e1dcbe7750719c728"
 dependencies = [
- "ihash 0.3.1",
+ "ihash",
 ]
 
 [[package]]
@@ -3475,12 +3469,12 @@ dependencies = [
 
 [[package]]
 name = "tinylfu"
-version = "0.1.0"
+version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "608e8adb8fef1c0f204205ee51bb3b9da65fbf36bc9d8ba0e221a52bfe71361d"
+checksum = "1e8398c0c2ff5b472b1c0365b122d8db8f2a60535945f7f6132bc81591de0145"
 dependencies = [
  "fearless_simd",
- "ihash 0.2.5",
+ "ihash",
 ]
 
 [[package]]
