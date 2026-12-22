@@ -24,13 +24,17 @@ use smallvec::SmallVec;
 pub type AddrList = SmallVec<[IpAddr; 4]>;
 
 mod cache;
+mod client;
 mod codec;
 mod conf;
 mod error;
 mod eyeball;
 mod resolver;
+#[cfg(feature = "server")]
+mod server;
 
 pub use cache::{DnsCache, QueryKey};
+pub use client::{ClientQuery, DEFAULT_CLIENT_CACHE_ENTRY, DnsClient, QueryMode};
 pub use codec::{
   AddrQType, DnsReply, EDNS_OPT_LEN, MAX_PKT_LEN, MAX_PTR_JUMP, RCODE_NXDOMAIN, TxtReply,
   decode_reply, decode_txt_li, encode_query, encode_txt_query,
@@ -45,3 +49,5 @@ pub use error::{DnsError, Result};
 pub use eyeball::{connect_happy, connect_happy_with, race_resolve_auto};
 pub use eyeball::{interleave_addr_li, race_connect, race_resolve};
 pub use resolver::Resolver;
+#[cfg(feature = "server")]
+pub use server::{DnsQuery, DnsServer, DnsServerCfg, DnsZoneReply, DnsZoneSpi, RrlTable};

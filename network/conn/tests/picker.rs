@@ -15,12 +15,15 @@ use hio_mock::MockDriver;
 use hio_net::NetCore;
 use hio_trait::{DriverCfg, SockCfg};
 
+type OutcomeRec = (Option<IpAddr>, DialOutcome);
+type CtxRec = (String, SocketAddr, String, u16);
+
 #[derive(Default)]
 struct RecordingPicker {
   pick: Option<Result<Option<IpAddr>, &'static str>>,
   event_li: RefCell<Vec<String>>,
-  outcome_li: RefCell<Vec<(Option<IpAddr>, DialOutcome)>>,
-  ctx_li: RefCell<Vec<(String, SocketAddr, String, u16)>>,
+  outcome_li: RefCell<Vec<OutcomeRec>>,
+  ctx_li: RefCell<Vec<CtxRec>>,
 }
 
 impl RecordingPicker {

@@ -22,13 +22,16 @@ workspace = true
 all-features = true
 
 [features]
+default = ["tcp", "server"]
 tcp = ["dep:hio_tcp"]
+server = []
 
 [dependencies]
 thiserror = "2.0.21"
 ihash = "0.3.0"
 smallvec = "1.16.7"
 fastrand = "2.5.0"
+dns_wire = "0.1.0"
 
 [dependencies.hio_udp]
 version = "0.2.0"

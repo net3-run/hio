@@ -155,8 +155,11 @@ pub mod quic_plain {
 /// Per-core `!Send` multiplexed RPC over plaintext QUIC and `icode`.
 pub mod rpc {
   pub use hio_rpc::{
-    FRAME_VER, MsgKind, RpcClient, RpcErr, RpcFrame, RpcHandler, RpcResult, RpcServer, decode_msg,
-    encode_msg, read_frame, send_err, write_frame,
+    CallBudget, CallCtx, CallOpts, CancelFut, CancelHandle, CancelToken, ERR_CANCELED,
+    ERR_DEADLINE_EXCEEDED, ERR_OVERLOADED, FRAME_VER, IdemBegin, IdemGuard, IdemOutcome, IdemState,
+    IdemTable, IdemWait, MsgKind, RetryPolicy, RpcClient, RpcErr, RpcFrame, RpcHandler, RpcResult,
+    RpcServer, ServerLimits, ServerMetrics, decode_msg, encode_msg, read_frame, read_frame_limited,
+    send_err, write_frame,
   };
 }
 #[cfg(feature = "req")]

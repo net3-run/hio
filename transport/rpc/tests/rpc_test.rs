@@ -6,8 +6,8 @@ use std::{
 use hio::{current_net_core, spawn_local, time::sleep};
 use hio_quic_plain::{DcidRoute, PlainCfg, PlainEndpoint, PlainMode, PlainStream};
 use hio_rpc::{
-  MsgKind, RpcClient, RpcErr, RpcFrame, RpcHandler, RpcResult, RpcServer, decode_msg, encode_msg,
-  read_frame, write_frame,
+  CallCtx, MsgKind, RpcClient, RpcErr, RpcFrame, RpcHandler, RpcResult, RpcServer, decode_msg,
+  encode_msg, read_frame, write_frame,
 };
 use hio_trait::UdpDriver;
 
@@ -40,7 +40,7 @@ struct EchoResp {
 struct TestHandler;
 
 impl<D: UdpDriver + 'static> RpcHandler<D> for TestHandler {
-  async fn handle(&self, first: RpcFrame, mut stream: PlainStream<D>) -> RpcResult<()> {
+  async fn handle(&self, _ctx: CallCtx, first: RpcFrame, mut stream: PlainStream<D>) -> RpcResult<()> {
     match (first.service_id, first.method_id) {
       (SVC_ECHO, METHOD_UNARY) => {
         // Demonstrates seamless v1 -> v2 field evolution via `#[icode(default)]`.
@@ -56,8 +56,9 @@ impl<D: UdpDriver + 'static> RpcHandler<D> for TestHandler {
             service_id: SVC_ECHO,
             method_id: METHOD_UNARY,
             err_code: 0,
-            deadline_ms: None,
+            timeout_ms: None,
             hlc_ms: None,
+            idem_key: None,
             payload: resp,
           },
           true,
@@ -78,8 +79,9 @@ impl<D: UdpDriver + 'static> RpcHandler<D> for TestHandler {
               service_id: SVC_ECHO,
               method_id: METHOD_SERVER_STREAM,
               err_code: 0,
-              deadline_ms: None,
+              timeout_ms: None,
               hlc_ms: None,
+              idem_key: None,
               payload,
             },
             false,
@@ -93,8 +95,9 @@ impl<D: UdpDriver + 'static> RpcHandler<D> for TestHandler {
             service_id: SVC_ECHO,
             method_id: METHOD_SERVER_STREAM,
             err_code: 0,
-            deadline_ms: None,
+            timeout_ms: None,
             hlc_ms: None,
+            idem_key: None,
             payload: Vec::new(),
           },
           true,
@@ -126,8 +129,9 @@ impl<D: UdpDriver + 'static> RpcHandler<D> for TestHandler {
             service_id: SVC_ECHO,
             method_id: METHOD_CLIENT_STREAM,
             err_code: 0,
-            deadline_ms: None,
+            timeout_ms: None,
             hlc_ms: None,
+            idem_key: None,
             payload: resp,
           },
           true,
@@ -221,8 +225,9 @@ async fn unary_streaming_evolution_large_payload_and_timeout() {
       service_id: SVC_ECHO,
       method_id: METHOD_SERVER_STREAM,
       err_code: 0,
-      deadline_ms: None,
+      timeout_ms: None,
       hlc_ms: None,
+      idem_key: None,
       payload: encode_msg(&EchoReqV1 {
         text: String::from("s"),
       })
@@ -252,8 +257,9 @@ async fn unary_streaming_evolution_large_payload_and_timeout() {
         service_id: SVC_ECHO,
         method_id: METHOD_CLIENT_STREAM,
         err_code: 0,
-        deadline_ms: None,
+        timeout_ms: None,
         hlc_ms: None,
+        idem_key: None,
         payload: encode_msg(&EchoReqV1 {
           text: format!("c-{i}"),
         })
@@ -271,8 +277,9 @@ async fn unary_streaming_evolution_large_payload_and_timeout() {
       service_id: SVC_ECHO,
       method_id: METHOD_CLIENT_STREAM,
       err_code: 0,
-      deadline_ms: None,
+      timeout_ms: None,
       hlc_ms: None,
+      idem_key: None,
       payload: Vec::new(),
     },
     true,
@@ -293,8 +300,9 @@ async fn unary_streaming_evolution_large_payload_and_timeout() {
         service_id: SVC_ECHO,
         method_id: METHOD_BIDI_STREAM,
         err_code: 0,
-        deadline_ms: None,
+        timeout_ms: None,
         hlc_ms: None,
+        idem_key: None,
         payload: encode_msg(&EchoReqV1 {
           text: String::from(msg),
         })
@@ -315,8 +323,9 @@ async fn unary_streaming_evolution_large_payload_and_timeout() {
       service_id: SVC_ECHO,
       method_id: METHOD_BIDI_STREAM,
       err_code: 0,
-      deadline_ms: None,
+      timeout_ms: None,
       hlc_ms: None,
+      idem_key: None,
       payload: Vec::new(),
     },
     true,

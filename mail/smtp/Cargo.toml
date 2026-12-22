@@ -1,0 +1,64 @@
+[package]
+name = "hio_smtp"
+version = "0.1.0"
+description = "Per-core !Send SMTP server (25/465/587) and outbound client with STARTTLS, DKIM, DANE hooks, and IPv6 freebind source selection for hio"
+keywords = ["smtp", "smtps", "email", "dkim", "async"]
+categories = ["email", "network-programming", "asynchronous"]
+
+[package.edition]
+workspace = true
+
+[package.rust-version]
+workspace = true
+
+[package.license]
+workspace = true
+
+[package.repository]
+workspace = true
+
+[package.metadata.docs.rs]
+all-features = true
+
+[features]
+default = ["recv", "send"]
+recv = ["mail_auth_core/verify"]
+send = ["dep:hio_dns", "mail_auth_core/send"]
+
+[dependencies]
+base64 = "0.23.1"
+hio_buf = { version = "0.2.3", path = "../../kernel/buf" }
+hio_cert = { version = "0.2.2", path = "../../crypto/cert" }
+hio_cert_trait = { version = "0.1.1", path = "../../crypto/cert_trait" }
+hio_conn = { version = "0.1.1", path = "../../network/conn" }
+hio_dns = { version = "0.2.1", path = "../../network/dns", optional = true }
+hio_exec = { version = "0.2.4", path = "../../kernel/exec", features = ["std"] }
+hio_net = { version = "0.2.0", path = "../../network/net", features = ["std"] }
+hio_restart = { version = "0.2.2", path = "../../transport/restart" }
+hio_sync = { version = "0.2.2", path = "../../kernel/sync", features = [
+  "hio_exec"
+] }
+hio_tcp = { version = "0.2.1", path = "../../network/tcp" }
+hio_tls = { version = "0.2.0", path = "../../crypto/tls" }
+hio_trait = { version = "0.2.1", path = "../../kernel/trait", features = [
+  "std"
+] }
+ihash = "0.3.1"
+log = "0.4.35"
+mail_auth_core = { version = "0.1.0", default-features = false }
+mime_stream = "0.1.0"
+rustls = { version = "0.23.49", default-features = false, features = [
+  "std",
+  "tls12"
+] }
+thiserror = "2.0.21"
+
+[dev-dependencies]
+dns_wire = "0.1.0"
+hio_fixture = { path = "../../test/fixture" }
+hio_mock = { path = "../../kernel/mock" }
+hio_test_support = { path = "../../test/test_support" }
+rustls-graviola-quic = "0.4.9"
+
+[lints]
+workspace = true

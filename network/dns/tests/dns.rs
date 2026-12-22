@@ -1313,10 +1313,11 @@ fn decode_extracts_aaaa_record() {
 fn decode_min_ttl_skips_opt_record() {
   let mut query = LocalBufMut::with_cap(MAX_PKT_LEN);
   encode_query(&mut query, 0x9999, "example.com", AddrQType::A).expect("encode");
-  // Reuse the encoded header and question, then declare three answers.
-  let mut pkt = query.as_slice().to_vec();
+  // Reuse the encoded header and question without the query's trailing OPT.
+  let mut pkt = query.as_slice()[..query.len() - EDNS_OPT_LEN].to_vec();
   pkt[2..4].copy_from_slice(&reply_flag(false, 0).to_be_bytes());
   pkt[6..8].copy_from_slice(&3u16.to_be_bytes());
+  pkt[10..12].copy_from_slice(&0u16.to_be_bytes());
   for (ttl, octet) in [(100u32, 1u8), (30u32, 2u8)] {
     pkt.extend_from_slice(&[0xC0, 0x0C]);
     pkt.extend_from_slice(&AddrQType::A.code().to_be_bytes());
@@ -1325,8 +1326,8 @@ fn decode_min_ttl_skips_opt_record() {
     pkt.extend_from_slice(&4u16.to_be_bytes());
     pkt.extend_from_slice(&[192, 0, 2, octet]);
   }
-  // EDNS0 pseudo-record: its one-second TTL must not reach `min_ttl`.
-  pkt.extend_from_slice(&[0xC0, 0x0C]);
+  // EDNS0 pseudo-record (root owner per RFC 6891): its one-second TTL must not reach `min_ttl`.
+  pkt.push(0x00);
   pkt.extend_from_slice(&41u16.to_be_bytes());
   pkt.extend_from_slice(&4096u16.to_be_bytes());
   pkt.extend_from_slice(&1u32.to_be_bytes());

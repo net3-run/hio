@@ -53,7 +53,8 @@ members = [
   "bench/mem",
   "test/fixture",
   "test/test_http",
-  "test/test_support"
+  "test/test_support",
+  "mail/smtp"
 ]
 
 [workspace.dependencies.hio]

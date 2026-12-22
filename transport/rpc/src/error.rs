@@ -1,6 +1,13 @@
-//! Structured error vocabulary for `hio_rpc`.
+//! Structured error vocabulary and status codes for `hio_rpc`.
 
 use thiserror::Error;
+
+/// Status code indicating caller or peer cancellation.
+pub const ERR_CANCELED: u16 = 499;
+/// Status code indicating server concurrency or byte-budget overload.
+pub const ERR_OVERLOADED: u16 = 503;
+/// Status code indicating an expired call budget before or during execution.
+pub const ERR_DEADLINE_EXCEEDED: u16 = 504;
 
 /// Compact structured RPC error.
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
@@ -19,6 +26,9 @@ pub enum RpcErr {
   /// Call canceled by the peer or caller.
   #[error("rpc canceled")]
   Canceled,
+  /// Server rejected the call due to stream or byte capacity limits.
+  #[error("rpc overloaded")]
+  Overloaded,
   /// Server generation is draining; caller should open a new connection.
   #[error("rpc peer draining")]
   Draining,
