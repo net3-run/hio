@@ -1,12 +1,14 @@
 //! Single-core `!Send` asynchronous control primitives for `hio`.
 //!
 //! Covers jittered exponential backoff, keyed sliding-window rate limiting,
-//! monotonic deadline checks, and single-flight request coalescing without
-//! atomic synchronization or cross-thread overhead.
+//! monotonic deadline checks, single-flight request coalescing, and futures
+//! raced against an abort signal and a deadline, without atomic
+//! synchronization or cross-thread overhead.
 
 mod backoff;
 mod deadline;
 mod flight;
+mod guard;
 mod rate;
 
 pub use backoff::{
@@ -15,4 +17,5 @@ pub use backoff::{
 };
 pub use deadline::{DeadlineCheck, DeadlineElapsed, min_nonzero_3, min_nonzero_4, smaller_nonzero};
 pub use flight::{FlightLead, SingleFlight};
+pub use guard::{Guarded, GuardedOut};
 pub use rate::WindowRateLimiter;
