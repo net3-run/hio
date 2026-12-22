@@ -49,8 +49,8 @@ pub use self::sd::{SdNotify, SdState};
 pub use self::{
   bpf::{BpfInsn, BpfProg},
   controller::{
-    DrainGate, DrainGuard, GracefulReload, ListenFd, PlatformReload, ReloadCfg, ReloadOutcome,
-    RestartController, Signal, WarnReload, parse_listen_env, platform,
+    CoreDrainAck, DrainFut, DrainGate, DrainGuard, GracefulReload, ListenFd, PlatformReload,
+    ReloadCfg, ReloadOutcome, RestartController, Signal, WarnReload, parse_listen_env, platform,
   },
   error::{RestartError, Result},
 };

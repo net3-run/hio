@@ -1,12 +1,13 @@
-//! Unified graceful reload, drain, and signal controller backed by `sd_reload`.
+//! Unified single-core async graceful reload, drain, and signal controller backed by `sd_reload`.
 
-use core::{fmt, time::Duration};
-use std::{env, ffi::OsString, path::PathBuf};
+use core::{cell::RefCell, fmt, time::Duration};
+use std::{env, ffi::OsString, path::PathBuf, rc::Rc};
 
+use hio_exec::timeout;
 #[cfg(target_os = "linux")]
 pub use sd_reload::LinuxReload;
 pub use sd_reload::{
-  DrainGate, DrainGuard, GracefulReload, ListenFd, PlatformReload, Signal, WarnReload,
+  DrainFut, DrainGate, DrainGuard, GracefulReload, ListenFd, PlatformReload, Signal, WarnReload,
   parse_listen_env, platform,
 };
 
@@ -55,7 +56,53 @@ pub enum ReloadOutcome {
   Reloaded,
 }
 
-/// Unified controller combining `sd_reload` drain gate, signal handling, and `sd_notify`.
+/// Per-core `!Send` reload acknowledgment tracker replacing shared lock gates.
+#[derive(Clone)]
+pub struct CoreDrainAck {
+  acked: Rc<RefCell<Vec<bool>>>,
+}
+
+impl CoreDrainAck {
+  /// Creates an acknowledgment tracker for `core_cnt` worker cores.
+  #[must_use]
+  pub fn new(core_cnt: usize) -> Self {
+    Self {
+      acked: Rc::new(RefCell::new(vec![false; core_cnt])),
+    }
+  }
+
+  /// Marks `core_id` as drained for the current reload generation.
+  pub fn ack(&self, core_id: usize) -> bool {
+    let mut state = self.acked.borrow_mut();
+    if let Some(slot) = state.get_mut(core_id) {
+      *slot = true;
+      true
+    } else {
+      false
+    }
+  }
+
+  /// Number of cores that have confirmed drain completion.
+  #[must_use]
+  pub fn acked_cnt(&self) -> usize {
+    self.acked.borrow().iter().filter(|&&done| done).count()
+  }
+
+  /// Returns `true` when every registered core has confirmed drain completion.
+  #[must_use]
+  pub fn all_acked(&self) -> bool {
+    self.acked.borrow().iter().all(|&done| done)
+  }
+
+  /// Clears all acknowledgments for the next reload round.
+  pub fn reset(&self) {
+    for slot in self.acked.borrow_mut().iter_mut() {
+      *slot = false;
+    }
+  }
+}
+
+/// Unified controller combining `sd_reload` single-core async drain gate, signals, and `sd_notify`.
 pub struct RestartController {
   /// Active drain gate tracking in-flight requests/sessions.
   gate: DrainGate,
@@ -208,16 +255,55 @@ impl RestartController {
     self.reload.listen_fd_li()
   }
 
-  /// Initiates graceful shutdown drain using `cfg.drain_timeout`.
+  /// Initiates non-blocking graceful shutdown drain check.
   pub fn shutdown(&self) -> Result<()> {
-    Ok(
-      self
-        .reload
-        .shutdown_with_drain(&self.gate, self.cfg.drain_timeout)?,
-    )
+    Ok(self.reload.shutdown_with_drain(&self.gate)?)
   }
 
-  /// Runs a graceful reload sequence, invoking `prepare` after draining and before `reexec`.
+  /// Asynchronously drains all active in-flight guards without blocking the event loop.
+  pub async fn drain_async(&self) -> Result<()> {
+    match timeout(self.cfg.drain_timeout, self.gate.drained()).await {
+      Ok(()) => Ok(()),
+      Err(_) => Err(
+        sd_reload::Error::DrainTimeout {
+          remaining: self.gate.in_flight(),
+        }
+        .into(),
+      ),
+    }
+  }
+
+  /// Runs an async graceful reload sequence without emitting `READY=1` on failure.
+  pub async fn reload_async<F>(&self, prepare: F) -> Result<()>
+  where
+    F: FnOnce() -> sd_reload::Result<()>,
+  {
+    let _ = self.reload.notify_reloading();
+    if let Err(err) = self.drain_async().await {
+      self.gate.cancel_drain();
+      return Err(err);
+    }
+    if let Err(err) = prepare() {
+      self.gate.cancel_drain();
+      return Err(err.into());
+    }
+    let bin_path = match &self.cfg.bin_path {
+      Some(path) => path.clone(),
+      None => env::current_exe().map_err(sd_reload::Error::Io)?,
+    };
+    let arg_li = if self.cfg.arg_li.is_empty() {
+      env::args_os().skip(1).collect()
+    } else {
+      self.cfg.arg_li.clone()
+    };
+    if let Err(err) = self.reload.reexec(&bin_path, &arg_li) {
+      self.gate.cancel_drain();
+      return Err(err.into());
+    }
+    Ok(())
+  }
+
+  /// Runs a non-blocking graceful reload sequence, invoking `prepare` before `reexec`.
   pub fn reload_with<F>(&self, prepare: F) -> Result<()>
   where
     F: FnOnce() -> sd_reload::Result<()>,
@@ -231,13 +317,11 @@ impl RestartController {
     } else {
       self.cfg.arg_li.clone()
     };
-    Ok(self.reload.reload_with_drain(
-      &self.gate,
-      self.cfg.drain_timeout,
-      &bin_path,
-      &arg_li,
-      prepare,
-    )?)
+    Ok(
+      self
+        .reload
+        .reload_with_drain(&self.gate, &bin_path, &arg_li, prepare)?,
+    )
   }
 
   /// Polls and handles at most one pending signal (`Reload` or `Shutdown`).

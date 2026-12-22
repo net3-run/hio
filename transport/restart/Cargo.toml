@@ -30,8 +30,13 @@ test-support = []
 workspace = true
 
 [dependencies]
-sd_reload = "0.2.0"
+sd_reload = "0.3.0"
 thiserror = "2.0.21"
+
+[dependencies.hio_exec]
+version = "0.2.3"
+path = "../../kernel/exec"
+features = ["std"]
 
 [dependencies.hio_quic_dcid]
 version = "0.1.1"

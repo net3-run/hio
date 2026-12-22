@@ -167,9 +167,9 @@ pub mod restart {
   #[cfg(target_os = "linux")]
   pub use hio_restart::LinuxReload;
   pub use hio_restart::{
-    BpfInsn, BpfProg, DrainGate, DrainGuard, GracefulReload, ListenFd, PlatformReload, ReloadCfg,
-    ReloadOutcome, RestartController, RestartError, Result, Signal, WarnReload, parse_listen_env,
-    platform,
+    BpfInsn, BpfProg, CoreDrainAck, DrainFut, DrainGate, DrainGuard, GracefulReload, ListenFd,
+    PlatformReload, ReloadCfg, ReloadOutcome, RestartController, RestartError, Result, Signal,
+    WarnReload, parse_listen_env, platform,
   };
   #[cfg(unix)]
   pub use hio_restart::{
