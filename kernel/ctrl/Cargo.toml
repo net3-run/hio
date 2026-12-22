@@ -2,7 +2,7 @@
 version = "0.1.1"
 readme = "README.md"
 name = "hio_ctrl"
-description = "Single-core async control primitives for hio: jittered exponential backoff, sliding-window rate limiter, deadline checks, and single-flight coalescing"
+description = "Single-core async control primitives for hio: jittered exponential backoff, sliding-window rate limiter, deadline checks, single-flight coalescing, and racing a future against an abort signal and a deadline"
 keywords = ["async", "backoff", "rate-limit", "singleflight", "single-threaded"]
 categories = ["asynchronous", "concurrency"]
 

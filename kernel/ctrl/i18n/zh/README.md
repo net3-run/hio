@@ -12,6 +12,7 @@
 - `Guarded::tagged`：截止时间携带一个标签，到期时原样返回，用来区分语句、事务等不同种类的截止时间。
 - 内部 future 先完成时返回 `GuardedOut::Done`，中止信号先触发时返回 `GuardedOut::Aborted`。
 - 已中止的令牌或已过去的截止时间在首次轮询时报告，此前内部 future 已被轮询一次。
+- 两个信号都不提供时，竞速等价于内部 future 本身。
 
 ```rust
 use core::future::pending;
