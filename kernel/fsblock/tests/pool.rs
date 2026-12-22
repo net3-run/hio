@@ -1,9 +1,5 @@
 //! Wake latency and teardown of the blocking disk pool.
 #![cfg(all(unix, not(miri)))]
-#![expect(
-  clippy::disallowed_types,
-  reason = "the test records wake requests through an atomic shared with the worker"
-)]
 
 use std::{
   cell::{Cell, OnceCell},

@@ -1,9 +1,5 @@
 //! Scatter reads and writes with a vector wider than the inline table.
 #![cfg(unix)]
-#![expect(
-  clippy::disallowed_types,
-  reason = "the test names a per-process counter; it never reaches the runtime hot path"
-)]
 
 use std::{
   cell::OnceCell,

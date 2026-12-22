@@ -20,6 +20,9 @@ impl<R: 'static> Future for FsFuture<R> {
 
   fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
     let this = self.get_mut();
+    if this.done {
+      return Poll::Pending;
+    }
     let idx = this.key.idx as usize;
     let (ready, displaced) = {
       let mut state = this.pool.state.borrow_mut();
@@ -32,7 +35,7 @@ impl<R: 'static> Future for FsFuture<R> {
           .outcome_li
           .get_mut(idx)
           .and_then(Option::take)
-          .expect("a completed slot carries its outcome");
+          .unwrap_or_else(|| FsOutcome::Err(io::Error::other("completed slot missing outcome").into()));
         if let Some(ring) = state.slot_ring_li.get_mut(idx) {
           *ring = None;
         }
@@ -51,8 +54,10 @@ impl<R: 'static> Future for FsFuture<R> {
     drop(displaced);
     match ready {
       Some(outcome) => {
+        let Some(owner) = this.owner.take() else {
+          return Poll::Pending;
+        };
         this.done = true;
-        let owner = this.owner.take().expect("the owner leaves only once");
         Poll::Ready((outcome, owner))
       }
       None => Poll::Pending,

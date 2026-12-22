@@ -1,13 +1,22 @@
 //! Teardown of the blocking disk pool.
 
-use core::pin::pin;
+#![cfg(all(unix, not(miri)))]
+
+use core::{
+  pin::pin,
+  sync::atomic::{AtomicBool, Ordering},
+  task::{Context, Waker},
+};
 use std::{
   cell::Cell,
-  ptr,
-  sync::{Mutex, PoisonError},
+  rc::Rc,
+  sync::{Arc, Mutex, PoisonError},
+  thread,
+  time::{Duration, Instant},
 };
 
-use super::*;
+use hio_fsblock::{FsPool, __cap_iov_lens, detached_worker_cnt};
+use hio_trait::{IoResult, RemoteWake};
 
 /// Serializes the tests that observe the process-wide detach counter.
 ///
@@ -23,24 +32,12 @@ static DETACH_LOCK: Mutex<()> = Mutex::new(());
 
 #[test]
 fn iov_cap_shortens_the_segment_crossing_the_limit() {
-  let mut set = IovSet::empty();
-  for (idx, slot) in set.prepare(10).iter_mut().enumerate() {
-    slot.ptr = ptr::null_mut();
-    slot.len = 1000 + idx;
-  }
-
+  let lens: Vec<usize> = (0..10).map(|idx| 1000 + idx).collect();
   // The cap lands inside the second segment: it ends at exactly the limit and
   // the table drops every later entry.
-  set.cap_total(1500);
-  assert_eq!(set.len(), 2);
-  let kept = &set.spill[..2];
-  assert_eq!(kept[0].len, 1000);
-  assert_eq!(kept[1].len, 500);
-
+  assert_eq!(__cap_iov_lens(&lens, 1500), vec![1000, 500]);
   // A table already below the cap keeps every segment untouched.
-  set.cap_total(1 << 20);
-  assert_eq!(set.len(), 2);
-  assert_eq!(set.spill[1].len, 500);
+  assert_eq!(__cap_iov_lens(&lens[..2], 1 << 20), vec![1000, 1001]);
 }
 
 /// Wake handle of a pool that no loop drives.
@@ -123,31 +120,19 @@ fn idle_open_buffers_are_released_while_a_job_is_live() {
   let pool = FsPool::start(NopWake, "hio-fsblock-reclaim-test").expect("start pool");
   // A live slot and two recycled boxes: the boxes are not addressed by slot
   // index, so an idle pass must release them even though a job is in flight.
-  let key = {
-    let mut state = pool.state.borrow_mut();
-    state
-      .path_pool_li
-      .push(IdlePath(Box::new(OpenPath::empty())));
-    state.iov_pool_li.push(IdleIov(Box::new(IovSet::empty())));
-    state.slab.alloc(KIND_FS, 0)
-  };
+  let key = pool.__seed_idle_reclaim();
   assert!(
     pool.has_dirty_reclaim(),
     "recycled buffers are reclaimable state"
   );
   pool.reclaim_idle(0);
-  {
-    let mut state = pool.state.borrow_mut();
-    assert!(
-      state.path_pool_li.is_empty(),
-      "an idle path box must not wait for the last job"
-    );
-    assert!(
-      state.iov_pool_li.is_empty(),
-      "an idle iovec table must not wait for the last job"
-    );
-    assert!(state.slab.free(key));
-  }
+  let (path_empty, iov_empty) = pool.__idle_pools_empty();
+  assert!(path_empty, "an idle path box must not wait for the last job");
+  assert!(
+    iov_empty,
+    "an idle iovec table must not wait for the last job"
+  );
+  assert!(pool.__free_slot(key));
   // The live slot alone was active work, so the drained pool now reports
   // clean and the one idle page goes back to the allocator.
   pool.reclaim_idle(u64::MAX / 2);

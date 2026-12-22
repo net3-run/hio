@@ -77,7 +77,7 @@ pub(super) struct PoolShared {
   /// Quality-of-service class the worker reported, zero before it starts.
   pub(super) worker_qos: AtomicU32,
   /// Wake handle of the owning loop.
-  pub(super) wake: Arc<dyn WakeSignal>,
+  pub(super) wake: Box<dyn WakeSignal>,
 }
 
 /// Main-core state of one pool.

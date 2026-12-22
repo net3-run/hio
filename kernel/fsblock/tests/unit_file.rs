@@ -1,15 +1,14 @@
 //! Adoption of a pre-opened descriptor by the blocking file engine.
 
 use std::{
-  fs,
+  fs::{self, File},
   os::fd::{AsRawFd, IntoRawFd},
   rc::Rc,
 };
 
-use fs::File;
+use hio_fsblock::{FsBlockHost, FsPool, op::file_from_raw};
 use hio_test_support::tmp_path;
-
-use super::*;
+use hio_trait::IoResult;
 
 /// Loop state the generic file operations reach through [`FsBlockHost`].
 struct TestHost {
@@ -28,7 +27,7 @@ impl FsBlockHost for TestHost {
     false
   }
 
-  fn fs_pool(&self) -> IoResult<&Rc<crate::FsPool>> {
+  fn fs_pool(&self) -> IoResult<&Rc<FsPool>> {
     unreachable!("adoption never starts the disk pool")
   }
 }

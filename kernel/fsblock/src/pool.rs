@@ -21,15 +21,6 @@
 //! touch. The leak is the contract that keeps detaching safe; it is bounded to
 //! that abnormal teardown path and never happens on a normal join.
 
-#![expect(
-  clippy::disallowed_types,
-  reason = "the worker thread and its core share cancel flags, counters and QoS through atomics and an Arc"
-)]
-#![expect(
-  clippy::disallowed_methods,
-  reason = "the blocking file engine sits below hio_exec, so it cannot use the blocking pool and owns its single disk worker"
-)]
-
 use core::{
   cell::UnsafeCell,
   ffi::CStr,
@@ -52,7 +43,7 @@ use std::{
   },
   panic::{AssertUnwindSafe, catch_unwind},
   path::Path,
-  ptr::NonNull,
+  ptr::{self, NonNull},
   rc::Rc,
   sync::Arc,
   thread::{self, JoinHandle},
@@ -668,17 +659,27 @@ impl<T> Drop for SlotOwner<T> {
   }
 }
 
+/// Caps synthetic segment lengths with [`IovSet::cap_total`] for white-box tests.
+#[doc(hidden)]
+pub fn __cap_iov_lens(lens: &[usize], cap: usize) -> Vec<usize> {
+  let mut set = IovSet::empty();
+  for (slot, &len) in set.prepare(lens.len()).iter_mut().zip(lens) {
+    slot.ptr = ptr::null_mut();
+    slot.len = len;
+  }
+  set.cap_total(cap);
+  let slice = if set.on_heap {
+    &set.spill[..set.len()]
+  } else {
+    &set.inline[..set.len()]
+  };
+  slice.iter().map(|entry| entry.len).collect()
+}
+
 pub use fut::FsFuture;
 pub use state::{FsPool, detached_worker_cnt};
 
 mod fut;
 mod job;
 mod state;
-
-#[cfg(all(test, not(miri)))]
-pub(crate) use job::{IdleIov, IdlePath};
 mod worker;
-
-#[cfg(all(test, not(miri)))]
-#[path = "../tests/unit/pool.rs"]
-mod test;

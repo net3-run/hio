@@ -587,7 +587,3 @@ where
     run_fd_blocking_unit(pool, fd_rc, move |fd| unlock_fd(fd, &fl)).await
   }
 }
-
-#[cfg(test)]
-#[path = "../../tests/unit/file.rs"]
-mod test;

@@ -1,9 +1,5 @@
 //! A scatter write on an appending handle must append instead of overwriting.
 #![cfg(unix)]
-#![expect(
-  clippy::disallowed_types,
-  reason = "the test names a per-process counter; it never reaches the runtime hot path"
-)]
 
 use std::{
   cell::OnceCell,

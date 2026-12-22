@@ -1,9 +1,5 @@
 //! Heap allocations of the pool's blocking helpers.
 #![cfg(all(unix, not(miri)))]
-#![expect(
-  clippy::disallowed_types,
-  reason = "the test counts process allocations through an atomic and a global allocator"
-)]
 
 use core::hint::black_box;
 use std::{
