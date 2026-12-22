@@ -500,7 +500,16 @@ where
   )
 }
 
-/// Capacity-boundary checks of the whole-file reader.
-#[cfg(all(test, feature = "std"))]
-#[path = "../tests/unit/cap.rs"]
-mod cap_test;
+/// Exposed for the external `unit_cap` integration test.
+#[doc(hidden)]
+pub fn __cap_after_check(len: usize) -> IoResult<usize> {
+  cap_after(len)
+}
+
+/// Chunk size exposed for the external `unit_cap` integration test.
+#[doc(hidden)]
+pub const __READ_CHUNK: usize = READ_CHUNK;
+
+/// Vector capacity ceiling exposed for the external `unit_cap` integration test.
+#[doc(hidden)]
+pub const __VEC_MAX: usize = VEC_MAX;

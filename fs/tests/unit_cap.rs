@@ -1,9 +1,7 @@
 //! Boundary coverage of the vector-capacity guard used by `read_to_end`.
-//!
-//! The module is mounted from `fs/src/op.rs` so the private helper stays out of
-//! the public surface while the growth limits are checked directly.
 
-use super::{ErrorKind, READ_CHUNK, VEC_MAX, cap_after};
+use hio_fs::{__READ_CHUNK as READ_CHUNK, __VEC_MAX as VEC_MAX, __cap_after_check as cap_after};
+use hio_trait::ErrorKind;
 
 #[test]
 fn cap_after_grows_from_zero() {

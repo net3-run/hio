@@ -91,3 +91,7 @@ required-features = ["std"]
 [[test]]
 name = "spill"
 required-features = ["std"]
+
+[[test]]
+name = "unit_cap"
+required-features = ["std"]

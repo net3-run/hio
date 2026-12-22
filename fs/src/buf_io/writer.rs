@@ -137,8 +137,13 @@ impl<D: FsDriver> FileBufWriter<D> {
     let stage = self.fill;
     // The staged prefix never exceeds the block it was allocated in, so the
     // slice cannot fall outside that block.
-    let view =
-      Slice::new(buf, 0, stage).expect("the staged prefix fits the block it was allocated in");
+    let view = match Slice::new_keep(buf, 0, stage) {
+      Ok(view) => view,
+      Err((_, buf)) => {
+        self.buf = Some(buf);
+        return Err(IoError::new(ErrorKind::InvalidData));
+      }
+    };
     // An interrupted write accepted no byte, so the helper keeps every staged
     // byte and submits the same view again without a new block.
     let (res, back) = retry_buf(async |view| self.file.write_at(view, self.pos).await, view).await;

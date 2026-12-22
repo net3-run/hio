@@ -266,7 +266,13 @@ impl<D: FsDriver> DirectBufWriter<D> {
     let Some(buf) = self.buf.take() else {
       return Err(IoError::new(ErrorKind::InvalidData));
     };
-    let mut view = Slice::new(buf, 0, self.sector).expect("the staging block is one whole sector");
+    let mut view = match Slice::new_keep(buf, 0, self.sector) {
+      Ok(view) => view,
+      Err((_, buf)) => {
+        self.buf = Some(buf);
+        return Err(IoError::new(ErrorKind::InvalidData));
+      }
+    };
     // Bytes the device already accepted, and where the next slice starts.
     let mut done = 0usize;
     loop {
@@ -291,8 +297,13 @@ impl<D: FsDriver> DirectBufWriter<D> {
           // A partial write leaves the tail of the same sector: keep the staged
           // bytes and hand the device only the span it did not take.
           let buf = back.into_inner();
-          view = Slice::new(buf, done, self.sector)
-            .expect("done < sector and the block still holds the sector");
+          view = match Slice::new_keep(buf, done, self.sector) {
+            Ok(view) => view,
+            Err((_, buf)) => {
+              self.buf = Some(buf);
+              return Err(IoError::new(ErrorKind::InvalidData));
+            }
+          };
         }
         Err(err) => {
           self.buf = Some(back.into_inner());
@@ -317,8 +328,13 @@ impl<D: FsDriver> DirectBufWriter<D> {
     // A short read resumes at the first byte the device did not deliver, and an
     // interrupted one retries the same span without another allocation.
     while got < self.sector {
-      let view = Slice::new_mut(scratch, got, self.sector)
-        .expect("the read-modify-write block spans one sector");
+      let view = match Slice::new_mut_keep(scratch, got, self.sector) {
+        Ok(view) => view,
+        Err((_, scratch)) => {
+          self.rmw = Some(scratch);
+          return Err(IoError::new(ErrorKind::InvalidData));
+        }
+      };
       // An interrupted read accepted no byte, so the same span is retried.
       let (res, back) = retry_buf(
         async |view| self.file.read_at(view, base + got as u64).await,

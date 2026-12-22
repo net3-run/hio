@@ -80,11 +80,11 @@ impl IoClassCfg {
 }
 
 /// Fair share of the latency class.
-const LATENCY_SHARE: NonZeroU32 = NonZeroU32::new(DEFAULT_IO_SHARE).unwrap();
+const LATENCY_SHARE: NonZeroU32 = NonZeroU32::MIN.saturating_add(DEFAULT_IO_SHARE - 1);
 /// Fair share of the streaming class.
-const STREAMING_SHARE: NonZeroU32 = NonZeroU32::new(400).unwrap();
+const STREAMING_SHARE: NonZeroU32 = NonZeroU32::MIN.saturating_add(399);
 /// Fair share of the background class.
-const BACKGROUND_SHARE: NonZeroU32 = NonZeroU32::new(100).unwrap();
+const BACKGROUND_SHARE: NonZeroU32 = NonZeroU32::MIN.saturating_add(99);
 
 /// Default weighting and asymmetric byte costs of the latency class.
 pub(super) const LATENCY_CFG: IoClassCfg = IoClassCfg::new(LATENCY_SHARE, 4096, 1, 2);

@@ -205,12 +205,10 @@ impl IoSchedState {
     removed
   }
 
-  fn pop_front_waiter(&mut self, idx: usize) -> NonNull<IoWaiter> {
-    let node = self.queue_li[idx]
-      .pop_front()
-      .expect("an active class has a queued waiter");
+  fn pop_front_waiter(&mut self, idx: usize) -> Option<NonNull<IoWaiter>> {
+    let node = self.queue_li[idx].pop_front()?;
     self.on_dequeue(idx);
-    node
+    Some(node)
   }
 
   /// Clears weighted virtual cost once no class has queued waiters.
@@ -248,7 +246,7 @@ impl IoSched {
   /// Creates a scheduler with [`DEFAULT_MAX_INFLIGHT_COST`].
   #[inline]
   pub const fn with_default() -> Self {
-    Self::new(NonZeroU64::new(DEFAULT_MAX_INFLIGHT_COST).unwrap())
+    Self::new(NonZeroU64::MIN.saturating_add(DEFAULT_MAX_INFLIGHT_COST - 1))
   }
 
   /// Current maximum inflight cost budget.
@@ -404,15 +402,18 @@ impl IoSched {
         let Some(idx) = st.pick_min_class() else {
           break;
         };
-        let front_ptr = st.queue_li[idx]
-          .peek_front()
-          .expect("an active class has a queued waiter");
+        let Some(front_ptr) = st.queue_li[idx].peek_front() else {
+          st.active_mask &= !(1_u8 << idx);
+          continue;
+        };
         // SAFETY: queued waiter lives inside its pinned `IoPermitFut`.
         let front = unsafe { front_ptr.as_ref() };
         if inflight != 0 && inflight.saturating_add(front.cost) > max_cost {
           break;
         }
-        st.pop_front_waiter(idx);
+        if st.pop_front_waiter(idx).is_none() {
+          continue;
+        }
         self.inflight_cost.set(inflight.saturating_add(front.cost));
         st.charge(idx, front.cost);
         front.state.set(STATE_GRANTED);
