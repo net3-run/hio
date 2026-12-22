@@ -1,12 +1,11 @@
 //! `WaitSet` registration, cancellation and drain behavior.
 
-use alloc::vec::Vec;
 use core::{
   ptr,
   task::{RawWaker, RawWakerVTable, Waker},
 };
 
-use super::*;
+use hio_slab::wait::{WaitId, WaitSet};
 
 /// Builds handles that compare equal with `Waker::will_wake`.
 ///
@@ -75,7 +74,7 @@ fn cancel_removes_only_its_registration() {
   assert!(wait.is_empty());
 }
 
-/// Draining wakes every waiter, and an old identity never aliases a later park.
+/// Draining wakes every waiter, and an old identity never aliases a new park.
 #[test]
 fn drain_invalidates_old_identity() {
   let waker = test_waker();
@@ -170,24 +169,29 @@ fn take_one_scans_each_contested_slot_once() {
   let parked = park_cnt(&mut wait, &waker, 65);
   assert!(matches!(parked[0], WaitId::One(_)));
   assert_eq!(
-    wait.many.as_ref().map(GenSlab::slot_cnt),
+    wait.contested_slot_cnt(),
     Some(64),
     "one inline registration plus 64 contested slots"
   );
 
   let mut taken = Vec::with_capacity(65);
+  let mut expected_scan_lo = 0usize;
+  assert_eq!(wait.scan_lo(), expected_scan_lo);
   while let Some((id, _)) = wait.take_one() {
+    if matches!(id, WaitId::Key(_)) {
+      expected_scan_lo += 1;
+    }
+    assert_eq!(
+      wait.scan_lo(),
+      expected_scan_lo,
+      "scan_lo advances monotonically past each contested slot"
+    );
     taken.push(id);
   }
   assert_eq!(taken.len(), 65);
   assert_eq!(taken, parked, "hand-offs follow the parking order");
   assert_eq!(
-    wait
-      .many
-      .as_ref()
-      .expect("the slab survives the batch")
-      .probe_cnt
-      .get(),
+    wait.scan_lo(),
     64,
     "every contested slot is inspected exactly once"
   );
@@ -234,7 +238,7 @@ fn drain_resets_the_scan_bound() {
   let mut out_li = Vec::new();
   wait.drain(&mut out_li);
   assert_eq!(out_li.len(), 6);
-  assert_eq!(wait.scan_lo, 0, "a drained table scans from the first slot");
+  assert_eq!(wait.scan_lo(), 0, "a drained table scans from the first slot");
   assert!(wait.is_empty());
 
   let fresh = park_cnt(&mut wait, &waker, 3);

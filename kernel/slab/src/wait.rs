@@ -154,6 +154,19 @@ impl WaitSet {
   pub fn is_empty(&self) -> bool {
     self.one.is_none() && self.many.as_ref().is_none_or(|many| many.is_empty())
   }
+
+  /// Lowest contested slot index the next scan will inspect.
+  #[inline]
+  pub fn scan_lo(&self) -> usize {
+    self.scan_lo
+  }
+
+  /// Slot capacity allocated in the contested slab, if materialized.
+  #[doc(hidden)]
+  #[inline]
+  pub fn contested_slot_cnt(&self) -> Option<usize> {
+    self.many.as_ref().map(GenSlab::slot_cnt)
+  }
 }
 
 impl Default for WaitSet {
@@ -162,7 +175,3 @@ impl Default for WaitSet {
     Self::new()
   }
 }
-
-#[cfg(test)]
-#[path = "../tests/unit/wait.rs"]
-mod test;

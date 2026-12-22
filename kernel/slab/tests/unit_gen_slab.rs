@@ -1,8 +1,6 @@
 //! Per-index generation behaviour of [`GenSlab::reset`].
 
-use alloc::{vec, vec::Vec};
-
-use super::*;
+use hio_slab::GenSlab;
 
 /// `reset` keeps one next generation per index instead of one shared floor.
 #[test]
@@ -84,31 +82,24 @@ fn the_record_reuses_its_buffer_across_clears() {
     slab.insert(val);
   }
   drop(slab.drain());
-  let cap = slab.regen_li.capacity();
+  let cap = slab.regen_cap();
   assert!(cap >= 8, "the record covers every cleared slot");
 
   // Re-appending every recorded index exhausts the record.
   for val in 0..8u8 {
     slab.insert(val);
   }
-  assert!(
-    slab.regen_li.is_empty(),
-    "the record holds no pending index"
-  );
-  assert_eq!(
-    slab.regen_li.capacity(),
-    cap,
-    "emptying the record keeps its buffer"
-  );
+  assert_eq!(slab.regen_len(), 0, "the record holds no pending index");
+  assert_eq!(slab.regen_cap(), cap, "emptying the record keeps its buffer");
 
   // Refilling the record reuses the same buffer, and an empty table neither
   // allocates nor rewrites it.
   drop(slab.drain());
-  let ptr = slab.regen_li.as_ptr();
-  let len = slab.regen_li.len();
+  let ptr = slab.regen_ptr();
+  let len = slab.regen_len();
   drop(slab.drain());
-  assert_eq!(slab.regen_li.as_ptr(), ptr, "the buffer stayed in place");
-  assert_eq!(slab.regen_li.len(), len, "nothing was recorded twice");
+  assert_eq!(slab.regen_ptr(), ptr, "the buffer stayed in place");
+  assert_eq!(slab.regen_len(), len, "nothing was recorded twice");
 }
 
 /// A scan from a start slot visits each later slot once and reports the key.

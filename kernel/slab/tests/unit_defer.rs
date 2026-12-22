@@ -1,6 +1,6 @@
-use alloc::{rc::Rc, vec::Vec};
+use std::rc::Rc;
 
-use super::DeferQueue;
+use hio_slab::DeferQueue;
 
 #[test]
 fn reentrant_push_keeps_the_drained_allocation() {
@@ -8,7 +8,7 @@ fn reentrant_push_keeps_the_drained_allocation() {
   for item in 0..32 {
     queue.push((), item);
   }
-  let cap = queue.queue.borrow().capacity();
+  let cap = queue.capacity();
   let mut seen = 0;
   queue.drain_with(|_, _| {
     seen += 1;
@@ -21,7 +21,7 @@ fn reentrant_push_keeps_the_drained_allocation() {
   queue.drain_with(|_, item| tail.push(item));
   assert_eq!(tail, [99]);
   assert!(queue.is_empty());
-  assert!(queue.queue.borrow().capacity() >= cap);
+  assert!(queue.capacity() >= cap);
 }
 
 #[test]
@@ -41,11 +41,11 @@ fn drain_owner_keeps_other_owners_and_predicate_rejects_in_place() {
   let mut drained = Vec::new();
   queue.drain_owner_if(&one, |item| *item < 20, |item| drained.push(item));
   assert_eq!(drained, [10, 11]);
+  assert!(!queue.is_empty());
   let kept: Vec<_> = queue
-    .queue
-    .borrow()
-    .iter()
-    .map(|(owner, item)| (Rc::as_ptr(owner), *item))
+    .take_all()
+    .into_iter()
+    .map(|(owner, item)| (Rc::as_ptr(&owner), item))
     .collect();
   assert_eq!(
     kept,
@@ -55,7 +55,7 @@ fn drain_owner_keeps_other_owners_and_predicate_rejects_in_place() {
       (Rc::as_ptr(&two), 22)
     ]
   );
-  assert!(!queue.is_empty());
+  assert!(queue.is_empty());
 }
 
 #[test]
@@ -72,10 +72,9 @@ fn drain_owner_appends_reentrant_push_after_survivors() {
   });
   assert_eq!(drained, [10]);
   let kept: Vec<_> = queue
-    .queue
-    .borrow()
-    .iter()
-    .map(|(owner, item)| (Rc::as_ptr(owner), *item))
+    .take_all()
+    .into_iter()
+    .map(|(owner, item)| (Rc::as_ptr(&owner), item))
     .collect();
   assert_eq!(kept, [(Rc::as_ptr(&two), 20), (Rc::as_ptr(&one), 11)]);
 }

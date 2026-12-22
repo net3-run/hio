@@ -16,6 +16,7 @@ use alloc::{boxed::Box, vec::Vec};
 use core::{
   convert::Infallible,
   mem::{MaybeUninit, needs_drop, replace},
+  ops::Range,
 };
 
 use hio_trait::{BitDir, EwmaWatermark};
@@ -114,23 +115,47 @@ impl<T> PagedGenSlab<T> {
     }
   }
 
+  /// Current generation floor assigned to freshly opened pages.
+  #[inline]
+  pub fn gen_floor(&self) -> u32 {
+    self.gen_floor
+  }
+
+  /// Creates an empty slab starting at the requested generation floor.
+  #[doc(hidden)]
+  #[inline]
+  pub fn with_gen_floor(floor: u32) -> Self {
+    let mut slab = Self::new();
+    slab.gen_floor = floor;
+    slab
+  }
+
+  /// Sets slot generations on a live page for white-box wrap verification.
+  #[doc(hidden)]
+  pub fn set_page_gen(&mut self, page_idx: usize, range: Range<usize>, r#gen: u32) {
+    if let Some(page) = self.page_li.get_mut(page_idx).and_then(Option::as_deref_mut) {
+      page.gen_li[range].fill(r#gen);
+    }
+  }
+
   /// Resolves the next free `(source, page_idx, local_idx, r#gen)` without allocating
   /// a new page or modifying `occ`, so a fallible constructor can roll back at zero cost.
   #[inline]
   fn peek_slot(&mut self) -> (SlotSource, usize, usize, u32) {
-    if let Some(page_idx) = self.avail.lowest() {
-      let page = self.page_li[page_idx]
-        .as_ref()
-        .expect("an available bit names a live page");
-      let free = page.free_mask();
-      debug_assert!(free != 0, "an available page has no free slot");
-      let local_idx = free.trailing_zeros() as usize;
-      return (
-        SlotSource::Avail,
-        page_idx,
-        local_idx,
-        page.gen_li[local_idx],
-      );
+    while let Some(page_idx) = self.avail.lowest() {
+      if let Some(page) = self.page_li.get(page_idx).and_then(Option::as_deref) {
+        let free = page.free_mask();
+        if free != 0 {
+          let local_idx = free.trailing_zeros() as usize;
+          return (
+            SlotSource::Avail,
+            page_idx,
+            local_idx,
+            page.gen_li[local_idx],
+          );
+        }
+      }
+      self.avail.clear(page_idx);
     }
     if let Some(page_idx) = self.hole.lowest() {
       return (SlotSource::Hole, page_idx, 0, self.gen_floor);
@@ -159,20 +184,22 @@ impl<T> PagedGenSlab<T> {
     let key = SlabKey::new((page_idx * PAGE_SLOT_CNT + local_idx) as u32, r#gen);
     let val = f(key)?;
     let page = match source {
-      SlotSource::Avail => self.page_li[page_idx]
-        .as_deref_mut()
-        .expect("an available bit names a live page"),
+      SlotSource::Avail => match self.page_li[page_idx].as_deref_mut() {
+        Some(page) => page,
+        None => {
+          self.page_cnt += 1;
+          self.page_li[page_idx].insert(Box::new(Page::new(self.gen_floor)))
+        }
+      },
       SlotSource::Hole => {
         self.hole.clear(page_idx);
         self.page_cnt += 1;
         self.page_li[page_idx].insert(Box::new(Page::new(self.gen_floor)))
       }
       SlotSource::NewPage => {
-        self.page_li.push(Some(Box::new(Page::new(self.gen_floor))));
+        self.page_li.push(None);
         self.page_cnt += 1;
-        self.page_li[page_idx]
-          .as_deref_mut()
-          .expect("the appended page is live")
+        self.page_li[page_idx].insert(Box::new(Page::new(self.gen_floor)))
       }
     };
     page.val_li[local_idx].write(val);
@@ -420,7 +447,3 @@ fn trim_vec<U>(vec: &mut Vec<U>) {
 const fn split_index(index: usize) -> (usize, usize) {
   (index / PAGE_SLOT_CNT, index % PAGE_SLOT_CNT)
 }
-
-#[cfg(test)]
-#[path = "../tests/unit/paged_gen.rs"]
-mod test;

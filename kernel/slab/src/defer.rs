@@ -106,6 +106,12 @@ impl<O, T> DeferQueue<O, T> {
     !self.non_empty.get()
   }
 
+  /// Allocated slot capacity of the primary queue buffer.
+  #[inline]
+  pub fn capacity(&self) -> usize {
+    self.queue.borrow().capacity()
+  }
+
   /// Drops every entry of `owner` and keeps the entries of other owners.
   ///
   /// A loop calls this while shutting down: its own queued work can no longer
@@ -240,10 +246,6 @@ impl<O, T> DeferQueue<O, T> {
     out
   }
 }
-
-#[cfg(test)]
-#[path = "../tests/unit/defer.rs"]
-mod test;
 
 impl<O, T> Default for DeferQueue<O, T> {
   #[inline]

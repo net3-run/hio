@@ -5,9 +5,6 @@
 //! feature only forwards to `hio_trait/std` and changes no layout or signature.
 
 extern crate alloc;
-// Unit tests rely on `std` even when the crate itself is built without it.
-#[cfg(test)]
-extern crate std;
 
 mod bit_iter;
 mod defer;

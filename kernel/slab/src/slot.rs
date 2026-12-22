@@ -577,6 +577,15 @@ impl InFlightSlot {
     self.r#gen = key::next_gen(slot_gen, IN_FLIGHT_GEN_MAX);
   }
 
+  /// Fast-path reset after loading `slot_gen` and `state_raw` from `self`.
+  ///
+  /// Returns the parked waker, which the caller drops after releasing its
+  /// driver borrow.
+  #[inline]
+  pub fn reset_free(&mut self) -> Option<Waker> {
+    self.reset_free_known(self.r#gen, self.state_raw())
+  }
+
   /// Fast-path reset when the caller already loaded `slot_gen` and `state_raw`.
   ///
   /// Returns the parked waker, which the caller drops after releasing its
@@ -628,7 +637,3 @@ impl Drop for InFlightSlot {
     self.drop_orphan();
   }
 }
-
-#[cfg(test)]
-#[path = "../tests/unit/slot.rs"]
-mod test;

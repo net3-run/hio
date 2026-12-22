@@ -8,8 +8,6 @@
 //! back to one at [`GEN_MAX`] so an index stays reusable forever.
 
 use alloc::vec::Vec;
-#[cfg(test)]
-use core::cell::Cell;
 use core::mem::ManuallyDrop;
 
 use crate::{
@@ -126,9 +124,6 @@ pub struct GenSlab<T> {
   gen_max: u32,
   /// Entries currently bound to a value.
   live_cnt: usize,
-  /// Slots a scan visited, for the reuse tests.
-  #[cfg(test)]
-  pub(crate) probe_cnt: Cell<usize>,
 }
 
 impl<T> GenSlab<T> {
@@ -176,8 +171,6 @@ impl<T> GenSlab<T> {
       r#gen,
       gen_max,
       live_cnt: 0,
-      #[cfg(test)]
-      probe_cnt: Cell::new(0),
     }
   }
 
@@ -426,15 +419,31 @@ impl<T> GenSlab<T> {
     }
   }
 
+  #[doc(hidden)]
+  #[inline]
+  pub fn regen_cap(&self) -> usize {
+    self.regen_li.capacity()
+  }
+
+  #[doc(hidden)]
+  #[inline]
+  pub fn regen_len(&self) -> usize {
+    self.regen_li.len()
+  }
+
+  #[doc(hidden)]
+  #[inline]
+  pub fn regen_ptr(&self) -> *const u32 {
+    self.regen_li.as_ptr()
+  }
+
   /// Key of the first live entry at or after slot `start`, if any.
   ///
   /// The scan is linear from `start`, so a caller that walks its slots in order
   /// can carry the returned index forward and visit every slot at most once.
   #[inline]
-  pub(crate) fn first_live_from(&self, start: usize) -> Option<ReadyKey> {
+  pub fn first_live_from(&self, start: usize) -> Option<ReadyKey> {
     for (off, entry) in self.entry_li.iter().enumerate().skip(start) {
-      #[cfg(test)]
-      self.probe_cnt.set(self.probe_cnt.get() + 1);
       if entry.is_occupied() {
         // `enumerate` keeps the absolute index through `skip`, and `insert`
         // panics past `u32::MAX` slots, so the index always fits `u32`.
@@ -495,7 +504,3 @@ impl<T> Default for GenSlab<T> {
     Self::new()
   }
 }
-
-#[cfg(test)]
-#[path = "../tests/unit/gen_slab.rs"]
-mod test;

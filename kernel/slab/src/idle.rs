@@ -250,14 +250,19 @@ impl<D: IdlePoll, T> PollIdleSet<D, T> {
       } = self;
       let mut queued = [false; IDLE_DRAIN_CAP];
       let res = {
-        let first = slot_slab.get(valid_li[0]).expect("validated above");
-        let mut item_li = [(&first.sock, valid_li[0].encode()); IDLE_DRAIN_CAP];
-        for i in 1..valid_cnt {
-          let sk = valid_li[i];
-          let entry = slot_slab.get(sk).expect("validated above");
-          item_li[i] = (&entry.sock, sk.encode());
+        if let Some(first) = slot_slab.get(valid_li[0]) {
+          let mut item_li = [(&first.sock, valid_li[0].encode()); IDLE_DRAIN_CAP];
+          let mut item_cnt = 1usize;
+          for &sk in &valid_li[1..valid_cnt] {
+            if let Some(entry) = slot_slab.get(sk) {
+              item_li[item_cnt] = (&entry.sock, sk.encode());
+              item_cnt += 1;
+            }
+          }
+          driver.idle_rewatch_batch(poll, state, &item_li[..item_cnt], &mut queued[..item_cnt])
+        } else {
+          Ok(())
         }
-        driver.idle_rewatch_batch(poll, state, &item_li[..valid_cnt], &mut queued[..valid_cnt])
       };
       let batch_ok = match res {
         Ok(()) => true,
