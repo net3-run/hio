@@ -1,6 +1,10 @@
 //! Hybrid cache hints, write policies, NVMe admission pickers, and bandwidth throttling.
 
-use core::cell::Cell;
+use core::cell::{Cell, RefCell};
+use std::time::Instant;
+
+use ihash::hash64;
+use tinylfu::TinyLfu;
 
 use crate::key::{BlockKey, BlockKind};
 
@@ -32,8 +36,32 @@ pub enum WritePolicy {
 
 /// Policy deciding whether a candidate block should be written to NVMe cache.
 pub trait AdmissionPicker {
+  /// Records every cache access (hits and misses) for frequency-based policies.
+  fn record_access(&self, _key: BlockKey) {}
+
   /// Returns `true` when `key` of `byte_len` with `hint` should enter the NVMe write queue.
   fn admit(&self, key: BlockKey, byte_len: usize, hint: CacheHint) -> bool;
+
+  /// Victim-aware admission hook for policies comparing candidate against an eviction victim.
+  fn admit_with_victim(
+    &self,
+    key: BlockKey,
+    _victim: Option<BlockKey>,
+    byte_len: usize,
+    hint: CacheHint,
+  ) -> bool {
+    self.admit(key, byte_len, hint)
+  }
+
+  /// Maximum observed reset/halving tail latency in nanoseconds (`0` when unsupported).
+  fn reset_max_ns(&self) -> u64 {
+    0
+  }
+
+  /// Heap bytes consumed by the admission state (`0` for stateless pickers).
+  fn memory_bytes(&self) -> usize {
+    0
+  }
 }
 
 /// Admits every non-bypassed block to NVMe cache.
@@ -198,5 +226,139 @@ impl Default for Throttle {
   #[inline]
   fn default() -> Self {
     Self::unlimited()
+  }
+}
+
+/// Constant-memory TinyLFU NVMe admission picker backed by `tinylfu::TinyLfu`.
+///
+/// Tracks all cache accesses using a 4-bit Count-Min Sketch plus Doorkeeper
+/// filter with `fearless_simd` halving resets to block one-hit sequential scans.
+pub struct TinyLfuAdmit {
+  inner: RefCell<TinyLfu>,
+  min_freq: u8,
+  sample_cnt: Cell<u64>,
+  reset_every: u64,
+  reset_max_ns: Cell<u64>,
+}
+
+impl TinyLfuAdmit {
+  /// Default minimum estimated frequency required for normal data admission.
+  pub const DEFAULT_MIN_FREQ: u8 = 2;
+
+  /// Creates a TinyLFU admission filter sized for `expected_item_n` hot blocks.
+  #[must_use]
+  pub fn new(expected_item_n: usize) -> Self {
+    // Keep at least a 1024-wide 4-bit sketch (2 KiB) and 16x Doorkeeper (2 KiB)
+    // so cold sequential scans cannot saturate the filter and bypass admission.
+    let sketch_width = expected_item_n.max(1024).next_power_of_two();
+    let doorkeeper_bits = sketch_width.saturating_mul(16);
+    let reset_every = (sketch_width as u64).saturating_mul(10);
+    Self {
+      inner: RefCell::new(TinyLfu::with_params(
+        sketch_width,
+        doorkeeper_bits,
+        reset_every,
+      )),
+      min_freq: Self::DEFAULT_MIN_FREQ,
+      sample_cnt: Cell::new(0),
+      reset_every,
+      reset_max_ns: Cell::new(0),
+    }
+  }
+
+  /// Overrides the minimum frequency threshold when no victim key is available.
+  #[must_use]
+  pub fn with_min_freq(mut self, min_freq: u8) -> Self {
+    self.min_freq = min_freq;
+    self
+  }
+
+  /// Current estimated access frequency (`0..=15`) for `key`.
+  #[must_use]
+  pub fn estimate(&self, key: BlockKey) -> u8 {
+    self.inner.borrow().estimate_hash(hash64(&key.encode()))
+  }
+
+  /// Constant heap memory occupied by the sketch and Doorkeeper buffers.
+  #[must_use]
+  pub fn memory_bytes(&self) -> usize {
+    self.inner.borrow().memory_bytes()
+  }
+
+  /// Maximum observed halving reset latency in nanoseconds.
+  #[must_use]
+  pub fn reset_max_ns(&self) -> u64 {
+    self.reset_max_ns.get()
+  }
+}
+
+impl AdmissionPicker for TinyLfuAdmit {
+  fn record_access(&self, key: BlockKey) {
+    let h = hash64(&key.encode());
+    let next_sample = self.sample_cnt.get().saturating_add(1);
+    let may_reset = next_sample >= self.reset_every;
+    if may_reset {
+      let start = Instant::now();
+      let _ = self.inner.borrow_mut().record_hash(h);
+      let elapsed = u64::try_from(start.elapsed().as_nanos()).unwrap_or(u64::MAX);
+      if elapsed > self.reset_max_ns.get() {
+        self.reset_max_ns.set(elapsed);
+      }
+      self.sample_cnt.set(next_sample / 2);
+    } else {
+      let _ = self.inner.borrow_mut().record_hash(h);
+      self.sample_cnt.set(next_sample);
+    }
+  }
+
+  fn admit(&self, key: BlockKey, _byte_len: usize, hint: CacheHint) -> bool {
+    if hint == CacheHint::LowBypass {
+      return false;
+    }
+    if hint == CacheHint::MetaHigh
+      || matches!(
+        key.block_kind,
+        BlockKind::Meta | BlockKind::Index | BlockKind::Filter
+      )
+    {
+      return true;
+    }
+    self.inner.borrow().estimate_hash(hash64(&key.encode())) >= self.min_freq
+  }
+
+  fn admit_with_victim(
+    &self,
+    key: BlockKey,
+    victim: Option<BlockKey>,
+    byte_len: usize,
+    hint: CacheHint,
+  ) -> bool {
+    if hint == CacheHint::LowBypass {
+      return false;
+    }
+    if hint == CacheHint::MetaHigh
+      || matches!(
+        key.block_kind,
+        BlockKind::Meta | BlockKind::Index | BlockKind::Filter
+      )
+    {
+      return true;
+    }
+    let Some(vic) = victim else {
+      return self.admit(key, byte_len, hint);
+    };
+    let cand_h = hash64(&key.encode());
+    let vic_h = hash64(&vic.encode());
+    let tlfu = self.inner.borrow();
+    tlfu.admit_hash(cand_h, vic_h)
+      && (self.min_freq <= 1 || tlfu.estimate_hash(cand_h) >= self.min_freq)
+  }
+
+  fn reset_max_ns(&self) -> u64 {
+    self.reset_max_ns.get()
+  }
+
+  fn memory_bytes(&self) -> usize {
+    self.inner.borrow().memory_bytes()
   }
 }

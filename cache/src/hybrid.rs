@@ -1,9 +1,10 @@
 //! Single-threaded two-tier hybrid block cache with singleflight coalescing,
-//! bounded async background eviction writes, admission picking, and throttling.
+//! watermarked async NVMe writes, TinyLFU/hint admission, and throttling.
 
 use core::{cell::RefCell, fmt::Display, future::Future};
 use std::{
   collections::VecDeque,
+  io::Error as StdIoError,
   rc::{Rc, Weak},
   time::Instant,
 };
@@ -19,7 +20,7 @@ use thiserror::Error;
 use crate::{
   key::{BLOCK_KEY_LEN, BlockKey},
   policy::{AdmissionPicker, AlwaysAdmit, CacheHint, Throttle, WritePolicy},
-  region::RegionCache,
+  region::{DiskCacheErr, DiskCacheResult, RegionCache},
 };
 
 const DEFAULT_QUEUE_MAX_ITEMS: usize = 256;
@@ -51,9 +52,15 @@ pub enum HybridErr {
 /// Convenience result alias for hybrid cache calls.
 pub type HybridResult<T> = Result<T, HybridErr>;
 
-/// Read-path hit, coalescing, admission, and background write counters.
+/// Read-path hit, byte-hit, coalescing, admission, write-amplification, and tail-latency counters.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct CacheStats {
+  /// Total lookup requests issued.
+  pub req_cnt: u64,
+  /// Total requested bytes across all lookups.
+  pub req_bytes: u64,
+  /// Total bytes served from memory, pending queue, or NVMe cache.
+  pub hit_bytes: u64,
   /// Requests satisfied directly from `S3Fifo` memory cache (`Rc` clone).
   pub mem_hit: u64,
   /// Requests satisfied from pending async NVMe write queue before flush.
@@ -70,12 +77,48 @@ pub struct CacheStats {
   pub write_queued: u64,
   /// Queued blocks successfully flushed to `RegionCache`.
   pub write_flushed: u64,
-  /// Blocks dropped because the bounded async write queue was full.
+  /// Total payload bytes written to `RegionCache`.
+  pub disk_write_bytes: u64,
+  /// Queued blocks or flushes that returned an I/O error.
+  pub write_failed: u64,
+  /// Blocks dropped because the bounded async write queue (plus in-flight) was full.
   pub write_dropped: u64,
   /// Blocks rejected by [`AdmissionPicker`].
   pub write_rejected: u64,
   /// Blocks skipped due to [`Throttle`] write bandwidth saturation.
   pub write_throttled: u64,
+  /// Maximum observed admission reset/halving tail latency in nanoseconds.
+  pub admission_reset_max_ns: u64,
+}
+
+impl CacheStats {
+  /// Fraction of requests satisfied from cache (`0.0..=1.0`).
+  #[must_use]
+  pub fn hit_rate(&self) -> f64 {
+    if self.req_cnt == 0 {
+      return 0.0;
+    }
+    let hits = self.mem_hit + self.queue_hit + self.disk_hit;
+    hits as f64 / self.req_cnt as f64
+  }
+
+  /// Fraction of requested bytes served from cache (`0.0..=1.0`).
+  #[must_use]
+  pub fn byte_hit_rate(&self) -> f64 {
+    if self.req_bytes == 0 {
+      return 0.0;
+    }
+    self.hit_bytes as f64 / self.req_bytes as f64
+  }
+
+  /// Ratio of NVMe cache write bytes to requested bytes.
+  #[must_use]
+  pub fn write_amplification(&self) -> f64 {
+    if self.req_bytes == 0 {
+      return 0.0;
+    }
+    self.disk_write_bytes as f64 / self.req_bytes as f64
+  }
 }
 
 /// Configuration for [`HybridCache`].
@@ -85,9 +128,9 @@ pub struct HybridCfg {
   pub mem_max_byte: usize,
   /// Policy controlling when fetched blocks enter NVMe (`WriteOnEviction` by default).
   pub write_policy: WritePolicy,
-  /// Bounded number of pending blocks in the async NVMe write queue.
+  /// Bounded number of pending plus in-flight blocks in the async NVMe write queue.
   pub write_queue_max_items: usize,
-  /// Bounded payload bytes queued in the async NVMe write queue.
+  /// Bounded payload bytes queued plus in-flight in the async NVMe write queue.
   pub write_queue_max_bytes: usize,
   /// Sustained NVMe cache write rate limit in bytes/sec (`0` = unlimited).
   pub write_rate_limit_bps: u64,
@@ -134,6 +177,7 @@ impl HybridCfg {
 }
 
 struct WriteItem {
+  seq: u64,
   raw_key: [u8; BLOCK_KEY_LEN],
   val: Rc<[u8]>,
 }
@@ -142,6 +186,12 @@ struct WriteQueueState {
   fifo: VecDeque<WriteItem>,
   pending: HashMap<[u8; BLOCK_KEY_LEN], Rc<[u8]>>,
   queued_bytes: usize,
+  inflight_items: usize,
+  inflight_bytes: usize,
+  next_seq: u64,
+  completed_seq: u64,
+  draining: bool,
+  last_err: Option<(u64, Box<str>)>,
   closed: bool,
 }
 
@@ -152,9 +202,34 @@ struct WriteSink<D: FsExtDriver> {
   stats: RefCell<CacheStats>,
   queue: RefCell<WriteQueueState>,
   notify: Notify,
+  drain_done: Notify,
   max_items: usize,
   max_bytes: usize,
   epoch_base: Instant,
+}
+
+struct DrainGuard<'a, D: FsExtDriver> {
+  sink: &'a WriteSink<D>,
+  batch: VecDeque<WriteItem>,
+  active: bool,
+}
+
+impl<D: FsExtDriver> Drop for DrainGuard<'_, D> {
+  fn drop(&mut self) {
+    if !self.active {
+      return;
+    }
+    let mut q = self.sink.queue.borrow_mut();
+    while let Some(item) = self.batch.pop_front() {
+      q.pending.remove(&item.raw_key);
+      q.inflight_items = q.inflight_items.saturating_sub(1);
+      q.inflight_bytes = q.inflight_bytes.saturating_sub(item.val.len());
+      q.completed_seq = q.completed_seq.max(item.seq);
+    }
+    q.draining = false;
+    drop(q);
+    self.sink.drain_done.notify_waiter_li();
+  }
 }
 
 impl<D: FsExtDriver> WriteSink<D> {
@@ -186,47 +261,154 @@ impl<D: FsExtDriver> WriteSink<D> {
       return;
     }
     let len = val.len();
-    if q.fifo.len() >= self.max_items || q.queued_bytes.saturating_add(len) > self.max_bytes {
+    let total_items = q.fifo.len().saturating_add(q.inflight_items);
+    let total_bytes = q
+      .queued_bytes
+      .saturating_add(q.inflight_bytes)
+      .saturating_add(len);
+    if total_items >= self.max_items || total_bytes > self.max_bytes {
       self.stats.borrow_mut().write_dropped += 1;
       return;
     }
+    q.next_seq = q.next_seq.saturating_add(1);
+    let seq = q.next_seq;
     q.pending.insert(raw_key, Rc::clone(&val));
-    q.fifo.push_back(WriteItem { raw_key, val });
+    q.fifo.push_back(WriteItem { seq, raw_key, val });
     q.queued_bytes = q.queued_bytes.saturating_add(len);
     drop(q);
     self.stats.borrow_mut().write_queued += 1;
     self.notify.notify_waiter_li();
   }
 
-  async fn drain_batch(&self, flush_disk: bool) -> usize {
-    let mut wrote = 0usize;
-    loop {
-      let mut batch = Vec::with_capacity(FLUSH_BATCH_LIMIT);
+  async fn drain_one_pass(&self, flush_disk: bool) -> DiskCacheResult<usize> {
+    let batch = {
+      let mut q = self.queue.borrow_mut();
+      if q.draining {
+        return Ok(0);
+      }
+      let mut batch = VecDeque::with_capacity(FLUSH_BATCH_LIMIT);
+      while batch.len() < FLUSH_BATCH_LIMIT
+        && let Some(item) = q.fifo.pop_front()
       {
-        let mut q = self.queue.borrow_mut();
-        while batch.len() < FLUSH_BATCH_LIMIT
-          && let Some(item) = q.fifo.pop_front()
-        {
-          q.queued_bytes = q.queued_bytes.saturating_sub(item.val.len());
-          batch.push(item);
-        }
+        let len = item.val.len();
+        q.queued_bytes = q.queued_bytes.saturating_sub(len);
+        q.inflight_items = q.inflight_items.saturating_add(1);
+        q.inflight_bytes = q.inflight_bytes.saturating_add(len);
+        batch.push_back(item);
       }
       if batch.is_empty() {
-        break;
+        return Ok(0);
       }
-      for item in batch {
-        let put_ok = self.disk.put(&item.raw_key, &item.val).await.is_ok();
-        self.queue.borrow_mut().pending.remove(&item.raw_key);
-        if put_ok {
+      q.draining = true;
+      batch
+    };
+
+    let mut guard = DrainGuard {
+      sink: self,
+      batch,
+      active: true,
+    };
+    let mut wrote = 0_usize;
+    let mut max_seq = 0_u64;
+    let mut first_err: Option<DiskCacheErr> = None;
+
+    while let Some(item) = guard.batch.pop_front() {
+      let len = item.val.len();
+      let seq = item.seq;
+      max_seq = max_seq.max(seq);
+      let res = self.disk.put(&item.raw_key, &item.val).await;
+      {
+        let mut q = self.queue.borrow_mut();
+        q.pending.remove(&item.raw_key);
+        q.inflight_items = q.inflight_items.saturating_sub(1);
+        q.inflight_bytes = q.inflight_bytes.saturating_sub(len);
+        q.completed_seq = q.completed_seq.max(seq);
+        if let Err(err) = &res {
+          q.last_err = Some((seq, err.to_string().into()));
+        }
+      }
+      match res {
+        Ok(()) => {
           wrote += 1;
-          self.stats.borrow_mut().write_flushed += 1;
+          let mut st = self.stats.borrow_mut();
+          st.write_flushed += 1;
+          st.disk_write_bytes = st.disk_write_bytes.saturating_add(len as u64);
+        }
+        Err(err) => {
+          self.stats.borrow_mut().write_failed += 1;
+          if first_err.is_none() {
+            first_err = Some(err);
+          }
         }
       }
     }
-    if flush_disk && wrote > 0 {
-      let _ = self.disk.flush().await;
+
+    if flush_disk
+      && wrote > 0
+      && let Err(err) = self.disk.flush().await
+    {
+      self.queue.borrow_mut().last_err = Some((max_seq, err.to_string().into()));
+      self.stats.borrow_mut().write_failed += 1;
+      if first_err.is_none() {
+        first_err = Some(err);
+      }
     }
-    wrote
+
+    guard.active = false;
+    self.queue.borrow_mut().draining = false;
+    self.drain_done.notify_waiter_li();
+
+    match first_err {
+      Some(err) => Err(err),
+      None => Ok(wrote),
+    }
+  }
+
+  async fn drain_to_watermark(&self) -> DiskCacheResult<usize> {
+    let target_seq = self.queue.borrow().next_seq;
+    let mut total_wrote = 0_usize;
+    let mut first_err: Option<DiskCacheErr> = None;
+
+    loop {
+      let (done, should_drain) = {
+        let q = self.queue.borrow();
+        let done = q.completed_seq >= target_seq && !q.draining;
+        let should_drain = !q.draining && !q.fifo.is_empty();
+        (done, should_drain)
+      };
+      if done {
+        break;
+      }
+      if should_drain {
+        match self.drain_one_pass(true).await {
+          Ok(n) => total_wrote += n,
+          Err(err) => {
+            if first_err.is_none() {
+              first_err = Some(err);
+            }
+          }
+        }
+      } else {
+        self.drain_done.notified().await;
+      }
+    }
+
+    if let Some(err) = first_err {
+      return Err(err);
+    }
+    let err_msg = {
+      let q = self.queue.borrow();
+      q.last_err
+        .as_ref()
+        .filter(|(seq, _)| *seq <= target_seq)
+        .map(|(_, msg)| msg.clone())
+    };
+    if let Some(msg) = err_msg {
+      return Err(DiskCacheErr::Io(Box::new(StdIoError::other(
+        msg.to_string(),
+      ))));
+    }
+    Ok(total_wrote)
   }
 }
 
@@ -266,7 +448,7 @@ impl<B, D: FsExtDriver> Drop for Inner<B, D> {
 }
 
 /// Per-core `!Send` two-tier cache over generic [`RangeLoader`] with zero-copy
-/// `Rc<[u8]>` memory hits, singleflight coalescing, and non-blocking NVMe admission.
+/// `Rc<[u8]>` memory hits, singleflight coalescing, and watermarked NVMe admission.
 pub struct HybridCache<B, D: FsExtDriver> {
   inner: Rc<Inner<B, D>>,
 }
@@ -307,9 +489,16 @@ impl<B: RangeLoader, D: FsExtDriver> HybridCache<B, D> {
         fifo: VecDeque::new(),
         pending: HashMap::new(),
         queued_bytes: 0,
+        inflight_items: 0,
+        inflight_bytes: 0,
+        next_seq: 0,
+        completed_seq: 0,
+        draining: false,
+        last_err: None,
         closed: false,
       }),
       notify: Notify::new(),
+      drain_done: Notify::new(),
       max_items: cfg.write_queue_max_items,
       max_bytes: cfg.write_queue_max_bytes,
       epoch_base: Instant::now(),
@@ -317,15 +506,22 @@ impl<B: RangeLoader, D: FsExtDriver> HybridCache<B, D> {
     let bg_sink = Rc::downgrade(&sink);
     let _ = try_spawn_local(async move {
       while let Some(sink) = bg_sink.upgrade() {
-        let closed = sink.queue.borrow().closed;
-        if sink.queue.borrow().fifo.is_empty() {
+        let (closed, empty, draining) = {
+          let q = sink.queue.borrow();
+          (q.closed, q.fifo.is_empty(), q.draining)
+        };
+        if empty {
           if closed {
             break;
           }
           sink.notify.notified().await;
           continue;
         }
-        let _ = sink.drain_batch(true).await;
+        if draining {
+          sink.drain_done.notified().await;
+          continue;
+        }
+        let _ = sink.drain_one_pass(true).await;
       }
     });
     Self {
@@ -340,10 +536,14 @@ impl<B: RangeLoader, D: FsExtDriver> HybridCache<B, D> {
     }
   }
 
-  /// Snapshot of hit, fetch, coalescing, admission, and background write counters.
+  /// Snapshot of hit, byte-hit, coalescing, admission, write-amplification, and latency counters.
   #[must_use]
   pub fn stats(&self) -> CacheStats {
-    *self.inner.sink.stats.borrow()
+    let mut st = *self.inner.sink.stats.borrow();
+    st.admission_reset_max_ns = st
+      .admission_reset_max_ns
+      .max(self.inner.sink.admission.reset_max_ns());
+    st
   }
 
   /// Underlying NVMe [`RegionCache`] reference.
@@ -357,9 +557,14 @@ impl<B: RangeLoader, D: FsExtDriver> HybridCache<B, D> {
     self.inner.mem.borrow_mut().set_max_byte(max_byte);
   }
 
-  /// Drains all pending async NVMe writes and flushes the underlying `RegionCache`.
+  /// Waits until all writes queued before this call reach disk, propagating I/O errors.
+  pub async fn try_drain_writes(&self) -> DiskCacheResult<usize> {
+    self.inner.sink.drain_to_watermark().await
+  }
+
+  /// Drains all pending async NVMe writes up to the current commit sequence watermark.
   pub async fn drain_writes(&self) -> usize {
-    self.inner.sink.drain_batch(true).await
+    self.try_drain_writes().await.unwrap_or(0)
   }
 
   /// Fetches an exact block with default [`CacheHint::Normal`], returning zero-copy `Rc<[u8]>`.
@@ -376,10 +581,22 @@ impl<B: RangeLoader, D: FsExtDriver> HybridCache<B, D> {
     key: BlockKey,
     hint: CacheHint,
   ) -> HybridResult<Rc<[u8]>> {
+    self.inner.sink.admission.record_access(key);
+    {
+      let mut st = self.inner.sink.stats.borrow_mut();
+      st.req_cnt += 1;
+      st.req_bytes = st.req_bytes.saturating_add(key.block_len as u64);
+      st.admission_reset_max_ns = st
+        .admission_reset_max_ns
+        .max(self.inner.sink.admission.reset_max_ns());
+    }
+
     // Tier 1: S3Fifo memory hit (zero-copy Rc clone).
     if let Some(entry) = self.inner.mem.borrow_mut().get(&key) {
       let val = Rc::clone(&entry.val);
-      self.inner.sink.stats.borrow_mut().mem_hit += 1;
+      let mut st = self.inner.sink.stats.borrow_mut();
+      st.mem_hit += 1;
+      st.hit_bytes = st.hit_bytes.saturating_add(val.len() as u64);
       return Ok(val);
     }
 
@@ -387,18 +604,24 @@ impl<B: RangeLoader, D: FsExtDriver> HybridCache<B, D> {
       self.inner.sink.stats.borrow_mut().bypass_cnt += 1;
     }
 
-    // Tier 1.5: pending async write queue hit before hitting NVMe.
+    // Tier 1.5: pending async write queue hit. Release queue borrow BEFORE promoting into mem.
     let raw_key = key.encode();
-    if let Some(queued) = self
-      .inner
-      .sink
-      .queue
-      .borrow()
-      .pending
-      .get(&raw_key)
-      .cloned()
-    {
-      self.inner.sink.stats.borrow_mut().queue_hit += 1;
+    let queued = {
+      self
+        .inner
+        .sink
+        .queue
+        .borrow()
+        .pending
+        .get(&raw_key)
+        .cloned()
+    };
+    if let Some(queued) = queued {
+      {
+        let mut st = self.inner.sink.stats.borrow_mut();
+        st.queue_hit += 1;
+        st.hit_bytes = st.hit_bytes.saturating_add(queued.len() as u64);
+      }
       if hint != CacheHint::LowBypass {
         self.insert_mem(key, Rc::clone(&queued), hint, false);
       }
@@ -407,81 +630,98 @@ impl<B: RangeLoader, D: FsExtDriver> HybridCache<B, D> {
 
     // Tier 2: NVMe RegionCache hit (single positional read; never blocks on write).
     if let Ok(Some(val)) = self.inner.sink.disk.get_rc(&raw_key).await {
-      self.inner.sink.stats.borrow_mut().disk_hit += 1;
+      {
+        let mut st = self.inner.sink.stats.borrow_mut();
+        st.disk_hit += 1;
+        st.hit_bytes = st.hit_bytes.saturating_add(val.len() as u64);
+      }
       if hint != CacheHint::LowBypass {
         self.insert_mem(key, Rc::clone(&val), hint, true);
       }
       return Ok(val);
     }
 
-    // Tier 3: singleflight coalesced RangeLoader read.
-    if let Some(lead) = self.inner.flight.enter(key) {
-      let slot: FlightSlot = Rc::new(RefCell::new(None));
-      self
-        .inner
-        .flight_slots
-        .borrow_mut()
-        .insert(key, Rc::clone(&slot));
-      self.inner.sink.stats.borrow_mut().obj_fetch += 1;
+    // Tier 3: singleflight coalesced RangeLoader read with leader-cancel re-competition.
+    let mut counted_coalesce = false;
+    loop {
+      if let Some(lead) = self.inner.flight.enter(key) {
+        let slot: FlightSlot = Rc::new(RefCell::new(None));
+        self
+          .inner
+          .flight_slots
+          .borrow_mut()
+          .insert(key, Rc::clone(&slot));
+        self.inner.sink.stats.borrow_mut().obj_fetch += 1;
 
-      struct Cleanup<'a, B, D: FsExtDriver> {
-        inner: &'a Inner<B, D>,
-        key: BlockKey,
-      }
-      impl<B, D: FsExtDriver> Drop for Cleanup<'_, B, D> {
-        fn drop(&mut self) {
-          self.inner.flight_slots.borrow_mut().remove(&self.key);
+        struct Cleanup<'a, B, D: FsExtDriver> {
+          inner: &'a Inner<B, D>,
+          key: BlockKey,
         }
+        impl<B, D: FsExtDriver> Drop for Cleanup<'_, B, D> {
+          fn drop(&mut self) {
+            self.inner.flight_slots.borrow_mut().remove(&self.key);
+          }
+        }
+        let _cleanup = Cleanup {
+          inner: &self.inner,
+          key,
+        };
+
+        let res = self
+          .inner
+          .loader
+          .range_read(obj_key, key.block_off, key.block_len as usize)
+          .await
+          .map(Rc::<[u8]>::from)
+          .map_err(|err| HybridErr::Loader(err.to_string().into()));
+
+        if let Ok(val) = &res
+          && hint != CacheHint::LowBypass
+        {
+          match self.inner.write_policy {
+            WritePolicy::WriteOnEviction => {
+              self.insert_mem(key, Rc::clone(val), hint, false);
+            }
+            WritePolicy::WriteThrough => {
+              self.insert_mem(key, Rc::clone(val), hint, true);
+              self.inner.sink.enqueue(key, Rc::clone(val), hint);
+            }
+          }
+        }
+
+        *slot.borrow_mut() = Some(res.clone());
+        drop(_cleanup);
+        drop(lead);
+        return res;
       }
-      let _cleanup = Cleanup {
-        inner: &self.inner,
-        key,
-      };
 
-      let res = self
-        .inner
-        .loader
-        .range_read(obj_key, key.block_off, key.block_len as usize)
-        .await
-        .map(Rc::<[u8]>::from)
-        .map_err(|err| HybridErr::Loader(err.to_string().into()));
-
-      if let Ok(val) = &res
-        && hint != CacheHint::LowBypass
+      if !counted_coalesce {
+        self.inner.sink.stats.borrow_mut().coalesced_hit += 1;
+        counted_coalesce = true;
+      }
+      let slot = self.inner.flight_slots.borrow().get(&key).cloned();
+      self.inner.flight.wait(&key).await;
+      if let Some(slot) = slot
+        && let Some(res) = slot.borrow().clone()
       {
-        match self.inner.write_policy {
-          WritePolicy::WriteOnEviction => {
-            self.insert_mem(key, Rc::clone(val), hint, false);
-          }
-          WritePolicy::WriteThrough => {
-            self.insert_mem(key, Rc::clone(val), hint, true);
-            self.inner.sink.enqueue(key, Rc::clone(val), hint);
-          }
-        }
+        return res;
       }
-
-      *slot.borrow_mut() = Some(res.clone());
-      drop(_cleanup);
-      drop(lead);
-      return res;
+      // Leader was cancelled before publishing a result: re-check memory/queue, then re-compete.
+      if let Some(entry) = self.inner.mem.borrow_mut().get(&key) {
+        return Ok(Rc::clone(&entry.val));
+      }
+      let queued = self
+        .inner
+        .sink
+        .queue
+        .borrow()
+        .pending
+        .get(&raw_key)
+        .cloned();
+      if let Some(queued) = queued {
+        return Ok(queued);
+      }
     }
-
-    self.inner.sink.stats.borrow_mut().coalesced_hit += 1;
-    let slot = self.inner.flight_slots.borrow().get(&key).cloned();
-    self.inner.flight.wait(&key).await;
-    if let Some(slot) = slot
-      && let Some(res) = slot.borrow().clone()
-    {
-      return res;
-    }
-    // Leader was cancelled before setting result: retry independently.
-    self
-      .inner
-      .loader
-      .range_read(obj_key, key.block_off, key.block_len as usize)
-      .await
-      .map(Rc::<[u8]>::from)
-      .map_err(|err| HybridErr::Loader(err.to_string().into()))
   }
 
   /// Fetches an exact block, returning an owned `Vec<u8>`.

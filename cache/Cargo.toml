@@ -1,5 +1,5 @@
 [package]
-version = "0.1.0"
+version = "0.1.1"
 readme = "README.md"
 name = "hio_cache"
 description = "Per-core append-only NVMe region cache and Foyer-aligned S3-FIFO hybrid cache for hio"
@@ -27,6 +27,7 @@ fastrand = "2.5.0"
 ihash = "0.2.5"
 s3fifo = "0.1.0"
 thiserror = "2.0.21"
+tinylfu = "0.1.0"
 
 [dependencies.hio_buf]
 path = "../kernel/buf"
