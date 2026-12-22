@@ -1,5 +1,5 @@
 [package]
-version = "0.2.1"
+version = "0.2.2"
 readme = "README.md"
 name = "hio_epoll"
 description = "Linux epoll backend for hio: readiness-driven TCP/UDP/UDS, async file pool, signal and sendfile with eventfd wake"
@@ -48,7 +48,7 @@ workspace = true
 libc = "0.2.192"
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_buf]
-version = "0.2.3"
+version = "0.2.4"
 path = "../buf"
 optional = true
 
@@ -58,7 +58,7 @@ path = "../reactor"
 optional = true
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_slab]
-version = "0.2.1"
+version = "0.2.2"
 path = "../slab"
 optional = true
 
@@ -68,7 +68,7 @@ path = "../trait"
 features = ["std"]
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_fsblock]
-version = "0.2.1"
+version = "0.2.2"
 path = "../fsblock"
 optional = true
 
@@ -77,7 +77,7 @@ version = "0.2.3"
 path = "../linux_sys"
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_posix]
-version = "0.2.1"
+version = "0.2.2"
 path = "../posix"
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_queue]

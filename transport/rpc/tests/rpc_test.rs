@@ -40,7 +40,12 @@ struct EchoResp {
 struct TestHandler;
 
 impl<D: UdpDriver + 'static> RpcHandler<D> for TestHandler {
-  async fn handle(&self, _ctx: CallCtx, first: RpcFrame, mut stream: PlainStream<D>) -> RpcResult<()> {
+  async fn handle(
+    &self,
+    _ctx: CallCtx,
+    first: RpcFrame,
+    mut stream: PlainStream<D>,
+  ) -> RpcResult<()> {
     match (first.service_id, first.method_id) {
       (SVC_ECHO, METHOD_UNARY) => {
         // Demonstrates seamless v1 -> v2 field evolution via `#[icode(default)]`.

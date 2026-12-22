@@ -27,11 +27,11 @@ send = ["dep:hio_dns", "mail_auth_core/send"]
 
 [dependencies]
 base64 = "0.23.1"
-hio_buf = { version = "0.2.3", path = "../../kernel/buf" }
+hio_buf = { version = "0.2.4", path = "../../kernel/buf" }
 hio_cert = { version = "0.2.2", path = "../../crypto/cert" }
 hio_cert_trait = { version = "0.1.1", path = "../../crypto/cert_trait" }
-hio_conn = { version = "0.1.1", path = "../../network/conn" }
-hio_dns = { version = "0.2.1", path = "../../network/dns", optional = true }
+hio_conn = { version = "0.1.2", path = "../../network/conn" }
+hio_dns = { version = "0.2.2", path = "../../network/dns", optional = true }
 hio_exec = { version = "0.2.4", path = "../../kernel/exec", features = ["std"] }
 hio_net = { version = "0.2.0", path = "../../network/net", features = ["std"] }
 hio_sync = { version = "0.2.2", path = "../../kernel/sync", features = [

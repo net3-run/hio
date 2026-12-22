@@ -201,4 +201,3 @@ fn fallback_copies_through_the_pool() {
   assert_eq!(got, body, "the copied stream must match the file");
   block_on_mock(&driver, file.close()).expect("close the file");
 }
-

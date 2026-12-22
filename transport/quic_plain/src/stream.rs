@@ -1,10 +1,6 @@
 //! Bidirectional stream handle and cancel-safe read/write guards over [`EndpointInner`].
 
-use std::{
-  future::poll_fn,
-  rc::Rc,
-  task::Poll,
-};
+use std::{future::poll_fn, rc::Rc, task::Poll};
 
 use hio_quic_core::{
   error::{Error, Result},

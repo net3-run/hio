@@ -297,7 +297,9 @@ impl<D: TcpDriver + UdpDriver, O: SmtpOutboundSpi> SmtpClient<D, O> {
       raw_msg: &payload,
       dane_required: false,
     };
-    self.deliver_on_stream(BufferedConn::plain(tcp, self.cfg.io_timeout), &req).await
+    self
+      .deliver_on_stream(BufferedConn::plain(tcp, self.cfg.io_timeout), &req)
+      .await
   }
 
   /// Resolves MX hosts, checks optional TLSA records, and attempts delivery in priority order.
@@ -530,9 +532,7 @@ impl<D: TcpDriver + UdpDriver, O: SmtpOutboundSpi> SmtpClient<D, O> {
       ));
     }
 
-    let lookup_ip = req
-      .src_ip
-      .unwrap_or(IpAddr::V4(Ipv4Addr::UNSPECIFIED));
+    let lookup_ip = req.src_ip.unwrap_or(IpAddr::V4(Ipv4Addr::UNSPECIFIED));
     let helo = self
       .outbound
       .helo_host(lookup_ip, req.sender_domain)
@@ -695,7 +695,10 @@ impl<D: TcpDriver + UdpDriver, O: SmtpOutboundSpi> SmtpClient<D, O> {
 }
 
 /// Streams `payload` through [`DotStuffer`] in fixed-size chunks followed by the terminator.
-async fn stream_dot_stuffed<D: TcpDriver>(conn: &mut BufferedConn<D>, payload: &[u8]) -> Result<()> {
+async fn stream_dot_stuffed<D: TcpDriver>(
+  conn: &mut BufferedConn<D>,
+  payload: &[u8],
+) -> Result<()> {
   let mut stuffer = DotStuffer::new();
   let mut out = Vec::with_capacity(SEND_CHUNK_BYTE + 64);
   for part in payload.chunks(SEND_CHUNK_BYTE) {
@@ -711,12 +714,22 @@ async fn stream_dot_stuffed<D: TcpDriver>(conn: &mut BufferedConn<D>, payload: &
 }
 
 /// Builds permanent failures for every recipient without a bound source IP.
-fn fill_perm_fail(rcpt_li: &[String], mx_host: &str, code: u16, msg: String) -> Vec<RcptSendResult> {
+fn fill_perm_fail(
+  rcpt_li: &[String],
+  mx_host: &str,
+  code: u16,
+  msg: String,
+) -> Vec<RcptSendResult> {
   fill_perm_fail_src(rcpt_li, mx_host, None, code, msg)
 }
 
 /// Builds temporary failures for every recipient without a bound source IP.
-fn fill_temp_fail(rcpt_li: &[String], mx_host: &str, code: u16, msg: String) -> Vec<RcptSendResult> {
+fn fill_temp_fail(
+  rcpt_li: &[String],
+  mx_host: &str,
+  code: u16,
+  msg: String,
+) -> Vec<RcptSendResult> {
   fill_temp_fail_src(rcpt_li, mx_host, None, code, msg)
 }
 

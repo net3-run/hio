@@ -81,12 +81,7 @@ impl CancelInner {
     if self.canceled.replace(true) {
       return;
     }
-    let pending: Vec<Waker> = self
-      .waiters
-      .borrow_mut()
-      .drain(..)
-      .flatten()
-      .collect();
+    let pending: Vec<Waker> = self.waiters.borrow_mut().drain(..).flatten().collect();
     for waker in pending {
       waker.wake();
     }

@@ -58,7 +58,7 @@ members = [
 ]
 
 [workspace.dependencies.hio]
-version = "0.2.3"
+version = "0.2.4"
 path = "hio"
 default-features = false
 features = ["epoll"]

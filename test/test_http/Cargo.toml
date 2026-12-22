@@ -22,7 +22,7 @@ workspace = true
 workspace = true
 
 [dependencies.hio_buf]
-version = "0.2.3"
+version = "0.2.4"
 path = "../../kernel/buf"
 
 [dependencies.hio_exec]

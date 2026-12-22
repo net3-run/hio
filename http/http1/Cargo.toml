@@ -26,7 +26,7 @@ memchr = "2.8.4"
 
 [dependencies.hio_buf]
 path = "../../kernel/buf"
-version = "0.2.3"
+version = "0.2.4"
 
 [dependencies.hio_http_base]
 path = "../http_base"

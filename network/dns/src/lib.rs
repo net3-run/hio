@@ -34,8 +34,6 @@ mod resolver;
 mod server;
 
 pub use cache::{DnsCache, QueryKey};
-pub use dns_wire;
-pub use hio_udp;
 pub use client::{ClientQuery, DEFAULT_CLIENT_CACHE_ENTRY, DnsClient, QueryMode};
 pub use codec::{
   AddrQType, DnsReply, EDNS_OPT_LEN, MAX_PKT_LEN, MAX_PTR_JUMP, RCODE_NXDOMAIN, TxtReply,
@@ -46,10 +44,12 @@ pub use conf::{
   DnsCfg, FALLBACK_NAMESERVER, HostName, HostSlot, load_system_cfg, parse_host_file,
   parse_resolv_conf,
 };
+pub use dns_wire;
 pub use error::{DnsError, Result};
 #[cfg(feature = "tcp")]
 pub use eyeball::{connect_happy, connect_happy_with, race_resolve_auto};
 pub use eyeball::{interleave_addr_li, race_connect, race_resolve};
+pub use hio_udp;
 pub use resolver::Resolver;
 #[cfg(feature = "server")]
 pub use server::{DnsQuery, DnsServer, DnsServerCfg, DnsZoneReply, DnsZoneSpi, RrlTable};

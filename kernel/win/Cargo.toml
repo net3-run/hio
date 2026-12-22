@@ -113,7 +113,7 @@ ihash = "0.3.0"
 
 [target."cfg(target_os = \"windows\")".dependencies.hio_buf]
 path = "../buf"
-version = "0.2.3"
+version = "0.2.4"
 optional = true
 
 [target."cfg(target_os = \"windows\")".dependencies.hio_queue]
@@ -124,7 +124,7 @@ features = ["std"]
 
 [target."cfg(target_os = \"windows\")".dependencies.hio_slab]
 path = "../slab"
-version = "0.2.1"
+version = "0.2.2"
 
 [target."cfg(target_os = \"windows\")".dependencies.parking_lot]
 version = "0.12.5"

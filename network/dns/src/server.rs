@@ -17,18 +17,18 @@ use std::{
   time::Duration,
 };
 
-#[cfg(feature = "tcp")]
-use dns_wire::{decode_tcp_frame_len, encode_tcp_frame};
 use dns_wire::{
   CLASS_IN, EDNS_UDP_MAX, HEADER_LEN, Header, Message, QType, Question, RCode, RData,
   ResourceRecord, hinfo_rfc8482, normalize_name,
 };
 #[cfg(feature = "tcp")]
-use hio_buf::{ReadRentExt, WriteRentExt};
+use dns_wire::{decode_tcp_frame_len, encode_tcp_frame};
 use hio_buf::{LocalBuf, LocalBufMut};
-use hio_exec::{Either, select, try_now_ns};
+#[cfg(feature = "tcp")]
+use hio_buf::{ReadRentExt, WriteRentExt};
 #[cfg(feature = "tcp")]
 use hio_exec::timeout;
+use hio_exec::{Either, select, try_now_ns};
 use hio_net::NetCore;
 use hio_sync::AbortToken;
 #[cfg(feature = "tcp")]
@@ -133,10 +133,8 @@ pub trait DnsZoneSpi {
   type Err: Display;
 
   /// Resolves one validated DNS query into a zone reply.
-  fn lookup(
-    &self,
-    req: &DnsQuery<'_>,
-  ) -> impl Future<Output = CoreResult<DnsZoneReply, Self::Err>>;
+  fn lookup(&self, req: &DnsQuery<'_>)
+  -> impl Future<Output = CoreResult<DnsZoneReply, Self::Err>>;
 }
 
 /// Runtime configuration for [`DnsServer`].
@@ -485,10 +483,7 @@ impl<D: TcpDriver, Z: DnsZoneSpi> DnsServer<D, Z> {
   ///
   /// Propagates the backend adoption failure as [`DnsError::Io`].
   #[inline]
-  pub fn from_std_tcp_listener(
-    core: NetCore<D>,
-    listener: StdTcpListener,
-  ) -> Result<TcpListener<D>>
+  pub fn from_std_tcp_listener(core: NetCore<D>, listener: StdTcpListener) -> Result<TcpListener<D>>
   where
     D: NetStdDriver,
   {
@@ -571,7 +566,7 @@ async fn serve_tcp_conn<D: TcpDriver, Z: DnsZoneSpi>(
       }
     };
     let raw = &body_buf.as_slice()[..msg_len];
-    let Some((resp, _, _, _)) = build_response(raw, client, true, zone, cfg).await else {
+    let Some((resp, ..)) = build_response(raw, client, true, zone, cfg).await else {
       continue;
     };
     let Ok(wire) = resp.encode() else {

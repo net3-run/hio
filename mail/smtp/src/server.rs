@@ -17,16 +17,6 @@ use hio_trait::{NetStdDriver, TcpDriver};
 use log::debug;
 use rustls::ServerConfig;
 
-#[cfg(feature = "recv")]
-use crate::{
-  session::{InboundState, handle_inbound_mail, handle_inbound_rcpt},
-  spi::{InboundMeta, SmtpRouteSpi},
-};
-#[cfg(feature = "send")]
-use crate::{
-  session::{SubmitState, handle_submit_auth, handle_submit_mail, handle_submit_rcpt},
-  spi::{SmtpAuthSpi, SubmitMeta},
-};
 use crate::{
   error::{Result, SmtpError},
   io::BufferedConn,
@@ -36,6 +26,16 @@ use crate::{
   },
   session::stream_data,
   spi::SmtpDeliverSpi,
+};
+#[cfg(feature = "recv")]
+use crate::{
+  session::{InboundState, handle_inbound_mail, handle_inbound_rcpt},
+  spi::{InboundMeta, SmtpRouteSpi},
+};
+#[cfg(feature = "send")]
+use crate::{
+  session::{SubmitState, handle_submit_auth, handle_submit_mail, handle_submit_rcpt},
+  spi::{SmtpAuthSpi, SubmitMeta},
 };
 
 /// TLS configuration source attached to [`SmtpServer`].
@@ -311,7 +311,10 @@ impl<L: CertLoader, C: Clock> SmtpServer<L, C> {
             stream_data(&mut conn, deliver, tx, self.cfg.max_msg_byte).await?;
           }
           Err(err) => {
-            let reply = format_reply_line(451, &format!("4.3.0 {}", sanitize_reply_msg(&err.to_string())));
+            let reply = format_reply_line(
+              451,
+              &format!("4.3.0 {}", sanitize_reply_msg(&err.to_string())),
+            );
             conn.write_all(&reply).await?;
           }
         }
@@ -532,7 +535,10 @@ impl<L: CertLoader, C: Clock> SmtpServer<L, C> {
             stream_data(&mut conn, deliver, tx, self.cfg.max_msg_byte).await?;
           }
           Err(err) => {
-            let reply = format_reply_line(451, &format!("4.3.0 {}", sanitize_reply_msg(&err.to_string())));
+            let reply = format_reply_line(
+              451,
+              &format!("4.3.0 {}", sanitize_reply_msg(&err.to_string())),
+            );
             conn.write_all(&reply).await?;
           }
         }

@@ -3,8 +3,6 @@
 mod recv;
 mod send;
 
-pub(crate) use recv::ShortPkt;
-
 use std::{
   collections::{BTreeSet, VecDeque},
   io::{Error as StdIoError, ErrorKind},
@@ -22,8 +20,12 @@ use hio_quic_core::{
   transport::TransportParam,
 };
 use ihash::{HashMap, HashMapExt};
+pub(crate) use recv::ShortPkt;
 
-use crate::{protect::PlainMode, waiter::{SingleWaiter, WaiterSet}};
+use crate::{
+  protect::PlainMode,
+  waiter::{SingleWaiter, WaiterSet},
+};
 
 /// Default UDP payload ceiling for plaintext QUIC packets.
 pub(crate) const DEFAULT_MAX_UDP: usize = 1400;

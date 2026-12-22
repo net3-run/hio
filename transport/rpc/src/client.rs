@@ -237,7 +237,9 @@ impl<D: UdpDriver + 'static> RpcClient<D> {
           let Some(rem) = b.remaining() else {
             return Err(RpcErr::Timeout);
           };
-          opts.clone().with_budget(CallBudget::from_timeout(per.min(rem)))
+          opts
+            .clone()
+            .with_budget(CallBudget::from_timeout(per.min(rem)))
         }
         (Some(_), None) => opts.clone(),
         (None, Some(per)) => opts.clone().with_budget(CallBudget::from_timeout(per)),
@@ -256,7 +258,11 @@ impl<D: UdpDriver + 'static> RpcClient<D> {
           }
         }
         None if opts.budget.is_some() => Err(RpcErr::Timeout),
-        None => self.unary_with_opts(service_id, method_id, req, attempt_opts).await,
+        None => {
+          self
+            .unary_with_opts(service_id, method_id, req, attempt_opts)
+            .await
+        }
       };
       match res {
         Ok(resp) => return Ok(resp),

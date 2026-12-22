@@ -13,9 +13,9 @@ use dns_wire::{
 };
 #[cfg(feature = "tcp")]
 use dns_wire::{decode_tcp_frame_len, encode_tcp_frame};
+use hio_buf::LocalBufMut;
 #[cfg(feature = "tcp")]
 use hio_buf::{LocalBuf, ReadRentExt, WriteRentExt};
-use hio_buf::LocalBufMut;
 use hio_dns::{
   DnsClient, DnsError, DnsQuery, DnsServer, DnsServerCfg, DnsZoneReply, DnsZoneSpi, QueryMode,
 };
@@ -77,7 +77,9 @@ impl DnsZoneSpi for TestZone {
         vec![rr(RData::A([192, 0, 2, last]))]
       }
       ("all.example", QType::Aaaa) => {
-        vec![rr(RData::Aaaa(Ipv6Addr::new(0x2001, 0xdb8, 0, 0, 0, 0, 0, 1).octets()))]
+        vec![rr(RData::Aaaa(
+          Ipv6Addr::new(0x2001, 0xdb8, 0, 0, 0, 0, 0, 1).octets(),
+        ))]
       }
       ("all.example", QType::Cname) => vec![rr(RData::Cname("target.example".to_owned()))],
       ("all.example", QType::Txt) => vec![rr(RData::Txt(dkim_txt_bytes()))],
@@ -303,8 +305,8 @@ fn udp_truncation_upgrades_to_tcp_and_pipelines() {
     let udp_token = abort.token();
     let tcp_token = abort.token();
     let _udp_task = spawn_local(async move {
-      let _ = DnsServer::<MockDriver, TestZone>::serve_udp(udp_sock, &udp_zone, cfg, &udp_token)
-        .await;
+      let _ =
+        DnsServer::<MockDriver, TestZone>::serve_udp(udp_sock, &udp_zone, cfg, &udp_token).await;
     });
     let _tcp_task = spawn_local(async move {
       let _ =

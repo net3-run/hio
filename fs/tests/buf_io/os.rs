@@ -16,8 +16,8 @@ use std::{
 
 use hio_buf::{AlignedBuf, BufPool, SizeClass};
 use hio_fs::{
-  DirectBufWriter, File as HioFsFile, FileBufReader, FileBufWriter, FlushMode, OpenOpt,
-  send_file, send_file_fallback, write as write_file,
+  DirectBufWriter, File as HioFsFile, FileBufReader, FileBufWriter, FlushMode, OpenOpt, send_file,
+  send_file_fallback, write as write_file,
 };
 #[cfg(target_os = "linux")]
 use hio_linux::LinuxPlatform as OsPlatform;

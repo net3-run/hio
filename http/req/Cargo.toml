@@ -79,7 +79,7 @@ optional = true
 
 [dependencies.hio_fs]
 path = "../../fs"
-version = "0.2.2"
+version = "0.2.3"
 
 [dependencies.hio_trait]
 path = "../../kernel/trait"
@@ -88,7 +88,7 @@ features = ["std"]
 
 [dependencies.hio_buf]
 path = "../../kernel/buf"
-version = "0.2.3"
+version = "0.2.4"
 
 [dependencies.hio_exec]
 path = "../../kernel/exec"
@@ -104,7 +104,7 @@ version = "0.2.1"
 
 [dependencies.hio_dns]
 path = "../../network/dns"
-version = "0.2.1"
+version = "0.2.2"
 features = ["tcp"]
 
 [dependencies.hio_tls]

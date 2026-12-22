@@ -133,7 +133,11 @@ impl<T> PagedGenSlab<T> {
   /// Sets slot generations on a live page for white-box wrap verification.
   #[doc(hidden)]
   pub fn set_page_gen(&mut self, page_idx: usize, range: Range<usize>, r#gen: u32) {
-    if let Some(page) = self.page_li.get_mut(page_idx).and_then(Option::as_deref_mut) {
+    if let Some(page) = self
+      .page_li
+      .get_mut(page_idx)
+      .and_then(Option::as_deref_mut)
+    {
       page.gen_li[range].fill(r#gen);
     }
   }

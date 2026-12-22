@@ -25,4 +25,4 @@ pub use file::BlockFile;
 #[cfg(unix)]
 pub use op::{FsBlockHost, run_fd_blocking};
 #[cfg(unix)]
-pub use pool::{FsFuture, FsOp, FsOutcome, FsPool, __cap_iov_lens, detached_worker_cnt};
+pub use pool::{__cap_iov_lens, FsFuture, FsOp, FsOutcome, FsPool, detached_worker_cnt};

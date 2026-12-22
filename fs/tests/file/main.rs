@@ -679,7 +679,6 @@ fn open_drop_loop_releases_every_handle() {
   }
 }
 
-
 #[cfg(all(
   not(miri),
   any(target_os = "macos", target_os = "linux", target_os = "windows")

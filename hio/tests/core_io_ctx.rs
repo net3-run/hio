@@ -112,7 +112,9 @@ fn classes_share_hard_budget_and_cancel_returns_quota() {
     assert_eq!(sched.inflight_cost(), 0);
 
     // Full budget is immediately reusable.
-    let p_full = ctx.acquire_io(IoClass::BACKGROUND, IoOpKind::Write, 100).await;
+    let p_full = ctx
+      .acquire_io(IoClass::BACKGROUND, IoOpKind::Write, 100)
+      .await;
     assert_eq!(sched.inflight_cost(), 100);
     drop(p_full);
     assert_eq!(sched.inflight_cost(), 0);

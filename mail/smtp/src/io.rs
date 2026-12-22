@@ -16,12 +16,12 @@ use hio_trait::{AsyncReadRent, TcpDriver};
 use rustls::ClientConfig;
 use rustls::ServerConfig;
 
+#[cfg(feature = "send")]
+use crate::proto::{MAX_REPLY_LINE_BYTE, parse_reply_code};
 use crate::{
   error::{Result, SmtpError},
   proto::MAX_CMD_LINE_BYTE,
 };
-#[cfg(feature = "send")]
-use crate::proto::{MAX_REPLY_LINE_BYTE, parse_reply_code};
 
 /// Read chunk size used while filling the connection buffer.
 const READ_CHUNK_BYTE: usize = 8 * 1024;
@@ -261,9 +261,8 @@ impl<D: TcpDriver> BufferedConn<D> {
     let Some(SmtpStream::Plain(tcp)) = self.io.take() else {
       return Err(SmtpError::Protocol("TLS already active".to_owned()));
     };
-    let handshake = TlsAcceptor::accept_with_resolver(pool, tcp, async |sni| {
-      store.resolve_tcp(sni).await
-    });
+    let handshake =
+      TlsAcceptor::accept_with_resolver(pool, tcp, async |sni| store.resolve_tcp(sni).await);
     let tls = match timeout(self.io_timeout, handshake).await {
       Ok(Ok(stream)) => stream,
       Ok(Err(err)) => return Err(SmtpError::Tls(err)),

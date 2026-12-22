@@ -90,7 +90,11 @@ fn the_record_reuses_its_buffer_across_clears() {
     slab.insert(val);
   }
   assert_eq!(slab.regen_len(), 0, "the record holds no pending index");
-  assert_eq!(slab.regen_cap(), cap, "emptying the record keeps its buffer");
+  assert_eq!(
+    slab.regen_cap(),
+    cap,
+    "emptying the record keeps its buffer"
+  );
 
   // Refilling the record reuses the same buffer, and an empty table neither
   // allocates nor rewrites it.

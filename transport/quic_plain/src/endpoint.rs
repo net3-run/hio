@@ -96,7 +96,13 @@ impl<D: UdpDriver + 'static> EndpointInner<D> {
     }
   }
 
-  fn handle_initial(self: &Rc<Self>, now: Instant, buf: &mut [u8], meta: &PacketMeta, from: SocketAddr) {
+  fn handle_initial(
+    self: &Rc<Self>,
+    now: Instant,
+    buf: &mut [u8],
+    meta: &PacketMeta,
+    from: SocketAddr,
+  ) {
     if meta.dcid_len != DCID_LEN || meta.scid_len != DCID_LEN {
       return;
     }
@@ -169,16 +175,19 @@ impl<D: UdpDriver + 'static> EndpointInner<D> {
       .borrow_mut()
       .insert(local_dcid, Rc::clone(&conn));
     self.rr_order.borrow_mut().push_back(local_dcid);
-    self
-      .orig_client_map
-      .borrow_mut()
-      .insert(scid, local_dcid);
+    self.orig_client_map.borrow_mut().insert(scid, local_dcid);
     self.accept_q.borrow_mut().push_back(conn);
     self.accept_wakers.borrow_mut().wake_all();
     self.notify_tx();
   }
 
-  fn handle_short(self: &Rc<Self>, now: Instant, buf: &mut [u8], meta: &PacketMeta, from: SocketAddr) {
+  fn handle_short(
+    self: &Rc<Self>,
+    now: Instant,
+    buf: &mut [u8],
+    meta: &PacketMeta,
+    from: SocketAddr,
+  ) {
     if meta.dcid_len != DCID_LEN {
       return;
     }
@@ -416,11 +425,8 @@ impl<D: UdpDriver + 'static> PlainEndpoint<D> {
 
     let rx_inner = Rc::clone(&inner);
     let rx_task = spawn_local(async move {
-      let recv_batch = UdpRecvBatch::from_net_pool(
-        rx_inner.sock.net_core().pool(),
-        BATCH_CAP,
-        recv_class,
-      );
+      let recv_batch =
+        UdpRecvBatch::from_net_pool(rx_inner.sock.net_core().pool(), BATCH_CAP, recv_class);
       let mut recv_fut = Box::pin(rx_inner.sock.recv_batch(recv_batch));
       let mut scratch = Vec::with_capacity(cfg.max_udp.max(1500));
       loop {
@@ -510,7 +516,9 @@ impl<D: UdpDriver + 'static> PlainEndpoint<D> {
         }
         match deadline {
           Some(d) => {
-            let wait = d.saturating_duration_since(Instant::now()).min(MAX_IDLE_WAIT);
+            let wait = d
+              .saturating_duration_since(Instant::now())
+              .min(MAX_IDLE_WAIT);
             if wait.is_zero() {
               YieldOnce(true).await;
             } else {
@@ -730,7 +738,11 @@ impl<D: UdpDriver + 'static> PlainConn<D> {
     conn
       .stream_map
       .insert(id, StreamEntry::new(send_max, recv_win));
-    Ok(PlainStream::new(Rc::clone(&self.inner), Rc::clone(&self.conn), id))
+    Ok(PlainStream::new(
+      Rc::clone(&self.inner),
+      Rc::clone(&self.conn),
+      id,
+    ))
   }
 
   /// Accepts the next peer-initiated bidirectional stream.
@@ -752,7 +764,11 @@ impl<D: UdpDriver + 'static> PlainConn<D> {
     })
     .await?;
     drop(guard);
-    Ok(PlainStream::new(Rc::clone(&self.inner), Rc::clone(&self.conn), id))
+    Ok(PlainStream::new(
+      Rc::clone(&self.inner),
+      Rc::clone(&self.conn),
+      id,
+    ))
   }
 
   /// Closes the connection, queues `CONNECTION_CLOSE`, and drains briefly for delivery.

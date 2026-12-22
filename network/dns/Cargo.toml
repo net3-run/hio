@@ -1,5 +1,5 @@
 [package]
-version = "0.2.1"
+version = "0.2.2"
 readme = "README.md"
 name = "hio_dns"
 description = "Thread-free DNS resolver for hio: pooled send-window RFC 1035 codec, compact TTL cache, singleflight lookup coalescing and an RFC 8305 Happy Eyeballs v2 racer"
@@ -49,7 +49,7 @@ features = ["std"]
 
 [dependencies.hio_buf]
 path = "../../kernel/buf"
-version = "0.2.3"
+version = "0.2.4"
 
 [dependencies.hio_exec]
 path = "../../kernel/exec"

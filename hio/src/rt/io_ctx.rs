@@ -18,12 +18,12 @@ use hio_fs::FixedBufPool;
 use hio_fs::{DEFAULT_MAX_INFLIGHT_COST, IoClass, IoClassCfg, IoOpKind, IoPermitFut, IoSched};
 #[cfg(feature = "net")]
 use hio_net::NetBufPoolCfg;
-#[cfg(feature = "net")]
-use crate::net::NetCore;
 #[cfg(feature = "ext")]
 use hio_trait::FsExtDriver;
 
 use super::PlatDriver;
+#[cfg(feature = "net")]
+use crate::net::NetCore;
 
 /// Configuration for a core's unified [`CoreIoCtx`].
 #[derive(Debug, Clone)]
@@ -156,7 +156,8 @@ impl CoreIoCtx {
     let _ = cfg;
     #[cfg(feature = "fs")]
     let io_sched = {
-      let sched = NonZeroU64::new(cfg.sched_max_cost).map_or_else(IoSched::with_default, IoSched::new);
+      let sched =
+        NonZeroU64::new(cfg.sched_max_cost).map_or_else(IoSched::with_default, IoSched::new);
       if let Some(c) = cfg.latency_cfg {
         sched.set_class_cfg(IoClass::LATENCY, c);
       }

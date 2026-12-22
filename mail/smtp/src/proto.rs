@@ -228,8 +228,9 @@ pub fn parse_reply_code(line: &str) -> Option<(u16, bool, &str)> {
   if !byte_li[0].is_ascii_digit() || !byte_li[1].is_ascii_digit() || !byte_li[2].is_ascii_digit() {
     return None;
   }
-  let code =
-    u16::from(byte_li[0] - b'0') * 100 + u16::from(byte_li[1] - b'0') * 10 + u16::from(byte_li[2] - b'0');
+  let code = u16::from(byte_li[0] - b'0') * 100
+    + u16::from(byte_li[1] - b'0') * 10
+    + u16::from(byte_li[2] - b'0');
   if byte_li.len() == 3 {
     return Some((code, false, ""));
   }

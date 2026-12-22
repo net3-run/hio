@@ -421,4 +421,3 @@ fn pooled_writer_reports_a_lost_block_once() {
   let stored = block_on_mock(&driver, hio_fs::read(&driver, path)).expect("read the stored bytes");
   assert_eq!(stored, b"fresh", "the recovered block stores the new bytes");
 }
-

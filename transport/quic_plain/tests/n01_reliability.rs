@@ -6,7 +6,12 @@ use std::{
   time::{Duration, Instant},
 };
 
-use hio::{current_net_core, rt::PlatDriver, spawn_local, time::sleep, time::timeout};
+use hio::{
+  current_net_core,
+  rt::PlatDriver,
+  spawn_local,
+  time::{sleep, timeout},
+};
 use hio_quic_core::{
   frame,
   packet::{EncodeCfg, MIN_PAYLOAD, PacketKind, SAMPLE_LEN, encode_with, header_len},
@@ -45,7 +50,10 @@ fn make_frame(seq: u32) -> [u8; FRAME_BYTES] {
 fn check_frame(buf: &[u8], expected_seq: u32) {
   assert_eq!(buf.len(), FRAME_BYTES);
   let seq = u32::from_le_bytes([buf[0], buf[1], buf[2], buf[3]]);
-  assert_eq!(seq, expected_seq, "frame sequence mismatch (gap or duplicate)");
+  assert_eq!(
+    seq, expected_seq,
+    "frame sequence mismatch (gap or duplicate)"
+  );
   let got_crc = u32::from_le_bytes([buf[4], buf[5], buf[6], buf[7]]);
   let exp_crc = fnv1a_32(seq, &buf[8..]);
   assert_eq!(got_crc, exp_crc, "frame checksum mismatch at seq {seq}");
@@ -99,7 +107,8 @@ async fn lossy_proxy(
   let c2s = spawn_local(async move {
     let mut buf = vec![0_u8; 4096];
     while !c2s_stop.get() {
-      let Ok((res, ret)) = timeout(Duration::from_millis(20), c2s_front.recv_from(buf)).await else {
+      let Ok((res, ret)) = timeout(Duration::from_millis(20), c2s_front.recv_from(buf)).await
+      else {
         buf = vec![0_u8; 4096];
         continue;
       };
@@ -119,7 +128,9 @@ async fn lossy_proxy(
       if hold.is_zero() {
         let _ = c2s_back.send_to(pkt, server_addr).await;
       } else {
-        c2s_q.borrow_mut().push((Instant::now() + hold, server_addr, pkt));
+        c2s_q
+          .borrow_mut()
+          .push((Instant::now() + hold, server_addr, pkt));
       }
     }
   });
@@ -243,7 +254,10 @@ async fn run_loss_10k(drop_pct: u64) {
     }
     st.finish().await.unwrap();
     let ack = st.recv_exact(4).await.unwrap();
-    assert_eq!(u32::from_le_bytes([ack[0], ack[1], ack[2], ack[3]]), FRAME_CNT);
+    assert_eq!(
+      u32::from_le_bytes([ack[0], ack[1], ack[2], ack[3]]),
+      FRAME_CNT
+    );
     conn.close().await;
   })
   .await;
@@ -366,7 +380,11 @@ async fn handshake_and_close_recovery_under_initial_loss() {
     .await
     .unwrap()
     .unwrap();
-  assert_eq!(srv.active_conn_cnt(), 1, "retransmitted Initial must not duplicate conn");
+  assert_eq!(
+    srv.active_conn_cnt(),
+    1,
+    "retransmitted Initial must not duplicate conn"
+  );
   let mut st = conn.open_bidi().unwrap();
   st.send_and_finish(b"hello-after-loss").await.unwrap();
   assert_eq!(st.read_to_end().await.unwrap(), b"ack");
@@ -378,7 +396,11 @@ async fn handshake_and_close_recovery_under_initial_loss() {
     .unwrap()
     .unwrap();
   sleep(Duration::from_millis(120)).await;
-  assert_eq!(srv.tracked_conn_cnt(), 0, "closed conn must be reaped after drain");
+  assert_eq!(
+    srv.tracked_conn_cnt(),
+    0,
+    "closed conn must be reaped after drain"
+  );
 
   stop.set(true);
   t1.abort();
@@ -485,7 +507,14 @@ async fn explicit_handshake_and_idle_timeouts() {
   drop(blackhole);
 }
 
-fn craft_short_stream(dcid: &[u8], pn: u64, id: u64, offset: u64, fin: bool, data: &[u8]) -> Vec<u8> {
+fn craft_short_stream(
+  dcid: &[u8],
+  pn: u64,
+  id: u64,
+  offset: u64,
+  fin: bool,
+  data: &[u8],
+) -> Vec<u8> {
   let protect = PlainProtect::new(PlainMode::Crc32c);
   let mut payload = Vec::new();
   frame::encode_stream(&mut payload, id, offset, fin, data);
@@ -594,7 +623,11 @@ async fn cancellation_returns_state_to_baseline() {
   let bh_addr = blackhole.local_addr().unwrap();
 
   // Cancel accept().
-  assert!(timeout(Duration::from_millis(20), srv.accept()).await.is_err());
+  assert!(
+    timeout(Duration::from_millis(20), srv.accept())
+      .await
+      .is_err()
+  );
   assert_eq!(srv.pending_accept_waiter_cnt(), 0);
   assert_eq!(srv.active_conn_cnt(), 0);
 
@@ -608,14 +641,22 @@ async fn cancellation_returns_state_to_baseline() {
   .unwrap();
 
   // Cancel connect() while handshaking.
-  assert!(timeout(Duration::from_millis(20), cli.connect(bh_addr)).await.is_err());
+  assert!(
+    timeout(Duration::from_millis(20), cli.connect(bh_addr))
+      .await
+      .is_err()
+  );
   assert_eq!(cli.active_conn_cnt(), 0);
   assert_eq!(cli.tracked_conn_cnt(), 0);
 
   // Establish live pair and cancel accept_bidi() + recv_chunk() + backpressured send().
   let conn = cli.connect(srv_addr).await.unwrap();
   let sconn = srv.accept().await.unwrap();
-  assert!(timeout(Duration::from_millis(20), sconn.accept_bidi()).await.is_err());
+  assert!(
+    timeout(Duration::from_millis(20), sconn.accept_bidi())
+      .await
+      .is_err()
+  );
   assert_eq!(sconn.pending_waiter_cnt(), 0);
 
   {
@@ -624,12 +665,20 @@ async fn cancellation_returns_state_to_baseline() {
     let mut sst = sconn.accept_bidi().await.unwrap();
     let got = sst.recv_exact(4).await.unwrap();
     assert_eq!(got, b"open");
-    assert!(timeout(Duration::from_millis(20), sst.recv_chunk(64)).await.is_err());
+    assert!(
+      timeout(Duration::from_millis(20), sst.recv_chunk(64))
+        .await
+        .is_err()
+    );
     assert_eq!(sconn.pending_waiter_cnt(), 0);
 
     // Fill send buffer beyond MAX_SEND_BUF without reading on peer, then cancel send().
     let big = vec![0x5a_u8; 2 * 1024 * 1024];
-    assert!(timeout(Duration::from_millis(40), st.send(&big)).await.is_err());
+    assert!(
+      timeout(Duration::from_millis(40), st.send(&big))
+        .await
+        .is_err()
+    );
     assert_eq!(conn.pending_waiter_cnt(), 0);
   }
 

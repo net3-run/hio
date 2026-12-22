@@ -338,4 +338,3 @@ fn pooled_writer_retries_an_interrupted_write() {
   let stored = block_on_fault(&driver, hio_fs::read(&driver, path)).expect("read the stored bytes");
   assert_eq!(stored, body);
 }
-

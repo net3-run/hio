@@ -53,7 +53,12 @@ impl E02Handler {
 }
 
 impl<D: UdpDriver + 'static> RpcHandler<D> for E02Handler {
-  async fn handle(&self, ctx: CallCtx, first: RpcFrame, mut stream: PlainStream<D>) -> RpcResult<()> {
+  async fn handle(
+    &self,
+    ctx: CallCtx,
+    first: RpcFrame,
+    mut stream: PlainStream<D>,
+  ) -> RpcResult<()> {
     self.invoked.set(self.invoked.get() + 1);
     match (first.service_id, first.method_id) {
       (SVC, M_ECHO) => {
@@ -65,22 +70,20 @@ impl<D: UdpDriver + 'static> RpcHandler<D> for E02Handler {
         )
         .await
       }
-      (SVC, M_HOLD) => {
-        match select(sleep(self.hold_dur), ctx.cancelled()).await {
-          Either::Left(()) => {
-            write_frame(
-              &mut stream,
-              &RpcFrame::new(MsgKind::RespOk, SVC, M_HOLD, first.payload),
-              true,
-            )
-            .await
-          }
-          Either::Right(()) => {
-            self.canceled_inside.set(self.canceled_inside.get() + 1);
-            Ok(())
-          }
+      (SVC, M_HOLD) => match select(sleep(self.hold_dur), ctx.cancelled()).await {
+        Either::Left(()) => {
+          write_frame(
+            &mut stream,
+            &RpcFrame::new(MsgKind::RespOk, SVC, M_HOLD, first.payload),
+            true,
+          )
+          .await
         }
-      }
+        Either::Right(()) => {
+          self.canceled_inside.set(self.canceled_inside.get() + 1);
+          Ok(())
+        }
+      },
       (SVC, M_WRITE_IDEM) => {
         let Some(key) = ctx.idem_key() else {
           return send_err(&mut stream, SVC, M_WRITE_IDEM, 400, "missing idem key").await;
@@ -121,7 +124,16 @@ impl<D: UdpDriver + 'static> RpcHandler<D> for E02Handler {
         )
         .await
       }
-      _ => send_err(&mut stream, first.service_id, first.method_id, 404, "not found").await,
+      _ => {
+        send_err(
+          &mut stream,
+          first.service_id,
+          first.method_id,
+          404,
+          "not found",
+        )
+        .await
+      }
     }
   }
 }
@@ -430,7 +442,11 @@ async fn committed_write_lost_reply_deduplicates_via_idempotency_key() {
       CallOpts::default()
         .with_budget(CallBudget::from_timeout(Duration::from_secs(2)))
         .with_idem_key(idem_key),
-      RetryPolicy::new(Some(Duration::from_millis(500)), 3, Duration::from_millis(10)),
+      RetryPolicy::new(
+        Some(Duration::from_millis(500)),
+        3,
+        Duration::from_millis(10),
+      ),
     )
     .await
     .unwrap();

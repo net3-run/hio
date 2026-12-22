@@ -183,7 +183,11 @@ impl Future for QueueWaiterFut {
           bytes: this.bytes,
         });
       }
-      if !w.waker.as_ref().is_some_and(|cur| cur.will_wake(cx.waker())) {
+      if !w
+        .waker
+        .as_ref()
+        .is_some_and(|cur| cur.will_wake(cx.waker()))
+      {
         w.waker = Some(cx.waker().clone());
       }
     }
@@ -390,7 +394,9 @@ async fn dispatch_stream<D: UdpDriver + 'static, H: RpcHandler<D> + 'static>(
     return;
   }
 
-  let deadline = first.timeout_ms.map(|ms| arrival + Duration::from_millis(ms));
+  let deadline = first
+    .timeout_ms
+    .map(|ms| arrival + Duration::from_millis(ms));
   if first.timeout_ms == Some(0) || deadline.is_some_and(|d| Instant::now() >= d) {
     state.borrow_mut().metrics.rejected_expired += 1;
     let _ = send_err(
@@ -406,7 +412,9 @@ async fn dispatch_stream<D: UdpDriver + 'static, H: RpcHandler<D> + 'static>(
 
   let (cancel_handle, cancel_token) = CancelHandle::new();
   let stream_id = stream.id();
-  cancels.borrow_mut().insert(stream_id, cancel_handle.clone());
+  cancels
+    .borrow_mut()
+    .insert(stream_id, cancel_handle.clone());
   let _cancel_guard = CancelRegGuard {
     cancels: Rc::clone(&cancels),
     stream_id,

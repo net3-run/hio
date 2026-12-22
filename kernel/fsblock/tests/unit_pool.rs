@@ -15,7 +15,7 @@ use std::{
   time::{Duration, Instant},
 };
 
-use hio_fsblock::{FsPool, __cap_iov_lens, detached_worker_cnt};
+use hio_fsblock::{__cap_iov_lens, FsPool, detached_worker_cnt};
 use hio_trait::{IoResult, RemoteWake};
 
 /// Serializes the tests that observe the process-wide detach counter.
@@ -127,7 +127,10 @@ fn idle_open_buffers_are_released_while_a_job_is_live() {
   );
   pool.reclaim_idle(0);
   let (path_empty, iov_empty) = pool.__idle_pools_empty();
-  assert!(path_empty, "an idle path box must not wait for the last job");
+  assert!(
+    path_empty,
+    "an idle path box must not wait for the last job"
+  );
   assert!(
     iov_empty,
     "an idle iovec table must not wait for the last job"

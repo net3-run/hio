@@ -99,7 +99,12 @@ fn drain_deadline_timeout_is_observable_and_no_false_ready_on_failure() {
 
     // Bind / handover failure must cancel drain and emit ZERO READY=1 datagrams.
     let fail_res = ctrl
-      .reload_async(|| Err(sd_reload::Error::Io(IoError::new(ErrorKind::AddrInUse, "bind failed"))))
+      .reload_async(|| {
+        Err(sd_reload::Error::Io(IoError::new(
+          ErrorKind::AddrInUse,
+          "bind failed",
+        )))
+      })
       .await;
     assert!(fail_res.is_err());
     assert!(!ctrl.is_draining());

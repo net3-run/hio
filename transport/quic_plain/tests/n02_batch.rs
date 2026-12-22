@@ -4,14 +4,15 @@ use std::{
   time::{Duration, Instant},
 };
 
-use hio::{current_net_core, spawn_local, time::sleep, time::timeout};
+use hio::{
+  current_net_core, spawn_local,
+  time::{sleep, timeout},
+};
 use hio_quic_core::{
   dcid::DcidRoute,
   packet::{EncodeCfg, PacketKind, encode_with},
 };
-use hio_quic_plain::{
-  PlainCfg, PlainEndpoint, PlainMode, PlainProtect, split_gro_segments,
-};
+use hio_quic_plain::{PlainCfg, PlainEndpoint, PlainMode, PlainProtect, split_gro_segments};
 use hio_udp::BATCH_CAP;
 
 fn loopback() -> SocketAddr {
@@ -166,7 +167,10 @@ fn gro_segment_split_exact_reconstruction() {
   assert_eq!(split_tail.last().copied(), Some(&[0xaa; 17][..]));
 
   // Zero or oversized `gso_seg` leaves payload intact.
-  assert_eq!(split_gro_segments(&coalesced, 0), vec![coalesced.as_slice()]);
+  assert_eq!(
+    split_gro_segments(&coalesced, 0),
+    vec![coalesced.as_slice()]
+  );
   assert_eq!(
     split_gro_segments(&coalesced, u16::MAX),
     vec![coalesced.as_slice()]

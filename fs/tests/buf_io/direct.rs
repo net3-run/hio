@@ -128,4 +128,3 @@ fn direct_writer_resumes_a_short_sector_write() {
     "the padding past the payload stays zero"
   );
 }
-

@@ -1,11 +1,7 @@
 //! Batched UDP send/receive helpers, GSO/GRO offload, packet buffer recycling,
 //! and explicit runtime capability/telemetry reporting for `hio_quic_plain`.
 
-use std::{
-  collections::VecDeque,
-  net::SocketAddr,
-  time::Duration,
-};
+use std::{collections::VecDeque, net::SocketAddr, time::Duration};
 
 use hio_buf::SizeClass;
 use hio_exec::timeout;

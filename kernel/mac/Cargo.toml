@@ -59,12 +59,12 @@ path = "../reactor"
 optional = true
 
 [target."cfg(target_os = \"macos\")".dependencies.hio_slab]
-version = "0.2.1"
+version = "0.2.2"
 path = "../slab"
 optional = true
 
 [target."cfg(target_os = \"macos\")".dependencies.hio_buf]
-version = "0.2.3"
+version = "0.2.4"
 path = "../buf"
 
 [target."cfg(target_os = \"macos\")".dependencies.ihash]
@@ -76,12 +76,12 @@ version = "0.12.5"
 optional = true
 
 [target."cfg(target_os = \"macos\")".dependencies.hio_fsblock]
-version = "0.2.1"
+version = "0.2.2"
 path = "../fsblock"
 optional = true
 
 [target."cfg(target_os = \"macos\")".dependencies.hio_posix]
-version = "0.2.1"
+version = "0.2.2"
 path = "../posix"
 
 [target."cfg(target_os = \"macos\")".dependencies.hio_queue]

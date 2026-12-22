@@ -6,6 +6,14 @@ use std::net::SocketAddr;
 use hio_trait::TcpDriver;
 use mime_stream::{DotStep, DotUnstuffer};
 
+use crate::{
+  error::{Result, SmtpError},
+  io::BufferedConn,
+  proto::{
+    SmtpServerCfg, extract_size_param, format_reply_line, parse_envelope_addr, sanitize_reply_msg,
+  },
+  spi::SmtpDeliverSpi,
+};
 #[cfg(feature = "send")]
 use crate::{
   proto::{decode_auth_plain, decode_b64_raw, is_auth_allowed},
@@ -15,12 +23,6 @@ use crate::{
 use crate::{
   proto::{normalize_perm_code, normalize_temp_code},
   spi::{EnvelopeVerdict, RouteDecision, SmtpRouteSpi},
-};
-use crate::{
-  error::{Result, SmtpError},
-  io::BufferedConn,
-  proto::{SmtpServerCfg, extract_size_param, format_reply_line, parse_envelope_addr, sanitize_reply_msg},
-  spi::SmtpDeliverSpi,
 };
 
 /// Extra bytes drained past `max_msg_byte` so the client can read the `552` reply.
@@ -132,7 +134,10 @@ pub(crate) async fn handle_inbound_mail<R: SmtpRouteSpi>(
       out.extend_from_slice(&reply);
     }
     Err(err) => {
-      let reply = format_reply_line(451, &format!("4.3.0 {}", sanitize_reply_msg(&err.to_string())));
+      let reply = format_reply_line(
+        451,
+        &format!("4.3.0 {}", sanitize_reply_msg(&err.to_string())),
+      );
       out.extend_from_slice(&reply);
     }
   }
@@ -175,7 +180,10 @@ pub(crate) async fn handle_inbound_rcpt<R: SmtpRouteSpi>(
       out.extend_from_slice(&reply);
     }
     Err(err) => {
-      let reply = format_reply_line(451, &format!("4.3.0 {}", sanitize_reply_msg(&err.to_string())));
+      let reply = format_reply_line(
+        451,
+        &format!("4.3.0 {}", sanitize_reply_msg(&err.to_string())),
+      );
       out.extend_from_slice(&reply);
     }
   }
@@ -278,7 +286,10 @@ pub(crate) async fn handle_submit_auth<D: TcpDriver, A: SmtpAuthSpi>(
       out.extend_from_slice(b"535 5.7.8 Authentication credentials invalid\r\n");
     }
     Err(err) => {
-      let reply = format_reply_line(454, &format!("4.7.0 {}", sanitize_reply_msg(&err.to_string())));
+      let reply = format_reply_line(
+        454,
+        &format!("4.7.0 {}", sanitize_reply_msg(&err.to_string())),
+      );
       out.extend_from_slice(&reply);
     }
   }
@@ -452,7 +463,10 @@ pub(crate) async fn stream_data<D: TcpDriver, Del: SmtpDeliverSpi>(
       conn.write_all(&format_reply_line(250, &msg)).await?;
     }
     Err(err) => {
-      let reply = format_reply_line(451, &format!("4.3.0 {}", sanitize_reply_msg(&err.to_string())));
+      let reply = format_reply_line(
+        451,
+        &format!("4.3.0 {}", sanitize_reply_msg(&err.to_string())),
+      );
       conn.write_all(&reply).await?;
     }
   }

@@ -17,7 +17,6 @@ use std::{cell::RefCell, rc::Rc};
 pub use builder::MockRuntimeBuilder;
 pub use builder::RuntimeBuilder;
 pub use driver::Backend;
-pub use io_ctx::{CoreIoCtx, CoreIoCtxCfg};
 #[cfg(feature = "mesh")]
 pub(crate) use driver::no_numa_local_env;
 #[doc(hidden)]
@@ -31,6 +30,7 @@ use hio_linux::{LinuxDriver, LinuxPlatform, LinuxWake};
 use hio_mac::{MacDriver, MacPlatform, MacTopo, MacWake};
 #[cfg(target_os = "windows")]
 use hio_win::{WinDriver, WinPlatform, WinTopo, WinWake};
+pub use io_ctx::{CoreIoCtx, CoreIoCtxCfg};
 #[cfg(feature = "mesh")]
 pub(crate) use orch::no_cpu_err;
 #[cfg(feature = "mock")]

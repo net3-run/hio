@@ -51,12 +51,7 @@ impl SourceIpPickerSpi for RecordingPicker {
     self.pick.unwrap_or(Ok(None))
   }
 
-  async fn report_outcome(
-    &self,
-    ctx: &DialContext<'_>,
-    src: Option<IpAddr>,
-    outcome: DialOutcome,
-  ) {
+  async fn report_outcome(&self, ctx: &DialContext<'_>, src: Option<IpAddr>, outcome: DialOutcome) {
     self.event_li.borrow_mut().push("report".to_owned());
     self.ctx_li.borrow_mut().push((
       ctx.target_host.to_owned(),
@@ -81,9 +76,7 @@ fn sock_cfg_freebind_and_bind_address_no_port_defaults_and_builders() {
   assert!(custom.freebind);
   assert!(custom.bind_address_no_port);
 
-  let cleared = custom
-    .with_freebind(false)
-    .with_bind_address_no_port(false);
+  let cleared = custom.with_freebind(false).with_bind_address_no_port(false);
   assert!(!cleared.freebind);
   assert!(!cleared.bind_address_no_port);
 }
@@ -102,7 +95,9 @@ fn noop_source_picker_returns_none() {
     };
     let picked = picker.pick_source(&ctx).await.expect("noop pick");
     assert_eq!(picked, None);
-    picker.report_outcome(&ctx, None, DialOutcome::Connected).await;
+    picker
+      .report_outcome(&ctx, None, DialOutcome::Connected)
+      .await;
   });
 }
 
@@ -206,15 +201,8 @@ fn connect_tcp_with_picker_reports_order_and_loopback_paths() {
 
     // Path 5: picker error propagates without calling `report_outcome`.
     let err_picker = RecordingPicker::with_pick(Err("picker unavailable"));
-    let err = connect_tcp_with_picker(
-      core,
-      addr,
-      "mx.example",
-      "mail.example",
-      4,
-      &err_picker,
-    )
-    .await;
+    let err =
+      connect_tcp_with_picker(core, addr, "mx.example", "mail.example", 4, &err_picker).await;
     assert!(matches!(err, Err(Error::Protocol(ref msg)) if msg.as_ref() == "picker unavailable"));
     assert_eq!(*err_picker.event_li.borrow(), ["pick"]);
     assert!(err_picker.outcome_li.borrow().is_empty());

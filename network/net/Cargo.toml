@@ -36,7 +36,7 @@ default-features = false
 
 [dependencies.hio_buf]
 path = "../../kernel/buf"
-version = "0.2.3"
+version = "0.2.4"
 default-features = false
 
 [dependencies.hio_exec]

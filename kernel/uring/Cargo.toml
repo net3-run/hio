@@ -1,5 +1,5 @@
 [package]
-version = "0.2.3"
+version = "0.2.4"
 readme = "README.md"
 name = "hio_uring"
 description = "Linux io_uring completion backend for hio: fixed descriptor table, TCP/kTLS zero-copy, UDP batch/GSO/GRO, UDS handle passing and async file operations"
@@ -47,16 +47,16 @@ path = "../trait"
 features = ["std"]
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_slab]
-version = "0.2.1"
+version = "0.2.2"
 path = "../slab"
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_buf]
-version = "0.2.3"
+version = "0.2.4"
 path = "../buf"
 optional = true
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_fsblock]
-version = "0.2.1"
+version = "0.2.2"
 path = "../fsblock"
 optional = true
 
@@ -65,7 +65,7 @@ version = "0.2.3"
 path = "../linux_sys"
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_posix]
-version = "0.2.1"
+version = "0.2.2"
 path = "../posix"
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_queue]

@@ -238,7 +238,11 @@ fn drain_resets_the_scan_bound() {
   let mut out_li = Vec::new();
   wait.drain(&mut out_li);
   assert_eq!(out_li.len(), 6);
-  assert_eq!(wait.scan_lo(), 0, "a drained table scans from the first slot");
+  assert_eq!(
+    wait.scan_lo(),
+    0,
+    "a drained table scans from the first slot"
+  );
   assert!(wait.is_empty());
 
   let fresh = park_cnt(&mut wait, &waker, 3);

@@ -275,17 +275,35 @@ impl ConnState {
 
     // PTO probes bypass the congestion window so loss recovery cannot deadlock.
     let mut probe_q = mem::take(&mut self.probe_li[SPACE_DATA]);
-    self.pack_frame_queue(&mut probe_q, cap, &mut payload, &mut record, &mut ack_eliciting);
+    self.pack_frame_queue(
+      &mut probe_q,
+      cap,
+      &mut payload,
+      &mut record,
+      &mut ack_eliciting,
+    );
     self.probe_li[SPACE_DATA] = probe_q;
 
     let cwnd_ok = self.recovery.send_allowed(now, max_udp as u64);
     if cwnd_ok {
       let mut retry_q = mem::take(&mut self.retry_li[SPACE_DATA]);
-      self.pack_frame_queue(&mut retry_q, cap, &mut payload, &mut record, &mut ack_eliciting);
+      self.pack_frame_queue(
+        &mut retry_q,
+        cap,
+        &mut payload,
+        &mut record,
+        &mut ack_eliciting,
+      );
       self.retry_li[SPACE_DATA] = retry_q;
 
       let mut ctrl_q = mem::take(&mut self.ctrl_li);
-      self.pack_frame_queue(&mut ctrl_q, cap, &mut payload, &mut record, &mut ack_eliciting);
+      self.pack_frame_queue(
+        &mut ctrl_q,
+        cap,
+        &mut payload,
+        &mut record,
+        &mut ack_eliciting,
+      );
       self.ctrl_li = ctrl_q;
 
       self.pack_new_streams(cap, &mut payload, &mut record, &mut ack_eliciting);

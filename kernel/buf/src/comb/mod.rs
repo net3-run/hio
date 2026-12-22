@@ -13,9 +13,8 @@ use alloc::{vec, vec::Vec};
 use core::{future::Future, mem::MaybeUninit};
 
 use hio_trait::{
-  AsyncReadAtRent, AsyncReadRent, AsyncWriteAtRent, AsyncWriteRent,
-  AsyncWriteRentVec, BufResult, ErrorKind, IoBuf, IoBufMut, IoError, IoResult, IoSliceRaw,
-  IoVecBuf, SetLen,
+  AsyncReadAtRent, AsyncReadRent, AsyncWriteAtRent, AsyncWriteRent, AsyncWriteRentVec, BufResult,
+  ErrorKind, IoBuf, IoBufMut, IoError, IoResult, IoSliceRaw, IoVecBuf, SetLen,
 };
 
 use crate::{BufError, IoPair, Slice};
@@ -696,7 +695,6 @@ unsafe impl<V: IoVecBuf> IoVecBuf for VecCursor<V> {
     }
   }
 }
-
 
 mod copy;
 

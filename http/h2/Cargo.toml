@@ -27,7 +27,7 @@ smallvec = "1.16.7"
 
 [dependencies.hio_buf]
 path = "../../kernel/buf"
-version = "0.2.3"
+version = "0.2.4"
 
 [dependencies.hio_exec]
 path = "../../kernel/exec"

@@ -10,7 +10,9 @@ use std::rc::Rc;
 
 use dns_wire::{CLASS_IN, QType, RData, ResourceRecord};
 use hio_buf::BufPool;
-use hio_cert::{CertStore, CertStoreCfg, SharedCfg, StaticCert, SystemClock, client::client_config_builder};
+use hio_cert::{
+  CertStore, CertStoreCfg, SharedCfg, StaticCert, SystemClock, client::client_config_builder,
+};
 use hio_cert_trait::{CertBundle, CertScope};
 use hio_conn::{DialContext, DialOutcome, SourceIpPickerSpi};
 use hio_dns::{DnsQuery, DnsServer, DnsServerCfg, DnsZoneReply, DnsZoneSpi, hio_udp::UdpSock};
@@ -43,7 +45,11 @@ fn setup() -> (MockExec, NetCore<MockDriver>, Rc<BufPool>) {
 
 fn test_cert_store() -> CertStore<StaticCert, SystemClock> {
   let bundle = CertBundle::pem(LOCALHOST_CERT_PEM, KEY_PEM).with_scope(CertScope::Default);
-  CertStore::new(StaticCert::new(bundle), SystemClock, CertStoreCfg::default())
+  CertStore::new(
+    StaticCert::new(bundle),
+    SystemClock,
+    CertStoreCfg::default(),
+  )
 }
 
 fn test_client_tls_cfg() -> SharedCfg<ClientConfig> {
@@ -106,10 +112,7 @@ impl SmtpOutboundSpi for TestOutbound {
     Ok("out.sender.test".to_owned())
   }
 
-  async fn dkim_key(
-    &self,
-    sender_domain: &str,
-  ) -> Result<Option<DkimSignMaterial>, Self::Err> {
+  async fn dkim_key(&self, sender_domain: &str) -> Result<Option<DkimSignMaterial>, Self::Err> {
     Ok(Some(DkimSignMaterial {
       domain: sender_domain.to_owned(),
       selector: "s1".to_owned(),
@@ -246,9 +249,13 @@ fn client_send_mail_dkim_partial_reject_and_picker() {
     let dns_abort = AbortSource::new();
     let dns_token = dns_abort.token();
     let dns_task = spawn_local(async move {
-      let _ =
-        DnsServer::<MockDriver, LocalMxZone>::serve_udp(udp, &LocalMxZone, DnsServerCfg::default(), &dns_token)
-          .await;
+      let _ = DnsServer::<MockDriver, LocalMxZone>::serve_udp(
+        udp,
+        &LocalMxZone,
+        DnsServerCfg::default(),
+        &dns_token,
+      )
+      .await;
     });
 
     let listener = TcpListener::bind(core.clone(), "127.0.0.1:0").expect("bind smtp");
@@ -320,7 +327,12 @@ fn client_send_mail_dkim_partial_reject_and_picker() {
   for mail in stored.iter() {
     assert!(mail.tls_used);
     assert!(mail.body.starts_with(b"DKIM-Signature:"));
-    assert!(mail.body.windows(b".dot line".len()).any(|w| w == b".dot line"));
+    assert!(
+      mail
+        .body
+        .windows(b".dot line".len())
+        .any(|w| w == b".dot line")
+    );
     verify_dkim_msg(&mail.body, &dkim_txt).expect("DKIM verify");
   }
 

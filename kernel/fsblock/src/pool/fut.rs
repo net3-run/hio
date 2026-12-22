@@ -35,7 +35,9 @@ impl<R: 'static> Future for FsFuture<R> {
           .outcome_li
           .get_mut(idx)
           .and_then(Option::take)
-          .unwrap_or_else(|| FsOutcome::Err(io::Error::other("completed slot missing outcome").into()));
+          .unwrap_or_else(|| {
+            FsOutcome::Err(io::Error::other("completed slot missing outcome").into())
+          });
         if let Some(ring) = state.slot_ring_li.get_mut(idx) {
           *ring = None;
         }

@@ -1,10 +1,10 @@
 //! Loopback integration and codec tests for `hio_smtp`.
 
-use core::time::Duration;
 #[cfg(any(feature = "recv", feature = "send"))]
 use core::cell::{Cell, RefCell};
 #[cfg(feature = "recv")]
 use core::net::SocketAddr;
+use core::time::Duration;
 #[cfg(any(feature = "recv", feature = "send"))]
 use std::rc::Rc;
 
@@ -28,10 +28,10 @@ use hio_mock::MockDriver;
 use hio_net::NetCore;
 #[cfg(any(feature = "recv", feature = "send"))]
 use hio_smtp::{DeliverReply, SmtpDeliverSpi, SmtpServer, SmtpServerCfg};
-#[cfg(feature = "send")]
-use hio_smtp::{SmtpAuthSpi, SubmitMeta, decode_auth_plain};
 #[cfg(feature = "recv")]
 use hio_smtp::{EnvelopeVerdict, InboundMeta, RouteDecision, SmtpRouteSpi};
+#[cfg(feature = "send")]
+use hio_smtp::{SmtpAuthSpi, SubmitMeta, decode_auth_plain};
 use hio_smtp::{
   extract_size_param, parse_cmd_line, parse_envelope_addr, parse_reply_code, sanitize_reply_msg,
   split_email_domain,
@@ -62,7 +62,11 @@ fn setup() -> (MockExec, NetCore<MockDriver>, Rc<BufPool>) {
 #[cfg(any(feature = "recv", feature = "send"))]
 fn test_cert_store() -> CertStore<StaticCert, SystemClock> {
   let bundle = CertBundle::pem(LOCALHOST_CERT_PEM, KEY_PEM).with_scope(CertScope::Default);
-  CertStore::new(StaticCert::new(bundle), SystemClock, CertStoreCfg::default())
+  CertStore::new(
+    StaticCert::new(bundle),
+    SystemClock,
+    CertStoreCfg::default(),
+  )
 }
 
 #[cfg(any(feature = "recv", feature = "send"))]
@@ -339,16 +343,19 @@ fn proto_parsers_and_sanitizers() {
     extract_size_param("FROM:<alice@example.test> SIZE=2048 BODY=8BITMIME"),
     Some(2048)
   );
-  assert_eq!(parse_envelope_addr("FROM:alice@example.test", "FROM", true), None);
   assert_eq!(
-    parse_envelope_addr("TO:<a@b@c.test>", "TO", false),
+    parse_envelope_addr("FROM:alice@example.test", "FROM", true),
     None
   );
+  assert_eq!(parse_envelope_addr("TO:<a@b@c.test>", "TO", false), None);
   assert_eq!(
     split_email_domain("alice@example.test"),
     Some("example.test")
   );
-  assert_eq!(parse_reply_code("250-PIPELINING\r\n"), Some((250, true, "PIPELINING")));
+  assert_eq!(
+    parse_reply_code("250-PIPELINING\r\n"),
+    Some((250, true, "PIPELINING"))
+  );
   assert_eq!(parse_reply_code("250 OK\r\n"), Some((250, false, "OK")));
   assert_eq!(parse_reply_code("221"), Some((221, false, "")));
   assert_eq!(sanitize_reply_msg("ok\r\n250 injected"), "ok  250 injected");
@@ -423,9 +430,7 @@ fn inbound_25_dot_unstuff_reject_size_and_starttls() {
 
     // Pipelined valid envelope + one rejected recipient.
     cli
-      .write_raw(
-        b"MAIL FROM:<>\r\nRCPT TO:<bad@example.test>\r\nRCPT TO:<ok@example.test>\r\n",
-      )
+      .write_raw(b"MAIL FROM:<>\r\nRCPT TO:<bad@example.test>\r\nRCPT TO:<ok@example.test>\r\n")
       .await;
     assert_eq!(cli.read_reply().await.0, 250);
     assert_eq!(cli.read_reply().await.0, 550);
@@ -465,7 +470,10 @@ fn inbound_25_dot_unstuff_reject_size_and_starttls() {
   assert_eq!(stored[0].inbound_sender, "");
   assert_eq!(
     stored[0].inbound_rcpt_li,
-    vec![("ok@example.test".to_owned(), "box:ok@example.test".to_owned())]
+    vec![(
+      "ok@example.test".to_owned(),
+      "box:ok@example.test".to_owned()
+    )]
   );
   assert!(stored[0].tls_used);
   assert_eq!(stored[0].body, b"Subject: hi\r\n\r\n.dot line\r\nplain\r\n");
@@ -496,9 +504,14 @@ fn submit_465_implicit_tls_plain_and_login_auth() {
         .expect("serve 465");
     });
 
-    let tcp = TcpStream::connect(core.clone(), addr).await.expect("connect");
+    let tcp = TcpStream::connect(core.clone(), addr)
+      .await
+      .expect("connect");
     let connector = TlsConnector::new(test_client_tls_cfg(), Rc::clone(&pool));
-    let tls = connector.connect("localhost", tcp).await.expect("tls connect");
+    let tls = connector
+      .connect("localhost", tcp)
+      .await
+      .expect("tls connect");
     let mut cli = TestClient::tls(tls, Rc::clone(&pool));
     assert_eq!(cli.read_reply().await.0, 220);
 
@@ -514,12 +527,16 @@ fn submit_465_implicit_tls_plain_and_login_auth() {
 
     // Wrong password returns 535.
     let bad = STANDARD.encode(b"\0alice@example.test\0wrong");
-    cli.write_raw(format!("AUTH PLAIN {bad}\r\n").as_bytes()).await;
+    cli
+      .write_raw(format!("AUTH PLAIN {bad}\r\n").as_bytes())
+      .await;
     assert_eq!(cli.read_reply().await.0, 535);
 
     // Valid AUTH PLAIN succeeds and delivers.
     let good = STANDARD.encode(b"\0alice@example.test\0s3cr3t!");
-    cli.write_raw(format!("AUTH PLAIN {good}\r\n").as_bytes()).await;
+    cli
+      .write_raw(format!("AUTH PLAIN {good}\r\n").as_bytes())
+      .await;
     assert_eq!(cli.read_reply().await.0, 235);
 
     cli
@@ -536,7 +553,10 @@ fn submit_465_implicit_tls_plain_and_login_auth() {
 
     // Second connection using AUTH LOGIN over implicit TLS.
     let tcp2 = TcpStream::connect(core, addr).await.expect("connect 2");
-    let tls2 = connector.connect("localhost", tcp2).await.expect("tls connect 2");
+    let tls2 = connector
+      .connect("localhost", tcp2)
+      .await
+      .expect("tls connect 2");
     let mut cli2 = TestClient::tls(tls2, pool);
     assert_eq!(cli2.read_reply().await.0, 220);
     cli2.write_raw(b"EHLO mua.example\r\n").await;
@@ -555,7 +575,9 @@ fn submit_465_implicit_tls_plain_and_login_auth() {
     assert_eq!(cli2.read_reply().await.0, 250);
     assert_eq!(cli2.read_reply().await.0, 250);
     assert_eq!(cli2.read_reply().await.0, 354);
-    cli2.write_raw(b"Subject: login\r\n\r\nhello2\r\n.\r\n").await;
+    cli2
+      .write_raw(b"Subject: login\r\n\r\nhello2\r\n.\r\n")
+      .await;
     assert_eq!(cli2.read_reply().await.0, 250);
     cli2.write_raw(b"QUIT\r\n").await;
     assert_eq!(cli2.read_reply().await.0, 221);
@@ -568,10 +590,16 @@ fn submit_465_implicit_tls_plain_and_login_auth() {
   let stored = mail_li.borrow();
   assert_eq!(stored.len(), 2);
   assert_eq!(stored[0].submit_principal, "uid:alice@example.test");
-  assert_eq!(stored[0].submit_rcpt_li, vec!["bob@example.test".to_owned()]);
+  assert_eq!(
+    stored[0].submit_rcpt_li,
+    vec!["bob@example.test".to_owned()]
+  );
   assert!(stored[0].tls_used);
   assert_eq!(stored[1].submit_principal, "uid:alice@example.test");
-  assert_eq!(stored[1].submit_rcpt_li, vec!["dave@example.test".to_owned()]);
+  assert_eq!(
+    stored[1].submit_rcpt_li,
+    vec!["dave@example.test".to_owned()]
+  );
   assert!(stored[1].tls_used);
 }
 
@@ -613,7 +641,9 @@ fn submit_465_auth_login_and_587_mandatory_starttls() {
     assert!(!ehlo_plain.contains("AUTH"));
 
     let good = STANDARD.encode(b"\0alice@example.test\0s3cr3t!");
-    cli.write_raw(format!("AUTH PLAIN {good}\r\n").as_bytes()).await;
+    cli
+      .write_raw(format!("AUTH PLAIN {good}\r\n").as_bytes())
+      .await;
     assert_eq!(cli.read_reply().await.0, 538);
 
     cli.write_raw(b"MAIL FROM:<alice@example.test>\r\n").await;
@@ -645,7 +675,9 @@ fn submit_465_auth_login_and_587_mandatory_starttls() {
     assert_eq!(cli.read_reply().await.0, 250);
     assert_eq!(cli.read_reply().await.0, 250);
     assert_eq!(cli.read_reply().await.0, 354);
-    cli.write_raw(b"Subject: starttls\r\n\r\nbody\r\n.\r\n").await;
+    cli
+      .write_raw(b"Subject: starttls\r\n\r\nbody\r\n.\r\n")
+      .await;
     assert_eq!(cli.read_reply().await.0, 250);
 
     cli.write_raw(b"QUIT\r\n").await;
@@ -659,6 +691,9 @@ fn submit_465_auth_login_and_587_mandatory_starttls() {
   let stored = mail_li.borrow();
   assert_eq!(stored.len(), 1);
   assert_eq!(stored[0].submit_principal, "uid:alice@example.test");
-  assert_eq!(stored[0].submit_rcpt_li, vec!["carol@example.test".to_owned()]);
+  assert_eq!(
+    stored[0].submit_rcpt_li,
+    vec!["carol@example.test".to_owned()]
+  );
   assert!(stored[0].tls_used);
 }

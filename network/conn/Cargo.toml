@@ -1,6 +1,6 @@
 [package]
 name = "hio_conn"
-version = "0.1.1"
+version = "0.1.2"
 readme = "README.md"
 description = "Protocol-agnostic framed stream, three-tier idle connection dehydration pool, listener/dialer, dynamic TLS slot, and per-core server driver for hio"
 keywords = ["network", "framed", "idle-pool", "tls", "per-core"]
@@ -31,7 +31,7 @@ thiserror = "2.0.21"
 
 [dependencies.hio_buf]
 path = "../../kernel/buf"
-version = "0.2.3"
+version = "0.2.4"
 
 [dependencies.hio_cert]
 path = "../../crypto/cert"
@@ -43,7 +43,7 @@ version = "0.1.1"
 
 [dependencies.hio_dns]
 path = "../../network/dns"
-version = "0.2.1"
+version = "0.2.2"
 features = ["tcp"]
 
 [dependencies.hio_exec]
@@ -66,7 +66,7 @@ version = "0.2.0"
 
 [dependencies.hio_slab]
 path = "../../kernel/slab"
-version = "0.2.1"
+version = "0.2.2"
 
 [dependencies.hio_sync]
 path = "../../kernel/sync"

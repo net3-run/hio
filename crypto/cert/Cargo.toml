@@ -34,7 +34,7 @@ thiserror = "2.0.21"
 webpki-roots = "1.0.12"
 
 [dependencies.hio_buf]
-version = "0.2.3"
+version = "0.2.4"
 path = "../../kernel/buf"
 
 [dependencies.hio_cert_trait]

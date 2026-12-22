@@ -423,7 +423,6 @@ impl<D: NetDriver> AsDriverSock<D> for SockBridge<D> {
   }
 }
 
-
 mod direct;
 mod fault;
 mod pooled;

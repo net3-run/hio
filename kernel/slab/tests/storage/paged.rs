@@ -461,4 +461,3 @@ fn reclaim_floor_does_not_wrap_back_to_one() {
   assert_eq!(fresh.r#gen, 2);
   assert!(slab.get_checked(old).is_none());
 }
-

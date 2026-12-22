@@ -1,8 +1,8 @@
 //! Page-size and alignment tests for the private `sys` helpers.
 
 use hio_buf::{
-  ALIGN_4K, __io_align_with as io_align_with, __round_down_with as round_down_with,
-  __round_up_with as round_up_with, io_align, page_byte, page_round_down, page_round_up,
+  __io_align_with as io_align_with, __round_down_with as round_down_with,
+  __round_up_with as round_up_with, ALIGN_4K, io_align, page_byte, page_round_down, page_round_up,
 };
 
 /// The page-parameterized rounding behind `page_round_up`/`page_round_down`

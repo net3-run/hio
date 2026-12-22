@@ -26,13 +26,13 @@ use dns_wire::{
 #[cfg(feature = "tcp")]
 use dns_wire::{decode_tcp_frame_len, encode_tcp_frame};
 use fastrand::Rng;
+use hio_buf::{LocalBuf, LocalBufMut};
 #[cfg(feature = "tcp")]
 use hio_buf::{ReadRentExt, WriteRentExt};
-use hio_buf::{LocalBuf, LocalBufMut};
 use hio_exec::{timeout, try_now_ns};
+use hio_net::NetCore;
 #[cfg(feature = "tcp")]
 use hio_tcp::TcpStream;
-use hio_net::NetCore;
 #[cfg(feature = "tcp")]
 use hio_trait::{IoResult, TcpDriver};
 use hio_trait::{NS_PER_SEC, UdpDriver};

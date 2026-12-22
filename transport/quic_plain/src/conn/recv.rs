@@ -16,8 +16,7 @@ use hio_quic_core::{
 };
 
 use super::{
-  CloseKind, ConnPhase, ConnState, MAX_ACK_RANGES, MAX_RECV_PN_SPAN, MAX_RECV_PN_TRACK,
-  StreamEntry,
+  CloseKind, ConnPhase, ConnState, MAX_ACK_RANGES, MAX_RECV_PN_SPAN, MAX_RECV_PN_TRACK, StreamEntry,
 };
 
 /// Builds descending contiguous `AckRange` entries capped at `max_ranges`.
@@ -355,9 +354,7 @@ impl ConnState {
         return false;
       }
       if self.is_server && endpoint_draining {
-        self
-          .ctrl_li
-          .push_back(Frame::StopSending { id, code: 0 });
+        self.ctrl_li.push_back(Frame::StopSending { id, code: 0 });
         return true;
       }
       if id / 4 >= self.cfg.max_streams_bidi {
@@ -518,7 +515,9 @@ pub(crate) fn take_ack_frame(conn: &mut ConnState, now: Instant, space: usize) -
   if range_li.is_empty() {
     return None;
   }
-  let delay_us = now.saturating_duration_since(conn.ack_base[space]).as_micros() as u64;
+  let delay_us = now
+    .saturating_duration_since(conn.ack_base[space])
+    .as_micros() as u64;
   conn.ack_pending[space] = false;
   conn.ack_eliciting_since_ack[space] = 0;
   if space == SPACE_DATA {
