@@ -333,8 +333,9 @@ pub use hio_exec::{
 pub use hio_trait::{Cap, ErrorKind, HardwareProfile, IoError, IoResult, ProfilePreset};
 #[cfg(not(target_os = "none"))]
 pub use rt::{
-  Backend, CoreCtx, PlatDriver, PlatPlatform, PlatWake, Runtime, RuntimeBuilder, current_driver,
-  run_each, run_each_with, try_current_driver,
+  Backend, CoreCtx, CoreIoCtx, CoreIoCtxCfg, PlatDriver, PlatPlatform, PlatWake, Runtime,
+  RuntimeBuilder, current_driver, current_io_ctx, run_each, run_each_with, try_current_driver,
+  try_current_io_ctx,
 };
 #[cfg(feature = "mock")]
 pub use rt::{MockRuntime, MockRuntimeBuilder, run_each_mock};

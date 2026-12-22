@@ -34,6 +34,7 @@ use super::{
     pin_plat_with_mem, platform_cgroup_cpu_quota, platform_worker_init, resolve_backend,
     sync_poll_with_cap,
   },
+  io_ctx::CoreIoCtxCfg,
   runtime::Runtime,
 };
 
@@ -52,6 +53,7 @@ pub struct HostPlan {
   poll_mode: Option<PollMode>,
   #[cfg(feature = "net")]
   net_buf_pool_cfg: Option<NetBufPoolCfg>,
+  io_ctx_cfg: CoreIoCtxCfg,
   /// Whether [`CoreBuilder::sq_cap`] pinned the submission ring depth.
   sq_cap_set: bool,
   /// Whether [`CoreBuilder::cq_mult`] pinned the completion multiplier.
@@ -69,6 +71,7 @@ impl Default for HostPlan {
       poll_mode: None,
       #[cfg(feature = "net")]
       net_buf_pool_cfg: None,
+      io_ctx_cfg: CoreIoCtxCfg::new(),
       sq_cap_set: false,
       cq_mult_set: false,
     }
@@ -222,6 +225,18 @@ impl CoreBuilder<HostPlan> {
   #[inline]
   pub fn net_buf_pool_cfg(mut self, cfg: NetBufPoolCfg) -> Self {
     self.plan.net_buf_pool_cfg = Some(cfg);
+    self.plan.io_ctx_cfg.net_buf_pool = Some(cfg);
+    self
+  }
+
+  /// Configures the unified per-core [`super::CoreIoCtx`] shared by storage and network layers.
+  #[inline]
+  pub fn io_ctx_cfg(mut self, cfg: CoreIoCtxCfg) -> Self {
+    #[cfg(feature = "net")]
+    if let Some(pool) = cfg.net_buf_pool {
+      self.plan.net_buf_pool_cfg = Some(pool);
+    }
+    self.plan.io_ctx_cfg = cfg;
     self
   }
 
@@ -348,6 +363,7 @@ impl CoreBuilder<HostPlan> {
       profile,
       #[cfg(feature = "net")]
       self.plan.net_buf_pool_cfg,
+      &self.plan.io_ctx_cfg,
     ))
   }
 

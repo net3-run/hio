@@ -7,6 +7,7 @@
 mod builder;
 mod driver;
 mod expand;
+mod io_ctx;
 mod orch;
 mod runtime;
 
@@ -16,6 +17,7 @@ use std::{cell::RefCell, rc::Rc};
 pub use builder::MockRuntimeBuilder;
 pub use builder::RuntimeBuilder;
 pub use driver::Backend;
+pub use io_ctx::{CoreIoCtx, CoreIoCtxCfg};
 #[cfg(feature = "mesh")]
 pub(crate) use driver::no_numa_local_env;
 #[doc(hidden)]
@@ -97,6 +99,31 @@ pub type PlatWake = WinWake;
 thread_local! {
   /// Active driver handle installed for free I/O calls on this core thread.
   static CURRENT_DRIVER: RefCell<Option<Rc<PlatDriver>>> = const { RefCell::new(None) };
+  /// Active unified per-core I/O resource context on this core thread.
+  static CURRENT_IO_CTX: RefCell<Option<CoreIoCtx>> = const { RefCell::new(None) };
+}
+
+/// Installs `io_ctx` for the duration of a [`Runtime::block_on`] call.
+pub(crate) struct IoCtxGuard {
+  prev: Option<CoreIoCtx>,
+}
+
+impl IoCtxGuard {
+  #[inline]
+  pub(crate) fn enter(ctx: CoreIoCtx) -> Self {
+    let prev = CURRENT_IO_CTX.with(|slot| slot.borrow_mut().replace(ctx));
+    Self { prev }
+  }
+}
+
+impl Drop for IoCtxGuard {
+  #[inline]
+  fn drop(&mut self) {
+    let prev = self.prev.take();
+    CURRENT_IO_CTX.with(|slot| {
+      *slot.borrow_mut() = prev;
+    });
+  }
 }
 
 #[cfg(feature = "net")]
@@ -264,6 +291,15 @@ impl Drop for DriverGuard {
 #[cfg(feature = "net")]
 pub(super) fn release_driver_cache(driver: &Rc<PlatDriver>) {
   DRIVER_CACHE.with(|slot| slot.borrow_mut().release(driver));
+  CURRENT_IO_CTX.with(|slot| {
+    let mut guard = slot.borrow_mut();
+    if guard
+      .as_ref()
+      .is_some_and(|ctx| Rc::ptr_eq(ctx.driver(), driver))
+    {
+      *guard = None;
+    }
+  });
 }
 
 /// Returns the active driver handle if called inside a [`Runtime`] on this thread.
@@ -278,6 +314,34 @@ pub fn try_current_driver() -> Option<Rc<PlatDriver>> {
 #[inline]
 pub fn current_driver() -> Rc<PlatDriver> {
   try_current_driver().expect("hio::current_driver called outside a hio::Runtime")
+}
+
+/// Returns the unified [`CoreIoCtx`] of the active runtime on this thread.
+///
+/// When running under a scoped driver without an owning [`Runtime`], builds and
+/// caches a single context bound to that driver.
+#[inline]
+pub fn try_current_io_ctx() -> Option<CoreIoCtx> {
+  let driver = try_current_driver()?;
+  CURRENT_IO_CTX.with(|slot| {
+    let mut guard = slot.borrow_mut();
+    if let Some(ctx) = guard.as_ref()
+      && Rc::ptr_eq(ctx.driver(), &driver)
+    {
+      return Some(ctx.clone());
+    }
+    let fresh = CoreIoCtx::new(driver, &CoreIoCtxCfg::default());
+    *guard = Some(fresh.clone());
+    Some(fresh)
+  })
+}
+
+/// Returns the unified [`CoreIoCtx`] of the active runtime on this thread.
+///
+/// Panics if called outside [`Runtime::block_on`] or a spawned task on the runtime thread.
+#[inline]
+pub fn current_io_ctx() -> CoreIoCtx {
+  try_current_io_ctx().expect("hio::current_io_ctx called outside a hio::Runtime")
 }
 
 /// Returns the network context of the active runtime on this thread.

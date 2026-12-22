@@ -14,7 +14,11 @@ use hio_mock::MockDriver;
 use hio_net::NetBufPoolCfg;
 use hio_trait::{Cap, Clock, HardwareProfile, IoDriver};
 
-use super::{Backend, DriverGuard, PlatDriver, orch::CoreRun};
+use super::{
+  Backend, DriverGuard, IoCtxGuard, PlatDriver,
+  io_ctx::{CoreIoCtx, CoreIoCtxCfg},
+  orch::CoreRun,
+};
 
 /// Executor and pinning result shared by every single-core runtime.
 ///
@@ -110,6 +114,7 @@ impl<D: IoDriver, C: Clock> CoreRuntime<D, C> {
 pub struct Runtime {
   core: CoreRuntime<PlatDriver>,
   profile: HardwareProfile,
+  io_ctx: CoreIoCtx,
   #[cfg(feature = "net")]
   net_buf_pool_cfg: Option<NetBufPoolCfg>,
 }
@@ -136,6 +141,12 @@ impl Runtime {
   #[inline]
   pub fn profile(&self) -> HardwareProfile {
     self.profile
+  }
+
+  /// Unified per-core I/O resource context owned by this runtime.
+  #[inline]
+  pub fn io_ctx(&self) -> CoreIoCtx {
+    self.io_ctx.clone()
   }
 
   /// Concrete event loop this runtime drives.
@@ -175,6 +186,7 @@ impl Runtime {
       #[cfg(feature = "net")]
       self.net_buf_pool_cfg,
     );
+    let _io_guard = IoCtxGuard::enter(self.io_ctx.clone());
     self.core.run(fut)
   }
 
@@ -187,6 +199,16 @@ impl Runtime {
   fn release_ctx(&self) {
     #[cfg(feature = "net")]
     super::release_driver_cache(self.core.driver());
+    #[cfg(not(feature = "net"))]
+    super::CURRENT_IO_CTX.with(|slot| {
+      let mut guard = slot.borrow_mut();
+      if guard
+        .as_ref()
+        .is_some_and(|ctx| Rc::ptr_eq(ctx.driver(), self.core.driver()))
+      {
+        *guard = None;
+      }
+    });
   }
 
   /// Assembles a runtime from its built parts.
@@ -196,10 +218,13 @@ impl Runtime {
     pinned_cpu: Option<u16>,
     profile: HardwareProfile,
     #[cfg(feature = "net")] net_buf_pool_cfg: Option<NetBufPoolCfg>,
+    io_ctx_cfg: &CoreIoCtxCfg,
   ) -> Self {
+    let io_ctx = CoreIoCtx::new(Rc::clone(exec.driver()), io_ctx_cfg);
     Self {
       core: CoreRuntime::new(exec, pinned_cpu),
       profile,
+      io_ctx,
       #[cfg(feature = "net")]
       net_buf_pool_cfg,
     }
