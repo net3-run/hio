@@ -1,5 +1,7 @@
 //! Compact little-endian RPC frame format over bidirectional QUIC streams.
 
+use std::io::ErrorKind;
+
 use hio_quic_core::error::Error as QuicErr;
 use hio_quic_plain::PlainStream;
 use hio_trait::UdpDriver;
@@ -196,6 +198,8 @@ fn map_quic_err(err: QuicErr) -> RpcErr {
   match err {
     QuicErr::Draining => RpcErr::Draining,
     QuicErr::Closed => RpcErr::Closed,
+    QuicErr::StreamReset(_) | QuicErr::StreamStop(_) => RpcErr::Canceled,
+    QuicErr::Io(io) if io.kind() == ErrorKind::TimedOut => RpcErr::Timeout,
     other => RpcErr::Transport(other.to_string().into()),
   }
 }

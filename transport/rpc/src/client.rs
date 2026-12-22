@@ -1,6 +1,6 @@
 //! Per-core `!Send` RPC client supporting unary, streaming, timeout, cancel, and drain detection.
 
-use std::time::Duration;
+use std::{io::ErrorKind, time::Duration};
 
 use hio_exec::timeout;
 use hio_quic_core::error::Error as QuicErr;
@@ -14,9 +14,16 @@ use crate::{
 };
 
 /// Client bound to one [`PlainConn`] supporting all 4 gRPC-style call patterns.
-#[derive(Clone)]
 pub struct RpcClient<D: UdpDriver> {
   conn: PlainConn<D>,
+}
+
+impl<D: UdpDriver> Clone for RpcClient<D> {
+  fn clone(&self) -> Self {
+    Self {
+      conn: self.conn.clone(),
+    }
+  }
 }
 
 impl<D: UdpDriver + 'static> RpcClient<D> {
@@ -73,6 +80,8 @@ impl<D: UdpDriver + 'static> RpcClient<D> {
     self.conn.open_bidi().map_err(|e| match e {
       QuicErr::Draining => RpcErr::Draining,
       QuicErr::Closed => RpcErr::Closed,
+      QuicErr::StreamReset(_) | QuicErr::StreamStop(_) => RpcErr::Canceled,
+      QuicErr::Io(io) if io.kind() == ErrorKind::TimedOut => RpcErr::Timeout,
       other => RpcErr::Transport(other.to_string().into()),
     })
   }

@@ -341,3 +341,126 @@ async fn unary_streaming_evolution_large_payload_and_timeout() {
     .await;
   assert_eq!(timed, Err(RpcErr::Timeout));
 }
+
+#[hio::test]
+async fn lossy_rpc_and_timeout_cleanup() {
+  use std::{cell::Cell, rc::Rc};
+
+  use hio::{time::timeout, udp::UdpSock};
+
+  let ep = PlainEndpoint::bind(
+    current_net_core(),
+    loopback(),
+    PlainCfg::new(DcidRoute::new(0, 0))
+      .with_mode(PlainMode::Crc32c)
+      .with_max_ack_delay(Duration::from_millis(2)),
+  )
+  .unwrap();
+  let srv_addr = ep.local_addr().unwrap();
+  let srv = RpcServer::new(ep);
+  let _srv_task = spawn_local(async move {
+    let _ = srv.serve(TestHandler).await;
+  });
+
+  // Deterministic 3% packet-drop relay.
+  let front = Rc::new(UdpSock::bind(current_net_core(), loopback()).unwrap());
+  let front_addr = front.local_addr().unwrap();
+  let back = Rc::new(UdpSock::bind(current_net_core(), loopback()).unwrap());
+  let caddr = Rc::new(Cell::new(None::<SocketAddr>));
+  let stop = Rc::new(Cell::new(false));
+  let f1 = Rc::clone(&front);
+  let b1 = Rc::clone(&back);
+  let ca1 = Rc::clone(&caddr);
+  let s1 = Rc::clone(&stop);
+  let t1 = spawn_local(async move {
+    let mut seq = 0_u64;
+    let mut buf = vec![0_u8; 4096];
+    while !s1.get() {
+      let Ok((res, ret)) = timeout(Duration::from_millis(20), f1.recv_from(buf)).await else {
+        buf = vec![0_u8; 4096];
+        continue;
+      };
+      buf = ret;
+      let Ok((n, from)) = res else {
+        break;
+      };
+      ca1.set(Some(from));
+      seq += 1;
+      if seq % 33 == 0 {
+        continue;
+      }
+      let _ = b1.send_to(buf[..n].to_vec(), srv_addr).await;
+    }
+  });
+  let f2 = Rc::clone(&front);
+  let b2 = Rc::clone(&back);
+  let ca2 = Rc::clone(&caddr);
+  let s2 = Rc::clone(&stop);
+  let t2 = spawn_local(async move {
+    let mut seq = 0_u64;
+    let mut buf = vec![0_u8; 4096];
+    while !s2.get() {
+      let Ok((res, ret)) = timeout(Duration::from_millis(20), b2.recv_from(buf)).await else {
+        buf = vec![0_u8; 4096];
+        continue;
+      };
+      buf = ret;
+      let Ok((n, _)) = res else {
+        break;
+      };
+      let Some(c) = ca2.get() else {
+        continue;
+      };
+      seq += 1;
+      if seq % 33 == 0 {
+        continue;
+      }
+      let _ = f2.send_to(buf[..n].to_vec(), c).await;
+    }
+  });
+
+  let cli_ep = PlainEndpoint::bind(
+    current_net_core(),
+    loopback(),
+    PlainCfg::new(DcidRoute::new(0, 1))
+      .with_mode(PlainMode::Crc32c)
+      .with_max_ack_delay(Duration::from_millis(2)),
+  )
+  .unwrap();
+  let conn = cli_ep.connect(front_addr).await.unwrap();
+  let client = RpcClient::new(conn.clone());
+
+  for i in 0..40_u32 {
+    let r: EchoResp = client
+      .unary(
+        SVC_ECHO,
+        METHOD_UNARY,
+        &EchoReqV1 {
+          text: format!("lossy-{i}"),
+        },
+        Some(Duration::from_secs(3)),
+      )
+      .await
+      .unwrap();
+    assert_eq!(r.text, format!("lossy-{i}"));
+  }
+
+  let timed: RpcResult<EchoResp> = client
+    .unary(
+      SVC_ECHO,
+      METHOD_SLOW,
+      &EchoReqV1 {
+        text: String::from("slow"),
+      },
+      Some(Duration::from_millis(40)),
+    )
+    .await;
+  assert_eq!(timed, Err(RpcErr::Timeout));
+  sleep(Duration::from_millis(120)).await;
+  assert_eq!(conn.pending_waiter_cnt(), 0);
+  assert_eq!(conn.active_stream_cnt(), 0);
+
+  stop.set(true);
+  t1.abort();
+  t2.abort();
+}

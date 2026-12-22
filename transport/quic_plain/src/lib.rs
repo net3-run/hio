@@ -6,12 +6,16 @@
 //! CRC32C payload integrity checks and graceful connection draining via the
 //! short-header flag bit (zero extra wire bytes).
 
+mod conn;
 mod endpoint;
 mod protect;
+mod stream;
+mod waiter;
 
-pub use endpoint::{PlainCfg, PlainConn, PlainEndpoint, PlainStream};
+pub use endpoint::{PlainCfg, PlainConn, PlainEndpoint};
 pub use hio_quic_core::{
   dcid::{DCID_LEN, DCID_TAG, Dcid, DcidRoute},
   error::{Error, Result},
 };
 pub use protect::{PlainMode, PlainProtect};
+pub use stream::PlainStream;
