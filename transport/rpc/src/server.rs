@@ -4,7 +4,7 @@ use std::{future::Future, rc::Rc};
 
 use hio_exec::spawn_local;
 use hio_quic_core::error::Error as QuicErr;
-use hio_quic_plain::{PlainEndpoint, PlainStream};
+use hio_quic_plain::{EndpointCaps, EndpointStats, PlainEndpoint, PlainStream};
 use hio_trait::UdpDriver;
 
 use crate::{
@@ -39,6 +39,16 @@ impl<D: UdpDriver + 'static> RpcServer<D> {
   /// Returns `true` when this server is draining.
   pub fn is_draining(&self) -> bool {
     self.endpoint.is_draining()
+  }
+
+  /// Returns the probed batch/GSO/GRO capabilities of the underlying endpoint.
+  pub fn caps(&self) -> EndpointCaps {
+    self.endpoint.caps()
+  }
+
+  /// Returns cumulative batch/offload/pool telemetry of the underlying endpoint.
+  pub fn stats(&self) -> EndpointStats {
+    self.endpoint.stats()
   }
 
   /// Runs the accept loop until draining or endpoint closure.

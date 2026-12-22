@@ -17,7 +17,7 @@ use hio_quic_core::{
 };
 
 use super::{CloseKind, ConnPhase, ConnState, encode_hello, recv::take_ack_frame};
-use crate::protect::PlainProtect;
+use crate::{batch::PacketPool, protect::PlainProtect};
 
 /// Maximum datagrams emitted per connection per transmit pass.
 const BURST: usize = 16;
@@ -124,35 +124,36 @@ impl ConnState {
     now: Instant,
     protect: &PlainProtect,
     mark_drain: bool,
-    out: &mut Vec<(SocketAddr, Vec<u8>)>,
+    pool: &mut PacketPool,
+    out: &mut VecDeque<(SocketAddr, Vec<u8>)>,
   ) -> bool {
     match self.phase {
       ConnPhase::Closed => false,
       ConnPhase::Closing => {
         if !self.close_sent
           && let Some(frame) = self.close_frame.clone()
-          && let Some(pkt) = self.encode_close_packet(protect, mark_drain, &frame)
+          && let Some(pkt) = self.encode_close_packet(protect, mark_drain, &frame, pool)
         {
           self.close_sent = true;
           self.last_close_sent = Some(now);
-          out.push((self.peer_addr, pkt));
+          out.push_back((self.peer_addr, pkt));
         }
         false
       }
       ConnPhase::Handshaking => {
         if self.initial_pending {
-          self.emit_initial(now, protect, out);
+          self.emit_initial(now, protect, pool, out);
         }
         false
       }
       ConnPhase::Established => {
         if self.is_server && self.initial_pending {
-          self.emit_initial(now, protect, out);
+          self.emit_initial(now, protect, pool, out);
         }
         let mut hit_burst = false;
         for _ in 0..BURST {
           hit_burst = false;
-          if !self.emit_short(now, protect, mark_drain, out) {
+          if !self.emit_short(now, protect, mark_drain, pool, out) {
             break;
           }
           hit_burst = true;
@@ -177,7 +178,8 @@ impl ConnState {
     &mut self,
     now: Instant,
     protect: &PlainProtect,
-    out: &mut Vec<(SocketAddr, Vec<u8>)>,
+    pool: &mut PacketPool,
+    out: &mut VecDeque<(SocketAddr, Vec<u8>)>,
   ) {
     let pn = self.next_pn[SPACE_INITIAL];
     let width = pn_len(pn, None);
@@ -193,7 +195,7 @@ impl ConnState {
     };
     let hlen = header_len(&cfg);
     cfg.pad_to = hlen + 4 + SAMPLE_LEN;
-    let mut pkt = Vec::with_capacity(cfg.pad_to.max(hlen + payload.len().max(MIN_PAYLOAD)) + 8);
+    let mut pkt = pool.take(cfg.pad_to.max(hlen + payload.len().max(MIN_PAYLOAD)) + 8);
     if encode_with(protect, protect, false, &cfg, &payload, &mut pkt).is_ok() {
       self.next_pn[SPACE_INITIAL] += 1;
       self.initial_pending = false;
@@ -202,7 +204,9 @@ impl ConnState {
         self.handshake_attempts = self.handshake_attempts.saturating_add(1);
         self.handshake_retry_at = Some(now + INIT_RETRY_BASE * (1_u32 << shift));
       }
-      out.push((self.peer_addr, pkt));
+      out.push_back((self.peer_addr, pkt));
+    } else {
+      pool.put(pkt);
     }
   }
 
@@ -212,6 +216,7 @@ impl ConnState {
     protect: &PlainProtect,
     mark_drain: bool,
     frame: &Frame,
+    pool: &mut PacketPool,
   ) -> Option<Vec<u8>> {
     let pn = self.next_pn[SPACE_DATA];
     let width = pn_len(pn, self.recovery.space[SPACE_DATA].largest_acked);
@@ -228,8 +233,11 @@ impl ConnState {
     };
     let hlen = header_len(&cfg);
     cfg.pad_to = hlen + 4 + SAMPLE_LEN;
-    let mut pkt = Vec::with_capacity(cfg.pad_to.max(hlen + payload.len().max(MIN_PAYLOAD)) + 8);
-    encode_with(protect, protect, mark_drain, &cfg, &payload, &mut pkt).ok()?;
+    let mut pkt = pool.take(cfg.pad_to.max(hlen + payload.len().max(MIN_PAYLOAD)) + 8);
+    if encode_with(protect, protect, mark_drain, &cfg, &payload, &mut pkt).is_err() {
+      pool.put(pkt);
+      return None;
+    }
     self.next_pn[SPACE_DATA] += 1;
     Some(pkt)
   }
@@ -240,7 +248,8 @@ impl ConnState {
     now: Instant,
     protect: &PlainProtect,
     mark_drain: bool,
-    out: &mut Vec<(SocketAddr, Vec<u8>)>,
+    pool: &mut PacketPool,
+    out: &mut VecDeque<(SocketAddr, Vec<u8>)>,
   ) -> bool {
     let pn = self.next_pn[SPACE_DATA];
     let width = pn_len(pn, self.recovery.space[SPACE_DATA].largest_acked);
@@ -296,8 +305,9 @@ impl ConnState {
       pad_to: 0,
     };
     cfg.pad_to = header_len(&cfg) + 4 + SAMPLE_LEN;
-    let mut pkt = Vec::with_capacity(cfg.pad_to.max(hlen + payload.len().max(MIN_PAYLOAD)) + tag_len);
+    let mut pkt = pool.take(cfg.pad_to.max(hlen + payload.len().max(MIN_PAYLOAD)) + tag_len);
     if encode_with(protect, protect, mark_drain, &cfg, &payload, &mut pkt).is_err() {
+      pool.put(pkt);
       return false;
     }
     self.next_pn[SPACE_DATA] += 1;
@@ -314,7 +324,7 @@ impl ConnState {
         frame_li: record,
       },
     );
-    out.push((self.peer_addr, pkt));
+    out.push_back((self.peer_addr, pkt));
     true
   }
 

@@ -1,6 +1,6 @@
 [package]
 name = "hio_quic_plain"
-version = "0.1.0"
+version = "0.1.1"
 description = "Encryption-free plaintext QUIC transport over hio_quic_core with fixed-offset hio_quic_dcid routing and eBPF hot-restart draining"
 keywords = ["quic", "plaintext", "rpc", "udp", "ebpf"]
 categories = ["network-programming", "asynchronous"]
@@ -25,8 +25,8 @@ workspace = true
 
 [dependencies]
 crc32fast = "1.5"
-fastrand = "2.3"
-ihash = "0.2.5"
+fastrand = "2.5"
+ihash = "0.3.0"
 thiserror = "2.0.21"
 
 [dependencies.hio_buf]
@@ -63,6 +63,6 @@ workspace = true
 features = ["udp", "macro"]
 
 [dev-dependencies.hio_restart]
-version = "0.2.0"
+version = "0.2.2"
 path = "../restart"
 features = ["test-support"]

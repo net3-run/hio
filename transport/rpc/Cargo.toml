@@ -1,6 +1,6 @@
 [package]
 name = "hio_rpc"
-version = "0.1.0"
+version = "0.1.1"
 description = "Per-core !Send multiplexed RPC framework over plaintext QUIC (hio_quic_plain) and icode binary serialization"
 keywords = ["rpc", "quic", "icode", "streaming", "networking"]
 categories = ["network-programming", "asynchronous"]
@@ -24,8 +24,8 @@ all-features = true
 workspace = true
 
 [dependencies]
-icode = "0.3.0"
-ihash = "0.2.5"
+icode = "0.4.0"
+ihash = "0.3.0"
 thiserror = "2.0.21"
 
 [dependencies.hio_exec]
@@ -37,7 +37,7 @@ version = "0.1.0"
 path = "../quic_core"
 
 [dependencies.hio_quic_plain]
-version = "0.1.0"
+version = "0.1.1"
 path = "../quic_plain"
 
 [dependencies.hio_trait]

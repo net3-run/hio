@@ -11,7 +11,7 @@ use std::{
   time::{Duration, Instant},
 };
 
-use hio_exec::{JoinHandle, select, sleep, spawn_local};
+use hio_exec::{Either, JoinHandle, select, sleep, spawn_local};
 use hio_net::NetCore;
 use hio_quic_core::{
   MAX_UDP,
@@ -20,19 +20,21 @@ use hio_quic_core::{
   packet::{self, PacketKind, PacketMeta, SPACE_DATA, decode_pn},
 };
 use hio_trait::UdpDriver;
-use hio_udp::UdpSock;
+use hio_udp::{BATCH_CAP, UdpRecvBatch, UdpSock};
 use ihash::{HashMap, HashMapExt};
 
 pub use crate::conn::PlainCfg;
 use crate::{
+  batch::{
+    EndpointCaps, EndpointStats, PacketPool, RECV_TIMEOUT, flush_batch, probe_caps,
+    recv_batch_class, split_gro_segments,
+  },
   conn::{CloseKind, ConnPhase, ConnState, DEFAULT_MAX_UDP, ShortPkt, StreamEntry, decode_hello},
   protect::PlainProtect,
   stream::PlainStream,
   waiter::WaiterSet,
 };
 
-/// Reserved UDP receive buffer size covering jumbo loopback datagrams.
-const RECV_BUF_LEN: usize = 16_384;
 /// Maximum sleep wait between transmit loop polls when idle.
 const MAX_IDLE_WAIT: Duration = Duration::from_secs(60);
 
@@ -43,12 +45,15 @@ type CidMap = HashMap<[u8; DCID_LEN], [u8; DCID_LEN]>;
 pub(crate) struct EndpointInner<D: UdpDriver> {
   sock: Rc<UdpSock<D>>,
   cfg: PlainCfg,
+  caps: EndpointCaps,
+  stats: RefCell<EndpointStats>,
   protect: PlainProtect,
   draining: Cell<bool>,
   endpoint_dropped: Cell<bool>,
   closed: Cell<bool>,
   detached_rx: RefCell<Option<JoinHandle<()>>>,
   conn_map: RefCell<ConnMap>,
+  rr_order: RefCell<VecDeque<[u8; DCID_LEN]>>,
   orig_client_map: RefCell<CidMap>,
   accept_q: RefCell<VecDeque<ConnRef>>,
   accept_wakers: RefCell<WaiterSet>,
@@ -163,6 +168,7 @@ impl<D: UdpDriver + 'static> EndpointInner<D> {
       .conn_map
       .borrow_mut()
       .insert(local_dcid, Rc::clone(&conn));
+    self.rr_order.borrow_mut().push_back(local_dcid);
     self
       .orig_client_map
       .borrow_mut()
@@ -210,32 +216,37 @@ impl<D: UdpDriver + 'static> EndpointInner<D> {
   fn drive_timers_and_tx(
     &self,
     now: Instant,
-    out: &mut Vec<(SocketAddr, Vec<u8>)>,
+    pool: &mut PacketPool,
+    out: &mut VecDeque<(SocketAddr, Vec<u8>)>,
   ) -> (bool, Option<Instant>) {
-    let conn_li: Vec<([u8; DCID_LEN], ConnRef)> = self
-      .conn_map
-      .borrow()
-      .iter()
-      .map(|(&dcid, rc)| (dcid, Rc::clone(rc)))
-      .collect();
+    let conn_cnt = self.rr_order.borrow().len();
     let mark_drain = self.draining.get();
     let mut more = false;
     let mut earliest: Option<Instant> = None;
     let mut reaped = Vec::new();
 
-    for (dcid, conn_rc) in conn_li {
+    // Rotate one turn per connection in round-robin order for fairness.
+    for _ in 0..conn_cnt {
+      let Some(dcid) = self.rr_order.borrow_mut().pop_front() else {
+        break;
+      };
+      let Some(conn_rc) = self.conn_map.borrow().get(&dcid).cloned() else {
+        continue;
+      };
       let mut conn = conn_rc.borrow_mut();
       conn.on_timeout(now);
       if conn.phase == ConnPhase::Closed {
         reaped.push((dcid, conn.orig_client_scid));
         continue;
       }
-      if conn.poll_transmit(now, &self.protect, mark_drain, out) {
+      if conn.poll_transmit(now, &self.protect, mark_drain, pool, out) {
         more = true;
       }
       if let Some(d) = conn.next_deadline(now) {
         earliest = Some(earliest.map_or(d, |cur| cur.min(d)));
       }
+      drop(conn);
+      self.rr_order.borrow_mut().push_back(dcid);
     }
 
     if !reaped.is_empty() {
@@ -261,6 +272,7 @@ impl<D: UdpDriver + 'static> EndpointInner<D> {
         .close_with_kind(CloseKind::Closed, now, false);
     }
     self.conn_map.borrow_mut().clear();
+    self.rr_order.borrow_mut().clear();
     self.orig_client_map.borrow_mut().clear();
     self.accept_q.borrow_mut().clear();
     self.accept_wakers.borrow_mut().wake_all();
@@ -381,15 +393,20 @@ impl<D: UdpDriver + 'static> PlainEndpoint<D> {
       cfg.max_udp = DEFAULT_MAX_UDP;
     }
     let sock = Rc::new(UdpSock::bind(core, addr)?);
+    let caps = probe_caps(&sock);
+    let recv_class = recv_batch_class(cfg.max_udp);
     let inner = Rc::new(EndpointInner {
       sock: Rc::clone(&sock),
       cfg,
+      caps,
+      stats: RefCell::new(EndpointStats::default()),
       protect: PlainProtect::new(cfg.mode),
       draining: Cell::new(false),
       endpoint_dropped: Cell::new(false),
       closed: Cell::new(false),
       detached_rx: RefCell::new(None),
       conn_map: RefCell::new(HashMap::new()),
+      rr_order: RefCell::new(VecDeque::new()),
       orig_client_map: RefCell::new(HashMap::new()),
       accept_q: RefCell::new(VecDeque::new()),
       accept_wakers: RefCell::new(WaiterSet::default()),
@@ -399,32 +416,77 @@ impl<D: UdpDriver + 'static> PlainEndpoint<D> {
 
     let rx_inner = Rc::clone(&inner);
     let rx_task = spawn_local(async move {
-      let mut buf = vec![0_u8; RECV_BUF_LEN];
+      let recv_batch = UdpRecvBatch::from_net_pool(
+        rx_inner.sock.net_core().pool(),
+        BATCH_CAP,
+        recv_class,
+      );
+      let mut recv_fut = Box::pin(rx_inner.sock.recv_batch(recv_batch));
+      let mut scratch = Vec::with_capacity(cfg.max_udp.max(1500));
       loop {
         if rx_inner.closed.get() {
           break;
         }
-        let (res, returned) = rx_inner.sock.recv_from(buf).await;
-        buf = returned;
-        let Ok((n, from)) = res else {
-          break;
-        };
-        rx_inner.on_datagram(Instant::now(), &mut buf[..n], from);
+        match select(&mut recv_fut, sleep(RECV_TIMEOUT)).await {
+          Either::Left((res, mut batch)) => {
+            let Ok(cnt) = res else {
+              break;
+            };
+            let now = Instant::now();
+            let mut seg_total = 0_u64;
+            for idx in 0..cnt {
+              if let Some((data, meta)) = batch.pkt(idx) {
+                for seg in split_gro_segments(data, meta.gso_seg) {
+                  scratch.clear();
+                  scratch.extend_from_slice(seg);
+                  rx_inner.on_datagram(now, &mut scratch, meta.addr);
+                  seg_total = seg_total.saturating_add(1);
+                }
+              }
+            }
+            {
+              let mut stats = rx_inner.stats.borrow_mut();
+              stats.rx_batches = stats.rx_batches.saturating_add(1);
+              stats.rx_datagrams = stats.rx_datagrams.saturating_add(cnt as u64);
+              stats.rx_gro_segments = stats.rx_gro_segments.saturating_add(seg_total);
+            }
+            batch.reset();
+            recv_fut = Box::pin(rx_inner.sock.recv_batch(batch));
+          }
+          Either::Right(()) => {
+            let mut stats = rx_inner.stats.borrow_mut();
+            stats.recv_timeouts = stats.recv_timeouts.saturating_add(1);
+          }
+        }
       }
     });
 
     let tx_inner = Rc::clone(&inner);
     let tx_task = spawn_local(async move {
-      let mut out = Vec::new();
+      let mut out = VecDeque::with_capacity(BATCH_CAP);
+      let mut pool = PacketPool::new();
+      let gso_max_seg = tx_inner.caps.gso_max_seg;
       loop {
         if tx_inner.closed.get() {
           break;
         }
         let now = Instant::now();
-        let (more, deadline) = tx_inner.drive_timers_and_tx(now, &mut out);
+        let (more, deadline) = tx_inner.drive_timers_and_tx(now, &mut pool, &mut out);
         let sent_any = !out.is_empty();
-        for (addr, pkt) in out.drain(..) {
-          let _ = tx_inner.sock.send_to(pkt, addr).await;
+        if sent_any {
+          let mut stats = *tx_inner.stats.borrow();
+          flush_batch(&tx_inner.sock, gso_max_seg, &mut out, &mut pool, &mut stats).await;
+          let mut target = tx_inner.stats.borrow_mut();
+          target.tx_submits = stats.tx_submits;
+          target.tx_datagrams = stats.tx_datagrams;
+          target.tx_gso_submits = stats.tx_gso_submits;
+          target.tx_gso_segments = stats.tx_gso_segments;
+          target.tx_batch_submits = stats.tx_batch_submits;
+          target.tx_batch_datagrams = stats.tx_batch_datagrams;
+          target.tx_fallback_submits = stats.tx_fallback_submits;
+          target.pool_hits = stats.pool_hits;
+          target.pool_misses = stats.pool_misses;
+          target.send_timeouts = stats.send_timeouts;
         }
         if tx_inner.closed.get() {
           break;
@@ -471,6 +533,16 @@ impl<D: UdpDriver + 'static> PlainEndpoint<D> {
       rx_task: Some(rx_task),
       tx_task: Some(tx_task),
     })
+  }
+
+  /// Returns the probed runtime capabilities of this endpoint.
+  pub fn caps(&self) -> EndpointCaps {
+    self.inner.caps
+  }
+
+  /// Returns cumulative batch/offload/pool statistics for this endpoint.
+  pub fn stats(&self) -> EndpointStats {
+    *self.inner.stats.borrow()
   }
 
   /// Local UDP socket address bound by this endpoint.
@@ -560,6 +632,7 @@ impl<D: UdpDriver + 'static> PlainEndpoint<D> {
       .conn_map
       .borrow_mut()
       .insert(local_dcid, Rc::clone(&conn_rc));
+    self.inner.rr_order.borrow_mut().push_back(local_dcid);
     self.inner.notify_tx();
 
     let mut guard = ConnectGuard {

@@ -350,6 +350,7 @@ async fn handshake_and_close_recovery_under_initial_loss() {
     let mut st = conn.accept_bidi().await.unwrap();
     let data = st.read_to_end().await.unwrap();
     assert_eq!(data, b"hello-after-loss");
+    st.send_and_finish(b"ack").await.unwrap();
     // Wait for client close retransmission to arrive.
     let res = timeout(Duration::from_millis(500), conn.accept_bidi()).await;
     assert!(matches!(res, Ok(Err(Error::Closed))));
@@ -368,10 +369,14 @@ async fn handshake_and_close_recovery_under_initial_loss() {
   assert_eq!(srv.active_conn_cnt(), 1, "retransmitted Initial must not duplicate conn");
   let mut st = conn.open_bidi().unwrap();
   st.send_and_finish(b"hello-after-loss").await.unwrap();
+  assert_eq!(st.read_to_end().await.unwrap(), b"ack");
   drop(st);
   conn.close().await;
 
-  assert!(timeout(Duration::from_secs(2), srv_task).await.is_ok());
+  timeout(Duration::from_secs(2), srv_task)
+    .await
+    .unwrap()
+    .unwrap();
   sleep(Duration::from_millis(120)).await;
   assert_eq!(srv.tracked_conn_cnt(), 0, "closed conn must be reaped after drain");
 
